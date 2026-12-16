@@ -976,6 +976,8 @@ Added on 2026-12-10 (decision 10). A session running `after_review`, `after_goal
 
 33. The signal, step and between-tasks fields in the contract and on `me:agents`, both apps' Agents screens, and their strings in all seven locales ([§13.4](#134-the-mobile-apps)). Released with an app release of each app.
 
+Moved on 2026-12-16 to the mobile 1.1 release stream: it is not built as part of this effort. Its details are in [§21.1 of the mobile design](NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md#211-the-live-agent-view-in-the-apps-11).
+
 ### Phase 12 — Wall view
 
 34. `/agents?view=wall` ([§8](#8-the-wall-view)).

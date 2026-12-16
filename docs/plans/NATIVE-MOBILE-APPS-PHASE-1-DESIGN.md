@@ -456,7 +456,7 @@ A biometric check on its own happens only in the app. A compromised app could sk
 - **"Goals · 3 open":** the open goals that have an agent on them now. The full list of goals, with or without an agent, is the Goals side of the switch ([§6.19](#619-goals-every-goal)). Each goal shows its progress ("4/9"), what's waiting on you, what's in progress, and "Hook failed" when its last `after_goal` attempt failed.
 - **Switch at the top:** Agents | Targets | Goals. Targets opens [§6.16](#616-targets-status-at-a-glance), and Goals opens [§6.19](#619-goals-every-goal). Tapping a goal here opens the goal's task status ([§6.18](#618-goal-task-status)).
 - **Live:** `me:agents` ([§7.7](#77-live-updates)).
-- **Gap: the hook chip.** The design shows "running checks · after_doing". The roster doesn't know which hook an agent is running: it derives status from columns. **1.0 shows the column and time on task**, and the hook chip waits until the server records the running hook.
+- **Gap: the hook chip.** The design shows "running checks · after_doing". The roster doesn't know which hook an agent is running: it derives status from columns. **1.0 shows the column and time on task**, and the hook chip waits until the server records the running hook. It comes in 1.1 with the live agent view ([§21.1](#211-the-live-agent-view-in-the-apps-11)).
 
 ### 6.11 New task (Capture)
 
@@ -1402,6 +1402,7 @@ Phase 1c starts when the iOS beta is with the first Organizations ([decision 3](
 | Bug capture with a screenshot or photo and markup | 1.1 | needs JSON upload on the attachment pipeline (`lib/kanban/attachments/pipeline.ex:78`); today the API can only download (`router.ex:243`) |
 | Request changes from the notification's text field | 1.1 | 1.0 keeps every decision on the review screen |
 | Org-set approval limits for each device class, with App Attest and Play Integrity | 1.1 | 1.0 has one fixed limit |
+| The live agent view in both apps: signal light, current step and time in it, sessions between tasks | 1.1 | needs Phases 6 to 10 of the live agent view on the server; see [§21.1](#211-the-live-agent-view-in-the-apps-11) |
 | Decisions made offline and sent later | 1.2 | needs a stale-decision design |
 | More widgets (target status, weekly throughput), the share sheet | 1.2 | |
 | Siri and Shortcuts, App Actions | 1.2 | |
@@ -1409,6 +1410,61 @@ Phase 1c starts when the iOS beta is with the first Organizations ([decision 3](
 | Planning mode, mission control, showing on a TV | Stage 3 | |
 | The watch | later | |
 | Syntax highlighting in the web review | separate task | can reuse the highlighter from §7.6 |
+
+### 21.1 The live agent view in the apps (1.1)
+
+Phase 11 of the live agent view ([`LIVE-AGENT-VIEW-DESIGN.md` §23](LIVE-AGENT-VIEW-DESIGN.md#23-phased-delivery)) is the app side of that effort. Decided on 2026-12-16: it is not built with the live agent view. It ships in the **mobile 1.1 release stream**, as part of an app release of each app. The contract changes are those of [`LIVE-AGENT-VIEW-DESIGN.md` §13.4](LIVE-AGENT-VIEW-DESIGN.md#134-the-mobile-apps), restated here so the 1.1 work can be planned from this document.
+
+**It starts after Phase 10 of the live agent view (goal G653).** By then the server records workflow steps (Phase 7) and hook outcomes (Phase 8), tracks sessions between tasks (Phase 6), and the web uses the names Active, Quiet and Silent (Phase 10). None of it is a plan feature: the live view is free on every plan.
+
+**What 1.0 already gets with no app release.** The apps render what the server sends, so these reach them before 1.1:
+
+- the roster fixes of Phase 1: the right agent on each task, subagents rolled up to their parent's name, and Working counted by claim;
+- the heartbeat rule of Phase 5: an agent that sends heartbeats is flagged `stuck` only after 30 minutes without a signal, not 60 minutes after its newest timestamp;
+- Phase 6's count: `agents_working` includes sessions between tasks (`after_review`, `after_goal` or a retro).
+
+One gap remains until 1.1. An agent between tasks is counted in "Working now", but its row still shows Idle, because `status` keeps its existing values (`working`, `waiting`, `idle`) that the shipped apps decode.
+
+**Contract changes.** All are additive, on `GET /api/me/agents` and the `me:agents` channel ([§7.7](#77-live-updates)). No key is removed or renamed, so a 1.0 app keeps working against a 1.1 server.
+
+| Change | Detail |
+|---|---|
+| `agents` stays one entry per agent | Rows are keyed by owner and name, so two entries with one name would collide. |
+| New `current_tasks` | One per claimed task: `identifier`, `title`, `via` (the subagent part of the claimer's name, or null), `step`, `step_started_at`, `signal` and `last_signal_at`. `current_task` stays. |
+| New `signal` on the agent | Its worst task's: `active`, `quiet`, `silent` or `failed`. |
+| `stuck` stays | True when any current task is Silent (an agent sending heartbeats) or past the 60-minute rule (an agent on an older plugin). |
+| New `between_tasks` | A list of the agent's sessions between tasks, each with `activity` and `last_signal_at`. The session key is never sent. |
+| Thresholds in the payload | The Quiet and Silent thresholds (2 and 30 minutes by default; configurable on the server). |
+| Channel pushes | On a claim, a completion or a step change, and when a heartbeat moves a task out of Quiet or Silent. Never on every heartbeat. |
+| Hook outcomes | Optional, as later additive fields: the last hook outcome and the Failed state. No hook output exists to send. |
+
+**Screen changes.** The Agents screen ([§6.10](#610-agents-goal-progress)), and the status list on a tablet ([§6.15](#615-tablet-review-workspace)), change in four ways:
+
+1. **Each row gets a signal light** with the web's states ([`LIVE-AGENT-VIEW-DESIGN.md` §10.1](LIVE-AGENT-VIEW-DESIGN.md#101-signal-states)):
+   - Active is green;
+   - Quiet is amber;
+   - Silent is grey and sorted to the top;
+   - Failed is red.
+
+   The app moves a task from Active to Quiet to Silent as time passes. It works this out from `last_signal_at` and the thresholds, with no push.
+2. **The status chip shows the workflow step and the time in it**, such as "W2711 · running checks · after_doing · 4 min", in place of the column and time on task. This closes the hook-chip gap that §6.10 records.
+3. **Silent replaces Stuck** for agents that send heartbeats. Agents on an older plugin keep Stuck, with a "No live reporting" label.
+4. **A session between tasks gets its own row:** "Between tasks · after_review", for example.
+
+**Rules the work follows:**
+
+- both apps change in the same task as the contract (`priv/openapi/stride-api.json`, then `mix mobile.api`);
+- the server part ships before either app;
+- the apps decode every new field as optional;
+- the step names and signal states go in the `mobile` gettext domain in all seven locales;
+- the signal light has an accessibility label, because colour alone carries no meaning to a screen reader;
+- every change is checked in both themes.
+
+**Not in 1.1.** These stay web-only:
+
+- the live agent panel's step tracker, hooks list and activity log;
+- the Wall view;
+- the Release, Comment and Follow actions.
 
 ---
 
