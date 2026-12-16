@@ -828,6 +828,75 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       assert rendered_keys(body) |> MapSet.subset?(schema_keys(spec, "ClaimResponse"))
     end
 
+    test "OpenAPI contract test accepts the activity request and response", %{
+      conn: conn,
+      spec: spec
+    } do
+      user = user_fixture()
+      board = ai_optimized_board_fixture(user)
+      ready = board |> Kanban.Columns.list_columns() |> Enum.find(&(&1.name == "Ready"))
+      task = task_fixture(ready)
+
+      {:ok, {_token, plain_token}} =
+        ApiTokens.create_api_token(user, board, %{"name" => "OpenAPI contract"})
+
+      authed =
+        conn
+        |> put_req_header("accept", "application/json")
+        |> put_req_header("authorization", "Bearer " <> plain_token)
+
+      claim_id =
+        authed
+        |> post(~p"/api/tasks/claim", %{
+          "identifier" => task.identifier,
+          "before_doing_result" => %{"exit_code" => 0, "output" => "ok", "duration_ms" => 1}
+        })
+        |> json_response(200)
+        |> Map.fetch!("claim_id")
+
+      request = %{
+        "claim_id" => claim_id,
+        "agent_name" => "Contract agent",
+        "events" => [%{"step" => "heartbeat"}],
+        "client" => %{"plugin" => "stride", "version" => "1.94.0"}
+      }
+
+      ref = &%{"$ref" => "#/components/schemas/" <> &1}
+
+      assert KanbanWeb.OpenApiSchemaValidator.validate(
+               request,
+               ref.("AgentActivityRequest"),
+               spec
+             ) ==
+               :ok
+
+      accepted = authed |> post(~p"/api/tasks/#{task.id}/activity", request) |> json_response(202)
+
+      assert KanbanWeb.OpenApiSchemaValidator.validate(
+               accepted,
+               ref.("AgentActivityResponse"),
+               spec
+             ) == :ok
+
+      invalid =
+        authed
+        |> post(~p"/api/tasks/#{task.id}/activity", %{request | "events" => []})
+        |> json_response(422)
+
+      assert KanbanWeb.OpenApiSchemaValidator.validate(
+               invalid,
+               ref.("AgentActivityInvalidEvent"),
+               spec
+             ) == :ok
+
+      conflict =
+        authed
+        |> post(~p"/api/tasks/#{task.id}/activity", %{request | "claim_id" => nil})
+        |> json_response(409)
+
+      assert KanbanWeb.OpenApiSchemaValidator.validate(conflict, ref.("Error"), spec) == :ok
+    end
+
     test "the claim docs' success example and ClaimResponse agree (W3169)", %{spec: spec} do
       [_before, success] =
         "docs/api/post_tasks_claim.md"

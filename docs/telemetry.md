@@ -1792,6 +1792,7 @@ the sections above explain which code emits each family and when.
 | `[:kanban, :api, :after_goal_status_fetched]` | event, legacy | `count` | `task_id`, `board_id`, `user_id`, `path`, `method` | An agent fetched a goal's after_goal status. |
 | `[:kanban, :api, :mcp_tool_called]` | event, legacy | `count` | `tool`, `is_error`, `board_id`, `user_id`, `path`, `method` | An agent called an MCP tool. |
 | `[:kanban, :api, :outdated_app_refused]` | event | `count` | `platform` | A mobile app request was refused with 426 app_update_required because its X-Stride-App version is below the configured minimum for its platform. platform is ios or android, never the raw header. |
+| `[:kanban, :api, :agent_activity_recorded]` | event | `count` | `step`, `state` | The claim holder's activity report was accepted through POST /api/tasks/:id/activity. count is the number of events accepted; step is :heartbeat and state is :none until step events are accepted. No agent name, task title, command or token is sent. |
 
 ### Domain `attachment`
 

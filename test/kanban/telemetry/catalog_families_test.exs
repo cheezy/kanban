@@ -7,6 +7,7 @@ defmodule Kanban.Telemetry.CatalogFamiliesTest do
 
   alias Kanban.Telemetry.Catalog
 
+  alias Kanban.Telemetry.Catalog.AgentActivityEvents
   alias Kanban.Telemetry.Catalog.ApiEvents
   alias Kanban.Telemetry.Catalog.AttachmentEvents
   alias Kanban.Telemetry.Catalog.AuditStreamEvents
@@ -54,7 +55,8 @@ defmodule Kanban.Telemetry.CatalogFamiliesTest do
     PushEvents,
     StatusEvents,
     LegalHoldEvents,
-    ImportEvents
+    ImportEvents,
+    AgentActivityEvents
   ]
 
   @family_dir Path.expand("../../../lib/kanban/telemetry/catalog", __DIR__)

@@ -485,6 +485,7 @@ defmodule KanbanWeb.Router do
     get "/tasks/:id/after_goal_status", TaskController, :after_goal_status
     get "/tasks/:id/comments", TaskCommentController, :index
     post "/tasks/:id/comments", TaskCommentController, :create
+    post "/tasks/:id/activity", AgentActivityController, :create
     resources "/tasks", TaskController, only: [:index, :show, :create, :update]
   end
 

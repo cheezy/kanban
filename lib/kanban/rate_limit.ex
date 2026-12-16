@@ -3,8 +3,8 @@ defmodule Kanban.RateLimit do
   Rate-limiting policy for abuse-prone authentication surfaces, the org-admin
   audit log export, audit stream test events, email invitations, the
   locked-feature click metric, the audit rows of refused API board gates,
-  API attachment downloads, the device sign-in token endpoints, and the
-  release announcement signup.
+  API attachment downloads, the device sign-in token endpoints, the
+  release announcement signup, and the claim holder's activity reports.
 
   Wraps the low-level `Kanban.RateLimiter` (Hammer/ETS) with per-surface
   thresholds and a two-key strategy: every check is evaluated against both a
@@ -41,6 +41,7 @@ defmodule Kanban.RateLimit do
     * `:oauth_device` — 1 min / 10 / —      (identity-only, per request)
     * `:review_approval` — 1 min / 20 / —   (identity-only, per request)
     * `:release_signup` — 1 h / — / 10      (IP-only, per signup)
+    * `:agent_activity` — 1 min / 120 / —   (identity-only, per report)
 
   `:two_factor` counts every second-factor code attempt per user (`identity:
   "user:<id>"`, no IP) wherever a code is checked, with `check/2` so the
@@ -164,13 +165,20 @@ defmodule Kanban.RateLimit do
   list. There is no identity: counting per address would reveal which
   addresses were tried before.
 
+  `:agent_activity` counts activity reports (`POST /api/tasks/:id/activity`,
+  `KanbanWeb.API.AgentActivityController`) per API token (`identity:
+  "token:<id>"`, no IP), with `check/2` before the board access check or any
+  lookup, so one token cannot flood the endpoint. An agent sends about one
+  heartbeat a minute, and the limit leaves room for many sessions and
+  subagents sharing a token.
+
   ## Operations
 
     * `check/2`  — increment and evaluate; use for per-submission surfaces
       (`:reset`, `:resend`, `:issue`, `:two_factor`, `:org_audit_export`,
       `:audit_stream_test`, `:invite`, `:account_delete`, `:api_denied_audit`, `:sso`,
       `:attachment_download`, `:import_rewrite`, `:oauth_token`, `:oauth_revoke`,
-      `:oauth_device`, `:review_approval`, `:release_signup`).
+      `:oauth_device`, `:review_approval`, `:release_signup`, `:agent_activity`).
     * `peek/2`   — evaluate WITHOUT incrementing; use to block before doing work
       (`:login`, `:api_token`, `:two_factor_challenge`, `:two_factor_daily`,
       `:scim`)
@@ -206,7 +214,8 @@ defmodule Kanban.RateLimit do
     oauth_revoke: %{scale_ms: 60_000, ip_limit: 30},
     oauth_device: %{scale_ms: 60_000, id_limit: 10},
     review_approval: %{scale_ms: 60_000, id_limit: 20},
-    release_signup: %{scale_ms: 3_600_000, ip_limit: 10}
+    release_signup: %{scale_ms: 3_600_000, ip_limit: 10},
+    agent_activity: %{scale_ms: 60_000, id_limit: 120}
   }
 
   @type surface ::
@@ -232,6 +241,7 @@ defmodule Kanban.RateLimit do
           | :oauth_device
           | :review_approval
           | :release_signup
+          | :agent_activity
   @type opts :: [ip: term(), identity: String.t() | nil]
   @type result :: :ok | {:error, {:rate_limited, non_neg_integer()}}
 

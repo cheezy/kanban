@@ -78,7 +78,8 @@ defmodule Kanban.TelemetryTest do
   # and a via, such as board.member_cap_reached's two addition paths, and a
   # source, such as attachment.uploaded's :upload and :import, and a
   # redirect_kind, device.signed_in's "https" and "scheme", and an entity_type,
-  # legal_hold.deletion_refused's six kinds of row.
+  # legal_hold.deletion_refused's six kinds of row, and a step and state,
+  # api.agent_activity_recorded's fixed workflow step and state atoms.
   @tag_keys [
     :endpoint,
     :method,
@@ -92,7 +93,9 @@ defmodule Kanban.TelemetryTest do
     :via,
     :source,
     :redirect_kind,
-    :entity_type
+    :entity_type,
+    :step,
+    :state
   ]
   @leaked_values ["a@example.com", "203.0.113.5", "Secret title", "Private body", "tok-123"]
   # "on" covers decision.acted_on.

@@ -182,6 +182,16 @@ defmodule KanbanWeb.API.Agent.EndpointDocs do
           documentation_url: "#{@docs_base_url}/docs/api/post_tasks_id_unclaim.md"
         },
         %{
+          method: "POST",
+          path: "/api/tasks/:id/activity",
+          description:
+            "Report the claim holder's activity: heartbeats only for now, about one a minute, so the agent is not shown as Stuck. Send the claim_id the claim returned; agent_name never decides the holder. Returns 202 {accepted, directive: null}; 409 not_claim_holder or claim_released means stop reporting",
+          required_parameters: ["claim_id", "events"],
+          returns_hooks: [],
+          auth_required: true,
+          documentation_url: "#{@docs_base_url}/docs/api/post_tasks_id_activity.md"
+        },
+        %{
           method: "PATCH",
           path: "/api/tasks/:id/complete",
           description:

@@ -61,6 +61,18 @@ defmodule Kanban.Tasks.TaskClaim do
   end
 
   @doc """
+  The id of the latest claim of the task with `task_id`, or `nil` when it was
+  never claimed. Claims of one task are serialized by the claim's row lock and
+  each writes its row inside that transaction, so the highest id is the
+  latest claim. `Kanban.AgentActivity` compares a report's `claim_id` with it.
+  """
+  @spec latest_id(integer()) :: integer() | nil
+  def latest_id(task_id) when is_integer(task_id) do
+    from(c in __MODULE__, where: c.task_id == ^task_id, select: max(c.id))
+    |> Repo.one()
+  end
+
+  @doc """
   Whether the task with `task_id` was claimed strictly after `at`.
   """
   @spec claimed_after?(integer(), DateTime.t()) :: boolean()

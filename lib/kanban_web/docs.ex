@@ -235,6 +235,13 @@ defmodule KanbanWeb.Docs do
         "POST /api/tasks/:id/unclaim releases a task an agent claimed, moving it back to the Ready column and unassigning it from the agent."
     },
     %{
+      slug: "api-post-tasks-id-activity",
+      source: "docs/api/post_tasks_id_activity.md",
+      group: :api,
+      description:
+        "POST /api/tasks/:id/activity lets the agent holding a Stride task's claim send a heartbeat, so the board knows the agent is still working."
+    },
+    %{
       slug: "api-put-tasks-id-changed-files",
       source: "docs/api/put_tasks_id_changed_files.md",
       group: :api,

@@ -1,0 +1,284 @@
+defmodule KanbanWeb.API.AgentActivityControllerTest do
+  # async: false - the rate-limit and plan tests switch global application env.
+  use KanbanWeb.ConnCase, async: false
+
+  import Ecto.Query
+  import Kanban.AccountsFixtures
+  import Kanban.BoardsFixtures
+
+  alias Kanban.ApiTokens
+  alias Kanban.Boards
+  alias Kanban.Boards.BoardUser
+  alias Kanban.Columns
+  alias Kanban.Repo
+  alias Kanban.Tasks
+  alias Kanban.Tasks.Task
+
+  setup %{conn: conn} do
+    user = user_fixture()
+    board = ai_optimized_board_fixture(user)
+
+    {:ok, {_token, plain}} = ApiTokens.create_api_token(user, board, %{"name" => "Agent token"})
+
+    ready = board |> Columns.list_columns() |> Enum.find(&(&1.name == "Ready"))
+
+    {:ok, task} =
+      Tasks.create_task(ready, %{"title" => "Heartbeat me", "created_by_id" => user.id})
+
+    conn = authed(conn, plain)
+    claim_id = claim(conn, task)
+
+    %{conn: conn, user: user, board: board, task: task, claim_id: claim_id, ready: ready}
+  end
+
+  defp authed(conn, plain) do
+    conn
+    |> put_req_header("accept", "application/json")
+    |> put_req_header("authorization", "Bearer " <> plain)
+  end
+
+  defp token_conn(user, board) do
+    {:ok, {_token, plain}} = ApiTokens.create_api_token(user, board, %{"name" => "Other"})
+    authed(build_conn(), plain)
+  end
+
+  defp claim(conn, task) do
+    conn
+    |> post(~p"/api/tasks/claim", %{
+      "identifier" => task.identifier,
+      "before_doing_result" => %{"exit_code" => 0, "output" => "ok", "duration_ms" => 1}
+    })
+    |> json_response(200)
+    |> Map.fetch!("claim_id")
+  end
+
+  defp heartbeat(claim_id, extra \\ %{}) do
+    Map.merge(%{"claim_id" => claim_id, "events" => [%{"step" => "heartbeat"}]}, extra)
+  end
+
+  defp report(conn, task, body), do: post(conn, ~p"/api/tasks/#{task.id}/activity", body)
+
+  defp restore_env_on_exit(key) do
+    previous = Application.fetch_env(:kanban, key)
+
+    on_exit(fn ->
+      case previous do
+        {:ok, value} -> Application.put_env(:kanban, key, value)
+        :error -> Application.delete_env(:kanban, key)
+      end
+    end)
+  end
+
+  describe "POST /api/tasks/:id/activity" do
+    test "returns 202 with directive null for the claim holder", ctx do
+      before = DateTime.utc_now()
+
+      body = ctx.conn |> report(ctx.task, heartbeat(ctx.claim_id)) |> json_response(202)
+
+      assert body == %{"accepted" => 1, "directive" => nil}
+      stored = Repo.get!(Task, ctx.task.id)
+      assert DateTime.compare(stored.last_signal_at, before) != :lt
+    end
+
+    test "accepts the task's identifier and a different agent_name", ctx do
+      params = heartbeat(ctx.claim_id, %{"agent_name" => "A subagent"})
+
+      assert %{"accepted" => 1} =
+               ctx.conn
+               |> post(~p"/api/tasks/#{ctx.task.identifier}/activity", params)
+               |> json_response(202)
+    end
+
+    test "from another token on the board returns 409 not_claim_holder", ctx do
+      member = user_fixture()
+      {:ok, _} = Boards.add_user_to_board(ctx.board, member, :modify, ctx.user)
+
+      body =
+        member
+        |> token_conn(ctx.board)
+        |> report(ctx.task, heartbeat(ctx.claim_id))
+        |> json_response(409)
+
+      assert body["error"] == "not_claim_holder"
+      assert is_binary(body["message"])
+    end
+
+    test "with a missing claim_id or an earlier claim's id returns 409 not_claim_holder", ctx do
+      assert %{"error" => "not_claim_holder"} =
+               ctx.conn
+               |> report(ctx.task, %{"events" => [%{"step" => "heartbeat"}]})
+               |> json_response(409)
+
+      ctx.conn |> post(~p"/api/tasks/#{ctx.task.id}/unclaim", %{}) |> json_response(200)
+      _second = claim(ctx.conn, ctx.task)
+
+      assert %{"error" => "not_claim_holder"} =
+               ctx.conn |> report(ctx.task, heartbeat(ctx.claim_id)) |> json_response(409)
+    end
+
+    test "after unclaim returns 409 claim_released", ctx do
+      ctx.conn |> post(~p"/api/tasks/#{ctx.task.id}/unclaim", %{}) |> json_response(200)
+
+      assert %{"error" => "claim_released", "message" => _} =
+               ctx.conn |> report(ctx.task, heartbeat(ctx.claim_id)) |> json_response(409)
+    end
+
+    test "with a read-only token returns 403", ctx do
+      reader = user_fixture()
+      {:ok, _} = Boards.add_user_to_board(ctx.board, reader, :read_only, ctx.user)
+
+      conn = reader |> token_conn(ctx.board) |> report(ctx.task, heartbeat(ctx.claim_id))
+
+      assert json_response(conn, 403)
+    end
+
+    test "after the holder's board access is removed returns 403", ctx do
+      member = user_fixture()
+      {:ok, _} = Boards.add_user_to_board(ctx.board, member, :modify, ctx.user)
+      member_conn = token_conn(member, ctx.board)
+
+      {:ok, other_task} =
+        Tasks.create_task(ctx.ready, %{"title" => "Member task", "created_by_id" => member.id})
+
+      member_claim = claim(member_conn, other_task)
+
+      {1, _} =
+        from(bu in BoardUser, where: bu.board_id == ^ctx.board.id and bu.user_id == ^member.id)
+        |> Repo.delete_all()
+
+      assert json_response(report(member_conn, other_task, heartbeat(member_claim)), 403)
+      assert Repo.get!(Task, other_task.id).last_signal_at != nil
+    end
+
+    test "for a task the token cannot see returns 404", ctx do
+      other_user = user_fixture()
+      other_board = ai_optimized_board_fixture(other_user)
+      ready = other_board |> Columns.list_columns() |> Enum.find(&(&1.name == "Ready"))
+
+      {:ok, hidden} =
+        Tasks.create_task(ready, %{"title" => "Hidden", "created_by_id" => other_user.id})
+
+      assert %{"error" => "Task not found"} =
+               ctx.conn |> report(hidden, heartbeat(ctx.claim_id)) |> json_response(404)
+
+      assert %{"error" => "Task not found"} =
+               ctx.conn
+               |> post(~p"/api/tasks/999999999/activity", heartbeat(ctx.claim_id))
+               |> json_response(404)
+    end
+
+    test "on a free board with plans enforced returns 202", ctx do
+      restore_env_on_exit(:plans_enforced)
+      Application.put_env(:kanban, :plans_enforced, true)
+
+      assert %{"accepted" => 1} =
+               ctx.conn |> report(ctx.task, heartbeat(ctx.claim_id)) |> json_response(202)
+    end
+
+    test "returns 422 invalid_event with per-field errors", ctx do
+      params =
+        heartbeat(Integer.to_string(ctx.claim_id), %{
+          "events" => [%{"step" => "explorer"}],
+          "client" => %{"plugin" => String.duplicate("p", 41)}
+        })
+
+      body = ctx.conn |> report(ctx.task, params) |> json_response(422)
+
+      assert body["error"] == "invalid_event"
+      assert is_binary(body["message"])
+
+      assert body["errors"] == %{
+               "claim_id" => ["must be an integer"],
+               "events.0.step" => ["must be heartbeat; step events are not accepted yet"],
+               "client.plugin" => ["must be a string of at most 40 characters"]
+             }
+
+      for events <- [[], List.duplicate(%{"step" => "heartbeat"}, 21)] do
+        assert %{"errors" => %{"events" => _}} =
+                 ctx.conn
+                 |> report(ctx.task, heartbeat(ctx.claim_id, %{"events" => events}))
+                 |> json_response(422)
+      end
+    end
+
+    test "ignores unknown fields", ctx do
+      params =
+        heartbeat(ctx.claim_id, %{
+          "foo" => "bar",
+          "events" => [%{"step" => "heartbeat", "x" => 1}]
+        })
+
+      assert %{"accepted" => 1} = ctx.conn |> report(ctx.task, params) |> json_response(202)
+    end
+
+    test "leaves updated_at unchanged", ctx do
+      # An old updated_at, so a write that bumps it within this second still fails.
+      {1, _} =
+        from(t in Task, where: t.id == ^ctx.task.id)
+        |> Repo.update_all(set: [updated_at: ~N[2020-01-01 00:00:00]])
+
+      before = Repo.get!(Task, ctx.task.id)
+
+      ctx.conn |> report(ctx.task, heartbeat(ctx.claim_id)) |> json_response(202)
+
+      assert Repo.get!(Task, ctx.task.id).updated_at == before.updated_at
+    end
+
+    test "two heartbeats racing for one task both succeed and leave one last_signal_at", ctx do
+      before = DateTime.utc_now()
+
+      statuses =
+        1..2
+        |> Enum.map(fn _ ->
+          Elixir.Task.async(fn -> report(ctx.conn, ctx.task, heartbeat(ctx.claim_id)).status end)
+        end)
+        |> Enum.map(&Elixir.Task.await/1)
+
+      assert statuses == [202, 202]
+      stored = Repo.get!(Task, ctx.task.id)
+      assert DateTime.compare(stored.last_signal_at, before) != :lt
+    end
+
+    test "over the rate limit returns 429 rate_limited with Retry-After", ctx do
+      restore_env_on_exit(Kanban.RateLimit)
+
+      Application.put_env(:kanban, Kanban.RateLimit,
+        enabled: true,
+        agent_activity: %{scale_ms: 60_000, id_limit: 2}
+      )
+
+      for _ <- 1..2 do
+        ctx.conn |> report(ctx.task, heartbeat(ctx.claim_id)) |> json_response(202)
+      end
+
+      conn = report(ctx.conn, ctx.task, heartbeat(ctx.claim_id))
+
+      assert %{"error" => "rate_limited", "message" => _} = json_response(conn, 429)
+      assert [retry_after] = get_resp_header(conn, "retry-after")
+      assert String.to_integer(retry_after) in 1..61
+
+      # The limit is per token: another token of the same user is not limited.
+      assert %{"accepted" => 1} =
+               ctx.user
+               |> token_conn(ctx.board)
+               |> report(ctx.task, heartbeat(ctx.claim_id))
+               |> json_response(202)
+    end
+
+    test "without a token returns 401", ctx do
+      conn =
+        build_conn()
+        |> put_req_header("accept", "application/json")
+        |> report(ctx.task, heartbeat(ctx.claim_id))
+
+      assert json_response(conn, 401)
+    end
+
+    test "other verbs on the activity path are not routed", ctx do
+      for verb <- [:get, :put, :delete] do
+        conn = dispatch(ctx.conn, @endpoint, verb, "/api/tasks/#{ctx.task.id}/activity", nil)
+        assert conn.status == 404, "#{verb} answered #{conn.status}"
+      end
+    end
+  end
+end
