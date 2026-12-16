@@ -55,6 +55,32 @@ defmodule Kanban.Agents.AppAgentsTest do
     assert board_id == ctx.board.id
   end
 
+  test "the app's agents follow the heartbeat stuck rule (W3187)", ctx do
+    claimed_at = :second |> DateTime.utc_now() |> DateTime.add(-3, :hour)
+
+    ctx.cols["Doing"]
+    |> task_fixture()
+    |> claim_task_fixture("Signalling", ctx.user, %{
+      claimed_at: claimed_at,
+      last_signal_at: DateTime.add(DateTime.utc_now(), -1, :minute)
+    })
+
+    ctx.cols["Doing"]
+    |> task_fixture()
+    |> claim_task_fixture("Silent", ctx.user, %{
+      claimed_at: claimed_at,
+      last_signal_at: DateTime.add(DateTime.utc_now(), -45, :minute)
+    })
+
+    stuck =
+      ctx.scope
+      |> Agents.list_agents_for_app()
+      |> Map.fetch!(:agents)
+      |> Map.new(&{&1.name, &1.stuck})
+
+    assert stuck == %{"Signalling" => false, "Silent" => true}
+  end
+
   test "keeps the roster's recency order, not the /agents live ordering (W3182)", ctx do
     agent_task(ctx.cols["Doing"], %{
       created_by_agent: "Worker",

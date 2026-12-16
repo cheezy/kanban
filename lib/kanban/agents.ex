@@ -380,6 +380,22 @@ defmodule Kanban.Agents do
   defp to_naive(%NaiveDateTime{} = ndt), do: ndt
   defp to_naive(%DateTime{} = dt), do: DateTime.to_naive(dt)
 
+  @doc """
+  The two stuck thresholds, in minutes, from the `Kanban.Agents` application
+  config: `silent_minutes` for a Doing task whose claim has sent a heartbeat
+  and `stuck_minutes` for one that has not. The one place the thresholds are
+  read; `Kanban.Agents.Roster` applies them.
+  """
+  @spec signal_thresholds() :: %{silent_minutes: pos_integer(), stuck_minutes: pos_integer()}
+  def signal_thresholds do
+    config = Application.get_env(:kanban, __MODULE__, [])
+
+    %{
+      silent_minutes: Keyword.get(config, :silent_minutes, 30),
+      stuck_minutes: Keyword.get(config, :stuck_minutes, 60)
+    }
+  end
+
   @doc false
   # The current-task pill reflects active work only, so it surfaces an
   # unarchived Doing-column task. When an agent has work in both Doing and

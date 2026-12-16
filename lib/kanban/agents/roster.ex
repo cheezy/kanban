@@ -23,12 +23,20 @@ defmodule Kanban.Agents.Roster do
 
   ## Stuck agents
 
-  An agent is **stuck** when it holds a Doing task whose most recent activity
-  (including the claimer's `last_signal_at`) is older than
-  `@stuck_threshold_minutes` (60 minutes) — it has stalled mid-work. A task
-  in Review is never stuck: the agent is waiting on a human, not stalled.
-  Reported as the independent `Agent.stuck` boolean, orthogonal to
-  `:working` / `:waiting` / `:idle`.
+  An agent is **stuck** when it holds a stuck Doing task — it has stalled
+  mid-work. A Doing task whose current claim has sent a heartbeat (its
+  `last_signal_at` falls in a later second than its `claimed_at`; the claim
+  writes both, so its own write is not a heartbeat) is stuck after the silent
+  threshold (30 minutes) with no signal, measured from `last_signal_at` or,
+  when later, its return to Doing from Review (`reviewed_at`). A heartbeat in
+  the claim's own second cannot be told apart from the claim and is not
+  counted. A
+  Doing task with no heartbeat, from an agent on an older plugin, is stuck
+  when its most recent activity is older than the stuck threshold
+  (60 minutes). Both thresholds come from config through
+  `Kanban.Agents.signal_thresholds/0`. A task in Review is never stuck: the
+  agent is waiting on a human, not stalled. Reported as the independent
+  `Agent.stuck` boolean, orthogonal to `:working` / `:waiting` / `:idle`.
 
   ## Dormant agents
 
@@ -60,11 +68,6 @@ defmodule Kanban.Agents.Roster do
   # Sentinel recency for an agent with no tasks at all, so it sorts to the
   # bottom of the roster. Agents that have tasks always derive a real timestamp.
   @epoch_recency ~N[0000-01-01 00:00:00]
-
-  # An agent holding a Doing task whose most recent activity is older than this
-  # many minutes is classified as stuck. Mirrors the 60-minute
-  # claim-expiry window.
-  @stuck_threshold_minutes 60
 
   # An agent whose most recent activity is older than this many days is
   # classified as dormant.
@@ -307,18 +310,21 @@ defmodule Kanban.Agents.Roster do
     NaiveDateTime.compare(last_active_at, cutoff) == :lt
   end
 
-  # An agent is stuck when any of its Doing tasks has not progressed within
-  # @stuck_threshold_minutes — it has stalled mid-work. A Review task is never
-  # stuck: the agent is waiting on a human review, not stalled (W3170).
+  # An agent is stuck when any of its Doing tasks is stuck (stuck_task?/2) —
+  # it has stalled mid-work. A Review task is never stuck: the agent is
+  # waiting on a human review, not stalled (W3170).
   defp stuck?(tasks, now) do
     Enum.any?(tasks, &stuck_task?(&1, now))
   end
 
   @doc """
-  Whether one task is stuck: it is in Doing and its most recent activity is
-  older than the stuck threshold (60 minutes) before `now`, a UTC
-  `NaiveDateTime` that defaults to the wall clock. The rule that sets an
-  agent's `stuck` flag, for a reader that needs it task by task.
+  Whether one task is stuck before `now`, a UTC `NaiveDateTime` that defaults
+  to the wall clock. A task in Review is never stuck. A Doing task whose claim
+  has sent a heartbeat is stuck when its `last_signal_at` is older than the
+  silent threshold (30 minutes); one with no heartbeat when its most recent
+  activity is older than the stuck threshold (60 minutes). Both thresholds
+  come from `Kanban.Agents.signal_thresholds/0`. The rule that sets an agent's
+  `stuck` flag, for a reader that needs it task by task.
   """
   @spec stuck_task?(map(), NaiveDateTime.t()) :: boolean()
   def stuck_task?(task, now \\ now_naive()) do
@@ -326,10 +332,43 @@ defmodule Kanban.Agents.Roster do
   end
 
   defp stale?(task, now) do
-    cutoff = NaiveDateTime.add(now, -@stuck_threshold_minutes * 60, :second)
-    recency = Agents.task_recency(task)
-    NaiveDateTime.compare(recency, cutoff) == :lt
+    %{silent_minutes: silent, stuck_minutes: stuck} = Agents.signal_thresholds()
+
+    if heartbeat?(task),
+      do: older_than?(last_signal(task), now, silent),
+      else: older_than?(Agents.task_recency(task), now, stuck)
   end
+
+  # When a heartbeating task last showed life: its newest signal, or its return
+  # to Doing after review (`reviewed_at`), whichever is later, so time spent
+  # waiting on a human in Review never counts as the agent's silence.
+  defp last_signal(task) do
+    [task.last_signal_at, Map.get(task, :reviewed_at)]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.map(&naive/1)
+    |> Enum.max(NaiveDateTime)
+  end
+
+  # Whether the task's current claim has sent a heartbeat. The claim writes the
+  # same instant to `claimed_at` (seconds) and `last_signal_at` (microseconds),
+  # so a non-nil `last_signal_at` alone is not a heartbeat: only a signal in a
+  # later second than the claim counts, comparing both truncated to the second.
+  defp heartbeat?(task) do
+    case {Map.get(task, :last_signal_at), task.claimed_at} do
+      {nil, _claimed_at} -> false
+      {_signal, nil} -> false
+      {signal, claimed_at} -> signal |> second() |> NaiveDateTime.after?(second(claimed_at))
+    end
+  end
+
+  defp older_than?(stamp, now, minutes) do
+    NaiveDateTime.compare(stamp, NaiveDateTime.add(now, -minutes * 60, :second)) == :lt
+  end
+
+  defp second(stamp), do: stamp |> naive() |> NaiveDateTime.truncate(:second)
+
+  defp naive(%NaiveDateTime{} = stamp), do: stamp
+  defp naive(%DateTime{} = stamp), do: DateTime.to_naive(stamp)
 
   defp now_naive, do: NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
 

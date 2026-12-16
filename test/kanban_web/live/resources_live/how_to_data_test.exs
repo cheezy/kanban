@@ -3048,7 +3048,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       agents = agents_and_planning_content(["watching-your-agents"])
       roster = File.read!("lib/kanban/agents/roster.ex")
 
-      assert roster =~ "@stuck_threshold_minutes 60"
+      assert File.read!("config/config.exs") =~ "stuck_minutes: 60"
       assert agents =~ "hasn't moved for over an hour"
       assert agents =~ "A task waiting in Review is never Stuck"
       assert roster =~ "Agents.doing?(task) and stale?(task, now)"

@@ -107,9 +107,13 @@ still in `goals`.
   `null` when none is known. It never carries an email address.
 - `status` is `working` when the agent has a task in Doing, `waiting` when it
   has one in Review and none in Doing, and `idle` otherwise.
-- `stuck` is `true` when one of its Doing tasks has had no activity for 60
-  minutes (a task in Review never makes an agent stuck), and `dormant` when
-  the agent has had none for 14 days.
+- `stuck` is `true` when one of its Doing tasks has stalled: 30 minutes with
+  no heartbeat when the agent's current claim has sent one, or 60 minutes with
+  no activity when it has not (an agent on an older plugin). The claim itself
+  is not a heartbeat, and neither is a heartbeat in the same second as the
+  claim. A task returned to Doing from Review counts its silence from the
+  return, and a task in Review never makes an agent stuck.
+  `dormant` is `true` when the agent has had no activity for 14 days.
   Dormant agents are left out of the list, as `/agents` leaves them out, so
   `dormant` is always `false` here. The field stays so older apps still
   decode the list.

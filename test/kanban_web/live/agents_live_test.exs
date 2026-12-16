@@ -14,6 +14,7 @@ defmodule KanbanWeb.AgentsLiveTest do
   import Kanban.TasksFixtures
 
   alias Kanban.Accounts.Scope
+  alias Kanban.AgentActivity
   alias Kanban.Agents
   alias Kanban.Boards
   alias Kanban.Repo
@@ -307,6 +308,32 @@ defmodule KanbanWeb.AgentsLiveTest do
       column |> task_fixture() |> Tasks.update_task(Map.merge(%{status: :in_progress}, attrs))
 
     task
+  end
+
+  # A real claim by "Runner" on a fresh AI-optimized board.
+  defp heartbeating_claim(user) do
+    board = ai_optimized_board_fixture(user)
+    ready = board |> Kanban.Columns.list_columns() |> Enum.find(&(&1.name == "Ready"))
+    task = task_fixture(ready, %{created_by_agent: "Writer"})
+    {:ok, claimed, _hook} = Tasks.claim_next_task([], user, board.id, task.identifier, "Runner")
+    %{claimed: claimed}
+  end
+
+  # Moves the claim and its last heartbeat into the past, leaving the claim's
+  # expiry alone so the claimer still holds it.
+  defp backdate_claim!(task, claimed_minutes_ago: claimed, signal_minutes_ago: signal) do
+    now = DateTime.utc_now()
+
+    {1, _} =
+      from(t in Tasks.Task, where: t.id == ^task.id)
+      |> Repo.update_all(
+        set: [
+          claimed_at: now |> DateTime.add(-claimed, :minute) |> DateTime.truncate(:second),
+          last_signal_at: DateTime.add(now, -signal, :minute)
+        ]
+      )
+
+    :ok
   end
 
   defp archive_task!(task) do
@@ -1009,6 +1036,42 @@ defmodule KanbanWeb.AgentsLiveTest do
       assert fleet_count(html, "waiting") == 0
       assert fleet_count(html, "stuck") == 0
       assert fleet_count(html, "idle") == 0
+    end
+
+    test "The /agents header counts a silent heartbeating agent as stuck",
+         %{conn: conn, user: user} do
+      %{claimed: claimed} = heartbeating_claim(user)
+      backdate_claim!(claimed, claimed_minutes_ago: 180, signal_minutes_ago: 45)
+
+      {:ok, _view, html} = live(conn, ~p"/agents")
+
+      assert fleet_count(html, "working") == 1
+      assert fleet_count(html, "stuck") == 1
+    end
+
+    test "A heartbeat clears stuck on the next /agents refresh", %{conn: conn, user: user} do
+      %{claimed: claimed} = heartbeating_claim(user)
+      backdate_claim!(claimed, claimed_minutes_ago: 120, signal_minutes_ago: 45)
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+      assert fleet_count(html, "stuck") == 1
+
+      task =
+        from(t in Tasks.Task, where: t.id == ^claimed.id, preload: :column)
+        |> Repo.one!()
+
+      assert {:ok, %{accepted: 1}} =
+               user
+               |> Scope.for_user()
+               |> AgentActivity.record_events(task, %{
+                 "claim_id" => claimed.claim_id,
+                 "events" => [%{"step" => "heartbeat"}]
+               })
+
+      # No broadcast per heartbeat: the page shows it on its next refresh.
+      send(view.pid, :refresh_agents_data)
+
+      assert fleet_count(render(view), "stuck") == 0
     end
 
     test "emphasizes stuck and idle with soft-background pills", %{conn: conn, user: user} do

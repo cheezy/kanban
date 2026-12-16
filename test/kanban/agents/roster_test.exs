@@ -287,6 +287,160 @@ defmodule Kanban.Agents.RosterTest do
     end
   end
 
+  describe "heartbeat stuck rule (W3187)" do
+    # A Doing task claimed `claimed` minutes ago whose claimer last signalled
+    # `signal` (a DateTime) — later than the claim, so a heartbeat.
+    defp signalled(column, ctx, claimed, signal) do
+      column
+      |> task_fixture()
+      |> claim_task_fixture("Runner", ctx.user, %{
+        claimed_at: minutes_ago(claimed),
+        last_signal_at: signal
+      })
+    end
+
+    defp runner(scope), do: scope |> roster() |> agent("Runner")
+
+    defp naive_signal(task), do: DateTime.to_naive(task.last_signal_at)
+
+    test "Roster flags a heartbeating Doing task stuck after 30 silent minutes", ctx do
+      task = ctx.doing |> signalled(ctx, 180, minutes_ago(31)) |> fetched(ctx.scope)
+
+      # 31 minutes is inside the 60-minute rule, so only the heartbeat rule flags it.
+      assert %Agent{status: :working, stuck: true} = runner(ctx.scope)
+
+      thirty_minutes_on = task |> naive_signal() |> NaiveDateTime.add(30 * 60)
+      refute Roster.stuck_task?(task, thirty_minutes_on)
+      assert Roster.stuck_task?(task, NaiveDateTime.add(thirty_minutes_on, 1))
+    end
+
+    test "a heartbeating task returned to Doing from Review measures silence from the return",
+         ctx do
+      task = ctx.doing |> signalled(ctx, 180, minutes_ago(45)) |> fetched(ctx.scope)
+      now = NaiveDateTime.utc_now()
+
+      returned = Map.put(task, :reviewed_at, NaiveDateTime.add(now, -60))
+      refute Roster.stuck_task?(returned, now)
+
+      silent_since_return = Map.put(task, :reviewed_at, NaiveDateTime.add(now, -31 * 60))
+      assert Roster.stuck_task?(silent_since_return, now)
+    end
+
+    test "Roster keeps a heartbeating task working after two hours of signals", ctx do
+      task = ctx.doing |> signalled(ctx, 125, minutes_ago(1)) |> fetched(ctx.scope)
+
+      assert %Agent{status: :working, stuck: false} = runner(ctx.scope)
+
+      # Each minute of a two-hour run, measured from that minute's signal.
+      for minute <- 0..120 do
+        signal_minute = %{task | last_signal_at: DateTime.add(task.claimed_at, minute * 60 + 1)}
+
+        refute Roster.stuck_task?(
+                 signal_minute,
+                 NaiveDateTime.add(naive_signal(signal_minute), 60)
+               )
+      end
+    end
+
+    test "Roster keeps the 60-minute rule for a task with no heartbeat", ctx do
+      silent = ctx.doing |> claimed(ctx, 45) |> fetched(ctx.scope)
+      refute Roster.stuck_task?(silent)
+
+      sixty_minutes_on = silent |> Agents.task_recency() |> NaiveDateTime.add(60 * 60)
+      refute Roster.stuck_task?(silent, sixty_minutes_on)
+      assert Roster.stuck_task?(silent, NaiveDateTime.add(sixty_minutes_on, 1))
+
+      no_signal =
+        ctx.doing
+        |> task_fixture()
+        |> claim_task_fixture("Runner", ctx.user, %{
+          claimed_at: minutes_ago(45),
+          last_signal_at: nil
+        })
+        |> fetched(ctx.scope)
+
+      refute Roster.stuck_task?(no_signal)
+      assert Roster.stuck_task?(no_signal, NaiveDateTime.add(sixty_minutes_on, 1))
+    end
+
+    test "Roster does not count the claim's own last_signal_at as a heartbeat", ctx do
+      claimed_at = minutes_ago(45)
+      # The claim writes the same instant to both columns; last_signal_at keeps
+      # the microseconds claimed_at drops, so it reads later than claimed_at.
+      same_second = %{claimed_at | microsecond: {500_000, 6}}
+
+      ctx.doing
+      |> task_fixture()
+      |> claim_task_fixture("Runner", ctx.user, %{
+        claimed_at: claimed_at,
+        last_signal_at: same_second
+      })
+
+      # A heartbeat would make 45 silent minutes stuck; the 60-minute rule does not.
+      assert %Agent{status: :working, stuck: false} = runner(ctx.scope)
+    end
+
+    test "Roster never flags a Review task stuck", ctx do
+      task = ctx.review |> signalled(ctx, 300, minutes_ago(120)) |> fetched(ctx.scope)
+
+      assert %Agent{status: :waiting, stuck: false} = runner(ctx.scope)
+      refute Roster.stuck_task?(task)
+    end
+
+    test "an archived Doing task with a silent heartbeat is not stuck", ctx do
+      task = signalled(ctx.doing, ctx, 180, minutes_ago(45))
+      assert %Agent{stuck: true} = runner(ctx.scope)
+
+      task
+      |> Ecto.Changeset.change(%{archived_at: DateTime.utc_now() |> DateTime.truncate(:second)})
+      |> Kanban.Repo.update!()
+
+      refute ctx.scope |> roster() |> Enum.any?(& &1.stuck)
+    end
+  end
+
+  describe "signal thresholds" do
+    setup do
+      original = Application.get_env(:kanban, Agents)
+
+      on_exit(fn ->
+        if original,
+          do: Application.put_env(:kanban, Agents, original),
+          else: Application.delete_env(:kanban, Agents)
+      end)
+    end
+
+    test "Roster reads both thresholds from config", ctx do
+      assert Agents.signal_thresholds() == %{silent_minutes: 30, stuck_minutes: 60}
+
+      heartbeating =
+        ctx.doing
+        |> task_fixture()
+        |> claim_task_fixture("Runner", ctx.user, %{
+          claimed_at: minutes_ago(180),
+          last_signal_at: minutes_ago(15)
+        })
+        |> fetched(ctx.scope)
+
+      silent = ctx.doing |> claimed(ctx, 25) |> fetched(ctx.scope)
+
+      refute Roster.stuck_task?(heartbeating)
+      refute Roster.stuck_task?(silent)
+
+      Application.put_env(:kanban, Agents, silent_minutes: 10, stuck_minutes: 20)
+
+      assert Agents.signal_thresholds() == %{silent_minutes: 10, stuck_minutes: 20}
+      assert Roster.stuck_task?(heartbeating)
+      assert Roster.stuck_task?(silent)
+    end
+
+    test "signal_thresholds/0 falls back to 30 and 60 minutes with no config" do
+      Application.delete_env(:kanban, Agents)
+
+      assert Agents.signal_thresholds() == %{silent_minutes: 30, stuck_minutes: 60}
+    end
+  end
+
   describe "last active" do
     test "Roster last active uses last_signal_at when it is latest", ctx do
       signal = DateTime.utc_now()

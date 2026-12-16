@@ -204,6 +204,34 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
                agent
     end
 
+    test "GET /api/me/agents reports stuck false for a long task with recent heartbeats", ctx do
+      claimed_at = :second |> DateTime.utc_now() |> DateTime.add(-3, :hour)
+      signal = DateTime.add(DateTime.utc_now(), -1, :minute)
+
+      ctx.cols["Doing"]
+      |> task_fixture(%{title: "Long run"})
+      |> claim_task_fixture("Claude", ctx.user, %{claimed_at: claimed_at, last_signal_at: signal})
+
+      assert %{"data" => %{"agents" => [agent]}} =
+               ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+      assert %{"name" => "Claude", "status" => "working", "stuck" => false} = agent
+    end
+
+    test "GET /api/me/agents reports stuck after 30 minutes without a heartbeat", ctx do
+      claimed_at = :second |> DateTime.utc_now() |> DateTime.add(-3, :hour)
+      signal = DateTime.add(DateTime.utc_now(), -45, :minute)
+
+      ctx.cols["Doing"]
+      |> task_fixture(%{title: "Gone quiet"})
+      |> claim_task_fixture("Claude", ctx.user, %{claimed_at: claimed_at, last_signal_at: signal})
+
+      assert %{"data" => %{"agents" => [agent]}} =
+               ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+      assert %{"name" => "Claude", "status" => "working", "stuck" => true} = agent
+    end
+
     test "an archived task left in Doing makes its agent neither working nor stuck", ctx do
       ctx.cols["Doing"] |> agent_task(%{title: "Archived"}) |> stale!() |> archive!()
 

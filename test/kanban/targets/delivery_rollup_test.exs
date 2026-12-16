@@ -147,6 +147,29 @@ defmodule Kanban.Targets.DeliveryRollupTest do
       assert on_track_entry.stalled_goals == []
     end
 
+    test "DeliveryRollup marks a goal stalled by a silent heartbeating agent", %{
+      scope: scope,
+      doing: doing
+    } do
+      now = ~U[2026-07-01 00:00:00Z]
+      target = delivery_target_fixture(scope.user, %{name: "AtRisk", target_date: ~D[2026-07-21]})
+      backdate_target(target, ~N[2026-04-12 00:00:00])
+      goal = goal_on_target(doing, target)
+
+      # Claimed three hours ago and heartbeated, but silent for 40 minutes:
+      # inside the 60-minute rule, past the 30-minute heartbeat rule.
+      doing
+      |> agent_task(%{created_by_agent: "Quiet", parent_id: goal.id, claimed_at: ago(180)})
+      |> Ecto.Changeset.change(last_signal_at: %{ago(40) | microsecond: {0, 6}})
+      |> Repo.update!()
+
+      entry = scope |> DeliveryRollup.build(now: now) |> Map.fetch!(:targets) |> hd()
+
+      assert entry.status == :at_risk
+      assert [%Agent{name: "Quiet", stuck: true}] = entry.stalled_agents
+      assert Enum.map(entry.stalled_goals, & &1.id) == [goal.id]
+    end
+
     test "an archived stuck task does not stall its goal or target", %{
       scope: scope,
       doing: doing

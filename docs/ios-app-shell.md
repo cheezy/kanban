@@ -241,8 +241,9 @@ the person can see. **Working now** lists every agent with its avatar, its
 name, what it works on and when it was last active, with "1 of 2 busy"
 beside the heading, where busy means working or waiting on a review.
 `AgentChip` maps each agent to its pill from the roster's fields alone:
-**Stuck** when the server flags it stuck (a task in Doing with no activity
-for 60 minutes; a task in Review is never stuck), else **Doing** for
+**Stuck** when the server flags it stuck (a task in Doing with no heartbeat
+for 30 minutes, or with no activity for 60 minutes when its agent sends no
+heartbeats; a task in Review is never stuck), else **Doing** for
 `working`, **Review** for `waiting`, and for `idle`, or a status the app
 does not know, **Dormant**
 when the server flags it dormant and **Idle** otherwise. The row says the
