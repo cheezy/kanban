@@ -1335,7 +1335,7 @@ EOF],
     test "lets the task review through after a test-only edit the record proves, made after the last Android round",
          ctx do
       add_test_file(ctx, @review_test, @kotlin_test)
-      File.touch!(Path.join(ctx.root, @review_test), unix(ctx, 100))
+      ctx.root |> Path.join(@review_test) |> File.touch!(unix(ctx, 100))
       break_it_record(ctx, "W1", [proven("#{@review_test}:5"), proven("#{@review_test}:9")])
 
       assert review(ctx) == nil
@@ -1344,7 +1344,7 @@ EOF],
     test "refuses a test-only edit after the last Android round that the record does not prove",
          ctx do
       add_test_file(ctx, @review_test, @kotlin_test)
-      File.touch!(Path.join(ctx.root, @review_test), unix(ctx, 100))
+      ctx.root |> Path.join(@review_test) |> File.touch!(unix(ctx, 100))
       break_it_record(ctx, "W1", [proven("#{@review_test}:5")])
 
       reason = denied!(review(ctx))
@@ -1354,7 +1354,7 @@ EOF],
     test "refuses when app code changed after the last Android round beside a proven test edit",
          ctx do
       add_test_file(ctx, @review_test, @kotlin_test)
-      File.touch!(Path.join(ctx.root, @review_test), unix(ctx, 100))
+      ctx.root |> Path.join(@review_test) |> File.touch!(unix(ctx, 100))
       File.touch!(ctx.kotlin, unix(ctx, 100))
       break_it_record(ctx, "W1", [proven("#{@review_test}:5"), proven("#{@review_test}:9")])
 

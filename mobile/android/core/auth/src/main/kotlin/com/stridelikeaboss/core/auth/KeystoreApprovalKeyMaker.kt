@@ -1,9 +1,11 @@
 package com.stridelikeaboss.core.auth
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import android.security.keystore.StrongBoxUnavailableException
 import java.security.GeneralSecurityException
 import java.security.KeyPairGenerator
 import java.security.ProviderException
@@ -24,12 +26,16 @@ import kotlinx.coroutines.withContext
  */
 public class KeystoreApprovalKeyMaker internal constructor(
     private val security: DeviceSecurity,
-    private val generator: ApprovalKeyGenerator,
+    internal val generator: ApprovalKeyGenerator,
     private val dispatcher: CoroutineDispatcher
 ) : ApprovalKeyMaker {
     /** [dispatcher] runs the Keystore call, which blocks. */
     public constructor(context: Context, dispatcher: CoroutineDispatcher) :
-        this(SystemDeviceSecurity(context), KeystoreKeyGenerator, dispatcher)
+        this(
+            SystemDeviceSecurity(context),
+            KeystoreKeyGenerator(context.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)),
+            dispatcher
+        )
 
     override suspend fun makeKey(): ApprovalKey {
         refusal()?.let { throw SignInException(it) }
@@ -60,11 +66,25 @@ internal fun interface ApprovalKeyGenerator {
     fun generate(): ECPoint
 }
 
-internal object KeystoreKeyGenerator : ApprovalKeyGenerator {
-    override fun generate(): ECPoint {
+internal class KeystoreKeyGenerator(internal val hasStrongBox: Boolean) : ApprovalKeyGenerator {
+    override fun generate(): ECPoint = inStrongBoxIfAny(hasStrongBox) { strongBox ->
         val pairs = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, ApprovalKeySpec.PROVIDER)
-        pairs.initialize(ApprovalKeySpec.of(Build.VERSION.SDK_INT))
-        return (pairs.generateKeyPair().public as ECPublicKey).w
+        pairs.initialize(ApprovalKeySpec.of(Build.VERSION.SDK_INT, strongBox))
+        (pairs.generateKeyPair().public as ECPublicKey).w
+    }
+}
+
+/**
+ * Makes the key in StrongBox on a device that has it, and in the TEE when
+ * StrongBox has no room for it; [generate] sets the same per-use
+ * authentication either way, so no fallback makes a key that signs unasked.
+ */
+internal fun inStrongBoxIfAny(hasStrongBox: Boolean, generate: (strongBox: Boolean) -> ECPoint): ECPoint {
+    if (!hasStrongBox) return generate(false)
+    return try {
+        generate(true)
+    } catch (_: StrongBoxUnavailableException) {
+        generate(false)
     }
 }
 
@@ -82,13 +102,14 @@ internal object ApprovalKeySpec {
      * [KeystoreApprovalKeyMaker] turns away first. No key gets a time window
      * in which it signs unasked.
      */
-    fun of(sdk: Int): KeyGenParameterSpec {
+    fun of(sdk: Int, strongBox: Boolean = false): KeyGenParameterSpec {
         val spec =
             KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
                 .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
                 .setDigests(KeyProperties.DIGEST_SHA256)
                 .setUserAuthenticationRequired(true)
                 .setInvalidatedByBiometricEnrollment(true)
+                .setIsStrongBoxBacked(strongBox)
         if (sdk >= Build.VERSION_CODES.R) {
             spec.setUserAuthenticationParameters(
                 0,

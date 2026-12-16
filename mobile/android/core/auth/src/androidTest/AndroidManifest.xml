@@ -13,6 +13,11 @@
         <activity
             android:name="net.openid.appauth.AuthorizationManagementActivity"
             tools:node="remove" />
+        <!-- ApprovalKeyTest shows the real BiometricPrompt, which needs a FragmentActivity. -->
+        <activity
+            android:name="androidx.fragment.app.FragmentActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
     </application>
 
 </manifest>

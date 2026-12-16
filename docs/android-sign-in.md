@@ -133,6 +133,68 @@ after the biometric was removed on Android 9 or 10 reads as no biometric.
 The app asks for `USE_BIOMETRIC` (and `USE_FINGERPRINT` on Android 9), which
 `androidx.biometric` adds to the merged manifest.
 
+## Signing an approval
+
+`ApprovalSigner` in core:auth signs an approval with that key, as the iOS app's
+signer does ([ios-approval-signer.md](ios-approval-signer.md)); the server's
+side is [api/me_review_approval.md](api/me_review_approval.md). It never makes
+or registers a key. `sign` takes the prompt's text from the app, the app's
+sign-in and the call that fetches the challenge, and in order:
+
+1. **Opens the key** through `KeystoreApprovalKeySource`. With no key, or one
+   the Keystore can no longer use (`KeyPermanentlyInvalidatedException`, or an
+   `InvalidKeyException` or `UnrecoverableKeyException` with no transient
+   cause), it deletes what is left and runs the sign-in once; that sign-in's
+   `OAuthFlow` makes the new key. A key the new sign-in made that still cannot
+   be opened ends as `ApprovalFailure.KEY_UNUSABLE`, never a second sign-in. A
+   refusal that says nothing about the key fails the approval and keeps the key.
+2. **Fetches the challenge** once, after the key opens, and builds the signing
+   string from it: `stride-approval-v1`, the nonce, the task id,
+   `review_requested_at` or an empty line, and `approve`, joined by a line feed
+   with none at the end, in UTF-8. A challenge whose nonce is empty or holds a
+   character outside base64url, whose task id is not positive, whose
+   `review_requested_at` holds a line break, or whose version or decision is
+   another, is refused before the prompt (`INVALID_CHALLENGE`). An error
+   fetching the challenge is passed on unchanged.
+3. **Asks the person** through `BiometricPromptUnlocker`, a BiometricPrompt over
+   a `CryptoObject` holding the key's `Signature`. From Android 11 it offers a
+   strong biometric or the screen lock. On Android 9 and 10 it offers the
+   biometric and a Cancel button, since the key there asks only for one. A
+   closed prompt or a stopped sign-in is `ApprovalOutcome.Cancelled`, never an
+   error.
+4. **Signs** the string with ECDSA P-256 over SHA-256 and returns the DER
+   signature as unpadded base64url in a `SignedApproval`, with the task id, the
+   nonce and `review_requested_at` the approve request sends back.
+
+`ApprovalChallenge`, `SignedApproval`, `ApprovalOutcome.Signed` and
+`UnlockResult.Unlocked` print as redacted, since they hold the nonce or the
+signature. On a device with StrongBox (`FEATURE_STRONGBOX_KEYSTORE`) the
+sign-in makes the key there; when StrongBox has no room for it
+(`StrongBoxUnavailableException`) it makes the same key in the TEE, which
+still asks for the person at every use. Any other refusal fails the sign-in.
+`BiometricPromptUnlocker` shows the prompt only while the activity is
+started, since BiometricPrompt shows nothing once the activity has saved its
+state; a stopped or replaced activity ends the prompt as a cancel.
+A prompt that reports success with no `Signature` (`unlockedWith`) fails the
+approval as `ApprovalFailure.FAILED`, and an `IllegalStateException` or
+`IllegalArgumentException` from the Keystore while opening the key or signing
+does too, while a cancel stays a cancel. The same exceptions while deleting an
+invalidated key leave it in place, and the one new sign-in makes its
+replacement under the same alias.
+
+`ApprovalPrompt` carries the title, an optional subtitle and description (the
+design's third line), and the Cancel label Android 9 and 10 show. The signer's
+types are `internal` to core:auth until the approve screen's module first uses
+them, when that task makes them `public`.
+
+The design's `AndroidApprove` artboard draws Use PIN and Cancel together. The
+system draws the real prompt, and BiometricPrompt refuses an app's Cancel
+button beside the screen lock, so from Android 11 the prompt offers the screen
+lock with the system's own Cancel (on API 37 a PIN pad), and on Android 9 and
+10 it offers the app's Cancel and no screen lock. The user approved this
+departure, and the board carries the "as built" note
+`android-approve-w2841` (the user, 2026-12-16).
+
 ## The device details
 
 `ThisDevice.details` reads what the server records about the device, and
@@ -302,6 +364,8 @@ server's host opens the app.
 | The screen's text, bold spans, buttons and TalkBack checks, and each state's look in both themes, at 200% in German, on the phone and the tablet | `app/src/test/.../signin/SignInScreenTest.kt`, `MarkedTextTest.kt` and `SignInScreenshotTest.kt` (Robolectric) |
 | Which of Sign in, the locked panel and the app the root shows | `app/src/test/.../StrideAppTest.kt` (Robolectric) |
 | The key in a real Keystore | `core/auth/src/androidTest/.../KeystoreApprovalKeyTest.kt` (emulator; it sets a PIN and clears it) |
+| The signing string, its refusals, the signature's encoding, the one sign-in for a missing or invalidated key, the cancels and the prompt for each release | `core/auth/src/test/.../ApprovalSignerTest.kt` (Robolectric, with a software P-256 key and a fake prompt) |
+| A signature from the Keystore key a sign-in made, after the person presses the PIN on the real prompt's pad, and a cancel closing the prompt | `core/auth/src/androidTest/.../ApprovalKeyTest.kt` (emulator, Android 11 and later) |
 | The stub sign-in's allow, cancel, locked and offline modes in the installed app | `app/src/androidTest/.../signin/SignInTest.kt` (emulator) |
 | The merged release manifest has no custom scheme, one verified filter, no AppAuth activity and only the network and biometric permissions | `app/src/test/.../ReleaseManifestTest.kt`, which reads the manifest the app convention plugin hands it |
 | The callback activity and the browser choice | `app/src/test/.../auth/OAuthCallbackActivityTest.kt` (Robolectric) |

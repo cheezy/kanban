@@ -542,3 +542,34 @@ W2839 (the Review screen), fixed in the task unless it says otherwise:
   not `touchBoundsInRoot`'s height, which cannot fail. The 2 dp against
   AndroidReview's `.file` waits on the user's word for an "as built (W2839)"
   note, recorded as a follow-up.
+
+W2841 (ApprovalSigner), fixed in the task:
+
+- Every new declaration in `core:auth` is `internal` until another module
+  uses it, the signer's constructors and result types included.
+- A catch list that keeps a stored key, or sorts a signature failure, covers
+  `IllegalStateException` and `IllegalArgumentException` as `open()` does,
+  after rethrowing `CancellationException`, in every function that calls the
+  Keystore (`delete()` and `signed()` too), each with a test.
+- A fake that records calls records each one the test's order depends on
+  (`delete` in `FakeKeys`), and the test asserts the whole order.
+- Each catch of a Keystore call has a test that reaches it (an
+  `UnrecoverableKeyException` from `getKey` for `open()`'s
+  `GeneralSecurityException`).
+- A mapping from a callback's result (`unlockedWith`) is a function with a
+  test of each input, the null one included.
+- A job cancelled from outside the test is cancelled whatever the code does:
+  assert what the cancel must cause (the prompt closed, the job completed),
+  never `isCancelled`.
+- A prompt the system draws departs from a board that draws app buttons
+  beside it only with the user's "as built" note on the board, cited in the
+  design table as the user's waiver.
+- A guard on a lifecycle state has a test on each side of its threshold: a
+  stopped activity alone let `STARTED` become `RESUMED` unseen, so a paused
+  activity that is still started has its own test.
+- A value a class passes on to a platform call (the `strongBox` flag into the
+  Keystore's spec) is read where the platform receives it: a recording
+  `AndroidKeyStore` provider in the test, not only the flag the class holds.
+- A default argument only tests use is still one a later caller can forget;
+  the StrongBox flag's default stays, pinned by a test, since the task's last
+  review round had run (round 4, the user's cap).
