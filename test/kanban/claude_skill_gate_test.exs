@@ -1659,6 +1659,69 @@ EOF],
     end
   end
 
+  describe "pre-bash, a claim whose Android key_files are stale (W2844)" do
+    @review_dir "mobile/android/feature/review/src/main/kotlin/com/stridelikeaboss/feature/review"
+    @stale_dir "mobile/android/feature/review/src/main/kotlin/com/stridelikeaboss/app/feature/review"
+    @stale_test_dir "mobile/android/feature/review/src/test/kotlin/com/stridelikeaboss/app/feature/review"
+
+    setup ctx do
+      write_transcript(ctx, [])
+      ctx.root |> Path.join(@review_dir) |> File.mkdir_p!()
+      ctx.root |> Path.join(".stride/claim.json") |> write_json(%{"identifier" => "W2844"})
+      :ok
+    end
+
+    test "refuses a claim whose Android key_files sit in folders that do not exist", ctx do
+      saved_response(ctx, w2844_key_files())
+
+      reason = denied!(body_claim(ctx))
+      assert reason =~ "Skill gate, before claiming W2844"
+      assert reason =~ "folders that do not exist: #{@stale_dir}, #{@stale_test_dir}."
+      refute reason =~ "#{@review_dir},"
+      refute reason =~ "lib/kanban/mobile"
+      assert reason =~ "older than the code"
+      assert reason =~ "dispatch the explorer (stride:task-explorer) on W2844"
+      assert reason =~ "write .stride/.size-W2844.md from the acceptance criteria"
+
+      assert reason =~
+               "count :app when a feature screen needs a host callback, route or Custom Tab"
+
+      assert reason =~ "ask the user"
+    end
+
+    test "reads the task file and an inline body, and refuses while the size record lacks the go-on",
+         ctx do
+      task_file(ctx, "W2844", %{
+        "data" => %{"identifier" => "W2844", "key_files" => w2844_key_files()}
+      })
+
+      size_note(ctx, "W2844", "feature/review and app, 9 files, now large\n")
+      inline = ~S(curl -s -X POST "$URL/api/tasks/claim" -d '{"identifier": "W2844"}')
+
+      assert denied!(run(ctx, "pre-bash", "Bash", %{"command" => inline})) =~
+               "before claiming W2844"
+    end
+
+    test "allows the claim once the size record has the user's go-on line", ctx do
+      saved_response(ctx, w2844_key_files())
+      size_note(ctx, "W2844", "feature/review and app, 9 files\ngo on (user, 2026-12-16)\n")
+
+      assert body_claim(ctx) == nil
+    end
+
+    test "allows a claim whose Android key_files sit in folders that exist", ctx do
+      saved_response(ctx, [%{"file_path" => "#{@review_dir}/LargeChangeBanner.kt"}])
+      assert body_claim(ctx) == nil
+    end
+
+    test "allows the claim when no saved task JSON names the task", ctx do
+      assert body_claim(ctx) == nil
+
+      saved_response(ctx, w2844_key_files(), "W2845")
+      assert body_claim(ctx) == nil
+    end
+  end
+
   describe "post-edit and session-start" do
     test "post-edit asks for a reload after a skill edit, and says nothing otherwise", ctx do
       input = fn path -> %{"file_path" => Path.join(ctx.root, path)} end
@@ -2169,6 +2232,36 @@ EOF],
     dir = Path.join(ctx.root, ".stride")
     File.mkdir_p!(dir)
     dir |> Path.join(".design-#{task}.md") |> File.write!(text)
+  end
+
+  # The W2844 key_files: the real ReviewScreen beside three in a package that does not exist.
+  defp w2844_key_files do
+    [
+      "#{@stale_dir}/LargeChangeBanner.kt",
+      "#{@review_dir}/ReviewScreen.kt",
+      "#{@stale_test_dir}/LargeChangeTest.kt",
+      "#{@stale_dir}/ReviewModels.kt",
+      "lib/kanban/mobile/strings/msgids.ex"
+    ]
+    |> Enum.map(&%{"file_path" => &1})
+  end
+
+  defp saved_response(ctx, key_files, identifier \\ "W2844") do
+    ctx.root
+    |> Path.join(".stride/.last-api-response.json")
+    |> write_json(%{"data" => %{"identifier" => identifier, "key_files" => key_files}})
+  end
+
+  defp body_claim(ctx) do
+    command =
+      ~S[curl -sS -X POST "$URL/api/tasks/claim" -d @.stride/claim.json | tee .stride/.last-api-response.json]
+
+    run(ctx, "pre-bash", "Bash", %{"command" => command})
+  end
+
+  defp write_json(path, data) do
+    path |> Path.dirname() |> File.mkdir_p!()
+    File.write!(path, Jason.encode!(data))
   end
 
   defp task_file(ctx, task, fields) do

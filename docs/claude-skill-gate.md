@@ -231,7 +231,11 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   proven entry, with its file and line, and the record's path. It began as a
   warning (W2827); W2828 dispatched past the warning twice, and those rounds
   went on the records it had listed (W2828). A branch of iOS or
-  Phoenix tests only never gets this check.
+  Phoenix tests only never gets this check. `break_it.py` uses the same
+  detection and digests: its `--dry-run`, and the end of each run, list every
+  test the branch adds or changes that neither its data file nor the record
+  names, and exit 1 while one is left, so the dispatch is not the first to
+  find it (W2844).
 - **The design boards, before the task review.** When the branch changes
   Kotlin that draws (any under `core/designsystem`, a `feature/` module or
   `widget`, and one under `app` that names `@Composable` or
@@ -348,6 +352,36 @@ instructions at the point they apply, or as a mechanism where one can catch
 the mistake. Load the changed skills again, commit, and claim.
 The `## After each task: improve` section of the stride-android skill holds
 the steps.
+
+## The stale key_files check
+
+A task's text can be older than the code it names. W2827, W2828, W2836,
+W2838, W2841, W2842 and W2844 carried `key_files` under
+`com/stridelikeaboss/app/<module>/`, a package that does not exist (the real
+ones are like `com.stridelikeaboss.feature.review`), and
+W2839, W2840, W2842, W2843 and W2844 each stopped for size after the claim. A
+Bash command that runs a task claim is refused when all of these hold:
+
+- **The claim names its task.** The request body, inline or in the `@file`
+  a `-d`, `--data`, `--data-binary`, `--data-raw` or `--json` option sends,
+  holds `"identifier": "<id>"`.
+- **The task's JSON was saved before the claim.** `.stride/.task-<id>.json`,
+  or else `.stride/.last-api-response.json`, holds the task with that
+  identifier (the response, its `data`, its `task`, or an item of a list).
+  With neither, the claim goes through: the check fails open.
+- **A key file under `mobile/android/` sits in a folder that does not
+  exist** in the repository.
+- **`.stride/.size-<id>.md` has no `go on (user, YYYY-MM-DD)` line**, the
+  same line the size stop reads.
+
+The refusal names the missing folders and says the task's text is older than
+the code. To pass it, dispatch the explorer (`stride:task-explorer`) on the
+task to find where the work lands, write `.stride/.size-<id>.md` from the
+acceptance criteria (the modules, the file count and the new size, counting
+`:app` when a feature screen needs a host callback, route or Custom Tab), and
+ask the user. Claim once their word is in the record as
+`go on (user, YYYY-MM-DD)`. The record also marks the task as one that
+outgrew its size, so the improvement gate asks for a retro after it.
 
 ## Reading a refusal
 

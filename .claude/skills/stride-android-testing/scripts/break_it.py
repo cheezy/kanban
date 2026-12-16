@@ -51,9 +51,13 @@ What it does:
   gate reads, with the test's name and a digest of its lines: the gate still
   counts the entry after an edit above the test moves it, and not after the
   test's own lines change (W2834).
+- Lists, in a dry run and at the end of a run, every test the branch adds or
+  changes that neither the data file nor the record names, found as the skill
+  gate finds them for the task review (W2844's dry run passed, and the gate then
+  refused the review for tests no break named).
 
-Exit status: 0 when every test is proven, 1 when one is not, 2 when the data file
-is unusable or a restore differs.
+Exit status: 0 when every test is proven and named, 1 when one is not, 2 when the
+data file is unusable or a restore differs.
 """
 import argparse
 import glob
@@ -495,6 +499,23 @@ def report(status, key, text):
     print(f"{status:<11} {key}  {text}", flush=True)
 
 
+def report_unnamed(root, record, breaks, not_broken):
+    """Print the tests the branch adds or changes that neither the data file nor the
+    record names, with the skill gate's own detection and digests; returns how many."""
+    tests = skill_gate.break_it_tests(root, skill_gate.changed_files(root))
+    entries, _ = skill_gate.read_break_its(root, record)
+    planned = [{"test": t["key"], "digest": t["digest"]} for b in breaks for t in b["tests"]]
+    planned += [{"test": n["test"], "digest": n["digest"]} for n in not_broken]
+    unnamed = skill_gate.unbroken_tests(tests, entries, planned)
+    for rel, line, name, needed, named in unnamed:
+        values = f" ({needed} values, {named} named)" if needed > 1 else ""
+        report("NO BREAK", f"{rel}:{line}", f"{name}{values}: neither the data file nor the record names it")
+    if unnamed:
+        print(f"{len(unnamed)} test(s) the branch adds or changes have no break: add a break or a not_broken entry "
+              "for each; the skill gate refuses the task review until each is proven")
+    return len(unnamed)
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description="Run an Android task's break-its from one data file.")
     parser.add_argument("breaks")
@@ -515,13 +536,15 @@ def main(argv):
     if unknown:
         print("no break has the id " + ", ".join(unknown))
         return 2
+    planned = breaks
     breaks = [b for b in breaks if not args.only or b["id"] in args.only]
+    record = args.record or os.path.join(root, ".stride", f".break-it-{task}.json")
     if args.dry_run:
         for brk in breaks:
             print(f"{brk['id']}: {describe(brk['edits'])}\n  {brk['command']}")
             for test in brk["tests"]:
                 print(f"  {test['key']} (lines {test['start']} to {test['end']})")
-        return 0
+        return 1 if report_unnamed(root, record, planned, not_broken) else 0
     copy = os.path.realpath(args.copy or os.path.join(tempfile.gettempdir(), "stride-break-it", task))
     if os.path.commonpath([root, copy]) == root:
         print(f"the copy {copy} is inside the repository, where after_doing's git add -A would commit it")
@@ -552,10 +575,10 @@ def main(argv):
             report("NOT PROVEN", test["key"], f"{brk['id']}: " + (why or "it fails without the break too (baseline)"))
     entries += [{"test": n["test"], "name": n["name"], "digest": n["digest"], "not_broken_reason": n["reason"],
                  "failed_when_broken": None, "passes_when_restored": None} for n in not_broken]
-    record = args.record or os.path.join(root, ".stride", f".break-it-{task}.json")
     write_record(record, entries)
     print(f"{len(entries)} entries written to {record}; {unproven} not proven; logs in {logs}")
-    return 0 if unproven == 0 else 1
+    unnamed = report_unnamed(root, record, planned, not_broken)
+    return 0 if unproven == 0 and unnamed == 0 else 1
 
 
 if __name__ == "__main__":

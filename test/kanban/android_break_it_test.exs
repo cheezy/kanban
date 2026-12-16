@@ -74,15 +74,25 @@ defmodule Kanban.AndroidBreakItTest do
 
     Enum.each(files, fn {rel, text} -> put(repo, rel, text) end)
     repo |> Path.join("mobile/android/gradlew") |> File.chmod!(0o755)
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: repo)
+    # Committed on main, so the branch adds no test until one writes a test file.
+    git!(repo, ~w(init -q --initial-branch main))
+    git!(repo, ~w(add -A))
+    git!(repo, ~w(-c user.name=t -c user.email=t@t commit -q -m fixture))
     %{repo: repo, copy: Path.join(tmp_dir, "copy")}
   end
 
-  defp run_breaks(ctx, spec) do
+  defp git!(repo, args) do
+    {out, 0} = System.cmd("git", args, cd: repo, stderr_to_stdout: true)
+    out
+  end
+
+  defp run_breaks(ctx, spec, extra \\ []) do
     breaks = Path.join(ctx.tmp_dir, "breaks.json")
     File.write!(breaks, Jason.encode!(Map.put_new(spec, :task, "W1")))
 
-    System.cmd("python3", ["-I", @script, breaks, "--root", ctx.repo, "--copy", ctx.copy],
+    System.cmd(
+      "python3",
+      ["-I", @script, breaks, "--root", ctx.repo, "--copy", ctx.copy] ++ extra,
       stderr_to_stdout: true
     )
   end
@@ -329,6 +339,77 @@ defmodule Kanban.AndroidBreakItTest do
     assert not_broken["not_broken_reason"] == "calls a server outside the repository"
     assert not_broken["digest"] =~ ~r/\A[0-9a-f]{16}\z/
     refute not_broken["digest"] == proven["digest"]
+  end
+
+  # The branch adds showsTheSize to FooTest.kt beside the committed showsTheColour.
+  @two_tests """
+  package com.x
+
+  class FooTest {
+      @Test
+      fun showsTheColour() {
+          assertEquals("red", colour())
+      }
+
+      @Test
+      fun showsTheSize() {
+          assertEquals(2, size())
+      }
+  }
+  """
+
+  @size_key "mobile/android/app/src/test/kotlin/com/x/FooTest.kt:11"
+
+  defp colour_break,
+    do: %{
+      id: "colour",
+      file: "mobile/android/app/src/main/kotlin/com/x/Foo.kt",
+      old: "\"red\"",
+      new: "\"blue\"",
+      command: "./gradlew :app:testDebugUnitTest",
+      tests: [@kotlin_key]
+    }
+
+  @tag :tmp_dir
+  test "lists a test the branch adds that no break names, and exits 1 (W2844)", ctx do
+    put(ctx.repo, "mobile/android/app/src/test/kotlin/com/x/FooTest.kt", @two_tests)
+
+    {out, status} = run_breaks(ctx, %{breaks: [colour_break()]}, ["--dry-run"])
+
+    assert status == 1
+
+    assert out =~
+             "NO BREAK    mobile/android/app/src/test/kotlin/com/x/FooTest.kt:9  showsTheSize"
+
+    assert out =~ "1 test(s) the branch adds or changes have no break"
+    refute out =~ "FooTest.kt:4  showsTheColour"
+    refute File.exists?(ctx.copy)
+
+    {out, status} = run_breaks(ctx, %{breaks: [colour_break()]})
+
+    assert status == 1
+    assert out =~ "PROVEN"
+    assert out =~ "FooTest.kt:9  showsTheSize: neither the data file nor the record names it"
+    assert [%{"test" => @kotlin_key}] = record(ctx)
+  end
+
+  @tag :tmp_dir
+  test "passes when the data file or the record names every test the branch adds", ctx do
+    put(ctx.repo, "mobile/android/app/src/test/kotlin/com/x/FooTest.kt", @two_tests)
+    size = %{test: @size_key, reason: "size() reads the device"}
+    spec = %{breaks: [colour_break()], not_broken: [size]}
+
+    {out, status} = run_breaks(ctx, spec, ["--dry-run"])
+    assert status == 0, out
+    refute out =~ "NO BREAK"
+
+    {out, status} = run_breaks(ctx, spec)
+    assert status == 0, out
+    assert [%{"test" => @kotlin_key}, %{"test" => @size_key}] = record(ctx)
+
+    {out, status} = run_breaks(ctx, %{breaks: [colour_break()]}, ["--dry-run"])
+    assert status == 0, out
+    refute out =~ "NO BREAK"
   end
 
   @tag :tmp_dir

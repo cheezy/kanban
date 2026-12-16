@@ -206,6 +206,14 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     end
   end
 
+  describe "Gradle properties" do
+    # kspDebugKotlin failed with "Number of loaded files in snapshots differs" in
+    # W2826, W2838, W2840, W2841, W2843 and W2844.
+    test "KSP's incremental build is off" do
+      assert read("gradle.properties") =~ ~r/^ksp\.incremental=false$/m
+    end
+  end
+
   describe "visibility" do
     test "every library module compiles in explicit API mode, so none is public by default" do
       plugin = read("build-logic/convention/src/main/kotlin/AndroidLibraryConventionPlugin.kt")

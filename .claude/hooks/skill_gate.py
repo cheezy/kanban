@@ -748,7 +748,7 @@ def pre_bash(root, data):
     command = (data.get("tool_input") or {}).get("command") or ""
     cwd = data.get("cwd") or root
     if "/api/tasks/claim" in command and runs_claim_curl(strip_heredocs(command)):
-        problem = improvement_missing(root, data)
+        problem = improvement_missing(root, data) or stale_key_files(root, cwd, command)
         if problem:
             return deny(problem)
     if re.search(r"ios\.test\.|build", command):
@@ -1270,6 +1270,95 @@ def key_file_modules(key_files):
     return {m for m in map(android_module, paths) if m}
 
 
+# ---------------------------------------------------------------- stale key_files at the claim
+#
+# Seven tasks from W2827 to W2844 carried key_files under com/stridelikeaboss/app/<module>/,
+# a package that does not exist, and five from W2839 to W2844 stopped for size after the
+# claim: a task whose paths are older than the code is likely sized for code that is not there.
+
+
+CLAIM_IDENTIFIER = re.compile(r'\\?"identifier\\?"\s*:\s*\\?"([WDG]\d+)\\?"')
+BODY_FILE = re.compile(r"""(?:-d|--data(?:-binary|-raw|-ascii)?|--json)(?:\s+|=)?['"]?@([^\s'"]+)""")
+SAVED_TASKS = (".stride/.task-{task}.json", ".stride/.last-api-response.json")
+
+
+def claimed_identifier(root, cwd, command):
+    """The task id a claim's body names, inline or in an @file the command sends, or None."""
+    texts = [command]
+    for m in BODY_FILE.finditer(command):
+        path = m.group(1).replace("${CLAUDE_PROJECT_DIR}", root).replace("$CLAUDE_PROJECT_DIR", root)
+        if path != "-" and "$" not in path:
+            texts.append(read_text(path if os.path.isabs(path) else os.path.join(cwd, path), 200_000))
+    found = next((m for m in map(CLAIM_IDENTIFIER.search, texts) if m), None)
+    return found.group(1) if found else None
+
+
+def saved_task(root, task):
+    """The task's fields from what the coordinator saved before the claim: its
+    .stride/.task-<task>.json or the last API response, whichever names it first."""
+    for pattern in SAVED_TASKS:
+        try:
+            with open(os.path.join(root, pattern.format(task=task)), encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        found = task_named(data, task)
+        if found is not None:
+            return found
+    return None
+
+
+def task_named(data, task, depth=0):
+    """The dict in a response whose identifier is task: the response, its data, its task or a list item."""
+    if isinstance(data, dict):
+        if data.get("identifier") == task:
+            return data
+        children = [data.get("data"), data.get("task")]
+    elif isinstance(data, list):
+        children = data
+    else:
+        return None
+    if depth >= 3:
+        return None
+    return next((t for t in (task_named(c, task, depth + 1) for c in children) if t is not None), None)
+
+
+def missing_key_file_dirs(root, key_files):
+    """The folders of the Android key_files that do not exist in the repository, in order."""
+    missing = []
+    for item in key_files if isinstance(key_files, list) else []:
+        path = item.get("file_path") if isinstance(item, dict) else None
+        if not isinstance(path, str) or not path.startswith("mobile/android/"):
+            continue
+        folder = os.path.dirname(path)
+        if folder not in missing and not os.path.isdir(os.path.join(root, folder)):
+            missing.append(folder)
+    return missing
+
+
+def stale_key_files(root, cwd, command):
+    """Why a claim must wait, or None: the claimed task's saved JSON names Android key_files
+    in folders that do not exist, and its size record has no `go on (user, YYYY-MM-DD)` line.
+    With no saved JSON for the task the claim goes through."""
+    task = claimed_identifier(root, cwd, command)
+    fields = saved_task(root, task) if task else None
+    if fields is None:
+        return None
+    missing = missing_key_file_dirs(root, fields.get("key_files"))
+    record = f".stride/.size-{task}.md"
+    if not missing or GO_ON.search(read_text(os.path.join(root, record))):
+        return None
+    return (
+        f"Skill gate, before claiming {task}: its key_files name Android folders that do not exist: "
+        + ", ".join(missing)
+        + ". The task's text is older than the code, so its paths, and likely its size, are wrong. Before "
+        f"claiming: dispatch the explorer (stride:task-explorer) on {task} to find where the work lands; write "
+        f"{record} from the acceptance criteria, naming the modules, the file count and the new size (count "
+        ":app when a feature screen needs a host callback, route or Custom Tab); and ask the user. Claim once "
+        f"the user's word is in the record as `go on (user, YYYY-MM-DD)`. {DOC} explains the gate."
+    )
+
+
 # ---------------------------------------------------------------- the break-it record
 #
 # On an Android branch (Kotlin or Gradle under mobile/android/, or, with the
@@ -1334,28 +1423,48 @@ def small_fix(root, files):
     return not any(MAIN_KOTLIN.match(f) for f in added_files(root))
 
 
-def break_its_missing(root, files, tool_input):
-    """Why the review must wait for the break-it record, or None."""
+def break_it_tests(root, files):
+    """[(file, first line, last line, name, entries needed, digest)] for the tests the
+    break-it record must prove: those an Android branch adds or changes, none on a small fix.
+    break_it.py lists the ones its data file and the record leave out (W2844)."""
     if small_fix(root, files):
-        return None
+        return []
     android = any(f.startswith("mobile/android/") and f.endswith((".kt", ".kts")) for f in files)
     if not android and not (any(MOBILE_EXUNIT.match(f) for f in files) and android_hook_set(root)):
-        return None
+        return []
     tests = []
     for rel in files:
         if (KOTLIN_TEST.match(rel) or EXUNIT_TEST.match(rel)) and os.path.isfile(os.path.join(root, rel)):
             tests += changed_tests(root, rel)
+    return tests
+
+
+def unbroken_tests(tests, entries, planned=()):
+    """[(file, line, name, entries needed, entries naming it)] for the tests fewer entries
+    name than they need: the record's proven entries, and the planned tests of a break-it
+    data file ({"test", "digest"}) that no proven entry already names."""
+    short = []
+    for rel, line, end, name, needed, digest in tests:
+        hits = [e for e in entries if proven_entry(e) and entry_hits(e, rel, line, end, digest)]
+        keys = {str(e.get("test")).strip() for e in hits}
+        plans = {p["test"] for p in planned if p["test"] not in keys and entry_hits(p, rel, line, end, digest)}
+        if len(hits) + len(plans) < needed:
+            short.append((rel, line, name, needed, len(hits) + len(plans)))
+    return short
+
+
+def break_its_missing(root, files, tool_input):
+    """Why the review must wait for the break-it record, or None."""
+    tests = break_it_tests(root, files)
     if not tests:
         return None
     task = task_id(root, tool_input)
     record = f".stride/.break-it-{task or '<task>'}.json"
     entries, trouble = read_break_its(root, record) if task else ([], "neither the branch nor the dispatch names the task")
-    short = []
-    for rel, line, end, name, needed, digest in tests:
-        proven = sum(1 for e in entries if proven_entry(e) and entry_hits(e, rel, line, end, digest))
-        if proven < needed:
-            values = f" ({needed} values, {proven} proven)" if needed > 1 else ""
-            short.append(f"{rel}:{line} {name}{values}")
+    short = [
+        f"{rel}:{line} {name}" + (f" ({needed} values, {proven} proven)" if needed > 1 else "")
+        for rel, line, name, needed, proven in unbroken_tests(tests, entries)
+    ]
     if not short:
         return None
     listed = "; ".join(short[:BREAK_IT_LIST_LIMIT]) + (f"; and {len(short) - BREAK_IT_LIST_LIMIT} more" if len(short) > BREAK_IT_LIST_LIMIT else "")
