@@ -102,6 +102,10 @@
       "one": "{count} en révision",
       "other": "{count} en révision"
     },
+    "review_approve_prompt_description": {
+      "one": "La passe dans Terminé et permet à {count} tâche en attente de démarrer.",
+      "other": "La passe dans Terminé et permet à {count} tâches en attente de démarrer."
+    },
     "review_criteria_met": {
       "one": "{met} sur {count} critère respecté",
       "other": "{met} sur {count} critères respectés"
@@ -362,9 +366,13 @@
     "review_already_decided": "Déjà tranchée",
     "review_approve": "Approuver",
     "review_approve_biometric": "Approuver demande toujours Face ID ou Touch ID.",
+    "review_approve_cancel": "Annuler",
     "review_approve_elsewhere": "Approuver sur tablette ou sur le web",
     "review_approve_elsewhere_hint": "Ouvre cette revue sur le web",
     "review_approve_expired": "L’approbation a mis trop de temps à parvenir à Stride. Approuvez de nouveau.",
+    "review_approve_locked_out": "Trop de tentatives. Déverrouillez cet appareil, puis approuvez à nouveau.",
+    "review_approve_prompt_done": "La passe dans Terminé.",
+    "review_approve_rate_limited": "Trop d’approbations à la fois. Patientez un instant, puis approuvez à nouveau.",
     "review_approve_reason": "Approuver {identifier}",
     "review_approve_refused": "Stride n’a pas accepté l’approbation de cet appareil. Déconnectez-vous puis reconnectez-vous pour approuver.",
     "review_approved": "Approuvé.",

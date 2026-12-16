@@ -33,6 +33,10 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -54,15 +58,19 @@ internal fun ActionBar(state: ReviewUiState, onDecide: (ReviewDecision) -> Unit)
             .windowInsetsPadding(WindowInsets.navigationBars),
         contentAlignment = Alignment.Center
     ) {
-        BarButtons(
+        Column(
             modifier = Modifier
                 .widthIn(max = MAX_WIDTH)
                 .fillMaxWidth()
                 .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 32.dp)
-                .testTag(ReviewTags.ACTION_BAR)
+                .testTag(ReviewTags.ACTION_BAR),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            RequestChangesButton(state, onDecide, BAR_BUTTON, Modifier)
-            ApproveButton(state, onDecide, BAR_BUTTON, Modifier)
+            BarButtons(modifier = Modifier.fillMaxWidth()) {
+                RequestChangesButton(state, onDecide, BAR_BUTTON, Modifier)
+                ApproveButton(state, onDecide, BAR_BUTTON, Modifier)
+            }
+            if (state.needsConnection) NeedsConnection()
         }
     }
 }
@@ -115,7 +123,19 @@ internal fun InlineActions(state: ReviewUiState, onDecide: (ReviewDecision) -> U
     ) {
         RequestChangesButton(state, onDecide, INLINE_BUTTON, Modifier.fillMaxWidth())
         ApproveButton(state, onDecide, INLINE_BUTTON, Modifier.fillMaxWidth())
+        if (state.needsConnection) NeedsConnection()
     }
+}
+
+/** Why both buttons wait while offline; each button already says it, so TalkBack reads it there only. */
+@Composable
+private fun NeedsConnection() {
+    Text(
+        text = stringResource(DesignR.string.now_needs_connection),
+        color = StrideTheme.colors.ink3,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.fillMaxWidth().clearAndSetSemantics { testTag = ReviewTags.NEEDS_CONNECTION }
+    )
 }
 
 /** A `.btn`'s height and padding, and whether Request changes draws its return icon, which only the bar's does. */
@@ -140,7 +160,10 @@ private fun RequestChangesButton(
             colors = outlinedColors(),
             border = if (enabled) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
             contentPadding = size.padding,
-            modifier = modifier.pill(enabled, size.minHeight).testTag(ReviewTags.REQUEST_CHANGES)
+            modifier = modifier.pill(
+                enabled,
+                size.minHeight
+            ).waiting(state.needsConnection).testTag(ReviewTags.REQUEST_CHANGES)
         ) {
             ButtonLabel(size.returnIcon, stringResource(DesignR.string.review_request_changes))
         }
@@ -162,11 +185,18 @@ private fun ApproveButton(
             shape = CircleShape,
             colors = StrideButtonDefaults.mainColors(),
             contentPadding = size.padding,
-            modifier = modifier.pill(enabled, size.minHeight).testTag(ReviewTags.APPROVE)
+            modifier = modifier.pill(enabled, size.minHeight).waiting(state.needsConnection).testTag(ReviewTags.APPROVE)
         ) {
             ButtonLabel(R.drawable.ic_review_fingerprint, stringResource(DesignR.string.review_approve))
         }
     }
+}
+
+/** A button that waits for a connection says so to TalkBack. */
+@Composable
+private fun Modifier.waiting(needsConnection: Boolean): Modifier {
+    val waits = stringResource(DesignR.string.now_needs_connection)
+    return semantics { if (needsConnection) stateDescription = waits }
 }
 
 /** A disabled button takes no touch, so it keeps no touch area wider than its pill and its dashed edge. */

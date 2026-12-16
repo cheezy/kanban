@@ -12,7 +12,7 @@ import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** The prompt's text, which the app gives from its strings: core:auth holds none. */
-internal data class ApprovalPrompt(
+public data class ApprovalPrompt(
     /** "Approve W2701". */
     val title: String,
     val subtitle: String?,
@@ -27,21 +27,21 @@ internal data class ApprovalPrompt(
  * is [BiometricPromptUnlocker]; JVM tests pass a fake that signs with a
  * software key, since the Android Keystore runs only on a device.
  */
-internal fun interface BiometricUnlocker {
-    suspend fun unlock(signature: Signature, prompt: ApprovalPrompt): UnlockResult
+public fun interface BiometricUnlocker {
+    public suspend fun unlock(signature: Signature, prompt: ApprovalPrompt): UnlockResult
 }
 
 /** How one prompt ended. */
-internal sealed interface UnlockResult {
+public sealed interface UnlockResult {
     /** The person unlocked the key: [signature] signs once. */
-    class Unlocked(val signature: Signature) : UnlockResult {
+    public class Unlocked(public val signature: Signature) : UnlockResult {
         override fun toString(): String = "Unlocked(redacted)"
     }
 
     /** The person closed the prompt, or the system did. Nothing is wrong. */
-    data object Cancelled : UnlockResult
+    public data object Cancelled : UnlockResult
 
-    data class Failed(val reason: ApprovalFailure) : UnlockResult
+    public data class Failed(val reason: ApprovalFailure) : UnlockResult
 }
 
 /**
@@ -51,9 +51,11 @@ internal sealed interface UnlockResult {
  * with the screen lock, so there the prompt offers a biometric and Cancel.
  * An activity that is not started shows no prompt, which ends as a cancel.
  */
-internal class BiometricPromptUnlocker(private val activity: FragmentActivity, private val sdk: Int) :
-    BiometricUnlocker {
-    constructor(activity: FragmentActivity) : this(activity, Build.VERSION.SDK_INT)
+public class BiometricPromptUnlocker internal constructor(
+    private val activity: FragmentActivity,
+    private val sdk: Int
+) : BiometricUnlocker {
+    public constructor(activity: FragmentActivity) : this(activity, Build.VERSION.SDK_INT)
 
     override suspend fun unlock(signature: Signature, prompt: ApprovalPrompt): UnlockResult =
         suspendCancellableCoroutine { continuation ->

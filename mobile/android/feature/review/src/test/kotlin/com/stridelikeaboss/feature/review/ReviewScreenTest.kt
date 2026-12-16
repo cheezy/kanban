@@ -2,20 +2,28 @@ package com.stridelikeaboss.feature.review
 
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -49,6 +57,7 @@ class ReviewScreenTest {
     private val opened = mutableListOf<String>()
     private val decided = mutableListOf<ReviewDecision>()
     private var reloads = 0
+    private val calls = mutableListOf<String>()
 
     @Before
     fun checks() {
@@ -155,6 +164,36 @@ class ReviewScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w1280dp-h1600dp-xhdpi")
+    fun `on a tablet the list keeps to the review's width, centred`() {
+        show(REVIEW)
+
+        val list = compose.onNodeWithTag(ReviewTags.LIST).getUnclippedBoundsInRoot()
+        assertEquals(MAX_WIDTH, list.right - list.left)
+        assertEquals((1280.dp - MAX_WIDTH) / 2, list.left)
+    }
+
+    @Test
+    fun `offline both buttons wait and say they need a connection`() {
+        show(REVIEW.copy(online = false))
+
+        compose.onNodeWithTag(ReviewTags.NEEDS_CONNECTION).assertIsDisplayed()
+        val waits = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, NEEDS_CONNECTION)
+        compose.onNodeWithTag(ReviewTags.REQUEST_CHANGES).assertIsNotEnabled().assert(waits)
+        compose.onNodeWithTag(ReviewTags.APPROVE).assertIsNotEnabled().assert(waits)
+        assertEquals(0, compose.onAllNodes(hasText(NEEDS_CONNECTION)).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `online no button says it needs a connection`() {
+        show(REVIEW)
+
+        compose.onAllNodesWithTag(ReviewTags.NEEDS_CONNECTION).assertCountEquals(0)
+        compose.onNodeWithTag(ReviewTags.APPROVE)
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+    }
+
+    @Test
     fun `the bar is pinned below the list at the normal size`() {
         show(REVIEW)
 
@@ -187,6 +226,54 @@ class ReviewScreenTest {
         approve().assertIsEnabled()
     }
 
+    @Test
+    fun `an approval on its way disables both buttons`() {
+        show(REVIEW.copy(approving = true))
+
+        approve().assertIsNotEnabled()
+        requestChanges().assertIsNotEnabled()
+    }
+
+    @Test
+    fun `Approved names what can start, hides the buttons and Next goes on`() {
+        show(REVIEW.copy(approved = ApprovedNotice(listOf("W2702", "W2703"))))
+
+        compose.onNodeWithText("Approved. W2702 and W2703 can start.").assertIsDisplayed()
+        compose.onAllNodesWithTag(ReviewTags.APPROVE).assertCountEquals(0)
+        compose.onNodeWithTag(ReviewTags.NEXT).assertIsDisplayed().performClick()
+        assertEquals(listOf("next"), calls)
+    }
+
+    @Test
+    fun `the plan notice offers the plans and closes`() {
+        show(REVIEW.copy(planRequired = true))
+
+        compose.onNodeWithTag(ReviewTags.PLAN).assertIsDisplayed()
+        compose.onNodeWithTag(ReviewTags.SEE_PLANS).performClick()
+        compose.onNodeWithContentDescription("Close").performClick()
+        assertEquals(listOf("seePlans", "dismissPlan"), calls)
+    }
+
+    @Test
+    fun `a change too large for a phone shows the guard and leaves only Request changes`() {
+        show(REVIEW.copy(review = ReviewContent(Reviews.large)))
+
+        compose.onNodeWithTag(ReviewTags.LARGE).assertIsDisplayed()
+        compose.onNodeWithText("31 files and 2140 changed lines", substring = true).assertIsDisplayed()
+        approve().assertIsNotEnabled()
+        requestChanges().assertIsEnabled()
+    }
+
+    @Test
+    fun `a problem shows its message over the review and closes`() {
+        show(REVIEW.copy(problem = ApproveProblem.EXPIRED))
+
+        compose.onNodeWithTag(ReviewTags.PROBLEM).assertIsDisplayed()
+        compose.onNodeWithTag(ReviewTags.PROBLEM).onChildren().filterToOne(hasClickAction()).performClick()
+        approve().assertIsEnabled()
+        assertEquals(listOf("dismissProblem"), calls)
+    }
+
     private fun approve(): SemanticsNodeInteraction = compose.onNodeWithTag(ReviewTags.APPROVE)
 
     private fun requestChanges(): SemanticsNodeInteraction = compose.onNodeWithTag(ReviewTags.REQUEST_CHANGES)
@@ -211,6 +298,10 @@ class ReviewScreenTest {
                     onOpenFile = { row -> opened += row.file.path },
                     onReload = { reloads += 1 },
                     onDecide = { decision -> decided += decision },
+                    onDismissProblem = { calls += "dismissProblem" },
+                    onDismissPlan = { calls += "dismissPlan" },
+                    onNext = { calls += "next" },
+                    onSeePlans = { calls += "seePlans" },
                     timeZone = TimeZone.getTimeZone("UTC")
                 )
             }
@@ -223,7 +314,8 @@ class ReviewScreenTest {
             review = ReviewContent(Reviews.seatCount),
             fetchedAt = NOW,
             now = NOW,
-            actionsBuilt = true
+            changesBuilt = true
         )
+        const val NEEDS_CONNECTION = "Needs a connection"
     }
 }

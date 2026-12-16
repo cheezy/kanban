@@ -29,8 +29,9 @@ import com.stridelikeaboss.core.designsystem.StrideTheme
 
 /**
  * The design's `.notice`: [icon] in [tone]'s ink and [text] on its soft fill,
- * which TalkBack announces when it appears. With [onClose] it ends in a 48 dp
- * Close, as the Main artboard's notice after an action does.
+ * which TalkBack announces when it appears. An optional [title], [detail] and
+ * [action] stack with the text 4 dp apart, as AndroidLarge's guard draws them;
+ * with [onClose] it ends in a 48 dp Close, as Main's notice after an action does.
  */
 @Composable
 public fun StrideNotice(
@@ -38,7 +39,10 @@ public fun StrideNotice(
     @DrawableRes icon: Int,
     tone: StatusTone,
     modifier: Modifier = Modifier,
-    onClose: (() -> Unit)? = null
+    onClose: (() -> Unit)? = null,
+    title: String? = null,
+    detail: String? = null,
+    action: (@Composable () -> Unit)? = null
 ) {
     val colors = StrideTheme.colors
     val filled = modifier
@@ -52,13 +56,31 @@ public fun StrideNotice(
             modifier = placed.size(textScaled(ICON))
         )
     }
-    val sentence: @Composable (Modifier) -> Unit = { placed ->
-        Text(
-            text = text,
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.bodyMedium.wrapping(),
-            modifier = placed.semantics { liveRegion = LiveRegionMode.Polite }
-        )
+    // The words read as one: the row merges them without a Close, their own column with one.
+    val sentence: @Composable (Modifier, Modifier) -> Unit = { placed, words ->
+        Column(modifier = placed, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                modifier = words.semantics { liveRegion = LiveRegionMode.Polite },
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                title?.let { line ->
+                    Text(text = line, color = colors.ink, style = StrideTextStyles.noticeTitle.wrapping())
+                }
+                Text(
+                    text = text,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyMedium.wrapping()
+                )
+                detail?.let { line ->
+                    Text(
+                        text = line,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.bodyMedium.wrapping()
+                    )
+                }
+            }
+            action?.invoke()
+        }
     }
     if (onClose == null) {
         Row(
@@ -66,7 +88,7 @@ public fun StrideNotice(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             sign(Modifier.padding(top = 1.dp))
-            sentence(Modifier.weight(1f))
+            sentence(Modifier.weight(1f), Modifier)
         }
     } else {
         Row(
@@ -75,7 +97,7 @@ public fun StrideNotice(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             sign(Modifier)
-            sentence(Modifier.weight(1f).padding(vertical = 12.dp))
+            sentence(Modifier.weight(1f).padding(vertical = 12.dp), Modifier.semantics(mergeDescendants = true) {})
             IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
                 Icon(
                     painter = painterResource(R.drawable.ic_close),

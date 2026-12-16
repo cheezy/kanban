@@ -60,11 +60,7 @@ public class ReviewRepository internal constructor(
 
     /** A cache that cannot open now forgets the review at its next scrub, which `forgetReview` owes. */
     private suspend fun forget(taskId: Int) {
-        try {
-            cache.forgetReview(taskId)
-        } catch (_: CacheException) {
-            // The review is already refused for later stores; the scrub it owes runs at the next open.
-        }
+        cache.forgetReviewQuietly(taskId)
     }
 
     private sealed interface Fetch {

@@ -285,6 +285,24 @@ class AppRouterTest {
     }
 
     @Test
+    fun `next after an approval replaces the review with the next one`() {
+        router.openReview(TASK_ID)
+
+        router.nextReview(NEXT_TASK_ID)
+
+        assertEquals(listOf(home(Destination.NOW), ShellRoute.Review(NEXT_TASK_ID)), router.uiState.value.stack)
+    }
+
+    @Test
+    fun `next with no other review goes back from the review`() {
+        router.openReview(TASK_ID)
+
+        router.nextReview(null)
+
+        assertEquals(listOf(home(Destination.NOW)), router.uiState.value.stack)
+    }
+
+    @Test
     fun `the file's name titles the top bar only while the file is on top`() {
         router.openReview(TASK_ID)
         router.showFileName(FILE_NAME)
@@ -349,6 +367,7 @@ class AppRouterTest {
         const val BOARD_ID = 7L
         const val OTHER_BOARD_ID = 9L
         const val TASK_ID = 2701
+        const val NEXT_TASK_ID = 2690
         const val FILE_INDEX = 2
         const val FILE_NAME = "admin.html.heex"
         val BOARD = ShellRoute.Board(BOARD_ID, BoardColumn.READY)

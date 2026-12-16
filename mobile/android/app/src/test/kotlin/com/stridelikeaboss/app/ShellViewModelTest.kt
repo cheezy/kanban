@@ -308,6 +308,19 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun `next after an approval opens the review the queue names after it`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review)
+        testScheduler.advanceUntilIdle()
+        viewModel.openReview(2701)
+        review.next = 2690
+
+        viewModel.openNextReview(2701)
+
+        assertEquals("nextAfter 2701", review.calls.last())
+        assertEquals(ShellRoute.Review(2690), viewModel.uiState.value.stack.last())
+    }
+
+    @Test
     fun `a Ready card's board opens on its Backlog`() = runTest(main) {
         viewModel.follow(app, signIn, now, review)
         testScheduler.advanceUntilIdle()
@@ -332,6 +345,14 @@ class ShellViewModelTest {
 
         override fun forget() {
             calls += "forget"
+        }
+
+        /** The review the queue names after any task. */
+        var next: Int? = null
+
+        override fun nextAfter(taskId: Int): Int? {
+            calls += "nextAfter $taskId"
+            return next
         }
     }
 

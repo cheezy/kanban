@@ -4,10 +4,6 @@ import com.stridelikeaboss.core.network.StrideApi
 import com.stridelikeaboss.core.network.apiCall
 import com.stridelikeaboss.core.network.generated.models.MeCommentRequest
 import java.time.Duration
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Now's moves, replies and attempts through the one API client. A refusal is
@@ -43,24 +39,13 @@ public class TaskActionRepository internal constructor(private val api: StrideAp
 
             FORBIDDEN -> TaskActionOutcome.NOT_ALLOWED
 
-            UNPROCESSABLE -> when (errorOf(body)) {
+            UNPROCESSABLE -> when (refusalField(body, "error")) {
                 NOT_MOVABLE -> TaskActionOutcome.TASK_MOVED
                 WIP_LIMIT_REACHED, NO_BACKLOG_COLUMN -> TaskActionOutcome.BACKLOG_UNAVAILABLE
                 else -> TaskActionOutcome.FAILED
             }
 
             else -> TaskActionOutcome.FAILED
-        }
-
-        /** The refusal's `error` code, or null when the body has none or is not JSON. */
-        private fun errorOf(body: String?): String? {
-            val text = body ?: return null
-            val error = try {
-                (Json.parseToJsonElement(text) as? JsonObject)?.get("error") as? JsonPrimitive
-            } catch (_: SerializationException) {
-                null
-            }
-            return error?.content
         }
 
         private const val FORBIDDEN = 403

@@ -282,9 +282,17 @@
     <string name="review_all_passed">Todo aprobado</string>
     <string name="review_already_decided">Ya decidida</string>
     <string name="review_approve">Aprobar</string>
+    <string name="review_approve_cancel">Cancelar</string>
     <string name="review_approve_elsewhere">Aprobar en la tableta o en la web</string>
     <string name="review_approve_elsewhere_hint">Abre esta revisión en la web</string>
     <string name="review_approve_expired">La aprobación tardó demasiado en llegar a Stride. Vuelve a aprobar.</string>
+    <string name="review_approve_locked_out">Demasiados intentos. Desbloquea este dispositivo y vuelve a aprobar.</string>
+    <plurals name="review_approve_prompt_description">
+        <item quantity="one">La pasa a Hecho y deja empezar %1$d tarea en espera.</item>
+        <item quantity="other">La pasa a Hecho y deja empezar %1$d tareas en espera.</item>
+    </plurals>
+    <string name="review_approve_prompt_done">La pasa a Hecho.</string>
+    <string name="review_approve_rate_limited">Demasiadas aprobaciones a la vez. Espera un momento y vuelve a aprobar.</string>
     <string name="review_approve_reason">Aprobar %1$s</string>
     <string name="review_approve_refused">Stride no aceptó la aprobación de este dispositivo. Cierra sesión y vuelve a iniciarla para aprobar.</string>
     <string name="review_approved">Aprobado.</string>

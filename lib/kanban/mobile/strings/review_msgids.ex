@@ -205,6 +205,26 @@ defmodule Kanban.Mobile.Strings.ReviewMsgids do
         "mobile",
         "review_approve_refused",
         "Stride did not accept this device's approval. Sign out and sign in again to approve."
+      ),
+      # The Android app's approval prompt and what it says when an approval
+      # could not go through (W2842).
+      dpngettext_noop(
+        "mobile",
+        "review_approve_prompt_description",
+        "Moves it to Done and lets %{count} waiting task start.",
+        "Moves it to Done and lets %{count} waiting tasks start."
+      ),
+      dpgettext_noop("mobile", "review_approve_prompt_done", "Moves it to Done."),
+      dpgettext_noop("mobile", "review_approve_cancel", "Cancel"),
+      dpgettext_noop(
+        "mobile",
+        "review_approve_rate_limited",
+        "Too many approvals at once. Wait a moment, then approve again."
+      ),
+      dpgettext_noop(
+        "mobile",
+        "review_approve_locked_out",
+        "Too many attempts. Unlock this device, then approve again."
       )
     ]
   end

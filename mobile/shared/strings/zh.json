@@ -77,6 +77,9 @@
     "progress_in_review": {
       "other": "{count} 项审查中"
     },
+    "review_approve_prompt_description": {
+      "other": "将其移至“完成”，并让 {count} 个等待中的任务开始。"
+    },
     "review_criteria_met": {
       "other": "{count} 项标准中满足 {met} 项"
     },
@@ -318,9 +321,13 @@
     "review_already_decided": "已有决定",
     "review_approve": "批准",
     "review_approve_biometric": "批准仍需要面容 ID 或触控 ID。",
+    "review_approve_cancel": "取消",
     "review_approve_elsewhere": "请在平板或网页上批准",
     "review_approve_elsewhere_hint": "在网页上打开此审查",
     "review_approve_expired": "批准未能及时送达 Stride，请重新批准。",
+    "review_approve_locked_out": "尝试次数过多。请解锁此设备，然后再次批准。",
+    "review_approve_prompt_done": "将其移至“完成”。",
+    "review_approve_rate_limited": "一次批准过多。请稍候，然后再次批准。",
     "review_approve_reason": "批准 {identifier}",
     "review_approve_refused": "Stride 未接受此设备的批准。请退出登录后重新登录，再进行批准。",
     "review_approved": "已批准。",

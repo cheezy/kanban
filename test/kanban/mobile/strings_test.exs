@@ -95,6 +95,8 @@ defmodule Kanban.Mobile.StringsTest do
     review_reload review_holds_up review_parts review_criteria_count review_tile_label
     review_approve_reason review_approved review_approved_can_start review_next
     review_approve_expired review_approve_refused
+    review_approve_prompt_description review_approve_prompt_done
+    review_approve_rate_limited review_approve_locked_out
     review_changes_field review_changes_dictate review_changes_add_finding review_changes_sent
     review_changes_sent_no_agent review_changes_footnote review_changes_footnote_no_agent
     review_changes_too_long review_changes_refused
@@ -255,8 +257,8 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 382
-      assert length(pot_keys(:plural)) == 44
+      assert length(pot_keys(:string)) == 386
+      assert length(pot_keys(:plural)) == 45
 
       lacking_a_string =
         for {locale, strings} <- built,
@@ -298,7 +300,7 @@ defmodule Kanban.Mobile.StringsTest do
             key
           end
 
-        assert length(compared) == 64, "#{locale} compared only #{length(compared)} strings"
+        assert length(compared) == 65, "#{locale} compared only #{length(compared)} strings"
       end
     end
 

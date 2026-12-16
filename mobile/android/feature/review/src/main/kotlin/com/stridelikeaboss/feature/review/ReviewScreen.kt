@@ -67,7 +67,9 @@ import java.util.TimeZone
 
 /**
  * The review of [taskId] over [viewModel], kept out of screenshots while it
- * shows. A file opens through [onOpenFile] and a decision goes through [onDecide].
+ * shows. A file opens through [onOpenFile], Request changes goes through
+ * [onDecide], and the Approved toast's Next and the plan notice's link go
+ * through [onNext] and [onSeePlans]; Approve runs in the view model.
  */
 @Composable
 public fun ReviewRoute(
@@ -75,6 +77,8 @@ public fun ReviewRoute(
     taskId: Int,
     onOpenFile: (ReviewFile) -> Unit,
     onDecide: (ReviewDecisionRequest) -> Unit,
+    onNext: () -> Unit,
+    onSeePlans: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -82,6 +86,8 @@ public fun ReviewRoute(
     val activity = LocalContext.current.activity()
     val opens by rememberUpdatedState(onOpenFile)
     val decides by rememberUpdatedState(onDecide)
+    val nexts by rememberUpdatedState(onNext)
+    val plans by rememberUpdatedState(onSeePlans)
     LaunchedEffect(viewModel, taskId) { viewModel.open(taskId) }
     DisposableEffect(viewModel, activity) {
         onDispose { viewModel.leave(activity?.isChangingConfigurations == true) }
@@ -92,6 +98,8 @@ public fun ReviewRoute(
                 when (request) {
                     is ReviewEffect.OpenFile -> opens(request.file)
                     is ReviewEffect.Decide -> decides(request.request)
+                    ReviewEffect.Next -> nexts()
+                    ReviewEffect.SeePlans -> plans()
                 }
             }
         }
@@ -102,6 +110,10 @@ public fun ReviewRoute(
         onOpenFile = viewModel::openFile,
         onReload = viewModel::reload,
         onDecide = viewModel::decide,
+        onDismissProblem = viewModel::dismissProblem,
+        onDismissPlan = viewModel::dismissPlan,
+        onNext = viewModel::next,
+        onSeePlans = viewModel::seePlans,
         modifier = modifier
     )
 }
@@ -109,7 +121,8 @@ public fun ReviewRoute(
 /**
  * The AndroidReview board: the verdicts first, then the checks and the
  * files, with the decision bar pinned under them, or after the files at the
- * largest text sizes (AndroidLargestText).
+ * largest text sizes (AndroidLargestText). The Approved toast and the plan
+ * notice float over the list's foot, as AndroidApprove draws them.
  */
 @Composable
 internal fun ReviewScreen(
@@ -117,6 +130,10 @@ internal fun ReviewScreen(
     onOpenFile: (ReviewFileRow) -> Unit,
     onReload: () -> Unit,
     onDecide: (ReviewDecision) -> Unit,
+    onDismissProblem: () -> Unit,
+    onDismissPlan: () -> Unit,
+    onNext: () -> Unit,
+    onSeePlans: () -> Unit,
     modifier: Modifier = Modifier,
     timeZone: TimeZone = TimeZone.getDefault()
 ) {
@@ -124,9 +141,42 @@ internal fun ReviewScreen(
     val pinned = state.pinsBar(largest)
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+            ReviewList(
+                state,
+                largest,
+                if (pinned) 0.dp else bottomInset,
+                timeZone,
+                onOpenFile,
+                onReload,
+                onDecide,
+                onDismissProblem
+            )
+            val floating = Modifier
+                .widthIn(max = MAX_WIDTH)
+                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp + if (pinned) 0.dp else bottomInset)
+            state.approved?.let { approved -> ApprovedToast(approved, onNext, floating) }
+            if (state.planRequired) PlanNotice(onSeePlans, onDismissPlan, floating)
+        }
+        if (pinned) ActionBar(state, onDecide)
+    }
+}
+
+@Composable
+private fun ReviewList(
+    state: ReviewUiState,
+    largest: Boolean,
+    bottomInset: Dp,
+    timeZone: TimeZone,
+    onOpenFile: (ReviewFileRow) -> Unit,
+    onReload: () -> Unit,
+    onDecide: (ReviewDecision) -> Unit,
+    onDismissProblem: () -> Unit
+) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
-            modifier = Modifier.weight(1f).widthIn(max = MAX_WIDTH).fillMaxWidth().testTag(ReviewTags.LIST),
-            contentPadding = listPadding(if (pinned) 0.dp else bottomInset),
+            modifier = Modifier.widthIn(max = MAX_WIDTH).fillMaxSize().testTag(ReviewTags.LIST),
+            contentPadding = listPadding(bottomInset),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             state.offlineSince?.let { fetchedAt ->
@@ -145,35 +195,49 @@ internal fun ReviewScreen(
                 ReviewScreenContent.UNAVAILABLE -> item(key = "unavailable") { Unavailable() }
 
                 ReviewScreenContent.REVIEW -> state.review?.let { review ->
-                    reviewItems(review, state, largest, onOpenFile, onReload, onDecide)
+                    reviewItems(
+                        review,
+                        state,
+                        largest,
+                        ReviewItemActions(onOpenFile, onReload, onDecide, onDismissProblem)
+                    )
                 }
             }
         }
-        if (pinned) ActionBar(state, onDecide)
     }
 }
+
+/** What the review's items send back. */
+private class ReviewItemActions(
+    val onOpenFile: (ReviewFileRow) -> Unit,
+    val onReload: () -> Unit,
+    val onDecide: (ReviewDecision) -> Unit,
+    val onDismissProblem: () -> Unit
+)
 
 private fun androidx.compose.foundation.lazy.LazyListScope.reviewItems(
     review: ReviewContent,
     state: ReviewUiState,
     largest: Boolean,
-    onOpenFile: (ReviewFileRow) -> Unit,
-    onReload: () -> Unit,
-    onDecide: (ReviewDecision) -> Unit
+    actions: ReviewItemActions
 ) {
     item(key = "header") { Header(review) }
-    state.notice?.let { notice -> item(key = "notice") { Notice(notice, state, onReload) } }
+    state.notice?.let { notice -> item(key = "notice") { Notice(notice, state, actions.onReload) } }
+    state.problemText?.let { problem ->
+        item(key = "problem") { ApproveProblemNotice(problem, actions.onDismissProblem) }
+    }
+    state.largeChangeText?.let { size -> item(key = "large") { LargeChangeNotice(size) } }
     for (section in review.sections) {
         item(key = section.name) {
             when (section) {
                 ReviewSectionKind.SUMMARY -> SummarySection(review)
                 ReviewSectionKind.VERDICTS -> VerdictsSection(review, largest)
                 ReviewSectionKind.CHECKS -> ChecksSection(review, largest)
-                ReviewSectionKind.FILES -> FilesSection(review, largest, onOpenFile)
+                ReviewSectionKind.FILES -> FilesSection(review, largest, actions.onOpenFile)
             }
         }
     }
-    if (largest) item(key = "actions") { InlineActions(state, onDecide) }
+    if (state.inlinesActions(largest)) item(key = "actions") { InlineActions(state, actions.onDecide) }
 }
 
 /** The identifier, priority and pills, then the title and who did the work in how long. */
@@ -313,6 +377,13 @@ internal object ReviewTags {
     const val LOADING = "review-loading"
     const val NOTHING_SAVED = "review-nothing-saved"
     const val UNAVAILABLE = "review-unavailable"
+    const val APPROVED = "review-approved"
+    const val NEXT = "review-next"
+    const val PLAN = "review-plan"
+    const val SEE_PLANS = "review-see-plans"
+    const val LARGE = "review-large"
+    const val PROBLEM = "review-problem"
+    const val NEEDS_CONNECTION = "review-needs-connection"
 }
 
 /** From this font scale the bar scrolls with the content, as AndroidLargestText draws it. */

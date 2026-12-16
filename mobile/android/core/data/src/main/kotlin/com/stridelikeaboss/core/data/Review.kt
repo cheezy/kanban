@@ -7,6 +7,7 @@ import com.stridelikeaboss.core.network.generated.models.ReviewState.ReviewStatu
 import com.stridelikeaboss.core.network.generated.models.ReviewVerdict
 import com.stridelikeaboss.core.network.strideJson
 import java.time.Instant
+import java.time.OffsetDateTime
 import kotlinx.serialization.SerializationException
 
 /**
@@ -32,8 +33,14 @@ public data class Review(
     val filesVersion: String,
     val reviewFingerprint: String,
     val approvableHere: Boolean,
-    val holdsUp: List<String>
+    val holdsUp: List<String>,
+    /** When the task last entered Review, which an approval is bound to; null for a task from before the stamp. */
+    val reviewRequestedAt: OffsetDateTime?,
+    val size: ReviewSize
 )
+
+/** How big the change is: its files, unless the server could not count them, and its changed lines. */
+public data class ReviewSize(val files: Int, val filesUnknown: Boolean, val changedLines: Int)
 
 /** The goal a review's task belongs to. */
 public data class ReviewGoalLabel(val identifier: String, val title: String)
@@ -160,7 +167,11 @@ public fun ReviewDetailResponse.toReview(): Review {
         filesVersion = detail.filesVersion,
         reviewFingerprint = detail.reviewFingerprint,
         approvableHere = detail.approvableHere,
-        holdsUp = detail.holdsUp.map { held -> held.identifier }
+        holdsUp = detail.holdsUp.map { held -> held.identifier },
+        reviewRequestedAt = detail.reviewRequestedAt,
+        size = detail.propertySize.let { size ->
+            ReviewSize(size.files.atLeastZero(), size.filesUnknown, size.changedLines.atLeastZero())
+        }
     )
 }
 

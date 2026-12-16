@@ -63,9 +63,50 @@ inline Approve shows iOS's Face ID glyph.
 ## Deciding and a 409
 
 Request changes and Approve are enabled only from the `UiState`'s
-`canApprove` and `canRequestChanges`. Both stay disabled until the decision
-flow is built (`actionsBuilt`), and while a notice shows. A decision is sent
-with the fingerprint and files version of the review on screen.
+`canApprove` and `canRequestChanges`. Request changes stays disabled until
+its flow is built (`changesBuilt`). Both are disabled while a notice shows,
+offline, while an approval is on its way and after one went through. Approve
+is disabled too while the large-change guard shows. A decision is sent with
+the fingerprint and files version of the review on screen.
+
+## Approving
+
+Approve runs `ApproveFlow` (feature:review), following the AndroidApprove
+board and the server's contract in
+[api/me_review_approval.md](api/me_review_approval.md):
+
+1. It asks for a new challenge for the version on screen, sending its
+   `review_fingerprint` and `review_requested_at`.
+2. `ApprovalSigner` ([Android sign-in](android-sign-in.md#signing-an-approval))
+   shows the BiometricPrompt over the activity on screen, through the app's
+   `ActivityUnlocker`, with the prompt text from `ApprovalPrompts`:
+   "Approve W2701", the task's title, and what approving moves. A closed
+   prompt changes nothing on screen.
+3. It sends the signed approval with a new `Idempotency-Key`. When the
+   request does not reach Stride it is sent once more with the same key and
+   body; the next tap asks for a new challenge. A 401 whose refresh the
+   server refuses signs the device out and is a failure, never sent again.
+
+The answer decides what the screen shows:
+
+- **Approved** drops any load on its way, forgets the cached review and its
+  diffs, and shows the Approved toast, which names the tasks it lets start
+  and offers Next. Next opens the next review in the queue's order, or goes
+  back when none is left (`ShellViewModel.openNextReview`).
+- **A 409** shows Already decided or, for `edited` and `resubmitted`, the new
+  version notice, as for any decision.
+- **A 403 `plan_required`** shows the Organization plan notice with See the
+  plans; any other 403 shows the Not allowed notice.
+- **A 422 `too_large_for_phone`** shows the large-change guard and loads the
+  review again.
+- **A 404** shows "This review is no longer waiting for you."
+- **A refused signature** says why: an expired or reused challenge asks to
+  approve again, and any other reason asks to sign in again. The phone's own
+  refusals (no screen lock, no biometric, too many tries) say what to set up.
+
+A missing or invalidated approval key is refused rather than signed in again
+from here, since a sign-in would leave the review. The iOS app signs in
+again; this is the one place the two apps differ.
 
 A 409's body becomes a `ReviewConflict` (`ReviewConflict.fromBody`), which
 `showConflict` puts over the review as a `ReviewNotice` in `StrideNotice`:
@@ -79,11 +120,14 @@ A 409's body becomes a `ReviewConflict` (`ReviewConflict.fromBody`), which
 
 A load that fails keeps what the screen shows and marks it as not current.
 With nothing shown yet, the cached copy shows, with its fetch time. When the
-network comes back the screen loads once more. A load that fails with nothing
-saved shows the offline notice, "nothing is saved on this device yet", even
-when the device is online and the server refused or failed: the screen tells
-only whether it has a copy to show, not why the load failed. A 404 shows
-"This review is no longer waiting for you." with nothing of the old review.
+network comes back the screen loads once more. While the saved copy shows,
+both buttons are disabled, each tells TalkBack "Needs a connection" as its
+state, and the same words sit under them (`needsConnection`). A load that
+fails with nothing saved shows the offline notice, "nothing is saved on this
+device yet", even when the device is online and the server refused or failed:
+the screen tells only whether it has a copy to show, not why the load failed.
+A 404 shows "This review is no longer waiting for you." with nothing of the
+old review.
 
 ## Keeping the review private
 
@@ -107,3 +151,17 @@ window was secure before the first came.
   on the phone and the tablet.
 - `SecureWindowTest`: the flag while the screen shows, the count across two
   holders and the window that was secure before.
+- `ApprovalRepositoryTest` (core:data): the challenge and approve requests,
+  the `Idempotency-Key`, each status the contract names, a 401 whose
+  refresh is refused among them, and the cache's
+  forget after an approval.
+- `ApproveFlowTest`: the order of the steps, the one resend with the same
+  key, a new challenge on the next tap and each answer's result.
+- `ApprovalPromptsTest`: the prompt's title, subtitle and plural line.
+- `ReviewQueueNextTest`, and Next in `AppRouterTest` and
+  `ShellViewModelTest`: the review Next opens, or going back.
+- `ActivityUnlockerTest` (app): the activity the prompt shows over, and a
+  cancel with none.
+- `ReviewScreenshotTest` also draws the Approved toast, the plan notice, the
+  large-change guard and a problem notice, and `ReviewScreenTest` checks the
+  review keeps to its width on a tablet.

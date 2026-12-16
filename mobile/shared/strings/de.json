@@ -102,6 +102,10 @@
       "one": "{count} in Prüfung",
       "other": "{count} in Prüfung"
     },
+    "review_approve_prompt_description": {
+      "one": "Verschiebt sie nach „Fertig“ und lässt {count} wartende Aufgabe starten.",
+      "other": "Verschiebt sie nach „Fertig“ und lässt {count} wartende Aufgaben starten."
+    },
     "review_criteria_met": {
       "one": "{met} von {count} Kriterium erfüllt",
       "other": "{met} von {count} Kriterien erfüllt"
@@ -362,9 +366,13 @@
     "review_already_decided": "Bereits entschieden",
     "review_approve": "Freigeben",
     "review_approve_biometric": "Freigeben fragt weiterhin nach Face ID oder Touch ID.",
+    "review_approve_cancel": "Abbrechen",
     "review_approve_elsewhere": "Auf Tablet oder im Web freigeben",
     "review_approve_elsewhere_hint": "Öffnet diese Prüfung im Web",
     "review_approve_expired": "Die Freigabe hat Stride zu spät erreicht. Geben Sie sie erneut frei.",
+    "review_approve_locked_out": "Zu viele Versuche. Entsperren Sie dieses Gerät und geben Sie dann erneut frei.",
+    "review_approve_prompt_done": "Verschiebt sie nach „Fertig“.",
+    "review_approve_rate_limited": "Zu viele Freigaben auf einmal. Warten Sie einen Moment und geben Sie dann erneut frei.",
     "review_approve_reason": "{identifier} freigeben",
     "review_approve_refused": "Stride hat die Freigabe von diesem Gerät nicht angenommen. Melden Sie sich ab und wieder an, um freizugeben.",
     "review_approved": "Freigegeben.",

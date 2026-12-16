@@ -102,6 +102,10 @@
       "one": "{count} in review",
       "other": "{count} in review"
     },
+    "review_approve_prompt_description": {
+      "one": "Moves it to Done and lets {count} waiting task start.",
+      "other": "Moves it to Done and lets {count} waiting tasks start."
+    },
     "review_criteria_met": {
       "one": "{met} of {count} criterion met",
       "other": "{met} of {count} criteria met"
@@ -362,9 +366,13 @@
     "review_already_decided": "Already decided",
     "review_approve": "Approve",
     "review_approve_biometric": "Approve still asks for Face ID or Touch ID.",
+    "review_approve_cancel": "Cancel",
     "review_approve_elsewhere": "Approve on tablet or web",
     "review_approve_elsewhere_hint": "Opens this review on the web",
     "review_approve_expired": "The approval took too long to reach Stride. Approve again.",
+    "review_approve_locked_out": "Too many attempts. Unlock this device, then approve again.",
+    "review_approve_prompt_done": "Moves it to Done.",
+    "review_approve_rate_limited": "Too many approvals at once. Wait a moment, then approve again.",
     "review_approve_reason": "Approve {identifier}",
     "review_approve_refused": "Stride did not accept this device's approval. Sign out and sign in again to approve.",
     "review_approved": "Approved.",

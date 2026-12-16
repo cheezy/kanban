@@ -183,9 +183,14 @@ invalidated key leave it in place, and the one new sign-in makes its
 replacement under the same alias.
 
 `ApprovalPrompt` carries the title, an optional subtitle and description (the
-design's third line), and the Cancel label Android 9 and 10 show. The signer's
-types are `internal` to core:auth until the approve screen's module first uses
-them, when that task makes them `public`.
+design's third line), and the Cancel label Android 9 and 10 show. The signer,
+its `ApprovalSigning` interface and its result types are `public`, since the
+Review screen's `ApproveFlow` in feature:review uses them
+([Android Review](android-review.md#approving)). That flow passes a sign-in
+that fails, so a missing or invalidated key ends the approval as refused
+rather than leaving the review for a sign-in. The app's `ActivityUnlocker`
+shows the prompt over the activity on screen, which `MainActivity` attaches
+as it is made and detaches as it goes.
 
 The design's `AndroidApprove` artboard draws Use PIN and Cancel together. The
 system draws the real prompt, and BiometricPrompt refuses an app's Cancel

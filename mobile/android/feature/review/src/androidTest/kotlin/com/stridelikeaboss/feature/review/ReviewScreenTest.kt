@@ -1,14 +1,28 @@
 package com.stridelikeaboss.feature.review
 
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.stridelikeaboss.core.auth.ApprovalChallenge
+import com.stridelikeaboss.core.auth.ApprovalOutcome
+import com.stridelikeaboss.core.auth.ApprovalPrompt
+import com.stridelikeaboss.core.auth.ApprovalSigning
+import com.stridelikeaboss.core.auth.SignInResult
+import com.stridelikeaboss.core.auth.SignedApproval
+import com.stridelikeaboss.core.data.ApprovalSource
+import com.stridelikeaboss.core.data.ApproveAnswer
+import com.stridelikeaboss.core.data.ApproveSend
 import com.stridelikeaboss.core.data.CachedReview
+import com.stridelikeaboss.core.data.ChallengeAnswer
 import com.stridelikeaboss.core.data.Review
 import com.stridelikeaboss.core.data.ReviewCriteria
 import com.stridelikeaboss.core.data.ReviewExploratoryResult
@@ -16,12 +30,14 @@ import com.stridelikeaboss.core.data.ReviewFindings
 import com.stridelikeaboss.core.data.ReviewLoad
 import com.stridelikeaboss.core.data.ReviewProjectChecks
 import com.stridelikeaboss.core.data.ReviewSection
+import com.stridelikeaboss.core.data.ReviewSize
 import com.stridelikeaboss.core.data.ReviewSource
 import com.stridelikeaboss.core.data.ReviewVerdictResult
 import com.stridelikeaboss.core.data.ReviewedFile
 import com.stridelikeaboss.core.designsystem.StrideTheme
 import java.time.Clock
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -38,6 +54,7 @@ class ReviewScreenTest {
     val compose = createComposeRule()
 
     private val opened = mutableListOf<ReviewFile>()
+    private var nexts = 0
 
     @Before
     fun checks() {
@@ -66,14 +83,74 @@ class ReviewScreenTest {
         assertEquals(emptyList<ReviewFile>(), opened)
     }
 
+    @Test
+    fun approvingShowsApprovedAndNextGoesOn() {
+        showReview()
+
+        compose.onNodeWithTag(ReviewTags.APPROVE).performClick()
+        compose.waitUntil(TIMEOUT_MS) {
+            compose.onAllNodesWithTag(ReviewTags.APPROVED).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Approved.").assertIsDisplayed()
+        compose.onNodeWithTag(ReviewTags.NEXT).performClick()
+        compose.waitForIdle()
+
+        assertEquals(1, nexts)
+    }
+
     private fun showReview() {
-        val viewModel = ReviewViewModel({ OneReview }, Clock.fixed(NOW, ZoneOffset.UTC))
+        val viewModel = ReviewViewModel(
+            { OneReview },
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            ApproveFlow({ ApprovedSource }, SignedAtOnce) { "key-1" },
+            ApprovalPrompts(ApplicationProvider.getApplicationContext()),
+            changesBuilt = false
+        )
         compose.setContent {
             StrideTheme(darkTheme = false) {
-                ReviewRoute(viewModel, TASK_ID, onOpenFile = { file -> opened += file }, onDecide = {})
+                ReviewRoute(
+                    viewModel,
+                    TASK_ID,
+                    onOpenFile = { file -> opened += file },
+                    onDecide = {},
+                    onNext = { nexts += 1 },
+                    onSeePlans = {}
+                )
             }
         }
         compose.waitForIdle()
+    }
+
+    /** Issues every challenge and approves every approval. */
+    private object ApprovedSource : ApprovalSource {
+        override suspend fun challenge(
+            taskId: Int,
+            reviewFingerprint: String,
+            reviewRequestedAt: OffsetDateTime?
+        ): ChallengeAnswer =
+            ChallengeAnswer.Issued(ApprovalChallenge("nonce-1", taskId, "2026-12-11T09:30:00Z", "approve", "1"))
+
+        override suspend fun approve(
+            approval: SignedApproval,
+            reviewRequestedAt: OffsetDateTime?,
+            idempotencyKey: String
+        ): ApproveSend = ApproveSend.Answered(ApproveAnswer.Approved)
+
+        override suspend fun forget(taskId: Int) = Unit
+    }
+
+    /** Signs with no prompt: the system prompt has its own test in core:auth. */
+    private object SignedAtOnce : ApprovalSigning {
+        override suspend fun sign(
+            prompt: ApprovalPrompt,
+            signIn: suspend () -> SignInResult,
+            challenge: suspend () -> ApprovalChallenge
+        ): ApprovalOutcome {
+            val issued = challenge()
+            return ApprovalOutcome.Signed(
+                SignedApproval(issued.taskId, issued.nonce, issued.reviewRequestedAt, "signature-1")
+            )
+        }
     }
 
     /** Answers every load with the one review below, always online. */
@@ -91,6 +168,7 @@ class ReviewScreenTest {
     private companion object {
         const val TASK_ID = 2701
         const val FLAGGED_INDEX = 2
+        const val TIMEOUT_MS = 5_000L
         val NOW: Instant = Instant.parse("2026-12-11T10:00:00Z")
 
         val REVIEW = Review(
@@ -138,7 +216,9 @@ class ReviewScreenTest {
             filesVersion = "v1-2026-12-11T09:30:00Z",
             reviewFingerprint = "3f9a1c0e6b2d4f8a",
             approvableHere = true,
-            holdsUp = emptyList()
+            holdsUp = emptyList(),
+            reviewRequestedAt = OffsetDateTime.parse("2026-12-11T09:30:00Z"),
+            size = ReviewSize(files = 3, filesUnknown = false, changedLines = 36)
         )
     }
 }

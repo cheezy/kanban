@@ -11,6 +11,7 @@ import com.stridelikeaboss.core.network.StrideApi
 import com.stridelikeaboss.core.network.fixtures.FixtureStrideApi
 import java.time.Clock
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.concurrent.Executors
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
@@ -72,6 +73,21 @@ class ReviewRepositoryTest {
         assertEquals("v1-2026-11-18T09:30:00Z", review.filesVersion)
         assertEquals(listOf("W102", "W103"), review.holdsUp)
         assertEquals("/api/me/reviews/$TASK", server.takeRequest().url.encodedPath)
+    }
+
+    @Test
+    fun `a load keeps when the review was asked for and how large it is`() = runTest {
+        server.enqueue(answer(200, fixture("getMyReview")))
+        var shown: Review? = null
+
+        repository().load(TASK) { review, _ ->
+            shown = review
+            true
+        }
+
+        val review = requireNotNull(shown)
+        assertEquals(OffsetDateTime.parse("2026-11-18T09:30:00Z"), review.reviewRequestedAt)
+        assertEquals(ReviewSize(files = 3, filesUnknown = false, changedLines = 188), review.size)
     }
 
     @Test

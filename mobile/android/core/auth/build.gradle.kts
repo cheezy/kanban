@@ -42,7 +42,9 @@ dependencies {
     // in a Custom Tab where the browser offers one.
     implementation(libs.appauth)
     implementation(libs.androidx.browser)
-    implementation(libs.androidx.biometric)
+    // BiometricPromptUnlocker takes the app's FragmentActivity, so the
+    // biometric library (and the fragment library under it) is API.
+    api(libs.androidx.biometric)
 
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.ext.junit)

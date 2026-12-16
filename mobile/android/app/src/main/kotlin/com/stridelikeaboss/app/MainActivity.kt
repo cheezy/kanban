@@ -3,19 +3,22 @@ package com.stridelikeaboss.app
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.stridelikeaboss.app.auth.WebFallback
+import com.stridelikeaboss.app.review.ActivityUnlocker
 import com.stridelikeaboss.app.signin.SignInEffect
 import com.stridelikeaboss.app.signin.SignInViewModel
+import com.stridelikeaboss.app.signin.StrideWeb
 import com.stridelikeaboss.app.update.openStore
+import com.stridelikeaboss.core.auth.ServerConfig
 import com.stridelikeaboss.core.designsystem.StrideTheme
 import com.stridelikeaboss.feature.now.NowDestination
 import com.stridelikeaboss.feature.now.NowNavigator
@@ -29,18 +32,23 @@ import com.stridelikeaboss.feature.review.ReviewQueueViewModel
 import com.stridelikeaboss.feature.review.ReviewRoute
 import com.stridelikeaboss.feature.review.ReviewViewModel
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.launch
 
 /**
- * The app's single activity. It shows the Sign in screen until the device is
- * signed in and its plan includes the app, then the shell, and the Update
- * required screen once the server refuses this version, as the shell's view
- * model decides. It opens the browser for the sign-in view model, opens what
- * a Now card names, and tells the sign-in view model and the shell when the
- * app comes to the front and leaves it.
+ * The app's single activity: it shows the root screen the shell's view model
+ * decides, opens the pages its view models ask for, and tells them when the
+ * app comes to the front and leaves it. It is a FragmentActivity because the
+ * approval's BiometricPrompt shows over one.
  */
 @AndroidEntryPoint
-internal class MainActivity : ComponentActivity() {
+internal class MainActivity : FragmentActivity() {
+    @Inject
+    lateinit var unlocker: ActivityUnlocker
+
+    @Inject
+    lateinit var server: ServerConfig
+
     private val app: AppViewModel by viewModels()
     private val signIn: SignInViewModel by viewModels()
     private val shell: ShellViewModel by viewModels()
@@ -58,6 +66,7 @@ internal class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        unlocker.attach(this)
         enableEdgeToEdge()
         shell.follow(app.uiState, signIn.uiState, now, review)
         setContent {
@@ -75,7 +84,14 @@ internal class MainActivity : ComponentActivity() {
                     now = { NowRoute(now, navigator) },
                     review = { wide -> ReviewQueueRoute(review, wide) },
                     reviewDetail = { taskId ->
-                        ReviewRoute(reviewDetail, taskId, onOpenFile = shell::openReviewFile, onDecide = ::decide)
+                        ReviewRoute(
+                            reviewDetail,
+                            taskId,
+                            onOpenFile = shell::openReviewFile,
+                            onDecide = ::decide,
+                            onNext = { shell.openNextReview(taskId) },
+                            onSeePlans = { start(WebFallback.customTab(this, StrideWeb(server).pricing)) }
+                        )
                     },
                     reviewFile = { taskId, index -> DiffRoute(diff, taskId, index, onBack = { shell.actions.back() }) }
                 )
@@ -87,6 +103,11 @@ internal class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { diff.title.collect(shell::showFileName) }
         }
+    }
+
+    override fun onDestroy() {
+        unlocker.detach(this)
+        super.onDestroy()
     }
 
     override fun onStart() {
@@ -106,8 +127,9 @@ internal class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Where a decision goes once the approval flow is built; until then the
-     * review's view model keeps both buttons disabled, so none arrives.
+     * Where Request changes goes once its flow is built; until then the
+     * review's view model keeps its button disabled, so none arrives. Approve
+     * runs in the review's own view model.
      */
     @Suppress("UnusedParameter")
     private fun decide(request: ReviewDecisionRequest) = Unit

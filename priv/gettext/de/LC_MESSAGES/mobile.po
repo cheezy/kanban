@@ -2654,3 +2654,35 @@ msgstr "Tests"
 msgctxt "shell_back_to_review"
 msgid "Back to the review"
 msgstr "Zurück zur Überprüfung"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_approve_cancel"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_approve_locked_out"
+msgid "Too many attempts. Unlock this device, then approve again."
+msgstr "Zu viele Versuche. Entsperren Sie dieses Gerät und geben Sie dann erneut frei."
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_approve_prompt_description"
+msgid "Moves it to Done and lets %{count} waiting task start."
+msgid_plural "Moves it to Done and lets %{count} waiting tasks start."
+msgstr[0] "Verschiebt sie nach „Fertig“ und lässt %{count} wartende Aufgabe starten."
+msgstr[1] "Verschiebt sie nach „Fertig“ und lässt %{count} wartende Aufgaben starten."
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_approve_prompt_done"
+msgid "Moves it to Done."
+msgstr "Verschiebt sie nach „Fertig“."
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_approve_rate_limited"
+msgid "Too many approvals at once. Wait a moment, then approve again."
+msgstr "Zu viele Freigaben auf einmal. Warten Sie einen Moment und geben Sie dann erneut frei."

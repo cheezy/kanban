@@ -257,9 +257,16 @@
     <string name="review_all_passed">すべて合格</string>
     <string name="review_already_decided">決定済み</string>
     <string name="review_approve">承認</string>
+    <string name="review_approve_cancel">キャンセル</string>
     <string name="review_approve_elsewhere">タブレットかWebで承認</string>
     <string name="review_approve_elsewhere_hint">このレビューをWebで開きます</string>
     <string name="review_approve_expired">承認が Stride に届くまでに時間がかかりすぎました。もう一度承認してください。</string>
+    <string name="review_approve_locked_out">試行回数が多すぎます。このデバイスのロックを解除してから、もう一度承認してください。</string>
+    <plurals name="review_approve_prompt_description">
+        <item quantity="other">完了に移動し、待機中の%1$d件のタスクを開始できるようにします。</item>
+    </plurals>
+    <string name="review_approve_prompt_done">完了に移動します。</string>
+    <string name="review_approve_rate_limited">一度に承認が多すぎます。しばらく待ってから、もう一度承認してください。</string>
     <string name="review_approve_reason">%1$s を承認</string>
     <string name="review_approve_refused">Stride はこのデバイスからの承認を受け付けませんでした。承認するには、サインアウトしてからもう一度サインインしてください。</string>
     <string name="review_approved">承認しました。</string>

@@ -52,6 +52,8 @@ public class ReviewQueueViewModel @Inject internal constructor(
         state.value = ReviewQueueUiState()
     }
 
+    override fun nextAfter(taskId: Int): Int? = state.value.nextAfter(taskId)
+
     /** Pull to refresh: fetches the queue again, with the indicator showing until the answer. */
     internal fun refresh() {
         if (state.value.refreshing) return
@@ -120,4 +122,7 @@ public interface ReviewSession {
 
     /** Forgets the queue at Sign in, dropping any answer still on its way. */
     public fun forget()
+
+    /** The review the Approved toast's Next opens after [taskId], or null when the queue holds no other. */
+    public fun nextAfter(taskId: Int): Int?
 }

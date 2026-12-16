@@ -122,6 +122,11 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
         router.openReview(taskId)
     }
 
+    /** The Approved toast's Next after [taskId]: the next review the queue holds, else back to where the review opened. */
+    fun openNextReview(taskId: Int) {
+        router.nextReview(review?.nextAfter(taskId))
+    }
+
     /** Opens [file] of a review over the review. */
     fun openReviewFile(file: ReviewFile) {
         router.openReviewFile(file.taskId, file.index)

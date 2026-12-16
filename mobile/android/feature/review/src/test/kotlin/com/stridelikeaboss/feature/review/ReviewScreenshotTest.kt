@@ -23,9 +23,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The review as the AndroidReview, AndroidDecided, AndroidResubmitted and
- * AndroidLargestText boards draw it, with its offline, unavailable, loading
- * and nothing-saved states.
+ * The review as the AndroidReview, AndroidDecided, AndroidResubmitted,
+ * AndroidApprove, AndroidPlanRequired, AndroidLarge and AndroidLargestText
+ * boards draw it, with its offline, unavailable, loading, nothing-saved and
+ * approval-problem states.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -257,12 +258,150 @@ class ReviewScreenshotTest {
     @Config(qualifiers = GERMAN_TABLET)
     fun nothingSavedTabletDarkLargestText() = capture(darkTheme = true, state = NOTHING_SAVED, fontScale = LARGEST)
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun approvedPhoneLight() = capture(darkTheme = false, state = APPROVED)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun approvedPhoneDark() = capture(darkTheme = true, state = APPROVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun approvedPhoneLightLargestText() = capture(darkTheme = false, state = APPROVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun approvedPhoneDarkLargestText() = capture(darkTheme = true, state = APPROVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun approvedTabletLight() = capture(darkTheme = false, state = APPROVED)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun approvedTabletDark() = capture(darkTheme = true, state = APPROVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun approvedTabletLightLargestText() = capture(darkTheme = false, state = APPROVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun approvedTabletDarkLargestText() = capture(darkTheme = true, state = APPROVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun planRequiredPhoneLight() = capture(darkTheme = false, state = PLAN_REQUIRED)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun planRequiredPhoneDark() = capture(darkTheme = true, state = PLAN_REQUIRED)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun planRequiredPhoneLightLargestText() = capture(darkTheme = false, state = PLAN_REQUIRED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun planRequiredPhoneDarkLargestText() = capture(darkTheme = true, state = PLAN_REQUIRED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun planRequiredTabletLight() = capture(darkTheme = false, state = PLAN_REQUIRED)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun planRequiredTabletDark() = capture(darkTheme = true, state = PLAN_REQUIRED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun planRequiredTabletLightLargestText() = capture(darkTheme = false, state = PLAN_REQUIRED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun planRequiredTabletDarkLargestText() = capture(darkTheme = true, state = PLAN_REQUIRED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun largePhoneLight() = capture(darkTheme = false, state = LARGE)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun largePhoneDark() = capture(darkTheme = true, state = LARGE)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun largePhoneLightLargestText() = capture(darkTheme = false, state = LARGE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun largePhoneDarkLargestText() = capture(darkTheme = true, state = LARGE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun largeTabletLight() = capture(darkTheme = false, state = LARGE)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun largeTabletDark() = capture(darkTheme = true, state = LARGE)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun largeTabletLightLargestText() = capture(darkTheme = false, state = LARGE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun largeTabletDarkLargestText() = capture(darkTheme = true, state = LARGE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun problemPhoneLight() = capture(darkTheme = false, state = PROBLEM)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun problemPhoneDark() = capture(darkTheme = true, state = PROBLEM)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun problemPhoneLightLargestText() = capture(darkTheme = false, state = PROBLEM, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun problemPhoneDarkLargestText() = capture(darkTheme = true, state = PROBLEM, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun problemTabletLight() = capture(darkTheme = false, state = PROBLEM)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun problemTabletDark() = capture(darkTheme = true, state = PROBLEM)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun problemTabletLightLargestText() = capture(darkTheme = false, state = PROBLEM, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun problemTabletDarkLargestText() = capture(darkTheme = true, state = PROBLEM, fontScale = LARGEST)
+
     private fun capture(darkTheme: Boolean, state: ReviewUiState, fontScale: Float = 1f) {
         RuntimeEnvironment.setFontScale(fontScale)
         compose.setContent {
             StrideTheme(darkTheme = darkTheme) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-                    ReviewScreen(state = state, onOpenFile = {}, onReload = {}, onDecide = {}, timeZone = UTC)
+                    ReviewScreen(
+                        state = state,
+                        onOpenFile = {},
+                        onReload = {},
+                        onDecide = {},
+                        onDismissProblem = {},
+                        onDismissPlan = {},
+                        onNext = {},
+                        onSeePlans = {},
+                        timeZone = UTC
+                    )
                 }
             }
         }
@@ -285,7 +424,7 @@ class ReviewScreenshotTest {
             review = ReviewContent(Reviews.seatCount),
             fetchedAt = NOW,
             now = NOW,
-            actionsBuilt = true
+            changesBuilt = true
         )
         val DECIDED = REVIEW.copy(
             notice = ReviewNotice(
@@ -297,5 +436,11 @@ class ReviewScreenshotTest {
         val UNAVAILABLE = ReviewUiState(taskId = Reviews.TASK_ID, unavailable = true, now = NOW)
         val LOADING = ReviewUiState(taskId = Reviews.TASK_ID, now = NOW)
         val NOTHING_SAVED = ReviewUiState(taskId = Reviews.TASK_ID, online = false, now = NOW)
+
+        // The AndroidApprove board's toast after an approval, which hides the decision buttons.
+        val APPROVED = REVIEW.copy(approved = ApprovedNotice(listOf("W2702", "W2703")))
+        val PLAN_REQUIRED = REVIEW.copy(planRequired = true)
+        val LARGE = REVIEW.copy(review = ReviewContent(Reviews.large))
+        val PROBLEM = REVIEW.copy(problem = ApproveProblem.EXPIRED)
     }
 }

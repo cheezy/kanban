@@ -1,7 +1,14 @@
 package com.stridelikeaboss.feature.review
 
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.stridelikeaboss.core.auth.ApprovalOutcome
+import com.stridelikeaboss.core.auth.ApprovalPrompt
+import com.stridelikeaboss.core.data.ApprovalRefusal
+import com.stridelikeaboss.core.data.ApproveAnswer
+import com.stridelikeaboss.core.data.ApproveSend
 import com.stridelikeaboss.core.data.CachedReview
+import com.stridelikeaboss.core.data.ChallengeAnswer
 import com.stridelikeaboss.core.data.DecisionError
 import com.stridelikeaboss.core.data.Review
 import com.stridelikeaboss.core.data.ReviewConflict
@@ -36,7 +43,9 @@ class ReviewViewModelTest {
     // One scheduler for Main and the test body, so runTest drives the view model's scope.
     private val main = StandardTestDispatcher()
     private val source = FakeReviewSource()
-    private val viewModel = ReviewViewModel(Lazy { source }, FIXED_CLOCK)
+    private val approval = FakeApprovalSource()
+    private val signing = FakeApprovalSigning()
+    private val viewModel = model()
 
     private val state: ReviewUiState get() = viewModel.uiState.value
     private val review: ReviewContent get() = requireNotNull(state.review) { "no review shown" }
@@ -202,20 +211,20 @@ class ReviewViewModelTest {
 
     @Test
     fun `keeps the fingerprint and files version`() = runTest(main) {
-        val deciding = ReviewViewModel(Lazy { source }, FIXED_CLOCK, actionsBuilt = true)
+        val deciding = model(changesBuilt = true)
         val sent = effects(deciding)
         deciding.open(Reviews.TASK_ID)
         runCurrent()
 
         assertEquals(Reviews.FINGERPRINT, deciding.uiState.value.reviewFingerprint)
         assertEquals(Reviews.FILES_VERSION, deciding.uiState.value.filesVersion)
-        deciding.decide(ReviewDecision.APPROVE)
+        deciding.decide(ReviewDecision.REQUEST_CHANGES)
         runCurrent()
         assertEquals(
             ReviewEffect.Decide(
                 ReviewDecisionRequest(
                     Reviews.TASK_ID,
-                    ReviewDecision.APPROVE,
+                    ReviewDecision.REQUEST_CHANGES,
                     Reviews.FINGERPRINT,
                     Reviews.FILES_VERSION
                 )
@@ -289,7 +298,7 @@ class ReviewViewModelTest {
 
     @Test
     fun `buttons are disabled while a notice shows`() = runTest(main) {
-        val deciding = ReviewViewModel(Lazy { source }, FIXED_CLOCK, actionsBuilt = true)
+        val deciding = model(changesBuilt = true)
         val sent = effects(deciding)
         deciding.open(Reviews.TASK_ID)
         runCurrent()
@@ -304,20 +313,21 @@ class ReviewViewModelTest {
         assertFalse(deciding.uiState.value.canApprove)
         assertFalse(deciding.uiState.value.canRequestChanges)
         assertTrue(sent.isEmpty)
+        assertEquals(emptyList<FakeApprovalSource.Challenged>(), approval.challenges)
     }
 
     @Test
-    fun `the buttons stay disabled until the decision flow is built`() = runTest(main) {
+    fun `Approve is enabled while Request changes waits for its flow`() = runTest(main) {
         opened()
 
-        assertFalse(state.canApprove)
+        assertTrue(state.canApprove)
         assertFalse(state.canRequestChanges)
     }
 
     @Test
     fun `a review not approvable here can only take changes`() = runTest(main) {
         source.answer = { shown(Reviews.seatCount.copy(approvableHere = false)) }
-        val deciding = ReviewViewModel(Lazy { source }, FIXED_CLOCK, actionsBuilt = true)
+        val deciding = model(changesBuilt = true)
         deciding.open(Reviews.TASK_ID)
         runCurrent()
 
@@ -345,6 +355,24 @@ class ReviewViewModelTest {
         assertFalse(state.isOffline)
         assertNull(state.offlineSince)
         assertEquals(NOW, state.fetchedAt)
+    }
+
+    @Test
+    fun `offline the saved copy cannot be approved and says it needs a connection`() = runTest(main) {
+        source.saved = CachedReview(Reviews.seatCount, NOW.minus(Duration.ofHours(1)))
+        source.network.value = false
+        source.answer = { FakeReviewSource.Answer.Fail(DecisionError.UNREACHABLE) }
+        opened()
+
+        assertFalse(state.canApprove)
+        assertTrue(state.needsConnection)
+
+        source.answer = { shown(Reviews.seatCount) }
+        source.network.value = true
+        runCurrent()
+
+        assertTrue(state.canApprove)
+        assertFalse(state.needsConnection)
     }
 
     @Test
@@ -410,6 +438,226 @@ class ReviewViewModelTest {
         assertEquals(1, source.loads)
         assertEquals(Reviews.seatCount, review.review)
     }
+
+    @Test
+    fun `Approve asks a challenge for the version shown and shows Approved`() = runTest(main) {
+        opened()
+
+        viewModel.decide(ReviewDecision.APPROVE)
+        runCurrent()
+
+        assertEquals(
+            listOf(
+                FakeApprovalSource.Challenged(Reviews.TASK_ID, Reviews.FINGERPRINT, Reviews.seatCount.reviewRequestedAt)
+            ),
+            approval.challenges
+        )
+        assertEquals(ApprovedNotice(listOf("W2702", "W2703")), state.approved)
+        assertFalse(state.showsActions)
+        assertFalse(state.approving)
+        assertEquals(listOf(Reviews.TASK_ID), approval.forgotten)
+    }
+
+    @Test
+    fun `Approve asks with the review's own prompt`() = runTest(main) {
+        opened()
+
+        viewModel.decide(ReviewDecision.APPROVE)
+        runCurrent()
+
+        assertEquals(listOf("Approve W2701"), signing.prompts.map(ApprovalPrompt::title))
+        assertEquals(Reviews.seatCount.title, signing.prompts.single().subtitle)
+    }
+
+    @Test
+    fun `the buttons are disabled while an approval is on its way`() = runTest(main) {
+        val held = approval.holdNext()
+        opened()
+
+        viewModel.decide(ReviewDecision.APPROVE)
+        runCurrent()
+        assertTrue(state.approving)
+        assertFalse(state.canApprove)
+        viewModel.decide(ReviewDecision.APPROVE)
+        runCurrent()
+        held.complete(ApproveSend.Answered(ApproveAnswer.Approved))
+        runCurrent()
+
+        assertEquals(1, approval.challenges.size)
+        assertFalse(state.approving)
+    }
+
+    @Test
+    fun `a load on its way when the approval lands is dropped`() = runTest(main) {
+        opened()
+        val late = source.holdNext()
+        viewModel.reload()
+        runCurrent()
+
+        viewModel.decide(ReviewDecision.APPROVE)
+        runCurrent()
+        late.complete(shown(Reviews.seatCount.copy(title = "Late")))
+        runCurrent()
+
+        assertEquals(Reviews.seatCount.title, review.review.title)
+        assertEquals(listOf(true, false), source.shown)
+        assertTrue(state.approved != null)
+    }
+
+    @Test
+    fun `no load runs after an approval`() = runTest(main) {
+        opened()
+        viewModel.decide(ReviewDecision.APPROVE)
+        runCurrent()
+
+        viewModel.reload()
+        runCurrent()
+
+        assertEquals(1, source.loads)
+    }
+
+    @Test
+    fun `a closed prompt changes nothing`() = runTest(main) {
+        signing.outcome = ApprovalOutcome.Cancelled
+        opened()
+
+        viewModel.decide(ReviewDecision.APPROVE)
+        runCurrent()
+
+        assertNull(state.approved)
+        assertNull(state.problem)
+        assertTrue(state.canApprove)
+    }
+
+    @Test
+    fun `a review resubmitted since it loaded shows Resubmitted`() = runTest(main) {
+        approval.challengeAnswer = { ChallengeAnswer.Refused(ApproveAnswer.Conflict(ReviewConflict.Resubmitted)) }
+        opened()
+
+        viewModel.decide(ReviewDecision.APPROVE)
+        runCurrent()
+
+        assertEquals(ReviewNotice(ReviewConflict.Resubmitted), state.notice)
+        assertEquals(emptyList<FakeApprovalSource.Sent>(), approval.approvals)
+    }
+
+    @Test
+    fun `a review decided elsewhere shows Already decided`() = runTest(main) {
+        val decided = ReviewConflict.AlreadyDecided(by = "Ana", decision = ReviewOutcome.APPROVED, at = null)
+        approval.sends = listOf(ApproveSend.Answered(ApproveAnswer.Conflict(decided)))
+        opened()
+
+        viewModel.decide(ReviewDecision.APPROVE)
+        runCurrent()
+
+        assertEquals(ReviewNotice(decided), state.notice)
+        assertEquals(listOf(Reviews.TASK_ID), approval.forgotten)
+    }
+
+    @Test
+    fun `a 404 on approval shows review unavailable`() = runTest(main) {
+        approval.sends = listOf(ApproveSend.Answered(ApproveAnswer.Gone))
+        opened()
+
+        viewModel.decide(ReviewDecision.APPROVE)
+        runCurrent()
+
+        assertEquals(ReviewScreenContent.UNAVAILABLE, state.content)
+    }
+
+    @Test
+    fun `too large for a phone shows the guard and reloads`() = runTest(main) {
+        approval.sends = listOf(ApproveSend.Answered(ApproveAnswer.TooLarge))
+        opened()
+
+        viewModel.decide(ReviewDecision.APPROVE)
+        runCurrent()
+
+        assertTrue(state.tooLarge)
+        assertEquals(Reviews.seatCount.size.text(), state.largeChangeText)
+        assertFalse(state.canApprove)
+        assertEquals(2, source.loads)
+    }
+
+    @Test
+    fun `a plan refusal shows the plan notice until it is closed`() = runTest(main) {
+        approval.challengeAnswer = { ChallengeAnswer.Refused(ApproveAnswer.Refused(ApprovalRefusal.PLAN_REQUIRED)) }
+        opened()
+
+        viewModel.decide(ReviewDecision.APPROVE)
+        runCurrent()
+        assertTrue(state.planRequired)
+
+        viewModel.dismissPlan()
+        assertFalse(state.planRequired)
+    }
+
+    @Test
+    fun `an expired challenge shows its message until it is closed`() = runTest(main) {
+        approval.sends = listOf(ApproveSend.Answered(ApproveAnswer.Refused(ApprovalRefusal.EXPIRED)))
+        opened()
+
+        viewModel.decide(ReviewDecision.APPROVE)
+        runCurrent()
+        assertEquals(ApproveProblem.EXPIRED.text, state.problemText)
+        assertTrue(state.canApprove)
+
+        viewModel.dismissProblem()
+        assertNull(state.problemText)
+    }
+
+    @Test
+    fun `the next tap after a failure asks a new challenge and clears the message`() = runTest(main) {
+        approval.sends = listOf(ApproveSend.Unreachable)
+        opened()
+        viewModel.decide(ReviewDecision.APPROVE)
+        runCurrent()
+        assertEquals(ApproveProblem.FAILED, state.problem)
+
+        approval.sends = listOf(ApproveSend.Answered(ApproveAnswer.Approved))
+        approval.approvals.clear()
+        viewModel.decide(ReviewDecision.APPROVE)
+        runCurrent()
+
+        assertEquals(2, approval.challenges.size)
+        assertEquals(listOf("key-2"), approval.approvals.map(FakeApprovalSource.Sent::key))
+        assertNull(state.problem)
+    }
+
+    @Test
+    fun `Next and See the plans go to the host`() = runTest(main) {
+        val sent = effects(viewModel)
+
+        viewModel.next()
+        viewModel.seePlans()
+        runCurrent()
+
+        assertEquals(ReviewEffect.Next, sent.tryReceive().getOrNull())
+        assertEquals(ReviewEffect.SeePlans, sent.tryReceive().getOrNull())
+    }
+
+    @Test
+    fun `an approval answer for a closed screen is dropped`() = runTest(main) {
+        val held = approval.holdNext()
+        opened()
+        viewModel.decide(ReviewDecision.APPROVE)
+        runCurrent()
+
+        viewModel.leave(changingConfigurations = false)
+        held.complete(ApproveSend.Answered(ApproveAnswer.Approved))
+        runCurrent()
+
+        assertNull(state.approved)
+        assertFalse(state.approving)
+    }
+
+    private fun model(changesBuilt: Boolean = false): ReviewViewModel = ReviewViewModel(
+        Lazy { source },
+        FIXED_CLOCK,
+        ApproveFlow(Lazy { approval }, signing, CountingKeys()),
+        ApprovalPrompts(ApplicationProvider.getApplicationContext()),
+        changesBuilt
+    )
 
     private fun TestScope.opened() {
         viewModel.open(Reviews.TASK_ID)

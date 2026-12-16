@@ -37,6 +37,13 @@ internal data class ReviewQueueUiState(
             else -> DesignR.string.review_workspace_pick
         }
 
+    /** The review after [taskId] in the queue's order, wrapping round to the first, or null when none other waits. */
+    fun nextAfter(taskId: Int): Int? {
+        val waiting = rows.map(ReviewQueueRow::taskId)
+        val place = waiting.indexOf(taskId)
+        return (waiting.drop(place + 1) + waiting.take(place.coerceAtLeast(0))).firstOrNull()
+    }
+
     val content: ReviewQueueContent
         get() = when {
             rows.isNotEmpty() -> ReviewQueueContent.ROWS

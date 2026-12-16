@@ -99,6 +99,17 @@ internal class AppRouter(private val summary: ShellSummarySource) : ShellActions
         }
     }
 
+    /** Shows the review of [taskId] in place of the review on top, or goes back when [taskId] is null. */
+    fun nextReview(taskId: Int?) {
+        if (taskId == null) {
+            back()
+            return
+        }
+        state.update { shell ->
+            shell.copy(stacks = shell.stacks + (shell.selected to shell.stack.dropLast(1) + ShellRoute.Review(taskId)))
+        }
+    }
+
     /** Opens a changed file of the review on top, on the selected destination's stack. */
     fun openReviewFile(taskId: Int, index: Int) {
         state.update { shell ->

@@ -13,6 +13,19 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
+/** Signs one approval; the app's is [ApprovalSigner], and a screen's tests pass a fake. */
+public fun interface ApprovalSigning {
+    /**
+     * Signs the challenge [challenge] fetches, asking with [prompt]. [signIn]
+     * runs the app's sign-in when the key is missing or invalidated.
+     */
+    public suspend fun sign(
+        prompt: ApprovalPrompt,
+        signIn: suspend () -> SignInResult,
+        challenge: suspend () -> ApprovalChallenge
+    ): ApprovalOutcome
+}
+
 /**
  * Signs an approval with the key [KeystoreApprovalKeyMaker] made at sign-in
  * (design §6.6, §7.5): the server's one-time challenge, after the person
@@ -20,13 +33,13 @@ import kotlinx.coroutines.withContext
  * there is none, or the Keystore has invalidated it, it asks for one new
  * sign-in, whose flow makes the next key, and never a second for one approval.
  */
-internal class ApprovalSigner(
+public class ApprovalSigner internal constructor(
     private val keys: ApprovalKeySource,
     private val unlocker: BiometricUnlocker,
     private val dispatcher: CoroutineDispatcher
-) {
+) : ApprovalSigning {
     /** [dispatcher] runs the Keystore calls, which block. */
-    constructor(unlocker: BiometricUnlocker, dispatcher: CoroutineDispatcher) :
+    public constructor(unlocker: BiometricUnlocker, dispatcher: CoroutineDispatcher) :
         this(KeystoreApprovalKeySource(), unlocker, dispatcher)
 
     /**
@@ -34,7 +47,7 @@ internal class ApprovalSigner(
      * runs the app's OAuth sign-in, at most once. The challenge is fetched
      * once, after the key opens, and an exception it throws is passed on.
      */
-    suspend fun sign(
+    override suspend fun sign(
         prompt: ApprovalPrompt,
         signIn: suspend () -> SignInResult,
         challenge: suspend () -> ApprovalChallenge
@@ -111,22 +124,22 @@ internal class ApprovalSigner(
 }
 
 /** How one approval's signing ended. None holds a nonce, a key or a signature in its text. */
-internal sealed interface ApprovalOutcome {
-    class Signed(val approval: SignedApproval) : ApprovalOutcome {
+public sealed interface ApprovalOutcome {
+    public class Signed(public val approval: SignedApproval) : ApprovalOutcome {
         override fun toString(): String = "Signed(redacted)"
     }
 
     /** The person closed the prompt or stopped the sign-in a new key needed. Nothing is wrong. */
-    data object Cancelled : ApprovalOutcome
+    public data object Cancelled : ApprovalOutcome
 
     /** The new sign-in a missing or invalidated key needed did not finish. */
-    data class SignInFailed(val error: SignInError) : ApprovalOutcome
+    public data class SignInFailed(val error: SignInError) : ApprovalOutcome
 
-    data class Failed(val reason: ApprovalFailure) : ApprovalOutcome
+    public data class Failed(val reason: ApprovalFailure) : ApprovalOutcome
 }
 
 /** Why an approval could not be signed. */
-internal enum class ApprovalFailure {
+public enum class ApprovalFailure {
     /** The challenge holds a value that could change the meaning of the signing string. */
     INVALID_CHALLENGE,
 
@@ -147,12 +160,12 @@ internal enum class ApprovalFailure {
 }
 
 /** What the approve request sends. It prints as redacted, since it holds the nonce and the signature. */
-internal class SignedApproval(
-    val taskId: Int,
-    val nonce: String,
-    val reviewRequestedAt: String,
+public class SignedApproval(
+    public val taskId: Int,
+    public val nonce: String,
+    public val reviewRequestedAt: String,
     /** ECDSA P-256 over SHA-256, DER-encoded, in unpadded base64url. */
-    val signature: String
+    public val signature: String
 ) {
     override fun toString(): String = "SignedApproval(redacted)"
 }

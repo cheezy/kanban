@@ -6,13 +6,13 @@ package com.stridelikeaboss.core.auth
  * server's own, unchanged: `reviewRequestedAt` is signed as it was spelled.
  * It prints as redacted, since the nonce is a credential until it is used.
  */
-internal class ApprovalChallenge(
-    val nonce: String,
-    val taskId: Int,
+public class ApprovalChallenge(
+    public val nonce: String,
+    public val taskId: Int,
     /** The task's `review_requested_at`, or an empty string when it has none. */
-    val reviewRequestedAt: String,
-    val decision: String,
-    val signingVersion: String
+    public val reviewRequestedAt: String,
+    public val decision: String,
+    public val signingVersion: String
 ) {
     override fun toString(): String = "ApprovalChallenge(redacted)"
 }

@@ -282,9 +282,17 @@
     <string name="review_all_passed">Tout est réussi</string>
     <string name="review_already_decided">Déjà tranchée</string>
     <string name="review_approve">Approuver</string>
+    <string name="review_approve_cancel">Annuler</string>
     <string name="review_approve_elsewhere">Approuver sur tablette ou sur le web</string>
     <string name="review_approve_elsewhere_hint">Ouvre cette revue sur le web</string>
     <string name="review_approve_expired">L’approbation a mis trop de temps à parvenir à Stride. Approuvez de nouveau.</string>
+    <string name="review_approve_locked_out">Trop de tentatives. Déverrouillez cet appareil, puis approuvez à nouveau.</string>
+    <plurals name="review_approve_prompt_description">
+        <item quantity="one">La passe dans Terminé et permet à %1$d tâche en attente de démarrer.</item>
+        <item quantity="other">La passe dans Terminé et permet à %1$d tâches en attente de démarrer.</item>
+    </plurals>
+    <string name="review_approve_prompt_done">La passe dans Terminé.</string>
+    <string name="review_approve_rate_limited">Trop d’approbations à la fois. Patientez un instant, puis approuvez à nouveau.</string>
     <string name="review_approve_reason">Approuver %1$s</string>
     <string name="review_approve_refused">Stride n’a pas accepté l’approbation de cet appareil. Déconnectez-vous puis reconnectez-vous pour approuver.</string>
     <string name="review_approved">Approuvé.</string>

@@ -282,9 +282,17 @@
     <string name="review_all_passed">Alle bestanden</string>
     <string name="review_already_decided">Bereits entschieden</string>
     <string name="review_approve">Freigeben</string>
+    <string name="review_approve_cancel">Abbrechen</string>
     <string name="review_approve_elsewhere">Auf Tablet oder im Web freigeben</string>
     <string name="review_approve_elsewhere_hint">Öffnet diese Prüfung im Web</string>
     <string name="review_approve_expired">Die Freigabe hat Stride zu spät erreicht. Geben Sie sie erneut frei.</string>
+    <string name="review_approve_locked_out">Zu viele Versuche. Entsperren Sie dieses Gerät und geben Sie dann erneut frei.</string>
+    <plurals name="review_approve_prompt_description">
+        <item quantity="one">Verschiebt sie nach „Fertig“ und lässt %1$d wartende Aufgabe starten.</item>
+        <item quantity="other">Verschiebt sie nach „Fertig“ und lässt %1$d wartende Aufgaben starten.</item>
+    </plurals>
+    <string name="review_approve_prompt_done">Verschiebt sie nach „Fertig“.</string>
+    <string name="review_approve_rate_limited">Zu viele Freigaben auf einmal. Warten Sie einen Moment und geben Sie dann erneut frei.</string>
     <string name="review_approve_reason">%1$s freigeben</string>
     <string name="review_approve_refused">Stride hat die Freigabe von diesem Gerät nicht angenommen. Melden Sie sich ab und wieder an, um freizugeben.</string>
     <string name="review_approved">Freigegeben.</string>

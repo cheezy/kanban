@@ -24,24 +24,32 @@ import kotlinx.coroutines.launch
 /**
  * Holds the review the Review screen shows, from the server, else the copy
  * the cache kept, fetched again when the network comes back. Only the latest
- * request's answer shows, and none from before the screen last closed.
+ * request's answer shows, and none from before the screen last closed or
+ * after the review was approved here.
  */
 @HiltViewModel
 public class ReviewViewModel internal constructor(
     private val source: Lazy<ReviewSource>,
     private val clock: Clock,
-    /** False until the decision flow is built, which keeps both buttons disabled. */
-    private val actionsBuilt: Boolean
+    private val approver: ApproveFlow,
+    private val prompts: ApprovalPrompts,
+    /** False until the Request changes flow is built, which keeps its button disabled. */
+    private val changesBuilt: Boolean
 ) : ViewModel() {
     @Inject
-    internal constructor(source: Lazy<ReviewSource>, clock: Clock) : this(source, clock, actionsBuilt = false)
+    internal constructor(
+        source: Lazy<ReviewSource>,
+        clock: Clock,
+        approver: ApproveFlow,
+        prompts: ApprovalPrompts
+    ) : this(source, clock, approver, prompts, changesBuilt = false)
 
-    private val state = MutableStateFlow(ReviewUiState(actionsBuilt = actionsBuilt))
+    private val state = MutableStateFlow(ReviewUiState(changesBuilt = changesBuilt))
     internal val uiState: StateFlow<ReviewUiState> = state.asStateFlow()
 
     private val effects = Channel<ReviewEffect>(Channel.BUFFERED)
 
-    /** The files to open and the decisions to send, once each. */
+    /** The files to open, the decisions to send and the places to go, once each. */
     internal val requests: Flow<ReviewEffect> = effects.receiveAsFlow()
 
     /** Bumped by each request, so only the latest one's answer shows. */
@@ -55,7 +63,7 @@ public class ReviewViewModel internal constructor(
     internal fun open(taskId: Int) {
         if (following != null && state.value.taskId == taskId) return
         forget()
-        state.value = ReviewUiState(taskId = taskId, now = clock.instant(), actionsBuilt = actionsBuilt)
+        state.value = ReviewUiState(taskId = taskId, now = clock.instant(), changesBuilt = changesBuilt)
         val asked = session
         following = viewModelScope.launch { follow(asked, taskId) }
         viewModelScope.launch { load(asked, taskId) }
@@ -87,17 +95,82 @@ public class ReviewViewModel internal constructor(
         effects.trySend(ReviewEffect.OpenFile(ReviewFile(taskId, index)))
     }
 
-    /** Asks for [decision] on the version shown, by its fingerprint and files version, while its button is enabled. */
+    /** Approves the version shown here, or asks the host for changes, while that decision's button is enabled. */
     internal fun decide(decision: ReviewDecision) {
         val shown = state.value
         val allowed = if (decision == ReviewDecision.APPROVE) shown.canApprove else shown.canRequestChanges
         val taskId = shown.taskId ?: return
         val fingerprint = shown.reviewFingerprint ?: return
         val filesVersion = shown.filesVersion ?: return
-        if (allowed) {
-            effects.trySend(
+        val review = shown.review?.review ?: return
+        when {
+            !allowed -> Unit
+
+            decision == ReviewDecision.APPROVE -> approve(
+                ApproveRequest(taskId, fingerprint, review.reviewRequestedAt),
+                review
+            )
+
+            else -> effects.trySend(
                 ReviewEffect.Decide(ReviewDecisionRequest(taskId, decision, fingerprint, filesVersion))
             )
+        }
+    }
+
+    /** Closes the notice that said why the last approval did not go through. */
+    internal fun dismissProblem() {
+        state.update { shown -> shown.copy(problem = null) }
+    }
+
+    /** Closes the Organization plan notice. */
+    internal fun dismissPlan() {
+        state.update { shown -> shown.copy(planRequired = false) }
+    }
+
+    /** The Approved toast's Next: the host opens the next review waiting. */
+    internal fun next() {
+        effects.trySend(ReviewEffect.Next)
+    }
+
+    /** The plan notice's See the plans: the host opens the plans page. */
+    internal fun seePlans() {
+        effects.trySend(ReviewEffect.SeePlans)
+    }
+
+    private fun approve(request: ApproveRequest, review: Review) {
+        val asked = session
+        state.update { shown -> shown.copy(approving = true, problem = null, planRequired = false) }
+        viewModelScope.launch {
+            val result = approver.approve(request, prompts.prompt(review))
+            if (asked == session) settle(asked, request.taskId, result, review)
+        }
+    }
+
+    private suspend fun settle(asked: Int, taskId: Int, result: ApproveResult, review: Review) {
+        state.update { shown -> shown.copy(approving = false) }
+        when (result) {
+            ApproveResult.Approved -> {
+                // Drops a load already on its way, whose answer would show the review again.
+                request += 1
+                state.update { shown -> shown.copy(approved = ApprovedNotice(review.holdsUp)) }
+            }
+
+            ApproveResult.Cancelled -> Unit
+
+            is ApproveResult.Conflict -> showConflict(result.conflict)
+
+            ApproveResult.Gone -> state.update { shown ->
+                shown.copy(review = null, fetchedAt = null, notice = null, unavailable = true)
+            }
+
+            ApproveResult.TooLarge -> {
+                state.update { shown -> shown.copy(tooLarge = true) }
+                load(asked, taskId)
+            }
+
+            ApproveResult.PlanRequired -> state.update { shown -> shown.copy(planRequired = true) }
+
+            is ApproveResult.Problem -> state.update { shown -> shown.copy(problem = result.problem) }
         }
     }
 
@@ -106,10 +179,11 @@ public class ReviewViewModel internal constructor(
         request += 1
         following?.cancel()
         following = null
-        state.value = ReviewUiState(actionsBuilt = actionsBuilt)
+        state.value = ReviewUiState(changesBuilt = changesBuilt)
     }
 
     private suspend fun load(asked: Int, taskId: Int) {
+        if (state.value.approved != null) return
         request += 1
         val started = request
         val result = source.get().load(taskId) { review, fetchedAt ->
@@ -162,6 +236,12 @@ internal sealed interface ReviewEffect {
     data class OpenFile(val file: ReviewFile) : ReviewEffect
 
     data class Decide(val request: ReviewDecisionRequest) : ReviewEffect
+
+    /** The Approved toast's Next. */
+    data object Next : ReviewEffect
+
+    /** The Organization plan notice's See the plans. */
+    data object SeePlans : ReviewEffect
 }
 
 /** A changed file of a review, by its place in the review's stored diffs. */

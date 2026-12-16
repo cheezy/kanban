@@ -282,9 +282,17 @@
     <string name="review_all_passed">All passed</string>
     <string name="review_already_decided">Already decided</string>
     <string name="review_approve">Approve</string>
+    <string name="review_approve_cancel">Cancel</string>
     <string name="review_approve_elsewhere">Approve on tablet or web</string>
     <string name="review_approve_elsewhere_hint">Opens this review on the web</string>
     <string name="review_approve_expired">The approval took too long to reach Stride. Approve again.</string>
+    <string name="review_approve_locked_out">Too many attempts. Unlock this device, then approve again.</string>
+    <plurals name="review_approve_prompt_description">
+        <item quantity="one">Moves it to Done and lets %1$d waiting task start.</item>
+        <item quantity="other">Moves it to Done and lets %1$d waiting tasks start.</item>
+    </plurals>
+    <string name="review_approve_prompt_done">Moves it to Done.</string>
+    <string name="review_approve_rate_limited">Too many approvals at once. Wait a moment, then approve again.</string>
     <string name="review_approve_reason">Approve %1$s</string>
     <string name="review_approve_refused">Stride did not accept this device\'s approval. Sign out and sign in again to approve.</string>
     <string name="review_approved">Approved.</string>

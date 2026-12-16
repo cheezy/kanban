@@ -119,6 +119,32 @@ class ApprovalKeyTest {
     }
 
     @Test
+    fun aRotationWhileThePromptShowsStillEndsTheSigning() = runTest {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+        setPin()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        KeystoreApprovalKeyMaker(context, dispatcher).makeKey()
+        ActivityScenario.launch(FragmentActivity::class.java).use { scenario ->
+            lateinit var activity: FragmentActivity
+            scenario.onActivity { activity = it }
+            val signer = ApprovalSigner(BiometricPromptUnlocker(activity), dispatcher)
+            assertTrue("the activity took the focus", settles { hasFocus(scenario) })
+
+            val signing = async {
+                signer.sign(prompt, signIn = { error("a stored key needs no sign-in") }) { fixtureChallenge() }
+            }
+            assertTrue("the prompt slid into place", settles(::promptInPlace))
+            scenario.recreate()
+            assertTrue("the prompt is still up after the rotation", settles(::promptInPlace))
+            assertTrue("the PIN was entered", enterPin())
+
+            assertTrue("the signing ended", settles { signing.isCompleted })
+            val approval = (signing.await() as ApprovalOutcome.Signed).approval
+            assertTrue("the stored key's public half verifies it", verifies(approval.signature))
+        }
+    }
+
+    @Test
     fun aSignatureThePersonDidNotUnlockIsRefused() = runTest {
         // On Android 9 and 10 the key asks for a biometric, which the emulator cannot enrol.
         assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)

@@ -2654,3 +2654,35 @@ msgstr ""
 msgctxt "shell_back_to_review"
 msgid "Back to the review"
 msgstr ""
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_approve_cancel"
+msgid "Cancel"
+msgstr ""
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_approve_locked_out"
+msgid "Too many attempts. Unlock this device, then approve again."
+msgstr ""
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_approve_prompt_description"
+msgid "Moves it to Done and lets %{count} waiting task start."
+msgid_plural "Moves it to Done and lets %{count} waiting tasks start."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_approve_prompt_done"
+msgid "Moves it to Done."
+msgstr ""
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_approve_rate_limited"
+msgid "Too many approvals at once. Wait a moment, then approve again."
+msgstr ""

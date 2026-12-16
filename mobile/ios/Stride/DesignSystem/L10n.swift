@@ -267,6 +267,11 @@ extension LocalizedStringResource {
         LocalizedStringResource("progress_in_review", defaultValue: "\(count, specifier: "%lld") in review", table: "Localizable", bundle: .main)
     }
 
+    /// "Moves it to Done and lets {count} waiting tasks start."
+    static func reviewApprovePromptDescription(count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("review_approve_prompt_description", defaultValue: "Moves it to Done and lets \(count, specifier: "%lld") waiting tasks start.", table: "Localizable", bundle: .main)
+    }
+
     /// "Approve {identifier}"
     static func reviewApproveReason(identifier: String) -> LocalizedStringResource {
         LocalizedStringResource("review_approve_reason", defaultValue: "Approve \(identifier)", table: "Localizable", bundle: .main)

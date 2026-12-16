@@ -10,10 +10,12 @@ import com.stridelikeaboss.core.data.ReviewGoalLabel
 import com.stridelikeaboss.core.data.ReviewLoad
 import com.stridelikeaboss.core.data.ReviewProjectChecks
 import com.stridelikeaboss.core.data.ReviewSection
+import com.stridelikeaboss.core.data.ReviewSize
 import com.stridelikeaboss.core.data.ReviewSource
 import com.stridelikeaboss.core.data.ReviewVerdictResult
 import com.stridelikeaboss.core.data.ReviewedFile
 import java.time.Instant
+import java.time.OffsetDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,7 +58,15 @@ internal object Reviews {
         filesVersion = FILES_VERSION,
         reviewFingerprint = FINGERPRINT,
         approvableHere = true,
-        holdsUp = listOf("W2702", "W2703")
+        holdsUp = listOf("W2702", "W2703"),
+        reviewRequestedAt = OffsetDateTime.parse("2026-12-11T09:30:00Z"),
+        size = ReviewSize(files = 6, filesUnknown = false, changedLines = 96)
+    )
+
+    /** The same review grown past what a phone may approve, as the AndroidLarge board draws it. */
+    val large: Review = seatCount.copy(
+        approvableHere = false,
+        size = ReviewSize(files = 31, filesUnknown = false, changedLines = 2140)
     )
 
     /** The same review where the organization stores no diffs, so no file has an index. */
