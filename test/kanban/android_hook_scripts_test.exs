@@ -61,16 +61,17 @@ defmodule Kanban.AndroidHookScriptsTest do
       refute output =~ "STUB_SUITE_RAN"
     end
 
-    test "cleans the modules whose KSP snapshot went stale, runs the checks once more, and prints no transform path",
+    test "cleans the whole project when a KSP snapshot went stale, runs the checks once more, and prints no transform path",
          %{repo: repo} do
       write!(repo, "lib/x.ex")
 
       assert {output, 0} = run_checks(repo, [{"STUB_GRADLE_KSP", "once"}])
-      assert output =~ "gradlew[mobile/android] :app:clean :core:network:clean --console=plain\n"
+      assert output =~ "gradlew[mobile/android] clean --console=plain\n"
+      refute output =~ ":clean"
       # The failed run prints only its "What went wrong" lines; the rerun prints all.
       assert [_, _, _, _] =
                Regex.run(
-                 ~r/(#{Regex.escape(@what_went_wrong)}).*(:core:network:clean).*(#{Regex.escape(@gradle_checks)})/s,
+                 ~r/(#{Regex.escape(@what_went_wrong)}).*(\] clean --console).*(#{Regex.escape(@gradle_checks)})/s,
                  output
                )
 
@@ -78,7 +79,7 @@ defmodule Kanban.AndroidHookScriptsTest do
       assert output =~ "STUB_SUITE_RAN"
     end
 
-    test "cleans a module whose unit-test KSP snapshot went stale", %{repo: repo} do
+    test "cleans the whole project when a unit-test KSP snapshot went stale", %{repo: repo} do
       write!(repo, "lib/x.ex")
 
       env = [{"STUB_GRADLE_KSP", "once"}, {"STUB_GRADLE_KSP_TASK", "kspDebugUnitTestKotlin"}]
@@ -86,14 +87,14 @@ defmodule Kanban.AndroidHookScriptsTest do
 
       # The daemon stops before the clean, so the rerun starts a fresh one.
       assert output =~
-               ~r/gradlew\[mobile\/android\] --stop --console=plain\n.*\ngradlew\[mobile\/android\] :app:clean :core:network:clean --console=plain\n/
+               ~r/gradlew\[mobile\/android\] --stop --console=plain\n.*\ngradlew\[mobile\/android\] clean --console=plain\n/
 
       assert output =~ "STUB_SUITE_RAN"
     end
 
     test "fails after one clean when the KSP snapshot error comes back", %{repo: repo} do
       assert {output, 1} = run_checks(repo, [{"STUB_GRADLE_KSP", "always"}])
-      assert length(Regex.scan(~r/gradlew\[mobile\/android\] :app:clean/, output)) == 1
+      assert length(Regex.scan(~r/gradlew\[mobile\/android\] clean /, output)) == 1
       network = "task ':core:network:kspDebugKotlin': Number of loaded files"
       assert length(Regex.scan(~r/#{Regex.escape(network)}/, output)) == 2
       assert output =~ "a Gradle check failed"
@@ -233,7 +234,7 @@ defmodule Kanban.AndroidHookScriptsTest do
     echo "sdk[${ANDROID_HOME:-}]"
     echo "gradlew[$(basename "$(dirname "$PWD")")/$(basename "$PWD")] $*"
     cleaned="$PWD/../../bin/stub-cleaned"
-    case "$*" in *:clean*) touch "$cleaned"; exit 0 ;; --stop*) exit 0 ;; esac
+    case "$*" in clean*) touch "$cleaned"; exit 0 ;; --stop*) exit 0 ;; esac
     if [ "${STUB_GRADLE_KSP:-}" = always ] || { [ "${STUB_GRADLE_KSP:-}" = once ] && [ ! -f "$cleaned" ]; }; then
       for module in :app :core:network :app; do
         echo "* What went wrong:"

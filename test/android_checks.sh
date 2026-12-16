@@ -12,8 +12,8 @@
 # screenshot check. assembleDebug is left out, since the unit tests compile the
 # app. The emulator tests (connectedDebugAndroidTest) cannot fit in a hook; the
 # agent runs them by hand before completing, and CI runs them. When KSP fails on
-# a stale incremental snapshot, the script cleans the modules it failed in and
-# runs the checks once more.
+# a stale incremental snapshot, the script stops the daemon, cleans the whole
+# project and runs the checks once more.
 #
 # Until W2825 adds the Gradle project, mobile/android/settings.gradle.kts does
 # not exist and the Gradle step is skipped, the guard android.yml uses. Once it
@@ -46,19 +46,10 @@ run_gradle_checks() {
   return "$status"
 }
 
-# The clean tasks (" :app:clean :core:network:clean") of the modules whose
-# kspDebugKotlin or kspDebugUnitTestKotlin failed on a stale snapshot in the
-# log file $1; empty for any other failure.
-stale_ksp_clean_tasks() {
-  grep -q 'Number of loaded files in snapshots differs' "$1" || return 0
-  tasks=""
-  for module in $(sed -n "s/^Execution failed for task '\(:[A-Za-z0-9_:-]*\):kspDebug\(UnitTest\)\{0,1\}Kotlin'.*/\1/p" "$1"); do
-    case "$tasks " in
-      *" $module:clean "*) ;;
-      *) tasks="$tasks $module:clean" ;;
-    esac
-  done
-  printf '%s' "$tasks"
+# Whether the Gradle checks in the log file $1 failed on KSP's stale
+# incremental snapshot.
+stale_ksp_snapshot() {
+  grep -q 'Number of loaded files in snapshots differs' "$1"
 }
 
 echo "== checking the added Kotlin, Gradle and Elixir test lines against the stride-android lessons"
@@ -91,17 +82,15 @@ if [ -f mobile/android/settings.gradle.kts ]; then
   run_gradle_checks "$gradle_log"
   gradle_status=$?
   # KSP's incremental snapshot can go stale ("Number of loaded files in
-  # snapshots differs"), and a plain rerun fails the same way: clean each
-  # module whose kspDebugKotlin or kspDebugUnitTestKotlin failed, then run the
-  # checks once more (W2826, W2838). The daemon is stopped first: a daemon
-  # that kept the stale snapshot failed the rerun in W2838, W2840 and W2841.
-  clean_tasks=$(stale_ksp_clean_tasks "$gradle_log")
-  if [ "$gradle_status" -ne 0 ] && [ -n "$clean_tasks" ]; then
-    echo "== KSP's snapshot is stale; stopping the Gradle daemon, running$clean_tasks, then the Gradle checks once more"
+  # snapshots differs"), and a plain rerun fails the same way: stop the daemon,
+  # clean the whole project, then run the checks once more. Cleaning only the
+  # failing modules moved the stale snapshot to the next module three times in
+  # W2843, and a daemon that kept it failed the rerun in W2838, W2840 and W2841.
+  if [ "$gradle_status" -ne 0 ] && stale_ksp_snapshot "$gradle_log"; then
+    echo "== KSP's snapshot is stale; stopping the Gradle daemon, cleaning the whole project, then running the Gradle checks once more"
     (cd mobile/android && ./gradlew --stop --console=plain) ||
       echo "== the Gradle daemon did not stop; cleaning anyway"
-    # shellcheck disable=SC2086 # one word per clean task
-    (cd mobile/android && ./gradlew $clean_tasks --console=plain) ||
+    (cd mobile/android && ./gradlew clean --console=plain) ||
       { rm -f "$gradle_log"; echo "== the clean failed, so the Phoenix checks and the task commit do not run"; exit 1; }
     run_gradle_checks "$gradle_log"
     gradle_status=$?
