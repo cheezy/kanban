@@ -122,6 +122,35 @@ public class Cache internal constructor(
         }
     }
 
+    /**
+     * Removes a board the server no longer shows the person: its columns go,
+     * the saved boards list loses it, and any answer for either that set out
+     * before now is refused, so an older list cannot bring it back.
+     *
+     * @throws CacheException.Unavailable when the database cannot be used just now; the refusal holds all the same.
+     */
+    internal suspend fun forgetBoard(boardId: Int) {
+        val columns = BoardColumn.entries.map { column -> CacheKey.boardColumn(boardId, column.apiName).id }
+        locked {
+            val moment = ++moments
+            (columns + CacheKey.boards.id).forEach { id -> forgotten[id] = moment }
+            val db = open()
+            db.runInTransaction<Unit> {
+                columns.forEach { id -> db.cache().removeWithChildren(id) }
+                dropFromBoards(db, boardId)
+            }
+        }
+    }
+
+    /** Rewrites the saved boards list without [boardId], keeping its fetch time; a list that no longer decodes goes. */
+    private fun dropFromBoards(db: StrideDatabase, boardId: Int) {
+        val key = CacheKey.boards
+        val entry = db.cache().entry(key.id) ?: return
+        val kept = decode(db, key, entry) ?: return
+        val left = kept.value.copy(`data` = kept.value.`data`.filterNot { board -> board.id == boardId })
+        db.cache().put(entry.copy(payload = strideJson.encodeToString(key.serializer, left)))
+    }
+
     private fun isForgotten(id: String, moment: Long): Boolean = moment < (forgotten[id] ?: Long.MIN_VALUE)
 
     /**

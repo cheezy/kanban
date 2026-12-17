@@ -195,7 +195,7 @@ class AppShellTest {
 
     @Test
     fun `a pushed route shows a back arrow labelled Back in place of the avatar and New task`() {
-        show(onBoard())
+        show(pushed())
 
         compose.onNodeWithContentDescription(string(DesignR.string.shell_settings)).assertDoesNotExist()
         compose.onNode(hasText(string(DesignR.string.shell_new_task))).assertDoesNotExist()
@@ -206,7 +206,7 @@ class AppShellTest {
 
     @Test
     fun `a task opened from a board shows under Task with Back to Boards and no bar, as AndroidTask draws`() {
-        val target = TaskTarget(TASK_ID, boardId = BOARD_ID.toInt(), opensAtComments = true)
+        val target = TaskTarget(TASK_ID, boardId = BOARD_ID, opensAtComments = true)
         val stack = listOf(ShellRoute.Home(Destination.BOARDS), ShellRoute.Task(target))
         var shown: TaskTarget? = null
         compose.setContent {
@@ -230,6 +230,18 @@ class AppShellTest {
     }
 
     @Test
+    fun `the Boards destination's first screen is the Boards screen`() {
+        var shown = false
+        compose.setContent {
+            StrideTheme {
+                AppShell(ShellState(selected = Destination.BOARDS), actions, boards = { shown = true })
+            }
+        }
+
+        assertTrue(shown)
+    }
+
+    @Test
     fun `a first screen shows no back arrow`() {
         show(ShellState(selected = Destination.BOARDS))
 
@@ -247,7 +259,7 @@ class AppShellTest {
 
     @Test
     fun `system back on a pushed route goes back`() {
-        show(onBoard())
+        show(pushed())
 
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
@@ -572,18 +584,18 @@ class AppShellTest {
 
     @Test
     fun `the back arrow is at least 48 dp each way`() {
-        show(onBoard())
+        show(pushed())
 
         val back = compose.onNodeWithContentDescription(string(DesignR.string.shell_back)).getUnclippedBoundsInRoot()
         assertTrue("$back", back.width >= 48.dp && back.height >= 48.dp)
     }
 
-    private fun onBoard(): ShellState = ShellState(
-        selected = Destination.BOARDS,
+    private fun pushed(): ShellState = ShellState(
+        selected = Destination.REVIEW,
         stacks = ShellState.ROOTS + (
-            Destination.BOARDS to listOf(
-                ShellRoute.Home(Destination.BOARDS),
-                ShellRoute.Board(BOARD_ID, BoardColumn.BACKLOG)
+            Destination.REVIEW to listOf(
+                ShellRoute.Home(Destination.REVIEW),
+                ShellRoute.Review(TASK_ID)
             )
             )
     )
@@ -606,7 +618,7 @@ class AppShellTest {
 
     private companion object {
         const val PERSON = "Alex Example"
-        const val BOARD_ID = 7L
+        const val BOARD_ID = 7
         const val TASK_ID = 2701
         const val TABLET = "w1280dp-h800dp-xhdpi"
         val SYSTEM_BAR = 48.dp

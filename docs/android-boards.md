@@ -1,0 +1,117 @@
+# Android Boards
+
+This document is for contributors who work on the native Android app in
+`mobile/android`. It describes the Boards destination's first screen in
+`:feature:boards`: where the boards and their columns come from, how the
+picker groups them, where each count comes from, how Show more pages a
+column, what happens when a board is gone, and what shows offline. The
+endpoints are `GET /api/me/boards` and `GET /api/me/boards/{id}/columns/{name}`
+in the [API reference](api/README.md), the cache is in
+[Android Cache](android-cache.md), the task a card opens is in
+[Android Task](android-task.md), and the screen follows the iOS app's Boards
+screen and the AndroidBoard board of the Stride Mobile 1.0 design artifact.
+
+## Where the boards come from
+
+core:data's `BoardSource` is what the screen reads, and `BoardRepository` is
+the one the app builds (`BoardsModule` in `:app`):
+
+- `boards` asks `GET /api/me/boards` through `StrideApi` and hands the
+  answer to the screen, which says whether it showed it. Only a list the
+  screen showed is cached, under the cache epoch read before the request.
+- `column` asks one page of a column. Only a first page the screen showed is
+  cached, under the board and the column, so offline a column reads its first
+  page. A 404 means the board is gone only when `GET /api/me/boards` no
+  longer lists it: the repository then forgets the board in the cache and
+  answers `Gone`. A column renamed on the web answers 404 too, so a 404 for a
+  board the list still has, or one whose list read fails, is `Failed` and
+  keeps the cache.
+- `cachedBoards` and `cachedColumn` read what the cache kept, with its fetch
+  time, and `online` is `Connectivity`'s state.
+
+`BoardMapping.kt` turns the responses into `Board`s and `ColumnPage`s. A card
+keeps its `parent_id` and a page its `goals` list, in the model and in the
+cache, for the goal cards a later task builds. Any failure other than a gone
+board becomes `Failed` in the repository, so no client or cache exception reaches
+the view model. A debug build's stub sign-in reads the fixtures through
+`StubBoards` instead, which keeps nothing.
+
+## What the screen shows
+
+`BoardsViewModel` puts everything in `BoardsUiState`, and `BoardsScreen` only
+draws the parts its `items` list names:
+
+- **The picker**: the chosen board's initials, its name, a Read-only pill on
+  a board shared from another Organization, and a status line of idle agents
+  and Ready. A tap opens a menu of every board as wide as the picker's row.
+- **The groups**: `BoardSections` files the boards as section 5.1 of the
+  design says: the Organization workspaces by name in the reader's language,
+  then Personal, then Shared with you, each board by name, no group empty.
+  The board the person is in stays chosen across reloads; the first board is
+  chosen when it is gone or none was.
+- **The column chips**: Backlog, Ready, Doing, Review and Done, each with the
+  server's count. Done is read-only: its chip shows no count, its cards carry
+  no check, and a line under the chips says so.
+- **The cards**: the identifier, the priority dot, the label, the title and
+  the criteria, key files and security counts, as plurals. On a Backlog the
+  person may change, each card carries a check that selects it; a tap on a
+  card opens the read-only task screen.
+- **The states**: loading, no boards, nothing saved offline, an empty column
+  ("Nothing in Backlog."), the offline banner with the oldest fetch time of
+  what shows, and the gone board's notice.
+
+## Counts come from the server
+
+The app never counts cards. A chip shows the count the boards list gave,
+and the chosen chip shows the total of that column's newest page instead,
+when that page was asked for after the list. `BoardColumnTotals` keeps each
+page's total with the number of the ask that fetched it, and one counter
+numbers list and page asks alike, so an answer asked for before the count
+that shows never replaces it, and a list asked for later replaces every total
+asked for before it.
+
+## Show more
+
+A page holds 100 cards. When a page has a `next_page`, Show more asks it and
+adds its cards under the ones that show, leaving out any card already shown.
+When the next page's total differs from the first page's, the column changed
+under its pages, so the screen drops them and reads the column again from
+page 1. A column of exactly 100 cards has no next page and offers no Show
+more.
+
+## A board that is gone
+
+When a column answers 404 and the boards list no longer has the board, it
+leaves the picker, a notice says it is
+gone, and the first remaining board shows. The repository has already called
+the cache's `forgetBoard`, which removes the board's columns and its row in
+the cached boards list, and refuses any store of them whose epoch was read
+before the forget. The view model also remembers the ask that found the 404,
+so a boards list asked for earlier never brings the board back.
+
+## Offline
+
+A failed load keeps what shows and marks it offline. With nothing showing,
+the list and the column come from the cache, marked offline with their fetch
+time; with nothing cached, the screen says nothing is saved. When the device
+comes back online, the list and the column are fetched again.
+
+## The shell
+
+`MainActivity` hands the shell `BoardsRoute` as the Boards destination's first
+screen and gives `ShellViewModel` the view model as a `BoardsSession`: the
+shell calls `start` when it shows signed in and on a return to the front, and
+`forget` at Sign in, which drops every answer in flight. `openBacklog(boardId)`
+selects Boards and asks the screen to open that board on its Backlog. The
+chosen board lives in the view model, so the shell pushes no route for it
+([Android App Shell](android-app-shell.md)).
+
+## Tests
+
+- `BoardRepositoryTest` and `CacheBoardTest` in core:data: the requests, what
+  is cached and when, the 404 and the forget.
+- `BoardsViewModelTest`, `BoardsModelTest` and `BoardsScreenTest` in
+  feature:boards: the grouping, the counts and their order, Show more, the gone
+  board, offline, and what the screen draws and sends.
+- `BoardsScreenshotTest`: each state in light and dark, at 100% and 200% text,
+  on the phone and the tablet.

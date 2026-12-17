@@ -93,6 +93,7 @@ internal fun AppShell(
     modifier: Modifier = Modifier,
     now: @Composable () -> Unit = {},
     review: @Composable (wide: Boolean) -> Unit = {},
+    boards: @Composable () -> Unit = {},
     reviewDetail: @Composable (taskId: Int) -> Unit = {},
     reviewFile: @Composable (taskId: Int, index: Int) -> Unit = { _, _ -> },
     task: @Composable (TaskTarget) -> Unit = {}
@@ -102,6 +103,7 @@ internal fun AppShell(
     val latest by rememberUpdatedState(state)
     val latestNow by rememberUpdatedState(now)
     val latestReview by rememberUpdatedState(review)
+    val latestBoards by rememberUpdatedState(boards)
     val latestDetail by rememberUpdatedState(reviewDetail)
     val latestFile by rememberUpdatedState(reviewFile)
     val latestTask by rememberUpdatedState(task)
@@ -114,6 +116,7 @@ internal fun AppShell(
                     actions,
                     latestNow,
                     latestReview,
+                    latestBoards,
                     latestDetail,
                     latestFile,
                     latestTask
@@ -145,12 +148,14 @@ private fun ShellMain(
     actions: ShellActions,
     now: @Composable () -> Unit,
     review: @Composable (wide: Boolean) -> Unit,
+    boards: @Composable () -> Unit,
     reviewDetail: @Composable (taskId: Int) -> Unit,
     reviewFile: @Composable (taskId: Int, index: Int) -> Unit,
     task: @Composable (TaskTarget) -> Unit
 ) {
     val latestNow by rememberUpdatedState(now)
     val latestReview by rememberUpdatedState(review)
+    val latestBoards by rememberUpdatedState(boards)
     val latestDetail by rememberUpdatedState(reviewDetail)
     val latestFile by rememberUpdatedState(reviewFile)
     val latestTask by rememberUpdatedState(task)
@@ -186,6 +191,7 @@ private fun ShellMain(
                             when (route) {
                                 NOW_HOME -> latestNow()
                                 REVIEW_HOME -> latestReview(!onBar)
+                                BOARDS_HOME -> latestBoards()
                                 is ShellRoute.Review -> latestDetail(route.taskId)
                                 is ShellRoute.ReviewFile -> latestFile(route.taskId, route.index)
                                 is ShellRoute.Task -> latestTask(route.target)
@@ -424,6 +430,7 @@ private fun NewTaskButton(onClick: () -> Unit) {
 
 private val NOW_HOME = ShellRoute.Home(Destination.NOW)
 private val REVIEW_HOME = ShellRoute.Home(Destination.REVIEW)
+private val BOARDS_HOME = ShellRoute.Home(Destination.BOARDS)
 private val RAIL_WIDTH = 88.dp
 private val RAIL_PADDING = 24.dp
 private val RAIL_SPACING = 12.dp

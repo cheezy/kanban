@@ -85,18 +85,6 @@ internal sealed interface ShellRoute {
 
     /** A task's screen, by the ids and flags [target] carries, never the task itself. */
     data class Task(val target: TaskTarget) : ShellRoute
-
-    /** A board, opened on [column]. */
-    data class Board(val boardId: Long, val column: BoardColumn) : ShellRoute
-}
-
-/** A board's columns, as the server names them. */
-internal enum class BoardColumn {
-    BACKLOG,
-    READY,
-    DOING,
-    REVIEW,
-    DONE
 }
 
 /** A sheet the shell holds over every destination. */

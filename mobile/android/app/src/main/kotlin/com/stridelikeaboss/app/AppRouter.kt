@@ -130,13 +130,15 @@ internal class AppRouter(private val summary: ShellSummarySource) : ShellActions
         state.update { shell -> shell.copy(fileName = name) }
     }
 
-    /** Opens [boardId] on the Boards destination, on its Backlog column. */
-    fun openBacklog(boardId: Long) {
-        val board = ShellRoute.Board(boardId, BoardColumn.BACKLOG)
+    /**
+     * Shows the Boards destination's first screen, where Boards shows the
+     * board a screen elsewhere sent the person to.
+     */
+    fun openBoards() {
         state.update { shell ->
             shell.copy(
                 selected = Destination.BOARDS,
-                stacks = shell.stacks + (Destination.BOARDS to ShellState.ROOTS.getValue(Destination.BOARDS) + board)
+                stacks = shell.stacks + (Destination.BOARDS to ShellState.ROOTS.getValue(Destination.BOARDS))
             )
         }
     }

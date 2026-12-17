@@ -2,6 +2,7 @@ package com.stridelikeaboss.app.signin
 
 import android.app.Activity
 import android.net.Uri
+import com.stridelikeaboss.app.boards.StubBoards
 import com.stridelikeaboss.app.now.StubDecisions
 import com.stridelikeaboss.app.review.StubReview
 import com.stridelikeaboss.app.review.StubReviewFile
@@ -18,6 +19,7 @@ import com.stridelikeaboss.core.auth.ServerConfig
 import com.stridelikeaboss.core.auth.SignInCallbacks
 import com.stridelikeaboss.core.auth.SignInStore
 import com.stridelikeaboss.core.auth.TokenPair
+import com.stridelikeaboss.core.data.BoardSource
 import com.stridelikeaboss.core.data.DecisionSource
 import com.stridelikeaboss.core.data.ReviewFileSource
 import com.stridelikeaboss.core.data.ReviewQueueSource
@@ -92,6 +94,9 @@ internal enum class StubSignIn(val mode: String) {
 
     /** A review's files, from the same fixtures as [services]. */
     fun reviewFile(): ReviewFileSource = StubReviewFile(FixtureStrideApi(), Clock.systemUTC())
+
+    /** The boards and their columns, from the same fixtures as [services]. */
+    fun boards(): BoardSource = StubBoards(FixtureStrideApi(), Clock.systemUTC())
 
     /** Now's moves, replies and attempts, answered from the same fixtures. */
     fun taskActions(): TaskActions = TaskActionRepository.create(FixtureStrideApi())

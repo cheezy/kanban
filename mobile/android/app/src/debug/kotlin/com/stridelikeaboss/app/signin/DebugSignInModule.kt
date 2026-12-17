@@ -1,6 +1,7 @@
 package com.stridelikeaboss.app.signin
 
 import com.stridelikeaboss.app.StubShellSource
+import com.stridelikeaboss.app.boards.StubBoardSource
 import com.stridelikeaboss.app.now.StubDecisionSource
 import com.stridelikeaboss.app.now.StubTaskActionSource
 import com.stridelikeaboss.app.review.StubApproval
@@ -53,6 +54,9 @@ internal object DebugSignInModule {
     @Provides
     fun stubApprovalSigning(): StubApprovalSigning =
         StubApprovalSigning { mode -> StubSignIn.named(mode)?.let { StubApproval } }
+
+    @Provides
+    fun stubBoards(): StubBoardSource = StubBoardSource { mode -> StubSignIn.named(mode)?.boards() }
 
     @Provides
     fun stubTaskActions(): StubTaskActionSource = StubTaskActionSource { mode -> StubSignIn.named(mode)?.taskActions() }

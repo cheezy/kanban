@@ -20,6 +20,8 @@ import com.stridelikeaboss.app.signin.StrideWeb
 import com.stridelikeaboss.app.update.openStore
 import com.stridelikeaboss.core.auth.ServerConfig
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.feature.boards.BoardsRoute
+import com.stridelikeaboss.feature.boards.BoardsViewModel
 import com.stridelikeaboss.feature.boards.TaskDetailViewModel
 import com.stridelikeaboss.feature.boards.TaskRoute
 import com.stridelikeaboss.feature.now.NowDestination
@@ -56,6 +58,7 @@ internal class MainActivity : FragmentActivity() {
     private val shell: ShellViewModel by viewModels()
     private val now: NowViewModel by viewModels()
     private val review: ReviewQueueViewModel by viewModels()
+    private val boards: BoardsViewModel by viewModels()
     private val reviewDetail: ReviewViewModel by viewModels()
     private val changes: RequestChangesViewModel by viewModels()
     private val diff: DiffViewModel by viewModels()
@@ -72,7 +75,7 @@ internal class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         unlocker.attach(this)
         enableEdgeToEdge()
-        shell.follow(app.uiState, signIn.uiState, now, review)
+        shell.follow(app.uiState, signIn.uiState, now, review, boards)
         setContent {
             val screen by shell.screen.collectAsStateWithLifecycle()
             val signInState by signIn.uiState.collectAsStateWithLifecycle()
@@ -87,6 +90,7 @@ internal class MainActivity : FragmentActivity() {
                     onOpenStore = { link -> openStore(link) },
                     now = { NowRoute(now, navigator) },
                     review = { wide -> ReviewQueueRoute(review, wide) },
+                    boards = { BoardsRoute(boards, onOpenTask = shell::openTask) },
                     reviewDetail = { taskId ->
                         ReviewRoute(
                             reviewDetail,

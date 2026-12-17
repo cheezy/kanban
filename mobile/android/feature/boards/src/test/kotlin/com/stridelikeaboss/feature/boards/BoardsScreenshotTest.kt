@@ -1,0 +1,342 @@
+package com.stridelikeaboss.feature.boards
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import com.stridelikeaboss.core.data.BoardColumn
+import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.core.designsystem.testing.StrideRoborazzi
+import java.util.TimeZone
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The Boards screen as the Board artboard draws it on Android: a board's
+ * Backlog, Done, a shared board's empty column, a board that is gone,
+ * offline, no boards, loading and the open picker.
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class BoardsScreenshotTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun boardPhoneLight() = capture(darkTheme = false, state = BOARD)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun boardPhoneDark() = capture(darkTheme = true, state = BOARD)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun boardPhoneLightLargestText() = capture(darkTheme = false, state = BOARD, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun boardPhoneDarkLargestText() = capture(darkTheme = true, state = BOARD, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun boardTabletLight() = capture(darkTheme = false, state = BOARD)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun boardTabletDark() = capture(darkTheme = true, state = BOARD)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun boardTabletLightLargestText() = capture(darkTheme = false, state = BOARD, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun boardTabletDarkLargestText() = capture(darkTheme = true, state = BOARD, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun donePhoneLight() = capture(darkTheme = false, state = DONE)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun donePhoneDark() = capture(darkTheme = true, state = DONE)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun donePhoneLightLargestText() = capture(darkTheme = false, state = DONE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun donePhoneDarkLargestText() = capture(darkTheme = true, state = DONE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun doneTabletLight() = capture(darkTheme = false, state = DONE)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun doneTabletDark() = capture(darkTheme = true, state = DONE)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun doneTabletLightLargestText() = capture(darkTheme = false, state = DONE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun doneTabletDarkLargestText() = capture(darkTheme = true, state = DONE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun readOnlyPhoneLight() = capture(darkTheme = false, state = READ_ONLY)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun readOnlyPhoneDark() = capture(darkTheme = true, state = READ_ONLY)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun readOnlyPhoneLightLargestText() = capture(darkTheme = false, state = READ_ONLY, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun readOnlyPhoneDarkLargestText() = capture(darkTheme = true, state = READ_ONLY, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun readOnlyTabletLight() = capture(darkTheme = false, state = READ_ONLY)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun readOnlyTabletDark() = capture(darkTheme = true, state = READ_ONLY)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun readOnlyTabletLightLargestText() = capture(darkTheme = false, state = READ_ONLY, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun readOnlyTabletDarkLargestText() = capture(darkTheme = true, state = READ_ONLY, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun gonePhoneLight() = capture(darkTheme = false, state = GONE)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun gonePhoneDark() = capture(darkTheme = true, state = GONE)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun gonePhoneLightLargestText() = capture(darkTheme = false, state = GONE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun gonePhoneDarkLargestText() = capture(darkTheme = true, state = GONE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun goneTabletLight() = capture(darkTheme = false, state = GONE)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun goneTabletDark() = capture(darkTheme = true, state = GONE)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun goneTabletLightLargestText() = capture(darkTheme = false, state = GONE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun goneTabletDarkLargestText() = capture(darkTheme = true, state = GONE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun offlinePhoneLight() = capture(darkTheme = false, state = OFFLINE)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun offlinePhoneDark() = capture(darkTheme = true, state = OFFLINE)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun offlinePhoneLightLargestText() = capture(darkTheme = false, state = OFFLINE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun offlinePhoneDarkLargestText() = capture(darkTheme = true, state = OFFLINE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun offlineTabletLight() = capture(darkTheme = false, state = OFFLINE)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun offlineTabletDark() = capture(darkTheme = true, state = OFFLINE)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun offlineTabletLightLargestText() = capture(darkTheme = false, state = OFFLINE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun offlineTabletDarkLargestText() = capture(darkTheme = true, state = OFFLINE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun noBoardsPhoneLight() = capture(darkTheme = false, state = NO_BOARDS)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun noBoardsPhoneDark() = capture(darkTheme = true, state = NO_BOARDS)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun noBoardsPhoneLightLargestText() = capture(darkTheme = false, state = NO_BOARDS, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun noBoardsPhoneDarkLargestText() = capture(darkTheme = true, state = NO_BOARDS, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun noBoardsTabletLight() = capture(darkTheme = false, state = NO_BOARDS)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun noBoardsTabletDark() = capture(darkTheme = true, state = NO_BOARDS)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun noBoardsTabletLightLargestText() = capture(darkTheme = false, state = NO_BOARDS, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun noBoardsTabletDarkLargestText() = capture(darkTheme = true, state = NO_BOARDS, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun loadingPhoneLight() = capture(darkTheme = false, state = LOADING)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun loadingPhoneDark() = capture(darkTheme = true, state = LOADING)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun loadingPhoneLightLargestText() = capture(darkTheme = false, state = LOADING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun loadingPhoneDarkLargestText() = capture(darkTheme = true, state = LOADING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun loadingTabletLight() = capture(darkTheme = false, state = LOADING)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun loadingTabletDark() = capture(darkTheme = true, state = LOADING)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun loadingTabletLightLargestText() = capture(darkTheme = false, state = LOADING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun loadingTabletDarkLargestText() = capture(darkTheme = true, state = LOADING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun menuPhoneLight() = capture(darkTheme = false, state = MENU)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun menuPhoneDark() = capture(darkTheme = true, state = MENU)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun menuPhoneLightLargestText() = capture(darkTheme = false, state = MENU, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun menuPhoneDarkLargestText() = capture(darkTheme = true, state = MENU, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun menuTabletLight() = capture(darkTheme = false, state = MENU)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun menuTabletDark() = capture(darkTheme = true, state = MENU)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun menuTabletLightLargestText() = capture(darkTheme = false, state = MENU, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun menuTabletDarkLargestText() = capture(darkTheme = true, state = MENU, fontScale = LARGEST)
+
+    // The screen, not the root, so the picker's menu window is in the image.
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun capture(darkTheme: Boolean, state: BoardsUiState, fontScale: Float = 1f) {
+        RuntimeEnvironment.setFontScale(fontScale)
+        compose.setContent {
+            StrideTheme(darkTheme = darkTheme) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                    BoardsScreen(state = state, actions = BoardsActions(), timeZone = UTC)
+                }
+            }
+        }
+        compose.waitForIdle()
+        captureScreenRoboImage(roborazziOptions = StrideRoborazzi.options)
+    }
+
+    private companion object {
+        // Tall enough for the whole board, so nothing past the window's edge is left out of the image.
+        const val PHONE = "w411dp-h1000dp-xxhdpi"
+        const val TABLET = "w1280dp-h900dp-xhdpi"
+        const val GERMAN_PHONE = "de-w411dp-h2000dp-xxhdpi"
+        const val GERMAN_TABLET = "de-w1280dp-h1600dp-xhdpi"
+        const val LARGEST = 2f
+
+        val UTC: TimeZone = TimeZone.getTimeZone("UTC")
+
+        private val backlog = Boards.page(
+            cards = listOf(Boards.export, Boards.captured) + Boards.cards(2, from = 2702),
+            total = 140,
+            nextPage = 2
+        )
+
+        val BOARD = Boards.state(page = backlog, picked = setOf(Boards.export.id))
+
+        val DONE = Boards.state(
+            page = Boards.page(cards = Boards.cards(3, from = 2650), column = BoardColumn.DONE, total = 128)
+        )
+
+        // A board shared from another Organization, its Backlog empty.
+        val READ_ONLY = Boards.state(
+            page = Boards.page(cards = emptyList(), board = Boards.shared, goals = emptyList())
+        )
+
+        val GONE = Boards.state(page = null, boardId = Boards.api.id, boardGone = true)
+
+        val OFFLINE = Boards.state(page = backlog, online = false)
+
+        val NO_BOARDS = Boards.state(page = null, boards = emptyList())
+
+        val LOADING = BoardsUiState()
+
+        val MENU = Boards.state(page = backlog).copy(menuOpen = true)
+    }
+}

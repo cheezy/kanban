@@ -315,6 +315,10 @@ defmodule Kanban.Mobile.AndroidDesignSystemTest do
                  public val verdict: TextStyle = label.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
                  public val fileTitle: TextStyle = code.copy(fontSize = 18.sp, fontWeight = FontWeight.Medium, lineHeight = 1.45.em)
                  public val diffNote: TextStyle = footnote.copy(lineHeight = 1.4.em)
+                 public val boardBadge: TextStyle = code.copy(fontWeight = FontWeight.Bold)
+                 public val cardTitle: TextStyle = body.copy(fontWeight = FontWeight.Medium, lineHeight = 1.3.em)
+                 public val menuHeading: TextStyle = footnote.copy(fontSize = 12.5.sp)
+                 public val menuRow: TextStyle = body.copy(fontSize = 16.sp)
 
                  /** The styles shown in capitals: upper-case their text in the reader's locale. */
              """
@@ -491,10 +495,10 @@ defmodule Kanban.Mobile.AndroidDesignSystemTest do
     end
 
     test "a mono text style with a weight Geist Mono does not declare" do
-      styles = styles("code", %{"weight" => 700})
+      styles = styles("code", %{"weight" => 300})
 
       assert_raise ArgumentError,
-                   "mobile.tokens: text style code has weight 700, not 400, 500 or 600",
+                   "mobile.tokens: text style code has weight 300, not 400, 500, 600 or 700",
                    fn -> render!(%{}, %{}, text_style: styles) end
     end
 
@@ -556,8 +560,8 @@ defmodule Kanban.Mobile.AndroidDesignSystemTest do
 
     test "a component style with a weight its text style's family does not declare" do
       assert_raise ArgumentError,
-                   "mobile.tokens: the component style detailMono has weight 700, not 400, 500 or 600",
-                   fn -> kotlin_with([{"detailMono", "code", %{"weight" => 700}}]) end
+                   "mobile.tokens: the component style detailMono has weight 300, not 400, 500, 600 or 700",
+                   fn -> kotlin_with([{"detailMono", "code", %{"weight" => 300}}]) end
     end
 
     test "a radius whose Kotlin name is a keyword" do

@@ -394,12 +394,13 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     end
 
     # W2833 adds the shell's stub, which the same debug module binds; W2836
-    # Now's decisions and W2837 its cards' actions.
+    # Now's decisions and W2837 its cards' actions; W2846 the boards.
     for source <- [
           "StubSignInSource",
           "StubShellSource",
           "StubDecisionSource",
-          "StubTaskActionSource"
+          "StubTaskActionSource",
+          "StubBoardSource"
         ] do
       @source source
 

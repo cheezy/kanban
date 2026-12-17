@@ -23,7 +23,8 @@ public object StrideFonts {
         FontFamily(
             geist(R.font.geist_mono_variable, FontWeight.Normal),
             geist(R.font.geist_mono_variable, FontWeight.Medium),
-            geist(R.font.geist_mono_variable, FontWeight.SemiBold)
+            geist(R.font.geist_mono_variable, FontWeight.SemiBold),
+            geist(R.font.geist_mono_variable, FontWeight.Bold)
         )
 
     private fun geist(resource: Int, weight: FontWeight): Font = Font(

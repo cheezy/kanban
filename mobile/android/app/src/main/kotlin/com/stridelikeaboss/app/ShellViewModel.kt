@@ -7,6 +7,7 @@ import com.stridelikeaboss.app.signin.SignInUiState
 import com.stridelikeaboss.app.signin.SignInViewModel
 import com.stridelikeaboss.core.network.ShellSummarySource
 import com.stridelikeaboss.core.network.live.LiveLifecycle
+import com.stridelikeaboss.feature.boards.BoardsSession
 import com.stridelikeaboss.feature.boards.TaskTarget
 import com.stridelikeaboss.feature.now.NowSession
 import com.stridelikeaboss.feature.review.ReviewFile
@@ -45,6 +46,7 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
     private var following: Job? = null
     private var now: NowSession? = null
     private var review: ReviewSession? = null
+    private var boards: BoardsSession? = null
     private var away = false
 
     /** What fills the app's window, as [RootScreen.of] decides it. */
@@ -57,13 +59,20 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
     /**
      * Decides the root's screen from [app] and [signIn] for as long as this
      * view model lives, in the background too, so a sign-out clears the shell
-     * with [now] and [review] while the app is away. Only the first call
-     * starts it: a new activity after a new configuration finds it running.
+     * with [now], [review] and [boards] while the app is away. Only the first
+     * call starts it: a new activity after a new configuration finds it running.
      */
-    fun follow(app: StateFlow<AppUiState>, signIn: StateFlow<SignInUiState>, now: NowSession, review: ReviewSession) {
+    fun follow(
+        app: StateFlow<AppUiState>,
+        signIn: StateFlow<SignInUiState>,
+        now: NowSession,
+        review: ReviewSession,
+        boards: BoardsSession
+    ) {
         if (following != null) return
         this.now = now
         this.review = review
+        this.boards = boards
         root.value = RootScreen.of(app.value, signIn.value.phase)
         following = viewModelScope.launch {
             combine(app, signIn) { update, person -> RootScreen.of(update, person.phase) }
@@ -106,6 +115,7 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
                 live.forget()
                 now?.forget()
                 review?.forget()
+                boards?.forget()
             }
 
             screen != RootScreen.Shell -> live.stop()
@@ -116,6 +126,7 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
         viewModelScope.launch { router.refresh() }
         now?.start()
         review?.start()
+        boards?.start()
     }
 
     /** Opens the review of [taskId] over Now. */
@@ -145,6 +156,7 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
 
     /** Opens [boardId] on the Boards destination, on its Backlog column. */
     fun openBacklog(boardId: Int) {
-        router.openBacklog(boardId.toLong())
+        router.openBoards()
+        boards?.openBacklog(boardId)
     }
 }

@@ -134,6 +134,14 @@ task does not reopen offline ([Android Task](android-task.md)). A task holds no
 code, so its removal pays no scrub, and its text can stay in the file's free
 pages until a later scrub or wipe.
 
+`forgetBoard(boardId)` removes a board a column's 404, with the boards list
+no longer holding it, said is no longer the person's: each of its cached
+columns, and its row in the cached boards list, which keeps its fetch time.
+It refuses, in the same way, any store of those columns or of the boards
+list whose epoch was read before the forget, so a
+list that set out earlier never brings the board back offline
+([Android Boards](android-boards.md)).
+
 `forgetReviews(notIn, since)` prunes by the review queue, as the iOS cache
 does: it removes each cached review, with its files, whose task the queue
 that set out at `since` no longer lists, unless that review was stored with a

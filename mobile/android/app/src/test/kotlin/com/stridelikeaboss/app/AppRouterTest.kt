@@ -63,9 +63,9 @@ class AppRouterTest {
 
     @Test
     fun `selecting a destination resets its back stack`() {
-        router.push(BOARD, Destination.BOARDS)
+        router.push(PUSHED, Destination.BOARDS)
         router.select(Destination.BOARDS)
-        assertEquals(listOf(home(Destination.BOARDS), BOARD), router.uiState.value.stack)
+        assertEquals(listOf(home(Destination.BOARDS), PUSHED), router.uiState.value.stack)
 
         router.select(Destination.BOARDS)
 
@@ -74,23 +74,23 @@ class AppRouterTest {
 
     @Test
     fun `selecting another destination keeps the stack of the one left`() {
-        router.push(BOARD, Destination.BOARDS)
+        router.push(PUSHED, Destination.BOARDS)
         router.select(Destination.BOARDS)
 
         router.select(Destination.AGENTS)
         router.select(Destination.BOARDS)
 
-        assertEquals(listOf(home(Destination.BOARDS), BOARD), router.uiState.value.stack)
+        assertEquals(listOf(home(Destination.BOARDS), PUSHED), router.uiState.value.stack)
     }
 
     @Test
     fun `a route pushed on a destination that is not selected keeps the selection`() {
-        router.push(BOARD, Destination.BOARDS)
+        router.push(PUSHED, Destination.BOARDS)
 
         val shell = router.uiState.value
         assertEquals(Destination.NOW, shell.selected)
         assertEquals(listOf(home(Destination.NOW)), shell.stack)
-        assertEquals(listOf(home(Destination.BOARDS), BOARD), shell.stacks[Destination.BOARDS])
+        assertEquals(listOf(home(Destination.BOARDS), PUSHED), shell.stacks[Destination.BOARDS])
     }
 
     @Test
@@ -138,7 +138,8 @@ class AppRouterTest {
         assertFalse(ShellState().backGoesToNow)
         assertTrue(ShellState(selected = Destination.REVIEW).backGoesToNow)
 
-        router.openBacklog(BOARD_ID)
+        router.push(PUSHED, Destination.REVIEW)
+        router.select(Destination.REVIEW)
         assertFalse(router.uiState.value.backGoesToNow)
     }
 
@@ -172,7 +173,8 @@ class AppRouterTest {
 
     @Test
     fun `system back pops a pushed route before it leaves the destination`() {
-        router.openBacklog(BOARD_ID)
+        router.push(PUSHED, Destination.BOARDS)
+        router.select(Destination.BOARDS)
 
         assertTrue(router.back())
 
@@ -215,7 +217,7 @@ class AppRouterTest {
         router.select(Destination.REVIEW)
         assertTrue(router.uiState.value.titleInPane)
 
-        router.push(BOARD, Destination.REVIEW)
+        router.push(PUSHED, Destination.REVIEW)
         assertFalse(router.uiState.value.titleInPane)
     }
 
@@ -223,7 +225,7 @@ class AppRouterTest {
     fun `the avatar and New task show on Now's first screen only`() {
         assertTrue(router.uiState.value.showsNowActions)
 
-        router.push(BOARD, Destination.NOW)
+        router.push(PUSHED, Destination.NOW)
         assertFalse(router.uiState.value.showsNowActions)
 
         router.select(Destination.NOW)
@@ -236,7 +238,7 @@ class AppRouterTest {
         val answer = CompletableDeferred<ShellSummary>()
         val router = AppRouter { answer.await() }
         router.follow(RootScreen.Shell)
-        router.push(BOARD, Destination.BOARDS)
+        router.push(PUSHED, Destination.BOARDS)
         router.select(Destination.AGENTS)
         router.openSettings()
         router.openNewTask()
@@ -260,14 +262,14 @@ class AppRouterTest {
     }
 
     @Test
-    fun `open backlog routes to the board's Backlog column`() {
-        router.push(ShellRoute.Board(OTHER_BOARD_ID, BoardColumn.DONE), Destination.BOARDS)
+    fun `opening Boards from elsewhere shows its first screen`() {
+        router.push(PUSHED, Destination.BOARDS)
 
-        router.openBacklog(BOARD_ID)
+        router.openBoards()
 
         val shell = router.uiState.value
         assertEquals(Destination.BOARDS, shell.selected)
-        assertEquals(listOf(home(Destination.BOARDS), ShellRoute.Board(BOARD_ID, BoardColumn.BACKLOG)), shell.stack)
+        assertEquals(listOf(home(Destination.BOARDS)), shell.stack)
     }
 
     @Test
@@ -344,31 +346,23 @@ class AppRouterTest {
     }
 
     @Test
-    fun `a pushed board keeps the navigation bar`() {
-        router.push(BOARD, Destination.BOARDS)
-        router.select(Destination.BOARDS)
-        assertTrue(router.uiState.value.showsNavigationBar)
-    }
-
-    @Test
     fun `any other screen is titled by its destination`() {
         assertEquals(Destination.NOW.label, router.uiState.value.title)
 
-        router.push(BOARD, Destination.BOARDS)
         router.select(Destination.BOARDS)
         assertEquals(Destination.BOARDS.label, router.uiState.value.title)
     }
 
     @Test
     fun `a task opens over the screen it was opened from, on that destination`() {
-        router.push(BOARD, Destination.BOARDS)
+        router.push(PUSHED, Destination.BOARDS)
         router.select(Destination.BOARDS)
 
         router.openTask(TARGET)
 
         val shell = router.uiState.value
         assertEquals(Destination.BOARDS, shell.selected)
-        assertEquals(listOf(home(Destination.BOARDS), BOARD, ShellRoute.Task(TARGET)), shell.stack)
+        assertEquals(listOf(home(Destination.BOARDS), PUSHED, ShellRoute.Task(TARGET)), shell.stack)
         assertEquals(listOf(home(Destination.NOW)), shell.stacks.getValue(Destination.NOW))
     }
 
@@ -385,7 +379,7 @@ class AppRouterTest {
     @Test
     fun `a task opened from a board names Boards on its back arrow`() {
         router.select(Destination.BOARDS)
-        router.push(BOARD, Destination.BOARDS)
+        router.push(PUSHED, Destination.BOARDS)
 
         router.openTask(TARGET)
 
@@ -423,13 +417,12 @@ class AppRouterTest {
 
     private companion object {
         const val LINK = "https://play.google.com/store/apps/details?id=com.stridelikeaboss.app"
-        const val BOARD_ID = 7L
-        const val OTHER_BOARD_ID = 9L
+        const val OTHER_TASK_ID = 2719
         const val TASK_ID = 2701
         const val NEXT_TASK_ID = 2690
         const val FILE_INDEX = 2
         const val FILE_NAME = "admin.html.heex"
-        val BOARD = ShellRoute.Board(BOARD_ID, BoardColumn.READY)
+        val PUSHED = ShellRoute.Task(TaskTarget(OTHER_TASK_ID, boardId = 7))
         val TARGET = TaskTarget(TASK_ID, boardId = 7)
     }
 }

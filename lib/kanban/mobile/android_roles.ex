@@ -153,6 +153,10 @@ defmodule Kanban.Mobile.AndroidRoles do
   # The diff screen's (W2840): its top bar's 18 px mono `.ttl` at 500, which
   # inherits `.app`'s 1.45 line height, and a `.ln.note`'s 13 px sans at line
   # height 1.4, as its notes, empty text and capped notice draw it.
+  # The Boards screen's (W2846): the picker's 12 px mono initials at 700,
+  # which StrideFonts.GeistMono now declares, a card's 15 px
+  # `.ttitle` at 500 and line height 1.3, and the board menu's 12.5 px
+  # `.mhead` and 16 px `.mrow`.
   @component_styles [
     {"live", "footnote", %{"size" => 12, "weight" => 600}},
     {"segment", "footnote", %{"weight" => 500}},
@@ -176,7 +180,11 @@ defmodule Kanban.Mobile.AndroidRoles do
     {"pill", "footnote", %{"size" => 11.5, "weight" => 600}},
     {"verdict", "label", %{"size" => 10.5, "weight" => 600}},
     {"fileTitle", "code", %{"size" => 18, "weight" => 500, "line_height" => 1.45}},
-    {"diffNote", "footnote", %{"line_height" => 1.4}}
+    {"diffNote", "footnote", %{"line_height" => 1.4}},
+    {"boardBadge", "code", %{"weight" => 700}},
+    {"cardTitle", "body", %{"weight" => 500, "line_height" => 1.3}},
+    {"menuHeading", "footnote", %{"size" => 12.5}},
+    {"menuRow", "body", %{"size" => 16}}
   ]
 
   @doc "Every Material 3 colour role with the colour token it is, in Material's own order."

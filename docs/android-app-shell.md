@@ -52,8 +52,10 @@ Now's first screen is the Now screen ([Android Now](android-now.md)), which
 Now's stack ([Android Review](android-review.md)), titled Review; the file it opens is titled with
 the file's name ([Android Diff](android-diff.md)). Review's first screen is the Review
 queue ([Android Review queue](android-review-queue.md)), which `MainActivity`
-hands the shell as a slot too. Boards and Agents are blank placeholders until
-the tasks that build them replace them.
+hands the shell as a slot too. Boards' first screen is the Boards screen
+([Android Boards](android-boards.md)), a third slot, which holds the chosen
+board itself, so the shell pushes no route for a board. Agents is a blank
+placeholder until the task that builds it replaces it.
 
 ### State
 
@@ -68,8 +70,8 @@ change back to the router through `ShellActions`.
 - Selecting another destination keeps its stack; selecting the one already
   selected takes it back to its first screen.
 - A route can be pushed on a destination that is not selected, which keeps the
-  selection. `openBacklog(boardId)` selects Boards and opens that board on its
-  Backlog column.
+  selection. `openBacklog(boardId)` selects Boards, takes it back to its first
+  screen and asks the Boards screen to open that board on its Backlog column.
 - Back closes Settings first, then pops a pushed screen, then goes from
   another destination's first screen to Now. On Now's first screen it leaves
   the app to Android.

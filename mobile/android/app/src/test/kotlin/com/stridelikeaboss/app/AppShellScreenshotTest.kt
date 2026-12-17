@@ -107,14 +107,7 @@ class AppShellScreenshotTest {
         const val TABLET = "w1280dp-h800dp-xhdpi"
         const val LARGEST = 2f
         val NOW = ShellState(waiting = 4, person = "Alex Example")
-        val BOARD = ShellState(
-            selected = Destination.BOARDS,
-            stacks = ShellState.ROOTS + (
-                Destination.BOARDS to
-                    listOf(ShellRoute.Home(Destination.BOARDS), ShellRoute.Board(7L, BoardColumn.BACKLOG))
-                ),
-            waiting = 4
-        )
+        val BOARD = ShellState(selected = Destination.BOARDS, waiting = 4)
         val SETTINGS = NOW.copy(settingsOpen = true)
         val SHEET = NOW.copy(sheet = ShellSheet.NEW_TASK)
     }

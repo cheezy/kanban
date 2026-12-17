@@ -5,6 +5,7 @@ import com.stridelikeaboss.app.signin.SignInUiState
 import com.stridelikeaboss.core.auth.ApprovalUnlock
 import com.stridelikeaboss.core.network.ShellSummary
 import com.stridelikeaboss.core.network.live.LiveLifecycle
+import com.stridelikeaboss.feature.boards.BoardsSession
 import com.stridelikeaboss.feature.boards.TaskTarget
 import com.stridelikeaboss.feature.now.NowSession
 import com.stridelikeaboss.feature.review.ReviewSession
@@ -26,6 +27,7 @@ class ShellViewModelTest {
     private val live = RecordingLive()
     private val now = RecordingSession()
     private val review = RecordingSession()
+    private val boards = RecordingSession()
     private val viewModel = ShellViewModel(
         AppRouter {
             loads += 1
@@ -48,8 +50,8 @@ class ShellViewModelTest {
 
     @Test
     fun `the summary loads once when the shell starts showing`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review)
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
 
         assertEquals(RootScreen.Shell, viewModel.screen.value)
@@ -59,7 +61,7 @@ class ShellViewModelTest {
 
     @Test
     fun `coming back to the front loads the summary again while the shell shows`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
 
         viewModel.onBackground()
@@ -72,7 +74,7 @@ class ShellViewModelTest {
 
     @Test
     fun `a second return to the front with no stop between loads nothing more`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
 
         viewModel.onBackground()
@@ -86,7 +88,7 @@ class ShellViewModelTest {
 
     @Test
     fun `the start a new configuration brings loads nothing`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
 
         viewModel.onForeground()
@@ -98,7 +100,7 @@ class ShellViewModelTest {
     @Test
     fun `coming back to the front loads nothing while another screen shows`() = runTest(main) {
         signIn.value = signIn(SignInPhase.SignedOut())
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
 
         viewModel.onBackground()
@@ -111,7 +113,7 @@ class ShellViewModelTest {
     @Test
     fun `the root shows blank until the token store answers, then the shell with its summary loaded`() = runTest(main) {
         signIn.value = signIn(SignInPhase.Starting)
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         assertEquals(RootScreen.Blank, viewModel.screen.value)
 
         signIn.value = signIn(SignInPhase.SignedIn(SignInPhase.Access.UNLOCKED))
@@ -123,7 +125,7 @@ class ShellViewModelTest {
 
     @Test
     fun `a sign-out while the app is away clears every destination`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
         viewModel.actions.select(Destination.AGENTS)
         viewModel.actions.openNewTask()
@@ -139,8 +141,8 @@ class ShellViewModelTest {
     @Test
     fun `the root follows only the first pair it is given`() = runTest(main) {
         signIn.value = signIn(SignInPhase.SignedOut())
-        viewModel.follow(app, signIn, now, review)
-        viewModel.follow(MutableStateFlow(AppUiState.UpdateRequired(LINK)), signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
+        viewModel.follow(MutableStateFlow(AppUiState.UpdateRequired(LINK)), signIn, now, review, boards)
         assertEquals(RootScreen.SignIn, viewModel.screen.value)
         testScheduler.advanceUntilIdle()
         assertEquals(RootScreen.SignIn, viewModel.screen.value)
@@ -153,7 +155,7 @@ class ShellViewModelTest {
 
     @Test
     fun `the live channel resumes when the shell starts showing`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
 
         assertEquals(listOf("resume"), live.calls)
@@ -162,7 +164,7 @@ class ShellViewModelTest {
     @Test
     fun `the live channel stays stopped when the shell starts showing while the app is away`() = runTest(main) {
         signIn.value = signIn(SignInPhase.Starting)
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
         viewModel.onBackground()
 
@@ -174,7 +176,7 @@ class ShellViewModelTest {
 
     @Test
     fun `the live channel stops in the background and resumes back in front`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
 
         viewModel.onBackground()
@@ -186,7 +188,7 @@ class ShellViewModelTest {
     @Test
     fun `the live channel does not resume back in front while another screen shows`() = runTest(main) {
         signIn.value = signIn(SignInPhase.SignedOut())
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
 
         viewModel.onBackground()
@@ -197,7 +199,7 @@ class ShellViewModelTest {
 
     @Test
     fun `the start a new configuration brings does not resume the live channel again`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
 
         viewModel.onForeground()
@@ -207,7 +209,7 @@ class ShellViewModelTest {
 
     @Test
     fun `a sign-out forgets the live channel's last states`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
 
         signIn.value = signIn(SignInPhase.SignedOut())
@@ -218,7 +220,7 @@ class ShellViewModelTest {
 
     @Test
     fun `update required stops the live channel`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
 
         app.value = AppUiState.UpdateRequired(LINK)
@@ -229,7 +231,7 @@ class ShellViewModelTest {
 
     @Test
     fun `Now starts when the shell starts showing`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
 
         assertEquals(listOf("start"), now.calls)
@@ -237,7 +239,7 @@ class ShellViewModelTest {
 
     @Test
     fun `Now loads again back in front and not after a new configuration`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
 
         viewModel.onForeground()
@@ -249,7 +251,7 @@ class ShellViewModelTest {
 
     @Test
     fun `a sign-out forgets what Now showed`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
 
         signIn.value = signIn(SignInPhase.SignedOut())
@@ -260,7 +262,7 @@ class ShellViewModelTest {
 
     @Test
     fun `the Review queue starts with the shell and loads again back in front`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
 
         viewModel.onForeground()
@@ -272,7 +274,7 @@ class ShellViewModelTest {
 
     @Test
     fun `a sign-out forgets the Review queue`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
 
         signIn.value = signIn(SignInPhase.SignedOut())
@@ -282,9 +284,32 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun `Boards starts with the shell and loads again back in front`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+
+        viewModel.onForeground()
+        viewModel.onBackground()
+        viewModel.onForeground()
+
+        assertEquals(listOf("start", "start"), boards.calls)
+    }
+
+    @Test
+    fun `a sign-out forgets Boards`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+
+        signIn.value = signIn(SignInPhase.SignedOut())
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("start", "forget"), boards.calls)
+    }
+
+    @Test
     fun `Now does not start while another screen shows`() = runTest(main) {
         app.value = AppUiState.UpdateRequired(LINK)
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
 
         viewModel.onBackground()
@@ -295,7 +320,7 @@ class ShellViewModelTest {
 
     @Test
     fun `a Review card's review opens over Now`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
         viewModel.actions.select(Destination.AGENTS)
 
@@ -310,7 +335,7 @@ class ShellViewModelTest {
 
     @Test
     fun `next after an approval opens the review the queue names after it`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
         viewModel.openReview(2701)
         review.next = 2690
@@ -323,18 +348,19 @@ class ShellViewModelTest {
 
     @Test
     fun `a Ready card's board opens on its Backlog`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
 
         viewModel.openBacklog(12)
 
         assertEquals(Destination.BOARDS, viewModel.uiState.value.selected)
-        assertEquals(ShellRoute.Board(12, BoardColumn.BACKLOG), viewModel.uiState.value.stack.last())
+        assertEquals(listOf(ShellRoute.Home(Destination.BOARDS)), viewModel.uiState.value.stack)
+        assertEquals("openBacklog 12", boards.calls.last())
     }
 
     @Test
     fun `a task opens over the destination that shows`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review)
+        viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
         viewModel.actions.select(Destination.AGENTS)
         val target = TaskTarget(2701, boardId = 12, opensAtComments = true)
@@ -353,7 +379,8 @@ class ShellViewModelTest {
     /** Now, keeping each call the shell makes, in order. */
     private class RecordingSession :
         NowSession,
-        ReviewSession {
+        ReviewSession,
+        BoardsSession {
         val calls = mutableListOf<String>()
 
         override fun start() {
@@ -370,6 +397,10 @@ class ShellViewModelTest {
         override fun nextAfter(taskId: Int): Int? {
             calls += "nextAfter $taskId"
             return next
+        }
+
+        override fun openBacklog(boardId: Int) {
+            calls += "openBacklog $boardId"
         }
     }
 
