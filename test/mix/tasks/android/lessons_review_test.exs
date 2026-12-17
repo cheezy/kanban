@@ -172,6 +172,41 @@ defmodule Mix.Tasks.Android.LessonsReviewTest do
     end
   end
 
+  describe "doc-count" do
+    for line <- [
+          ~S| * Two sunken rows while the roster loads.|,
+          ~S|/** The three sides the Agents switch shows. */|,
+          ~S| * lays out its five columns in order|,
+          ~S|    /** How the bar lays out its three buttons. */|
+        ] do
+      test "catches #{line}" do
+        assert ids(@core, unquote(line)) == ["doc-count"]
+        assert ids(@ui, unquote(line)) == ["doc-count"]
+      end
+    end
+
+    test "keeps a doc that names the thing or links the constant" do
+      assert ids(@core, ~S| * Sunken rows while the roster loads, [SKELETON_ROWS] of them.|) == []
+      assert ids(@core, ~S| * One page of a column, 100 cards at most.|) == []
+      assert ids(@core, ~S| * Tells apart two agents with one name.|) == []
+      assert ids(@core, ~S| * The sides the Agents switch shows, in the board's order.|) == []
+    end
+
+    test "leaves line comments, code and the tests alone" do
+      assert ids(@core, ~S|// two rows while it loads|) == []
+      assert ids(@core, ~S|    val label = "three rows"|) == []
+      assert ids(@unit_test, ~S| * Two sunken rows while it loads.|) == []
+    end
+
+    test "a lesson-ok in the comment line keeps it" do
+      assert ids(
+               @core,
+               ~S| * The five lines an approval signs lesson-ok: the signed payload's spec|
+             ) ==
+               []
+    end
+  end
+
   describe "doc-length" do
     test "names a doc comment over eight lines at its first line" do
       source = "package a\n\n" <> doc(9) <> "internal class A\n"

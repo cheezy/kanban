@@ -7,6 +7,7 @@
     ".claude/**",
     "mobile/ios/build/**",
     "mobile/ios/**/*.xcstrings",
+    "mobile/ios/Stride/DesignSystem/L10n.swift",
     "mobile/android/**/build/**",
     "mobile/android/.gradle/**",
     "mobile/android/.kotlin/**"

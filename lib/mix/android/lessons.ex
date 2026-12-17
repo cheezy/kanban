@@ -78,6 +78,10 @@ defmodule Mix.Android.Lessons do
   # rule.
   @doc_list ~r/^\s*\*\s+(?:[-+•]|\d+[.)])\s/u
 
+  # A doc comment line that counts the things a screen or model holds in words:
+  # the count goes stale when the code changes and the doc does not.
+  @doc_count ~r/^\s*(?:\/\*\*|\*)\s.*\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:\w+\s+)?(?:rows|items|cards|lines|pills|columns|buttons|steps|states|sides|chips|sections|tabs)\b/i
+
   # A click handler that does nothing: an action not built yet is disabled.
   @empty_click ~r/\bon(?:Click|LongClick|DoubleClick)\s*=\s*\{\s*\}|\.(?:clickable|combinedClickable)(?:\([^)]*\))?\s*\{\s*\}/
 
@@ -164,6 +168,15 @@ defmodule Mix.Android.Lessons do
         "A doc comment gives its purpose and one rule, never a list of cases; where a rule " <>
           "should hold for every member, make the code hold it",
         "stride-android, Before you write (W2835, W2836)",
+        comments: true
+      ),
+      rule(
+        "doc-count",
+        @doc_count,
+        @main,
+        "A doc comment that counts things goes stale; say what the thing is, or make the " <>
+          "code hold the count (a named constant the doc links with [NAME])",
+        "stride-android, Before you write (W2828, W2830, W2849)",
         comments: true
       ),
       file_rule(

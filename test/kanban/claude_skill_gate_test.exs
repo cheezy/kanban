@@ -335,6 +335,7 @@ defmodule Kanban.ClaudeSkillGateTest do
             ".claude/skills/stride-ios/SKILL.md",
             ".stride/notes.json",
             "mobile/ios/build/ios.test.log",
+            "mobile/ios/Stride/DesignSystem/L10n.swift",
             "mobile/android/README.md",
             "mobile/android/app/build/generated/source/R.kt",
             "mobile/android/.gradle/8.0/checksums.kt",

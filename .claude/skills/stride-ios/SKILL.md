@@ -158,7 +158,7 @@ iOS and Phoenix rows.
 | `priv/repo/migrations/**` | `elixir-phoenix-guide:ecto-migrations-safety` |
 | `assets/**` | `stride-development-guidelines` |
 
-Exempt: `**/*.md`, `docs/**`, `.stride/**`, `.claude/**`, `mobile/ios/build/**`, `mobile/ios/**/*.xcstrings`.
+Exempt: `**/*.md`, `docs/**`, `.stride/**`, `.claude/**`, `mobile/ios/build/**`, `mobile/ios/**/*.xcstrings`, `mobile/ios/Stride/DesignSystem/L10n.swift`.
 
 ## References
 
