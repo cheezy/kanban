@@ -22,6 +22,11 @@ extension LocalizedStringResource {
         LocalizedStringResource("agents_busy_count", defaultValue: "\(busy) of \(count, specifier: "%lld") busy", table: "Localizable", bundle: .main)
     }
 
+    /// "{count} open"
+    static func agentsGoalsOpen(count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("agents_goals_open", defaultValue: "\(count, specifier: "%lld") open", table: "Localizable", bundle: .main)
+    }
+
     /// "{count} criteria"
     static func boardsCardCriteria(count: Int) -> LocalizedStringResource {
         LocalizedStringResource("boards_card_criteria", defaultValue: "\(count, specifier: "%lld") criteria", table: "Localizable", bundle: .main)

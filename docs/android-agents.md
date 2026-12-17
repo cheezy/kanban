@@ -1,0 +1,94 @@
+# Android Agents
+
+This document is for contributors who work on the native Android app in
+`mobile/android`. It describes the Agents destination's first screen in
+`:feature:agents`: where the roster comes from, how it stays live, what each
+row and goal card shows, what the switch's three sides do, and what shows
+while loading, with nothing to show and offline. The endpoint is
+`GET /api/me/agents` in the [API reference](api/README.md), the live channel
+is in [Android Live Channel](android-live-channel.md), the cache is in
+[Android Cache](android-cache.md), and the screen follows the iOS app's
+Agents screen and the AndroidAgents board of the Stride Mobile 1.0 design
+artifact.
+
+## Where the roster comes from
+
+core:data's `AgentSource` is what the screen reads, and `AgentRepository` is
+the one the app builds (`AgentsModule` in `:app`):
+
+- `load` asks `GET /api/me/agents` through `StrideApi` and hands the answer
+  to the screen, which says whether it showed it. Only an answer the screen
+  showed is cached, under `CacheKey.agents` and the cache epoch read before
+  the request, so an answer that set out before a sign-out is never kept.
+- `live` follows `me:agents` through the app's `LiveUpdates`. Each push is
+  the whole roster, the same body as the endpoint; the screen replaces what it
+  shows with it and the repository caches it.
+- `reconnects` says when the channel is live again after a break, and the
+  screen loads again then, since a push may have been missed meanwhile.
+- `cached` reads the kept roster with its fetch time, and `online` is
+  `Connectivity`'s state.
+
+`AgentMapping.kt` turns the response into an `AgentRoster` of `Agent`s and
+`AgentGoal`s. A status the app does not know reads as idle, a missing count
+as 0, and a failure of the client or the cache becomes a `DecisionError` in
+the repository, so no exception reaches the view model. A debug build's stub
+sign-in reads the fixtures through `StubAgents` instead, which keeps nothing.
+
+## What the screen shows
+
+`AgentsViewModel` puts everything in `AgentsUiState`, and `AgentsScreen` only
+draws it:
+
+- **The switch**: Agents, Targets and Goals, as tabs. The side the person
+  picked is kept in the view model's `SavedStateHandle`, so it outlives a
+  rotation and the process being stopped; a side this build does not know
+  opens Agents, and a sign-out goes back to Agents. Goals counts the open
+  goals once the roster has answered. Targets and Goals say they open in the
+  next version of the app.
+- **Working now**: a heading with how many agents are busy, then one card of
+  rows. A row shows the agent's avatar, its name, its task (the identifier in
+  the code type, then the title) or Waiting for review, when it was last
+  active, and its pill. The pill reads Stuck for a stuck agent, then Doing,
+  Review or Dormant by its status, and Idle otherwise; each pill says its state
+  in words. A row opens nothing, idle or not, and TalkBack reads it as one.
+- **Last active**: the time since `last_active_at` in its largest whole unit,
+  as the locale's relative time says it ("22 minutes ago", "yesterday"), and
+  No activity yet when the server sends none. A time after now, from a clock
+  running ahead, reads as now. It counts again as the tab comes back and on
+  each minute while it shows, as the iOS app does.
+- **Goals**: a heading with the count of open goals, then core:designsystem's
+  `GoalSection`, one card a goal, with its done fraction, the tasks waiting on
+  the person in Review and Hook failed when the goal's last hook failed. A tap
+  opens the goal on Agents' stack ([Android App Shell](android-app-shell.md)).
+- **The Live marker**: the shell's top bar shows it beside Agents while the
+  roster is current, and takes it away offline or after a failed reload.
+
+Two agents with one name stay apart: a row's id is its owner's id and its
+name. A roster with goals but no agent shows the goals without Working now.
+
+## Loading, empty and offline
+
+- While the first answer is on its way the screen shows three sunken rows, read
+  by TalkBack as one label, Loading agents.
+- With no agent and no open goal it says so in one line.
+- Offline, or when a load fails before any answer came, it shows the cached
+  roster with its fetch time, or says nothing is saved. A failed reload keeps
+  the roster it shows and only takes the Live marker away. When the network
+  comes back the screen loads again.
+
+## Late answers and sign-out
+
+The shell starts the screen through `AgentsSession` when it shows signed in
+and on each return to the front, and forgets it at Sign in. The view model
+counts sessions and versions: an answer that arrives after a sign-out, or
+after a push already replaced what the screen shows, is dropped and not
+cached, so the next person never sees the last one's agents.
+
+## Tests
+
+`AgentRepositoryTest` covers the mapping, the cache and the pushes;
+`AgentsViewModelTest` the states, the switch, the late answers and the
+network; `AgentsScreenTest` the rows, pills, headings, taps and TalkBack
+labels; `LastActiveTest` and `LastActiveUnitTest` the relative time; and
+`AgentsScreenshotTest` each state in light and dark, at 100% and 200% text, on
+a phone and a tablet.

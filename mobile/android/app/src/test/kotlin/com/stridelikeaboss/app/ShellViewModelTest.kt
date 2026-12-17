@@ -3,8 +3,10 @@ package com.stridelikeaboss.app
 import com.stridelikeaboss.app.signin.SignInPhase
 import com.stridelikeaboss.app.signin.SignInUiState
 import com.stridelikeaboss.core.auth.ApprovalUnlock
+import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.network.ShellSummary
 import com.stridelikeaboss.core.network.live.LiveLifecycle
+import com.stridelikeaboss.feature.agents.AgentsSession
 import com.stridelikeaboss.feature.boards.BoardsSession
 import com.stridelikeaboss.feature.boards.TaskTarget
 import com.stridelikeaboss.feature.capture.CaptureSession
@@ -31,6 +33,7 @@ class ShellViewModelTest {
     private val review = RecordingSession()
     private val boards = RecordingSession()
     private val capture = RecordingSession()
+    private val agents = RecordingSession()
     private val viewModel = ShellViewModel(
         AppRouter {
             loads += 1
@@ -310,6 +313,43 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun `Agents starts with the shell and loads again back in front`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+
+        viewModel.onForeground()
+        viewModel.onBackground()
+        viewModel.onForeground()
+
+        assertEquals(listOf("start", "start"), agents.calls)
+    }
+
+    @Test
+    fun `a sign-out forgets Agents`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+
+        signIn.value = signIn(SignInPhase.SignedOut())
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("start", "forget"), agents.calls)
+    }
+
+    @Test
+    fun `a goal opens over the Agents board, titled Goal`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.actions.select(Destination.AGENTS)
+
+        viewModel.openGoal(512)
+
+        val shell = viewModel.uiState.value
+        assertEquals(listOf(ShellRoute.Home(Destination.AGENTS), ShellRoute.Goal(512)), shell.stack)
+        assertEquals(DesignR.string.goal_title, shell.title)
+        assertEquals(false, shell.showsAgentsActions)
+    }
+
+    @Test
     fun `Now does not start while another screen shows`() = runTest(main) {
         app.value = AppUiState.UpdateRequired(LINK)
         viewModel.follow(app, signIn, now, review, boards)
@@ -351,7 +391,7 @@ class ShellViewModelTest {
 
     @Test
     fun `a sign-out forgets the board New task last saved to`() = runTest(main) {
-        viewModel.follow(app, signIn, now, review, boards, capture)
+        viewModel.follow(app, signIn, now, review, boards, capture, agents)
         testScheduler.advanceUntilIdle()
 
         signIn.value = signIn(SignInPhase.SignedOut())
@@ -390,21 +430,22 @@ class ShellViewModelTest {
 
     private fun signIn(phase: SignInPhase) = SignInUiState(phase, ApprovalUnlock.DEVICE_CREDENTIAL)
 
-    /** The shell's sessions with New task's recorded too, for the tests that look at the others. */
+    /** The shell's sessions with New task's and Agents' recorded too, for the tests that look at the others. */
     private fun ShellViewModel.follow(
         app: StateFlow<AppUiState>,
         signIn: StateFlow<SignInUiState>,
         now: NowSession,
         review: ReviewSession,
         boards: BoardsSession
-    ) = follow(app, signIn, now, review, boards, capture)
+    ) = follow(app, signIn, now, review, boards, capture, agents)
 
     /** A screen's session, keeping each call the shell makes, in order. */
     private class RecordingSession :
         NowSession,
         ReviewSession,
         BoardsSession,
-        CaptureSession {
+        CaptureSession,
+        AgentsSession {
         val calls = mutableListOf<String>()
 
         override fun start() {

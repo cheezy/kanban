@@ -18,11 +18,17 @@
     </plurals>
     <string name="agents_detail_empty">Pick a target or a goal to see it here.</string>
     <string name="agents_empty">No agents yet. An agent shows here once it claims a task on one of your boards.</string>
+    <string name="agents_goals_later">Every goal opens here in the next version of the app. The goals your agents work on now are under Agents.</string>
+    <plurals name="agents_goals_open">
+        <item quantity="one">%1$d open</item>
+        <item quantity="other">%1$d open</item>
+    </plurals>
     <string name="agents_live">Live</string>
     <string name="agents_loading">Loading agents</string>
     <string name="agents_side_agents">Agents</string>
     <string name="agents_side_goals">Goals</string>
     <string name="agents_side_targets">Targets</string>
+    <string name="agents_targets_later">Targets open here in the next version of the app. Until then, see them on the web.</string>
     <string name="agents_working_now">Working now</string>
     <string name="boards_board_gone">That board is no longer shared with you.</string>
     <plurals name="boards_card_criteria">
@@ -161,6 +167,7 @@
         <item quantity="one">%1$d/%2$d</item>
         <item quantity="other">%1$d/%2$d</item>
     </plurals>
+    <string name="goal_status_later">Goal status opens here in the next version of the app. Until then, see the goal on the web.</string>
     <string name="goal_task_in_column">In %1$s for %2$s</string>
     <string name="goal_title">Goal</string>
     <plurals name="goal_waiting_on_you">

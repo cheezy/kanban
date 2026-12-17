@@ -707,6 +707,172 @@
         }
       }
     },
+    "agents_goals_later": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Ziele öffnen sich hier in der nächsten Version der App. Die Ziele, an denen Ihre Agenten gerade arbeiten, stehen unter Agenten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every goal opens here in the next version of the app. The goals your agents work on now are under Agents."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos los objetivos se abrirán aquí en la próxima versión de la app. Los objetivos en los que trabajan ahora tus agentes están en Agentes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tous les objectifs s’ouvriront ici dans la prochaine version de l’app. Les objectifs sur lesquels vos agents travaillent sont sous Agents."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのゴールは次のバージョンのアプリでここに表示されます。エージェントが今取り組んでいるゴールは「エージェント」にあります。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas as metas vão abrir aqui na próxima versão do app. As metas em que seus agentes trabalham agora estão em Agentes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有目标将在下一版应用中在这里打开。智能体正在处理的目标在“智能体”下。"
+          }
+        }
+      }
+    },
+    "agents_goals_open": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld offen"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld offen"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld open"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld open"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld abierto"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld abiertos"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld ouvert"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld ouverts"
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "オープン %1$lld 件"
+                }
+              }
+            }
+          }
+        },
+        "pt": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld aberta"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld abertas"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld 个开放"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "agents_live": {
       "extractionState": "manual",
       "localizations": {
@@ -938,6 +1104,53 @@
           "stringUnit": {
             "state": "translated",
             "value": "交付目标"
+          }
+        }
+      }
+    },
+    "agents_targets_later": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zielvorgaben öffnen sich hier in der nächsten Version der App. Bis dahin finden Sie sie im Web."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Targets open here in the next version of the app. Until then, see them on the web."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las metas se abrirán aquí en la próxima versión de la app. Hasta entonces, consúltalas en la web."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les cibles s’ouvriront ici dans la prochaine version de l’app. D’ici là, consultez-les sur le web."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ターゲットは次のバージョンのアプリでここに表示されます。それまではウェブで確認してください。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os alvos vão abrir aqui na próxima versão do app. Até lá, veja-os na web."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交付目标将在下一版应用中在这里打开。在此之前，请在网页上查看。"
           }
         }
       }
@@ -6666,6 +6879,53 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "goal_status_later": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Zielstatus öffnet sich hier in der nächsten Version der App. Bis dahin finden Sie das Ziel im Web."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goal status opens here in the next version of the app. Until then, see the goal on the web."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El estado del objetivo se abrirá aquí en la próxima versión de la app. Hasta entonces, consulta el objetivo en la web."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’état de l’objectif s’ouvrira ici dans la prochaine version de l’app. D’ici là, consultez l’objectif sur le web."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゴールの状況は次のバージョンのアプリでここに表示されます。それまではウェブでゴールを確認してください。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O status da meta vai abrir aqui na próxima versão do app. Até lá, veja a meta na web."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标状态将在下一版应用中在这里打开。在此之前，请在网页上查看该目标。"
           }
         }
       }

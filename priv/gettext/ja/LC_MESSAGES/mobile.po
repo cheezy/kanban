@@ -2659,3 +2659,28 @@ msgstr "%{date} %{time}"
 msgctxt "task_open_on_web_hint"
 msgid "Opens this task on the web"
 msgstr "このタスクをWebで開きます"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_goals_later"
+msgid "Every goal opens here in the next version of the app. The goals your agents work on now are under Agents."
+msgstr "すべてのゴールは次のバージョンのアプリでここに表示されます。エージェントが今取り組んでいるゴールは「エージェント」にあります。"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_goals_open"
+msgid "%{count} open"
+msgid_plural "%{count} open"
+msgstr[0] "オープン %{count} 件"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_targets_later"
+msgid "Targets open here in the next version of the app. Until then, see them on the web."
+msgstr "ターゲットは次のバージョンのアプリでここに表示されます。それまではウェブで確認してください。"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goal_status_later"
+msgid "Goal status opens here in the next version of the app. Until then, see the goal on the web."
+msgstr "ゴールの状況は次のバージョンのアプリでここに表示されます。それまではウェブでゴールを確認してください。"

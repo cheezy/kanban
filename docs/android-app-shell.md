@@ -55,8 +55,11 @@ the file's name ([Android Diff](android-diff.md)). Review's first screen is the 
 queue ([Android Review queue](android-review-queue.md)), which `MainActivity`
 hands the shell as a slot too. Boards' first screen is the Boards screen
 ([Android Boards](android-boards.md)), a third slot, which holds the chosen
-board itself, so the shell pushes no route for a board. Agents is a blank
-placeholder until the task that builds it replaces it.
+board itself, so the shell pushes no route for a board. Agents' first screen
+is the Agents screen ([Android Agents](android-agents.md)), a fourth slot; its
+top bar carries the Live marker while the roster is current, and a goal card
+pushes `ShellRoute.Goal` on Agents' stack, titled Goal, which says Goal status
+opens in the next version until the Goal status task fills it.
 
 ### State
 
@@ -105,7 +108,8 @@ configuration neither stops nor resumes it. Sign in forgets each channel's last
 state, so the next person never gets it
 ([Android Live Channel](android-live-channel.md)). Now follows the same
 moments through `NowSession`: the shell starts it with the channel and on a
-return to the front, and forgets what it showed at Sign in.
+return to the front, and forgets what it showed at Sign in; the Agents screen
+follows them through `AgentsSession` the same way.
 
 ## Settings and the New task sheet
 

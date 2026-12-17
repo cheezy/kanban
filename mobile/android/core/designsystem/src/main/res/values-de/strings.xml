@@ -18,11 +18,17 @@
     </plurals>
     <string name="agents_detail_empty">Wählen Sie eine Zielvorgabe oder ein Ziel, um sie hier zu sehen.</string>
     <string name="agents_empty">Noch keine Agenten. Ein Agent erscheint hier, sobald er eine Aufgabe auf einem Ihrer Boards übernimmt.</string>
+    <string name="agents_goals_later">Alle Ziele öffnen sich hier in der nächsten Version der App. Die Ziele, an denen Ihre Agenten gerade arbeiten, stehen unter Agenten.</string>
+    <plurals name="agents_goals_open">
+        <item quantity="one">%1$d offen</item>
+        <item quantity="other">%1$d offen</item>
+    </plurals>
     <string name="agents_live">Live</string>
     <string name="agents_loading">Agenten werden geladen</string>
     <string name="agents_side_agents">Agenten</string>
     <string name="agents_side_goals">Ziele</string>
     <string name="agents_side_targets">Zielvorgaben</string>
+    <string name="agents_targets_later">Zielvorgaben öffnen sich hier in der nächsten Version der App. Bis dahin finden Sie sie im Web.</string>
     <string name="agents_working_now">Jetzt aktiv</string>
     <string name="boards_board_gone">Dieses Board wird nicht mehr mit Ihnen geteilt.</string>
     <plurals name="boards_card_criteria">
@@ -161,6 +167,7 @@
         <item quantity="one">%1$d/%2$d</item>
         <item quantity="other">%1$d/%2$d</item>
     </plurals>
+    <string name="goal_status_later">Der Zielstatus öffnet sich hier in der nächsten Version der App. Bis dahin finden Sie das Ziel im Web.</string>
     <string name="goal_task_in_column">Spalte %1$s, seit %2$s</string>
     <string name="goal_title">Ziel</string>
     <plurals name="goal_waiting_on_you">

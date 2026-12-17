@@ -97,7 +97,8 @@ internal fun AppShell(
     reviewDetail: @Composable (taskId: Int) -> Unit = {},
     reviewFile: @Composable (taskId: Int, index: Int) -> Unit = { _, _ -> },
     task: @Composable (TaskTarget) -> Unit = {},
-    newTask: @Composable () -> Unit = {}
+    newTask: @Composable () -> Unit = {},
+    agents: ShellAgents = ShellAgents()
 ) {
     // NavDisplay keeps an entry's content from the frame it first showed, so
     // the entry reads the state through this rather than the value it captured.
@@ -108,6 +109,7 @@ internal fun AppShell(
     val latestDetail by rememberUpdatedState(reviewDetail)
     val latestFile by rememberUpdatedState(reviewFile)
     val latestTask by rememberUpdatedState(task)
+    val latestAgents by rememberUpdatedState(agents)
     val screens = if (state.settingsOpen) listOf(ShellScreen.MAIN, ShellScreen.SETTINGS) else listOf(ShellScreen.MAIN)
     NavDisplay(backStack = screens, modifier = modifier, onBack = { actions.back() }) { screen ->
         NavEntry(screen) {
@@ -120,7 +122,8 @@ internal fun AppShell(
                     latestBoards,
                     latestDetail,
                     latestFile,
-                    latestTask
+                    latestTask,
+                    latestAgents
                 )
 
                 ShellScreen.SETTINGS -> SettingsPlaceholder(onBack = { actions.back() })
@@ -152,7 +155,8 @@ private fun ShellMain(
     boards: @Composable () -> Unit,
     reviewDetail: @Composable (taskId: Int) -> Unit,
     reviewFile: @Composable (taskId: Int, index: Int) -> Unit,
-    task: @Composable (TaskTarget) -> Unit
+    task: @Composable (TaskTarget) -> Unit,
+    agents: ShellAgents
 ) {
     val latestNow by rememberUpdatedState(now)
     val latestReview by rememberUpdatedState(review)
@@ -160,6 +164,7 @@ private fun ShellMain(
     val latestDetail by rememberUpdatedState(reviewDetail)
     val latestFile by rememberUpdatedState(reviewFile)
     val latestTask by rememberUpdatedState(task)
+    val latestAgents by rememberUpdatedState(agents)
     val readings = Destination.entries.associateWith { badgeReading(state.badge(it)) }
     val suiteType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
     val onBar = suiteType == NavigationSuiteType.NavigationBar
@@ -174,7 +179,7 @@ private fun ShellMain(
                 Modifier.consumeWindowInsets(NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start))
             },
             // Beside the rail, Review's queue column draws its own title.
-            topBar = { if (onBar || !state.titleInPane) ShellTopBar(state, actions) },
+            topBar = { if (onBar || !state.titleInPane) ShellTopBar(state, actions, latestAgents.marker) },
             bottomBar = { if (onBar && state.showsNavigationBar) ShellNavigationBar(state, actions, readings) },
             floatingActionButton = {
                 if (onBar && state.showsNowActions) NewTaskButton(onClick = actions::openNewTask)
@@ -193,9 +198,11 @@ private fun ShellMain(
                                 NOW_HOME -> latestNow()
                                 REVIEW_HOME -> latestReview(!onBar)
                                 BOARDS_HOME -> latestBoards()
+                                AGENTS_HOME -> latestAgents.home()
                                 is ShellRoute.Review -> latestDetail(route.taskId)
                                 is ShellRoute.ReviewFile -> latestFile(route.taskId, route.index)
                                 is ShellRoute.Task -> latestTask(route.target)
+                                is ShellRoute.Goal -> latestAgents.goal(route.goalId)
                                 else -> Unit
                             }
                         }
@@ -378,7 +385,7 @@ private fun DestinationIcon(destination: Destination, count: Int?) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ShellTopBar(state: ShellState, actions: ShellActions) {
+private fun ShellTopBar(state: ShellState, actions: ShellActions, agentsMarker: @Composable () -> Unit) {
     TopAppBar(
         title = {
             val file = state.fileTitle
@@ -402,6 +409,7 @@ private fun ShellTopBar(state: ShellState, actions: ShellActions) {
                     }
                 }
             }
+            if (state.showsAgentsActions) agentsMarker()
         },
         colors = barColors(MaterialTheme.colorScheme.background)
     )
@@ -432,6 +440,7 @@ private fun NewTaskButton(onClick: () -> Unit) {
 private val NOW_HOME = ShellRoute.Home(Destination.NOW)
 private val REVIEW_HOME = ShellRoute.Home(Destination.REVIEW)
 private val BOARDS_HOME = ShellRoute.Home(Destination.BOARDS)
+private val AGENTS_HOME = ShellRoute.Home(Destination.AGENTS)
 private val RAIL_WIDTH = 88.dp
 private val RAIL_PADDING = 24.dp
 private val RAIL_SPACING = 12.dp

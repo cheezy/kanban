@@ -5,6 +5,9 @@
     "agents_busy_count": {
       "other": "{count} 体中 {busy} 体が作業中"
     },
+    "agents_goals_open": {
+      "other": "オープン {count} 件"
+    },
     "boards_card_criteria": {
       "other": "{count} 件の条件"
     },
@@ -151,11 +154,13 @@
     "agent_waiting_review": "レビュー待ち",
     "agents_detail_empty": "ターゲットかゴールを選ぶと、ここに表示されます。",
     "agents_empty": "まだエージェントはいません。あなたのボードでタスクを担当すると、ここに表示されます。",
+    "agents_goals_later": "すべてのゴールは次のバージョンのアプリでここに表示されます。エージェントが今取り組んでいるゴールは「エージェント」にあります。",
     "agents_live": "ライブ",
     "agents_loading": "エージェントを読み込み中",
     "agents_side_agents": "エージェント",
     "agents_side_goals": "ゴール",
     "agents_side_targets": "ターゲット",
+    "agents_targets_later": "ターゲットは次のバージョンのアプリでここに表示されます。それまではウェブで確認してください。",
     "agents_working_now": "作業中",
     "boards_board_gone": "このボードはもう共有されていません。",
     "boards_choose": "ボードを選択",
@@ -246,6 +251,7 @@
     "goal_hook_failed": "フック失敗",
     "goal_loading": "ゴールを読み込んでいます",
     "goal_part_of": "{target} の一部",
+    "goal_status_later": "ゴールの状況は次のバージョンのアプリでここに表示されます。それまではウェブでゴールを確認してください。",
     "goal_task_in_column": "{column}の列に入って{time}",
     "goal_title": "ゴール",
     "goals_empty": "このフィルターに一致するゴールはありません。",

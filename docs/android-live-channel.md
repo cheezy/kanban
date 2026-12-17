@@ -33,7 +33,8 @@ Now is the first screen to listen, through core:data's `DecisionRepository`
 ([Android Now](android-now.md)), so `LiveUpdates`, `LiveUpdate`, `LiveTopic`
 and `LiveState` are `public`. The app binds `LiveChannel` as the
 `LiveUpdates` the repository takes, and the shell alone calls its
-`LiveLifecycle`.
+`LiveLifecycle`. The Agents screen listens to `me:agents` the same way,
+through core:data's `AgentRepository` ([Android Agents](android-agents.md)).
 
 `LiveChannel` runs on a daemon thread of its own, `stride-live`, which is also
 the thread the socket library's callbacks hand their events to, so its state

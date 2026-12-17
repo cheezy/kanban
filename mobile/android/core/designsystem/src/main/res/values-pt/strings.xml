@@ -18,11 +18,17 @@
     </plurals>
     <string name="agents_detail_empty">Escolha um alvo ou uma meta para vê-lo aqui.</string>
     <string name="agents_empty">Ainda não há agentes. Um agente aparece aqui quando assume uma tarefa em um dos seus quadros.</string>
+    <string name="agents_goals_later">Todas as metas vão abrir aqui na próxima versão do app. As metas em que seus agentes trabalham agora estão em Agentes.</string>
+    <plurals name="agents_goals_open">
+        <item quantity="one">%1$d aberta</item>
+        <item quantity="other">%1$d abertas</item>
+    </plurals>
     <string name="agents_live">Ao vivo</string>
     <string name="agents_loading">Carregando agentes</string>
     <string name="agents_side_agents">Agentes</string>
     <string name="agents_side_goals">Metas</string>
     <string name="agents_side_targets">Alvos</string>
+    <string name="agents_targets_later">Os alvos vão abrir aqui na próxima versão do app. Até lá, veja-os na web.</string>
     <string name="agents_working_now">Trabalhando agora</string>
     <string name="boards_board_gone">Esse quadro não está mais compartilhado com você.</string>
     <plurals name="boards_card_criteria">
@@ -161,6 +167,7 @@
         <item quantity="one">%1$d/%2$d</item>
         <item quantity="other">%1$d/%2$d</item>
     </plurals>
+    <string name="goal_status_later">O status da meta vai abrir aqui na próxima versão do app. Até lá, veja a meta na web.</string>
     <string name="goal_task_in_column">Na coluna %1$s há %2$s</string>
     <string name="goal_title">Meta</string>
     <plurals name="goal_waiting_on_you">

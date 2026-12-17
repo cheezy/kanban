@@ -6,6 +6,10 @@
       "one": "{busy} von {count} beschäftigt",
       "other": "{busy} von {count} beschäftigt"
     },
+    "agents_goals_open": {
+      "one": "{count} offen",
+      "other": "{count} offen"
+    },
     "boards_card_criteria": {
       "one": "{count} Kriterium",
       "other": "{count} Kriterien"
@@ -196,11 +200,13 @@
     "agent_waiting_review": "Wartet auf Überprüfung",
     "agents_detail_empty": "Wählen Sie eine Zielvorgabe oder ein Ziel, um sie hier zu sehen.",
     "agents_empty": "Noch keine Agenten. Ein Agent erscheint hier, sobald er eine Aufgabe auf einem Ihrer Boards übernimmt.",
+    "agents_goals_later": "Alle Ziele öffnen sich hier in der nächsten Version der App. Die Ziele, an denen Ihre Agenten gerade arbeiten, stehen unter Agenten.",
     "agents_live": "Live",
     "agents_loading": "Agenten werden geladen",
     "agents_side_agents": "Agenten",
     "agents_side_goals": "Ziele",
     "agents_side_targets": "Zielvorgaben",
+    "agents_targets_later": "Zielvorgaben öffnen sich hier in der nächsten Version der App. Bis dahin finden Sie sie im Web.",
     "agents_working_now": "Jetzt aktiv",
     "boards_board_gone": "Dieses Board wird nicht mehr mit Ihnen geteilt.",
     "boards_choose": "Board auswählen",
@@ -291,6 +297,7 @@
     "goal_hook_failed": "Hook fehlgeschlagen",
     "goal_loading": "Ziel wird geladen",
     "goal_part_of": "Teil von {target}",
+    "goal_status_later": "Der Zielstatus öffnet sich hier in der nächsten Version der App. Bis dahin finden Sie das Ziel im Web.",
     "goal_task_in_column": "Spalte {column}, seit {time}",
     "goal_title": "Ziel",
     "goals_empty": "Keine Ziele passen zu diesem Filter.",

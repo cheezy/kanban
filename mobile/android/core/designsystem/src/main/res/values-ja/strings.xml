@@ -17,11 +17,16 @@
     </plurals>
     <string name="agents_detail_empty">ターゲットかゴールを選ぶと、ここに表示されます。</string>
     <string name="agents_empty">まだエージェントはいません。あなたのボードでタスクを担当すると、ここに表示されます。</string>
+    <string name="agents_goals_later">すべてのゴールは次のバージョンのアプリでここに表示されます。エージェントが今取り組んでいるゴールは「エージェント」にあります。</string>
+    <plurals name="agents_goals_open">
+        <item quantity="other">オープン %1$d 件</item>
+    </plurals>
     <string name="agents_live">ライブ</string>
     <string name="agents_loading">エージェントを読み込み中</string>
     <string name="agents_side_agents">エージェント</string>
     <string name="agents_side_goals">ゴール</string>
     <string name="agents_side_targets">ターゲット</string>
+    <string name="agents_targets_later">ターゲットは次のバージョンのアプリでここに表示されます。それまではウェブで確認してください。</string>
     <string name="agents_working_now">作業中</string>
     <string name="boards_board_gone">このボードはもう共有されていません。</string>
     <plurals name="boards_card_criteria">
@@ -148,6 +153,7 @@
     <plurals name="goal_progress_fraction">
         <item quantity="other">%1$d/%2$d</item>
     </plurals>
+    <string name="goal_status_later">ゴールの状況は次のバージョンのアプリでここに表示されます。それまではウェブでゴールを確認してください。</string>
     <string name="goal_task_in_column">%1$sの列に入って%2$s</string>
     <string name="goal_title">ゴール</string>
     <plurals name="goal_waiting_on_you">

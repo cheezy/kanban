@@ -6,6 +6,10 @@
       "one": "{busy} de {count} ocupado",
       "other": "{busy} de {count} ocupados"
     },
+    "agents_goals_open": {
+      "one": "{count} abierto",
+      "other": "{count} abiertos"
+    },
     "boards_card_criteria": {
       "one": "{count} criterio",
       "other": "{count} criterios"
@@ -196,11 +200,13 @@
     "agent_waiting_review": "Esperando revisión",
     "agents_detail_empty": "Elige una meta o un objetivo para verlo aquí.",
     "agents_empty": "Aún no hay agentes. Un agente aparece aquí cuando toma una tarea en uno de tus tableros.",
+    "agents_goals_later": "Todos los objetivos se abrirán aquí en la próxima versión de la app. Los objetivos en los que trabajan ahora tus agentes están en Agentes.",
     "agents_live": "En directo",
     "agents_loading": "Cargando agentes",
     "agents_side_agents": "Agentes",
     "agents_side_goals": "Objetivos",
     "agents_side_targets": "Metas",
+    "agents_targets_later": "Las metas se abrirán aquí en la próxima versión de la app. Hasta entonces, consúltalas en la web.",
     "agents_working_now": "Trabajando ahora",
     "boards_board_gone": "Ese tablero ya no está compartido contigo.",
     "boards_choose": "Elegir un tablero",
@@ -291,6 +297,7 @@
     "goal_hook_failed": "Hook fallido",
     "goal_loading": "Cargando el objetivo",
     "goal_part_of": "Parte de {target}",
+    "goal_status_later": "El estado del objetivo se abrirá aquí en la próxima versión de la app. Hasta entonces, consulta el objetivo en la web.",
     "goal_task_in_column": "En la columna {column} desde hace {time}",
     "goal_title": "Objetivo",
     "goals_empty": "Ningún objetivo coincide con este filtro.",

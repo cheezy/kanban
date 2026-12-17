@@ -6,6 +6,10 @@
       "one": "{busy} sur {count} occupé",
       "other": "{busy} sur {count} occupés"
     },
+    "agents_goals_open": {
+      "one": "{count} ouvert",
+      "other": "{count} ouverts"
+    },
     "boards_card_criteria": {
       "one": "{count} critère",
       "other": "{count} critères"
@@ -196,11 +200,13 @@
     "agent_waiting_review": "En attente de révision",
     "agents_detail_empty": "Choisissez une cible ou un objectif pour l’afficher ici.",
     "agents_empty": "Aucun agent pour l’instant. Un agent apparaît ici dès qu’il prend une tâche sur l’un de vos tableaux.",
+    "agents_goals_later": "Tous les objectifs s’ouvriront ici dans la prochaine version de l’app. Les objectifs sur lesquels vos agents travaillent sont sous Agents.",
     "agents_live": "En direct",
     "agents_loading": "Chargement des agents",
     "agents_side_agents": "Agents",
     "agents_side_goals": "Objectifs",
     "agents_side_targets": "Cibles",
+    "agents_targets_later": "Les cibles s’ouvriront ici dans la prochaine version de l’app. D’ici là, consultez-les sur le web.",
     "agents_working_now": "En cours",
     "boards_board_gone": "Ce tableau n’est plus partagé avec vous.",
     "boards_choose": "Choisir un tableau",
@@ -291,6 +297,7 @@
     "goal_hook_failed": "Échec du hook",
     "goal_loading": "Chargement de l’objectif",
     "goal_part_of": "Fait partie de {target}",
+    "goal_status_later": "L’état de l’objectif s’ouvrira ici dans la prochaine version de l’app. D’ici là, consultez l’objectif sur le web.",
     "goal_task_in_column": "Dans la colonne {column} depuis {time}",
     "goal_title": "Objectif",
     "goals_empty": "Aucun objectif ne correspond à ce filtre.",

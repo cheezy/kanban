@@ -5,6 +5,9 @@
     "agents_busy_count": {
       "other": "{count} 个中有 {busy} 个在忙"
     },
+    "agents_goals_open": {
+      "other": "{count} 个开放"
+    },
     "boards_card_criteria": {
       "other": "{count} 条标准"
     },
@@ -151,11 +154,13 @@
     "agent_waiting_review": "等待审查",
     "agents_detail_empty": "选择一个交付目标或目标，即可在此查看。",
     "agents_empty": "还没有智能体。智能体在你的看板上认领任务后会显示在这里。",
+    "agents_goals_later": "所有目标将在下一版应用中在这里打开。智能体正在处理的目标在“智能体”下。",
     "agents_live": "实时",
     "agents_loading": "正在加载智能体",
     "agents_side_agents": "智能体",
     "agents_side_goals": "目标",
     "agents_side_targets": "交付目标",
+    "agents_targets_later": "交付目标将在下一版应用中在这里打开。在此之前，请在网页上查看。",
     "agents_working_now": "正在工作",
     "boards_board_gone": "该看板已不再与你共享。",
     "boards_choose": "选择看板",
@@ -246,6 +251,7 @@
     "goal_hook_failed": "钩子失败",
     "goal_loading": "正在加载目标",
     "goal_part_of": "属于 {target}",
+    "goal_status_later": "目标状态将在下一版应用中在这里打开。在此之前，请在网页上查看该目标。",
     "goal_task_in_column": "已在{column}列中{time}",
     "goal_title": "目标",
     "goals_empty": "没有符合此筛选条件的目标。",

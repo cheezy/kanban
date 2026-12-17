@@ -7,6 +7,7 @@ import com.stridelikeaboss.app.signin.SignInUiState
 import com.stridelikeaboss.app.signin.SignInViewModel
 import com.stridelikeaboss.core.network.ShellSummarySource
 import com.stridelikeaboss.core.network.live.LiveLifecycle
+import com.stridelikeaboss.feature.agents.AgentsSession
 import com.stridelikeaboss.feature.boards.BoardsSession
 import com.stridelikeaboss.feature.boards.TaskTarget
 import com.stridelikeaboss.feature.capture.CaptureSession
@@ -48,6 +49,7 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
     private var now: NowSession? = null
     private var review: ReviewSession? = null
     private var boards: BoardsSession? = null
+    private var agents: AgentsSession? = null
     private var capture: CaptureSession? = null
     private var away = false
 
@@ -61,7 +63,7 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
     /**
      * Decides the root's screen from [app] and [signIn] for as long as this
      * view model lives, in the background too, so a sign-out clears the shell
-     * with [now], [review], [boards] and [capture] while the app is away. Only the first
+     * with the destinations' sessions while the app is away. Only the first
      * call starts it: a new activity after a new configuration finds it running.
      */
     fun follow(
@@ -70,13 +72,15 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
         now: NowSession,
         review: ReviewSession,
         boards: BoardsSession,
-        capture: CaptureSession
+        capture: CaptureSession,
+        agents: AgentsSession
     ) {
         if (following != null) return
         this.now = now
         this.review = review
         this.boards = boards
         this.capture = capture
+        this.agents = agents
         root.value = RootScreen.of(app.value, signIn.value.phase)
         following = viewModelScope.launch {
             combine(app, signIn) { update, person -> RootScreen.of(update, person.phase) }
@@ -120,6 +124,7 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
                 now?.forget()
                 review?.forget()
                 boards?.forget()
+                agents?.forget()
                 capture?.forget()
             }
 
@@ -132,6 +137,12 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
         now?.start()
         review?.start()
         boards?.start()
+        agents?.start()
+    }
+
+    /** Opens the goal [goalId] over the Agents board. */
+    fun openGoal(goalId: Int) {
+        router.openGoal(goalId)
     }
 
     /** Opens the review of [taskId] over Now. */

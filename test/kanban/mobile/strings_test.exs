@@ -54,6 +54,8 @@ defmodule Kanban.Mobile.StringsTest do
   # task opened from a board (W2845).
   # The tablet review queue's short section names, its "All 4" pill and its
   # reading, its note on a large change and the reading of a long wait (W2838).
+  # The Android Agents screen's goal count and the notices for its sides and
+  # Goal status, which open in a later version (W2849).
   @app_only ~w(
     shell_back shell_back_to_now shell_back_to_review shell_back_to_boards
     verdict_section_short_acceptance_criteria verdict_section_short_testing_strategy
@@ -126,7 +128,7 @@ defmodule Kanban.Mobile.StringsTest do
     agents_live agents_side_agents agents_side_targets agents_side_goals agents_working_now
     agents_loading agents_detail_empty agents_empty agent_chip_doing
     agent_chip_review agent_chip_idle agent_on_task agent_waiting_review agent_last_active
-    agent_no_activity
+    agent_no_activity agents_goals_open agents_targets_later agents_goals_later goal_status_later
     targets_due targets_due_estimate targets_footer targets_status_unknown
     targets_loading targets_empty targets_archived
     target_loading target_risk_heading target_work_done target_estimated_finish
@@ -259,8 +261,8 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 389
-      assert length(pot_keys(:plural)) == 45
+      assert length(pot_keys(:string)) == 392
+      assert length(pot_keys(:plural)) == 46
 
       lacking_a_string =
         for {locale, strings} <- built,

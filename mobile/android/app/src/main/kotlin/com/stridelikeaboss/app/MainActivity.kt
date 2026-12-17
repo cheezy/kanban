@@ -20,6 +20,11 @@ import com.stridelikeaboss.app.signin.StrideWeb
 import com.stridelikeaboss.app.update.openStore
 import com.stridelikeaboss.core.auth.ServerConfig
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.feature.agents.AgentsLiveMarker
+import com.stridelikeaboss.feature.agents.AgentsNavigator
+import com.stridelikeaboss.feature.agents.AgentsRoute
+import com.stridelikeaboss.feature.agents.AgentsViewModel
+import com.stridelikeaboss.feature.agents.GoalLaterScreen
 import com.stridelikeaboss.feature.boards.BoardsRoute
 import com.stridelikeaboss.feature.boards.BoardsViewModel
 import com.stridelikeaboss.feature.boards.TaskDetailViewModel
@@ -66,6 +71,8 @@ internal class MainActivity : FragmentActivity() {
     private val diff: DiffViewModel by viewModels()
     private val task: TaskDetailViewModel by viewModels()
     private val capture: CaptureViewModel by viewModels()
+    private val agents: AgentsViewModel by viewModels()
+    private val agentsNavigator = AgentsNavigator { goalId -> shell.openGoal(goalId) }
     internal val navigator = NowNavigator { destination ->
         when (destination) {
             is NowDestination.Review -> shell.openReview(destination.taskId)
@@ -78,7 +85,12 @@ internal class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         unlocker.attach(this)
         enableEdgeToEdge()
-        shell.follow(app.uiState, signIn.uiState, now, review, boards, capture)
+        shell.follow(app.uiState, signIn.uiState, now, review, boards, capture, agents)
+        val agentsScreens = ShellAgents(
+            home = { AgentsRoute(agents, agentsNavigator) },
+            marker = { AgentsLiveMarker(agents) },
+            goal = { GoalLaterScreen() }
+        )
         setContent {
             val screen by shell.screen.collectAsStateWithLifecycle()
             val signInState by signIn.uiState.collectAsStateWithLifecycle()
@@ -107,7 +119,8 @@ internal class MainActivity : FragmentActivity() {
                     },
                     reviewFile = { taskId, index -> DiffRoute(diff, taskId, index, onBack = { shell.actions.back() }) },
                     task = { target -> TaskRoute(task, target, onOpenOnWeb = ::openTaskOnWeb) },
-                    newTask = { CaptureRoute(capture, onSaved = boards::start, onClose = shell.actions::closeSheet) }
+                    newTask = { CaptureRoute(capture, onSaved = boards::start, onClose = shell.actions::closeSheet) },
+                    agents = agentsScreens
                 )
             }
         }

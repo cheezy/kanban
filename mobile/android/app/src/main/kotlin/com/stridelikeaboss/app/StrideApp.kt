@@ -34,7 +34,8 @@ internal fun StrideApp(
     reviewDetail: @Composable (taskId: Int) -> Unit = {},
     reviewFile: @Composable (taskId: Int, index: Int) -> Unit = { _, _ -> },
     task: @Composable (TaskTarget) -> Unit = {},
-    newTask: @Composable () -> Unit = {}
+    newTask: @Composable () -> Unit = {},
+    agents: ShellAgents = ShellAgents()
 ) {
     when (screen) {
         is RootScreen.UpdateRequired ->
@@ -54,7 +55,8 @@ internal fun StrideApp(
             reviewDetail,
             reviewFile,
             task,
-            newTask
+            newTask,
+            agents
         )
     }
 }

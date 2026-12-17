@@ -17,8 +17,9 @@ defmodule Kanban.Mobile.Strings.AgentsMsgids do
     Enum.concat([agents_screen_msgids(), agent_row_msgids()])
   end
 
-  # The screen: the live marker, the switch, the list's heading and count,
-  # and the loading and empty states (Targets is in
+  # The screen: the live marker, the switch, the lists' headings and counts,
+  # the sides and Goal status the Android app opens in a later version
+  # (W2849), and the loading and empty states (Targets is in
   # `Kanban.Mobile.Strings.TargetsMsgids`).
   defp agents_screen_msgids do
     [
@@ -32,6 +33,22 @@ defmodule Kanban.Mobile.Strings.AgentsMsgids do
         "agents_busy_count",
         "%{busy} of %{count} busy",
         "%{busy} of %{count} busy"
+      ),
+      dpngettext_noop("mobile", "agents_goals_open", "%{count} open", "%{count} open"),
+      dpgettext_noop(
+        "mobile",
+        "agents_targets_later",
+        "Targets open here in the next version of the app. Until then, see them on the web."
+      ),
+      dpgettext_noop(
+        "mobile",
+        "agents_goals_later",
+        "Every goal opens here in the next version of the app. The goals your agents work on now are under Agents."
+      ),
+      dpgettext_noop(
+        "mobile",
+        "goal_status_later",
+        "Goal status opens here in the next version of the app. Until then, see the goal on the web."
       ),
       dpgettext_noop("mobile", "agents_loading", "Loading agents"),
       dpgettext_noop("mobile", "agents_detail_empty", "Pick a target or a goal to see it here."),

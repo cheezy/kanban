@@ -7,7 +7,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
@@ -67,19 +69,26 @@ internal class ShellTest(private val destination: Destination) {
         val name = string(destination.label)
         tap(name)
 
-        compose.onNode(hasText(name) and hasClickAction()).assertIsSelected()
+        compose.onNode(navigationItem(name)).assertIsSelected()
         compose.onNode(isHeading() and hasText(name)).assertIsDisplayed()
     }
 
     private fun tap(name: String) {
-        compose.onNode(hasText(name) and hasClickAction()).performClick()
+        compose.onNode(navigationItem(name)).performClick()
     }
+
+    /** The bar's item named [name]; the Agents board's own switch has an Agents chip too. */
+    private fun navigationItem(name: String): SemanticsMatcher =
+        hasText(name) and hasClickAction() and !hasAnyAncestor(hasTestTag(AGENTS_SWITCH))
 
     private fun hasStateDescription(reading: String): SemanticsMatcher =
         SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, reading)
 
     companion object {
         private const val WAIT_MILLIS = 10_000L
+
+        // feature:agents' AgentsTags.SWITCH, internal to its module.
+        private const val AGENTS_SWITCH = "agents-switch"
 
         /** The decisions waiting in the stub's fixtures. */
         private const val COUNT = 4

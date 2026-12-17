@@ -18,11 +18,17 @@
     </plurals>
     <string name="agents_detail_empty">Choisissez une cible ou un objectif pour l’afficher ici.</string>
     <string name="agents_empty">Aucun agent pour l’instant. Un agent apparaît ici dès qu’il prend une tâche sur l’un de vos tableaux.</string>
+    <string name="agents_goals_later">Tous les objectifs s’ouvriront ici dans la prochaine version de l’app. Les objectifs sur lesquels vos agents travaillent sont sous Agents.</string>
+    <plurals name="agents_goals_open">
+        <item quantity="one">%1$d ouvert</item>
+        <item quantity="other">%1$d ouverts</item>
+    </plurals>
     <string name="agents_live">En direct</string>
     <string name="agents_loading">Chargement des agents</string>
     <string name="agents_side_agents">Agents</string>
     <string name="agents_side_goals">Objectifs</string>
     <string name="agents_side_targets">Cibles</string>
+    <string name="agents_targets_later">Les cibles s’ouvriront ici dans la prochaine version de l’app. D’ici là, consultez-les sur le web.</string>
     <string name="agents_working_now">En cours</string>
     <string name="boards_board_gone">Ce tableau n’est plus partagé avec vous.</string>
     <plurals name="boards_card_criteria">
@@ -161,6 +167,7 @@
         <item quantity="one">%1$d/%2$d</item>
         <item quantity="other">%1$d/%2$d</item>
     </plurals>
+    <string name="goal_status_later">L’état de l’objectif s’ouvrira ici dans la prochaine version de l’app. D’ici là, consultez l’objectif sur le web.</string>
     <string name="goal_task_in_column">Dans la colonne %1$s depuis %2$s</string>
     <string name="goal_title">Objectif</string>
     <plurals name="goal_waiting_on_you">

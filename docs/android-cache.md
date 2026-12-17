@@ -87,7 +87,9 @@ stores.
 `CacheKey.decisions` for the Now screen, storing an answer only after the
 screen showed it and each `me:inbox` push
 ([Android Now](android-now.md)). `ReviewQueueRepository` keeps
-`CacheKey.reviewQueue` the same way for the Review queue.
+`CacheKey.reviewQueue` the same way for the Review queue, and
+`AgentRepository` keeps `CacheKey.agents` for the Agents screen
+([Android Agents](android-agents.md)).
 
 ## Where it lives
 

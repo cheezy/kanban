@@ -2,6 +2,7 @@ package com.stridelikeaboss.app.signin
 
 import android.app.Activity
 import android.net.Uri
+import com.stridelikeaboss.app.agents.StubAgents
 import com.stridelikeaboss.app.boards.StubBoards
 import com.stridelikeaboss.app.capture.StubCapture
 import com.stridelikeaboss.app.now.StubDecisions
@@ -20,6 +21,7 @@ import com.stridelikeaboss.core.auth.ServerConfig
 import com.stridelikeaboss.core.auth.SignInCallbacks
 import com.stridelikeaboss.core.auth.SignInStore
 import com.stridelikeaboss.core.auth.TokenPair
+import com.stridelikeaboss.core.data.AgentSource
 import com.stridelikeaboss.core.data.BoardSource
 import com.stridelikeaboss.core.data.CaptureSource
 import com.stridelikeaboss.core.data.DecisionSource
@@ -99,6 +101,9 @@ internal enum class StubSignIn(val mode: String) {
 
     /** The boards and their columns, from the same fixtures as [services]. */
     fun boards(): BoardSource = StubBoards(FixtureStrideApi(), Clock.systemUTC())
+
+    /** The Agents tab's roster, from the same fixtures as [services]. */
+    fun agents(): AgentSource = StubAgents(FixtureStrideApi(), Clock.systemUTC())
 
     /** New task's boards and saves, from the same fixtures as [services]. */
     fun capture(): CaptureSource = StubCapture(FixtureStrideApi())
