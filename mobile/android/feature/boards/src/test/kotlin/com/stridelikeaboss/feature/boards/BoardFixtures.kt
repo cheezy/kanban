@@ -13,6 +13,7 @@ import com.stridelikeaboss.core.data.CachedColumn
 import com.stridelikeaboss.core.data.ColumnLoad
 import com.stridelikeaboss.core.data.ColumnPage
 import com.stridelikeaboss.core.data.LabelColor
+import com.stridelikeaboss.core.data.PromoteResult
 import java.text.Collator
 import java.time.Instant
 import java.util.Locale
@@ -97,7 +98,9 @@ internal object Boards {
         column: BoardColumn = page?.column ?: BoardColumn.BACKLOG,
         online: Boolean = true,
         boardGone: Boolean = false,
-        picked: Set<Int> = emptySet()
+        picked: Set<Int> = emptySet(),
+        needsReview: Boolean = false,
+        notice: PromoteNotice? = null
     ): BoardsUiState = BoardsUiState(
         sections = BoardSections.of(boards, Collator.getInstance(Locale.ENGLISH)),
         boardsFetchedAt = NOW,
@@ -107,7 +110,9 @@ internal object Boards {
         pageFetchedAt = page?.let { NOW },
         online = online,
         boardGone = boardGone,
-        picked = picked
+        picked = picked,
+        needsReview = needsReview,
+        notice = notice
     )
 }
 
@@ -142,6 +147,19 @@ internal class FakeBoardSource(online: Boolean = true) : BoardSource {
         savedColumns[boardId to column]
 
     override fun online(): Flow<Boolean> = network
+
+    val promotes = mutableListOf<PromoteCall>()
+
+    override suspend fun promote(boardId: Int, taskIds: List<Int>, needsReview: Boolean): PromoteResult {
+        val call = PromoteCall(boardId, taskIds, needsReview)
+        promotes += call
+        return call.result.await()
+    }
+
+    /** One promote waiting for its answer. */
+    class PromoteCall(val boardId: Int, val taskIds: List<Int>, val needsReview: Boolean) {
+        val result = CompletableDeferred<PromoteResult>()
+    }
 
     /** One boards list waiting for its answer. */
     class ListLoad(val show: (List<Board>, Instant) -> Boolean) {

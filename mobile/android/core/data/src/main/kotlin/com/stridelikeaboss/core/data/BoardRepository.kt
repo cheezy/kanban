@@ -4,6 +4,7 @@ import com.stridelikeaboss.core.network.StrideApi
 import com.stridelikeaboss.core.network.apiCall
 import com.stridelikeaboss.core.network.generated.models.MeBoardListResponse
 import com.stridelikeaboss.core.network.generated.models.MeColumnPageResponse
+import com.stridelikeaboss.core.network.generated.models.MePromoteRequest
 import java.time.Clock
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -66,6 +67,17 @@ public class BoardRepository internal constructor(
             CachedColumn(kept.value.toColumnPage(column), kept.fetchedAt)
         }
     }
+
+    /** Sends needs_review as true or false, so the server never reads a missing switch. */
+    override suspend fun promote(boardId: Int, taskIds: List<Int>, needsReview: Boolean): PromoteResult = apiCall(
+        {
+            api.promoteMyBoardTasks(
+                boardId,
+                MePromoteRequest(taskIds = taskIds, needsReview = needsReview)
+            ).toPromoteResult()
+        },
+        { refused -> promoteRefusal(refused.status, refused.body, taskIds.size) }
+    ) { PromoteResult.Failed }
 
     override fun online(): Flow<Boolean> = network
 

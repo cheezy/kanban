@@ -8,9 +8,12 @@ import com.stridelikeaboss.core.data.CachedBoards
 import com.stridelikeaboss.core.data.CachedColumn
 import com.stridelikeaboss.core.data.ColumnLoad
 import com.stridelikeaboss.core.data.ColumnPage
+import com.stridelikeaboss.core.data.PromoteResult
 import com.stridelikeaboss.core.data.toBoards
 import com.stridelikeaboss.core.data.toColumnPage
+import com.stridelikeaboss.core.data.toPromoteResult
 import com.stridelikeaboss.core.network.StrideApi
+import com.stridelikeaboss.core.network.generated.models.MePromoteRequest
 import java.time.Clock
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +43,12 @@ internal class StubBoards(private val api: StrideApi, private val clock: Clock) 
     override suspend fun cachedBoards(): CachedBoards? = null
 
     override suspend fun cachedColumn(boardId: Int, column: BoardColumn): CachedColumn? = null
+
+    override suspend fun promote(boardId: Int, taskIds: List<Int>, needsReview: Boolean): PromoteResult =
+        api.promoteMyBoardTasks(
+            boardId,
+            MePromoteRequest(taskIds = taskIds, needsReview = needsReview)
+        ).toPromoteResult()
 
     override fun online(): Flow<Boolean> = flowOf(true)
 }

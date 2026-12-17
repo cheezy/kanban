@@ -22,6 +22,9 @@ public interface BoardSource {
     /** What the cache kept of the column's first page, or null. */
     public suspend fun cachedColumn(boardId: Int, column: BoardColumn): CachedColumn?
 
+    /** Moves [taskIds] on board [boardId] from Backlog to Ready, setting needs_review when [needsReview]. */
+    public suspend fun promote(boardId: Int, taskIds: List<Int>, needsReview: Boolean): PromoteResult
+
     /** Whether the device has a network now, then its changes. */
     public fun online(): Flow<Boolean>
 }

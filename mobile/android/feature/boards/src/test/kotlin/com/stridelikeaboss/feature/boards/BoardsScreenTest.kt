@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.core.data.BoardColumn
+import com.stridelikeaboss.core.data.PromoteResult
 import com.stridelikeaboss.core.designsystem.StrideTheme
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
@@ -55,7 +57,11 @@ class BoardsScreenTest {
         closeGone = { sent += "closeGone" },
         toggle = { id -> sent += "toggle $id" },
         open = { id -> sent += "open $id" },
-        showMore = { sent += "showMore" }
+        showMore = { sent += "showMore" },
+        setReview = { on -> sent += "setReview $on" },
+        clear = { sent += "clear" },
+        move = { sent += "move" },
+        closeNotice = { sent += "closeNotice" }
     )
 
     @Before
@@ -240,6 +246,104 @@ class BoardsScreenTest {
         show(Boards.state(page = null))
 
         compose.onNodeWithContentDescription("Loading cards").assertExists()
+    }
+
+    @Test
+    fun `the promote bar sends the switch, Clear and Move`() {
+        show(Boards.state(picked = setOf(Boards.export.id, Boards.captured.id)))
+
+        compose.onNodeWithTag(BoardsTags.PROMOTE_REVIEW)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+            .assertIsOff()
+            .performClick()
+        compose.onNodeWithTag(BoardsTags.PROMOTE_CLEAR).assert(hasText("Clear")).performClick()
+        compose.onNodeWithTag(
+            BoardsTags.PROMOTE_MOVE
+        ).assert(hasText("Move 2 to Ready")).assertIsEnabled().performClick()
+
+        assertEquals(listOf("setReview true", "clear", "move"), sent)
+        compose.onAllNodesWithTag(BoardsTags.PROMOTE_OFFLINE).assertCountEquals(0)
+    }
+
+    @Test
+    fun `the switch reads its label and its state`() {
+        show(Boards.state(picked = setOf(Boards.export.id), needsReview = true))
+
+        compose.onNodeWithTag(BoardsTags.PROMOTE_REVIEW)
+            .assert(hasText("Review them before Done"))
+            .assert(hasText("Sets needs_review on the selected tasks"))
+            .assertIsOn()
+            .performClick()
+
+        assertEquals(listOf("setReview false"), sent)
+    }
+
+    @Test
+    fun `nothing picked shows no promote bar`() {
+        show(Boards.state())
+
+        compose.onAllNodesWithTag(BoardsTags.PROMOTE_BAR).assertCountEquals(0)
+    }
+
+    @Test
+    fun `offline disables Move and says why`() {
+        show(Boards.state(picked = setOf(Boards.export.id), online = false))
+
+        compose.onNodeWithTag(BoardsTags.PROMOTE_MOVE).assertIsNotEnabled()
+        compose.onNodeWithTag(BoardsTags.PROMOTE_CLEAR).assertIsEnabled()
+        compose.onNodeWithTag(BoardsTags.PROMOTE_OFFLINE).assert(hasText("Moving tasks to Ready needs a connection."))
+        compose.onAllNodesWithTag(BoardsTags.CHECK).onFirst().assertIsEnabled()
+    }
+
+    @Test
+    fun `a move being sent disables the switch and Clear and Move`() {
+        show(Boards.state(picked = setOf(Boards.export.id)).copy(promoting = true))
+
+        compose.onNodeWithTag(BoardsTags.PROMOTE_REVIEW).assertIsNotEnabled()
+        compose.onNodeWithTag(BoardsTags.PROMOTE_MOVE).assertIsNotEnabled()
+        compose.onNodeWithTag(BoardsTags.PROMOTE_CLEAR).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `the bar's buttons are 48 dp tall`() {
+        show(Boards.state(picked = setOf(Boards.export.id)))
+
+        compose.onNodeWithTag(BoardsTags.PROMOTE_MOVE).assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithTag(BoardsTags.PROMOTE_CLEAR).assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun `the heading over Backlog cards is a heading`() {
+        show(Boards.state())
+
+        compose.onNodeWithTag(BoardsTags.HEADING)
+            .assert(hasText("CHOOSE WHAT AGENTS CAN PICK UP"))
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+    }
+
+    @Test
+    fun `a moved notice says the counts and closes`() {
+        show(Boards.state(notice = PromoteNotice.of(PromoteResult.Moved(2, 1))))
+
+        compose.onNodeWithTag(BoardsTags.NOTICE)
+            .assert(hasAnyDescendant(hasText("Moved 2 tasks to Ready. 1 was already in Ready.")))
+        compose.onNodeWithContentDescription("Close").performClick()
+
+        assertEquals(listOf("closeNotice"), sent)
+    }
+
+    @Test
+    fun `a refusal notice says why nothing moved`() {
+        show(
+            Boards.state(
+                picked = setOf(Boards.export.id),
+                notice = PromoteNotice.of(PromoteResult.NotPromotable(1))
+            )
+        )
+
+        compose.onNodeWithTag(BoardsTags.NOTICE)
+            .assert(hasAnyDescendant(hasText("1 selected task can't move to Ready any more, so nothing moved.")))
+        compose.onNodeWithTag(BoardsTags.PROMOTE_BAR).assertExists()
     }
 
     private fun show(state: BoardsUiState) {

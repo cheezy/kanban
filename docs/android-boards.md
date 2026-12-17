@@ -96,6 +96,40 @@ the list and the column come from the cache, marked offline with their fetch
 time; with nothing cached, the screen says nothing is saved. When the device
 comes back online, the list and the column are fetched again.
 
+## Moving Backlog tasks to Ready
+
+On a Backlog the person may change, each card's check picks it, up to 100
+picks. With one or more picked, a bar under the list holds the "Review them
+before Done" switch, Clear and "Move N to Ready"; a heading over the cards
+says what the checks are for. Done, Ready and the other columns, and a
+read-only board, show no checks.
+
+- **The call**: `BoardSource.promote` sends `POST /api/me/boards/{id}/promote`
+  with the picked task ids and the switch as `needs_review`.
+  `BoardRepository` turns the answer into a `PromoteResult`: `Moved` with the
+  moved and already-Ready counts, or the refusal the status and its `error`
+  name (403 forbidden, 404 gone, 409 a task moved at the same moment, 422
+  `not_promotable`, `wip_limit_reached` or `no_ready_column`). Anything else
+  is `Failed`.
+- **All or nothing**: the server moves every picked task or none, so the app
+  never shows a partial move. A refusal shows a notice that says why and keeps
+  the picks and the switch, so the person can change them and try again. A
+  move shows how many moved and how many were already in Ready, clears the
+  picks and reads the column again.
+- **Offline**: the checks and the switch still work, Move is disabled, and a
+  line in the bar says moving needs a connection.
+- **The picks survive**: the chosen board, the picks and the switch live in
+  the view model's `SavedStateHandle`, so a rotation or a process the system
+  ended brings them back. Another board or column, a sign-out, a board turned
+  read-only, and a reload that no longer lists a picked task drop them; picks
+  on a page that has not shown yet stay until the column has no next page.
+- **A late answer**: an answer to a move asked before another board, column
+  or sign-out is dropped.
+
+The bar is the AndroidBoardPromote board of the Stride Mobile 1.0 design
+artifact; its strings are the `boards_promote_*` msgids of the `mobile`
+gettext domain.
+
 ## The shell
 
 `MainActivity` hands the shell `BoardsRoute` as the Boards destination's first
@@ -113,5 +147,13 @@ chosen board lives in the view model, so the shell pushes no route for it
 - `BoardsViewModelTest`, `BoardsModelTest` and `BoardsScreenTest` in
   feature:boards: the grouping, the counts and their order, Show more, the gone
   board, offline, and what the screen draws and sends.
+- `BoardPromoteTest` in core:data: the promote request and each answer and
+  refusal it maps.
+- `PromoteTest` in feature:boards: the picks, the switch, the 100-pick limit,
+  offline, a refusal keeping the picks, the counts a move shows, and the picks
+  across a lost process.
 - `BoardsScreenshotTest`: each state in light and dark, at 100% and 200% text,
-  on the phone and the tablet.
+  on the phone and the tablet, the promote bar, a move's notice and a refusal
+  included.
+- `PromoteScreenTest` on the emulator: picking two cards and moving them to
+  Ready through the real view model, with the accessibility checks.

@@ -29,7 +29,11 @@ internal data class BoardsUiState(
     /** A board the person lost while it showed; the notice stays until another board is chosen or it is closed. */
     val boardGone: Boolean = false,
     val menuOpen: Boolean = false,
-    val picked: Set<Int> = emptySet()
+    val picked: Set<Int> = emptySet(),
+    /** Review them before Done: the moved tasks get needs_review. */
+    val needsReview: Boolean = false,
+    val promoting: Boolean = false,
+    val notice: PromoteNotice? = null
 ) {
     val board: Board? get() = sections?.firstNotNullOfOrNull { section -> section.boards.find { it.id == boardId } }
 
@@ -84,6 +88,19 @@ internal data class BoardsUiState(
 
     val canShowMore: Boolean get() = showsMore && !loadingMore
 
+    /** The promote bar shows while the person may pick and has picked a card. */
+    val showsPromoteBar: Boolean get() = showsChecks && picked.isNotEmpty()
+
+    /** Move needs a connection and waits for the promote on its way. */
+    val canMove: Boolean get() = showsPromoteBar && !isOffline && !promoting
+
+    /** Clear and the switch hold still while a promote is on its way. */
+    val canChangePicks: Boolean get() = !promoting
+
+    val showsOfflineNote: Boolean get() = showsPromoteBar && isOffline
+
+    val moveText: BoardsText get() = BoardsText.plural(DesignR.plurals.boards_promote_move, picked.size)
+
     /** The screen's parts from the top, so the screen draws what this list names and decides nothing. */
     val items: List<BoardsItem>
         get() = buildList {
@@ -102,6 +119,8 @@ internal data class BoardsUiState(
             add(BoardsItem.PICKER)
             add(BoardsItem.CHIPS)
             if (showsDoneLine) add(BoardsItem.DONE_LINE)
+            if (notice != null) add(BoardsItem.NOTICE)
+            if (showsChecks && columnContent == ColumnContent.CARDS) add(BoardsItem.HEADING)
             when (columnContent) {
                 ColumnContent.LOADING -> add(BoardsItem.COLUMN_LOADING)
                 ColumnContent.NOTHING_SAVED -> add(BoardsItem.COLUMN_NOTHING_SAVED)
@@ -122,6 +141,8 @@ internal enum class BoardsItem {
     PICKER,
     CHIPS,
     DONE_LINE,
+    NOTICE,
+    HEADING,
     COLUMN_LOADING,
     COLUMN_NOTHING_SAVED,
     COLUMN_EMPTY,

@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.stridelikeaboss.core.data.BoardColumn
+import com.stridelikeaboss.core.data.PromoteResult
 import com.stridelikeaboss.core.designsystem.StrideTheme
 import com.stridelikeaboss.core.designsystem.testing.StrideRoborazzi
 import java.util.TimeZone
@@ -21,9 +22,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The Boards screen as the Board artboard draws it on Android: a board's
- * Backlog, Done, a shared board's empty column, a board that is gone,
- * offline, no boards, loading and the open picker.
+ * The Boards screen as the Board and BoardPromote artboards draw it on
+ * Android: its browse states, and a Backlog with a pick and the promote bar,
+ * offline with picks, after a move and after a refusal.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -287,6 +288,103 @@ class BoardsScreenshotTest {
     @Config(qualifiers = GERMAN_TABLET)
     fun menuTabletDarkLargestText() = capture(darkTheme = true, state = MENU, fontScale = LARGEST)
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun movedPhoneLight() = capture(darkTheme = false, state = MOVED)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun movedPhoneDark() = capture(darkTheme = true, state = MOVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun movedPhoneLightLargestText() = capture(darkTheme = false, state = MOVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun movedPhoneDarkLargestText() = capture(darkTheme = true, state = MOVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun movedTabletLight() = capture(darkTheme = false, state = MOVED)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun movedTabletDark() = capture(darkTheme = true, state = MOVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun movedTabletLightLargestText() = capture(darkTheme = false, state = MOVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun movedTabletDarkLargestText() = capture(darkTheme = true, state = MOVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun promoteOfflinePhoneLight() = capture(darkTheme = false, state = PROMOTE_OFFLINE)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun promoteOfflinePhoneDark() = capture(darkTheme = true, state = PROMOTE_OFFLINE)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun promoteOfflinePhoneLightLargestText() = capture(darkTheme = false, state = PROMOTE_OFFLINE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun promoteOfflinePhoneDarkLargestText() = capture(darkTheme = true, state = PROMOTE_OFFLINE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun promoteOfflineTabletLight() = capture(darkTheme = false, state = PROMOTE_OFFLINE)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun promoteOfflineTabletDark() = capture(darkTheme = true, state = PROMOTE_OFFLINE)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun promoteOfflineTabletLightLargestText() =
+        capture(darkTheme = false, state = PROMOTE_OFFLINE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun promoteOfflineTabletDarkLargestText() = capture(darkTheme = true, state = PROMOTE_OFFLINE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun refusedPhoneLight() = capture(darkTheme = false, state = REFUSED)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun refusedPhoneDark() = capture(darkTheme = true, state = REFUSED)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun refusedPhoneLightLargestText() = capture(darkTheme = false, state = REFUSED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun refusedPhoneDarkLargestText() = capture(darkTheme = true, state = REFUSED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun refusedTabletLight() = capture(darkTheme = false, state = REFUSED)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun refusedTabletDark() = capture(darkTheme = true, state = REFUSED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun refusedTabletLightLargestText() = capture(darkTheme = false, state = REFUSED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun refusedTabletDarkLargestText() = capture(darkTheme = true, state = REFUSED, fontScale = LARGEST)
+
     // The screen, not the root, so the picker's menu window is in the image.
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(darkTheme: Boolean, state: BoardsUiState, fontScale: Float = 1f) {
@@ -338,5 +436,24 @@ class BoardsScreenshotTest {
         val LOADING = BoardsUiState()
 
         val MENU = Boards.state(page = backlog).copy(menuOpen = true)
+
+        // Two tasks moved and one was already in Ready; the picks are cleared.
+        val MOVED = Boards.state(page = backlog, notice = PromoteNotice.of(PromoteResult.Moved(2, 1)))
+
+        // Offline with two picked: the checks stay, Move is disabled and the bar says why.
+        val PROMOTE_OFFLINE = Boards.state(
+            page = backlog,
+            online = false,
+            picked = setOf(Boards.export.id, Boards.captured.id),
+            needsReview = true
+        )
+
+        // Ready's WIP limit refused the move: the picks and the switch stay for another try.
+        val REFUSED = Boards.state(
+            page = backlog,
+            picked = setOf(Boards.export.id, Boards.captured.id),
+            needsReview = true,
+            notice = PromoteNotice.of(PromoteResult.Full)
+        )
     }
 }

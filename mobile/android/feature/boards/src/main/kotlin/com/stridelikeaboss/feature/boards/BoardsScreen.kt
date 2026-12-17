@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -28,6 +29,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -43,6 +46,7 @@ import com.stridelikeaboss.core.designsystem.component.OfflineBanner
 import com.stridelikeaboss.core.designsystem.component.OfflineNotice
 import com.stridelikeaboss.core.designsystem.component.StatusTone
 import com.stridelikeaboss.core.designsystem.component.StrideNotice
+import com.stridelikeaboss.core.designsystem.component.currentLocale
 import java.util.TimeZone
 
 /** The Boards tab over [viewModel]; a tapped card's task goes to [onOpenTask]. */
@@ -70,7 +74,11 @@ public fun BoardsRoute(viewModel: BoardsViewModel, onOpenTask: (TaskTarget) -> U
             closeGone = viewModel::closeGone,
             toggle = viewModel::toggle,
             open = viewModel::open,
-            showMore = viewModel::showMore
+            showMore = viewModel::showMore,
+            setReview = viewModel::setReview,
+            clear = viewModel::clear,
+            move = viewModel::move,
+            closeNotice = viewModel::closeNotice
         ),
         modifier = modifier
     )
@@ -85,13 +93,17 @@ internal data class BoardsActions(
     val closeGone: () -> Unit = {},
     val toggle: (Int) -> Unit = {},
     val open: (Int) -> Unit = {},
-    val showMore: () -> Unit = {}
+    val showMore: () -> Unit = {},
+    val setReview: (Boolean) -> Unit = {},
+    val clear: () -> Unit = {},
+    val move: () -> Unit = {},
+    val closeNotice: () -> Unit = {}
 )
 
 /**
- * The Board artboard in browse mode: the picker, the column chips and the
- * chosen column's cards with Show more, or what stands in for them while
- * they load, offline with nothing saved, or when the person has no boards.
+ * The Board artboard: the picker, the column chips and the chosen column's
+ * cards with Show more, or what stands in for them, and in a Backlog the
+ * person may change, the promote bar pinned under the list once a card is picked.
  */
 @Composable
 internal fun BoardsScreen(
@@ -100,10 +112,12 @@ internal fun BoardsScreen(
     modifier: Modifier = Modifier,
     timeZone: TimeZone = TimeZone.getDefault()
 ) {
-    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    val navigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // The bar takes the navigation bar's inset itself when it shows.
+    val bottomInset = if (state.showsPromoteBar) 0.dp else navigationInset
+    Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         LazyColumn(
-            modifier = Modifier.widthIn(max = MAX_WIDTH).fillMaxSize().testTag(BoardsTags.LIST),
+            modifier = Modifier.widthIn(max = MAX_WIDTH).fillMaxWidth().weight(1f).testTag(BoardsTags.LIST),
             contentPadding = listPadding(bottomInset),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -111,6 +125,7 @@ internal fun BoardsScreen(
                 boardsItem(item, state, actions, timeZone)
             }
         }
+        if (state.showsPromoteBar) PromoteBar(state, actions)
     }
 }
 
@@ -161,6 +176,18 @@ private fun BoardsPart(item: BoardsItem, state: BoardsUiState, actions: BoardsAc
 
         BoardsItem.DONE_LINE -> Words(stringResource(DesignR.string.boards_done_read_only), BoardsTags.DONE_LINE)
 
+        BoardsItem.NOTICE -> state.notice?.let { notice ->
+            StrideNotice(
+                text = boardsString(notice.text),
+                icon = notice.icon,
+                tone = notice.tone,
+                modifier = Modifier.testTag(BoardsTags.NOTICE),
+                onClose = actions.closeNotice
+            )
+        }
+
+        BoardsItem.HEADING -> PromoteHeading()
+
         BoardsItem.COLUMN_LOADING -> Skeleton(DesignR.string.boards_column_loading, COLUMN_SKELETON)
 
         BoardsItem.COLUMN_EMPTY -> Words(boardsString(state.emptyText), BoardsTags.COLUMN_EMPTY)
@@ -181,6 +208,20 @@ private fun BoardsPart(item: BoardsItem, state: BoardsUiState, actions: BoardsAc
 @Composable
 private fun Words(text: String, tag: String) {
     Text(text, color = StrideTheme.colors.ink3, style = StrideTextStyles.footnote, modifier = Modifier.testTag(tag))
+}
+
+/** The `.ucase` line over the cards a person may pick, a heading for TalkBack. */
+@Composable
+private fun PromoteHeading() {
+    Text(
+        text = stringResource(DesignR.string.boards_promote_heading).uppercase(currentLocale()),
+        color = StrideTheme.colors.ink3,
+        style = StrideTextStyles.label,
+        modifier = Modifier
+            .padding(start = 2.dp, top = 2.dp, end = 2.dp)
+            .semantics { heading() }
+            .testTag(BoardsTags.HEADING)
+    )
 }
 
 /** Grey boxes in the shape of what loads, read by TalkBack as [label]. */
@@ -230,4 +271,11 @@ internal object BoardsTags {
     const val CARD = "boards-card"
     const val CHECK = "boards-check"
     const val SHOW_MORE = "boards-show-more"
+    const val NOTICE = "boards-notice"
+    const val HEADING = "boards-promote-heading"
+    const val PROMOTE_BAR = "boards-promote-bar"
+    const val PROMOTE_REVIEW = "boards-promote-review"
+    const val PROMOTE_OFFLINE = "boards-promote-offline"
+    const val PROMOTE_CLEAR = "boards-promote-clear"
+    const val PROMOTE_MOVE = "boards-promote-move"
 }
