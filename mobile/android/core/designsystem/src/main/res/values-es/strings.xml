@@ -28,7 +28,6 @@
     <string name="agents_side_agents">Agentes</string>
     <string name="agents_side_goals">Objetivos</string>
     <string name="agents_side_targets">Metas</string>
-    <string name="agents_targets_later">Las metas se abrirán aquí en la próxima versión de la app. Hasta entonces, consúltalas en la web.</string>
     <string name="agents_working_now">Trabajando ahora</string>
     <string name="boards_board_gone">Ese tablero ya no está compartido contigo.</string>
     <plurals name="boards_card_criteria">
@@ -501,6 +500,7 @@
     <string name="target_show_goals">Ver Objetivos</string>
     <string name="target_status_at_risk">En riesgo</string>
     <string name="target_status_complete">Completado</string>
+    <string name="target_status_later">El estado de la meta se abrirá aquí en la próxima versión de la app. Hasta entonces, consulta la meta en la web.</string>
     <string name="target_status_missed">Incumplido</string>
     <string name="target_status_on_track">En curso</string>
     <plurals name="target_task_progress">
@@ -510,6 +510,10 @@
     <string name="target_title">Meta</string>
     <string name="target_work_done">Trabajo hecho</string>
     <string name="targets_archived">Archivada</string>
+    <plurals name="targets_at_risk">
+        <item quantity="one">%1$d en riesgo</item>
+        <item quantity="other">%1$d en riesgo</item>
+    </plurals>
     <plurals name="targets_at_risk_count">
         <item quantity="one">Metas · %1$d en riesgo</item>
         <item quantity="other">Metas · %1$d en riesgo</item>

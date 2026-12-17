@@ -174,6 +174,10 @@
       "one": "{done} of {count} task",
       "other": "{done} of {count} tasks"
     },
+    "targets_at_risk": {
+      "one": "{count} at risk",
+      "other": "{count} at risk"
+    },
     "targets_at_risk_count": {
       "one": "Targets · {count} at risk",
       "other": "Targets · {count} at risk"
@@ -206,7 +210,6 @@
     "agents_side_agents": "Agents",
     "agents_side_goals": "Goals",
     "agents_side_targets": "Targets",
-    "agents_targets_later": "Targets open here in the next version of the app. Until then, see them on the web.",
     "agents_working_now": "Working now",
     "boards_board_gone": "That board is no longer shared with you.",
     "boards_choose": "Choose a board",
@@ -527,6 +530,7 @@
     "target_show_goals": "Show Goals",
     "target_status_at_risk": "At-risk",
     "target_status_complete": "Complete",
+    "target_status_later": "Target status opens here in the next version of the app. Until then, see the target on the web.",
     "target_status_missed": "Missed",
     "target_status_on_track": "On-track",
     "target_title": "Target",

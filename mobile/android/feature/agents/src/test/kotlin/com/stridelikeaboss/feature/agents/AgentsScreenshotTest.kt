@@ -22,7 +22,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The Agents tab as the AndroidAgents artboard draws it: the roster with its
- * goals, offline with the saved roster, the sides not built yet, and what
+ * goals, offline with the saved roster, the Goals side not built yet, and what
  * stands in for the roster while it loads, when nothing is saved and when empty.
  */
 @RunWith(AndroidJUnit4::class)
@@ -94,38 +94,6 @@ class AgentsScreenshotTest {
     @Test
     @Config(qualifiers = GERMAN_TABLET)
     fun offlineTabletDarkLargestText() = capture(darkTheme = true, state = OFFLINE, fontScale = LARGEST)
-
-    @Test
-    @Config(qualifiers = PHONE)
-    fun targetsPhoneLight() = capture(darkTheme = false, state = TARGETS)
-
-    @Test
-    @Config(qualifiers = PHONE)
-    fun targetsPhoneDark() = capture(darkTheme = true, state = TARGETS)
-
-    @Test
-    @Config(qualifiers = GERMAN_PHONE)
-    fun targetsPhoneLightLargestText() = capture(darkTheme = false, state = TARGETS, fontScale = LARGEST)
-
-    @Test
-    @Config(qualifiers = GERMAN_PHONE)
-    fun targetsPhoneDarkLargestText() = capture(darkTheme = true, state = TARGETS, fontScale = LARGEST)
-
-    @Test
-    @Config(qualifiers = TABLET)
-    fun targetsTabletLight() = capture(darkTheme = false, state = TARGETS)
-
-    @Test
-    @Config(qualifiers = TABLET)
-    fun targetsTabletDark() = capture(darkTheme = true, state = TARGETS)
-
-    @Test
-    @Config(qualifiers = GERMAN_TABLET)
-    fun targetsTabletLightLargestText() = capture(darkTheme = false, state = TARGETS, fontScale = LARGEST)
-
-    @Test
-    @Config(qualifiers = GERMAN_TABLET)
-    fun targetsTabletDarkLargestText() = capture(darkTheme = true, state = TARGETS, fontScale = LARGEST)
 
     @Test
     @Config(qualifiers = PHONE)
@@ -261,7 +229,7 @@ class AgentsScreenshotTest {
         compose.setContent {
             StrideTheme(darkTheme = darkTheme) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-                    AgentsScreen(state = state, onSelect = {}, onOpenGoal = {}, timeZone = UTC)
+                    AgentsScreen(state = state, targets = TargetsUiState(), actions = AgentsActions(), timeZone = UTC)
                 }
             }
         }
@@ -291,8 +259,6 @@ class AgentsScreenshotTest {
 
         // The saved roster, shown under the banner while the device is offline.
         val OFFLINE = Agents.state(online = false)
-
-        val TARGETS = Agents.state(side = AgentsSide.TARGETS)
 
         val GOALS_SIDE = Agents.state(side = AgentsSide.GOALS)
 

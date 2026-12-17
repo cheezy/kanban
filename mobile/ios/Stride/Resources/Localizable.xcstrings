@@ -1108,53 +1108,6 @@
         }
       }
     },
-    "agents_targets_later": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zielvorgaben öffnen sich hier in der nächsten Version der App. Bis dahin finden Sie sie im Web."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Targets open here in the next version of the app. Until then, see them on the web."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Las metas se abrirán aquí en la próxima versión de la app. Hasta entonces, consúltalas en la web."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les cibles s’ouvriront ici dans la prochaine version de l’app. D’ici là, consultez-les sur le web."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ターゲットは次のバージョンのアプリでここに表示されます。それまではウェブで確認してください。"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os alvos vão abrir aqui na próxima versão do app. Até lá, veja-os na web."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "交付目标将在下一版应用中在这里打开。在此之前，请在网页上查看。"
-          }
-        }
-      }
-    },
     "agents_working_now": {
       "extractionState": "manual",
       "localizations": {
@@ -21305,6 +21258,53 @@
         }
       }
     },
+    "target_status_later": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Status der Zielvorgabe öffnet sich hier in der nächsten Version der App. Bis dahin finden Sie die Zielvorgabe im Web."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target status opens here in the next version of the app. Until then, see the target on the web."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El estado de la meta se abrirá aquí en la próxima versión de la app. Hasta entonces, consulta la meta en la web."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’état de la cible s’ouvrira ici dans la prochaine version de l’app. D’ici là, consultez la cible sur le web."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ターゲットの状況は次のバージョンのアプリでここに表示されます。それまではウェブでターゲットを確認してください。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O status do alvo vai abrir aqui na próxima versão do app. Até lá, veja o alvo na web."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交付目标状态将在下一版应用中在这里打开。在此之前，请在网页上查看该交付目标。"
+          }
+        }
+      }
+    },
     "target_status_missed": {
       "extractionState": "manual",
       "localizations": {
@@ -21725,6 +21725,125 @@
           "stringUnit": {
             "state": "translated",
             "value": "已归档"
+          }
+        }
+      }
+    },
+    "targets_at_risk": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld gefährdet"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld gefährdet"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld at risk"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld at risk"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld en riesgo"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld en riesgo"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld à risque"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld à risque"
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "リスクあり %1$lld 件"
+                }
+              }
+            }
+          }
+        },
+        "pt": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld em risco"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld em risco"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld 个有风险"
+                }
+              }
+            }
           }
         }
       }

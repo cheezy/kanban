@@ -145,6 +145,11 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
         router.openGoal(goalId)
     }
 
+    /** Opens the target [targetId] over the Agents board. */
+    fun openTarget(targetId: Int) {
+        router.openTarget(targetId)
+    }
+
     /** Opens the review of [taskId] over Now. */
     fun openReview(taskId: Int) {
         router.openReview(taskId)

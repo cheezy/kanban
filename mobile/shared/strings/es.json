@@ -174,6 +174,10 @@
       "one": "{done} de {count} tarea",
       "other": "{done} de {count} tareas"
     },
+    "targets_at_risk": {
+      "one": "{count} en riesgo",
+      "other": "{count} en riesgo"
+    },
     "targets_at_risk_count": {
       "one": "Metas · {count} en riesgo",
       "other": "Metas · {count} en riesgo"
@@ -206,7 +210,6 @@
     "agents_side_agents": "Agentes",
     "agents_side_goals": "Objetivos",
     "agents_side_targets": "Metas",
-    "agents_targets_later": "Las metas se abrirán aquí en la próxima versión de la app. Hasta entonces, consúltalas en la web.",
     "agents_working_now": "Trabajando ahora",
     "boards_board_gone": "Ese tablero ya no está compartido contigo.",
     "boards_choose": "Elegir un tablero",
@@ -527,6 +530,7 @@
     "target_show_goals": "Ver Objetivos",
     "target_status_at_risk": "En riesgo",
     "target_status_complete": "Completado",
+    "target_status_later": "El estado de la meta se abrirá aquí en la próxima versión de la app. Hasta entonces, consulta la meta en la web.",
     "target_status_missed": "Incumplido",
     "target_status_on_track": "En curso",
     "target_title": "Meta",

@@ -16,3 +16,14 @@ internal sealed interface AgentsEffect {
     /** Open the goal with [goalId]. */
     data class OpenGoal(val goalId: Int) : AgentsEffect
 }
+
+/** The Agents tab's sessions as the one session the shell tells, passed on in the order given. */
+public class AgentsSessions(private vararg val sessions: AgentsSession) : AgentsSession {
+    override fun start() {
+        sessions.forEach(AgentsSession::start)
+    }
+
+    override fun forget() {
+        sessions.forEach(AgentsSession::forget)
+    }
+}

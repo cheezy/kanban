@@ -2721,12 +2721,20 @@ msgstr[1] "%{count} ouverts"
 
 #: lib/kanban/mobile/strings/agents_msgids.ex
 #, elixir-autogen, elixir-format
-msgctxt "agents_targets_later"
-msgid "Targets open here in the next version of the app. Until then, see them on the web."
-msgstr "Les cibles s’ouvriront ici dans la prochaine version de l’app. D’ici là, consultez-les sur le web."
-
-#: lib/kanban/mobile/strings/agents_msgids.ex
-#, elixir-autogen, elixir-format
 msgctxt "goal_status_later"
 msgid "Goal status opens here in the next version of the app. Until then, see the goal on the web."
 msgstr "L’état de l’objectif s’ouvrira ici dans la prochaine version de l’app. D’ici là, consultez l’objectif sur le web."
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_status_later"
+msgid "Target status opens here in the next version of the app. Until then, see the target on the web."
+msgstr "L’état de la cible s’ouvrira ici dans la prochaine version de l’app. D’ici là, consultez la cible sur le web."
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_at_risk"
+msgid "%{count} at risk"
+msgid_plural "%{count} at risk"
+msgstr[0] "%{count} à risque"
+msgstr[1] "%{count} à risque"

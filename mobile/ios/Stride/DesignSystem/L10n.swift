@@ -452,6 +452,11 @@ extension LocalizedStringResource {
         LocalizedStringResource("target_task_progress", defaultValue: "\(done, specifier: "%lld") of \(count, specifier: "%lld") tasks", table: "Localizable", bundle: .main)
     }
 
+    /// "{count} at risk"
+    static func targetsAtRisk(count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("targets_at_risk", defaultValue: "\(count, specifier: "%lld") at risk", table: "Localizable", bundle: .main)
+    }
+
     /// "Targets · {count} at risk"
     static func targetsAtRiskCount(count: Int) -> LocalizedStringResource {
         LocalizedStringResource("targets_at_risk_count", defaultValue: "Targets · \(count, specifier: "%lld") at risk", table: "Localizable", bundle: .main)

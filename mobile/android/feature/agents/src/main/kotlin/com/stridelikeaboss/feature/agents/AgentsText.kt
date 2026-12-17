@@ -9,8 +9,9 @@ import java.time.Instant
 
 /**
  * A sentence the Agents model chose, as a string resource and its arguments,
- * which may be a [RelativeTime] read in the reader's language; or, with no
- * resource, a server value such as an agent's name, shown as it came.
+ * which may be a [RelativeTime], a [CalendarDay] or another sentence, read in
+ * the reader's language; or, with no resource, a server value such as an
+ * agent's name, shown as it came.
  */
 @Immutable
 internal data class AgentsText(
@@ -31,12 +32,19 @@ internal data class AgentsText(
 @Immutable
 internal data class RelativeTime(val at: Instant, val now: Instant)
 
-/** [text] in the composition's language, a [RelativeTime] argument read first. */
+/** [text] in the composition's language, its time, day and sentence arguments read first. */
 @Composable
 internal fun agentsString(text: AgentsText): String {
     val resource = text.resource ?: return text.verbatim
     val locale = currentLocale()
-    val args = text.args.map { arg -> if (arg is RelativeTime) LastActive.time(arg, locale) else arg }.toTypedArray()
+    val args = text.args.map { arg ->
+        when (arg) {
+            is RelativeTime -> LastActive.time(arg, locale)
+            is CalendarDay -> TargetDays.format(arg, locale)
+            is AgentsText -> agentsString(arg)
+            else -> arg
+        }
+    }.toTypedArray()
     return when (val quantity = text.quantity) {
         null -> stringResource(resource, *args)
         else -> pluralStringResource(resource, quantity, *args)

@@ -28,7 +28,6 @@
     <string name="agents_side_agents">Agents</string>
     <string name="agents_side_goals">Goals</string>
     <string name="agents_side_targets">Targets</string>
-    <string name="agents_targets_later">Targets open here in the next version of the app. Until then, see them on the web.</string>
     <string name="agents_working_now">Working now</string>
     <string name="boards_board_gone">That board is no longer shared with you.</string>
     <plurals name="boards_card_criteria">
@@ -501,6 +500,7 @@
     <string name="target_show_goals">Show Goals</string>
     <string name="target_status_at_risk">At-risk</string>
     <string name="target_status_complete">Complete</string>
+    <string name="target_status_later">Target status opens here in the next version of the app. Until then, see the target on the web.</string>
     <string name="target_status_missed">Missed</string>
     <string name="target_status_on_track">On-track</string>
     <plurals name="target_task_progress">
@@ -510,6 +510,10 @@
     <string name="target_title">Target</string>
     <string name="target_work_done">Work done</string>
     <string name="targets_archived">Archived</string>
+    <plurals name="targets_at_risk">
+        <item quantity="one">%1$d at risk</item>
+        <item quantity="other">%1$d at risk</item>
+    </plurals>
     <plurals name="targets_at_risk_count">
         <item quantity="one">Targets · %1$d at risk</item>
         <item quantity="other">Targets · %1$d at risk</item>

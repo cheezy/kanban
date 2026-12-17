@@ -174,6 +174,10 @@
       "one": "{done} von {count} Aufgabe",
       "other": "{done} von {count} Aufgaben"
     },
+    "targets_at_risk": {
+      "one": "{count} gefährdet",
+      "other": "{count} gefährdet"
+    },
     "targets_at_risk_count": {
       "one": "Zielvorgaben · {count} gefährdet",
       "other": "Zielvorgaben · {count} gefährdet"
@@ -206,7 +210,6 @@
     "agents_side_agents": "Agenten",
     "agents_side_goals": "Ziele",
     "agents_side_targets": "Zielvorgaben",
-    "agents_targets_later": "Zielvorgaben öffnen sich hier in der nächsten Version der App. Bis dahin finden Sie sie im Web.",
     "agents_working_now": "Jetzt aktiv",
     "boards_board_gone": "Dieses Board wird nicht mehr mit Ihnen geteilt.",
     "boards_choose": "Board auswählen",
@@ -527,6 +530,7 @@
     "target_show_goals": "Ziele anzeigen",
     "target_status_at_risk": "Gefährdet",
     "target_status_complete": "Abgeschlossen",
+    "target_status_later": "Der Status der Zielvorgabe öffnet sich hier in der nächsten Version der App. Bis dahin finden Sie die Zielvorgabe im Web.",
     "target_status_missed": "Verpasst",
     "target_status_on_track": "Im Plan",
     "target_title": "Zielvorgabe",

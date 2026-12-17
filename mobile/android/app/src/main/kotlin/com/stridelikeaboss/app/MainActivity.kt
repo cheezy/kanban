@@ -23,8 +23,11 @@ import com.stridelikeaboss.core.designsystem.StrideTheme
 import com.stridelikeaboss.feature.agents.AgentsLiveMarker
 import com.stridelikeaboss.feature.agents.AgentsNavigator
 import com.stridelikeaboss.feature.agents.AgentsRoute
+import com.stridelikeaboss.feature.agents.AgentsSessions
 import com.stridelikeaboss.feature.agents.AgentsViewModel
 import com.stridelikeaboss.feature.agents.GoalLaterScreen
+import com.stridelikeaboss.feature.agents.TargetLaterScreen
+import com.stridelikeaboss.feature.agents.TargetsViewModel
 import com.stridelikeaboss.feature.boards.BoardsRoute
 import com.stridelikeaboss.feature.boards.BoardsViewModel
 import com.stridelikeaboss.feature.boards.TaskDetailViewModel
@@ -72,7 +75,12 @@ internal class MainActivity : FragmentActivity() {
     private val task: TaskDetailViewModel by viewModels()
     private val capture: CaptureViewModel by viewModels()
     private val agents: AgentsViewModel by viewModels()
-    private val agentsNavigator = AgentsNavigator { goalId -> shell.openGoal(goalId) }
+    private val targets: TargetsViewModel by viewModels()
+    private val agentsNavigator = object : AgentsNavigator {
+        override fun openGoal(goalId: Int) = shell.openGoal(goalId)
+
+        override fun openTarget(targetId: Int) = shell.openTarget(targetId)
+    }
     internal val navigator = NowNavigator { destination ->
         when (destination) {
             is NowDestination.Review -> shell.openReview(destination.taskId)
@@ -85,11 +93,12 @@ internal class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         unlocker.attach(this)
         enableEdgeToEdge()
-        shell.follow(app.uiState, signIn.uiState, now, review, boards, capture, agents)
+        shell.follow(app.uiState, signIn.uiState, now, review, boards, capture, AgentsSessions(agents, targets))
         val agentsScreens = ShellAgents(
-            home = { AgentsRoute(agents, agentsNavigator) },
+            home = { AgentsRoute(agents, targets, agentsNavigator) },
             marker = { AgentsLiveMarker(agents) },
-            goal = { GoalLaterScreen() }
+            goal = { GoalLaterScreen() },
+            target = { TargetLaterScreen() }
         )
         setContent {
             val screen by shell.screen.collectAsStateWithLifecycle()

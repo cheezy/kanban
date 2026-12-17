@@ -160,11 +160,12 @@ class AgentsScreenTest {
     }
 
     @Test
-    fun `Targets shows that it comes later and no roster`() {
+    fun `Targets shows its list and no roster`() {
         show(Agents.state(side = AgentsSide.TARGETS))
 
-        compose.onNodeWithText(string(DesignR.string.agents_targets_later)).assertIsDisplayed()
+        compose.onNodeWithTag(AgentsTags.TARGETS_LOADING).assertIsDisplayed()
         compose.onAllNodesWithTag(AgentsTags.ROW).assertCountEquals(0)
+        compose.onAllNodesWithTag(AgentsTags.LATER).assertCountEquals(0)
     }
 
     @Test
@@ -220,8 +221,10 @@ class AgentsScreenTest {
             StrideTheme(darkTheme = false) {
                 AgentsScreen(
                     state = state,
-                    onSelect = { side -> sides += side },
-                    onOpenGoal = { goal -> opened += goal },
+                    targets = TargetsUiState(),
+                    actions = AgentsActions(onSelect = { side ->
+                        sides += side
+                    }, onOpenGoal = { goal -> opened += goal }),
                     timeZone = TimeZone.getTimeZone("UTC")
                 )
             }

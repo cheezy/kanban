@@ -26,7 +26,6 @@
     <string name="agents_side_agents">エージェント</string>
     <string name="agents_side_goals">ゴール</string>
     <string name="agents_side_targets">ターゲット</string>
-    <string name="agents_targets_later">ターゲットは次のバージョンのアプリでここに表示されます。それまではウェブで確認してください。</string>
     <string name="agents_working_now">作業中</string>
     <string name="boards_board_gone">このボードはもう共有されていません。</string>
     <plurals name="boards_card_criteria">
@@ -459,6 +458,7 @@
     <string name="target_show_goals">ゴールを表示</string>
     <string name="target_status_at_risk">リスクあり</string>
     <string name="target_status_complete">完了</string>
+    <string name="target_status_later">ターゲットの状況は次のバージョンのアプリでここに表示されます。それまではウェブでターゲットを確認してください。</string>
     <string name="target_status_missed">未達</string>
     <string name="target_status_on_track">順調</string>
     <plurals name="target_task_progress">
@@ -467,6 +467,9 @@
     <string name="target_title">ターゲット</string>
     <string name="target_work_done">完了した作業</string>
     <string name="targets_archived">アーカイブ済み</string>
+    <plurals name="targets_at_risk">
+        <item quantity="other">リスクあり %1$d 件</item>
+    </plurals>
     <plurals name="targets_at_risk_count">
         <item quantity="other">ターゲット · リスクあり %1$d 件</item>
     </plurals>

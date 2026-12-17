@@ -250,21 +250,37 @@ class AgentsViewModelTest {
     }
 
     @Test
-    fun `Targets says it comes later`() = runTest(main) {
+    fun `Targets shows its list rather than a later notice`() = runTest(main) {
         viewModel.select(AgentsSide.TARGETS)
 
-        assertEquals(AgentsText(DesignR.string.agents_targets_later), state.laterText)
-        assertEquals(listOf(false, true, false), state.chips.map { chip -> chip.selected })
+        assertNull(state.laterText)
+        assertTrue(state.showsTargets)
+        assertEquals(listOf(false, true, false), state.chips(null).map { chip -> chip.selected })
+    }
+
+    @Test
+    fun `the Targets chip counts the targets it is given`() = runTest(main) {
+        assertEquals(listOf(null, 5, null), state.chips(5).map { chip -> chip.count })
+    }
+
+    @Test
+    fun `the banner names the targets' fetch time on Targets and the roster's elsewhere`() = runTest(main) {
+        val targetsFetched = Agents.now.minusSeconds(60)
+        assertNull(state.bannerSince(targetsFetched))
+
+        viewModel.select(AgentsSide.TARGETS)
+
+        assertEquals(targetsFetched, state.bannerSince(targetsFetched))
     }
 
     @Test
     fun `Goals counts the open goals once the roster answered`() = runTest(main) {
-        assertEquals(listOf(null, null, null), state.chips.map { chip -> chip.count })
+        assertEquals(listOf(null, null, null), state.chips(null).map { chip -> chip.count })
 
         viewModel.start()
         testScheduler.advanceUntilIdle()
 
-        assertEquals(listOf(null, null, 2), state.chips.map { chip -> chip.count })
+        assertEquals(listOf(null, null, 2), state.chips(null).map { chip -> chip.count })
     }
 
     @Test

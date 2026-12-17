@@ -350,6 +350,20 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun `a target opens over the Agents board, titled Target`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.actions.select(Destination.AGENTS)
+
+        viewModel.openTarget(31)
+
+        val shell = viewModel.uiState.value
+        assertEquals(listOf(ShellRoute.Home(Destination.AGENTS), ShellRoute.Target(31)), shell.stack)
+        assertEquals(DesignR.string.target_title, shell.title)
+        assertEquals(false, shell.showsAgentsActions)
+    }
+
+    @Test
     fun `Now does not start while another screen shows`() = runTest(main) {
         app.value = AppUiState.UpdateRequired(LINK)
         viewModel.follow(app, signIn, now, review, boards)

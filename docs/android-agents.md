@@ -43,8 +43,9 @@ draws it:
   picked is kept in the view model's `SavedStateHandle`, so it outlives a
   rotation and the process being stopped; a side this build does not know
   opens Agents, and a sign-out goes back to Agents. Goals counts the open
-  goals once the roster has answered. Targets and Goals say they open in the
-  next version of the app.
+  goals once the roster has answered, and Targets counts the targets once
+  they have. Targets shows the targets ([The Targets side](#the-targets-side));
+  Goals says it opens in the next version of the app.
 - **Working now**: a heading with how many agents are busy, then one card of
   rows. A row shows the agent's avatar, its name, its task (the identifier in
   the code type, then the title) or Waiting for review, when it was last
@@ -84,6 +85,40 @@ counts sessions and versions: an answer that arrives after a sign-out, or
 after a push already replaced what the screen shows, is dropped and not
 cached, so the next person never sees the last one's agents.
 
+## The Targets side
+
+The Targets side follows the iOS app's Targets list and the AndroidTargets
+board. core:data's `TargetSource` reads `GET /api/me/targets`, and
+`TargetRepository` is the one the app builds (`AgentsModule`); a debug
+build's stub sign-in reads the fixtures through `StubTargets`. As with the
+roster, only an answer the screen showed is cached, under `CacheKey.targets`
+and the epoch read before the request, and a failure becomes a
+`DecisionError`.
+
+`TargetsViewModel` puts the side in `TargetsUiState`, and the shell starts and
+forgets it with the roster through `AgentsSessions`:
+
+- **The heading and tiles**: Targets with how many are at risk, then one tile
+  per status (On-track, At-risk, Missed, Complete) with its count, read by
+  TalkBack as one. At the largest text the tiles stack one to a row.
+- **The rows**, in the server's order: the name, the server's status as its
+  pill (Unknown status for a value this build does not know) and Archived
+  after it for an archived target, the done fraction as a bar, the due date
+  with the forecast's p50 estimate when there is one, and the tasks done and
+  goals. The dates are calendar dates, so each reads as the same day in every
+  time zone.
+- **Opening a row**: a row opens its Target screen, with a chevron, only when
+  the server's `can_open` is true, or, when it sends no `can_open`, only when
+  the person owns the target. Any other row is plain text with no tap. The
+  Target screen itself comes in a later version of the app and says so.
+- **Loading, empty and offline**: a skeleton read as Loading targets, a line
+  when the person has no target, and offline the saved list under the banner
+  with its fetch time, or that nothing is saved. A pull to refresh asks again
+  on this side alone; a failed refresh keeps the list and shows the banner.
+
+A late answer, one after a newer answer showed or after a sign-out, is
+dropped and not cached, as on the roster.
+
 ## Tests
 
 `AgentRepositoryTest` covers the mapping, the cache and the pushes;
@@ -91,4 +126,9 @@ cached, so the next person never sees the last one's agents.
 network; `AgentsScreenTest` the rows, pills, headings, taps and TalkBack
 labels; `LastActiveTest` and `LastActiveUnitTest` the relative time; and
 `AgentsScreenshotTest` each state in light and dark, at 100% and 200% text, on
-a phone and a tablet.
+a phone and a tablet. For Targets, `TargetRepositoryTest` covers the mapping
+and the cache, `TargetStatusTest` each status the contract names through the
+real client, `TargetsViewModelTest` the states, opening, refresh and late
+answers, `TargetsScreenTest` the rows, tiles, taps and pull, `TargetDaysTest`
+the calendar dates, `StatusTileTest` the tile's TalkBack text, and
+`TargetsScreenshotTest` each state as the roster's are.

@@ -132,6 +132,13 @@ internal class AppRouter(private val summary: ShellSummarySource) : ShellActions
         }
     }
 
+    /** Opens the target [targetId] on the selected destination's stack, over the screen it was opened from. */
+    fun openTarget(targetId: Int) {
+        state.update { shell ->
+            shell.copy(stacks = shell.stacks + (shell.selected to shell.stack + ShellRoute.Target(targetId)))
+        }
+    }
+
     /** Keeps the name of the file the file screen shows, for the top bar's title. */
     fun showFileName(name: String?) {
         state.update { shell -> shell.copy(fileName = name) }

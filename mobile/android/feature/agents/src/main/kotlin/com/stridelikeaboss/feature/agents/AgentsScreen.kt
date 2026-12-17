@@ -18,7 +18,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -51,20 +53,35 @@ import com.stridelikeaboss.core.designsystem.component.wrapping
 import java.util.TimeZone
 import kotlinx.coroutines.launch
 
-/** Opens the goal an Agents goal card names, which the app's shell shows. */
-public fun interface AgentsNavigator {
+/** Opens what an Agents row names, a goal or a target, which the app's shell shows. */
+public interface AgentsNavigator {
     public fun openGoal(goalId: Int)
+
+    public fun openTarget(targetId: Int)
 }
 
-/** The Agents tab over [viewModel], opening a goal through [navigator]. */
+/** The Agents tab over [viewModel] and its Targets side over [targets], opening a goal or a target through [navigator]. */
 @Composable
-public fun AgentsRoute(viewModel: AgentsViewModel, navigator: AgentsNavigator, modifier: Modifier = Modifier) {
+public fun AgentsRoute(
+    viewModel: AgentsViewModel,
+    targets: TargetsViewModel,
+    navigator: AgentsNavigator,
+    modifier: Modifier = Modifier
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val targetsState by targets.uiState.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val opens by rememberUpdatedState(navigator)
-    LaunchedEffect(viewModel, lifecycle) {
+    LaunchedEffect(viewModel, targets, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             launch { viewModel.countMinutes() }
+            launch {
+                targets.effects.collect { effect ->
+                    when (effect) {
+                        is TargetsEffect.OpenTarget -> opens.openTarget(effect.targetId)
+                    }
+                }
+            }
             viewModel.effects.collect { effect ->
                 when (effect) {
                     is AgentsEffect.OpenGoal -> opens.openGoal(effect.goalId)
@@ -72,36 +89,65 @@ public fun AgentsRoute(viewModel: AgentsViewModel, navigator: AgentsNavigator, m
             }
         }
     }
-    AgentsScreen(state = state, onSelect = viewModel::select, onOpenGoal = viewModel::openGoal, modifier = modifier)
+    AgentsScreen(
+        state = state,
+        targets = targetsState,
+        actions = AgentsActions(
+            onSelect = viewModel::select,
+            onOpenGoal = viewModel::openGoal,
+            onOpenTarget = targets::openTarget,
+            onRefreshTargets = targets::refresh
+        ),
+        modifier = modifier
+    )
 }
 
+/** What the Agents screen sends back: a side chosen, a goal or target opened, a pull to refresh the targets. */
+@Immutable
+internal data class AgentsActions(
+    val onSelect: (AgentsSide) -> Unit = {},
+    val onOpenGoal: (GoalContent) -> Unit = {},
+    val onOpenTarget: (TargetRowContent) -> Unit = {},
+    val onRefreshTargets: () -> Unit = {}
+)
+
 /**
- * The AndroidAgents board: the switch, then on the Agents side who is working
- * now and the open goals they work on, in one column at most 640 dp wide;
- * [AgentsUiState.content] decides what stands in for them.
+ * The AndroidAgents board: the switch, then the side chosen (who is working
+ * now and the open goals on Agents, the targets on Targets) in one column at
+ * most 640 dp wide. A pull refreshes the Targets side alone.
  */
 @Composable
 internal fun AgentsScreen(
     state: AgentsUiState,
-    onSelect: (AgentsSide) -> Unit,
-    onOpenGoal: (GoalContent) -> Unit,
+    targets: TargetsUiState,
+    actions: AgentsActions,
     modifier: Modifier = Modifier,
     timeZone: TimeZone = TimeZone.getDefault()
 ) {
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    Column(modifier = modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    PullToRefreshBox(
+        isRefreshing = targets.refreshing,
+        onRefresh = actions.onRefreshTargets,
+        modifier = modifier.fillMaxSize(),
+        enabled = state.showsTargets,
+        contentAlignment = Alignment.TopCenter
+    ) {
         LazyColumn(
             modifier = Modifier.widthIn(max = MAX_WIDTH).fillMaxWidth().testTag(AgentsTags.LIST),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp + bottomInset),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(itemGap(state.showsTargets))
         ) {
-            item(key = "switch") { AgentsSwitch(state.chips, onSelect, Modifier.padding(bottom = 4.dp)) }
-            state.offlineSince?.let { fetchedAt ->
+            item(key = "switch") {
+                AgentsSwitch(state.chips(targets.count), actions.onSelect, Modifier.padding(bottom = 4.dp))
+            }
+            state.bannerSince(targets.offlineSince)?.let { fetchedAt ->
                 item(key = "offline") { OfflineBanner(fetchedAt = fetchedAt, timeZone = timeZone) }
             }
             val later = state.laterText
-            if (later == null) {
-                agentsSide(state, onOpenGoal)
+            if (state.showsTargets) {
+                targetsSide(targets, actions.onOpenTarget)
+            } else if (later == null) {
+                agentsSide(state, actions.onOpenGoal)
             } else {
                 item(key = "later") {
                     StrideNotice(
@@ -174,7 +220,7 @@ private fun LazyListScope.goals(state: AgentsUiState, onOpenGoal: (GoalContent) 
 
 /** The board's `.ucase` heading with its `.meta` count beside it, the heading read as one by TalkBack. */
 @Composable
-private fun SectionHeading(title: String, detail: String, modifier: Modifier = Modifier) {
+internal fun SectionHeading(title: String, detail: String, modifier: Modifier = Modifier) {
     val colors = StrideTheme.colors
     Row(
         modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() },
@@ -236,7 +282,17 @@ internal object AgentsTags {
     const val NOTHING_SAVED = "agents-nothing-saved"
     const val EMPTY = "agents-empty"
     const val LIVE = "agents-live"
+    const val TARGET = "agents-target"
+    const val TARGET_OPENS = "agents-target-opens"
+    const val TARGET_ROWS = "agents-target-rows"
+    const val TARGET_TILES = "agents-target-tiles"
+    const val TARGETS_LOADING = "agents-targets-loading"
+    const val TARGETS_NOTHING_SAVED = "agents-targets-nothing-saved"
+    const val TARGETS_EMPTY = "agents-targets-empty"
 }
+
+/** The board's gap between items: the Targets `.scroll`'s 10 px, the Agents side's 8. */
+private fun itemGap(targets: Boolean) = if (targets) 10.dp else 8.dp
 
 private val MAX_WIDTH = 640.dp
 private val CARD_LINE = 1.dp

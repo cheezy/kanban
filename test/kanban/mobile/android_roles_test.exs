@@ -219,7 +219,11 @@ defmodule Kanban.Mobile.AndroidRolesTest do
              {"menuHeading", "footnote", %{"size" => 12.5}},
              {"menuRow", "body", %{"size" => 16}},
              {"goalCode", "code", %{"weight" => 600}},
-             {"goalTitle", "footnote", %{"weight" => 600}}
+             {"goalTitle", "footnote", %{"weight" => 600}},
+             {"targetName", "body", %{"weight" => 600}},
+             {"targetMeta", "footnote", %{"size" => 12.5}},
+             {"tileCount", "title", %{"size" => 20, "line_height" => 1.1}},
+             {"tileLabel", "footnote", %{"size" => 11.5}}
            ]
   end
 

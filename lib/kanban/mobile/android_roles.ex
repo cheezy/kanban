@@ -159,6 +159,9 @@ defmodule Kanban.Mobile.AndroidRoles do
   # `.mhead` and 16 px `.mrow`.
   # The Boards goal card's (W3039): its 12 px mono `.code` at 600 and its
   # 13 px `.gt` title at 600.
+  # The Targets list's (W2850): a row's 15 px name at 600, its 12.5 px meta
+  # line, and a status tile's 20 px count at line height 1.1 and its 11.5 px
+  # label.
   @component_styles [
     {"live", "footnote", %{"size" => 12, "weight" => 600}},
     {"segment", "footnote", %{"weight" => 500}},
@@ -188,7 +191,11 @@ defmodule Kanban.Mobile.AndroidRoles do
     {"menuHeading", "footnote", %{"size" => 12.5}},
     {"menuRow", "body", %{"size" => 16}},
     {"goalCode", "code", %{"weight" => 600}},
-    {"goalTitle", "footnote", %{"weight" => 600}}
+    {"goalTitle", "footnote", %{"weight" => 600}},
+    {"targetName", "body", %{"weight" => 600}},
+    {"targetMeta", "footnote", %{"size" => 12.5}},
+    {"tileCount", "title", %{"size" => 20, "line_height" => 1.1}},
+    {"tileLabel", "footnote", %{"size" => 11.5}}
   ]
 
   @doc "Every Material 3 colour role with the colour token it is, in Material's own order."

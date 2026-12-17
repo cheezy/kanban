@@ -37,11 +37,6 @@ defmodule Kanban.Mobile.Strings.AgentsMsgids do
       dpngettext_noop("mobile", "agents_goals_open", "%{count} open", "%{count} open"),
       dpgettext_noop(
         "mobile",
-        "agents_targets_later",
-        "Targets open here in the next version of the app. Until then, see them on the web."
-      ),
-      dpgettext_noop(
-        "mobile",
         "agents_goals_later",
         "Every goal opens here in the next version of the app. The goals your agents work on now are under Agents."
       ),
@@ -49,6 +44,11 @@ defmodule Kanban.Mobile.Strings.AgentsMsgids do
         "mobile",
         "goal_status_later",
         "Goal status opens here in the next version of the app. Until then, see the goal on the web."
+      ),
+      dpgettext_noop(
+        "mobile",
+        "target_status_later",
+        "Target status opens here in the next version of the app. Until then, see the target on the web."
       ),
       dpgettext_noop("mobile", "agents_loading", "Loading agents"),
       dpgettext_noop("mobile", "agents_detail_empty", "Pick a target or a goal to see it here."),

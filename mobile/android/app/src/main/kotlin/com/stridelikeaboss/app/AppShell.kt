@@ -203,6 +203,7 @@ private fun ShellMain(
                                 is ShellRoute.ReviewFile -> latestFile(route.taskId, route.index)
                                 is ShellRoute.Task -> latestTask(route.target)
                                 is ShellRoute.Goal -> latestAgents.goal(route.goalId)
+                                is ShellRoute.Target -> latestAgents.target(route.targetId)
                                 else -> Unit
                             }
                         }

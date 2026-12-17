@@ -37,20 +37,24 @@ internal data class AgentsUiState(
             else -> AgentsContent.EMPTY
         }
 
-    /** The switch's chips; Goals counts the open goals once the roster answered, and Targets counts nothing yet. */
-    val chips: List<AgentsSideChip>
-        get() = AgentsSide.entries.map { chip ->
-            val count = if (chip == AgentsSide.GOALS && hasAnswer) goals.size else null
-            AgentsSideChip(chip, chip == side, count)
-        }
-
-    /** The sentence a side not built yet shows in place of its list, or null on the Agents side. */
-    val laterText: AgentsText?
-        get() = when (side) {
+    /** The switch's chips: Goals counts the open goals once the roster answered, Targets the [targets] once known. */
+    fun chips(targets: Int?): List<AgentsSideChip> = AgentsSide.entries.map { chip ->
+        val count = when (chip) {
             AgentsSide.AGENTS -> null
-            AgentsSide.TARGETS -> AgentsText(DesignR.string.agents_targets_later)
-            AgentsSide.GOALS -> AgentsText(DesignR.string.agents_goals_later)
+            AgentsSide.TARGETS -> targets
+            AgentsSide.GOALS -> goals.size.takeIf { hasAnswer }
         }
+        AgentsSideChip(chip, chip == side, count)
+    }
+
+    val showsTargets: Boolean get() = side == AgentsSide.TARGETS
+
+    /** The fetch time the offline banner names: the Targets side's own [targets] there, the roster's elsewhere. */
+    fun bannerSince(targets: Instant?): Instant? = if (showsTargets) targets else offlineSince
+
+    /** The sentence a side not built yet shows in place of its list, or null on a side that is built. */
+    val laterText: AgentsText?
+        get() = AgentsText(DesignR.string.agents_goals_later).takeIf { side == AgentsSide.GOALS }
 
     val showsWorkingNow: Boolean get() = rows.isNotEmpty()
 

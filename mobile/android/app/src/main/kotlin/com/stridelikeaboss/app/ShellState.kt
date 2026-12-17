@@ -29,11 +29,12 @@ internal data class ShellState(
     /** Whether a task is on top, whichever destination it was opened from. */
     val onTask: Boolean get() = stack.last() is ShellRoute.Task
 
-    /** The top bar's title: Task over a task, Goal over a goal, Review over a pushed review or file, else the destination's. */
+    /** The top bar's title: the pushed screen's own (a task, goal, target, review or file), else the destination's. */
     val title: Int
         get() = when {
             onTask -> DesignR.string.task_title
             stack.last() is ShellRoute.Goal -> DesignR.string.goal_title
+            stack.last() is ShellRoute.Target -> DesignR.string.target_title
             onReview -> Destination.REVIEW.label
             else -> selected.label
         }
@@ -92,6 +93,9 @@ internal sealed interface ShellRoute {
 
     /** A goal's screen, opened from the Agents board by the goal's id. */
     data class Goal(val goalId: Int) : ShellRoute
+
+    /** A target's screen, opened from the Agents board's Targets side by the target's id. */
+    data class Target(val targetId: Int) : ShellRoute
 }
 
 /** A sheet the shell holds over every destination. */

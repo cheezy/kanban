@@ -79,6 +79,7 @@ defmodule Kanban.Mobile.Strings.Msgids do
         "Targets · %{count} at risk",
         "Targets · %{count} at risk"
       ),
+      dpngettext_noop("mobile", "targets_at_risk", "%{count} at risk", "%{count} at risk"),
       dpngettext_noop(
         "mobile",
         "goals_open_count",

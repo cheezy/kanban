@@ -88,7 +88,8 @@ stores.
 screen showed it and each `me:inbox` push
 ([Android Now](android-now.md)). `ReviewQueueRepository` keeps
 `CacheKey.reviewQueue` the same way for the Review queue, and
-`AgentRepository` keeps `CacheKey.agents` for the Agents screen
+`AgentRepository` keeps `CacheKey.agents` for the Agents screen, and
+`TargetRepository` keeps `CacheKey.targets` for its Targets side
 ([Android Agents](android-agents.md)).
 
 ## Where it lives

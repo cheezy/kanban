@@ -131,6 +131,9 @@
     "target_task_progress": {
       "other": "タスク {count} 件中 {done} 件"
     },
+    "targets_at_risk": {
+      "other": "リスクあり {count} 件"
+    },
     "targets_at_risk_count": {
       "other": "ターゲット · リスクあり {count} 件"
     },
@@ -160,7 +163,6 @@
     "agents_side_agents": "エージェント",
     "agents_side_goals": "ゴール",
     "agents_side_targets": "ターゲット",
-    "agents_targets_later": "ターゲットは次のバージョンのアプリでここに表示されます。それまではウェブで確認してください。",
     "agents_working_now": "作業中",
     "boards_board_gone": "このボードはもう共有されていません。",
     "boards_choose": "ボードを選択",
@@ -481,6 +483,7 @@
     "target_show_goals": "ゴールを表示",
     "target_status_at_risk": "リスクあり",
     "target_status_complete": "完了",
+    "target_status_later": "ターゲットの状況は次のバージョンのアプリでここに表示されます。それまではウェブでターゲットを確認してください。",
     "target_status_missed": "未達",
     "target_status_on_track": "順調",
     "target_title": "ターゲット",

@@ -1,5 +1,6 @@
 package com.stridelikeaboss.feature.agents
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,13 +57,24 @@ internal fun LiveMarker(modifier: Modifier = Modifier) {
 /** What a goal opens until Goal status is built: a notice that it opens here in the next version. */
 @Composable
 public fun GoalLaterScreen(modifier: Modifier = Modifier) {
+    LaterScreen(DesignR.string.goal_status_later, modifier)
+}
+
+/** What a target opens until Target status is built: a notice that it opens here in the next version. */
+@Composable
+public fun TargetLaterScreen(modifier: Modifier = Modifier) {
+    LaterScreen(DesignR.string.target_status_later, modifier)
+}
+
+@Composable
+private fun LaterScreen(@StringRes text: Int, modifier: Modifier) {
     LazyColumn(
         modifier = modifier.fillMaxSize().widthIn(max = MAX_WIDTH),
         contentPadding = PaddingValues(16.dp)
     ) {
         item {
             StrideNotice(
-                text = stringResource(DesignR.string.goal_status_later),
+                text = stringResource(text),
                 icon = R.drawable.ic_agents_later,
                 tone = StatusTone.Ready
             )
