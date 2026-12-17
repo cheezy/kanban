@@ -120,6 +120,7 @@ defmodule Mix.Android.Lessons do
   def rules do
     text_rules() ++
       view_rules() ++
+      doc_rules() ++
       design_rules() ++
       layout_rules() ++ kotlin_rules() ++ import_rules() ++ build_rules() ++ test_rules()
   end
@@ -160,7 +161,12 @@ defmodule Mix.Android.Lessons do
         "An action that is not built yet is disabled (`enabled = false` from the UI state), " <>
           "never wired to a handler that does nothing",
         "stride-android, Before you write (W2836, iOS)"
-      ),
+      )
+    ]
+  end
+
+  defp doc_rules do
+    [
       rule(
         "doc-list",
         @doc_list,
