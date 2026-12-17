@@ -317,6 +317,7 @@ These routes are for the Stride mobile apps, not for agents. They take a device 
 - [POST /api/tasks/claim](post_tasks_claim.md) — Claim a task and receive `before_doing` hook
 - [POST /api/tasks/:id/unclaim](post_tasks_id_unclaim.md) — Unclaim a task you can't complete
 - [POST /api/tasks/:id/activity](post_tasks_id_activity.md) — Send a heartbeat as the claim holder, so the task's agent is not shown as Stuck
+- [POST /api/agent_sessions/signal](post_agent_sessions_signal.md) — Signal that a session is still working between tasks (after_review, after_goal or a retro), so it is not shown as Idle
 - [PATCH /api/tasks/:id](patch_tasks_id.md) — Update task fields (title, description, labels, etc.). `PUT /api/tasks/:id` is the same action
 - [PATCH /api/tasks/:id/complete](patch_tasks_id_complete.md) — Complete a task and receive hooks
 - [PUT /api/tasks/:id/changed_files](put_tasks_id_changed_files.md) — Upload the per-file diff snapshot (the only endpoint that stores `tasks.changed_files`)
@@ -446,6 +447,7 @@ as instructions.
 | POST | `/api/tasks/claim` | Claim a task | `before_doing` |
 | POST | `/api/tasks/:id/unclaim` | Unclaim a task | No |
 | POST | `/api/tasks/:id/activity` | Report the claim holder's activity (heartbeat) | No |
+| POST | `/api/agent_sessions/signal` | Signal a session working between tasks | No |
 | PATCH | `/api/tasks/:id` | Update task fields | No |
 | PUT | `/api/tasks/:id` | Same as `PATCH /api/tasks/:id` | No |
 | PATCH | `/api/tasks/:id/complete` | Complete a task | `after_doing`, `before_review`, `after_review`* |

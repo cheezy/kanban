@@ -897,6 +897,57 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       assert KanbanWeb.OpenApiSchemaValidator.validate(conflict, ref.("Error"), spec) == :ok
     end
 
+    test "The OpenAPI file documents POST /api/agent_sessions/signal and its responses", %{
+      conn: conn,
+      spec: spec
+    } do
+      operation = get_in(spec, ["paths", "/api/agent_sessions/signal", "post"])
+
+      assert operation["operationId"] == "signalAgentSession"
+
+      assert operation["responses"] |> Map.keys() |> Enum.sort() ==
+               ~w(202 400 401 403 406 422 429)
+
+      user = user_fixture()
+      board = ai_optimized_board_fixture(user)
+
+      {:ok, {_token, plain_token}} =
+        ApiTokens.create_api_token(user, board, %{"name" => "OpenAPI contract"})
+
+      authed =
+        conn
+        |> put_req_header("accept", "application/json")
+        |> put_req_header("authorization", "Bearer " <> plain_token)
+
+      request = %{
+        "session_key" => :sha256 |> :crypto.hash("contract") |> Base.encode16(case: :lower),
+        "agent_name" => "Contract agent",
+        "activity" => "after_goal",
+        "client" => %{"plugin" => "stride", "version" => "1.95.0"}
+      }
+
+      ref = &%{"$ref" => "#/components/schemas/" <> &1}
+      validate = &KanbanWeb.OpenApiSchemaValidator.validate(&1, ref.(&2), spec)
+
+      assert validate.(request, "AgentSessionSignalRequest") == :ok
+
+      assert validate.(%{"session_key" => request["session_key"]}, "AgentSessionSignalRequest") ==
+               :ok
+
+      assert validate.(%{request | "session_key" => "RAW"}, "AgentSessionSignalRequest") != :ok
+      assert validate.(%{request | "activity" => "retro"}, "AgentSessionSignalRequest") != :ok
+
+      accepted = authed |> post(~p"/api/agent_sessions/signal", request) |> json_response(202)
+      assert validate.(accepted, "AgentSessionSignalResponse") == :ok
+
+      invalid =
+        authed
+        |> post(~p"/api/agent_sessions/signal", %{request | "session_key" => "raw"})
+        |> json_response(422)
+
+      assert validate.(invalid, "AgentSessionSignalInvalid") == :ok
+    end
+
     test "the claim docs' success example and ClaimResponse agree (W3169)", %{spec: spec} do
       [_before, success] =
         "docs/api/post_tasks_claim.md"
@@ -2460,6 +2511,29 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       assert get_in(operations, ~w(put responses 422 content application/json schema)) == %{
                "$ref" => "#/components/schemas/ValidationError"
              }
+    end
+  end
+
+  describe "the developer guidebook" do
+    test "the API page, EndpointDocs and OpenAPI entry all describe 202, 403, 422 and 429" do
+      page = File.read!("docs/api/post_agent_sessions_signal.md")
+
+      endpoint =
+        KanbanWeb.API.Agent.EndpointDocs.endpoints()
+        |> Enum.flat_map(fn {_group, entries} -> entries end)
+        |> Enum.find(&(&1.method == "POST" and &1.path == "/api/agent_sessions/signal"))
+
+      responses =
+        "priv/openapi/stride-api.json"
+        |> File.read!()
+        |> Jason.decode!()
+        |> get_in(["paths", "/api/agent_sessions/signal", "post", "responses"])
+
+      for code <- ~w(202 403 422 429) do
+        assert page =~ "(#{code})", "the API page has no #{code} section"
+        assert endpoint.description =~ code, "EndpointDocs does not name #{code}"
+        assert Map.has_key?(responses, code), "the OpenAPI entry has no #{code} response"
+      end
     end
   end
 end

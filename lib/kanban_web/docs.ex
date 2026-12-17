@@ -242,6 +242,13 @@ defmodule KanbanWeb.Docs do
         "POST /api/tasks/:id/activity lets the agent holding a Stride task's claim send a heartbeat, so the board knows the agent is still working."
     },
     %{
+      slug: "api-post-agent-sessions-signal",
+      source: "docs/api/post_agent_sessions_signal.md",
+      group: :api,
+      description:
+        "POST /api/agent_sessions/signal lets an agent session say it is still working between Stride tasks, so the board does not show it as Idle."
+    },
+    %{
       slug: "api-put-tasks-id-changed-files",
       source: "docs/api/put_tasks_id_changed_files.md",
       group: :api,

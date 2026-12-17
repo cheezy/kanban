@@ -192,6 +192,16 @@ defmodule KanbanWeb.API.Agent.EndpointDocs do
           documentation_url: "#{@docs_base_url}/docs/api/post_tasks_id_activity.md"
         },
         %{
+          method: "POST",
+          path: "/api/agent_sessions/signal",
+          description:
+            "Signal that a session is still working between tasks (after_review, after_goal or a retro), about one a minute, so it is not shown as Idle. session_key is the SHA-256 hash of the session id, 64 lowercase hex characters. Returns 202 {directive: null}; 403 for a read-only member or a workspace token; 422 invalid_signal; 429 rate_limited with Retry-After, or too_many_sessions past 20 live sessions per token",
+          required_parameters: ["session_key"],
+          returns_hooks: [],
+          auth_required: true,
+          documentation_url: "#{@docs_base_url}/docs/api/post_agent_sessions_signal.md"
+        },
+        %{
           method: "PATCH",
           path: "/api/tasks/:id/complete",
           description:

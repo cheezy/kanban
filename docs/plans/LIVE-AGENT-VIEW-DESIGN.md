@@ -771,7 +771,7 @@ Declared in `Kanban.Telemetry.Catalog` with `metrics` and `persist`, emitted thr
 | `[:kanban, :api, :hook_outcome_recorded]` | `count`, `duration_ms` | `hook`, `status`, `source` |
 | `[:kanban, :agent_activity, :redacted]` | `count` | `kind` |
 | `[:kanban, :agent_activity, :retention_swept]` | `events`, `sessions` | — |
-| `[:kanban, :api, :agent_session_signal]` | `count` | `activity` |
+| `[:kanban, :api, :agent_session_signal_recorded]` | `count` | `activity` |
 
 No agent names, task titles or commands in metadata.
 
@@ -940,7 +940,7 @@ Brought forward on 2026-12-10. The mobile apps are where wrong agent states are 
 
 Added on 2026-12-10 (decision 10). A session running `after_review`, `after_goal` or a retro stops showing as Idle ([§11.5](#115-session-signals)).
 
-16. The `agent_sessions` table ([§14.4](#144-agent_sessions)), `POST /api/agent_sessions/signal` with its rate limit, and its API page, README row, OpenAPI entry and `EndpointDocs`. Also the `agent_session_signal` telemetry event, and an Oban cron job that deletes stale rows. The job becomes part of the retention worker in Phase 7.
+16. The `agent_sessions` table ([§14.4](#144-agent_sessions)), `POST /api/agent_sessions/signal` with its rate limit, and its API page, README row, OpenAPI entry and `EndpointDocs`. Also the `agent_session_signal_recorded` telemetry event (named for the catalog's past-tense rule), and an Oban cron job that deletes stale rows. The job becomes part of the retention worker in Phase 7.
 17. The roster rules: Between tasks counted with Working and not Idle, including in `Kanban.Agents.Idle`. On `GET /api/me/agents` this adds `between_tasks`, and `agents_working` counts these sessions.
     - On `/agents`: the session's card and "of which N between tasks" in the header.
     - In the apps: the count changes with no release. Showing the session itself comes with Phase 11.

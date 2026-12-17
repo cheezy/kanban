@@ -80,6 +80,7 @@ read Organizations and Workspaces, the first entry under Organization admins.
 - [POST /api/tasks/:id/comments](api/post_tasks_id_comments.md) — Add a comment to a task.
 - [POST /api/tasks/:id/unclaim](api/post_tasks_id_unclaim.md) — Release a claimed task.
 - [POST /api/tasks/:id/activity](api/post_tasks_id_activity.md) — Send a heartbeat as the claim holder.
+- [POST /api/agent_sessions/signal](api/post_agent_sessions_signal.md) — Signal that a session is still working between tasks.
 - [PUT /api/tasks/:id/changed_files](api/put_tasks_id_changed_files.md) — Upload the per-file diff snapshot for a task.
 - [Device sign-in: the OAuth flow](api/oauth.md) — How a Stride app signs a device in, from the browser confirmation to the tokens and signing out; for the apps, not agents.
 - [The person API: /api/me](api/me.md) — The map of every /api/me route the Stride apps call: plan gating, the version header, the shared errors and caching; for the apps, not agents.

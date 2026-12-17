@@ -212,6 +212,10 @@ defmodule Kanban.RateLimitTest do
       assert RateLimit.__limits__(:release_signup) == %{scale_ms: 3_600_000, ip_limit: 10}
     end
 
+    test ":agent_session is identity-only, 60 session signals a minute per token" do
+      assert RateLimit.__limits__(:agent_session) == %{scale_ms: 60_000, id_limit: 60}
+    end
+
     test ":review_approval is identity-only, 20 requests a minute per device" do
       assert RateLimit.__limits__(:review_approval) == %{scale_ms: 60_000, id_limit: 20}
     end

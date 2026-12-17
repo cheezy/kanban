@@ -944,6 +944,85 @@
         }
       }
     },
+    "/api/agent_sessions/signal": {
+      "post": {
+        "operationId": "signalAgentSession",
+        "summary": "Signal that an agent session is still working between tasks",
+        "description": "A session running after_review, after_goal or a retro holds no claim, so it signals about once a minute to show as working between tasks rather than Idle. Stride keeps one row per token and session_key, the SHA-256 hash of the session id; a repeated key updates its row. The token, board and owner come from the authenticated token, never the body. A workspace token is refused 403 board_token_required, since it has no board of its own. A signal holds no claim, so no claim code (not_claim_holder, claim_released, claim_expired) is ever answered, and the response never echoes a request field.",
+        "tags": [
+          "Management"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentSessionSignalRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The signal was accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSessionSignalResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The token's user lacks owner or modify access to the board (the body every task write gets), or board_token_required: the token is a workspace token, which has no board of its own. Nothing is written.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptable"
+          },
+          "422": {
+            "description": "invalid_signal: a field is invalid; errors lists every invalid field by path, and no message repeats a submitted value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSessionSignalInvalid"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited: too many signals from this token (60 a minute, separate from the activity report's limit), with Retry-After; or too_many_sessions: a new session_key would give the token more than 20 live sessions, with no Retry-After. Nothing is written.",
+            "headers": {
+              "retry-after": {
+                "description": "Seconds to wait before retrying; sent with rate_limited only.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tasks/{id}/complete": {
       "parameters": [
         {
@@ -13127,6 +13206,105 @@
           "errors": {
             "type": "object",
             "description": "Field path (claim_id, events, events.0.step, client.plugin, ...) to its messages.",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "AgentSessionSignalRequest": {
+        "type": "object",
+        "description": "A session signal. Unknown fields, such as claim_id or session_id, are ignored and not stored.",
+        "required": [
+          "session_key"
+        ],
+        "properties": {
+          "session_key": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "The SHA-256 hash of the session id: 64 lowercase hexadecimal characters. A raw session id is refused."
+          },
+          "agent_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255,
+            "description": "Shown on the session. A token with an agent_model shows that model instead, as a claim does."
+          },
+          "activity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "after_review",
+              "after_goal",
+              null
+            ],
+            "description": "What the session is doing; absent for anything else, such as a retro."
+          },
+          "client": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "plugin": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 40
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 40
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "AgentSessionSignalResponse": {
+        "type": "object",
+        "required": [
+          "directive"
+        ],
+        "properties": {
+          "directive": {
+            "type": "null",
+            "description": "Always null for now."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AgentSessionSignalInvalid": {
+        "type": "object",
+        "required": [
+          "error",
+          "message",
+          "errors"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "const": "invalid_signal"
+          },
+          "message": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "description": "Field path (body, session_key, agent_name, activity, client, client.plugin, client.version) to its messages.",
             "additionalProperties": {
               "type": "array",
               "items": {
