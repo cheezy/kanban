@@ -553,6 +553,38 @@ defmodule KanbanWeb.MCP.ToolsTest do
     end
   end
 
+  describe "agent sessions (W3255)" do
+    test "stride_claim_task deletes the claiming token's session rows and no other token's", %{
+      conn: conn,
+      user: user,
+      board: board,
+      ready: ready
+    } do
+      alias Kanban.AgentActivity.AgentSession
+      alias Kanban.AgentActivity.Sessions
+
+      {:ok, task} = Tasks.create_task(ready, %{"title" => "S", "created_by_id" => user.id})
+      {:ok, {other, _plain}} = ApiTokens.create_api_token(user, board, %{"name" => "Other"})
+      key = fn n -> :sha256 |> :crypto.hash("k#{n}") |> Base.encode16(case: :lower) end
+
+      {:ok, :inserted, _} =
+        Sessions.record_signal(conn.assigns.api_token, %{session_key: key.(1)})
+
+      {:ok, :inserted, kept} = Sessions.record_signal(other, %{session_key: key.(2)})
+      hook = %{"exit_code" => 0, "output" => "ok", "duration_ms" => 100}
+
+      assert {:ok, %{isError: false}} =
+               Tools.call(
+                 "stride_claim_task",
+                 %{"identifier" => task.identifier, "before_doing_result" => hook},
+                 conn
+               )
+
+      assert [%AgentSession{id: id}] = Kanban.Repo.all(AgentSession)
+      assert id == kept.id
+    end
+  end
+
   describe "claim_id (W3169)" do
     test "MCP stride_claim_task result includes claim_id", %{
       conn: conn,

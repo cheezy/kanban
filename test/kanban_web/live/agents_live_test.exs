@@ -2226,6 +2226,33 @@ defmodule KanbanWeb.AgentsLiveTest do
       assert render_eventually(view, "Marker1")
     end
 
+    test "a session that appears or is swept refreshes the roster (W3255)",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      column = column_fixture(board)
+
+      {:ok, marker} =
+        column |> task_fixture() |> Tasks.update_task(%{created_by_agent: "Marker0"})
+
+      {:ok, {token, _plain}} = Kanban.ApiTokens.create_api_token(user, board, %{name: "s"})
+      key = :sha256 |> :crypto.hash("live") |> Base.encode16(case: :lower)
+      {:ok, view, html} = live(conn, ~p"/agents")
+      assert html =~ "Marker0"
+
+      rename_agent_in_db(marker.id, "Marker1")
+
+      {:ok, :inserted, _} =
+        Kanban.AgentActivity.Sessions.record_signal(token, %{session_key: key})
+
+      assert render_eventually(view, "Marker1")
+
+      rename_agent_in_db(marker.id, "Marker2")
+      later = DateTime.add(DateTime.utc_now(), 2, :hour)
+      assert {:ok, 1} = Kanban.AgentActivity.Sessions.sweep_stale(now: later)
+
+      assert render_eventually(view, "Marker2")
+    end
+
     test "a task event on a board the viewer cannot access does NOT reload",
          %{conn: conn, user: user} do
       board = board_fixture(user)

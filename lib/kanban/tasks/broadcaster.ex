@@ -103,6 +103,32 @@ defmodule Kanban.Tasks.Broadcaster do
     end
   end
 
+  @doc """
+  Broadcasts a between-tasks session change to the board-scoped
+  `"agents:\#{board_id}"` topic, as `{:agent_event, payload}` with the same
+  keys as `broadcast_agent_event/3` and a nil `task_id`.
+
+  `kind` is `:session_started` (a session row was inserted),
+  `:session_ended` (a claim by the token ended it) or `:session_swept` (the
+  retention worker deleted it past the Silent threshold). A repeated signal
+  that only updates a row never calls this: a signal a minute per session
+  would re-render every open `/agents` page (Live Agent View design,
+  section 15). The payload never carries the session key.
+  """
+  @spec broadcast_session_event(integer(), atom(), String.t() | nil) :: :ok | {:error, term()}
+  def broadcast_session_event(board_id, kind, agent_name)
+      when kind in [:session_started, :session_ended, :session_swept] do
+    payload = %{
+      kind: kind,
+      task_id: nil,
+      board_id: board_id,
+      agent_name: agent_name,
+      at: DateTime.utc_now()
+    }
+
+    Phoenix.PubSub.broadcast(Kanban.PubSub, "agents:#{board_id}", {:agent_event, payload})
+  end
+
   defp agent_event_kind(:task_created), do: :create
   defp agent_event_kind(:task_claimed), do: :claim
   defp agent_event_kind(:task_completed), do: :complete

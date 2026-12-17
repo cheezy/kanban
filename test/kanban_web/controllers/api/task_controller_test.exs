@@ -4699,6 +4699,40 @@ defmodule KanbanWeb.API.TaskControllerTest do
       assert response["claim_expires_at"] != nil
     end
 
+    test "POST /api/tasks/claim deletes the claiming token's session rows and no other token's (W3255)",
+         %{conn: conn, ready_column: ready_column, user: user, board: board} do
+      alias Kanban.AgentActivity.AgentSession
+      alias Kanban.AgentActivity.Sessions
+
+      {:ok, task} =
+        Tasks.create_task(ready_column, %{"title" => "Ends sessions", "created_by_id" => user.id})
+
+      claiming = Repo.get_by!(Kanban.ApiTokens.ApiToken, user_id: user.id, name: "Test Token")
+      {:ok, {other, _plain}} = ApiTokens.create_api_token(user, board, %{"name" => "Other"})
+      key = fn n -> :sha256 |> :crypto.hash("k#{n}") |> Base.encode16(case: :lower) end
+
+      {:ok, :inserted, _} = Sessions.record_signal(claiming, %{session_key: key.(1)})
+      {:ok, :inserted, _} = Sessions.record_signal(claiming, %{session_key: key.(2)})
+      {:ok, :inserted, kept} = Sessions.record_signal(other, %{session_key: key.(3)})
+
+      conn =
+        post(conn, ~p"/api/tasks/claim", %{
+          "identifier" => task.identifier,
+          "before_doing_result" => valid_before_doing_result()
+        })
+
+      assert json_response(conn, 200)["data"]["id"] == task.id
+      assert [%AgentSession{id: id}] = Repo.all(AgentSession)
+      assert id == kept.id
+
+      # The other session of the claiming token is still between tasks: its
+      # next signal is a new session again, and the board hears of it.
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{board.id}")
+      assert {:ok, :inserted, _} = Sessions.record_signal(claiming, %{session_key: key.(2)})
+      assert_receive {:agent_event, %{kind: :session_started, task_id: nil}}
+      assert Repo.aggregate(AgentSession, :count) == 2
+    end
+
     test "POST /api/tasks/claim stores the agent_name as claimed_by_agent (W3168)", %{
       conn: conn,
       ready_column: ready_column,

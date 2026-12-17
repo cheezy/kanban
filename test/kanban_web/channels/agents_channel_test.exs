@@ -397,6 +397,27 @@ defmodule KanbanWeb.AgentsChannelTest do
       refute_push "agents", _payload, 50
     end
 
+    test "a session that appears or is swept schedules a rebuild (W3255)", ctx do
+      alias Kanban.AgentActivity.Sessions
+
+      socket = join!(ctx.device)
+      assert_push "agents", _payload
+
+      {:ok, {token, _plain}} =
+        Kanban.ApiTokens.create_api_token(ctx.user, ctx.board, %{name: "s"})
+
+      key = :sha256 |> :crypto.hash("channel") |> Base.encode16(case: :lower)
+      {:ok, :inserted, _} = Sessions.record_signal(token, %{session_key: key})
+      assert pending?(socket)
+
+      Process.sleep(60)
+      refute pending?(socket)
+
+      later = DateTime.add(DateTime.utc_now(), 2, :hour)
+      assert {:ok, 1} = Sessions.sweep_stale(now: later)
+      assert pending?(socket)
+    end
+
     test "a notification that is not an access change is ignored", ctx do
       socket = join!(ctx.device)
       assert_push "agents", _payload

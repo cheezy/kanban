@@ -21,6 +21,7 @@ defmodule KanbanWeb.API.TaskActions do
   """
 
   alias Kanban.Accounts.Scope
+  alias Kanban.AgentActivity.Sessions
   alias Kanban.ApiTokens
   alias Kanban.Columns
   alias Kanban.Hooks.Validator
@@ -114,6 +115,10 @@ defmodule KanbanWeb.API.TaskActions do
       api_token_id: agent.api_token.id,
       specific_task: !!identifier
     })
+
+    # The claiming session is no longer between tasks. The session key does
+    # not reach the claim, so all of the token's session rows go.
+    {:ok, _ended} = Sessions.end_for_token(agent.api_token)
 
     {:ok, :show,
      [

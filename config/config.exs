@@ -187,7 +187,8 @@ config :error_tracker, filter: KanbanWeb.ErrorTrackerFilter
 # 00:41 UTC (Kanban.Metrics.ThroughputRollupWorker, W2978), which also runs
 # its backfill chunks on `:maintenance`, and the Jira import cleanup (staging
 # retention and idle credential expiry) daily at 04:31 UTC
-# (Kanban.Imports.Workers.CleanupWorker, W3067).
+# (Kanban.Imports.Workers.CleanupWorker, W3067), and the stale agent session
+# sweep every five minutes (Kanban.AgentActivity.Retention, W3255).
 config :kanban, Oban,
   repo: Kanban.Repo,
   engine: Oban.Engines.Basic,
@@ -230,6 +231,7 @@ config :kanban, Oban,
        {"*/15 * * * *", Kanban.Push.SummaryWorker},
        {"19 0 * * *", Kanban.Metrics.ThroughputRollupWorker},
        {"31 4 * * *", Kanban.Imports.Workers.CleanupWorker},
+       {"*/5 * * * *", Kanban.AgentActivity.Retention},
        {"41 0 * * 0", Kanban.Metrics.ThroughputRollupWorker, args: %{"mode" => "resync"}}
      ]}
   ]
