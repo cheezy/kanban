@@ -323,7 +323,7 @@ defmodule KanbanWeb.API.ErrorDocs do
       documentation: "#{@docs_base_url}/api/get_tasks_id.md",
       common_causes: [
         "A field name is misspelled — names are matched exactly, in string space",
-        "The request named a field the full response serves but the projection does not (for example description, key_files, or changed_files) — the allow-list covers the summary and review/completion fields only",
+        "The request named a field the full response serves but the projection does not (for example description, pitfalls, or changed_files) — the allow-list covers the summary and review/completion fields, labels and key_files only",
         "The request was rejected in full; no partial projection was returned. Re-send with only allow-listed names — the endpoint documentation lists them"
       ]
     }

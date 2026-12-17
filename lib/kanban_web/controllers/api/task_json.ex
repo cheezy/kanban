@@ -314,7 +314,7 @@ defmodule KanbanWeb.API.TaskJSON do
                               completed_by_id completed_by_agent
                               completion_summary completion_notes
                               actual_complexity actual_files_changed
-                              labels)
+                              labels key_files)
 
   @doc """
   The `fields` projection allow-list (W2076): the single source of truth
@@ -334,11 +334,12 @@ defmodule KanbanWeb.API.TaskJSON do
   # The renderer behind the fields projection: a string-keyed map covering
   # exactly @projectable_field_names, each value the same expression data/1
   # uses — except dependencies, which takes render_task_summary/1's
-  # `|| []` normalisation so the summary-8 subset of a projection stays
+  # `|| []` normalisation so the summary-11 subset of a projection stays
   # byte-identical to response_view=slim. Like data/1 above, it is one flat
-  # literal map — ABC size counts its 28 field reads, but there is no logic
+  # literal map — ABC size counts its 29 field reads, but there is no logic
   # to extract. `labels` (W2239) joined once the full show began serving it,
-  # and renders through the same TaskNestedJSON.labels/1 data/1 uses.
+  # and renders through the same TaskNestedJSON.labels/1 data/1 uses;
+  # `key_files` (D503) likewise renders through TaskNestedJSON.key_files/1.
   # credo:disable-for-next-line Credo.Check.Refactor.ABCSize
   defp projectable_data(%Task{} = task) do
     %{
@@ -369,7 +370,8 @@ defmodule KanbanWeb.API.TaskJSON do
       "completion_notes" => task.completion_notes,
       "actual_complexity" => task.actual_complexity,
       "actual_files_changed" => task.actual_files_changed,
-      "labels" => TaskNestedJSON.labels(task)
+      "labels" => TaskNestedJSON.labels(task),
+      "key_files" => TaskNestedJSON.key_files(task)
     }
   end
 

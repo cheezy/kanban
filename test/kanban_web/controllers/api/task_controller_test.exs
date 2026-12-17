@@ -4433,7 +4433,7 @@ defmodule KanbanWeb.API.TaskControllerTest do
                "allow-listed #{name} must already be served by the full show response"
       end
 
-      assert length(names) == 28
+      assert length(names) == 29
     end
 
     test "a projection works when fetching by identifier string", %{conn: conn, task: task} do
@@ -4549,7 +4549,7 @@ defmodule KanbanWeb.API.TaskControllerTest do
     end
 
     # Pins the one deliberate full-vs-projection divergence: the projection
-    # takes render_task_summary/1's `|| []` normalisation so its summary-8
+    # takes render_task_summary/1's `|| []` normalisation so its summary-11
     # subset stays byte-identical to response_view=slim, while data/1 serves
     # a legacy nil as null.
     test "nil dependencies project as [] while the full response serves null", %{
