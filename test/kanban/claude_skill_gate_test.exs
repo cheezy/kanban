@@ -1804,6 +1804,28 @@ EOF],
       assert claim_call(ctx) == nil
     end
 
+    test "judges by the record kept at the claim, not one edited after it (W2848)", ctx do
+      write_transcript(ctx, claimed(ctx, "W5", 0))
+      dated_size_note(ctx, "W5", @approved <> "Count at the review: 40 files\n", 100)
+      ctx.root |> Path.join(".stride/.size-W5.approved") |> File.write!(@approved)
+      complete_w5(ctx, 4)
+
+      assert claim_call(ctx) == nil
+    end
+
+    test "counts the task when it outgrew the record kept at the claim (W2848)", ctx do
+      write_transcript(ctx, claimed(ctx, "W5", 0))
+      dated_size_note(ctx, "W5", "about 1-2 files\ngo on (user, 2026-12-16)\n", -100)
+
+      ctx.root
+      |> Path.join(".stride/.size-W5.approved")
+      |> File.write!("about 1-2 files\ngo on (user, 2026-12-16)\n")
+
+      complete_w5(ctx, 5)
+
+      assert denied!(claim_call(ctx)) =~ "W5 was an Android task that went wrong"
+    end
+
     test "counts a record without the go-on, written before the claim (W2845)", ctx do
       write_transcript(ctx, claimed(ctx, "W5", 0))
       dated_size_note(ctx, "W5", "W5 size at claim: about 25-35 files\n", -100)
@@ -1905,6 +1927,29 @@ EOF],
       size_note(ctx, "W2844", "feature/review and app, 9 files\ngo on (user, 2026-12-16)\n")
 
       assert body_claim(ctx) == nil
+    end
+
+    test "allows a go-on with text after the date and keeps the record as approved (W2848)",
+         ctx do
+      saved_response(ctx, w2844_key_files())
+
+      text =
+        "about 20 files, tests, docs and skill references included, screenshots left out\n" <>
+          "go on (user, 2026-12-17, standing rule: a task in Ready means build it)\n"
+
+      size_note(ctx, "W2844", text)
+
+      assert body_claim(ctx) == nil
+      assert File.read!(Path.join(ctx.root, ".stride/.size-W2844.approved")) == text
+    end
+
+    test "refuses a go-on record whose file count leaves out tests and docs (W2848)", ctx do
+      size_note(ctx, "W2844", "about 15-20 hand-written files\ngo on (user, 2026-12-17)\n")
+
+      reason = denied!(body_claim(ctx))
+      assert reason =~ "Skill gate, before claiming W2844"
+      assert reason =~ "tests, docs and skill references"
+      refute File.exists?(Path.join(ctx.root, ".stride/.size-W2844.approved"))
     end
 
     test "allows a claim whose Android key_files sit in folders that exist", ctx do

@@ -829,7 +829,7 @@ def pre_bash(root, data):
     if problem:
         return deny(problem)
     if "/api/tasks/claim" in command and runs_claim_curl(strip_heredocs(command)):
-        problem = improvement_missing(root, data) or stale_key_files(root, cwd, command)
+        problem = improvement_missing(root, data) or stale_key_files(root, cwd, command) or approve_size(root, cwd, command)
         if problem:
             return deny(problem)
     if re.search(r"ios\.test\.|build", command):
@@ -1290,7 +1290,8 @@ def size_unreported(root, files, tool_input):
 # A size note stops the work until the user says to go on (the user, 2026-12-16): W2842's
 # runner wrote its note 8 minutes in, built on for two and a half hours, and the user
 # heard by asking.
-GO_ON = re.compile(r"go on \(user, \d{4}-\d{2}-\d{2}\)", re.IGNORECASE)
+# Text may follow the date after a comma or semicolon: "go on (user, 2026-12-17, standing rule)" (W2848).
+GO_ON = re.compile(r"go on \(user, \d{4}-\d{2}-\d{2}(?:[,;][^)\n]*)?\)", re.IGNORECASE)
 SIZE_STOPPED = re.compile(r"mobile/android/|lib/kanban/mobile/|priv/gettext/")
 
 
@@ -1958,22 +1959,59 @@ def task_claim_time(data, identifier):
     return max(times, default=None)
 
 
+def approve_size(root, cwd, command):
+    """At a claim whose size record holds the user's go-on, keep the record as approved in
+    .stride/.size-<task>.approved, so a later edit to the record (a count added at the review)
+    cannot turn the estimate into growth (W2848). Refuse, naming the basis, a record whose file
+    count does not say it counts tests and docs: the retro compares it with every file the
+    commit changes but screenshots and .stride/ records, and W2848's "about 15-20 hand-written
+    files" met 46. Returns a reason to refuse, or None."""
+    task = claimed_identifier(root, cwd, command)
+    if not task or not re.fullmatch(r"[A-Za-z0-9_-]+", task):
+        return None
+    record = os.path.join(root, ".stride", f".size-{task}.md")
+    text = read_text(record)
+    if not text or not GO_ON.search(text):
+        return None
+    line = next((l for l in text.splitlines() if "file" in l.lower() and STATED_COUNT.search(l)), None)
+    if line and not ("test" in line.lower() and "doc" in line.lower()):
+        return (
+            f"Skill gate, before claiming {task}: .stride/.size-{task}.md states a file count that does not say "
+            "it counts tests and docs. The retro compares it with every file the commit changes but screenshots "
+            "and .stride/ records, so state it on that basis, as `about N files, tests, docs and skill references "
+            f"included, screenshots left out`, keeping the go-on line. {DOC} explains the gate."
+        )
+    try:
+        with open(os.path.join(root, ".stride", f".size-{task}.approved"), "w") as f:
+            f.write(text)
+    except OSError:
+        pass
+    return None
+
+
 def approved_estimate(root, data, identifier, record, sha):
     """Whether a size record is the task's new estimate, written before the task: it held the
     user's `go on (user, YYYY-MM-DD)` line before the session's latest claim of the task. The
     task still outgrew it when its commit changed more than twice the files the record states
     (screenshot PNGs and .stride/ records not counted), when the record states a count. With
     no claim time, or no way to list the commit's files, the record counts as growth."""
-    if not GO_ON.search(read_text(record)):
-        return False
-    claimed = task_claim_time(data, identifier)
-    try:
-        written = os.path.getmtime(record)
-    except OSError:
-        return False
-    if claimed is None or written >= claimed:
-        return False
-    count = stated_file_count(read_text(record))
+    kept = os.path.join(root, ".stride", f".size-{identifier}.approved")
+    if os.path.isfile(kept):
+        text = read_text(kept)
+        if not GO_ON.search(text):
+            return False
+    else:
+        text = read_text(record)
+        if not GO_ON.search(text):
+            return False
+        claimed = task_claim_time(data, identifier)
+        try:
+            written = os.path.getmtime(record)
+        except OSError:
+            return False
+        if claimed is None or written >= claimed:
+            return False
+    count = stated_file_count(text)
     if count is None:
         return True
     listed = git(root, "show", "--name-only", "--format=", sha) if sha else None

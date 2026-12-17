@@ -434,6 +434,16 @@ is the task's new estimate and does not make it count as one that went wrong
 for the improvement gate below (W2845); the task still does when it grows past
 twice the file count the record states.
 
+The go-on line may carry a note after the date, after a comma or semicolon:
+`go on (user, 2026-12-17, standing rule)` (W2848). At any claim whose size
+record holds the go-on, the gate copies the record to
+`.stride/.size-<id>.approved`, and the improvement gate below judges the task by
+that copy, so a count added to the record later does not turn the estimate into
+growth. The same claim is refused while the record's file-count line does not
+say it counts tests and docs: state it as `about N files, tests, docs and skill
+references included, screenshots left out`, the basis the improvement gate
+compares it with.
+
 ## Reading a refusal
 
 ```text
