@@ -830,7 +830,9 @@ def pre_bash(root, data):
     if problem:
         return deny(problem)
     if "/api/tasks/claim" in command and runs_claim_curl(strip_heredocs(command)):
-        problem = improvement_missing(root, data) or stale_key_files(root, cwd, command) or approve_size(root, cwd, command)
+        # approve_size first: improvement_missing can run mix, and a hook killed at its
+        # 10 s limit must not lose the approved size record (W3040).
+        problem = approve_size(root, cwd, command) or stale_key_files(root, cwd, command) or improvement_missing(root, data)
         if problem:
             return deny(problem)
     if re.search(r"ios\.test\.|build", command):

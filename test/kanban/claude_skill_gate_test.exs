@@ -1636,6 +1636,21 @@ EOF],
       assert claim_call(ctx) == nil
     end
 
+    test "keeps the next task's approved size record even while the retro gate refuses (W3040)",
+         ctx do
+      write_transcript(ctx, claimed(ctx, "W5", 0))
+      commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
+
+      text =
+        "about 20 files, tests, docs and skill references included\ngo on (user, 2026-12-17)\n"
+
+      size_note(ctx, "W2844", text)
+      ctx.root |> Path.join(".stride/claim.json") |> write_json(%{"identifier" => "W2844"})
+
+      assert denied!(body_claim(ctx)) =~ "W5 was an Android task"
+      assert ctx.root |> Path.join(".stride/.size-W2844.approved") |> File.read!() == text
+    end
+
     test "counts a lessons rule or a hook as an improvement, and more Kotlin not", ctx do
       write_transcript(ctx, claimed(ctx, "W5", 0) ++ claimed(ctx, "W6", 10))
       commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
