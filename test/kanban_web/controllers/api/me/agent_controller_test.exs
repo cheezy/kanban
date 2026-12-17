@@ -7,6 +7,7 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
   use KanbanWeb.ConnCase, async: false
 
   import Kanban.AccountsFixtures
+  import Kanban.AgentSessionsFixtures
   import Kanban.BoardsFixtures
   import Kanban.DevicesFixtures
   import Kanban.OrganizationsFixtures
@@ -375,6 +376,61 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       end
     end
 
+    test "GET /api/me/agents returns between_tasks for an agent with a live session", ctx do
+      token = session_token_fixture(ctx.user, ctx.board)
+      now = DateTime.utc_now()
+      older_key = session_key()
+      newer_key = session_key()
+
+      live_session_fixture(token, %{agent_name: "Claude", session_key: older_key},
+        now: DateTime.add(now, -2, :minute)
+      )
+
+      live_session_fixture(
+        token,
+        %{agent_name: "Claude", activity: "after_review", session_key: newer_key},
+        now: now
+      )
+
+      conn = api_get(ctx.phone, "/api/me/agents")
+      body = response(conn, 200)
+
+      # The session key never leaves the server (design section 13.4).
+      refute body =~ older_key
+      refute body =~ newer_key
+      refute body =~ "session_key"
+
+      assert %{"data" => %{"agents" => [agent]}} = Jason.decode!(body)
+
+      # Two sessions between tasks: newest first; status stays in its enum.
+      assert %{"name" => "Claude", "status" => "idle", "current_tasks" => []} = agent
+
+      assert [
+               %{"activity" => "after_review", "last_signal_at" => newer_at} = newer,
+               %{"activity" => nil, "last_signal_at" => older_at} = older
+             ] = agent["between_tasks"]
+
+      for item <- [newer, older],
+          do: assert(Map.keys(item) |> Enum.sort() == ~w(activity last_signal_at))
+
+      assert {:ok, newer_dt, 0} = DateTime.from_iso8601(newer_at)
+      assert {:ok, older_dt, 0} = DateTime.from_iso8601(older_at)
+      assert DateTime.compare(newer_dt, older_dt) == :gt
+    end
+
+    test "GET /api/me/agents keeps every existing key", ctx do
+      agent_task(ctx.cols["Done"], %{}) |> complete!()
+
+      assert %{"data" => %{"agents" => [agent]}} =
+               ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+      assert agent |> Map.keys() |> Enum.sort() ==
+               ~w(between_tasks current_task current_tasks dormant last_7d last_active_at
+                  name owner status stuck today via)
+
+      assert agent["between_tasks"] == []
+    end
+
     test "is sent private, no-store", ctx do
       conn = api_get(ctx.phone, "/api/me/agents")
 
@@ -527,12 +583,19 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       ctx.cols["Review"] |> task_fixture() |> claim_task_fixture("Claude", ctx.user)
 
       agent_task(ctx.cols["Done"], %{created_by_agent: "Codex"}) |> complete!()
+
+      # A session between tasks, so between_tasks carries an item with a
+      # null activity.
+      ctx.user
+      |> session_token_fixture(ctx.board)
+      |> live_session_fixture(%{agent_name: "Gemini"})
+
       spec = KanbanWeb.API.OpenApiSpec.path() |> File.read!() |> Jason.decode!()
 
       overview = ctx.phone |> api_get("/api/me/agents") |> json_response(200)
       assert_schema(spec, overview, "MeAgentsResponse")
       assert_schema(spec, overview["data"], "MeAgents")
-      assert length(overview["data"]["agents"]) == 2
+      assert length(overview["data"]["agents"]) == 3
 
       for agent <- overview["data"]["agents"] do
         assert_schema(spec, agent, "MeAgent")
@@ -542,7 +605,11 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
           do: assert_schema(spec, agent["current_task"], "MeAgentCurrentTask")
 
         for held <- agent["current_tasks"], do: assert_schema(spec, held, "MeAgentHeldTask")
+        for item <- agent["between_tasks"], do: assert_schema(spec, item, "MeAgentBetweenTask")
       end
+
+      assert [%{"activity" => nil}] =
+               Enum.find(overview["data"]["agents"], &(&1["name"] == "Gemini"))["between_tasks"]
 
       assert [%{"claimed_at" => nil}, %{"claimed_at" => claimed_at}] =
                Enum.find(overview["data"]["agents"], &(&1["name"] == "Claude"))["current_tasks"]

@@ -72,7 +72,8 @@ a request for changes, which leaves the task where it is), a membership
 change, a new notification or a notification marked read.
 
 `me:agents` listens to the agents feed of every board it covers (a task
-created, claimed, completed or reviewed), to each of those boards'
+created, claimed, completed or reviewed, and a session between tasks that
+starts, ends on a claim or is swept), to each of those boards'
 membership changes, and to `board_access_changed` notifications. The
 membership change is what drops a board the person lost when no
 notification is sent, for example when an Organization admin is removed

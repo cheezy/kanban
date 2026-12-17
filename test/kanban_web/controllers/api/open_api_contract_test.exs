@@ -1946,6 +1946,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         current_tasks: [
           %{identifier: "W1", title: "T", column: :doing, claimed_at: ~U[2026-11-20 09:00:00Z]}
         ],
+        between_tasks: [%{activity: "after_goal", last_signal_at: ~U[2026-11-20 09:05:00Z]}],
         today: 1,
         last_7d: 2,
         via: ["stride:task-runner"]
@@ -1986,6 +1987,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         {agent.owner, "MeAgentOwner"},
         {agent.current_task, "MeAgentCurrentTask"},
         {hd(agent.current_tasks), "MeAgentHeldTask"},
+        {hd(agent.between_tasks), "MeAgentBetweenTask"},
         {goal, "MeAgentGoal"},
         {goal.counts, "MeAgentGoalCounts"},
         {after_goal, "MeAfterGoalResponse"},

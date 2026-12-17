@@ -13,6 +13,11 @@ defmodule KanbanWeb.API.Me.AgentJSON do
   `current_tasks` (W3173) lists every task the agent holds in Doing or Review;
   `current_task` stays for the apps that read only one.
 
+  `between_tasks` (W3258) lists the agent's live sessions between tasks, newest
+  first, each as its `activity` and `last_signal_at` only: never the session
+  key, token or board (LIVE-AGENT-VIEW-DESIGN.md §13.4). `status` keeps its
+  three values; such an agent counts toward the working count instead.
+
   An agent's owner is named by id and name only, never by email. A goal's
   after_goal attempt carries no output: no web page shows it (decision 9).
   """
@@ -31,19 +36,15 @@ defmodule KanbanWeb.API.Me.AgentJSON do
 
   @doc "One agent of the roster."
   def agent(%Agent{} = agent) do
-    %{
-      name: agent.name,
+    agent
+    |> Map.take([:name, :status, :stuck, :dormant, :today, :last_7d, :via])
+    |> Map.merge(%{
       owner: owner(agent.owner),
-      status: agent.status,
-      stuck: agent.stuck,
-      dormant: agent.dormant,
       last_active_at: utc(agent.last_active_at),
       current_task: current_task(agent.current_task),
       current_tasks: Enum.map(agent.current_tasks, &held_task/1),
-      today: agent.today,
-      last_7d: agent.last_7d,
-      via: agent.via
-    }
+      between_tasks: Enum.map(agent.between_tasks, &between_task/1)
+    })
   end
 
   @doc "One open goal with an agent on it."
@@ -86,6 +87,11 @@ defmodule KanbanWeb.API.Me.AgentJSON do
   # `claimed_at` is already a UTC DateTime, or nil for an unclaimed task.
   defp held_task(%{identifier: identifier, title: title, column: column, claimed_at: at}),
     do: %{identifier: identifier, title: title, column: column, claimed_at: at}
+
+  # Only these two keys leave for a session between tasks (W3258, §13.4).
+  # `last_signal_at` is already a UTC DateTime.
+  defp between_task(%{activity: activity, last_signal_at: at}),
+    do: %{activity: activity, last_signal_at: at}
 
   # The roster's times are naive UTC; the app gets them with their zone.
   defp utc(%NaiveDateTime{} = at), do: DateTime.from_naive!(at, "Etc/UTC")

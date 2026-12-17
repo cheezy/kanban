@@ -418,6 +418,54 @@ defmodule KanbanWeb.AgentsChannelTest do
       assert pending?(socket)
     end
 
+    test "me:agents pushes when a session starts or is swept", ctx do
+      alias Kanban.AgentActivity.Sessions
+
+      join!(ctx.device)
+      assert_push "agents", %{data: %{agents: []}}
+
+      token = Kanban.AgentSessionsFixtures.session_token_fixture(ctx.user, ctx.board)
+      key = Kanban.AgentSessionsFixtures.session_key()
+
+      Kanban.AgentSessionsFixtures.live_session_fixture(token, %{
+        agent_name: "Claude",
+        activity: "after_review",
+        session_key: key
+      })
+
+      assert_push "agents", %{data: %{agents: [agent]}} = payload, 500
+
+      assert [%{activity: "after_review", last_signal_at: %DateTime{}}] =
+               agent.between_tasks
+
+      # The push renders the REST keys and never the session key (section 13.4).
+      assert Map.keys(agent) |> Enum.sort() ==
+               AgentJSON.agent(%Kanban.Agents.Agent{}) |> Map.keys() |> Enum.sort()
+
+      refute inspect(payload) =~ key
+      refute inspect(payload) =~ "session_key"
+
+      later = DateTime.add(DateTime.utc_now(), 2, :hour)
+      assert {:ok, 1} = Sessions.sweep_stale(now: later)
+      assert_push "agents", %{data: %{agents: []}}, 500
+    end
+
+    test "a session ended on a claim schedules a rebuild and push", ctx do
+      alias Kanban.AgentActivity.Sessions
+
+      socket = join!(ctx.device)
+      assert_push "agents", _payload
+
+      token = Kanban.AgentSessionsFixtures.session_token_fixture(ctx.user, ctx.board)
+      Kanban.AgentSessionsFixtures.live_session_fixture(token, %{agent_name: "Claude"})
+      assert_push "agents", %{data: %{agents: [%{between_tasks: [_one]}]}}, 500
+
+      # The claim path ends the token's sessions (TaskActions on claim, W3257).
+      assert {:ok, 1} = Sessions.end_for_token(token)
+      assert pending?(socket)
+      assert_push "agents", %{data: %{agents: []}}, 500
+    end
+
     test "a notification that is not an access change is ignored", ctx do
       socket = join!(ctx.device)
       assert_push "agents", _payload

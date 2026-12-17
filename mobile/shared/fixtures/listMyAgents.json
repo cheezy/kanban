@@ -33,7 +33,8 @@
         "last_7d": 14,
         "via": [
           "stride:task-runner"
-        ]
+        ],
+        "between_tasks": []
       },
       {
         "name": "Codex",
@@ -46,7 +47,8 @@
         "current_tasks": [],
         "today": 1,
         "last_7d": 5,
-        "via": []
+        "via": [],
+        "between_tasks": []
       }
     ],
     "goals": [

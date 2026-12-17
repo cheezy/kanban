@@ -1,7 +1,7 @@
 defmodule KanbanWeb.API.Me.AgentJSONTest do
   @moduledoc """
   Unit tests for `KanbanWeb.API.Me.AgentJSON.agent/1`'s `current_tasks` and
-  `via` keys (W3173).
+  `via` keys (W3173) and its `between_tasks` key (W3258).
   """
   use ExUnit.Case, async: true
 
@@ -54,6 +54,36 @@ defmodule KanbanWeb.API.Me.AgentJSONTest do
       assert rendered.current_tasks == []
       assert rendered.via == []
       assert rendered.current_task == nil
+    end
+
+    test "AgentJSON.agent renders between_tasks with activity and last_signal_at only" do
+      newer = %{
+        activity: "after_review",
+        last_signal_at: ~U[2026-11-20 09:13:40.123456Z],
+        session_key: String.duplicate("a", 64),
+        token_id: 7,
+        board_id: 3
+      }
+
+      older = %{activity: nil, last_signal_at: ~U[2026-11-20 09:10:00Z]}
+
+      rendered =
+        AgentJSON.agent(%Agent{name: "Claude", status: :idle, between_tasks: [newer, older]})
+
+      assert rendered.between_tasks == [
+               %{activity: "after_review", last_signal_at: ~U[2026-11-20 09:13:40.123456Z]},
+               %{activity: nil, last_signal_at: ~U[2026-11-20 09:10:00Z]}
+             ]
+
+      for item <- rendered.between_tasks,
+          do: assert(item |> Map.keys() |> Enum.sort() == [:activity, :last_signal_at])
+
+      # A between-tasks agent keeps its status (the enum is closed).
+      assert rendered.status == :idle
+    end
+
+    test "AgentJSON.agent renders an empty between_tasks list for an agent with no session" do
+      assert AgentJSON.agent(%Agent{name: "Codex", status: :idle}).between_tasks == []
     end
   end
 end

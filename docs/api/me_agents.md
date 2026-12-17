@@ -55,6 +55,9 @@ are enforced, a person whose plan does not include the Stride app gets the
             "claimed_at": "2026-11-20T08:40:00Z"
           }
         ],
+        "between_tasks": [
+          {"activity": "after_review", "last_signal_at": "2026-11-20T09:13:40Z"}
+        ],
         "today": 3,
         "last_7d": 14,
         "via": ["stride:task-runner"]
@@ -127,6 +130,15 @@ still in `goals`.
   `claimed_at`, the ISO 8601 UTC time of the claim, or `null` for a task its
   creator holds without a claim. `current_task` stays for apps that read one
   task.
+- `between_tasks` lists the agent's live sessions between tasks, newest
+  signal first, or `[]` when it has none. Each item carries only `activity`,
+  the activity the agent last reported (`after_review` or `after_goal`) or
+  `null` when it sent none, and
+  `last_signal_at`, the ISO 8601 UTC time of its last signal. It never
+  carries the session key, a token or a board. Such a session leaves
+  `status` unchanged and counts toward the working count (the
+  `agents_working` of [`GET /api/me/decisions`](me_decisions.md)), once for
+  each session.
 - `today` and `last_7d` count the tasks it completed today and in the last 7
   days, in the device's time zone (as registered with
   [the device](me_devices.md)), else UTC.

@@ -4940,7 +4940,7 @@
       "get": {
         "operationId": "listMyAgents",
         "summary": "The person's agents and the goals they work on",
-        "description": "The Agents tab. agents is the roster /agents shows by default: every agent that created or completed a task on a board the person can see, newest activity first, with its status (working with a task in Doing, waiting with one in Review, else idle), stuck (a Doing or Review task with no activity for 60 minutes), dormant (no activity for 14 days), its current Doing task, every task it holds in Doing or Review (current_tasks, Doing first, with each task's column and claim time) and its completed counts for today and the last 7 days, taken in the device's time zone, else UTC. status, stuck and the current task read only the agent's unarchived tasks, so an archived task left in Doing or Review never makes an agent working, waiting or stuck; an archived task still counts toward the completed counts, last_active_at and dormant. Dormant agents and subagents are left out, as on /agents: a subagent is an agent whose name holds a parenthesised part, such as \"Claude Opus 5.5 (stride:task-runner)\", so every agent in the list has dormant false. An agent that works on two boards is one agent. Its owner is named by id and name only. goals is the open goals that have an agent on them now: the goals of the unarchived agent tasks in Doing or Review, a subagent's included, when the goal is neither completed nor archived, newest first. An archived task left in Doing or Review does not keep its goal on the list. A goal's counts are its own tasks and never the goal itself: total and completed count a live task, and an archived task only when it was completed, as the /agents goal rows do; doing, review and blocked count its live tasks. hook_failed is true when the goal still waits on after_goal and the last attempt's exit code is not 0. Boards the person's plan does not unlock are left out of both lists. Plan-gated with the mobile_app feature: the person's plan is checked. Takes a device access token only. Human-readable reference: docs/api/me_agents.md.",
+        "description": "The Agents tab. agents is the roster /agents shows by default: every agent that created or completed a task on a board the person can see, newest activity first, with its status (working with a task in Doing, waiting with one in Review, else idle), stuck (a Doing or Review task with no activity for 60 minutes), dormant (no activity for 14 days), its current Doing task, every task it holds in Doing or Review (current_tasks, Doing first, with each task's column and claim time), its live sessions between tasks (between_tasks, newest signal first, each with only its activity and last signal time, never its session key; such a session leaves status unchanged and counts toward the working count) and its completed counts for today and the last 7 days, taken in the device's time zone, else UTC. status, stuck and the current task read only the agent's unarchived tasks, so an archived task left in Doing or Review never makes an agent working, waiting or stuck; an archived task still counts toward the completed counts, last_active_at and dormant. Dormant agents and subagents are left out, as on /agents: a subagent is an agent whose name holds a parenthesised part, such as \"Claude Opus 5.5 (stride:task-runner)\", so every agent in the list has dormant false. An agent that works on two boards is one agent. Its owner is named by id and name only. goals is the open goals that have an agent on them now: the goals of the unarchived agent tasks in Doing or Review, a subagent's included, when the goal is neither completed nor archived, newest first. An archived task left in Doing or Review does not keep its goal on the list. A goal's counts are its own tasks and never the goal itself: total and completed count a live task, and an archived task only when it was completed, as the /agents goal rows do; doing, review and blocked count its live tasks. hook_failed is true when the goal still waits on after_goal and the last attempt's exit code is not 0. Boards the person's plan does not unlock are left out of both lists. Plan-gated with the mobile_app feature: the person's plan is checked. Takes a device access token only. Human-readable reference: docs/api/me_agents.md.",
         "tags": [
           "Mobile"
         ],
@@ -10913,7 +10913,7 @@
           "agents_working": {
             "type": "integer",
             "minimum": 0,
-            "description": "Distinct agents holding a task in Doing by claim on a board the person can access and the plan unlocks. A parent agent and its subagents count once. The same number as the working agents of GET /api/me/agents."
+            "description": "Distinct agents holding a task in Doing by claim on a board the person can access and the plan unlocks, plus one for each live session between tasks on those boards (a signal within the Silent threshold and no claim). A parent agent and its subagents count once. The same number as the working agents of GET /api/me/agents, whose between_tasks lists those sessions."
           }
         }
       },
@@ -11536,6 +11536,7 @@
           "last_active_at",
           "current_task",
           "current_tasks",
+          "between_tasks",
           "today",
           "last_7d",
           "via"
@@ -11563,7 +11564,7 @@
               "waiting",
               "idle"
             ],
-            "description": "working: a task in Doing; waiting: a task in Review and none in Doing; idle otherwise."
+            "description": "working: a task in Doing; waiting: a task in Review and none in Doing; idle otherwise. A session between tasks does not change it: see between_tasks."
           },
           "stuck": {
             "type": "boolean",
@@ -11597,6 +11598,13 @@
               "$ref": "#/components/schemas/MeAgentHeldTask"
             },
             "description": "Every task the agent holds in Doing or Review, Doing first, newest activity first; empty when idle."
+          },
+          "between_tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeAgentBetweenTask"
+            },
+            "description": "The agent's live sessions between tasks, newest signal first; empty when none. An agent with one counts toward agents_working whatever its status."
           },
           "today": {
             "type": "integer",
@@ -11682,6 +11690,28 @@
             ],
             "format": "date-time",
             "description": "When the task was claimed; null for a task its creator holds without a claim."
+          }
+        }
+      },
+      "MeAgentBetweenTask": {
+        "type": "object",
+        "description": "A live session of an agent between tasks: what it is doing and when it last signalled. It never carries the session key.",
+        "required": [
+          "activity",
+          "last_signal_at"
+        ],
+        "properties": {
+          "activity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The activity the agent last reported (after_review or after_goal), or null when it sent none."
+          },
+          "last_signal_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the session last signalled, in UTC."
           }
         }
       },
