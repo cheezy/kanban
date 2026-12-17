@@ -35,6 +35,7 @@ uses them, as the task that builds their screen will:
 | `CacheKey.goals(filter)` | the first page of `GET /api/me/goals` for one filter | one for each filter |
 | `CacheKey.notificationSettings` | `GET /api/me/notification_settings` | one |
 | `CacheKey.me` | `GET /api/me` | one |
+| `CacheKey.captureBoard` | the id of the board New task last saved to, after a `POST /api/me/tasks` the server took ([Android New task](android-capture.md)) | one |
 
 - **The limit.** Storing an entry of a limited kind drops the least recently
   fetched entries of that kind past the newest 20, never the one just stored,

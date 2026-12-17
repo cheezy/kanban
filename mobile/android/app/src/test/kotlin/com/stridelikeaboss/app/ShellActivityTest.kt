@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelected
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -34,7 +36,7 @@ import org.robolectric.annotation.GraphicsMode
  * whose server is the shared fixtures: it opens on Now with the fixtures'
  * count, and a new configuration (a rotation, a fold, a resized window) keeps
  * the selected destination and an open sheet, which the shell's view model
- * holds.
+ * holds, and what was typed in the sheet, which New task's view model holds.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -47,6 +49,7 @@ class ShellActivityTest {
     private val now = app.getString(DesignR.string.tab_now)
     private val review = app.getString(DesignR.string.tab_review)
     private val newTask = app.getString(DesignR.string.shell_new_task)
+    private val titleLabel = app.getString(DesignR.string.capture_title)
     private val boards = app.getString(DesignR.string.tab_boards)
     private val back = app.getString(DesignR.string.shell_back)
     private val readyBoard = app.getString(DesignR.string.now_ready_empty_board, BOARD).uppercase(Locale.ENGLISH)
@@ -100,14 +103,16 @@ class ShellActivityTest {
     }
 
     @Test
-    fun `a new configuration keeps the New task sheet open`() {
+    fun `a new configuration keeps the New task sheet open with what was typed in it`() {
         signIn().use { scenario ->
             compose.onNode(hasText(newTask) and hasClickAction()).performClick()
             compose.waitUntilExactlyOneExists(isHeading() and hasText(newTask), WAIT_MILLIS)
+            compose.onNode(hasSetTextAction() and hasText(titleLabel)).performTextReplacement(TYPED)
 
             scenario.recreate()
 
             compose.waitUntilExactlyOneExists(isHeading() and hasText(newTask), WAIT_MILLIS)
+            compose.onNode(hasSetTextAction() and hasText(titleLabel)).assert(hasText(TYPED))
         }
     }
 
@@ -127,6 +132,7 @@ class ShellActivityTest {
 
     private companion object {
         const val WAIT_MILLIS = 5_000L
+        const val TYPED = "Rotate the keys"
 
         /** The decisions waiting in the stub's fixtures. */
         const val COUNT = 4

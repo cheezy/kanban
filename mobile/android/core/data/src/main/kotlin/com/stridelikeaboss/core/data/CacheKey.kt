@@ -16,6 +16,7 @@ import com.stridelikeaboss.core.network.generated.models.ReviewDetailResponse
 import com.stridelikeaboss.core.network.generated.models.ReviewFileDiffResponse
 import com.stridelikeaboss.core.network.generated.models.ReviewQueueResponse
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.serializer
 
 /**
  * Which response an entry holds, and how many of a kind the cache keeps: the
@@ -35,7 +36,8 @@ internal enum class CacheKind(val slug: String, val limit: Int? = null) {
     Target("target", OPENED_LIMIT),
     Goal("goal", OPENED_LIMIT),
     Goals("goals"),
-    Settings("settings")
+    Settings("settings"),
+    CaptureBoard("capture-board")
 }
 
 internal const val OPENED_LIMIT = 20
@@ -86,6 +88,9 @@ public class CacheKey<T> internal constructor(
 
         public val notificationSettings: CacheKey<NotificationSettingsResponse> =
             CacheKey(CacheKind.Settings, "notifications", NotificationSettingsResponse.serializer())
+
+        /** The board a New task last saved to, which the next New task opens on. */
+        internal val captureBoard: CacheKey<Int> = CacheKey(CacheKind.CaptureBoard, ME, Int.serializer())
 
         internal val me: CacheKey<MeResponse> = CacheKey(CacheKind.Settings, ME, MeResponse.serializer())
 

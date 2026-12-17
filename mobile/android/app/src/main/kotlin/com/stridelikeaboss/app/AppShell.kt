@@ -83,7 +83,7 @@ import com.stridelikeaboss.feature.boards.TaskTarget
  * The app once signed in, as the AndroidMain, AndroidSettings,
  * AndroidTabletReview and AndroidCapture artboards draw it: the top app bar,
  * the selected destination's screen and the navigation bar or rail, with
- * Settings pushed over it and the New task sheet held over every
+ * Settings pushed over it and the New task sheet, [newTask], held over every
  * destination. Only Review's queue, [review], is told whether the rail shows.
  */
 @Composable
@@ -96,7 +96,8 @@ internal fun AppShell(
     boards: @Composable () -> Unit = {},
     reviewDetail: @Composable (taskId: Int) -> Unit = {},
     reviewFile: @Composable (taskId: Int, index: Int) -> Unit = { _, _ -> },
-    task: @Composable (TaskTarget) -> Unit = {}
+    task: @Composable (TaskTarget) -> Unit = {},
+    newTask: @Composable () -> Unit = {}
 ) {
     // NavDisplay keeps an entry's content from the frame it first showed, so
     // the entry reads the state through this rather than the value it captured.
@@ -126,7 +127,7 @@ internal fun AppShell(
             }
         }
     }
-    if (state.sheet == ShellSheet.NEW_TASK) NewTaskSheet(onClose = actions::closeSheet)
+    if (state.sheet == ShellSheet.NEW_TASK) newTask()
 }
 
 private enum class ShellScreen {

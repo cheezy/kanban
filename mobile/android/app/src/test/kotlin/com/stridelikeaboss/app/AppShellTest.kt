@@ -4,7 +4,8 @@ import android.content.Context
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.R as MaterialR
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,18 +21,17 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
@@ -57,15 +57,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowDialog
 
 /**
  * What the shell shows for each state the router gives it, what TalkBack
- * reads, and which action each control sends; and that it draws the bar, the
- * rail and the New task sheet at the sizes, colours and insets the
- * AndroidMain, AndroidTabletReview and AndroidCapture boards give, each test's
- * name saying which value it holds. The router's own decisions are in
- * [AppRouterTest].
+ * reads, and which action each control sends; and that it draws the bar and
+ * the rail at the sizes, colours and insets the AndroidMain and
+ * AndroidTabletReview boards give, each test's name saying which value it
+ * holds. The router's own decisions are in [AppRouterTest].
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -82,8 +80,8 @@ class AppShellTest {
         compose.enableAccessibilityChecks()
     }
 
-    private fun show(state: ShellState) {
-        compose.setContent { StrideTheme { AppShell(state, actions) } }
+    private fun show(state: ShellState, newTask: @Composable () -> Unit = {}) {
+        compose.setContent { StrideTheme { AppShell(state, actions, newTask = newTask) } }
     }
 
     private fun string(id: Int): String = context.getString(id)
@@ -294,16 +292,17 @@ class AppShellTest {
     }
 
     @Test
-    fun `the New task sheet shows its title and below it a Cancel button that closes it`() {
-        show(ShellState(sheet = ShellSheet.NEW_TASK))
+    fun `the New task sheet shows while the router opens it`() {
+        show(ShellState(sheet = ShellSheet.NEW_TASK)) { Text(SHEET_TEXT) }
 
-        val title = compose.onNode(isHeading() and hasText(string(DesignR.string.shell_new_task)))
-        val cancel = compose.onNode(hasText(string(DesignR.string.capture_cancel)) and hasClickAction())
-        title.assertIsDisplayed()
-        assertTrue(cancel.getBoundsInRoot().top >= title.getBoundsInRoot().bottom)
-        cancel.performClick()
+        compose.onNodeWithText(SHEET_TEXT).assertIsDisplayed()
+    }
 
-        assertEquals(listOf("close sheet"), actions.calls)
+    @Test
+    fun `no New task sheet shows while the router has none open`() {
+        show(ShellState()) { Text(SHEET_TEXT) }
+
+        compose.onNodeWithText(SHEET_TEXT).assertDoesNotExist()
     }
 
     @Test
@@ -316,68 +315,6 @@ class AppShellTest {
                 compose.onNode(hasText(string(DesignR.string.shell_new_task)) and hasClickAction())
         val small = targets.map { it.getUnclippedBoundsInRoot() }.filter { it.width < 48.dp || it.height < 48.dp }
         assertEquals(emptyList<Any>(), small)
-    }
-
-    @Test
-    fun `the New task sheet's Cancel is at least 48 dp each way`() {
-        show(ShellState(sheet = ShellSheet.NEW_TASK))
-
-        val cancel =
-            compose.onNode(hasText(string(DesignR.string.capture_cancel)) and hasClickAction())
-                .getUnclippedBoundsInRoot()
-        assertTrue("$cancel", cancel.width >= 48.dp && cancel.height >= 48.dp)
-    }
-
-    @Test
-    fun `the New task sheet's drag handle is at least 48 dp each way`() {
-        show(ShellState(sheet = ShellSheet.NEW_TASK))
-
-        val handle = compose.onNodeWithContentDescription(dragHandle()).getUnclippedBoundsInRoot()
-        assertTrue("$handle", handle.width >= 48.dp && handle.height >= 48.dp)
-    }
-
-    @Test
-    fun `the New task sheet's grabber has the design's 18 dp above it and 18 dp below it to the title`() {
-        show(ShellState(sheet = ShellSheet.NEW_TASK))
-
-        val handle = compose.onNodeWithContentDescription(dragHandle()).getUnclippedBoundsInRoot()
-        val grabber =
-            compose.onNodeWithContentDescription(dragHandle(), useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val title =
-            compose.onNode(isHeading() and hasText(string(DesignR.string.shell_new_task))).getUnclippedBoundsInRoot()
-        assertEquals(
-            listOf(18f, 18f),
-            listOf(grabber.top - handle.top, title.top - grabber.bottom).map { it.value.roundToInt().toFloat() }
-        )
-    }
-
-    @Test
-    fun `the New task sheet's Cancel sits directly on the system's navigation bar`() {
-        show(ShellState(sheet = ShellSheet.NEW_TASK))
-        compose.runOnUiThread {
-            val view = ShadowDialog.getLatestDialog().window!!.decorView
-            val px = (SYSTEM_BAR.value * compose.activity.resources.displayMetrics.density).roundToInt()
-            val insets = WindowInsetsCompat.Builder()
-                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, px))
-                .build()
-            ViewCompat.dispatchApplyWindowInsets(view, insets)
-        }
-
-        val sheetRoot = compose.onAllNodes(isRoot()).fetchSemanticsNodes().last().boundsInRoot
-        val cancel =
-            compose.onNode(hasText(string(DesignR.string.capture_cancel)) and hasClickAction())
-                .getUnclippedBoundsInRoot()
-        val below = with(compose.density) { (sheetRoot.bottom - cancel.bottom.toPx()).toDp() }
-        assertEquals(SYSTEM_BAR.value.roundToInt(), below.value.roundToInt())
-    }
-
-    @Test
-    fun `the New task sheet's title is the design's 22 sp line at a line height of 1_45`() {
-        show(ShellState(sheet = ShellSheet.NEW_TASK))
-
-        val title =
-            compose.onNode(isHeading() and hasText(string(DesignR.string.shell_new_task))).getUnclippedBoundsInRoot()
-        assertEquals(32, title.height.value.roundToInt())
     }
 
     @Test
@@ -600,9 +537,6 @@ class AppShellTest {
             )
     )
 
-    /** Material's TalkBack label for a sheet's drag handle. */
-    private fun dragHandle(): String = string(MaterialR.string.m3c_bottom_sheet_drag_handle_description)
-
     /** The colour a destination's name is drawn in, not the top bar's title of the same name. */
     private fun labelColor(destination: Destination): Color {
         val label = compose.onNode(hasText(string(destination.label)) and !isHeading(), useUnmergedTree = true)
@@ -618,6 +552,7 @@ class AppShellTest {
 
     private companion object {
         const val PERSON = "Alex Example"
+        const val SHEET_TEXT = "The screen's own sheet"
         const val BOARD_ID = 7
         const val TASK_ID = 2701
         const val TABLET = "w1280dp-h800dp-xhdpi"

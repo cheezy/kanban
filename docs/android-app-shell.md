@@ -42,10 +42,11 @@ a review's file, or Back to Boards over a task opened from Boards. A task
 ([Android Task](android-task.md)) opens over the screen it was opened from,
 titled Task, with the navigation bar hidden until the way back.
 
-The New task sheet is the AndroidCapture board's: a 48 dp drag handle whose
-grabber has 18 dp above and below it, and the `--scrim` token behind it in
-both themes. Below Cancel it pads only the system's navigation bar, whose
-inset is the board's 24 dp, as the bar does.
+The New task sheet is `:feature:capture`'s ([Android New task](android-capture.md)),
+which `MainActivity` hands the shell as its `newTask` slot; the shell shows it
+while the router's sheet is New task. A save makes `MainActivity` fetch the
+Boards counts again, and Cancel, Close or a swipe down closes the sheet
+through the router.
 
 Now's first screen is the Now screen ([Android Now](android-now.md)), which
 `MainActivity` hands the shell as a slot; a Review card opens its review on
@@ -109,10 +110,10 @@ return to the front, and forgets what it showed at Sign in.
 ## Settings and the New task sheet
 
 Settings is a screen pushed over the whole shell, with no navigation bar, on
-the sunken surface, and a back arrow labelled Back to Now. The New task sheet
-is held at the shell's level, over every destination, and closes with its
-Cancel button or a swipe down. Both are placeholders until their tasks fill
-them.
+the sunken surface, and a back arrow labelled Back to Now; it is a placeholder
+until its task fills it. The New task sheet is held at the shell's level, over
+every destination, and a sign-out forgets its form and the board it last saved
+to through `CaptureSession`, as Now's is forgotten.
 
 ## Tests
 
@@ -120,8 +121,9 @@ them.
   badge, back, sign-out and the late answer, and open backlog.
 - `AppShellTest`: what each state shows, what TalkBack reads, the 48 dp
   targets and which action each control sends.
-- `AppShellScreenshotTest`: Now, a pushed board, Settings and the sheet in
-  both themes, Now at 200% in German, and the tablet's rail.
+- `AppShellScreenshotTest`: Now, a pushed board and Settings in both themes,
+  Now at 200% in German, and the tablet's rail. The sheet's own tests are in
+  [Android New task](android-capture.md).
 - `ShellViewModelTest`: the summary loads once when the shell starts showing,
   again on a return to the front, not on a second start with no stop, and not
   while another root shows; and the live channel resumes, stops and forgets as
@@ -131,6 +133,6 @@ them.
 - `ApiShellSummaryTest` (core:network): the name and the waiting count read
   from the fixtures, and either half left null when the server cannot give it.
 - `ShellActivityTest`: the shell after a stub sign-in, and a new configuration
-  keeping the selection and the open sheet.
+  keeping the selection and the open sheet with what was typed in it.
 - `ShellTest` (on an emulator): each destination opens with its TalkBack
   labels under the Accessibility Test Framework's checks.

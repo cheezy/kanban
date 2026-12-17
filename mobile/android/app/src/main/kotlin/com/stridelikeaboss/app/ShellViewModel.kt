@@ -9,6 +9,7 @@ import com.stridelikeaboss.core.network.ShellSummarySource
 import com.stridelikeaboss.core.network.live.LiveLifecycle
 import com.stridelikeaboss.feature.boards.BoardsSession
 import com.stridelikeaboss.feature.boards.TaskTarget
+import com.stridelikeaboss.feature.capture.CaptureSession
 import com.stridelikeaboss.feature.now.NowSession
 import com.stridelikeaboss.feature.review.ReviewFile
 import com.stridelikeaboss.feature.review.ReviewSession
@@ -47,6 +48,7 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
     private var now: NowSession? = null
     private var review: ReviewSession? = null
     private var boards: BoardsSession? = null
+    private var capture: CaptureSession? = null
     private var away = false
 
     /** What fills the app's window, as [RootScreen.of] decides it. */
@@ -59,7 +61,7 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
     /**
      * Decides the root's screen from [app] and [signIn] for as long as this
      * view model lives, in the background too, so a sign-out clears the shell
-     * with [now], [review] and [boards] while the app is away. Only the first
+     * with [now], [review], [boards] and [capture] while the app is away. Only the first
      * call starts it: a new activity after a new configuration finds it running.
      */
     fun follow(
@@ -67,12 +69,14 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
         signIn: StateFlow<SignInUiState>,
         now: NowSession,
         review: ReviewSession,
-        boards: BoardsSession
+        boards: BoardsSession,
+        capture: CaptureSession
     ) {
         if (following != null) return
         this.now = now
         this.review = review
         this.boards = boards
+        this.capture = capture
         root.value = RootScreen.of(app.value, signIn.value.phase)
         following = viewModelScope.launch {
             combine(app, signIn) { update, person -> RootScreen.of(update, person.phase) }
@@ -116,6 +120,7 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
                 now?.forget()
                 review?.forget()
                 boards?.forget()
+                capture?.forget()
             }
 
             screen != RootScreen.Shell -> live.stop()

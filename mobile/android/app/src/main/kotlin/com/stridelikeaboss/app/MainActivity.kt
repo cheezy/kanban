@@ -24,6 +24,8 @@ import com.stridelikeaboss.feature.boards.BoardsRoute
 import com.stridelikeaboss.feature.boards.BoardsViewModel
 import com.stridelikeaboss.feature.boards.TaskDetailViewModel
 import com.stridelikeaboss.feature.boards.TaskRoute
+import com.stridelikeaboss.feature.capture.CaptureRoute
+import com.stridelikeaboss.feature.capture.CaptureViewModel
 import com.stridelikeaboss.feature.now.NowDestination
 import com.stridelikeaboss.feature.now.NowNavigator
 import com.stridelikeaboss.feature.now.NowRoute
@@ -63,6 +65,7 @@ internal class MainActivity : FragmentActivity() {
     private val changes: RequestChangesViewModel by viewModels()
     private val diff: DiffViewModel by viewModels()
     private val task: TaskDetailViewModel by viewModels()
+    private val capture: CaptureViewModel by viewModels()
     internal val navigator = NowNavigator { destination ->
         when (destination) {
             is NowDestination.Review -> shell.openReview(destination.taskId)
@@ -75,7 +78,7 @@ internal class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         unlocker.attach(this)
         enableEdgeToEdge()
-        shell.follow(app.uiState, signIn.uiState, now, review, boards)
+        shell.follow(app.uiState, signIn.uiState, now, review, boards, capture)
         setContent {
             val screen by shell.screen.collectAsStateWithLifecycle()
             val signInState by signIn.uiState.collectAsStateWithLifecycle()
@@ -103,7 +106,8 @@ internal class MainActivity : FragmentActivity() {
                         )
                     },
                     reviewFile = { taskId, index -> DiffRoute(diff, taskId, index, onBack = { shell.actions.back() }) },
-                    task = { target -> TaskRoute(task, target, onOpenOnWeb = ::openTaskOnWeb) }
+                    task = { target -> TaskRoute(task, target, onOpenOnWeb = ::openTaskOnWeb) },
+                    newTask = { CaptureRoute(capture, onSaved = boards::start, onClose = shell.actions::closeSheet) }
                 )
             }
         }

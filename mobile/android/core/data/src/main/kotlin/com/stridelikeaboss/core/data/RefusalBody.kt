@@ -14,6 +14,13 @@ internal fun refusalField(body: String?, field: String): String? =
 /** How many entries the list [field] of a refusal's JSON [body] holds, or null when it holds no list. */
 internal fun refusalCount(body: String?, field: String): Int? = (refusalValue(body, field) as? JsonArray)?.size
 
+/** The first message under `errors.<field>` in a validation refusal's JSON [body], or null when it has none. */
+internal fun refusalFieldError(body: String?, field: String): String? {
+    val errors = refusalValue(body, "errors") as? JsonObject ?: return null
+    val messages = errors[field] as? JsonArray ?: return null
+    return messages.firstNotNullOfOrNull { message -> (message as? JsonPrimitive)?.takeIf { it.isString }?.content }
+}
+
 private fun refusalValue(body: String?, field: String): JsonElement? {
     val text = body ?: return null
     return try {

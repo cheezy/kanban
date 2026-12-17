@@ -15,9 +15,8 @@ import com.stridelikeaboss.feature.boards.TaskTarget
 /**
  * The app's root, as [RootScreen] decides it: Update required, the Sign in
  * screen, the background alone while the sign-in has not answered, or the
- * shell, with [now], [review] and [boards] as their destinations' first screens and
- * [reviewDetail], [reviewFile] and [task] as a pushed review, file and task.
- * Only the shell shows what the server said about the person, so a device
+ * shell, with its destinations' first screens, pushed screens and the New
+ * task sheet as slots. Only the shell shows what the server said about the person, so a device
  * that is signed out shows none of it.
  */
 @Composable
@@ -34,7 +33,8 @@ internal fun StrideApp(
     boards: @Composable () -> Unit = {},
     reviewDetail: @Composable (taskId: Int) -> Unit = {},
     reviewFile: @Composable (taskId: Int, index: Int) -> Unit = { _, _ -> },
-    task: @Composable (TaskTarget) -> Unit = {}
+    task: @Composable (TaskTarget) -> Unit = {},
+    newTask: @Composable () -> Unit = {}
 ) {
     when (screen) {
         is RootScreen.UpdateRequired ->
@@ -44,6 +44,17 @@ internal fun StrideApp(
 
         RootScreen.Blank -> Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
 
-        RootScreen.Shell -> AppShell(shell, shellActions, modifier, now, review, boards, reviewDetail, reviewFile, task)
+        RootScreen.Shell -> AppShell(
+            shell,
+            shellActions,
+            modifier,
+            now,
+            review,
+            boards,
+            reviewDetail,
+            reviewFile,
+            task,
+            newTask
+        )
     }
 }

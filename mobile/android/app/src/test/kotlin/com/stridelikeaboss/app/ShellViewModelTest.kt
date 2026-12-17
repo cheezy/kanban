@@ -7,10 +7,12 @@ import com.stridelikeaboss.core.network.ShellSummary
 import com.stridelikeaboss.core.network.live.LiveLifecycle
 import com.stridelikeaboss.feature.boards.BoardsSession
 import com.stridelikeaboss.feature.boards.TaskTarget
+import com.stridelikeaboss.feature.capture.CaptureSession
 import com.stridelikeaboss.feature.now.NowSession
 import com.stridelikeaboss.feature.review.ReviewSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -28,6 +30,7 @@ class ShellViewModelTest {
     private val now = RecordingSession()
     private val review = RecordingSession()
     private val boards = RecordingSession()
+    private val capture = RecordingSession()
     private val viewModel = ShellViewModel(
         AppRouter {
             loads += 1
@@ -347,6 +350,17 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun `a sign-out forgets the board New task last saved to`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review, boards, capture)
+        testScheduler.advanceUntilIdle()
+
+        signIn.value = signIn(SignInPhase.SignedOut())
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("forget"), capture.calls)
+    }
+
+    @Test
     fun `a Ready card's board opens on its Backlog`() = runTest(main) {
         viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
@@ -376,11 +390,21 @@ class ShellViewModelTest {
 
     private fun signIn(phase: SignInPhase) = SignInUiState(phase, ApprovalUnlock.DEVICE_CREDENTIAL)
 
-    /** Now, keeping each call the shell makes, in order. */
+    /** The shell's sessions with New task's recorded too, for the tests that look at the others. */
+    private fun ShellViewModel.follow(
+        app: StateFlow<AppUiState>,
+        signIn: StateFlow<SignInUiState>,
+        now: NowSession,
+        review: ReviewSession,
+        boards: BoardsSession
+    ) = follow(app, signIn, now, review, boards, capture)
+
+    /** A screen's session, keeping each call the shell makes, in order. */
     private class RecordingSession :
         NowSession,
         ReviewSession,
-        BoardsSession {
+        BoardsSession,
+        CaptureSession {
         val calls = mutableListOf<String>()
 
         override fun start() {
