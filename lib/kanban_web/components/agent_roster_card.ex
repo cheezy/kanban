@@ -4,8 +4,9 @@ defmodule KanbanWeb.AgentRosterCard do
 
   Renders one agent row: a 28px avatar, the agent's name, an animated
   status dot, an optional current-task pill (only while the agent is
-  `:working`), capability pills, and a four-cell stats grid
-  (Today / 7d / Success / Claims).
+  `:working`), one "Between tasks" card for each of the agent's live sessions
+  between tasks (its `between_tasks`, W3259), capability pills, and a
+  four-cell stats grid (Today / 7d / Success / Claims).
 
   All design tokens come from the `.stride-screen` cascade in
   `assets/css/app.css`. The status-dot pulse animation
@@ -130,6 +131,8 @@ defmodule KanbanWeb.AgentRosterCard do
         task={@agent.current_task}
       />
 
+      <.between_tasks_card :for={entry <- Map.get(@agent, :between_tasks, [])} entry={entry} />
+
       <.capability_pills :if={@agent.capabilities != []} capabilities={@agent.capabilities} />
 
       <.stats_grid agent={@agent} />
@@ -223,6 +226,41 @@ defmodule KanbanWeb.AgentRosterCard do
     """
   end
 
+  attr :entry, :map, required: true
+
+  # One live session between tasks (W3259): a card of its own on its agent's
+  # row, labelled in text so colour is never the only signal. It names what the
+  # session is running when the plugin reported it, and its last signal through
+  # <.local_time>. The parts are separated by weight alone, never opacity (D214).
+  defp between_tasks_card(assigns) do
+    ~H"""
+    <div
+      data-agent-between-tasks
+      data-activity={@entry.activity || "none"}
+      role="group"
+      aria-label={gettext("Between tasks")}
+      style={[
+        "display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px;",
+        "padding: 6px 8px;",
+        "background: var(--st-doing-soft);",
+        "color: var(--st-doing);",
+        "border-radius: 8px;",
+        "font-size: 11px; font-weight: 500;",
+        "max-width: 100%;"
+      ]}
+    >
+      <span style="font-weight: 600;">{gettext("Between tasks")}</span>
+      <span :if={activity_label(@entry.activity)} data-agent-between-tasks-activity>
+        {activity_label(@entry.activity)}
+      </span>
+      <span data-agent-between-tasks-signal>
+        {gettext("Last signal")}
+        <.local_time value={@entry.last_signal_at} style={:time} />
+      </span>
+    </div>
+    """
+  end
+
   attr :capabilities, :list, required: true
 
   defp capability_pills(assigns) do
@@ -296,6 +334,10 @@ defmodule KanbanWeb.AgentRosterCard do
   defp status_label(:working), do: gettext("Working")
   defp status_label(:waiting), do: gettext("Waiting for review")
   defp status_label(:idle), do: gettext("Idle")
+
+  defp activity_label("after_review"), do: gettext("After review")
+  defp activity_label("after_goal"), do: gettext("After goal")
+  defp activity_label(_activity), do: nil
 
   defp format_percent(rate) when is_float(rate) or is_integer(rate) do
     "#{round(rate * 100)}%"

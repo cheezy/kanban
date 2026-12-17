@@ -37,7 +37,8 @@ defmodule KanbanWeb.AgentsHeaderTest do
       event_count_24h: event_count_24h,
       fleet_health: fleet_health,
       boards: Map.get(filters, :boards, []),
-      board_id: Map.get(filters, :board_id, nil)
+      board_id: Map.get(filters, :board_id, nil),
+      between_tasks: Map.get(filters, :between_tasks, 0)
     }
 
     rendered_to_string(~H"""
@@ -47,6 +48,7 @@ defmodule KanbanWeb.AgentsHeaderTest do
       event_count_24h={@event_count_24h}
       boards={@boards}
       board_id={@board_id}
+      between_tasks={@between_tasks}
     />
     """)
   end
@@ -282,6 +284,52 @@ defmodule KanbanWeb.AgentsHeaderTest do
       assert html =~ "var(--st-doing)"
       assert html =~ "var(--ink-3)"
     end
+  end
+
+  describe "header/1 — between tasks (W3259)" do
+    test "AgentsHeader renders of which N between tasks beside Working" do
+      html =
+        render(stats(), 0, fleet_health(%{working: 3}), %{between_tasks: 2})
+
+      [_, overlay] = String.split(html, "data-agents-fleet-health-overlay", parts: 2)
+
+      assert overlay =~ "of which"
+      assert overlay =~ ~s(data-agents-fleet-health-stat="between_tasks")
+      assert overlay =~ "Between tasks"
+      assert health_value(html, "between_tasks") == "2"
+      assert health_value(html, "working") == "3"
+    end
+
+    test "AgentsHeader hides the between-tasks note when N is 0" do
+      html = render(stats(), 0, fleet_health(%{working: 3}), %{between_tasks: 0})
+
+      refute html =~ ~s(data-agents-fleet-health-stat="between_tasks")
+      refute html =~ "Between tasks"
+      # Stuck stays in the overlay as before.
+      assert html =~ ~s(data-agents-fleet-health-stat="stuck")
+    end
+
+    test "defaults to no between-tasks note when the attr is omitted" do
+      assigns = %{stats: stats(), fleet_health: fleet_health()}
+
+      html =
+        rendered_to_string(~H"""
+        <AgentsHeader.header stats={@stats} fleet_health={@fleet_health} event_count_24h={0} />
+        """)
+
+      refute html =~ ~s(data-agents-fleet-health-stat="between_tasks")
+    end
+  end
+
+  # The value <dd> of one fleet-health stat, trimmed.
+  defp health_value(html, marker) do
+    [_, value] =
+      Regex.run(
+        ~r/data-agents-fleet-health-stat="#{marker}".*?<dd[^>]*>\s*([^<]*?)\s*<\/dd>/s,
+        html
+      )
+
+    value
   end
 
   # The value <dd> of one header KV card, trimmed.

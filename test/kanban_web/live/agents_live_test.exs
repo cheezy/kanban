@@ -2864,4 +2864,224 @@ defmodule KanbanWeb.AgentsLiveTest do
       assert has_element?(view, "[data-agent-detail-apps] [data-apps-view-no-entry]")
     end
   end
+
+  describe "sessions between tasks (W3259)" do
+    setup [:register_and_log_in_user]
+
+    @between_card "[data-agent-between-tasks]"
+
+    defp codex_card(name \\ "Codex"), do: ~s([data-agent-roster-card][data-agent-name="#{name}"])
+
+    defp between_card_count(html) do
+      html |> LazyHTML.from_fragment() |> LazyHTML.query(@between_card) |> Enum.count()
+    end
+
+    # Polls render/1 until `check` holds or the deadline passes; the refresh is
+    # debounced 250 ms behind the broadcast.
+    defp eventually(view, check, timeout \\ 2_000) do
+      deadline = System.monotonic_time(:millisecond) + timeout
+      do_eventually(view, check, deadline)
+    end
+
+    defp do_eventually(view, check, deadline) do
+      html = render(view)
+
+      cond do
+        check.(html) ->
+          true
+
+        System.monotonic_time(:millisecond) >= deadline ->
+          false
+
+        true ->
+          Process.sleep(50)
+          do_eventually(view, check, deadline)
+      end
+    end
+
+    test "AgentsLive shows a session's card on its agent's row", %{conn: conn, user: user} do
+      board = board_fixture(user)
+
+      user
+      |> session_token_fixture(board)
+      |> live_session_fixture(%{agent_name: "Codex", activity: "after_goal"})
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+
+      assert has_element?(view, "#{codex_card()} #{@between_card}[data-activity=\"after_goal\"]")
+      assert view |> element("#{codex_card()} #{@between_card}") |> render() =~ "After goal"
+      assert has_element?(view, "#{codex_card()} #{@between_card} time[datetime]")
+
+      # Every Surface: the header note, the cards and the app's count agree.
+      assert fleet_count(html, "between_tasks") == 1
+      assert between_card_count(html) == 1
+
+      assert fleet_count(html, "working") ==
+               user |> Scope.for_user() |> Agents.working_count_for_app()
+    end
+
+    test "an agent with a claim card and a between-tasks card on one row",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      doing = column_fixture(board, %{name: "Doing"})
+      doing |> task_fixture() |> claim_task_fixture("Codex", user)
+      user |> session_token_fixture(board) |> live_session_fixture(%{agent_name: "Codex"})
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+
+      assert has_element?(view, "#{codex_card()} [data-agent-current-task]")
+      assert has_element?(view, "#{codex_card()} #{@between_card}[data-activity=\"none\"]")
+      assert fleet_count(html, "between_tasks") == 1
+      assert fleet_count(html, "working") == 2
+    end
+
+    test "the header shows no between-tasks note with no session", %{conn: conn, user: user} do
+      board = board_fixture(user)
+      doing = column_fixture(board, %{name: "Doing"})
+      doing |> task_fixture() |> claim_task_fixture("Codex", user)
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+
+      assert fleet_count(html, "between_tasks") == nil
+      refute has_element?(view, @between_card)
+    end
+
+    test "AgentsLive refreshes when a session signal inserts a row", %{conn: conn, user: user} do
+      board = board_fixture(user)
+      token = session_token_fixture(user, board)
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+      # Who Else Is Watching: a second viewer of the same page.
+      {:ok, other_view, _} = live(conn, ~p"/agents")
+      assert between_card_count(html) == 0
+
+      live_session_fixture(token, %{agent_name: "Codex", activity: "after_review"})
+
+      for v <- [view, other_view] do
+        assert eventually(
+                 v,
+                 &(between_card_count(&1) == 1 and fleet_count(&1, "between_tasks") == 1)
+               )
+
+        assert v |> element("#{codex_card()} #{@between_card}") |> render() =~ "After review"
+      end
+    end
+
+    test "AgentsLive removes the card when the token claims a task", %{conn: conn, user: user} do
+      board = ai_optimized_board_fixture(user)
+      ready = board |> Kanban.Columns.list_columns() |> Enum.find(&(&1.name == "Ready"))
+
+      {:ok, task} =
+        Tasks.create_task(ready, %{"title" => "W3259 ready task", "created_by_id" => user.id})
+
+      {:ok, {token, plain}} = Kanban.ApiTokens.create_api_token(user, board, %{"name" => "W3259"})
+      live_session_fixture(token, %{agent_name: "Codex", activity: "after_goal"})
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+      assert between_card_count(html) == 1
+
+      build_conn()
+      |> put_req_header("accept", "application/json")
+      |> put_req_header("authorization", "Bearer #{plain}")
+      |> post(~p"/api/tasks/claim", %{
+        "identifier" => task.identifier,
+        "agent_name" => "Codex",
+        "before_doing_result" => %{"exit_code" => 0, "output" => "ok", "duration_ms" => 1}
+      })
+      |> json_response(200)
+
+      assert eventually(view, &(between_card_count(&1) == 0))
+      html = render(view)
+      assert fleet_count(html, "between_tasks") == nil
+      assert has_element?(view, "#{codex_card()} [data-agent-current-task]")
+      assert fleet_count(html, "working") == 1
+    end
+
+    test "a swept session's card goes away", %{conn: conn, user: user} do
+      board = board_fixture(user)
+      user |> session_token_fixture(board) |> live_session_fixture(%{agent_name: "Codex"})
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+      assert between_card_count(html) == 1
+
+      later = DateTime.add(DateTime.utc_now(), 2, :hour)
+      assert {:ok, 1} = Kanban.AgentActivity.Sessions.sweep_stale(now: later)
+
+      assert eventually(view, &(between_card_count(&1) == 0))
+      assert fleet_count(render(view), "between_tasks") == nil
+    end
+
+    test "AgentsLive renders the between-tasks strings in every locale",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      token = session_token_fixture(user, board)
+      live_session_fixture(token, %{agent_name: "Codex", activity: "after_goal"})
+      live_session_fixture(token, %{agent_name: "Review", activity: "after_review"})
+
+      expected = %{
+        "en" => {"Between tasks", "After goal", "After review", "Last signal"},
+        "de" => {"Zwischen Aufgaben", "Nach dem Ziel", "Nach dem Review", "Letztes Signal"},
+        "es" => {"Entre tareas", "Tras el objetivo", "Tras la revisión", "Última señal"},
+        "fr" =>
+          {"Entre deux tâches", "Après l&#39;objectif", "Après la relecture", "Dernier signal"},
+        "ja" => {"タスク間", "ゴール後", "レビュー後", "最終シグナル"},
+        "pt" => {"Entre tarefas", "Após a meta", "Após a revisão", "Último sinal"},
+        "zh" => {"任务间隙", "目标后", "审核后", "最后信号"}
+      }
+
+      for {locale, {between, after_goal, after_review, last_signal}} <- expected do
+        {:ok, view, _html} =
+          conn
+          |> Plug.Test.init_test_session(%{"locale" => locale})
+          |> live(~p"/agents")
+
+        goal_card = view |> element("#{codex_card()} #{@between_card}") |> render()
+        review_card = view |> element("#{codex_card("Review")} #{@between_card}") |> render()
+        header = view |> element(~s([data-agents-fleet-health-stat="between_tasks"])) |> render()
+
+        assert goal_card =~ between, locale
+        assert goal_card =~ after_goal, locale
+        assert goal_card =~ last_signal, locale
+        assert review_card =~ after_review, locale
+        assert header =~ between, locale
+      end
+    end
+
+    test "AgentsLive shows a read-only member the between-tasks card",
+         %{conn: conn, user: user} do
+      owner = user_fixture()
+      board = board_fixture(owner)
+      {:ok, _} = Boards.add_user_to_board(board, user, :read_only, owner)
+      owner |> session_token_fixture(board) |> live_session_fixture(%{agent_name: "Codex"})
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+
+      assert has_element?(view, "#{codex_card()} #{@between_card}")
+      assert fleet_count(html, "between_tasks") == 1
+    end
+
+    test "a session on a board the viewer cannot see shows no card", %{conn: conn} do
+      stranger = user_fixture()
+      board = board_fixture(stranger)
+      stranger |> session_token_fixture(board) |> live_session_fixture(%{agent_name: "Codex"})
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+
+      refute has_element?(view, @between_card)
+      assert fleet_count(html, "between_tasks") == nil
+    end
+
+    test "escapes a session's agent name", %{conn: conn, user: user} do
+      board = board_fixture(user)
+
+      user
+      |> session_token_fixture(board)
+      |> live_session_fixture(%{agent_name: "<b>Codex</b>"})
+
+      {:ok, _view, html} = live(conn, ~p"/agents")
+
+      refute html =~ "<b>Codex</b>"
+      assert html =~ "&lt;b&gt;Codex&lt;/b&gt;"
+    end
+  end
 end

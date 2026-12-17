@@ -144,6 +144,19 @@ defmodule Kanban.Agents.Metrics do
     end)
   end
 
+  @doc """
+  The number of live sessions between tasks in an already-built roster: the
+  length of each live (not dormant) agent's `between_tasks`, summed. It is the
+  between-tasks part of `working_count_from/1`, which the `/agents` header
+  shows as "of which N between tasks" beside Working.
+  """
+  @spec between_tasks_count_from([Agents.Agent.t()]) :: non_neg_integer()
+  def between_tasks_count_from(agents) do
+    agents
+    |> Enum.reject(& &1.dormant)
+    |> Enum.reduce(0, fn agent, count -> count + length(agent.between_tasks) end)
+  end
+
   # An agent between tasks keeps status :idle on the wire but is working.
   defp idle?(%{status: :idle, between_tasks: []}), do: true
   defp idle?(_agent), do: false

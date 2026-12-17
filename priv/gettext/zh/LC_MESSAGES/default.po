@@ -20879,3 +20879,24 @@ msgstr "已撤销 Jira 导入"
 msgctxt "audit action"
 msgid "Jira import written"
 msgstr "已写入 Jira 导入"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#, elixir-autogen, elixir-format
+msgid "After goal"
+msgstr "目标后"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#, elixir-autogen, elixir-format
+msgid "After review"
+msgstr "审核后"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/agents_header.ex
+#, elixir-autogen, elixir-format
+msgid "Between tasks"
+msgstr "任务间隙"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#, elixir-autogen, elixir-format
+msgid "Last signal"
+msgstr "最后信号"

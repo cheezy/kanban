@@ -20876,3 +20876,24 @@ msgstr "Jira インポートを取り消し"
 msgctxt "audit action"
 msgid "Jira import written"
 msgstr "Jira インポートを書き込み"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#, elixir-autogen, elixir-format
+msgid "After goal"
+msgstr "ゴール後"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#, elixir-autogen, elixir-format
+msgid "After review"
+msgstr "レビュー後"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/agents_header.ex
+#, elixir-autogen, elixir-format
+msgid "Between tasks"
+msgstr "タスク間"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#, elixir-autogen, elixir-format
+msgid "Last signal"
+msgstr "最終シグナル"

@@ -20929,3 +20929,24 @@ msgstr ""
 msgctxt "audit action"
 msgid "Jira import written"
 msgstr ""
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#, elixir-autogen, elixir-format
+msgid "After goal"
+msgstr ""
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#, elixir-autogen, elixir-format
+msgid "After review"
+msgstr ""
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/agents_header.ex
+#, elixir-autogen, elixir-format
+msgid "Between tasks"
+msgstr ""
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#, elixir-autogen, elixir-format
+msgid "Last signal"
+msgstr ""

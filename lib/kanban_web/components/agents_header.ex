@@ -33,10 +33,15 @@ defmodule KanbanWeb.AgentsHeader do
       Required.
     * `event_count_24h` — non-negative integer used in the pluralized
       subtitle copy. Required.
+    * `between_tasks` — the number of live sessions between tasks, the part
+      of Working that holds no claim (`Kanban.Agents.Metrics.between_tasks_count_from/1`).
+      Shown as "of which N between tasks" beside Stuck when above 0, and not
+      at all when 0. Defaults to 0.
   """
   attr :stats, :map, required: true
   attr :fleet_health, :map, required: true
   attr :event_count_24h, :integer, required: true
+  attr :between_tasks, :integer, default: 0
   # The board filter sits in the header (W1383) so /agents and /metrics share
   # the same top-right placement. Defaulted so component tests that only exercise
   # the stat cards can omit them.
@@ -165,7 +170,8 @@ defmodule KanbanWeb.AgentsHeader do
         />
 
         <%!-- Stuck is a cross-cutting overlay, not part of the partition above:
-             a stuck agent is already counted in working or waiting. --%>
+             a stuck agent is already counted in working or waiting. Between
+             tasks is likewise a part of Working, shown only when above 0. --%>
         <div
           data-agents-fleet-health-overlay
           style="display: flex; align-items: center; gap: 8px;"
@@ -177,13 +183,21 @@ defmodule KanbanWeb.AgentsHeader do
           ]}>
             {gettext("of which")}
           </span>
-          <dl style="margin: 0;">
+          <dl style="display: flex; align-items: stretch; flex-wrap: wrap; gap: 8px; margin: 0;">
             <.health_stat
               marker="stuck"
               label={gettext("Stuck")}
               value={@fleet_health.stuck}
               tone="var(--st-blocked)"
               soft="var(--st-blocked-soft)"
+            />
+            <.health_stat
+              :if={@between_tasks > 0}
+              marker="between_tasks"
+              label={gettext("Between tasks")}
+              value={@between_tasks}
+              tone="var(--st-doing)"
+              soft="var(--st-doing-soft)"
             />
           </dl>
         </div>

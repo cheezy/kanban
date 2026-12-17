@@ -20968,3 +20968,24 @@ msgstr "Importation Jira annulée"
 msgctxt "audit action"
 msgid "Jira import written"
 msgstr "Import Jira écrit"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#, elixir-autogen, elixir-format
+msgid "After goal"
+msgstr "Après l'objectif"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#, elixir-autogen, elixir-format
+msgid "After review"
+msgstr "Après la relecture"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/agents_header.ex
+#, elixir-autogen, elixir-format
+msgid "Between tasks"
+msgstr "Entre deux tâches"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#, elixir-autogen, elixir-format
+msgid "Last signal"
+msgstr "Dernier signal"

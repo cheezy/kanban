@@ -51,6 +51,86 @@ defmodule KanbanWeb.AgentRosterCardTest do
     end
   end
 
+  describe "card/1 — between tasks (W3259)" do
+    defp between_cards(html) do
+      Regex.scan(~r/<div[^>]*data-agent-between-tasks[^>]*>.*?<\/div>/s, html)
+      |> Enum.map(&hd/1)
+    end
+
+    test "AgentRosterCard renders a between-tasks card naming after_goal" do
+      at = ~U[2026-12-16 10:15:00Z]
+
+      html =
+        render_card(agent(%{between_tasks: [%{activity: "after_goal", last_signal_at: at}]}))
+
+      assert [card] = between_cards(html)
+      assert card =~ ~s(data-activity="after_goal")
+      assert card =~ "Between tasks"
+      assert card =~ "After goal"
+      assert card =~ "Last signal"
+      assert card =~ ~s(<time datetime="2026-12-16T10:15:00Z")
+      assert card =~ "var(--st-doing-soft)"
+      refute card =~ "opacity"
+    end
+
+    test "names after_review" do
+      html =
+        render_card(
+          agent(%{
+            between_tasks: [%{activity: "after_review", last_signal_at: ~U[2026-12-16 10:15:00Z]}]
+          })
+        )
+
+      assert [card] = between_cards(html)
+      assert card =~ "After review"
+      refute card =~ "After goal"
+    end
+
+    test "AgentRosterCard renders a between-tasks card with no activity as Between tasks" do
+      html =
+        render_card(
+          agent(%{between_tasks: [%{activity: nil, last_signal_at: ~U[2026-12-16 10:15:00Z]}]})
+        )
+
+      assert [card] = between_cards(html)
+      assert card =~ ~s(data-activity="none")
+      assert card =~ "Between tasks"
+      refute card =~ "data-agent-between-tasks-activity"
+    end
+
+    test "renders one card per session, in the order given" do
+      sessions = [
+        %{activity: "after_goal", last_signal_at: ~U[2026-12-16 10:20:00Z]},
+        %{activity: "after_review", last_signal_at: ~U[2026-12-16 10:15:00Z]}
+      ]
+
+      assert [first, second] = render_card(agent(%{between_tasks: sessions})) |> between_cards()
+      assert first =~ "after_goal"
+      assert second =~ "after_review"
+    end
+
+    test "shows a claim pill and a between-tasks card on one row" do
+      html =
+        render_card(
+          agent(%{
+            status: :working,
+            current_task: %{identifier: "W1", title: "Build it"},
+            between_tasks: [%{activity: "after_goal", last_signal_at: ~U[2026-12-16 10:15:00Z]}]
+          })
+        )
+
+      assert html =~ "data-agent-current-task"
+      assert [_card] = between_cards(html)
+    end
+
+    test "renders no card when there are no sessions, or for a map without between_tasks" do
+      refute render_card(agent()) =~ "data-agent-between-tasks"
+
+      map = agent() |> Map.from_struct() |> Map.delete(:between_tasks)
+      refute render_card(map) =~ "data-agent-between-tasks"
+    end
+  end
+
   describe "card/1 — via (W3171)" do
     defp render_card(agent) do
       assigns = %{agent: agent}

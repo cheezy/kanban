@@ -23,6 +23,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
   alias Kanban.Agents
   alias Kanban.Agents.BetweenTasks
+  alias Kanban.Agents.Metrics
   alias Kanban.Targets
   alias KanbanWeb.AgentsLive.AppsView
   alias KanbanWeb.AgentsLive.Filters
@@ -171,7 +172,10 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
       stats: Agents.header_stats_from(tasks, timezone),
       # Its :working is Agents.working_count_from/1 over the selected boards'
       # displayed roster: the same count the app's surfaces use (W3172).
-      fleet_health: Agents.fleet_health_from(agents)
+      fleet_health: Agents.fleet_health_from(agents),
+      # The between-tasks part of that :working, shown beside it as
+      # "of which N between tasks" (W3259).
+      between_tasks_count: Metrics.between_tasks_count_from(agents)
     }
   end
 

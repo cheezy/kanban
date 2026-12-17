@@ -242,6 +242,24 @@ defmodule Kanban.Agents.BetweenTasksTest do
     end
   end
 
+  describe "Metrics.between_tasks_count_from/1 (W3259)" do
+    test "sums the live agents' sessions and leaves out dormant agents" do
+      bob = %Agent{name: "Bob", status: :idle, between_tasks: [%{}, %{}]}
+      cid = %Agent{name: "Cid", status: :working, between_tasks: [%{}]}
+      gone = %Agent{name: "Gone", status: :idle, dormant: true, between_tasks: [%{}]}
+
+      assert Kanban.Agents.Metrics.between_tasks_count_from([bob, cid, gone]) == 3
+    end
+
+    test "is 0 for no agents or no sessions" do
+      assert Kanban.Agents.Metrics.between_tasks_count_from([]) == 0
+
+      assert Kanban.Agents.Metrics.between_tasks_count_from([
+               %Agent{name: "Cid", status: :working}
+             ]) == 0
+    end
+  end
+
   describe "live_order/2" do
     test "Roster.live_order puts between-tasks agents after working and before waiting" do
       now = DateTime.utc_now()

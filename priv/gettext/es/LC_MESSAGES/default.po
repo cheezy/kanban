@@ -21013,3 +21013,24 @@ msgstr "Importación de Jira deshecha"
 msgctxt "audit action"
 msgid "Jira import written"
 msgstr "Importación de Jira escrita"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#, elixir-autogen, elixir-format
+msgid "After goal"
+msgstr "Tras el objetivo"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#, elixir-autogen, elixir-format
+msgid "After review"
+msgstr "Tras la revisión"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/agents_header.ex
+#, elixir-autogen, elixir-format
+msgid "Between tasks"
+msgstr "Entre tareas"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#, elixir-autogen, elixir-format
+msgid "Last signal"
+msgstr "Última señal"

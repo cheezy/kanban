@@ -209,7 +209,10 @@ defmodule Kanban.Notifications.DigestTest do
 
     test "falls back to the current time when missing or invalid" do
       for args <- [%{}, %{"now" => "not-a-time"}, %{"now" => 5}] do
-        assert DateTime.diff(DateTime.utc_now(), Digest.parse_now(args)) in 0..5
+        # Read parse_now/1 (truncated to the second) before the clock it is
+        # compared with: the other order fails as -1 across a second boundary.
+        parsed = Digest.parse_now(args)
+        assert DateTime.diff(DateTime.utc_now(), parsed) in 0..5
       end
     end
   end

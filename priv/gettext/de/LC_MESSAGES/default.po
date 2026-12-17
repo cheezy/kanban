@@ -21018,3 +21018,24 @@ msgstr "Jira-Import rückgängig gemacht"
 msgctxt "audit action"
 msgid "Jira import written"
 msgstr "Jira-Import geschrieben"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#, elixir-autogen, elixir-format
+msgid "After goal"
+msgstr "Nach dem Ziel"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#, elixir-autogen, elixir-format
+msgid "After review"
+msgstr "Nach dem Review"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/agents_header.ex
+#, elixir-autogen, elixir-format
+msgid "Between tasks"
+msgstr "Zwischen Aufgaben"
+
+#: lib/kanban_web/components/agent_roster_card.ex
+#, elixir-autogen, elixir-format
+msgid "Last signal"
+msgstr "Letztes Signal"

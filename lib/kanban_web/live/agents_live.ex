@@ -21,6 +21,14 @@ defmodule KanbanWeb.AgentsLive do
   timeout or missing bridge on the load path degrades gracefully (logs, keeps
   last-good/placeholder data) rather than crashing the LiveView (D125).
 
+  Session broadcasts (`Kanban.Tasks.Broadcaster.broadcast_session_event/3`: a
+  session between tasks started, ended by a claim, or swept) arrive as the same
+  `{:agent_event, _}` message on the same topics, so they redrive this same
+  debounced load and the between-tasks cards and header count follow within a
+  second (W3259). A repeated signal that only refreshes a row does not
+  broadcast, and a session that goes stale without a sweep stays until the next
+  refresh.
+
   To stay under the module-size guideline the LiveView keeps only its
   callbacks and the page shell; the rest lives in focused modules under
   `KanbanWeb.AgentsLive.*`: `DataLoader` (the board-scoped load and every
@@ -234,6 +242,7 @@ defmodule KanbanWeb.AgentsLive do
         <AgentsHeader.header
           stats={@stats}
           fleet_health={@fleet_health}
+          between_tasks={@between_tasks_count}
           event_count_24h={@event_count_24h}
           boards={@boards}
           board_id={@board_id}
