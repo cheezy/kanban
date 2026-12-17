@@ -181,6 +181,38 @@ defmodule Kanban.AndroidHookScriptsTest do
       refute output =~ "mix[test] test"
     end
 
+    test "passes JAVA_HOME to Gradle when it is set", %{repo: repo} do
+      assert {output, 0} = run_checks(repo, [{"JAVA_HOME", "/opt/jdk"}])
+      assert output =~ "jdk[/opt/jdk]"
+      refute output =~ "JAVA_HOME is not set"
+    end
+
+    test "uses a JDK 17 from the usual folders when JAVA_HOME is unset", %{repo: repo} do
+      dirs = Path.join(repo, "jvms")
+      # Both sort before the JDK 17: a search that takes the first JDK, or
+      # matches 17 in a folder's name, picks one of them.
+      jdk!(dirs, "corretto-11.0.17.jdk", "11.0.17")
+      jdk!(dirs, "jdk-26.jdk", "26.0.2.1")
+      jdk = jdk!(dirs, "temurin-17.jdk", "17.0.21.1")
+
+      assert {output, 0} = run_checks(repo, [{"JAVA_HOME", nil}, {"STRIDE_JDK_DIRS", dirs}])
+      assert output =~ "JAVA_HOME is not set; using the JDK 17 in #{jdk}"
+      assert output =~ "jdk[#{jdk}]"
+      assert output =~ @gradle_checks
+    end
+
+    test "fails with a message when JAVA_HOME is unset and no JDK 17 is in the usual folders",
+         %{repo: repo} do
+      dirs = Path.join(repo, "jvms")
+      jdk!(dirs, "corretto-11.0.17.jdk", "11.0.17")
+      jdk!(dirs, "temurin-26.jdk", "26.0.2.1")
+
+      assert {output, 1} = run_checks(repo, [{"JAVA_HOME", nil}, {"STRIDE_JDK_DIRS", dirs}])
+      assert output =~ "set JAVA_HOME to a JDK 17"
+      refute output =~ "gradlew["
+      refute output =~ "mix[test] test"
+    end
+
     test "never runs the emulator tests" do
       code =
         "../../test/android_checks.sh"
@@ -193,16 +225,33 @@ defmodule Kanban.AndroidHookScriptsTest do
     end
   end
 
-  # Runs the script with a known SDK folder, so the result never depends on
-  # whether the machine running the tests exports ANDROID_HOME. A test passes
-  # its own value, or nil to unset it.
+  # Runs the script with a known SDK folder and JDK, so the result never depends
+  # on whether the machine running the tests exports ANDROID_HOME or JAVA_HOME.
+  # A test passes its own value, or nil to unset it.
   defp run_checks(repo, env \\ []) do
     env =
-      %{"ANDROID_HOME" => "/opt/android-sdk", "ANDROID_SDK_ROOT" => nil}
+      %{
+        "ANDROID_HOME" => "/opt/android-sdk",
+        "ANDROID_SDK_ROOT" => nil,
+        "JAVA_HOME" => "/opt/jdk-17"
+      }
       |> Map.merge(Map.new(env))
       |> Map.to_list()
 
     run_script(repo, "android_checks.sh", env)
+  end
+
+  # A macOS JDK folder in dirs with a java and the release file that names its
+  # version; returns its home.
+  defp jdk!(dirs, folder, version) do
+    home = Path.join([dirs, folder, "Contents/Home"])
+    executable!(home, "bin/java", "exit 0\n")
+
+    home
+    |> Path.join("release")
+    |> File.write!(~s(IMPLEMENTOR="Stub"\nJAVA_VERSION="#{version}"\n))
+
+    home
   end
 
   # The repo's real scripts on main, a Gradle project with a stub wrapper, and
@@ -222,7 +271,7 @@ defmodule Kanban.AndroidHookScriptsTest do
   end
 
   # A Gradle project with a stub wrapper that echoes the directory it runs in
-  # and its arguments, and the SDK folder it was given, and exits $STUB_GRADLE_EXIT, plus a gradle on the PATH
+  # and its arguments, and the SDK and JDK folders it was given, and exits $STUB_GRADLE_EXIT, plus a gradle on the PATH
   # that the script must never run. With $STUB_GRADLE_KSP set, the checks fail
   # with KSP's stale snapshot error in two modules: until a clean when "once",
   # every time when "always", from $STUB_GRADLE_KSP_TASK (kspDebugKotlin unless
@@ -231,7 +280,7 @@ defmodule Kanban.AndroidHookScriptsTest do
     stub!(repo, "gradle", "echo PATH_GRADLE_RAN\n")
 
     executable!(repo, "mobile/android/gradlew", """
-    echo "sdk[${ANDROID_HOME:-}]"
+    echo "sdk[${ANDROID_HOME:-}] jdk[${JAVA_HOME:-}]"
     echo "gradlew[$(basename "$(dirname "$PWD")")/$(basename "$PWD")] $*"
     cleaned="$PWD/../../bin/stub-cleaned"
     case "$*" in clean*) touch "$cleaned"; exit 0 ;; --stop*) exit 0 ;; esac

@@ -451,6 +451,7 @@
     <string name="settings_updates">Updates</string>
     <string name="settings_zone_unknown">Stride doesn\'t know that time zone, so it wasn\'t saved.</string>
     <string name="shell_back">Back</string>
+    <string name="shell_back_to_boards">Back to Boards</string>
     <string name="shell_back_to_now">Back to Now</string>
     <string name="shell_back_to_review">Back to the review</string>
     <string name="shell_close">Close</string>
@@ -513,6 +514,7 @@
     <string name="targets_loading">Loading targets</string>
     <string name="targets_status_unknown">Unknown status</string>
     <string name="task_archived">This task was archived.</string>
+    <string name="task_comment_posted">%1$s at %2$s</string>
     <string name="task_comments">Comments</string>
     <string name="task_criteria">Acceptance criteria</string>
     <string name="task_description">Description</string>
@@ -525,6 +527,7 @@
     <string name="task_no_key_files">No key files yet</string>
     <string name="task_no_security">No security considerations</string>
     <string name="task_older_comments">Older comments are on the web</string>
+    <string name="task_open_on_web_hint">Opens this task on the web</string>
     <string name="task_security">Security considerations</string>
     <string name="task_title">Task</string>
     <string name="update_required_action_play">Open Google Play</string>

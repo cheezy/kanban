@@ -257,7 +257,7 @@
     <string name="now_sorted">Ordenado pelo quanto cada um segura</string>
     <string name="now_task_moved">Esta tarefa foi movida desde então. Agora mostra onde ela está.</string>
     <string name="now_view_attempt">Ver tentativa</string>
-    <string name="offline_banner">Offline · mostrando o que você tinha às %1$s</string>
+    <string name="offline_banner">Offline · mostrando o que você tinha (%1$s)</string>
     <string name="priority_critical">Prioridade crítica</string>
     <string name="priority_high">Prioridade alta</string>
     <string name="priority_low">Prioridade baixa</string>
@@ -451,6 +451,7 @@
     <string name="settings_updates">Atualizações</string>
     <string name="settings_zone_unknown">O Stride não conhece esse fuso horário, então ele não foi salvo.</string>
     <string name="shell_back">Voltar</string>
+    <string name="shell_back_to_boards">Voltar para Quadros</string>
     <string name="shell_back_to_now">Voltar para Agora</string>
     <string name="shell_back_to_review">Voltar para a revisão</string>
     <string name="shell_close">Fechar</string>
@@ -513,6 +514,7 @@
     <string name="targets_loading">Carregando alvos</string>
     <string name="targets_status_unknown">Status desconhecido</string>
     <string name="task_archived">Esta tarefa foi arquivada.</string>
+    <string name="task_comment_posted">%1$s, %2$s</string>
     <string name="task_comments">Comentários</string>
     <string name="task_criteria">Critérios de Aceitação</string>
     <string name="task_description">Descrição</string>
@@ -525,6 +527,7 @@
     <string name="task_no_key_files">Ainda não há arquivos principais</string>
     <string name="task_no_security">Sem considerações de segurança</string>
     <string name="task_older_comments">Os comentários mais antigos estão na web</string>
+    <string name="task_open_on_web_hint">Abre esta tarefa na web</string>
     <string name="task_security">Considerações de Segurança</string>
     <string name="task_title">Tarefa</string>
     <string name="update_required_action_play">Abrir o Google Play</string>

@@ -76,6 +76,27 @@ if [ -f mobile/android/settings.gradle.kts ]; then
     [ -n "${ANDROID_HOME:-}" ] ||
       { echo "== set ANDROID_HOME to the Android SDK folder; it is not set and the SDK is not in ~/Library/Android/sdk or ~/Android/Sdk"; exit 1; }
   fi
+  # The Gradle checks need JDK 17, the version android.yml pins. A hook's
+  # non-login shell can leave JAVA_HOME unset, and the java on its PATH may be
+  # a newer JDK, whose locale data draws times differently ("9:14 AM" with a
+  # narrow no-break space), so the screenshots recorded on JDK 17 fail (W2845).
+  # When it is unset the script looks in the usual folders, the user's own
+  # first, for a JDK whose release file says 17, never by its folder's name
+  # (corretto-11.0.17 is a JDK 11); $STRIDE_JDK_DIRS replaces that list.
+  if [ -z "${JAVA_HOME:-}" ]; then
+    jdk_dirs=${STRIDE_JDK_DIRS-"$HOME/Library/Java/JavaVirtualMachines /Library/Java/JavaVirtualMachines /usr/lib/jvm"}
+    for dir in $jdk_dirs; do
+      for jdk in "$dir"/*/Contents/Home "$dir"/*; do
+        if [ -x "$jdk/bin/java" ] && grep -q '^JAVA_VERSION="17[."]' "$jdk/release" 2>/dev/null; then
+          export JAVA_HOME="$jdk"
+          echo "== JAVA_HOME is not set; using the JDK 17 in $jdk"
+          break 2
+        fi
+      done
+    done
+    [ -n "${JAVA_HOME:-}" ] ||
+      { echo "== set JAVA_HOME to a JDK 17, the version android.yml pins; it is not set and no JDK 17 is in $jdk_dirs"; exit 1; }
+  fi
   echo "== running the Gradle checks in mobile/android"
   gradle_log=$(mktemp "${TMPDIR:-/tmp}/android-gradle.XXXXXX") ||
     { echo "== could not create a log file for the Gradle checks"; exit 1; }

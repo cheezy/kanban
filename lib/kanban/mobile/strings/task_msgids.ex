@@ -26,7 +26,9 @@ defmodule Kanban.Mobile.Strings.TaskMsgids do
       dpgettext_noop("mobile", "task_no_comments", "No comments yet"),
       dpgettext_noop("mobile", "task_older_comments", "Older comments are on the web"),
       dpgettext_noop("mobile", "task_gone", "This task is no longer on your boards."),
-      dpgettext_noop("mobile", "task_archived", "This task was archived.")
+      dpgettext_noop("mobile", "task_archived", "This task was archived."),
+      dpgettext_noop("mobile", "task_open_on_web_hint", "Opens this task on the web"),
+      dpgettext_noop("mobile", "task_comment_posted", "%{date} at %{time}")
     ]
   end
 end

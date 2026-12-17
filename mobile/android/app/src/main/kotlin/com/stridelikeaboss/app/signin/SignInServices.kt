@@ -29,6 +29,9 @@ internal class StrideWeb(server: ServerConfig) {
 
     /** The web's Review page on [taskId], marked `web=1` as the iOS app's link is, so it stays on the web. */
     fun review(taskId: Int): String = "$origin/review?task=$taskId&web=1"
+
+    /** The web's page of [taskId] on [boardId], marked `web=1` as the iOS app's link is, so it stays on the web. */
+    fun task(boardId: Int, taskId: Int): String = "$origin/boards/$boardId/tasks/$taskId/edit?web=1"
 }
 
 /**

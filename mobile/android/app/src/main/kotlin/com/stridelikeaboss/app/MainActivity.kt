@@ -20,6 +20,8 @@ import com.stridelikeaboss.app.signin.StrideWeb
 import com.stridelikeaboss.app.update.openStore
 import com.stridelikeaboss.core.auth.ServerConfig
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.feature.boards.TaskDetailViewModel
+import com.stridelikeaboss.feature.boards.TaskRoute
 import com.stridelikeaboss.feature.now.NowDestination
 import com.stridelikeaboss.feature.now.NowNavigator
 import com.stridelikeaboss.feature.now.NowRoute
@@ -57,6 +59,7 @@ internal class MainActivity : FragmentActivity() {
     private val reviewDetail: ReviewViewModel by viewModels()
     private val changes: RequestChangesViewModel by viewModels()
     private val diff: DiffViewModel by viewModels()
+    private val task: TaskDetailViewModel by viewModels()
     internal val navigator = NowNavigator { destination ->
         when (destination) {
             is NowDestination.Review -> shell.openReview(destination.taskId)
@@ -95,7 +98,8 @@ internal class MainActivity : FragmentActivity() {
                             onOpenOnWeb = ::openReviewOnWeb
                         )
                     },
-                    reviewFile = { taskId, index -> DiffRoute(diff, taskId, index, onBack = { shell.actions.back() }) }
+                    reviewFile = { taskId, index -> DiffRoute(diff, taskId, index, onBack = { shell.actions.back() }) },
+                    task = { target -> TaskRoute(task, target, onOpenOnWeb = ::openTaskOnWeb) }
                 )
             }
         }
@@ -138,6 +142,11 @@ internal class MainActivity : FragmentActivity() {
     /** Approve on tablet or web: the web's Review page on [taskId], in a Custom Tab. */
     internal fun openReviewOnWeb(taskId: Int) {
         start(WebFallback.customTab(this, StrideWeb(server).review(taskId)))
+    }
+
+    /** The web's page of [taskId] on [boardId], in a Custom Tab, so the app's App Links never catch it. */
+    internal fun openTaskOnWeb(boardId: Int, taskId: Int) {
+        start(WebFallback.customTab(this, StrideWeb(server).task(boardId, taskId)))
     }
 
     /** In a named browser. */

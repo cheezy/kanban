@@ -2,6 +2,7 @@ package com.stridelikeaboss.app
 
 import androidx.compose.runtime.Stable
 import com.stridelikeaboss.core.network.ShellSummarySource
+import com.stridelikeaboss.feature.boards.TaskTarget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -114,6 +115,13 @@ internal class AppRouter(private val summary: ShellSummarySource) : ShellActions
     fun openReviewFile(taskId: Int, index: Int) {
         state.update { shell ->
             shell.copy(stacks = shell.stacks + (shell.selected to shell.stack + ShellRoute.ReviewFile(taskId, index)))
+        }
+    }
+
+    /** Opens the task [target] names on the selected destination's stack, over the screen it was opened from. */
+    fun openTask(target: TaskTarget) {
+        state.update { shell ->
+            shell.copy(stacks = shell.stacks + (shell.selected to shell.stack + ShellRoute.Task(target)))
         }
     }
 

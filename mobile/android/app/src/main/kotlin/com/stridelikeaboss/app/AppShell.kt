@@ -77,6 +77,7 @@ import com.stridelikeaboss.core.designsystem.component.AgentAvatar
 import com.stridelikeaboss.core.designsystem.component.AgentAvatarContent
 import com.stridelikeaboss.core.designsystem.component.AvatarSize
 import com.stridelikeaboss.core.designsystem.component.CountBadge
+import com.stridelikeaboss.feature.boards.TaskTarget
 
 /**
  * The app once signed in, as the AndroidMain, AndroidSettings,
@@ -93,7 +94,8 @@ internal fun AppShell(
     now: @Composable () -> Unit = {},
     review: @Composable (wide: Boolean) -> Unit = {},
     reviewDetail: @Composable (taskId: Int) -> Unit = {},
-    reviewFile: @Composable (taskId: Int, index: Int) -> Unit = { _, _ -> }
+    reviewFile: @Composable (taskId: Int, index: Int) -> Unit = { _, _ -> },
+    task: @Composable (TaskTarget) -> Unit = {}
 ) {
     // NavDisplay keeps an entry's content from the frame it first showed, so
     // the entry reads the state through this rather than the value it captured.
@@ -102,11 +104,21 @@ internal fun AppShell(
     val latestReview by rememberUpdatedState(review)
     val latestDetail by rememberUpdatedState(reviewDetail)
     val latestFile by rememberUpdatedState(reviewFile)
+    val latestTask by rememberUpdatedState(task)
     val screens = if (state.settingsOpen) listOf(ShellScreen.MAIN, ShellScreen.SETTINGS) else listOf(ShellScreen.MAIN)
     NavDisplay(backStack = screens, modifier = modifier, onBack = { actions.back() }) { screen ->
         NavEntry(screen) {
             when (screen) {
-                ShellScreen.MAIN -> ShellMain(latest, actions, latestNow, latestReview, latestDetail, latestFile)
+                ShellScreen.MAIN -> ShellMain(
+                    latest,
+                    actions,
+                    latestNow,
+                    latestReview,
+                    latestDetail,
+                    latestFile,
+                    latestTask
+                )
+
                 ShellScreen.SETTINGS -> SettingsPlaceholder(onBack = { actions.back() })
             }
         }
@@ -134,12 +146,14 @@ private fun ShellMain(
     now: @Composable () -> Unit,
     review: @Composable (wide: Boolean) -> Unit,
     reviewDetail: @Composable (taskId: Int) -> Unit,
-    reviewFile: @Composable (taskId: Int, index: Int) -> Unit
+    reviewFile: @Composable (taskId: Int, index: Int) -> Unit,
+    task: @Composable (TaskTarget) -> Unit
 ) {
     val latestNow by rememberUpdatedState(now)
     val latestReview by rememberUpdatedState(review)
     val latestDetail by rememberUpdatedState(reviewDetail)
     val latestFile by rememberUpdatedState(reviewFile)
+    val latestTask by rememberUpdatedState(task)
     val readings = Destination.entries.associateWith { badgeReading(state.badge(it)) }
     val suiteType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
     val onBar = suiteType == NavigationSuiteType.NavigationBar
@@ -174,6 +188,7 @@ private fun ShellMain(
                                 REVIEW_HOME -> latestReview(!onBar)
                                 is ShellRoute.Review -> latestDetail(route.taskId)
                                 is ShellRoute.ReviewFile -> latestFile(route.taskId, route.index)
+                                is ShellRoute.Task -> latestTask(route.target)
                                 else -> Unit
                             }
                         }

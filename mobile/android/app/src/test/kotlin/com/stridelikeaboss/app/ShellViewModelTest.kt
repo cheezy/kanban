@@ -5,6 +5,7 @@ import com.stridelikeaboss.app.signin.SignInUiState
 import com.stridelikeaboss.core.auth.ApprovalUnlock
 import com.stridelikeaboss.core.network.ShellSummary
 import com.stridelikeaboss.core.network.live.LiveLifecycle
+import com.stridelikeaboss.feature.boards.TaskTarget
 import com.stridelikeaboss.feature.now.NowSession
 import com.stridelikeaboss.feature.review.ReviewSession
 import kotlinx.coroutines.Dispatchers
@@ -329,6 +330,22 @@ class ShellViewModelTest {
 
         assertEquals(Destination.BOARDS, viewModel.uiState.value.selected)
         assertEquals(ShellRoute.Board(12, BoardColumn.BACKLOG), viewModel.uiState.value.stack.last())
+    }
+
+    @Test
+    fun `a task opens over the destination that shows`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review)
+        testScheduler.advanceUntilIdle()
+        viewModel.actions.select(Destination.AGENTS)
+        val target = TaskTarget(2701, boardId = 12, opensAtComments = true)
+
+        viewModel.openTask(target)
+
+        assertEquals(Destination.AGENTS, viewModel.uiState.value.selected)
+        assertEquals(
+            listOf(ShellRoute.Home(Destination.AGENTS), ShellRoute.Task(target)),
+            viewModel.uiState.value.stack
+        )
     }
 
     private fun signIn(phase: SignInPhase) = SignInUiState(phase, ApprovalUnlock.DEVICE_CREDENTIAL)

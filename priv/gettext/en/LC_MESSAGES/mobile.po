@@ -2686,3 +2686,21 @@ msgstr "Moves it to Done."
 msgctxt "review_approve_rate_limited"
 msgid "Too many approvals at once. Wait a moment, then approve again."
 msgstr "Too many approvals at once. Wait a moment, then approve again."
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "shell_back_to_boards"
+msgid "Back to Boards"
+msgstr "Back to Boards"
+
+#: lib/kanban/mobile/strings/task_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_comment_posted"
+msgid "%{date} at %{time}"
+msgstr "%{date} at %{time}"
+
+#: lib/kanban/mobile/strings/task_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_open_on_web_hint"
+msgid "Opens this task on the web"
+msgstr "Opens this task on the web"

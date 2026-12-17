@@ -1,6 +1,7 @@
 package com.stridelikeaboss.app
 
 import com.stridelikeaboss.core.designsystem.R as DesignR
+import com.stridelikeaboss.feature.boards.TaskTarget
 
 /**
  * What the shell shows: the selected destination, every destination's back
@@ -25,22 +26,30 @@ internal data class ShellState(
     /** Whether a review or one of its files is on top, whichever destination it was opened from. */
     val onReview: Boolean get() = stack.last().let { it is ShellRoute.Review || it is ShellRoute.ReviewFile }
 
-    /** The top bar's title: Review over a pushed review or file, else the destination's. */
-    val title: Int get() = if (onReview) Destination.REVIEW.label else selected.label
+    /** Whether a task is on top, whichever destination it was opened from. */
+    val onTask: Boolean get() = stack.last() is ShellRoute.Task
+
+    /** The top bar's title: Task over a task, Review over a pushed review or file, else the destination's. */
+    val title: Int
+        get() = when {
+            onTask -> DesignR.string.task_title
+            onReview -> Destination.REVIEW.label
+            else -> selected.label
+        }
 
     /** The file's name, which titles the top bar in place of [title] while a review's file is on top and has one. */
     val fileTitle: String? get() = fileName?.takeIf { stack.last() is ShellRoute.ReviewFile }
 
-    /** The top bar's back arrow's name: back to the review over one of its files, else plain Back. */
+    /** The top bar's back arrow's name: back to the review over a file, to Boards over a board's task, else Back. */
     val backLabel: Int
-        get() = if (stack.last() is ShellRoute.ReviewFile) {
-            DesignR.string.shell_back_to_review
-        } else {
-            DesignR.string.shell_back
+        get() = when {
+            stack.last() is ShellRoute.ReviewFile -> DesignR.string.shell_back_to_review
+            onTask && selected == Destination.BOARDS -> DesignR.string.shell_back_to_boards
+            else -> DesignR.string.shell_back
         }
 
-    /** Whether the navigation bar shows: not under a review, whose decision bar takes the bottom edge. */
-    val showsNavigationBar: Boolean get() = !onReview
+    /** Whether the navigation bar shows: not under a review, whose decision bar takes the bottom edge, nor a task. */
+    val showsNavigationBar: Boolean get() = !onReview && !onTask
 
     /** Whether the top bar's avatar and the New task button show: on Now's first screen only. */
     val showsNowActions: Boolean get() = selected == Destination.NOW && atRoot
@@ -73,6 +82,9 @@ internal sealed interface ShellRoute {
 
     /** A changed file of a review, by its place in the review's stored diffs, which the file task draws. */
     data class ReviewFile(val taskId: Int, val index: Int) : ShellRoute
+
+    /** A task's screen, by the ids and flags [target] carries, never the task itself. */
+    data class Task(val target: TaskTarget) : ShellRoute
 
     /** A board, opened on [column]. */
     data class Board(val boardId: Long, val column: BoardColumn) : ShellRoute

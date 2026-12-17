@@ -128,6 +128,12 @@ short, as when another connection holds the file, is owed: an empty `stride-cach
 folder records it across launches, and the next store or forget of a review
 pays it. A scrub never fails the call that started it.
 
+`forgetTask(taskId)` removes a task a 404 said is gone and refuses, in the
+same way, any store of it whose epoch was read before the forget, so a gone
+task does not reopen offline ([Android Task](android-task.md)). A task holds no
+code, so its removal pays no scrub, and its text can stay in the file's free
+pages until a later scrub or wipe.
+
 `forgetReviews(notIn, since)` prunes by the review queue, as the iOS cache
 does: it removes each cached review, with its files, whose task the queue
 that set out at `since` no longer lists, unless that review was stored with a

@@ -50,11 +50,12 @@ defmodule Kanban.Mobile.StringsTest do
   # The Android app's Sign in screen names a fingerprint, a face and the
   # screen lock (W2829).
   # The Android shell's back arrow and its label, Back to Now (W2833), and
-  # Back to the review over a review's file (W2840).
+  # Back to the review over a review's file (W2840), and Back to Boards over a
+  # task opened from a board (W2845).
   # The tablet review queue's short section names, its "All 4" pill and its
   # reading, its note on a large change and the reading of a long wait (W2838).
   @app_only ~w(
-    shell_back shell_back_to_now shell_back_to_review
+    shell_back shell_back_to_now shell_back_to_review shell_back_to_boards
     verdict_section_short_acceptance_criteria verdict_section_short_testing_strategy
     verdict_section_short_patterns verdict_section_short_pitfalls
     verdict_section_short_security_considerations verdict_section_pill_testing_strategy
@@ -108,7 +109,8 @@ defmodule Kanban.Mobile.StringsTest do
     diff_note_testing diff_note_patterns diff_note_pitfalls diff_note_security
     diff_note_reviewer diff_note
     task_title task_loading task_no_description task_no_criteria task_no_key_files
-    task_no_security task_older_comments task_gone task_archived
+    task_no_security task_older_comments task_gone task_archived task_comment_posted
+    task_open_on_web_hint
     boards_loading boards_empty boards_choose boards_group_personal boards_group_shared
     boards_read_only boards_board_gone boards_status boards_ready_empty boards_column_backlog
     boards_column_ready boards_column_doing boards_column_review boards_column_done
@@ -257,7 +259,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 386
+      assert length(pot_keys(:string)) == 389
       assert length(pot_keys(:plural)) == 45
 
       lacking_a_string =

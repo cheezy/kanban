@@ -401,6 +401,12 @@ at the first failure, so a failing check leaves the task uncommitted:
    login profile that usually exports `ANDROID_HOME`, so when it is unset the
    step uses the SDK's default folder (`~/Library/Android/sdk` on macOS,
    `~/Android/Sdk` on Linux) and fails with a message when neither exists.
+   Such a shell can leave `JAVA_HOME` unset too, and the `java` on its `PATH`
+   is then the newest JDK, which draws times differently and fails screenshots
+   recorded on JDK 17, so the step looks for a JDK whose `release` file says
+   17 in `~/Library/Java/JavaVirtualMachines`,
+   `/Library/Java/JavaVirtualMachines` and `/usr/lib/jvm`, and fails with a
+   message when none is there (W2845).
 3. The Phoenix checks, through `test/ios_elixir_checks.sh`. A change to
    `mobile/` (`mobile/android/` included), `.github/workflows/android.yml` and
    the stride-android skills runs only the ExUnit tests that read those files; anything else runs the

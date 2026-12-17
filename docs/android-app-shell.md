@@ -38,7 +38,9 @@ first screen the top bar shows the person's avatar, which opens Settings, and
 on a phone the New task button floats above the bar; another destination, or
 a screen pushed on Now, shows neither, while the rail keeps its New task
 button on every destination. A pushed screen shows a back arrow labelled Back, or Back to the review over
-a review's file.
+a review's file, or Back to Boards over a task opened from Boards. A task
+([Android Task](android-task.md)) opens over the screen it was opened from,
+titled Task, with the navigation bar hidden until the way back.
 
 The New task sheet is the AndroidCapture board's: a 48 dp drag handle whose
 grabber has 18 dp above and below it, and the `--scrim` token behind it in

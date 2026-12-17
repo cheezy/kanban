@@ -301,7 +301,7 @@ msgstr[1] "%{count} te esperan"
 #, elixir-autogen, elixir-format
 msgctxt "offline_banner"
 msgid "Offline · showing what you had at %{time}"
-msgstr "Sin conexión · se muestra lo que tenías a las %{time}"
+msgstr "Sin conexión · se muestra lo que tenías (%{time})"
 
 #: lib/kanban/mobile/strings/msgids.ex
 #, elixir-autogen, elixir-format
@@ -2686,3 +2686,21 @@ msgstr "La pasa a Hecho."
 msgctxt "review_approve_rate_limited"
 msgid "Too many approvals at once. Wait a moment, then approve again."
 msgstr "Demasiadas aprobaciones a la vez. Espera un momento y vuelve a aprobar."
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "shell_back_to_boards"
+msgid "Back to Boards"
+msgstr "Volver a Tableros"
+
+#: lib/kanban/mobile/strings/task_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_comment_posted"
+msgid "%{date} at %{time}"
+msgstr "%{date}, %{time}"
+
+#: lib/kanban/mobile/strings/task_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_open_on_web_hint"
+msgid "Opens this task on the web"
+msgstr "Abre esta tarea en la web"

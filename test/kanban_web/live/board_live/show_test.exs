@@ -3574,7 +3574,9 @@ defmodule KanbanWeb.BoardLive.ShowTest do
 
       {:ok, _} = ctx.user |> Kanban.Accounts.Scope.for_user() |> Kanban.Labels.delete_label(label)
 
-      assert_patch(view, ~p"/boards/#{ctx.board}")
+      # The delete reaches the view through PubSub, which the whole suite can
+      # hold past assert_patch's default 100 ms (W2845's after_doing).
+      assert_patch(view, ~p"/boards/#{ctx.board}", 1_000)
       assert card?(view, ctx.alpha)
       assert card?(view, ctx.beta)
       refute has_element?(view, "#board-filter-clear")
@@ -3590,7 +3592,8 @@ defmodule KanbanWeb.BoardLive.ShowTest do
 
       {:ok, _} = Kanban.Boards.remove_user_from_board(ctx.board, member, ctx.user)
 
-      assert_patch(view, ~p"/boards/#{ctx.board}?q=a")
+      # Through PubSub too, so it gets the same wait as the label delete above.
+      assert_patch(view, ~p"/boards/#{ctx.board}?q=a", 1_000)
       assert card?(view, ctx.beta)
     end
 

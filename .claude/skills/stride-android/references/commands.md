@@ -76,8 +76,10 @@ or test it through Robolectric qualifiers. Put every setting back when done.
   workflows, the app skills and the mobile strings, and the whole Phoenix suite
   otherwise.
 - To run it as the hook does: `env -i HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin bash test/android_checks.sh`.
-  With `env -i` there is no `JAVA_HOME`; `/usr/bin/java` then picks the
-  newest JDK, so pass `JAVA_HOME` too when the Gradle step matters.
+  With `env -i` there is no `JAVA_HOME`, as in the hook's own shell, and
+  `/usr/bin/java` would pick the newest JDK, whose times fail the screenshots
+  (W2845): the script then takes the JDK 17 its `release` file names in the
+  usual JDK folders.
 - When `after_doing` fails, read `.stride/.hook-result-after_doing.json` for
   the failing step before changing anything.
 

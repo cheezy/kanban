@@ -1298,7 +1298,7 @@ msgstr "无安全注意事项"
 #, elixir-autogen, elixir-format
 msgctxt "task_older_comments"
 msgid "Older comments are on the web"
-msgstr "更早的评论在网页版中"
+msgstr "更早的评论在网页上"
 
 #: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
@@ -2641,3 +2641,21 @@ msgstr "将其移至“完成”。"
 msgctxt "review_approve_rate_limited"
 msgid "Too many approvals at once. Wait a moment, then approve again."
 msgstr "一次批准过多。请稍候，然后再次批准。"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "shell_back_to_boards"
+msgid "Back to Boards"
+msgstr "返回看板"
+
+#: lib/kanban/mobile/strings/task_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_comment_posted"
+msgid "%{date} at %{time}"
+msgstr "%{date} %{time}"
+
+#: lib/kanban/mobile/strings/task_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_open_on_web_hint"
+msgid "Opens this task on the web"
+msgstr "在网页上打开此任务"

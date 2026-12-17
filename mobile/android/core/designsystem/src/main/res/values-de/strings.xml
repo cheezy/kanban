@@ -451,6 +451,7 @@
     <string name="settings_updates">Aktualisierungen</string>
     <string name="settings_zone_unknown">Stride kennt diese Zeitzone nicht, daher wurde sie nicht gespeichert.</string>
     <string name="shell_back">Zurück</string>
+    <string name="shell_back_to_boards">Zurück zu den Boards</string>
     <string name="shell_back_to_now">Zurück zu Jetzt</string>
     <string name="shell_back_to_review">Zurück zur Überprüfung</string>
     <string name="shell_close">Schließen</string>
@@ -513,6 +514,7 @@
     <string name="targets_loading">Zielvorgaben werden geladen</string>
     <string name="targets_status_unknown">Unbekannter Status</string>
     <string name="task_archived">Diese Aufgabe wurde archiviert.</string>
+    <string name="task_comment_posted">%1$s um %2$s</string>
     <string name="task_comments">Kommentare</string>
     <string name="task_criteria">Akzeptanzkriterien</string>
     <string name="task_description">Beschreibung</string>
@@ -525,6 +527,7 @@
     <string name="task_no_key_files">Noch keine wichtigen Dateien</string>
     <string name="task_no_security">Keine Sicherheitsüberlegungen</string>
     <string name="task_older_comments">Ältere Kommentare stehen im Web</string>
+    <string name="task_open_on_web_hint">Öffnet diese Aufgabe im Web</string>
     <string name="task_security">Sicherheitsüberlegungen</string>
     <string name="task_title">Aufgabe</string>
     <string name="update_required_action_play">Zu Google Play</string>

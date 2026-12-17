@@ -37,6 +37,9 @@ public class Cache internal constructor(
     private var moments = 0L
     private val decided = HashMap<String, Long>()
 
+    /** When each task a 404 removed was forgotten, which refuses a store of it that set out before. */
+    private val forgotten = HashMap<String, Long>()
+
     /** The newest review queue given since the last wipe, which refuses a late store of a review it left out. */
     private var queue: QueueAnswer? = null
 
@@ -61,7 +64,9 @@ public class Cache internal constructor(
     public suspend fun <T> store(value: T, key: CacheKey<T>, since: CacheEpoch, fetchedAt: Instant = clock.instant()) {
         val payload = strideJson.encodeToString(key.serializer, value)
         locked {
-            if (since.wipes != wipes || isOvertaken(key.reviewId, since.moment)) throw CacheException.Superseded()
+            if (since.wipes != wipes || isOvertaken(key.reviewId, since.moment) || isForgotten(key.id, since.moment)) {
+                throw CacheException.Superseded()
+            }
             val db = open()
             val entry =
                 CacheEntry(key.id, key.kind.slug, key.parent?.id, key.generation, fetchedAt.toEpochMilli(), payload)
@@ -101,6 +106,23 @@ public class Cache internal constructor(
             if (removed > 0 || owesScrub()) scrubNow(db)
         }
     }
+
+    /**
+     * Removes a task the server no longer has on the person's boards, and
+     * refuses any answer for it that set out before now.
+     *
+     * @throws CacheException.Unavailable when the database cannot be used
+     *   just now; the refusal holds all the same.
+     */
+    internal suspend fun forgetTask(taskId: Int) {
+        val key = CacheKey.task(taskId)
+        locked {
+            forgotten[key.id] = ++moments
+            open().cache().removeWithChildren(key.id)
+        }
+    }
+
+    private fun isForgotten(id: String, moment: Long): Boolean = moment < (forgotten[id] ?: Long.MIN_VALUE)
 
     /**
      * Removes each cached review, with its files, whose task the review queue
@@ -175,6 +197,7 @@ public class Cache internal constructor(
     public suspend fun wipe(): Unit = locked {
         wipes++
         decided.clear()
+        forgotten.clear()
         queue = null
         leftOut.clear()
         stored.clear()

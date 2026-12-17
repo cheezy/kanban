@@ -3,6 +3,7 @@ package com.stridelikeaboss.app
 import com.stridelikeaboss.app.signin.SignInPhase
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.network.ShellSummary
+import com.stridelikeaboss.feature.boards.TaskTarget
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -358,6 +359,64 @@ class AppRouterTest {
         assertEquals(Destination.BOARDS.label, router.uiState.value.title)
     }
 
+    @Test
+    fun `a task opens over the screen it was opened from, on that destination`() {
+        router.push(BOARD, Destination.BOARDS)
+        router.select(Destination.BOARDS)
+
+        router.openTask(TARGET)
+
+        val shell = router.uiState.value
+        assertEquals(Destination.BOARDS, shell.selected)
+        assertEquals(listOf(home(Destination.BOARDS), BOARD, ShellRoute.Task(TARGET)), shell.stack)
+        assertEquals(listOf(home(Destination.NOW)), shell.stacks.getValue(Destination.NOW))
+    }
+
+    @Test
+    fun `a task is titled Task and goes back to the screen under it`() {
+        router.openTask(TARGET)
+        assertEquals(DesignR.string.task_title, router.uiState.value.title)
+
+        assertTrue(router.back())
+        assertEquals(listOf(home(Destination.NOW)), router.uiState.value.stack)
+        assertEquals(Destination.NOW.label, router.uiState.value.title)
+    }
+
+    @Test
+    fun `a task opened from a board names Boards on its back arrow`() {
+        router.select(Destination.BOARDS)
+        router.push(BOARD, Destination.BOARDS)
+
+        router.openTask(TARGET)
+
+        assertEquals(DesignR.string.shell_back_to_boards, router.uiState.value.backLabel)
+    }
+
+    @Test
+    fun `a task opened from Now has a plain back arrow`() {
+        router.openTask(TARGET)
+
+        assertEquals(DesignR.string.shell_back, router.uiState.value.backLabel)
+    }
+
+    @Test
+    fun `the navigation bar hides under a task and shows again on the way back`() {
+        router.openTask(TARGET)
+        assertFalse(router.uiState.value.showsNavigationBar)
+
+        router.back()
+        assertTrue(router.uiState.value.showsNavigationBar)
+    }
+
+    @Test
+    fun `the task route carries the ids and flags, never the task`() {
+        val target = TaskTarget(TASK_ID, boardId = 12, opensAtComments = true, reviewDecided = true)
+
+        router.openTask(target)
+
+        assertEquals(ShellRoute.Task(target), router.uiState.value.stack.last())
+    }
+
     private fun signedIn(access: SignInPhase.Access) = SignInPhase.SignedIn(access)
 
     private fun home(destination: Destination) = ShellRoute.Home(destination)
@@ -371,5 +430,6 @@ class AppRouterTest {
         const val FILE_INDEX = 2
         const val FILE_NAME = "admin.html.heex"
         val BOARD = ShellRoute.Board(BOARD_ID, BoardColumn.READY)
+        val TARGET = TaskTarget(TASK_ID, boardId = 7)
     }
 }

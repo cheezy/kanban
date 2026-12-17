@@ -7,6 +7,7 @@ import com.stridelikeaboss.app.signin.SignInUiState
 import com.stridelikeaboss.app.signin.SignInViewModel
 import com.stridelikeaboss.core.network.ShellSummarySource
 import com.stridelikeaboss.core.network.live.LiveLifecycle
+import com.stridelikeaboss.feature.boards.TaskTarget
 import com.stridelikeaboss.feature.now.NowSession
 import com.stridelikeaboss.feature.review.ReviewFile
 import com.stridelikeaboss.feature.review.ReviewSession
@@ -130,6 +131,11 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
     /** Opens [file] of a review over the review. */
     fun openReviewFile(file: ReviewFile) {
         router.openReviewFile(file.taskId, file.index)
+    }
+
+    /** Opens the task [target] names over the screen that shows. */
+    fun openTask(target: TaskTarget) {
+        router.openTask(target)
     }
 
     /** Titles the top bar with [name] while a review's file is on top. */

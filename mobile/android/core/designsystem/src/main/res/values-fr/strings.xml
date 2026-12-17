@@ -451,6 +451,7 @@
     <string name="settings_updates">Mises à jour</string>
     <string name="settings_zone_unknown">Stride ne connaît pas ce fuseau horaire, donc il n’a pas été enregistré.</string>
     <string name="shell_back">Retour</string>
+    <string name="shell_back_to_boards">Retour à Tableaux</string>
     <string name="shell_back_to_now">Retour à Maintenant</string>
     <string name="shell_back_to_review">Retour à la révision</string>
     <string name="shell_close">Fermer</string>
@@ -513,6 +514,7 @@
     <string name="targets_loading">Chargement des cibles</string>
     <string name="targets_status_unknown">Statut inconnu</string>
     <string name="task_archived">Cette tâche a été archivée.</string>
+    <string name="task_comment_posted">%1$s à %2$s</string>
     <string name="task_comments">Commentaires</string>
     <string name="task_criteria">Critères d’Acceptation</string>
     <string name="task_description">Description</string>
@@ -525,6 +527,7 @@
     <string name="task_no_key_files">Aucun fichier clé pour le moment</string>
     <string name="task_no_security">Aucune considération de sécurité</string>
     <string name="task_older_comments">Les commentaires plus anciens sont sur le web</string>
+    <string name="task_open_on_web_hint">Ouvre cette tâche sur le web</string>
     <string name="task_security">Considérations de Sécurité</string>
     <string name="task_title">Tâche</string>
     <string name="update_required_action_play">Ouvrir Google Play</string>

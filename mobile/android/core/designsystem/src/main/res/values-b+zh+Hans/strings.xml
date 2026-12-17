@@ -411,6 +411,7 @@
     <string name="settings_updates">动态</string>
     <string name="settings_zone_unknown">Stride 无法识别该时区，因此未保存。</string>
     <string name="shell_back">返回</string>
+    <string name="shell_back_to_boards">返回看板</string>
     <string name="shell_back_to_now">返回现在</string>
     <string name="shell_back_to_review">返回审查</string>
     <string name="shell_close">关闭</string>
@@ -470,6 +471,7 @@
     <string name="targets_loading">正在加载交付目标</string>
     <string name="targets_status_unknown">未知状态</string>
     <string name="task_archived">此任务已归档。</string>
+    <string name="task_comment_posted">%1$s %2$s</string>
     <string name="task_comments">评论</string>
     <string name="task_criteria">验收标准</string>
     <string name="task_description">描述</string>
@@ -481,7 +483,8 @@
     <string name="task_no_description">无描述</string>
     <string name="task_no_key_files">尚无关键文件</string>
     <string name="task_no_security">无安全注意事项</string>
-    <string name="task_older_comments">更早的评论在网页版中</string>
+    <string name="task_older_comments">更早的评论在网页上</string>
+    <string name="task_open_on_web_hint">在网页上打开此任务</string>
     <string name="task_security">安全注意事项</string>
     <string name="task_title">任务</string>
     <string name="update_required_action_play">打开 Google Play</string>

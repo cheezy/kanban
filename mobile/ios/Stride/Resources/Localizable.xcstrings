@@ -10765,7 +10765,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sin conexión · se muestra lo que tenías a las %1$@"
+            "value": "Sin conexión · se muestra lo que tenías (%1$@)"
           }
         },
         "fr": {
@@ -10783,7 +10783,7 @@
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Offline · mostrando o que você tinha às %1$@"
+            "value": "Offline · mostrando o que você tinha (%1$@)"
           }
         },
         "zh-Hans": {
@@ -18905,6 +18905,53 @@
         }
       }
     },
+    "shell_back_to_boards": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurück zu den Boards"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to Boards"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volver a Tableros"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retour à Tableaux"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ボードに戻る"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltar para Quadros"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回看板"
+          }
+        }
+      }
+    },
     "shell_back_to_now": {
       "extractionState": "manual",
       "localizations": {
@@ -21870,6 +21917,53 @@
         }
       }
     },
+    "task_comment_posted": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ um %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ at %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ à %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@"
+          }
+        }
+      }
+    },
     "task_comments": {
       "extractionState": "manual",
       "localizations": {
@@ -22417,7 +22511,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "以前のコメントはウェブで確認できます"
+            "value": "以前のコメントはWebで確認できます"
           }
         },
         "pt": {
@@ -22429,7 +22523,54 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "更早的评论在网页版中"
+            "value": "更早的评论在网页上"
+          }
+        }
+      }
+    },
+    "task_open_on_web_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnet diese Aufgabe im Web"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens this task on the web"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre esta tarea en la web"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre cette tâche sur le web"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このタスクをWebで開きます"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre esta tarefa na web"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在网页上打开此任务"
           }
         }
       }

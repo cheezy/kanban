@@ -1298,7 +1298,7 @@ msgstr "セキュリティ考慮事項はありません"
 #, elixir-autogen, elixir-format
 msgctxt "task_older_comments"
 msgid "Older comments are on the web"
-msgstr "以前のコメントはウェブで確認できます"
+msgstr "以前のコメントはWebで確認できます"
 
 #: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
@@ -2641,3 +2641,21 @@ msgstr "完了に移動します。"
 msgctxt "review_approve_rate_limited"
 msgid "Too many approvals at once. Wait a moment, then approve again."
 msgstr "一度に承認が多すぎます。しばらく待ってから、もう一度承認してください。"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "shell_back_to_boards"
+msgid "Back to Boards"
+msgstr "ボードに戻る"
+
+#: lib/kanban/mobile/strings/task_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_comment_posted"
+msgid "%{date} at %{time}"
+msgstr "%{date} %{time}"
+
+#: lib/kanban/mobile/strings/task_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_open_on_web_hint"
+msgid "Opens this task on the web"
+msgstr "このタスクをWebで開きます"

@@ -47,6 +47,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideTheme
 import com.stridelikeaboss.core.designsystem.component.COUNT_BADGE_TAG
+import com.stridelikeaboss.feature.boards.TaskTarget
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -200,6 +201,31 @@ class AppShellTest {
         compose.onNode(hasText(string(DesignR.string.shell_new_task))).assertDoesNotExist()
         compose.onNodeWithContentDescription(string(DesignR.string.shell_back)).performClick()
 
+        assertEquals(listOf("back"), actions.calls)
+    }
+
+    @Test
+    fun `a task opened from a board shows under Task with Back to Boards and no bar, as AndroidTask draws`() {
+        val target = TaskTarget(TASK_ID, boardId = BOARD_ID.toInt(), opensAtComments = true)
+        val stack = listOf(ShellRoute.Home(Destination.BOARDS), ShellRoute.Task(target))
+        var shown: TaskTarget? = null
+        compose.setContent {
+            StrideTheme {
+                AppShell(
+                    ShellState(
+                        selected = Destination.BOARDS,
+                        stacks = ShellState.ROOTS + (Destination.BOARDS to stack)
+                    ),
+                    actions,
+                    task = { opened -> shown = opened }
+                )
+            }
+        }
+
+        assertEquals(target, shown)
+        compose.onNode(isHeading() and hasText(string(DesignR.string.task_title))).assertIsDisplayed()
+        compose.onAllNodes(hasClickAction() and hasSelectable()).assertCountEquals(0)
+        compose.onNodeWithContentDescription(string(DesignR.string.shell_back_to_boards)).performClick()
         assertEquals(listOf("back"), actions.calls)
     }
 
@@ -581,6 +607,7 @@ class AppShellTest {
     private companion object {
         const val PERSON = "Alex Example"
         const val BOARD_ID = 7L
+        const val TASK_ID = 2701
         const val TABLET = "w1280dp-h800dp-xhdpi"
         val SYSTEM_BAR = 48.dp
         val START_INSET = 40.dp

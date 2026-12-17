@@ -411,6 +411,7 @@
     <string name="settings_updates">更新情報</string>
     <string name="settings_zone_unknown">Stride はそのタイムゾーンを認識できないため、保存されませんでした。</string>
     <string name="shell_back">戻る</string>
+    <string name="shell_back_to_boards">ボードに戻る</string>
     <string name="shell_back_to_now">いまに戻る</string>
     <string name="shell_back_to_review">レビューに戻る</string>
     <string name="shell_close">閉じる</string>
@@ -470,6 +471,7 @@
     <string name="targets_loading">ターゲットを読み込み中</string>
     <string name="targets_status_unknown">不明なステータス</string>
     <string name="task_archived">このタスクはアーカイブされました。</string>
+    <string name="task_comment_posted">%1$s %2$s</string>
     <string name="task_comments">コメント</string>
     <string name="task_criteria">受け入れ基準</string>
     <string name="task_description">説明</string>
@@ -481,7 +483,8 @@
     <string name="task_no_description">説明はありません</string>
     <string name="task_no_key_files">キーファイルはまだありません</string>
     <string name="task_no_security">セキュリティ考慮事項はありません</string>
-    <string name="task_older_comments">以前のコメントはウェブで確認できます</string>
+    <string name="task_older_comments">以前のコメントはWebで確認できます</string>
+    <string name="task_open_on_web_hint">このタスクをWebで開きます</string>
     <string name="task_security">セキュリティ考慮事項</string>
     <string name="task_title">タスク</string>
     <string name="update_required_action_play">Google Play を開く</string>

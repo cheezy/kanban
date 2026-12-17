@@ -19,4 +19,12 @@ class StrideWebTest {
 
         assertEquals("http://10.0.2.2:4000/review?task=7&web=1", local.review(7))
     }
+
+    @Test
+    fun `a task opens on its board's task page on the web, kept on the web`() {
+        assertEquals(
+            "https://www.stridelikeaboss.com/boards/12/tasks/2701/edit?web=1",
+            web.task(boardId = 12, taskId = 2701)
+        )
+    }
 }

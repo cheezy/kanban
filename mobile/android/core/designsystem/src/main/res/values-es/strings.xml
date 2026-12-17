@@ -257,7 +257,7 @@
     <string name="now_sorted">Ordenado por cuánto bloquea cada uno</string>
     <string name="now_task_moved">Esta tarea se ha movido desde entonces. Ahora muestra dónde está.</string>
     <string name="now_view_attempt">Ver intento</string>
-    <string name="offline_banner">Sin conexión · se muestra lo que tenías a las %1$s</string>
+    <string name="offline_banner">Sin conexión · se muestra lo que tenías (%1$s)</string>
     <string name="priority_critical">Prioridad crítica</string>
     <string name="priority_high">Prioridad alta</string>
     <string name="priority_low">Prioridad baja</string>
@@ -451,6 +451,7 @@
     <string name="settings_updates">Novedades</string>
     <string name="settings_zone_unknown">Stride no conoce esa zona horaria, así que no se guardó.</string>
     <string name="shell_back">Volver</string>
+    <string name="shell_back_to_boards">Volver a Tableros</string>
     <string name="shell_back_to_now">Volver a Ahora</string>
     <string name="shell_back_to_review">Volver a la revisión</string>
     <string name="shell_close">Cerrar</string>
@@ -513,6 +514,7 @@
     <string name="targets_loading">Cargando metas</string>
     <string name="targets_status_unknown">Estado desconocido</string>
     <string name="task_archived">Esta tarea se archivó.</string>
+    <string name="task_comment_posted">%1$s, %2$s</string>
     <string name="task_comments">Comentarios</string>
     <string name="task_criteria">Criterios de Aceptación</string>
     <string name="task_description">Descripción</string>
@@ -525,6 +527,7 @@
     <string name="task_no_key_files">Aún no hay archivos clave</string>
     <string name="task_no_security">Sin consideraciones de seguridad</string>
     <string name="task_older_comments">Los comentarios anteriores están en la web</string>
+    <string name="task_open_on_web_hint">Abre esta tarea en la web</string>
     <string name="task_security">Consideraciones de Seguridad</string>
     <string name="task_title">Tarea</string>
     <string name="update_required_action_play">Abrir Google Play</string>
