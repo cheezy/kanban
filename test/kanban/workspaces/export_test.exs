@@ -309,6 +309,18 @@ defmodule Kanban.Workspaces.ExportTest do
       assert manifest["counts"]["workspace_members"] == 2
     end
 
+    test "the export contains no agent activity events", ctx do
+      ctx = seed_workspace(ctx)
+      marker = "W3267 activity marker"
+      Kanban.AgentActivityFixtures.activity_event_fixture(ctx.first, %{reason: marker})
+
+      files = ctx |> run_export() |> Map.fetch!(:file_path) |> read_archive()
+
+      refute :agent_activity_events in Serializer.entities()
+      refute files |> Map.keys() |> Enum.any?(&String.contains?(&1, "agent_activity"))
+      refute files |> Jason.encode!() |> String.contains?(marker)
+    end
+
     test "every row of every entity file carries exactly that entity's allow-listed fields",
          ctx do
       ctx = seed_workspace(ctx)
