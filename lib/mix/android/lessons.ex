@@ -20,6 +20,7 @@ defmodule Mix.Android.Lessons do
 
   import Mix.Lessons, only: [block_rule: 5, file_rule: 5, rule: 5, rule: 6]
 
+  alias Mix.Android.BorderPadding
   alias Mix.Android.DocLength
   alias Mix.Android.ScreenshotCoverage
   alias Mix.Android.UnusedImport
@@ -115,7 +116,8 @@ defmodule Mix.Android.Lessons do
   def rules do
     text_rules() ++
       view_rules() ++
-      design_rules() ++ kotlin_rules() ++ import_rules() ++ build_rules() ++ test_rules()
+      design_rules() ++
+      layout_rules() ++ kotlin_rules() ++ import_rules() ++ build_rules() ++ test_rules()
   end
 
   defp view_rules do
@@ -244,6 +246,20 @@ defmodule Mix.Android.Lessons do
         "Text must grow to 200% font scale without clipping: let it wrap, " <>
           "and stack a row's parts at large scales",
         "stride-android-design, Before you write"
+      )
+    ]
+  end
+
+  defp layout_rules do
+    [
+      file_rule(
+        "border-padding",
+        &BorderPadding.unpadded/1,
+        [:ui, :design_system],
+        "The design's boxes are border-box (`.app *`): pad a bordered box by the board's " <>
+          "padding plus the border width (`.padding(horizontal = 7.dp + ROW_LINE)`), " <>
+          "or the content sits one border too close to the edge",
+        "stride-android-design, Before you write (W2832, W3039)"
       )
     ]
   end

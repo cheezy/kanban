@@ -93,8 +93,12 @@ W2838 (Review queue), fixed in the task:
   200), not only the ones the screen words differently.
 - A style the board draws at another size (`.chip` 11.5 px) gets that size in
   `AndroidRoles`, never the nearest slot's.
-- A border-box rule's border sits outside its padding: pad by the board's
-  padding plus the 1 dp line (`.chip`, `.rq`'s bottom line).
+- The design's boxes are `border-box` (`.app *`) and Material draws a border
+  over the content: a bordered box pads by the board's padding plus the border
+  width (`.chip`, `.rq`'s bottom line, `.dcard`'s 14 as 15 dp from the edge, the
+  attempt box's rows), measured in a test. `lesson:border-padding` flags a
+  `.border(w, …)` whose next `.padding(` in its chain leaves `w` out (W2832,
+  W3039).
 
 ## What the iOS reviews found that Kotlin can repeat
 
@@ -343,9 +347,6 @@ W2832 (the shared components in core:designsystem), fixed in the task:
   parent's `clearAndSetSemantics`, so a test there passed while TalkBack read
   it twice. A cleared node a test must find takes its tag inside the block,
   `clearAndSetSemantics { testTag = … }`.
-- A card's padding adds its 1 dp border: the design's boxes are
-  `border-box` (`.app *`), and Material draws a card's border over the
-  content, so `.dcard`'s 14 is 15 dp from the card's edge, measured in a test.
 - The goals of the Agents board draw as one `.section`, with a 16 + 1 + 14 dp
   rule between goals and dotted ink-3 counts, not as one card per goal.
 
@@ -464,8 +465,6 @@ W2837 (Now's card actions and their sheets), fixed in the task:
   feature already has (`PillButton`) rather than Material's `Button`.
 - A disabled text button is `ink-3` through `disabledContentColor`, never
   Material's 38% `onSurface`.
-- A box's padding adds its 1 dp border (border-box): the attempt box's rows
-  sit 15 dp in, measured in a test (again after W2832).
 - Every state a sheet or notice can show (sending, too long, failed, loading,
   not reported, the problem notice) has a board, or an "as built" note added
   with the user's word, and its eight screenshot forms.

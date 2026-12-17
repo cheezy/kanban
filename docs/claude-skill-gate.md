@@ -391,6 +391,18 @@ heredoc or a search that only names it) is refused when all four of these hold:
   returned that task. Another session on the same branch, such as one working
   Phoenix tasks while the Android app is built elsewhere, claims freely.
 
+Once such a commit exists, the gate also checks the Elixir it brought (W3039):
+the `.ex` and `.exs` files that the commits since the `Completed task` commit
+changed, and that still exist, must pass `MIX_ENV=test mix format
+--check-formatted` and `MIX_ENV=test mix credo --strict`, run from the
+repository root within 8 seconds in all, inside the hook's 10-second limit. When either fails, the claim is
+refused with the files and the first ten lines of the output, and the fix goes
+in a new commit. A timeout, a missing `mix` or a commit with no Elixir lets the
+claim through. `SKILL_GATE_ELIXIR_CHECK` names one program to run on the files
+in place of the two commands, which the tests use because their repositories
+have no mix project. The `pre-bash` hook's `timeout` in `.claude/settings.json`
+is 180 seconds for this.
+
 The refusal comes before the claim reaches the server, so no task is claimed
 and `before_doing` does not run. To pass it, dispatch the
 [stride-android-retro](../.claude/agents/stride-android-retro.md) agent with

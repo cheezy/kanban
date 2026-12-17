@@ -89,8 +89,9 @@ the design, which is `surface`, passes
 the shared `DecisionCard` and `GoalSection` already do, through `StrideCard`.
 Material draws a card's border over its content, while the design's boxes are
 `border-box`, so `StrideCard`'s padding adds the 1 dp border to the design's
-(W2832). A filled `TextField` is the sunken colour too, and the design's field
-is an `OutlinedTextField`.
+(W2832; `lesson:border-padding` checks every `.border(` the same way, W3039).
+A filled `TextField` is the sunken colour too, and the design's field is an
+`OutlinedTextField`.
 
 The shared components live in core:designsystem's `component` package (W2832):
 `VerdictPill`, `StatusPill`, `PriorityDot`, `AgentAvatar`, `StrideProgressBar`,

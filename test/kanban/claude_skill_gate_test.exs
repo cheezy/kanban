@@ -1583,7 +1583,10 @@ EOF],
       write_transcript(ctx, [])
       # Each task here outgrew its size, so it owes a retro.
       for task <- ~w(W5 W6 W7 W8 W9), do: size_note(ctx, task)
-      :ok
+
+      # The repositories here have no mix project: the Elixir check is a stand-in that passes.
+      check = fake_elixir_check(ctx, 0)
+      {:ok, gate_env: check.gate_env, check_log: check.check_log}
     end
 
     test "leaves the next claim free after an Android task that went cleanly", ctx do
@@ -1644,6 +1647,94 @@ EOF],
 
       commit!(ctx.root, %{@review_screen => "class ReviewScreen3\n"}, "Completed task W6: Next")
       commit!(ctx.root, %{".claude/hooks/skill_gate.py" => "# check\n"}, "Add a check")
+      assert claim_call(ctx) == nil
+    end
+
+    test "refuses while the Elixir the improvement commit changed fails the format and credo check",
+         ctx do
+      ctx = fake_elixir_check(ctx, 1)
+      write_transcript(ctx, claimed(ctx, "W5", 0))
+      commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
+
+      commit!(
+        ctx.root,
+        %{".claude/hooks/x" => "# check\n", "test/foo_test.exs" => "defmodule FooTest do\nend\n"},
+        "Improve the Android checks after W5"
+      )
+
+      reason = denied!(claim_call(ctx))
+      assert reason =~ "Skill gate, before claiming:"
+      assert reason =~ "does not pass"
+      assert reason =~ "mix format --check-formatted"
+      assert reason =~ "mix credo --strict"
+      assert reason =~ "test/foo_test.exs"
+      refute reason =~ ".claude/hooks/x"
+      assert reason =~ "fake check output 1"
+      assert reason =~ "fake check output 10"
+      refute reason =~ "fake check output 11"
+      assert reason =~ "Fix them in a new commit before claiming"
+      assert File.read!(ctx.check_log) =~ "test/foo_test.exs"
+    end
+
+    test "checks the Elixir of every commit since the task, and only what still exists", ctx do
+      ctx = fake_elixir_check(ctx, 1)
+      write_transcript(ctx, claimed(ctx, "W5", 0))
+      commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
+      commit!(ctx.root, %{".claude/hooks/x" => "# check\n", "lib/a.ex" => "# a\n"}, "Improve")
+      commit!(ctx.root, %{"lib/b.ex" => "# b\n"}, "Another fix")
+      git!(ctx.root, ["rm", "--quiet", "lib/a.ex"])
+      git!(ctx.root, ["commit", "--quiet", "-m", "Drop a"])
+
+      reason = denied!(claim_call(ctx))
+      assert reason =~ "lib/b.ex"
+      refute reason =~ "lib/a.ex"
+    end
+
+    test "allows the claim when the Elixir the improvement commit changed passes", ctx do
+      ctx = fake_elixir_check(ctx, 0)
+      write_transcript(ctx, claimed(ctx, "W5", 0))
+      commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
+
+      commit!(
+        ctx.root,
+        %{".claude/hooks/x" => "# check\n", "test/foo_test.exs" => "defmodule FooTest do\nend\n"},
+        "Improve the Android checks after W5"
+      )
+
+      assert claim_call(ctx) == nil
+      assert File.read!(ctx.check_log) =~ "test/foo_test.exs"
+    end
+
+    test "does not run the check when the improvement commit changed no Elixir", ctx do
+      ctx = fake_elixir_check(ctx, 1)
+      write_transcript(ctx, claimed(ctx, "W5", 0))
+      commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
+
+      commit!(
+        ctx.root,
+        %{".claude/hooks/x" => "# check\n", "docs/notes.md" => "notes\n"},
+        "Improve the Android checks after W5"
+      )
+
+      assert claim_call(ctx) == nil
+      refute File.exists?(ctx.check_log)
+    end
+
+    test "fails open when the check cannot be run", ctx do
+      ctx =
+        Map.put(ctx, :gate_env, [
+          {"SKILL_GATE_ELIXIR_CHECK", Path.join(ctx.tmp_dir, "no-such-check")}
+        ])
+
+      write_transcript(ctx, claimed(ctx, "W5", 0))
+      commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
+
+      commit!(
+        ctx.root,
+        %{".claude/hooks/x" => "# check\n", "lib/a.ex" => "defmodule A do\nend\n"},
+        "Improve the Android checks after W5"
+      )
+
       assert claim_call(ctx) == nil
     end
 
@@ -2248,6 +2339,26 @@ EOF],
     run(ctx, "pre-write", "Write", %{"file_path" => full, "content" => content})
   end
 
+  # Stands in for `mix format` and `mix credo`: the test repositories have no mix project. It
+  # logs its arguments, prints twelve lines and exits with `status`.
+  defp fake_elixir_check(ctx, status) do
+    script = Path.join(ctx.tmp_dir, "fake-check.sh")
+    log = Path.join(ctx.tmp_dir, "fake-check.log")
+
+    File.write!(script, """
+    #!/bin/bash
+    echo "$@" >> "#{log}"
+    for n in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "fake check output $n"; done
+    exit #{status}
+    """)
+
+    File.chmod!(script, 0o755)
+
+    ctx
+    |> Map.put(:gate_env, [{"SKILL_GATE_ELIXIR_CHECK", script}])
+    |> Map.put(:check_log, log)
+  end
+
   defp claim_call(ctx),
     do:
       run(ctx, "pre-bash", "Bash", %{
@@ -2290,7 +2401,9 @@ EOF],
   # System.cmd has no stdin, so bash redirects the input file, as Claude Code pipes it.
   defp gate(ctx, event, input) do
     System.cmd("bash", ["-c", ~S(exec python3 -I "$0" "$1" < "$2"), @script, event, input],
-      env: [{"HOME", ctx.home}, {"CLAUDE_PROJECT_DIR", ctx.root} | git_ceiling(ctx)],
+      env:
+        [{"HOME", ctx.home}, {"CLAUDE_PROJECT_DIR", ctx.root} | git_ceiling(ctx)] ++
+          Map.get(ctx, :gate_env, []),
       stderr_to_stdout: true
     )
   end

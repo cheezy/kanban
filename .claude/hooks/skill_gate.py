@@ -20,6 +20,7 @@ import re
 import shlex
 import subprocess
 import sys
+import time
 from datetime import datetime
 
 MAP = ".claude/skill-map.json"
@@ -1888,7 +1889,8 @@ def improvement_missing(root, data):
     The last commit the hook made for a task ("Completed task <id>: ...") is an Android
     task's when it touched ANDROID_PATHS or the Android hook set is on. A commit after it
     must change one of IMPROVEMENT_PATHS: the skills, agents, hooks and lessons rules the
-    next task runs on. Committed, since before_doing refuses a dirty tree.
+    next task runs on. Committed, since before_doing refuses a dirty tree. The .ex and .exs
+    files the commits since then changed must pass format and credo (improvement_elixir_refusal).
 
     Only the session that did the Android task owes the retro: a checkout on the Android
     hook set, or a session whose own transcripts claimed that task. Another session on the
@@ -1907,7 +1909,7 @@ def improvement_missing(root, data):
         return None
     since = (git(root, "log", "--name-only", "--format=", f"{sha}..HEAD") or "").split()
     if any(f.startswith(IMPROVEMENT_PATHS) for f in since):
-        return None
+        return improvement_elixir_refusal(root, since)
     return (
         f"Skill gate, before the next claim: {identifier} was an Android task that went wrong (it outgrew its "
         "size or needed a second task review) and no commit since it changed "
@@ -1917,6 +1919,60 @@ def improvement_missing(root, data):
         "where one can catch it; correct or delete what misled you); load the changed skills again; and "
         f"commit the changes. Write what to do, not what happened: no log. {DOC} explains the gate."
     )
+
+
+# The checks the improvement commit's Elixir must pass, run from the root with MIX_ENV=test
+# on the files themselves. SKILL_GATE_ELIXIR_CHECK names one program to run in their place,
+# given the files as arguments (the tests' stand-in: their repositories have no mix project).
+ELIXIR_CHECK_ENV = "SKILL_GATE_ELIXIR_CHECK"
+ELIXIR_CHECKS = (
+    ("mix", "format", "--check-formatted"),
+    ("mix", "credo", "--strict"),
+)
+# The pre-bash hook is killed at 10 s (.claude/settings.json); a warm run takes about 2 s.
+ELIXIR_CHECK_SECONDS = 8
+ELIXIR_OUTPUT_LINES = 10
+
+
+def improvement_elixir_refusal(root, since):
+    """Why the claim must wait for the improvement commit's Elixir to pass format and credo, or None.
+
+    `since` is every path the commits after the Completed-task commit changed. The .ex and .exs
+    files that still exist are checked; a timeout, a missing mix or no Elixir allows the claim."""
+    files = elixir_files(root, since)
+    failure = elixir_check_failure(root, files) if files else None
+    if failure is None:
+        return None
+    head = "\n".join(failure.strip().splitlines()[:ELIXIR_OUTPUT_LINES])
+    return (
+        "Skill gate, before claiming: the Elixir the improvement commit changed does not pass "
+        "`MIX_ENV=test mix format --check-formatted` and `MIX_ENV=test mix credo --strict`: "
+        + ", ".join(files)
+        + f". The first lines of the output:\n{head}\nFix them in a new commit before claiming "
+        f"(W3039). {DOC} explains the gate."
+    )
+
+
+def elixir_files(root, paths):
+    """The .ex and .exs files among `paths` that exist in the tree, each once."""
+    wanted = (p for p in dict.fromkeys(paths) if p.endswith((".ex", ".exs")))
+    return [p for p in wanted if os.path.isfile(os.path.join(root, p))]
+
+
+def elixir_check_failure(root, files):
+    """The output of the first check `files` fail, or None when they pass or cannot be checked."""
+    override = os.environ.get(ELIXIR_CHECK_ENV)
+    commands = [[override, *files]] if override else [[*check, *files] for check in ELIXIR_CHECKS]
+    env = {**os.environ, "MIX_ENV": "test"}
+    deadline = time.monotonic() + ELIXIR_CHECK_SECONDS
+    for command in commands:
+        try:
+            done = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, timeout=max(1, deadline - time.monotonic()))
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if done.returncode != 0:
+            return done.stdout + done.stderr
+    return None
 
 
 def went_wrong(root, data, identifier, sha=None):

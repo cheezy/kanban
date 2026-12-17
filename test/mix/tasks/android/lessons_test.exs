@@ -323,6 +323,117 @@ defmodule Mix.Tasks.Android.LessonsTest do
     end
   end
 
+  describe "border-padding" do
+    test "names a border whose next padding leaves the border width out" do
+      source = """
+      Modifier
+          .border(1.dp, color, shape)
+          .padding(start = 12.dp, top = 8.dp, end = 10.dp, bottom = 8.dp)
+      """
+
+      assert [finding] = Lessons.check_file(@ui, source, :all)
+      assert finding.rule.id == "border-padding"
+      assert finding.line == 2
+      assert finding.text == ".border(1.dp, color, shape)"
+    end
+
+    test "names a border on one line with its padding, in the design system too" do
+      source = "Modifier.border(width = 1.dp, color = c).padding(12.dp)\n"
+
+      assert ids(@ui, source) == ["border-padding"]
+      assert ids(@design, source) == ["border-padding"]
+    end
+
+    test "does not take a longer number that holds the width for the width itself" do
+      source = "Modifier.border(1.dp, c).padding(horizontal = 11.dp + 0.1.dp)\n"
+
+      assert ids(@ui, source) == ["border-padding"]
+    end
+
+    test "keeps a padding of the border's width, then the board's padding" do
+      source = """
+      Modifier
+          .border(GOAL_CARD_BORDER, color, shape)
+          .padding(GOAL_CARD_BORDER)
+          .padding(start = 12.dp)
+      """
+
+      assert ids(@ui, source) == []
+    end
+
+    test "keeps a padding that adds the border's width to the board's" do
+      source = "Modifier.border(ROW_LINE, color).padding(horizontal = 7.dp + ROW_LINE)\n"
+
+      assert ids(@ui, source) == []
+      assert ids(@ui, "Modifier.border(1.dp, c).padding(top = 8.dp + 1.dp)\n") == []
+    end
+
+    test "keeps a border drawn from a BorderStroke whose width the padding names" do
+      source = "Modifier.border(BorderStroke(ROW_LINE, c), shape).padding(ROW_LINE + 4.dp)\n"
+
+      assert ids(@ui, source) == []
+    end
+
+    test "looks past a lambda block for the padding the border is checked against" do
+      broken = """
+      Modifier
+          .border(1.dp, color)
+          .clearAndSetSemantics { contentDescription = label }
+          .padding(12.dp)
+      """
+
+      kept = """
+      Modifier
+          .border(1.dp, color)
+          .clearAndSetSemantics { contentDescription = label }
+          .padding(1.dp)
+      """
+
+      assert ids(@ui, broken) == ["border-padding"]
+      assert ids(@ui, kept) == []
+    end
+
+    test "keeps a border with no padding after it in its chain" do
+      source = """
+      Box(Modifier.border(1.dp, color)) {
+          Text(label, Modifier.padding(12.dp))
+      }
+      val line = Modifier.border(1.dp, color)
+      val box = Modifier.padding(12.dp)
+      """
+
+      assert ids(@ui, source) == []
+    end
+
+    test "leaves a border in a comment alone" do
+      source =
+        "// Modifier.border(1.dp, c).padding(12.dp)\n/* .border(1.dp, c).padding(2.dp) */\n"
+
+      assert ids(@ui, source) == []
+    end
+
+    test "a lesson-ok comment with a reason keeps the border, on its line or above it" do
+      source = """
+      Modifier
+          .border(1.dp, c) // lesson-ok: the board draws the border outside the padding
+          .padding(12.dp)
+      // lesson-ok: the board draws the border outside the padding
+      Modifier.border(1.dp, c).padding(12.dp)
+      Modifier.border(1.dp, c).padding(12.dp) // lesson-ok:
+      """
+
+      assert lines(@ui, source, :all) == [6]
+    end
+
+    test "only a border whose lines are asked for is checked" do
+      source =
+        "Modifier.border(1.dp, c).padding(12.dp)\nval a = 1\nModifier.border(1.dp, c)\n  .padding(2.dp)\n"
+
+      assert lines(@ui, source, [2]) == []
+      assert lines(@ui, source, [4]) == [3]
+    end
+  end
+
   describe "unused-import" do
     test "names an import whose name appears nowhere else in the file" do
       source = """
