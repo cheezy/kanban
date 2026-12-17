@@ -10,7 +10,9 @@ defmodule Kanban.AgentActivity.Sessions do
     * `record_signal/3` inserts the row for a new key and updates it for a
       repeated one. A token may hold at most 20 live sessions; a new key
       past that is `{:error, :too_many_sessions}` and writes nothing.
-    * `list_live/2` returns the live rows on a list of boards, for the roster.
+    * `list_live/2` returns the live rows on a list of boards, and
+      `list_live_for_user/2` the live rows on every board a person can see,
+      for the roster (`Kanban.Agents.BetweenTasks`).
     * `end_for_token/1` deletes every row of a token. The claim path calls it
       after a successful claim: the session key does not reach the claim, so
       all of the token's rows go, and a session still between tasks signals
@@ -30,13 +32,14 @@ defmodule Kanban.AgentActivity.Sessions do
   repeated signal updates one (section 15).
   """
 
-  import Ecto.Query, only: [from: 2]
+  import Ecto.Query, only: [from: 2, where: 3]
 
   alias Kanban.AgentActivity.AgentSession
   alias Kanban.Agents
   alias Kanban.ApiTokens.ApiToken
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
+  alias Kanban.Workspaces.Policy
 
   @max_live_sessions 20
   @signal_fields ~w(session_key agent_name activity client_plugin client_version)
@@ -99,16 +102,45 @@ defmodule Kanban.AgentActivity.Sessions do
   def list_live([], _opts), do: []
 
   def list_live(board_ids, opts) when is_list(board_ids) do
+    from(s in live_query(opts), where: s.board_id in ^board_ids)
+    |> Repo.all()
+  end
+
+  @doc """
+  Returns the live sessions on every board the user `user_id` can see
+  (`Kanban.Workspaces.Policy.accessible_board_ids/1`), most recent signal
+  first, each with its `owner` preloaded. One query.
+
+  `opts[:board_id]` narrows the result to one board, which must still be one
+  the user can see; nil reads every visible board. `opts[:now]` sets the time
+  the Silent threshold is measured from. Rows past the threshold, and rows of
+  a revoked token, are left out, as in `list_live/2`.
+  """
+  @spec list_live_for_user(integer(), keyword()) :: [AgentSession.t()]
+  def list_live_for_user(user_id, opts \\ []) when is_integer(user_id) do
+    from(s in live_query(opts),
+      join: a in subquery(Policy.accessible_board_ids(user_id)),
+      on: a.board_id == s.board_id,
+      join: o in assoc(s, :owner),
+      preload: [owner: o]
+    )
+    |> on_board(Keyword.get(opts, :board_id))
+    |> Repo.all()
+  end
+
+  defp live_query(opts) do
     cutoff = opts |> Keyword.get_lazy(:now, &DateTime.utc_now/0) |> cutoff()
 
     from(s in AgentSession,
       join: t in ApiToken,
       on: t.id == s.api_token_id,
-      where: s.board_id in ^board_ids and s.last_signal_at >= ^cutoff and is_nil(t.revoked_at),
+      where: s.last_signal_at >= ^cutoff and is_nil(t.revoked_at),
       order_by: [desc: s.last_signal_at, desc: s.id]
     )
-    |> Repo.all()
   end
+
+  defp on_board(query, nil), do: query
+  defp on_board(query, board_id), do: where(query, [s], s.board_id == ^board_id)
 
   @doc """
   Deletes every session row of a token, live or not, and returns

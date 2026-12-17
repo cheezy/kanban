@@ -23,6 +23,7 @@ defmodule Kanban.Agents do
     * `Kanban.Agents.Metrics` — fleet-level aggregate rollups.
     * `Kanban.Agents.AppAgents` — the app's Agents tab: the roster and the
       open goals its agents work on.
+    * `Kanban.Agents.BetweenTasks` — live sessions between tasks (called directly).
 
   Each is re-exported through the thin wrappers below, so callers continue to
   use the `Kanban.Agents` public API unchanged.
@@ -110,8 +111,8 @@ defmodule Kanban.Agents do
 
   @doc """
   Orders the roster with the live ordering: stuck, then working agents longest
-  on their current task first, then waiting, idle and dormant. The rule and the
-  places later states slot in are documented on
+  on their current task first, then between tasks, waiting, idle, dormant.
+  The rule and the places later states slot in are documented on
   `Kanban.Agents.Roster.live_order/2`.
   """
   @spec live_order([Agent.t()], DateTime.t()) :: [Agent.t()]
@@ -131,7 +132,8 @@ defmodule Kanban.Agents do
 
   @doc """
   The one count of working agents: the live roster entries holding a task in
-  Doing by claim, a parent and its subagents once in a rolled-up roster. See
+  Doing by claim, a parent and its subagents once in a rolled-up roster, plus
+  one for each live session between tasks. See
   `Kanban.Agents.Metrics.working_count_from/1`.
   """
   defdelegate working_count_from(agents), to: Metrics

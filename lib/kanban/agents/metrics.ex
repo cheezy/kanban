@@ -116,7 +116,7 @@ defmodule Kanban.Agents.Metrics do
     %{
       working: working_count_from(live_agents),
       waiting: Map.get(by_status, :waiting, 0),
-      idle: Map.get(by_status, :idle, 0),
+      idle: Enum.count(live_agents, &idle?/1),
       stuck: Enum.count(live_agents, & &1.stuck)
     }
   end
@@ -124,16 +124,32 @@ defmodule Kanban.Agents.Metrics do
   @doc """
   The number of working agents in an already-built roster: the live (not
   dormant) entries whose status is `:working`, which an agent has while it
-  holds a task in Doing by claim. This is the one count of working agents:
-  `fleet_health_from/1` takes its `:working` from it, and so do the `/agents`
-  header, the app's Agents tab and the decisions summary's `agents_working`.
+  holds a task in Doing by claim, plus one for each live session between tasks
+  (the agent's `between_tasks`, `Kanban.Agents.BetweenTasks`). This is the one
+  count of working agents: `fleet_health_from/1` takes its `:working` from it,
+  and so do the `/agents` header, the app's Agents tab and the decisions
+  summary's `agents_working`.
 
   Given a rolled-up roster (`Kanban.Agents.list_rolled_up_agents_from/2`), a
-  parent and its subagents are one entry and so count once.
+  parent and its subagents are one entry and so count once. Each session
+  counts once: an agent holding a claim counts one for the claim and one for
+  each of its other sessions between tasks.
   """
   @spec working_count_from([Agents.Agent.t()]) :: non_neg_integer()
-  def working_count_from(agents),
-    do: Enum.count(agents, &(not &1.dormant and &1.status == :working))
+  def working_count_from(agents) do
+    agents
+    |> Enum.reject(& &1.dormant)
+    |> Enum.reduce(0, fn agent, count ->
+      count + working_claim(agent) + length(agent.between_tasks)
+    end)
+  end
+
+  # An agent between tasks keeps status :idle on the wire but is working.
+  defp idle?(%{status: :idle, between_tasks: []}), do: true
+  defp idle?(_agent), do: false
+
+  defp working_claim(%{status: :working}), do: 1
+  defp working_claim(_agent), do: 0
 
   @doc """
   Per-day throughput series and cycle-time metric computed from an

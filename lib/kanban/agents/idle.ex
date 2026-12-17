@@ -11,10 +11,17 @@ defmodule Kanban.Agents.Idle do
   work, so it does not keep an agent from being idle; it still counts as the
   agent's last activity on its board. Boards the person cannot see are never
   read, so work there does not count.
+
+  An agent with a live session between tasks on a board the person can see is
+  working, never idle (`Kanban.Agents.BetweenTasks`, Live Agent View design
+  section 23, Phase 6). A session counts under its rolled identity, so a
+  parent's session keeps its subagent entries from being idle too.
   """
 
   alias Kanban.Agents
   alias Kanban.Agents.Agent
+  alias Kanban.Agents.BetweenTasks
+  alias Kanban.Agents.Rollup
 
   @recent_seconds 24 * 60 * 60
 
@@ -23,13 +30,13 @@ defmodule Kanban.Agents.Idle do
 
   @doc """
   The `{name, owner_key}` of every agent idle now across the boards `scope`
-  can see. One roster query.
+  can see. One roster query and one session query.
   """
   @spec idle_keys(Kanban.Accounts.Scope.t()) :: MapSet.t()
   def idle_keys(scope) do
     [scope: scope]
     |> Agents.list_agents()
-    |> idle_keys_from()
+    |> idle_keys_from(between_tasks(scope))
   end
 
   @doc """
@@ -52,8 +59,8 @@ defmodule Kanban.Agents.Idle do
   @doc """
   The number of recently active, idle-now agents on each of `board_ids`, as
   `%{board_id => count}`, with every board present. Reads the person's tasks
-  once and splits them by board, so it costs one query whatever the number of
-  boards, and none for an empty list.
+  and live sessions once and splits the tasks by board, so it costs two
+  queries whatever the number of boards, and none for an empty list.
   """
   @spec count_by_board(Kanban.Accounts.Scope.t(), [integer()], DateTime.t()) ::
           %{integer() => non_neg_integer()}
@@ -61,7 +68,7 @@ defmodule Kanban.Agents.Idle do
 
   def count_by_board(scope, board_ids, %DateTime{} = now) do
     tasks = Agents.fetch_tasks(scope: scope)
-    idle = tasks |> Agents.list_agents_from() |> idle_keys_from()
+    idle = tasks |> Agents.list_agents_from() |> idle_keys_from(between_tasks(scope))
     cutoff = cutoff(now)
     by_board = Enum.group_by(tasks, & &1.board_id)
 
@@ -77,9 +84,16 @@ defmodule Kanban.Agents.Idle do
     end)
   end
 
-  defp idle_keys_from(agents) do
+  # The rolled identities with a live session between tasks.
+  defp between_tasks(scope),
+    do: [scope: scope] |> BetweenTasks.fetch() |> BetweenTasks.identities()
+
+  defp idle_keys_from(agents, between_tasks) do
     agents
-    |> Enum.filter(&(&1.status == :idle))
+    |> Enum.filter(
+      &(&1.status == :idle and
+          not MapSet.member?(between_tasks, Rollup.rolled_identity(key(&1))))
+    )
     |> MapSet.new(&key/1)
   end
 

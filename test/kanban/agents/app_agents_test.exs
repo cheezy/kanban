@@ -4,6 +4,7 @@ defmodule Kanban.Agents.AppAgentsTest do
   use Kanban.DataCase, async: false
 
   import Kanban.AccountsFixtures
+  import Kanban.AgentSessionsFixtures
   import Kanban.BoardsFixtures
   import Kanban.PlansHelpers
   import Kanban.TasksFixtures
@@ -37,6 +38,19 @@ defmodule Kanban.Agents.AppAgentsTest do
   end
 
   defp entry(overview, goal), do: Enum.find(overview.goals, &(&1.goal.id == goal.id))
+
+  defp tab_agent(scope, name),
+    do: Enum.find(Agents.list_agents_for_app(scope).agents, &(&1.name == name))
+
+  # The roster the /agents page builds for its header (AgentsLive.DataLoader).
+  defp web_roster(scope) do
+    [scope: scope]
+    |> Agents.fetch_tasks()
+    |> Agents.merge_current_claims(Agents.fetch_current_claims(scope: scope))
+    |> Agents.list_rolled_up_agents_from()
+    |> Kanban.Agents.BetweenTasks.merge(Kanban.Agents.BetweenTasks.fetch(scope: scope))
+    |> Agents.displayed_roster()
+  end
 
   test "returns the roster and the open goals its agents work on", ctx do
     goal = task_fixture(ctx.cols["Backlog"], %{type: :goal})
@@ -207,6 +221,14 @@ defmodule Kanban.Agents.AppAgentsTest do
     assert %{agents: [_agent], goals: [_goal]} = Agents.list_agents_for_app(ctx.scope)
   end
 
+  test "a session on a board outside the plan still counts while plans are enforced", ctx do
+    enforce_plans()
+    ctx.user |> session_token_fixture(ctx.board) |> live_session_fixture(%{agent_name: "Codex"})
+
+    assert Agents.working_count_for_app(ctx.scope) == 1
+    assert %{status: :idle, between_tasks: [_]} = tab_agent(ctx.scope, "Codex")
+  end
+
   describe "working_count (W3172)" do
     defp working_on_tab(scope),
       do: Enum.count(Agents.list_agents_for_app(scope).agents, &(&1.status == :working))
@@ -260,6 +282,68 @@ defmodule Kanban.Agents.AppAgentsTest do
                Agents.list_agents_for_app(ctx.scope, max_tasks: 1).agents,
                &(&1.status == :working)
              ) == 1
+    end
+
+    test "AppAgents.working_count counts a session between tasks on an unlocked board", ctx do
+      ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude", ctx.user)
+      assert Agents.working_count_for_app(ctx.scope) == 1
+
+      ctx.user |> session_token_fixture(ctx.board) |> live_session_fixture(%{agent_name: "Codex"})
+
+      assert Agents.working_count_for_app(ctx.scope) == 2
+      assert %{status: :idle, between_tasks: [_]} = tab_agent(ctx.scope, "Codex")
+    end
+
+    test "Decisions.agents_working counts a session between tasks", ctx do
+      assert agents_working(ctx.scope) == 0
+
+      ctx.user |> session_token_fixture(ctx.board) |> live_session_fixture(%{agent_name: "Codex"})
+
+      assert agents_working(ctx.scope) == 1
+      assert agents_working(ctx.scope) == Agents.working_count_for_app(ctx.scope)
+    end
+
+    test "every surface agrees on an agent with a claim and a second session", ctx do
+      ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude", ctx.user)
+
+      ctx.user
+      |> session_token_fixture(ctx.board)
+      |> live_session_fixture(%{agent_name: "Claude"})
+
+      web =
+        ctx.scope
+        |> web_roster()
+        |> Agents.fleet_health_from()
+
+      assert web.working == 2
+      assert web.idle == 0
+      assert Agents.working_count_for_app(ctx.scope) == 2
+      assert agents_working(ctx.scope) == 2
+      assert %{status: :working, between_tasks: [_]} = tab_agent(ctx.scope, "Claude")
+      refute ctx.scope |> Kanban.Agents.Idle.idle_keys() |> Enum.any?(&match?({"Claude", _}, &1))
+    end
+
+    test "A session on a board the viewer cannot see changes no count", ctx do
+      stranger = user_fixture()
+      theirs = ai_optimized_board_fixture(stranger)
+      stranger |> session_token_fixture(theirs) |> live_session_fixture(%{agent_name: "Claude"})
+
+      assert Agents.working_count_for_app(ctx.scope) == 0
+      assert agents_working(ctx.scope) == 0
+      assert Agents.list_agents_for_app(ctx.scope).agents == []
+      assert stranger |> Scope.for_user() |> Agents.working_count_for_app() == 1
+    end
+
+    test "a session past the Silent threshold changes no count and no status", ctx do
+      stale = DateTime.add(DateTime.utc_now(), -silent_seconds() - 1, :second)
+
+      ctx.user
+      |> session_token_fixture(ctx.board)
+      |> live_session_fixture(%{agent_name: "Codex"}, now: stale)
+
+      assert Agents.working_count_for_app(ctx.scope) == 0
+      assert agents_working(ctx.scope) == 0
+      assert Agents.list_agents_for_app(ctx.scope).agents == []
     end
 
     test "A user with no boards, or no person, counts zero" do

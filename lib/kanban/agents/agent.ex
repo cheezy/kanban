@@ -38,6 +38,15 @@ defmodule Kanban.Agents.Agent do
   `"Claude Opus 5.5 (stride:task-runner)"` claimed a task. It is filled only on
   the rolled-up roster (`Kanban.Agents.Roster.rolled_up_from_tasks/2`) and is
   empty otherwise. The roll-up rule lives in `Kanban.Agents.Rollup`.
+
+  `between_tasks` lists the agent's live sessions between tasks (Live Agent
+  View design section 23, Phase 6), one `%{activity, last_signal_at}` per
+  session, newest first, merged in by `Kanban.Agents.BetweenTasks`. An agent
+  with a live session and no claim is Between tasks: it counts as working
+  (`Kanban.Agents.Metrics.working_count_from/1`), is never idle or dormant,
+  and keeps `status` `:idle`, because the apps decode `status` as a closed
+  enum of three values. A session's key, token and board never reach this
+  struct.
   """
 
   @type status :: :working | :waiting | :idle
@@ -72,7 +81,8 @@ defmodule Kanban.Agents.Agent do
           last_7d: non_neg_integer(),
           success_rate: float(),
           claim_count: non_neg_integer(),
-          via: [String.t()]
+          via: [String.t()],
+          between_tasks: [%{activity: String.t() | nil, last_signal_at: DateTime.t()}]
         }
 
   defstruct [
@@ -90,6 +100,7 @@ defmodule Kanban.Agents.Agent do
     last_7d: 0,
     success_rate: 0.0,
     claim_count: 0,
-    via: []
+    via: [],
+    between_tasks: []
   ]
 end

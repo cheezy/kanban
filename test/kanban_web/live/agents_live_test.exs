@@ -8,6 +8,7 @@ defmodule KanbanWeb.AgentsLiveTest do
   import Ecto.Query, only: [from: 2]
   import Phoenix.LiveViewTest
   import Kanban.AccountsFixtures
+  import Kanban.AgentSessionsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
   import Kanban.TargetsFixtures
@@ -1325,6 +1326,22 @@ defmodule KanbanWeb.AgentsLiveTest do
 
       assert working_cards == 2
       assert fleet_count(html, "working") == working_cards
+
+      assert fleet_count(html, "working") ==
+               user |> Scope.for_user() |> Agents.working_count_for_app()
+    end
+
+    test "/agents header counts a live session between tasks with the claims (W3257)",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      doing = column_fixture(board, %{name: "Doing"})
+
+      doing |> task_fixture() |> claim_task_fixture("Claude", user)
+      user |> session_token_fixture(board) |> live_session_fixture(%{agent_name: "Codex"})
+
+      {:ok, _view, html} = live(conn, ~p"/agents")
+
+      assert fleet_count(html, "working") == 2
 
       assert fleet_count(html, "working") ==
                user |> Scope.for_user() |> Agents.working_count_for_app()

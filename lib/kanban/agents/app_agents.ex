@@ -17,7 +17,9 @@ defmodule Kanban.Agents.AppAgents do
       agent, whose `via` names it (`Kanban.Agents.list_rolled_up_agents_from/2`,
       W3171), and leaves out dormant agents
       (`Kanban.Agents.displayed_roster/1`). An agent that works on two
-      boards is one agent, as on `/agents`. Goals are built from every task,
+      boards is one agent, as on `/agents`. The live sessions between tasks
+      on those boards are merged in as `/agents` merges them
+      (`Kanban.Agents.BetweenTasks`). Goals are built from every task,
       so a goal a subagent is working on still appears.
       An archived task left in Doing or Review does not make its agent
       working, waiting or stuck, and is not its current task; it still counts
@@ -49,6 +51,7 @@ defmodule Kanban.Agents.AppAgents do
   alias Kanban.Accounts.User
   alias Kanban.Agents
   alias Kanban.Agents.Agent
+  alias Kanban.Agents.BetweenTasks
   alias Kanban.Plans
   alias Kanban.Repo
   alias Kanban.Tasks.AfterGoalAttempt
@@ -89,8 +92,9 @@ defmodule Kanban.Agents.AppAgents do
   @doc """
   The number of working agents on the app's Agents tab: the roster
   `overview/2` returns, counted by `Kanban.Agents.working_count_from/1`. An
-  agent works while it holds a task in Doing by claim, a parent and its
-  subagents count once, and a board the plan does not unlock counts nowhere.
+  agent works while it holds a task in Doing by claim, each live session
+  between tasks counts one, a parent and its subagents count once, and a
+  board the plan does not unlock counts nowhere.
   The decisions summary's `agents_working` is this number. Takes the same
   options as `overview/2`; a scope with no user counts 0.
   """
@@ -119,27 +123,43 @@ defmodule Kanban.Agents.AppAgents do
   # with the live claims merged as `/agents` merges them, less every task on a
   # board the plan does not unlock. Claims are merged before the plan filter,
   # so a claim on a locked board is dropped with the rest of that board.
+  # The live sessions between tasks (`Kanban.Agents.BetweenTasks`) are read
+  # for the same boards and dropped on a locked board with its tasks, then
+  # merged before dormant agents are left out, so an agent with a live
+  # session is shown and counted.
   defp roster(scope, opts) do
     timezone = Keyword.get(opts, :timezone) || "Etc/UTC"
     claims = Agents.fetch_current_claims(scope: scope)
+    sessions = BetweenTasks.fetch(scope: scope)
 
     tasks =
       [scope: scope, timezone: timezone]
       |> Keyword.merge(Keyword.take(opts, [:max_tasks]))
       |> Agents.fetch_tasks()
       |> Agents.merge_current_claims(claims)
-      |> on_unlocked_boards()
 
-    {tasks, tasks |> Agents.list_rolled_up_agents_from(timezone) |> Agents.displayed_roster()}
+    {tasks, sessions} = on_unlocked_boards(tasks, sessions)
+
+    agents =
+      tasks
+      |> Agents.list_rolled_up_agents_from(timezone)
+      |> BetweenTasks.merge(sessions)
+      |> Agents.displayed_roster()
+
+    {tasks, agents}
   end
 
-  defp on_unlocked_boards([]), do: []
+  defp on_unlocked_boards([], []), do: {[], []}
 
-  defp on_unlocked_boards(tasks) do
+  defp on_unlocked_boards(tasks, sessions) do
     unlocked =
-      tasks |> Enum.map(& &1.board_id) |> Enum.uniq() |> Plans.unlocked_board_ids(:mobile_app)
+      (tasks ++ sessions)
+      |> Enum.map(& &1.board_id)
+      |> Enum.uniq()
+      |> Plans.unlocked_board_ids(:mobile_app)
 
-    Enum.filter(tasks, &MapSet.member?(unlocked, &1.board_id))
+    on_unlocked = &MapSet.member?(unlocked, &1.board_id)
+    {Enum.filter(tasks, on_unlocked), Enum.filter(sessions, on_unlocked)}
   end
 
   defp goals(tasks) do

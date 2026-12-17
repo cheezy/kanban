@@ -298,10 +298,12 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
   # render here, because config/test.exs turns the FunWithFlags cache off (in
   # production the check reads the ETS cache). A live refresh does not re-render
   # the SideNav, so the refresh count is unchanged.
+  # W3257 added the live sessions between tasks, one query on each connected
+  # load and refresh, read through Kanban.Agents.BetweenTasks.fetch/1.
   @pre_w3183_load 20
   @pre_w3183_refresh 12
-  @load_baseline 13
-  @refresh_baseline 3
+  @load_baseline 14
+  @refresh_baseline 4
 
   test "/agents query count is no higher than before on load and on a live refresh",
        %{conn: conn, user: user} do

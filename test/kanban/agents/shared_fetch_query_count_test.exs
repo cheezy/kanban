@@ -9,12 +9,14 @@ defmodule Kanban.Agents.SharedFetchQueryCountTest do
   use Kanban.DataCase, async: false
 
   import Kanban.AccountsFixtures
+  import Kanban.AgentSessionsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
   import Kanban.TasksFixtures
 
   alias Kanban.Accounts.Scope
   alias Kanban.Agents
+  alias Kanban.Agents.BetweenTasks
   alias Kanban.Tasks
 
   setup do
@@ -40,7 +42,7 @@ defmodule Kanban.Agents.SharedFetchQueryCountTest do
       |> task_fixture()
       |> Tasks.update_task(%{created_by_agent: "Codex", claimed_at: now, status: :in_progress})
 
-    %{scope: Scope.for_user(user)}
+    %{scope: Scope.for_user(user), board: board}
   end
 
   # Counts the Repo query telemetry events emitted while `fun` runs.
@@ -101,5 +103,31 @@ defmodule Kanban.Agents.SharedFetchQueryCountTest do
     # that in-memory list with no further queries.
     assert shared_queries <= 3
     assert shared_queries < keyword_queries
+  end
+
+  # W3257: the live sessions between tasks are one query, however many boards
+  # and agents they span, owners included; merging them issues none.
+  test "Roster build with sessions adds one query", %{scope: scope, board: first} do
+    rolled = fn ->
+      [scope: scope] |> Agents.fetch_tasks() |> Agents.list_rolled_up_agents_from()
+    end
+
+    without = count_queries(rolled)
+
+    second = ai_optimized_board_fixture(scope.user)
+
+    for {board, name} <- [{first, "Claude"}, {second, "Codex"}, {second, "Gemini"}] do
+      scope.user |> session_token_fixture(board) |> live_session_fixture(%{agent_name: name})
+    end
+
+    with_sessions =
+      count_queries(fn ->
+        rolled.()
+        |> BetweenTasks.merge(BetweenTasks.fetch(scope: scope))
+        |> Agents.fleet_health_from()
+      end)
+
+    assert with_sessions == without + 1
+    assert length(BetweenTasks.fetch(scope: scope)) == 3
   end
 end

@@ -383,9 +383,13 @@ defmodule Kanban.Agents.Roster do
     2. **Working** agents, longest on their current task first, measured from
        the current task's `claimed_at` to `now`. An agent with no `claimed_at`
        comes after those with one.
-    3. **Waiting** for review, most recently active first.
-    4. **Idle** agents, most recently active first; no activity time comes last.
-    5. **Dormant** agents, most recently active first. The `/agents` page
+    3. **Between tasks**: agents with a live session between tasks
+       (`Kanban.Agents.BetweenTasks`) and no Doing claim, most recent signal
+       first. A waiting agent with a live session sorts here and keeps its
+       `:waiting` status.
+    4. **Waiting** for review, most recently active first.
+    5. **Idle** agents, most recently active first; no activity time comes last.
+    6. **Dormant** agents, most recently active first. The `/agents` page
        leaves them out through `Kanban.Agents.displayed_roster/1`, so this group
        only orders a list that still holds them.
 
@@ -405,17 +409,21 @@ defmodule Kanban.Agents.Roster do
   end
 
   defp live_group(%Agent{stuck: true}), do: 0
-  defp live_group(%Agent{dormant: true}), do: 4
+  defp live_group(%Agent{dormant: true}), do: 5
   defp live_group(%Agent{status: :working}), do: 1
-  defp live_group(%Agent{status: :waiting}), do: 2
-  defp live_group(%Agent{}), do: 3
+  defp live_group(%Agent{between_tasks: [_ | _]}), do: 2
+  defp live_group(%Agent{status: :waiting}), do: 3
+  defp live_group(%Agent{}), do: 4
 
   # Stuck and working: minus the seconds on the current task, so the longest
-  # comes first. Everyone else: seconds since the last activity, so the most
-  # recent comes first.
+  # comes first. Between tasks: seconds since the newest signal. Everyone
+  # else: seconds since the last activity, so the most recent comes first.
   defp live_time_key(%Agent{stuck: stuck, status: status} = agent, now)
        when stuck or status == :working,
        do: seconds_on_task(agent.current_task, now)
+
+  defp live_time_key(%Agent{between_tasks: [%{last_signal_at: at} | _]}, now),
+    do: DateTime.diff(now, at, :second)
 
   defp live_time_key(%Agent{last_active_at: nil}, _now), do: nil
 

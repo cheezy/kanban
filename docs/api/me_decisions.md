@@ -122,8 +122,10 @@ then by `id`, with every `ready_empty` item last. At most 100 items come back.
   so it is the Now badge.
 - `held_up` counts the distinct tasks held up across every item.
 - `agents_working` counts the distinct agents holding a task in Doing by
-  claim on a board the person can access and the plan unlocks. A parent agent
-  and its subagents count once, and dormant agents are left out. It is the
+  claim on a board the person can access and the plan unlocks, plus one for
+  each live session between tasks on those boards (a session that has sent a
+  signal within the Silent threshold and holds no claim). A parent agent and
+  its subagents count once, and dormant agents are left out. It is the
   same number as the working agents in the
   [Agents tab](me_agents.md) (`GET /api/me/agents`), because both are counted
   by one function over the same boards.

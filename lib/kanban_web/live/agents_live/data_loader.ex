@@ -22,6 +22,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   import Phoenix.LiveView, only: [put_flash: 3]
 
   alias Kanban.Agents
+  alias Kanban.Agents.BetweenTasks
   alias Kanban.Targets
   alias KanbanWeb.AgentsLive.AppsView
   alias KanbanWeb.AgentsLive.Filters
@@ -38,7 +39,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # the workspace empty state, replaced on connect by the real load.
   @doc false
   def assign_placeholder_data(socket) do
-    assign_agents_data(socket, {[], []})
+    assign_agents_data(socket, {[], [], []})
   end
 
   @doc false
@@ -80,7 +81,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # (load_agents_data/1, real data) and the disconnected placeholder
   # (assign_placeholder_data/1, empty data) so both paths emit an identical set
   # of assign keys.
-  defp assign_agents_data(socket, {tasks, claims}) do
+  defp assign_agents_data(socket, {tasks, claims, sessions}) do
     timezone = socket.assigns.timezone
     # The roster and the drill-down read the fetched tasks plus every live
     # claim (W3170), so an agent working a task outside the fetched set (past
@@ -91,8 +92,13 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     # parent (W3171) and dormant agents left out before the fleet health and
     # the roster are built, so the two agree and a parent and its subagent
     # count as one agent. The dormant flag is derived in the context (W1222).
+    # The live sessions between tasks are merged in before dormant agents are
+    # left out, so an agent between tasks is shown and counted working (W3257).
     agents =
-      roster_tasks |> Agents.list_rolled_up_agents_from(timezone) |> Agents.displayed_roster()
+      roster_tasks
+      |> Agents.list_rolled_up_agents_from(timezone)
+      |> BetweenTasks.merge(sessions)
+      |> Agents.displayed_roster()
 
     events = Agents.recent_activity_from(tasks, @recent_activity_limit)
 
@@ -136,7 +142,10 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
     claims = Agents.fetch_current_claims(scope: scope, board_id: board_id)
 
-    {tasks, claims}
+    # The live sessions between tasks on the same boards (W3257), one query.
+    sessions = BetweenTasks.fetch(scope: scope, board_id: board_id)
+
+    {tasks, claims, sessions}
   end
 
   # The roster, event, and drill-down assigns derived from the shared task fetch.
