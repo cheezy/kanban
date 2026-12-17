@@ -744,9 +744,90 @@ def edit_tool_note(rels):
     )
 
 
+# Two ways a Bash command put the token in the transcript or broke the call (W2845): its
+# runner sourced a helper that read .stride_auth.md and printed the token, and its /complete
+# curl failed with "No host part" because the URL variable was set in an earlier call, whose
+# shell state is gone.
+SOURCERS = {"source", "."}
+STRIDE_AUTH = ".stride_auth.md"
+URL_VARIABLE = re.compile(r"\$(?:\{(\w+)(:?[-=+?][^}]*)?\}|(\w+))(.*)", re.S)
+ASSIGN_FIRST = "(?:^|[\\s;&|({])"
+
+
+def drop_assignments(tokens):
+    while tokens and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[0]):
+        tokens = tokens[1:]
+    return tokens
+
+
+def sources_credentials(cwd, tokens):
+    """Whether the simple command is `source <file>` or `. <file>` on .stride_auth.md or on a
+    file whose text mentions it: the file's own code may print the token."""
+    words = drop_assignments(tokens)
+    if len(words) < 2 or words[0] not in SOURCERS:
+        return False
+    path = os.path.expanduser(words[1])
+    if re.search(r"[$`*?{}]", path):
+        return False
+    if os.path.basename(path) == STRIDE_AUTH:
+        return True
+    return STRIDE_AUTH in read_text(os.path.join(cwd, path))
+
+
+def unassigned_url_variable(command, tokens):
+    """The variable a Stride API curl's URL begins with, when the command never assigns it, else None."""
+    if not any(os.path.basename(t) == "curl" or t.endswith(("(curl", "`curl")) for t in tokens):
+        return None
+    for token in tokens:
+        m = URL_VARIABLE.fullmatch(token)
+        if not m or m.group(2) or "/api/tasks" not in m.group(4):
+            continue
+        name = m.group(1) or m.group(3)
+        assigned = re.search(ASSIGN_FIRST + r"(?:export\s+|declare\s+(?:-\w+\s+)?|local\s+)?" + name + "=", command)
+        read = re.search(r"\bread\s+(?:-\w+\s+)*" + name + r"\b", command)
+        if not assigned and not read:
+            return name
+    return None
+
+
+def credential_command(root, cwd, command):
+    """Why a Bash command must be rewritten, or None: it sources a file that reads .stride_auth.md,
+    or it curls the Stride API with a URL that begins with a variable it never assigns."""
+    stripped = strip_heredocs(command)
+    try:
+        segs = segments(stripped)
+    except ValueError:
+        return None
+    dirs = [cwd]
+    for tokens in segs:
+        moved = after_cd(dirs[-1], tokens)
+        if moved:
+            dirs.append(moved)
+            continue
+        if sources_credentials(dirs[-1], tokens):
+            return (
+                f"Skill gate: this command runs source on a file that reads {STRIDE_AUTH}, and that can print the "
+                "token into the transcript. Never source it. Assign the values first, in this command, from a script "
+                "that prints only the one value: `U=$(bash url.sh); T=$(bash tok.sh)`, then use \"$U\" and \"$T\". "
+                f"{DOC} explains the gate."
+            )
+        name = unassigned_url_variable(stripped, tokens)
+        if name:
+            return (
+                f"Skill gate: this command calls the Stride API with a URL that begins with ${name}, which it never "
+                "assigns, so curl fails with \"No host part\": a shell variable set in an earlier Bash call is gone. "
+                "Assign the values first, in the same command, e.g. `U=$(bash url.sh); T=$(bash tok.sh)`, then curl "
+                f"\"$U/api/tasks/...\" with \"Authorization: Bearer $T\". {DOC} explains the gate."
+            )
+    return None
+
+
 def pre_bash(root, data):
     command = (data.get("tool_input") or {}).get("command") or ""
     cwd = data.get("cwd") or root
+    problem = credential_command(root, cwd, command)
+    if problem:
+        return deny(problem)
     if "/api/tasks/claim" in command and runs_claim_curl(strip_heredocs(command)):
         problem = improvement_missing(root, data) or stale_key_files(root, cwd, command)
         if problem:
@@ -847,6 +928,9 @@ def pre_agent(root, data):
         if problem:
             problems.append(problem)
     problem = break_its_missing(root, files, tool_input)
+    if problem:
+        problems.append(problem)
+    problem = edge_cases_untested(root, files, tool_input)
     if problem:
         problems.append(problem)
     problems.extend(p for p in (size_unreported(root, files, tool_input), boards_unread(root, files, data, tool_input)) if p)
@@ -1478,6 +1562,87 @@ def break_its_missing(root, files, tool_input):
     )
 
 
+# ---------------------------------------------------------------- the edge cases record
+#
+# W2845's first task review raised two edge cases from its testing_strategy that no
+# test covered, and the second round it forced found nothing else. An Android branch
+# writes .stride/.edge-cases-<task>.md before the task review: a row per edge case,
+# quoting the item and naming the test that covers it as <file>:<line>.
+
+
+EDGE_CASE_REF = re.compile(r"([\w./@+-]+\.(?:kt|kts|exs?|swift)):\d+")
+
+
+def squash(text):
+    """text in lower case with its whitespace collapsed and its closing full stop dropped, for matching."""
+    return re.sub(r"\s+", " ", str(text)).strip().rstrip(".").strip().lower()
+
+
+def edge_case_items(root, task):
+    """The task's testing_strategy.edge_cases that are non-empty strings, or [] when the task
+    file, the strategy or the list is missing or not what it should be."""
+    strategy = task_fields(root, task).get("testing_strategy")
+    items = strategy.get("edge_cases") if isinstance(strategy, dict) else None
+    if not isinstance(items, list):
+        return []
+    return [i.strip() for i in items if isinstance(i, str) and i.strip()]
+
+
+def entry_file(entry):
+    """The file a break-it entry's "test" names: its "<file>:<line>" without the line or a [row] suffix."""
+    key = str(entry.get("test") or "").strip()
+    m = re.match(r"(.+?):\d+", key)
+    return m.group(1) if m else key
+
+
+def same_file(a, b):
+    return a == b or a.endswith("/" + b) or b.endswith("/" + a)
+
+
+def edge_case_gap(item, rows, broken):
+    """Why the record does not cover one edge case, or None: no row quotes the item, its
+    rows name no test as file:line, or no named test file has a break-it entry."""
+    wanted = squash(item)
+    mine = [row for row in rows if wanted in squash(row)]
+    if not mine:
+        return "no row quotes it"
+    named = [m.group(1) for row in mine for m in EDGE_CASE_REF.finditer(row)]
+    if not named:
+        return "its row names no test as file:line"
+    if not any(same_file(n, b) for n in named for b in broken):
+        return "its test file " + named[0] + " has no entry in the break-it record"
+    return None
+
+
+def edge_cases_untested(root, files, tool_input):
+    """Why the task review of an Android branch must wait for the edge cases record, or None:
+    .stride/.task-<task>.json lists testing_strategy.edge_cases and the record
+    .stride/.edge-cases-<task>.md has no row for one, a row naming no test file:line, or a row
+    whose test file has no entry in .stride/.break-it-<task>.json. A missing task file or no
+    edge_cases refuses nothing."""
+    if not any(f.startswith("mobile/android/") and f.endswith((".kt", ".kts")) for f in files):
+        return None
+    task = task_id(root, tool_input)
+    items = edge_case_items(root, task) if task else []
+    if not items:
+        return None
+    record = f".stride/.edge-cases-{task}.md"
+    rows = read_text(os.path.join(root, record)).splitlines()
+    entries, _ = read_break_its(root, f".stride/.break-it-{task}.json")
+    broken = [entry_file(e) for e in entries]
+    gaps = [(item, edge_case_gap(item, rows, broken)) for item in items]
+    gaps = [f'"{item}" ({why})' for item, why in gaps if why]
+    if not gaps:
+        return None
+    listed = "; ".join(gaps[:BREAK_IT_LIST_LIMIT])
+    return (
+        f"{len(gaps)} edge case(s) in testing_strategy of .stride/.task-{task}.json have no test the record {record} "
+        f"names: {listed}. Write {record} before the task review, one row per edge case that quotes the item and names "
+        f"its test as <file>:<line>, a test file that has an entry in .stride/.break-it-{task}.json "
+        f"(stride-android, Review)"
+    )
+
+
 def android_hook_set(root):
     return "android_checks.sh" in read_text(os.path.join(root, ".stride.md"))
 
@@ -1737,7 +1902,7 @@ def improvement_missing(root, data):
         return None
     if not (android_hook_set(root) or claimed_here(data, identifier)):
         return None
-    if not went_wrong(root, data, identifier):
+    if not went_wrong(root, data, identifier, sha):
         return None
     since = (git(root, "log", "--name-only", "--format=", f"{sha}..HEAD") or "").split()
     if any(f.startswith(IMPROVEMENT_PATHS) for f in since):
@@ -1753,13 +1918,69 @@ def improvement_missing(root, data):
     )
 
 
-def went_wrong(root, data, identifier):
+def went_wrong(root, data, identifier, sha=None):
     """Whether an Android task owes a retro: it outgrew its size (its .stride/.size-<task>.md
     exists) or needed a second task review. A task that went cleanly owes none: after every
-    task, the retro and its skill commit cost more than they saved (the user, 2026-12-16)."""
-    if os.path.isfile(os.path.join(root, ".stride", f".size-{identifier}.md")):
+    task, the retro and its skill commit cost more than they saved (the user, 2026-12-16).
+    A size record the user approved before the claim is the task's estimate, not a sign it
+    outgrew it (see approved_estimate)."""
+    record = os.path.join(root, ".stride", f".size-{identifier}.md")
+    if os.path.isfile(record) and not approved_estimate(root, data, identifier, record, sha):
         return True
     return reviewer_rounds_since_claim(data, identifier, TASK_REVIEWER) > 1
+
+
+# The first number of a line about files that is not a count of modules, minutes or hours,
+# after "about", a colon or a tilde: "about 22-26 ... files" is 26, "Files: 12 against an
+# estimate of 3-5" is 12. A range gives its upper number.
+STATED_COUNT = re.compile(r"(?:\babout\s+|~|:\s*)(\d+)(?:\s*[-\u2013]\s*(\d+))?(?![\d\-–])(?!\s*(?:modules?|minutes?|mins?|hours?|hrs?|h)\b)", re.I)
+
+
+def stated_file_count(text):
+    """The file count a size record states (the upper number of a range), or None."""
+    for line in text.splitlines():
+        if "file" not in line.lower():
+            continue
+        m = STATED_COUNT.search(line)
+        if m:
+            return int(m.group(2) or m.group(1))
+    return None
+
+
+def task_claim_time(data, identifier):
+    """When the session's latest claim that returned identifier ran (epoch seconds), or None."""
+    markers = [('"identifier":"%s"' % identifier).encode(), ('\\"identifier\\":\\"%s\\"' % identifier).encode()]
+    times = []
+    for path in session_transcripts(data):
+        results = claim_result_ids(path, markers)
+        if results:
+            times += [t for call, t in claim_call_times(path).items() if call in results and t is not None]
+    return max(times, default=None)
+
+
+def approved_estimate(root, data, identifier, record, sha):
+    """Whether a size record is the task's new estimate, written before the task: it held the
+    user's `go on (user, YYYY-MM-DD)` line before the session's latest claim of the task. The
+    task still outgrew it when its commit changed more than twice the files the record states
+    (screenshot PNGs and .stride/ records not counted), when the record states a count. With
+    no claim time, or no way to list the commit's files, the record counts as growth."""
+    if not GO_ON.search(read_text(record)):
+        return False
+    claimed = task_claim_time(data, identifier)
+    try:
+        written = os.path.getmtime(record)
+    except OSError:
+        return False
+    if claimed is None or written >= claimed:
+        return False
+    count = stated_file_count(read_text(record))
+    if count is None:
+        return True
+    listed = git(root, "show", "--name-only", "--format=", sha) if sha else None
+    if listed is None:
+        return False
+    changed = [f for f in listed.split() if not f.lower().endswith(".png") and not f.startswith(".stride/")]
+    return len(changed) <= 2 * count
 
 
 def reviewer_rounds_since_claim(data, task=None, agent=TASK_REVIEWER):
@@ -1827,7 +2048,12 @@ def claim_result_ids(path, markers):
 
 def claim_call_ids(path):
     """The ids of the Bash calls in path that run a task claim."""
-    ids = set()
+    return set(claim_call_times(path))
+
+
+def claim_call_times(path):
+    """{id: when it ran, epoch seconds or None} for the Bash calls in path that run a task claim."""
+    calls = {}
     with open(path, "rb") as f:
         for raw in f:
             if CLAIM not in raw:
@@ -1837,8 +2063,8 @@ def claim_call_ids(path):
                 continue
             for item in (entry.get("message") or {}).get("content") or []:
                 if isinstance(item, dict) and item.get("type") == "tool_use" and item.get("id"):
-                    ids.add(item["id"])
-    return ids
+                    calls[item["id"]] = epoch(entry.get("timestamp"))
+    return calls
 
 
 # The hook set is today's, not the one the task ran under: ./android_dev.sh runs before

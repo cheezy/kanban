@@ -37,7 +37,7 @@ The parts:
 | Hook | Tools | What happens |
 |---|---|---|
 | `PreToolUse` | `Write`, `Edit`, `MultiEdit`, `NotebookEdit` | Refused when the file needs a skill that is not loaded. |
-| `PreToolUse` | `Bash` | Refused when the command writes such a file (see Bash writes). A task claim is checked against the last Android task (see The improvement gate). |
+| `PreToolUse` | `Bash` | Refused when the command writes such a file (see Bash writes), sources a file that reads the API token, or calls the Stride API through a variable it never assigns (see Commands that print the token). A task claim is checked against the last Android task (see The improvement gate). |
 | `PreToolUse` | `Agent`, `Task` | A `stride:task-reviewer` dispatch is checked against the whole branch (see The review gate); other agents pass. |
 | `PostToolUse` | `Write`, `Edit`, `MultiEdit` | After an edit under `.claude/skills/<name>/`, a note asks to load that skill again. |
 | `SessionStart` | all | Names the skills the branch's changed files need. After a compaction, it adds that earlier loads no longer count. |
@@ -185,6 +185,31 @@ refused too, as above; edit that file with the `Edit` tool (W2817). A path a
 script only mentions is checked against these two files, not their folders, so
 a completion payload whose notes say "outside mobile/" passes (W2826).
 
+## Commands that print the token
+
+W2845's runner sourced a helper that read `.stride_auth.md` and printed the
+token into the transcript, and its `/complete` curl then failed with "No host
+part", because the URL variable had been set in an earlier Bash call and a
+shell keeps nothing between calls. The `Bash` hook refuses two things, whatever
+skills are loaded:
+
+- **`source <file>` or `. <file>`** on `.stride_auth.md`, or on a file whose
+  text mentions `.stride_auth.md`. The file's own code can print the token. A
+  path the gate cannot resolve (it holds `$`, a backtick or a glob) passes, and
+  so does `bash <file>`, which runs the helper in a shell of its own and prints
+  only what it is written to print.
+- **A Stride API curl whose URL begins with a variable the same command never
+  assigns.** The gate looks at a `curl` with `$VAR/api/tasks...` or
+  `${VAR}/api/tasks...` and looks for `VAR=` (also after `export`, `declare` or
+  `local`) or `read VAR` in the command. `${VAR:-default}` passes, since it has
+  a value of its own, and so does a literal URL.
+
+Both refusals say to assign the values first, in the one command, from scripts
+that print only the one value: `U=$(bash url.sh); T=$(bash tok.sh)`, then
+`curl "$U/api/tasks/..." -H "Authorization: Bearer $T"`. A test uses a fake
+token that does not start with `stride_dev_` or `stride_prod_`, which the
+catalog scan flags.
+
 ## The review gate
 
 A dispatch of `stride:task-reviewer` is refused until each of these holds:
@@ -236,6 +261,19 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   test the branch adds or changes that neither its data file nor the record
   names, and exit 1 while one is left, so the dispatch is not the first to
   find it (W2844).
+- **On an Android branch, a test for each edge case of the task (W2845).** The
+  check runs on a branch that changes Kotlin or Gradle under
+  `mobile/android/`. When `.stride/.task-<task>.json` lists
+  `testing_strategy.edge_cases`, the dispatch is refused until
+  `.stride/.edge-cases-<task>.md` has a row for each item. A row quotes the
+  item, matched by its text in any case, with its whitespace collapsed and
+  without its closing full stop, and names the test that covers it as
+  `<file>:<line>`; that test file, by its path or its end, must have an entry in
+  `.stride/.break-it-<task>.json`. The refusal names each item with what is
+  missing: no row quotes it, its row names no `file:line`, or its test file
+  has no break-it entry. A missing or unparsable task file, or no `edge_cases`,
+  refuses nothing. W2845's first task review raised two edge cases that no
+  test covered, and the second round it forced found nothing else (W2845).
 - **The design boards, before the task review.** When the branch changes
   Kotlin that draws (any under `core/designsystem`, a `feature/` module or
   `widget`, and one under `app` that names `@Composable` or
@@ -287,7 +325,8 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   missing or unparsable task file, `estimated_files` or `key_files` refuses
   nothing. W2838 was estimated at 3 to 5 files in `feature/review` and its
   commit changed 53 files, PNGs aside, in four modules (W2838). The size note
-  also marks the task as one that went wrong for the improvement gate below.
+  also marks the task as one that went wrong for the improvement gate below,
+  unless it was written before the claim and already held the user's go-on.
 - **A size note stops the task until the user says go on.** While
   `.stride/.size-<task>.md` exists without a line `go on (user, YYYY-MM-DD)`
   (any case), the gate refuses, on a branch named for the task, every Edit,
@@ -331,7 +370,17 @@ heredoc or a search that only names it) is refused when all four of these hold:
   API contract, `mobile/android/core/network/openapi.json`, does not count: a
   Phoenix task that changes the API rewrites it, and that is not Android work.
 - **It went wrong.** It outgrew its size (`.stride/.size-<task>.md`
-  exists), or more than one task review of it returned since the claim.
+  exists), or more than one task review of it returned since the claim. A size
+  record the user approved before the claim is the task's new estimate, not a
+  sign it outgrew it (W2845): when the record held the `go on (user,
+  YYYY-MM-DD)` line and was last written before the session's latest claim of
+  the task, it does not count. The task still went wrong if it needed a second
+  task review, or if its `Completed task` commit changed more than twice the
+  record's file count (screenshot PNGs and `.stride/` records not counted),
+  when the record states one. The count is the upper number of the first
+  figure after "about", a colon or a tilde on a line about files, units of
+  modules, minutes and hours aside: "about 22-26 source files" is 26. Where the
+  claim time cannot be told, a record always counts, as before.
 - **No commit since it changed what the next task runs on:** the
   stride-android skills or agents, `.claude/hooks/`, `.claude/skill-map.json`,
   `lib/mix/lessons.ex`, `lib/mix/android/lessons.ex`, `test/android_checks.sh`
@@ -380,8 +429,10 @@ task to find where the work lands, write `.stride/.size-<id>.md` from the
 acceptance criteria (the modules, the file count and the new size, counting
 `:app` when a feature screen needs a host callback, route or Custom Tab), and
 ask the user. Claim once their word is in the record as
-`go on (user, YYYY-MM-DD)`. The record also marks the task as one that
-outgrew its size, so the improvement gate asks for a retro after it.
+`go on (user, YYYY-MM-DD)`. A record written before the claim with the go-on
+is the task's new estimate and does not make it count as one that went wrong
+for the improvement gate below (W2845); the task still does when it grows past
+twice the file count the record states.
 
 ## Reading a refusal
 

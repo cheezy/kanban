@@ -410,8 +410,8 @@ EOF],
       ~S[cd mobile/android && ./gradlew testDebugUnitTest > app/build/test.log 2>&1],
       ~S[cd /tmp && sed -i '' 's/a/b/' lib/kanban/tasks.ex],
       "cat <<'EOF'\necho x > lib/kanban/tasks.ex\nEOF",
-      ~S[curl -s -X POST "$URL/api/tasks/claim" -d @.stride/claim.json | tee .stride/.last-api-response.json],
-      ~S[curl -s -X PATCH "$URL/api/tasks/9995/complete" --data-binary @.stride/complete.json | tee .stride/.last-api-response.json]
+      ~S[U=https://stride.test; curl -s -X POST "$U/api/tasks/claim" -d @.stride/claim.json | tee .stride/.last-api-response.json],
+      ~S[U=https://stride.test; curl -s -X PATCH "$U/api/tasks/9995/complete" --data-binary @.stride/complete.json | tee .stride/.last-api-response.json]
     ]
 
     test "warns on a command that writes a mapped file before its skills are loaded", ctx do
@@ -1478,6 +1478,92 @@ EOF],
       assert denied!(out) =~ ".stride/.break-it-W7.json (it does not exist)"
     end
 
+    @edge_cases ["A blank note is refused", "Two taps send one request"]
+
+    test "refuses the task review until the edge cases record covers each item (W2845)", ctx do
+      edge_case_branch(ctx)
+
+      reason = denied!(review(ctx))
+
+      assert reason =~
+               "2 edge case(s) in testing_strategy of .stride/.task-W1.json have no test the record .stride/.edge-cases-W1.md names"
+
+      assert reason =~ ~s["A blank note is refused" (no row quotes it)]
+      assert reason =~ ~s["Two taps send one request" (no row quotes it)]
+
+      assert reason =~
+               "one row per edge case that quotes the item and names its test as <file>:<line>"
+
+      edge_cases_record(ctx, "W1", """
+      | Edge case | Test |
+      |---|---|
+      | A blank note is refused | the sheet test |
+      | Two taps send one request | mobile/android/feature/review/src/test/kotlin/OtherTest.kt:9 |
+      """)
+
+      reason = denied!(review(ctx))
+      assert reason =~ ~s["A blank note is refused" (its row names no test as file:line)]
+      assert reason =~ "its test file mobile/android/feature/review/src/test/kotlin/OtherTest.kt"
+      assert reason =~ "has no entry in the break-it record"
+      assert reason =~ "2 edge case(s)"
+    end
+
+    test "names only the edge cases whose row is missing or untested (W2845)", ctx do
+      edge_case_branch(ctx)
+
+      edge_cases_record(ctx, "W1", """
+      - "A blank note is refused" is covered by ReviewScreenTest.kt:5
+      """)
+
+      reason = denied!(review(ctx))
+      assert reason =~ "1 edge case(s)"
+      assert reason =~ ~s["Two taps send one request" (no row quotes it)]
+      refute reason =~ "A blank note"
+    end
+
+    test "passes once each item has a row naming a test file that has a break-it entry (W2845)",
+         ctx do
+      edge_case_branch(ctx)
+
+      # The item matches by its text, in any case and without its closing full stop,
+      # and the test may be named by its file name or its whole path.
+      task_file(ctx, "W1", %{
+        "testing_strategy" => %{
+          "edge_cases" => ["A blank note is refused.", "Two taps send one request"]
+        }
+      })
+
+      edge_cases_record(ctx, "W1", """
+      | Edge case | Test |
+      |---|---|
+      | "a blank   note is refused" | ReviewScreenTest.kt:5 |
+      | Two taps send one request | #{@review_test}:10 |
+      """)
+
+      assert review(ctx) == nil
+    end
+
+    test "asks for no edge cases record without a task file or edge_cases (W2845)", ctx do
+      add_test_file(ctx, @review_test, @kotlin_test)
+      break_it_record(ctx, "W1", [proven("#{@review_test}:5"), proven("#{@review_test}:10")])
+      assert review(ctx) == nil
+
+      for strategy <- [nil, %{}, %{"edge_cases" => []}, %{"edge_cases" => "a blank note"}] do
+        task_file(ctx, "W1", %{"testing_strategy" => strategy})
+        assert review(ctx) == nil
+      end
+
+      ctx.root |> Path.join(".stride/.task-W1.json") |> File.write!("{not json")
+      assert review(ctx) == nil
+    end
+
+    test "asks for no edge cases record when the branch changes no Android Kotlin (W2845)", ctx do
+      File.rm!(ctx.kotlin)
+      task_file(ctx, "W1", %{"testing_strategy" => %{"edge_cases" => @edge_cases}})
+
+      assert review(ctx) == nil
+    end
+
     test "stays quiet on a branch without Kotlin, Gradle or mobile ExUnit test changes", ctx do
       File.rm!(ctx.kotlin)
       add_test_file(ctx, "test/kanban/tasks_test.exs", @exunit_test)
@@ -1649,6 +1735,116 @@ EOF],
       assert denied!(claim_call(ctx)) =~ "W5 was an Android task"
     end
 
+    # A size record the user approved before the claim is the task's new estimate (W2845).
+    @approved "W5 size at claim: three modules, about 25-35 files\ngo on (user, 2026-12-16)\n"
+    @review_dir_files "mobile/android/feature/review/src/main/kotlin/com/stridelikeaboss/feature/review"
+
+    test "does not count a size record with the go-on written before the claim (W2845)", ctx do
+      write_transcript(ctx, claimed(ctx, "W5", 0))
+      dated_size_note(ctx, "W5", @approved, -100)
+      complete_w5(ctx, 4)
+
+      assert claim_call(ctx) == nil
+    end
+
+    test "counts the task when its commit changed over twice the files the record states (W2845)",
+         ctx do
+      write_transcript(ctx, claimed(ctx, "W5", 0))
+
+      dated_size_note(
+        ctx,
+        "W5",
+        "about 1-2 files in feature/review\ngo on (user, 2026-12-16)\n",
+        -100
+      )
+
+      complete_w5(ctx, 5)
+
+      assert denied!(claim_call(ctx)) =~ "W5 was an Android task that went wrong"
+    end
+
+    test "counts only the files its upper number allows, screenshots and records aside (W2845)",
+         ctx do
+      write_transcript(ctx, claimed(ctx, "W5", 0))
+
+      dated_size_note(
+        ctx,
+        "W5",
+        "about 1-2 files in feature/review\ngo on (user, 2026-12-16)\n",
+        -100
+      )
+
+      files =
+        for n <- 1..4, into: %{}, do: {"#{@review_dir_files}/File#{n}.kt", "class File#{n}\n"}
+
+      files =
+        for n <- 1..3, into: files, do: {"#{@review_dir_files}/shot#{n}.png", "png"}
+
+      commit!(
+        ctx.root,
+        Map.put(files, ".stride/.task-W5.json", "{}\n"),
+        "Completed task W5: Build"
+      )
+
+      assert claim_call(ctx) == nil
+    end
+
+    test "ignores the file count when the approved record states none (W2845)", ctx do
+      write_transcript(ctx, claimed(ctx, "W5", 0))
+
+      dated_size_note(
+        ctx,
+        "W5",
+        "feature:review and app, many files\ngo on (user, 2026-12-16)\n",
+        -100
+      )
+
+      complete_w5(ctx, 6)
+
+      assert claim_call(ctx) == nil
+    end
+
+    test "counts a record without the go-on, written before the claim (W2845)", ctx do
+      write_transcript(ctx, claimed(ctx, "W5", 0))
+      dated_size_note(ctx, "W5", "W5 size at claim: about 25-35 files\n", -100)
+      complete_w5(ctx, 4)
+
+      assert denied!(claim_call(ctx)) =~ "W5 was an Android task that went wrong"
+    end
+
+    test "counts a record with the go-on that was written after the claim (W2845)", ctx do
+      write_transcript(ctx, claimed(ctx, "W5", 0))
+      dated_size_note(ctx, "W5", @approved, 100)
+      complete_w5(ctx, 4)
+
+      assert denied!(claim_call(ctx)) =~ "W5 was an Android task that went wrong"
+    end
+
+    test "counts a second task review even with an approved record (W2845)", ctx do
+      write_transcript(
+        ctx,
+        claimed(ctx, "W5", 0) ++
+          returned_dispatch(ctx, "stride:task-reviewer", 10, "review W5") ++
+          returned_dispatch(ctx, "stride:task-reviewer", 20, "review W5, round 2")
+      )
+
+      dated_size_note(ctx, "W5", @approved, -100)
+      complete_w5(ctx, 4)
+
+      assert denied!(claim_call(ctx)) =~ "W5 was an Android task that went wrong"
+    end
+
+    test "counts the record when the claim time cannot be told (W2845)", ctx do
+      ctx.root
+      |> Path.join(".stride.md")
+      |> File.write!("## after_doing\nbash test/android_checks.sh\n")
+
+      dated_size_note(ctx, "W5", @approved, -100)
+      complete_w5(ctx, 4)
+
+      assert denied!(claim_call(ctx)) =~ "W5 was an Android task that went wrong"
+    end
+
     test "checks only a command that runs the claim, not one that writes it", ctx do
       write_transcript(ctx, claimed(ctx, "W5", 0))
       commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
@@ -1696,7 +1892,9 @@ EOF],
       })
 
       size_note(ctx, "W2844", "feature/review and app, 9 files, now large\n")
-      inline = ~S(curl -s -X POST "$URL/api/tasks/claim" -d '{"identifier": "W2844"}')
+
+      inline =
+        ~S(U=https://stride.test; curl -s -X POST "$U/api/tasks/claim" -d '{"identifier": "W2844"}')
 
       assert denied!(run(ctx, "pre-bash", "Bash", %{"command" => inline})) =~
                "before claiming W2844"
@@ -1719,6 +1917,94 @@ EOF],
 
       saved_response(ctx, w2844_key_files(), "W2845")
       assert body_claim(ctx) == nil
+    end
+  end
+
+  describe "pre-bash, commands that print the token or lose the URL (W2845)" do
+    # Fake values only: a real token never goes into a test.
+    @env_helper "# reads .stride_auth.md and prints it\nTOKEN=fake-token-for-tests\necho $TOKEN\n"
+
+    @token_printers [
+      ~S[source .stride/env.sh],
+      ~S[. .stride/env.sh && echo ok],
+      ~S[cd .stride && source env.sh],
+      ~S[FOO=1 source ./.stride/env.sh],
+      ~S[source .stride_auth.md],
+      ~S[cat .stride/plain.sh; . ~/work/.stride_auth.md],
+      "bash <<'EOF'\nsource .stride/env.sh\nEOF"
+    ]
+
+    @token_keepers [
+      ~S[source .stride/plain.sh],
+      ~S[bash .stride/env.sh],
+      ~S[cat .stride/env.sh],
+      ~S[source "$HOME/.profile"],
+      ~S[echo "source .stride/env.sh"],
+      ~S[grep -n stride_auth .stride/env.sh],
+      "cat <<'EOF'\nsource .stride/env.sh\nEOF"
+    ]
+
+    @unassigned_urls [
+      ~S[curl -s -X POST "$URL/api/tasks/claim"],
+      ~S[curl -s "${BASE}/api/tasks/W1"],
+      ~S[T=fake-token-for-tests; curl -s -X PATCH "$URL/api/tasks/W1/complete" -H "Authorization: Bearer $T"],
+      ~S[bash url.sh; curl -s "$U/api/tasks/next"],
+      ~S[R=$(curl -s "$URL/api/tasks/next")],
+      ~S[BASE_URL=https://stride.test; curl -s "$URL/api/tasks/next"]
+    ]
+
+    @assigned_urls [
+      ~S[U=$(bash url.sh); T=$(bash tok.sh); curl -s -X PATCH "$U/api/tasks/W1/complete" -H "Authorization: Bearer $T"],
+      ~S[curl -s -X POST https://stride.test/api/tasks/claim],
+      ~S[export URL=https://stride.test && curl -s "$URL/api/tasks/next"],
+      ~S[read -r U < .stride/url.txt; curl -s "$U/api/tasks/next"],
+      ~S[curl -s "${URL:-https://stride.test}/api/tasks/next"],
+      ~S[curl -s "$URL/health"],
+      ~S[echo "$URL/api/tasks/claim"],
+      ~S[grep -rn "$URL/api/tasks" docs/]
+    ]
+
+    setup ctx do
+      write_transcript(ctx, [])
+      dir = Path.join(ctx.root, ".stride")
+      File.mkdir_p!(dir)
+      dir |> Path.join("env.sh") |> File.write!(@env_helper)
+      dir |> Path.join("plain.sh") |> File.write!("echo plain\n")
+      :ok
+    end
+
+    test "refuses source and . on a file that reads .stride_auth.md", ctx do
+      for command <- @token_printers do
+        reason = denied!(run(ctx, "pre-bash", "Bash", %{"command" => command}))
+        assert reason =~ "runs source on a file that reads .stride_auth.md", command
+        assert reason =~ "can print the token into the transcript"
+        assert reason =~ "`U=$(bash url.sh); T=$(bash tok.sh)`"
+        refute reason =~ "fake-token-for-tests"
+      end
+    end
+
+    test "lets other sourcing and commands that only mention the file through", ctx do
+      for command <- @token_keepers do
+        assert run(ctx, "pre-bash", "Bash", %{"command" => command}) == nil,
+               "expected no refusal for: #{command}"
+      end
+    end
+
+    test "refuses a Stride API curl whose URL begins with a variable the command never assigns",
+         ctx do
+      for command <- @unassigned_urls do
+        reason = denied!(run(ctx, "pre-bash", "Bash", %{"command" => command}))
+        assert reason =~ ~r/begins with \$(URL|BASE|U), which it never assigns/, command
+        assert reason =~ "\"No host part\""
+        assert reason =~ "`U=$(bash url.sh); T=$(bash tok.sh)`"
+      end
+    end
+
+    test "lets a Stride API curl through when the command assigns its URL variable", ctx do
+      for command <- @assigned_urls do
+        assert run(ctx, "pre-bash", "Bash", %{"command" => command}) == nil,
+               "expected no refusal for: #{command}"
+      end
     end
   end
 
@@ -1918,7 +2204,10 @@ EOF],
   end
 
   defp claim_call(ctx),
-    do: run(ctx, "pre-bash", "Bash", %{"command" => ~S(curl -s -X POST "$URL/api/tasks/claim")})
+    do:
+      run(ctx, "pre-bash", "Bash", %{
+        "command" => ~S(U=https://stride.test; curl -s -X POST "$U/api/tasks/claim")
+      })
 
   defp review(ctx), do: android_review(ctx, "review W1: board project/AndroidReview.dc.html")
 
@@ -2254,7 +2543,7 @@ EOF],
 
   defp body_claim(ctx) do
     command =
-      ~S[curl -sS -X POST "$URL/api/tasks/claim" -d @.stride/claim.json | tee .stride/.last-api-response.json]
+      ~S[U=https://stride.test; curl -sS -X POST "$U/api/tasks/claim" -d @.stride/claim.json | tee .stride/.last-api-response.json]
 
     run(ctx, "pre-bash", "Bash", %{"command" => command})
   end
@@ -2297,6 +2586,33 @@ EOF],
       "failed_when_broken" => true,
       "passes_when_restored" => true
     }
+  end
+
+  # The review test and its break-it record, for a task that lists two edge cases.
+  defp edge_case_branch(ctx) do
+    add_test_file(ctx, @review_test, @kotlin_test)
+    break_it_record(ctx, "W1", [proven("#{@review_test}:5"), proven("#{@review_test}:10")])
+    task_file(ctx, "W1", %{"testing_strategy" => %{"edge_cases" => @edge_cases}})
+  end
+
+  # W5's completion commit: `count` Kotlin files in feature/review.
+  defp complete_w5(ctx, count) do
+    files =
+      for n <- 1..count, into: %{}, do: {"#{@review_dir_files}/File#{n}.kt", "class File#{n}\n"}
+
+    commit!(ctx.root, files, "Completed task W5: Build")
+  end
+
+  defp edge_cases_record(ctx, task, text) do
+    dir = Path.join(ctx.root, ".stride")
+    File.mkdir_p!(dir)
+    dir |> Path.join(".edge-cases-#{task}.md") |> File.write!(text)
+  end
+
+  # A size record written at `at` seconds from the transcript's start, where a claim at 0 is the start.
+  defp dated_size_note(ctx, task, text, at) do
+    size_note(ctx, task, text)
+    ctx.root |> Path.join(".stride/.size-#{task}.md") |> File.touch!(unix(ctx, at))
   end
 
   defp write_old(path) do
