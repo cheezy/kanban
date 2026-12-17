@@ -72,14 +72,15 @@ defmodule KanbanWeb.GoalCard do
 
       <div style={[
         "font-size: 13px; line-height: 1.3; letter-spacing: -0.005em;",
-        "font-weight: 600; color: var(--ink); text-wrap: pretty;"
+        "font-weight: 600; color: var(--ink); text-wrap: pretty;",
+        "overflow-wrap: anywhere;"
       ]}>
         {@task.title}
       </div>
 
       <p
         :if={present?(@summary)}
-        style="margin: 0; font-size: 11px; line-height: 1.4; color: var(--ink-2); text-wrap: pretty;"
+        style="margin: 0; font-size: 11px; line-height: 1.4; color: var(--ink-2); text-wrap: pretty; overflow-wrap: anywhere;"
       >
         {@summary}
       </p>

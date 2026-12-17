@@ -323,4 +323,26 @@ defmodule KanbanWeb.GoalCardTest do
       assert html =~ "padding: 9px 11px 9px 14px"
     end
   end
+
+  describe "goal_card/1 — long unbroken text" do
+    @long_url "https://claude.ai/artifact/28fhXeqYUYDc9XAqZC3mzeVeryLongPathWithNoBreaks"
+
+    test "lets the title and the description break inside a long word" do
+      assigns = %{
+        task:
+          goal_task(%{
+            title: "Build it from #{@long_url}",
+            description: "Every task names the artboard it builds (#{@long_url})."
+          })
+      }
+
+      html =
+        rendered_to_string(~H"""
+        <GoalCard.goal_card task={@task} />
+        """)
+
+      assert html =~ ~r/overflow-wrap: anywhere;"\s*>\s*Build it from https:/
+      assert html =~ ~r/overflow-wrap: anywhere;"\s*>\s*Every task names the artboard/
+    end
+  end
 end

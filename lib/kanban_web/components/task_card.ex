@@ -154,7 +154,8 @@ defmodule KanbanWeb.TaskCard do
       <div style={[
         "flex: 1; min-width: 0;",
         "font-size: 12.5px; line-height: 1.35; letter-spacing: -0.005em;",
-        "color: var(--ink); font-weight: 500; text-wrap: pretty;"
+        "color: var(--ink); font-weight: 500; text-wrap: pretty;",
+        "overflow-wrap: anywhere;"
       ]}>
         {@task.title}
       </div>

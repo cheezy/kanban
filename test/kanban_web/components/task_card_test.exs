@@ -803,4 +803,19 @@ defmodule KanbanWeb.TaskCardTest do
       end
     end
   end
+
+  describe "task_card/1 — long unbroken title" do
+    test "lets the title break inside a long word" do
+      assigns = %{
+        task: task(%{title: "Fix https://example.test/a/VeryLongPathWithNoBreaksAtAllInIt"})
+      }
+
+      html =
+        rendered_to_string(~H"""
+        <TaskCard.task_card task={@task} />
+        """)
+
+      assert html =~ ~r/overflow-wrap: anywhere;"\s*>\s*Fix https:/
+    end
+  end
 end
