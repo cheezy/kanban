@@ -5,6 +5,7 @@ defmodule Kanban.ApiTokens do
 
   import Ecto.Query, warn: false
 
+  alias Kanban.AgentActivity.Sessions
   alias Kanban.ApiTokens.ApiToken
   alias Kanban.ApiTokens.WorkspaceTokens
   alias Kanban.Boards.Board
@@ -259,7 +260,10 @@ defmodule Kanban.ApiTokens do
 
   @doc """
   Revokes an api_token. `audit_metadata` adds keys to the `:api_token_revoked`
-  audit event, such as the `organization_id` of a workspace token.
+  audit event, such as the `organization_id` of a workspace token. The token's
+  live sessions between tasks end with it
+  (`Kanban.AgentActivity.Sessions.end_for_token/1`), so open Agents views drop
+  them at once.
 
   ## Examples
 
@@ -276,6 +280,8 @@ defmodule Kanban.ApiTokens do
     |> Repo.update()
     |> case do
       {:ok, api_token} = result ->
+        {:ok, _ended} = Sessions.end_for_token(api_token)
+
         Kanban.Telemetry.emit(
           [:kanban, :api, :token_revoked],
           %{count: 1},
@@ -307,6 +313,10 @@ defmodule Kanban.ApiTokens do
 
   """
   def delete_api_token(%ApiToken{} = api_token) do
+    # The cascade would delete the token's session rows without a broadcast,
+    # so end them first and let open Agents views drop them.
+    {:ok, _ended} = Sessions.end_for_token(api_token)
+
     api_token
     |> Repo.delete()
     |> case do
@@ -361,8 +371,11 @@ defmodule Kanban.ApiTokens do
   Used when SCIM deprovisioning disables an account the Organization manages
   (W2247), so no token outlives the identity provider's removal. Already
   revoked tokens keep their `revoked_at`. Like
-  `revoke_user_tokens_for_board/2` it issues a single `update_all`, emits
-  nothing and is safe inside a transaction.
+  `revoke_user_tokens_for_board/2` it issues a single `update_all`, emits no
+  telemetry and is safe inside a transaction. The person's sessions between
+  tasks end with their tokens (`Kanban.AgentActivity.Sessions.end_for_owner/1`);
+  inside `Kanban.Telemetry.AfterCommit.after_commit/1` their broadcasts wait
+  for the commit.
 
   Returns `{count, nil}` where `count` is the number of tokens revoked.
 
@@ -374,8 +387,12 @@ defmodule Kanban.ApiTokens do
   """
   @spec revoke_all_user_tokens(integer()) :: {non_neg_integer(), nil}
   def revoke_all_user_tokens(user_id) when is_integer(user_id) do
-    from(t in ApiToken, where: t.user_id == ^user_id and is_nil(t.revoked_at))
-    |> Repo.update_all(set: [revoked_at: DateTime.utc_now(:second)])
+    result =
+      from(t in ApiToken, where: t.user_id == ^user_id and is_nil(t.revoked_at))
+      |> Repo.update_all(set: [revoked_at: DateTime.utc_now(:second)])
+
+    {:ok, _ended} = Sessions.end_for_owner(user_id)
+    result
   end
 
   @doc """

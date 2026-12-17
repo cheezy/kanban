@@ -28,6 +28,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
   outside the agent workflow call the facade, never this module.
   """
 
+  alias Kanban.AgentActivity.Sessions
   alias Kanban.Columns
   alias Kanban.Hooks.Metadata
   alias Kanban.Repo
@@ -259,6 +260,10 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
         )
 
         TaskTelemetry.returned_to_doing(updated_task, user.id, task.review_status)
+
+        # The claiming agent holds a live claim in Doing again, so it is no
+        # longer between tasks: end its session rows, as a claim does.
+        {:ok, _ended} = Sessions.end_for_claim(task)
 
         Phoenix.PubSub.broadcast(
           Kanban.PubSub,

@@ -11,8 +11,9 @@ defmodule Kanban.Telemetry.Catalog.AgentActivityEvents do
   agent, so the event is not persisted.
 
   `KanbanWeb.API.AgentActivityController` emits
-  `agent_session_signal_recorded` once per accepted session signal (`POST
-  /api/agent_sessions/signal`), with `count` 1. Metadata carries the
+  `agent_session_signal_recorded` once per recorded session signal (`POST
+  /api/agent_sessions/signal`), with `count` 1; a signal ignored because its
+  agent holds a claim in Doing emits nothing. Metadata carries the
   signal's `activity` only: `:after_review`, `:after_goal`, or `:none` when
   the signal names none. No session key, agent name or token is ever sent.
   It is a tag, and the event is not persisted, for the same reasons.
@@ -42,7 +43,7 @@ defmodule Kanban.Telemetry.Catalog.AgentActivityEvents do
       measurements: [:count],
       metadata: [:activity],
       description:
-        "A session signal was accepted through POST /api/agent_sessions/signal. count is 1; activity is :after_review, :after_goal or :none. No session key, agent name or token is sent.",
+        "A session signal was recorded through POST /api/agent_sessions/signal. A signal ignored because its agent holds a claim in Doing emits nothing. count is 1; activity is :after_review, :after_goal or :none. No session key, agent name or token is sent.",
       legacy: false,
       metrics: [sum: :count],
       persist: false,

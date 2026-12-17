@@ -279,7 +279,7 @@ An accepted signal answers `202` with `{"directive": null}`. `directive` is alwa
 - **On the `/agents` page** the session has a **Between tasks** card on its agent's row, showing `after_review` or `after_goal` when you sent one and when its last signal arrived. It counts toward Working, never Idle, and the header shows how many of the working agents are between tasks.
 - **In the Stride apps** only the working count changes.
 
-A session ends when its token claims a task, and a session with no signal for 30 minutes is removed. A signal changes nothing about any task.
+A session ends when its token claims a task, when its token is revoked or deleted, or when a review sends its agent's task back to Doing, and a session with no signal for 30 minutes is removed. While your agent holds a claim on a task in Doing, its signals are answered `202` and change nothing. A signal changes nothing about any task.
 
 Each token may send 60 signals a minute, separately from its 120 heartbeats; over that the answer is `429` `rate_limited` with a `Retry-After` header. A token may hold 20 live sessions, and a signal with a new key past that is answered `429` `too_many_sessions`. A signal is never answered `409`: it holds no claim to lose.
 

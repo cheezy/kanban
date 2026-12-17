@@ -69,20 +69,35 @@ defmodule KanbanWeb.API.AgentActivityController do
     token = conn.assigns.api_token
 
     with {:ok, signal} <- SessionSignal.validate(params),
-         attrs = %{signal | agent_name: AgentAttribution.work_agent(token, signal.agent_name)},
-         {:ok, _kind, _session} <- Sessions.record_signal(token, attrs) do
-      Kanban.Telemetry.emit(
-        [:kanban, :api, :agent_session_signal_recorded],
-        %{count: 1},
-        %{activity: activity_tag(signal.activity)}
-      )
-
+         :ok <- record_signal(token, signal) do
       conn
       |> put_status(:accepted)
       |> json(%{directive: nil})
     else
       {:error, reason} -> render_error(conn, reason)
     end
+  end
+
+  defp record_signal(token, signal) do
+    attrs = %{signal | agent_name: AgentAttribution.work_agent(token, signal.agent_name)}
+
+    with {:ok, kind, _session} <- Sessions.record_signal(token, attrs) do
+      emit_signal_recorded(kind, signal.activity)
+    end
+  end
+
+  # A signal from an agent holding a claim in Doing is ignored: it is answered
+  # like any other, but records nothing and emits nothing.
+  defp emit_signal_recorded(:ignored, _activity), do: :ok
+
+  defp emit_signal_recorded(_kind, activity) do
+    Kanban.Telemetry.emit(
+      [:kanban, :api, :agent_session_signal_recorded],
+      %{count: 1},
+      %{activity: activity_tag(activity)}
+    )
+
+    :ok
   end
 
   defp activity_tag("after_review"), do: :after_review

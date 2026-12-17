@@ -2,7 +2,7 @@
 
 Tell Stride that an agent session is still working between tasks. After a task is completed, a session may still run the `after_review` or `after_goal` hook, or a retro, while it holds no claim. A heartbeat ([POST /api/tasks/:id/activity](post_tasks_id_activity.md)) needs a claim, so without this signal the session shows as Idle on the `/agents` page and in the apps. Send one about once a minute while the session works between tasks.
 
-A signal names its session by a `session_key`, the SHA-256 hash of the session's id. Stride keeps one row per token and key, records when the last signal arrived, and shows the session as working between tasks. A signal for a key the token already holds updates that row. The rows of a token end when it claims a task, and a row with no signal past the Silent threshold is removed. Nothing about a task is changed.
+A signal names its session by a `session_key`, the SHA-256 hash of the session's id. Stride keeps one row per token and key, records when the last signal arrived, and shows the session as working between tasks. A signal for a key the token already holds updates that row. The rows of a token end when it claims a task, and when the token is revoked or deleted, and a row with no signal past the Silent threshold is removed. A review that sends a task back to Doing ends the rows of the agent that holds its claim. While an agent holds a live claim on a task in Doing, its signals are answered `202` but record nothing: it is working, not between tasks. Nothing about a task is changed.
 
 ## Authentication
 
@@ -126,6 +126,7 @@ A token may hold at most 20 live sessions. A signal with a new key past that is 
 - Only `POST` is routed. `GET`, `PUT` and `DELETE` on this path answer `404`.
 - The token, board and owner of a session always come from the authenticated token, never from the body, so one token can never create or update another token's sessions.
 - A claim ends every session of the claiming token. A session still between tasks signals again within a minute.
+- A signal sent while the same agent (the token's user, under the same agent name) holds a live claim on a task in Doing on the token's board is ignored: `202`, nothing written. A task waiting in Review does not count, so a session waiting on its review still shows as between tasks.
 
 ## See Also
 

@@ -14,9 +14,14 @@ defmodule Kanban.AgentActivity.Sessions do
       `list_live_for_user/2` the live rows on every board a person can see,
       for the roster (`Kanban.Agents.BetweenTasks`).
     * `end_for_token/1` deletes every row of a token. The claim path calls it
-      after a successful claim: the session key does not reach the claim, so
-      all of the token's rows go, and a session still between tasks signals
-      again within a minute.
+      after a successful claim, and revoking or deleting the token calls it
+      too: the session key does not reach the claim, so all of the token's
+      rows go, and a session still between tasks signals again within a
+      minute.
+    * `end_for_claim/1` deletes the rows of the agent that holds a task's
+      claim. A review that returns the task to Doing calls it.
+    * `end_for_owner/1` deletes every row of a person, for a revocation of
+      all their tokens.
     * `sweep_stale/1` deletes rows past the Silent threshold;
       `Kanban.AgentActivity.Retention` runs it from the Oban crontab.
 
@@ -27,18 +32,29 @@ defmodule Kanban.AgentActivity.Sessions do
   token, never from the signal, so one token can never create, update or end
   another token's rows.
 
+  A signal from an agent that holds a live claim in Doing is not between
+  tasks, so `record_signal/3` ignores it: a late signal after the agent's own
+  claim, or after a review returned its task to Doing, never brings its row
+  back. The check runs under the token's lock, and `end_for_token/1` and
+  `end_for_claim/1` take the same lock, so a signal racing a claim either
+  sees the claim or is deleted by it.
+
   A board broadcast (`Kanban.Tasks.Broadcaster.broadcast_session_event/3`)
-  goes out when a row is inserted, ended by a claim or swept, and never when a
-  repeated signal updates one (section 15).
+  goes out when a row is inserted, ended or swept, and never when a repeated
+  signal updates one (section 15). Inside `Kanban.Telemetry.AfterCommit.after_commit/1`
+  the broadcasts wait for the commit.
   """
 
-  import Ecto.Query, only: [from: 2, where: 3]
+  import Ecto.Query, only: [from: 2, where: 2, where: 3]
 
   alias Kanban.AgentActivity.AgentSession
   alias Kanban.Agents
   alias Kanban.ApiTokens.ApiToken
+  alias Kanban.Columns
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
+  alias Kanban.Tasks.Task
+  alias Kanban.Telemetry.AfterCommit
   alias Kanban.Workspaces.Policy
 
   @max_live_sessions 20
@@ -64,12 +80,18 @@ defmodule Kanban.AgentActivity.Sessions do
   `{:error, :board_required}` for a token with no board; and
   `{:error, changeset}` for invalid fields. Only an insert broadcasts.
 
+  A signal whose agent (the token's owner under the signal's `agent_name`)
+  holds a live claim on a task in Doing on the token's board writes nothing
+  and returns `{:ok, :ignored, nil}`: that agent is working, not between
+  tasks.
+
   The token's row is locked for the write, so concurrent signals of one token
   are serialised: two first signals of one key leave one row, and the cap
   cannot be raced past.
   """
   @spec record_signal(Ecto.Schema.t(), map(), keyword()) ::
           {:ok, :inserted | :updated, AgentSession.t()}
+          | {:ok, :ignored, nil}
           | {:error, :too_many_sessions | :board_required | :token_not_found}
           | {:error, Ecto.Changeset.t()}
   def record_signal(token, attrs, opts \\ [])
@@ -83,7 +105,7 @@ defmodule Kanban.AgentActivity.Sessions do
 
     if changeset.valid? do
       token
-      |> write_signal(changeset, attrs, cutoff(now))
+      |> write_signal(changeset, attrs, now)
       |> after_write()
     else
       {:error, changeset}
@@ -145,14 +167,74 @@ defmodule Kanban.AgentActivity.Sessions do
   @doc """
   Deletes every session row of a token, live or not, and returns
   `{:ok, count}`. Each deleted row broadcasts `:session_ended` on its board.
-  Another token's rows are never touched.
+  Another token's rows are never touched. The token's row is locked for the
+  delete, as `record_signal/3` locks it.
   """
   @spec end_for_token(Ecto.Schema.t() | integer()) :: {:ok, non_neg_integer()}
   def end_for_token(%ApiToken{id: id}), do: end_for_token(id)
 
   def end_for_token(token_id) when is_integer(token_id) do
-    from(s in AgentSession, where: s.api_token_id == ^token_id)
+    tokens = from(t in ApiToken, where: t.id == ^token_id)
+    rows = from(s in AgentSession, where: s.api_token_id == ^token_id)
+    locked_delete(tokens, rows, :session_ended)
+  end
+
+  @doc """
+  Deletes the session rows of the agent that holds `task`'s claim: the rows
+  on the task's board, owned by the task's assignee, under its
+  `claimed_by_agent`. Returns `{:ok, count}`, and each deleted row broadcasts
+  `:session_ended`. A task with no assignee, no claiming agent or no loaded
+  column ends nothing. The assignee's tokens on the board are locked for the
+  delete, as `record_signal/3` locks a token.
+  """
+  @spec end_for_claim(Task.t()) :: {:ok, non_neg_integer()}
+  def end_for_claim(%Task{
+        assigned_to_id: user_id,
+        claimed_by_agent: agent_name,
+        column: %{board_id: board_id}
+      })
+      when is_integer(user_id) and is_binary(agent_name) and is_integer(board_id) do
+    tokens = from(t in ApiToken, where: t.user_id == ^user_id and t.board_id == ^board_id)
+
+    rows =
+      from(s in AgentSession,
+        where: s.board_id == ^board_id and s.owner_id == ^user_id and s.agent_name == ^agent_name
+      )
+
+    locked_delete(tokens, rows, :session_ended)
+  end
+
+  def end_for_claim(%Task{}), do: {:ok, 0}
+
+  @doc """
+  Deletes every session row owned by the person `user_id`, on every board,
+  and returns `{:ok, count}`. Each deleted row broadcasts `:session_ended`.
+  Called when all of a person's tokens are revoked.
+  """
+  @spec end_for_owner(integer()) :: {:ok, non_neg_integer()}
+  def end_for_owner(user_id) when is_integer(user_id) do
+    from(s in AgentSession, where: s.owner_id == ^user_id)
     |> delete_and_broadcast(:session_ended)
+  end
+
+  @doc """
+  The time the first of `agents`' between-tasks entries passes the Silent
+  threshold, one second after its `last_signal_at` plus the threshold, or nil
+  when no agent has one. An open view refreshes then, so a session that goes
+  quiet leaves it without waiting for the sweep.
+  """
+  @spec next_silent_at([map()]) :: DateTime.t() | nil
+  def next_silent_at(agents) when is_list(agents) do
+    %{silent_minutes: minutes} = Agents.signal_thresholds()
+
+    agents
+    |> Enum.flat_map(&Map.get(&1, :between_tasks, []))
+    |> Enum.map(& &1.last_signal_at)
+    |> Enum.min(DateTime, fn -> nil end)
+    |> case do
+      nil -> nil
+      at -> DateTime.add(at, minutes * 60 + 1, :second)
+    end
   end
 
   @doc """
@@ -181,14 +263,40 @@ defmodule Kanban.AgentActivity.Sessions do
     |> Map.put("last_signal_at", now)
   end
 
-  defp write_signal(token, changeset, attrs, cutoff) do
+  defp write_signal(token, changeset, attrs, now) do
     Repo.transaction(fn ->
       lock_token!(token.id)
 
-      AgentSession
-      |> Repo.get_by(api_token_id: token.id, session_key: attrs["session_key"])
-      |> write_session(token, changeset, attrs, cutoff)
+      # The changeset's agent name, sanitized as it is stored, never the raw
+      # signal field (a NUL byte would fail the query).
+      if claim_held?(token, Ecto.Changeset.get_field(changeset, :agent_name), now) do
+        :ignored
+      else
+        AgentSession
+        |> Repo.get_by(api_token_id: token.id, session_key: attrs["session_key"])
+        |> write_session(token, changeset, attrs, cutoff(now))
+      end
     end)
+  end
+
+  # Whether the agent the signal names holds a live claim on a task in Doing on
+  # the token's board: the task is assigned to the token's owner, claimed under
+  # the same agent name, and its claim has not expired. A task waiting in
+  # Review is not counted, so an agent waiting for its review still shows as
+  # between tasks.
+  defp claim_held?(_token, nil, _now), do: false
+
+  defp claim_held?(%ApiToken{board_id: board_id, user_id: user_id}, agent_name, now) do
+    from(t in Task,
+      join: c in assoc(t, :column),
+      as: :column,
+      where:
+        c.board_id == ^board_id and t.assigned_to_id == ^user_id and
+          t.claimed_by_agent == ^agent_name and t.claim_expires_at > ^now and
+          is_nil(t.archived_at)
+    )
+    |> where(^Columns.name_matches(:column, ["Doing"]))
+    |> Repo.exists?()
   end
 
   defp lock_token!(token_id) do
@@ -231,14 +339,37 @@ defmodule Kanban.AgentActivity.Sessions do
   end
 
   defp after_write({:ok, {:updated, session}}), do: {:ok, :updated, session}
+  defp after_write({:ok, :ignored}), do: {:ok, :ignored, nil}
   defp after_write({:error, reason}), do: {:error, reason}
 
   defp delete_and_broadcast(query, kind) do
-    {count, rows} =
-      from(s in query, select: %{board_id: s.board_id, agent_name: s.agent_name})
-      |> Repo.delete_all()
+    query |> delete_rows() |> broadcast_deleted(kind)
+  end
 
-    Enum.each(rows, &Broadcaster.broadcast_session_event(&1.board_id, kind, &1.agent_name))
+  # Locks the token rows `tokens` selects (in id order, so two lockers never
+  # deadlock), then deletes `rows`; the broadcasts go out after the commit.
+  defp locked_delete(tokens, rows, kind) do
+    {:ok, deleted} =
+      Repo.transaction(fn ->
+        from(t in tokens, select: t.id, order_by: t.id, lock: "FOR UPDATE") |> Repo.all()
+        delete_rows(rows)
+      end)
+
+    broadcast_deleted(deleted, kind)
+  end
+
+  defp delete_rows(query) do
+    from(s in query, select: %{board_id: s.board_id, agent_name: s.agent_name})
+    |> Repo.delete_all()
+  end
+
+  defp broadcast_deleted({count, rows}, kind) do
+    Enum.each(rows, fn row ->
+      AfterCommit.defer(fn ->
+        Broadcaster.broadcast_session_event(row.board_id, kind, row.agent_name)
+      end)
+    end)
+
     {:ok, count}
   end
 

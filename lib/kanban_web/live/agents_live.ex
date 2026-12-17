@@ -26,8 +26,18 @@ defmodule KanbanWeb.AgentsLive do
   `{:agent_event, _}` message on the same topics, so they redrive this same
   debounced load and the between-tasks cards and header count follow within a
   second (W3259). A repeated signal that only refreshes a row does not
-  broadcast, and a session that goes stale without a sweep stays until the next
-  refresh.
+  broadcast. After each load a timer fires when the first session between
+  tasks passes the Silent threshold, so a session that goes quiet leaves the
+  page then, without waiting for the sweep.
+
+  The page also listens for access changes, as the `me:agents` channel does:
+  `{Kanban.Boards, :members_changed, board_id}` on each board's
+  `"board:\#{id}"` topic (a member removed or downgraded, or the board
+  deleted) and `{Kanban.Boards, :access_gained, board_ids}` on the viewer's
+  `Kanban.Boards.AccessSignal` topic. Either re-reads the viewer's boards,
+  moves the topic subscriptions to match, clears a filter on a lost board and
+  reloads, so a lost board's agents leave the page at once. Every other
+  message on a board topic is ignored.
 
   To stay under the module-size guideline the LiveView keeps only its
   callbacks and the page shell; the rest lives in focused modules under
@@ -42,7 +52,9 @@ defmodule KanbanWeb.AgentsLive do
   """
   use KanbanWeb, :live_view
 
+  alias Kanban.AgentActivity.Sessions
   alias Kanban.Boards
+  alias Kanban.Boards.AccessSignal
   alias KanbanWeb.AgentActivityFeed
   alias KanbanWeb.AgentDetailPanel
   alias KanbanWeb.AgentsHeader
@@ -54,7 +66,9 @@ defmodule KanbanWeb.AgentsLive do
 
   @default_filter :all
   @refresh_debounce_ms 250
+  @min_silent_delay_ms 1_000
   @presence_topic "agents"
+  @board_topics ["agents", "board"]
 
   # The detail-panel category keys that can be collapsed/expanded. Used both to
   # seed the all-expanded default and to validate an incoming toggle payload so
@@ -82,29 +96,65 @@ defmodule KanbanWeb.AgentsLive do
       # seeds socket.assigns.boards.
       Phoenix.PubSub.subscribe(Kanban.PubSub, @presence_topic)
       AgentsPresence.track_viewer(socket)
+      AccessSignal.subscribe(socket.assigns.current_scope)
       socket = assign(socket, initial_assigns(socket))
-      subscribe_to_board_agent_events(socket.assigns.boards)
+      each_board_topic(socket.assigns.boards, &Phoenix.PubSub.subscribe/2)
 
       # Seed the empty placeholder baseline first so a DB failure on the very
       # first connected load has last-good data to fall back to (load_agents_data
       # degrades gracefully instead of leaving the data assigns unset).
-      {:ok, socket |> DataLoader.assign_placeholder_data() |> DataLoader.load_agents_data()}
+      {:ok, socket |> DataLoader.assign_placeholder_data() |> load_agents_data()}
     else
       {:ok, socket |> assign(initial_assigns(socket)) |> DataLoader.assign_placeholder_data()}
     end
   end
 
-  # Subscribe to the per-board agent-event topic for every board the viewer can
-  # access. A task change broadcasts to "agents:#{board_id}", so this scopes
-  # reloads to the viewer's boards — a change on a board the viewer is not a
-  # member of never reaches them (D125). Before D125 every viewer subscribed to a
-  # single global "agents" topic and reloaded on every task change across ALL
-  # boards, producing the cross-board reload storm.
-  defp subscribe_to_board_agent_events(boards) do
+  # Subscribe to (or unsubscribe from) the per-board topics of `boards`. A task
+  # change broadcasts to "agents:#{board_id}", so this scopes reloads to the
+  # viewer's boards — a change on a board the viewer is not a member of never
+  # reaches them (D125). Before D125 every viewer subscribed to a single global
+  # "agents" topic and reloaded on every task change across ALL boards,
+  # producing the cross-board reload storm. "board:#{board_id}" is subscribed
+  # for `{Kanban.Boards, :members_changed, board_id}` alone, the signal of an
+  # access loss or a deleted board; every other message on it is ignored.
+  defp each_board_topic(boards, fun) do
     Enum.each(boards, fn board ->
-      Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{board.id}")
+      Enum.each(@board_topics, &fun.(Kanban.PubSub, "#{&1}:#{board.id}"))
     end)
   end
+
+  # Re-reads the viewer's boards after an access change, moves the board-topic
+  # subscriptions to match, drops a board filter on a board they lost, and
+  # schedules a reload, so a lost board's agents leave the page at once.
+  defp sync_boards(socket) do
+    wanted = Boards.list_boards(socket.assigns.current_scope.user)
+    wanted_ids = move_board_topics(socket.assigns.boards, wanted)
+
+    socket
+    |> assign(:boards, wanted)
+    |> assign(:board_id, kept_board_id(socket.assigns.board_id, wanted_ids))
+    |> maybe_schedule_refresh()
+  end
+
+  # Unsubscribes the topics of boards in `current` that `wanted` lacks and
+  # subscribes those of boards new in `wanted`; returns the wanted board ids.
+  defp move_board_topics(current, wanted) do
+    wanted_ids = MapSet.new(wanted, & &1.id)
+    current |> boards_missing_from(wanted_ids) |> each_board_topic(&Phoenix.PubSub.unsubscribe/2)
+
+    wanted
+    |> boards_missing_from(MapSet.new(current, & &1.id))
+    |> each_board_topic(&Phoenix.PubSub.subscribe/2)
+
+    wanted_ids
+  end
+
+  defp boards_missing_from(boards, ids), do: Enum.reject(boards, &MapSet.member?(ids, &1.id))
+
+  defp kept_board_id(nil, _wanted_ids), do: nil
+
+  defp kept_board_id(board_id, wanted_ids),
+    do: if(MapSet.member?(wanted_ids, board_id), do: board_id)
 
   # The socket assigns that do not depend on the heavy task fetch. Seeded on both
   # the disconnected and connected mount so the first render has every
@@ -114,6 +164,7 @@ defmodule KanbanWeb.AgentsLive do
       filter: @default_filter,
       selected_agent: nil,
       refresh_scheduled?: false,
+      silent_timer: nil,
       expanded_detail_sections: MapSet.new(@default_expanded_sections),
       apps_view: nil,
       connected_count: connected_count(socket),
@@ -140,7 +191,7 @@ defmodule KanbanWeb.AgentsLive do
     {:noreply,
      socket
      |> assign(:board_id, Filters.parse_board_id(params["board_id"]))
-     |> DataLoader.load_agents_data()}
+     |> load_agents_data()}
   end
 
   @impl true
@@ -217,13 +268,28 @@ defmodule KanbanWeb.AgentsLive do
     {:noreply,
      socket
      |> assign(:refresh_scheduled?, false)
-     |> DataLoader.load_agents_data()}
+     |> load_agents_data()}
   end
 
   @impl true
   def handle_info(%{event: "presence_diff"}, socket) do
     {:noreply, assign(socket, :connected_count, AgentsPresence.count())}
   end
+
+  def handle_info({Kanban.Boards, :members_changed, _board_id}, socket),
+    do: {:noreply, sync_boards(socket)}
+
+  def handle_info({Kanban.Boards, :access_gained, board_ids}, socket) do
+    covered = MapSet.new(socket.assigns.boards, & &1.id)
+
+    if Enum.all?(board_ids, &MapSet.member?(covered, &1)),
+      do: {:noreply, socket},
+      else: {:noreply, sync_boards(socket)}
+  end
+
+  # Every other message on a board topic (task moves, edits, comments) is
+  # ignored: the agents topic already reports the changes this page shows.
+  def handle_info(_other, socket), do: {:noreply, socket}
 
   @impl true
   def render(assigns) do
@@ -299,6 +365,23 @@ defmodule KanbanWeb.AgentsLive do
       socket.assigns.agents,
       &(&1.name == name and &1.owner_key == owner_key)
     )
+  end
+
+  # Loads the data, then sets a timer for the moment the first session between
+  # tasks passes the Silent threshold, so a session that goes quiet leaves the
+  # page then rather than at the next sweep or unrelated event. A new load
+  # replaces the timer.
+  defp load_agents_data(socket) do
+    socket = DataLoader.load_agents_data(socket)
+    if ref = socket.assigns.silent_timer, do: Process.cancel_timer(ref)
+    assign(socket, :silent_timer, silent_timer(Sessions.next_silent_at(socket.assigns.agents)))
+  end
+
+  defp silent_timer(nil), do: nil
+
+  defp silent_timer(at) do
+    delay = max(DateTime.diff(at, DateTime.utc_now(), :millisecond), @min_silent_delay_ms)
+    Process.send_after(self(), :refresh_agents_data, delay)
   end
 
   defp maybe_schedule_refresh(%{assigns: %{refresh_scheduled?: true}} = socket), do: socket

@@ -32,15 +32,22 @@ defmodule KanbanWeb.AgentsChannel do
   `KanbanWeb.API.Me.AgentJSON.index/1`, so the push is exactly what
   `GET /api/me/agents` returns for the same device. It pushes only when that
   full state differs from the last one pushed, and never a partial diff.
+
+  After each push a timer asks for a rebuild when the first session between
+  tasks in the roster passes the Silent threshold
+  (`Kanban.AgentActivity.Sessions.next_silent_at/1`), so a session that goes
+  quiet leaves the app then, without waiting for the sweep's broadcast.
   """
   use KanbanWeb, :channel
 
+  alias Kanban.AgentActivity.Sessions
   alias Kanban.Agents
   alias Kanban.Notifications.Notification
   alias KanbanWeb.API.Me.AgentJSON
   alias KanbanWeb.MeChannel
 
   @topics ["agents", "board"]
+  @min_silent_delay_ms 1_000
 
   @impl true
   def join("me:agents", _params, socket), do: MeChannel.authorize_join(socket)
@@ -64,6 +71,9 @@ defmodule KanbanWeb.AgentsChannel do
   def handle_info({:agent_event, _event}, socket),
     do: {:noreply, MeChannel.request_rebuild(socket)}
 
+  def handle_info(:session_silent, socket),
+    do: {:noreply, socket |> assign(:silent_timer, nil) |> MeChannel.request_rebuild()}
+
   def handle_info({Kanban.Boards, :members_changed, _board_id}, socket),
     do: {:noreply, MeChannel.request_rebuild(socket)}
 
@@ -80,7 +90,25 @@ defmodule KanbanWeb.AgentsChannel do
 
   defp push_agents(%{assigns: %{current_scope: scope, current_device: device}} = socket) do
     overview = Agents.list_agents_for_app(scope, timezone: time_zone(device))
-    MeChannel.push_changed(socket, "agents", AgentJSON.index(%{overview: overview}))
+
+    socket
+    |> MeChannel.push_changed("agents", AgentJSON.index(%{overview: overview}))
+    |> schedule_silent_rebuild(Sessions.next_silent_at(overview.agents))
+  end
+
+  # Replaces the timer for the moment the first session between tasks in the
+  # pushed roster passes the Silent threshold, when the channel rebuilds so the
+  # session leaves the app without waiting for the sweep.
+  defp schedule_silent_rebuild(socket, at) do
+    if ref = socket.assigns[:silent_timer], do: Process.cancel_timer(ref)
+    assign(socket, :silent_timer, silent_timer(at))
+  end
+
+  defp silent_timer(nil), do: nil
+
+  defp silent_timer(at) do
+    delay = max(DateTime.diff(at, DateTime.utc_now(), :millisecond), @min_silent_delay_ms)
+    Process.send_after(self(), :session_silent, delay)
   end
 
   defp time_zone(%{time_zone: zone}) when is_binary(zone), do: zone

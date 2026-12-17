@@ -293,6 +293,24 @@ defmodule KanbanWeb.API.AgentSessionSignalControllerTest do
       refute_receive {:telemetry_event, @event, _, _}
     end
 
+    test "a signal from an agent holding a claim in Doing returns 202 and records nothing",
+         ctx do
+      attach_telemetry([@event])
+      doing = ctx.board |> Kanban.Columns.list_columns() |> Enum.find(&(&1.name == "Doing"))
+      expires = DateTime.utc_now() |> DateTime.add(3600, :second) |> DateTime.truncate(:second)
+
+      doing
+      |> Kanban.TasksFixtures.task_fixture()
+      |> Kanban.TasksFixtures.claim_task_fixture("Claude", ctx.user, %{claim_expires_at: expires})
+
+      assert ctx.conn
+             |> signal(%{"session_key" => key(1), "agent_name" => "Claude"})
+             |> json_response(202) == %{"directive" => nil}
+
+      assert sessions(ctx.token) == []
+      refute_receive {:telemetry_event, @event, _, _}
+    end
+
     test "on a free board with plans enforced returns 202", ctx do
       restore_env_on_exit(:plans_enforced)
       Application.put_env(:kanban, :plans_enforced, true)

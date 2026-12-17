@@ -466,6 +466,21 @@ defmodule KanbanWeb.AgentsChannelTest do
       assert_push "agents", %{data: %{agents: []}}, 500
     end
 
+    test "a session that goes silent is pushed away with no broadcast", ctx do
+      alias Kanban.AgentSessionsFixtures
+
+      token = AgentSessionsFixtures.session_token_fixture(ctx.user, ctx.board)
+      # Silent in about 1.5 seconds: the channel's timer rebuilds it away.
+      silent_ms = AgentSessionsFixtures.silent_seconds() * 1000
+      signal_at = DateTime.add(DateTime.utc_now(), -silent_ms + 1_500, :millisecond)
+
+      AgentSessionsFixtures.live_session_fixture(token, %{agent_name: "Claude"}, now: signal_at)
+
+      join!(ctx.device)
+      assert_push "agents", %{data: %{agents: [%{between_tasks: [_one]}]}}
+      assert_push "agents", %{data: %{agents: []}}, 5_000
+    end
+
     test "a notification that is not an access change is ignored", ctx do
       socket = join!(ctx.device)
       assert_push "agents", _payload
