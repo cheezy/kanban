@@ -32,7 +32,7 @@ This roadmap describes what we are considering for Stride next. What has already
 
 - **Live agent view**
 
-  See what each agent is doing right now: the task it holds, the workflow step it is in and how long it has been there, and whether each of its hooks passed or failed, with the command that failed. The `/agents` page becomes a page about agents, with target health and the reasons a target is at risk moving to the target page. It arrives in steps, each released to everyone as it is ready, starting with the right agent and the right working count on the web and in the mobile apps, then a heartbeat so an agent on a long task is no longer shown as stuck.
+  See what each agent is doing right now: the task it holds, the workflow step it is in and how long it has been there, and whether each of its hooks passed or failed, with the command that failed. The `/agents` page becomes a page about agents, with target health and the reasons a target is at risk moving to the target page. It arrives in steps, each released to everyone as it is ready, starting with the right agent and the right working count on the web and in the mobile apps, then a heartbeat so an agent on a long task is no longer shown as stuck, then a session signal so an agent working between tasks, running its `after_review` or `after_goal` hook or a retro, is shown as Between tasks and counted as working on the `/agents` page and in the apps rather than idle.
 
 ## 🔜 Planned
 

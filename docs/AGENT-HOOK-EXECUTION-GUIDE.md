@@ -854,6 +854,18 @@ The message never blocks the tool call, and nothing from the server's response i
 
 **Turning it off.** Set `STRIDE_LIVE_REPORTING` to `0`, `false`, `off` or `no` (any case), or add a line to `.stride.md`, outside a code fence, that reads exactly `live_reporting: off` (`false`, `no` and `0` work too, in any case). An indented line or one with anything after the value, such as a comment, is not read, and a line inside a fence is a hook command, not a setting. The plugin then sends no heartbeats. Turned off before a claim, Stride treats the agent as one on an older plugin for that claim: its claim expires 60 minutes after it was made, and it is Stuck after an hour with no activity. Turned off partway through a claim that has already sent a heartbeat, the claim expires 60 minutes after its last heartbeat and the agent is Stuck 30 minutes after it. A stop message already waiting is still delivered.
 
+### Session Signals While No Task Is Claimed
+
+Between tasks the session holds no claim, so a heartbeat has nothing to belong to, yet the agent may still be running `after_review`, `after_goal` or a retro. The plugin then sends a session signal to [POST /api/agent_sessions/signal](api/post_agent_sessions_signal.md) instead, so the agent shows as working between tasks rather than Idle; [Signals While You Work Between Tasks](AI-WORKFLOW.md#signals-while-you-work-between-tasks) describes them for any agent.
+
+**When it sends one.** On the heartbeat path, from the same PreToolUse and PostToolUse hooks and between the commands of a `.stride.md` section, when no task is claimed and the last signal went out more than 60 seconds ago, so at most once a minute. While a task is claimed, the heartbeat covers the session and no signal is sent. A subagent sends none of its own; its parent's session is the one shown.
+
+**What it sends.** The `session_key`, which is the SHA-256 of the session id and never the id itself, the agent name under the same rule as a heartbeat, `activity` (`after_review` or `after_goal` while that section runs, left out otherwise, as in a retro), and the plugin's name and version. Never the session id, a claim id, tool input, a hook command's output or task text. The post runs in the background like a heartbeat and never slows, blocks or fails a tool call or a hook.
+
+**What the server answers.** `202` with `{"directive": null}`; `directive` is always `null` for now. The session shows as Between tasks until its token claims a task, or until 30 minutes pass with no signal, when it is removed. A signal is never answered `409`, so it never produces the stop message. Over 60 signals a minute for a token the answer is `429` with a `Retry-After` header, and past 20 live sessions for a token a new key is answered `429` `too_many_sessions`.
+
+**Turning it off.** The same `STRIDE_LIVE_REPORTING` and `live_reporting: off` settings that stop heartbeats stop session signals.
+
 ### Structured JSON Diagnostics
 
 On failure, the script emits structured JSON to stdout:

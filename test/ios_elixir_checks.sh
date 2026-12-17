@@ -80,6 +80,7 @@ doc_guards=(
   test/kanban/release_test.exs
   test/kanban/repo_log_redaction_test.exs
   test/kanban/retention_and_legal_hold_docs_test.exs
+  test/kanban/session_signal_docs_test.exs
   test/kanban/tasks/path_safety_test.exs
   test/kanban/telemetry/audit_stream_events_test.exs
   test/kanban/telemetry_docs_test.exs

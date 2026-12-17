@@ -3061,6 +3061,22 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert roster =~ "Enum.any?(tasks, &Agents.in_review?/1)"
       assert agents =~ "agents with a task in Review and none in Doing"
 
+      # Sessions between tasks (W3260): part of Working, counted under "of
+      # which" only when above 0, and shown with a card of their own (W3259).
+      header = File.read!("lib/kanban_web/components/agents_header.ex")
+      card = File.read!("lib/kanban_web/components/agent_roster_card.ex")
+      assert header =~ ":if={@between_tasks > 0}"
+      assert header =~ ~s|label={gettext("Between tasks")}|
+      assert card =~ ~s|gettext("Last signal")|
+      assert agents =~ "and agent sessions working between tasks"
+      assert agents =~ "It counts toward Working, never Idle."
+      assert agents =~ "under **of which**, as **Between tasks**"
+      assert agents =~ "until it claims a task or 30 minutes pass without a signal"
+      assert agents =~ "In the Stride apps only the working count changes."
+      assert agents =~ "and the time of its **Last signal**"
+      refute agents =~ "Silent"
+      refute agents =~ "Quiet"
+
       # Subagents roll up under their parent's card (W3171).
       rollup = File.read!("lib/kanban/agents/rollup.ex")
       assert rollup =~ "def split("
@@ -3151,7 +3167,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert roster =~ "6. **Dormant** agents, most recently active first."
 
       assert agents =~
-               "stuck agents, then working agents, the one longest on its current task first, then agents waiting for review, then idle agents, the most recently active first"
+               "stuck agents, then working agents, the one longest on its current task first, then agents between tasks, the most recent signal first, then agents waiting for review, then idle agents, the most recently active first"
 
       assert agents =~ "folds into a Dormant group at the bottom"
 

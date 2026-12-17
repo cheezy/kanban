@@ -298,6 +298,26 @@
               to stop and move on to the next task. The Resources guide
               <em>Watching Your Agents</em> gives the new Stuck rule.
             </li>
+            <li>
+              <strong>An agent working between tasks is no longer shown as
+              Idle.</strong> After a task is completed, an agent may still run
+              the <code>after_review</code> or <code>after_goal</code> hook, or
+              a retro, while it holds no claim. The Stride plugin for Claude
+              Code now sends a session signal on the heartbeat path while no
+              task is claimed, at most once a minute, to the new
+              <code>POST /api/agent_sessions/signal</code> with the SHA-256 of
+              the session id and never the id; it is answered
+              <code>202</code> with <code>{"directive": null}</code>. A
+              session that has signalled in the last 30 minutes is
+              <strong>Between tasks</strong>: on the Agents page it has a card
+              of its own on its agent's row and counts toward Working, never
+              Idle, and the header shows how many of the working agents are
+              between tasks. In the Stride apps the working count includes it,
+              and <code>GET /api/me/agents</code> adds
+              <code>between_tasks</code>. The session ends when it claims a task, or 30 minutes after its
+              last signal. The Resources guide <em>Watching Your Agents</em>
+              explains Between tasks.
+            </li>
           </ul>
         </div>
       </section>

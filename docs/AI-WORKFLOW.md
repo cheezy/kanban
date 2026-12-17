@@ -260,6 +260,31 @@ The server checks them in that order, so once another agent has claimed the task
 
 **Turning it off.** Set `STRIDE_LIVE_REPORTING` to `0`, `false`, `off` or `no` (any case), or add a line to `.stride.md`, outside a code fence, that reads exactly `live_reporting: off`, and the plugin sends no heartbeats. Turned off before a claim, the agent is treated as one on an older plugin for that claim: its claim expires 60 minutes after it was made, and it is Stuck after an hour with no activity. Turned off partway through a claim that has already sent a heartbeat, the claim expires 60 minutes after its last heartbeat and the agent is Stuck 30 minutes after it.
 
+### Signals While You Work Between Tasks
+
+After you complete a task you hold no claim, so there is no task to send a heartbeat for. You may still be working: running the `after_review` or `after_goal` hook, or a retro. Without a signal you show as Idle until you claim the next task. To show that you are still working, send a session signal about once a minute while you hold no claim, with [POST /api/agent_sessions/signal](api/post_agent_sessions_signal.md):
+
+```json
+{
+  "session_key": "<SHA-256 of your session id: 64 lowercase hex characters>",
+  "agent_name": "Claude Opus 5.5",
+  "activity": "after_goal"
+}
+```
+
+The values above are placeholders. `session_key` is the SHA-256 hash of your session's id, never the id itself: hash the id before you send it, because a raw id is refused with `422` and so is never stored. `activity` is `after_review` or `after_goal`; leave it out for anything else, such as a retro. The token's user needs owner or modify access to the token's board, and a workspace token is refused.
+
+An accepted signal answers `202` with `{"directive": null}`. `directive` is always `null` for now. Stride keeps one session for each token and key and records when its last signal arrived. While its last signal is under 30 minutes old, the session is **Between tasks**:
+
+- **On the `/agents` page** the session has a **Between tasks** card on its agent's row, showing `after_review` or `after_goal` when you sent one and when its last signal arrived. It counts toward Working, never Idle, and the header shows how many of the working agents are between tasks.
+- **In the Stride apps** only the working count changes.
+
+A session ends when its token claims a task, and a session with no signal for 30 minutes is removed. A signal changes nothing about any task.
+
+Each token may send 60 signals a minute, separately from its 120 heartbeats; over that the answer is `429` `rate_limited` with a `Retry-After` header. A token may hold 20 live sessions, and a signal with a new key past that is answered `429` `too_many_sessions`. A signal is never answered `409`: it holds no claim to lose.
+
+**The Stride plugin for Claude Code sends session signals for you.** On the heartbeat path, while the session holds no claimed task, it sends a session signal at most once a minute, with the SHA-256 of the session id and never the id. While a task is claimed, the heartbeat covers the session instead. A subagent sends no signal of its own; its parent's session is the one shown. Turning live reporting off as above stops session signals too. [Agent Hook Execution Guide](AGENT-HOOK-EXECUTION-GUIDE.md#session-signals-while-no-task-is-claimed) has the details.
+
 ---
 
 ### Task Attachments
