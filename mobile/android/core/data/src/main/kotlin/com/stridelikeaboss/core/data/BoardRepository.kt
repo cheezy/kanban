@@ -68,15 +68,24 @@ public class BoardRepository internal constructor(
         }
     }
 
-    /** Sends needs_review as true or false, so the server never reads a missing switch. */
-    override suspend fun promote(boardId: Int, taskIds: List<Int>, needsReview: Boolean): PromoteResult = apiCall(
+    /** Sends needs_review as true or false, so the server never reads a missing switch, and leaves an empty list out. */
+    override suspend fun promote(
+        boardId: Int,
+        taskIds: List<Int>,
+        goalIds: List<Int>,
+        needsReview: Boolean
+    ): PromoteResult = apiCall(
         {
             api.promoteMyBoardTasks(
                 boardId,
-                MePromoteRequest(taskIds = taskIds, needsReview = needsReview)
+                MePromoteRequest(
+                    taskIds = taskIds.takeIf { it.isNotEmpty() },
+                    goalIds = goalIds.takeIf { it.isNotEmpty() },
+                    needsReview = needsReview
+                )
             ).toPromoteResult()
         },
-        { refused -> promoteRefusal(refused.status, refused.body, taskIds.size) }
+        { refused -> promoteRefusal(refused.status, refused.body, taskIds.size + goalIds.size) }
     ) { PromoteResult.Failed }
 
     override fun online(): Flow<Boolean> = network

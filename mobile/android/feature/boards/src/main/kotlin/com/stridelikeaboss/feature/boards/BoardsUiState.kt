@@ -30,6 +30,10 @@ internal data class BoardsUiState(
     val boardGone: Boolean = false,
     val menuOpen: Boolean = false,
     val picked: Set<Int> = emptySet(),
+    /** The picked goals, which the promote sends in goal_ids for the server to expand (W3040). */
+    val pickedGoals: Set<Int> = emptySet(),
+    /** The goal of each picked task that has one, so picking that goal takes the task in. */
+    val pickedGoalOf: Map<Int, Int> = emptyMap(),
     /** Review them before Done: the moved tasks get needs_review. */
     val needsReview: Boolean = false,
     val promoting: Boolean = false,
@@ -79,12 +83,34 @@ internal data class BoardsUiState(
     /** Backlog cards carry a check while the board is one the person may change. */
     val showsChecks: Boolean get() = column == BoardColumn.BACKLOG && board?.readOnly == false
 
+    /** The picks a promote sends: a goal counts once, however many tasks it moves (W3040). */
+    val pickCount: Int get() = picked.size + pickedGoals.size
+
     val cards: List<BoardCardContent>
-        get() = page?.cards.orEmpty().map { card -> BoardCardContent.of(card, showsChecks, card.id in picked) }
+        get() = page?.cards.orEmpty().map { card ->
+            val withGoal = card.parentId?.let { goalId -> goalId in pickedGoals } == true
+            BoardCardContent.of(card, showsChecks, card.id in picked, withGoal, canPick(card.id))
+        }
 
     /** The column's list: a goal's card at its first task's place and its tasks set in after it (W3039). */
     val rows: List<BoardColumnRow>
-        get() = BoardColumnSections.rows(cards, page?.goals.orEmpty().map(BoardGoalContent::of))
+        get() = BoardColumnSections.rows(
+            cards,
+            page?.goals.orEmpty().map { goal -> BoardGoalContent.of(goal, goalCheck(goal.id)) }
+        )
+
+    /** The picked tasks a pick of goal [goalId] takes in, which then no longer count apart. */
+    fun pickedUnder(goalId: Int): Set<Int> = picked.filterTo(mutableSetOf()) { id -> pickedGoalOf[id] == goalId }
+
+    /** A task's check changes while no promote is on its way, and a new pick stops at the limit. */
+    fun canPick(cardId: Int): Boolean = !promoting && (cardId in picked || pickCount < BoardsViewModel.PICK_LIMIT)
+
+    /** A goal's check, as a task's, with the picked tasks it takes in counted out. */
+    fun canPickGoal(goalId: Int): Boolean = !promoting &&
+        (goalId in pickedGoals || pickCount - pickedUnder(goalId).size < BoardsViewModel.PICK_LIMIT)
+
+    private fun goalCheck(goalId: Int): BoardGoalCheck? =
+        BoardGoalCheck(goalId in pickedGoals, canPickGoal(goalId)).takeIf { showsChecks }
 
     val emptyText: BoardsText get() = BoardsText(DesignR.string.boards_column_empty, listOf(BoardsText(column.label)))
 
@@ -93,7 +119,7 @@ internal data class BoardsUiState(
     val canShowMore: Boolean get() = showsMore && !loadingMore
 
     /** The promote bar shows while the person may pick and has picked a card. */
-    val showsPromoteBar: Boolean get() = showsChecks && picked.isNotEmpty()
+    val showsPromoteBar: Boolean get() = showsChecks && pickCount > 0
 
     /** Move needs a connection and waits for the promote on its way. */
     val canMove: Boolean get() = showsPromoteBar && !isOffline && !promoting
@@ -103,7 +129,7 @@ internal data class BoardsUiState(
 
     val showsOfflineNote: Boolean get() = showsPromoteBar && isOffline
 
-    val moveText: BoardsText get() = BoardsText.plural(DesignR.plurals.boards_promote_move, picked.size)
+    val moveText: BoardsText get() = BoardsText.plural(DesignR.plurals.boards_promote_move, pickCount)
 
     /** The screen's parts from the top, so the screen draws what this list names and decides nothing. */
     val items: List<BoardsItem>

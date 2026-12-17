@@ -418,6 +418,38 @@ class BoardsScreenshotTest {
     @Config(qualifiers = GERMAN_TABLET)
     fun goalsTabletDarkLargestText() = capture(darkTheme = true, state = GOALS, fontScale = LARGEST)
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun goalPickedPhoneLight() = capture(darkTheme = false, state = GOAL_PICKED)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun goalPickedPhoneDark() = capture(darkTheme = true, state = GOAL_PICKED)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun goalPickedPhoneLightLargestText() = capture(darkTheme = false, state = GOAL_PICKED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun goalPickedPhoneDarkLargestText() = capture(darkTheme = true, state = GOAL_PICKED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun goalPickedTabletLight() = capture(darkTheme = false, state = GOAL_PICKED)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun goalPickedTabletDark() = capture(darkTheme = true, state = GOAL_PICKED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun goalPickedTabletLightLargestText() = capture(darkTheme = false, state = GOAL_PICKED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun goalPickedTabletDarkLargestText() = capture(darkTheme = true, state = GOAL_PICKED, fontScale = LARGEST)
+
     // The screen, not the root, so the picker's menu window is in the image.
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(darkTheme: Boolean, state: BoardsUiState, fontScale: Float = 1f) {
@@ -462,6 +494,13 @@ class BoardsScreenshotTest {
 
         // The Goals tweak: two goal cards at their first tasks' places, their tasks set in under them.
         val GOALS = Boards.state(page = Boards.goalsPage())
+
+        // G512 picked with a loose task: its card gets the orange edge, its tasks show picked, and the bar counts it once.
+        val GOAL_PICKED = Boards.state(
+            page = Boards.goalsPage(),
+            picked = setOf(2701),
+            pickedGoals = setOf(Boards.seats.id)
+        )
 
         val GONE = Boards.state(page = null, boardId = Boards.api.id, boardGone = true)
 

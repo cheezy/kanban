@@ -21,13 +21,26 @@ internal data class BoardCardContent(
     val checkable: Boolean,
     val picked: Boolean,
     /** The task's goal, which [BoardColumnSections] sets it under when the page names that goal. */
-    val parentId: Int? = null
+    val parentId: Int? = null,
+    /** Picked because its goal is (W3040): the check shows on and cannot change. */
+    val pickedWithGoal: Boolean = false,
+    /** Whether a tap may change the check now. */
+    val canToggle: Boolean = true
 ) {
     /** What TalkBack reads for the card's check: Select and its identifier. */
     val checkLabel: BoardsText get() = BoardsText(DesignR.string.boards_promote_select, listOf(identifier))
 
+    /** What TalkBack says of a check its goal holds on, or null for a check of the task's own. */
+    val checkState: BoardsText? get() = BoardsText(DesignR.string.boards_promote_with_goal).takeIf { pickedWithGoal }
+
     companion object {
-        fun of(card: BoardCard, checkable: Boolean, picked: Boolean): BoardCardContent = BoardCardContent(
+        fun of(
+            card: BoardCard,
+            checkable: Boolean,
+            picked: Boolean,
+            withGoal: Boolean = false,
+            canToggle: Boolean = true
+        ): BoardCardContent = BoardCardContent(
             id = card.id,
             identifier = card.identifier,
             title = card.title,
@@ -40,8 +53,10 @@ internal data class BoardCardContent(
                 security(card.securityCount)
             ),
             checkable = checkable,
-            picked = checkable && picked,
-            parentId = card.parentId
+            picked = checkable && (picked || withGoal),
+            parentId = card.parentId,
+            pickedWithGoal = checkable && withGoal,
+            canToggle = checkable && canToggle && !withGoal
         )
 
         private fun security(count: Int): BoardsText = if (count == 0) {

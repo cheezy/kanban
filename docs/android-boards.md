@@ -145,6 +145,32 @@ read-only board, show no checks.
 - **A late answer**: an answer to a move asked before another board, column
   or sign-out is dropped.
 
+### Picking a goal
+
+On the same Backlog, each goal card has a check of its own beside it (W3040).
+Picking a goal picks all of its Backlog tasks: they show picked with a locked
+check, which TalkBack reads as "Picked with its goal", and the goal card gets
+the orange edge. TalkBack reads the goal's check as "Select G512" with the
+hint "Moves all of this goal's Backlog tasks to Ready." Clearing the goal's
+check unpicks it and leaves its tasks unpicked.
+
+- **What is sent**: the picked goals go in `goal_ids` beside the picked tasks
+  in `task_ids`; a task under a picked goal is not sent again, since the server
+  expands a goal to its live Backlog tasks itself. A promote of goals alone
+  sends `task_ids` as null, which the server reads as not sent.
+- **Counting**: a goal counts once in "Move N to Ready", and goals and tasks
+  share the 100-pick limit. Picking a goal frees the picks of its tasks, so a
+  goal can still be picked at the limit when its tasks are among the picks.
+- **The answer**: the notice gives the server's counts, the goal's tasks
+  included. When a goal comes to more than 100 tasks the server answers 422 on
+  `goal_ids`, which is `PromoteResult.GoalTooLarge` and says so; a goal that
+  is archived or has no Backlog task left is 404, `Gone`. Both keep the picks,
+  as a 403, a 409 and Ready's WIP limit do. Offline a goal's check stays on
+  and only Move waits.
+- **Later pages and lost processes**: a task a later page shows under a picked
+  goal shows picked with it, and the picked goals live in the
+  `SavedStateHandle` with the tasks.
+
 The bar is the AndroidBoardPromote board of the Stride Mobile 1.0 design
 artifact; its strings are the `boards_promote_*` msgids of the `mobile`
 gettext domain.
@@ -172,10 +198,12 @@ chosen board lives in the view model, so the shell pushes no route for it
   task's place, loose tasks keeping theirs, a later page's task joining its
   goal, a goal the page did not name, and done of total from the goals list.
 - `PromoteTest` in feature:boards: the picks, the switch, the 100-pick limit,
-  offline, a refusal keeping the picks, the counts a move shows, and the picks
-  across a lost process.
+  offline, a refusal keeping the picks, the counts a move shows, the picks
+  across a lost process, and picking a goal: its `goal_ids`, the tasks it
+  holds, its count and the shared limit, and its refusals.
 - `BoardsScreenshotTest`: each state in light and dark, at 100% and 200% text,
-  on the phone and the tablet, the goal cards, the promote bar, a move's notice
-  and a refusal included.
+  on the phone and the tablet, the goal cards, a picked goal, the promote bar,
+  a move's notice and a refusal included.
 - `PromoteScreenTest` on the emulator: picking two cards and moving them to
-  Ready through the real view model, with the accessibility checks.
+  Ready through the real view model, moving a goal's tasks, and TalkBack
+  picking a goal from its check, with the accessibility checks.

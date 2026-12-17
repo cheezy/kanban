@@ -73,6 +73,7 @@ public fun BoardsRoute(viewModel: BoardsViewModel, onOpenTask: (TaskTarget) -> U
             closeMenu = viewModel::closeMenu,
             closeGone = viewModel::closeGone,
             toggle = viewModel::toggle,
+            toggleGoal = viewModel::toggleGoal,
             open = viewModel::open,
             showMore = viewModel::showMore,
             setReview = viewModel::setReview,
@@ -92,6 +93,7 @@ internal data class BoardsActions(
     val closeMenu: () -> Unit = {},
     val closeGone: () -> Unit = {},
     val toggle: (Int) -> Unit = {},
+    val toggleGoal: (Int) -> Unit = {},
     val open: (Int) -> Unit = {},
     val showMore: () -> Unit = {},
     val setReview: (Boolean) -> Unit = {},
@@ -208,7 +210,7 @@ private fun BoardsPart(item: BoardsItem, state: BoardsUiState, actions: BoardsAc
 @Composable
 private fun ColumnRow(row: BoardColumnRow, actions: BoardsActions) {
     when (row) {
-        is BoardColumnRow.Goal -> BoardGoalCard(row.goal)
+        is BoardColumnRow.Goal -> BoardGoalRow(row.goal, onToggle = { actions.toggleGoal(row.goal.id) })
 
         is BoardColumnRow.Task -> BoardCardItem(
             row.card,
@@ -286,6 +288,7 @@ internal object BoardsTags {
     const val CARD = "boards-card"
     const val GOAL_CARD = "boards-goal-card"
     const val CHECK = "boards-check"
+    const val GOAL_CHECK = "boards-goal-check"
     const val SHOW_MORE = "boards-show-more"
     const val NOTICE = "boards-notice"
     const val HEADING = "boards-promote-heading"

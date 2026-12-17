@@ -76,6 +76,49 @@ class BoardPromoteTest {
     }
 
     @Test
+    fun `a promote posts the picked goals in goal_ids beside the tasks`() = runTest {
+        server.enqueue(answer(200, fixture("promoteMyBoardTasks")))
+
+        promote(taskIds = listOf(4812), goalIds = listOf(901, 902))
+        assertEquals(
+            """{"task_ids":[4812],"goal_ids":[901,902],"needs_review":true}""",
+            server.takeRequest().body?.utf8()
+        )
+    }
+
+    @Test
+    fun `a promote of goals alone sends task_ids as null`() = runTest {
+        server.enqueue(answer(200, fixture("promoteMyBoardTasks")))
+
+        promote(taskIds = emptyList(), goalIds = listOf(901))
+        assertEquals(
+            """{"task_ids":null,"goal_ids":[901],"needs_review":true}""",
+            server.takeRequest().body?.utf8()
+        )
+    }
+
+    @Test
+    fun `a 422 on goal_ids says the goals come to more than 100 tasks`() = runTest {
+        server.enqueue(answer(422, """{"errors":{"goal_ids":["come to more than 100 tasks"]}}"""))
+
+        assertEquals(PromoteResult.GoalTooLarge, promote(goalIds = listOf(901)))
+    }
+
+    @Test
+    fun `a 404 for a picked goal says it is gone`() = runTest {
+        server.enqueue(answer(404, """{"error":"Not Found"}"""))
+
+        assertEquals(PromoteResult.Gone, promote(taskIds = emptyList(), goalIds = listOf(901)))
+    }
+
+    @Test
+    fun `a 422 not_promotable naming no tasks counts a goal among the chosen`() = runTest {
+        server.enqueue(answer(422, """{"error":"not_promotable","message":"Not in Backlog."}"""))
+
+        assertEquals(PromoteResult.NotPromotable(1), promote(taskIds = emptyList(), goalIds = listOf(901)))
+    }
+
+    @Test
     fun `a 422 not_promotable counts the tasks it names`() = runTest {
         server.enqueue(answer(422, """{"error":"not_promotable","message":"Not in Backlog.","task_ids":[4790]}"""))
 
@@ -197,8 +240,11 @@ class BoardPromoteTest {
         assertEquals(2, server.requestCount)
     }
 
-    private suspend fun promote(needsReview: Boolean = true): PromoteResult =
-        repository().promote(BOARD, listOf(4812, 4790), needsReview)
+    private suspend fun promote(
+        needsReview: Boolean = true,
+        taskIds: List<Int> = listOf(4812, 4790),
+        goalIds: List<Int> = emptyList()
+    ): PromoteResult = repository().promote(BOARD, taskIds, goalIds, needsReview)
 
     private fun repository(): BoardRepository = BoardRepository(
         api = ApiClient.create(

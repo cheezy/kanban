@@ -27,6 +27,8 @@ internal data class PromoteNotice(val text: BoardsText, val tone: StatusTone, @p
 
             PromoteResult.Gone -> problem(BoardsText(DesignR.string.boards_promote_gone))
 
+            PromoteResult.GoalTooLarge -> problem(BoardsText(DesignR.string.boards_promote_goal_too_large))
+
             PromoteResult.Failed -> problem(BoardsText(DesignR.string.boards_promote_failed))
         }
 

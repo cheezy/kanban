@@ -25,8 +25,11 @@ public sealed interface PromoteResult {
 
     public data object NoReadyColumn : PromoteResult
 
-    /** The board or a chosen task is no longer one the person can reach. */
+    /** The board or a chosen task or goal is no longer one the person can reach. */
     public data object Gone : PromoteResult
+
+    /** The chosen goals and tasks come to more than the 100 tasks one promote moves. */
+    public data object GoalTooLarge : PromoteResult
 
     /** No answer the screen can use came. */
     public data object Failed : PromoteResult
@@ -36,22 +39,24 @@ public sealed interface PromoteResult {
 public fun MePromoteResponse.toPromoteResult(): PromoteResult =
     PromoteResult.Moved(`data`.promoted.size, `data`.alreadyReady.size)
 
-/** What a refusal with [status] and [body] means for a promote of [chosen] tasks. */
+/** What a refusal with [status] and [body] means for a promote of [chosen] ids. */
 internal fun promoteRefusal(status: Int, body: String?, chosen: Int): PromoteResult = when (status) {
     FORBIDDEN -> PromoteResult.Forbidden
-
     NOT_FOUND -> PromoteResult.Gone
-
     CONFLICT -> PromoteResult.Conflict
+    UNPROCESSABLE -> unprocessable(body, chosen)
+    else -> PromoteResult.Failed
+}
 
-    UNPROCESSABLE -> when (refusalField(body, "error")) {
+/** A 422 naming `goal_ids` is a promote that came to more than 100 tasks once its goals were expanded. */
+private fun unprocessable(body: String?, chosen: Int): PromoteResult {
+    if (refusalFieldError(body, GOAL_IDS) != null) return PromoteResult.GoalTooLarge
+    return when (refusalField(body, "error")) {
         NOT_PROMOTABLE -> notPromotable(refusalCount(body, "task_ids") ?: chosen)
         WIP_LIMIT_REACHED -> PromoteResult.Full
         NO_READY_COLUMN -> PromoteResult.NoReadyColumn
         else -> PromoteResult.Failed
     }
-
-    else -> PromoteResult.Failed
 }
 
 /** A refusal that names no task the person chose reads as a task no longer in reach. */
@@ -65,3 +70,4 @@ private const val UNPROCESSABLE = 422
 private const val NOT_PROMOTABLE = "not_promotable"
 private const val WIP_LIMIT_REACHED = "wip_limit_reached"
 private const val NO_READY_COLUMN = "no_ready_column"
+private const val GOAL_IDS = "goal_ids"

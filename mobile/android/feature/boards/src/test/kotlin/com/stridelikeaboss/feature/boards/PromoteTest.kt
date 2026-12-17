@@ -362,6 +362,295 @@ class PromoteTest {
         assertFalse(BoardsItem.HEADING in state.items)
     }
 
+    @Test
+    fun `picking a goal sends it in goal_ids`() = runTest(main) {
+        opened(Boards.goalsPage())
+        viewModel.toggleGoal(Boards.longGoal.id)
+        viewModel.toggleGoal(Boards.seats.id)
+        viewModel.toggle(2701)
+        viewModel.move()
+        runCurrent()
+
+        val call = source.promotes.single()
+        assertEquals(listOf(2701), call.taskIds)
+        assertEquals(listOf(Boards.seats.id, Boards.longGoal.id), call.goalIds)
+        assertTrue(state.cards.single { it.id == 2720 }.picked)
+    }
+
+    @Test
+    fun `a task under a picked goal is not sent again`() = runTest(main) {
+        opened(Boards.goalsPage())
+        viewModel.toggle(2715)
+        viewModel.toggleGoal(Boards.seats.id)
+        viewModel.toggle(2716)
+        viewModel.toggle(2715)
+        viewModel.move()
+        runCurrent()
+
+        assertEquals(emptyList<Int>(), source.promotes.single().taskIds)
+        assertEquals(listOf(Boards.seats.id), source.promotes.single().goalIds)
+        val held = state.cards.single { it.id == 2716 }
+        assertTrue(held.picked)
+        assertTrue(held.pickedWithGoal)
+        assertFalse(held.canToggle)
+        assertEquals(BoardsText(DesignR.string.boards_promote_with_goal), held.checkState)
+    }
+
+    @Test
+    fun `clearing a goal leaves its tasks unpicked`() = runTest(main) {
+        opened(Boards.goalsPage())
+        viewModel.toggle(2715)
+        viewModel.toggleGoal(Boards.seats.id)
+        viewModel.toggleGoal(Boards.seats.id)
+
+        assertEquals(emptySet<Int>(), state.picked)
+        assertEquals(emptySet<Int>(), state.pickedGoals)
+        assertFalse(state.cards.single { it.id == 2715 }.picked)
+        assertFalse(state.showsPromoteBar)
+    }
+
+    @Test
+    fun `a goal counts once in Move N to Ready`() = runTest(main) {
+        opened(Boards.goalsPage())
+        viewModel.toggleGoal(Boards.seats.id)
+        viewModel.toggle(2701)
+
+        assertTrue(state.showsPromoteBar)
+        assertEquals(BoardsText.plural(DesignR.plurals.boards_promote_move, 2), state.moveText)
+    }
+
+    @Test
+    fun `goals and tasks share the 100 limit`() = runTest(main) {
+        val loose = Boards.cards(BoardsViewModel.PICK_LIMIT, from = 3000)
+        opened(
+            Boards.page(
+                cards = loose + Boards.cards(1, from = 2715, parentId = Boards.seats.id),
+                goals = listOf(Boards.seats)
+            )
+        )
+        for (card in loose.dropLast(1)) viewModel.toggle(card.id)
+        viewModel.toggle(2715)
+        assertTrue(state.canPickGoal(Boards.seats.id))
+
+        viewModel.toggleGoal(Boards.seats.id)
+        viewModel.toggle(loose.last().id)
+        assertEquals(BoardsViewModel.PICK_LIMIT, state.pickCount)
+        assertFalse(loose.last().id in state.picked)
+
+        viewModel.toggleGoal(Boards.seats.id)
+        viewModel.toggle(loose.last().id)
+        viewModel.toggleGoal(Boards.seats.id)
+        assertFalse(state.canPickGoal(Boards.seats.id))
+        assertEquals(emptySet<Int>(), state.pickedGoals)
+    }
+
+    @Test
+    fun `more than 100 tasks keeps the picks and says why`() = runTest(main) {
+        opened(Boards.goalsPage())
+        viewModel.toggleGoal(Boards.seats.id)
+        viewModel.move()
+        runCurrent()
+        source.promotes.single().result.complete(PromoteResult.GoalTooLarge)
+        runCurrent()
+
+        assertEquals(setOf(Boards.seats.id), state.pickedGoals)
+        assertEquals(BoardsText(DesignR.string.boards_promote_goal_too_large), state.notice?.text)
+        assertEquals(StatusTone.Blocked, state.notice?.tone)
+    }
+
+    @Test
+    fun `a gone goal keeps the picks and says why`() = runTest(main) {
+        opened(Boards.goalsPage())
+        viewModel.toggleGoal(Boards.seats.id)
+        viewModel.toggle(2701)
+        viewModel.move()
+        runCurrent()
+        source.promotes.single().result.complete(PromoteResult.Gone)
+        runCurrent()
+
+        assertEquals(setOf(Boards.seats.id), state.pickedGoals)
+        assertEquals(setOf(2701), state.picked)
+        assertEquals(BoardsText(DesignR.string.boards_promote_gone), state.notice?.text)
+    }
+
+    @Test
+    fun `no check on a goal outside Backlog`() = runTest(main) {
+        opened(Boards.goalsPage())
+        assertTrue(state.rows.filterIsInstance<BoardColumnRow.Goal>().all { row -> row.goal.check != null })
+        viewModel.select(BoardColumn.READY)
+        runCurrent()
+        source.columns.last().answer(Boards.goalsPage().copy(column = BoardColumn.READY))
+        runCurrent()
+
+        assertTrue(state.rows.filterIsInstance<BoardColumnRow.Goal>().none { row -> row.goal.check != null })
+        viewModel.toggleGoal(Boards.seats.id)
+        assertEquals(emptySet<Int>(), state.pickedGoals)
+    }
+
+    @Test
+    fun `no check on a goal of a read-only board`() = runTest(main) {
+        listed()
+        viewModel.choose(Boards.shared.id)
+        runCurrent()
+        source.columns.last().answer(Boards.goalsPage().copy(boardId = Boards.shared.id))
+        runCurrent()
+
+        assertTrue(state.rows.filterIsInstance<BoardColumnRow.Goal>().none { row -> row.goal.check != null })
+        viewModel.toggleGoal(Boards.seats.id)
+        assertEquals(emptySet<Int>(), state.pickedGoals)
+    }
+
+    @Test
+    fun `a later page's task shows picked with its goal`() = runTest(main) {
+        val first = Boards.page(
+            cards = Boards.cards(1, from = 2715, parentId = Boards.seats.id),
+            goals = listOf(Boards.seats),
+            total = 2,
+            nextPage = 2
+        )
+        opened(first)
+        viewModel.toggleGoal(Boards.seats.id)
+        viewModel.showMore()
+        runCurrent()
+        source.columns.last().answer(
+            Boards.page(
+                cards = Boards.cards(1, from = 2716, parentId = Boards.seats.id),
+                goals = listOf(Boards.seats),
+                page = 2,
+                total = 2
+            )
+        )
+        runCurrent()
+
+        assertTrue(state.cards.single { it.id == 2716 }.pickedWithGoal)
+        assertEquals(1, state.pickCount)
+    }
+
+    @Test
+    fun `a restored task a page shows under its picked goal is sent once`() = runTest(main) {
+        opened(Boards.goalsPage())
+        viewModel.toggleGoal(Boards.seats.id)
+        val restoredState =
+            SavedStateHandle(mapOf("boards.board" to Boards.web.id, "boards.picked" to arrayListOf(2716)))
+        restoredState["boards.goals"] = arrayListOf(Boards.seats.id)
+        val restoredSource = FakeBoardSource()
+        val restored = BoardsViewModel(Lazy { restoredSource }, restoredState)
+        assertEquals(setOf(Boards.seats.id), restored.uiState.value.pickedGoals)
+
+        restored.start()
+        runCurrent()
+        restoredSource.lists.single().answer(Boards.all)
+        runCurrent()
+        restoredSource.columns.last().answer(Boards.goalsPage())
+        runCurrent()
+
+        assertEquals(emptySet<Int>(), restored.uiState.value.picked)
+        assertEquals(1, restored.uiState.value.pickCount)
+    }
+
+    @Test
+    fun `rights taken away keep the goal's picks and say why`() = runTest(main) {
+        opened(Boards.goalsPage())
+        viewModel.toggleGoal(Boards.seats.id)
+        viewModel.move()
+        runCurrent()
+        source.promotes.single().result.complete(PromoteResult.Forbidden)
+        runCurrent()
+
+        assertEquals(setOf(Boards.seats.id), state.pickedGoals)
+        assertEquals(PromoteNotice.of(PromoteResult.Forbidden), state.notice)
+    }
+
+    @Test
+    fun `a goal past Ready's WIP limit keeps the picks and says why`() = runTest(main) {
+        opened(Boards.goalsPage())
+        viewModel.toggleGoal(Boards.seats.id)
+        viewModel.move()
+        runCurrent()
+        source.promotes.single().result.complete(PromoteResult.Full)
+        runCurrent()
+
+        assertEquals(setOf(Boards.seats.id), state.pickedGoals)
+        assertEquals(PromoteNotice.of(PromoteResult.Full), state.notice)
+    }
+
+    @Test
+    fun `Ready shows the goal's moved tasks after the refresh`() = runTest(main) {
+        opened(Boards.goalsPage())
+        viewModel.toggleGoal(Boards.seats.id)
+        viewModel.move()
+        runCurrent()
+        source.promotes.single().result.complete(PromoteResult.Moved(2, 0))
+        runCurrent()
+        source.lists.last().answer(Boards.all)
+        runCurrent()
+        viewModel.select(BoardColumn.READY)
+        runCurrent()
+        source.columns.last().answer(
+            Boards.page(
+                cards = Boards.cards(2, from = 2715, parentId = Boards.seats.id),
+                column = BoardColumn.READY,
+                goals = listOf(Boards.seats)
+            )
+        )
+        runCurrent()
+
+        assertEquals(listOf("goal-901", "card-2715", "card-2716"), state.rows.map { row -> row.key })
+        assertTrue(state.rows.filterIsInstance<BoardColumnRow.Goal>().none { row -> row.goal.check != null })
+    }
+
+    @Test
+    fun `an older promote answer is ignored`() = runTest(main) {
+        opened(Boards.goalsPage())
+        viewModel.toggleGoal(Boards.seats.id)
+        viewModel.move()
+        runCurrent()
+        viewModel.select(BoardColumn.READY)
+        runCurrent()
+        source.promotes.single().result.complete(PromoteResult.Moved(2, 0))
+        runCurrent()
+
+        assertEquals(emptySet<Int>(), state.pickedGoals)
+        assertNull(state.notice)
+        assertEquals(1, source.lists.size)
+    }
+
+    @Test
+    fun `the notice shows the server's counts`() = runTest(main) {
+        opened(Boards.goalsPage())
+        viewModel.toggleGoal(Boards.seats.id)
+        viewModel.toggle(2701)
+        viewModel.move()
+        runCurrent()
+        source.promotes.single().result.complete(PromoteResult.Moved(3, 1))
+        runCurrent()
+
+        val moved = BoardsText.plural(DesignR.plurals.boards_promote_moved, 3)
+        val already = BoardsText.plural(DesignR.plurals.boards_promote_already, 1)
+        assertEquals(
+            BoardsText(DesignR.string.boards_promote_moved_and_already, listOf(moved, already)),
+            state.notice?.text
+        )
+        assertEquals(emptySet<Int>(), state.pickedGoals)
+        assertEquals(2, source.lists.size)
+    }
+
+    @Test
+    fun `offline a goal's check stays on and only Move waits`() = runTest(main) {
+        opened(Boards.goalsPage())
+        source.network.value = false
+        runCurrent()
+        viewModel.toggleGoal(Boards.seats.id)
+
+        assertEquals(setOf(Boards.seats.id), state.pickedGoals)
+        val goal = state.rows.filterIsInstance<BoardColumnRow.Goal>().single { row -> row.goal.id == Boards.seats.id }
+        assertEquals(BoardGoalCheck(picked = true, enabled = true), goal.goal.check)
+        assertFalse(state.canMove)
+        viewModel.move()
+        runCurrent()
+        assertTrue(source.promotes.isEmpty())
+    }
+
     /** Starts the screen and answers the boards list; the chosen board's column read is left waiting. */
     private fun TestScope.listed() {
         viewModel.start()

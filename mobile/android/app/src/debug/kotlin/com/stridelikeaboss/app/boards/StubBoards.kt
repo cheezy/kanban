@@ -44,11 +44,15 @@ internal class StubBoards(private val api: StrideApi, private val clock: Clock) 
 
     override suspend fun cachedColumn(boardId: Int, column: BoardColumn): CachedColumn? = null
 
-    override suspend fun promote(boardId: Int, taskIds: List<Int>, needsReview: Boolean): PromoteResult =
-        api.promoteMyBoardTasks(
-            boardId,
-            MePromoteRequest(taskIds = taskIds, needsReview = needsReview)
-        ).toPromoteResult()
+    override suspend fun promote(
+        boardId: Int,
+        taskIds: List<Int>,
+        goalIds: List<Int>,
+        needsReview: Boolean
+    ): PromoteResult = api.promoteMyBoardTasks(
+        boardId,
+        MePromoteRequest(taskIds = taskIds, goalIds = goalIds, needsReview = needsReview)
+    ).toPromoteResult()
 
     override fun online(): Flow<Boolean> = flowOf(true)
 }

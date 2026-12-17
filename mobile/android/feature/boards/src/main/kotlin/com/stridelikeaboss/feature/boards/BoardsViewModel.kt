@@ -45,6 +45,8 @@ public class BoardsViewModel @Inject internal constructor(
             state.value = value
             savedState[SAVED_BOARD] = value.boardId
             savedState[SAVED_PICKED] = ArrayList(value.picked)
+            savedState[SAVED_GOALS] = ArrayList(value.pickedGoals)
+            savedState[SAVED_GOAL_OF] = HashMap(value.pickedGoalOf)
             savedState[SAVED_REVIEW] = value.needsReview
         }
 
@@ -109,17 +111,42 @@ public class BoardsViewModel @Inject internal constructor(
     /**
      * Ticks or clears a Backlog card's check, which only a board the person
      * may change draws; a new pick stops at [PICK_LIMIT], as many ids as one
-     * promote takes, and none changes while a promote is on its way.
+     * promote takes, a task its picked goal holds stays on, and none changes
+     * while a promote is on its way.
      */
     internal fun toggle(cardId: Int) {
         val shown = state.value
-        if (!shown.showsChecks || shown.promoting) return
-        val picked = when {
-            cardId in shown.picked -> shown.picked - cardId
-            shown.picked.size < PICK_LIMIT -> shown.picked + cardId
-            else -> return
+        val card = shown.page?.cards?.find { it.id == cardId }
+        val goalId = card?.parentId
+        val heldByGoal = goalId != null && goalId in shown.pickedGoals
+        if (!shown.showsChecks || !shown.canPick(cardId) || heldByGoal) return
+        current = if (cardId in shown.picked) {
+            shown.copy(picked = shown.picked - cardId, pickedGoalOf = shown.pickedGoalOf - cardId)
+        } else {
+            val goalOf = if (goalId == null) shown.pickedGoalOf else shown.pickedGoalOf + (cardId to goalId)
+            shown.copy(picked = shown.picked + cardId, pickedGoalOf = goalOf)
         }
-        current = shown.copy(picked = picked)
+    }
+
+    /**
+     * Ticks or clears a goal's check (W3040), for a goal the column's page
+     * names: a picked goal takes in its picked tasks, which then count as the
+     * goal, and clearing it leaves its tasks unpicked, as iOS W3034 does.
+     */
+    internal fun toggleGoal(goalId: Int) {
+        val shown = state.value
+        val named = shown.page?.goals.orEmpty().any { goal -> goal.id == goalId }
+        if (!shown.showsChecks || !named || !shown.canPickGoal(goalId)) return
+        if (goalId in shown.pickedGoals) {
+            current = shown.copy(pickedGoals = shown.pickedGoals - goalId)
+            return
+        }
+        val under = shown.pickedUnder(goalId)
+        current = shown.copy(
+            picked = shown.picked - under,
+            pickedGoals = shown.pickedGoals + goalId,
+            pickedGoalOf = shown.pickedGoalOf - under
+        )
     }
 
     internal fun setReview(needsReview: Boolean) {
@@ -130,7 +157,7 @@ public class BoardsViewModel @Inject internal constructor(
     /** Clears the picks and the switch, except while a promote is on its way. */
     internal fun clear() {
         if (state.value.promoting) return
-        current = state.value.copy(picked = emptySet(), needsReview = false)
+        current = state.value.unpicked().copy(needsReview = false)
     }
 
     internal fun closeNotice() {
@@ -149,15 +176,16 @@ public class BoardsViewModel @Inject internal constructor(
         val boardId = shown.boardId ?: return
         if (!shown.canMove) return
         val shownIds = shown.page?.cards.orEmpty().map { card -> card.id }
-        val taskIds = shownIds.filter { id -> id in shown.picked } + (shown.picked - shownIds.toSet()).sorted()
+        val shownGoals = shown.page?.goals.orEmpty().map { goal -> goal.id }
+        val ids = PromoteIds(inOrder(shownIds, shown.picked), inOrder(shownGoals, shown.pickedGoals))
         val asked = session
         val started = promoteAsk
         current = shown.copy(promoting = true, notice = null)
-        viewModelScope.launch { promote(asked, started, boardId, taskIds, shown.needsReview) }
+        viewModelScope.launch { promote(asked, started, boardId, ids, shown.needsReview) }
     }
 
-    private suspend fun promote(asked: Int, started: Int, boardId: Int, taskIds: List<Int>, needsReview: Boolean) {
-        val result = source.get().promote(boardId, taskIds, needsReview)
+    private suspend fun promote(asked: Int, started: Int, boardId: Int, ids: PromoteIds, needsReview: Boolean) {
+        val result = source.get().promote(boardId, ids.taskIds, ids.goalIds, needsReview)
         if (asked != session) return
         val answered = state.value.copy(promoting = false)
         if (started != promoteAsk) {
@@ -166,7 +194,7 @@ public class BoardsViewModel @Inject internal constructor(
         }
         current = when (result) {
             is PromoteResult.Moved ->
-                answered.copy(picked = emptySet(), needsReview = false, notice = PromoteNotice.of(result))
+                answered.unpicked().copy(needsReview = false, notice = PromoteNotice.of(result))
 
             else -> answered.copy(notice = PromoteNotice.of(result))
         }
@@ -261,13 +289,13 @@ public class BoardsViewModel @Inject internal constructor(
             pageFetchedAt = shown.pageFetchedAt.takeUnless { moved }
         )
         // A board the person may now only read keeps no picks.
-        current = withTotal(next.copy(picked = next.picked.takeIf { next.showsChecks }.orEmpty()))
+        current = withTotal(if (next.showsChecks) next else next.unpicked())
     }
 
     /** Another board or column: the picks, the switch and the notice belong to the one left, and its promote's answer is not shown. */
     private fun leave(shown: BoardsUiState): BoardsUiState {
         promoteAsk += 1
-        return shown.copy(picked = emptySet(), needsReview = false, notice = null)
+        return shown.unpicked().copy(needsReview = false, notice = null)
     }
 
     private suspend fun loadColumn(asked: Int) {
@@ -293,16 +321,9 @@ public class BoardsViewModel @Inject internal constructor(
     private fun showPage(page: ColumnPage, fetchedAt: Instant, started: Int) {
         totals.record(page.total, page.column, page.boardId, started)
         val shown = state.value
-        val ids = page.cards.mapTo(mutableSetOf()) { card -> card.id }
-        val picked = if (page.nextPage == null) shown.picked.filterTo(mutableSetOf()) { it in ids } else shown.picked
+        val kept = if (page.nextPage == null) shown.keepingOnly(page) else shown
         current = withTotal(
-            shown.copy(
-                page = page,
-                pageFetchedAt = fetchedAt,
-                columnFailed = false,
-                loadingMore = false,
-                picked = picked
-            )
+            kept.copy(page = page, pageFetchedAt = fetchedAt, columnFailed = false, loadingMore = false).absorbed()
         )
     }
 
@@ -312,7 +333,7 @@ public class BoardsViewModel @Inject internal constructor(
         if (state.value.page != null) return
         val saved = source.get().cachedColumn(boardId, column) ?: return
         if (asked != session || started != columnAsk || state.value.page != null) return
-        current = state.value.copy(page = saved.page, pageFetchedAt = saved.fetchedAt)
+        current = state.value.copy(page = saved.page, pageFetchedAt = saved.fetchedAt).absorbed()
     }
 
     /**
@@ -374,7 +395,7 @@ public class BoardsViewModel @Inject internal constructor(
             page = more.page,
             nextPage = more.nextPage
         )
-        current = withTotal(shown.copy(page = merged, loadingMore = false))
+        current = withTotal(shown.copy(page = merged, loadingMore = false).absorbed())
         return true
     }
 
@@ -407,16 +428,23 @@ public class BoardsViewModel @Inject internal constructor(
     private fun restored(): BoardsUiState = BoardsUiState(
         boardId = savedState.get<Int>(SAVED_BOARD),
         picked = savedState.get<ArrayList<Int>>(SAVED_PICKED).orEmpty().toSet(),
+        pickedGoals = savedState.get<ArrayList<Int>>(SAVED_GOALS).orEmpty().toSet(),
+        pickedGoalOf = savedState.get<HashMap<Int, Int>>(SAVED_GOAL_OF).orEmpty(),
         needsReview = savedState.get<Boolean>(SAVED_REVIEW) == true
     )
+
+    /** The ids one promote sends: the loose tasks, and the goals the server expands. */
+    private class PromoteIds(val taskIds: List<Int>, val goalIds: List<Int>)
 
     internal companion object {
         private const val FIRST_PAGE = 1
 
-        /** The most cards one promote takes, as the API caps `task_ids`. */
+        /** The most ids one promote takes, as the API caps `task_ids` and `goal_ids` together. */
         const val PICK_LIMIT = 100
         private const val SAVED_BOARD = "boards.board"
         private const val SAVED_PICKED = "boards.picked"
+        private const val SAVED_GOALS = "boards.goals"
+        private const val SAVED_GOAL_OF = "boards.goalOf"
         private const val SAVED_REVIEW = "boards.review"
     }
 }

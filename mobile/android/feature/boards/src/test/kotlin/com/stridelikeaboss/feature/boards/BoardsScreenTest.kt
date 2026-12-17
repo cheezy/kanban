@@ -3,6 +3,7 @@ package com.stridelikeaboss.feature.boards
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -41,6 +42,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -60,6 +62,7 @@ class BoardsScreenTest {
         closeMenu = { sent += "closeMenu" },
         closeGone = { sent += "closeGone" },
         toggle = { id -> sent += "toggle $id" },
+        toggleGoal = { id -> sent += "toggleGoal $id" },
         open = { id -> sent += "open $id" },
         showMore = { sent += "showMore" },
         setReview = { on -> sent += "setReview $on" },
@@ -363,9 +366,74 @@ class BoardsScreenTest {
         assertTrue(goal.bottom < first.top && first.bottom < second.top)
         assertEquals(loose.left + 16.dp, first.left)
         assertEquals(loose.left + 16.dp, second.left)
-        assertEquals(loose.left, goal.left)
+        assertEquals(loose.left + 34.dp, goal.left)
         assertEquals(loose.right, first.right)
         assertTrue(goal.bottom - goal.top < first.bottom - first.top)
+    }
+
+    @Test
+    fun `a goal card outside Backlog starts at the cards' edge with no check`() {
+        show(Boards.state(page = Boards.goalsPage().copy(column = BoardColumn.READY)))
+
+        val goal = compose.onNodeWithContentDescription(SEATS_READING).getBoundsInRoot()
+        val loose = compose.onNode(hasTestTag(BoardsTags.CARD) and hasText("W2701")).getBoundsInRoot()
+        assertEquals(loose.left, goal.left)
+        compose.onAllNodesWithTag(BoardsTags.GOAL_CHECK).assertCountEquals(0)
+    }
+
+    @Test
+    fun `no goal check on a read-only board`() {
+        show(Boards.state(page = Boards.goalsPage().copy(boardId = Boards.shared.id)))
+
+        compose.onAllNodesWithTag(BoardsTags.GOAL_CHECK).assertCountEquals(0)
+    }
+
+    @Test
+    fun `the goal's check names the goal and says what it moves`() {
+        show(Boards.state(page = Boards.goalsPage()))
+
+        compose.onAllNodesWithTag(BoardsTags.GOAL_CHECK).assertCountEquals(2)
+        compose.onNodeWithContentDescription("Select G512")
+            .assertIsOff()
+            .assertIsEnabled()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
+            .assert(hasClickLabel("Moves all of this goal's Backlog tasks to Ready."))
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        assertEquals(listOf("toggleGoal ${Boards.seats.id}"), sent)
+    }
+
+    @Test
+    fun `a picked goal holds its tasks on and says so`() {
+        show(Boards.state(page = Boards.goalsPage(), picked = setOf(2701), pickedGoals = setOf(Boards.seats.id)))
+
+        compose.onNodeWithContentDescription("Select G512").assertIsOn()
+        compose.onNodeWithContentDescription("Select W2715")
+            .assertIsOn()
+            .assertIsNotEnabled()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Picked with its goal"))
+        compose.onNodeWithContentDescription("Select W2720")
+            .assertIsOff()
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+        compose.onNodeWithText("Move 2 to Ready").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h2000dp-xxhdpi")
+    fun `German at the largest text reads the goal's check and its held tasks`() {
+        RuntimeEnvironment.setFontScale(2f)
+        show(Boards.state(page = Boards.goalsPage(), pickedGoals = setOf(Boards.seats.id)))
+
+        compose.onNodeWithContentDescription("G512 auswählen")
+            .assertIsOn()
+            .assert(hasClickLabel("Verschiebt alle Backlog-Aufgaben dieses Ziels nach Bereit."))
+        compose.onNodeWithContentDescription("W2716 auswählen")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Mit ihrem Ziel ausgewählt"))
+    }
+
+    private fun hasClickLabel(label: String): SemanticsMatcher = SemanticsMatcher("click label $label") { node ->
+        node.config.getOrNull(SemanticsActions.OnClick)?.label == label
     }
 
     @Test

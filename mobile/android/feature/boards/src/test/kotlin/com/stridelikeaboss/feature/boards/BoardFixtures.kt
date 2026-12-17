@@ -112,6 +112,7 @@ internal object Boards {
         online: Boolean = true,
         boardGone: Boolean = false,
         picked: Set<Int> = emptySet(),
+        pickedGoals: Set<Int> = emptySet(),
         needsReview: Boolean = false,
         notice: PromoteNotice? = null
     ): BoardsUiState = BoardsUiState(
@@ -124,6 +125,7 @@ internal object Boards {
         online = online,
         boardGone = boardGone,
         picked = picked,
+        pickedGoals = pickedGoals,
         needsReview = needsReview,
         notice = notice
     )
@@ -163,14 +165,19 @@ internal class FakeBoardSource(online: Boolean = true) : BoardSource {
 
     val promotes = mutableListOf<PromoteCall>()
 
-    override suspend fun promote(boardId: Int, taskIds: List<Int>, needsReview: Boolean): PromoteResult {
-        val call = PromoteCall(boardId, taskIds, needsReview)
+    override suspend fun promote(
+        boardId: Int,
+        taskIds: List<Int>,
+        goalIds: List<Int>,
+        needsReview: Boolean
+    ): PromoteResult {
+        val call = PromoteCall(boardId, taskIds, goalIds, needsReview)
         promotes += call
         return call.result.await()
     }
 
     /** One promote waiting for its answer. */
-    class PromoteCall(val boardId: Int, val taskIds: List<Int>, val needsReview: Boolean) {
+    class PromoteCall(val boardId: Int, val taskIds: List<Int>, val goalIds: List<Int>, val needsReview: Boolean) {
         val result = CompletableDeferred<PromoteResult>()
     }
 

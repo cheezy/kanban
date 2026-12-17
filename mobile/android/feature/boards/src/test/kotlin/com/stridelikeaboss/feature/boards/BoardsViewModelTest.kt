@@ -342,7 +342,7 @@ class BoardsViewModelTest {
             listOf("goal-901", "card-40", "card-41"),
             state.rows.map { row -> row.key }
         )
-        assertEquals(BoardColumnRow.Goal(BoardGoalContent.of(newer)), state.rows.first())
+        assertEquals(BoardColumnRow.Goal(BoardGoalContent.of(newer, UNPICKED)), state.rows.first())
     }
 
     @Test
@@ -360,7 +360,7 @@ class BoardsViewModelTest {
 
         assertEquals(false, older.shown)
         assertEquals(
-            listOf(BoardGoalContent.of(Boards.seats), BoardGoalContent.of(Boards.longGoal)),
+            listOf(BoardGoalContent.of(Boards.seats, UNPICKED), BoardGoalContent.of(Boards.longGoal, UNPICKED)),
             state.rows.filterIsInstance<BoardColumnRow.Goal>().map { row -> row.goal }
         )
     }
@@ -477,5 +477,10 @@ class BoardsViewModelTest {
         runCurrent()
         lastColumn.answer(page)
         runCurrent()
+    }
+
+    private companion object {
+        // A Backlog goal on a board the person can move shows its check, unpicked.
+        val UNPICKED = BoardGoalCheck(picked = false, enabled = true)
     }
 }
