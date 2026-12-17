@@ -7,6 +7,13 @@
 # against the stride-android skills' lessons in seconds, so a known mistake
 # fails here before Gradle starts.
 #
+# Then the ExUnit tests of the mobile generators (test/kanban/mobile and the
+# mix tasks under test/mix/tasks/mobile and test/mix/tasks/android), still before
+# Gradle: a stale generator test, such as android_roles_test.exs missing the
+# entries of a new style in lib/kanban/mobile/android_roles.ex, fails in seconds
+# here instead of minutes in, after Gradle (W2850). The Phoenix step below runs
+# them again when it runs them at all.
+#
 # Then the Gradle checks of android.yml's build job, through the committed
 # wrapper in mobile/android: ktlint, the JVM unit tests and the Roborazzi
 # screenshot check. assembleDebug is left out, since the unit tests compile the
@@ -55,6 +62,10 @@ stale_ksp_snapshot() {
 echo "== checking the added Kotlin, Gradle and Elixir test lines against the stride-android lessons"
 MIX_ENV=test mix android.lessons ||
   { echo "== a line breaks an Android lesson, so the Gradle and Phoenix checks do not run"; exit 1; }
+
+echo "== running the ExUnit tests of the mobile generators before Gradle"
+MIX_ENV=test mix test test/kanban/mobile test/mix/tasks/mobile test/mix/tasks/android ||
+  { echo "== a mobile generator test failed, so the Gradle and Phoenix checks do not run"; exit 1; }
 
 if [ -f mobile/android/settings.gradle.kts ]; then
   [ -x mobile/android/gradlew ] ||

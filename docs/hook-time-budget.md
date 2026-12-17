@@ -372,7 +372,7 @@ Don't commit `.stride.md` in this mode.
 | `after_review` | None |
 | `after_goal` | Ignores a modified `.stride.md`. The `mix do` legs, the dirty-tree check, the suite check and the push are the same. It runs no Gradle checks; CI runs them after the push |
 
-[`test/android_checks.sh`](../test/android_checks.sh) runs three steps and stops
+[`test/android_checks.sh`](../test/android_checks.sh) runs four steps and stops
 at the first failure, so a failing check leaves the task uncommitted:
 
 1. `MIX_ENV=test mix android.lessons`, which checks the Kotlin and Gradle lines
@@ -381,7 +381,13 @@ at the first failure, so a failing check leaves the task uncommitted:
    (`lib/mix/android/lessons.ex`). It takes seconds and runs before Gradle, so a
    known mistake fails the hook before the slow step starts. It runs whether or
    not the Gradle project exists.
-2. The Gradle checks of the build job in
+2. `MIX_ENV=test mix test test/kanban/mobile test/mix/tasks/mobile test/mix/tasks/android`,
+   the ExUnit tests of the mobile generators, also before Gradle. A stale
+   generator test, such as `android_roles_test.exs` missing the entries of a new
+   style in `lib/kanban/mobile/android_roles.ex`, fails in seconds here and not
+   five minutes in, after Gradle (W2850). The Phoenix step runs the same tests
+   again when it runs them at all.
+3. The Gradle checks of the build job in
    [android.yml](../.github/workflows/android.yml), through the committed
    wrapper in `mobile/android`:
    `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug assembleDebugAndroidTest`.
@@ -407,7 +413,7 @@ at the first failure, so a failing check leaves the task uncommitted:
    17 in `~/Library/Java/JavaVirtualMachines`,
    `/Library/Java/JavaVirtualMachines` and `/usr/lib/jvm`, and fails with a
    message when none is there (W2845).
-3. The Phoenix checks, through `test/ios_elixir_checks.sh`. A change to
+4. The Phoenix checks, through `test/ios_elixir_checks.sh`. A change to
    `mobile/` (`mobile/android/` included), `.github/workflows/android.yml` and
    the stride-android skills runs only the ExUnit tests that read those files; anything else runs the
    whole partitioned suite, `format --check-formatted`, `credo --strict` and

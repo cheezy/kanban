@@ -738,6 +738,7 @@ EOF],
     |---|---|---|
     | .card padding | 16 px | padding(16.dp) |
     """
+    @data_main "mobile/android/core/data/src/main/kotlin/com/stridelikeaboss/core/data/AgentsRepository.kt"
     @android_board """
     <div style="width: 390px"><dc-import name="Review" platform="android" theme="{{theme}}"></dc-import></div>
     """
@@ -1127,6 +1128,58 @@ EOF],
       network |> Path.dirname() |> File.mkdir_p!()
       File.write!(network, "class Client\n")
       load_data_skills(ctx)
+
+      assert android_review(ctx) == nil
+    end
+
+    test "refuses the task review of a core:data call through apiCall without a status test (W2850)",
+         ctx do
+      load_data_skills(ctx)
+      data_file(ctx, @data_main, "fun load() = apiCall({ api.load() }) { null }\n")
+
+      other_test =
+        "mobile/android/core/data/src/test/kotlin/com/stridelikeaboss/core/data/AgentsRepositoryTest.kt"
+
+      data_file(ctx, other_test, "class AgentsRepositoryTest { val client = FakeApi() }\n")
+
+      reason = denied!(android_review(ctx))
+      assert reason =~ "Skill gate, before the task review:"
+      assert reason =~ "#{@data_main} calls apiCall("
+
+      assert reason =~
+               "no test under mobile/android/core/data/src/test/ that drives ApiClient.create"
+
+      assert reason =~
+               "MockWebServer status test that drives ApiClient.create through every status"
+
+      assert reason =~ "modelled on ReviewQueueStatusTest"
+    end
+
+    test "refuses a typed apiCall<T>( call without a status test too (W2850)", ctx do
+      load_data_skills(ctx)
+      data_file(ctx, @data_main, "fun load() = apiCall<List<Agent>>({ api.load() }) { null }\n")
+
+      assert denied!(android_review(ctx)) =~ "#{@data_main} calls apiCall("
+    end
+
+    test "passes a core:data call through apiCall when the branch has a status test (W2850)",
+         ctx do
+      load_data_skills(ctx)
+      data_file(ctx, @data_main, "fun load() = apiCall({ api.load() }) { null }\n")
+
+      data_file(
+        ctx,
+        "mobile/android/core/data/src/test/kotlin/com/stridelikeaboss/core/data/AgentsStatusTest.kt",
+        "class AgentsStatusTest { val api = ApiClient.create(server.url(\"/\")) }\n"
+      )
+
+      assert android_review(ctx) == nil
+    end
+
+    test "passes a core:data file that never calls apiCall without a status test (W2850)",
+         ctx do
+      load_data_skills(ctx)
+      data_file(ctx, @data_main, "fun load() = cache.read()\n")
 
       assert android_review(ctx) == nil
     end
@@ -2059,6 +2112,68 @@ EOF],
       refute ctx.root |> Path.join(".stride/.size-W2844.approved") |> File.exists?()
     end
 
+    @go_on "go on (user, 2026-12-17)\n"
+
+    test "refuses a go-on record whose feature module leaves out app and core:designsystem (W2850)",
+         ctx do
+      size_note(ctx, "W2844", "Modules: feature:agents, core:data\n" <> @go_on)
+
+      reason = denied!(body_claim(ctx))
+      assert reason =~ "Skill gate, before claiming W2844"
+      assert reason =~ "names a feature module in its Modules: line"
+
+      assert reason =~
+               "leaves out `app` (a feature screen needs its Hilt module, the debug stub and the route in :app)"
+
+      assert reason =~
+               "`core:designsystem` (a screen usually needs a designsystem component, style or string)"
+
+      assert reason =~ "`no :app wiring`"
+      refute ctx.root |> Path.join(".stride/.size-W2844.approved") |> File.exists?()
+    end
+
+    test "names only the module a go-on record's Modules line leaves out (W2850)", ctx do
+      size_note(ctx, "W2844", "- Modules: feature:agents, :app, core:data\n" <> @go_on)
+      reason = denied!(body_claim(ctx))
+      assert reason =~ "leaves out `core:designsystem` ("
+      refute reason =~ "leaves out `app`"
+
+      size_note(ctx, "W2844", "**Modules:** feature/agents, core/designsystem\n" <> @go_on)
+      reason = denied!(body_claim(ctx))
+      assert reason =~ "leaves out `app` ("
+      refute reason =~ "`core:designsystem` ("
+    end
+
+    test "allows a go-on record that names app and core:designsystem with its feature module (W2850)",
+         ctx do
+      text = "Modules: feature:agents, app, core:designsystem, core:data\n" <> @go_on
+      size_note(ctx, "W2844", text)
+
+      assert body_claim(ctx) == nil
+      assert ctx.root |> Path.join(".stride/.size-W2844.approved") |> File.read!() == text
+    end
+
+    test "allows a feature module without app or core:designsystem when the record says why (W2850)",
+         ctx do
+      size_note(
+        ctx,
+        "W2844",
+        "Modules: feature:agents, core:data\nno :app wiring; no core:designsystem: a model-only change\n" <>
+          @go_on
+      )
+
+      assert body_claim(ctx) == nil
+    end
+
+    test "asks nothing of the app or designsystem when the Modules line names no feature module (W2850)",
+         ctx do
+      size_note(ctx, "W2844", "Modules: core:data, core:network\n" <> @go_on)
+      assert body_claim(ctx) == nil
+
+      size_note(ctx, "W2844", "grew to feature:agents and core:data\n" <> @go_on)
+      assert body_claim(ctx) == nil
+    end
+
     test "allows a claim whose Android key_files sit in folders that exist", ctx do
       saved_response(ctx, [%{"file_path" => "#{@review_dir}/LargeChangeBanner.kt"}])
       assert body_claim(ctx) == nil
@@ -2734,6 +2849,12 @@ EOF],
   end
 
   # Kotlin files beside the review screen, dated before the reviewer's run.
+  defp data_file(ctx, path, content) do
+    full = Path.join(ctx.root, path)
+    full |> Path.dirname() |> File.mkdir_p!()
+    File.write!(full, content)
+  end
+
   defp add_review_kotlin(ctx, names) do
     dir = Path.dirname(@review_screen)
     for name <- names, do: add_test_file(ctx, Path.join(dir, "#{name}.kt"), "class #{name}\n")

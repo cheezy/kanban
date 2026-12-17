@@ -327,6 +327,14 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   commit changed 53 files, PNGs aside, in four modules (W2838). The size note
   also marks the task as one that went wrong for the improvement gate below,
   unless it was written before the claim and already held the user's go-on.
+- **A core:data call through `apiCall(` needs a status test (W2850).** The task
+  review is refused when the branch adds or changes a Kotlin file under
+  `mobile/android/core/data/src/main/` whose text calls `apiCall(`, and adds or
+  changes no file under `mobile/android/core/data/src/test/` whose text holds
+  `ApiClient.create`. The refusal names the main file and asks for a
+  MockWebServer status test that drives `ApiClient.create` through every status
+  the contract names, modelled on `ReviewQueueStatusTest`: W2850's task review
+  found those statuses untested.
 - **A size note stops the task until the user says go on.** While
   `.stride/.size-<task>.md` exists without a line `go on (user, YYYY-MM-DD)`
   (any case), the gate refuses, on a branch named for the task, every Edit,
@@ -453,7 +461,12 @@ record holds the go-on, the gate copies the record to
 that copy, so a count added to the record later does not turn the estimate into
 growth. The copy is made before the claim's other checks run, so a refusal
 from them, or the hook running out of time while the improvement gate's Elixir
-check runs, cannot lose it (W3040). The same claim is refused while the record's file-count line does not
+check runs, cannot lose it (W3040). The same claim is refused while the record's `Modules:` line names a `feature:`
+module but not `app` (or `:app`), unless the record says `no :app wiring`, and
+while it names a `feature:` module but not `core:designsystem`, unless the record
+says `no core:designsystem`. The refusal names the missing module and why: a
+feature screen needs its Hilt module, the debug stub and the route in `:app`, and
+a screen usually needs a designsystem component, style or string (W2850). The same claim is refused while the record's file-count line does not
 say it counts tests and docs: state it as `about N files, tests, docs and skill
 references included, screenshots left out`, the basis the improvement gate
 compares it with.

@@ -937,6 +937,9 @@ def pre_agent(root, data):
     if problem:
         problems.append(problem)
     problems.extend(p for p in (size_unreported(root, files, tool_input), boards_unread(root, files, data, tool_input)) if p)
+    problem = api_status_test_missing(root, files)
+    if problem:
+        problems.append(problem)
     if not problems:
         return None
     return deny("Skill gate, before the task review: " + "; and ".join(problems) + f". {DOC} explains the gate.")
@@ -1240,6 +1243,34 @@ def reviewer_missing(root, files, transcripts, folder, endings, language, review
     return (
         f"the branch changes {language} files and no {reviewer} run started after the last {language} change "
         f"(dispatch the {reviewer} agent, fix what it finds, then dispatch the task reviewer)"
+    )
+
+
+# ---------------------------------------------------------------- the status test of a data call
+#
+# W2850 added a core:data call through apiCall( and its task review found the statuses the
+# contract names (401, 403, 404, 422 and the rest) untested: a status test drives the real
+# ApiClient.create against a MockWebServer, as ReviewQueueStatusTest does.
+
+DATA_MAIN_KOTLIN = re.compile(r"mobile/android/core/data/src/main/.+\.kt\Z")
+DATA_TEST_DIR = "mobile/android/core/data/src/test/"
+API_CALL = re.compile(r"\bapiCall(?:<[^\n(]*>)?\(")
+
+
+def api_status_test_missing(root, files):
+    """Why the task review must wait for a status test, or None: the branch adds or changes a Kotlin
+    file under core/data/src/main that calls apiCall(, and adds or changes no file under
+    core/data/src/test whose text holds ApiClient.create."""
+    callers = [f for f in files if DATA_MAIN_KOTLIN.match(f) and API_CALL.search(read_text(os.path.join(root, f)))]
+    if not callers:
+        return None
+    for f in files:
+        if f.startswith(DATA_TEST_DIR) and f.endswith(".kt") and "ApiClient.create" in read_text(os.path.join(root, f)):
+            return None
+    return (
+        f"{callers[0]} calls apiCall( and the branch adds no test under {DATA_TEST_DIR} that drives ApiClient.create. "
+        "Add a MockWebServer status test that drives ApiClient.create through every status the contract names, "
+        "modelled on ReviewQueueStatusTest (W2850)"
     )
 
 
@@ -2039,12 +2070,47 @@ def approve_size(root, cwd, command):
             "and .stride/ records, so state it on that basis, as `about N files, tests, docs and skill references "
             f"included, screenshots left out`, keeping the go-on line. {DOC} explains the gate."
         )
+    missing = size_modules_missing(text)
+    if missing:
+        return (
+            f"Skill gate, before claiming {task}: .stride/.size-{task}.md names a feature module in its Modules: line "
+            "and leaves out " + "; and ".join(missing) + ". Add the module to the line, or say why the task needs "
+            f"none (`no :app wiring`, `no core:designsystem`) in the record. {DOC} explains the gate."
+        )
     try:
         with open(os.path.join(root, ".stride", f".size-{task}.approved"), "w") as f:
             f.write(text)
     except OSError:
         pass
     return None
+
+
+# A feature screen touches more modules than its own (W2850: the size record named feature:agents and
+# core:data, and the task also needed :app and core:designsystem, so the size grew after the claim).
+SIZE_MODULES_LINE = re.compile(r"^[\s>*_`-]*modules\s*:(.*)$", re.IGNORECASE | re.MULTILINE)
+FEATURE_MODULE = re.compile(r"(?<![\w-])feature[:/][\w-]+", re.IGNORECASE)
+APP_MODULE = re.compile(r"(?<![\w:/-]):?app(?![\w-])", re.IGNORECASE)
+DESIGNSYSTEM_MODULE = re.compile(r"(?<![\w-])core[:/]designsystem(?![\w-])", re.IGNORECASE)
+
+
+def size_modules_missing(text):
+    """What a size record's Modules: line leaves out, as sentences, or []: when it names a feature:
+    module it must also name app (:app) unless the record says `no :app wiring`, and core:designsystem
+    unless it says `no core:designsystem`."""
+    named = " ".join(m.group(1) for m in SIZE_MODULES_LINE.finditer(text))
+    if not FEATURE_MODULE.search(named):
+        return []
+    lowered = text.lower()
+    missing = []
+    if not APP_MODULE.search(named) and "no :app wiring" not in lowered:
+        missing.append(
+            "`app` (a feature screen needs its Hilt module, the debug stub and the route in :app)"
+        )
+    if not DESIGNSYSTEM_MODULE.search(named) and "no core:designsystem" not in lowered:
+        missing.append(
+            "`core:designsystem` (a screen usually needs a designsystem component, style or string)"
+        )
+    return missing
 
 
 def approved_estimate(root, data, identifier, record, sha):
