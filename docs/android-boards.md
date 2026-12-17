@@ -31,7 +31,7 @@ the one the app builds (`BoardsModule` in `:app`):
 
 `BoardMapping.kt` turns the responses into `Board`s and `ColumnPage`s. A card
 keeps its `parent_id` and a page its `goals` list, in the model and in the
-cache, for the goal cards a later task builds. Any failure other than a gone
+cache, for the goal cards the screen draws. Any failure other than a gone
 board becomes `Failed` in the repository, so no client or cache exception reaches
 the view model. A debug build's stub sign-in reads the fixtures through
 `StubBoards` instead, which keeps nothing.
@@ -56,9 +56,26 @@ draws the parts its `items` list names:
   the criteria, key files and security counts, as plurals. On a Backlog the
   person may change, each card carries a check that selects it; a tap on a
   card opens the read-only task screen.
+- **The goal cards**: a task's goal heads its tasks, as the next section
+  says.
 - **The states**: loading, no boards, nothing saved offline, an empty column
   ("Nothing in Backlog."), the offline banner with the oldest fetch time of
   what shows, and the gone board's notice.
+
+## Goal cards
+
+`BoardColumnSections` sets a column's cards under the goals its pages name,
+as the iOS app does. A goal's small violet card stands at its first task's
+place in the column, with the goal's other tasks of the column after it in
+column order and set in 16 dp. A task with no goal keeps its place, and so
+does a task whose goal the pages did not name, such as a goal archived
+between loads. The card shows Goal, the identifier, done of total from the
+page's `goals` list (the web's own fraction) and the title; it opens nothing,
+and TalkBack reads it as one element through the `boards_goal_card` string.
+Each column builds its own groups, so a goal with tasks in two columns has a
+card in each. At the largest font scale the done of total moves under the
+identifier. The goal cards are never counted: a chip's count is still the
+server's task count.
 
 ## Counts come from the server
 
@@ -74,6 +91,8 @@ asked for before it.
 
 A page holds 100 cards. When a page has a `next_page`, Show more asks it and
 adds its cards under the ones that show, leaving out any card already shown.
+A goal both pages name keeps the later page's counts, and a later page's task
+joins its goal's group rather than starting a second one.
 When the next page's total differs from the first page's, the column changed
 under its pages, so the screen drops them and reads the column again from
 page 1. A column of exactly 100 cards has no next page and offers no Show
@@ -149,11 +168,14 @@ chosen board lives in the view model, so the shell pushes no route for it
   board, offline, and what the screen draws and sends.
 - `BoardPromoteTest` in core:data: the promote request and each answer and
   refusal it maps.
+- `BoardColumnSectionsTest` in feature:boards: a goal card at its first
+  task's place, loose tasks keeping theirs, a later page's task joining its
+  goal, a goal the page did not name, and done of total from the goals list.
 - `PromoteTest` in feature:boards: the picks, the switch, the 100-pick limit,
   offline, a refusal keeping the picks, the counts a move shows, and the picks
   across a lost process.
 - `BoardsScreenshotTest`: each state in light and dark, at 100% and 200% text,
-  on the phone and the tablet, the promote bar, a move's notice and a refusal
-  included.
+  on the phone and the tablet, the goal cards, the promote bar, a move's notice
+  and a refusal included.
 - `PromoteScreenTest` on the emulator: picking two cards and moving them to
   Ready through the real view model, with the accessibility checks.

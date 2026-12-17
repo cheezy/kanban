@@ -23,8 +23,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The Boards screen as the Board and BoardPromote artboards draw it on
- * Android: its browse states, and a Backlog with a pick and the promote bar,
- * offline with picks, after a move and after a refusal.
+ * Android: its browse states, goal cards over their tasks, and a Backlog
+ * with a pick and the promote bar, offline with picks, after a move and after
+ * a refusal.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -385,6 +386,38 @@ class BoardsScreenshotTest {
     @Config(qualifiers = GERMAN_TABLET)
     fun refusedTabletDarkLargestText() = capture(darkTheme = true, state = REFUSED, fontScale = LARGEST)
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun goalsPhoneLight() = capture(darkTheme = false, state = GOALS)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun goalsPhoneDark() = capture(darkTheme = true, state = GOALS)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun goalsPhoneLightLargestText() = capture(darkTheme = false, state = GOALS, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun goalsPhoneDarkLargestText() = capture(darkTheme = true, state = GOALS, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun goalsTabletLight() = capture(darkTheme = false, state = GOALS)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun goalsTabletDark() = capture(darkTheme = true, state = GOALS)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun goalsTabletLightLargestText() = capture(darkTheme = false, state = GOALS, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun goalsTabletDarkLargestText() = capture(darkTheme = true, state = GOALS, fontScale = LARGEST)
+
     // The screen, not the root, so the picker's menu window is in the image.
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(darkTheme: Boolean, state: BoardsUiState, fontScale: Float = 1f) {
@@ -426,6 +459,9 @@ class BoardsScreenshotTest {
         val READ_ONLY = Boards.state(
             page = Boards.page(cards = emptyList(), board = Boards.shared, goals = emptyList())
         )
+
+        // The Goals tweak: two goal cards at their first tasks' places, their tasks set in under them.
+        val GOALS = Boards.state(page = Boards.goalsPage())
 
         val GONE = Boards.state(page = null, boardId = Boards.api.id, boardGone = true)
 

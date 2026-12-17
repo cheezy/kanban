@@ -367,10 +367,10 @@ public class BoardsViewModel @Inject internal constructor(
         totals.record(more.total, more.column, more.boardId, started)
         if (more.total != page.total) return false
         val ids = page.cards.mapTo(mutableSetOf()) { card -> card.id }
-        val goalIds = page.goals.mapTo(mutableSetOf()) { goal -> goal.id }
         val merged = page.copy(
             cards = page.cards + more.cards.filterNot { card -> card.id in ids },
-            goals = page.goals + more.goals.filterNot { goal -> goal.id in goalIds },
+            // A goal both pages name keeps the later page's counts, as iOS does (W3039).
+            goals = (page.goals + more.goals).associateBy { goal -> goal.id }.values.toList(),
             page = more.page,
             nextPage = more.nextPage
         )

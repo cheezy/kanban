@@ -160,6 +160,18 @@ class BoardsModelTest {
     }
 
     @Test
+    fun `a goal card stacks its done of total only at the largest font scale`() {
+        assertFalse(GoalCardLayout.stacks(1.5f))
+        assertTrue(GoalCardLayout.stacks(2f))
+    }
+
+    @Test
+    fun `a card keeps its goal's id`() {
+        assertEquals(900, BoardCardContent.of(Boards.export, checkable = false, picked = false).parentId)
+        assertNull(BoardCardContent.of(Boards.captured, checkable = false, picked = false).parentId)
+    }
+
+    @Test
     fun `a chip count uses the reader's digits`() {
         assertEquals("1,280", ChipLayout.count(1280, Locale.ENGLISH))
         assertEquals("1.280", ChipLayout.count(1280, Locale.GERMAN))

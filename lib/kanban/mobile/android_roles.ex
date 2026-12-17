@@ -157,6 +157,8 @@ defmodule Kanban.Mobile.AndroidRoles do
   # which StrideFonts.GeistMono now declares, a card's 15 px
   # `.ttitle` at 500 and line height 1.3, and the board menu's 12.5 px
   # `.mhead` and 16 px `.mrow`.
+  # The Boards goal card's (W3039): its 12 px mono `.code` at 600 and its
+  # 13 px `.gt` title at 600.
   @component_styles [
     {"live", "footnote", %{"size" => 12, "weight" => 600}},
     {"segment", "footnote", %{"weight" => 500}},
@@ -184,7 +186,9 @@ defmodule Kanban.Mobile.AndroidRoles do
     {"boardBadge", "code", %{"weight" => 700}},
     {"cardTitle", "body", %{"weight" => 500, "line_height" => 1.3}},
     {"menuHeading", "footnote", %{"size" => 12.5}},
-    {"menuRow", "body", %{"size" => 16}}
+    {"menuRow", "body", %{"size" => 16}},
+    {"goalCode", "code", %{"weight" => 600}},
+    {"goalTitle", "footnote", %{"weight" => 600}}
   ]
 
   @doc "Every Material 3 colour role with the colour token it is, in Material's own order."

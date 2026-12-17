@@ -320,6 +320,103 @@ class BoardsViewModelTest {
     }
 
     @Test
+    fun `column counts never count goals`() = runTest(main) {
+        opened(Boards.page(cards = Boards.goalsPage().cards, goals = Boards.goalsPage().goals, total = 5))
+
+        assertEquals(7, state.rows.size)
+        assertEquals(listOf(5, 3, 2, 1, null), state.chips.map { chip -> chip.count })
+    }
+
+    @Test
+    fun `a later page's task joins its goal's group with the later counts`() = runTest(main) {
+        val first = Boards.cards(1, from = 40, parentId = Boards.seats.id)
+        opened(Boards.page(cards = first, total = 2, nextPage = 2, goals = listOf(Boards.seats)))
+        viewModel.showMore()
+        runCurrent()
+        val newer = Boards.seats.copy(done = 2)
+        val second = Boards.cards(1, from = 41, parentId = Boards.seats.id)
+        lastColumn.answer(Boards.page(cards = second, page = 2, total = 2, goals = listOf(newer)))
+        runCurrent()
+
+        assertEquals(
+            listOf("goal-901", "card-40", "card-41"),
+            state.rows.map { row -> row.key }
+        )
+        assertEquals(BoardColumnRow.Goal(BoardGoalContent.of(newer)), state.rows.first())
+    }
+
+    @Test
+    fun `an older column answer does not rebuild the groups`() = runTest(main) {
+        opened(Boards.page())
+        viewModel.select(BoardColumn.READY)
+        runCurrent()
+        val older = lastColumn
+        viewModel.select(BoardColumn.BACKLOG)
+        runCurrent()
+        lastColumn.answer(Boards.goalsPage())
+        runCurrent()
+        older.answer(Boards.page(column = BoardColumn.READY))
+        runCurrent()
+
+        assertEquals(false, older.shown)
+        assertEquals(
+            listOf(BoardGoalContent.of(Boards.seats), BoardGoalContent.of(Boards.longGoal)),
+            state.rows.filterIsInstance<BoardColumnRow.Goal>().map { row -> row.goal }
+        )
+    }
+
+    @Test
+    fun `a column change drops the goals`() = runTest(main) {
+        opened(Boards.page())
+        viewModel.select(BoardColumn.READY)
+        runCurrent()
+        assertEquals(emptyList<BoardColumnRow>(), state.rows)
+
+        lastColumn.answer(Boards.page(column = BoardColumn.READY, goals = emptyList()))
+        runCurrent()
+
+        assertEquals(
+            listOf(BoardColumnRow.Task(state.cards[0], false), BoardColumnRow.Task(state.cards[1], false)),
+            state.rows
+        )
+    }
+
+    @Test
+    fun `another column shows its own card for a goal whose tasks span two columns`() = runTest(main) {
+        opened(Boards.goalsPage())
+        viewModel.select(BoardColumn.READY)
+        runCurrent()
+        lastColumn.answer(
+            Boards.page(
+                cards = Boards.cards(1, from = 2716, parentId = Boards.seats.id),
+                column = BoardColumn.READY,
+                goals = listOf(Boards.seats)
+            )
+        )
+        runCurrent()
+
+        assertEquals(listOf("goal-901", "card-2716"), state.rows.map { row -> row.key })
+    }
+
+    @Test
+    fun `a refresh rebuilds the groups from the new page`() = runTest(main) {
+        opened(Boards.goalsPage())
+        source.network.value = false
+        runCurrent()
+        source.network.value = true
+        runCurrent()
+        source.lists.last().answer(Boards.all)
+        runCurrent()
+        lastColumn.answer(Boards.page(cards = Boards.goalsPage().cards, goals = listOf(Boards.seats)))
+        runCurrent()
+
+        assertEquals(
+            listOf("card-2701", "goal-901", "card-2715", "card-2716", "card-2720", "card-2719"),
+            state.rows.map { row -> row.key }
+        )
+    }
+
+    @Test
     fun `tapping a card opens its task on its board`() = runTest(main) {
         opened(Boards.page())
         viewModel.open(Boards.export.id)

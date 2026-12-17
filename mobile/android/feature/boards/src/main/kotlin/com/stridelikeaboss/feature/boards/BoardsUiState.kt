@@ -82,6 +82,10 @@ internal data class BoardsUiState(
     val cards: List<BoardCardContent>
         get() = page?.cards.orEmpty().map { card -> BoardCardContent.of(card, showsChecks, card.id in picked) }
 
+    /** The column's list: a goal's card at its first task's place and its tasks set in after it (W3039). */
+    val rows: List<BoardColumnRow>
+        get() = BoardColumnSections.rows(cards, page?.goals.orEmpty().map(BoardGoalContent::of))
+
     val emptyText: BoardsText get() = BoardsText(DesignR.string.boards_column_empty, listOf(BoardsText(column.label)))
 
     val showsMore: Boolean get() = columnContent == ColumnContent.CARDS && page?.nextPage != null

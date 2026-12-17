@@ -75,10 +75,23 @@ internal object Boards {
 
     val goal = BoardGoal(900, "G88", "Organizations", done = 4, total = 9)
 
-    /** [count] plain cards numbered from [from]. */
-    fun cards(count: Int, from: Int = 1): List<BoardCard> = (from until from + count).map { id ->
-        BoardCard(id, "W$id", "Card $id", "low", null, null, 1, 1, 0)
+    /** The board's Goals tweak goal (W3039). */
+    val seats = BoardGoal(901, "G512", "Seat management for organizations", done = 1, total = 4)
+
+    /** A goal whose long title wraps at the largest font scale. */
+    val longGoal = BoardGoal(902, "G530", "Mitgliederverwaltungsoberflächenüberarbeitung für Organisationen", 2, 7)
+
+    /** [count] plain cards numbered from [from], under the goal [parentId] names. */
+    fun cards(count: Int, from: Int = 1, parentId: Int? = null): List<BoardCard> = (from until from + count).map { id ->
+        BoardCard(id, "W$id", "Card $id", "low", parentId, null, 1, 1, 0)
     }
+
+    /** The Goals tweak's column: a loose card, two of G512's, one of G530's, then a loose one. */
+    fun goalsPage(): ColumnPage = page(
+        cards = cards(1, from = 2701) + cards(2, from = 2715, parentId = seats.id) +
+            cards(1, from = 2720, parentId = longGoal.id) + listOf(captured),
+        goals = listOf(seats, longGoal)
+    )
 
     fun page(
         cards: List<BoardCard> = listOf(export, captured),

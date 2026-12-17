@@ -41,11 +41,16 @@ import com.stridelikeaboss.core.designsystem.component.wrapping
  * change, the `.check` before it, and a ring while the check is on.
  */
 @Composable
-internal fun BoardCardItem(card: BoardCardContent, onOpen: () -> Unit, onToggle: () -> Unit) {
+internal fun BoardCardItem(
+    card: BoardCardContent,
+    onOpen: () -> Unit,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val colors = StrideTheme.colors
     Surface(
         onClick = onOpen,
-        modifier = Modifier.fillMaxWidth().testTag(BoardsTags.CARD),
+        modifier = modifier.fillMaxWidth().testTag(BoardsTags.CARD),
         shape = RoundedCornerShape(CARD_RADIUS),
         color = colors.surface,
         border = BorderStroke(card.ringWidth, card.ringColor(colors.line, colors.strideOrangeInk))

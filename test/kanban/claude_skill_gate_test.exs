@@ -1940,7 +1940,7 @@ EOF],
       size_note(ctx, "W2844", text)
 
       assert body_claim(ctx) == nil
-      assert File.read!(Path.join(ctx.root, ".stride/.size-W2844.approved")) == text
+      assert ctx.root |> Path.join(".stride/.size-W2844.approved") |> File.read!() == text
     end
 
     test "refuses a go-on record whose file count leaves out tests and docs (W2848)", ctx do
@@ -1949,7 +1949,7 @@ EOF],
       reason = denied!(body_claim(ctx))
       assert reason =~ "Skill gate, before claiming W2844"
       assert reason =~ "tests, docs and skill references"
-      refute File.exists?(Path.join(ctx.root, ".stride/.size-W2844.approved"))
+      refute ctx.root |> Path.join(".stride/.size-W2844.approved") |> File.exists?()
     end
 
     test "allows a claim whose Android key_files sit in folders that exist", ctx do

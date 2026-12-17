@@ -217,7 +217,9 @@ defmodule Kanban.Mobile.AndroidRolesTest do
              {"boardBadge", "code", %{"weight" => 700}},
              {"cardTitle", "body", %{"weight" => 500, "line_height" => 1.3}},
              {"menuHeading", "footnote", %{"size" => 12.5}},
-             {"menuRow", "body", %{"size" => 16}}
+             {"menuRow", "body", %{"size" => 16}},
+             {"goalCode", "code", %{"weight" => 600}},
+             {"goalTitle", "footnote", %{"weight" => 600}}
            ]
   end
 

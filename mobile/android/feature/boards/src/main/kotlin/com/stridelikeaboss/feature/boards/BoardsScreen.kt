@@ -136,8 +136,8 @@ private fun LazyListScope.boardsItem(
     timeZone: TimeZone
 ) {
     if (item == BoardsItem.CARDS) {
-        items(state.cards, key = { card -> "card-${card.id}" }) { card ->
-            BoardCardItem(card, onOpen = { actions.open(card.id) }, onToggle = { actions.toggle(card.id) })
+        items(state.rows, key = { row -> row.key }) { row ->
+            ColumnRow(row, actions)
         }
     } else {
         item(key = item.name) { BoardsPart(item, state, actions, timeZone) }
@@ -201,6 +201,21 @@ private fun BoardsPart(item: BoardsItem, state: BoardsUiState, actions: BoardsAc
         }
 
         BoardsItem.CARDS -> Unit
+    }
+}
+
+/** A row of the column: a goal's card, or a task's card set in by the row's indent. */
+@Composable
+private fun ColumnRow(row: BoardColumnRow, actions: BoardsActions) {
+    when (row) {
+        is BoardColumnRow.Goal -> BoardGoalCard(row.goal)
+
+        is BoardColumnRow.Task -> BoardCardItem(
+            row.card,
+            onOpen = { actions.open(row.card.id) },
+            onToggle = { actions.toggle(row.card.id) },
+            modifier = Modifier.padding(start = row.indent)
+        )
     }
 }
 
@@ -269,6 +284,7 @@ internal object BoardsTags {
     const val DONE_LINE = "boards-done-line"
     const val COLUMN_EMPTY = "boards-column-empty"
     const val CARD = "boards-card"
+    const val GOAL_CARD = "boards-goal-card"
     const val CHECK = "boards-check"
     const val SHOW_MORE = "boards-show-more"
     const val NOTICE = "boards-notice"

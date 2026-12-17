@@ -1,6 +1,7 @@
 package com.stridelikeaboss.feature.boards
 
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -12,8 +13,10 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
@@ -33,6 +36,7 @@ import com.stridelikeaboss.core.data.PromoteResult
 import com.stridelikeaboss.core.designsystem.StrideTheme
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -346,6 +350,38 @@ class BoardsScreenTest {
         compose.onNodeWithTag(BoardsTags.PROMOTE_BAR).assertExists()
     }
 
+    @Test
+    fun `a goal card sits above its indented tasks`() {
+        show(Boards.state(page = Boards.goalsPage()))
+
+        val goal = compose.onNodeWithContentDescription(SEATS_READING).getBoundsInRoot()
+        val first = compose.onNode(hasTestTag(BoardsTags.CARD) and hasText("W2715")).getBoundsInRoot()
+        val second = compose.onNode(hasTestTag(BoardsTags.CARD) and hasText("W2716")).getBoundsInRoot()
+        val loose = compose.onNode(hasTestTag(BoardsTags.CARD) and hasText("W2701")).getBoundsInRoot()
+
+        assertTrue(loose.bottom < goal.top)
+        assertTrue(goal.bottom < first.top && first.bottom < second.top)
+        assertEquals(loose.left + 16.dp, first.left)
+        assertEquals(loose.left + 16.dp, second.left)
+        assertEquals(loose.left, goal.left)
+        assertEquals(loose.right, first.right)
+        assertTrue(goal.bottom - goal.top < first.bottom - first.top)
+    }
+
+    @Test
+    fun `TalkBack reads the goal card as one element`() {
+        show(Boards.state(page = Boards.goalsPage()))
+
+        compose.onAllNodesWithTag(BoardsTags.GOAL_CARD).assertCountEquals(2)
+        compose.onNodeWithContentDescription(SEATS_READING)
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Heading))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
+        compose.onAllNodes(hasText("Seat management for organizations")).assertCountEquals(0)
+        compose.onAllNodes(hasText("1/4")).assertCountEquals(0)
+        compose.onAllNodes(hasText("GOAL")).assertCountEquals(0)
+        compose.onNodeWithText("Card 2715").assertExists()
+    }
+
     private fun show(state: BoardsUiState) {
         compose.setContent {
             StrideTheme(darkTheme = false) {
@@ -356,5 +392,6 @@ class BoardsScreenTest {
 
     private companion object {
         val UTC: TimeZone = TimeZone.getTimeZone("UTC")
+        const val SEATS_READING = "Goal G512, Seat management for organizations, 1 of 4 done"
     }
 }

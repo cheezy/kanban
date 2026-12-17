@@ -19,7 +19,9 @@ internal data class BoardCardContent(
     val labelColor: LabelColor,
     val counts: List<BoardsText>,
     val checkable: Boolean,
-    val picked: Boolean
+    val picked: Boolean,
+    /** The task's goal, which [BoardColumnSections] sets it under when the page names that goal. */
+    val parentId: Int? = null
 ) {
     /** What TalkBack reads for the card's check: Select and its identifier. */
     val checkLabel: BoardsText get() = BoardsText(DesignR.string.boards_promote_select, listOf(identifier))
@@ -38,7 +40,8 @@ internal data class BoardCardContent(
                 security(card.securityCount)
             ),
             checkable = checkable,
-            picked = checkable && picked
+            picked = checkable && picked,
+            parentId = card.parentId
         )
 
         private fun security(count: Int): BoardsText = if (count == 0) {

@@ -542,6 +542,8 @@ public object StrideTextStyles {
     public val cardTitle: TextStyle = body.copy(fontWeight = FontWeight.Medium, lineHeight = 1.3.em)
     public val menuHeading: TextStyle = footnote.copy(fontSize = 12.5.sp)
     public val menuRow: TextStyle = body.copy(fontSize = 16.sp)
+    public val goalCode: TextStyle = code.copy(fontWeight = FontWeight.SemiBold)
+    public val goalTitle: TextStyle = footnote.copy(fontWeight = FontWeight.SemiBold)
 
     /** The styles shown in capitals: upper-case their text in the reader's locale. */
     public val capitals: Set<TextStyle> = setOf(label)
