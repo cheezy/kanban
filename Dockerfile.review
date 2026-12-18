@@ -11,9 +11,9 @@
 #   - https://pkgs.org/ - resource for finding needed packages
 #   - Ex: docker.io/hexpm/elixir:1.18.4-erlang-28.0.4-debian-bookworm-20250929-slim
 #
-ARG ELIXIR_VERSION=1.20.2
-ARG OTP_VERSION=28.5.0.2
-ARG UBUNTU_VERSION=noble-20260509.1
+ARG ELIXIR_VERSION=1.20.5
+ARG OTP_VERSION=29.2
+ARG UBUNTU_VERSION=noble-20261214
 
 # Base images are pinned by immutable @sha256 digest so that a re-pushed or
 # poisoned tag cannot silently change what we build on. The human-readable tag
@@ -22,11 +22,11 @@ ARG UBUNTU_VERSION=noble-20260509.1
 # and the digest below; resolve a tag's current digest with:
 #   docker buildx imagetools inspect <image>:<tag> --format '{{.Manifest.Digest}}'
 
-# docker.io/hexpm/elixir:1.20.2-erlang-28.5.0.2-ubuntu-noble-20260509.1
-ARG BUILDER_IMAGE="docker.io/hexpm/elixir@sha256:3518a07cd5442ab880a41965a57526e29b637bd8c04c16a365bcdf472034c2a6"
+# docker.io/hexpm/elixir:1.20.5-erlang-29.2-ubuntu-noble-20261214
+ARG BUILDER_IMAGE="docker.io/hexpm/elixir@sha256:58369785566536daf14cde5a2c3b9101bdae90ae8a137a3193449d4119dd384f"
 
-# docker.io/ubuntu:noble-20260509.1
-ARG RUNNER_IMAGE="docker.io/ubuntu@sha256:786a8b558f7be160c6c8c4a54f9a57274f3b4fb1491cf65146521ae77ff1dc54"
+# docker.io/ubuntu:noble-20261214
+ARG RUNNER_IMAGE="docker.io/ubuntu@sha256:3522709d0341bc4a004aafa891fec36add8f47028abeef3c69bce60d028d969a"
 
 FROM ${BUILDER_IMAGE} AS builder
 

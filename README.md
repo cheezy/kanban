@@ -21,7 +21,7 @@ This comprehensive guide walks you through:
 
 To run Stride itself on your machine you need:
 
-- **Erlang/OTP 28.5.0.2 and Elixir 1.20.2**, the versions pinned in
+- **Erlang/OTP 29.2 and Elixir 1.20.5**, the versions pinned in
   `.tool-versions`. asdf and mise read that file.
 - **PostgreSQL** on `localhost`, with user `postgres` and password
   `postgres`. The development database is `kanban_dev`. CI uses

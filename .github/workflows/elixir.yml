@@ -51,8 +51,8 @@ jobs:
       # Specify the OTP and Elixir versions to use when building
       # and running the workflow steps.
       matrix:
-        otp: ['28.5.0.2']       # Define the OTP version [required]
-        elixir: ['1.20.2']    # Define the elixir version [required]
+        otp: ['29.2']       # Define the OTP version [required]
+        elixir: ['1.20.5']    # Define the elixir version [required]
 
     steps:
 

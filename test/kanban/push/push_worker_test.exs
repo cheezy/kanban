@@ -181,9 +181,15 @@ defmodule Kanban.Push.PushWorkerTest do
       n = notify_review!(ctx, task)
       test_pid = self()
 
-      expect(APNsMock, :send, fn _device, payload -> send(test_pid, {:ios, payload}) && :ok end)
+      expect(APNsMock, :send, fn _device, payload ->
+        send(test_pid, {:ios, payload})
+        :ok
+      end)
 
-      expect(FCMMock, :send, fn _device, payload -> send(test_pid, {:android, payload}) && :ok end)
+      expect(FCMMock, :send, fn _device, payload ->
+        send(test_pid, {:android, payload})
+        :ok
+      end)
 
       assert :ok = perform(n)
 
