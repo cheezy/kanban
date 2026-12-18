@@ -20984,3 +20984,9 @@ msgstr "レビューゲート"
 #, elixir-autogen, elixir-format
 msgid "Reviewing"
 msgstr "レビュー中"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Credential redacted from agent activity"
+msgstr "エージェントのアクティビティから認証情報を削除"

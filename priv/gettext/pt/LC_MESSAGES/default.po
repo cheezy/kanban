@@ -21102,3 +21102,9 @@ msgstr "Controlo de revisão"
 #, elixir-autogen, elixir-format
 msgid "Reviewing"
 msgstr "A rever"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Credential redacted from agent activity"
+msgstr "Credencial removida da atividade do agente"

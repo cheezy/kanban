@@ -82,4 +82,71 @@ defmodule Kanban.Tasks.CredentialShapesTest do
       refute CredentialShapes.match?(["ghp_abcdefghij0123456789"])
     end
   end
+
+  describe "named_patterns/0 and kinds/0" do
+    @kinds [
+      :stride_token,
+      :bearer,
+      :private_key,
+      :jwt,
+      :url_userinfo,
+      :github,
+      :openai,
+      :aws,
+      :slack,
+      :atlassian,
+      :assignment
+    ]
+
+    test "names every shape once, in match order" do
+      assert CredentialShapes.kinds() == @kinds
+      assert Keyword.keys(CredentialShapes.named_patterns()) == @kinds
+
+      for {_kind, pattern} <- CredentialShapes.named_patterns() do
+        assert %Regex{} = pattern
+      end
+    end
+
+    test "each fixture is matched by the pattern of its own kind" do
+      for {shape, text} <- @positives do
+        kind = if shape in [:pem_key, :pgp_key], do: :private_key, else: shape
+        pattern = Keyword.fetch!(CredentialShapes.named_patterns(), kind)
+
+        assert Regex.match?(pattern, text), "expected the #{kind} pattern to match #{shape}"
+      end
+    end
+
+    test "match?/1 agrees with the named patterns on every fixture" do
+      atlassian = "token ATATT3x" <> String.duplicate("Fk9_-=", 30)
+
+      texts =
+        Keyword.values(@positives) ++
+          [
+            atlassian,
+            "API tokens are never logged",
+            "api_key: [REDACTED — row text embedded a credential]",
+            "e.g. stride_dev_abc123",
+            ""
+          ]
+
+      for text <- texts do
+        expected =
+          Enum.any?(CredentialShapes.named_patterns(), fn {_kind, pattern} ->
+            Regex.match?(pattern, text)
+          end)
+
+        assert CredentialShapes.match?(text) == expected
+      end
+    end
+
+    test "the private_key pattern runs to the END line, or to the end of the text" do
+      pattern = Keyword.fetch!(CredentialShapes.named_patterns(), :private_key)
+      block = "-----BEGIN RSA PRIVATE KEY-----\nMIIEow\n-----END RSA PRIVATE KEY-----"
+
+      assert Regex.run(pattern, "before #{block} after") == [block]
+
+      assert Regex.run(pattern, "cut -----BEGIN RSA PRIVATE KEY-----\nMIIEow") ==
+               ["-----BEGIN RSA PRIVATE KEY-----\nMIIEow"]
+    end
+  end
 end

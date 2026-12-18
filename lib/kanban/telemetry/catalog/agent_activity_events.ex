@@ -29,6 +29,13 @@ defmodule Kanban.Telemetry.Catalog.AgentActivityEvents do
   agent name or task id is ever sent. It runs every five minutes, so it is not
   persisted.
 
+  `Kanban.AgentActivity.Redactor.audit/2` emits `redacted` once per kind a
+  redacting call removed, with `count` 1. Metadata carries the `kind` only, an
+  atom from the fixed `Kanban.AgentActivity.Redactor.kinds/0` set, so it is a
+  tag. No text, command, task id or agent name is ever sent; the task id goes
+  only to the matching `agent_activity_credential_redacted` audit event. It
+  can fire on every failing command, so it is not persisted.
+
   `Kanban.Telemetry.Catalog` appends these entries to its own list; nothing
   else should call this module.
   """
@@ -71,6 +78,19 @@ defmodule Kanban.Telemetry.Catalog.AgentActivityEvents do
       legacy: false,
       metrics: [sum: :events, sum: :sessions],
       persist: false
+    },
+    %{
+      name: [:kanban, :agent_activity, :redacted],
+      kind: :event,
+      domain: :agent_activity,
+      measurements: [:count],
+      metadata: [:kind],
+      description:
+        "Kanban.AgentActivity.Redactor redacted a credential from an agent's activity reason or failing command. Emitted once per redacted kind per call; count is 1 and kind is a Kanban.Tasks.CredentialShapes kind or :secret_assignment. No text, command, task id or agent name is sent.",
+      legacy: false,
+      metrics: [sum: :count],
+      persist: false,
+      tags: [:kind]
     }
   ]
 

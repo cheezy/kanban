@@ -82,6 +82,8 @@ defmodule Kanban.Telemetry.Catalog.Families do
      "Completion notes looked like they contained a credential."},
     {:security_considerations_credential_suspected, [:task_id, :agent_name],
      "A security consideration in a reviewer result looked like it contained a credential."},
+    {:agent_activity_credential_redacted, [:task_id, :kind],
+     "A credential-shaped value in an agent's activity reason or failing command was redacted before storage. kind lists the redacted kinds, comma-separated; the matched text is never recorded."},
     {:two_factor_enabled, [:user_id], "A user turned on two-factor authentication."},
     {:two_factor_disabled, [:user_id, :method], "A user turned off two-factor authentication."},
     {:recovery_codes_regenerated, [:user_id], "A user regenerated their recovery codes."},

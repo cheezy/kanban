@@ -1750,6 +1750,7 @@ the sections above explain which code emits each family and when.
 | Event | Kind | Measurements | Metadata | Description |
 |---|---|---|---|---|
 | `[:kanban, :agent_activity, :retention_swept]` | event | `events`, `sessions` | none | The agent activity retention job finished a run. events is the number of agent_activity_events rows deleted (0 when retention_days is invalid); sessions is the number of agent_sessions rows past the Silent threshold deleted. No board id, agent name or task id is sent. |
+| `[:kanban, :agent_activity, :redacted]` | event | `count` | `kind` | Kanban.AgentActivity.Redactor redacted a credential from an agent's activity reason or failing command. Emitted once per redacted kind per call; count is 1 and kind is a Kanban.Tasks.CredentialShapes kind or :secret_assignment. No text, command, task id or agent name is sent. |
 
 ### Domain `announcement`
 
@@ -1824,6 +1825,7 @@ the sections above explain which code emits each family and when.
 | `[:kanban, :audit, :attachment_deleted_by_owner]` | event, legacy | `count` | `user_id`, `organization_id`, `board_id`, `task_id`, `comment_id`, `attachment_id`, `uploaded_by_id` | A board owner or org-admin deleted someone else's attachment. organization_id is set when the board is in an Organization, so the row is listed in that Organization's audit log. |
 | `[:kanban, :audit, :completion_notes_credential_suspected]` | event, legacy | `count` | `task_id`, `agent_name` | Completion notes looked like they contained a credential. |
 | `[:kanban, :audit, :security_considerations_credential_suspected]` | event, legacy | `count` | `task_id`, `agent_name` | A security consideration in a reviewer result looked like it contained a credential. |
+| `[:kanban, :audit, :agent_activity_credential_redacted]` | event, legacy | `count` | `task_id`, `kind` | A credential-shaped value in an agent's activity reason or failing command was redacted before storage. kind lists the redacted kinds, comma-separated; the matched text is never recorded. |
 | `[:kanban, :audit, :two_factor_enabled]` | event, legacy | `count` | `user_id` | A user turned on two-factor authentication. |
 | `[:kanban, :audit, :two_factor_disabled]` | event, legacy | `count` | `user_id`, `method` | A user turned off two-factor authentication. |
 | `[:kanban, :audit, :recovery_codes_regenerated]` | event, legacy | `count` | `user_id` | A user regenerated their recovery codes. |

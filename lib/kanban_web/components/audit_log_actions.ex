@@ -48,6 +48,9 @@ defmodule KanbanWeb.AuditLogActions do
   def action_label("security_considerations_credential_suspected"),
     do: pgettext("audit action", "Possible credential in security considerations")
 
+  def action_label("agent_activity_credential_redacted"),
+    do: pgettext("audit action", "Credential redacted from agent activity")
+
   def action_label("two_factor_enabled"),
     do: pgettext("audit action", "Two-factor authentication enabled")
 

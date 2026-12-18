@@ -16,6 +16,9 @@ defmodule Kanban.Tasks.CredentialShapes do
       Jira text in the import preview.
     * `Kanban.Imports.Rewrite.Bundle` — holds an issue with credential-shaped
       text out of a rewrite bundle.
+    * `Kanban.AgentActivity.Redactor` — replaces each match in an agent's
+      activity reason or failing command with `[redacted: <kind>]`, naming
+      the kind through `named_patterns/0`.
 
   The Atlassian API token shapes were added for the Jira import
   (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, section 20), since Atlassian
@@ -37,40 +40,46 @@ defmodule Kanban.Tasks.CredentialShapes do
   """
 
   # Ordered roughly by how often they appear in this project's own ecosystem.
-  @patterns [
+  # Each shape is named by a fixed kind atom, which `named_patterns/0` hands
+  # to the Redactor; `match?/1` ignores the names.
+  @named_patterns [
     # Stride API tokens — the credential most likely to reach these fields.
-    ~r/stride_(dev|prod|live)_[A-Za-z0-9+\/=_-]{16,}/,
+    stride_token: ~r/stride_(dev|prod|live)_[A-Za-z0-9+\/=_-]{16,}/,
     # `Authorization: Bearer <token>` with an actual token after it.
-    ~r/bearer\s+[A-Za-z0-9._~+\/=-]{20,}/i,
+    bearer: ~r/bearer\s+[A-Za-z0-9._~+\/=-]{20,}/i,
     # PEM private key blocks. The trailing `[A-Z ]*` matters: PGP writes
     # `-----BEGIN PGP PRIVATE KEY BLOCK-----`, which a `KEY-----`-anchored
-    # pattern would miss.
-    ~r/-----BEGIN [A-Z ]*PRIVATE KEY[A-Z ]*-----/,
+    # pattern would miss. The lazy suffix runs on to the END line, or to the
+    # end of the text, so a replacement removes the key body as well as its
+    # header. It always matches, so it never changes what `match?/1` answers.
+    private_key:
+      ~r/-----BEGIN [A-Z ]*PRIVATE KEY[A-Z ]*-----(?s:.*?(?:-----END [A-Z ]*PRIVATE KEY[A-Z ]*-----|\z))/,
     # Bare JWTs — three base64url segments. Very common in fixtures and
     # debugger output, and only caught above when prefixed with `Bearer `.
-    ~r/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/,
+    jwt: ~r/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/,
     # Credentials in a URL userinfo segment (postgres://user:pw@host,
     # https://user:token@github.com/...).
-    ~r/:\/\/[^\/\s:@]+:[^\/\s:@]{12,}@/,
+    url_userinfo: ~r/:\/\/[^\/\s:@]+:[^\/\s:@]{12,}@/,
     # GitHub personal access / app tokens.
-    ~r/gh[pousr]_[A-Za-z0-9]{16,}/,
+    github: ~r/gh[pousr]_[A-Za-z0-9]{16,}/,
     # OpenAI-style secret keys.
-    ~r/\bsk-[A-Za-z0-9]{20,}/,
+    openai: ~r/\bsk-[A-Za-z0-9]{20,}/,
     # AWS access key ids.
-    ~r/\bAKIA[0-9A-Z]{16}\b/,
+    aws: ~r/\bAKIA[0-9A-Z]{16}\b/,
     # Slack tokens.
-    ~r/\bxox[abprs]-[A-Za-z0-9-]{10,}/,
+    slack: ~r/\bxox[abprs]-[A-Za-z0-9-]{10,}/,
     # Atlassian API tokens (`ATATT3x` followed by about 185 base64url
     # characters and a checksum) and the `ATCTT3x` tokens of the same format.
     # No leading `\b`: a token pasted straight after a label such as
     # `JIRA_TOKEN_` must still match, and the prefix alone is specific enough.
-    ~r/AT[AC]TT3x[A-Za-z0-9_=-]{20,}/,
+    atlassian: ~r/AT[AC]TT3x[A-Za-z0-9_=-]{20,}/,
     # A `password`/`secret`/`api_key`/`*_token` label followed by `=` or `:` and
     # a long opaque value. What makes this high-signal is the 20+ unbroken
     # credential characters after the separator: prose separates its words with
     # spaces. A colon label before a long unbroken non-secret value (such as a
     # file path) still matches; see the moduledoc's note on that false positive.
-    ~r/\b(password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\s*[=:]\s*["']?[A-Za-z0-9._~+\/=-]{20,}/i
+    assignment:
+      ~r/\b(password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\s*[=:]\s*["']?[A-Za-z0-9._~+\/=-]{20,}/i
   ]
 
   @doc """
@@ -85,8 +94,27 @@ defmodule Kanban.Tasks.CredentialShapes do
   """
   @spec match?(term()) :: boolean()
   def match?(value) when is_binary(value) do
-    Enum.any?(@patterns, &Regex.match?(&1, value))
+    Enum.any?(@named_patterns, fn {_kind, pattern} -> Regex.match?(pattern, value) end)
   end
 
   def match?(_value), do: false
+
+  @doc """
+  The shapes as `{kind, regex}` pairs, in the order `match?/1` tries them.
+  Every kind is an atom from a fixed set (`kinds/0`).
+
+      iex> Kanban.Tasks.CredentialShapes.named_patterns() |> Keyword.keys() |> hd()
+      :stride_token
+  """
+  @spec named_patterns() :: [{atom(), Regex.t()}]
+  def named_patterns, do: @named_patterns
+
+  @doc """
+  The kind names, in pattern order.
+
+      iex> :bearer in Kanban.Tasks.CredentialShapes.kinds()
+      true
+  """
+  @spec kinds() :: [atom()]
+  def kinds, do: Keyword.keys(@named_patterns)
 end
