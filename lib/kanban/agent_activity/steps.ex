@@ -6,7 +6,7 @@ defmodule Kanban.AgentActivity.Steps do
   Nothing here queries the database. Callers pass the events and the claim
   time; events are `Kanban.AgentActivity.ActivityEvent` structs or plain maps
   with `:step`, `:state` and `:occurred_at`, and optionally `:attempt`,
-  `:duration_ms`, `:reason` and `:reason_code`.
+  `:duration_ms`, `:reason`, `:reason_code` and `:failed_command`.
 
   Rules:
 
@@ -26,6 +26,16 @@ defmodule Kanban.AgentActivity.Steps do
       task needs review or either has an event.
     * Once a later step has been reached, an earlier step still reported as
       running is shown as done; at most one step is `:current`.
+
+  Hook outcomes (design sections 10.1 and 11.3):
+
+    * The latest hook outcome is the newest event of the claim from one of
+      `ActivityEvent.hook_steps/0`, a `started` event included, so a retry
+      that has started replaces the failure before it. Events of one report
+      can share an instant; then the later hook wins, then the later attempt,
+      then a terminal event over its own start.
+    * A task is Failed when that outcome failed or timed out: nothing newer
+      has started. Outcomes of an earlier claim never count.
   """
 
   alias Kanban.AgentActivity.ActivityEvent
@@ -33,6 +43,7 @@ defmodule Kanban.AgentActivity.Steps do
 
   @terminal %{"finished" => :done, "failed" => :failed, "skipped" => :skipped}
   @instant_steps ~w(claim complete)
+  @start_rank %{"started" => 0}
   @review_steps ~w(review_gate after_review)
 
   @doc """
@@ -71,6 +82,66 @@ defmodule Kanban.AgentActivity.Steps do
       nil -> nil
       %Step{name: name, started_at: started_at} -> {name, started_at}
     end
+  end
+
+  @typedoc """
+  The newest hook event of a claim. `attempt` is nil for an outcome stored
+  from a `*_result` payload; `failed_command` is the stored, already redacted
+  text; `timed_out` is true for a failure with reason code `timed_out`.
+  """
+  @type hook_outcome :: %{
+          hook: String.t(),
+          attempt: pos_integer() | nil,
+          state: String.t(),
+          duration_ms: non_neg_integer() | nil,
+          failed_command: String.t() | nil,
+          timed_out: boolean()
+        }
+
+  @doc """
+  The newest hook outcome of the claim that started at `claimed_at`, or nil
+  when the claim has no hook event or `claimed_at` is nil. Never carries the
+  event's `reason`.
+  """
+  @spec latest_hook_outcome([map()], DateTime.t() | nil) :: hook_outcome() | nil
+  def latest_hook_outcome(_events, nil), do: nil
+
+  def latest_hook_outcome(events, %DateTime{} = claimed_at) do
+    events
+    |> Enum.filter(
+      &(in_claim?(&1, claimed_at) and Map.get(&1, :step) in ActivityEvent.hook_steps())
+    )
+    |> case do
+      [] -> nil
+      hook_events -> hook_events |> Enum.max_by(&outcome_order/1) |> hook_outcome()
+    end
+  end
+
+  @doc """
+  True when `outcome` (from `latest_hook_outcome/2`) failed or timed out, so
+  no newer attempt of any hook has started.
+  """
+  @spec failed?(hook_outcome() | nil) :: boolean()
+  def failed?(%{state: "failed"}), do: true
+  def failed?(_outcome), do: false
+
+  # Events of one report can share an instant, so ties go to the later hook,
+  # then the later attempt, then a terminal event over its own start.
+  defp outcome_order(event) do
+    {DateTime.to_unix(event.occurred_at, :microsecond),
+     Enum.find_index(ActivityEvent.hook_steps(), &(&1 == event.step)), attempt_of(event),
+     Map.get(@start_rank, Map.get(event, :state), 1)}
+  end
+
+  defp hook_outcome(event) do
+    %{
+      hook: event.step,
+      attempt: Map.get(event, :attempt),
+      state: event.state,
+      duration_ms: Map.get(event, :duration_ms),
+      failed_command: Map.get(event, :failed_command),
+      timed_out: Map.get(event, :reason_code) == "timed_out"
+    }
   end
 
   defp group_claim_events(events, claimed_at) do

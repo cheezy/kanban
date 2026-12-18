@@ -257,6 +257,147 @@ defmodule Kanban.AgentActivity.StepsTest do
     end
   end
 
+  describe "latest_hook_outcome/2 and failed?/1" do
+    test "Steps latest_hook_outcome picks the newest outcome of the current claim" do
+      events = [
+        ev(1, "before_doing", "finished", %{attempt: 1, duration_ms: 900}),
+        ev(20, "explorer", "finished"),
+        ev(61, "after_doing", "started", %{attempt: 1}),
+        ev(70, "after_doing", "failed", %{
+          attempt: 1,
+          duration_ms: 9000,
+          failed_command: "mix test",
+          reason: "3 tests failed"
+        }),
+        ev(80, "reviewer", "started")
+      ]
+
+      outcome = Steps.latest_hook_outcome(events, @claimed_at)
+
+      assert outcome == %{
+               hook: "after_doing",
+               attempt: 1,
+               state: "failed",
+               duration_ms: 9000,
+               failed_command: "mix test",
+               timed_out: false
+             }
+
+      refute Map.has_key?(outcome, :reason)
+    end
+
+    test "Steps failed? is true for a failed or timed-out latest outcome" do
+      failed = [
+        ev(61, "after_doing", "started", %{attempt: 1}),
+        ev(70, "after_doing", "failed", %{attempt: 1, failed_command: "mix credo"})
+      ]
+
+      timed_out = [
+        ev(61, "after_doing", "started", %{attempt: 1}),
+        ev(70, "after_doing", "failed", %{attempt: 1, reason_code: "timed_out"})
+      ]
+
+      assert failed |> Steps.latest_hook_outcome(@claimed_at) |> Steps.failed?()
+
+      outcome = Steps.latest_hook_outcome(timed_out, @claimed_at)
+      assert %{timed_out: true, state: "failed"} = outcome
+      assert Steps.failed?(outcome)
+    end
+
+    test "Steps failed? is false once a newer attempt has started" do
+      events = [
+        ev(61, "after_doing", "started", %{attempt: 1}),
+        ev(70, "after_doing", "failed", %{attempt: 1, failed_command: "mix test"}),
+        ev(90, "after_doing", "started", %{attempt: 2})
+      ]
+
+      outcome = Steps.latest_hook_outcome(events, @claimed_at)
+
+      assert %{hook: "after_doing", attempt: 2, state: "started", failed_command: nil} = outcome
+      refute Steps.failed?(outcome)
+    end
+
+    test "a later outcome of another hook clears Failed" do
+      events = [
+        ev(70, "after_doing", "failed", %{attempt: 1}),
+        ev(90, "before_review", "finished", %{attempt: 1})
+      ]
+
+      outcome = Steps.latest_hook_outcome(events, @claimed_at)
+
+      assert %{hook: "before_review", state: "finished"} = outcome
+      refute Steps.failed?(outcome)
+    end
+
+    test "Steps failed? ignores outcomes from an earlier claim of the task" do
+      earlier = [ev(-60, "after_doing", "failed", %{attempt: 1, failed_command: "mix test"})]
+
+      assert Steps.latest_hook_outcome(earlier, @claimed_at) == nil
+      refute earlier |> Steps.latest_hook_outcome(@claimed_at) |> Steps.failed?()
+
+      current = earlier ++ [ev(5, "before_doing", "finished", %{attempt: 1})]
+
+      assert %{hook: "before_doing", state: "finished"} =
+               Steps.latest_hook_outcome(current, @claimed_at)
+    end
+
+    test "Steps latest_hook_outcome is nil for a task with no outcomes" do
+      assert Steps.latest_hook_outcome([], @claimed_at) == nil
+      assert Steps.latest_hook_outcome([ev(5, "explorer", "started")], @claimed_at) == nil
+      assert Steps.latest_hook_outcome([ev(5, "after_doing", "failed")], nil) == nil
+      refute Steps.failed?(nil)
+    end
+
+    test "a legacy result_payload outcome with no attempt and no start" do
+      events = [
+        ev(1, "before_doing", "finished", %{source: "result_payload"}),
+        ev(70, "after_doing", "failed", %{source: "result_payload", failed_command: "mix test"})
+      ]
+
+      outcome = Steps.latest_hook_outcome(events, @claimed_at)
+
+      assert %{hook: "after_doing", attempt: nil, state: "failed"} = outcome
+      assert Steps.failed?(outcome)
+    end
+
+    test "a task in Review whose before_review failed and was retried" do
+      failed = [
+        ev(80, "before_review", "failed", %{attempt: 1, failed_command: "git merge"})
+      ]
+
+      retried = failed ++ [ev(95, "before_review", "started", %{attempt: 2})]
+
+      assert failed |> Steps.latest_hook_outcome(@claimed_at) |> Steps.failed?()
+      refute retried |> Steps.latest_hook_outcome(@claimed_at) |> Steps.failed?()
+    end
+
+    test "at the same instant the later hook, then the later attempt, then a terminal event wins" do
+      same_attempt = [
+        ev(70, "after_doing", "failed", %{attempt: 1}),
+        ev(70, "after_doing", "started", %{attempt: 1})
+      ]
+
+      retry = [
+        ev(70, "after_doing", "failed", %{attempt: 1}),
+        ev(70, "after_doing", "started", %{attempt: 2})
+      ]
+
+      two_hooks = [
+        ev(70, "before_review", "finished", %{attempt: 1}),
+        ev(70, "after_doing", "failed", %{attempt: 2})
+      ]
+
+      assert %{state: "failed"} = Steps.latest_hook_outcome(same_attempt, @claimed_at)
+
+      retried = Steps.latest_hook_outcome(retry, @claimed_at)
+      assert %{attempt: 2, state: "started"} = retried
+      refute Steps.failed?(retried)
+
+      assert %{hook: "before_review", state: "finished"} =
+               Steps.latest_hook_outcome(two_hooks, @claimed_at)
+    end
+  end
+
   describe "vocabulary" do
     test "Steps names agree with WorkflowSteps.canonical_step_names" do
       canonical = WorkflowSteps.canonical_step_names()

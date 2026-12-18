@@ -18,6 +18,7 @@ defmodule Kanban.Agents.Claims do
   """
 
   alias Kanban.Agents
+  alias Kanban.Agents.HookOutcome
   alias Kanban.Agents.TaskStep
 
   @doc """
@@ -128,10 +129,13 @@ defmodule Kanban.Agents.Claims do
   Given the step states of `Kanban.Agents.TaskStep.states/2` (the `/agents`
   roster), each entry also carries `TaskStep.fields/3`: `step`,
   `step_started_at`, `live_reporting` and, for a Review task,
-  `waiting_since`. Without states (`nil`, the default) the entries are the
-  five keys above, as every other reader expects.
+  `waiting_since`. Given the hook outcomes of
+  `Kanban.Agents.HookOutcome.outcomes/2`, each entry also carries
+  `HookOutcome.fields/2`: `last_hook_outcome` and `failed`. Without states
+  and outcomes (`nil`, the default) the entries are the five keys above, as
+  every other reader expects.
   """
-  @spec current_tasks([map()], TaskStep.states() | nil) :: [
+  @spec current_tasks([map()], TaskStep.states() | nil, HookOutcome.outcomes() | nil) :: [
           %{
             required(:identifier) => String.t(),
             required(:title) => String.t(),
@@ -141,23 +145,32 @@ defmodule Kanban.Agents.Claims do
             optional(:step) => String.t() | nil,
             optional(:step_started_at) => DateTime.t() | nil,
             optional(:live_reporting) => boolean(),
-            optional(:waiting_since) => DateTime.t() | nil
+            optional(:waiting_since) => DateTime.t() | nil,
+            optional(:last_hook_outcome) => Kanban.AgentActivity.Steps.hook_outcome() | nil,
+            optional(:failed) => boolean()
           }
         ]
-  def current_tasks(held_tasks, states \\ nil) do
+  def current_tasks(held_tasks, states \\ nil, outcomes \\ nil) do
     held_tasks
     |> Enum.filter(&Agents.unarchived?/1)
     |> Enum.flat_map(&current_task_ref/1)
     |> Enum.sort_by(&sort_key/1)
-    |> Enum.map(&with_step(&1, states))
+    |> Enum.map(&with_fields(&1, states, outcomes))
   end
 
   defp sort_key({rank, recency, _task, _ref}), do: {rank, -recency}
 
-  defp with_step({_rank, _recency, task, ref}, states), do: with_step(ref, task, states)
+  defp with_fields({_rank, _recency, task, ref}, states, outcomes) do
+    ref
+    |> with_step(task, states)
+    |> with_outcome(task, outcomes)
+  end
 
   defp with_step(ref, _task, nil), do: ref
   defp with_step(ref, task, states), do: Map.merge(ref, TaskStep.fields(task, ref.column, states))
+
+  defp with_outcome(ref, _task, nil), do: ref
+  defp with_outcome(ref, task, outcomes), do: Map.merge(ref, HookOutcome.fields(task, outcomes))
 
   defp current_task_ref(task) do
     case column_of(task) do

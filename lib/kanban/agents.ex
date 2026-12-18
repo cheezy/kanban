@@ -48,6 +48,7 @@ defmodule Kanban.Agents do
   alias Kanban.Agents.Detail
   alias Kanban.Agents.Event
   alias Kanban.Agents.Events
+  alias Kanban.Agents.HookOutcome
   alias Kanban.Agents.Metrics
   alias Kanban.Agents.Queries
   alias Kanban.Agents.Roster
@@ -92,18 +93,30 @@ defmodule Kanban.Agents do
   The roster with every subagent rolled up under its parent agent (W3171); see
   `Kanban.Agents.Roster.rolled_up_from_tasks/2`. Pages show this list, through
   `displayed_roster/1`. With `held_task_states/2`'s states, each held task
-  carries its current step.
+  carries its current step; with `held_task_outcomes/2`'s outcomes, its
+  latest hook outcome and Failed state.
   """
-  @spec list_rolled_up_agents_from([Task.t()], String.t(), TaskStep.states() | nil) ::
-          [Agent.t()]
-  def list_rolled_up_agents_from(tasks, timezone \\ "Etc/UTC", states \\ nil),
-    do: Roster.rolled_up_from_tasks(tasks, timezone, states)
+  @spec list_rolled_up_agents_from(
+          [Task.t()],
+          String.t(),
+          TaskStep.states() | nil,
+          HookOutcome.outcomes() | nil
+        ) :: [Agent.t()]
+  def list_rolled_up_agents_from(tasks, timezone \\ "Etc/UTC", states \\ nil, outcomes \\ nil),
+    do: Roster.rolled_up_from_tasks(tasks, timezone, states, outcomes)
 
   @doc """
   The current step of every held Doing task among `tasks` on a board `scope`'s
   user can read, in one query; see `Kanban.Agents.TaskStep.states/2`.
   """
   defdelegate held_task_states(scope, tasks), to: TaskStep, as: :states
+
+  @doc """
+  The latest hook outcome of every held Doing and Review task among `tasks`
+  on a board `scope`'s user can read, in one query; see
+  `Kanban.Agents.HookOutcome.outcomes/2`.
+  """
+  defdelegate held_task_outcomes(scope, tasks), to: HookOutcome, as: :outcomes
 
   @doc """
   The agents a roster shows people: drops every dormant agent (the roster's

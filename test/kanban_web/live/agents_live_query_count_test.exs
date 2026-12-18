@@ -219,8 +219,39 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
 
   defp step_state_query?(_metadata), do: false
 
-  # W3270: the step states of every held task are read in one query per load,
-  # never one per agent, task or board, and not at all when no task is held.
+  # Counts only the hook-outcome read (Kanban.AgentActivity.latest_hook_outcomes/2):
+  # the one agent_activity_events-rooted query that joins tasks.
+  defp count_hook_outcome_queries(fun) do
+    ref = :counters.new(1, [])
+    handler_id = "w3278-outcomes-#{System.unique_integer([:positive])}"
+
+    :telemetry.attach(
+      handler_id,
+      [:kanban, :repo, :query],
+      fn _event, _measurements, metadata, _config ->
+        if hook_outcome_query?(metadata), do: :counters.add(ref, 1, 1)
+      end,
+      nil
+    )
+
+    try do
+      fun.()
+    after
+      :telemetry.detach(handler_id)
+    end
+
+    :counters.get(ref, 1)
+  end
+
+  defp hook_outcome_query?(%{source: "agent_activity_events", query: query})
+       when is_binary(query),
+       do: query =~ ~s(JOIN "tasks")
+
+  defp hook_outcome_query?(_metadata), do: false
+
+  # W3270 and W3278: the step states and the hook outcomes of every held task
+  # are read in one query each per load, never one per agent, task or board,
+  # and not at all when no task is held.
   test "Loading /agents adds one query for step states", %{conn: conn, user: user} do
     seed_workspace(user)
     {:ok, view, _html} = live(conn, ~p"/agents")
@@ -235,10 +266,12 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     # The filtered counter sees the read when it runs, so a zero is not vacuous.
     unheld_total = reload.(&count_queries/1)
     assert reload.(&count_step_state_queries/1) == 0
+    assert reload.(&count_hook_outcome_queries/1) == 0
 
     user |> board_fixture() |> column_fixture(%{name: "Doing"}) |> claim_new_task("Solo", user)
     assert reload.(&count_step_state_queries/1) == 1
-    assert reload.(&count_queries/1) == unheld_total + 1
+    assert reload.(&count_hook_outcome_queries/1) == 1
+    assert reload.(&count_queries/1) == unheld_total + 2
 
     for n <- 1..4 do
       doing = user |> board_fixture() |> column_fixture(%{name: "Doing"})
@@ -247,8 +280,52 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     end
 
     assert reload.(&count_step_state_queries/1) == 1
-    assert reload.(&count_queries/1) == unheld_total + 1
+    assert reload.(&count_hook_outcome_queries/1) == 1
+    assert reload.(&count_queries/1) == unheld_total + 2
     assert has_element?(view, ~s([data-agent-name="Agent 4"] [data-agent-status="working"]))
+  end
+
+  # W3278: stored hook outcomes on many held tasks and boards are still read in
+  # the one outcomes query, so more events add no query to a reload.
+  test "agents_live_query_count_test stays within its budget with outcomes loaded",
+       %{conn: conn, user: user} do
+    seed_workspace(user)
+    first = user |> board_fixture() |> column_fixture(%{name: "Doing"})
+    first |> claim_new_task("Solo", user) |> failed_hook_event()
+    {:ok, view, _html} = live(conn, ~p"/agents")
+
+    reload = fn counter ->
+      counter.(fn ->
+        send(view.pid, :refresh_agents_data)
+        _ = render(view)
+      end)
+    end
+
+    before_events = reload.(&count_queries/1)
+    assert reload.(&count_hook_outcome_queries/1) == 1
+
+    for n <- 1..4 do
+      doing = user |> board_fixture() |> column_fixture(%{name: "Doing"})
+      doing |> claim_new_task("Agent #{n}", user) |> failed_hook_event()
+      doing |> claim_new_task("Agent #{n}", user) |> failed_hook_event()
+    end
+
+    assert reload.(&count_hook_outcome_queries/1) == 1
+    assert reload.(&count_queries/1) == before_events
+    assert has_element?(view, ~s([data-agent-name="Agent 4"] [data-agent-status="working"]))
+  end
+
+  defp failed_hook_event(task) do
+    Kanban.AgentActivityFixtures.activity_event_fixture(task, %{
+      step: "after_doing",
+      state: "failed",
+      source: "live",
+      attempt: 1,
+      reason: nil,
+      reason_code: nil,
+      failed_command: "mix test",
+      occurred_at: DateTime.add(task.claimed_at, 5, :second)
+    })
   end
 
   # W3175: the apps' view of the selected agent is read only while its panel

@@ -600,11 +600,11 @@ defmodule Kanban.Agents.RosterTest do
   describe "step states on current_tasks (W3270)" do
     @started ~U[2026-01-01 10:05:00.000000Z]
 
-    defp rolled_roster_with(scope, states),
+    defp rolled_roster_with(scope, states, outcomes \\ nil),
       do:
         [scope: scope]
         |> Agents.fetch_tasks()
-        |> Agents.list_rolled_up_agents_from("Etc/UTC", states)
+        |> Agents.list_rolled_up_agents_from("Etc/UTC", states, outcomes)
 
     test "two tasks claimed under one name and owner each carry their own step", ctx do
       first = ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
@@ -650,10 +650,65 @@ defmodule Kanban.Agents.RosterTest do
       assert [%{column: :review, step: nil, waiting_since: ^requested}] = runner.current_tasks
     end
 
+    test "Roster marks an agent failed when any current task is failed", ctx do
+      failed = ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
+      running = ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
+      idle = ctx.doing |> task_fixture() |> claim_task_fixture("Calm", ctx.user)
+
+      outcome = %{
+        hook: "after_doing",
+        attempt: 1,
+        state: "failed",
+        duration_ms: 4200,
+        failed_command: "mix test",
+        timed_out: false
+      }
+
+      outcomes = %{
+        failed.id => %{last_hook_outcome: outcome, failed: true},
+        running.id => %{last_hook_outcome: %{outcome | state: "started"}, failed: false}
+      }
+
+      agents = rolled_roster_with(ctx.scope, %{}, outcomes)
+      runner = agent(agents, "Runner")
+
+      assert runner.failed
+      assert runner.status == :working
+
+      assert runner.current_tasks |> Map.new(&{&1.identifier, &1.failed}) == %{
+               failed.identifier => true,
+               running.identifier => false
+             }
+
+      assert [%{last_hook_outcome: ^outcome}] =
+               Enum.filter(runner.current_tasks, &(&1.identifier == failed.identifier))
+
+      calm = agent(agents, "Calm")
+      refute calm.failed
+
+      assert [%{identifier: identifier, last_hook_outcome: nil, failed: false}] =
+               calm.current_tasks
+
+      assert identifier == idle.identifier
+    end
+
+    test "a failed Review task makes its waiting agent failed", ctx do
+      task =
+        ctx.review
+        |> task_fixture(%{review_requested_at: DateTime.utc_now(:second)})
+        |> claim_task_fixture("Runner", ctx.user)
+
+      outcomes = %{task.id => %{last_hook_outcome: %{state: "failed"}, failed: true}}
+      runner = ctx.scope |> rolled_roster_with(%{}, outcomes) |> agent("Runner")
+
+      assert %Agent{failed: true, status: :waiting, current_tasks: [%{failed: true}]} = runner
+    end
+
     test "without states the entries keep their five keys", ctx do
       ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
 
       for agents <- [roster(ctx.scope), rolled_roster(ctx.scope)] do
+        assert %Agent{failed: false} = agent(agents, "Runner")
         [entry] = agents |> agent("Runner") |> Map.fetch!(:current_tasks)
 
         assert entry |> Map.keys() |> Enum.sort() == [
@@ -720,6 +775,48 @@ defmodule Kanban.Agents.RosterTest do
       ]
 
       assert ordered(agents) == ["Stuck long", "Stuck short", "Working"]
+    end
+
+    test "Roster live_order puts Failed agents ahead of Stuck" do
+      agents = [
+        in_step("Working", 99_999, 99_999),
+        %{in_step("Stuck", 99_999, 99_999) | stuck: true},
+        %{in_step("Failed", 60, 60) | failed: true}
+      ]
+
+      assert ordered(agents) == ["Failed", "Stuck", "Working"]
+    end
+
+    test "failed agents are ordered by time in step, a Review-only one included" do
+      waiting = %{
+        in_step("Failed in Review", 100, nil)
+        | failed: true,
+          status: :waiting,
+          current_task: nil,
+          last_active_at: ~N[2026-06-01 11:59:00]
+      }
+
+      agents = [
+        %{in_step("Failed short", 9000, 100) | failed: true},
+        waiting,
+        %{in_step("Failed long", 4000, 3800) | failed: true, stuck: true}
+      ]
+
+      assert ordered(agents) == ["Failed long", "Failed short", "Failed in Review"]
+    end
+
+    test "a failed agent that is neither working nor stuck is keyed by its time in step" do
+      # Waiting, not stuck, with the longest step: it leads only because a
+      # failed agent is keyed by its time in step, not its last activity.
+      waiting = %{in_step("Failed waiting", 100, 5000) | failed: true, status: :waiting}
+
+      agents = [
+        %{in_step("Failed short", 9000, 100) | failed: true},
+        waiting,
+        %{in_step("Failed long", 4000, 3800) | failed: true, stuck: true}
+      ]
+
+      assert ordered(agents) == ["Failed waiting", "Failed long", "Failed short"]
     end
 
     test "only the current task's own entry gives the step start" do

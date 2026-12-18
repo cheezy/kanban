@@ -3185,10 +3185,11 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       card = File.read!("lib/kanban_web/components/agent_roster_card.ex")
       live_roster = File.read!("lib/kanban_web/live/agents_live/components/roster.ex")
 
-      # Stuck, Working longest on its task, Between tasks (W3257), Waiting,
-      # Idle, then Dormant.
-      assert roster =~ "3. **Between tasks**: agents with a live session between tasks"
-      assert roster =~ "6. **Dormant** agents, most recently active first."
+      # Failed hook (W3278), Stuck, Working longest on its task, Between tasks
+      # (W3257), Waiting, Idle, then Dormant.
+      assert roster =~ "1. **Failed hook** agents: any current task's latest hook outcome failed"
+      assert roster =~ "4. **Between tasks**: agents with a live session between tasks"
+      assert roster =~ "7. **Dormant** agents, most recently active first."
 
       assert agents =~
                "stuck agents, then working agents, the one longest on its current task first, then agents between tasks, the most recent signal first, then agents waiting for review, then idle agents, the most recently active first"

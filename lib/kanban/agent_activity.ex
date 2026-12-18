@@ -204,17 +204,10 @@ defmodule Kanban.AgentActivity do
   # step for a task with none), oldest first. The event join compares each
   # task's own claim time, so another task's earlier claim never widens it.
   defp held_claim_events(ids) do
-    latest =
-      from(c in TaskClaim,
-        where: c.task_id in ^ids,
-        group_by: c.task_id,
-        select: %{task_id: c.task_id, claimed_at: max(c.claimed_at)}
-      )
-
     from(t in Task,
       join: c in assoc(t, :column),
       as: :column,
-      left_join: lc in subquery(latest),
+      left_join: lc in subquery(latest_claims(ids)),
       on: lc.task_id == t.id,
       left_join: e in ActivityEvent,
       on: e.task_id == t.id and e.occurred_at >= coalesce(lc.claimed_at, t.claimed_at),
@@ -231,6 +224,88 @@ defmodule Kanban.AgentActivity do
         occurred_at: e.occurred_at,
         attempt: e.attempt,
         duration_ms: e.duration_ms
+      }
+    )
+  end
+
+  # Each task's latest claim time.
+  defp latest_claims(ids) do
+    from(c in TaskClaim,
+      where: c.task_id in ^ids,
+      group_by: c.task_id,
+      select: %{task_id: c.task_id, claimed_at: max(c.claimed_at)}
+    )
+  end
+
+  @doc """
+  The latest hook outcome of each of `tasks` that is held (in Doing or
+  Review) and on a board `scope`'s user can read, as `%{task_id =>
+  %{last_hook_outcome: Steps.hook_outcome(), failed: boolean()}}`. Only each
+  task's `:id` is read.
+
+  Only the current claim's hook events count, as in `current_state/2`; the
+  outcome and the Failed rule are `Kanban.AgentActivity.Steps.latest_hook_outcome/2`
+  and `Kanban.AgentActivity.Steps.failed?/1`. A held task with no hook event
+  of its current claim has no key. One query however many tasks and boards,
+  and none for an empty list or a scope with no user. The `failed_command`
+  returned is the stored, already redacted text; no reason text leaves the
+  query.
+  """
+  @spec latest_hook_outcomes(Scope.t(), [%{required(:id) => integer(), optional(atom()) => any()}]) ::
+          %{integer() => %{last_hook_outcome: Steps.hook_outcome(), failed: boolean()}}
+  def latest_hook_outcomes(%Scope{user: nil}, tasks) when is_list(tasks), do: %{}
+
+  def latest_hook_outcomes(%Scope{} = scope, tasks) when is_list(tasks) do
+    case tasks |> Enum.map(& &1.id) |> Enum.uniq() do
+      [] -> %{}
+      ids -> held_hook_outcomes(ids, scope)
+    end
+  end
+
+  defp held_hook_outcomes(ids, scope) do
+    ids
+    |> held_hook_events()
+    |> BoardScope.apply_board_scope(scope)
+    |> Repo.all()
+    |> Enum.group_by(& &1.task_id)
+    |> Enum.flat_map(&task_hook_outcome/1)
+    |> Map.new()
+  end
+
+  # The task's latest hook outcome from its own claim's hook events only.
+  defp task_hook_outcome({task_id, [%{claim_at: claim_at} | _] = rows}) do
+    case Steps.latest_hook_outcome(rows, claim_at) do
+      nil -> []
+      outcome -> [{task_id, %{last_hook_outcome: outcome, failed: Steps.failed?(outcome)}}]
+    end
+  end
+
+  # Rooted at the events, so it is a separate read from the step states:
+  # one row per hook event of each held task's current claim.
+  defp held_hook_events(ids) do
+    from(e in ActivityEvent,
+      join: t in Task,
+      on: t.id == e.task_id,
+      join: c in assoc(t, :column),
+      as: :column,
+      left_join: lc in subquery(latest_claims(ids)),
+      on: lc.task_id == t.id,
+      where: t.id in ^ids and not is_nil(t.assigned_to_id) and not is_nil(t.claimed_at),
+      where: t.status != :completed,
+      where: ^Columns.name_matches(:column, @claimed_columns),
+      where: e.step in ^ActivityEvent.hook_steps(),
+      where: e.occurred_at >= coalesce(lc.claimed_at, t.claimed_at),
+      order_by: [e.task_id, e.occurred_at, e.id],
+      select: %{
+        task_id: e.task_id,
+        claim_at: type(coalesce(lc.claimed_at, t.claimed_at), :utc_datetime_usec),
+        step: e.step,
+        state: e.state,
+        occurred_at: e.occurred_at,
+        attempt: e.attempt,
+        duration_ms: e.duration_ms,
+        failed_command: e.failed_command,
+        reason_code: e.reason_code
       }
     )
   end

@@ -464,6 +464,41 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       assert agent["between_tasks"] == []
     end
 
+    # W3278: the Failed state and the last hook outcome stay off the app
+    # contract until Phase 11.
+    test "GET /api/me/agents returns exactly the keys it returned before with a failed hook",
+         ctx do
+      task =
+        ctx.cols["Doing"]
+        |> task_fixture(%{title: "Hook failed"})
+        |> claim_task_fixture("Claude", ctx.user)
+
+      Kanban.AgentActivityFixtures.activity_event_fixture(task, %{
+        step: "after_doing",
+        state: "failed",
+        source: "live",
+        attempt: 1,
+        reason: nil,
+        reason_code: nil,
+        failed_command: "mix test",
+        occurred_at: DateTime.add(task.claimed_at, 5, :second)
+      })
+
+      body = ctx.phone |> api_get("/api/me/agents") |> response(200)
+      refute body =~ "last_hook_outcome"
+      refute body =~ "mix test"
+
+      assert %{"data" => %{"agents" => [agent]}} = Jason.decode!(body)
+
+      assert agent |> Map.keys() |> Enum.sort() ==
+               ~w(between_tasks current_task current_tasks dormant last_7d last_active_at
+                  name owner status stuck today via)
+
+      assert [entry] = agent["current_tasks"]
+      refute Map.has_key?(entry, "failed")
+      refute Map.has_key?(entry, "last_hook_outcome")
+    end
+
     test "is sent private, no-store", ctx do
       conn = api_get(ctx.phone, "/api/me/agents")
 

@@ -40,7 +40,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # the workspace empty state, replaced on connect by the real load.
   @doc false
   def assign_placeholder_data(socket) do
-    assign_agents_data(socket, {[], [], [], %{}})
+    assign_agents_data(socket, {[], [], [], %{}, %{}})
   end
 
   @doc false
@@ -82,25 +82,14 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # (load_agents_data/1, real data) and the disconnected placeholder
   # (assign_placeholder_data/1, empty data) so both paths emit an identical set
   # of assign keys.
-  defp assign_agents_data(socket, {tasks, claims, sessions, step_states}) do
+  defp assign_agents_data(socket, {tasks, claims, sessions, step_states, outcomes}) do
     timezone = socket.assigns.timezone
     # The roster and the drill-down read the fetched tasks plus every live
     # claim (W3170), so an agent working a task outside the fetched set (past
     # the max_tasks cap) still shows as working. Events and header stats stay
     # on the fetched tasks.
     roster_tasks = Agents.merge_current_claims(tasks, claims)
-    # Only the agents the page shows: subagents are rolled up under their
-    # parent (W3171) and dormant agents left out before the fleet health and
-    # the roster are built, so the two agree and a parent and its subagent
-    # count as one agent. The dormant flag is derived in the context (W1222).
-    # The live sessions between tasks are merged in before dormant agents are
-    # left out, so an agent between tasks is shown and counted working (W3257).
-    # Each held task carries its current step from the step states (W3270).
-    agents =
-      roster_tasks
-      |> Agents.list_rolled_up_agents_from(timezone, step_states)
-      |> BetweenTasks.merge(sessions)
-      |> Agents.displayed_roster()
+    agents = roster_agents(roster_tasks, timezone, sessions, {step_states, outcomes})
 
     events = Agents.recent_activity_from(tasks, @recent_activity_limit)
 
@@ -113,6 +102,21 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
       |> Map.put(:goal_targets, goal_targets_for(socket.assigns.current_scope, agents, events))
 
     assign(socket, assigns)
+  end
+
+  # Only the agents the page shows: subagents are rolled up under their
+  # parent (W3171) and dormant agents left out before the fleet health and
+  # the roster are built, so the two agree and a parent and its subagent
+  # count as one agent. The dormant flag is derived in the context (W1222).
+  # The live sessions between tasks are merged in before dormant agents are
+  # left out, so an agent between tasks is shown and counted working (W3257).
+  # Each held task carries its current step from the step states (W3270)
+  # and its latest hook outcome and Failed state from the outcomes (W3278).
+  defp roster_agents(roster_tasks, timezone, sessions, {step_states, outcomes}) do
+    roster_tasks
+    |> Agents.list_rolled_up_agents_from(timezone, step_states, outcomes)
+    |> BetweenTasks.merge(sessions)
+    |> Agents.displayed_roster()
   end
 
   # The delivery target of each goal a card or a feed row names (W3181): the
@@ -149,9 +153,14 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
     # The current step of every held Doing task the roster shows (W3270): one
     # query however many agents hold tasks, none when no task is held.
-    step_states = Agents.held_task_states(scope, Agents.merge_current_claims(tasks, claims))
+    held = Agents.merge_current_claims(tasks, claims)
+    step_states = Agents.held_task_states(scope, held)
 
-    {tasks, claims, sessions, step_states}
+    # The latest hook outcome of every held Doing and Review task (W3278):
+    # one more query, also none when no task is held.
+    outcomes = Agents.held_task_outcomes(scope, held)
+
+    {tasks, claims, sessions, step_states, outcomes}
   end
 
   # The roster, event, and drill-down assigns derived from the shared task fetch.

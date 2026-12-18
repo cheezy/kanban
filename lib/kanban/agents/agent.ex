@@ -17,8 +17,11 @@ defmodule Kanban.Agents.Agent do
   `parent_id`, the goal /agents names a delivery target from (W3181). On the
   `/agents` roster each `current_tasks` entry also carries its current step:
   `step`, `step_started_at`, `live_reporting` and, in Review,
-  `waiting_since` (`Kanban.Agents.TaskStep`). GET /api/me/agents does not
-  return them until Phase 11.
+  `waiting_since` (`Kanban.Agents.TaskStep`), and its latest hook outcome:
+  `last_hook_outcome` and `failed` (`Kanban.Agents.HookOutcome`). The agent's
+  own `failed` is true when any of its current tasks is failed; it is a state
+  on the card, not a status, so a failed agent in Doing still counts as
+  working. GET /api/me/agents does not return any of them until Phase 11.
 
   Identity is the composite of `name` and `owner_key` (W1244): two agents that
   share a `name` but are run by different humans are distinct agents. `owner_key`
@@ -61,6 +64,7 @@ defmodule Kanban.Agents.Agent do
           owner: map() | nil,
           status: status(),
           stuck: boolean(),
+          failed: boolean(),
           last_active_at: NaiveDateTime.t() | nil,
           dormant: boolean(),
           current_task:
@@ -81,7 +85,9 @@ defmodule Kanban.Agents.Agent do
               optional(:step) => String.t() | nil,
               optional(:step_started_at) => DateTime.t() | nil,
               optional(:live_reporting) => boolean(),
-              optional(:waiting_since) => DateTime.t() | nil
+              optional(:waiting_since) => DateTime.t() | nil,
+              optional(:last_hook_outcome) => Kanban.AgentActivity.Steps.hook_outcome() | nil,
+              optional(:failed) => boolean()
             }
           ],
           capabilities: [String.t()],
@@ -101,6 +107,7 @@ defmodule Kanban.Agents.Agent do
     :last_active_at,
     owner_key: "none",
     stuck: false,
+    failed: false,
     dormant: false,
     current_tasks: [],
     capabilities: [],

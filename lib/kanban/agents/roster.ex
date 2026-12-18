@@ -63,6 +63,7 @@ defmodule Kanban.Agents.Roster do
   alias Kanban.Agents
   alias Kanban.Agents.Agent
   alias Kanban.Agents.Claims
+  alias Kanban.Agents.HookOutcome
   alias Kanban.Agents.Rollup
   alias Kanban.Agents.TaskStep
 
@@ -85,7 +86,7 @@ defmodule Kanban.Agents.Roster do
     tasks
     |> distinct_agent_identities()
     |> Enum.map(&{&1, [&1]})
-    |> build_roster(tasks, {today, timezone}, nil)
+    |> build_roster(tasks, {today, timezone}, {nil, nil})
   end
 
   @doc """
@@ -105,18 +106,24 @@ defmodule Kanban.Agents.Roster do
 
   `states`, from `Kanban.Agents.TaskStep.states/2`, gives each
   `current_tasks` entry its step fields (`Kanban.Agents.Claims.current_tasks/2`);
-  without it the entries keep their five keys.
+  without it the entries keep their five keys. `outcomes`, from
+  `Kanban.Agents.HookOutcome.outcomes/2`, gives each entry `last_hook_outcome`
+  and `failed`, and the agent `failed` when any of its entries is.
   """
-  @spec rolled_up_from_tasks([Kanban.Tasks.Task.t()], String.t(), TaskStep.states() | nil) ::
-          [Agent.t()]
-  def rolled_up_from_tasks(tasks, timezone \\ "Etc/UTC", states \\ nil) do
+  @spec rolled_up_from_tasks(
+          [Kanban.Tasks.Task.t()],
+          String.t(),
+          TaskStep.states() | nil,
+          HookOutcome.outcomes() | nil
+        ) :: [Agent.t()]
+  def rolled_up_from_tasks(tasks, timezone \\ "Etc/UTC", states \\ nil, outcomes \\ nil) do
     today = Agents.local_today(timezone)
 
     tasks
     |> distinct_agent_identities()
     |> Enum.group_by(&Rollup.rolled_identity/1)
     |> Enum.to_list()
-    |> build_roster(tasks, {today, timezone}, states)
+    |> build_roster(tasks, {today, timezone}, {states, outcomes})
   end
 
   @doc """
@@ -152,12 +159,12 @@ defmodule Kanban.Agents.Roster do
   # Sort by identity first (name, then owner_key), then stable-sort by recency
   # descending: because `Enum.sort_by/3` is stable, identities with equal
   # recency keep the name/owner-ascending order as a deterministic tiebreak.
-  defp build_roster(groups, tasks, day, states) do
+  defp build_roster(groups, tasks, day, task_fields) do
     groups
     |> Enum.map(&with_member_tasks(&1, tasks))
     |> Enum.sort_by(&elem(&1, 0))
     |> Enum.sort_by(&(&1 |> elem(2) |> recency()), {:desc, NaiveDateTime})
-    |> Enum.map(&build_agent(&1, day, states))
+    |> Enum.map(&build_agent(&1, day, task_fields))
   end
 
   defp with_member_tasks({identity, members}, tasks),
@@ -199,7 +206,7 @@ defmodule Kanban.Agents.Roster do
 
   # `via` names the members other than the entry itself, so the per-identity
   # roster, where each entry is its own only member, carries none.
-  defp build_agent({{name, owner_key} = identity, members, own_tasks}, day, states) do
+  defp build_agent({{name, owner_key} = identity, members, own_tasks}, day, task_fields) do
     now = now_naive()
     last_active_at = last_active(own_tasks)
 
@@ -212,7 +219,7 @@ defmodule Kanban.Agents.Roster do
       capabilities: [],
       via: via(members, identity)
     }
-    |> Map.merge(current_work_fields(own_tasks, members, now, states))
+    |> Map.merge(current_work_fields(own_tasks, members, now, task_fields))
     |> Map.merge(agent_throughput_fields(own_tasks, day))
   end
 
@@ -225,15 +232,17 @@ defmodule Kanban.Agents.Roster do
   # current work read the unarchived tasks this identity holds (its live
   # claims, or its own unclaimed tasks); the counts, activity time and owner
   # read every task it took part in (see "Archived tasks" and "Current work
-  # belongs to the claimer").
-  defp current_work_fields(own_tasks, members, now, states) do
+  # belongs to the claimer"). The agent is failed when any current task is.
+  defp current_work_fields(own_tasks, members, now, {states, outcomes}) do
     held_tasks = Enum.filter(own_tasks, &(Agents.unarchived?(&1) and held_by_any?(&1, members)))
+    current_tasks = Claims.current_tasks(held_tasks, states, outcomes)
 
     %{
       status: infer_status(held_tasks),
       stuck: stuck?(held_tasks, now),
+      failed: Enum.any?(current_tasks, &(Map.get(&1, :failed) == true)),
       current_task: Agents.current_task(held_tasks),
-      current_tasks: Claims.current_tasks(held_tasks, states)
+      current_tasks: current_tasks
     }
   end
 
@@ -369,20 +378,24 @@ defmodule Kanban.Agents.Roster do
   that need attention come first (`docs/plans/LIVE-AGENT-VIEW-DESIGN.md`,
   section 6). Pure: it reads only the agents and `now`.
 
-    1. **Stuck** agents, longest on their current task first. Stuck is the one
-       state that needs attention today. When later phases add **Failed hook**
-       and **Silent**, they go ahead of Stuck, in that order.
-    2. **Working** agents, longest in their current step first, measured from
+    1. **Failed hook** agents: any current task's latest hook outcome failed
+       or timed out and no newer attempt has started (`Kanban.Agents.HookOutcome`),
+       whether the task is in Doing or Review, longest in their current step
+       first (the Working key below; one with no Doing task comes last).
+    2. **Stuck** agents, longest on their current task first. When a later
+       phase adds **Silent**, it goes between Failed hook and Stuck.
+    3. **Working** agents, longest in their current step first, measured from
        the current task's `step_started_at` (its `current_tasks` entry) to
        `now`, or from its `claimed_at` when no step is known. An agent with
-       neither comes after those with one. Stuck agents use the same key.
-    3. **Between tasks**: agents with a live session between tasks
+       neither comes after those with one. Failed and stuck agents use the
+       same key.
+    4. **Between tasks**: agents with a live session between tasks
        (`Kanban.Agents.BetweenTasks`) and no Doing claim, most recent signal
        first. A waiting agent with a live session sorts here and keeps its
        `:waiting` status.
-    4. **Waiting** for review, most recently active first.
-    5. **Idle** agents, most recently active first; no activity time comes last.
-    6. **Dormant** agents, most recently active first. The `/agents` page
+    5. **Waiting** for review, most recently active first.
+    6. **Idle** agents, most recently active first; no activity time comes last.
+    7. **Dormant** agents, most recently active first. The `/agents` page
        leaves them out through `Kanban.Agents.displayed_roster/1`, so this group
        only orders a list that still holds them.
 
@@ -401,19 +414,20 @@ defmodule Kanban.Agents.Roster do
     {live_group(agent), live_time_key(agent, now), agent.name, agent.owner_key}
   end
 
-  defp live_group(%Agent{stuck: true}), do: 0
-  defp live_group(%Agent{dormant: true}), do: 5
-  defp live_group(%Agent{status: :working}), do: 1
-  defp live_group(%Agent{between_tasks: [_ | _]}), do: 2
-  defp live_group(%Agent{status: :waiting}), do: 3
-  defp live_group(%Agent{}), do: 4
+  defp live_group(%Agent{failed: true}), do: 0
+  defp live_group(%Agent{stuck: true}), do: 1
+  defp live_group(%Agent{dormant: true}), do: 6
+  defp live_group(%Agent{status: :working}), do: 2
+  defp live_group(%Agent{between_tasks: [_ | _]}), do: 3
+  defp live_group(%Agent{status: :waiting}), do: 4
+  defp live_group(%Agent{}), do: 5
 
-  # Stuck and working: minus the seconds in the current step (else on the
+  # Failed, stuck and working: minus the seconds in the current step (else on the
   # current task), so the longest comes first. Between tasks: seconds since the
   # newest signal. Everyone else: seconds since the last activity, so the most
   # recent comes first.
-  defp live_time_key(%Agent{stuck: stuck, status: status} = agent, now)
-       when stuck or status == :working,
+  defp live_time_key(%Agent{failed: failed, stuck: stuck, status: status} = agent, now)
+       when failed or stuck or status == :working,
        do: seconds_in_step(agent, now)
 
   defp live_time_key(%Agent{between_tasks: [%{last_signal_at: at} | _]}, now),
