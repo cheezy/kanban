@@ -596,4 +596,151 @@ defmodule Kanban.Agents.RosterTest do
       assert ctx.scope |> roster() |> Enum.all?(&(&1.via == []))
     end
   end
+
+  describe "step states on current_tasks (W3270)" do
+    @started ~U[2026-01-01 10:05:00.000000Z]
+
+    defp rolled_roster_with(scope, states),
+      do:
+        [scope: scope]
+        |> Agents.fetch_tasks()
+        |> Agents.list_rolled_up_agents_from("Etc/UTC", states)
+
+    test "two tasks claimed under one name and owner each carry their own step", ctx do
+      first = ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
+      second = ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
+
+      states = %{
+        first.id => %{step: "explorer", step_started_at: @started},
+        second.id => %{step: "reviewer", step_started_at: @started}
+      }
+
+      runner = ctx.scope |> rolled_roster_with(states) |> agent("Runner")
+
+      assert runner.current_tasks |> Map.new(&{&1.identifier, &1.step}) == %{
+               first.identifier => "explorer",
+               second.identifier => "reviewer"
+             }
+    end
+
+    test "a subagent's claim rolled up to its parent keeps its own step", ctx do
+      task =
+        ctx.doing
+        |> created_by("P", ctx.user)
+        |> claim_task_fixture("P (runner)", ctx.user)
+
+      states = %{task.id => %{step: "planner", step_started_at: @started}}
+
+      assert [%Agent{name: "P", via: ["runner"], current_tasks: [entry]}] =
+               rolled_roster_with(ctx.scope, states)
+
+      assert %{identifier: identifier, step: "planner", step_started_at: @started} = entry
+      assert identifier == task.identifier
+    end
+
+    test "a Review task carries its review wait start and no step", ctx do
+      requested = DateTime.utc_now(:second)
+
+      ctx.review
+      |> task_fixture(%{review_requested_at: requested})
+      |> claim_task_fixture("Runner", ctx.user)
+
+      runner = ctx.scope |> rolled_roster_with(%{}) |> agent("Runner")
+
+      assert [%{column: :review, step: nil, waiting_since: ^requested}] = runner.current_tasks
+    end
+
+    test "without states the entries keep their five keys", ctx do
+      ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
+
+      for agents <- [roster(ctx.scope), rolled_roster(ctx.scope)] do
+        [entry] = agents |> agent("Runner") |> Map.fetch!(:current_tasks)
+
+        assert entry |> Map.keys() |> Enum.sort() == [
+                 :claimed_at,
+                 :column,
+                 :identifier,
+                 :parent_id,
+                 :title
+               ]
+      end
+    end
+  end
+
+  describe "live_order/2 by time in step (W3270)" do
+    @now ~U[2026-06-01 12:00:00Z]
+
+    defp ago(seconds), do: DateTime.add(@now, -seconds, :second)
+
+    # A working agent on task W<n>, claimed `claimed` seconds ago, in its
+    # current step for `in_step` seconds (nil: no step known).
+    defp in_step(name, claimed, in_step) do
+      identifier = "W-" <> name
+      task = %{identifier: identifier, title: "T", parent_id: nil, claimed_at: ago(claimed)}
+      started = in_step && ago(in_step)
+
+      %Agent{
+        name: name,
+        status: :working,
+        current_task: task,
+        current_tasks: [
+          Map.merge(task, %{column: :doing, step: in_step && "explorer", step_started_at: started})
+        ]
+      }
+    end
+
+    defp ordered(agents), do: agents |> Roster.live_order(@now) |> Enum.map(& &1.name)
+
+    test "Roster.live_order puts the longest time in step first" do
+      # Claimed in the opposite order to their time in step.
+      agents = [
+        in_step("Short step", 9000, 60),
+        in_step("Long step", 600, 3000),
+        in_step("Middle step", 3000, 600)
+      ]
+
+      assert ordered(agents) == ["Long step", "Middle step", "Short step"]
+    end
+
+    test "Roster.live_order falls back to claimed_at when no step is known" do
+      agents = [
+        in_step("Step 600", 100, 600),
+        in_step("Claimed 1200", 1200, nil),
+        in_step("Claimed 300", 300, nil)
+      ]
+
+      assert ordered(agents) == ["Claimed 1200", "Step 600", "Claimed 300"]
+    end
+
+    test "a stuck agent is ordered by its time in step too" do
+      agents = [
+        %{in_step("Stuck short", 9000, 100) | stuck: true},
+        %{in_step("Stuck long", 4000, 3800) | stuck: true},
+        in_step("Working", 99_999, 99_999)
+      ]
+
+      assert ordered(agents) == ["Stuck long", "Stuck short", "Working"]
+    end
+
+    test "only the current task's own entry gives the step start" do
+      agent = in_step("Two tasks", 1200, nil)
+
+      other = %{
+        identifier: "W-other",
+        title: "T",
+        parent_id: nil,
+        claimed_at: ago(50),
+        column: :doing,
+        step: "planner",
+        step_started_at: ago(5000)
+      }
+
+      agents = [
+        %{agent | current_tasks: agent.current_tasks ++ [other]},
+        in_step("Step 2000", 10, 2000)
+      ]
+
+      assert ordered(agents) == ["Step 2000", "Two tasks"]
+    end
+  end
 end

@@ -156,6 +156,7 @@ defmodule Kanban.AgentsTest do
                  :claim_expires_at,
                  :completed_at,
                  :reviewed_at,
+                 :review_requested_at,
                  :archived_at,
                  :inserted_at,
                  :updated_at,

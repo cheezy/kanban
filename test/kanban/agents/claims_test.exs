@@ -143,6 +143,98 @@ defmodule Kanban.Agents.ClaimsTest do
     end
   end
 
+  describe "current_tasks/2 with step states (W3270)" do
+    @step_at ~U[2026-01-01 10:05:00.000000Z]
+
+    test "Claims.current_tasks carries step, step_started_at and live_reporting" do
+      held = task(%{id: 11, identifier: "W1"})
+      states = %{11 => %{step: "planner", step_started_at: @step_at}}
+
+      assert [entry] = Claims.current_tasks([held], states)
+
+      assert entry == %{
+               identifier: "W1",
+               title: "A task",
+               column: :doing,
+               parent_id: nil,
+               claimed_at: ~U[2026-01-01 10:00:00Z],
+               step: "planner",
+               step_started_at: @step_at,
+               live_reporting: true,
+               waiting_since: nil
+             }
+    end
+
+    test "two tasks under one agent each carry their own step" do
+      first = task(%{id: 21, identifier: "W1"})
+      second = task(%{id: 22, identifier: "W2"})
+
+      states = %{
+        21 => %{step: "explorer", step_started_at: @step_at},
+        22 => %{step: "reviewer", step_started_at: ~U[2026-01-01 10:30:00.000000Z]}
+      }
+
+      assert [first, second]
+             |> Claims.current_tasks(states)
+             |> Map.new(&{&1.identifier, &1.step}) == %{"W1" => "explorer", "W2" => "reviewer"}
+    end
+
+    test "Claims.current_tasks marks a task with no signal since its claim as not live reporting" do
+      # The claim writes last_signal_at in its own second: not a heartbeat.
+      legacy = task(%{id: 31, last_signal_at: ~U[2026-01-01 10:00:00.900000Z]})
+      silent = task(%{id: 32, identifier: "W2", last_signal_at: nil})
+
+      assert [legacy, silent]
+             |> Claims.current_tasks(%{})
+             |> Enum.map(&{&1.step, &1.live_reporting}) == [{nil, false}, {nil, false}]
+    end
+
+    test "a heartbeat with no step event (an older plugin) is live reporting with no step" do
+      beating = task(%{id: 41, last_signal_at: ~U[2026-01-01 10:20:00.000000Z]})
+
+      assert [%{step: nil, step_started_at: nil, live_reporting: true}] =
+               Claims.current_tasks([beating], %{})
+    end
+
+    test "a Review task carries no step and its review wait start" do
+      requested = ~U[2026-01-01 11:00:00Z]
+
+      review =
+        task(%{id: 51, column: %{name: "Review"}, review_requested_at: requested})
+
+      # A state for a Review task is never shown as its step.
+      states = %{51 => %{step: "review_gate", step_started_at: @step_at}}
+
+      assert [%{column: :review, step: nil, step_started_at: nil, waiting_since: ^requested}] =
+               Claims.current_tasks([review], states)
+    end
+
+    test "a Review task with no review request time waits since its last update" do
+      review =
+        task(%{
+          id: 52,
+          column: %{name: "Review"},
+          review_requested_at: nil,
+          updated_at: ~N[2026-01-01 11:30:00]
+        })
+
+      assert [%{waiting_since: ~U[2026-01-01 11:30:00Z]}] = Claims.current_tasks([review], %{})
+    end
+
+    test "Claims.current_tasks with no step states keeps today's entries" do
+      held = [task(%{id: 61}), task(%{id: 62, identifier: "W2", column: %{name: "Review"}})]
+
+      entries = Claims.current_tasks(held)
+
+      assert entries == Claims.current_tasks(held, nil)
+
+      for entry <- entries do
+        assert entry |> Map.keys() |> Enum.sort() ==
+                 [:claimed_at, :column, :identifier, :parent_id, :title]
+      end
+    end
+  end
+
   describe "merge/2" do
     test "adds claims not already in the list, keeping each task once" do
       a = task(%{id: 1})

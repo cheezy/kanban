@@ -51,6 +51,7 @@ defmodule Kanban.Agents do
   alias Kanban.Agents.Metrics
   alias Kanban.Agents.Queries
   alias Kanban.Agents.Roster
+  alias Kanban.Agents.TaskStep
   alias Kanban.Columns
   alias Kanban.Tasks.Task
 
@@ -90,11 +91,19 @@ defmodule Kanban.Agents do
   @doc """
   The roster with every subagent rolled up under its parent agent (W3171); see
   `Kanban.Agents.Roster.rolled_up_from_tasks/2`. Pages show this list, through
-  `displayed_roster/1`.
+  `displayed_roster/1`. With `held_task_states/2`'s states, each held task
+  carries its current step.
   """
-  @spec list_rolled_up_agents_from([Task.t()], String.t()) :: [Agent.t()]
-  def list_rolled_up_agents_from(tasks, timezone \\ "Etc/UTC"),
-    do: Roster.rolled_up_from_tasks(tasks, timezone)
+  @spec list_rolled_up_agents_from([Task.t()], String.t(), TaskStep.states() | nil) ::
+          [Agent.t()]
+  def list_rolled_up_agents_from(tasks, timezone \\ "Etc/UTC", states \\ nil),
+    do: Roster.rolled_up_from_tasks(tasks, timezone, states)
+
+  @doc """
+  The current step of every held Doing task among `tasks` on a board `scope`'s
+  user can read, in one query; see `Kanban.Agents.TaskStep.states/2`.
+  """
+  defdelegate held_task_states(scope, tasks), to: TaskStep, as: :states
 
   @doc """
   The agents a roster shows people: drops every dormant agent (the roster's
@@ -111,7 +120,8 @@ defmodule Kanban.Agents do
 
   @doc """
   Orders the roster with the live ordering: stuck, then working agents longest
-  on their current task first, then between tasks, waiting, idle, dormant.
+  in their current step (else on their current task) first, then between
+  tasks, waiting, idle, dormant.
   The rule and the places later states slot in are documented on
   `Kanban.Agents.Roster.live_order/2`.
   """

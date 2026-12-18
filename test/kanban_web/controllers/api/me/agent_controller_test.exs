@@ -195,6 +195,39 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       end
     end
 
+    # W3270: the step fields reach the /agents roster only; the apps get them in
+    # Phase 11 (design section 13.4), so the response keeps its keys.
+    test "GET /api/me/agents keeps its keys with step events stored", ctx do
+      task = task_fixture(ctx.cols["Ready"], %{title: "Build it"})
+      {:ok, claimed, _hook} = Tasks.claim_next_task([], ctx.user, ctx.board.id, task.identifier)
+
+      before = ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+      held = Tasks.get_task!(claimed.id) |> Repo.preload(:column, force: true)
+
+      params = %{
+        "claim_id" => claimed.claim_id,
+        "events" => [
+          %{"step" => "explorer", "state" => "finished"},
+          %{"step" => "planner", "state" => "started"}
+        ]
+      }
+
+      assert {:ok, _} = Kanban.AgentActivity.record_events(ctx.scope, held, params)
+      assert Repo.aggregate(Kanban.AgentActivity.ActivityEvent, :count) == 2
+
+      after_events = ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+      assert %{"data" => %{"agents" => [agent]}} = after_events
+      assert [item] = agent["current_tasks"]
+      assert Map.keys(item) |> Enum.sort() == ~w(claimed_at column identifier title)
+      assert agent["current_task"] == %{"identifier" => task.identifier, "title" => "Build it"}
+
+      [before_agent] = before["data"]["agents"]
+      assert Map.keys(agent) |> Enum.sort() == Map.keys(before_agent) |> Enum.sort()
+      assert Map.keys(after_events["data"]) == Map.keys(before["data"])
+    end
+
     test "an idle agent has empty current_tasks and via", ctx do
       agent_task(ctx.cols["Done"], %{}) |> complete!()
 

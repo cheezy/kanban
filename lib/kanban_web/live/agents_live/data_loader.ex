@@ -40,7 +40,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # the workspace empty state, replaced on connect by the real load.
   @doc false
   def assign_placeholder_data(socket) do
-    assign_agents_data(socket, {[], [], []})
+    assign_agents_data(socket, {[], [], [], %{}})
   end
 
   @doc false
@@ -82,7 +82,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # (load_agents_data/1, real data) and the disconnected placeholder
   # (assign_placeholder_data/1, empty data) so both paths emit an identical set
   # of assign keys.
-  defp assign_agents_data(socket, {tasks, claims, sessions}) do
+  defp assign_agents_data(socket, {tasks, claims, sessions, step_states}) do
     timezone = socket.assigns.timezone
     # The roster and the drill-down read the fetched tasks plus every live
     # claim (W3170), so an agent working a task outside the fetched set (past
@@ -95,9 +95,10 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     # count as one agent. The dormant flag is derived in the context (W1222).
     # The live sessions between tasks are merged in before dormant agents are
     # left out, so an agent between tasks is shown and counted working (W3257).
+    # Each held task carries its current step from the step states (W3270).
     agents =
       roster_tasks
-      |> Agents.list_rolled_up_agents_from(timezone)
+      |> Agents.list_rolled_up_agents_from(timezone, step_states)
       |> BetweenTasks.merge(sessions)
       |> Agents.displayed_roster()
 
@@ -146,7 +147,11 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     # The live sessions between tasks on the same boards (W3257), one query.
     sessions = BetweenTasks.fetch(scope: scope, board_id: board_id)
 
-    {tasks, claims, sessions}
+    # The current step of every held Doing task the roster shows (W3270): one
+    # query however many agents hold tasks, none when no task is held.
+    step_states = Agents.held_task_states(scope, Agents.merge_current_claims(tasks, claims))
+
+    {tasks, claims, sessions, step_states}
   end
 
   # The roster, event, and drill-down assigns derived from the shared task fetch.

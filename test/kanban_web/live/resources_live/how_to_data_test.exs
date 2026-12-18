@@ -3049,7 +3049,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       roster = File.read!("lib/kanban/agents/roster.ex")
 
       assert File.read!("config/config.exs") =~ "silent_minutes: 30, stuck_minutes: 60"
-      assert roster =~ "if heartbeat?(task),"
+      assert roster =~ "if TaskStep.heartbeat?(task),"
       assert agents =~ "Once its claim has sent one, it is Stuck after 30 minutes without another"
       assert agents =~ "An agent whose claim has sent no signal"
       assert agents =~ "hasn't moved for over an hour"

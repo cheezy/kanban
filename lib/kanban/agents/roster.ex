@@ -64,6 +64,7 @@ defmodule Kanban.Agents.Roster do
   alias Kanban.Agents.Agent
   alias Kanban.Agents.Claims
   alias Kanban.Agents.Rollup
+  alias Kanban.Agents.TaskStep
 
   # Sentinel recency for an agent with no tasks at all, so it sorts to the
   # bottom of the roster. Agents that have tasks always derive a real timestamp.
@@ -84,7 +85,7 @@ defmodule Kanban.Agents.Roster do
     tasks
     |> distinct_agent_identities()
     |> Enum.map(&{&1, [&1]})
-    |> build_roster(tasks, today, timezone)
+    |> build_roster(tasks, {today, timezone}, nil)
   end
 
   @doc """
@@ -101,16 +102,21 @@ defmodule Kanban.Agents.Roster do
 
   `from_tasks/2` stays the per-identity roster that
   `Kanban.Targets.DeliveryRollup` reads.
+
+  `states`, from `Kanban.Agents.TaskStep.states/2`, gives each
+  `current_tasks` entry its step fields (`Kanban.Agents.Claims.current_tasks/2`);
+  without it the entries keep their five keys.
   """
-  @spec rolled_up_from_tasks([Kanban.Tasks.Task.t()], String.t()) :: [Agent.t()]
-  def rolled_up_from_tasks(tasks, timezone \\ "Etc/UTC") do
+  @spec rolled_up_from_tasks([Kanban.Tasks.Task.t()], String.t(), TaskStep.states() | nil) ::
+          [Agent.t()]
+  def rolled_up_from_tasks(tasks, timezone \\ "Etc/UTC", states \\ nil) do
     today = Agents.local_today(timezone)
 
     tasks
     |> distinct_agent_identities()
     |> Enum.group_by(&Rollup.rolled_identity/1)
     |> Enum.to_list()
-    |> build_roster(tasks, today, timezone)
+    |> build_roster(tasks, {today, timezone}, states)
   end
 
   @doc """
@@ -146,12 +152,12 @@ defmodule Kanban.Agents.Roster do
   # Sort by identity first (name, then owner_key), then stable-sort by recency
   # descending: because `Enum.sort_by/3` is stable, identities with equal
   # recency keep the name/owner-ascending order as a deterministic tiebreak.
-  defp build_roster(groups, tasks, today, timezone) do
+  defp build_roster(groups, tasks, day, states) do
     groups
     |> Enum.map(&with_member_tasks(&1, tasks))
     |> Enum.sort_by(&elem(&1, 0))
     |> Enum.sort_by(&(&1 |> elem(2) |> recency()), {:desc, NaiveDateTime})
-    |> Enum.map(&build_agent(&1, today, timezone))
+    |> Enum.map(&build_agent(&1, day, states))
   end
 
   defp with_member_tasks({identity, members}, tasks),
@@ -193,7 +199,7 @@ defmodule Kanban.Agents.Roster do
 
   # `via` names the members other than the entry itself, so the per-identity
   # roster, where each entry is its own only member, carries none.
-  defp build_agent({{name, owner_key} = identity, members, own_tasks}, today, timezone) do
+  defp build_agent({{name, owner_key} = identity, members, own_tasks}, day, states) do
     now = now_naive()
     last_active_at = last_active(own_tasks)
 
@@ -206,8 +212,8 @@ defmodule Kanban.Agents.Roster do
       capabilities: [],
       via: via(members, identity)
     }
-    |> Map.merge(current_work_fields(own_tasks, members, now))
-    |> Map.merge(agent_throughput_fields(own_tasks, today, timezone))
+    |> Map.merge(current_work_fields(own_tasks, members, now, states))
+    |> Map.merge(agent_throughput_fields(own_tasks, day))
   end
 
   defp via(members, identity), do: members |> List.delete(identity) |> Rollup.via()
@@ -220,21 +226,21 @@ defmodule Kanban.Agents.Roster do
   # claims, or its own unclaimed tasks); the counts, activity time and owner
   # read every task it took part in (see "Archived tasks" and "Current work
   # belongs to the claimer").
-  defp current_work_fields(own_tasks, members, now) do
+  defp current_work_fields(own_tasks, members, now, states) do
     held_tasks = Enum.filter(own_tasks, &(Agents.unarchived?(&1) and held_by_any?(&1, members)))
 
     %{
       status: infer_status(held_tasks),
       stuck: stuck?(held_tasks, now),
       current_task: Agents.current_task(held_tasks),
-      current_tasks: Claims.current_tasks(held_tasks)
+      current_tasks: Claims.current_tasks(held_tasks, states)
     }
   end
 
   # The per-agent throughput counters, split out of build_agent/3 to keep it
   # under the complexity budget. The today/7d counts anchor their day boundary
   # to the viewer's local `today`/`timezone` so they match the header stats.
-  defp agent_throughput_fields(own_tasks, today, timezone) do
+  defp agent_throughput_fields(own_tasks, {today, timezone}) do
     %{
       today: Agents.count_completed_on_day(own_tasks, today, timezone),
       last_7d: Agents.count_completed_within(own_tasks, today, 7, timezone),
@@ -334,7 +340,7 @@ defmodule Kanban.Agents.Roster do
   defp stale?(task, now) do
     %{silent_minutes: silent, stuck_minutes: stuck} = Agents.signal_thresholds()
 
-    if heartbeat?(task),
+    if TaskStep.heartbeat?(task),
       do: older_than?(last_signal(task), now, silent),
       else: older_than?(Agents.task_recency(task), now, stuck)
   end
@@ -349,23 +355,9 @@ defmodule Kanban.Agents.Roster do
     |> Enum.max(NaiveDateTime)
   end
 
-  # Whether the task's current claim has sent a heartbeat. The claim writes the
-  # same instant to `claimed_at` (seconds) and `last_signal_at` (microseconds),
-  # so a non-nil `last_signal_at` alone is not a heartbeat: only a signal in a
-  # later second than the claim counts, comparing both truncated to the second.
-  defp heartbeat?(task) do
-    case {Map.get(task, :last_signal_at), task.claimed_at} do
-      {nil, _claimed_at} -> false
-      {_signal, nil} -> false
-      {signal, claimed_at} -> signal |> second() |> NaiveDateTime.after?(second(claimed_at))
-    end
-  end
-
   defp older_than?(stamp, now, minutes) do
     NaiveDateTime.compare(stamp, NaiveDateTime.add(now, -minutes * 60, :second)) == :lt
   end
-
-  defp second(stamp), do: stamp |> naive() |> NaiveDateTime.truncate(:second)
 
   defp naive(%NaiveDateTime{} = stamp), do: stamp
   defp naive(%DateTime{} = stamp), do: DateTime.to_naive(stamp)
@@ -380,9 +372,10 @@ defmodule Kanban.Agents.Roster do
     1. **Stuck** agents, longest on their current task first. Stuck is the one
        state that needs attention today. When later phases add **Failed hook**
        and **Silent**, they go ahead of Stuck, in that order.
-    2. **Working** agents, longest on their current task first, measured from
-       the current task's `claimed_at` to `now`. An agent with no `claimed_at`
-       comes after those with one.
+    2. **Working** agents, longest in their current step first, measured from
+       the current task's `step_started_at` (its `current_tasks` entry) to
+       `now`, or from its `claimed_at` when no step is known. An agent with
+       neither comes after those with one. Stuck agents use the same key.
     3. **Between tasks**: agents with a live session between tasks
        (`Kanban.Agents.BetweenTasks`) and no Doing claim, most recent signal
        first. A waiting agent with a live session sorts here and keeps its
@@ -415,12 +408,13 @@ defmodule Kanban.Agents.Roster do
   defp live_group(%Agent{status: :waiting}), do: 3
   defp live_group(%Agent{}), do: 4
 
-  # Stuck and working: minus the seconds on the current task, so the longest
-  # comes first. Between tasks: seconds since the newest signal. Everyone
-  # else: seconds since the last activity, so the most recent comes first.
+  # Stuck and working: minus the seconds in the current step (else on the
+  # current task), so the longest comes first. Between tasks: seconds since the
+  # newest signal. Everyone else: seconds since the last activity, so the most
+  # recent comes first.
   defp live_time_key(%Agent{stuck: stuck, status: status} = agent, now)
        when stuck or status == :working,
-       do: seconds_on_task(agent.current_task, now)
+       do: seconds_in_step(agent, now)
 
   defp live_time_key(%Agent{between_tasks: [%{last_signal_at: at} | _]}, now),
     do: DateTime.diff(now, at, :second)
@@ -430,8 +424,19 @@ defmodule Kanban.Agents.Roster do
   defp live_time_key(%Agent{last_active_at: last_active_at}, now),
     do: now |> DateTime.to_naive() |> NaiveDateTime.diff(last_active_at, :second)
 
-  defp seconds_on_task(%{claimed_at: %DateTime{} = claimed_at}, now),
-    do: -DateTime.diff(now, claimed_at, :second)
+  defp seconds_in_step(agent, now) do
+    case step_started_at(agent) || claimed_at(agent.current_task) do
+      %DateTime{} = since -> -DateTime.diff(now, since, :second)
+      nil -> nil
+    end
+  end
 
-  defp seconds_on_task(_current_task, _now), do: nil
+  # The step start on the current task's own `current_tasks` entry.
+  defp step_started_at(%Agent{current_task: %{identifier: identifier}, current_tasks: tasks}),
+    do: Enum.find_value(tasks, &(&1.identifier == identifier and Map.get(&1, :step_started_at)))
+
+  defp step_started_at(_agent), do: nil
+
+  defp claimed_at(%{claimed_at: %DateTime{} = claimed_at}), do: claimed_at
+  defp claimed_at(_current_task), do: nil
 end

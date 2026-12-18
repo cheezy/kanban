@@ -129,6 +129,7 @@ defmodule Kanban.Agents.Queries do
         claim_expires_at: t.claim_expires_at,
         completed_at: t.completed_at,
         reviewed_at: t.reviewed_at,
+        review_requested_at: t.review_requested_at,
         archived_at: t.archived_at,
         inserted_at: t.inserted_at,
         updated_at: t.updated_at,

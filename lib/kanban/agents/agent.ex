@@ -14,7 +14,11 @@ defmodule Kanban.Agents.Agent do
   `current_tasks` lists every held Doing and Review task, Doing first, each
   with its `claimed_at` (nil when its creator holds it without a claim);
   `current_task` is the first Doing one, or nil. Both carry the task's
-  `parent_id`, the goal /agents names a delivery target from (W3181).
+  `parent_id`, the goal /agents names a delivery target from (W3181). On the
+  `/agents` roster each `current_tasks` entry also carries its current step:
+  `step`, `step_started_at`, `live_reporting` and, in Review,
+  `waiting_since` (`Kanban.Agents.TaskStep`). GET /api/me/agents does not
+  return them until Phase 11.
 
   Identity is the composite of `name` and `owner_key` (W1244): two agents that
   share a `name` but are run by different humans are distinct agents. `owner_key`
@@ -69,11 +73,15 @@ defmodule Kanban.Agents.Agent do
             | nil,
           current_tasks: [
             %{
-              identifier: String.t(),
-              title: String.t(),
-              column: :doing | :review,
-              parent_id: integer() | nil,
-              claimed_at: DateTime.t() | nil
+              required(:identifier) => String.t(),
+              required(:title) => String.t(),
+              required(:column) => :doing | :review,
+              required(:parent_id) => integer() | nil,
+              required(:claimed_at) => DateTime.t() | nil,
+              optional(:step) => String.t() | nil,
+              optional(:step_started_at) => DateTime.t() | nil,
+              optional(:live_reporting) => boolean(),
+              optional(:waiting_since) => DateTime.t() | nil
             }
           ],
           capabilities: [String.t()],

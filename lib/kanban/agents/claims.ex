@@ -18,6 +18,7 @@ defmodule Kanban.Agents.Claims do
   """
 
   alias Kanban.Agents
+  alias Kanban.Agents.TaskStep
 
   @doc """
   Whether a task is a live claim: unarchived, in Doing or Review, and carrying
@@ -123,23 +124,40 @@ defmodule Kanban.Agents.Claims do
   Review tasks, Doing first, newest activity first within each column. Each
   carries its `claimed_at`, nil for a task its creator holds without a claim,
   and its `parent_id`, the goal it belongs to or nil.
+
+  Given the step states of `Kanban.Agents.TaskStep.states/2` (the `/agents`
+  roster), each entry also carries `TaskStep.fields/3`: `step`,
+  `step_started_at`, `live_reporting` and, for a Review task,
+  `waiting_since`. Without states (`nil`, the default) the entries are the
+  five keys above, as every other reader expects.
   """
-  @spec current_tasks([map()]) :: [
+  @spec current_tasks([map()], TaskStep.states() | nil) :: [
           %{
-            identifier: String.t(),
-            title: String.t(),
-            column: :doing | :review,
-            parent_id: integer() | nil,
-            claimed_at: DateTime.t() | nil
+            required(:identifier) => String.t(),
+            required(:title) => String.t(),
+            required(:column) => :doing | :review,
+            required(:parent_id) => integer() | nil,
+            required(:claimed_at) => DateTime.t() | nil,
+            optional(:step) => String.t() | nil,
+            optional(:step_started_at) => DateTime.t() | nil,
+            optional(:live_reporting) => boolean(),
+            optional(:waiting_since) => DateTime.t() | nil
           }
         ]
-  def current_tasks(held_tasks) do
+  def current_tasks(held_tasks, states \\ nil) do
     held_tasks
     |> Enum.filter(&Agents.unarchived?/1)
     |> Enum.flat_map(&current_task_ref/1)
-    |> Enum.sort_by(fn {rank, recency, _ref} -> {rank, -recency} end)
-    |> Enum.map(fn {_rank, _recency, ref} -> ref end)
+    |> Enum.sort_by(&sort_key/1)
+    |> Enum.map(&with_step(&1, states))
   end
+
+  defp sort_key({rank, recency, _task, _ref}), do: {rank, -recency}
+
+  defp with_step({_rank, _recency, task, ref}, states), do: with_step(ref, task, states)
+
+  defp with_step(ref, _task, nil), do: ref
+  defp with_step(ref, task, states), do: Map.merge(ref, TaskStep.fields(task, ref.column, states))
 
   defp current_task_ref(task) do
     case column_of(task) do
@@ -158,7 +176,7 @@ defmodule Kanban.Agents.Claims do
           claimed_at: task.claimed_at
         }
 
-        [{rank, recency, ref}]
+        [{rank, recency, task, ref}]
     end
   end
 

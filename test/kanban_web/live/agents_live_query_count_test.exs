@@ -154,9 +154,12 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
 
   # W3170: the live claims are read in ONE query per load, never one per agent
   # or per board, so claims spread over many boards add no queries to a reload.
+  # One claim is held before the first count, so the step-state read (W3270),
+  # which runs only when a task is held, is in both counts.
   test "/agents query count stays within its limit with claims on many boards",
        %{conn: conn, user: user} do
     seed_workspace(user)
+    user |> board_fixture() |> column_fixture(%{name: "Doing"}) |> claim_new_task("First", user)
     {:ok, view, _html} = live(conn, ~p"/agents")
 
     reload = fn ->
@@ -169,8 +172,10 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     before_claims = reload.()
 
     for n <- 1..5 do
-      doing = user |> board_fixture() |> column_fixture(%{name: "Doing"})
-      doing |> task_fixture() |> claim_task_fixture("Claimer #{n}", user)
+      user
+      |> board_fixture()
+      |> column_fixture(%{name: "Doing"})
+      |> claim_new_task("Claimer #{n}", user)
     end
 
     with_claims = reload.()
@@ -180,6 +185,70 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
              "#{before_claims} before — the claims read must not grow per board or agent"
 
     assert has_element?(view, ~s([data-agent-name="Claimer 5"] [data-agent-status="working"]))
+  end
+
+  defp claim_new_task(doing, name, user),
+    do: doing |> task_fixture() |> claim_task_fixture(name, user)
+
+  # Counts only the step-state read (Kanban.AgentActivity.current_state/2): the
+  # one tasks-rooted query that joins agent_activity_events.
+  defp count_step_state_queries(fun) do
+    ref = :counters.new(1, [])
+    handler_id = "w3270-steps-#{System.unique_integer([:positive])}"
+
+    :telemetry.attach(
+      handler_id,
+      [:kanban, :repo, :query],
+      fn _event, _measurements, metadata, _config ->
+        if step_state_query?(metadata), do: :counters.add(ref, 1, 1)
+      end,
+      nil
+    )
+
+    try do
+      fun.()
+    after
+      :telemetry.detach(handler_id)
+    end
+
+    :counters.get(ref, 1)
+  end
+
+  defp step_state_query?(%{source: "tasks", query: query}) when is_binary(query),
+    do: query =~ ~s(JOIN "agent_activity_events")
+
+  defp step_state_query?(_metadata), do: false
+
+  # W3270: the step states of every held task are read in one query per load,
+  # never one per agent, task or board, and not at all when no task is held.
+  test "Loading /agents adds one query for step states", %{conn: conn, user: user} do
+    seed_workspace(user)
+    {:ok, view, _html} = live(conn, ~p"/agents")
+
+    reload = fn counter ->
+      counter.(fn ->
+        send(view.pid, :refresh_agents_data)
+        _ = render(view)
+      end)
+    end
+
+    # The filtered counter sees the read when it runs, so a zero is not vacuous.
+    unheld_total = reload.(&count_queries/1)
+    assert reload.(&count_step_state_queries/1) == 0
+
+    user |> board_fixture() |> column_fixture(%{name: "Doing"}) |> claim_new_task("Solo", user)
+    assert reload.(&count_step_state_queries/1) == 1
+    assert reload.(&count_queries/1) == unheld_total + 1
+
+    for n <- 1..4 do
+      doing = user |> board_fixture() |> column_fixture(%{name: "Doing"})
+      claim_new_task(doing, "Agent #{n}", user)
+      claim_new_task(doing, "Agent #{n}", user)
+    end
+
+    assert reload.(&count_step_state_queries/1) == 1
+    assert reload.(&count_queries/1) == unheld_total + 1
+    assert has_element?(view, ~s([data-agent-name="Agent 4"] [data-agent-status="working"]))
   end
 
   # W3175: the apps' view of the selected agent is read only while its panel

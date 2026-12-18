@@ -59,6 +59,7 @@ defmodule Kanban.AgentActivity do
   alias Kanban.Boards
   alias Kanban.Columns
   alias Kanban.Columns.Column
+  alias Kanban.Queries.BoardScope
   alias Kanban.Repo
   alias Kanban.Tasks.AgentWorkflow
   alias Kanban.Tasks.Broadcaster
@@ -122,35 +123,79 @@ defmodule Kanban.AgentActivity do
   end
 
   @doc """
-  The current step of each of `tasks` (each with `:column` loaded) that is
-  held and on a board `scope`'s user can read, as `%{task_id => %{step:
-  name | nil, step_started_at: DateTime.t() | nil}}`.
+  The current step of each of `tasks` that is held and on a board `scope`'s
+  user can read, as `%{task_id => %{step: name | nil, step_started_at:
+  DateTime.t() | nil}}`. Only each task's `:id` is read, so a `%Task{}` and a
+  roster projection both work; whether a task is held (claimed, assigned, not
+  completed, in Doing or Review) and readable is decided from the database.
 
   Only the current claim's events count: those at or after the latest
   claim's time (`Kanban.Tasks.TaskClaim`), so a reclaimed task does not show
   the earlier claim's step. The step is derived by
   `Kanban.AgentActivity.Steps.current/3`; a held task with no running step
-  maps to a nil step. One access check per board, then one query for the
-  claims and one for the events.
+  maps to a nil step. One query however many tasks and boards, and none for
+  an empty list or a scope with no user. No reason text leaves the query.
   """
-  @spec current_state(Scope.t(), [Task.t()]) :: %{
-          integer() => %{step: String.t() | nil, step_started_at: DateTime.t() | nil}
-        }
-  def current_state(%Scope{user: user}, tasks) when is_list(tasks) do
-    held = tasks |> Enum.filter(&held?/1) |> readable_tasks(user)
-    claims = held |> Enum.map(& &1.id) |> TaskClaim.latest_claims()
-    events = claim_events(held, claims)
+  @spec current_state(Scope.t(), [%{required(:id) => integer(), optional(atom()) => any()}]) ::
+          %{integer() => %{step: String.t() | nil, step_started_at: DateTime.t() | nil}}
+  def current_state(%Scope{user: nil}, tasks) when is_list(tasks), do: %{}
 
-    Map.new(held, &{&1.id, task_step(&1, claims, events)})
+  def current_state(%Scope{} = scope, tasks) when is_list(tasks) do
+    case tasks |> Enum.map(& &1.id) |> Enum.uniq() do
+      [] -> %{}
+      ids -> held_states(ids, scope)
+    end
+  end
+
+  defp held_states(ids, scope) do
+    ids
+    |> held_claim_events()
+    |> BoardScope.apply_board_scope(scope)
+    |> Repo.all()
+    |> Enum.group_by(& &1.task_id)
+    |> Map.new(fn {task_id, rows} -> {task_id, task_step(rows)} end)
+  end
+
+  # One row per held task and current-claim event (a single row with a nil
+  # step for a task with none), oldest first. The event join compares each
+  # task's own claim time, so another task's earlier claim never widens it.
+  defp held_claim_events(ids) do
+    latest =
+      from(c in TaskClaim,
+        where: c.task_id in ^ids,
+        group_by: c.task_id,
+        select: %{task_id: c.task_id, claimed_at: max(c.claimed_at)}
+      )
+
+    from(t in Task,
+      join: c in assoc(t, :column),
+      as: :column,
+      left_join: lc in subquery(latest),
+      on: lc.task_id == t.id,
+      left_join: e in ActivityEvent,
+      on: e.task_id == t.id and e.occurred_at >= coalesce(lc.claimed_at, t.claimed_at),
+      where: t.id in ^ids and not is_nil(t.assigned_to_id) and not is_nil(t.claimed_at),
+      where: t.status != :completed,
+      where: ^Columns.name_matches(:column, @claimed_columns),
+      order_by: [t.id, e.occurred_at, e.id],
+      select: %{
+        task_id: t.id,
+        needs_review: t.needs_review,
+        claim_at: type(coalesce(lc.claimed_at, t.claimed_at), :utc_datetime_usec),
+        step: e.step,
+        state: e.state,
+        occurred_at: e.occurred_at,
+        attempt: e.attempt,
+        duration_ms: e.duration_ms
+      }
+    )
   end
 
   # The task's current step from its own claim's events only.
-  defp task_step(task, claims, events) do
-    claimed_at = Map.get(claims, task.id) || task.claimed_at
-
-    events
-    |> Map.get(task.id, [])
-    |> Steps.current(claimed_at, needs_review: task.needs_review == true)
+  defp task_step([%{claim_at: claim_at, needs_review: needs_review} | _] = rows) do
+    rows
+    |> Enum.reject(&is_nil(&1.step))
+    |> Steps.current(claim_at, needs_review: needs_review == true)
     |> step_state()
   end
 
@@ -169,50 +214,11 @@ defmodule Kanban.AgentActivity do
     end
   end
 
-  defp claim_events([], _claims), do: %{}
-
-  defp claim_events(tasks, claims) do
-    since =
-      tasks
-      |> Enum.map(&(Map.get(claims, &1.id) || &1.claimed_at))
-      |> Enum.min(DateTime)
-
-    ids = Enum.map(tasks, & &1.id)
-
-    from(e in ActivityEvent,
-      where: e.task_id in ^ids and e.occurred_at >= ^since,
-      order_by: [e.occurred_at, e.id],
-      select: %{
-        task_id: e.task_id,
-        step: e.step,
-        state: e.state,
-        occurred_at: e.occurred_at,
-        attempt: e.attempt,
-        duration_ms: e.duration_ms,
-        reason_code: e.reason_code
-      }
-    )
-    |> Repo.all()
-    |> Enum.group_by(& &1.task_id)
-  end
-
   defp step_state(nil), do: %{step: nil, step_started_at: nil}
   defp step_state({step, started_at}), do: %{step: step, step_started_at: started_at}
 
   defp readable?(%Task{column: %Column{board_id: board_id}}, user),
     do: Boards.get_user_access(board_id, user.id) != nil
-
-  # One access check per board, not per task.
-  defp readable_tasks(tasks, user) do
-    readable =
-      tasks
-      |> Enum.map(& &1.column.board_id)
-      |> Enum.uniq()
-      |> Enum.filter(&(Boards.get_user_access(&1, user.id) != nil))
-      |> MapSet.new()
-
-    Enum.filter(tasks, &MapSet.member?(readable, &1.column.board_id))
-  end
 
   defp receive_time(opts), do: Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
 
