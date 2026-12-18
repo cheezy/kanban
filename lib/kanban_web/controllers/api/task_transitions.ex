@@ -20,6 +20,7 @@ defmodule KanbanWeb.API.TaskTransitions do
   import Plug.Conn, only: [put_status: 2]
   import Phoenix.Controller, only: [render: 3]
 
+  alias Kanban.AgentActivity
   alias Kanban.Boards
   alias Kanban.Tasks
   alias KanbanWeb.API.TaskActions
@@ -70,13 +71,24 @@ defmodule KanbanWeb.API.TaskTransitions do
 
   @doc """
   Records `user`'s review of `task` and renders the task (with any hooks), or
-  the 403/422.
+  the 403/422. An approved review stores `after_review_result` as the task's
+  after_review outcome; a review that sends the task back to Doing sends a
+  placeholder result, so it stores none.
   """
-  def proceed_with_mark_reviewed(conn, task, user) do
+  def proceed_with_mark_reviewed(conn, task, user, after_review_result) do
     task
     |> Tasks.mark_reviewed(user)
+    |> tap(&record_after_review(&1, after_review_result))
     |> render_mark_reviewed_result(conn)
   end
+
+  defp record_after_review({:ok, %{status: :completed} = task, _hooks}, result),
+    do: AgentActivity.record_result_outcome(task, "after_review", result)
+
+  defp record_after_review({:ok, %{status: :completed} = task}, result),
+    do: AgentActivity.record_result_outcome(task, "after_review", result)
+
+  defp record_after_review(_outcome, _result), do: :ok
 
   defp render_mark_reviewed_result({:ok, task, hooks}, conn) when is_list(hooks) do
     TaskActions.emit_after_goal_delivered(conn, task, hooks)

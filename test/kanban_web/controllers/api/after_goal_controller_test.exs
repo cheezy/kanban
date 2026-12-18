@@ -795,4 +795,60 @@ defmodule KanbanWeb.API.AfterGoalControllerTest do
       assert [%Notification{}] = event_rows(:goal_completed, goal.id)
     end
   end
+
+  # W3277: each stored report is also a hook outcome on the goal.
+  describe "after_goal reports recorded as hook outcomes" do
+    defp goal_outcomes(goal_id) do
+      require Ecto.Query
+
+      Kanban.AgentActivity.ActivityEvent
+      |> Ecto.Query.where([e], e.task_id == ^goal_id and e.step == "after_goal")
+      |> Ecto.Query.order_by(:id)
+      |> Kanban.Repo.all()
+    end
+
+    test "PATCH /api/tasks/:id/after_goal records each attempt as an outcome on the goal", ctx do
+      %{conn: conn} = ctx
+      %{goal: goal, child: child} = create_goal_with_single_child(ctx)
+      patch(conn, ~p"/api/tasks/#{child.id}/complete", valid_completion_params())
+
+      for {exit_code, output} <- [{1, "push rejected"}, {0, "pushed"}] do
+        conn
+        |> patch(~p"/api/tasks/#{goal.id}/after_goal", %{
+          "exit_code" => exit_code,
+          "output" => output,
+          "duration_ms" => 900
+        })
+        |> json_response(200)
+      end
+
+      assert [failed, finished] = goal_outcomes(goal.id)
+
+      assert %{state: "failed", attempt: 1, source: "result_payload", duration_ms: 900} = failed
+      assert %{state: "finished", attempt: 2, source: "result_payload"} = finished
+      refute inspect([failed, finished]) =~ "push"
+    end
+
+    test "a refused after_goal report records nothing", ctx do
+      %{conn: conn} = ctx
+      %{goal: goal, child: child} = create_goal_with_single_child(ctx)
+      patch(conn, ~p"/api/tasks/#{child.id}/complete", valid_completion_params())
+
+      # Recordable on its own (an integer exit code), refused for no output.
+      conn =
+        patch(conn, ~p"/api/tasks/#{goal.id}/after_goal", %{"exit_code" => 1, "duration_ms" => 5})
+
+      assert conn.status == 422
+      assert goal_outcomes(goal.id) == []
+    end
+
+    test "a grace-window promotion records no outcome", ctx do
+      %{conn: conn} = ctx
+      %{goal: goal, child: child} = create_goal_with_single_child(ctx)
+      patch(conn, ~p"/api/tasks/#{child.id}/complete", valid_completion_params())
+
+      assert %{success: 1} = Oban.drain_queue(queue: :after_goal_grace, with_scheduled: true)
+      assert goal_outcomes(goal.id) == []
+    end
+  end
 end

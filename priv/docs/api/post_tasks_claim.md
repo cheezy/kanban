@@ -46,6 +46,10 @@ The `before_doing_result` parameter must be an object with these fields:
 - `output`: String containing the output from hook execution
 - `duration_ms`: Time taken to execute the hook in milliseconds
 
+### Recorded as a hook outcome
+
+A successful claim records `before_doing_result` as the task's `before_doing` hook outcome. Only the outcome is kept: finished for exit code `0`, else failed, with `duration_ms`. The `output` is never stored. If the agent later reports a live `before_doing` outcome during the same claim through [POST /api/tasks/:id/activity](post_tasks_id_activity.md), that outcome replaces this one. A refused claim records nothing.
+
 ### Request Body Examples
 
 Claim next available task:

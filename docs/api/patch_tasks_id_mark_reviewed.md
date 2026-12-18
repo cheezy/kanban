@@ -68,6 +68,10 @@ The `after_review_result` parameter must be an object with these fields:
 
 **Note:** The review decision must already be set on the task via the web UI by a human reviewer.
 
+### Recorded as a hook outcome
+
+When the review is approved and the task moves to Done, `after_review_result` is recorded as the task's `after_review` hook outcome. Only the outcome is kept: finished for exit code `0`, else failed, with `duration_ms`. The `output` is never stored. A call that sends the task back to Doing carries the placeholder result above, so it records nothing, and neither does a refused call.
+
 ## Response
 
 ### Success (200 OK)

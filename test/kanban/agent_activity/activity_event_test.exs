@@ -76,6 +76,17 @@ defmodule Kanban.AgentActivity.ActivityEventTest do
       assert %{reason: [_]} = errors_on(changeset(%{reason: String.duplicate("é", 201)}))
     end
 
+    test "accepts after_goal only with source result_payload (W3277)" do
+      assert ActivityEvent.result_steps() == ~w(after_goal)
+      refute "after_goal" in ActivityEvent.steps()
+
+      outcome = %{step: "after_goal", state: "failed", attempt: 2, failed_command: "git push"}
+      assert changeset(Map.put(outcome, :source, "result_payload")).valid?
+
+      assert %{source: ["must be result_payload for this step"]} =
+               errors_on(changeset(Map.put(outcome, :source, "live")))
+    end
+
     test "refuses an unknown step and an unknown state" do
       assert %{step: ["is invalid"]} = errors_on(changeset(%{step: "deploy"}))
       assert %{step: ["is invalid"]} = errors_on(changeset(%{step: "heartbeat"}))

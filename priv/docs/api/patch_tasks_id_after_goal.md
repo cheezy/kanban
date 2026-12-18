@@ -62,6 +62,11 @@ report it as `{"exit_code": 0, "output": "", "duration_ms": 0}`.
 
 The server adds a `reported_at` timestamp to the stored result. Do not send it.
 
+Each stored report is also recorded as an `after_goal` hook outcome on the
+goal, numbered by its place in the attempt history: finished for exit code
+`0`, else failed, with `duration_ms`. The `output` is never part of the
+outcome. A refused report records nothing.
+
 ## What happens
 
 The goal keeps every report in its attempt history. The most recent report is

@@ -366,7 +366,13 @@ defmodule KanbanWeb.API.AgentActivityControllerTest do
   describe "POST /api/tasks/:id/activity with step events" do
     alias Kanban.AgentActivity.ActivityEvent
 
-    defp stored(task), do: ActivityEvent |> where([e], e.task_id == ^task.id) |> Repo.all()
+    # Live rows only: the claim's before_doing_result is stored as a
+    # result_payload outcome (W3277).
+    defp stored(task),
+      do:
+        ActivityEvent
+        |> where([e], e.task_id == ^task.id and e.source == "live")
+        |> Repo.all()
 
     test "POST /api/tasks/:id/activity with step events returns 202 and stores them", ctx do
       params =

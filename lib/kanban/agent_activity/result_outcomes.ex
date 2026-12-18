@@ -1,0 +1,247 @@
+defmodule Kanban.AgentActivity.ResultOutcomes do
+  @moduledoc """
+  Stores a hook outcome from the `*_result` payload an agent sends with a
+  claim, complete, mark_reviewed or after_goal request (Live Agent View
+  design, sections 11.3 and 13.1, Phase 8), as one
+  `Kanban.AgentActivity.ActivityEvent` row with source `result_payload`.
+
+  Agents on older plugins and ports send no live events, and `before_doing`,
+  `after_review` and `after_goal` run outside a held claim, so these
+  payloads are the only record of those outcomes for many agents.
+
+  Only the outcome is taken from a payload:
+
+    * `exit_code` 0 stores state `finished`, any other integer state
+      `failed`; a payload without an integer `exit_code` stores nothing;
+    * `duration_ms` when it is a non-negative integer;
+    * reason code `timed_out` when a failed payload says `timed_out: true`;
+    * `failed_command` when a failed payload names one, after
+      `Kanban.AgentActivity.Redactor.redact/1`, with the redaction audited.
+
+  `output`, `stdout`, `stderr` and every other field are never read, so no
+  hook output is ever stored (section 11.3, decision 19).
+
+  ## One outcome per hook
+
+  The payloads carry no attempt number, so a task hook's payload outcome is
+  skipped when a live outcome (source `live`, state `finished` or `failed`)
+  for that hook was stored during the current claim, that is at or after the
+  task's latest claim (`Kanban.Tasks.TaskClaim`). The check runs under a row
+  lock on the task, the same row `Kanban.AgentActivity` locks when it stores
+  a live report, so the two writes run one after the other. A live outcome
+  stored after a payload outcome removes it (`supersede/2`), so either order
+  leaves one outcome per hook.
+
+  An `after_goal` report is stored on the goal, which has no claim, so no
+  claim check runs. Its `attempt` is the goal's 1-based attempt count, and a
+  partial unique index keeps two reports of the same attempt to one row.
+
+  Recording is best effort: an error is logged and returned, never raised,
+  so it cannot fail the request that carried the payload. Each stored row
+  emits `[:kanban, :api, :hook_outcome_recorded]` with source
+  `:result_payload` (`Kanban.AgentActivity.ReportTelemetry`).
+  """
+
+  import Ecto.Query, only: [from: 2]
+
+  alias Kanban.AgentActivity.ActivityEvent
+  alias Kanban.AgentActivity.Redactor
+  alias Kanban.AgentActivity.ReportTelemetry
+  alias Kanban.Columns.Column
+  alias Kanban.Repo
+  alias Kanban.Tasks.Task
+  alias Kanban.Tasks.TaskClaim
+
+  require Logger
+
+  @source "result_payload"
+  @outcome_states ["finished", "failed"]
+  @task_hooks ActivityEvent.hook_steps()
+  @goal_hook "after_goal"
+  @attempt_index "(task_id, step, attempt) WHERE source = 'result_payload' AND attempt IS NOT NULL"
+
+  @type result :: {:ok, :recorded | :skipped} | {:error, term()}
+
+  @doc """
+  Stores `hook`'s outcome from `payload` on `task`.
+
+  `hook` is a task hook (`before_doing`, `after_doing`, `before_review` or
+  `after_review`) or `after_goal`, in which case `task` is the goal as
+  updated with the reported attempt. Returns `{:ok, :recorded}`,
+  `{:ok, :skipped}` (no integer `exit_code`, a live outcome already stored,
+  or an attempt already recorded) or `{:error, reason}`, which is logged.
+
+  `opts[:now]` is the time stored as `occurred_at` (default
+  `DateTime.utc_now/0`).
+  """
+  @spec record(Task.t(), String.t(), term(), keyword()) :: result()
+  def record(%Task{} = task, hook, payload, opts \\ [])
+      when hook in @task_hooks or hook == @goal_hook do
+    case outcome(payload) do
+      nil ->
+        {:ok, :skipped}
+
+      {outcome, kinds} ->
+        # Audited even when the outcome is then skipped: the secret was
+        # still received.
+        Redactor.audit(task.id, kinds)
+        safely(task, hook, fn -> store(task, hook, outcome, opts) end)
+    end
+  end
+
+  @doc """
+  Removes `task_id`'s payload outcomes made redundant by the live `rows`
+  just stored: for each hook with a finished or failed live row, the
+  payload outcomes of that hook stored during the current claim. Run it in
+  the transaction that stored the rows. Returns the number removed.
+  """
+  @spec supersede(integer(), [map()]) :: non_neg_integer()
+  def supersede(task_id, rows) when is_integer(task_id) and is_list(rows) do
+    case live_outcome_hooks(rows) do
+      [] ->
+        0
+
+      hooks ->
+        since = claim_since(task_id)
+
+        {count, _} =
+          from(e in ActivityEvent,
+            where: e.task_id == ^task_id and e.source == @source and e.step in ^hooks,
+            where: e.inserted_at >= ^since
+          )
+          |> Repo.delete_all()
+
+        count
+    end
+  end
+
+  defp live_outcome_hooks(rows) do
+    for %{step: step, state: state} <- rows,
+        step in @task_hooks and state in @outcome_states,
+        uniq: true,
+        do: step
+  end
+
+  # The outcome fields a payload may give, with the failed_command already
+  # redacted, and the kinds redacted; nil when it has no integer exit_code.
+  # Nothing else is read from it.
+  defp outcome(%{"exit_code" => exit_code} = payload) when is_integer(exit_code) do
+    failed? = exit_code != 0
+    {command, kinds} = payload |> failed_command(failed?) |> Redactor.redact()
+
+    outcome = %{
+      state: if(failed?, do: "failed", else: "finished"),
+      duration_ms: duration(payload["duration_ms"]),
+      reason_code: if(failed? and payload["timed_out"] == true, do: "timed_out"),
+      failed_command: command
+    }
+
+    {outcome, kinds}
+  end
+
+  defp outcome(_payload), do: nil
+
+  defp duration(ms) when is_integer(ms) and ms >= 0, do: ms
+  defp duration(_ms), do: nil
+
+  # Only a failed hook names a failed command.
+  defp failed_command(%{"failed_command" => command}, true) when is_binary(command),
+    do: command
+
+  defp failed_command(_payload, _failed?), do: nil
+
+  defp safely(task, hook, fun) do
+    case fun.() do
+      {:error, reason} = error ->
+        log_failure(task, hook, reason)
+        error
+
+      ok ->
+        ok
+    end
+  rescue
+    exception ->
+      log_failure(task, hook, exception.__struct__)
+      {:error, exception.__struct__}
+  end
+
+  defp log_failure(task, hook, reason) do
+    Logger.warning(
+      "hook outcome from result payload not recorded: hook=#{hook} reason=" <> inspect(reason),
+      task_id: task.id
+    )
+  end
+
+  defp store(task, @goal_hook, outcome, opts) do
+    attempt = length(task.after_goal_attempts || [])
+
+    task
+    |> changeset(@goal_hook, Map.put(outcome, :attempt, max(attempt, 1)), opts)
+    |> insert(on_conflict: :nothing, conflict_target: {:unsafe_fragment, @attempt_index})
+  end
+
+  defp store(task, hook, outcome, opts) do
+    Repo.transact(fn ->
+      lock_task(task.id)
+
+      if live_outcome?(task.id, hook),
+        do: {:ok, :skipped},
+        else: task |> changeset(hook, outcome, opts) |> insert([])
+    end)
+  end
+
+  defp insert(changeset, insert_opts) do
+    case Repo.insert(changeset, insert_opts) do
+      {:ok, %ActivityEvent{id: nil}} -> {:ok, :skipped}
+      {:ok, event} -> recorded(event)
+      {:error, changeset} -> {:error, changeset.errors}
+    end
+  end
+
+  defp recorded(event) do
+    ReportTelemetry.emit_result_outcome(event)
+    {:ok, :recorded}
+  end
+
+  defp changeset(task, hook, outcome, opts) do
+    %ActivityEvent{task_id: task.id, board_id: board_id(task), owner_id: task.assigned_to_id}
+    |> ActivityEvent.changeset(%{
+      agent_name: task.completed_by_agent || task.claimed_by_agent,
+      step: hook,
+      state: outcome.state,
+      reason_code: outcome.reason_code,
+      duration_ms: outcome.duration_ms,
+      attempt: Map.get(outcome, :attempt),
+      failed_command: outcome.failed_command,
+      source: @source,
+      occurred_at: Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
+    })
+  end
+
+  defp board_id(%Task{column: %Column{board_id: board_id}}), do: board_id
+
+  defp board_id(%Task{column_id: column_id}),
+    do: from(c in Column, where: c.id == ^column_id, select: c.board_id) |> Repo.one()
+
+  defp lock_task(task_id),
+    do: from(t in Task, where: t.id == ^task_id, select: t.id, lock: "FOR UPDATE") |> Repo.one()
+
+  defp live_outcome?(task_id, hook) do
+    since = claim_since(task_id)
+
+    from(e in ActivityEvent,
+      where: e.task_id == ^task_id and e.step == ^hook and e.source == "live",
+      where: e.state in @outcome_states and e.inserted_at >= ^since
+    )
+    |> Repo.exists?()
+  end
+
+  # The start of the current claim: the task's latest claim, or the epoch
+  # for a task never claimed, so every live outcome counts.
+  defp claim_since(task_id) do
+    case TaskClaim.latest_claims([task_id]) do
+      %{^task_id => %DateTime{} = claimed_at} -> claimed_at
+      _none -> ~U[1970-01-01 00:00:00.000000Z]
+    end
+  end
+end

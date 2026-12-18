@@ -363,7 +363,7 @@ defmodule KanbanWeb.API.TaskController do
 
     with {:ok, task} <- fetch_and_verify_task(id_or_identifier, board),
          :ok <- validate_hook(params["after_review_result"], "after_review") do
-      TaskTransitions.proceed_with_mark_reviewed(conn, task, user)
+      TaskTransitions.proceed_with_mark_reviewed(conn, task, user, params["after_review_result"])
     else
       error -> TaskErrors.handle_task_error(conn, error)
     end

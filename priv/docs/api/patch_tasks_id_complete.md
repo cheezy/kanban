@@ -59,6 +59,10 @@ Both `after_doing_result` and `before_review_result` parameters must be objects 
 - `output`: String containing the output from hook execution (e.g., test results, linter output, PR creation output)
 - `duration_ms`: Time taken to execute the hook in milliseconds
 
+### Recorded as hook outcomes
+
+A successful completion records `after_doing_result` and `before_review_result` as the task's `after_doing` and `before_review` hook outcomes, and `after_review_result` as its `after_review` outcome when the task has `needs_review` false and the body sends one. Only the outcome is kept: finished for exit code `0`, else failed, with `duration_ms`. The `output` is never stored. A hook that already has a live outcome from [POST /api/tasks/:id/activity](post_tasks_id_activity.md) during the current claim keeps that one, and nothing is recorded for it here. A refused completion records nothing.
+
 ### Completion Validation Format (G65)
 
 `explorer_result` and `reviewer_result` are server-validated by `Kanban.Tasks.CompletionValidation`. Each accepts two shapes.

@@ -11,6 +11,12 @@ defmodule Kanban.AgentActivity.ActivityEvent do
   canonical names; only this table's `step` is constrained, never
   `WorkflowSteps`' own `name` field.
 
+  `result_steps/0` holds the steps stored only from a `*_result` payload,
+  never reported live: today `after_goal`, recorded on the goal by
+  `Kanban.AgentActivity.ResultOutcomes`. They are hook runs, so they may carry
+  `attempt` and `failed_command`, but they are not in `steps/0`, so the
+  activity endpoint refuses them and the step tracker never sees them.
+
   `task_id`, `board_id` and `owner_id` are never cast: the caller sets them on
   the struct from the task and the authenticated token. `reason` and
   `failed_command` come from agent machines, so both are capped at 200
@@ -27,6 +33,7 @@ defmodule Kanban.AgentActivity.ActivityEvent do
 
   @steps ~w(claim before_doing explorer planner implementation reviewer after_doing complete before_review review_gate after_review)
   @hook_steps ~w(before_doing after_doing before_review after_review)
+  @result_steps ~w(after_goal)
   @states ~w(started finished failed skipped)
   @sources ~w(live result_payload)
   @extra_reason_codes ~w(timed_out)
@@ -64,6 +71,10 @@ defmodule Kanban.AgentActivity.ActivityEvent do
   @doc "The steps that are hook runs and so may carry `attempt` and `failed_command`."
   @spec hook_steps() :: [String.t()]
   def hook_steps, do: @hook_steps
+
+  @doc "The hook steps stored only from a `*_result` payload, never reported live."
+  @spec result_steps() :: [String.t()]
+  def result_steps, do: @result_steps
 
   @doc "The states an event may report."
   @spec states() :: [String.t()]
@@ -112,12 +123,13 @@ defmodule Kanban.AgentActivity.ActivityEvent do
     |> validate_number(:attempt, greater_than: 0)
     |> validate_hook_only([:attempt, :failed_command])
     |> validate_failed_hook_only()
+    |> validate_result_source()
     |> db_constraints()
   end
 
   defp validate_vocabulary(changeset) do
     changeset
-    |> validate_inclusion(:step, @steps)
+    |> validate_inclusion(:step, @steps ++ @result_steps)
     |> validate_inclusion(:state, @states)
     |> validate_inclusion(:source, @sources)
     |> validate_inclusion(:reason_code, reason_codes())
@@ -133,7 +145,7 @@ defmodule Kanban.AgentActivity.ActivityEvent do
   end
 
   defp validate_hook_only(changeset, fields) do
-    case get_field(changeset, :step) in @hook_steps do
+    case hook_step?(changeset) do
       true -> changeset
       false -> Enum.reduce(fields, changeset, &refuse_off_hook/2)
     end
@@ -150,11 +162,23 @@ defmodule Kanban.AgentActivity.ActivityEvent do
   # need state failed; timed_out also needs a hook step.
   defp validate_failed_hook_only(changeset) do
     failed? = get_field(changeset, :state) == "failed"
-    hook? = get_field(changeset, :step) in @hook_steps
+    hook? = hook_step?(changeset)
 
     changeset
     |> refuse_unless_failed(failed?)
     |> refuse_timed_out(failed? and hook?)
+  end
+
+  defp hook_step?(changeset), do: get_field(changeset, :step) in (@hook_steps ++ @result_steps)
+
+  # A result-only step comes from a payload, never from a live report.
+  defp validate_result_source(changeset) do
+    result_step? = get_field(changeset, :step) in @result_steps
+
+    case result_step? and get_field(changeset, :source) != "result_payload" do
+      true -> add_error(changeset, :source, "must be result_payload for this step")
+      false -> changeset
+    end
   end
 
   defp refuse_unless_failed(changeset, true), do: changeset
@@ -186,6 +210,8 @@ defmodule Kanban.AgentActivity.ActivityEvent do
     |> check_constraint(:duration_ms, name: :agent_activity_events_duration_ms_check)
     |> check_constraint(:attempt, name: :agent_activity_events_attempt_check)
     |> check_constraint(:attempt, name: :agent_activity_events_hook_fields_check)
+    |> check_constraint(:source, name: :agent_activity_events_after_goal_source_check)
+    |> unique_constraint(:attempt, name: :agent_activity_events_result_payload_attempt_index)
     |> foreign_key_constraint(:task_id)
     |> foreign_key_constraint(:board_id)
     |> foreign_key_constraint(:owner_id)

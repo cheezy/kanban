@@ -21,6 +21,7 @@ defmodule KanbanWeb.API.TaskActions do
   """
 
   alias Kanban.Accounts.Scope
+  alias Kanban.AgentActivity
   alias Kanban.AgentActivity.Sessions
   alias Kanban.ApiTokens
   alias Kanban.Columns
@@ -98,7 +99,8 @@ defmodule KanbanWeb.API.TaskActions do
       name: params["agent_name"] || "Unknown",
       claimed_by: AgentAttribution.work_agent(api_token, params["agent_name"]),
       api_token: api_token,
-      skills_version: params["skills_version"]
+      skills_version: params["skills_version"],
+      before_doing_result: params["before_doing_result"]
     }
   end
 
@@ -121,6 +123,7 @@ defmodule KanbanWeb.API.TaskActions do
     # The claiming session is no longer between tasks. The session key does
     # not reach the claim, so all of the token's session rows go.
     {:ok, _ended} = Sessions.end_for_token(agent.api_token)
+    AgentActivity.record_result_outcome(task, "before_doing", agent.before_doing_result)
 
     {:ok, :show,
      [
@@ -214,6 +217,7 @@ defmodule KanbanWeb.API.TaskActions do
     })
 
     emit_after_goal_delivered(conn, task, hooks)
+    record_completion_outcomes(task, params)
 
     template = if view_for(params) == :slim, do: :ack, else: :show
     {:ok, template, [task: task, hooks: hooks, agent_skills_version: params["skills_version"]]}
@@ -230,6 +234,15 @@ defmodule KanbanWeb.API.TaskActions do
 
   defp complete_result({:error, :column_not_found}, _conn, _params),
     do: {:error, :column_not_found}
+
+  # A task that needs no review runs after_review with its completion.
+  defp record_completion_outcomes(task, params) do
+    hooks = ["after_doing", "before_review" | completion_review_hooks(task)]
+    Enum.each(hooks, &AgentActivity.record_result_outcome(task, &1, params[&1 <> "_result"]))
+  end
+
+  defp completion_review_hooks(%{needs_review: true}), do: []
+  defp completion_review_hooks(_task), do: ["after_review"]
 
   # The claim stores its agent through the same function (claim_agent/2), so
   # the agent a task shows as working is the agent its completion records.

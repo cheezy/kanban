@@ -19,7 +19,9 @@ defmodule Kanban.AgentActivity do
   `occurred_at` when it is within five minutes of the receive time,
   otherwise the receive time is stored and `clock_skew` is true. A hook step
   event is a hook outcome and also stores its `attempt` and, when it failed,
-  its `failed_command`. Every `reason` and `failed_command` passes through
+  its `failed_command`, and removes any outcome of that hook stored from a
+  `*_result` payload during the current claim (`record_result_outcome/4`),
+  so a hook has one outcome. Every `reason` and `failed_command` passes through
   `Kanban.AgentActivity.Redactor` before it is stored or broadcast, and a
   redaction raises the Redactor's audit event (task id and kinds only).
   Nothing else is written: no `updated_at` bump, no task history and no board
@@ -63,6 +65,7 @@ defmodule Kanban.AgentActivity do
   alias Kanban.AgentActivity.Redactor
   alias Kanban.AgentActivity.Report
   alias Kanban.AgentActivity.ReportTelemetry
+  alias Kanban.AgentActivity.ResultOutcomes
   alias Kanban.AgentActivity.Steps
   alias Kanban.Boards
   alias Kanban.Columns
@@ -135,6 +138,7 @@ defmodule Kanban.AgentActivity do
     Repo.transact(fn ->
       with :ok <- touch(task, user, claim_id, now) do
         {count, _} = Repo.insert_all(ActivityEvent, rows)
+        ResultOutcomes.supersede(task.id, rows)
         {:ok, count}
       end
     end)
@@ -147,6 +151,20 @@ defmodule Kanban.AgentActivity do
     ReportTelemetry.emit(report.events)
     {:ok, %{accepted: report.count, directive: nil}}
   end
+
+  @doc """
+  Stores `hook`'s outcome from the `*_result` `payload` sent with a claim,
+  complete, mark_reviewed or after_goal request, as one event with source
+  `result_payload`, taking only its exit status, duration and a redacted
+  `failed_command`, never its output. Skipped when a live outcome for that
+  hook was stored during the current claim. Best effort: an error is logged
+  and returned, never raised. See `Kanban.AgentActivity.ResultOutcomes`.
+  """
+  @spec record_result_outcome(Task.t(), String.t(), term(), keyword()) ::
+          ResultOutcomes.result()
+  defdelegate record_result_outcome(task, hook, payload, opts \\ []),
+    to: ResultOutcomes,
+    as: :record
 
   @doc """
   The current step of each of `tasks` that is held and on a board `scope`'s

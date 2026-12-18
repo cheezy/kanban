@@ -20,8 +20,12 @@ defmodule Kanban.Telemetry.Catalog.AgentActivityEvents do
   or `failed`, with `count` 1 and `duration_ms` when the agent sent one.
   Metadata carries the `hook`, its `status` (`:passed`, `:failed` or
   `:timed_out`) and `source` (`:live`), all from fixed atom sets, so all are
-  tags. The failing command and reason are never sent; they are stored only
-  after redaction. It fires on every hook run, so it is not persisted.
+  tags. `Kanban.AgentActivity.ResultOutcomes` emits it too, with `source`
+  `:result_payload`, for each hook outcome it stores from the `*_result`
+  payload of a claim, complete, mark_reviewed or after_goal request; its
+  `hook` may also be `:after_goal`. The failing command and reason are never
+  sent; they are stored only after redaction. It fires on every hook run, so
+  it is not persisted.
 
   `KanbanWeb.API.AgentActivityController` emits
   `agent_session_signal_recorded` once per recorded session signal (`POST
@@ -70,7 +74,7 @@ defmodule Kanban.Telemetry.Catalog.AgentActivityEvents do
       measurements: [:count, :duration_ms],
       metadata: [:hook, :status, :source],
       description:
-        "A hook outcome was accepted through POST /api/tasks/:id/activity. Emitted once per hook step event with state finished or failed; a started or skipped hook event emits none. count is 1 and duration_ms is the hook's run time when the agent sent one. hook is :before_doing, :after_doing, :before_review or :after_review; status is :passed, :failed or :timed_out; source is :live. No command, reason, agent name or task title is sent.",
+        "A hook outcome was stored. Emitted with source :live once per hook step event with state finished or failed accepted through POST /api/tasks/:id/activity (a started or skipped hook event emits none), and with source :result_payload once per outcome stored from the *_result payload of a claim, complete, mark_reviewed or after_goal request. count is 1 and duration_ms is the hook's run time when the agent sent one. hook is :before_doing, :after_doing, :before_review, :after_review or, from a result payload only, :after_goal; status is :passed, :failed or :timed_out. No command, reason, output, agent name or task title is sent.",
       legacy: false,
       metrics: [sum: :count, summary: :duration_ms],
       persist: false,

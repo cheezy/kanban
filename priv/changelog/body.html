@@ -39,7 +39,19 @@
               200 characters, and <code>timed_out</code> on anything but a
               failed hook are answered <code>422 invalid_event</code>. Each
               finished or failed hook raises a telemetry event with the hook,
-              its status and its source, never the command.
+              its status and its source, never the command. The hook
+              results agents already send are now recorded as hook outcomes
+              too, so agents on older plugins have them:
+              <code>before_doing_result</code> on a claim,
+              <code>after_doing_result</code> and
+              <code>before_review_result</code> on a completion (plus
+              <code>after_review_result</code> when the task needs no
+              review), <code>after_review_result</code> on an approved
+              <code>mark_reviewed</code>, and every report to
+              <code>PATCH /api/tasks/:id/after_goal</code>, on the goal. Only
+              the exit status and duration are kept, never the output, a live
+              outcome for the same hook during the claim takes precedence,
+              and a refused request records nothing.
             </li>
             <li>
               <strong>See which step each agent is in.</strong> Each live card

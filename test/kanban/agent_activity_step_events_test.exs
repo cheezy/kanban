@@ -322,7 +322,9 @@ defmodule Kanban.AgentActivityStepEventsTest do
       {steps, states, hooks} = ReportTelemetry.tag_keys()
 
       assert Enum.sort(steps) == Enum.sort(["heartbeat" | Report.accepted_steps()])
-      assert Enum.sort(hooks) == Enum.sort(ActivityEvent.hook_steps())
+
+      assert Enum.sort(hooks) ==
+               Enum.sort(ActivityEvent.hook_steps() ++ ActivityEvent.result_steps())
 
       assert Enum.sort(states, &(to_string(&1) <= to_string(&2))) ==
                Enum.sort([nil | ActivityEvent.states()], &(to_string(&1) <= to_string(&2)))

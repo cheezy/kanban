@@ -156,7 +156,9 @@ defmodule KanbanWeb.API.BoardWriteAccessTest do
 
     test "proceed_with_mark_reviewed answers 403", %{conn: conn, member: member, tasks: tasks} do
       conn =
-        conn |> json_conn() |> TaskTransitions.proceed_with_mark_reviewed(tasks.review, member)
+        conn
+        |> json_conn()
+        |> TaskTransitions.proceed_with_mark_reviewed(tasks.review, member, nil)
 
       assert json_response(conn, 403) == body(:not_authorized_write)
     end

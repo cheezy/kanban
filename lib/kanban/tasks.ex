@@ -29,6 +29,7 @@ defmodule Kanban.Tasks do
   - `Tasks.AfterGoalAttempt` - A goal's last `after_goal` attempt, as the app reads it
   """
 
+  alias Kanban.AgentActivity
   alias Kanban.Tasks.AgentQueries
   alias Kanban.Tasks.AgentWorkflow
   alias Kanban.Tasks.AppTasks
@@ -233,14 +234,22 @@ defmodule Kanban.Tasks do
   Successful runs (`exit_code == 0`) flip the goal's after_goal_status
   to `:succeeded` and promote it to Done. Non-successful runs append
   to the audit log and leave the goal in its current column for retry.
+
+  Every stored report is also recorded as an after_goal hook outcome on the
+  goal, from its exit code and duration only, never its output
+  (`Kanban.AgentActivity.record_result_outcome/4`).
   """
-  def report_after_goal(%Task{type: :goal} = goal, %{"exit_code" => 0} = attempt) do
-    Goals.mark_after_goal_succeeded_and_promote(goal, attempt)
+  def report_after_goal(%Task{type: :goal} = goal, attempt) when is_map(attempt) do
+    with {:ok, updated} = reported <- store_after_goal(goal, attempt) do
+      AgentActivity.record_result_outcome(updated, "after_goal", attempt)
+      reported
+    end
   end
 
-  def report_after_goal(%Task{type: :goal} = goal, attempt) when is_map(attempt) do
-    Goals.record_after_goal_failure(goal, attempt)
-  end
+  defp store_after_goal(goal, %{"exit_code" => 0} = attempt),
+    do: Goals.mark_after_goal_succeeded_and_promote(goal, attempt)
+
+  defp store_after_goal(goal, attempt), do: Goals.record_after_goal_failure(goal, attempt)
 
   # ── Intervention delegations ───────────────────────────────────────
 
