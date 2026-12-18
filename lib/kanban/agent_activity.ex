@@ -14,11 +14,16 @@ defmodule Kanban.AgentActivity do
   Each step event (`Kanban.AgentActivity.Report`) is stored as a
   `Kanban.AgentActivity.ActivityEvent` row with source `live`, in the same
   transaction as that write, so a report the claim-holder check refuses
-  stores nothing. A heartbeat is never stored. A step event's `at` is kept as
-  `occurred_at` when it is within five minutes of the receive time;
-  otherwise the receive time is stored and `clock_skew` is true. Only
-  `reason_code` is stored, never the `reason` text. Nothing else is written:
-  no `updated_at` bump, no task history and no board broadcast. A report that
+  stores nothing. A heartbeat is never stored. The rows are built by
+  `Kanban.AgentActivity.EventRows`: a step event's `at` is kept as
+  `occurred_at` when it is within five minutes of the receive time,
+  otherwise the receive time is stored and `clock_skew` is true. A hook step
+  event is a hook outcome and also stores its `attempt` and, when it failed,
+  its `failed_command`. Every `reason` and `failed_command` passes through
+  `Kanban.AgentActivity.Redactor` before it is stored or broadcast, and a
+  redaction raises the Redactor's audit event (task id and kinds only).
+  Nothing else is written: no `updated_at` bump, no task history and no board
+  broadcast. A report that
   stored a step sends one refresh on `agents:<board_id>`
   (`Kanban.Tasks.Broadcaster.broadcast_agent_event/3`) after the commit, so
   open `/agents` pages re-render; a heartbeat-only report sends none.
@@ -54,7 +59,10 @@ defmodule Kanban.AgentActivity do
 
   alias Kanban.Accounts.Scope
   alias Kanban.AgentActivity.ActivityEvent
+  alias Kanban.AgentActivity.EventRows
+  alias Kanban.AgentActivity.Redactor
   alias Kanban.AgentActivity.Report
+  alias Kanban.AgentActivity.ReportTelemetry
   alias Kanban.AgentActivity.Steps
   alias Kanban.Boards
   alias Kanban.Columns
@@ -68,25 +76,6 @@ defmodule Kanban.AgentActivity do
 
   @write_access [:owner, :modify]
   @claimed_columns ["doing", "review"]
-  @max_clock_skew_us 5 * 60 * 1_000_000
-
-  @step_tags %{
-    "heartbeat" => :heartbeat,
-    "claim" => :claim,
-    "explorer" => :explorer,
-    "planner" => :planner,
-    "implementation" => :implementation,
-    "reviewer" => :reviewer,
-    "complete" => :complete,
-    "review_gate" => :review_gate
-  }
-  @state_tags %{
-    nil => :none,
-    "started" => :started,
-    "finished" => :finished,
-    "failed" => :failed,
-    "skipped" => :skipped
-  }
 
   @type error ::
           :not_authorized_write
@@ -104,9 +93,9 @@ defmodule Kanban.AgentActivity do
   listed in the moduledoc.
 
   An accepted report emits `[:kanban, :api, :agent_activity_recorded]` once
-  per distinct step and state it carries, in the order each first appears,
-  with `count` the number of its events of that step and state, so the counts
-  add up to `n`. A heartbeat is step `:heartbeat` and state `:none`.
+  per distinct step and state it carries, with counts that add up to `n`,
+  and `[:kanban, :api, :hook_outcome_recorded]` for each finished or failed
+  hook step event (`Kanban.AgentActivity.ReportTelemetry`).
 
   `opts[:now]` is the receive time (default `DateTime.utc_now/0`); the expiry
   check, the write and the clock-skew rule all use it.
@@ -120,6 +109,43 @@ defmodule Kanban.AgentActivity do
          {:ok, stored} <- signal(task, user, report, opts) do
       accepted(task, report, stored)
     end
+  end
+
+  # The claim-holder check, then the write that repeats it. A report with
+  # step events writes them in the same transaction, so a write the guard
+  # refuses rolls them back; a heartbeat-only report needs no transaction.
+  # The rows are redacted before the transaction, and a redaction is audited
+  # even if the write is then refused: the secret was still received.
+  defp signal(task, user, report, opts), do: signal_at(task, user, report, receive_time(opts))
+
+  defp signal_at(task, user, %{claim_id: claim_id} = report, now) do
+    with :ok <- holder(task, user, claim_id, now) do
+      case EventRows.build(task, user, report, now) do
+        {[], _kinds} ->
+          with :ok <- touch(task, user, claim_id, now), do: {:ok, 0}
+
+        {rows, kinds} ->
+          Redactor.audit(task.id, kinds)
+          store(task, user, claim_id, now, rows)
+      end
+    end
+  end
+
+  defp store(task, user, claim_id, now, rows) do
+    Repo.transact(fn ->
+      with :ok <- touch(task, user, claim_id, now) do
+        {count, _} = Repo.insert_all(ActivityEvent, rows)
+        {:ok, count}
+      end
+    end)
+  end
+
+  defp accepted(task, report, stored) do
+    if stored > 0,
+      do: Broadcaster.broadcast_agent_event(task, :task_step_recorded, task.column.board_id)
+
+    ReportTelemetry.emit(report.events)
+    {:ok, %{accepted: report.count, directive: nil}}
   end
 
   @doc """
@@ -221,102 +247,6 @@ defmodule Kanban.AgentActivity do
     do: Boards.get_user_access(board_id, user.id) != nil
 
   defp receive_time(opts), do: Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
-
-  # The claim-holder check, then the write that repeats it. A report with
-  # step events writes them in the same transaction, so a write the guard
-  # refuses rolls them back; a heartbeat-only report needs no transaction.
-  defp signal(task, user, report, opts), do: signal_at(task, user, report, receive_time(opts))
-
-  defp signal_at(task, user, %{claim_id: claim_id} = report, now) do
-    with :ok <- holder(task, user, claim_id, now) do
-      case event_rows(task, user, report, now) do
-        [] -> with :ok <- touch(task, user, claim_id, now), do: {:ok, 0}
-        rows -> store(task, user, claim_id, now, rows)
-      end
-    end
-  end
-
-  defp store(task, user, claim_id, now, rows) do
-    Repo.transact(fn ->
-      with :ok <- touch(task, user, claim_id, now) do
-        {count, _} = Repo.insert_all(ActivityEvent, rows)
-        {:ok, count}
-      end
-    end)
-  end
-
-  defp event_rows(%Task{column: %Column{board_id: board_id}} = task, user, report, now) do
-    now_usec = usec(now)
-
-    for %{step: step} = event <- report.events, step != "heartbeat" do
-      {occurred_at, clock_skew} = occurred_at(event.at, now_usec)
-
-      %{
-        task_id: task.id,
-        board_id: board_id,
-        owner_id: user.id,
-        agent_name: report.agent_name,
-        step: step,
-        state: event.state,
-        reason_code: event.reason_code,
-        duration_ms: event.duration_ms,
-        source: "live",
-        client_plugin: report.client_plugin,
-        client_version: report.client_version,
-        clock_skew: clock_skew,
-        occurred_at: occurred_at,
-        inserted_at: now_usec
-      }
-    end
-  end
-
-  # A client time within the allowed skew of the receive time is kept, the
-  # bound included; any other is replaced by the receive time and flagged.
-  defp occurred_at(nil, now), do: {now, false}
-
-  defp occurred_at(%DateTime{} = at, now) do
-    if abs(DateTime.diff(at, now, :microsecond)) <= @max_clock_skew_us,
-      do: {at, false},
-      else: {now, true}
-  end
-
-  defp usec(%DateTime{microsecond: {microsecond, _precision}} = datetime),
-    do: %{datetime | microsecond: {microsecond, 6}}
-
-  defp accepted(task, report, stored) do
-    if stored > 0,
-      do: Broadcaster.broadcast_agent_event(task, :task_step_recorded, task.column.board_id)
-
-    emit_recorded(report.events)
-    {:ok, %{accepted: report.count, directive: nil}}
-  end
-
-  defp emit_recorded(events) do
-    events
-    |> Enum.map(&{step_tag(&1.step), state_tag(&1.state)})
-    |> tally_in_order()
-    |> Enum.each(fn {{step, state}, count} ->
-      Kanban.Telemetry.emit(
-        [:kanban, :api, :agent_activity_recorded],
-        %{count: count},
-        %{step: step, state: state}
-      )
-    end)
-  end
-
-  # Counts each distinct pair, keeping the order in which it first appears.
-  defp tally_in_order(pairs) do
-    counts = Enum.frequencies(pairs)
-    pairs |> Enum.uniq() |> Enum.map(&{&1, Map.fetch!(counts, &1)})
-  end
-
-  # Telemetry tags are atoms from these fixed maps, never made from input.
-  defp step_tag(step), do: Map.fetch!(@step_tags, step)
-  defp state_tag(state), do: Map.fetch!(@state_tags, state)
-
-  @doc false
-  # The tag maps' keys, so a test can check they cover every accepted value.
-  def telemetry_tag_keys, do: {Map.keys(@step_tags), Map.keys(@state_tags)}
 
   defp authorize(%Task{column: %Column{board_id: board_id}}, user) do
     if Boards.get_user_access(board_id, user.id) in @write_access,

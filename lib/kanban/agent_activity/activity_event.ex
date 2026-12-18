@@ -111,6 +111,7 @@ defmodule Kanban.AgentActivity.ActivityEvent do
     |> validate_number(:duration_ms, greater_than_or_equal_to: 0)
     |> validate_number(:attempt, greater_than: 0)
     |> validate_hook_only([:attempt, :failed_command])
+    |> validate_failed_hook_only()
     |> db_constraints()
   end
 
@@ -142,6 +143,38 @@ defmodule Kanban.AgentActivity.ActivityEvent do
     case get_field(changeset, field) do
       nil -> changeset
       _value -> add_error(changeset, field, "is only allowed on a hook step")
+    end
+  end
+
+  # failed_command and timed_out describe a hook run that failed, so both
+  # need state failed; timed_out also needs a hook step.
+  defp validate_failed_hook_only(changeset) do
+    failed? = get_field(changeset, :state) == "failed"
+    hook? = get_field(changeset, :step) in @hook_steps
+
+    changeset
+    |> refuse_unless_failed(failed?)
+    |> refuse_timed_out(failed? and hook?)
+  end
+
+  defp refuse_unless_failed(changeset, true), do: changeset
+
+  defp refuse_unless_failed(changeset, false) do
+    case get_field(changeset, :failed_command) do
+      nil -> changeset
+      _value -> add_error(changeset, :failed_command, "is only allowed when state is failed")
+    end
+  end
+
+  defp refuse_timed_out(changeset, true), do: changeset
+
+  defp refuse_timed_out(changeset, false) do
+    case get_field(changeset, :reason_code) do
+      "timed_out" ->
+        add_error(changeset, :reason_code, "timed_out is only allowed on a failed hook step")
+
+      _code ->
+        changeset
     end
   end
 

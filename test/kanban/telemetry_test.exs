@@ -98,7 +98,9 @@ defmodule Kanban.TelemetryTest do
     :entity_type,
     :step,
     :state,
-    :activity
+    :activity,
+    # One of the four hook steps (W3276).
+    :hook
   ]
   @leaked_values ["a@example.com", "203.0.113.5", "Secret title", "Private body", "tok-123"]
   # "on" covers decision.acted_on.

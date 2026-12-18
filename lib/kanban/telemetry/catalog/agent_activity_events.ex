@@ -7,12 +7,21 @@ defmodule Kanban.Telemetry.Catalog.AgentActivityEvents do
   and state the report carried. `count` is the number of the report's events
   with that step and state, so a report's counts add up to its `accepted`.
   Metadata carries the `step` and `state` only: `:heartbeat` and `:none` for
-  a heartbeat, else a non-hook workflow step (`:claim`, `:explorer`,
-  `:planner`, `:implementation`, `:reviewer`, `:complete` or `:review_gate`)
-  and its state (`:started`, `:finished`, `:failed` or `:skipped`). No agent
-  name, task title, command or token is ever sent. Both come from fixed atom
-  sets, so both are tags. A heartbeat arrives about once a minute per working
-  agent, so the event is not persisted.
+  a heartbeat, else a workflow step (`:claim`, `:before_doing`, `:explorer`,
+  `:planner`, `:implementation`, `:reviewer`, `:after_doing`, `:complete`,
+  `:before_review`, `:review_gate` or `:after_review`) and its state
+  (`:started`, `:finished`, `:failed` or `:skipped`). No agent name, task
+  title, command or token is ever sent. Both come from fixed atom sets, so
+  both are tags. A heartbeat arrives about once a minute per working agent,
+  so the event is not persisted.
+
+  `Kanban.AgentActivity.ReportTelemetry` also emits `hook_outcome_recorded`
+  for each hook step event in an accepted report whose state is `finished`
+  or `failed`, with `count` 1 and `duration_ms` when the agent sent one.
+  Metadata carries the `hook`, its `status` (`:passed`, `:failed` or
+  `:timed_out`) and `source` (`:live`), all from fixed atom sets, so all are
+  tags. The failing command and reason are never sent; they are stored only
+  after redaction. It fires on every hook run, so it is not persisted.
 
   `KanbanWeb.API.AgentActivityController` emits
   `agent_session_signal_recorded` once per recorded session signal (`POST
@@ -48,11 +57,24 @@ defmodule Kanban.Telemetry.Catalog.AgentActivityEvents do
       measurements: [:count],
       metadata: [:step, :state],
       description:
-        "The claim holder's activity report was accepted through POST /api/tasks/:id/activity. Emitted once per distinct step and state in the report; count is the number of its events with that step and state. step is :heartbeat with state :none, or a non-hook workflow step with state :started, :finished, :failed or :skipped. No agent name, task title, command or token is sent.",
+        "The claim holder's activity report was accepted through POST /api/tasks/:id/activity. Emitted once per distinct step and state in the report; count is the number of its events with that step and state. step is :heartbeat with state :none, or a workflow step (hook steps included) with state :started, :finished, :failed or :skipped. No agent name, task title, command or token is sent.",
       legacy: false,
       metrics: [sum: :count],
       persist: false,
       tags: [:step, :state]
+    },
+    %{
+      name: [:kanban, :api, :hook_outcome_recorded],
+      kind: :event,
+      domain: :api,
+      measurements: [:count, :duration_ms],
+      metadata: [:hook, :status, :source],
+      description:
+        "A hook outcome was accepted through POST /api/tasks/:id/activity. Emitted once per hook step event with state finished or failed; a started or skipped hook event emits none. count is 1 and duration_ms is the hook's run time when the agent sent one. hook is :before_doing, :after_doing, :before_review or :after_review; status is :passed, :failed or :timed_out; source is :live. No command, reason, agent name or task title is sent.",
+      legacy: false,
+      metrics: [sum: :count, summary: :duration_ms],
+      persist: false,
+      tags: [:hook, :status, :source]
     },
     %{
       name: [:kanban, :api, :agent_session_signal_recorded],

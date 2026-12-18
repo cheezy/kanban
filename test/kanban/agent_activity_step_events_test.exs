@@ -12,6 +12,7 @@ defmodule Kanban.AgentActivityStepEventsTest do
   alias Kanban.AgentActivity
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.Report
+  alias Kanban.AgentActivity.ReportTelemetry
   alias Kanban.Boards
   alias Kanban.Columns
   alias Kanban.Tasks
@@ -101,11 +102,11 @@ defmodule Kanban.AgentActivityStepEventsTest do
       assert fresh(ctx.task).last_signal_at != @old_signal
     end
 
-    test "stores the reason_code and never the reason text", ctx do
+    test "stores the reason_code and the reason text", ctx do
       event = step("planner", "skipped", %{"reason" => "small", "reason_code" => "ran_inline"})
 
       assert {:ok, _} = record(ctx.owner, fresh(ctx.task), steps(ctx.claim_id, [event]))
-      assert [%{reason: nil, reason_code: "ran_inline"}] = rows(ctx.task)
+      assert [%{reason: "small", reason_code: "ran_inline"}] = rows(ctx.task)
     end
 
     test "a report mixing heartbeats and steps stores only the steps and counts all", ctx do
@@ -117,11 +118,11 @@ defmodule Kanban.AgentActivityStepEventsTest do
       assert [%{step: "claim"}] = rows(ctx.task)
     end
 
-    test "a hook step, attempt or failed_command stores nothing", ctx do
+    test "attempt or failed_command on a non-hook step stores nothing", ctx do
       for event <- [
-            step("after_doing", "failed"),
             step("reviewer", "failed", %{"attempt" => 1}),
-            step("reviewer", "failed", %{"failed_command" => "mix test"})
+            step("reviewer", "failed", %{"failed_command" => "mix test"}),
+            step("after_doing", "finished", %{"failed_command" => "mix test"})
           ] do
         assert {:error, {:invalid_event, _}} =
                  record(ctx.owner, fresh(ctx.task), steps(ctx.claim_id, [event]))
@@ -318,12 +319,197 @@ defmodule Kanban.AgentActivityStepEventsTest do
     end
 
     test "the telemetry tag maps cover every accepted step and state" do
-      {steps, states} = AgentActivity.telemetry_tag_keys()
+      {steps, states, hooks} = ReportTelemetry.tag_keys()
 
       assert Enum.sort(steps) == Enum.sort(["heartbeat" | Report.accepted_steps()])
+      assert Enum.sort(hooks) == Enum.sort(ActivityEvent.hook_steps())
 
       assert Enum.sort(states, &(to_string(&1) <= to_string(&2))) ==
                Enum.sort([nil | ActivityEvent.states()], &(to_string(&1) <= to_string(&2)))
+    end
+  end
+
+  describe "record_events/4 hook outcomes" do
+    @hook_event [:kanban, :api, :hook_outcome_recorded]
+    @audit_event [:kanban, :audit, :agent_activity_credential_redacted]
+    @redacted_event [:kanban, :agent_activity, :redacted]
+
+    # Built at run time so no token-shaped literal sits in the source.
+    defp stride_token, do: "stride_" <> "dev_" <> String.duplicate("Ab1", 12)
+    defp bearer_token, do: "Bearer " <> String.duplicate("x9", 15)
+
+    test "AgentActivity stores a hook outcome with source live and the attempt", ctx do
+      events = [
+        step("after_doing", "started", %{"attempt" => 2}),
+        step("after_doing", "failed", %{
+          "attempt" => 2,
+          "duration_ms" => 4200,
+          "failed_command" => "mix credo --strict"
+        })
+      ]
+
+      assert {:ok, %{accepted: 2}} =
+               record(ctx.owner, fresh(ctx.task), steps(ctx.claim_id, events))
+
+      assert [started, failed] = rows(ctx.task)
+      assert %{step: "after_doing", state: "started", attempt: 2, source: "live"} = started
+      assert started.failed_command == nil
+
+      assert %{
+               state: "failed",
+               attempt: 2,
+               duration_ms: 4200,
+               failed_command: "mix credo --strict",
+               source: "live"
+             } = failed
+    end
+
+    test "stores a timed-out hook as failed with reason_code timed_out", ctx do
+      event =
+        step("before_review", "failed", %{
+          "attempt" => 1,
+          "duration_ms" => 600_000,
+          "reason_code" => "timed_out",
+          "failed_command" => "mix test"
+        })
+
+      assert {:ok, _} = record(ctx.owner, fresh(ctx.task), steps(ctx.claim_id, [event]))
+
+      assert [%{state: "failed", reason_code: "timed_out", failed_command: "mix test"}] =
+               rows(ctx.task)
+    end
+
+    test "AgentActivity stores the failed_command redacted and audits the kinds", ctx do
+      attach_telemetry([@audit_event, @redacted_event])
+      token = stride_token()
+      bearer = bearer_token()
+
+      event =
+        step("after_doing", "failed", %{
+          "attempt" => 1,
+          "failed_command" => "curl -H 'Authorization: #{bearer}' x?t=#{token}",
+          "reason" => "token #{token} leaked"
+        })
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          assert {:ok, _} = record(ctx.owner, fresh(ctx.task), steps(ctx.claim_id, [event]))
+        end)
+
+      assert [row] = rows(ctx.task)
+      assert row.failed_command =~ "[redacted: bearer]"
+      assert row.failed_command =~ "[redacted: stride_token]"
+      assert row.reason =~ "[redacted: stride_token]"
+      refute inspect(row) =~ token
+      refute inspect(row) =~ String.duplicate("x9", 15)
+      refute log =~ token
+
+      task_id = ctx.task.id
+
+      assert_receive {:telemetry_event, @audit_event, _, %{task_id: ^task_id, kind: kinds}}
+      assert kinds |> String.split(",") |> Enum.sort() == ["bearer", "stride_token"]
+      refute kinds =~ token
+      refute_receive {:telemetry_event, @audit_event, _, _}
+
+      assert_receive {:telemetry_event, @redacted_event, %{count: 1}, %{kind: :stride_token}}
+      assert_receive {:telemetry_event, @redacted_event, %{count: 1}, %{kind: :bearer}}
+    end
+
+    test "a report with nothing to redact raises no audit event", ctx do
+      attach_telemetry([@audit_event])
+      event = step("after_doing", "failed", %{"failed_command" => "mix test"})
+
+      assert {:ok, _} = record(ctx.owner, fresh(ctx.task), steps(ctx.claim_id, [event]))
+      refute_receive {:telemetry_event, @audit_event, _, _}
+    end
+
+    test "strips control characters from the failed_command before storage", ctx do
+      event =
+        step("after_doing", "failed", %{"failed_command" => "\e[31mmix test\e[0m\u202E\u0007"})
+
+      assert {:ok, _} = record(ctx.owner, fresh(ctx.task), steps(ctx.claim_id, [event]))
+      assert [%{failed_command: "mix test"}] = rows(ctx.task)
+    end
+
+    test "AgentActivity emits hook_outcome_recorded for finished and failed hook steps only",
+         ctx do
+      attach_telemetry(@hook_event)
+
+      events = [
+        step("before_doing", "started", %{"attempt" => 1}),
+        step("before_doing", "finished", %{"attempt" => 1, "duration_ms" => 900}),
+        step("after_doing", "failed", %{"attempt" => 1, "failed_command" => "secret cmd"}),
+        step("before_review", "failed", %{"reason_code" => "timed_out", "duration_ms" => 7}),
+        step("after_review", "skipped"),
+        step("explorer", "finished")
+      ]
+
+      params = steps(ctx.claim_id, events, %{"agent_name" => "Secret Agent Name"})
+      assert {:ok, %{accepted: 6}} = record(ctx.owner, fresh(ctx.task), params)
+
+      assert_receive {:telemetry_event, @hook_event, %{count: 1, duration_ms: 900}, m1}
+      assert m1 == %{hook: :before_doing, status: :passed, source: :live}
+
+      assert_receive {:telemetry_event, @hook_event, m2_measurements, m2}
+      assert m2_measurements == %{count: 1}
+      assert m2 == %{hook: :after_doing, status: :failed, source: :live}
+
+      assert_receive {:telemetry_event, @hook_event, %{count: 1, duration_ms: 7}, m3}
+      assert m3 == %{hook: :before_review, status: :timed_out, source: :live}
+
+      refute_receive {:telemetry_event, @hook_event, _, _}
+    end
+
+    test "counts hook steps in agent_activity_recorded with their own tags", ctx do
+      attach_telemetry(@event)
+      event = step("after_doing", "finished", %{"attempt" => 1})
+
+      assert {:ok, _} = record(ctx.owner, fresh(ctx.task), steps(ctx.claim_id, [event]))
+
+      assert_receive {:telemetry_event, @event, %{count: 1},
+                      %{step: :after_doing, state: :finished}}
+    end
+
+    test "a hook outcome leaves updated_at alone and refreshes only agents", ctx do
+      {1, _} =
+        from(t in Task, where: t.id == ^ctx.task.id)
+        |> Repo.update_all(set: [updated_at: ~N[2020-01-01 00:00:00]])
+
+      drain_mailbox()
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{ctx.board.id}")
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{ctx.board.id}")
+
+      event = step("after_doing", "failed", %{"attempt" => 1, "failed_command" => "mix test"})
+      assert {:ok, _} = record(ctx.owner, fresh(ctx.task), steps(ctx.claim_id, [event]))
+
+      task_id = ctx.task.id
+      assert_receive {:agent_event, %{kind: :step, task_id: ^task_id} = payload}
+      refute inspect(payload) =~ "mix test"
+      refute_receive _, 100
+
+      assert fresh(ctx.task).updated_at == ~N[2020-01-01 00:00:00]
+      assert fresh(ctx.task).last_signal_at != @old_signal
+    end
+
+    test "board write access removed between two attempts refuses the second", ctx do
+      member = user_fixture()
+      {:ok, _} = Boards.add_user_to_board(ctx.board, member, :modify, ctx.owner)
+
+      {1, _} =
+        from(t in Task, where: t.id == ^ctx.task.id)
+        |> Repo.update_all(set: [assigned_to_id: member.id])
+
+      first = step("after_doing", "failed", %{"attempt" => 1, "failed_command" => "mix test"})
+      assert {:ok, _} = record(member, fresh(ctx.task), steps(ctx.claim_id, [first]))
+
+      {:ok, _} = Boards.update_user_access(ctx.board, member, :read_only, ctx.owner)
+
+      second = step("after_doing", "started", %{"attempt" => 2})
+
+      assert {:error, :not_authorized_write} =
+               record(member, fresh(ctx.task), steps(ctx.claim_id, [second]))
+
+      assert [%{attempt: 1}] = rows(ctx.task)
     end
   end
 

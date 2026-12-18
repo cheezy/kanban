@@ -978,16 +978,75 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       assert %{"accepted" => 3} =
                authed |> post(~p"/api/tasks/#{task.id}/activity", request) |> json_response(202)
 
-      hook_step = %{request | "events" => [%{"step" => "after_doing", "state" => "started"}]}
+      # The page's third JSON example is the hook outcome body.
+      [_heartbeat, _steps, hook_example | _] =
+        Regex.scan(~r/```json\n(.*?)```/s, File.read!("docs/api/post_tasks_id_activity.md"),
+          capture: :all_but_first
+        )
+        |> Enum.map(fn [json] -> Jason.decode!(json) end)
+
+      hook_request = %{hook_example | "claim_id" => claim_id}
 
       assert KanbanWeb.OpenApiSchemaValidator.validate(
-               hook_step,
+               hook_request,
                ref.("AgentActivityRequest"),
                spec
-             ) != :ok
+             ) == :ok
 
-      assert %{"error" => "invalid_event"} =
-               authed |> post(~p"/api/tasks/#{task.id}/activity", hook_step) |> json_response(422)
+      assert %{"accepted" => 2} =
+               authed
+               |> post(~p"/api/tasks/#{task.id}/activity", hook_request)
+               |> json_response(202)
+    end
+
+    test "OpenAPI contract test covers attempt, failed_command and timed_out", %{spec: spec} do
+      ref = &%{"$ref" => "#/components/schemas/" <> &1}
+      props = get_in(spec, ["components", "schemas", "AgentActivityEvent", "properties"])
+
+      assert props["attempt"]["type"] == ["integer", "null"]
+      assert props["attempt"]["minimum"] == 1
+      assert props["failed_command"]["type"] == ["string", "null"]
+      assert props["failed_command"]["maxLength"] == 200
+      assert "timed_out" in props["reason_code"]["enum"]
+
+      for hook <- ActivityEvent.hook_steps(), do: assert(hook in props["step"]["enum"])
+
+      timed_out = %{
+        "claim_id" => 1,
+        "events" => [
+          %{
+            "step" => "before_review",
+            "state" => "failed",
+            "attempt" => 1,
+            "duration_ms" => 600_000,
+            "reason_code" => "timed_out",
+            "failed_command" => "mix test"
+          }
+        ]
+      }
+
+      assert KanbanWeb.OpenApiSchemaValidator.validate(
+               timed_out,
+               ref.("AgentActivityRequest"),
+               spec
+             ) ==
+               :ok
+
+      for bad <- [
+            %{"attempt" => 0},
+            %{"attempt" => "1"},
+            %{"failed_command" => String.duplicate("m", 201)},
+            %{"reason_code" => "because"}
+          ] do
+        event = Map.merge(%{"step" => "after_doing", "state" => "failed"}, bad)
+
+        assert KanbanWeb.OpenApiSchemaValidator.validate(
+                 %{"claim_id" => 1, "events" => [event]},
+                 ref.("AgentActivityRequest"),
+                 spec
+               ) != :ok,
+               "#{inspect(Map.keys(bad))} passed the schema"
+      end
     end
 
     test "The API page, README, OpenAPI file and EndpointDocs agree on the accepted steps", %{

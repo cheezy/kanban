@@ -19,6 +19,29 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>Hook outcomes on the activity endpoint.</strong> For
+              agent authors, <code>POST /api/tasks/:id/activity</code> now
+              takes hook outcomes: a step event on <code>before_doing</code>,
+              <code>after_doing</code>, <code>before_review</code> or
+              <code>after_review</code> with the hook's <code>attempt</code>,
+              its <code>duration_ms</code> and, when it failed, the
+              <code>failed_command</code>. A hook that timed out is reported
+              as <code>failed</code> with
+              <code>reason_code: "timed_out"</code>. Every
+              <code>failed_command</code> and <code>reason</code> is redacted
+              before it is stored: control characters are removed, anything
+              shaped like a credential becomes
+              <code>[redacted: &lt;kind&gt;]</code>, and a redaction is
+              written to the audit log with the kind only. Hook output is
+              never accepted. <code>attempt</code> or
+              <code>failed_command</code> on any other step,
+              <code>failed_command</code> on a hook that did not fail or over
+              200 characters, and <code>timed_out</code> on anything but a
+              failed hook are answered <code>422 invalid_event</code>. Each
+              finished or failed hook raises a telemetry event with the hook,
+              its status and its source, never the command.
+            </li>
+            <li>
               <strong>See which step each agent is in.</strong> Each live card
               on the Agents page now shows a step chip for every task its
               agent holds, with the task's identifier, the step and the time
@@ -38,9 +61,7 @@
               <code>complete</code> and <code>review_gate</code>, each
               <code>started</code>, <code>finished</code>,
               <code>failed</code> or <code>skipped</code>, and stores them for
-              30 days; the hook steps are refused with
-              <code>422 invalid_event</code> until a later release, and a
-              failed report is never fatal. The Stride plugin for Claude Code
+              30 days, and a failed report is never fatal. The Stride plugin for Claude Code
               does not send step events yet: the plugin release that adds
               them is still to come. The Resources guide
               <em>Watching Your Agents</em> explains the chip.

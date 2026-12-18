@@ -15,29 +15,28 @@ defmodule Kanban.AgentActivity.ReportTest do
   end
 
   describe "accepted_steps/0 and reason_codes/0" do
-    test "are every non-hook step and every reason code but timed_out" do
-      assert Report.accepted_steps() ==
-               ~w(claim explorer planner implementation reviewer complete review_gate)
+    test "are every stored step, hook steps included, and every reason code" do
+      assert Report.accepted_steps() == ActivityEvent.steps()
 
-      refute "timed_out" in Report.reason_codes()
+      for hook <- ActivityEvent.hook_steps(), do: assert(hook in Report.accepted_steps())
+
+      assert "timed_out" in Report.reason_codes()
       assert "decision_matrix_skip" in Report.reason_codes()
-      assert Report.reason_codes() == ActivityEvent.reason_codes() -- ["timed_out"]
+      assert Report.reason_codes() == ActivityEvent.reason_codes()
     end
   end
 
   describe "validate/1 step events" do
-    test "accepts started, finished, failed and skipped for each non-hook step" do
+    test "accepts started, finished, failed and skipped for every step" do
       for step <- Report.accepted_steps(), state <- ActivityEvent.states() do
         assert {:ok, %{events: [%{step: ^step, state: ^state}]}} =
                  validate([%{"step" => step, "state" => state}])
       end
     end
 
-    test "refuses every hook step with invalid_event" do
-      for step <- ActivityEvent.hook_steps() do
-        assert %{"events.0.step" => ["is a hook step; hook outcomes are not accepted yet"]} =
-                 errors(report([%{"step" => step, "state" => "started"}]))
-      end
+    test "still refuses an unknown step" do
+      assert %{"events.0.step" => ["must be heartbeat or one of " <> _]} =
+               errors(report([%{"step" => "after_goal", "state" => "finished"}]))
     end
 
     test "Report refuses a missing state on a step event (and a state on a heartbeat)" do
@@ -86,51 +85,164 @@ defmodule Kanban.AgentActivity.ReportTest do
       end
     end
 
-    test "checks reason length and never keeps the reason text" do
+    test "checks reason length and keeps the reason text for redaction" do
       event = %{"step" => "planner", "state" => "skipped"}
+      reason = String.duplicate("r", 200)
 
-      assert {:ok, %{events: [normalized]}} =
-               validate([Map.put(event, "reason", String.duplicate("r", 200))])
-
-      refute Map.has_key?(normalized, :reason)
+      assert {:ok, %{events: [%{reason: ^reason}]}} =
+               validate([Map.put(event, "reason", reason)])
 
       assert %{"events.0.reason" => ["must be a string of at most 200 characters"]} =
                errors(report([Map.put(event, "reason", String.duplicate("r", 201))]))
     end
 
-    test "accepts a known reason_code and refuses timed_out or an unknown code" do
+    test "accepts a known reason_code and refuses an unknown code" do
       event = %{"step" => "planner", "state" => "skipped"}
 
       assert {:ok, %{events: [%{reason_code: "decision_matrix_skip"}]}} =
                validate([Map.put(event, "reason_code", "decision_matrix_skip")])
 
-      for bad <- ["timed_out", "because"] do
-        assert %{"events.0.reason_code" => [_]} =
-                 errors(report([Map.put(event, "reason_code", bad)]))
-      end
-    end
-
-    test "refuses attempt and failed_command" do
-      event = %{
-        "step" => "explorer",
-        "state" => "failed",
-        "attempt" => 1,
-        "failed_command" => "mix test"
-      }
-
-      assert %{"events.0.attempt" => [_], "events.0.failed_command" => [_]} =
-               errors(report([event]))
+      assert %{"events.0.reason_code" => ["must be one of " <> _]} =
+               errors(report([Map.put(event, "reason_code", "because")]))
     end
 
     test "collects every error in one pass" do
       params =
         report(
-          [%{"step" => "after_doing", "state" => "x"}, %{"step" => "explorer", "at" => "x"}],
+          [%{"step" => "after_goal", "state" => "x"}, %{"step" => "explorer", "at" => "x"}],
           %{"claim_id" => "1"}
         )
 
       assert params |> errors() |> Map.keys() |> Enum.sort() ==
                ~w(claim_id events.0.state events.0.step events.1.at events.1.state)
+    end
+  end
+
+  defp hook(state, extra), do: Map.merge(%{"step" => "after_doing", "state" => state}, extra)
+
+  describe "validate/1 hook outcomes" do
+    test "Report accepts after_doing started with attempt 2" do
+      assert {:ok, %{events: [%{step: "after_doing", state: "started", attempt: 2}]}} =
+               validate([hook("started", %{"attempt" => 2})])
+    end
+
+    test "Report accepts a failed hook step with duration_ms and failed_command" do
+      event =
+        hook("failed", %{"attempt" => 1, "duration_ms" => 4200, "failed_command" => "mix test"})
+
+      assert {:ok, %{events: [normalized]}} = validate([event])
+
+      assert %{attempt: 1, duration_ms: 4200, failed_command: "mix test", reason_code: nil} =
+               normalized
+    end
+
+    test "Report accepts a failed hook step with reason_code timed_out" do
+      assert {:ok, %{events: [%{reason_code: "timed_out", failed_command: nil}]}} =
+               validate([
+                 hook("failed", %{"reason_code" => "timed_out", "duration_ms" => 600_000})
+               ])
+
+      assert {:ok, %{events: [%{reason_code: "timed_out", failed_command: "mix test"}]}} =
+               validate([
+                 hook("failed", %{"reason_code" => "timed_out", "failed_command" => "mix test"})
+               ])
+    end
+
+    test "accepts every hook step with each state, skipped included" do
+      for step <- ActivityEvent.hook_steps(), state <- ActivityEvent.states() do
+        assert {:ok, %{events: [%{step: ^step, state: ^state}]}} =
+                 validate([%{"step" => step, "state" => state, "attempt" => 1}])
+      end
+    end
+
+    test "Report refuses attempt on a non-hook step" do
+      for step <- ActivityEvent.steps() -- ActivityEvent.hook_steps() do
+        assert %{"events.0.attempt" => ["is only allowed on a hook step"]} =
+                 errors(report([%{"step" => step, "state" => "started", "attempt" => 1}]))
+      end
+    end
+
+    test "Report refuses failed_command on a non-hook step" do
+      event = %{"step" => "explorer", "state" => "failed", "failed_command" => "mix test"}
+
+      assert %{"events.0.failed_command" => ["is only allowed on a hook step"]} =
+               errors(report([event]))
+    end
+
+    test "Report refuses failed_command on a finished hook step" do
+      for state <- ["started", "finished", "skipped"] do
+        assert %{"events.0.failed_command" => ["is only allowed when state is failed"]} =
+                 errors(report([hook(state, %{"failed_command" => "mix test"})]))
+      end
+    end
+
+    test "Report refuses failed_command over 200 characters" do
+      at_limit = String.duplicate("é", 200)
+
+      assert {:ok, %{events: [%{failed_command: ^at_limit}]}} =
+               validate([hook("failed", %{"failed_command" => at_limit})])
+
+      assert %{"events.0.failed_command" => ["must be a string of at most 200 characters"]} =
+               errors(report([hook("failed", %{"failed_command" => at_limit <> "x"})]))
+
+      assert %{"events.0.failed_command" => ["must be a string of at most 200 characters"]} =
+               errors(report([hook("failed", %{"failed_command" => 12})]))
+    end
+
+    test "Report refuses attempt 0 and a non-integer attempt" do
+      for bad <- [0, -1, 1.5, "2", 2_147_483_648] do
+        assert %{"events.0.attempt" => ["must be an integer from 1 to 2147483647"]} =
+                 errors(report([hook("started", %{"attempt" => bad})]))
+      end
+
+      assert {:ok, _} = validate([hook("started", %{"attempt" => 2_147_483_647})])
+    end
+
+    test "Report refuses reason_code timed_out on a non-failed state" do
+      for state <- ["started", "finished", "skipped"] do
+        assert %{"events.0.reason_code" => ["timed_out is only allowed on a failed hook step"]} =
+                 errors(report([hook(state, %{"reason_code" => "timed_out"})]))
+      end
+
+      assert %{"events.0.reason_code" => ["timed_out is only allowed on a failed hook step"]} =
+               errors(
+                 report([
+                   %{"step" => "reviewer", "state" => "failed", "reason_code" => "timed_out"}
+                 ])
+               )
+    end
+
+    test "ignores hook output keys and never carries them" do
+      event =
+        hook("failed", %{"output" => "secret", "stdout" => "secret", "stderr" => "secret"})
+
+      assert {:ok, %{events: [normalized]}} = validate([event])
+
+      refute Map.has_key?(normalized, :output)
+      refute Map.has_key?(normalized, :stdout)
+      refute Map.has_key?(normalized, :stderr)
+    end
+
+    test "an unknown step reports only its step error, not the hook rules" do
+      event = %{"step" => "after_goal", "state" => "failed", "attempt" => 1}
+
+      assert %{"events.0.step" => [_]} = errors = errors(report([event]))
+      refute Map.has_key?(errors, "events.0.attempt")
+    end
+
+    test "accepts a batch of 20 events mixing heartbeats, step events and hook outcomes" do
+      events =
+        [
+          %{"step" => "heartbeat"},
+          %{"step" => "explorer", "state" => "started"},
+          hook("started", %{"attempt" => 1}),
+          hook("failed", %{"attempt" => 1, "failed_command" => "mix test"})
+        ]
+        |> List.duplicate(5)
+        |> List.flatten()
+
+      assert {:ok, %{count: 20, events: normalized}} = validate(events)
+      assert length(normalized) == 20
     end
   end
 

@@ -15,11 +15,20 @@ defmodule Kanban.AgentActivity.Report do
   `Kanban.AgentActivity.ActivityEvent.states/0`. A step event may carry `at`
   (an ISO 8601 date-time with a time zone), `duration_ms` (an integer from 0
   to 2,147,483,647), `reason` (at most 200 characters) and `reason_code` (one
-  of `reason_codes/0`). The hook steps, `attempt`, `failed_command` and the
-  `timed_out` reason code are refused until hook outcomes are accepted
-  (design Phase 8). `reason` is checked and then dropped: only `reason_code`
-  is stored until the redactor exists. Any unknown key is ignored, and a
-  heartbeat ignores every key but `step` and `state`.
+  of `reason_codes/0`).
+
+  A hook step (`Kanban.AgentActivity.ActivityEvent.hook_steps/0`) reports a
+  hook outcome and may also carry `attempt` (an integer from 1 to
+  2,147,483,647) and, only with state `failed`, `failed_command` (at most 200
+  characters). The `timed_out` reason code is allowed only on a failed hook
+  step. `attempt` or `failed_command` on any other step is refused under its
+  own field path. Hook output is never accepted: a key such as `output`,
+  `stdout` or `stderr` is unknown, so it is ignored and never stored, as is
+  any other unknown key. A heartbeat ignores every key but `step` and `state`.
+
+  Lengths are checked here, before `Kanban.AgentActivity.Redactor` cuts the
+  text, so an over-long `reason` or `failed_command` is refused rather than
+  silently shortened.
 
   A missing or `null` `claim_id` is not a validation error: it is answered
   `409 not_claim_holder` by the claim-holder check.
@@ -32,11 +41,11 @@ defmodule Kanban.AgentActivity.Report do
   @max_client_field 40
   @max_reason 200
 
-  # Each key of a step event checked, in the order its errors are listed;
-  # attempt and failed_command are refused.
+  # Each key of a step event checked, in the order its errors are listed.
   @event_keys ~w(step state at duration_ms reason reason_code attempt failed_command)
   @max_duration_ms 2_147_483_647
-  @refused_reason_codes ["timed_out"]
+  @max_attempt 2_147_483_647
+  @max_failed_command 200
 
   @typedoc "A valid event. A heartbeat has a nil `state` and no other value."
   @type event :: %{
@@ -44,7 +53,10 @@ defmodule Kanban.AgentActivity.Report do
           state: String.t() | nil,
           at: DateTime.t() | nil,
           duration_ms: non_neg_integer() | nil,
-          reason_code: String.t() | nil
+          reason: String.t() | nil,
+          reason_code: String.t() | nil,
+          attempt: pos_integer() | nil,
+          failed_command: String.t() | nil
         }
 
   @typedoc """
@@ -63,13 +75,13 @@ defmodule Kanban.AgentActivity.Report do
   @typedoc "Field path to its error messages."
   @type errors :: %{String.t() => [String.t()]}
 
-  @doc "The workflow steps a report may carry besides `heartbeat`: every non-hook step."
+  @doc "The workflow steps a report may carry besides `heartbeat`: every stored step."
   @spec accepted_steps() :: [String.t()]
-  def accepted_steps, do: ActivityEvent.steps() -- ActivityEvent.hook_steps()
+  def accepted_steps, do: ActivityEvent.steps()
 
-  @doc "The `reason_code` values a step event may carry."
+  @doc "The `reason_code` values a step event may carry; `timed_out` only on a failed hook step."
   @spec reason_codes() :: [String.t()]
-  def reason_codes, do: ActivityEvent.reason_codes() -- @refused_reason_codes
+  def reason_codes, do: ActivityEvent.reason_codes()
 
   @doc """
   Validates `params`. Returns `{:ok, report}` or
@@ -106,8 +118,18 @@ defmodule Kanban.AgentActivity.Report do
     }
   end
 
-  defp normalize_event(%{"step" => "heartbeat"}),
-    do: %{step: "heartbeat", state: nil, at: nil, duration_ms: nil, reason_code: nil}
+  defp normalize_event(%{"step" => "heartbeat"}) do
+    %{
+      step: "heartbeat",
+      state: nil,
+      at: nil,
+      duration_ms: nil,
+      reason: nil,
+      reason_code: nil,
+      attempt: nil,
+      failed_command: nil
+    }
+  end
 
   defp normalize_event(event) do
     %{
@@ -115,7 +137,10 @@ defmodule Kanban.AgentActivity.Report do
       state: event["state"],
       at: parse_at(event["at"]),
       duration_ms: event["duration_ms"],
-      reason_code: event["reason_code"]
+      reason: event["reason"],
+      reason_code: event["reason_code"],
+      attempt: event["attempt"],
+      failed_command: event["failed_command"]
     }
   end
 
@@ -151,9 +176,11 @@ defmodule Kanban.AgentActivity.Report do
     do: check_heartbeat_state(errors, Map.get(event, "state"), path <> ".state")
 
   defp check_event(errors, event, path) when is_map(event) do
-    Enum.reduce(@event_keys, errors, fn key, acc ->
+    @event_keys
+    |> Enum.reduce(errors, fn key, acc ->
       check_field(acc, key, Map.get(event, key), path <> "." <> key)
     end)
+    |> check_hook_rules(event, path)
   end
 
   defp check_event(errors, _event, path), do: put_error(errors, path, "must be an object")
@@ -167,7 +194,10 @@ defmodule Kanban.AgentActivity.Report do
     do: check_string(errors, text, path, @max_reason)
 
   defp check_field(errors, "reason_code", code, path), do: check_reason_code(errors, code, path)
-  defp check_field(errors, _hook_field, value, path), do: refuse_hook_field(errors, value, path)
+  defp check_field(errors, "attempt", attempt, path), do: check_attempt(errors, attempt, path)
+
+  defp check_field(errors, "failed_command", text, path),
+    do: check_string(errors, text, path, @max_failed_command)
 
   defp check_heartbeat_state(errors, nil, _path), do: errors
 
@@ -177,20 +207,14 @@ defmodule Kanban.AgentActivity.Report do
   defp check_step(errors, nil, path), do: put_error(errors, path, "can't be blank")
 
   defp check_step(errors, step, path) do
-    cond do
-      step in accepted_steps() ->
-        errors
-
-      step in ActivityEvent.hook_steps() ->
-        put_error(errors, path, "is a hook step; hook outcomes are not accepted yet")
-
-      true ->
+    if step in accepted_steps(),
+      do: errors,
+      else:
         put_error(
           errors,
           path,
           "must be heartbeat or one of #{Enum.join(accepted_steps(), ", ")}"
         )
-    end
   end
 
   defp check_state(errors, nil, path), do: put_error(errors, path, "can't be blank")
@@ -232,10 +256,53 @@ defmodule Kanban.AgentActivity.Report do
       else: put_error(errors, path, "must be one of #{Enum.join(reason_codes(), ", ")}")
   end
 
-  defp refuse_hook_field(errors, nil, _path), do: errors
+  defp check_attempt(errors, nil, _path), do: errors
 
-  defp refuse_hook_field(errors, _value, path),
-    do: put_error(errors, path, "is not accepted yet; it belongs to a hook outcome")
+  defp check_attempt(errors, attempt, _path)
+       when is_integer(attempt) and attempt >= 1 and attempt <= @max_attempt,
+       do: errors
+
+  defp check_attempt(errors, _attempt, path),
+    do: put_error(errors, path, "must be an integer from 1 to #{@max_attempt}")
+
+  # The rules that join fields: the hook fields belong to a hook step,
+  # failed_command and timed_out to a failed one. They are judged only once
+  # the step is known, so an unknown step reports its own error alone.
+  defp check_hook_rules(errors, %{"step" => step} = event, path) when is_binary(step) do
+    if step in accepted_steps(),
+      do: check_hook_fields(errors, step in ActivityEvent.hook_steps(), event, path),
+      else: errors
+  end
+
+  defp check_hook_rules(errors, _event, _path), do: errors
+
+  defp check_hook_fields(errors, false = _hook?, event, path) do
+    errors
+    |> refuse_present(event, "attempt", path, "is only allowed on a hook step")
+    |> refuse_present(event, "failed_command", path, "is only allowed on a hook step")
+    |> refuse_timed_out(event, path)
+  end
+
+  defp check_hook_fields(errors, true = _hook?, %{"state" => "failed"}, _path), do: errors
+
+  defp check_hook_fields(errors, true = _hook?, event, path) do
+    errors
+    |> refuse_present(event, "failed_command", path, "is only allowed when state is failed")
+    |> refuse_timed_out(event, path)
+  end
+
+  defp refuse_present(errors, event, key, path, message) do
+    case Map.get(event, key) do
+      nil -> errors
+      _value -> put_error(errors, path <> "." <> key, message)
+    end
+  end
+
+  defp refuse_timed_out(errors, %{"reason_code" => "timed_out"}, path),
+    do:
+      put_error(errors, path <> ".reason_code", "timed_out is only allowed on a failed hook step")
+
+  defp refuse_timed_out(errors, _event, _path), do: errors
 
   defp check_client(errors, nil), do: errors
 

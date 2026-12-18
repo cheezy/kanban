@@ -1,12 +1,14 @@
 # POST /api/tasks/:id/activity
 
-Report activity on a task you hold the claim on. A report carries **heartbeats** and **workflow step events**. A heartbeat is proof that the agent holding the claim is still working, so the apps and the `/agents` page do not show a working agent as Stuck on a long task: send one about once a minute while you work. A step event says that one of the workflow steps `claim`, `explorer`, `planner`, `implementation`, `reviewer`, `complete` or `review_gate` has `started`, `finished`, `failed` or was `skipped`, so the apps can show which step the agent is in.
+Report activity on a task you hold the claim on. A report carries **heartbeats**, **workflow step events** and **hook outcomes**. A heartbeat is proof that the agent holding the claim is still working, so the apps and the `/agents` page do not show a working agent as Stuck on a long task: send one about once a minute while you work. A step event says that one of the workflow steps `claim`, `explorer`, `planner`, `implementation`, `reviewer`, `complete` or `review_gate` has `started`, `finished`, `failed` or was `skipped`, so the apps can show which step the agent is in. A hook outcome is a step event on one of the hook steps `before_doing`, `after_doing`, `before_review` or `after_review`: it says a hook run started, passed (`finished`), `failed` or timed out, and which attempt it was.
 
 An accepted report moves the task's last-signal time to the moment the server received it, and moves the claim's expiry (`claim_expires_at`) to 60 minutes after that moment, the same duration a claim starts with. A claim therefore expires only after 60 minutes without a heartbeat; a claim whose holder never heartbeats expires 60 minutes after it was made, as before.
 
-Each step event is stored as an activity event of the task, in the same write that extends the claim, so a report refused with a `409` stores nothing. Heartbeats are never stored. Nothing else changes: no change to the task's `updated_at`, no board update and no history entry. A report that stored a step event refreshes open `/agents` pages once.
+Each step event and hook outcome is stored as an activity event of the task, in the same write that extends the claim, so a report refused with a `409` stores nothing. Heartbeats are never stored. Nothing else changes: no change to the task's `updated_at`, no board update and no history entry. A report that stored a step event or hook outcome refreshes open `/agents` pages once.
 
-The hook steps (`before_doing`, `after_doing`, `before_review`, `after_review`), and the `attempt` and `failed_command` fields that only a hook step carries, are refused with `422 invalid_event` in this release.
+Every `reason` and `failed_command` is redacted before it is stored or shown: control characters and terminal escape codes are removed, anything shaped like a credential (a Stride token, a `Bearer` header, a private key, a `TOKEN=value` argument and the like) becomes `[redacted: <kind>]`, and the text is cut to 200 characters. A redaction is recorded in the audit log with the task and the kind only, never the text. Redaction is a safety net, not permission: never put a secret in either field.
+
+**Never send hook output.** A hook outcome carries the attempt, the result, the duration and the failing command only. There is no field for the hook's `stdout`, `stderr` or `output`; a key with any of those names is unknown, so it is ignored and never stored.
 
 ## Authentication
 
@@ -37,16 +39,30 @@ The token's user needs owner or modify access to the board. Read-only members ar
 | `claim_id` | integer | Yes | The `claim_id` the claim response returned ([POST /api/tasks/claim](post_tasks_claim.md)). It must name the task's latest claim. A missing or `null` value is answered `409 not_claim_holder`; a value that is not an integer (a string such as `"48213"` included) is a `422`. |
 | `agent_name` | string | No | Your agent's name, at most 255 characters. It is stored with each step event for display, and it never decides who holds the claim, so a subagent may report with its own name. |
 | `events` | array | Yes | 1 to 20 events, heartbeats and step events in any mix. `accepted` counts them all. |
-| `events[].step` | string | Yes | `heartbeat`, or one of the steps `claim`, `explorer`, `planner`, `implementation`, `reviewer`, `complete` or `review_gate`. A hook step (`before_doing`, `after_doing`, `before_review`, `after_review`) is refused with `422`. |
+| `events[].step` | string | Yes | `heartbeat`, one of the steps `claim`, `explorer`, `planner`, `implementation`, `reviewer`, `complete` or `review_gate`, or one of the hook steps `before_doing`, `after_doing`, `before_review` or `after_review`. |
 | `events[].state` | string | For a step | Required on a step event: `started`, `finished`, `failed` or `skipped`. Must be absent or `null` on a heartbeat. |
 | `events[].at` | string | No | When the step event happened, as an ISO 8601 date-time with a time zone. Kept when it is within 5 minutes of the server's receive time, the 5 minutes included; otherwise the receive time is stored and the event is marked as clock skew. Without it the receive time is stored. Ignored on a heartbeat. |
-| `events[].duration_ms` | integer | No | How long the step took, from 0 to 2147483647. |
-| `events[].reason` | string | No | Why the step was skipped or failed, at most 200 characters. It is checked for length and not stored in this release. |
-| `events[].reason_code` | string | No | One of `decision_matrix_skip`, `ran_inline`, `hook_body_empty`, `subsumed_by_task_spec`, `folded_into_prior_step` or `matrix_deviation`. Stored. |
-| `events[].attempt`, `events[].failed_command` | | No | Refused with `422`: they belong to a hook step. |
+| `events[].duration_ms` | integer | No | How long the step or hook run took, from 0 to 2147483647. |
+| `events[].reason` | string | No | Why the step was skipped or failed, at most 200 characters. Stored after redaction. |
+| `events[].reason_code` | string | No | One of `decision_matrix_skip`, `ran_inline`, `hook_body_empty`, `subsumed_by_task_spec`, `folded_into_prior_step`, `matrix_deviation` or `timed_out`. `timed_out` is allowed only on a hook step with state `failed`. Stored. |
+| `events[].attempt` | integer | No | Hook steps only: which run of the hook this is for the current claim, from 1 to 2147483647. The first run is `1`; a hook run again after a fix is `2`, and so on. On any other step it is refused with `422`. |
+| `events[].failed_command` | string | No | Hook steps with state `failed` only: the command that failed (or was running when the hook timed out), at most 200 characters. Stored after redaction. Refused with `422` on any other step or state. |
 | `client` | object | No | `plugin` and `version`, each a string of at most 40 characters. Stored with each step event. |
 
-Unknown fields are ignored and not stored. A heartbeat ignores every field but `step` and `state`.
+Unknown fields are ignored and not stored, hook output included. A heartbeat ignores every field but `step` and `state`.
+
+### Hook outcomes
+
+Report a hook run as two events on its hook step:
+
+| When | Event |
+|------|-------|
+| The hook starts | `state: "started"` with its `attempt` |
+| It passes | `state: "finished"` with its `attempt` and `duration_ms` |
+| It fails | `state: "failed"` with its `attempt`, `duration_ms` and the `failed_command` |
+| It times out | `state: "failed"` with `reason_code: "timed_out"`, its `attempt`, `duration_ms` and the command that was running as `failed_command` |
+
+Count attempts per claim: a hook that fails, is fixed and runs again reports `attempt: 2`. Two reports for different attempts may arrive in either order; both are stored.
 
 ### Request Body Example
 
@@ -71,6 +87,20 @@ Step events:
     {"step": "explorer", "state": "finished", "at": "2026-12-17T10:04:12Z", "duration_ms": 61000},
     {"step": "planner", "state": "skipped", "reason_code": "decision_matrix_skip"},
     {"step": "heartbeat"}
+  ],
+  "client": {"plugin": "stride", "version": "1.96.0"}
+}
+```
+
+A hook outcome, a failed `after_doing` on its second attempt:
+
+```json
+{
+  "claim_id": 48213,
+  "agent_name": "Claude Opus 5.5",
+  "events": [
+    {"step": "after_doing", "state": "started", "attempt": 2},
+    {"step": "after_doing", "state": "failed", "attempt": 2, "duration_ms": 48200, "failed_command": "mix credo --strict"}
   ],
   "client": {"plugin": "stride", "version": "1.96.0"}
 }
@@ -157,13 +187,22 @@ A field is invalid. Every invalid field is listed under `errors`, keyed by its p
   "error": "invalid_event",
   "message": "The activity report has invalid fields.",
   "errors": {
-    "events.0.step": ["is a hook step; hook outcomes are not accepted yet"],
+    "events.0.failed_command": ["is only allowed when state is failed"],
     "client.plugin": ["must be a string of at most 40 characters"]
   }
 }
 ```
 
-A hook step, `attempt`, `failed_command`, a step event without a `state`, an `at` that is not an ISO 8601 date-time with a time zone, and the `timed_out` reason code are all refused here; nothing in the report is stored.
+These are all refused here, and nothing in the report is stored:
+
+- an unknown step, or a step event without a `state`;
+- an `at` that is not an ISO 8601 date-time with a time zone;
+- `attempt` or `failed_command` on a step that is not a hook step (`"is only allowed on a hook step"`);
+- `attempt` that is not an integer from 1 to 2147483647;
+- `failed_command` on a hook event whose state is not `failed` (`"is only allowed when state is failed"`), or longer than 200 characters;
+- `reason_code: "timed_out"` on anything but a failed hook step.
+
+An over-long `failed_command` or `reason` is refused, never cut: cutting happens only after redaction, for a value that already fits. No error message repeats the value you sent.
 
 String lengths are counted in Unicode code points, as the OpenAPI `maxLength` counts them, so a letter with a combining accent counts as two. A body that is a JSON array rather than an object is answered with the single error `"body": ["must be a JSON object"]`.
 
@@ -182,7 +221,7 @@ Each API token may send 120 reports a minute. Over the limit the response carrie
 
 - Only the claim holder may report: a token of the user who claimed the task, with write access to the board, on a task in Doing or Review, naming the task's latest claim. The agent name is never part of the check.
 - Only `POST` is routed. `GET`, `PUT` and `DELETE` on this path answer `404`.
-- Step events are write-only for agents: no endpoint returns them to an API token.
+- Step events and hook outcomes are write-only for agents: no endpoint returns them, or a stored `failed_command`, to an API token.
 - Each accepted heartbeat extends the claim to 60 minutes after it was received, in Doing and in Review. A heartbeat after the claim has expired gets `409 claim_expired` and extends nothing, and so does one received in the claim's last second but written after it. A task a review sends back to Doing gets a fresh 60 minutes from the return, so a review longer than the claim's hour never leaves the holder's heartbeats refused.
 - Only this endpoint answers `claim_expired`. Other task endpoints, such as completing the task, do not check the claim's expiry.
 - Any token of the claim holder's user is accepted, not only the token that made the claim.

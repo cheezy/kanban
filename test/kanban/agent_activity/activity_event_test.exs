@@ -96,10 +96,33 @@ defmodule Kanban.AgentActivity.ActivityEventTest do
     end
 
     test "refuses attempt and failed_command on a non-hook step" do
-      errors = errors_on(changeset(%{step: "explorer", attempt: 1, failed_command: "mix test"}))
+      errors =
+        errors_on(
+          changeset(%{step: "explorer", state: "failed", attempt: 1, failed_command: "mix test"})
+        )
 
       assert errors.attempt == ["is only allowed on a hook step"]
       assert errors.failed_command == ["is only allowed on a hook step"]
+    end
+
+    test "refuses failed_command unless the state is failed" do
+      for state <- ["started", "finished", "skipped"] do
+        errors =
+          errors_on(changeset(%{step: "after_doing", state: state, failed_command: "mix test"}))
+
+        assert errors.failed_command == ["is only allowed when state is failed"]
+      end
+    end
+
+    test "refuses timed_out unless the event is a failed hook step" do
+      for attrs <- [
+            %{step: "after_doing", state: "finished", reason_code: "timed_out"},
+            %{step: "reviewer", state: "failed", reason_code: "timed_out"}
+          ] do
+        assert errors_on(changeset(attrs)).reason_code == [
+                 "timed_out is only allowed on a failed hook step"
+               ]
+      end
     end
 
     test "accepts attempt and failed_command on a hook step" do

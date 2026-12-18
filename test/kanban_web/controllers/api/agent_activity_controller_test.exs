@@ -259,7 +259,7 @@ defmodule KanbanWeb.API.AgentActivityControllerTest do
     test "returns 422 invalid_event with per-field errors", ctx do
       params =
         heartbeat(Integer.to_string(ctx.claim_id), %{
-          "events" => [%{"step" => "after_doing", "state" => "started"}],
+          "events" => [%{"step" => "after_doing", "state" => "started", "attempt" => 0}],
           "client" => %{"plugin" => String.duplicate("p", 41)}
         })
 
@@ -270,7 +270,7 @@ defmodule KanbanWeb.API.AgentActivityControllerTest do
 
       assert body["errors"] == %{
                "claim_id" => ["must be an integer"],
-               "events.0.step" => ["is a hook step; hook outcomes are not accepted yet"],
+               "events.0.attempt" => ["must be an integer from 1 to 2147483647"],
                "client.plugin" => ["must be a string of at most 40 characters"]
              }
 
@@ -387,11 +387,16 @@ defmodule KanbanWeb.API.AgentActivityControllerTest do
       assert Enum.map(rows, & &1.state) |> Enum.sort() == ["finished", "started"]
     end
 
-    test "POST /api/tasks/:id/activity with a hook step returns 422 invalid_event", ctx do
-      for extra <- [
-            %{"step" => "after_doing", "state" => "failed"},
-            %{"step" => "explorer", "state" => "failed", "attempt" => 1},
-            %{"step" => "explorer", "state" => "failed", "failed_command" => "mix test"}
+    test "POST /api/tasks/:id/activity with a hook field on a non-hook step returns 422 invalid_event",
+         ctx do
+      for {extra, field} <- [
+            {%{"step" => "explorer", "state" => "failed", "attempt" => 1}, "events.0.attempt"},
+            {%{"step" => "explorer", "state" => "failed", "failed_command" => "mix test"},
+             "events.0.failed_command"},
+            {%{"step" => "after_doing", "state" => "finished", "failed_command" => "mix test"},
+             "events.0.failed_command"},
+            {%{"step" => "after_doing", "state" => "started", "reason_code" => "timed_out"},
+             "events.0.reason_code"}
           ] do
         body =
           ctx.conn
@@ -399,9 +404,94 @@ defmodule KanbanWeb.API.AgentActivityControllerTest do
           |> json_response(422)
 
         assert body["error"] == "invalid_event"
+        assert Map.keys(body["errors"]) == [field]
+        refute inspect(body) =~ "mix test"
       end
 
       assert stored(ctx.task) == []
+    end
+
+    test "POST /api/tasks/:id/activity with a failed after_doing returns 202 and stores the redacted command",
+         ctx do
+      token = "stride_" <> "dev_" <> String.duplicate("Zq7", 12)
+
+      event = %{
+        "step" => "after_doing",
+        "state" => "failed",
+        "attempt" => 1,
+        "duration_ms" => 3100,
+        "failed_command" => "STRIDE_API_TOKEN=#{token} mix test"
+      }
+
+      conn = report(ctx.conn, ctx.task, heartbeat(ctx.claim_id, %{"events" => [event]}))
+      assert %{"accepted" => 1, "directive" => nil} = body = json_response(conn, 202)
+      refute inspect(body) =~ token
+
+      assert [row] = stored(ctx.task)
+      assert %{source: "live", attempt: 1, duration_ms: 3100, state: "failed"} = row
+      assert row.failed_command =~ "[redacted: "
+      refute row.failed_command =~ token
+    end
+
+    test "POST /api/tasks/:id/activity with failed_command over 200 characters returns 422 invalid_event",
+         ctx do
+      event = %{
+        "step" => "after_doing",
+        "state" => "failed",
+        "failed_command" => String.duplicate("m", 201)
+      }
+
+      body =
+        ctx.conn
+        |> report(ctx.task, heartbeat(ctx.claim_id, %{"events" => [event]}))
+        |> json_response(422)
+
+      assert body == %{
+               "error" => "invalid_event",
+               "message" => body["message"],
+               "errors" => %{
+                 "events.0.failed_command" => ["must be a string of at most 200 characters"]
+               }
+             }
+
+      at_limit = %{event | "failed_command" => String.duplicate("m", 200)}
+
+      assert %{"accepted" => 1} =
+               ctx.conn
+               |> report(ctx.task, heartbeat(ctx.claim_id, %{"events" => [at_limit]}))
+               |> json_response(202)
+
+      assert [%{failed_command: stored_command}] = stored(ctx.task)
+      assert String.length(stored_command) == 200
+    end
+
+    test "Two reports for attempts 1 and 2 of after_doing posted at once both store", ctx do
+      statuses =
+        1..2
+        |> Enum.map(fn attempt ->
+          event = %{
+            "step" => "after_doing",
+            "state" => "failed",
+            "attempt" => attempt,
+            "failed_command" => "mix test"
+          }
+
+          Elixir.Task.async(fn ->
+            report(ctx.conn, ctx.task, heartbeat(ctx.claim_id, %{"events" => [event]})).status
+          end)
+        end)
+        |> Enum.map(&Elixir.Task.await/1)
+
+      assert statuses == [202, 202]
+      assert ctx.task |> stored() |> Enum.map(& &1.attempt) |> Enum.sort() == [1, 2]
+    end
+
+    test "a hook outcome on a deleted task returns 404", ctx do
+      event = %{"step" => "after_doing", "state" => "started", "attempt" => 1}
+      from(t in Task, where: t.id == ^ctx.task.id) |> Repo.delete_all()
+
+      conn = report(ctx.conn, ctx.task, heartbeat(ctx.claim_id, %{"events" => [event]}))
+      assert json_response(conn, 404)
     end
 
     test "a refused report stores no step event", ctx do

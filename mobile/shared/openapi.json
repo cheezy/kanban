@@ -872,8 +872,8 @@
       ],
       "post": {
         "operationId": "reportTaskActivity",
-        "summary": "Report the claim holder's activity (heartbeats and non-hook step events)",
-        "description": "Only the claim holder may report: a token of the user who claimed the task, with write access to the board, on a task in Doing or Review, naming the task's latest claim as claim_id. An accepted report moves the task's last-signal time to the server's receive time and the claim's expiry (claim_expires_at) to 60 minutes after it, so a claim expires only after 60 minutes without a heartbeat. Each step event (claim, explorer, planner, implementation, reviewer, complete or review_gate, with state started, finished, failed or skipped) is stored in the same write, so a refused report stores nothing; heartbeats are not stored. A step event's at is kept when it is within 5 minutes of the receive time, else the receive time is stored and the event is marked as clock skew. Hook steps (before_doing, after_doing, before_review, after_review), attempt and failed_command are answered 422 invalid_event. A report after the claim has expired is answered 409 claim_expired and extends nothing; only this endpoint answers claim_expired. A missing or null claim_id is answered 409 not_claim_holder rather than 422.",
+        "summary": "Report the claim holder's activity (heartbeats, step events and hook outcomes)",
+        "description": "Only the claim holder may report: a token of the user who claimed the task, with write access to the board, on a task in Doing or Review, naming the task's latest claim as claim_id. An accepted report moves the task's last-signal time to the server's receive time and the claim's expiry (claim_expires_at) to 60 minutes after it, so a claim expires only after 60 minutes without a heartbeat. Each step event (claim, explorer, planner, implementation, reviewer, complete or review_gate, with state started, finished, failed or skipped) and each hook outcome (a step event on before_doing, after_doing, before_review or after_review, with its attempt and, when it failed, the failed_command) is stored in the same write, so a refused report stores nothing; heartbeats are not stored. Every reason and failed_command is redacted before it is stored: control characters removed, credential shapes replaced with [redacted: <kind>], cut to 200 characters. Hook output is never accepted: there is no field for it, and unknown keys are ignored. A step event's at is kept when it is within 5 minutes of the receive time, else the receive time is stored and the event is marked as clock skew. attempt or failed_command on a non-hook step, failed_command on a hook event that is not failed, and the timed_out reason code on anything but a failed hook step are answered 422 invalid_event. A report after the claim has expired is answered 409 claim_expired and extends nothing; only this endpoint answers claim_expired. A missing or null claim_id is answered 409 not_claim_holder rather than 422.",
         "tags": [
           "Management"
         ],
@@ -924,7 +924,7 @@
             }
           },
           "422": {
-            "description": "invalid_event: a field is invalid, including a hook step, attempt, failed_command, a step event without a state or the timed_out reason code; errors lists every invalid field by path. Nothing is stored.",
+            "description": "invalid_event: a field is invalid, including an unknown step, a step event without a state, attempt or failed_command on a non-hook step, failed_command on a hook event whose state is not failed or over 200 characters, an attempt below 1, or the timed_out reason code on anything but a failed hook step; errors lists every invalid field by path. Nothing is stored.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13189,7 +13189,7 @@
       },
       "AgentActivityEvent": {
         "type": "object",
-        "description": "One event: a heartbeat, or a step event. A heartbeat takes no state, and every other field of it is ignored. A step event requires a state. Hook steps (before_doing, after_doing, before_review, after_review), attempt and failed_command are refused with 422 invalid_event.",
+        "description": "One event: a heartbeat, a step event or a hook outcome. A heartbeat takes no state, and every other field of it is ignored. A step event requires a state. A hook outcome is a step event on a hook step (before_doing, after_doing, before_review, after_review); only it may carry attempt, and only a failed one may carry failed_command or the timed_out reason code. These cross-field rules are checked by the server and answered 422 invalid_event. Hook output (stdout, stderr, output) is never accepted.",
         "required": [
           "step"
         ],
@@ -13199,12 +13199,16 @@
             "enum": [
               "heartbeat",
               "claim",
+              "before_doing",
               "explorer",
               "planner",
               "implementation",
               "reviewer",
+              "after_doing",
               "complete",
-              "review_gate"
+              "before_review",
+              "review_gate",
+              "after_review"
             ]
           },
           "state": {
@@ -13240,7 +13244,7 @@
               "null"
             ],
             "maxLength": 200,
-            "description": "Checked for length and not stored in this release."
+            "description": "Why the step was skipped or failed. Stored after redaction (credential shapes replaced, control characters removed)."
           },
           "reason_code": {
             "type": [
@@ -13254,16 +13258,27 @@
               "subsumed_by_task_spec",
               "folded_into_prior_step",
               "matrix_deviation",
+              "timed_out",
               null
-            ]
+            ],
+            "description": "timed_out is allowed only on a hook step with state failed."
           },
           "attempt": {
-            "type": "null",
-            "description": "Refused: it belongs to a hook step."
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "Hook steps only: which run of the hook this is for the current claim, starting at 1. Refused on any other step."
           },
           "failed_command": {
-            "type": "null",
-            "description": "Refused: it belongs to a hook step."
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "Hook steps with state failed only: the command that failed, or was running when the hook timed out. Stored after redaction; never returned to an API token. Never send hook output here."
           }
         },
         "additionalProperties": true

@@ -91,18 +91,24 @@ defmodule Kanban.HeartbeatDocsTest do
       end
     end
 
-    test "both guides say the hook steps are refused with 422 in this release" do
+    test "the API page and both guides describe hook outcomes and the never-send-output rule" do
       api = File.read!(@api_page)
-      assert api =~ "are refused with `422 invalid_event` in this release"
+      refute api =~ "in this release"
+      assert api =~ "**Never send hook output.**"
+      assert api =~ "`timed_out`"
 
-      for doc <- [workflow_steps_section(), hook_steps_section()], step <- @hook_steps do
+      for doc <- [api, workflow_steps_section(), hook_steps_section()], step <- @hook_steps do
         assert doc =~ "`#{step}`"
       end
 
       for doc <- [workflow_steps_section(), hook_steps_section()] do
-        assert doc =~ "`422 invalid_event` in this release"
+        refute doc =~ "`422 invalid_event` in this release"
+        assert doc =~ "**Never send hook output.**"
         assert doc =~ "`attempt`"
         assert doc =~ "`failed_command`"
+        assert doc =~ "`timed_out`"
+        assert doc =~ "`422 invalid_event`"
+        assert doc =~ "[redacted: <kind>]"
       end
     end
 
@@ -164,9 +170,15 @@ defmodule Kanban.HeartbeatDocsTest do
             "`POST /api/tasks/:id/activity`",
             "`review_gate`",
             "stores them for 30 days",
-            "`422 invalid_event` until a later release",
             "a failed report is never fatal",
-            "does not send step events yet"
+            "does not send step events yet",
+            # W3276: the hook outcome entry.
+            "**Hook outcomes on the activity endpoint.**",
+            "`attempt`",
+            "`failed_command`",
+            "`reason_code: \"timed_out\"`",
+            "Hook output is never accepted.",
+            "with the hook, its status and its source, never the command"
           ] do
         assert unreleased =~ phrase, "CHANGELOG.md's entry lost #{phrase}"
 
@@ -177,6 +189,9 @@ defmodule Kanban.HeartbeatDocsTest do
 
         assert body =~ html_phrase, "priv/changelog/body.html's entry lost #{phrase}"
       end
+
+      refute unreleased =~ "until a later release"
+      refute body =~ "until a later release"
     end
 
     test "the priv/docs copies served at /docs match the guides" do

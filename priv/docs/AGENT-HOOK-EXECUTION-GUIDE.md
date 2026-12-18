@@ -874,7 +874,9 @@ Stride accepts workflow step events on [POST /api/tasks/:id/activity](api/post_t
 
 **What it sends.** The `claim_id`, the step events, the agent name under the same rule as a heartbeat, and the plugin's name and version. Never the tool input, a hook command's output or task text.
 
-**Not the hook steps yet.** `before_doing`, `after_doing`, `before_review` and `after_review`, and the `attempt` and `failed_command` fields, are answered `422 invalid_event` in this release, so the plugin will not send them until a later release accepts them.
+**Hook outcomes.** Stride now accepts `before_doing`, `after_doing`, `before_review` and `after_review` as hook outcomes: `started` with the hook's `attempt` (1 for the first run under this claim, 2 after a fix, and so on), then `finished` with `attempt` and `duration_ms`, or `failed` with `attempt`, `duration_ms` and the `failed_command`. A hook killed by its timeout is `failed` with `reason_code: "timed_out"` and the command that was running. `attempt` or `failed_command` on a non-hook step, `failed_command` on a hook event that is not `failed`, and `timed_out` on anything but a failed hook step are answered `422 invalid_event`. A plugin release that sends hook outcomes is still to come.
+
+**Never send hook output.** A hook outcome carries the attempt, the result, the duration and the failing command, never the hook's `stdout`, `stderr` or `output`; the endpoint has no field for them and ignores unknown keys. The `failed_command` is redacted before it is stored (credential shapes become `[redacted: <kind>]`, control characters are removed and it is cut to 200 characters), and it is never returned to an agent. Keep the full hook output on your own machine.
 
 **A failed report is never fatal.** A step event goes out in the background like a heartbeat, with the same 2-second limit, and never slows, blocks or fails a tool call or a hook. A failure is logged and the workflow continues. A `409` is handled as for a heartbeat: the same stop message, once.
 

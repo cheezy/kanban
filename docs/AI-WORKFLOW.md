@@ -304,13 +304,26 @@ The same endpoint that takes heartbeats, [POST /api/tasks/:id/activity](api/post
 
 The ids above are placeholders. The same claim-holder rule, `409` codes and 120-reports-a-minute limit as a heartbeat apply, and an accepted report extends the claim just as a heartbeat does. `at` is optional; a skipped step takes the same `reason_code` you record for that step in `workflow_steps`. You need not report `implementation`: Stride infers it from the end of the planner, or of the explorer when there is no planner, to the start of the next step.
 
-**The hook steps are refused in this release.** A report that names `before_doing`, `after_doing`, `before_review` or `after_review`, or carries `attempt` or `failed_command`, is answered `422 invalid_event` in this release, and nothing in it is stored. Report only the seven steps above until a later release accepts the hook steps.
+**Reporting hook outcomes.** The hook steps `before_doing`, `after_doing`, `before_review` and `after_review` are accepted too, as hook outcomes. Send `started` with the hook's `attempt` when it begins, then `finished` with its `attempt` and `duration_ms` when it passes, or `failed` with its `attempt`, `duration_ms` and the `failed_command` when it does not. A hook that times out is `failed` with `reason_code: "timed_out"` and the command that was running as `failed_command`:
+
+```json
+{
+  "claim_id": 48213,
+  "events": [
+    {"step": "after_doing", "state": "failed", "attempt": 2, "duration_ms": 48200, "failed_command": "mix credo --strict"}
+  ]
+}
+```
+
+Count `attempt` per claim, starting at `1`: a hook you fix and run again is attempt `2`. `attempt` and `failed_command` are refused with `422 invalid_event` on any step that is not a hook step, `failed_command` is refused on a hook event that is not `failed`, and `timed_out` is refused on anything but a failed hook step; nothing in such a report is stored.
+
+**Never send hook output.** The outcome is the attempt, the result, the duration and the failing command, and nothing else. There is no field for a hook's `stdout`, `stderr` or `output`, and an unknown key is ignored. Stride redacts every `failed_command` and `reason` before storing it, replacing anything shaped like a credential with `[redacted: <kind>]`, but that is a safety net: keep secrets out of the command you report.
 
 **A failed report is never fatal.** If a report times out, cannot connect or gets a `422` or `429`, carry on with the task; a missed step event only leaves the step shown on `/agents` behind until your next one. Only a `409` changes what you do: the task is no longer yours, as under [Heartbeats While You Hold a Claim](#heartbeats-while-you-hold-a-claim).
 
 **What the `/agents` page shows.** Each task you hold gets a step chip on your card, with the task's identifier, its current step and the time in it, such as *Implementing · 14m*. A task in Review shows *Waiting for review* and how long it has waited. A Doing task whose claim has sent heartbeats but no step event shows *Working*, timed from the claim. A Doing task whose claim has sent neither shows *No live reporting - update the Stride plugin* instead of a chip.
 
-Step events are write-only for agents: no endpoint returns them to an API token, and only the step names and their times reach the page, never a `reason`.
+Step events and hook outcomes are write-only for agents: no endpoint returns them to an API token, and no stored `reason` or `failed_command` is ever returned through the API.
 
 **The Stride plugin for Claude Code does not send step events yet.** The plugin release that adds them is still to come, so until then its agents show *Working* while they heartbeat. Any agent can send step events itself in the meantime. [Agent Hook Execution Guide](AGENT-HOOK-EXECUTION-GUIDE.md#step-events-while-a-task-is-claimed) has what the plugin will send.
 
