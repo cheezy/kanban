@@ -4762,6 +4762,7 @@ msgstr "能力"
 msgid "Children"
 msgstr "子要素"
 
+#: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/export/metrics_excel.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #, elixir-autogen, elixir-format
@@ -4824,6 +4825,7 @@ msgstr "テスト戦略"
 
 #: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/emails/digest_email.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting for review"
@@ -4842,6 +4844,7 @@ msgstr "ワークフロー手順"
 
 #: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/components/agents_header.ex
 #, elixir-autogen, elixir-format
 msgid "Working"
@@ -17755,6 +17758,7 @@ msgstr "%{actor} が待機中の変更を別の短い期間に置き換えたた
 msgid "%{actor} shortened how long this Organization keeps archived tasks."
 msgstr "%{actor} がこの組織のアーカイブ済みタスクの保持期間を短縮しました。"
 
+#: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/emails/legal_hold_email.ex
 #: lib/kanban_web/live/org_live/archived_retention_card.ex
 #, elixir-autogen, elixir-format
@@ -20897,3 +20901,87 @@ msgstr "タスク間"
 #, elixir-autogen, elixir-format
 msgid "Last signal"
 msgstr "最終シグナル"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} hour"
+msgid_plural "%{count} hours"
+msgstr[0] "%{count}時間"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} minute"
+msgid_plural "%{count} minutes"
+msgstr[0] "%{count}分"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} second"
+msgid_plural "%{count} seconds"
+msgstr[0] "%{count}秒"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "%{count}d"
+msgstr "%{count}日"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "%{count}h"
+msgstr "%{count}時間"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "%{count}m"
+msgstr "%{count}分"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "%{count}s"
+msgstr "%{count}秒"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "%{task}: %{step}"
+msgstr "%{task}: %{step}"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "%{task}: %{step}, %{duration}"
+msgstr "%{task}: %{step}、%{duration}"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "Completing"
+msgstr "完了処理中"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "Exploring"
+msgstr "調査中"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "Implementing"
+msgstr "実装中"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "No live reporting - update the Stride plugin"
+msgstr "ライブ報告なし - Stride プラグインを更新してください"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "Planning"
+msgstr "計画中"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "Review gate"
+msgstr "レビューゲート"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "Reviewing"
+
+msgstr "レビュー中"

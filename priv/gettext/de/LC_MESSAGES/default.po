@@ -4770,6 +4770,7 @@ msgstr "Fähigkeiten"
 msgid "Children"
 msgstr "Unterelemente"
 
+#: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/export/metrics_excel.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #, elixir-autogen, elixir-format
@@ -4832,6 +4833,7 @@ msgstr "Teststrategie"
 
 #: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/emails/digest_email.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting for review"
@@ -4850,6 +4852,7 @@ msgstr "Workflow-Schritte"
 
 #: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/components/agents_header.ex
 #, elixir-autogen, elixir-format
 msgid "Working"
@@ -17855,6 +17858,7 @@ msgstr "%{actor} hat die wartende Änderung durch einen anderen kürzeren Zeitra
 msgid "%{actor} shortened how long this Organization keeps archived tasks."
 msgstr "%{actor} hat verkürzt, wie lange diese Organisation archivierte Aufgaben aufbewahrt."
 
+#: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/emails/legal_hold_email.ex
 #: lib/kanban_web/live/org_live/archived_retention_card.ex
 #, elixir-autogen, elixir-format
@@ -21039,3 +21043,90 @@ msgstr "Zwischen Aufgaben"
 #, elixir-autogen, elixir-format
 msgid "Last signal"
 msgstr "Letztes Signal"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} hour"
+msgid_plural "%{count} hours"
+msgstr[0] "%{count} Stunde"
+msgstr[1] "%{count} Stunden"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} minute"
+msgid_plural "%{count} minutes"
+msgstr[0] "%{count} Minute"
+msgstr[1] "%{count} Minuten"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} second"
+msgid_plural "%{count} seconds"
+msgstr[0] "%{count} Sekunde"
+msgstr[1] "%{count} Sekunden"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "%{count}d"
+msgstr "%{count} T."
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "%{count}h"
+msgstr "%{count} Std."
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "%{count}m"
+msgstr "%{count} Min."
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "%{count}s"
+msgstr "%{count} Sek."
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "%{task}: %{step}"
+msgstr "%{task}: %{step}"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "%{task}: %{step}, %{duration}"
+msgstr "%{task}: %{step}, %{duration}"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "Completing"
+msgstr "Wird abgeschlossen"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "Exploring"
+msgstr "Erkundet"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "Implementing"
+msgstr "Implementiert"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "No live reporting - update the Stride plugin"
+msgstr "Keine Live-Meldungen - Stride-Plugin aktualisieren"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "Planning"
+msgstr "Plant"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "Review gate"
+msgstr "Review-Gate"
+
+#: lib/kanban_web/components/agent_step_chip.ex
+#, elixir-autogen, elixir-format
+msgid "Reviewing"
+
+msgstr "Prüft"

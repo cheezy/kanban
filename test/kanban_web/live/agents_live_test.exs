@@ -219,15 +219,21 @@ defmodule KanbanWeb.AgentsLiveTest do
         |> task_fixture()
         |> Tasks.update_task(%{created_by_agent: "Reviewer", status: :in_progress})
 
-      {:ok, _view, html} = live(conn, ~p"/agents")
+      {:ok, view, html} = live(conn, ~p"/agents")
       roster = roster_html(html)
 
       # The Doing agent surfaces its task as the active-work pill.
       assert roster =~ doing_task.identifier
       # The Review-only agent is shown as waiting for review, with no pill for
-      # its parked review task.
+      # its parked review task; since W3271 the task shows as a step chip.
       assert roster =~ "Waiting for review"
-      refute roster =~ review_task.identifier
+      refute has_element?(view, ~s([data-agent-name="Reviewer"] [data-agent-current-task]))
+
+      assert has_element?(
+               view,
+               ~s([data-agent-name="Reviewer"] [data-agent-step-chip][data-column="review"]),
+               review_task.identifier
+             )
     end
 
     test "an archived task left in Doing makes its agent neither working nor stuck",
@@ -3082,6 +3088,88 @@ defmodule KanbanWeb.AgentsLiveTest do
 
       refute html =~ "<b>Codex</b>"
       assert html =~ "&lt;b&gt;Codex&lt;/b&gt;"
+    end
+  end
+
+  describe "step chips on the roster (W3271)" do
+    setup [:register_and_log_in_user]
+
+    setup %{user: user} do
+      board = ai_optimized_board_fixture(user)
+      ready = board |> Kanban.Columns.list_columns() |> Enum.find(&(&1.name == "Ready"))
+      task = task_fixture(ready)
+      {:ok, claimed, _hook} = Tasks.claim_next_task([], user, board.id, task.identifier, "Ada")
+
+      %{board: board, task: claimed}
+    end
+
+    # The claim id is a field of the claim's result only, so read it before
+    # the task is read again with its column.
+    defp report_step(user, claimed, step) do
+      task = claimed |> Repo.reload!() |> Repo.preload(:column)
+
+      params = %{
+        "claim_id" => claimed.claim_id,
+        "agent_name" => "Ada",
+        "events" => [%{"step" => step, "state" => "started"}]
+      }
+
+      {:ok, _} = user |> Scope.for_user() |> AgentActivity.record_events(task, params)
+    end
+
+    defp count_refreshes(acc \\ 0) do
+      receive do
+        {:trace, _pid, :receive, :refresh_agents_data} -> count_refreshes(acc + 1)
+      after
+        0 -> acc
+      end
+    end
+
+    test "AgentsLive refreshes a card after a step report on its board",
+         %{conn: conn, user: user, task: task} do
+      {:ok, view, html} = live(conn, ~p"/agents")
+      refute html =~ "Implementing"
+
+      report_step(user, task, "implementation")
+
+      assert render_eventually(view, "Implementing")
+      assert has_element?(view, "[data-agent-step-chip][data-step='implementation']")
+    end
+
+    test "AgentsLive chip carries an accessible name with step and time",
+         %{conn: conn, user: user, task: task} do
+      report_step(user, task, "explorer")
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
+      assert has_element?(
+               view,
+               "[data-agent-step-chip][aria-label^='#{task.identifier}: Exploring, ']"
+             )
+    end
+
+    test "AgentsLive debounces two step reports into one reload",
+         %{conn: conn, user: user, task: task} do
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      :erlang.trace(view.pid, true, [:receive])
+
+      report_step(user, task, "explorer")
+      report_step(user, task, "planner")
+
+      assert render_eventually(view, "Planning")
+      Process.sleep(400)
+      :erlang.trace(view.pid, false, [:receive])
+
+      assert count_refreshes() == 1
+    end
+
+    test "two viewers of one board both refresh", %{conn: conn, user: user, task: task} do
+      {:ok, first, _html} = live(conn, ~p"/agents")
+      {:ok, second, _html} = live(conn, ~p"/agents")
+
+      report_step(user, task, "implementation")
+
+      assert render_eventually(first, "Implementing")
+      assert render_eventually(second, "Implementing")
     end
   end
 end

@@ -4,7 +4,9 @@ defmodule KanbanWeb.AgentRosterCard do
 
   Renders one agent row: a 28px avatar, the agent's name, an animated
   status dot, an optional current-task pill (only while the agent is
-  `:working`), one "Between tasks" card for each of the agent's live sessions
+  `:working`), a step chip for each task the agent holds (W3271,
+  `KanbanWeb.AgentStepChip`: the pill's task carries its chip inside the pill,
+  every other held task gets one of its own), one "Between tasks" card for each of the agent's live sessions
   between tasks (its `between_tasks`, W3259), capability pills, and a
   four-cell stats grid (Today / 7d / Success / Claims).
 
@@ -16,6 +18,7 @@ defmodule KanbanWeb.AgentRosterCard do
   """
   use KanbanWeb, :html
 
+  alias KanbanWeb.AgentStepChip
   alias KanbanWeb.Avatar
   alias KanbanWeb.AvatarPalette
 
@@ -45,11 +48,14 @@ defmodule KanbanWeb.AgentRosterCard do
       of the agent's current task. When present it renders a small
       target · goal line in a neutral colour, with no target status; `nil`
       (the default) renders no annotation.
+    * `now` — the time a step chip's elapsed time is measured to; `nil` (the
+      default) means the time of the render. Tests pass a fixed time.
   """
   attr :agent, :map, required: true
   attr :on_select, :string, default: nil
   attr :selected?, :boolean, default: false
   attr :annotation, :map, default: nil
+  attr :now, :any, default: nil
 
   def card(assigns) do
     ~H"""
@@ -127,9 +133,19 @@ defmodule KanbanWeb.AgentRosterCard do
       <.target_annotation :if={@annotation} annotation={@annotation} />
 
       <.current_task_pill
-        :if={@agent.status == :working and @agent.current_task}
+        :if={pill_task(@agent)}
         task={@agent.current_task}
+        entry={pill_entry(@agent)}
+        now={@now}
       />
+
+      <div
+        :for={entry <- other_entries(@agent)}
+        :if={AgentStepChip.chip_state(entry) != :none}
+        data-agent-held-task
+      >
+        <AgentStepChip.chip entry={entry} now={@now} />
+      </div>
 
       <.between_tasks_card :for={entry <- Map.get(@agent, :between_tasks, [])} entry={entry} />
 
@@ -198,13 +214,18 @@ defmodule KanbanWeb.AgentRosterCard do
   end
 
   attr :task, :map, required: true
+  attr :entry, :map, default: nil
+  attr :now, :any, default: nil
 
+  # The task the agent is working on, with its step chip (W3271) after the
+  # title when the roster carries the task's step: the pill already shows the
+  # identifier, so the nested chip shows the step and time alone.
   defp current_task_pill(assigns) do
     ~H"""
     <div
       data-agent-current-task
       style={[
-        "display: inline-flex; align-items: center; gap: 6px;",
+        "display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px;",
         "padding: 4px 8px;",
         "background: var(--st-doing-soft);",
         "color: var(--st-doing);",
@@ -222,6 +243,7 @@ defmodule KanbanWeb.AgentRosterCard do
       <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
         {@task.title}
       </span>
+      <AgentStepChip.chip :if={@entry} entry={@entry} now={@now} nested?={true} />
     </div>
     """
   end
@@ -344,6 +366,28 @@ defmodule KanbanWeb.AgentRosterCard do
   end
 
   defp format_percent(_), do: "0%"
+
+  # The current task the pill shows, only while the agent is working.
+  defp pill_task(%{status: :working, current_task: task}) when not is_nil(task), do: task
+  defp pill_task(_agent), do: nil
+
+  # The `current_tasks` entry of the pill's task, whose chip the pill carries.
+  defp pill_entry(agent) do
+    case pill_task(agent) do
+      nil -> nil
+      task -> agent |> held_tasks() |> Enum.find(&(&1.identifier == task.identifier))
+    end
+  end
+
+  # Every other held task, each with a chip of its own (an agent holding a
+  # Doing and a Review task shows two).
+  defp other_entries(agent) do
+    pill = pill_entry(agent)
+    agent |> held_tasks() |> Enum.reject(&(&1 == pill))
+  end
+
+  # Read with Map.get because the card also takes plain maps.
+  defp held_tasks(agent), do: Map.get(agent, :current_tasks) || []
 
   # Derives the display label for the human owner behind an agent. Prefers
   # the owner's name, falls back to their email, and returns nil when no

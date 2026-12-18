@@ -559,4 +559,139 @@ defmodule KanbanWeb.AgentRosterCardTest do
       refute html =~ "<b>Launch</b>"
     end
   end
+
+  describe "card/1 — step chips (W3271)" do
+    @now ~U[2026-12-17 12:00:00Z]
+
+    defp held(identifier, column, overrides) do
+      Map.merge(
+        %{
+          identifier: identifier,
+          title: "Task #{identifier}",
+          column: column,
+          parent_id: nil,
+          claimed_at: DateTime.add(@now, -3_600),
+          step: nil,
+          step_started_at: nil,
+          live_reporting: true,
+          waiting_since: nil
+        },
+        overrides
+      )
+    end
+
+    defp working(entries) do
+      doing = Enum.find(entries, &(&1.column == :doing))
+
+      agent(%{
+        status: if(doing, do: :working, else: :waiting),
+        current_task: doing && Map.take(doing, [:identifier, :title]),
+        current_tasks: entries
+      })
+    end
+
+    defp render_at(agent) do
+      assigns = %{agent: agent, now: @now}
+
+      rendered_to_string(~H"""
+      <AgentRosterCard.card agent={@agent} now={@now} />
+      """)
+    end
+
+    defp chips(html), do: Regex.scan(~r/data-agent-step-chip/, html)
+
+    defp implementing(identifier) do
+      held(identifier, :doing, %{
+        step: "implementation",
+        step_started_at: DateTime.add(@now, -14 * 60)
+      })
+    end
+
+    test "AgentRosterCard shows the step name and time for a Doing task" do
+      html = render_at(working([implementing("W12")]))
+
+      assert [_] = chips(html)
+      assert html =~ "Implementing"
+      assert html =~ "14m"
+      assert html =~ ~s(aria-label="W12: Implementing, 14 minutes")
+      # The pill shows the identifier once; the nested chip does not repeat it.
+      assert [_] = Regex.scan(~r/>\s*W12\s*</, html)
+    end
+
+    test "AgentRosterCard shows one chip per held task" do
+      review = held("W13", :review, %{waiting_since: DateTime.add(@now, -7_200)})
+      html = render_at(working([implementing("W12"), review]))
+
+      assert [_, _] = chips(html)
+      assert html =~ ~s(aria-label="W13: Waiting for review, 2 hours")
+      assert html =~ ">\n    W13\n"
+      assert html =~ "2h"
+    end
+
+    test "shows a chip for a Review task when the agent is waiting" do
+      review = held("W13", :review, %{waiting_since: DateTime.add(@now, -2 * 86_400)})
+      html = render_at(working([review]))
+
+      refute html =~ "data-agent-current-task"
+      assert [_] = chips(html)
+      assert html =~ "2d"
+    end
+
+    test "AgentRosterCard shows No live reporting for a legacy claim" do
+      html = render_at(working([held("W12", :doing, %{live_reporting: false})]))
+
+      assert html =~ "No live reporting - update the Stride plugin"
+      assert [] = chips(html)
+    end
+
+    test "AgentRosterCard shows no chip for an idle agent" do
+      html = render_at(agent())
+
+      assert [] = chips(html)
+      refute html =~ "data-agent-no-live-reporting"
+    end
+
+    test "shows no chip for entries without step fields, or a map without current_tasks" do
+      plain = %{identifier: "W12", title: "T", column: :doing, parent_id: nil, claimed_at: nil}
+      assert [] = chips(render_at(working([plain])))
+
+      map = working([implementing("W12")]) |> Map.from_struct() |> Map.delete(:current_tasks)
+      html = render_at(map)
+      assert html =~ "data-agent-current-task"
+      assert [] = chips(html)
+    end
+
+    test "AgentRosterCard renders the chip in German" do
+      html =
+        Gettext.with_locale(KanbanWeb.Gettext, "de", fn ->
+          render_at(working([implementing("W12")]))
+        end)
+
+      assert html =~ "Implementiert"
+      assert html =~ "14 Min."
+      assert html =~ ~s(aria-label="W12: Implementiert, 14 Minuten")
+    end
+
+    test "translates the chip and the legacy label in every locale" do
+      expected = %{
+        "en" => {"Implementing", "No live reporting - update the Stride plugin"},
+        "de" => {"Implementiert", "Keine Live-Meldungen - Stride-Plugin aktualisieren"},
+        "es" => {"Implementando", "Sin informes en vivo - actualiza el plugin de Stride"},
+        "fr" => {"Implémentation", "Aucun suivi en direct - mettez à jour le plugin Stride"},
+        "pt" => {"A implementar", "Sem relatórios em direto - atualize o plugin do Stride"},
+        "ja" => {"実装中", "ライブ報告なし - Stride プラグインを更新してください"},
+        "zh" => {"正在实现", "无实时报告 - 请更新 Stride 插件"}
+      }
+
+      for {locale, {step, legacy}} <- expected do
+        Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+          assert render_at(working([implementing("W12")])) =~ step, locale
+
+          assert render_at(working([held("W12", :doing, %{live_reporting: false})])) =~
+                   Phoenix.HTML.html_escape(legacy) |> Phoenix.HTML.safe_to_string(),
+                 locale
+        end)
+      end
+    end
+  end
 end
