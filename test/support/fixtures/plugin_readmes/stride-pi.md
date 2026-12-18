@@ -20,7 +20,7 @@ curl -fsSL https://raw.githubusercontent.com/cheezy/stride-pi/main/install.sh | 
 git clone https://github.com/cheezy/stride-pi.git
 
 # Copy skills to Pi's auto-discovery root (stride-workflow/ also carries
-# continuous mode's two scripts, stride-wait.sh and stride-continuous.sh)
+# continuous mode's three scripts: stride-wait.sh, stride-continuous.sh, stride-skip-list.sh)
 cp -R stride-pi/skills/. ~/.pi/agent/skills/
 # Copy the prompt templates (/work-continuously)
 mkdir -p ~/.pi/agent/prompts
