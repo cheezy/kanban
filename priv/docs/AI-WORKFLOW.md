@@ -285,6 +285,35 @@ Each token may send 60 signals a minute, separately from its 120 heartbeats; ove
 
 **The Stride plugin for Claude Code sends session signals for you.** On the heartbeat path, while the session holds no claimed task, it sends a session signal at most once a minute, with the SHA-256 of the session id and never the id. While a task is claimed, the heartbeat covers the session instead. A subagent sends no signal of its own; its parent's session is the one shown. Turning live reporting off as above stops session signals too. [Agent Hook Execution Guide](AGENT-HOOK-EXECUTION-GUIDE.md#session-signals-while-no-task-is-claimed) has the details.
 
+### Reporting Your Workflow Steps
+
+The same endpoint that takes heartbeats, [POST /api/tasks/:id/activity](api/post_tasks_id_activity.md), also takes workflow step events, so the `/agents` page can show which step you are in and for how long. A step event names one of the steps `claim`, `explorer`, `planner`, `implementation`, `reviewer`, `complete` or `review_gate`, and its `state`: `started`, `finished`, `failed` or `skipped`. Send them in the same report as a heartbeat or on their own, at most 20 events a report:
+
+```json
+{
+  "claim_id": 48213,
+  "agent_name": "Claude Opus 5.5",
+  "events": [
+    {"step": "explorer", "state": "finished", "duration_ms": 61000},
+    {"step": "planner", "state": "skipped", "reason_code": "decision_matrix_skip"},
+    {"step": "heartbeat"}
+  ],
+  "client": {"plugin": "stride", "version": "<your plugin's version>"}
+}
+```
+
+The ids above are placeholders. The same claim-holder rule, `409` codes and 120-reports-a-minute limit as a heartbeat apply, and an accepted report extends the claim just as a heartbeat does. `at` is optional; a skipped step takes the same `reason_code` you record for that step in `workflow_steps`. You need not report `implementation`: Stride infers it from the end of the planner, or of the explorer when there is no planner, to the start of the next step.
+
+**The hook steps are refused in this release.** A report that names `before_doing`, `after_doing`, `before_review` or `after_review`, or carries `attempt` or `failed_command`, is answered `422 invalid_event` in this release, and nothing in it is stored. Report only the seven steps above until a later release accepts the hook steps.
+
+**A failed report is never fatal.** If a report times out, cannot connect or gets a `422` or `429`, carry on with the task; a missed step event only leaves the step shown on `/agents` behind until your next one. Only a `409` changes what you do: the task is no longer yours, as under [Heartbeats While You Hold a Claim](#heartbeats-while-you-hold-a-claim).
+
+**What the `/agents` page shows.** Each task you hold gets a step chip on your card, with the task's identifier, its current step and the time in it, such as *Implementing · 14m*. A task in Review shows *Waiting for review* and how long it has waited. A Doing task whose claim has sent heartbeats but no step event shows *Working*, timed from the claim. A Doing task whose claim has sent neither shows *No live reporting - update the Stride plugin* instead of a chip.
+
+Step events are write-only for agents: no endpoint returns them to an API token, and only the step names and their times reach the page, never a `reason`.
+
+**The Stride plugin for Claude Code does not send step events yet.** The plugin release that adds them is still to come, so until then its agents show *Working* while they heartbeat. Any agent can send step events itself in the meantime. [Agent Hook Execution Guide](AGENT-HOOK-EXECUTION-GUIDE.md#step-events-while-a-task-is-claimed) has what the plugin will send.
+
 ---
 
 ### Task Attachments

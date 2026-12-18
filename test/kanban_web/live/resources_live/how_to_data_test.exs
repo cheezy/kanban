@@ -3077,6 +3077,30 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       refute agents =~ "Silent"
       refute agents =~ "Quiet"
 
+      # The step chip and the No live reporting label (W3272) name the labels
+      # the chip renders.
+      chip = File.read!("lib/kanban_web/components/agent_step_chip.ex")
+
+      for label <- [
+            "Claimed",
+            "Exploring",
+            "Planning",
+            "Implementing",
+            "Reviewing",
+            "Completing",
+            "Review gate",
+            "Waiting for review",
+            "Working",
+            "No live reporting - update the Stride plugin"
+          ] do
+        assert chip =~ ~s|gettext("#{label}")|
+        assert agents =~ "**#{label}**"
+      end
+
+      assert chip =~ "def chip_state(%{live_reporting: false, column: :doing}), do: :legacy"
+      assert agents =~ "an agent holding two tasks shows two chips"
+      assert agents =~ "as in *Implementing · 14m*"
+
       # Subagents roll up under their parent's card (W3171).
       rollup = File.read!("lib/kanban/agents/rollup.ex")
       assert rollup =~ "def split("

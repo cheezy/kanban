@@ -63,4 +63,127 @@ defmodule Kanban.HeartbeatDocsTest do
     assert hook_section() =~ "](api/post_tasks_id_activity.md)"
     assert workflow_section() =~ "The ids above are placeholders"
   end
+
+  describe "step reporting sections (W3272)" do
+    @steps ~w(claim explorer planner implementation reviewer complete review_gate)
+    @hook_steps ~w(before_doing after_doing before_review after_review)
+    @states ~w(started finished failed skipped)
+
+    defp workflow_steps_section, do: section(@workflow, "### Reporting Your Workflow Steps")
+    defp hook_steps_section, do: section(@hook_guide, "### Step Events While a Task Is Claimed")
+
+    test "both guides name the steps the API page accepts and link it" do
+      api = File.read!(@api_page)
+
+      for step <- @steps do
+        assert api =~ "`#{step}`", "#{@api_page} lost #{step}"
+        assert workflow_steps_section() =~ "`#{step}`", "#{@workflow} does not name #{step}"
+        assert hook_steps_section() =~ "`#{step}`", "#{@hook_guide} does not name #{step}"
+      end
+
+      for state <- @states do
+        assert api =~ "`#{state}`"
+        assert workflow_steps_section() =~ "`#{state}`"
+      end
+
+      for doc <- [workflow_steps_section(), hook_steps_section()] do
+        assert doc =~ "](api/post_tasks_id_activity.md)"
+      end
+    end
+
+    test "both guides say the hook steps are refused with 422 in this release" do
+      api = File.read!(@api_page)
+      assert api =~ "are refused with `422 invalid_event` in this release"
+
+      for doc <- [workflow_steps_section(), hook_steps_section()], step <- @hook_steps do
+        assert doc =~ "`#{step}`"
+      end
+
+      for doc <- [workflow_steps_section(), hook_steps_section()] do
+        assert doc =~ "`422 invalid_event` in this release"
+        assert doc =~ "`attempt`"
+        assert doc =~ "`failed_command`"
+      end
+    end
+
+    test "both guides say a failed report is never fatal" do
+      for doc <- [workflow_steps_section(), hook_steps_section()] do
+        assert doc =~ "**A failed report is never fatal.**"
+      end
+    end
+
+    test "the guides do not describe the plugin's step events as released" do
+      for doc <- [workflow_steps_section(), hook_steps_section()] do
+        assert doc =~ "The Stride plugin for Claude Code does not send"
+        refute doc =~ "sends step events for you"
+      end
+    end
+
+    test "the guides give the roster labels the step chip renders" do
+      chip = File.read!("lib/kanban_web/components/agent_step_chip.ex")
+      no_live = "No live reporting - update the Stride plugin"
+
+      for label <- ["Implementing", "Waiting for review", "Working", no_live] do
+        assert chip =~ ~s|gettext("#{label}")|
+      end
+
+      assert workflow_steps_section() =~ "*Implementing · 14m*"
+      assert workflow_steps_section() =~ "*Waiting for review*"
+
+      for doc <- [workflow_steps_section(), hook_steps_section()] do
+        assert doc =~ "*Working*"
+        assert doc =~ "*#{no_live}*"
+      end
+    end
+
+    test "the example uses placeholder ids and no real version or token" do
+      assert workflow_steps_section() =~ "The ids above are placeholders."
+      assert workflow_steps_section() =~ ~s|"claim_id": 48213|
+      assert workflow_steps_section() =~ ~s|"version": "<your plugin's version>"|
+      refute workflow_steps_section() =~ "Bearer"
+    end
+
+    test "the CHANGELOG Unreleased entry is mirrored in priv/changelog/body.html" do
+      [_, unreleased] =
+        "CHANGELOG.md" |> File.read!() |> String.split("## [Unreleased]\n", parts: 2)
+
+      unreleased = unreleased |> String.split(~r/\n## \[/, parts: 2) |> hd()
+
+      [_, body] =
+        "priv/changelog/body.html" |> File.read!() |> String.split("[Unreleased]", parts: 2)
+
+      body = body |> String.split("<section", parts: 2) |> hd() |> String.replace(~r/\s+/, " ")
+
+      assert unreleased =~ "- **See which step each agent is in.**"
+      assert body =~ "<strong>See which step each agent is in.</strong>"
+
+      for phrase <- [
+            "**Implementing · 14m**",
+            "**Waiting for review · 2h**",
+            "**No live reporting - update the Stride plugin**",
+            "`POST /api/tasks/:id/activity`",
+            "`review_gate`",
+            "stores them for 30 days",
+            "`422 invalid_event` until a later release",
+            "a failed report is never fatal",
+            "does not send step events yet"
+          ] do
+        assert unreleased =~ phrase, "CHANGELOG.md's entry lost #{phrase}"
+
+        html_phrase =
+          phrase
+          |> String.replace(~r/\*\*([^*]+)\*\*/, "<strong>\\1</strong>")
+          |> String.replace(~r/`([^`]+)`/, "<code>\\1</code>")
+
+        assert body =~ html_phrase, "priv/changelog/body.html's entry lost #{phrase}"
+      end
+    end
+
+    test "the priv/docs copies served at /docs match the guides" do
+      for doc <- [@workflow, @hook_guide] do
+        assert File.read!(doc) == "priv" |> Path.join(doc) |> File.read!(),
+               "priv/#{doc} differs from #{doc}"
+      end
+    end
+  end
 end

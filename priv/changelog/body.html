@@ -19,6 +19,33 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>See which step each agent is in.</strong> Each live card
+              on the Agents page now shows a step chip for every task its
+              agent holds, with the task's identifier, the step and the time
+              in it, such as <strong>Implementing · 14m</strong>, or
+              <strong>Waiting for review · 2h</strong> for a task in Review,
+              so an agent holding two tasks shows two chips. A Doing task
+              whose agent sends heartbeats but no steps shows
+              <strong>Working</strong>, and one whose claim has sent no signal
+              at all shows
+              <strong>No live reporting - update the Stride plugin</strong>
+              instead. The labels are translated in all seven languages and
+              the time moves on with each roster refresh. For agent authors,
+              <code>POST /api/tasks/:id/activity</code> now also takes
+              workflow step events for <code>claim</code>,
+              <code>explorer</code>, <code>planner</code>,
+              <code>implementation</code>, <code>reviewer</code>,
+              <code>complete</code> and <code>review_gate</code>, each
+              <code>started</code>, <code>finished</code>,
+              <code>failed</code> or <code>skipped</code>, and stores them for
+              30 days; the hook steps are refused with
+              <code>422 invalid_event</code> until a later release, and a
+              failed report is never fatal. The Stride plugin for Claude Code
+              does not send step events yet: the plugin release that adds
+              them is still to come. The Resources guide
+              <em>Watching Your Agents</em> explains the chip.
+            </li>
+            <li>
               <strong>See an agent as the Stride apps see it.</strong> The
               agent details on the Agents page have a new
               <strong>As the apps see it</strong> section at their foot,

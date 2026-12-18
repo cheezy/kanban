@@ -866,6 +866,22 @@ Between tasks the session holds no claim, so a heartbeat has nothing to belong t
 
 **Turning it off.** The same `STRIDE_LIVE_REPORTING` and `live_reporting: off` settings that stop heartbeats stop session signals.
 
+### Step Events While a Task Is Claimed
+
+Stride accepts workflow step events on [POST /api/tasks/:id/activity](api/post_tasks_id_activity.md), the endpoint heartbeats use, so the `/agents` page can show each held task's current step and the time in it; [Reporting Your Workflow Steps](AI-WORKFLOW.md#reporting-your-workflow-steps) describes them for any agent. **The Stride plugin for Claude Code does not send them yet**; the release that adds them is still to come, and until then its agents show *Working* on `/agents` while they heartbeat. This is what that release is planned to send.
+
+**Which steps.** `claim` and `complete` after a successful claim or completion response, from the hook script that already intercepts those calls. `explorer`, `planner` and `reviewer` as `started` and `finished`, from a PreToolUse and PostToolUse handler on the `Agent` tool that recognises the explorer, planner and reviewer dispatches, inside a task runner too. A step the workflow skips is sent as `skipped` with the reason code it records in `workflow_steps`. `implementation` is not sent; Stride infers it. `review_gate` is accepted too.
+
+**What it sends.** The `claim_id`, the step events, the agent name under the same rule as a heartbeat, and the plugin's name and version. Never the tool input, a hook command's output or task text.
+
+**Not the hook steps yet.** `before_doing`, `after_doing`, `before_review` and `after_review`, and the `attempt` and `failed_command` fields, are answered `422 invalid_event` in this release, so the plugin will not send them until a later release accepts them.
+
+**A failed report is never fatal.** A step event goes out in the background like a heartbeat, with the same 2-second limit, and never slows, blocks or fails a tool call or a hook. A failure is logged and the workflow continues. A `409` is handled as for a heartbeat: the same stop message, once.
+
+**What the page shows without them.** A Doing task whose claim has sent a heartbeat but no step event shows *Working*. One whose claim has sent neither, from an older plugin, another runtime's plugin or with live reporting turned off before the claim, shows *No live reporting - update the Stride plugin*.
+
+**Turning it off.** The same `STRIDE_LIVE_REPORTING` and `live_reporting: off` settings that stop heartbeats will stop step events.
+
 ### Structured JSON Diagnostics
 
 On failure, the script emits structured JSON to stdout:

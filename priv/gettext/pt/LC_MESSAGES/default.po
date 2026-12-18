@@ -21101,5 +21101,4 @@ msgstr "Controlo de revisão"
 #: lib/kanban_web/components/agent_step_chip.ex
 #, elixir-autogen, elixir-format
 msgid "Reviewing"
-
 msgstr "A rever"
