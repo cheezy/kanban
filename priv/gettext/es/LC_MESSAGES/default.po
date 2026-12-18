@@ -21130,3 +21130,59 @@ msgstr "Revisando"
 msgctxt "audit action"
 msgid "Credential redacted from agent activity"
 msgstr "Credencial eliminada de la actividad del agente"
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} failed"
+msgstr "%{hook} falló"
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} failed:"
+msgstr "%{hook} falló:"
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} passed"
+msgstr "%{hook} superado"
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} passed · %{duration}"
+msgstr "%{hook} superado · %{duration}"
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} running"
+msgstr "%{hook} en ejecución"
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} skipped"
+msgstr "%{hook} omitido"
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} timed out"
+msgstr "%{hook} agotó el tiempo"
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} timed out:"
+msgstr "%{hook} agotó el tiempo:"
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "Failed: a hook failed on a task this agent holds"
+msgstr "Fallido: un hook falló en una tarea de este agente"
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "Last hook outcome of %{task}"
+msgstr "Último resultado de hook de %{task}"
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent status"
+msgid "Failed"
+msgstr "Fallido"

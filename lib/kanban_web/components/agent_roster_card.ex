@@ -6,7 +6,9 @@ defmodule KanbanWeb.AgentRosterCard do
   status dot, an optional current-task pill (only while the agent is
   `:working`), a step chip for each task the agent holds (W3271,
   `KanbanWeb.AgentStepChip`: the pill's task carries its chip inside the pill,
-  every other held task gets one of its own), one "Between tasks" card for each of the agent's live sessions
+  every other held task gets one of its own), each held task's last hook
+  outcome under its chip and a Failed marker in the header for an agent whose
+  latest hook failed (W3279, `KanbanWeb.AgentHookOutcome`), one "Between tasks" card for each of the agent's live sessions
   between tasks (its `between_tasks`, W3259), capability pills, and a
   four-cell stats grid (Today / 7d / Success / Claims).
 
@@ -18,6 +20,7 @@ defmodule KanbanWeb.AgentRosterCard do
   """
   use KanbanWeb, :html
 
+  alias KanbanWeb.AgentHookOutcome
   alias KanbanWeb.AgentStepChip
   alias KanbanWeb.Avatar
   alias KanbanWeb.AvatarPalette
@@ -127,6 +130,7 @@ defmodule KanbanWeb.AgentRosterCard do
             {owner_label(@agent.owner)}
           </div>
         </div>
+        <AgentHookOutcome.failed_marker :if={AgentHookOutcome.failed?(@agent)} />
         <.status_dot status={@agent.status} />
       </header>
 
@@ -138,13 +142,16 @@ defmodule KanbanWeb.AgentRosterCard do
         entry={pill_entry(@agent)}
         now={@now}
       />
+      <AgentHookOutcome.line :if={pill_outcome_entry(@agent)} entry={pill_outcome_entry(@agent)} />
 
       <div
         :for={entry <- other_entries(@agent)}
-        :if={AgentStepChip.chip_state(entry) != :none}
+        :if={AgentStepChip.chip_state(entry) != :none or AgentHookOutcome.outcome(entry)}
         data-agent-held-task
+        style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0;"
       >
         <AgentStepChip.chip entry={entry} now={@now} />
+        <AgentHookOutcome.line entry={entry} />
       </div>
 
       <.between_tasks_card :for={entry <- Map.get(@agent, :between_tasks, [])} entry={entry} />
@@ -377,6 +384,13 @@ defmodule KanbanWeb.AgentRosterCard do
       nil -> nil
       task -> agent |> held_tasks() |> Enum.find(&(&1.identifier == task.identifier))
     end
+  end
+
+  # The pill's entry when it carries a hook outcome, whose line sits under the
+  # pill (W3279): the pill itself does not wrap, and a failing command must.
+  defp pill_outcome_entry(agent) do
+    entry = pill_entry(agent)
+    if entry && AgentHookOutcome.outcome(entry), do: entry
   end
 
   # Every other held task, each with a chip of its own (an agent holding a

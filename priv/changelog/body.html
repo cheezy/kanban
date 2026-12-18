@@ -19,6 +19,26 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>See a failed hook on the agent's card.</strong> On the
+              Agents page, each task an agent holds now shows its last hook
+              outcome under its step chip: the hook, its attempt and its
+              state, such as <strong>after_doing #2 running</strong> or
+              <strong>after_doing #2 passed · 48s</strong>. A hook that failed
+              or timed out shows the command that failed in monospace, such as
+              <strong>after_doing #1 failed:</strong>
+              <code>mix credo --strict</code> or
+              <strong>after_doing #1 timed out:</strong> <code>mix test</code>,
+              and its agent's card shows <strong>Failed</strong> with a warning
+              icon and moves to the top of the roster until a newer attempt
+              starts. The agent's detail panel shows the same line under its
+              current task. Hook output is never shown, a task with no hook outcome
+              shows no line, and every member who can see the board sees it,
+              read-only members included. The labels are translated in all
+              seven languages; the hook names and commands are not. The
+              Resources guide <em>Watching Your Agents</em> explains the line
+              and the Failed state.
+            </li>
+            <li>
               <strong>Hook outcomes on the activity endpoint.</strong> For
               agent authors, <code>POST /api/tasks/:id/activity</code> now
               takes hook outcomes: a step event on <code>before_doing</code>,

@@ -21046,3 +21046,59 @@ msgstr ""
 msgctxt "audit action"
 msgid "Credential redacted from agent activity"
 msgstr ""
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} failed"
+msgstr ""
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} failed:"
+msgstr ""
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} passed"
+msgstr ""
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} passed · %{duration}"
+msgstr ""
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} running"
+msgstr ""
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} skipped"
+msgstr ""
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} timed out"
+msgstr ""
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} timed out:"
+msgstr ""
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "Failed: a hook failed on a task this agent holds"
+msgstr ""
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgid "Last hook outcome of %{task}"
+msgstr ""
+
+#: lib/kanban_web/components/agent_hook_outcome.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent status"
+msgid "Failed"
+msgstr ""

@@ -694,4 +694,174 @@ defmodule KanbanWeb.AgentRosterCardTest do
       end
     end
   end
+
+  describe "card/1 — hook outcomes and the Failed state (W3279)" do
+    defp outcome(attrs) do
+      Map.merge(
+        %{
+          hook: "after_doing",
+          attempt: 1,
+          state: "failed",
+          duration_ms: nil,
+          failed_command: nil,
+          timed_out: false
+        },
+        attrs
+      )
+    end
+
+    defp with_outcome(entry, outcome), do: Map.put(entry, :last_hook_outcome, outcome)
+
+    defp doing_with(outcome) do
+      held("W12", :doing, %{step: "after_doing", step_started_at: DateTime.add(@now, -60)})
+      |> with_outcome(outcome)
+    end
+
+    defp failed_agent(entries), do: entries |> working() |> Map.put(:failed, true)
+
+    test "AgentRosterCard renders after_doing #1 failed with the command in monospace" do
+      html =
+        render_at(failed_agent([doing_with(outcome(%{failed_command: "mix credo --strict"}))]))
+
+      assert html =~ "data-agent-hook-outcome"
+      assert html =~ ~s(data-state="failed")
+      assert html =~ ~s(data-hook="after_doing")
+      assert html =~ "after_doing #1 failed:"
+
+      assert [_, command] =
+               Regex.run(~r/<code[^>]*data-agent-hook-command[^>]*>([^<]*)<\/code>/, html)
+
+      assert command == "mix credo --strict"
+      assert html =~ "font-family: var(--font-mono)"
+      assert html =~ "overflow-wrap: anywhere"
+      assert html =~ ~s(aria-label="Last hook outcome of W12")
+    end
+
+    test "AgentRosterCard renders after_doing #2 running for a started outcome" do
+      html = render_at(working([doing_with(outcome(%{attempt: 2, state: "started"}))]))
+
+      assert html =~ "after_doing #2 running"
+      assert html =~ ~s(data-state="running")
+      refute html =~ "data-agent-hook-command"
+      refute html =~ "data-agent-failed"
+    end
+
+    test "AgentRosterCard renders a passed outcome with its duration" do
+      html =
+        render_at(
+          working([doing_with(outcome(%{attempt: 2, state: "finished", duration_ms: 48_000}))])
+        )
+
+      assert html =~ "after_doing #2 passed · 48s"
+      refute html =~ "data-agent-hook-command"
+    end
+
+    test "AgentRosterCard renders a timed-out outcome with its own label" do
+      html =
+        render_at(
+          failed_agent([
+            doing_with(outcome(%{timed_out: true, failed_command: "mix test"}))
+          ])
+        )
+
+      assert html =~ "after_doing #1 timed out:"
+      assert html =~ ~s(data-state="timed_out")
+      refute html =~ "failed:"
+      assert html =~ ">mix test</code>"
+    end
+
+    test "AgentRosterCard renders the Failed state with an icon and text" do
+      html = render_at(failed_agent([doing_with(outcome(%{failed_command: "mix test"}))]))
+
+      assert html =~ "data-agent-failed"
+      assert html =~ "hero-exclamation-triangle"
+      assert html =~ ">Failed</span>"
+      assert html =~ ~s(aria-label="Failed: a hook failed on a task this agent holds")
+      assert html =~ "var(--st-blocked)"
+    end
+
+    test "AgentRosterCard renders no hook line for a task with no outcome" do
+      html = render_at(working([doing_with(nil)]))
+
+      refute html =~ "data-agent-hook-outcome"
+      refute html =~ "data-agent-failed"
+
+      plain = %{identifier: "W12", title: "T", column: :doing, parent_id: nil, claimed_at: nil}
+      refute render_at(working([plain])) =~ "data-agent-hook-outcome"
+
+      map = working([doing_with(nil)]) |> Map.from_struct() |> Map.delete(:failed)
+      html = render_at(map)
+      refute html =~ "data-agent-failed"
+      refute html =~ "data-agent-hook-outcome"
+    end
+
+    test "AgentRosterCard escapes markup in a failed command" do
+      html =
+        render_at(
+          failed_agent([
+            doing_with(outcome(%{failed_command: "<script>alert(1)</script> \e[31m"}))
+          ])
+        )
+
+      assert html =~ "&lt;script&gt;alert(1)&lt;/script&gt;"
+      refute html =~ "<script>"
+    end
+
+    test "shows the outcome of a Review task under its own chip" do
+      review =
+        held("W13", :review, %{waiting_since: DateTime.add(@now, -60)})
+        |> with_outcome(outcome(%{hook: "before_review", state: "finished", duration_ms: 2_000}))
+
+      html = render_at(working([review]))
+
+      assert [_, held_task] = String.split(html, "data-agent-held-task", parts: 2)
+      assert held_task =~ "data-agent-step-chip"
+      assert held_task =~ "before_review #1 passed · 2s"
+    end
+
+    test "shows an outcome on a held task that has no step fields" do
+      entry =
+        %{identifier: "W13", title: "T", column: :review, parent_id: nil, claimed_at: nil}
+        |> with_outcome(outcome(%{state: "skipped", attempt: nil}))
+
+      html = render_at(working([entry]))
+
+      assert html =~ "data-agent-held-task"
+      assert html =~ "after_doing skipped"
+    end
+
+    test "keeps a 200-character command whole inside the card" do
+      command = String.duplicate("mix credo --strict ", 11) |> binary_part(0, 200)
+      html = render_at(failed_agent([doing_with(outcome(%{failed_command: command}))]))
+
+      assert html =~ ">#{command}</code>"
+      assert html =~ "white-space: normal"
+    end
+
+    test "translates the outcome labels in every locale" do
+      expected = %{
+        "en" => {"after_doing #1 failed:", "Failed"},
+        "de" => {"after_doing #1 fehlgeschlagen:", "Fehlgeschlagen"},
+        "es" => {"after_doing #1 falló:", "Fallido"},
+        "fr" => {"after_doing #1 a échoué :", "En échec"},
+        "pt" => {"after_doing #1 falhou:", "Falhou"},
+        "ja" => {"after_doing #1 失敗：", "失敗"},
+        "zh" => {"after_doing #1 失败：", "失败"}
+      }
+
+      for {locale, {label, failed}} <- expected do
+        Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+          html =
+            render_at(
+              failed_agent([doing_with(outcome(%{failed_command: "mix credo --strict"}))])
+            )
+
+          assert html =~ Phoenix.HTML.html_escape(label) |> Phoenix.HTML.safe_to_string(), locale
+          assert html =~ ">#{failed}</span>", locale
+          assert html =~ "mix credo --strict", locale
+          assert html =~ ~s(data-hook="after_doing"), locale
+        end)
+      end
+    end
+  end
 end

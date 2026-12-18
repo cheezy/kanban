@@ -13,6 +13,7 @@ defmodule KanbanWeb.AgentDetailPanel do
   use KanbanWeb, :html
 
   alias KanbanWeb.AgentDetailPanel.AppsSection
+  alias KanbanWeb.AgentHookOutcome
   alias KanbanWeb.LocalTime
   alias KanbanWeb.TaskTokens
 
@@ -42,8 +43,14 @@ defmodule KanbanWeb.AgentDetailPanel do
     * `on_toggle` — the `phx-click` event name a section's title row fires to
       collapse/expand itself (with `phx-value-section`). `nil` (the default)
       renders the title rows as inert buttons, for standalone/preview use.
+    * `current_outcome` — the selected agent's `current_tasks` entry for the
+      current task (`KanbanWeb.AgentsLive.Components.Roster.selected_outcome_entry/3`),
+      whose last hook outcome is shown under the current task exactly as the
+      roster card shows it (`KanbanWeb.AgentHookOutcome.line/1`). `nil` (the
+      default) or an entry with no outcome shows no hook line.
   """
   attr :detail, :map, required: true
+  attr :current_outcome, :map, default: nil
   attr :expanded_sections, :any, default: nil
   attr :on_toggle, :string, default: nil
   attr :apps_view, :any, default: nil
@@ -91,6 +98,13 @@ defmodule KanbanWeb.AgentDetailPanel do
           </span>
           <span style="color: var(--ink-2);">{@detail.current_task.title}</span>
         </div>
+        <AgentHookOutcome.line
+          :if={
+            @detail.current_task && expanded?(@expanded_sections, "current") &&
+              @current_outcome && AgentHookOutcome.outcome(@current_outcome)
+          }
+          entry={@current_outcome}
+        />
         <p
           :if={is_nil(@detail.current_task) && expanded?(@expanded_sections, "current")}
           data-agent-detail-no-current

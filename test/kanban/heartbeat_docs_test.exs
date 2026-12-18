@@ -178,7 +178,17 @@ defmodule Kanban.HeartbeatDocsTest do
             "`failed_command`",
             "`reason_code: \"timed_out\"`",
             "Hook output is never accepted.",
-            "with the hook, its status and its source, never the command"
+            "with the hook, its status and its source, never the command",
+            # W3279: the hook outcome line and the Failed state on the card.
+            "**See a failed hook on the agent's card.**",
+            "**after_doing #2 running**",
+            "**after_doing #2 passed · 48s**",
+            "**after_doing #1 failed:** `mix credo --strict`",
+            "**after_doing #1 timed out:** `mix test`",
+            "shows **Failed** with a warning icon",
+            "The agent's detail panel shows the same line under its current task.",
+            "Hook output is never shown",
+            "read-only members included"
           ] do
         assert unreleased =~ phrase, "CHANGELOG.md's entry lost #{phrase}"
 

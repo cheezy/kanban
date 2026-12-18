@@ -3172,4 +3172,160 @@ defmodule KanbanWeb.AgentsLiveTest do
       assert render_eventually(second, "Implementing")
     end
   end
+
+  describe "hook outcomes on the roster (W3279)" do
+    setup [:register_and_log_in_user]
+
+    defp claim_ready(user, board, agent_name) do
+      ready = board |> Kanban.Columns.list_columns() |> Enum.find(&(&1.name == "Ready"))
+      task = task_fixture(ready)
+
+      {:ok, claimed, _hook} =
+        Tasks.claim_next_task([], user, board.id, task.identifier, agent_name)
+
+      claimed
+    end
+
+    # The claim id is a field of the claim's result only, so read it before
+    # the task is read again with its column.
+    defp report_hook(user, claimed, agent_name, event) do
+      task = claimed |> Repo.reload!() |> Repo.preload(:column)
+
+      params = %{
+        "claim_id" => claimed.claim_id,
+        "agent_name" => agent_name,
+        "events" => [Map.merge(%{"step" => "after_doing", "attempt" => 1}, event)]
+      }
+
+      {:ok, _} = user |> Scope.for_user() |> AgentActivity.record_events(task, params)
+    end
+
+    @failed %{"state" => "failed", "failed_command" => "mix credo --strict"}
+
+    test "AgentsLive shows the last hook outcome on each held task's card",
+         %{conn: conn, user: user} do
+      board = ai_optimized_board_fixture(user)
+      claimed = claim_ready(user, board, "Ada")
+      report_hook(user, claimed, "Ada", @failed)
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
+      card = ~s([data-agent-name="Ada"])
+      assert has_element?(view, "#{card} [data-agent-hook-outcome][data-state='failed']")
+      assert has_element?(view, "#{card} [data-agent-hook-command]", "mix credo --strict")
+
+      assert has_element?(
+               view,
+               "#{card} [data-agent-hook-outcome-label]",
+               "after_doing #1 failed:"
+             )
+
+      assert has_element?(view, "#{card} [data-agent-failed]", "Failed")
+    end
+
+    test "AgentsLive shows a Failed agent first in the roster", %{conn: conn, user: user} do
+      board = ai_optimized_board_fixture(user)
+      claim_ready(user, board, "Ada")
+      bea = claim_ready(user, board, "Bea")
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+      assert roster_order(roster_html(html), ["Ada", "Bea"]) == ["Ada", "Bea"]
+
+      report_hook(user, bea, "Bea", @failed)
+
+      assert render_eventually(view, "data-agent-failed")
+      assert roster_order(roster_html(render(view)), ["Ada", "Bea"]) == ["Bea", "Ada"]
+    end
+
+    test "AgentsLive shows the outcome to a read-only board member",
+         %{conn: conn, user: user} do
+      owner = user_fixture()
+      board = ai_optimized_board_fixture(owner)
+      {:ok, _} = Boards.add_user_to_board(board, user, :read_only, owner)
+      claimed = claim_ready(owner, board, "Ada")
+      report_hook(owner, claimed, "Ada", @failed)
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
+      assert has_element?(view, "[data-agent-hook-command]", "mix credo --strict")
+      assert has_element?(view, "[data-agent-failed]")
+    end
+
+    test "AgentsLive updates the card when an outcome arrives during a refresh",
+         %{conn: conn, user: user} do
+      board = ai_optimized_board_fixture(user)
+      claimed = claim_ready(user, board, "Ada")
+
+      {:ok, first, html} = live(conn, ~p"/agents")
+      {:ok, second, _html} = live(conn, ~p"/agents")
+      refute html =~ "data-agent-hook-outcome"
+
+      report_hook(user, claimed, "Ada", %{"state" => "started"})
+      assert render_eventually(first, "after_doing #1 running")
+
+      report_hook(user, claimed, "Ada", %{
+        "state" => "failed",
+        "failed_command" => "mix test",
+        "reason_code" => "timed_out"
+      })
+
+      assert render_eventually(first, "after_doing #1 timed out:")
+      assert render_eventually(second, "after_doing #1 timed out:")
+      assert has_element?(first, "[data-agent-failed]")
+
+      report_hook(user, claimed, "Ada", %{"state" => "started", "attempt" => 2})
+      assert render_eventually(first, "after_doing #2 running")
+      refute has_element?(first, "[data-agent-failed]")
+    end
+
+    test "AgentsLive shows the same outcome in the selected agent's detail panel",
+         %{conn: conn, user: user} do
+      board = ai_optimized_board_fixture(user)
+      claimed = claim_ready(user, board, "Ada")
+      report_hook(user, claimed, "Ada", @failed)
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
+      render_click(view, "select_agent", %{
+        "agent" => "Ada",
+        "owner" => Integer.to_string(user.id)
+      })
+
+      panel = "[data-agent-detail-panel]"
+      assert has_element?(view, "#{panel} [data-agent-hook-outcome][data-state='failed']")
+      assert has_element?(view, "#{panel} [data-agent-hook-command]", "mix credo --strict")
+
+      report_hook(user, claimed, "Ada", %{"state" => "started", "attempt" => 2})
+
+      assert render_eventually(view, "after_doing #2 running")
+      assert has_element?(view, "#{panel} [data-agent-hook-outcome][data-state='running']")
+    end
+
+    test "AgentsLive renders the outcome labels in every shipped locale",
+         %{conn: conn, user: user} do
+      board = ai_optimized_board_fixture(user)
+      claimed = claim_ready(user, board, "Ada")
+      report_hook(user, claimed, "Ada", @failed)
+
+      expected = %{
+        "en" => "after_doing #1 failed:",
+        "de" => "after_doing #1 fehlgeschlagen:",
+        "es" => "after_doing #1 falló:",
+        "fr" => "after_doing #1 a échoué :",
+        "ja" => "after_doing #1 失敗：",
+        "pt" => "after_doing #1 falhou:",
+        "zh" => "after_doing #1 失败："
+      }
+
+      for {locale, label} <- expected do
+        {:ok, view, _html} =
+          conn
+          |> Plug.Test.init_test_session(%{"locale" => locale})
+          |> live(~p"/agents")
+
+        assert has_element?(view, "[data-agent-hook-outcome-label]", label), locale
+        assert has_element?(view, "[data-agent-hook-command]", "mix credo --strict"), locale
+      end
+    end
+  end
 end

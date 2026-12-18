@@ -47,6 +47,9 @@ defmodule KanbanWeb.ResourcesLive.ShowTest do
         assert html =~ "its card names the target and the goal", locale
         assert html =~ "Each task an agent holds gets a step chip on its card", locale
         assert html =~ "No live reporting - update the Stride plugin", locale
+        assert html =~ "each task shows its last hook outcome", locale
+        assert html =~ "The card stays <strong>Failed</strong> until a newer attempt", locale
+        assert html =~ "come first: agents with a failed hook", locale
         refute html =~ "Why Targets Are at Risk", locale
       end
     end

@@ -333,6 +333,9 @@ defmodule KanbanWeb.AgentsLive do
                   expanded_sections={@expanded_detail_sections}
                   on_toggle="toggle_detail_section"
                   apps_view={@apps_view}
+                  current_outcome={
+                    Roster.selected_outcome_entry(@agents, @selected_agent, @agent_detail)
+                  }
                 />
               </div>
 

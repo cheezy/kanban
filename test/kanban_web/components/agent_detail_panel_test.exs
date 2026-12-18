@@ -42,7 +42,8 @@ defmodule KanbanWeb.AgentDetailPanelTest do
     assigns = %{
       detail: detail,
       expanded: Keyword.get(opts, :expanded_sections),
-      apps_view: Keyword.get(opts, :apps_view)
+      apps_view: Keyword.get(opts, :apps_view),
+      current_outcome: Keyword.get(opts, :current_outcome)
     }
 
     rendered_to_string(~H"""
@@ -51,6 +52,7 @@ defmodule KanbanWeb.AgentDetailPanelTest do
       expanded_sections={@expanded}
       on_toggle="toggle_detail_section"
       apps_view={@apps_view}
+      current_outcome={@current_outcome}
     />
     """)
   end
@@ -157,6 +159,67 @@ defmodule KanbanWeb.AgentDetailPanelTest do
     # The failures section is collapsed, so even its "None" caption is hidden.
     assert html =~ ~s(data-agent-detail-section-toggle="failures")
     refute html =~ "None"
+  end
+
+  describe "the current task's last hook outcome (W3279)" do
+    defp current_entry(outcome) do
+      %{
+        identifier: "W42",
+        title: "Do the thing",
+        failed: outcome[:state] == "failed",
+        last_hook_outcome:
+          Map.merge(
+            %{
+              hook: "after_doing",
+              attempt: 1,
+              state: "failed",
+              duration_ms: nil,
+              failed_command: nil,
+              timed_out: false
+            },
+            outcome
+          )
+      }
+    end
+
+    test "shows the failed outcome and its command under the current task" do
+      html =
+        render_panel(detail(),
+          current_outcome: current_entry(%{state: "failed", failed_command: "mix credo --strict"})
+        )
+
+      assert html =~ ~s(data-agent-hook-outcome data-hook="after_doing" data-state="failed")
+      assert html =~ "after_doing #1 failed:"
+      assert html =~ ~r/<code data-agent-hook-command[^>]*>mix credo --strict<\/code>/
+    end
+
+    test "escapes markup in the failed command" do
+      html =
+        render_panel(detail(),
+          current_outcome: current_entry(%{state: "failed", failed_command: "<script>x</script>"})
+        )
+
+      refute html =~ "<script>x</script>"
+      assert html =~ "&lt;script&gt;x&lt;/script&gt;"
+    end
+
+    test "shows no hook line without an outcome" do
+      refute render_panel(detail()) =~ "data-agent-hook-outcome"
+
+      entry = %{} |> current_entry() |> Map.put(:last_hook_outcome, nil)
+      html = render_panel(detail(), current_outcome: entry)
+      refute html =~ "data-agent-hook-outcome"
+    end
+
+    test "shows no hook line when the current section is collapsed" do
+      html =
+        render_panel(detail(),
+          current_outcome: current_entry(%{state: "started"}),
+          expanded_sections: MapSet.new(["claims"])
+        )
+
+      refute html =~ "data-agent-hook-outcome"
+    end
   end
 
   describe "activity charts under the agent name" do
