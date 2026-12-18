@@ -761,12 +761,15 @@ defmodule KanbanWeb.API.Me.ReviewApproveRateLimitTest do
   alias Kanban.Repo
   alias Kanban.Reviews.ApprovalChallenge
 
+  @scale_ms 3_600_000
+  @margin_ms 5_000
+
   setup do
     original = Application.get_env(:kanban, Kanban.RateLimit)
 
     Application.put_env(:kanban, Kanban.RateLimit,
       enabled: true,
-      review_approval: %{scale_ms: 60_000, id_limit: 2}
+      review_approval: %{scale_ms: @scale_ms, id_limit: 2}
     )
 
     on_exit(fn -> Application.put_env(:kanban, Kanban.RateLimit, original) end)
@@ -787,7 +790,17 @@ defmodule KanbanWeb.API.Me.ReviewApproveRateLimitTest do
     |> post(path, Jason.encode!(body))
   end
 
+  # The ETS limiter counts in fixed windows keyed on div(now, scale), so a burst
+  # that crosses a window boundary starts again from zero and never reaches the
+  # limit (the third request then answers 400, not 429). A long window, entered
+  # at least @margin_ms before its end, keeps the whole burst in one window.
+  defp start_inside_one_window do
+    left = @scale_ms - rem(System.system_time(:millisecond), @scale_ms)
+    if left < @margin_ms, do: Process.sleep(left + 10)
+  end
+
   test "the challenge and the approval share a per-device limit and answer 429", ctx do
+    start_inside_one_window()
     challenge = "/api/me/reviews/#{ctx.task.id}/approval_challenge"
     approve = "/api/me/reviews/#{ctx.task.id}/approve"
 
