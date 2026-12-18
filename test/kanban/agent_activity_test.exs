@@ -490,14 +490,25 @@ defmodule Kanban.AgentActivityTest do
   end
 
   describe "record_events/3 validation" do
-    test "refuses a step other than heartbeat as invalid_event", ctx do
+    test "refuses a hook step or an unknown step as invalid_event", ctx do
       params =
-        heartbeat(ctx.claim_id, %{"events" => [%{"step" => "explorer", "state" => "started"}]})
+        heartbeat(ctx.claim_id, %{
+          "events" => [
+            %{"step" => "after_doing", "state" => "started"},
+            %{"step" => "deploy", "state" => "started"},
+            %{"step" => "heartbeat", "state" => "started"}
+          ]
+        })
 
       assert %{
-               "events.0.step" => ["must be heartbeat; step events are not accepted yet"],
-               "events.0.state" => ["must be empty for a heartbeat"]
+               "events.0.step" => ["is a hook step; hook outcomes are not accepted yet"],
+               "events.1.step" => [
+                 "must be heartbeat or one of claim, explorer, planner, implementation, reviewer, complete, review_gate"
+               ],
+               "events.2.state" => ["must be empty for a heartbeat"]
              } = invalid(ctx.owner, ctx.task, params)
+
+      assert fresh(ctx.task).last_signal_at == @old_signal
 
       assert %{"events.0.step" => ["can't be blank"]} =
                invalid(ctx.owner, ctx.task, heartbeat(ctx.claim_id, %{"events" => [%{}]}))

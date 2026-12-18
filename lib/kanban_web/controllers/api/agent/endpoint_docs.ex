@@ -185,7 +185,7 @@ defmodule KanbanWeb.API.Agent.EndpointDocs do
           method: "POST",
           path: "/api/tasks/:id/activity",
           description:
-            "Report the claim holder's activity: heartbeats only for now, about one a minute, so the agent is not shown as Stuck. Send the claim_id the claim returned; agent_name never decides the holder. Returns 202 {accepted, directive: null}, and each accepted heartbeat extends the claim 60 minutes; 409 not_claim_holder, claim_released or claim_expired means stop reporting",
+            "Report the claim holder's activity: heartbeats, about one a minute, so the agent is not shown as Stuck, and step events (claim, explorer, planner, implementation, reviewer, complete or review_gate with state started, finished, failed or skipped; at kept within 5 minutes of the receive time), which are stored. Send the claim_id the claim returned; agent_name never decides the holder. Returns 202 {accepted, directive: null}, and each accepted report extends the claim 60 minutes; 422 invalid_event for a hook step (before_doing, after_doing, before_review, after_review), attempt or failed_command; 409 not_claim_holder, claim_released or claim_expired means stop reporting",
           required_parameters: ["claim_id", "events"],
           returns_hooks: [],
           auth_required: true,

@@ -259,7 +259,7 @@ defmodule KanbanWeb.API.AgentActivityControllerTest do
     test "returns 422 invalid_event with per-field errors", ctx do
       params =
         heartbeat(Integer.to_string(ctx.claim_id), %{
-          "events" => [%{"step" => "explorer"}],
+          "events" => [%{"step" => "after_doing", "state" => "started"}],
           "client" => %{"plugin" => String.duplicate("p", 41)}
         })
 
@@ -270,7 +270,7 @@ defmodule KanbanWeb.API.AgentActivityControllerTest do
 
       assert body["errors"] == %{
                "claim_id" => ["must be an integer"],
-               "events.0.step" => ["must be heartbeat; step events are not accepted yet"],
+               "events.0.step" => ["is a hook step; hook outcomes are not accepted yet"],
                "client.plugin" => ["must be a string of at most 40 characters"]
              }
 
@@ -360,6 +360,60 @@ defmodule KanbanWeb.API.AgentActivityControllerTest do
         conn = dispatch(ctx.conn, @endpoint, verb, "/api/tasks/#{ctx.task.id}/activity", nil)
         assert conn.status == 404, "#{verb} answered #{conn.status}"
       end
+    end
+  end
+
+  describe "POST /api/tasks/:id/activity with step events" do
+    alias Kanban.AgentActivity.ActivityEvent
+
+    defp stored(task), do: ActivityEvent |> where([e], e.task_id == ^task.id) |> Repo.all()
+
+    test "POST /api/tasks/:id/activity with step events returns 202 and stores them", ctx do
+      params =
+        heartbeat(ctx.claim_id, %{
+          "agent_name" => "Claude",
+          "events" => [
+            %{"step" => "explorer", "state" => "started"},
+            %{"step" => "explorer", "state" => "finished", "duration_ms" => 1200}
+          ]
+        })
+
+      assert %{"accepted" => 2, "directive" => nil} =
+               ctx.conn |> report(ctx.task, params) |> json_response(202)
+
+      rows = stored(ctx.task)
+      assert length(rows) == 2
+      assert Enum.all?(rows, &(&1.source == "live" and &1.board_id == ctx.board.id))
+      assert Enum.map(rows, & &1.state) |> Enum.sort() == ["finished", "started"]
+    end
+
+    test "POST /api/tasks/:id/activity with a hook step returns 422 invalid_event", ctx do
+      for extra <- [
+            %{"step" => "after_doing", "state" => "failed"},
+            %{"step" => "explorer", "state" => "failed", "attempt" => 1},
+            %{"step" => "explorer", "state" => "failed", "failed_command" => "mix test"}
+          ] do
+        body =
+          ctx.conn
+          |> report(ctx.task, heartbeat(ctx.claim_id, %{"events" => [extra]}))
+          |> json_response(422)
+
+        assert body["error"] == "invalid_event"
+      end
+
+      assert stored(ctx.task) == []
+    end
+
+    test "a refused report stores no step event", ctx do
+      params = %{
+        "claim_id" => ctx.claim_id + 1,
+        "events" => [%{"step" => "claim", "state" => "finished"}]
+      }
+
+      assert %{"error" => "not_claim_holder"} =
+               ctx.conn |> report(ctx.task, params) |> json_response(409)
+
+      assert stored(ctx.task) == []
     end
   end
 end

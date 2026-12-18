@@ -23,11 +23,14 @@ defmodule KanbanWeb.API.OpenApiContractTest do
   import Kanban.TasksFixtures
 
   alias Kanban.Accounts.User
+  alias Kanban.AgentActivity.ActivityEvent
+  alias Kanban.AgentActivity.Report
   alias Kanban.ApiTokens
   alias Kanban.Reviews.ApprovalChallenge
   alias Kanban.Reviews.DiffHighlighter
   alias Kanban.Reviews.MobileReview
   alias Kanban.Tasks.Task
+  alias KanbanWeb.API.Agent.EndpointDocs
   alias KanbanWeb.API.Me
   alias KanbanWeb.API.Me.AgentJSON
   alias KanbanWeb.API.Me.BoardJSON
@@ -895,6 +898,100 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         |> json_response(409)
 
       assert KanbanWeb.OpenApiSchemaValidator.validate(conflict, ref.("Error"), spec) == :ok
+    end
+
+    test "The OpenAPI request schema accepts the documented step example", %{
+      conn: conn,
+      spec: spec
+    } do
+      user = user_fixture()
+      board = ai_optimized_board_fixture(user)
+      ready = board |> Kanban.Columns.list_columns() |> Enum.find(&(&1.name == "Ready"))
+      task = task_fixture(ready)
+
+      {:ok, {_token, plain_token}} =
+        ApiTokens.create_api_token(user, board, %{"name" => "OpenAPI step contract"})
+
+      authed =
+        conn
+        |> put_req_header("accept", "application/json")
+        |> put_req_header("authorization", "Bearer " <> plain_token)
+
+      claim_id =
+        authed
+        |> post(~p"/api/tasks/claim", %{
+          "identifier" => task.identifier,
+          "before_doing_result" => %{"exit_code" => 0, "output" => "ok", "duration_ms" => 1}
+        })
+        |> json_response(200)
+        |> Map.fetch!("claim_id")
+
+      # The page's second JSON example is the step-event body.
+      [_heartbeat, example | _] =
+        Regex.scan(~r/```json\n(.*?)```/s, File.read!("docs/api/post_tasks_id_activity.md"),
+          capture: :all_but_first
+        )
+        |> Enum.map(fn [json] -> Jason.decode!(json) end)
+
+      # The example's at is fixed, so it is stored as clock skew; that is accepted.
+      request = %{example | "claim_id" => claim_id}
+      ref = &%{"$ref" => "#/components/schemas/" <> &1}
+
+      assert KanbanWeb.OpenApiSchemaValidator.validate(
+               request,
+               ref.("AgentActivityRequest"),
+               spec
+             ) ==
+               :ok
+
+      assert %{"accepted" => 3} =
+               authed |> post(~p"/api/tasks/#{task.id}/activity", request) |> json_response(202)
+
+      hook_step = %{request | "events" => [%{"step" => "after_doing", "state" => "started"}]}
+
+      assert KanbanWeb.OpenApiSchemaValidator.validate(
+               hook_step,
+               ref.("AgentActivityRequest"),
+               spec
+             ) != :ok
+
+      assert %{"error" => "invalid_event"} =
+               authed |> post(~p"/api/tasks/#{task.id}/activity", hook_step) |> json_response(422)
+    end
+
+    test "The API page, README, OpenAPI file and EndpointDocs agree on the accepted steps", %{
+      spec: spec
+    } do
+      props = get_in(spec, ["components", "schemas", "AgentActivityEvent", "properties"])
+
+      assert Enum.sort(props["step"]["enum"]) ==
+               Enum.sort(["heartbeat" | Report.accepted_steps()])
+
+      assert Enum.sort(props["state"]["enum"]) == Enum.sort([nil | ActivityEvent.states()])
+
+      assert Enum.sort(props["reason_code"]["enum"]) ==
+               Enum.sort([nil | Report.reason_codes()])
+
+      page = File.read!("docs/api/post_tasks_id_activity.md")
+      readme = File.read!("docs/api/README.md")
+
+      endpoint =
+        EndpointDocs.endpoints()
+        |> inspect(limit: :infinity, printable_limit: :infinity)
+
+      for step <- Report.accepted_steps(), doc <- [page, readme, endpoint] do
+        assert doc =~ step, "#{step} is missing from a doc"
+      end
+
+      for state <- ActivityEvent.states(), doc <- [page, endpoint] do
+        assert doc =~ state, "#{state} is missing from a doc"
+      end
+
+      for code <- Report.reason_codes() do
+        assert page =~ code, "#{code} is missing from the API page"
+      end
+
+      for doc <- [page, readme, endpoint], do: assert(doc =~ "422")
     end
 
     test "The OpenAPI file documents POST /api/agent_sessions/signal and its responses", %{
@@ -2521,7 +2618,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       page = File.read!("docs/api/post_agent_sessions_signal.md")
 
       endpoint =
-        KanbanWeb.API.Agent.EndpointDocs.endpoints()
+        EndpointDocs.endpoints()
         |> Enum.flat_map(fn {_group, entries} -> entries end)
         |> Enum.find(&(&1.method == "POST" and &1.path == "/api/agent_sessions/signal"))
 

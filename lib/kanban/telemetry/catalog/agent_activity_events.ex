@@ -2,10 +2,14 @@ defmodule Kanban.Telemetry.Catalog.AgentActivityEvents do
   @moduledoc """
   The agent activity events in `Kanban.Telemetry.Catalog`.
 
-  `Kanban.AgentActivity` emits `agent_activity_recorded` once per accepted
-  activity report (`POST /api/tasks/:id/activity`). `count` is the number of
-  events the report carried. Metadata carries the event's `step` and `state`
-  only: `:heartbeat` and `:none` until step events are accepted. No agent
+  `Kanban.AgentActivity` emits `agent_activity_recorded` for an accepted
+  activity report (`POST /api/tasks/:id/activity`), once per distinct step
+  and state the report carried. `count` is the number of the report's events
+  with that step and state, so a report's counts add up to its `accepted`.
+  Metadata carries the `step` and `state` only: `:heartbeat` and `:none` for
+  a heartbeat, else a non-hook workflow step (`:claim`, `:explorer`,
+  `:planner`, `:implementation`, `:reviewer`, `:complete` or `:review_gate`)
+  and its state (`:started`, `:finished`, `:failed` or `:skipped`). No agent
   name, task title, command or token is ever sent. Both come from fixed atom
   sets, so both are tags. A heartbeat arrives about once a minute per working
   agent, so the event is not persisted.
@@ -30,7 +34,7 @@ defmodule Kanban.Telemetry.Catalog.AgentActivityEvents do
       measurements: [:count],
       metadata: [:step, :state],
       description:
-        "The claim holder's activity report was accepted through POST /api/tasks/:id/activity. count is the number of events accepted; step is :heartbeat and state is :none until step events are accepted. No agent name, task title, command or token is sent.",
+        "The claim holder's activity report was accepted through POST /api/tasks/:id/activity. Emitted once per distinct step and state in the report; count is the number of its events with that step and state. step is :heartbeat with state :none, or a non-hook workflow step with state :started, :finished, :failed or :skipped. No agent name, task title, command or token is sent.",
       legacy: false,
       metrics: [sum: :count],
       persist: false,

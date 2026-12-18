@@ -83,7 +83,9 @@ defmodule Kanban.Tasks.Broadcaster do
   re-broadcasting to the board. So do an unclaim (`:task_unclaimed`) and the
   claim releases in `Kanban.Tasks.ClaimRelease` and `Kanban.Tasks.MoveToBacklog`
   (`:task_released`), which pass the task as it was before its claim was
-  cleared, so the event names the agent that held it.
+  cleared, so the event names the agent that held it. `Kanban.AgentActivity`
+  sends `:task_step_recorded` (kind `:step`) once for an activity report that
+  stored a workflow step event, after it commits; never for a heartbeat.
   """
   def broadcast_agent_event(%Task{} = task, event, board_id) do
     case agent_event_kind(event) do
@@ -135,12 +137,13 @@ defmodule Kanban.Tasks.Broadcaster do
   defp agent_event_kind(:task_reviewed), do: :review
   defp agent_event_kind(:task_unclaimed), do: :unclaim
   defp agent_event_kind(:task_released), do: :release
+  defp agent_event_kind(:task_step_recorded), do: :step
   defp agent_event_kind(_), do: nil
 
   # The agent that claimed the task. A claim made before claimed_by_agent was
   # recorded falls back to the agent that created the task. An unclaim or a
   # release passes the task as it was before the claim was cleared.
-  defp agent_actor(task, kind) when kind in [:claim, :unclaim, :release],
+  defp agent_actor(task, kind) when kind in [:claim, :unclaim, :release, :step],
     do: task.claimed_by_agent || task.created_by_agent
 
   defp agent_actor(task, :complete), do: task.completed_by_agent

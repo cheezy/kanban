@@ -862,8 +862,8 @@
       ],
       "post": {
         "operationId": "reportTaskActivity",
-        "summary": "Report the claim holder's activity (heartbeats only for now)",
-        "description": "Only the claim holder may report: a token of the user who claimed the task, with write access to the board, on a task in Doing or Review, naming the task's latest claim as claim_id. An accepted heartbeat moves the task's last-signal time to the server's receive time and the claim's expiry (claim_expires_at) to 60 minutes after it, so a claim expires only after 60 minutes without a heartbeat, and stores nothing else. A heartbeat after the claim has expired is answered 409 claim_expired and extends nothing; only this endpoint answers claim_expired. A missing or null claim_id is answered 409 not_claim_holder rather than 422.",
+        "summary": "Report the claim holder's activity (heartbeats and non-hook step events)",
+        "description": "Only the claim holder may report: a token of the user who claimed the task, with write access to the board, on a task in Doing or Review, naming the task's latest claim as claim_id. An accepted report moves the task's last-signal time to the server's receive time and the claim's expiry (claim_expires_at) to 60 minutes after it, so a claim expires only after 60 minutes without a heartbeat. Each step event (claim, explorer, planner, implementation, reviewer, complete or review_gate, with state started, finished, failed or skipped) is stored in the same write, so a refused report stores nothing; heartbeats are not stored. A step event's at is kept when it is within 5 minutes of the receive time, else the receive time is stored and the event is marked as clock skew. Hook steps (before_doing, after_doing, before_review, after_review), attempt and failed_command are answered 422 invalid_event. A report after the claim has expired is answered 409 claim_expired and extends nothing; only this endpoint answers claim_expired. A missing or null claim_id is answered 409 not_claim_holder rather than 422.",
         "tags": [
           "Management"
         ],
@@ -914,7 +914,7 @@
             }
           },
           "422": {
-            "description": "invalid_event: a field is invalid; errors lists every invalid field by path.",
+            "description": "invalid_event: a field is invalid, including a hook step, attempt, failed_command, a step event without a state or the timed_out reason code; errors lists every invalid field by path. Nothing is stored.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13140,7 +13140,7 @@
               "null"
             ],
             "maxLength": 255,
-            "description": "Checked and not stored; never decides the claim holder."
+            "description": "Stored with each step event for display only; never decides the claim holder."
           },
           "events": {
             "type": "array",
@@ -13171,14 +13171,15 @@
                 "maxLength": 40
               }
             },
-            "additionalProperties": true
+            "additionalProperties": true,
+            "description": "Stored with each step event."
           }
         },
         "additionalProperties": true
       },
       "AgentActivityEvent": {
         "type": "object",
-        "description": "One event. Only heartbeat is accepted for now, and a heartbeat takes no state. at is ignored: the server uses its receive time.",
+        "description": "One event: a heartbeat, or a step event. A heartbeat takes no state, and every other field of it is ignored. A step event requires a state. Hook steps (before_doing, after_doing, before_review, after_review), attempt and failed_command are refused with 422 invalid_event.",
         "required": [
           "step"
         ],
@@ -13186,15 +13187,73 @@
           "step": {
             "type": "string",
             "enum": [
-              "heartbeat"
+              "heartbeat",
+              "claim",
+              "explorer",
+              "planner",
+              "implementation",
+              "reviewer",
+              "complete",
+              "review_gate"
             ]
           },
           "state": {
-            "type": "null"
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "started",
+              "finished",
+              "failed",
+              "skipped",
+              null
+            ],
+            "description": "Required on a step event; absent or null on a heartbeat."
           },
           "at": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "When the step event happened. Kept when within 5 minutes of the receive time, else the receive time is stored with clock skew."
+          },
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "Checked for length and not stored in this release."
+          },
+          "reason_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "decision_matrix_skip",
+              "ran_inline",
+              "hook_body_empty",
+              "subsumed_by_task_spec",
+              "folded_into_prior_step",
+              "matrix_deviation",
+              null
+            ]
+          },
+          "attempt": {
+            "type": "null",
+            "description": "Refused: it belongs to a hook step."
+          },
+          "failed_command": {
+            "type": "null",
+            "description": "Refused: it belongs to a hook step."
           }
         },
         "additionalProperties": true

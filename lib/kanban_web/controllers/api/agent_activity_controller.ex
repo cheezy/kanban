@@ -3,8 +3,9 @@ defmodule KanbanWeb.API.AgentActivityController do
   The two agent activity endpoints of the Live Agent View:
 
     * `POST /api/tasks/:id/activity` (`create/2`): the claim holder's
-      activity report, which accepts heartbeats only in this phase
-      (`Kanban.AgentActivity`).
+      activity report of heartbeats and non-hook workflow step events, which
+      are stored (`Kanban.AgentActivity`). A hook step, `attempt` or
+      `failed_command` is `422 invalid_event` in this phase.
     * `POST /api/agent_sessions/signal` (`signal/2`): a session's signal
       between tasks, while it runs `after_review`, `after_goal` or a retro
       and holds no claim (`Kanban.AgentActivity.Sessions`, design section
