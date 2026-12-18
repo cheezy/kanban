@@ -311,7 +311,7 @@ defmodule KanbanWeb.Integrations do
           git clone https://github.com/cheezy/stride-opencode.git /tmp/stride-opencode
 
           # Copy the 7 skills (each is a directory with a SKILL.md; stride-workflow/ also
-          # carries continuous mode's two scripts, stride-wait.sh and stride-continuous.sh)
+          # carries continuous mode's three scripts: stride-wait.sh, stride-continuous.sh, stride-skip-list.sh)
           mkdir -p .opencode/skills
           cp -R /tmp/stride-opencode/skills/. .opencode/skills/
 
