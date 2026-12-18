@@ -104,8 +104,9 @@ defmodule Kanban.TelemetryTest do
   # "on" covers decision.acted_on.
   @particles ~w(out in up off down on)
   # Irregular past tenses that do not end in "ed" (notification.read, digest.sent,
-  # goal.reassignment_undone, decisions.built, push.held).
-  @irregular_past ~w(read sent undone built held)
+  # goal.reassignment_undone, decisions.built, push.held,
+  # agent_activity.retention_swept).
+  @irregular_past ~w(read sent undone built held swept)
 
   def raising_handler(_event, _measurements, _metadata, _config), do: raise("handler boom")
 

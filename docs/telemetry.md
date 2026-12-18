@@ -1745,6 +1745,12 @@ the sections above explain which code emits each family and when.
   [privacy rule](#privacy-rule) applies to every one of them.
 
 <!-- event-reference:start -->
+### Domain `agent_activity`
+
+| Event | Kind | Measurements | Metadata | Description |
+|---|---|---|---|---|
+| `[:kanban, :agent_activity, :retention_swept]` | event | `events`, `sessions` | none | The agent activity retention job finished a run. events is the number of agent_activity_events rows deleted (0 when retention_days is invalid); sessions is the number of agent_sessions rows past the Silent threshold deleted. No board id, agent name or task id is sent. |
+
 ### Domain `announcement`
 
 | Event | Kind | Measurements | Metadata | Description |

@@ -187,8 +187,10 @@ config :error_tracker, filter: KanbanWeb.ErrorTrackerFilter
 # 00:41 UTC (Kanban.Metrics.ThroughputRollupWorker, W2978), which also runs
 # its backfill chunks on `:maintenance`, and the Jira import cleanup (staging
 # retention and idle credential expiry) daily at 04:31 UTC
-# (Kanban.Imports.Workers.CleanupWorker, W3067), and the stale agent session
-# sweep every five minutes (Kanban.AgentActivity.Retention, W3255).
+# (Kanban.Imports.Workers.CleanupWorker, W3067), and the agent activity
+# retention every five minutes, which deletes stale agent sessions and
+# activity events past their retention (Kanban.AgentActivity.Retention,
+# W3255, W3269).
 config :kanban, Oban,
   repo: Kanban.Repo,
   engine: Oban.Engines.Basic,
@@ -271,6 +273,13 @@ config :kanban, Kanban.Notifications.ClaimExpiryWorker, lookback_seconds: 2 * 60
 # per DELETE. A missing value, or one that is not a positive whole number of
 # days, removes nothing and logs a warning. Never applies to audit_events.
 config :kanban, Kanban.Metrics.RetentionWorker, retention_days: 90, batch_size: 1_000
+
+# How many days of agent activity events (the agent_activity_events table) to
+# keep (design decision 3). Kanban.AgentActivity.Retention removes older rows,
+# batch_size rows per DELETE, and also deletes agent sessions past the Silent
+# threshold. A missing value, or one that is not a positive whole number of
+# days, removes no events and logs a warning. Never applies to audit_events.
+config :kanban, Kanban.AgentActivity.Retention, retention_days: 30, batch_size: 1_000
 
 # The daily Kanban.Retention.PurgeWorker (W2244). Organization audit retention
 # is each Organization's own security policy; these settings cover the rest.

@@ -22,6 +22,13 @@ defmodule Kanban.Telemetry.Catalog.AgentActivityEvents do
   the signal names none. No session key, agent name or token is ever sent.
   It is a tag, and the event is not persisted, for the same reasons.
 
+  `Kanban.AgentActivity.Retention` emits `retention_swept` once per run (every
+  five minutes), with `events`, the `agent_activity_events` rows it deleted
+  (0 when `retention_days` is invalid), and `sessions`, the `agent_sessions`
+  rows past the Silent threshold it deleted. It has no metadata: no board id,
+  agent name or task id is ever sent. It runs every five minutes, so it is not
+  persisted.
+
   `Kanban.Telemetry.Catalog` appends these entries to its own list; nothing
   else should call this module.
   """
@@ -52,6 +59,18 @@ defmodule Kanban.Telemetry.Catalog.AgentActivityEvents do
       metrics: [sum: :count],
       persist: false,
       tags: [:activity]
+    },
+    %{
+      name: [:kanban, :agent_activity, :retention_swept],
+      kind: :event,
+      domain: :agent_activity,
+      measurements: [:events, :sessions],
+      metadata: [],
+      description:
+        "The agent activity retention job finished a run. events is the number of agent_activity_events rows deleted (0 when retention_days is invalid); sessions is the number of agent_sessions rows past the Silent threshold deleted. No board id, agent name or task id is sent.",
+      legacy: false,
+      metrics: [sum: :events, sum: :sessions],
+      persist: false
     }
   ]
 
