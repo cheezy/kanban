@@ -353,6 +353,16 @@
               "minimum": 1,
               "maximum": 50
             }
+          },
+          {
+            "name": "exclude",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated task identifiers to leave out of the candidates, e.g. W19,W21, so the next task in order is returned instead. Applied to the immediate answer and to every re-check of wait. Entries are 1 to 10 letters followed by 1 to 10 digits; spaces, lowercase, repeats and a trailing comma are accepted. At most 50 distinct identifiers. Send exclude once: a repeated exclude key is a 422. Identifiers match tasks on the token's own board only; unknown identifiers are ignored and a task on another board is never affected. Not a lock: an excluded task stays claimable. A malformed or over-long value is a 422. Absent excludes nothing.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "W19,W21"
           }
         ],
         "responses": {
@@ -406,7 +416,7 @@
             "$ref": "#/components/responses/NotAcceptable"
           },
           "422": {
-            "description": "wait is not a whole number of seconds from 1 to 50.",
+            "description": "wait is not a whole number of seconds from 1 to 50, or exclude is not a comma-separated list of at most 50 task identifiers (the exclude error wins when both are wrong).",
             "headers": {
               "x-stride-wait": {
                 "$ref": "#/components/headers/StrideWait"

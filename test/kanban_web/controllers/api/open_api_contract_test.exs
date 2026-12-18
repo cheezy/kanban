@@ -702,6 +702,37 @@ defmodule KanbanWeb.API.OpenApiContractTest do
     end
   end
 
+  describe "GET /api/tasks/next exclude (W3322)" do
+    test "the spec lists exclude as an optional string query parameter", %{spec: spec} do
+      op = get_in(spec, ["paths", "/api/tasks/next", "get"])
+
+      exclude =
+        spec
+        |> operation_parameters("/api/tasks/next", op)
+        |> Enum.find(&(&1["name"] == "exclude"))
+
+      assert %{"in" => "query", "required" => false, "schema" => %{"type" => "string"}} = exclude
+      assert exclude["description"] =~ "50"
+      assert op["responses"]["422"]["description"] =~ "exclude"
+    end
+
+    test "the onboarding endpoint docs name exclude" do
+      next =
+        EndpointDocs.endpoints()
+        |> Map.fetch!(:discovery)
+        |> Enum.find(&(&1.path == "/api/tasks/next"))
+
+      assert next.description =~ "exclude=W19,W21"
+    end
+
+    test "the get_tasks_next guide documents exclude" do
+      guide = "priv/docs/api/get_tasks_next.md" |> Path.expand(File.cwd!()) |> File.read!()
+
+      assert guide =~ "| `exclude` |"
+      assert guide =~ "\n## Excluding tasks\n"
+    end
+  end
+
   describe "public document hygiene" do
     test "contains no token-shaped strings or internal hostnames", %{raw: raw} do
       refute raw =~ ~r/stride_[A-Za-z0-9]/

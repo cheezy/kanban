@@ -164,6 +164,16 @@ defmodule KanbanWeb.API.TaskErrors do
     )
   end
 
+  # W3322: GET /api/tasks/next?exclude= that is not a comma-separated list of
+  # at most 50 task identifiers. The message never echoes the value sent.
+  def error_body(:invalid_exclude) do
+    documented(
+      :unprocessable_entity,
+      "exclude must be a comma-separated list of at most 50 task identifiers, such as W19,W21",
+      :invalid_exclude
+    )
+  end
+
   # W2231: the remaining reasons were rendered inline by TaskController's
   # next/claim/complete actions; their bodies are moved here verbatim.
   def error_body(:no_next_task) do

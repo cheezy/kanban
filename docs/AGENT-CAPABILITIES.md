@@ -298,6 +298,10 @@ the Ready column. A task whose `key_files` overlap the `key_files` of a task
 that is in progress in Doing or Review is skipped, and the next one is offered
 instead.
 
+`GET /api/tasks/next` also skips any task named in its optional `exclude`
+parameter, so an agent holding a task it cannot finish yet can ask for the one
+after it. See [Excluding tasks](api/get_tasks_next.md#excluding-tasks).
+
 Claiming a specific task with `POST /api/tasks/claim` and an `identifier`
 applies conditions 1 to 8 but not the `key_files` overlap check.
 

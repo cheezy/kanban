@@ -95,8 +95,16 @@ defmodule Kanban.Tasks.AgentQueries do
   When `user_id` is supplied, the result is restricted to tasks whose
   `assigned_to_id` is either `nil` or equal to `user_id`. When `user_id` is
   `nil`, no assignment filter is applied (legacy behavior).
+
+  Options:
+
+    * `:exclude` — task identifiers to leave out of the candidates (W3322),
+      as `KanbanWeb.API.NextTaskExclude.parse/1` returns them. They are bound
+      as one query parameter, and the query stays scoped to `board_id`, so an
+      identifier from another board matches nothing. The order candidates are
+      picked in does not change. An empty list (the default) filters nothing.
   """
-  def get_next_task(agent_capabilities \\ [], board_id, user_id \\ nil) do
+  def get_next_task(agent_capabilities \\ [], board_id, user_id \\ nil, opts \\ []) do
     now = DateTime.utc_now()
 
     completed_task_identifiers =
@@ -171,7 +179,10 @@ defmodule Kanban.Tasks.AgentQueries do
             )
       )
 
-    query = filter_by_assignment(query, user_id)
+    query =
+      query
+      |> filter_by_assignment(user_id)
+      |> filter_excluded(Keyword.get(opts, :exclude, []))
 
     tasks = Repo.all(query)
 
@@ -248,6 +259,14 @@ defmodule Kanban.Tasks.AgentQueries do
 
   defp filter_by_assignment(query, user_id) do
     from(t in query, where: is_nil(t.assigned_to_id) or t.assigned_to_id == ^user_id)
+  end
+
+  defp filter_excluded(query, []), do: query
+
+  # A task with no identifier can never be named in exclude, and in SQL
+  # `NULL NOT IN (...)` is NULL rather than true, so it is kept explicitly.
+  defp filter_excluded(query, identifiers) when is_list(identifiers) do
+    from(t in query, where: is_nil(t.identifier) or t.identifier not in ^identifiers)
   end
 
   defp has_key_file_conflict?(task, conflicting_tasks) do

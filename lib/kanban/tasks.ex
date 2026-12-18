@@ -184,8 +184,8 @@ defmodule Kanban.Tasks do
   defdelegate get_tasks_requiring_technology(board_id, tech), to: AgentQueries
   defdelegate get_tasks_with_automated_verification(board_id), to: AgentQueries
 
-  def get_next_task(agent_capabilities \\ [], board_id, user_id \\ nil),
-    do: AgentQueries.get_next_task(agent_capabilities, board_id, user_id)
+  def get_next_task(agent_capabilities \\ [], board_id, user_id \\ nil, opts \\ []),
+    do: AgentQueries.get_next_task(agent_capabilities, board_id, user_id, opts)
 
   @doc """
   Long-polls for the next claimable task (W3010); see

@@ -9,10 +9,12 @@ defmodule KanbanWeb.API.NextTaskWait do
   answers with the usual `:no_next_task` 404. Any other `wait` is a 422.
 
   Only the REST controller calls this module: the MCP `stride_next_task` tool
-  keeps calling `TaskActions.next_task/2` and never waits.
+  keeps calling `TaskActions.next_task/2`, so it never waits and takes no
+  `exclude`.
   """
 
   alias Kanban.Tasks
+  alias KanbanWeb.API.NextTaskExclude
   alias KanbanWeb.API.TaskActions
 
   @min_wait_seconds 1
@@ -24,12 +26,19 @@ defmodule KanbanWeb.API.NextTaskWait do
   @doc """
   Answers `GET /api/tasks/next`, waiting when `params["wait"]` asks for it.
   Returns a `TaskActions` result tuple.
+
+  `params["exclude"]` is parsed first, by `KanbanWeb.API.NextTaskExclude`
+  (W3322), which also refuses a repeated `exclude` key, and the same list is applied to the immediate answer and to every
+  re-check of a long poll. A bad `exclude` is a 422 before anything is
+  queried or a waiting slot is taken.
   """
   def next_task(conn, params) do
-    case parse_wait(params["wait"]) do
-      :none -> TaskActions.next_task(conn, params)
-      {:ok, seconds} -> await_next_task(conn, params, seconds)
-      {:error, _reason} = error -> error
+    with {:ok, exclude} <- NextTaskExclude.parse_request(conn.query_string, params["exclude"]) do
+      case parse_wait(params["wait"]) do
+        :none -> TaskActions.next_task(conn, params, exclude)
+        {:ok, seconds} -> await_next_task(conn, params, seconds, exclude)
+        {:error, _reason} = error -> error
+      end
     end
   end
 
@@ -54,12 +63,13 @@ defmodule KanbanWeb.API.NextTaskWait do
 
   def parse_wait(_raw), do: {:error, :invalid_wait}
 
-  defp await_next_task(conn, params, seconds) do
+  defp await_next_task(conn, params, seconds, exclude) do
     %{current_board: board, current_user: user, api_token: api_token} = conn.assigns
 
     case Tasks.await_next_task(api_token.agent_capabilities || [], board.id, user.id,
            wait_ms: seconds * 1000,
-           waiter_key: api_token.id
+           waiter_key: api_token.id,
+           exclude: exclude
          ) do
       {:ok, task_or_nil} -> TaskActions.next_task_result(conn, params, task_or_nil)
       {:error, :too_many_waiters} -> {:error, {:rate_limited, @over_cap_retry_after_ms}}

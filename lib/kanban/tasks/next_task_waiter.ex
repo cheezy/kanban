@@ -16,9 +16,10 @@ defmodule Kanban.Tasks.NextTaskWaiter do
        the query and the subscription cannot be missed.
     3. Each broadcast on that topic wakes the waiter, which re-runs the same
        authorized, board-scoped, capability-filtered query
-       (`AgentQueries.get_next_task/3`). The broadcast's content is never
-       trusted, and only the token's own board is subscribed, so a task on a
-       board the token cannot see never wakes the request.
+       (`AgentQueries.get_next_task/4`), with the same `:exclude` list. The
+       broadcast's content is never trusted, and only the token's own board
+       is subscribed, so a task on a board the token cannot see never wakes
+       the request.
     4. At the deadline it runs the query one last time (a claim that expired
        during the wait broadcasts nothing) and returns.
 
@@ -52,6 +53,10 @@ defmodule Kanban.Tasks.NextTaskWaiter do
     * `:waiter_key` (required) — the key the waiting slot is counted under,
       normally the API token's id.
     * `:max_waiters` — overrides `max_waiters/0`.
+    * `:exclude` — task identifiers left out of every query (W3322): the
+      first one, each re-run on a wake-up, the deadline re-check and the
+      over-cap answer. An excluded task that becomes claimable wakes the
+      waiter, finds nothing and keeps it waiting. Defaults to `[]`.
 
   Returns `{:ok, task}`, `{:ok, nil}` when the wait ran out, or
   `{:error, :too_many_waiters}` when the key already holds its cap of waiting
@@ -61,7 +66,12 @@ defmodule Kanban.Tasks.NextTaskWaiter do
     wait_ms = Keyword.fetch!(opts, :wait_ms)
     key = Keyword.fetch!(opts, :waiter_key)
     max = Keyword.get(opts, :max_waiters, max_waiters())
-    query = fn -> AgentQueries.get_next_task(agent_capabilities, board_id, user_id) end
+    exclude = Keyword.get(opts, :exclude, [])
+
+    query = fn ->
+      AgentQueries.get_next_task(agent_capabilities, board_id, user_id, exclude: exclude)
+    end
+
     deadline = now_ms() + wait_ms
 
     case take_slot(key, max) do

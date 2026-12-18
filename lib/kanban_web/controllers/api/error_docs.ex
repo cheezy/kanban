@@ -260,6 +260,19 @@ defmodule KanbanWeb.API.ErrorDocs do
     }
   end
 
+  # (W3322) Rendered by GET /api/tasks/next when ?exclude= is not a
+  # comma-separated list of at most 50 task identifiers.
+  def get_docs(:invalid_exclude, _opts) do
+    %{
+      documentation: "#{@docs_base_url}/api/get_tasks_next.md#excluding-tasks",
+      common_causes: [
+        "An entry is not letters followed by digits, such as W19",
+        "More than 50 distinct identifiers",
+        "exclude was sent as exclude[]=... instead of one comma-separated value"
+      ]
+    }
+  end
+
   # (D356) Rendered by POST /api/tasks when a work or defect task targets a
   # column whose WIP limit is full. Goals are exempt and never counted; tasks
   # nested under a goal skip the check when created but count once they exist.

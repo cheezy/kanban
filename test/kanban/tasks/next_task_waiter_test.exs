@@ -115,6 +115,66 @@ defmodule Kanban.Tasks.NextTaskWaiterTest do
       assert Task.await(waiter, 5_000) == {:ok, nil}
     end
 
+    test "a task moved to Ready that is excluded does not wake the waiter", %{
+      board: board,
+      user: user,
+      backlog: backlog,
+      ready: ready,
+      key: key
+    } do
+      excluded = create_task(backlog, user, "Held by this agent")
+      waiter = start_await(board, user, key, wait_ms: 400, exclude: [excluded.identifier])
+      await_subscribed(board)
+
+      {:ok, _moved} = Tasks.move_task(excluded, ready, 0)
+
+      # The move woke the waiter, it found nothing and kept waiting until the
+      # deadline rather than answering with the excluded task.
+      assert Task.await(waiter, 5_000) == {:ok, nil}
+    end
+
+    test "the waiter returns the first non-excluded task", %{
+      board: board,
+      user: user,
+      backlog: backlog,
+      ready: ready,
+      key: key
+    } do
+      excluded = create_task(ready, user, "Held by this agent")
+      later = create_task(backlog, user, "Moved later")
+
+      waiter = start_await(board, user, key, wait_ms: 10_000, exclude: [excluded.identifier])
+      await_subscribed(board)
+      # Still waiting: the only Ready task is excluded.
+      assert Task.yield(waiter, 100) == nil
+
+      # Behind the excluded task, so a re-check that dropped exclude would
+      # answer with the excluded task instead.
+      {:ok, _moved} = Tasks.move_task(later, ready, 1)
+
+      assert {:ok, %{id: id}} = Task.await(waiter, 5_000)
+      assert id == later.id
+    end
+
+    test "over the cap the one query still honours exclude", %{
+      board: board,
+      user: user,
+      ready: ready,
+      key: key
+    } do
+      {:ok, _owner} = Registry.register(NextTaskWaiter.registry(), key, nil)
+      excluded = create_task(ready, user, "Held by this agent")
+
+      assert NextTaskWaiter.await([], board.id, user.id,
+               wait_ms: 5_000,
+               waiter_key: key,
+               max_waiters: 1,
+               exclude: [excluded.identifier]
+             ) == {:error, :too_many_waiters}
+
+      Registry.unregister(NextTaskWaiter.registry(), key)
+    end
+
     test "a broadcast on another board does not wake the waiter", %{
       board: board,
       user: user,

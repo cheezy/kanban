@@ -572,6 +572,126 @@ defmodule Kanban.Tasks.AgentQueriesTest do
     end
   end
 
+  describe "get_next_task/4 exclude (W3322)" do
+    setup do
+      user = user_fixture()
+      board = ai_optimized_board_fixture(user)
+      ready = board |> Kanban.Columns.list_columns() |> Enum.find(&(&1.name == "Ready"))
+
+      %{user: user, board: board, ready: ready}
+    end
+
+    test "get_next_task skips excluded identifiers", %{ready: ready, board: board, user: user} do
+      first = ready_task(ready, user, "critical")
+      second = ready_task(ready, user, "high")
+
+      assert AgentQueries.get_next_task([], board.id).id == first.id
+
+      assert AgentQueries.get_next_task([], board.id, nil, exclude: [first.identifier]).id ==
+               second.id
+    end
+
+    test "get_next_task returns nil when every candidate is excluded", %{
+      ready: ready,
+      board: board,
+      user: user
+    } do
+      first = ready_task(ready, user, "high")
+      second = ready_task(ready, user, "low")
+
+      assert AgentQueries.get_next_task([], board.id, user.id,
+               exclude: [first.identifier, second.identifier]
+             ) == nil
+    end
+
+    test "an empty exclude list changes nothing", %{ready: ready, board: board, user: user} do
+      first = ready_task(ready, user, "high")
+      _second = ready_task(ready, user, "high")
+
+      assert AgentQueries.get_next_task([], board.id).id == first.id
+      assert AgentQueries.get_next_task([], board.id, nil, exclude: []).id == first.id
+      assert AgentQueries.get_next_task([], board.id, nil, []).id == first.id
+    end
+
+    test "excluding a task keeps the usual order for the rest", %{
+      ready: ready,
+      board: board,
+      user: user
+    } do
+      low = ready_task(ready, user, "low")
+      high_first = ready_task(ready, user, "high")
+      high_second = ready_task(ready, user, "high")
+      critical = ready_task(ready, user, "critical")
+
+      order =
+        Enum.map(1..3, fn _ ->
+          task = AgentQueries.get_next_task([], board.id, nil, exclude: [critical.identifier])
+          claim(task)
+          task.id
+        end)
+
+      assert order == [high_first.id, high_second.id, low.id]
+    end
+
+    test "human tasks stay excluded when exclude is given", %{
+      ready: ready,
+      board: board,
+      user: user
+    } do
+      _human = ready_task(ready, user, "critical", %{"human_task" => true})
+      agent = ready_task(ready, user, "low")
+
+      assert AgentQueries.get_next_task([], board.id, nil, exclude: ["W999999"]).id == agent.id
+      assert AgentQueries.get_next_task([], board.id, nil, exclude: [agent.identifier]) == nil
+    end
+
+    test "an identifier from another board changes nothing", %{
+      ready: ready,
+      board: board,
+      user: user
+    } do
+      other_user = user_fixture()
+      other_board = ai_optimized_board_fixture(other_user)
+
+      other_ready =
+        other_board |> Kanban.Columns.list_columns() |> Enum.find(&(&1.name == "Ready"))
+
+      # Identifiers are unique per board only, so give the other board's task
+      # an identifier this board does not use.
+      _filler = ready_task(other_ready, other_user, "low")
+      other = ready_task(other_ready, other_user, "critical")
+      own = ready_task(ready, user, "high")
+      refute other.identifier == own.identifier
+
+      assert AgentQueries.get_next_task([], board.id, nil, exclude: [other.identifier]).id ==
+               own.id
+
+      assert AgentQueries.get_next_task([], other_board.id, nil, exclude: [own.identifier]).id ==
+               other.id
+    end
+
+    test "a task without an identifier is still offered", %{
+      ready: ready,
+      board: board,
+      user: user
+    } do
+      task = ready_task(ready, user, "high")
+
+      {1, _} =
+        from(t in Task, where: t.id == ^task.id) |> Repo.update_all(set: [identifier: nil])
+
+      assert AgentQueries.get_next_task([], board.id, nil, exclude: ["W1"]).id == task.id
+    end
+
+    test "Tasks.get_next_task/4 passes exclude through", %{ready: ready, board: board, user: user} do
+      first = ready_task(ready, user, "critical")
+      second = ready_task(ready, user, "high")
+
+      assert Tasks.get_next_task([], board.id, user.id, exclude: [first.identifier]).id ==
+               second.id
+    end
+  end
+
   defp ready_task(column, user, priority, extra \\ %{}) do
     attrs =
       Map.merge(

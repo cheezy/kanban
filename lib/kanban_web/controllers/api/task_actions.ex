@@ -43,15 +43,17 @@ defmodule KanbanWeb.API.TaskActions do
   @bigint_range -9_223_372_036_854_775_808..9_223_372_036_854_775_807
 
   @doc """
-  The next claimable task for the token's capabilities (`GET /api/tasks/next`).
+  The next claimable task for the token's capabilities (`GET /api/tasks/next`),
+  leaving out the identifiers in `exclude` (W3322; parsed by
+  `KanbanWeb.API.NextTaskExclude`). The MCP tool passes none.
   """
-  def next_task(conn, params) do
+  def next_task(conn, params, exclude \\ []) do
     %{current_board: board, current_user: user, api_token: api_token} = conn.assigns
 
     next_task_result(
       conn,
       params,
-      Tasks.get_next_task(api_token.agent_capabilities || [], board.id, user.id)
+      Tasks.get_next_task(api_token.agent_capabilities || [], board.id, user.id, exclude: exclude)
     )
   end
 

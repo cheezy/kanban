@@ -70,7 +70,8 @@ defmodule KanbanWeb.API.Agent.EndpointDocs do
         %{
           method: "GET",
           path: "/api/tasks/next",
-          description: "Get next available task",
+          description:
+            "Get next available task. Optional: wait=N long-polls up to N seconds (1-50); exclude=W19,W21 skips up to 50 task identifiers you hold",
           auth_required: true,
           documentation_url: "#{@docs_base_url}/docs/api/get_tasks_next.md"
         },

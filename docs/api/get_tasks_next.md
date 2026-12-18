@@ -17,13 +17,15 @@ Authorization: Bearer <your_api_token>
 
 ### Query Parameters
 
-All three parameters are optional, and none changes which task is returned.
+All four parameters are optional. Only `exclude` changes which task is
+returned; the other three change how and when it is answered.
 
 | Parameter | Values | Default | Effect |
 |---|---|---|---|
 | `skills_version` | Your installed Stride skills version, e.g. `1.0` | absent | Every 200 response that returns a task carries `current_skills_version`; the 403 and 404 bodies do not. When the version you send is strictly older than it, the response also carries a `skills_update_required` object. An equal, newer or unreadable version adds nothing |
 | `response_view` | `slim` | absent (full) | `slim` returns an eleven-key summary of the task instead of the full object, the same summary [GET /api/tasks](get_tasks.md#selecting-the-response-view) uses. Any other value returns the full task. The skills-version keys are present under both views |
 | `wait` | A whole number of seconds from `1` to `50` | absent (answer at once) | When no task is claimable, hold the request open for up to that many seconds and answer as soon as one becomes claimable. See [Long polling](#long-polling). Any other value is a 422 |
+| `exclude` | A comma-separated list of up to 50 task identifiers, e.g. `W19,W21` | absent (exclude nothing) | Leave those tasks out of the candidates, so the next one in order is returned instead. Applies to the immediate answer and to every re-check of a `wait`. See [Excluding tasks](#excluding-tasks). A malformed or over-long value, or `exclude` named more than once, is a 422 |
 
 ## Response
 
@@ -101,6 +103,21 @@ than clamped, so a client bug shows up instead of waiting a different time:
 }
 ```
 
+`exclude` is not a comma-separated list of at most 50 task identifiers (see
+[Excluding tasks](#excluding-tasks)). The message never repeats the value you
+sent:
+
+```json
+{
+  "error": "exclude must be a comma-separated list of at most 50 task identifiers, such as W19,W21",
+  "documentation": "https://raw.githubusercontent.com/cheezy/kanban/refs/heads/main/docs/api/get_tasks_next.md#excluding-tasks",
+  "common_causes": ["..."]
+}
+```
+
+When both `exclude` and `wait` are malformed, the `exclude` error is the one
+returned.
+
 ### Too Many Requests (429)
 
 Your token already holds as many waiting requests as it may (10 by default),
@@ -152,6 +169,41 @@ curl -H "Authorization: Bearer $STRIDE_API_TOKEN" \
 - This endpoint does not claim the task, so two agents waiting on the same
   board can both be offered the same task; only one claim will succeed.
 - The MCP tool `stride_next_task` does not wait.
+- `exclude` applies to every re-check. A task you excluded that becomes
+  claimable during the wait wakes the request, is skipped, and the request
+  keeps waiting.
+
+## Excluding tasks
+
+Add `exclude` when you hold a task you cannot finish yet (it is waiting on an
+outside merge, it failed, or its review is blocked) and want the task after it
+instead of the same one again:
+
+```bash
+curl -H "Authorization: Bearer $STRIDE_API_TOKEN" \
+  "$STRIDE_API_URL/api/tasks/next?exclude=W19,W21&wait=30"
+```
+
+- **Format**: task identifiers separated by commas, each letters followed by
+  digits (`W19`, `D7`). Spaces around an entry, lowercase, repeats and a
+  trailing comma are accepted: `w19, W19,` excludes `W19`.
+- **Cap**: at most 50 distinct identifiers. More is a 422, as is an entry that
+  is not 1 to 10 letters followed by 1 to 10 digits, `exclude` sent as
+  `exclude[]=...`, or `exclude` named more than once
+  (`exclude=W19&exclude=W21`): send one comma-separated value. A query that
+  is not valid UTF-8 is a 400 before `exclude` is read.
+- **Unknown identifiers are ignored.** Identifiers are matched on your own
+  board only. One that names no task there changes nothing and is never an
+  error, and a task on another board is never affected, so `exclude` cannot
+  be used to learn whether a task exists.
+- **The order does not change.** The first candidate in the usual order that
+  is not excluded is returned. Excluding every candidate is the usual 404.
+- **It is not a lock.** An excluded task stays claimable by anyone, and its
+  dependents still wait for it to be completed. `POST /api/tasks/claim` does
+  not read `exclude`, so claim the task `/next` offered by its identifier: a
+  claim with no identifier picks from all candidates and can hand you the
+  task you excluded.
+- The MCP tool `stride_next_task` does not take `exclude`.
 
 ## Task Selection Logic
 
@@ -165,6 +217,7 @@ A task is a candidate only when **all** of these hold:
 6. **Capabilities**: Your token holds every entry in its `required_capabilities`. A task with no required capabilities matches every token, and a token with no capabilities is not filtered at all
 7. **Dependencies**: Every task in its `dependencies` array is completed
 8. **Assignment**: It is unassigned, or assigned to the user who owns your token
+9. **Exclude**: Its identifier is not named in `exclude`, when you send one
 
 Candidates are then ordered:
 

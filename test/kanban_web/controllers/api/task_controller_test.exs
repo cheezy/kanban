@@ -10993,6 +10993,198 @@ defmodule KanbanWeb.API.TaskControllerTest do
     end
   end
 
+  describe "GET /api/tasks/next?exclude= (W3322)" do
+    setup %{board: board} do
+      columns = Columns.list_columns(board)
+      %{ready_column: Enum.find(columns, &(&1.name == "Ready"))}
+    end
+
+    @exclude_error "exclude must be a comma-separated list of at most 50 task identifiers, such as W19,W21"
+
+    test "next skips an excluded task and returns the next one in order", %{
+      conn: conn,
+      ready_column: ready_column,
+      user: user
+    } do
+      first = open_task(ready_column, user, "Held")
+      second = open_task(ready_column, user, "Next")
+
+      assert json_response(get(conn, ~p"/api/tasks/next"), 200)["data"]["id"] == first.id
+
+      response = get(conn, next_task_path("exclude=" <> first.identifier))
+      assert json_response(response, 200)["data"]["id"] == second.id
+      assert get_resp_header(response, "x-stride-wait") == ["1"]
+
+      both = get(conn, next_task_path("exclude=#{first.identifier},#{second.identifier}"))
+      assert json_response(both, 404)["error"] =~ "No tasks available"
+    end
+
+    test "next tolerates spaces, duplicates, lowercase and a trailing comma in exclude", %{
+      conn: conn,
+      ready_column: ready_column,
+      user: user
+    } do
+      first = open_task(ready_column, user, "Held")
+      second = open_task(ready_column, user, "Next")
+      id = first.identifier
+
+      query =
+        URI.encode_query(%{"exclude" => " #{String.downcase(id)} ,#{id}, #{id},"})
+
+      assert json_response(get(conn, next_task_path(query)), 200)["data"]["id"] == second.id
+    end
+
+    test "next ignores unknown and other-board identifiers in exclude", %{
+      conn: conn,
+      ready_column: ready_column,
+      user: user
+    } do
+      other_user = user_fixture()
+      other_board = ai_optimized_board_fixture(other_user)
+      other_ready = other_board |> Columns.list_columns() |> Enum.find(&(&1.name == "Ready"))
+      # Identifiers are unique per board only: make the other board's differ.
+      _filler = open_task(other_ready, other_user, "Filler")
+      other = open_task(other_ready, other_user, "Someone else's task")
+
+      own = open_task(ready_column, user, "Mine")
+      refute other.identifier == own.identifier
+
+      without = get(conn, ~p"/api/tasks/next")
+      response = get(conn, next_task_path("exclude=W999999,#{other.identifier}"))
+
+      assert response.status == 200
+      assert json_response(response, 200) == json_response(without, 200)
+      assert json_response(response, 200)["data"]["id"] == own.id
+      refute response.resp_body =~ other.title
+    end
+
+    test "next rejects a malformed or over-cap exclude with 422", %{
+      conn: conn,
+      ready_column: ready_column,
+      user: user
+    } do
+      _task = open_task(ready_column, user, "Would be returned")
+      over_cap = Enum.map_join(1..51, ",", &"W#{&1}")
+
+      bad_values = ["W", "19", "W-19", "W19;DROP TABLE tasks", "W 19", "W1\0", over_cap]
+
+      for value <- bad_values, extra <- ["", "&wait=5"] do
+        {response, ms} = timed_get(conn, URI.encode_query(%{"exclude" => value}) <> extra)
+
+        body = json_response(response, 422)
+        assert body["error"] == @exclude_error, inspect(value)
+        assert body["documentation"] =~ "get_tasks_next.md#excluding-tasks"
+        assert is_list(body["common_causes"])
+        refute response.resp_body =~ "DROP TABLE"
+        assert get_resp_header(response, "x-stride-wait") == ["1"]
+        assert ms < 2_000
+      end
+
+      list_form = get(conn, next_task_path("exclude[]=W1"))
+      assert json_response(list_form, 422)["error"] == @exclude_error
+
+      # Plug keeps only the last of repeated keys, which would offer the task
+      # the first exclude named; a repeated key is refused instead.
+      for query <- [
+            "exclude=W1&exclude=W2",
+            "exclude[]=W1&exclude=W2",
+            "exclude=W1&exclude=W2&wait=5"
+          ] do
+        repeated = get(conn, next_task_path(query))
+        assert json_response(repeated, 422)["error"] == @exclude_error, query
+      end
+
+      # Invalid UTF-8 never reaches the endpoint: Plug's query parser refuses
+      # it with a 400, never a 500.
+      assert_error_sent 400, fn -> get(conn, next_task_path("exclude=%FF")) end
+
+      # A bad exclude wins over a bad wait.
+      both_bad = get(conn, next_task_path("exclude=W&wait=0"))
+      assert json_response(both_bad, 422)["error"] == @exclude_error
+    end
+
+    test "next accepts exactly 50 distinct identifiers", %{
+      conn: conn,
+      ready_column: ready_column,
+      user: user
+    } do
+      task = open_task(ready_column, user, "Not excluded")
+      fifty = Enum.map_join(1..50, ",", &"Z#{&1}")
+
+      response = get(conn, next_task_path("exclude=" <> fifty <> ",z1"))
+      assert json_response(response, 200)["data"]["id"] == task.id
+    end
+
+    test "next returns the same body shape with exclude as without", %{
+      conn: conn,
+      ready_column: ready_column,
+      user: user
+    } do
+      _held = open_task(ready_column, user, "Held")
+      _next = open_task(ready_column, user, "Next")
+
+      for view <- ["", "&response_view=slim"] do
+        plain = conn |> get(next_task_path("skills_version=1.0" <> view)) |> json_response(200)
+
+        excluded =
+          conn
+          |> get(next_task_path("skills_version=1.0&exclude=W999999" <> view))
+          |> json_response(200)
+
+        assert excluded == plain
+
+        held_id = plain["data"]["identifier"]
+
+        skipped =
+          conn
+          |> get(next_task_path("skills_version=1.0&exclude=#{held_id}" <> view))
+          |> json_response(200)
+
+        assert Map.keys(skipped) == Map.keys(plain)
+        assert Map.keys(skipped["data"]) == Map.keys(plain["data"])
+        refute skipped["data"]["identifier"] == held_id
+      end
+    end
+
+    test "next with wait applies exclude on every re-check", %{
+      conn: conn,
+      board: board,
+      column: backlog,
+      ready_column: ready_column,
+      user: user
+    } do
+      held = open_task(backlog, user, "Held")
+      later = open_task(backlog, user, "Moved later")
+
+      waiting = start_wait(conn, "wait=20&exclude=" <> held.identifier)
+      await_subscribed(board)
+
+      {:ok, _moved} = Tasks.move_task(held, ready_column, 0)
+      # The move woke the request, the re-check skipped the held task, and the
+      # request is still waiting.
+      assert Task.yield(waiting, 300) == nil
+
+      {:ok, _moved} = Tasks.move_task(later, ready_column, 1)
+
+      {response, _ms} = Task.await(waiting, 10_000)
+      assert json_response(response, 200)["data"]["id"] == later.id
+      assert get_resp_header(response, "x-stride-wait") == ["1"]
+    end
+
+    test "claim does not read exclude", %{conn: conn, ready_column: ready_column, user: user} do
+      task = open_task(ready_column, user, "Claimable despite exclude")
+
+      response =
+        post(conn, ~p"/api/tasks/claim", %{
+          "identifier" => task.identifier,
+          "exclude" => task.identifier,
+          "before_doing_result" => valid_before_doing_result()
+        })
+
+      assert json_response(response, 200)["data"]["id"] == task.id
+    end
+  end
+
   describe "KanbanWeb.API.NextTaskWait.parse_wait/1" do
     alias KanbanWeb.API.NextTaskWait
 
