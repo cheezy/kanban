@@ -9,6 +9,7 @@ defmodule Kanban.AgentActivity.HeldClaim do
   states again without a read. The result is what a new read would give.
   """
 
+  alias Kanban.AgentActivity.Liveness
   alias Kanban.AgentActivity.Steps
 
   @outcome_states ["finished", "failed"]
@@ -33,7 +34,7 @@ defmodule Kanban.AgentActivity.HeldClaim do
   def hook_outcome(%{claim_at: claim_at, events: events}) do
     case Steps.latest_hook_outcome(events, claim_at) do
       nil -> nil
-      outcome -> %{last_hook_outcome: outcome, failed: Steps.failed?(outcome)}
+      outcome -> %{last_hook_outcome: outcome, failed: Liveness.failed?(outcome)}
     end
   end
 

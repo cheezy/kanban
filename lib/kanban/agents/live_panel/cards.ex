@@ -12,12 +12,12 @@ defmodule Kanban.Agents.LivePanel.Cards do
   alias Kanban.Accounts.Scope
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.ActivityPayload
+  alias Kanban.AgentActivity.Liveness
   alias Kanban.AgentActivity.Steps
   alias Kanban.Agents
   alias Kanban.Agents.LivePanel.Queries
   alias Kanban.Agents.LivePanel.Tracker
   alias Kanban.Agents.Rollup
-  alias Kanban.Agents.TaskStep
   alias Kanban.Targets
   alias Kanban.Targets.Statuses
 
@@ -162,10 +162,11 @@ defmodule Kanban.Agents.LivePanel.Cards do
 
   # Decided here for a current card and a replay alike, so the two agree: an
   # event reported live or, for a claim still held, what the roster goes by
-  # (`Kanban.Agents.TaskStep`): a running step in Doing, or a heartbeat.
+  # (`Kanban.Agents.TaskStep` and `Kanban.AgentActivity.Liveness.heartbeat?/1`):
+  # a running step in Doing, or a heartbeat.
   defp live_reporting?(task, tracker, ended) do
     Enum.any?(tracker.log, &Tracker.live?/1) or
-      (not ended and (TaskStep.heartbeat?(task) or running_step?(task, tracker)))
+      (not ended and (Liveness.heartbeat?(task) or running_step?(task, tracker)))
   end
 
   defp running_step?(task, tracker),
@@ -174,7 +175,7 @@ defmodule Kanban.Agents.LivePanel.Cards do
   defp past_fields(log, {claimed_at, _until}) do
     %{
       waiting_since: nil,
-      failed: log |> Steps.latest_hook_outcome(claimed_at) |> Steps.failed?()
+      failed: log |> Steps.latest_hook_outcome(claimed_at) |> Liveness.failed?()
     }
   end
 end

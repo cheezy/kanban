@@ -257,12 +257,13 @@ config :kanban, Kanban.Attachments.BlobCleanupWorker, batch_size: 200
 # docs/push-notifications.md.
 config :kanban, Kanban.Push, adapters: [ios: Kanban.Push.APNs, android: Kanban.Push.FCM]
 
-# When an agent holding a Doing task is stuck (docs/plans/LIVE-AGENT-VIEW-DESIGN.md,
-# section 10.1 and decision 6). A task whose claim has sent a heartbeat is stuck
-# after silent_minutes with no signal; a task with no heartbeat (an older
-# plugin) is stuck after stuck_minutes with no activity. Read only through
-# Kanban.Agents.signal_thresholds/0.
-config :kanban, Kanban.Agents, silent_minutes: 30, stuck_minutes: 60
+# The signal light of an agent's task (docs/plans/LIVE-AGENT-VIEW-DESIGN.md,
+# section 10.1 and decision 6). A signal under active_minutes old is Active, up
+# to silent_minutes Quiet; a Doing task whose claim has sent a heartbeat is
+# Silent, and stuck, after silent_minutes with no signal. A task with no
+# heartbeat (an older plugin) is stuck after stuck_minutes with no activity.
+# Read only through Kanban.Agents.signal_thresholds/0.
+config :kanban, Kanban.Agents, active_minutes: 2, silent_minutes: 30, stuck_minutes: 60
 
 # How far back the claim-expiry sweeper looks for expired claims, so the
 # first run after a deploy does not notify about historical claims.

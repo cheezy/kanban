@@ -11,7 +11,8 @@ defmodule Kanban.Agents.TaskStep do
     * `step` and `step_started_at`: the running step and when it started, for
       a Doing task; nil when no step is known, and always nil in Review.
     * `live_reporting`: whether the current claim has sent a heartbeat or a
-      step event. A claim's own write is not a heartbeat (`heartbeat?/1`).
+      step event. A claim's own write is not a heartbeat
+      (`Kanban.AgentActivity.Liveness.heartbeat?/1`).
     * `waiting_since`: for a Review task, when it started waiting for review
       (`Kanban.Reviews.waiting_since/1`); nil in Doing.
 
@@ -21,6 +22,7 @@ defmodule Kanban.Agents.TaskStep do
   """
 
   alias Kanban.AgentActivity.HeldClaim
+  alias Kanban.AgentActivity.Liveness
   alias Kanban.Reviews
 
   @no_step %{step: nil, step_started_at: nil}
@@ -59,33 +61,12 @@ defmodule Kanban.Agents.TaskStep do
     %{
       step: nil,
       step_started_at: nil,
-      live_reporting: heartbeat?(task),
+      live_reporting: Liveness.heartbeat?(task),
       waiting_since: Reviews.waiting_since(task)
     }
   end
 
   # A known step needs an event since the claim, since Steps infers nothing
   # without one; a heartbeat-only claim (an older plugin) is live too.
-  defp live_reporting?(task, step), do: not is_nil(step) or heartbeat?(task)
-
-  @doc """
-  Whether the task's current claim has sent a heartbeat. The claim writes the
-  same instant to `claimed_at` (seconds) and `last_signal_at` (microseconds),
-  so a non-nil `last_signal_at` alone is not a heartbeat: only a signal in a
-  later second than the claim counts, comparing both truncated to the second.
-  Also the rule behind `Kanban.Agents.Roster`'s stuck threshold.
-  """
-  @spec heartbeat?(map()) :: boolean()
-  def heartbeat?(task) do
-    case {Map.get(task, :last_signal_at), Map.get(task, :claimed_at)} do
-      {nil, _claimed_at} -> false
-      {_signal, nil} -> false
-      {signal, claimed_at} -> signal |> second() |> NaiveDateTime.after?(second(claimed_at))
-    end
-  end
-
-  defp second(stamp), do: stamp |> naive() |> NaiveDateTime.truncate(:second)
-
-  defp naive(%NaiveDateTime{} = stamp), do: stamp
-  defp naive(%DateTime{} = stamp), do: DateTime.to_naive(stamp)
+  defp live_reporting?(task, step), do: not is_nil(step) or Liveness.heartbeat?(task)
 end

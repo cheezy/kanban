@@ -4,6 +4,7 @@ defmodule Kanban.AgentActivity.StepsTest do
   import Kanban.AgentActivityFixtures, only: [step_event: 5]
 
   alias Kanban.AgentActivity.ActivityEvent
+  alias Kanban.AgentActivity.Liveness
   alias Kanban.AgentActivity.Steps
   alias Kanban.AgentActivity.Steps.Step
   alias Kanban.Tasks.WorkflowSteps
@@ -286,7 +287,7 @@ defmodule Kanban.AgentActivity.StepsTest do
       refute Map.has_key?(outcome, :reason)
     end
 
-    test "Steps failed? is true for a failed or timed-out latest outcome" do
+    test "Liveness failed? is true for a failed or timed-out latest outcome" do
       failed = [
         ev(61, "after_doing", "started", %{attempt: 1}),
         ev(70, "after_doing", "failed", %{attempt: 1, failed_command: "mix credo"})
@@ -297,14 +298,14 @@ defmodule Kanban.AgentActivity.StepsTest do
         ev(70, "after_doing", "failed", %{attempt: 1, reason_code: "timed_out"})
       ]
 
-      assert failed |> Steps.latest_hook_outcome(@claimed_at) |> Steps.failed?()
+      assert failed |> Steps.latest_hook_outcome(@claimed_at) |> Liveness.failed?()
 
       outcome = Steps.latest_hook_outcome(timed_out, @claimed_at)
       assert %{timed_out: true, state: "failed"} = outcome
-      assert Steps.failed?(outcome)
+      assert Liveness.failed?(outcome)
     end
 
-    test "Steps failed? is false once a newer attempt has started" do
+    test "Liveness failed? is false once a newer attempt has started" do
       events = [
         ev(61, "after_doing", "started", %{attempt: 1}),
         ev(70, "after_doing", "failed", %{attempt: 1, failed_command: "mix test"}),
@@ -314,7 +315,7 @@ defmodule Kanban.AgentActivity.StepsTest do
       outcome = Steps.latest_hook_outcome(events, @claimed_at)
 
       assert %{hook: "after_doing", attempt: 2, state: "started", failed_command: nil} = outcome
-      refute Steps.failed?(outcome)
+      refute Liveness.failed?(outcome)
     end
 
     test "a later outcome of another hook clears Failed" do
@@ -326,14 +327,14 @@ defmodule Kanban.AgentActivity.StepsTest do
       outcome = Steps.latest_hook_outcome(events, @claimed_at)
 
       assert %{hook: "before_review", state: "finished"} = outcome
-      refute Steps.failed?(outcome)
+      refute Liveness.failed?(outcome)
     end
 
-    test "Steps failed? ignores outcomes from an earlier claim of the task" do
+    test "Liveness failed? ignores outcomes from an earlier claim of the task" do
       earlier = [ev(-60, "after_doing", "failed", %{attempt: 1, failed_command: "mix test"})]
 
       assert Steps.latest_hook_outcome(earlier, @claimed_at) == nil
-      refute earlier |> Steps.latest_hook_outcome(@claimed_at) |> Steps.failed?()
+      refute earlier |> Steps.latest_hook_outcome(@claimed_at) |> Liveness.failed?()
 
       current = earlier ++ [ev(5, "before_doing", "finished", %{attempt: 1})]
 
@@ -345,7 +346,6 @@ defmodule Kanban.AgentActivity.StepsTest do
       assert Steps.latest_hook_outcome([], @claimed_at) == nil
       assert Steps.latest_hook_outcome([ev(5, "explorer", "started")], @claimed_at) == nil
       assert Steps.latest_hook_outcome([ev(5, "after_doing", "failed")], nil) == nil
-      refute Steps.failed?(nil)
     end
 
     test "a legacy result_payload outcome with no attempt and no start" do
@@ -357,7 +357,7 @@ defmodule Kanban.AgentActivity.StepsTest do
       outcome = Steps.latest_hook_outcome(events, @claimed_at)
 
       assert %{hook: "after_doing", attempt: nil, state: "failed"} = outcome
-      assert Steps.failed?(outcome)
+      assert Liveness.failed?(outcome)
     end
 
     test "a task in Review whose before_review failed and was retried" do
@@ -367,8 +367,8 @@ defmodule Kanban.AgentActivity.StepsTest do
 
       retried = failed ++ [ev(95, "before_review", "started", %{attempt: 2})]
 
-      assert failed |> Steps.latest_hook_outcome(@claimed_at) |> Steps.failed?()
-      refute retried |> Steps.latest_hook_outcome(@claimed_at) |> Steps.failed?()
+      assert failed |> Steps.latest_hook_outcome(@claimed_at) |> Liveness.failed?()
+      refute retried |> Steps.latest_hook_outcome(@claimed_at) |> Liveness.failed?()
     end
 
     test "at the same instant the later hook, then the later attempt, then a terminal event wins" do
@@ -391,7 +391,7 @@ defmodule Kanban.AgentActivity.StepsTest do
 
       retried = Steps.latest_hook_outcome(retry, @claimed_at)
       assert %{attempt: 2, state: "started"} = retried
-      refute Steps.failed?(retried)
+      refute Liveness.failed?(retried)
 
       assert %{hook: "before_review", state: "finished"} =
                Steps.latest_hook_outcome(two_hooks, @claimed_at)

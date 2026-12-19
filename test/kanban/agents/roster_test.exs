@@ -442,7 +442,8 @@ defmodule Kanban.Agents.RosterTest do
     end
 
     test "Roster reads both thresholds from config", ctx do
-      assert Agents.signal_thresholds() == %{silent_minutes: 30, stuck_minutes: 60}
+      assert Agents.signal_thresholds() ==
+               %{active_minutes: 2, silent_minutes: 30, stuck_minutes: 60}
 
       heartbeating =
         ctx.doing
@@ -458,17 +459,55 @@ defmodule Kanban.Agents.RosterTest do
       refute Roster.stuck_task?(heartbeating)
       refute Roster.stuck_task?(silent)
 
-      Application.put_env(:kanban, Agents, silent_minutes: 10, stuck_minutes: 20)
+      Application.put_env(:kanban, Agents,
+        active_minutes: 5,
+        silent_minutes: 10,
+        stuck_minutes: 20
+      )
 
-      assert Agents.signal_thresholds() == %{silent_minutes: 10, stuck_minutes: 20}
+      assert Agents.signal_thresholds() ==
+               %{active_minutes: 5, silent_minutes: 10, stuck_minutes: 20}
+
       assert Roster.stuck_task?(heartbeating)
       assert Roster.stuck_task?(silent)
     end
 
-    test "signal_thresholds/0 falls back to 30 and 60 minutes with no config" do
+    test "signal_thresholds/0 falls back to 2, 30 and 60 minutes with no config" do
       Application.delete_env(:kanban, Agents)
 
-      assert Agents.signal_thresholds() == %{silent_minutes: 30, stuck_minutes: 60}
+      assert Agents.signal_thresholds() ==
+               %{active_minutes: 2, silent_minutes: 30, stuck_minutes: 60}
+    end
+
+    test "signal_thresholds reads active_minutes, silent_minutes and stuck_minutes from config with defaults" do
+      Application.put_env(:kanban, Agents, active_minutes: 1)
+
+      assert Agents.signal_thresholds() ==
+               %{active_minutes: 1, silent_minutes: 30, stuck_minutes: 60}
+
+      Application.put_env(:kanban, Agents, silent_minutes: 15)
+
+      assert Agents.signal_thresholds() ==
+               %{active_minutes: 2, silent_minutes: 15, stuck_minutes: 60}
+
+      Application.put_env(:kanban, Agents, stuck_minutes: 90)
+
+      assert Agents.signal_thresholds() ==
+               %{active_minutes: 2, silent_minutes: 30, stuck_minutes: 90}
+
+      Application.put_env(:kanban, Agents,
+        active_minutes: 3,
+        silent_minutes: 20,
+        stuck_minutes: 45
+      )
+
+      assert Agents.signal_thresholds() ==
+               %{active_minutes: 3, silent_minutes: 20, stuck_minutes: 45}
+    end
+
+    test "the shipped config sets the three thresholds on one line" do
+      assert File.read!("config/config.exs") =~
+               "active_minutes: 2, silent_minutes: 30, stuck_minutes: 60"
     end
   end
 

@@ -60,6 +60,7 @@ defmodule Kanban.Agents.Roster do
   are archived stays on the roster, `:idle` and not stuck.
   """
 
+  alias Kanban.AgentActivity.Liveness
   alias Kanban.Agents
   alias Kanban.Agents.Agent
   alias Kanban.Agents.Claims
@@ -354,27 +355,14 @@ defmodule Kanban.Agents.Roster do
   defp stale?(task, now) do
     %{silent_minutes: silent, stuck_minutes: stuck} = Agents.signal_thresholds()
 
-    if TaskStep.heartbeat?(task),
-      do: older_than?(last_signal(task), now, silent),
+    if Liveness.heartbeat?(task),
+      do: older_than?(Liveness.last_signal(task), now, silent),
       else: older_than?(Agents.task_recency(task), now, stuck)
-  end
-
-  # When a heartbeating task last showed life: its newest signal, or its return
-  # to Doing after review (`reviewed_at`), whichever is later, so time spent
-  # waiting on a human in Review never counts as the agent's silence.
-  defp last_signal(task) do
-    [task.last_signal_at, Map.get(task, :reviewed_at)]
-    |> Enum.reject(&is_nil/1)
-    |> Enum.map(&naive/1)
-    |> Enum.max(NaiveDateTime)
   end
 
   defp older_than?(stamp, now, minutes) do
     NaiveDateTime.compare(stamp, NaiveDateTime.add(now, -minutes * 60, :second)) == :lt
   end
-
-  defp naive(%NaiveDateTime{} = stamp), do: stamp
-  defp naive(%DateTime{} = stamp), do: DateTime.to_naive(stamp)
 
   defp now_naive, do: NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
 

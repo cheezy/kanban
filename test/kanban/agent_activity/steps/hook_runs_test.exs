@@ -1,6 +1,7 @@
 defmodule Kanban.AgentActivity.Steps.HookRunsTest do
   use ExUnit.Case, async: true
 
+  alias Kanban.AgentActivity.Liveness
   alias Kanban.AgentActivity.Steps
   alias Kanban.AgentActivity.Steps.HookRuns
 
@@ -151,13 +152,13 @@ defmodule Kanban.AgentActivity.Steps.HookRunsTest do
       outcome = Steps.latest_hook_outcome(events, @claimed_at)
 
       assert %{attempt: 2, state: "started"} = outcome
-      refute Steps.failed?(outcome)
+      refute Liveness.failed?(outcome)
     end
 
     test "stays the last attempt's failure after an earlier one passed by a later clock" do
       events = [ev(6, "finished", 1), ev(3, "failed", 2)]
 
-      assert events |> Steps.latest_hook_outcome(@claimed_at) |> Steps.failed?()
+      assert events |> Steps.latest_hook_outcome(@claimed_at) |> Liveness.failed?()
     end
 
     test "is another hook's when that one reported last" do
@@ -178,7 +179,7 @@ defmodule Kanban.AgentActivity.Steps.HookRunsTest do
       outcome = Steps.latest_hook_outcome(events, @claimed_at)
 
       assert %{hook: "after_doing", attempt: 2, state: "started"} = outcome
-      refute Steps.failed?(outcome)
+      refute Liveness.failed?(outcome)
     end
 
     test "is the later hook's when two hooks share an instant" do

@@ -226,23 +226,4 @@ defmodule Kanban.Agents.TaskStepTest do
                }
     end
   end
-
-  describe "heartbeat?/1" do
-    test "only a signal in a later second than the claim is a heartbeat" do
-      refute TaskStep.heartbeat?(%{claimed_at: @claimed, last_signal_at: nil})
-      refute TaskStep.heartbeat?(%{claimed_at: nil, last_signal_at: @claimed})
-
-      refute TaskStep.heartbeat?(%{
-               claimed_at: @claimed,
-               last_signal_at: ~U[2026-01-01 10:00:00.999Z]
-             })
-
-      assert TaskStep.heartbeat?(%{
-               claimed_at: @claimed,
-               last_signal_at: ~U[2026-01-01 10:00:01Z]
-             })
-
-      assert TaskStep.heartbeat?(%{claimed_at: @claimed, last_signal_at: ~N[2026-01-01 10:05:00]})
-    end
-  end
 end

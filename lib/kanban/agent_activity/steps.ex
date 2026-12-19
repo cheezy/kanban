@@ -122,14 +122,6 @@ defmodule Kanban.AgentActivity.Steps do
     end
   end
 
-  @doc """
-  True when `outcome` (from `latest_hook_outcome/2`) failed or timed out, so
-  no newer attempt of any hook has started.
-  """
-  @spec failed?(hook_outcome() | nil) :: boolean()
-  def failed?(%{state: "failed"}), do: true
-  def failed?(_outcome), do: false
-
   @typedoc """
   One attempt of one hook. `state` is its newest state (`started` until it
   ends); `running` is true only while the tracker's current step is this
