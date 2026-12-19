@@ -17,6 +17,7 @@ defmodule Kanban.Agents.LiveRosterTest do
   alias Kanban.Agents.LivePanel
   alias Kanban.Agents.LiveRoster
   alias Kanban.Agents.Queries
+  alias Kanban.Agents.TaskStep
   alias Kanban.Columns
 
   setup do
@@ -53,7 +54,7 @@ defmodule Kanban.Agents.LiveRosterTest do
       |> Repo.update!()
 
       sets = LiveRoster.fetch(ctx.scope)
-      assert Map.has_key?(sets.step_states, held.id)
+      assert %{step: "planner"} = sets.claims |> TaskStep.states() |> Map.fetch!(held.id)
       assert [_] = sets.sessions
 
       agents = LiveRoster.agents(sets, "Etc/UTC")

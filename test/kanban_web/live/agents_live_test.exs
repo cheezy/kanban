@@ -2253,7 +2253,7 @@ defmodule KanbanWeb.AgentsLiveTest do
           Process.sleep(400)
         end)
 
-      assert log =~ "load_agents_data failed, keeping last-good data"
+      assert log =~ "load failed, keeping last-good data"
 
       # The load path rescued the DB error: the LiveView is still alive and still
       # shows the last-good roster instead of crashing.
@@ -3067,7 +3067,7 @@ defmodule KanbanWeb.AgentsLiveTest do
              )
     end
 
-    test "AgentsLive debounces two step reports into one reload",
+    test "AgentsLive applies two step reports to the card without any reload",
          %{conn: conn, user: user, task: task} do
       {:ok, view, _html} = live(conn, ~p"/agents")
       :erlang.trace(view.pid, true, [:receive])
@@ -3079,7 +3079,7 @@ defmodule KanbanWeb.AgentsLiveTest do
       Process.sleep(400)
       :erlang.trace(view.pid, false, [:receive])
 
-      assert count_refreshes() == 1
+      assert count_refreshes() == 0
     end
 
     test "two viewers of one board both refresh", %{conn: conn, user: user, task: task} do

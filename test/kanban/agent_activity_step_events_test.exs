@@ -13,6 +13,7 @@ defmodule Kanban.AgentActivityStepEventsTest do
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.Report
   alias Kanban.AgentActivity.ReportTelemetry
+  alias Kanban.Agents.TaskStep
   alias Kanban.Boards
   alias Kanban.Columns
   alias Kanban.Tasks
@@ -45,7 +46,7 @@ defmodule Kanban.AgentActivityStepEventsTest do
   # Each task is read again first, as the views pass it.
   defp state_of(user, tasks) do
     tasks = Enum.map(tasks, &fresh/1)
-    user |> Scope.for_user() |> AgentActivity.current_state(tasks)
+    user |> Scope.for_user() |> AgentActivity.held_claims(tasks) |> TaskStep.states()
   end
 
   defp listed(user, task) do
@@ -268,7 +269,7 @@ defmodule Kanban.AgentActivityStepEventsTest do
                history
     end
 
-    test "A stored step broadcasts one agent_event refresh and a heartbeat none",
+    test "A stored step broadcasts one agent_event refresh, one agent_activity per event, and a heartbeat none",
          ctx do
       drain_mailbox()
       Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{ctx.board.id}")
@@ -279,6 +280,8 @@ defmodule Kanban.AgentActivityStepEventsTest do
 
       task_id = ctx.task.id
       assert_receive {:agent_event, %{kind: :step, task_id: ^task_id}}
+      assert_receive {:agent_activity, %{task_id: ^task_id, state: "started"}}
+      assert_receive {:agent_activity, %{task_id: ^task_id, state: "finished"}}
       refute_receive _, 100
 
       heartbeat = steps(ctx.claim_id, [%{"step" => "heartbeat"}])
@@ -487,6 +490,7 @@ defmodule Kanban.AgentActivityStepEventsTest do
       task_id = ctx.task.id
       assert_receive {:agent_event, %{kind: :step, task_id: ^task_id} = payload}
       refute inspect(payload) =~ "mix test"
+      assert_receive {:agent_activity, %{task_id: ^task_id, state: "failed"}}
       refute_receive _, 100
 
       assert fresh(ctx.task).updated_at == ~N[2020-01-01 00:00:00]
@@ -515,7 +519,7 @@ defmodule Kanban.AgentActivityStepEventsTest do
     end
   end
 
-  describe "current_state/2" do
+  describe "held_claims/2 step states" do
     test "returns the current step and its start time", ctx do
       events = [
         step("explorer", "started"),

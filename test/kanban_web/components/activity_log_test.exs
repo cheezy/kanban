@@ -17,8 +17,17 @@ defmodule KanbanWeb.ActivityLogTest do
     |> LazyHTML.from_fragment()
   end
 
-  defp event(step, state, attrs \\ []),
-    do: struct!(%ActivityEvent{step: step, state: state, occurred_at: @at}, attrs)
+  # Each row is keyed by its event id, so every hand-built event needs its own.
+  defp event(step, state, attrs \\ []) do
+    base = %ActivityEvent{
+      id: System.unique_integer([:positive]),
+      step: step,
+      state: state,
+      occurred_at: @at
+    }
+
+    struct!(base, attrs)
+  end
 
   defp all(html, selector) do
     for node <- LazyHTML.query(html, selector),

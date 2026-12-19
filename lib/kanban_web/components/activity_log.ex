@@ -6,7 +6,8 @@ defmodule KanbanWeb.ActivityLog do
   Every step and hook event is one row, oldest first as the card gives them,
   so the newest is at the bottom. Each row has its local time, an icon, what
   happened in words and, when known, how long it took. Heartbeats are not
-  stored as events, so there are none here.
+  stored as events, so there are none here. Rows are keyed by the event, so an
+  event added to an open log sends only its own row.
 
   A reason and a failing command are text an agent sent. Both are rendered
   through HEEx escaping only, never `raw/1`, Markdown or links, and no hook
@@ -40,7 +41,7 @@ defmodule KanbanWeb.ActivityLog do
       aria-label={gettext("Activity log")}
       style="list-style: none; margin: 0; padding: 0; min-width: 0;"
     >
-      <.row :for={event <- @events} event={event} state={event_state(event)} />
+      <.row :for={event <- @events} :key={event.id} event={event} state={event_state(event)} />
     </ol>
     """
   end

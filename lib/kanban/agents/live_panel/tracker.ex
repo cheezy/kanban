@@ -21,6 +21,7 @@ defmodule Kanban.Agents.LivePanel.Tracker do
   """
 
   alias Kanban.AgentActivity.ActivityEvent
+  alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.AgentActivity.Redactor
   alias Kanban.AgentActivity.Steps
   alias Kanban.AgentActivity.Steps.Step
@@ -52,7 +53,7 @@ defmodule Kanban.Agents.LivePanel.Tracker do
   @type t :: %{
           steps: [Step.t()],
           hooks: [Steps.hook_run()],
-          log: [ActivityEvent.t()],
+          log: [ActivityEvent.t() | ActivityPayload.t()],
           source: :events | :workflow_steps
         }
 
@@ -65,7 +66,7 @@ defmodule Kanban.Agents.LivePanel.Tracker do
   hooks and the log are empty, and so is the tracker unless the task was
   completed with `workflow_steps`.
   """
-  @spec build(map(), [ActivityEvent.t()], window(), boolean()) :: t()
+  @spec build(map(), [ActivityEvent.t() | ActivityPayload.t()], window(), boolean()) :: t()
   def build(task, events, {from, _until} = window, ended) do
     opts = [needs_review: task.needs_review == true, ended: ended]
     log = events |> Enum.filter(&in_window?(&1.occurred_at, window)) |> sort_events()

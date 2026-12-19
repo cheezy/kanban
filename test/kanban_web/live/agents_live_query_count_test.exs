@@ -156,7 +156,7 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
 
   # W3170: the live claims are read in ONE query per load, never one per agent
   # or per board, so claims spread over many boards add no queries to a reload.
-  # One claim is held before the first count, so the step-state read (W3270),
+  # One claim is held before the first count, so the held-claims read (W3270),
   # which runs only when a task is held, is in both counts.
   test "/agents query count stays within its limit with claims on many boards",
        %{conn: conn, user: user} do
@@ -192,17 +192,17 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
   defp claim_new_task(doing, name, user),
     do: doing |> task_fixture() |> claim_task_fixture(name, user)
 
-  # Counts only the step-state read (Kanban.AgentActivity.current_state/2): the
+  # Counts only the held-events read (Kanban.AgentActivity.held_claims/2): the
   # one tasks-rooted query that joins agent_activity_events.
-  defp count_step_state_queries(fun) do
+  defp count_held_claim_queries(fun) do
     ref = :counters.new(1, [])
-    handler_id = "w3270-steps-#{System.unique_integer([:positive])}"
+    handler_id = "held-claims-#{System.unique_integer([:positive])}"
 
     :telemetry.attach(
       handler_id,
       [:kanban, :repo, :query],
       fn _event, _measurements, metadata, _config ->
-        if step_state_query?(metadata), do: :counters.add(ref, 1, 1)
+        if held_claim_query?(metadata), do: :counters.add(ref, 1, 1)
       end,
       nil
     )
@@ -216,45 +216,15 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     :counters.get(ref, 1)
   end
 
-  defp step_state_query?(%{source: "tasks", query: query}) when is_binary(query),
+  defp held_claim_query?(%{source: "tasks", query: query}) when is_binary(query),
     do: query =~ ~s(JOIN "agent_activity_events")
 
-  defp step_state_query?(_metadata), do: false
+  defp held_claim_query?(_metadata), do: false
 
-  # Counts only the hook-outcome read (Kanban.AgentActivity.latest_hook_outcomes/2):
-  # the one agent_activity_events-rooted query that joins tasks.
-  defp count_hook_outcome_queries(fun) do
-    ref = :counters.new(1, [])
-    handler_id = "w3278-outcomes-#{System.unique_integer([:positive])}"
-
-    :telemetry.attach(
-      handler_id,
-      [:kanban, :repo, :query],
-      fn _event, _measurements, metadata, _config ->
-        if hook_outcome_query?(metadata), do: :counters.add(ref, 1, 1)
-      end,
-      nil
-    )
-
-    try do
-      fun.()
-    after
-      :telemetry.detach(handler_id)
-    end
-
-    :counters.get(ref, 1)
-  end
-
-  defp hook_outcome_query?(%{source: "agent_activity_events", query: query})
-       when is_binary(query),
-       do: query =~ ~s(JOIN "tasks")
-
-  defp hook_outcome_query?(_metadata), do: false
-
-  # W3270 and W3278: the step states and the hook outcomes of every held task
-  # are read in one query each per load, never one per agent, task or board,
-  # and not at all when no task is held.
-  test "Loading /agents adds one query for step states", %{conn: conn, user: user} do
+  # W3270, W3278 and the held-claims read: the step states and the hook outcomes
+  # of every held task come from the one held-events query per load, never one
+  # per agent, task or board, and not at all when no task is held.
+  test "Loading /agents adds one held-claims query", %{conn: conn, user: user} do
     seed_workspace(user)
     {:ok, view, _html} = live(conn, ~p"/agents")
 
@@ -267,13 +237,11 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
 
     # The filtered counter sees the read when it runs, so a zero is not vacuous.
     unheld_total = reload.(&count_queries/1)
-    assert reload.(&count_step_state_queries/1) == 0
-    assert reload.(&count_hook_outcome_queries/1) == 0
+    assert reload.(&count_held_claim_queries/1) == 0
 
     user |> board_fixture() |> column_fixture(%{name: "Doing"}) |> claim_new_task("Solo", user)
-    assert reload.(&count_step_state_queries/1) == 1
-    assert reload.(&count_hook_outcome_queries/1) == 1
-    assert reload.(&count_queries/1) == unheld_total + 2
+    assert reload.(&count_held_claim_queries/1) == 1
+    assert reload.(&count_queries/1) == unheld_total + 1
 
     for n <- 1..4 do
       doing = user |> board_fixture() |> column_fixture(%{name: "Doing"})
@@ -281,14 +249,13 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
       claim_new_task(doing, "Agent #{n}", user)
     end
 
-    assert reload.(&count_step_state_queries/1) == 1
-    assert reload.(&count_hook_outcome_queries/1) == 1
-    assert reload.(&count_queries/1) == unheld_total + 2
+    assert reload.(&count_held_claim_queries/1) == 1
+    assert reload.(&count_queries/1) == unheld_total + 1
     assert has_element?(view, ~s([data-agent-name="Agent 4"] [data-agent-status="working"]))
   end
 
   # W3278: stored hook outcomes on many held tasks and boards are still read in
-  # the one outcomes query, so more events add no query to a reload.
+  # the one held-claims query, so more events add no query to a reload.
   test "agents_live_query_count_test stays within its budget with outcomes loaded",
        %{conn: conn, user: user} do
     seed_workspace(user)
@@ -304,7 +271,7 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     end
 
     before_events = reload.(&count_queries/1)
-    assert reload.(&count_hook_outcome_queries/1) == 1
+    assert reload.(&count_held_claim_queries/1) == 1
 
     for n <- 1..4 do
       doing = user |> board_fixture() |> column_fixture(%{name: "Doing"})
@@ -312,7 +279,7 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
       doing |> claim_new_task("Agent #{n}", user) |> failed_hook_event()
     end
 
-    assert reload.(&count_hook_outcome_queries/1) == 1
+    assert reload.(&count_held_claim_queries/1) == 1
     assert reload.(&count_queries/1) == before_events
     assert has_element?(view, ~s([data-agent-name="Agent 4"] [data-agent-status="working"]))
   end

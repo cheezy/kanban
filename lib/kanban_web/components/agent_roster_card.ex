@@ -30,6 +30,7 @@ defmodule KanbanWeb.AgentRosterCard do
 
   ## Attrs
 
+    * `id` — the card's DOM id, which a stream item needs; `nil` by default.
     * `agent` — a `%Kanban.Agents.Agent{}` struct (or equivalent map)
       with `:name`, `:owner_key`, `:owner`, `:status`, `:current_task`,
       `:capabilities`, `:today`, `:last_7d`, `:success_rate`, and
@@ -54,6 +55,7 @@ defmodule KanbanWeb.AgentRosterCard do
     * `now` — the time a step chip's elapsed time is measured to; `nil` (the
       default) means the time of the render. Tests pass a fixed time.
   """
+  attr :id, :string, default: nil
   attr :agent, :map, required: true
   attr :on_select, :string, default: nil
   attr :selected?, :boolean, default: false
@@ -65,6 +67,7 @@ defmodule KanbanWeb.AgentRosterCard do
     <%!-- A <div>, not an <article>: the selectable card takes role="button",
           which an <article> is not allowed to carry. --%>
     <div
+      id={@id}
       data-agent-roster-card
       data-agent-name={@agent.name}
       data-agent-key={@agent.owner_key}

@@ -342,7 +342,7 @@ defmodule KanbanWeb.AgentsLive.InlinePanelTest do
     Repo.query!("CREATE TEMPORARY TABLE tasks (shadow integer)")
 
     {html, log} = ExUnit.CaptureLog.with_log(fn -> refresh(view) end)
-    assert log =~ "load_agents_data failed, keeping last-good data"
+    assert log =~ "load failed, keeping last-good data"
     assert html =~ "Agent data could not be refreshed just now."
     assert panel_tasks(view) == [task.identifier]
   end

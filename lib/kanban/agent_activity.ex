@@ -25,10 +25,12 @@ defmodule Kanban.AgentActivity do
   `Kanban.AgentActivity.Redactor` before it is stored or broadcast, and a
   redaction raises the Redactor's audit event (task id and kinds only).
   Nothing else is written: no `updated_at` bump, no task history and no board
-  broadcast. A report that
-  stored a step sends one refresh on `agents:<board_id>`
-  (`Kanban.Tasks.Broadcaster.broadcast_agent_event/3`) after the commit, so
-  open `/agents` pages re-render; a heartbeat-only report sends none.
+  broadcast. After the commit each stored event, live or from a `*_result`
+  payload, is sent once on `agents:<board_id>` as `{:agent_activity, payload}`
+  (`Kanban.AgentActivity.ActivityPayload`), which the live agent pages apply
+  without a read. A report that stored a step also sends one `{:agent_event, _}`
+  of kind `:step` there (`Kanban.Tasks.Broadcaster.broadcast_agent_event/3`),
+  which refreshes the apps' roster. A heartbeat-only report sends neither.
 
   ## Who may report
 
@@ -61,12 +63,13 @@ defmodule Kanban.AgentActivity do
 
   alias Kanban.Accounts.Scope
   alias Kanban.AgentActivity.ActivityEvent
+  alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.AgentActivity.EventRows
+  alias Kanban.AgentActivity.HeldClaim
   alias Kanban.AgentActivity.Redactor
   alias Kanban.AgentActivity.Report
   alias Kanban.AgentActivity.ReportTelemetry
   alias Kanban.AgentActivity.ResultOutcomes
-  alias Kanban.AgentActivity.Steps
   alias Kanban.Boards
   alias Kanban.Columns
   alias Kanban.Columns.Column
@@ -79,6 +82,8 @@ defmodule Kanban.AgentActivity do
 
   @write_access [:owner, :modify]
   @claimed_columns ["doing", "review"]
+  # The columns of a held-claim row that describe the claim, not its event.
+  @claim_keys [:task_id, :needs_review, :claim_at]
 
   @type error ::
           :not_authorized_write
@@ -125,7 +130,7 @@ defmodule Kanban.AgentActivity do
     with :ok <- holder(task, user, claim_id, now) do
       case EventRows.build(task, user, report, now) do
         {[], _kinds} ->
-          with :ok <- touch(task, user, claim_id, now), do: {:ok, 0}
+          with :ok <- touch(task, user, claim_id, now), do: {:ok, []}
 
         {rows, kinds} ->
           Redactor.audit(task.id, kinds)
@@ -137,19 +142,35 @@ defmodule Kanban.AgentActivity do
   defp store(task, user, claim_id, now, rows) do
     Repo.transact(fn ->
       with :ok <- touch(task, user, claim_id, now) do
-        {count, _} = Repo.insert_all(ActivityEvent, rows)
+        {_count, events} = Repo.insert_all(ActivityEvent, rows, returning: true)
         ResultOutcomes.supersede(task.id, rows)
-        {:ok, count}
+        {:ok, events}
       end
     end)
   end
 
   defp accepted(task, report, stored) do
-    if stored > 0,
-      do: Broadcaster.broadcast_agent_event(task, :task_step_recorded, task.column.board_id)
-
+    broadcast(task, stored)
     ReportTelemetry.emit(report.events)
     {:ok, %{accepted: report.count, directive: nil}}
+  end
+
+  # Runs after the commit, so a page never hears of an event it cannot read.
+  defp broadcast(_task, []), do: :ok
+
+  defp broadcast(task, events) do
+    Broadcaster.broadcast_agent_event(task, :task_step_recorded, task.column.board_id)
+
+    for event <- events do
+      signal = %{
+        last_signal_at: event.inserted_at,
+        claim_expires_at: claim_expires_at(event.inserted_at)
+      }
+
+      event |> ActivityPayload.build(task, signal) |> Broadcaster.broadcast_agent_activity()
+    end
+
+    :ok
   end
 
   @doc """
@@ -167,41 +188,48 @@ defmodule Kanban.AgentActivity do
     as: :record
 
   @doc """
-  The current step of each of `tasks` that is held and on a board `scope`'s
-  user can read, as `%{task_id => %{step: name | nil, step_started_at:
-  DateTime.t() | nil}}`. Only each task's `:id` is read, so a `%Task{}` and a
-  roster projection both work; whether a task is held (claimed, assigned, not
-  completed, in Doing or Review) and readable is decided from the database.
+  The current claim of each of `tasks` that is held and on a board `scope`'s
+  user can read, with its events so far, as `%{task_id =>
+  Kanban.AgentActivity.HeldClaim.t()}`. Only each task's `:id` is read, so a
+  `%Task{}` and a roster projection both work; whether a task is held
+  (claimed, assigned, not completed, in Doing or Review) and readable is
+  decided from the database.
 
   Only the current claim's events count: those at or after the latest
   claim's time (`Kanban.Tasks.TaskClaim`), so a reclaimed task does not show
-  the earlier claim's step. The step is derived by
-  `Kanban.AgentActivity.Steps.current/3`; a held task with no running step
-  maps to a nil step. One query however many tasks and boards, and none for
-  an empty list or a scope with no user. No reason text leaves the query.
+  the earlier claim's step or failure. `Kanban.AgentActivity.HeldClaim`
+  derives the step and the hook outcome. One query however many tasks and
+  boards, and none for an empty list or a scope with no user. The
+  `failed_command` returned is the stored, already redacted text; no reason
+  text leaves the query.
   """
-  @spec current_state(Scope.t(), [%{required(:id) => integer(), optional(atom()) => any()}]) ::
-          %{integer() => %{step: String.t() | nil, step_started_at: DateTime.t() | nil}}
-  def current_state(%Scope{user: nil}, tasks) when is_list(tasks), do: %{}
+  @spec held_claims(Scope.t(), [%{required(:id) => integer(), optional(atom()) => any()}]) ::
+          %{integer() => HeldClaim.t()}
+  def held_claims(%Scope{user: nil}, tasks) when is_list(tasks), do: %{}
 
-  def current_state(%Scope{} = scope, tasks) when is_list(tasks) do
+  def held_claims(%Scope{} = scope, tasks) when is_list(tasks) do
     case tasks |> Enum.map(& &1.id) |> Enum.uniq() do
       [] -> %{}
-      ids -> held_states(ids, scope)
+      ids -> read_held_claims(ids, scope)
     end
   end
 
-  defp held_states(ids, scope) do
+  defp read_held_claims(ids, scope) do
     ids
     |> held_claim_events()
     |> BoardScope.apply_board_scope(scope)
     |> Repo.all()
     |> Enum.group_by(& &1.task_id)
-    |> Map.new(fn {task_id, rows} -> {task_id, task_step(rows)} end)
+    |> Map.new(fn {task_id, rows} -> {task_id, held_claim(rows)} end)
+  end
+
+  defp held_claim([%{claim_at: claim_at, needs_review: needs_review} | _] = rows) do
+    events = rows |> Enum.reject(&is_nil(&1.id)) |> Enum.map(&Map.drop(&1, @claim_keys))
+    %{claim_at: claim_at, needs_review: needs_review, events: events}
   end
 
   # One row per held task and current-claim event (a single row with a nil
-  # step for a task with none), oldest first. The event join compares each
+  # event id for a task with none), oldest first. The event join compares each
   # task's own claim time, so another task's earlier claim never widens it.
   defp held_claim_events(ids) do
     from(t in Task,
@@ -219,86 +247,8 @@ defmodule Kanban.AgentActivity do
         task_id: t.id,
         needs_review: t.needs_review,
         claim_at: type(coalesce(lc.claimed_at, t.claimed_at), :utc_datetime_usec),
-        step: e.step,
-        state: e.state,
-        occurred_at: e.occurred_at,
-        attempt: e.attempt,
-        duration_ms: e.duration_ms
-      }
-    )
-  end
-
-  # Each task's latest claim time.
-  defp latest_claims(ids) do
-    from(c in TaskClaim,
-      where: c.task_id in ^ids,
-      group_by: c.task_id,
-      select: %{task_id: c.task_id, claimed_at: max(c.claimed_at)}
-    )
-  end
-
-  @doc """
-  The latest hook outcome of each of `tasks` that is held (in Doing or
-  Review) and on a board `scope`'s user can read, as `%{task_id =>
-  %{last_hook_outcome: Steps.hook_outcome(), failed: boolean()}}`. Only each
-  task's `:id` is read.
-
-  Only the current claim's hook events count, as in `current_state/2`; the
-  outcome and the Failed rule are `Kanban.AgentActivity.Steps.latest_hook_outcome/2`
-  and `Kanban.AgentActivity.Steps.failed?/1`. A held task with no hook event
-  of its current claim has no key. One query however many tasks and boards,
-  and none for an empty list or a scope with no user. The `failed_command`
-  returned is the stored, already redacted text; no reason text leaves the
-  query.
-  """
-  @spec latest_hook_outcomes(Scope.t(), [%{required(:id) => integer(), optional(atom()) => any()}]) ::
-          %{integer() => %{last_hook_outcome: Steps.hook_outcome(), failed: boolean()}}
-  def latest_hook_outcomes(%Scope{user: nil}, tasks) when is_list(tasks), do: %{}
-
-  def latest_hook_outcomes(%Scope{} = scope, tasks) when is_list(tasks) do
-    case tasks |> Enum.map(& &1.id) |> Enum.uniq() do
-      [] -> %{}
-      ids -> held_hook_outcomes(ids, scope)
-    end
-  end
-
-  defp held_hook_outcomes(ids, scope) do
-    ids
-    |> held_hook_events()
-    |> BoardScope.apply_board_scope(scope)
-    |> Repo.all()
-    |> Enum.group_by(& &1.task_id)
-    |> Enum.flat_map(&task_hook_outcome/1)
-    |> Map.new()
-  end
-
-  # The task's latest hook outcome from its own claim's hook events only.
-  defp task_hook_outcome({task_id, [%{claim_at: claim_at} | _] = rows}) do
-    case Steps.latest_hook_outcome(rows, claim_at) do
-      nil -> []
-      outcome -> [{task_id, %{last_hook_outcome: outcome, failed: Steps.failed?(outcome)}}]
-    end
-  end
-
-  # Rooted at the events, so it is a separate read from the step states:
-  # one row per hook event of each held task's current claim.
-  defp held_hook_events(ids) do
-    from(e in ActivityEvent,
-      join: t in Task,
-      on: t.id == e.task_id,
-      join: c in assoc(t, :column),
-      as: :column,
-      left_join: lc in subquery(latest_claims(ids)),
-      on: lc.task_id == t.id,
-      where: t.id in ^ids and not is_nil(t.assigned_to_id) and not is_nil(t.claimed_at),
-      where: t.status != :completed,
-      where: ^Columns.name_matches(:column, @claimed_columns),
-      where: e.step in ^ActivityEvent.hook_steps(),
-      where: e.occurred_at >= coalesce(lc.claimed_at, t.claimed_at),
-      order_by: [e.task_id, e.occurred_at, e.id],
-      select: %{
-        task_id: e.task_id,
-        claim_at: type(coalesce(lc.claimed_at, t.claimed_at), :utc_datetime_usec),
+        id: e.id,
+        source: e.source,
         step: e.step,
         state: e.state,
         occurred_at: e.occurred_at,
@@ -310,12 +260,13 @@ defmodule Kanban.AgentActivity do
     )
   end
 
-  # The task's current step from its own claim's events only.
-  defp task_step([%{claim_at: claim_at, needs_review: needs_review} | _] = rows) do
-    rows
-    |> Enum.reject(&is_nil(&1.step))
-    |> Steps.current(claim_at, needs_review: needs_review == true)
-    |> step_state()
+  # Each task's latest claim time.
+  defp latest_claims(ids) do
+    from(c in TaskClaim,
+      where: c.task_id in ^ids,
+      group_by: c.task_id,
+      select: %{task_id: c.task_id, claimed_at: max(c.claimed_at)}
+    )
   end
 
   @doc """
@@ -357,9 +308,6 @@ defmodule Kanban.AgentActivity do
     |> Repo.all()
     |> Enum.group_by(& &1.task_id)
   end
-
-  defp step_state(nil), do: %{step: nil, step_started_at: nil}
-  defp step_state({step, started_at}), do: %{step: step, step_started_at: started_at}
 
   defp readable?(%Task{column: %Column{board_id: board_id}}, user),
     do: Boards.get_user_access(board_id, user.id) != nil
@@ -413,7 +361,7 @@ defmodule Kanban.AgentActivity do
   # sweep may already have reported the claim, extends nothing.
   defp touch(%Task{} = task, user, claim_id, now) do
     now_second = DateTime.truncate(now, :second)
-    expires_at = DateTime.add(now_second, AgentWorkflow.claim_duration_seconds(), :second)
+    expires_at = claim_expires_at(now)
 
     query =
       from(t in Task,
@@ -449,6 +397,12 @@ defmodule Kanban.AgentActivity do
       {1, _} -> :ok
       {0, _} -> recheck(task, user, claim_id, now)
     end
+  end
+
+  defp claim_expires_at(now) do
+    now
+    |> DateTime.truncate(:second)
+    |> DateTime.add(AgentWorkflow.claim_duration_seconds(), :second)
   end
 
   # The claim changed between the check and the write: answer with what the

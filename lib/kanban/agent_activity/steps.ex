@@ -14,7 +14,8 @@ defmodule Kanban.AgentActivity.Steps do
       show the previous claim's steps. `tasks.claimed_at` has second
       precision; a caller holding the claim's microsecond time should pass it.
     * A hook step shows its latest attempt, so an `after_doing` retry replaces
-      the failed attempt before it.
+      the failed attempt before it, whether or not the agent numbers its
+      attempts (`Kanban.AgentActivity.Steps.HookRuns`).
     * Within an attempt a finished, failed or skipped event decides the
       status whatever order the events arrived in.
     * Implementation is inferred unless reported: it starts when the planner
@@ -42,11 +43,11 @@ defmodule Kanban.AgentActivity.Steps do
   """
 
   alias Kanban.AgentActivity.ActivityEvent
+  alias Kanban.AgentActivity.Steps.HookRuns
   alias Kanban.AgentActivity.Steps.Step
 
   @terminal %{"finished" => :done, "failed" => :failed, "skipped" => :skipped}
   @instant_steps ~w(claim complete)
-  @start_rank %{"started" => 0}
   @review_steps ~w(review_gate after_review)
 
   @doc """
@@ -105,7 +106,7 @@ defmodule Kanban.AgentActivity.Steps do
   @doc """
   The newest hook outcome of the claim that started at `claimed_at`, or nil
   when the claim has no hook event or `claimed_at` is nil. Never carries the
-  event's `reason`.
+  event's `reason`. Of one hook it is the last run's, as `hooks/3` lists them.
   """
   @spec latest_hook_outcome([map()], DateTime.t() | nil) :: hook_outcome() | nil
   def latest_hook_outcome(_events, nil), do: nil
@@ -117,7 +118,7 @@ defmodule Kanban.AgentActivity.Steps do
     )
     |> case do
       [] -> nil
-      hook_events -> hook_events |> Enum.max_by(&outcome_order/1) |> hook_outcome()
+      hook_events -> hook_events |> newest_run_event() |> hook_outcome()
     end
   end
 
@@ -152,10 +153,10 @@ defmodule Kanban.AgentActivity.Steps do
   the claim's hook runs, where `build/3` shows only each hook's latest
   attempt. Takes `build/3`'s options.
 
-  An outcome with no attempt number, stored from a `*_result` payload, ends
-  its hook's newest attempt still open, and is a row of its own when there is
-  none. Returns an empty list when `claimed_at` is nil. Never carries an
-  event's `reason`; `failed_command` is the stored, already redacted text.
+  `Kanban.AgentActivity.Steps.HookRuns` says which events are one attempt,
+  including those with no attempt number. Returns an empty list when
+  `claimed_at` is nil. Never carries an event's `reason`; `failed_command` is
+  the stored, already redacted text.
   """
   @spec hooks([map()], DateTime.t() | nil, keyword()) :: [hook_run()]
   def hooks(events, claimed_at, opts \\ [])
@@ -168,60 +169,30 @@ defmodule Kanban.AgentActivity.Steps do
 
     ActivityEvent.hook_steps()
     |> Enum.flat_map(&hook_runs(&1, Map.get(grouped, &1, []), current))
-    |> Enum.sort_by(&run_order/1)
+    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.map(&elem(&1, 1))
   end
 
   defp current_name(events, claimed_at, opts) do
     with {name, _started_at} <- current(events, claimed_at, opts), do: name
   end
 
-  defp run_order(%{started_at: started_at, ended_at: ended_at}),
-    do: DateTime.to_unix(started_at || ended_at, :microsecond)
-
-  # A hook's runs in attempt order; the sort in hooks/3 is stable, so runs
-  # that share an instant keep the order of the hooks, then of the attempts.
-  defp hook_runs(_hook, [], _current), do: []
-
+  # A hook's runs with the time each is listed at; the sort in hooks/3 is
+  # stable, so runs that share an instant keep the order of the hooks, then of
+  # the attempts.
   defp hook_runs(hook, events, current) do
-    runs =
-      events
-      |> Enum.group_by(&attempt_of/1)
-      |> close_open_run()
-      |> Enum.sort_by(&elem(&1, 0))
+    runs = HookRuns.group(events)
+    latest = List.last(runs)
 
-    {latest, _events} = List.last(runs)
-
-    Enum.map(runs, fn {attempt, run_events} ->
-      hook_run(hook, attempt, run_events, hook == current and attempt == latest)
-    end)
+    Enum.map(runs, &{&1.order, hook_run(hook, &1, hook == current and &1 == latest)})
   end
 
-  # The unnumbered outcome ends the newest numbered attempt with no end.
-  defp close_open_run(%{0 => unnumbered} = by_attempt) do
-    case newest_open_attempt(by_attempt) do
-      nil -> by_attempt
-      attempt -> by_attempt |> Map.delete(0) |> Map.update!(attempt, &(&1 ++ unnumbered))
-    end
-  end
-
-  defp close_open_run(by_attempt), do: by_attempt
-
-  defp newest_open_attempt(by_attempt) do
-    open = for {attempt, events} <- by_attempt, attempt > 0, open_run?(events), do: attempt
-    Enum.max(open, fn -> nil end)
-  end
-
-  defp open_run?(events), do: not Enum.any?(events, &terminal?/1)
-
-  defp hook_run(hook, attempt, events, current?) do
-    start = events |> Enum.filter(&started?/1) |> earliest()
-    terminal = events |> Enum.filter(&terminal?/1) |> latest()
-
+  defp hook_run(hook, %{start: start, terminal: terminal} = run, current?) do
     (terminal || start)
     |> hook_outcome()
     |> Map.merge(%{
       hook: hook,
-      attempt: reported_attempt(attempt),
+      attempt: run.attempt,
       running: is_nil(terminal) and current?,
       started_at: start && start.occurred_at,
       ended_at: terminal && terminal.occurred_at
@@ -234,12 +205,22 @@ defmodule Kanban.AgentActivity.Steps do
 
   defp with_measured_duration(run), do: run
 
-  # Events of one report can share an instant, so ties go to the later hook,
-  # then the later attempt, then a terminal event over its own start.
+  # Events of one report can share an instant, so ties go to the later hook.
+  defp newest_run_event(hook_events) do
+    hook_events
+    |> Enum.group_by(& &1.step)
+    |> Enum.map(fn {_hook, events} -> last_run_event(events) end)
+    |> Enum.max_by(&outcome_order/1)
+  end
+
+  defp last_run_event(events) do
+    run = events |> HookRuns.group() |> List.last()
+    run.terminal || run.start
+  end
+
   defp outcome_order(event) do
     {DateTime.to_unix(event.occurred_at, :microsecond),
-     Enum.find_index(ActivityEvent.hook_steps(), &(&1 == event.step)), attempt_of(event),
-     Map.get(@start_rank, Map.get(event, :state), 1)}
+     Enum.find_index(ActivityEvent.hook_steps(), &(&1 == event.step))}
   end
 
   defp hook_outcome(event) do
@@ -266,25 +247,22 @@ defmodule Kanban.AgentActivity.Steps do
     end
   end
 
-  # One step from its own events: the latest attempt, its earliest start and
-  # its latest terminal event.
+  # One step from its own events: a hook's latest run, or any other step's
+  # earliest start and latest terminal event.
   defp resolve(name, []), do: %Step{name: name, status: :pending}
 
   defp resolve(name, events) do
-    attempt = latest_attempt(events)
-    events = Enum.filter(events, &(attempt_of(&1) == attempt))
-    start = events |> Enum.filter(&started?/1) |> earliest()
-    terminal = events |> Enum.filter(&terminal?/1) |> latest()
+    if name in ActivityEvent.hook_steps() do
+      %{start: start, terminal: terminal, attempt: attempt} =
+        events |> HookRuns.group() |> List.last()
 
-    step_from(name, start, terminal, reported_attempt(attempt))
+      step_from(name, start, terminal, attempt)
+    else
+      start = events |> Enum.filter(&started?/1) |> earliest()
+      terminal = events |> Enum.filter(&terminal?/1) |> latest()
+      step_from(name, start, terminal, nil)
+    end
   end
-
-  defp latest_attempt(events), do: events |> Enum.map(&attempt_of/1) |> Enum.max()
-
-  defp attempt_of(event), do: Map.get(event, :attempt) || 0
-
-  defp reported_attempt(0), do: nil
-  defp reported_attempt(attempt), do: attempt
 
   defp started?(event), do: Map.get(event, :state) == "started"
 

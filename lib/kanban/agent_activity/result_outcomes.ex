@@ -39,18 +39,23 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   Recording is best effort: an error is logged and returned, never raised,
   so it cannot fail the request that carried the payload. Each stored row
   emits `[:kanban, :api, :hook_outcome_recorded]` with source
-  `:result_payload` (`Kanban.AgentActivity.ReportTelemetry`).
+  `:result_payload` (`Kanban.AgentActivity.ReportTelemetry`) and, once
+  committed, is broadcast to the live agent pages
+  (`Kanban.Tasks.Broadcaster.broadcast_agent_activity/1`).
   """
 
   import Ecto.Query, only: [from: 2]
 
   alias Kanban.AgentActivity.ActivityEvent
+  alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.AgentActivity.Redactor
   alias Kanban.AgentActivity.ReportTelemetry
   alias Kanban.Columns.Column
   alias Kanban.Repo
+  alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskClaim
+  alias Kanban.Telemetry.AfterCommit
 
   require Logger
 
@@ -85,8 +90,14 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
         # Audited even when the outcome is then skipped: the secret was
         # still received.
         Redactor.audit(task.id, kinds)
-        safely(task, hook, fn -> store(task, hook, outcome, opts) end)
+        store_safely(task, hook, outcome, opts)
     end
+  end
+
+  defp store_safely(task, hook, outcome, opts) do
+    safely(task, hook, fn ->
+      AfterCommit.after_commit(fn -> store(task, hook, outcome, opts) end)
+    end)
   end
 
   @doc """
@@ -177,7 +188,10 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
 
     task
     |> changeset(@goal_hook, Map.put(outcome, :attempt, max(attempt, 1)), opts)
-    |> insert(on_conflict: :nothing, conflict_target: {:unsafe_fragment, @attempt_index})
+    |> insert(task,
+      on_conflict: :nothing,
+      conflict_target: {:unsafe_fragment, @attempt_index}
+    )
   end
 
   defp store(task, hook, outcome, opts) do
@@ -186,20 +200,27 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
 
       if live_outcome?(task.id, hook),
         do: {:ok, :skipped},
-        else: task |> changeset(hook, outcome, opts) |> insert([])
+        else: task |> changeset(hook, outcome, opts) |> insert(task, [])
     end)
   end
 
-  defp insert(changeset, insert_opts) do
+  defp insert(changeset, task, insert_opts) do
     case Repo.insert(changeset, insert_opts) do
       {:ok, %ActivityEvent{id: nil}} -> {:ok, :skipped}
-      {:ok, event} -> recorded(event)
+      {:ok, event} -> recorded(event, task)
       {:error, changeset} -> {:error, changeset.errors}
     end
   end
 
-  defp recorded(event) do
+  # The broadcast waits for the commit (`record/4` holds it), so a page never
+  # hears of an outcome that was rolled back.
+  defp recorded(event, task) do
     ReportTelemetry.emit_result_outcome(event)
+
+    AfterCommit.defer(fn ->
+      event |> ActivityPayload.build(task) |> Broadcaster.broadcast_agent_activity()
+    end)
+
     {:ok, :recorded}
   end
 

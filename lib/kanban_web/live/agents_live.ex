@@ -16,6 +16,12 @@ defmodule KanbanWeb.AgentsLive do
   tracking stays on the shared `"agents"` topic and powers the "live · N
   connected" indicator.
 
+  A step or a hook outcome an agent reports arrives as `{:agent_activity,
+  payload}` on the same topics and is applied to the reporting agent's card and
+  the open live panel without a query (`KanbanWeb.AgentsLive.Activity`). The
+  `{:agent_event, %{kind: :step}}` sent beside it is for the apps, so it
+  reloads only while the panel's section with the apps' view is open.
+
   Re-derivation is debounced (`@refresh_debounce_ms`) so a burst of
   events does not redrive the full Agents queries on every message. A DB
   timeout or missing bridge on the load path degrades gracefully (logs, keeps
@@ -42,9 +48,9 @@ defmodule KanbanWeb.AgentsLive do
   To stay under the module-size guideline the LiveView keeps only its
   callbacks and the page shell; the rest lives in focused modules under
   `KanbanWeb.AgentsLive.*`: `DataLoader` (the board-scoped load and every
-  derived assign), `Filters` (payload parsing and the kind/agent event filter),
-  and the `Components.Roster` and `Components.LiveIndicator` function
-  components.
+  derived assign), `Activity` (a broadcast event applied without a load),
+  `Filters` (payload parsing and the kind/agent event filter), and the
+  `Components.Roster` and `Components.LiveIndicator` function components.
 
   Each target's delivery status, its at-risk reasons and the Reassign,
   Reprioritize and Undo interventions live on the target page
@@ -57,6 +63,7 @@ defmodule KanbanWeb.AgentsLive do
   alias Kanban.Boards.AccessSignal
   alias KanbanWeb.AgentActivityFeed
   alias KanbanWeb.AgentsHeader
+  alias KanbanWeb.AgentsLive.Activity
   alias KanbanWeb.AgentsLive.Components.LiveIndicator
   alias KanbanWeb.AgentsLive.Components.Roster
   alias KanbanWeb.AgentsLive.DataLoader
@@ -198,11 +205,13 @@ defmodule KanbanWeb.AgentsLive do
     # Validate the click payload against the currently-rendered roster before
     # using it — never trust a raw phx-value as an identity (security).
     if known_agent_identity?(socket, identity) do
-      selected = Filters.toggle_agent(socket.assigns.selected_agent, identity)
+      previous = socket.assigns.selected_agent
+      selected = Filters.toggle_agent(previous, identity)
 
       {:noreply,
        socket
        |> assign(:selected_agent, selected)
+       |> Activity.refresh_cards([previous, identity])
        |> DataLoader.assign_agent_panel()
        |> tap(&emit_panel_opened/1)
        |> assign(
@@ -220,6 +229,7 @@ defmodule KanbanWeb.AgentsLive do
     {:noreply,
      socket
      |> assign(:selected_agent, nil)
+     |> Activity.refresh_cards([socket.assigns.selected_agent])
      |> assign(:agent_panel, nil)
      |> assign(:apps_view, nil)
      |> assign(
@@ -252,6 +262,15 @@ defmodule KanbanWeb.AgentsLive do
   # them keeps the page alive instead of crashing it into a remount.
   @impl true
   def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_info({:agent_activity, payload}, socket),
+    do: {:noreply, Activity.apply_payload(socket, payload)}
+
+  # The step itself arrives as `{:agent_activity, _}`; what the apps are shown
+  # of it can only be read again.
+  def handle_info({:agent_event, %{kind: :step}}, %{assigns: %{apps_view: nil}} = socket),
+    do: {:noreply, socket}
 
   @impl true
   def handle_info({:agent_event, _payload}, socket) do
@@ -314,7 +333,8 @@ defmodule KanbanWeb.AgentsLive do
 
           <div data-agents-panes class="flex-1 min-h-0 flex flex-col md:flex-row">
             <Roster.roster
-              agents={@agents}
+              agents={@streams.roster}
+              empty?={@agents == []}
               selected_agent={@selected_agent}
               goal_targets={@goal_targets}
             />

@@ -104,10 +104,10 @@ defmodule Kanban.Agents.Roster do
   `from_tasks/2` stays the per-identity roster that
   `Kanban.Targets.DeliveryRollup` reads.
 
-  `states`, from `Kanban.Agents.TaskStep.states/2`, gives each
+  `states`, from `Kanban.Agents.TaskStep.states/1`, gives each
   `current_tasks` entry its step fields (`Kanban.Agents.Claims.current_tasks/2`);
   without it the entries keep their five keys. `outcomes`, from
-  `Kanban.Agents.HookOutcome.outcomes/2`, gives each entry `last_hook_outcome`
+  `Kanban.Agents.HookOutcome.outcomes/1`, gives each entry `last_hook_outcome`
   and `failed`, and the agent `failed` when any of its entries is.
   """
   @spec rolled_up_from_tasks(

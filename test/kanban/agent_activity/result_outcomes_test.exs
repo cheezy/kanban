@@ -11,6 +11,7 @@ defmodule Kanban.AgentActivity.ResultOutcomesTest do
   alias Kanban.AgentActivity
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.ResultOutcomes
+  alias Kanban.Agents.TaskStep
   alias Kanban.Columns
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
@@ -44,6 +45,9 @@ defmodule Kanban.AgentActivity.ResultOutcomesTest do
     params = %{"claim_id" => ctx.claim_id, "events" => events}
     ctx.owner |> Scope.for_user() |> AgentActivity.record_events(fresh(ctx.task), params)
   end
+
+  defp step_states(user, tasks),
+    do: user |> Scope.for_user() |> AgentActivity.held_claims(tasks) |> TaskStep.states()
 
   defp live_outcome(hook, state),
     do: %{"step" => hook, "state" => state, "attempt" => 1, "duration_ms" => 10}
@@ -286,7 +290,7 @@ defmodule Kanban.AgentActivity.ResultOutcomesTest do
       assert {:ok, :recorded} =
                AgentActivity.record_result_outcome(ctx.task, "before_doing", result(0))
 
-      state = ctx.owner |> Scope.for_user() |> AgentActivity.current_state([fresh(ctx.task)])
+      state = step_states(ctx.owner, [fresh(ctx.task)])
       assert %{step: _} = Map.fetch!(state, ctx.task.id)
     end
   end
@@ -338,8 +342,7 @@ defmodule Kanban.AgentActivity.ResultOutcomesTest do
       goal = goal_with_attempts(ctx, [result(0)])
       assert {:ok, :recorded} = AgentActivity.record_result_outcome(goal, "after_goal", result(0))
 
-      state =
-        ctx.owner |> Scope.for_user() |> AgentActivity.current_state([fresh(ctx.task), goal])
+      state = step_states(ctx.owner, [fresh(ctx.task), goal])
 
       refute Map.has_key?(state, goal.id)
     end

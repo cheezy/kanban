@@ -11,6 +11,7 @@ defmodule Kanban.Agents.LivePanel.Cards do
 
   alias Kanban.Accounts.Scope
   alias Kanban.AgentActivity.ActivityEvent
+  alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.AgentActivity.Steps
   alias Kanban.Agents
   alias Kanban.Agents.LivePanel.Queries
@@ -54,38 +55,45 @@ defmodule Kanban.Agents.LivePanel.Cards do
           via: String.t() | nil,
           steps: [Steps.Step.t()],
           hooks: [Steps.hook_run()],
-          log: [ActivityEvent.t()],
+          log: [ActivityEvent.t() | ActivityPayload.t()],
           source: :events | :workflow_steps,
           live_reporting: boolean(),
           waiting_since: DateTime.t() | nil,
           failed: boolean()
         }
 
+  @typedoc "What `read/3` read: the tasks' details by task id and their goals by goal id."
+  @type reads :: %{details: %{integer() => map()}, goals: %{integer() => map()}}
+
   @doc """
-  One card per entry, in order. `events` are the stored events of the entries'
-  tasks by task id (`Kanban.AgentActivity.list_for_tasks/2`). `now`, in the
-  viewer's time zone, dates the target statuses.
+  What the cards of `tasks` show beyond the roster's own projection: their
+  details and their goals with targets. `now`, in the viewer's time zone,
+  dates the target statuses. No query runs for an empty list.
   """
-  @spec build_all(Scope.t(), [entry()], %{integer() => [ActivityEvent.t()]}, DateTime.t()) :: [
-          card()
-        ]
-  def build_all(_scope, [], _events, _now), do: []
+  @spec read(Scope.t(), [map()], DateTime.t()) :: reads()
+  def read(_scope, [], _now), do: %{details: %{}, goals: %{}}
 
-  def build_all(%Scope{} = scope, entries, events, now) do
-    task_ids = for %{task: task} <- entries, do: task.id
-    details = Queries.details(scope, task_ids)
-    goals = goals_with_targets(scope, entries, now)
+  def read(%Scope{} = scope, tasks, now) do
+    %{
+      details: Queries.details(scope, Enum.map(tasks, & &1.id)),
+      goals: scope |> Queries.goals(goal_ids(tasks)) |> with_targets(scope, now)
+    }
+  end
 
+  @doc """
+  One card per entry, in order, from `reads` (`read/3`). `events` are the
+  events of the entries' tasks by task id: stored ones
+  (`Kanban.AgentActivity.list_for_tasks/2`) or broadcast ones
+  (`Kanban.AgentActivity.ActivityPayload`). Pure.
+  """
+  @spec build_all([entry()], %{integer() => [map()]}, reads()) :: [card()]
+  def build_all(entries, events, %{details: details, goals: goals}) do
     for %{task: %{id: id, parent_id: goal_id}} = entry <- entries, detail = details[id] do
       card(entry, detail, goals[goal_id], Map.get(events, id, []))
     end
   end
 
-  defp goals_with_targets(scope, entries, now),
-    do: scope |> Queries.goals(goal_ids(entries)) |> with_targets(scope, now)
-
-  defp goal_ids(entries),
-    do: for(%{task: %{parent_id: id}} <- entries, id != nil, uniq: true, do: id)
+  defp goal_ids(tasks), do: for(%{parent_id: id} <- tasks, id != nil, uniq: true, do: id)
 
   # Each goal the viewer can see, with its target when it has an active one.
   # The target comes with its status or not at all.

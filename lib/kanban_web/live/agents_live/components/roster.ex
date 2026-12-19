@@ -19,7 +19,11 @@ defmodule KanbanWeb.AgentsLive.Components.Roster do
 
   alias KanbanWeb.AgentRosterCard
 
-  attr :agents, :list, required: true
+  attr :agents, :any,
+    required: true,
+    doc: "the `:roster` stream; a card is rendered when its agent is inserted"
+
+  attr :empty?, :boolean, required: true
   attr :selected_agent, :any, required: true
 
   attr :goal_targets, :map,
@@ -40,7 +44,7 @@ defmodule KanbanWeb.AgentsLive.Components.Roster do
       ]}
     >
       <p
-        :if={@agents == []}
+        :if={@empty?}
         data-agents-roster-empty
         style={[
           "margin: 0; padding: 16px; text-align: center;",
@@ -50,13 +54,20 @@ defmodule KanbanWeb.AgentsLive.Components.Roster do
       >
         {gettext("No agents have activity yet.")}
       </p>
-      <AgentRosterCard.card
-        :for={agent <- @agents}
-        agent={agent}
-        annotation={annotation(@goal_targets, agent)}
-        on_select="select_agent"
-        selected?={{agent.name, agent.owner_key} == @selected_agent}
-      />
+      <div
+        id="agents-roster"
+        phx-update="stream"
+        style="display: flex; flex-direction: column; gap: 8px;"
+      >
+        <AgentRosterCard.card
+          :for={{dom_id, agent} <- @agents}
+          id={dom_id}
+          agent={agent}
+          annotation={annotation(@goal_targets, agent)}
+          on_select="select_agent"
+          selected?={{agent.name, agent.owner_key} == @selected_agent}
+        />
+      </div>
     </aside>
     """
   end

@@ -3,10 +3,10 @@ defmodule Kanban.Agents.TaskStep do
   The current step of each task an agent holds, for the `/agents` roster
   (Live Agent View design, section 23, Phase 7; sections 6 and 13.1).
 
-  `states/2` reads the step states of the held Doing tasks in one query,
-  through `Kanban.AgentActivity.current_state/2`, scoped to the boards the
-  viewer can read. `fields/3` is pure: it turns one held task and those
-  states into the step fields a `current_tasks` entry carries:
+  `states/1` derives the step states from the claims
+  `Kanban.AgentActivity.held_claims/2` read, and `fields/3` turns one held
+  task and those states into the step fields a `current_tasks` entry carries.
+  Both are pure:
 
     * `step` and `step_started_at`: the running step and when it started, for
       a Doing task; nil when no step is known, and always nil in Review.
@@ -20,14 +20,12 @@ defmodule Kanban.Agents.TaskStep do
   `KanbanWeb.API.Me.AgentJSON` keeps its own key list.
   """
 
-  alias Kanban.Accounts.Scope
-  alias Kanban.AgentActivity
-  alias Kanban.Agents
+  alias Kanban.AgentActivity.HeldClaim
   alias Kanban.Reviews
 
   @no_step %{step: nil, step_started_at: nil}
 
-  @type states :: %{integer() => %{step: String.t() | nil, step_started_at: DateTime.t() | nil}}
+  @type states :: %{integer() => HeldClaim.step_state()}
 
   @type fields :: %{
           step: String.t() | nil,
@@ -36,23 +34,10 @@ defmodule Kanban.Agents.TaskStep do
           waiting_since: DateTime.t() | nil
         }
 
-  @doc """
-  The step states of the claimed, unarchived Doing tasks among `tasks`, keyed
-  by task id, read in one query (none when no such task is given). A task on a
-  board `scope`'s user cannot read is left out.
-  """
-  @spec states(Scope.t(), [map()]) :: states()
-  def states(%Scope{} = scope, tasks) when is_list(tasks) do
-    case Enum.filter(tasks, &held_doing?/1) do
-      [] -> %{}
-      held -> AgentActivity.current_state(scope, held)
-    end
-  end
-
-  defp held_doing?(task) do
-    is_integer(Map.get(task, :id)) and not is_nil(Map.get(task, :claimed_at)) and
-      Agents.unarchived?(task) and Agents.doing?(task)
-  end
+  @doc "Each held task's current step, keyed by task id."
+  @spec states(%{integer() => HeldClaim.t()}) :: states()
+  def states(claims),
+    do: Map.new(claims, fn {id, claim} -> {id, HeldClaim.step_state(claim)} end)
 
   @doc """
   The step fields of one held task in `column` (`:doing` or `:review`), read

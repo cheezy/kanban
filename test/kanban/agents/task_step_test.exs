@@ -1,8 +1,9 @@
 defmodule Kanban.Agents.TaskStepTest do
   @moduledoc """
   The step states of held tasks for the `/agents` roster (W3270): read in one
-  scoped query through `Kanban.AgentActivity.current_state/2`, and turned into
-  each `current_tasks` entry's step fields.
+  scoped query through `Kanban.AgentActivity.held_claims/2`, derived by
+  `Kanban.Agents.TaskStep.states/1`, and turned into each `current_tasks`
+  entry's step fields.
   """
   # Not async: the query counter is a global telemetry handler.
   use Kanban.DataCase, async: false
@@ -14,6 +15,7 @@ defmodule Kanban.Agents.TaskStepTest do
   alias Kanban.Accounts.Scope
   alias Kanban.AgentActivity
   alias Kanban.Agents
+  alias Kanban.Agents.LiveRoster
   alias Kanban.Agents.TaskStep
   alias Kanban.Boards.BoardUser
   alias Kanban.Columns
@@ -52,14 +54,27 @@ defmodule Kanban.Agents.TaskStepTest do
     |> Agents.merge_current_claims(Agents.fetch_current_claims(scope: scope))
   end
 
-  defp count_queries(fun) do
+  # The held claims in one read, then the pure step states of them.
+  defp held_states(scope, tasks),
+    do: scope |> AgentActivity.held_claims(tasks) |> TaskStep.states()
+
+  # The held-claims read: the one tasks-rooted query that joins the events.
+  defp held_read?(%{source: "tasks", query: query}) when is_binary(query),
+    do: query =~ ~s(JOIN "agent_activity_events")
+
+  defp held_read?(_metadata), do: false
+
+  # Counts the Repo queries `fun` runs that `counted?` accepts, all by default.
+  defp count_queries(fun, counted? \\ fn _metadata -> true end) do
     ref = :counters.new(1, [])
     handler_id = "w3270-ts-#{System.unique_integer([:positive])}"
 
     :telemetry.attach(
       handler_id,
       [:kanban, :repo, :query],
-      fn _event, _measurements, _metadata, _config -> :counters.add(ref, 1, 1) end,
+      fn _event, _measurements, metadata, _config ->
+        if counted?.(metadata), do: :counters.add(ref, 1, 1)
+      end,
       nil
     )
 
@@ -70,7 +85,7 @@ defmodule Kanban.Agents.TaskStepTest do
     end
   end
 
-  describe "states/2" do
+  describe "held_claims/2 with states/1" do
     test "reads each held Doing task's step from the roster projections in one query", ctx do
       first = claim(ctx)
       second = claim(ctx)
@@ -78,7 +93,7 @@ defmodule Kanban.Agents.TaskStepTest do
       report(ctx, second, [{"explorer", "finished"}, {"planner", "started"}])
 
       tasks = roster_tasks(ctx.scope)
-      {states, queries} = count_queries(fn -> Agents.held_task_states(ctx.scope, tasks) end)
+      {states, queries} = count_queries(fn -> held_states(ctx.scope, tasks) end)
 
       assert queries == 1
       assert %{step: "explorer", step_started_at: %DateTime{}} = states[first.id]
@@ -88,25 +103,36 @@ defmodule Kanban.Agents.TaskStepTest do
     test "a held task with no step event maps to a nil step", ctx do
       held = claim(ctx)
 
-      assert TaskStep.states(ctx.scope, roster_tasks(ctx.scope)) == %{
+      assert held_states(ctx.scope, roster_tasks(ctx.scope)) == %{
                held.id => %{step: nil, step_started_at: nil}
              }
     end
 
     test "runs no query for no held task", ctx do
       task_fixture(ctx.cols["Ready"])
-      unheld = roster_tasks(ctx.scope)
 
-      assert count_queries(fn -> TaskStep.states(ctx.scope, []) end) == {%{}, 0}
-      assert count_queries(fn -> TaskStep.states(ctx.scope, unheld) end) == {%{}, 0}
+      assert count_queries(fn -> held_states(ctx.scope, []) end) == {%{}, 0}
+
+      # The roster's fetch hands the read only the held tasks, so an unheld
+      # one reaches no held-claims query.
+      {sets, held_reads} = count_queries(fn -> LiveRoster.fetch(ctx.scope) end, &held_read?/1)
+
+      assert sets.claims == %{}
+      assert held_reads == 0
     end
 
-    test "leaves out archived, Review and Done tasks", ctx do
+    test "the roster's claims leave out archived and Done tasks and keep a Review one", ctx do
       archived = claim(ctx)
 
       {1, _} =
         from(t in Task, where: t.id == ^archived.id)
         |> Repo.update_all(set: [archived_at: DateTime.utc_now(:second)])
+
+      done = claim(ctx)
+
+      {1, _} =
+        from(t in Task, where: t.id == ^done.id)
+        |> Repo.update_all(set: [column_id: ctx.cols["Done"].id])
 
       review = claim(ctx)
 
@@ -114,18 +140,11 @@ defmodule Kanban.Agents.TaskStepTest do
         from(t in Task, where: t.id == ^review.id)
         |> Repo.update_all(set: [column_id: ctx.cols["Review"].id])
 
-      done = %{
-        id: archived.id + 1_000_000,
-        claimed_at: DateTime.utc_now(),
-        column: %{name: "Done"}
-      }
+      claims = LiveRoster.fetch(ctx.scope).claims
 
-      tasks =
-        [archived, review]
-        |> Enum.map(&fresh/1)
-        |> Enum.map(&Map.put(&1, :column, %{name: &1.column.name}))
-
-      assert TaskStep.states(ctx.scope, [done | tasks]) == %{}
+      # A Review task is held too (its hook outcome shows), but it has no step.
+      assert Map.keys(claims) == [review.id]
+      assert TaskStep.states(claims) == %{review.id => %{step: nil, step_started_at: nil}}
     end
 
     test "a viewer who loses access to a board stops seeing its step states", ctx do
@@ -138,12 +157,12 @@ defmodule Kanban.Agents.TaskStepTest do
       tasks = roster_tasks(ctx.scope)
       viewer_scope = Scope.for_user(viewer)
 
-      assert %{step: "explorer"} = TaskStep.states(viewer_scope, tasks)[held.id]
+      assert %{step: "explorer"} = held_states(viewer_scope, tasks)[held.id]
 
       from(bu in BoardUser, where: bu.board_id == ^ctx.board.id and bu.user_id == ^viewer.id)
       |> Repo.delete_all()
 
-      assert TaskStep.states(viewer_scope, tasks) == %{}
+      assert held_states(viewer_scope, tasks) == %{}
     end
 
     test "A roster load racing a step report shows the old or new step, never a crash", ctx do
@@ -158,7 +177,7 @@ defmodule Kanban.Agents.TaskStepTest do
 
       steps =
         for _ <- 1..5 do
-          states = Agents.held_task_states(ctx.scope, tasks)
+          states = held_states(ctx.scope, tasks)
 
           [agent] = Agents.list_rolled_up_agents_from(tasks, "Etc/UTC", states)
           [entry] = agent.current_tasks
@@ -169,7 +188,7 @@ defmodule Kanban.Agents.TaskStepTest do
       Elixir.Task.await(racer)
 
       assert Enum.all?(steps, &(&1 in ["explorer", "planner"]))
-      assert %{step: "planner"} = Agents.held_task_states(ctx.scope, tasks)[held.id]
+      assert %{step: "planner"} = held_states(ctx.scope, tasks)[held.id]
     end
   end
 

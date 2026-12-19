@@ -14,19 +14,25 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   keys. Keeps the narrow DB-error rescue that keeps last-good data (D125) and
   the single task fetch per load (W1734).
 
+  The roster is rendered from the `:roster` stream, reset on every load. The
+  page keeps the list and the sets it came from (`agents`, `task_sets`) as
+  well, for what needs the whole roster and so that
+  `KanbanWeb.AgentsLive.Activity` can apply a broadcast event without a query.
+
   The LiveView keeps the mount/event/info callbacks that call into this module.
   """
 
   use Gettext, backend: KanbanWeb.Gettext
 
   import Phoenix.Component, only: [assign: 2]
-  import Phoenix.LiveView, only: [put_flash: 3]
+  import Phoenix.LiveView, only: [put_flash: 3, stream: 4, stream_configure: 3]
 
   alias Kanban.Agents
   alias Kanban.Agents.LivePanel
   alias Kanban.Agents.LiveRoster
   alias Kanban.Agents.Metrics
   alias Kanban.Targets
+  alias KanbanWeb.AgentKey
   alias KanbanWeb.AgentsLive.AppsView
   alias KanbanWeb.AgentsLive.Filters
 
@@ -42,7 +48,10 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # the workspace empty state, replaced on connect by the real load.
   @doc false
   def assign_placeholder_data(socket) do
-    socket |> assign_agents_data(LiveRoster.empty()) |> assign_agent_panel()
+    socket
+    |> stream_configure(:roster, dom_id: &card_id/1)
+    |> assign_agents_data(LiveRoster.empty())
+    |> assign_agent_panel()
   end
 
   @doc false
@@ -60,24 +69,27 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
       |> assign_agent_panel(task_sets)
       |> assign_apps_view()
     rescue
-      # Degrade gracefully on a transient DB failure (e.g. a statement timeout on
-      # a large history) instead of letting the LiveView crash → "Something went
-      # wrong" → reconnect → remount → reload loop (D125). Keep the last-good /
-      # placeholder assigns already on the socket and log. The rescue is narrow —
-      # only DB connection/timeout errors are caught; any other exception
-      # re-raises so genuine logic bugs are never masked.
-      error in [DBConnection.ConnectionError, Postgrex.Error] ->
-        Logger.error(
-          "[AgentsLive] load_agents_data failed, keeping last-good data: " <>
-            Exception.message(error)
-        )
-
-        put_flash(
-          socket,
-          :error,
-          gettext("Agent data could not be refreshed just now. Showing the last available data.")
-        )
+      error in [DBConnection.ConnectionError, Postgrex.Error] -> keep_last_data(socket, error)
     end
+  end
+
+  @doc """
+  Logs a failed reload and says so in a flash, keeping the last-good or
+  placeholder assigns already on the socket.
+
+  A transient DB failure (e.g. a statement timeout on a large history) must not
+  crash the LiveView → "Something went wrong" → reconnect → remount → reload loop
+  (D125). Callers rescue only DB connection and timeout errors; any other
+  exception re-raises so genuine logic bugs are never masked.
+  """
+  def keep_last_data(socket, error) do
+    Logger.error("[AgentsLive] load failed, keeping last-good data: " <> Exception.message(error))
+
+    put_flash(
+      socket,
+      :error,
+      gettext("Agent data could not be refreshed just now. Showing the last available data.")
+    )
   end
 
   # Derives every task-dependent assign from an already-fetched task set and
@@ -95,16 +107,20 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
     events = Agents.recent_activity_from(tasks, @recent_activity_limit)
 
-    metrics = metric_assigns(tasks, agents, timezone)
+    stats = Agents.header_stats_from(tasks, timezone)
+    metrics = agents |> fleet_assigns() |> Map.put(:stats, stats)
 
     assigns =
       socket
       |> base_assigns(agents, events)
       |> Map.merge(metrics)
+      |> Map.put(:task_sets, task_sets)
       |> Map.put(:goal_targets, goal_targets_for(socket.assigns.current_scope, agents, events))
 
-    assign(socket, assigns)
+    socket |> assign(assigns) |> stream(:roster, assigns.agents, reset: true)
   end
+
+  defp card_id(agent), do: "agent-" <> AgentKey.encode({agent.name, agent.owner_key})
 
   # The delivery target of each goal a card or a feed row names (W3181): the
   # goal of every agent's current task and of every event's task, looked up in
@@ -134,12 +150,11 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     }
   end
 
-  # The fleet-level aggregate rollups, derived from the single shared task fetch
-  # (and the roster built from it), grouped so load_agents_data/1 stays under the
-  # complexity budget.
-  defp metric_assigns(tasks, agents, timezone) do
+  # The fleet-level aggregate rollups of the roster, derived again when a
+  # broadcast event changes an agent.
+  @doc false
+  def fleet_assigns(agents) do
     %{
-      stats: Agents.header_stats_from(tasks, timezone),
       # Its :working is Agents.working_count_from/1 over the selected boards'
       # displayed roster: the same count the app's surfaces use (W3172).
       fleet_health: Agents.fleet_health_from(agents),

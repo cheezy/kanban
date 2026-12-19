@@ -4,10 +4,10 @@ defmodule Kanban.Agents.HookOutcome do
   for the `/agents` roster (Live Agent View design, section 23, Phase 8;
   sections 6, 10.1 and 11.3).
 
-  `outcomes/2` reads the outcomes of the held Doing and Review tasks in one
-  query, through `Kanban.AgentActivity.latest_hook_outcomes/2`, scoped to the
-  boards the viewer can read. `fields/2` is pure: it turns one held task and
-  those outcomes into the fields a `current_tasks` entry carries:
+  `outcomes/1` derives the outcomes from the claims
+  `Kanban.AgentActivity.held_claims/2` read, and `fields/2` turns one held
+  task and those outcomes into the fields a `current_tasks` entry carries.
+  Both are pure:
 
     * `last_hook_outcome`: the newest hook event of the current claim (hook,
       attempt, state, duration, the stored and already redacted
@@ -20,36 +20,24 @@ defmodule Kanban.Agents.HookOutcome do
   keeps its own key list.
   """
 
-  alias Kanban.Accounts.Scope
-  alias Kanban.AgentActivity
+  alias Kanban.AgentActivity.HeldClaim
   alias Kanban.AgentActivity.Steps
-  alias Kanban.Agents
 
   @none %{last_hook_outcome: nil, failed: false}
 
-  @type outcomes :: %{
-          integer() => %{last_hook_outcome: Steps.hook_outcome() | nil, failed: boolean()}
-        }
+  @type outcomes :: %{integer() => HeldClaim.outcome()}
 
   @type fields :: %{last_hook_outcome: Steps.hook_outcome() | nil, failed: boolean()}
 
   @doc """
-  The latest hook outcomes of the claimed, unarchived Doing and Review tasks
-  among `tasks`, keyed by task id, read in one query (none when no such task
-  is given). A task on a board `scope`'s user cannot read, or with no hook
-  event in its current claim, is left out.
+  Each held task's latest hook outcome, keyed by task id. A claim with no hook
+  event is left out.
   """
-  @spec outcomes(Scope.t(), [map()]) :: outcomes()
-  def outcomes(%Scope{} = scope, tasks) when is_list(tasks) do
-    case Enum.filter(tasks, &held?/1) do
-      [] -> %{}
-      held -> AgentActivity.latest_hook_outcomes(scope, held)
+  @spec outcomes(%{integer() => HeldClaim.t()}) :: outcomes()
+  def outcomes(claims) do
+    for {id, claim} <- claims, outcome = HeldClaim.hook_outcome(claim), into: %{} do
+      {id, outcome}
     end
-  end
-
-  defp held?(task) do
-    is_integer(Map.get(task, :id)) and not is_nil(Map.get(task, :claimed_at)) and
-      Agents.unarchived?(task) and (Agents.doing?(task) or Agents.in_review?(task))
   end
 
   @doc """

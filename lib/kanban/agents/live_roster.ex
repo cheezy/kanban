@@ -5,13 +5,17 @@ defmodule Kanban.Agents.LiveRoster do
   (`Kanban.Agents.LivePanel`) build the same agents from the same sets, so an
   agent the page shows opens, and one it leaves out does not.
 
-  `fetch/2` runs the board-scoped reads, at most five queries however many
+  `fetch/2` runs the board-scoped reads, at most four queries however many
   agents or tasks there are; `agents/2` derives the roster from them and runs
-  none.
+  none. Nor does `apply_event/2`, which adds a broadcast activity event to the
+  sets, so a page shows it without reading them again.
   """
 
   alias Kanban.Accounts.Scope
+  alias Kanban.AgentActivity
+  alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.AgentActivity.AgentSession
+  alias Kanban.AgentActivity.HeldClaim
   alias Kanban.Agents
   alias Kanban.Agents.Agent
   alias Kanban.Agents.BetweenTasks
@@ -26,26 +30,25 @@ defmodule Kanban.Agents.LiveRoster do
     * `roster_tasks` - those and every live claim (W3170), so an agent working
       a task outside the capped set still shows as working;
     * `sessions` - the live sessions between tasks (W3257);
-    * `step_states` - each held Doing task's current step (W3270);
-    * `outcomes` - each held task's latest hook outcome (W3278).
+    * `claims` - each held task's current claim and its events, for its
+      current step (W3270) and latest hook outcome (W3278).
   """
   @type sets :: %{
           tasks: [map()],
           roster_tasks: [map()],
           sessions: [AgentSession.t()],
-          step_states: TaskStep.states(),
-          outcomes: HookOutcome.outcomes()
+          claims: %{integer() => HeldClaim.t()}
         }
 
   @doc "The sets of a load that read nothing. `agents/2` gives `[]` for them."
   @spec empty() :: sets()
   def empty,
-    do: %{tasks: [], roster_tasks: [], sessions: [], step_states: %{}, outcomes: %{}}
+    do: %{tasks: [], roster_tasks: [], sessions: [], claims: %{}}
 
   @doc """
   Reads the sets for `scope` and, with an integer `board_id`, one board of it.
-  One query each for the tasks, the live claims and the sessions, and one each
-  for the step states and the outcomes when a task is held.
+  One query each for the tasks, the live claims and the sessions, and one for
+  the held claims' events when a task is held.
   """
   @spec fetch(Scope.t(), integer() | nil) :: sets()
   def fetch(%Scope{} = scope, board_id \\ nil) do
@@ -58,10 +61,46 @@ defmodule Kanban.Agents.LiveRoster do
       tasks: tasks,
       roster_tasks: roster_tasks,
       sessions: sessions,
-      step_states: Agents.held_task_states(scope, roster_tasks),
-      outcomes: Agents.held_task_outcomes(scope, roster_tasks)
+      claims: AgentActivity.held_claims(scope, Enum.filter(roster_tasks, &held?/1))
     }
   end
+
+  defp held?(task) do
+    is_integer(task.id) and not is_nil(task.claimed_at) and Agents.unarchived?(task) and
+      (Agents.doing?(task) or Agents.in_review?(task))
+  end
+
+  @doc """
+  `sets` with one `{:agent_activity, payload}` applied: the event joins its
+  task's claim, and the task's last signal and claim expiry move on as the
+  report moved them. An event for a task these sets do not hold changes
+  nothing.
+  """
+  @spec apply_event(sets(), ActivityPayload.t()) :: sets()
+  def apply_event(%{claims: claims} = sets, %{task_id: task_id} = payload)
+      when is_map_key(claims, task_id) do
+    %{
+      sets
+      | claims: Map.update!(claims, task_id, &HeldClaim.add_event(&1, payload)),
+        roster_tasks: Enum.map(sets.roster_tasks, &signalled(&1, payload))
+    }
+  end
+
+  def apply_event(sets, _payload), do: sets
+
+  # A signal only ever moves forwards, as the report's own write does.
+  defp signalled(%{id: id} = task, %{task_id: id, signal: %{} = signal}) do
+    %{
+      task
+      | last_signal_at: later(task.last_signal_at, signal.last_signal_at),
+        claim_expires_at: later(task.claim_expires_at, signal.claim_expires_at)
+    }
+  end
+
+  defp signalled(task, _payload), do: task
+
+  defp later(nil, at), do: at
+  defp later(current, at), do: Enum.max([current, at], DateTime)
 
   @doc """
   The agents people are shown: subagents rolled up under their parent (W3171),
@@ -72,7 +111,11 @@ defmodule Kanban.Agents.LiveRoster do
   @spec agents(sets(), String.t()) :: [Agent.t()]
   def agents(%{roster_tasks: tasks, sessions: sessions} = sets, timezone) do
     tasks
-    |> Agents.list_rolled_up_agents_from(timezone, sets.step_states, sets.outcomes)
+    |> Agents.list_rolled_up_agents_from(
+      timezone,
+      TaskStep.states(sets.claims),
+      HookOutcome.outcomes(sets.claims)
+    )
     |> BetweenTasks.merge(sessions)
     |> Agents.displayed_roster()
   end

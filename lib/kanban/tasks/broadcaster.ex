@@ -7,6 +7,7 @@ defmodule Kanban.Tasks.Broadcaster do
   `Kanban.Tasks` atom to maintain the existing LiveView contract.
   """
 
+  alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.Repo
   alias Kanban.Tasks.Task
   alias Kanban.Webhooks.Events
@@ -85,7 +86,8 @@ defmodule Kanban.Tasks.Broadcaster do
   (`:task_released`), which pass the task as it was before its claim was
   cleared, so the event names the agent that held it. `Kanban.AgentActivity`
   sends `:task_step_recorded` (kind `:step`) once for an activity report that
-  stored a workflow step event, after it commits; never for a heartbeat.
+  stored a workflow step event, after it commits; never for a heartbeat. The
+  apps' channel refreshes on it; `/agents` uses `broadcast_agent_activity/1`.
   """
   def broadcast_agent_event(%Task{} = task, event, board_id) do
     case agent_event_kind(event) do
@@ -104,6 +106,17 @@ defmodule Kanban.Tasks.Broadcaster do
         Phoenix.PubSub.broadcast(Kanban.PubSub, "agents:#{board_id}", {:agent_event, payload})
     end
   end
+
+  @doc """
+  Broadcasts one stored activity event to the board-scoped
+  `"agents:\#{board_id}"` topic as `{:agent_activity, payload}`
+  (`Kanban.AgentActivity.ActivityPayload`), so the live agent pages update the
+  one card and panel it concerns without a read. Call it after the event's
+  transaction has committed.
+  """
+  @spec broadcast_agent_activity(ActivityPayload.t()) :: :ok | {:error, term()}
+  def broadcast_agent_activity(%{board_id: board_id} = payload),
+    do: Phoenix.PubSub.broadcast(Kanban.PubSub, "agents:#{board_id}", {:agent_activity, payload})
 
   @doc """
   Broadcasts a between-tasks session change to the board-scoped

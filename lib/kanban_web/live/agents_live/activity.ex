@@ -1,0 +1,92 @@
+defmodule KanbanWeb.AgentsLive.Activity do
+  @moduledoc """
+  Applies one `{:agent_activity, payload}` broadcast
+  (`Kanban.AgentActivity.ActivityPayload`) to `KanbanWeb.AgentsLive` without a
+  query: the event joins the sets the last load read
+  (`Kanban.Agents.LiveRoster.apply_event/2`), the reporting agent's card is
+  inserted into the roster stream again, and the open panel follows through
+  `Kanban.Agents.LivePanel.apply_events/2`.
+
+  A payload is applied only when its board is one the page is subscribed to.
+  One for a task the sets do not hold, such as a task claimed since the last
+  load or one deleted since, changes nothing: the claim's own
+  `{:agent_event, _}` reloads the page.
+  """
+
+  import Phoenix.Component, only: [assign: 2, assign: 3]
+  import Phoenix.LiveView, only: [stream_delete: 3, stream_insert: 3, stream_insert: 4]
+
+  alias Kanban.AgentActivity.ActivityPayload
+  alias Kanban.Agents
+  alias Kanban.Agents.LivePanel
+  alias Kanban.Agents.LiveRoster
+  alias KanbanWeb.AgentsLive.DataLoader
+  alias Phoenix.LiveView.Socket
+
+  @doc "The socket with `payload` applied, or unchanged when it is not for this page."
+  @spec apply_payload(Socket.t(), ActivityPayload.t()) :: Socket.t()
+  def apply_payload(%{assigns: assigns} = socket, payload) do
+    if Enum.any?(assigns.boards, &(&1.id == payload.board_id)) do
+      socket |> apply_to_roster(payload) |> apply_to_panel(payload)
+    else
+      socket
+    end
+  end
+
+  @doc """
+  Inserts the cards of `identities` into the roster stream again, where they
+  are. A stream item is rendered only when it is inserted, so a card whose
+  selection changed needs this.
+  """
+  @spec refresh_cards(Socket.t(), [LivePanel.identity() | nil]) :: Socket.t()
+  def refresh_cards(socket, identities) do
+    socket.assigns.agents
+    |> Enum.filter(&(identity(&1) in identities))
+    |> Enum.reduce(socket, &stream_insert(&2, :roster, &1))
+  end
+
+  defp apply_to_roster(%{assigns: %{task_sets: sets} = assigns} = socket, payload) do
+    case LiveRoster.apply_event(sets, payload) do
+      ^sets ->
+        socket
+
+      updated ->
+        agents = LiveRoster.agents(updated, assigns.timezone)
+        reporting = {payload.name, payload.owner_key}
+
+        socket
+        |> assign(:task_sets, updated)
+        |> replace_agent(Enum.find(agents, &(identity(&1) == reporting)))
+    end
+  end
+
+  # The header counts the cards as they stand, so the two never disagree about
+  # an agent whose card was not replaced. The card stays where it is unless the
+  # event moves the agent in the live order, as a failed hook does.
+  defp replace_agent(socket, nil), do: socket
+
+  defp replace_agent(%{assigns: %{agents: agents}} = socket, agent) do
+    others = Enum.reject(agents, &(identity(&1) == identity(agent)))
+    ordered = Agents.live_order([agent | others], DateTime.utc_now())
+
+    socket
+    |> assign(:agents, ordered)
+    |> assign(DataLoader.fleet_assigns(ordered))
+    |> place_card(agent, position(agents, agent), position(ordered, agent))
+  end
+
+  defp place_card(socket, agent, at, at), do: stream_insert(socket, :roster, agent)
+
+  defp place_card(socket, agent, _from, to),
+    do: socket |> stream_delete(:roster, agent) |> stream_insert(:roster, agent, at: to)
+
+  defp position(agents, agent),
+    do: Enum.find_index(agents, &(identity(&1) == identity(agent)))
+
+  defp apply_to_panel(%{assigns: %{agent_panel: nil}} = socket, _payload), do: socket
+
+  defp apply_to_panel(%{assigns: %{agent_panel: panel}} = socket, payload),
+    do: assign(socket, :agent_panel, LivePanel.apply_events(panel, [payload]))
+
+  defp identity(agent), do: {agent.name, agent.owner_key}
+end

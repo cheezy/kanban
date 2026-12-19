@@ -160,11 +160,11 @@ defmodule Kanban.Agents.Claims do
   `claimed_at`, nil for a task its creator holds without a claim, and its
   `parent_id`, the goal it belongs to or nil.
 
-  Given the step states of `Kanban.Agents.TaskStep.states/2` (the `/agents`
+  Given the step states of `Kanban.Agents.TaskStep.states/1` (the `/agents`
   roster), each entry also carries `TaskStep.fields/3`: `step`,
   `step_started_at`, `live_reporting` and, for a Review task,
   `waiting_since`. Given the hook outcomes of
-  `Kanban.Agents.HookOutcome.outcomes/2`, each entry also carries
+  `Kanban.Agents.HookOutcome.outcomes/1`, each entry also carries
   `HookOutcome.fields/2`: `last_hook_outcome` and `failed`. Without states
   and outcomes (`nil`, the default) the entries are the five keys above, as
   every other reader expects.

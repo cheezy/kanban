@@ -2,7 +2,8 @@ defmodule Kanban.Agents.HookOutcomeTest do
   @moduledoc """
   The latest hook outcome and the Failed state of held tasks for the `/agents`
   roster (W3278): read in one scoped query through
-  `Kanban.AgentActivity.latest_hook_outcomes/2`, and turned into each
+  `Kanban.AgentActivity.held_claims/2`, derived by
+  `Kanban.Agents.HookOutcome.outcomes/1`, and turned into each
   `current_tasks` entry's `last_hook_outcome` and `failed`.
   """
   # Not async: the query counter is a global telemetry handler.
@@ -63,6 +64,10 @@ defmodule Kanban.Agents.HookOutcomeTest do
     |> Agents.merge_current_claims(Agents.fetch_current_claims(scope: scope))
   end
 
+  # The held claims in one read, then the pure hook outcomes of them.
+  defp held_outcomes(scope, tasks),
+    do: scope |> AgentActivity.held_claims(tasks) |> HookOutcome.outcomes()
+
   defp count_queries(fun) do
     ref = :counters.new(1, [])
     handler_id = "w3278-ho-#{System.unique_integer([:positive])}"
@@ -81,8 +86,8 @@ defmodule Kanban.Agents.HookOutcomeTest do
     end
   end
 
-  describe "AgentActivity.latest_hook_outcomes/2" do
-    test "AgentActivity.latest_hook_outcomes loads every current task's outcome in one query",
+  describe "AgentActivity.held_claims/2 with HookOutcome.outcomes/1" do
+    test "held_claims loads every current task's outcome in one query",
          ctx do
       failed = claim(ctx)
       running = claim(ctx)
@@ -104,8 +109,7 @@ defmodule Kanban.Agents.HookOutcomeTest do
 
       tasks = Enum.map([failed, running, in_review], &fresh/1)
 
-      {outcomes, queries} =
-        count_queries(fn -> AgentActivity.latest_hook_outcomes(ctx.scope, tasks) end)
+      {outcomes, queries} = count_queries(fn -> held_outcomes(ctx.scope, tasks) end)
 
       assert queries == 1
 
@@ -136,7 +140,7 @@ defmodule Kanban.Agents.HookOutcomeTest do
       {:ok, _again, _} =
         Tasks.claim_next_task([], ctx.owner, ctx.board.id, task.identifier, @agent)
 
-      assert AgentActivity.latest_hook_outcomes(ctx.scope, [fresh(task)]) == %{}
+      assert held_outcomes(ctx.scope, [fresh(task)]) == %{}
     end
 
     test "leaves out a board the user cannot read, an unheld task and a completed one", ctx do
@@ -145,25 +149,21 @@ defmodule Kanban.Agents.HookOutcomeTest do
       free = task_fixture(ctx.cols["Ready"])
 
       stranger = user_fixture() |> Scope.for_user()
-      assert AgentActivity.latest_hook_outcomes(stranger, [task]) == %{}
-      assert AgentActivity.latest_hook_outcomes(ctx.scope, [free]) == %{}
+      assert held_outcomes(stranger, [task]) == %{}
+      assert held_outcomes(ctx.scope, [free]) == %{}
 
       {1, _} =
         from(t in Task, where: t.id == ^task.id) |> Repo.update_all(set: [status: :completed])
 
-      assert AgentActivity.latest_hook_outcomes(ctx.scope, [task]) == %{}
+      assert held_outcomes(ctx.scope, [task]) == %{}
     end
 
     test "runs no query for no task or a scope with no user", ctx do
       task = claim(ctx)
 
-      assert count_queries(fn -> AgentActivity.latest_hook_outcomes(ctx.scope, []) end) ==
-               {%{}, 0}
+      assert count_queries(fn -> held_outcomes(ctx.scope, []) end) == {%{}, 0}
 
-      assert count_queries(fn ->
-               AgentActivity.latest_hook_outcomes(%Scope{user: nil}, [task])
-             end) ==
-               {%{}, 0}
+      assert count_queries(fn -> held_outcomes(%Scope{user: nil}, [task]) end) == {%{}, 0}
     end
 
     test "returns the stored, redacted failed_command", ctx do
@@ -176,14 +176,14 @@ defmodule Kanban.Agents.HookOutcomeTest do
         })
       ])
 
-      outcome = AgentActivity.latest_hook_outcomes(ctx.scope, [task])[task.id].last_hook_outcome
+      outcome = held_outcomes(ctx.scope, [task])[task.id].last_hook_outcome
 
       refute outcome.failed_command =~ secret
       assert outcome.failed_command =~ "curl"
     end
   end
 
-  describe "outcomes/2 and fields/2" do
+  describe "outcomes/1 and fields/2" do
     test "covers held Doing and Review tasks and runs no query without one", ctx do
       doing = claim(ctx)
       review = claim(ctx)
@@ -191,12 +191,12 @@ defmodule Kanban.Agents.HookOutcomeTest do
       report(ctx, review, [hook("before_review", "finished")])
       move_to(review, ctx.cols["Review"])
 
-      outcomes = Agents.held_task_outcomes(ctx.scope, roster_tasks(ctx.scope))
+      outcomes = held_outcomes(ctx.scope, roster_tasks(ctx.scope))
 
       assert %{failed: true} = outcomes[doing.id]
       assert %{failed: false, last_hook_outcome: %{hook: "before_review"}} = outcomes[review.id]
 
-      assert count_queries(fn -> HookOutcome.outcomes(ctx.scope, []) end) == {%{}, 0}
+      assert count_queries(fn -> held_outcomes(ctx.scope, []) end) == {%{}, 0}
     end
 
     test "fields/2 defaults a task with no outcome to none and not failed" do
@@ -219,7 +219,7 @@ defmodule Kanban.Agents.HookOutcomeTest do
 
       for _ <- 1..5 do
         tasks = roster_tasks(ctx.scope)
-        outcomes = Agents.held_task_outcomes(ctx.scope, tasks)
+        outcomes = held_outcomes(ctx.scope, tasks)
         [agent] = Agents.list_rolled_up_agents_from(tasks, "Etc/UTC", nil, outcomes)
 
         assert agent.failed == Enum.any?(agent.current_tasks, & &1.failed)
@@ -232,7 +232,7 @@ defmodule Kanban.Agents.HookOutcomeTest do
       Elixir.Task.await(poster)
 
       tasks = roster_tasks(ctx.scope)
-      outcomes = Agents.held_task_outcomes(ctx.scope, tasks)
+      outcomes = held_outcomes(ctx.scope, tasks)
 
       assert [%{failed: true}] =
                Agents.list_rolled_up_agents_from(tasks, "Etc/UTC", nil, outcomes)

@@ -22,6 +22,13 @@ defmodule KanbanWeb.AgentsLive.Live do
   The page listens for `{Kanban.Boards, :members_changed, board_id}` on the
   topic of every board the viewer can see, and then reads itself again through
   the scope. A viewer removed from the board leaves for `/agents` at once.
+
+  A live view (`:show`) also follows the `"agents:ID"` topic of those boards,
+  and stops following a board the viewer loses. A step or hook outcome
+  (`{:agent_activity, payload}`) is applied to the panel without a query, as on
+  `/agents`; any other `{:agent_event, _}` (a claim, a completion) reads the
+  panel again, at most once per `@refresh_debounce_ms`. A replay shows a past
+  claim and follows neither.
   """
   use KanbanWeb, :live_view
 
@@ -29,7 +36,10 @@ defmodule KanbanWeb.AgentsLive.Live do
   alias Kanban.Boards
   alias KanbanWeb.AgentKey
   alias KanbanWeb.AgentsLive.AppsView
+  alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.LiveAgentPanel
+
+  @refresh_debounce_ms 250
 
   @impl true
   def mount(params, _session, socket) do
@@ -41,7 +51,9 @@ defmodule KanbanWeb.AgentsLive.Live do
         content: nil,
         expanded_sections: MapSet.new(),
         apps_view: nil,
-        board_ids: MapSet.new()
+        board_ids: MapSet.new(),
+        visible_ids: MapSet.new(),
+        refresh_scheduled?: false
       )
 
     if connected?(socket), do: {:ok, open(socket, params["agent_key"])}, else: {:ok, socket}
@@ -60,6 +72,38 @@ defmodule KanbanWeb.AgentsLive.Live do
     case socket |> subscribe_boards() |> load() do
       {:ok, socket} -> {:noreply, socket}
       :not_found -> {:noreply, not_found(socket)}
+    end
+  end
+
+  def handle_info({:agent_activity, payload}, %{assigns: %{content: %{} = panel}} = socket) do
+    if follows?(socket, payload.board_id),
+      do: {:noreply, assign(socket, content: LivePanel.apply_events(panel, [payload]))},
+      else: {:noreply, socket}
+  end
+
+  # The step itself arrives as `{:agent_activity, _}`; what the apps are shown
+  # of it can only be read again.
+  def handle_info({:agent_event, %{kind: :step}}, %{assigns: %{apps_view: nil}} = socket),
+    do: {:noreply, socket}
+
+  def handle_info({:agent_event, _payload}, %{assigns: %{refresh_scheduled?: false}} = socket) do
+    Process.send_after(self(), :refresh, @refresh_debounce_ms)
+    {:noreply, assign(socket, refresh_scheduled?: true)}
+  end
+
+  # An agent that went dormant has no panel any more; the page keeps what it
+  # last showed, since only a lost board ends it.
+  def handle_info(:refresh, socket) do
+    socket = assign(socket, refresh_scheduled?: false)
+
+    try do
+      case load(socket) do
+        {:ok, socket} -> {:noreply, socket}
+        :not_found -> {:noreply, socket}
+      end
+    rescue
+      error in [DBConnection.ConnectionError, Postgrex.Error] ->
+        {:noreply, DataLoader.keep_last_data(socket, error)}
     end
   end
 
@@ -171,8 +215,25 @@ defmodule KanbanWeb.AgentsLive.Live do
       Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{id}")
     end
 
-    assign(socket, board_ids: MapSet.union(followed, visible))
+    socket
+    |> follow_agents(visible)
+    |> assign(board_ids: MapSet.union(followed, visible))
   end
+
+  # A lost board's agents topic is left, since its messages carry the event.
+  defp follow_agents(%{assigns: %{live_action: :replay}} = socket, _visible), do: socket
+
+  defp follow_agents(%{assigns: %{visible_ids: before}} = socket, visible) do
+    for id <- MapSet.difference(before, visible),
+        do: Phoenix.PubSub.unsubscribe(Kanban.PubSub, "agents:#{id}")
+
+    for id <- MapSet.difference(visible, before),
+        do: Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{id}")
+
+    assign(socket, visible_ids: visible)
+  end
+
+  defp follows?(socket, board_id), do: MapSet.member?(socket.assigns.visible_ids, board_id)
 
   # One flash for every reason, so it does not say which.
   defp not_found(socket) do

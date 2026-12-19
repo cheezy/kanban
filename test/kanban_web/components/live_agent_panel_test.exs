@@ -659,7 +659,15 @@ defmodule KanbanWeb.LiveAgentPanelTest do
     }
   end
 
-  defp event(step, state), do: %ActivityEvent{step: step, state: state, occurred_at: ago(60)}
+  # Each row is keyed by its event id, so every hand-built event needs its own.
+  defp event(step, state) do
+    %ActivityEvent{
+      id: System.unique_integer([:positive]),
+      step: step,
+      state: state,
+      occurred_at: ago(60)
+    }
+  end
 
   defp entry do
     %{

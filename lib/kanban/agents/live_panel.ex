@@ -8,6 +8,8 @@ defmodule Kanban.Agents.LivePanel do
     * `build/3` gives the header, one card per task the agent holds, and the
       tasks it completed earlier today.
     * `replay/3` gives one card for a past claim of one task.
+    * `apply_events/2` puts broadcast events on a panel already built, from
+      what that panel holds and with no query.
 
   ## Who may see what
 
@@ -34,14 +36,18 @@ defmodule Kanban.Agents.LivePanel do
   alias Kanban.Accounts.User
   alias Kanban.AgentActivity
   alias Kanban.AgentActivity.ActivityEvent
+  alias Kanban.AgentActivity.ActivityPayload
+  alias Kanban.AgentActivity.HeldClaim
   alias Kanban.Agents
   alias Kanban.Agents.Agent
   alias Kanban.Agents.Claims
+  alias Kanban.Agents.HookOutcome
   alias Kanban.Agents.LivePanel.Cards
   alias Kanban.Agents.LiveRoster
   alias Kanban.Agents.Queries
   alias Kanban.Agents.Rollup
   alias Kanban.Agents.Roster
+  alias Kanban.Agents.TaskStep
   alias Kanban.Tasks.AgentName
   alias Kanban.Tasks.TaskClaim
   alias Kanban.Timezone
@@ -88,7 +94,21 @@ defmodule Kanban.Agents.LivePanel do
           header: header(),
           cards: [Cards.card()],
           last_completed: past_task() | nil,
-          earlier_today: [past_task()]
+          earlier_today: [past_task()],
+          source: source()
+        }
+
+  @typedoc """
+  What `build/3` read, kept so that `apply_events/2` derives the panel again
+  without reading: the roster's sets, the viewer's timezone, the stored events
+  of the shown tasks, each held task's claim start and the cards' own reads.
+  """
+  @type source :: %{
+          sets: LiveRoster.sets(),
+          timezone: String.t(),
+          events: %{integer() => [map()]},
+          starts: %{integer() => DateTime.t()},
+          cards: Cards.reads()
         }
 
   @doc """
@@ -112,13 +132,55 @@ defmodule Kanban.Agents.LivePanel do
     timezone = Keyword.get(opts, :timezone, @default_timezone)
     sets = Keyword.get_lazy(opts, :sets, fn -> LiveRoster.fetch(scope) end)
 
-    case sets |> LiveRoster.agents(timezone) |> Enum.find(&(identity(&1) == identity)) do
+    case find_agent(sets, timezone, identity) do
       nil -> :not_found
-      agent -> {:ok, panel(scope, agent, sets, timezone)}
+      agent -> {:ok, panel(agent, read(scope, agent, sets, timezone))}
     end
   end
 
   def build(_scope, _identity, _opts), do: :not_found
+
+  @doc """
+  `panel` with broadcast activity events (`{:agent_activity, payload}`)
+  applied, as a new `build/3` would show it but without a query: each event
+  joins its task's log in order, and the tracker, hooks list, header and
+  states follow. Events of tasks the agent does not hold change nothing.
+  """
+  @spec apply_events(t(), [ActivityPayload.t()]) :: t()
+  def apply_events(%{source: source} = panel, payloads) do
+    case Enum.filter(payloads, &on_panel?(panel, &1)) do
+      [] -> panel
+      own -> rebuild(panel, Enum.reduce(own, source, &add_event/2))
+    end
+  end
+
+  defp on_panel?(%{cards: cards, source: source}, %{task_id: task_id}),
+    do: is_map_key(source.sets.claims, task_id) and Enum.any?(cards, &(&1.task.id == task_id))
+
+  defp add_event(payload, %{sets: sets, events: events} = source) do
+    claim = %{sets.claims[payload.task_id] | events: current_events(source, payload.task_id)}
+    added = HeldClaim.add_event(claim, payload).events
+
+    %{
+      source
+      | sets: LiveRoster.apply_event(sets, payload),
+        events: Map.put(events, payload.task_id, added)
+    }
+  end
+
+  # An earlier claim's events are not on the card, and must not decide which
+  # of this claim's outcomes counts.
+  defp current_events(%{sets: sets, events: events}, task_id) do
+    claim_at = sets.claims[task_id].claim_at
+    events |> Map.get(task_id, []) |> Enum.reject(&DateTime.before?(&1.occurred_at, claim_at))
+  end
+
+  defp rebuild(%{header: header} = panel, source) do
+    case find_agent(source.sets, source.timezone, {header.name, header.owner_key}) do
+      nil -> panel
+      agent -> panel(agent, source)
+    end
+  end
 
   @doc """
   One past claim of the task `task_id` by the agent `identity`, as a card in
@@ -151,23 +213,49 @@ defmodule Kanban.Agents.LivePanel do
 
   def replay(_scope, _identity, _task_id, _opts), do: :not_found
 
+  defp find_agent(sets, timezone, identity),
+    do: sets |> LiveRoster.agents(timezone) |> Enum.find(&(identity(&1) == identity))
+
   defp identity(%Agent{name: name, owner_key: owner_key}), do: {name, owner_key}
 
   # ---------------------------------------------------------------------------
   # Panel
   # ---------------------------------------------------------------------------
 
-  defp panel(scope, agent, %{roster_tasks: tasks} = sets, timezone) do
+  # Every read the panel needs beyond the roster's sets.
+  defp read(scope, agent, sets, timezone) do
     held = held(agent, sets)
-    completed = completed_tasks(tasks, identity(agent), Enum.map(held, &task_id/1))
+
+    %{
+      sets: sets,
+      timezone: timezone,
+      events: shown_events(scope, held, completed_tasks(agent, held, sets)),
+      starts: held |> Enum.map(&task_id/1) |> TaskClaim.latest_claims(),
+      cards:
+        held
+        |> Enum.map(&elem(&1, 0))
+        |> then(&Cards.read(scope, &1, Timezone.local_now(timezone)))
+    }
+  end
+
+  defp shown_events(scope, held, completed) do
+    ids = held |> shown_tasks(completed) |> Enum.map(& &1.id)
+    AgentActivity.list_for_tasks(scope, ids)
+  end
+
+  # Pure: the panel follows from what `read/4` read.
+  defp panel(agent, %{sets: sets, events: events, timezone: timezone} = source) do
+    held = held(agent, sets)
+    completed = completed_tasks(agent, held, sets)
     shown = shown_tasks(held, completed)
-    events = AgentActivity.list_for_tasks(scope, Enum.map(shown, & &1.id))
+    entries = Enum.map(held, &current_entry(&1, identity(agent), source.starts))
 
     %{
       header: header(agent, shown, events),
-      cards: cards(scope, identity(agent), held, events, timezone),
+      cards: Cards.build_all(entries, events, source.cards),
       last_completed: last_completed(held, shown),
-      earlier_today: earlier_today(completed, timezone)
+      earlier_today: earlier_today(completed, timezone),
+      source: source
     }
   end
 
@@ -182,16 +270,10 @@ defmodule Kanban.Agents.LivePanel do
   defp held(agent, sets) do
     sets.roster_tasks
     |> Roster.held_tasks(identity(agent))
-    |> Claims.held_refs(sets.step_states, sets.outcomes)
+    |> Claims.held_refs(TaskStep.states(sets.claims), HookOutcome.outcomes(sets.claims))
   end
 
   defp task_id({task, _ref}), do: task.id
-
-  defp cards(scope, identity, held, events, timezone) do
-    starts = held |> Enum.map(&task_id/1) |> TaskClaim.latest_claims()
-    entries = Enum.map(held, &current_entry(&1, identity, starts))
-    Cards.build_all(scope, entries, events, Timezone.local_now(timezone))
-  end
 
   defp current_entry({task, ref}, identity, starts) do
     %{
@@ -208,16 +290,23 @@ defmodule Kanban.Agents.LivePanel do
   defp claim_start(%{claimed_at: nil}, _starts), do: nil
   defp claim_start(task, starts), do: Map.get(starts, task.id, task.claimed_at)
 
+  defp completed_tasks(agent, held, %{roster_tasks: tasks}) do
+    identity = identity(agent)
+    held_ids = Enum.map(held, &task_id/1)
+
+    tasks
+    |> Enum.filter(&(&1.id not in held_ids and completed_by?(&1, identity)))
+    |> Enum.sort_by(&completion_order/1, :desc)
+  end
+
+  defp completion_order(task), do: {DateTime.to_unix(task.completed_at), task.id}
+
   # A completed task keeps its `completed_at` only while it is completed, but
   # an older row may not have, so both are asked for.
-  defp completed_tasks(tasks, identity, held_ids) do
-    tasks
-    |> Enum.filter(fn task ->
-      task.status == :completed and task.completed_at != nil and task.id not in held_ids and
-        own_name(Claims.completer(task), identity) != nil
-    end)
-    |> Enum.sort_by(&{DateTime.to_unix(&1.completed_at), &1.id}, :desc)
-  end
+  defp completed_by?(%{status: :completed, completed_at: %DateTime{}} = task, identity),
+    do: own_name(Claims.completer(task), identity) != nil
+
+  defp completed_by?(_task, _identity), do: false
 
   defp earlier_today(completed, timezone) do
     today = Timezone.local_today(timezone)
@@ -274,7 +363,7 @@ defmodule Kanban.Agents.LivePanel do
 
   defp since_claim?(_event, %{claimed_at: nil}), do: false
 
-  defp since_claim?(%ActivityEvent{occurred_at: at}, %{claimed_at: claimed_at}),
+  defp since_claim?(%{occurred_at: at}, %{claimed_at: claimed_at}),
     do: not DateTime.before?(at, claimed_at)
 
   defp last_signal_at(tasks, between_tasks) do
@@ -303,7 +392,8 @@ defmodule Kanban.Agents.LivePanel do
     events = AgentActivity.list_for_tasks(scope, [id])
 
     with {:ok, entry} <- past_claim(task, identity, Map.get(events, id, [])),
-         [card] <- Cards.build_all(scope, [entry], events, Timezone.local_now(timezone)) do
+         reads = Cards.read(scope, [task], Timezone.local_now(timezone)),
+         [card] <- Cards.build_all([entry], events, reads) do
       {:ok, card}
     else
       _not_found -> :not_found
