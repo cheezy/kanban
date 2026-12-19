@@ -160,6 +160,37 @@ defmodule Kanban.Agents.RosterTest do
     end
   end
 
+  describe "held_tasks/2" do
+    test "gives a rolled-up agent its own and its subagents' unarchived claims", ctx do
+      own = ctx.doing |> task_fixture() |> claim_task_fixture("P", ctx.user)
+      sub = ctx.doing |> task_fixture() |> claim_task_fixture("P (a)", ctx.user)
+      ctx.doing |> task_fixture() |> claim_task_fixture("Q", ctx.user)
+
+      ctx.doing
+      |> task_fixture()
+      |> claim_task_fixture("P", ctx.user, %{archived_at: DateTime.utc_now(:second)})
+
+      tasks = Agents.fetch_tasks(scope: ctx.scope)
+
+      # Held by its creator, with no claim, then archived.
+      created =
+        tasks
+        |> Enum.find(&(&1.id == own.id))
+        |> Map.merge(%{claimed_by_agent: nil, created_by_agent: "P", created_by: ctx.user})
+
+      assert Roster.held_tasks([created], {"P", to_string(ctx.user.id)}) == [created]
+
+      held =
+        Roster.held_tasks(
+          [%{created | archived_at: DateTime.utc_now(:second)} | tasks],
+          {"P", to_string(ctx.user.id)}
+        )
+
+      assert held |> Enum.map(& &1.id) |> Enum.sort() == Enum.sort([own.id, sub.id])
+      assert Roster.held_tasks(tasks, {"P", "none"}) == []
+    end
+  end
+
   describe "current_tasks" do
     test "Agent current_tasks lists Doing and Review claims only", ctx do
       doing_task = ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)

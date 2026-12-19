@@ -23,7 +23,11 @@ defmodule Kanban.Agents do
     * `Kanban.Agents.Metrics` — fleet-level aggregate rollups.
     * `Kanban.Agents.AppAgents` — the app's Agents tab: the roster and the
       open goals its agents work on.
-    * `Kanban.Agents.BetweenTasks` — live sessions between tasks (called directly).
+    * `Kanban.Agents.BetweenTasks` — live sessions between tasks (called directly);
+    * `Kanban.Agents.LiveRoster` — the reads and roster `/agents` and the live
+      panel share (called directly);
+    * `Kanban.Agents.LivePanel` — one agent's live panel and the replay of its
+      past tasks (called directly).
 
   Each is re-exported through the thin wrappers below, so callers continue to
   use the `Kanban.Agents` public API unchanged.

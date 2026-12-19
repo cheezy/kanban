@@ -3,20 +3,23 @@ defmodule Kanban.Agents.Queries do
   The scoped task fetch and projection behind `Kanban.Agents`. Extracted from
   `Kanban.Agents` (W1738) to keep that context under the module-size guideline.
 
-  This module owns the three board-scoped, goal-excluded projected reads —
+  This module owns the four board-scoped, goal-excluded projected reads —
   `fetch_tasks/1` (the shared roster/events/header set),
   `fetch_current_claims/1` (the tasks agents hold now, independent of the
-  row cap) and `fetch_target_bridged_tasks/1` (the delivery-rollup bridge
+  row cap), `fetch_task/2` (one task, for `Kanban.Agents.LivePanel`) and
+  `fetch_target_bridged_tasks/1` (the delivery-rollup bridge
   set) — along with the cap and board query helpers.
 
-  `Kanban.Agents` re-exports these via thin delegates, so callers keep using the
-  `Kanban.Agents` public API unchanged. Both fetches return lightweight projected
+  `Kanban.Agents` re-exports the set reads via thin delegates, so callers keep using the
+  `Kanban.Agents` public API unchanged. The reads return lightweight projected
   maps (never `%Task{}` structs); see `fetch_tasks/1` for the projection contract
   the derivation modules and shared helpers consume.
   """
 
   import Ecto.Query, warn: false
 
+  alias Kanban.Accounts.Scope
+  alias Kanban.Accounts.User
   alias Kanban.Columns
   alias Kanban.Columns.Column
   alias Kanban.Queries.BoardScope
@@ -95,7 +98,23 @@ defmodule Kanban.Agents.Queries do
     |> Enum.map(&reshape_fetched_task/1)
   end
 
-  # The board-scoped, goal-excluded base both projected reads share: one
+  @doc false
+  # One task by id in the shape of `fetch_tasks/1`, whatever its age or state,
+  # or nil when it is missing, a goal, or on a board the scope's user cannot
+  # see. The caller must pass a scope with a user: a nil scope is unscoped.
+  def fetch_task(%Scope{user: %User{}} = scope, id) when is_integer(id) do
+    [scope: scope]
+    |> scoped_task_query()
+    |> where([t], t.id == ^id)
+    |> select_projection()
+    |> Repo.one()
+    |> case do
+      nil -> nil
+      row -> reshape_fetched_task(row)
+    end
+  end
+
+  # The board-scoped, goal-excluded base the projected reads share: one
   # unconditional column join under the :column binding (the scope filter
   # reuses it via apply_board_scope/2), plus a left join per owner
   # association, so the column name and every owner resolve in a SINGLE query

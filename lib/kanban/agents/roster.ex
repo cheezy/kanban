@@ -156,6 +156,14 @@ defmodule Kanban.Agents.Roster do
     end)
   end
 
+  @doc """
+  The tasks among `tasks` that the rolled-up roster entry `identity` holds
+  now: the unarchived tasks its `status`, `stuck`, `failed` and
+  `current_tasks` are read from.
+  """
+  @spec held_tasks([Kanban.Tasks.Task.t()], {String.t(), String.t()}) :: [Kanban.Tasks.Task.t()]
+  def held_tasks(tasks, identity), do: held_by_members(tasks, members(tasks, identity))
+
   # Sort by identity first (name, then owner_key), then stable-sort by recency
   # descending: because `Enum.sort_by/3` is stable, identities with equal
   # recency keep the name/owner-ascending order as a deterministic tiebreak.
@@ -225,7 +233,11 @@ defmodule Kanban.Agents.Roster do
 
   defp via(members, identity), do: members |> List.delete(identity) |> Rollup.via()
 
-  defp held_by_any?(task, members), do: Enum.any?(members, &Claims.holds?(task, &1))
+  defp held_by_members(tasks, members) do
+    Enum.filter(tasks, fn task ->
+      Agents.unarchived?(task) and Enum.any?(members, &Claims.holds?(task, &1))
+    end)
+  end
 
   # The fields read from the work an identity holds now, split out of
   # build_agent/3 to keep it under the complexity budget. Status, stuck and
@@ -234,7 +246,7 @@ defmodule Kanban.Agents.Roster do
   # read every task it took part in (see "Archived tasks" and "Current work
   # belongs to the claimer"). The agent is failed when any current task is.
   defp current_work_fields(own_tasks, members, now, {states, outcomes}) do
-    held_tasks = Enum.filter(own_tasks, &(Agents.unarchived?(&1) and held_by_any?(&1, members)))
+    held_tasks = held_by_members(own_tasks, members)
     current_tasks = Claims.current_tasks(held_tasks, states, outcomes)
 
     %{

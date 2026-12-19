@@ -398,6 +398,94 @@ defmodule Kanban.AgentActivity.StepsTest do
     end
   end
 
+  describe "build/3 for an ended claim" do
+    test "shows no current step, and one still running as done" do
+      events = [ev(1, "explorer", "finished"), ev(5, "planner", "started")]
+
+      assert %{"planner" => :current} = events |> Steps.build(@claimed_at) |> statuses()
+
+      ended = Steps.build(events, @claimed_at, ended: true)
+      assert %{"explorer" => :done, "planner" => :done} = statuses(ended)
+      refute Enum.any?(ended, &(&1.status == :current))
+      assert Steps.current(events, @claimed_at, ended: true) == nil
+    end
+  end
+
+  describe "hooks/3" do
+    test "keeps every attempt of every hook, oldest first" do
+      events = [
+        ev(90, "after_doing", "started", %{attempt: 2}),
+        ev(61, "after_doing", "started", %{attempt: 1}),
+        ev(70, "after_doing", "failed", %{attempt: 1, failed_command: "mix test", reason: "no"}),
+        ev(3, "before_doing", "finished", %{attempt: 1, duration_ms: 2_500}),
+        ev(5, "explorer", "started")
+      ]
+
+      assert [before_doing, failed, retry] = Steps.hooks(events, @claimed_at)
+
+      assert %{hook: "before_doing", attempt: 1, state: "finished", duration_ms: 2_500} =
+               before_doing
+
+      assert failed == %{
+               hook: "after_doing",
+               attempt: 1,
+               state: "failed",
+               running: false,
+               started_at: at(61),
+               ended_at: at(70),
+               duration_ms: 9_000,
+               failed_command: "mix test",
+               timed_out: false
+             }
+
+      assert %{attempt: 2, state: "started", running: true, ended_at: nil, duration_ms: nil} =
+               retry
+    end
+
+    test "an attempt that never reported its end is not running once later work started" do
+      events = [
+        ev(1, "before_doing", "started", %{attempt: 1}),
+        ev(5, "explorer", "started")
+      ]
+
+      assert [%{state: "started", running: false}] = Steps.hooks(events, @claimed_at)
+
+      open = [ev(1, "after_doing", "started", %{attempt: 1})]
+      assert [%{running: true}] = Steps.hooks(open, @claimed_at)
+      assert [%{running: false}] = Steps.hooks(open, @claimed_at, ended: true)
+    end
+
+    test "an unnumbered outcome ends the newest open attempt, else is its own row" do
+      outcome = ev(70, "after_doing", "finished", %{source: "result_payload"})
+
+      open = [
+        ev(50, "after_doing", "failed", %{attempt: 1}),
+        ev(61, "after_doing", "started", %{attempt: 2}),
+        outcome
+      ]
+
+      assert [%{attempt: 1, state: "failed"}, %{attempt: 2, state: "finished", ended_at: ended}] =
+               Steps.hooks(open, @claimed_at)
+
+      assert ended == at(70)
+
+      assert [%{attempt: nil, state: "finished", started_at: nil}] =
+               Steps.hooks([outcome], @claimed_at)
+
+      closed = [ev(50, "after_doing", "failed", %{attempt: 1}), outcome]
+
+      assert [%{attempt: 1, state: "failed"}, %{attempt: nil, state: "finished"}] =
+               Steps.hooks(closed, @claimed_at)
+    end
+
+    test "leaves out an earlier claim's runs and returns nothing without a claim" do
+      events = [ev(-5, "after_doing", "failed", %{attempt: 1})]
+
+      assert Steps.hooks(events, @claimed_at) == []
+      assert Steps.hooks(events, nil) == []
+    end
+  end
+
   describe "vocabulary" do
     test "Steps names agree with WorkflowSteps.canonical_step_names" do
       canonical = WorkflowSteps.canonical_step_names()

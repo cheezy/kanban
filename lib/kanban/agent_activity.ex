@@ -333,6 +333,31 @@ defmodule Kanban.AgentActivity do
     end
   end
 
+  @doc """
+  The stored events of each task in `task_ids`, as `%{task_id => events}` with
+  each list oldest first: `list_for_task/2` for several tasks in one query,
+  with the same rule that only a board `scope`'s user can read counts. A task
+  with no event has no key. No query runs for an empty list or a scope with
+  no user. For the apps' own views only, as `list_for_task/2` is.
+  """
+  @spec list_for_tasks(Scope.t(), [integer()]) :: %{integer() => [ActivityEvent.t()]}
+  def list_for_tasks(_scope, []), do: %{}
+  def list_for_tasks(%Scope{user: nil}, task_ids) when is_list(task_ids), do: %{}
+
+  def list_for_tasks(%Scope{} = scope, task_ids) when is_list(task_ids) do
+    from(e in ActivityEvent,
+      join: t in Task,
+      on: t.id == e.task_id,
+      join: c in assoc(t, :column),
+      as: :column,
+      where: e.task_id in ^task_ids,
+      order_by: [e.task_id, e.occurred_at, e.id]
+    )
+    |> BoardScope.apply_board_scope(scope)
+    |> Repo.all()
+    |> Enum.group_by(& &1.task_id)
+  end
+
   defp step_state(nil), do: %{step: nil, step_started_at: nil}
   defp step_state({step, started_at}), do: %{step: step, step_started_at: started_at}
 

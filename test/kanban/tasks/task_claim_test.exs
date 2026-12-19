@@ -71,6 +71,20 @@ defmodule Kanban.Tasks.TaskClaimTest do
     end
   end
 
+  describe "claim_times/1" do
+    test "lists every claim of the task, oldest first, and no other task's", ctx do
+      [task, other] = for _ <- 1..2, do: task_fixture(ctx.cols["Ready"])
+      at = ~U[2026-11-19 10:00:00.000000Z]
+
+      {:ok, _} = TaskClaim.record(task.id, DateTime.add(at, 60))
+      {:ok, _} = TaskClaim.record(task.id, at)
+      {:ok, _} = TaskClaim.record(other.id, DateTime.add(at, 30))
+
+      assert TaskClaim.claim_times(task.id) == [at, DateTime.add(at, 60)]
+      assert TaskClaim.claim_times(task_fixture(ctx.cols["Ready"]).id) == []
+    end
+  end
+
   describe "claimed_after?/2" do
     test "is true only for a claim strictly after the given time", ctx do
       task = task_fixture(ctx.cols["Ready"])

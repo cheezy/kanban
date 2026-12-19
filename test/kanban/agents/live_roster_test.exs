@@ -1,0 +1,168 @@
+defmodule Kanban.Agents.LiveRosterTest do
+  @moduledoc """
+  The reads and roster `/agents` and an agent's own panel share, and the two
+  scoped reads the panel adds (W3287).
+  """
+  use Kanban.DataCase, async: true
+
+  import Kanban.AccountsFixtures
+  import Kanban.AgentActivityFixtures
+  import Kanban.AgentSessionsFixtures
+  import Kanban.BoardsFixtures
+  import Kanban.TasksFixtures
+
+  alias Kanban.Accounts.Scope
+  alias Kanban.AgentActivity
+  alias Kanban.Agents
+  alias Kanban.Agents.LivePanel
+  alias Kanban.Agents.LiveRoster
+  alias Kanban.Agents.Queries
+  alias Kanban.Columns
+
+  setup do
+    owner = user_fixture()
+    board = ai_optimized_board_fixture(owner)
+
+    %{
+      owner: owner,
+      scope: Scope.for_user(owner),
+      board: board,
+      cols: board |> Columns.list_columns() |> Map.new(&{&1.name, &1})
+    }
+  end
+
+  defp stranger_scope, do: Scope.for_user(user_fixture())
+
+  defp hold(ctx, name),
+    do: ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture(name, ctx.owner)
+
+  describe "fetch/2 and agents/2" do
+    test "roll up subagents, add sessions between tasks and drop dormant agents", ctx do
+      held = hold(ctx, "P (a)")
+      activity_event_fixture(held, %{step: "planner", state: "started", reason: nil})
+
+      ctx.owner
+      |> session_token_fixture(ctx.board)
+      |> live_session_fixture(%{agent_name: "S", activity: "after_goal"})
+
+      old = DateTime.utc_now(:second) |> DateTime.add(-30, :day)
+
+      ctx.cols["Done"]
+      |> task_fixture(%{created_by_agent: "Ghost"})
+      |> Ecto.Changeset.change(inserted_at: DateTime.to_naive(old))
+      |> Repo.update!()
+
+      sets = LiveRoster.fetch(ctx.scope)
+      assert Map.has_key?(sets.step_states, held.id)
+      assert [_] = sets.sessions
+
+      agents = LiveRoster.agents(sets, "Etc/UTC")
+      assert agents |> Enum.map(& &1.name) |> Enum.sort() == ["P", "S"]
+      assert %{via: ["a"], status: :working} = Enum.find(agents, &(&1.name == "P"))
+    end
+
+    test "fetch/2 reads one board when given one, and only boards the user can see", ctx do
+      other_board = ai_optimized_board_fixture(ctx.owner)
+      hold(ctx, "P")
+
+      assert [_] = LiveRoster.fetch(ctx.scope, ctx.board.id).roster_tasks
+      assert LiveRoster.fetch(ctx.scope, other_board.id) == LiveRoster.empty()
+      assert LiveRoster.fetch(stranger_scope()) == LiveRoster.empty()
+    end
+
+    test "empty/0 has no agents" do
+      assert LiveRoster.agents(LiveRoster.empty(), "Etc/UTC") == []
+    end
+  end
+
+  describe "Queries.fetch_task/2" do
+    test "gives one task in the shape fetch_tasks/1 does", ctx do
+      task = hold(ctx, "P")
+
+      assert [listed] = Agents.fetch_tasks(scope: ctx.scope)
+      assert Queries.fetch_task(ctx.scope, task.id) == listed
+    end
+
+    test "is nil for a goal, a missing task and one the user cannot see", ctx do
+      goal = task_fixture(ctx.cols["Ready"], %{type: :goal})
+      task = hold(ctx, "P")
+
+      assert Queries.fetch_task(ctx.scope, goal.id) == nil
+      assert Queries.fetch_task(ctx.scope, 0) == nil
+      assert Queries.fetch_task(stranger_scope(), task.id) == nil
+    end
+
+    test "refuses a scope with no user, which the board filter would let through", ctx do
+      task = hold(ctx, "P")
+
+      for scope <- [%Scope{user: nil}, nil] do
+        assert_raise FunctionClauseError, fn -> Queries.fetch_task(scope, task.id) end
+      end
+    end
+  end
+
+  describe "LivePanel.Queries" do
+    test "details/2 and goals/2 read only what the user can see", ctx do
+      goal = task_fixture(ctx.cols["Ready"], %{type: :goal, title: "G"})
+
+      task =
+        task_fixture(ctx.cols["Ready"], %{
+          complexity: :small,
+          key_files: [%{file_path: "lib/a.ex", note: "n", position: 0}]
+        })
+
+      ids = [goal.id, task.id]
+      id = task.id
+
+      assert %{^id => %{complexity: :small, key_file_count: 1}} =
+               details = LivePanel.Queries.details(ctx.scope, ids)
+
+      assert Map.keys(details) == [task.id]
+
+      assert LivePanel.Queries.goals(ctx.scope, ids) ==
+               %{goal.id => %{id: goal.id, identifier: goal.identifier, title: "G"}}
+
+      stranger = stranger_scope()
+      assert LivePanel.Queries.details(stranger, ids) == %{}
+      assert LivePanel.Queries.goals(stranger, ids) == %{}
+
+      for read <- [&LivePanel.Queries.details/2, &LivePanel.Queries.goals/2] do
+        assert_raise FunctionClauseError, fn -> read.(%Scope{user: nil}, ids) end
+      end
+    end
+
+    test "details/2 counts no key files for a task with none", ctx do
+      task = task_fixture(ctx.cols["Ready"])
+
+      for key_files <- [nil, []] do
+        Repo.query!("UPDATE tasks SET key_files = $1 WHERE id = $2", [key_files, task.id])
+
+        assert %{key_file_count: 0} = LivePanel.Queries.details(ctx.scope, [task.id])[task.id]
+      end
+    end
+  end
+
+  describe "AgentActivity.list_for_tasks/2" do
+    test "groups each task's events oldest first, as list_for_task/2 reads them", ctx do
+      [first, second, none] = for _ <- 1..3, do: hold(ctx, "P")
+      now = DateTime.utc_now()
+      later = activity_event_fixture(first, %{occurred_at: now})
+      earlier = activity_event_fixture(first, %{occurred_at: DateTime.add(now, -60)})
+      other = activity_event_fixture(second)
+
+      events = AgentActivity.list_for_tasks(ctx.scope, [first.id, second.id, none.id])
+
+      assert Map.new(events, fn {id, list} -> {id, Enum.map(list, & &1.id)} end) ==
+               %{first.id => [earlier.id, later.id], second.id => [other.id]}
+    end
+
+    test "reads nothing for no tasks, no user, or a board the user cannot see", ctx do
+      task = hold(ctx, "P")
+      activity_event_fixture(task)
+
+      assert AgentActivity.list_for_tasks(ctx.scope, []) == %{}
+      assert AgentActivity.list_for_tasks(%Scope{user: nil}, [task.id]) == %{}
+      assert AgentActivity.list_for_tasks(stranger_scope(), [task.id]) == %{}
+    end
+  end
+end

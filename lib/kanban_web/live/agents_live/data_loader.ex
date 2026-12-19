@@ -3,8 +3,8 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   The data-load path for `KanbanWeb.AgentsLive`, extracted from the LiveView to
   keep it under the module-size guideline.
 
-  Fetches the board-scoped task sets through `Kanban.Agents` (no Ecto in the
-  LiveView), derives every task-dependent assign (roster, events, header
+  Fetches the board-scoped task sets through `Kanban.Agents.LiveRoster` (no
+  Ecto in the LiveView), derives every task-dependent assign (roster, events, header
   stats, fleet health, drill-down, each named goal's target) and merges them
   onto the socket. It builds no delivery rollup: each target's status and its
   interventions are on the target page (W3183).
@@ -22,7 +22,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   import Phoenix.LiveView, only: [put_flash: 3]
 
   alias Kanban.Agents
-  alias Kanban.Agents.BetweenTasks
+  alias Kanban.Agents.LiveRoster
   alias Kanban.Agents.Metrics
   alias Kanban.Targets
   alias KanbanWeb.AgentsLive.AppsView
@@ -40,7 +40,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # the workspace empty state, replaced on connect by the real load.
   @doc false
   def assign_placeholder_data(socket) do
-    assign_agents_data(socket, {[], [], [], %{}, %{}})
+    assign_agents_data(socket, LiveRoster.empty())
   end
 
   @doc false
@@ -51,7 +51,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
       # No delivery rollup (W3183): the card and feed target names come from
       # goal_targets_for/3 (W3181) and the roster order from
       # Agents.live_order/2 (W3182).
-      task_sets = fetch_task_sets(socket, scope)
+      task_sets = LiveRoster.fetch(scope, socket.assigns.board_id)
 
       socket
       |> assign_agents_data(task_sets)
@@ -82,14 +82,13 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # (load_agents_data/1, real data) and the disconnected placeholder
   # (assign_placeholder_data/1, empty data) so both paths emit an identical set
   # of assign keys.
-  defp assign_agents_data(socket, {tasks, claims, sessions, step_states, outcomes}) do
+  defp assign_agents_data(socket, %{tasks: tasks, roster_tasks: roster_tasks} = task_sets) do
     timezone = socket.assigns.timezone
     # The roster and the drill-down read the fetched tasks plus every live
-    # claim (W3170), so an agent working a task outside the fetched set (past
-    # the max_tasks cap) still shows as working. Events and header stats stay
-    # on the fetched tasks.
-    roster_tasks = Agents.merge_current_claims(tasks, claims)
-    agents = roster_agents(roster_tasks, timezone, sessions, {step_states, outcomes})
+    # claim (W3170); events and header stats stay on the fetched tasks. Only
+    # the agents the page shows, so the fleet health and the roster agree
+    # (Kanban.Agents.LiveRoster, which an agent's own panel reads too).
+    agents = LiveRoster.agents(task_sets, timezone)
 
     events = Agents.recent_activity_from(tasks, @recent_activity_limit)
 
@@ -102,21 +101,6 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
       |> Map.put(:goal_targets, goal_targets_for(socket.assigns.current_scope, agents, events))
 
     assign(socket, assigns)
-  end
-
-  # Only the agents the page shows: subagents are rolled up under their
-  # parent (W3171) and dormant agents left out before the fleet health and
-  # the roster are built, so the two agree and a parent and its subagent
-  # count as one agent. The dormant flag is derived in the context (W1222).
-  # The live sessions between tasks are merged in before dormant agents are
-  # left out, so an agent between tasks is shown and counted working (W3257).
-  # Each held task carries its current step from the step states (W3270)
-  # and its latest hook outcome and Failed state from the outcomes (W3278).
-  defp roster_agents(roster_tasks, timezone, sessions, {step_states, outcomes}) do
-    roster_tasks
-    |> Agents.list_rolled_up_agents_from(timezone, step_states, outcomes)
-    |> BetweenTasks.merge(sessions)
-    |> Agents.displayed_roster()
   end
 
   # The delivery target of each goal a card or a feed row names (W3181): the
@@ -134,34 +118,6 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
   defp current_goal_id(%{current_task: %{parent_id: goal_id}}), do: goal_id
   defp current_goal_id(_agent), do: nil
-
-  # The two board-scoped reads every derivation shares, one query each (W1734):
-  # the tasks, fetched unbounded in time and capped at max_tasks by
-  # Agents.fetch_tasks/1, which drive the roster, events and header stats; and
-  # the live claims (W3170), read with no time window and their own cap, so a
-  # claim on an old task still reaches the roster. Only the board id reaches the fetch,
-  # scoped through the current scope.
-  defp fetch_task_sets(socket, scope) do
-    board_id = socket.assigns.board_id
-
-    tasks = Agents.fetch_tasks(scope: scope, board_id: board_id)
-
-    claims = Agents.fetch_current_claims(scope: scope, board_id: board_id)
-
-    # The live sessions between tasks on the same boards (W3257), one query.
-    sessions = BetweenTasks.fetch(scope: scope, board_id: board_id)
-
-    # The current step of every held Doing task the roster shows (W3270): one
-    # query however many agents hold tasks, none when no task is held.
-    held = Agents.merge_current_claims(tasks, claims)
-    step_states = Agents.held_task_states(scope, held)
-
-    # The latest hook outcome of every held Doing and Review task (W3278):
-    # one more query, also none when no task is held.
-    outcomes = Agents.held_task_outcomes(scope, held)
-
-    {tasks, claims, sessions, step_states, outcomes}
-  end
 
   # The roster, event, and drill-down assigns derived from the shared task fetch.
   defp base_assigns(socket, tasks, agents, events) do

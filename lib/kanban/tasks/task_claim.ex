@@ -61,6 +61,21 @@ defmodule Kanban.Tasks.TaskClaim do
   end
 
   @doc """
+  When the task with `task_id` was claimed, every claim, oldest first.
+  `Kanban.Agents.LivePanel.replay/3` uses it to find where one claim of a
+  past task ends.
+  """
+  @spec claim_times(integer()) :: [DateTime.t()]
+  def claim_times(task_id) when is_integer(task_id) do
+    from(c in __MODULE__,
+      where: c.task_id == ^task_id,
+      order_by: [c.claimed_at, c.id],
+      select: c.claimed_at
+    )
+    |> Repo.all()
+  end
+
+  @doc """
   The id of the latest claim of the task with `task_id`, or `nil` when it was
   never claimed. Claims of one task are serialized by the claim's row lock and
   each writes its row inside that transaction, so the highest id is the

@@ -30,6 +30,63 @@ defmodule Kanban.Agents.ClaimsTest do
     )
   end
 
+  describe "held_refs/3" do
+    test "pairs each current_tasks/3 entry with its task, in the same order" do
+      review = task(%{identifier: "W2", column: %{name: "Review"}})
+      doing = task(%{identifier: "W1"})
+      done = task(%{identifier: "W3", column: %{name: "Done"}})
+      archived = task(%{identifier: "W4", archived_at: ~U[2026-01-02 00:00:00Z]})
+      held = [review, doing, done, archived]
+
+      assert [{^doing, _}, {^review, _}] = refs = Claims.held_refs(held, nil, nil)
+      assert Enum.map(refs, &elem(&1, 1)) == Claims.current_tasks(held)
+    end
+  end
+
+  describe "recorded_claimer/1 and completer/1" do
+    test "name the task's history whatever column it is in" do
+      done =
+        task(%{column: %{name: "Done"}, completed_by_agent: "Finisher", completed_by: @creator})
+
+      assert Claims.claimer_identity(done) == nil
+      assert Claims.recorded_claimer(done) == {"Runner", "7"}
+      assert Claims.completer(done) == {"Finisher", "9"}
+    end
+
+    test "are nil with no name recorded, and keep the no-owner key" do
+      none = task(%{claimed_by_agent: nil})
+      assert Claims.recorded_claimer(none) == nil
+      assert Claims.completer(none) == nil
+
+      assert %{assigned_to: nil} |> task() |> Claims.recorded_claimer() == {"Runner", "none"}
+      assert %{completed_by_agent: "F"} |> task() |> Claims.completer() == {"F", "none"}
+    end
+  end
+
+  describe "holder_name/2" do
+    test "is the live claimer's own name, under the entry it rolls up to" do
+      sub = task(%{claimed_by_agent: "Runner (a)"})
+      assert Claims.holder_name(sub, {"Runner", "7"}) == "Runner (a)"
+      assert Claims.holder_name(sub, {"Runner", "9"}) == nil
+      assert Claims.holder_name(sub, {"Runner (a)", "7"}) == nil
+
+      # The creator does not hold a claimed task.
+      assert Claims.holder_name(sub, {"Writer", "9"}) == nil
+    end
+
+    test "is the completer's, else the creator's, for a task with no claim" do
+      unclaimed = task(%{claimed_by_agent: nil, created_by_agent: "Writer (b)"})
+      assert Claims.holder_name(unclaimed, {"Writer", "9"}) == "Writer (b)"
+      assert Claims.holder_name(unclaimed, {"Writer", "7"}) == nil
+
+      completed = %{unclaimed | completed_by_agent: "Writer (c)", completed_by: @creator}
+      assert Claims.holder_name(completed, {"Writer", "9"}) == "Writer (c)"
+
+      nobody = %{unclaimed | created_by_agent: nil}
+      assert Claims.holder_name(nobody, {"Writer", "9"}) == nil
+    end
+  end
+
   describe "active_claim?/1" do
     test "is true for an unarchived Doing or Review task with a claimer" do
       assert %{} |> task() |> Claims.active_claim?()

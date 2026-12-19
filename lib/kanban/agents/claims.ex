@@ -19,6 +19,7 @@ defmodule Kanban.Agents.Claims do
 
   alias Kanban.Agents
   alias Kanban.Agents.HookOutcome
+  alias Kanban.Agents.Rollup
   alias Kanban.Agents.TaskStep
 
   @doc """
@@ -98,6 +99,49 @@ defmodule Kanban.Agents.Claims do
   def claim_owner_map(task), do: task |> Map.get(:assigned_to) |> Agents.to_owner_map()
 
   @doc """
+  The identity recorded as a task's last claimer, whatever column the task is
+  in now, or nil when none is recorded. This is history, for replaying a past
+  task: use `claimer_identity/1` for who holds it now.
+  """
+  @spec recorded_claimer(map()) :: {String.t(), String.t()} | nil
+  def recorded_claimer(%{claimed_by_agent: name} = task) when is_binary(name),
+    do: {name, claim_owner_key(task)}
+
+  def recorded_claimer(_task), do: nil
+
+  @doc """
+  The identity that completed a task, or nil when none is recorded.
+  """
+  @spec completer(map()) :: {String.t(), String.t()} | nil
+  def completer(%{completed_by_agent: name, completed_by: owner}) when is_binary(name),
+    do: {name, owner_key_of(owner)}
+
+  def completer(_task), do: nil
+
+  @doc """
+  The name under which the rolled-up roster entry `identity` holds `task`, which
+  may be a subagent's: its live claimer, else the agent that completed or
+  created it, the fallback of `holds?/2`. Nil when the entry does not hold it.
+  """
+  @spec holder_name(map(), {String.t(), String.t()}) :: String.t() | nil
+  def holder_name(task, identity) do
+    if active_claim?(task),
+      do: rolled_name([claimer_identity(task)], identity),
+      else: rolled_name([completer(task), creator(task)], identity)
+  end
+
+  defp creator(%{created_by_agent: name, created_by: owner}) when is_binary(name),
+    do: {name, owner_key_of(owner)}
+
+  defp creator(_task), do: nil
+
+  defp rolled_name(actors, identity) do
+    Enum.find_value(actors, fn actor ->
+      if actor && Rollup.rolled_identity(actor) == identity, do: elem(actor, 0)
+    end)
+  end
+
+  @doc """
   The agent named on a task's claim event: the live claimer, else the agent
   that completed the task, else the one that created it.
   """
@@ -150,12 +194,24 @@ defmodule Kanban.Agents.Claims do
             optional(:failed) => boolean()
           }
         ]
-  def current_tasks(held_tasks, states \\ nil, outcomes \\ nil) do
+  def current_tasks(held_tasks, states \\ nil, outcomes \\ nil),
+    do: held_tasks |> held_refs(states, outcomes) |> Enum.map(&elem(&1, 1))
+
+  @doc """
+  `current_tasks/3` with each entry paired with the task it describes, in the
+  same order, for `Kanban.Agents.LivePanel`, which shows more of the task than
+  an entry carries.
+  """
+  @spec held_refs([map()], TaskStep.states() | nil, HookOutcome.outcomes() | nil) ::
+          [{task :: map(), entry :: map()}]
+  def held_refs(held_tasks, states, outcomes) do
     held_tasks
     |> Enum.filter(&Agents.unarchived?/1)
     |> Enum.flat_map(&current_task_ref/1)
     |> Enum.sort_by(&sort_key/1)
-    |> Enum.map(&with_fields(&1, states, outcomes))
+    |> Enum.map(fn {_rank, _recency, task, _ref} = row ->
+      {task, with_fields(row, states, outcomes)}
+    end)
   end
 
   defp sort_key({rank, recency, _task, _ref}), do: {rank, -recency}

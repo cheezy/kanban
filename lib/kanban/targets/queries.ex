@@ -138,6 +138,40 @@ defmodule Kanban.Targets.Queries do
   end
 
   @doc """
+  The active targets among `target_ids` that `scope` can see:
+  `list_targets/1` narrowed to the given ids, in no set order. One query, and
+  none for `[]`.
+  """
+  @spec list_visible_targets(Scope.t() | nil, [integer()]) :: [DeliveryTarget.t()]
+  def list_visible_targets(_scope, []), do: []
+
+  def list_visible_targets(scope, target_ids) when is_list(target_ids) do
+    DeliveryTarget
+    |> where([dt], dt.id in ^target_ids and is_nil(dt.archived_at))
+    |> where([dt], dt.id in subquery(member_target_ids_query(scope)))
+    |> Repo.all()
+  end
+
+  @doc """
+  `list_member_goals/2` for several targets in one query: the member goals
+  `scope` can see, `:column` preloaded, keyed by target id and ordered as
+  `list_member_goals/2` orders them. A target with no visible goal is absent.
+  No query for `[]`.
+  """
+  @spec list_visible_member_goals_by_target(Scope.t() | nil, [integer()]) ::
+          %{integer() => [Task.t()]}
+  def list_visible_member_goals_by_target(_scope, []), do: %{}
+
+  def list_visible_member_goals_by_target(scope, target_ids) when is_list(target_ids) do
+    Task
+    |> join(:inner, [t], c in assoc(t, :column), as: :column)
+    |> where([t], t.type == :goal and t.target_id in ^target_ids)
+    |> BoardScope.apply_board_scope(scope)
+    |> preload([column: c], column: c)
+    |> goals_by_target()
+  end
+
+  @doc """
   Every goal-type member task of each target in `target_ids`, **unscoped**,
   each with its `:column` preloaded, keyed by target id and ordered as
   `list_member_goals/2` orders them. A target with no goals is absent.
@@ -155,6 +189,11 @@ defmodule Kanban.Targets.Queries do
     |> join(:inner, [t], c in assoc(t, :column))
     |> where([t], t.type == :goal and t.target_id in ^target_ids)
     |> preload([_t, c], column: c)
+    |> goals_by_target()
+  end
+
+  defp goals_by_target(query) do
+    query
     |> Repo.all()
     |> Enum.group_by(& &1.target_id)
     |> Map.new(fn {target_id, goals} -> {target_id, sort_by_identifier(goals)} end)

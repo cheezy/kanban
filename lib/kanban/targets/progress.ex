@@ -445,20 +445,27 @@ defmodule Kanban.Targets.Progress do
     }
   end
 
-  # Summarizes already-fetched {target, progress, goals} triples, fetching the
-  # historical lead-time sample ONCE for the whole batch. Every badge-rendering
-  # read path funnels through here — the boards strip, the /agents rollup, and
-  # the target-detail drill-down (a batch of one) — so the estimate a badge is
-  # derived from can never be path-dependent (D123 / W1951).
-  #
-  # Stored p50 dates are read first (one query) and only
-  # the targets without one go into the lead-time sample, so a batch whose
-  # targets all have a stored date runs no lead-time query at all.
-  #
-  # The predecessors (W3161) are paced alongside the batch and share its one
-  # stored read and its one lead-time query; their board ids are unscoped but
-  # only ever pace a date, never show anything.
-  defp summarize_batch(triples, now) do
+  @doc """
+  Summarizes already-fetched `{target, progress, goals}` triples, fetching the
+  historical lead-time sample ONCE for the whole batch. Every badge-rendering
+  read path funnels through here — the boards strip, the /agents rollup, the
+  target-detail drill-down (a batch of one) and `Kanban.Targets.Statuses` — so
+  the estimate a badge is derived from can never be path-dependent
+  (D123 / W1951).
+
+  Stored p50 dates are read first (one query) and only
+  the targets without one go into the lead-time sample, so a batch whose
+  targets all have a stored date runs no lead-time query at all.
+
+  The predecessors (W3161) are paced alongside the batch and share its one
+  stored read and its one lead-time query; their board ids are unscoped but
+  only ever pace a date, never show anything.
+  """
+  @spec summarize_batch(
+          [{DeliveryTarget.t(), [Status.goal_progress()], [Task.t()]}],
+          DateTime.t()
+        ) :: [{subject_summary(), [Task.t()]}]
+  def summarize_batch(triples, now) do
     paced = Enum.map(triples, &pace/1)
     {edges, predecessors} = PredecessorEstimates.load(paced)
     everything = paced ++ predecessors
