@@ -113,14 +113,22 @@ defmodule Kanban.Agents.LiveRosterTest do
 
       ids = [goal.id, task.id]
       id = task.id
+      board_id = ctx.cols["Ready"].board_id
 
-      assert %{^id => %{complexity: :small, key_file_count: 1}} =
+      assert %{^id => %{board_id: ^board_id, complexity: :small, key_file_count: 1}} =
                details = LivePanel.Queries.details(ctx.scope, ids)
 
       assert Map.keys(details) == [task.id]
 
       assert LivePanel.Queries.goals(ctx.scope, ids) ==
-               %{goal.id => %{id: goal.id, identifier: goal.identifier, title: "G"}}
+               %{
+                 goal.id => %{
+                   id: goal.id,
+                   board_id: board_id,
+                   identifier: goal.identifier,
+                   title: "G"
+                 }
+               }
 
       stranger = stranger_scope()
       assert LivePanel.Queries.details(stranger, ids) == %{}
@@ -140,6 +148,38 @@ defmodule Kanban.Agents.LiveRosterTest do
         assert %{key_file_count: 0} = LivePanel.Queries.details(ctx.scope, [task.id])[task.id]
       end
     end
+  end
+
+  describe "Agents.Queries order" do
+    setup ctx do
+      ids = for _ <- 1..4, do: hold(ctx, "P").id
+      %{ids: ids, newest_first: Enum.reverse(ids)}
+    end
+
+    for read <- [:fetch_tasks, :fetch_current_claims] do
+      test "#{read}/1 puts tasks updated in the same second newest first", ctx do
+        # Touched one at a time and out of order, so neither the rows' order on
+        # disk nor their insertion order is the expected one.
+        [a, b, c, d] = ctx.ids
+        for id <- [c, a, d, b], do: touch(id, ~N[2026-12-01 10:00:00])
+
+        assert read_ids(unquote(read), ctx.scope) == ctx.newest_first
+      end
+
+      test "#{read}/1 puts the last updated task first whatever its id", ctx do
+        for id <- ctx.ids, do: touch(id, ~N[2026-12-01 10:00:00])
+        touch(hd(ctx.ids), ~N[2026-12-01 10:00:01])
+
+        assert read_ids(unquote(read), ctx.scope) ==
+                 [hd(ctx.ids) | ctx.newest_first -- [hd(ctx.ids)]]
+      end
+    end
+
+    defp touch(id, at),
+      do: Repo.query!("UPDATE tasks SET updated_at = $1 WHERE id = $2", [at, id])
+
+    defp read_ids(read, scope),
+      do: Kanban.Agents.Queries |> apply(read, [[scope: scope]]) |> Enum.map(& &1.id)
   end
 
   describe "AgentActivity.list_for_tasks/2" do

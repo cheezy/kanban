@@ -38,6 +38,7 @@ defmodule Kanban.Agents.LivePanel.Cards do
   @type card :: %{
           task: %{
             id: integer(),
+            board_id: integer(),
             identifier: String.t(),
             title: String.t(),
             column: String.t(),
@@ -131,6 +132,7 @@ defmodule Kanban.Agents.LivePanel.Cards do
   defp task_fields(task, detail, %{window: {claimed_at, _until}, ended: ended}) do
     %{
       id: task.id,
+      board_id: detail.board_id,
       identifier: task.identifier,
       title: task.title,
       column: task.column.name,

@@ -18,12 +18,18 @@ defmodule Kanban.Agents.LivePanel.Queries do
   alias Kanban.Tasks.Task
 
   @type detail :: %{
+          board_id: integer(),
           complexity: atom() | nil,
           workflow_steps: [map()] | nil,
           key_file_count: non_neg_integer()
         }
 
-  @type goal :: %{id: integer(), identifier: String.t(), title: String.t()}
+  @type goal :: %{
+          id: integer(),
+          board_id: integer(),
+          identifier: String.t(),
+          title: String.t()
+        }
 
   @doc """
   What a card shows of each task beyond the roster's fields, by task id. The
@@ -37,9 +43,10 @@ defmodule Kanban.Agents.LivePanel.Queries do
     |> visible(task_ids)
     |> where([t], t.type != ^:goal)
     |> select(
-      [t],
+      [t, column: c],
       {t.id,
        %{
+         board_id: c.board_id,
          complexity: t.complexity,
          workflow_steps: t.workflow_steps,
          key_file_count:
@@ -62,7 +69,10 @@ defmodule Kanban.Agents.LivePanel.Queries do
     scope
     |> visible(goal_ids)
     |> where([t], t.type == ^:goal)
-    |> select([t], {t.id, %{id: t.id, identifier: t.identifier, title: t.title}})
+    |> select(
+      [t, column: c],
+      {t.id, %{id: t.id, board_id: c.board_id, identifier: t.identifier, title: t.title}}
+    )
     |> Repo.all()
     |> Map.new()
   end

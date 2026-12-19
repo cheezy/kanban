@@ -60,6 +60,33 @@ defmodule KanbanWeb.TimeAgoTest do
     end
   end
 
+  describe "format_age/3" do
+    @now ~U[2026-12-18 12:00:00Z]
+
+    test "counts to the given moment, exactly at each unit's edge" do
+      for {seconds, shown} <- [
+            {4, "just now"},
+            {5, "5s ago"},
+            {59, "59s ago"},
+            {60, "1m ago"},
+            {3599, "59m ago"},
+            {3600, "1h ago"},
+            {86_399, "23h ago"},
+            {86_400, "1d ago"}
+          ] do
+        assert @now |> DateTime.add(-seconds) |> TimeAgo.format_age(:fine, @now) == shown
+      end
+    end
+
+    test "a time after the given moment reads as just now" do
+      assert @now |> DateTime.add(90) |> TimeAgo.format_age(:fine, @now) == "just now"
+    end
+
+    test "nil renders an empty string" do
+      assert TimeAgo.format_age(nil, :fine, @now) == ""
+    end
+  end
+
   describe "format_age/2 divergence and edge cases" do
     test "the two granularities intentionally disagree under a minute" do
       assert coarse(30) == "just now"

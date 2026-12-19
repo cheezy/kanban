@@ -1838,6 +1838,7 @@ msgstr "包括的なAPIドキュメント"
 
 #: lib/kanban_web/components/board_filter_bar.ex
 #: lib/kanban_web/components/goal_progress_header.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/task_metadata_grid.ex
 #: lib/kanban_web/live/archive_live/index.html.heex
 #: lib/kanban_web/live/goal_live/show.ex
@@ -4620,6 +4621,7 @@ msgid "Avg cycle"
 msgstr "平均サイクル"
 
 #: lib/kanban_web/components/goal_sidebar.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #, elixir-autogen, elixir-format
@@ -4767,6 +4769,7 @@ msgid "Children"
 msgstr "子要素"
 
 #: lib/kanban_web/components/agent_step_chip.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/export/metrics_excel.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #, elixir-autogen, elixir-format
@@ -4830,6 +4833,7 @@ msgstr "テスト戦略"
 #: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agent_step_chip.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/emails/digest_email.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting for review"
@@ -4865,11 +4869,13 @@ msgid "Yes"
 msgstr "はい"
 
 #: lib/kanban_web/components/agent_activity_feed.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #, elixir-autogen, elixir-format
 msgid "%{h}h %{m}m"
 msgstr "%{h}時間 %{m}分"
 
 #: lib/kanban_web/components/agent_activity_feed.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #, elixir-autogen, elixir-format
 msgid "%{m}m"
 msgstr "%{m}分"
@@ -6830,6 +6836,7 @@ msgstr "オペレーター"
 
 #: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agents_header.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/target_risk_explainer.ex
 #, elixir-autogen, elixir-format
 msgid "Stuck"
@@ -7043,6 +7050,7 @@ msgstr "登録時のメールアドレスを入力してください。新しい
 msgid "Send confirmation link"
 msgstr "確認リンクを送信"
 
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/components/target_risk_explainer.ex
@@ -7050,12 +7058,14 @@ msgstr "確認リンクを送信"
 msgid "At-risk"
 msgstr "リスクあり"
 
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #, elixir-autogen, elixir-format
 msgid "Missed"
 msgstr "未達"
 
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #, elixir-autogen, elixir-format
@@ -7177,6 +7187,7 @@ msgstr "このターゲットにはまだゴールがありません。"
 msgid "Target not found"
 msgstr "ターゲットが見つかりません"
 
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #, elixir-autogen, elixir-format
 msgid "Target"
@@ -9016,6 +9027,7 @@ msgid "edited"
 msgstr "編集済み"
 
 #: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/live/task_live/components/comment_row.ex
 #, elixir-autogen, elixir-format
 msgid "via %{name}"
@@ -18814,6 +18826,7 @@ msgid "Agents working"
 msgstr "作業中のエージェント"
 
 #: lib/kanban_web/components/agent_detail_panel.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #, elixir-autogen, elixir-format
 msgid "As the apps see it"
 msgstr "アプリでの表示"
@@ -20909,6 +20922,7 @@ msgid "Between tasks"
 msgstr "タスク間"
 
 #: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #, elixir-autogen, elixir-format
 msgid "Last signal"
 msgstr "最終シグナル"
@@ -21174,3 +21188,96 @@ msgstr "レビュー"
 msgctxt "workflow step"
 msgid "Review gate"
 msgstr "レビューゲート"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} key file"
+msgid_plural "%{count} key files"
+msgstr[0] "キーファイル %{count} 件"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} task held"
+msgid_plural "%{count} tasks held"
+msgstr[0] "担当中のタスク %{count} 件"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Activity"
+msgstr "アクティビティ"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Earlier today"
+msgstr "今日これまで"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Hooks"
+msgstr "フック"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Last completed:"
+msgstr "最後に完了:"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Not working on a task"
+msgstr "作業中のタスクはありません"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Open goal"
+msgstr "ゴールを開く"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Open live view"
+msgstr "ライブビューを開く"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Open task"
+msgstr "タスクを開く"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Steps"
+msgstr "手順"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "claim expired %{age}"
+msgstr "担当期限切れ: %{age}"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "claim expires in %{hours}h %{minutes}m"
+msgstr "担当期限まであと%{hours}時間%{minutes}分"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "claim expires in %{minutes}m"
+msgstr "担当期限まであと%{minutes}分"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "claim expires in under a minute"
+msgstr "担当期限まであと1分未満"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "owner %{name}"
+msgstr "所有者: %{name}"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "plugin %{name}"
+msgstr "プラグイン %{name}"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgctxt "earlier task"
+msgid "done"
+msgstr "完了"

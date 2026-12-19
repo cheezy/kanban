@@ -177,7 +177,7 @@ defmodule Kanban.Agents.LivePanelTest do
     do: Repo.insert!(%BoardUser{board_id: board.id, user_id: user.id, access: :read_only})
 
   @card_keys ~w(failed goal hooks live_reporting log source steps target task via waiting_since)a
-  @task_keys ~w(claim_expires_at claimed_at column complexity completed_at id identifier
+  @task_keys ~w(board_id claim_expires_at claimed_at column complexity completed_at id identifier
                 key_file_count needs_review title)a
 
   defp assert_whole(card) do
@@ -236,7 +236,15 @@ defmodule Kanban.Agents.LivePanelTest do
       assert card.task.claim_expires_at == fresh(task).claim_expires_at
       assert DateTime.truncate(card.task.claimed_at, :second) == task.claimed_at
 
-      assert card.goal == %{id: goal.id, identifier: goal.identifier, title: "The goal"}
+      assert card.task.board_id == ctx.board.id
+
+      assert card.goal == %{
+               id: goal.id,
+               board_id: ctx.board.id,
+               identifier: goal.identifier,
+               title: "The goal"
+             }
+
       assert %{name: "The target", status: status} = card.target
       assert card.target.id == target.id
 
@@ -607,7 +615,8 @@ defmodule Kanban.Agents.LivePanelTest do
     test "a held task that lost its assignee reports nothing on any surface", ctx do
       task = claim(ctx)
       report(ctx, task, [{"explorer", "started"}, {"after_doing", "failed"}])
-      set(task, assigned_to_id: nil)
+      # A report in a later second than the claim would count as a heartbeat.
+      set(task, assigned_to_id: nil, last_signal_at: task.claimed_at)
       id = {@agent, "none"}
 
       [agent] = ctx.scope |> LiveRoster.fetch() |> LiveRoster.agents("Etc/UTC")

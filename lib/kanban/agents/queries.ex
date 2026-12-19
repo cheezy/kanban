@@ -91,7 +91,7 @@ defmodule Kanban.Agents.Queries do
     |> filter_by_board(Keyword.get(opts, :board_id))
     |> where(^Columns.name_matches(:column, ["Doing", "Review"]))
     |> where([t], not is_nil(t.claimed_by_agent) and is_nil(t.archived_at))
-    |> order_by([t], desc: t.updated_at)
+    |> order_by([t], desc: t.updated_at, desc: t.id)
     |> limit(^@current_claims_cap)
     |> select_projection()
     |> Repo.all()
@@ -278,7 +278,9 @@ defmodule Kanban.Agents.Queries do
   defp filter_by_board(query, _board_id), do: query
 
   # Bound the fetch to at most `:max_tasks` (default `@default_task_cap`) rows,
-  # ordered by `updated_at` descending so the most-recent activity is always
+  # ordered by `updated_at` descending, then by id because `updated_at` has
+  # one-second precision and tied rows would otherwise come back in any order,
+  # so the most-recent activity is always
   # retained, so the roster fetch can never scan the entire board history. Ordering by `updated_at` keeps the cap
   # activity-relevant (dropping only the oldest dormant tail) and is served by
   # the `tasks(updated_at)` index. Consumers (`Roster`, `Events`, `Metrics`)
@@ -287,7 +289,7 @@ defmodule Kanban.Agents.Queries do
     cap = Keyword.get(opts, :max_tasks, @default_task_cap)
 
     query
-    |> order_by([t], desc: t.updated_at)
+    |> order_by([t], desc: t.updated_at, desc: t.id)
     |> limit(^cap)
   end
 end

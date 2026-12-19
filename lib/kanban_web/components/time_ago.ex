@@ -26,10 +26,17 @@ defmodule KanbanWeb.TimeAgo do
       TimeAgo.format_age(completed_at, :fine)
       TimeAgo.format_age(archived_at, :coarse)
   """
-  def format_age(nil, _granularity), do: ""
+  def format_age(dt, granularity), do: format_age(dt, granularity, DateTime.utc_now())
 
-  def format_age(%DateTime{} = dt, granularity) when granularity in [:fine, :coarse] do
-    DateTime.utc_now()
+  @doc """
+  `format_age/2` relative to `now`, for a view that shows several ages of one
+  moment.
+  """
+  def format_age(nil, _granularity, _now), do: ""
+
+  def format_age(%DateTime{} = dt, granularity, %DateTime{} = now)
+      when granularity in [:fine, :coarse] do
+    now
     |> DateTime.diff(dt, :second)
     |> age_label(granularity)
   end

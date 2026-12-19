@@ -1838,6 +1838,7 @@ msgstr "Documentation API complète"
 
 #: lib/kanban_web/components/board_filter_bar.ex
 #: lib/kanban_web/components/goal_progress_header.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/task_metadata_grid.ex
 #: lib/kanban_web/live/archive_live/index.html.heex
 #: lib/kanban_web/live/goal_live/show.ex
@@ -4628,6 +4629,7 @@ msgid "Avg cycle"
 msgstr "Cycle moy."
 
 #: lib/kanban_web/components/goal_sidebar.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #, elixir-autogen, elixir-format
@@ -4775,6 +4777,7 @@ msgid "Children"
 msgstr "Enfants"
 
 #: lib/kanban_web/components/agent_step_chip.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/export/metrics_excel.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #, elixir-autogen, elixir-format
@@ -4838,6 +4841,7 @@ msgstr "Stratégie de tests"
 #: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agent_step_chip.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/emails/digest_email.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting for review"
@@ -4873,11 +4877,13 @@ msgid "Yes"
 msgstr "Oui"
 
 #: lib/kanban_web/components/agent_activity_feed.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #, elixir-autogen, elixir-format
 msgid "%{h}h %{m}m"
 msgstr "%{h}h %{m}min"
 
 #: lib/kanban_web/components/agent_activity_feed.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #, elixir-autogen, elixir-format
 msgid "%{m}m"
 msgstr "%{m}min"
@@ -6835,6 +6841,7 @@ msgstr "Opérateur"
 
 #: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agents_header.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/target_risk_explainer.ex
 #, elixir-autogen, elixir-format
 msgid "Stuck"
@@ -7048,6 +7055,7 @@ msgstr "Saisissez l'adresse e-mail avec laquelle vous vous êtes inscrit et nous
 msgid "Send confirmation link"
 msgstr "Envoyer le lien de confirmation"
 
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/components/target_risk_explainer.ex
@@ -7055,12 +7063,14 @@ msgstr "Envoyer le lien de confirmation"
 msgid "At-risk"
 msgstr "À risque"
 
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #, elixir-autogen, elixir-format
 msgid "Missed"
 msgstr "Non atteint"
 
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #, elixir-autogen, elixir-format
@@ -7182,6 +7192,7 @@ msgstr "Aucun objectif dans cette cible pour l’instant."
 msgid "Target not found"
 msgstr "Cible introuvable"
 
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #, elixir-autogen, elixir-format
 msgid "Target"
@@ -9032,6 +9043,7 @@ msgid "edited"
 msgstr "modifié"
 
 #: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/live/task_live/components/comment_row.ex
 #, elixir-autogen, elixir-format
 msgid "via %{name}"
@@ -18881,6 +18893,7 @@ msgid "Agents working"
 msgstr "Agents au travail"
 
 #: lib/kanban_web/components/agent_detail_panel.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #, elixir-autogen, elixir-format
 msgid "As the apps see it"
 msgstr "Tel que les applications le voient"
@@ -21001,6 +21014,7 @@ msgid "Between tasks"
 msgstr "Entre deux tâches"
 
 #: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/live_agent_panel.ex
 #, elixir-autogen, elixir-format
 msgid "Last signal"
 msgstr "Dernier signal"
@@ -21269,3 +21283,98 @@ msgstr "Revue"
 msgctxt "workflow step"
 msgid "Review gate"
 msgstr "Étape de validation"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} key file"
+msgid_plural "%{count} key files"
+msgstr[0] "%{count} fichier clé"
+msgstr[1] "%{count} fichiers clés"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} task held"
+msgid_plural "%{count} tasks held"
+msgstr[0] "%{count} tâche en cours"
+msgstr[1] "%{count} tâches en cours"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Activity"
+msgstr "Activité"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Earlier today"
+msgstr "Plus tôt aujourd'hui"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Hooks"
+msgstr "Hooks"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Last completed:"
+msgstr "Dernière terminée :"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Not working on a task"
+msgstr "Ne travaille sur aucune tâche"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Open goal"
+msgstr "Ouvrir l'objectif"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Open live view"
+msgstr "Ouvrir la vue en direct"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Open task"
+msgstr "Ouvrir la tâche"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Steps"
+msgstr "Étapes"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "claim expired %{age}"
+msgstr "prise en charge expirée : %{age}"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "claim expires in %{hours}h %{minutes}m"
+msgstr "la prise en charge expire dans %{hours} h %{minutes} min"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "claim expires in %{minutes}m"
+msgstr "la prise en charge expire dans %{minutes} min"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "claim expires in under a minute"
+msgstr "la prise en charge expire dans moins d'une minute"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "owner %{name}"
+msgstr "propriétaire : %{name}"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "plugin %{name}"
+msgstr "plugin %{name}"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgctxt "earlier task"
+msgid "done"
+msgstr "terminée"
