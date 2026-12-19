@@ -4056,6 +4056,7 @@ msgstr "活动目标"
 #: lib/kanban_web/components/side_nav.ex
 #: lib/kanban_web/live/admin/user_live/index.html.heex
 #: lib/kanban_web/live/agents_live.ex
+#: lib/kanban_web/live/agents_live/live.ex
 #, elixir-autogen, elixir-format
 msgid "Agents"
 msgstr "代理"
@@ -4123,6 +4124,7 @@ msgstr "Stride 首页"
 
 #: lib/kanban_web/components/side_nav.ex
 #: lib/kanban_web/live/agents_live.ex
+#: lib/kanban_web/live/agents_live/live.ex
 #: lib/kanban_web/live/board_live/index.html.heex
 #: lib/kanban_web/live/board_live/show.html.heex
 #: lib/kanban_web/live/goal_live/show.ex
@@ -21284,3 +21286,28 @@ msgstr "插件 %{name}"
 msgctxt "earlier task"
 msgid "done"
 msgstr "完成"
+
+#: lib/kanban_web/live/agents_live/live.ex
+#, elixir-autogen, elixir-format
+msgid "Agent activity not found"
+msgstr "未找到代理活动"
+
+#: lib/kanban_web/live/agents_live/live.ex
+#, elixir-autogen, elixir-format
+msgid "Earlier task"
+msgstr "更早的任务"
+
+#: lib/kanban_web/live/agents_live/live.ex
+#, elixir-autogen, elixir-format
+msgid "Live agent view"
+msgstr "代理实时视图"
+
+#: lib/kanban_web/live/agents_live/live.ex
+#, elixir-autogen, elixir-format
+msgid "Loading the agent's activity…"
+msgstr "正在加载代理活动…"
+
+#: lib/kanban_web/live/agents_live/live.ex
+#, elixir-autogen, elixir-format
+msgid "Worked on by %{agent}"
+msgstr "由 %{agent} 处理"

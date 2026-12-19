@@ -4060,6 +4060,7 @@ msgstr "Objectifs actifs"
 #: lib/kanban_web/components/side_nav.ex
 #: lib/kanban_web/live/admin/user_live/index.html.heex
 #: lib/kanban_web/live/agents_live.ex
+#: lib/kanban_web/live/agents_live/live.ex
 #, elixir-autogen, elixir-format
 msgid "Agents"
 msgstr "Agents"
@@ -4127,6 +4128,7 @@ msgstr "Accueil Stride"
 
 #: lib/kanban_web/components/side_nav.ex
 #: lib/kanban_web/live/agents_live.ex
+#: lib/kanban_web/live/agents_live/live.ex
 #: lib/kanban_web/live/board_live/index.html.heex
 #: lib/kanban_web/live/board_live/show.html.heex
 #: lib/kanban_web/live/goal_live/show.ex
@@ -21378,3 +21380,28 @@ msgstr "plugin %{name}"
 msgctxt "earlier task"
 msgid "done"
 msgstr "terminée"
+
+#: lib/kanban_web/live/agents_live/live.ex
+#, elixir-autogen, elixir-format
+msgid "Agent activity not found"
+msgstr "Activité de l'agent introuvable"
+
+#: lib/kanban_web/live/agents_live/live.ex
+#, elixir-autogen, elixir-format
+msgid "Earlier task"
+msgstr "Tâche précédente"
+
+#: lib/kanban_web/live/agents_live/live.ex
+#, elixir-autogen, elixir-format
+msgid "Live agent view"
+msgstr "Vue en direct de l'agent"
+
+#: lib/kanban_web/live/agents_live/live.ex
+#, elixir-autogen, elixir-format
+msgid "Loading the agent's activity…"
+msgstr "Chargement de l'activité de l'agent…"
+
+#: lib/kanban_web/live/agents_live/live.ex
+#, elixir-autogen, elixir-format
+msgid "Worked on by %{agent}"
+msgstr "Traité par %{agent}"

@@ -4056,6 +4056,7 @@ msgstr "アクティブなゴール"
 #: lib/kanban_web/components/side_nav.ex
 #: lib/kanban_web/live/admin/user_live/index.html.heex
 #: lib/kanban_web/live/agents_live.ex
+#: lib/kanban_web/live/agents_live/live.ex
 #, elixir-autogen, elixir-format
 msgid "Agents"
 msgstr "エージェント"
@@ -4123,6 +4124,7 @@ msgstr "Stride ホーム"
 
 #: lib/kanban_web/components/side_nav.ex
 #: lib/kanban_web/live/agents_live.ex
+#: lib/kanban_web/live/agents_live/live.ex
 #: lib/kanban_web/live/board_live/index.html.heex
 #: lib/kanban_web/live/board_live/show.html.heex
 #: lib/kanban_web/live/goal_live/show.ex
@@ -21281,3 +21283,28 @@ msgstr "プラグイン %{name}"
 msgctxt "earlier task"
 msgid "done"
 msgstr "完了"
+
+#: lib/kanban_web/live/agents_live/live.ex
+#, elixir-autogen, elixir-format
+msgid "Agent activity not found"
+msgstr "エージェントの活動が見つかりません"
+
+#: lib/kanban_web/live/agents_live/live.ex
+#, elixir-autogen, elixir-format
+msgid "Earlier task"
+msgstr "以前のタスク"
+
+#: lib/kanban_web/live/agents_live/live.ex
+#, elixir-autogen, elixir-format
+msgid "Live agent view"
+msgstr "エージェントのライブビュー"
+
+#: lib/kanban_web/live/agents_live/live.ex
+#, elixir-autogen, elixir-format
+msgid "Loading the agent's activity…"
+msgstr "エージェントの活動を読み込んでいます…"
+
+#: lib/kanban_web/live/agents_live/live.ex
+#, elixir-autogen, elixir-format
+msgid "Worked on by %{agent}"
+msgstr "作業者: %{agent}"

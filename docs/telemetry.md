@@ -1752,6 +1752,12 @@ the sections above explain which code emits each family and when.
 | `[:kanban, :agent_activity, :retention_swept]` | event | `events`, `sessions` | none | The agent activity retention job finished a run. events is the number of agent_activity_events rows deleted (0 when retention_days is invalid); sessions is the number of agent_sessions rows past the Silent threshold deleted. No board id, agent name or task id is sent. |
 | `[:kanban, :agent_activity, :redacted]` | event | `count` | `kind` | Kanban.AgentActivity.Redactor redacted a credential from an agent's activity reason or failing command. Emitted once per redacted kind per call; count is 1 and kind is a Kanban.Tasks.CredentialShapes kind or :secret_assignment. No text, command, task id or agent name is sent. |
 
+### Domain `agents_live`
+
+| Event | Kind | Measurements | Metadata | Description |
+|---|---|---|---|---|
+| `[:kanban, :agents_live, :panel_opened]` | event | `count` | `view` | A viewer opened the live agent panel. Emitted once per connected mount that found the agent or task. count is 1; view is :page for the full page, :replay for an earlier task, or :inline for the panel on /agents. No agent name, owner, task id, title or command is sent. |
+
 ### Domain `announcement`
 
 | Event | Kind | Measurements | Metadata | Description |

@@ -49,6 +49,11 @@ defmodule Kanban.Telemetry.Catalog.AgentActivityEvents do
   only to the matching `agent_activity_credential_redacted` audit event. It
   can fire on every failing command, so it is not persisted.
 
+  `KanbanWeb.AgentsLive.Live` emits `panel_opened` with `count` 1 when the live
+  agent panel has opened for a viewer, on the connected mount only. Metadata
+  carries the `view` only, `:page`, `:replay` or `:inline`, so it is a tag. No
+  agent name, owner, task id, title or command is ever sent.
+
   `Kanban.Telemetry.Catalog` appends these entries to its own list; nothing
   else should call this module.
   """
@@ -117,6 +122,19 @@ defmodule Kanban.Telemetry.Catalog.AgentActivityEvents do
       metrics: [sum: :count],
       persist: false,
       tags: [:kind]
+    },
+    %{
+      name: [:kanban, :agents_live, :panel_opened],
+      kind: :event,
+      domain: :agents_live,
+      measurements: [:count],
+      metadata: [:view],
+      description:
+        "A viewer opened the live agent panel. Emitted once per connected mount that found the agent or task. count is 1; view is :page for the full page, :replay for an earlier task, or :inline for the panel on /agents. No agent name, owner, task id, title or command is sent.",
+      legacy: false,
+      metrics: [sum: :count],
+      persist: false,
+      tags: [:view]
     }
   ]
 

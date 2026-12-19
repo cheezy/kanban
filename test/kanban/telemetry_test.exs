@@ -100,7 +100,9 @@ defmodule Kanban.TelemetryTest do
     :state,
     :activity,
     # One of the four hook steps (W3276).
-    :hook
+    :hook,
+    # agents_live.panel_opened's :page, :replay and :inline (W3290).
+    :view
   ]
   @leaked_values ["a@example.com", "203.0.113.5", "Secret title", "Private body", "tok-123"]
   # "on" covers decision.acted_on.

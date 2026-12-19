@@ -706,6 +706,8 @@ defmodule KanbanWeb.Router do
       live "/programs/:id", ProgramLive.Show, :show
 
       live "/agents", AgentsLive, :index
+      live "/agents/live/:agent_key", AgentsLive.Live, :show
+      live "/agents/live/:agent_key/tasks/:task_id", AgentsLive.Live, :replay
       live "/review", ReviewLive, :index
       live "/my-work", MyWorkLive, :index
       live "/notifications", NotificationLive.Index, :index

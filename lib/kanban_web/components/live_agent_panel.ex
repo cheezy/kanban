@@ -130,11 +130,16 @@ defmodule KanbanWeb.LiveAgentPanel do
     """
   end
 
+  @doc """
+  Renders one task of the agent: its card, then its own steps, hooks and
+  activity. The panel shows one for each held task, and the replay page
+  (`KanbanWeb.AgentsLive.Live`) shows the card of
+  `Kanban.Agents.LivePanel.replay/4` with it. It sends no event.
+  """
   attr :card, :map, required: true
   attr :now, :any, required: true
 
-  # One held task: its card, then its own steps, hooks and activity.
-  defp task_section(assigns) do
+  def task_section(assigns) do
     ~H"""
     <section
       data-live-panel-task={@card.task.identifier}
@@ -495,10 +500,9 @@ defmodule KanbanWeb.LiveAgentPanel do
   defp task_path(task), do: ~p"/boards/#{task.board_id}/tasks/#{task.id}/edit"
   defp goal_path(goal), do: ~p"/boards/#{goal.board_id}/goals/#{goal.id}"
 
-  # Plain strings until W3290 adds these routes; `~p` warns on a missing one.
-  # The key is URL-safe Base64 and the id an integer, so neither needs escaping.
-  defp live_path(header), do: "/agents/live/" <> AgentKey.encode({header.name, header.owner_key})
-  defp replay_path(header, task), do: "#{live_path(header)}/tasks/#{task.id}"
+  defp live_path(header), do: ~p"/agents/live/#{agent_key(header)}"
+  defp replay_path(header, task), do: ~p"/agents/live/#{agent_key(header)}/tasks/#{task.id}"
+  defp agent_key(header), do: AgentKey.encode({header.name, header.owner_key})
 
   defp focus_class,
     do: "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
