@@ -121,14 +121,17 @@ then by `id`, with every `ready_empty` item last. At most 100 items come back.
 - `waiting` counts every item waiting on the person, counted before the cap,
   so it is the Now badge.
 - `held_up` counts the distinct tasks held up across every item.
-- `agents_working` counts the distinct agents holding a task in Doing by
+- `agents_working` counts one for each task in Doing that an agent holds by
   claim on a board the person can access and the plan unlocks, plus one for
   each live session between tasks on those boards (a session that has sent a
-  signal within the Silent threshold and holds no claim). A parent agent and
-  its subagents count once, and dormant agents are left out. It is the
-  same number as the working agents in the
-  [Agents tab](me_agents.md) (`GET /api/me/agents`), because both are counted
-  by one function over the same boards.
+  signal within the Silent threshold and holds no claim). It counts claims,
+  not agents: an agent holding two tasks in Doing counts two, a parent agent
+  and its subagents each count the tasks they hold, and two sessions with one
+  name count as two. A task in Review or an archived task counts nothing, and
+  dormant agents are left out. The Working card on the `/agents` page counts
+  the same way when it shows the same boards. It is counted over the same
+  roster as the [Agents tab](me_agents.md) (`GET /api/me/agents`) but is not
+  the number of busy agents that tab lists, which is per agent.
 
 An empty inbox returns `{"data": {"items": [], "summary": {"waiting": 0,
 "held_up": 0, "agents_working": 0}}}`, with `agents_working` still counting

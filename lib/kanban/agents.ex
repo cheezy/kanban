@@ -137,15 +137,16 @@ defmodule Kanban.Agents do
   defdelegate list_agents_for_app(scope, opts \\ []), to: AppAgents, as: :overview
 
   @doc """
-  The working agents on the app's Agents tab, which the decisions summary's
-  `agents_working` reports. See `Kanban.Agents.AppAgents.working_count/2`.
+  The Working count of the app's Agents tab, one for each task an agent holds in
+  Doing, which the decisions summary's `agents_working` reports. See `Kanban.Agents.AppAgents.working_count/2`.
   """
   defdelegate working_count_for_app(scope, opts \\ []), to: AppAgents, as: :working_count
 
   @doc """
-  The one count of working agents: the live roster entries holding a task in
-  Doing by claim, a parent and its subagents once in a rolled-up roster, plus
-  one for each live session between tasks. See
+  The one Working count: one for each task the live roster entries hold in
+  Doing (a parent and its subagents in a rolled-up roster share one entry, each
+  task still once), plus one for each live session between tasks. It counts
+  claims, not agents. See
   `Kanban.Agents.Metrics.working_count_from/1`.
   """
   defdelegate working_count_from(agents), to: Metrics

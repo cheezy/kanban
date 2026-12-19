@@ -94,6 +94,9 @@ defmodule Kanban.Agents.RosterSignalTest do
 
   defp signals(agent), do: Map.new(agent.current_tasks, &{&1.identifier, &1.signal})
 
+  # What a roster holds for an agent with one Doing task, for hand-built agents.
+  defp doing_entry, do: %{identifier: "W1", title: "T", column: :doing}
+
   defp fetched(%{id: id}, scope),
     do: [scope: scope] |> Agents.fetch_tasks() |> Enum.find(&(&1.id == id))
 
@@ -446,7 +449,8 @@ defmodule Kanban.Agents.RosterSignalTest do
       assert %Agent{stuck: true, signal: :active} = runner
       assert signals(runner) == %{old.identifier => nil, live.identifier => :active}
 
-      assert %{working: 1, stuck: 0, silent: 0, failed_hook: 0} =
+      # Working counts each Doing task the runner holds; stuck and silent stay per agent.
+      assert %{working: 2, stuck: 0, silent: 0, failed_hook: 0} =
                Agents.fleet_health_from(agents)
     end
 
@@ -460,7 +464,7 @@ defmodule Kanban.Agents.RosterSignalTest do
       assert %Agent{stuck: true, signal: :silent} = runner
       assert signals(runner) == %{fresh.identifier => nil, silent.identifier => :silent}
 
-      assert %{working: 1, stuck: 0, silent: 1, failed_hook: 0} =
+      assert %{working: 2, stuck: 0, silent: 1, failed_hook: 0} =
                Agents.fleet_health_from(agents)
     end
 
@@ -475,7 +479,8 @@ defmodule Kanban.Agents.RosterSignalTest do
       assert %Agent{stuck: true, signal: nil} = agent(agents, "Stalled")
       assert %Agent{stuck: false, signal: :active} = agent(agents, "Fresh")
 
-      assert %{working: 2, stuck: 1, silent: 0, failed_hook: 0} = Agents.fleet_health_from(agents)
+      # Stalled holds one Doing task and Fresh two: three claims, two agents.
+      assert %{working: 3, stuck: 1, silent: 0, failed_hook: 0} = Agents.fleet_health_from(agents)
     end
   end
 
@@ -547,7 +552,9 @@ defmodule Kanban.Agents.RosterSignalTest do
       assert %Agent{}.signal == nil
 
       assert %{stuck: 1, silent: 0, failed_hook: 0, working: 1} =
-               Agents.fleet_health_from([%Agent{name: "a", status: :working, stuck: true}])
+               Agents.fleet_health_from([
+                 %Agent{name: "a", status: :working, stuck: true, current_tasks: [doing_entry()]}
+               ])
     end
 
     test "an empty roster counts all zeros" do
@@ -556,13 +563,29 @@ defmodule Kanban.Agents.RosterSignalTest do
     end
 
     test "hand-built agents: stuck needs a nil signal, silent and failed_hook their signal" do
+      held = [doing_entry()]
+
       agents = [
-        %Agent{name: "a", status: :working, stuck: true, signal: nil},
-        %Agent{name: "b", status: :working, stuck: true, signal: :silent},
-        %Agent{name: "c", status: :working, stuck: false, failed: true, signal: :failed},
-        %Agent{name: "d", status: :working, stuck: true, signal: :quiet},
+        %Agent{name: "a", status: :working, stuck: true, signal: nil, current_tasks: held},
+        %Agent{name: "b", status: :working, stuck: true, signal: :silent, current_tasks: held},
+        %Agent{
+          name: "c",
+          status: :working,
+          stuck: false,
+          failed: true,
+          signal: :failed,
+          current_tasks: held
+        },
+        %Agent{name: "d", status: :working, stuck: true, signal: :quiet, current_tasks: held},
         %Agent{name: "e", status: :idle, signal: nil},
-        %Agent{name: "f", status: :working, stuck: true, signal: :silent, dormant: true}
+        %Agent{
+          name: "f",
+          status: :working,
+          stuck: true,
+          signal: :silent,
+          dormant: true,
+          current_tasks: held
+        }
       ]
 
       assert agents |> Agents.fleet_health_from() ==

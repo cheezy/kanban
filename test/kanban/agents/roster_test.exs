@@ -621,7 +621,7 @@ defmodule Kanban.Agents.RosterTest do
       assert %Agent{status: :working, dormant: false, via: ["old"]} = agent(displayed, "P")
     end
 
-    test "Two subagents of one parent claiming at once count once each under the parent",
+    test "Two subagents of one parent claiming at once roll up to one agent holding two tasks",
          ctx do
       tasks = for _ <- 1..2, do: task_fixture(ctx.doing)
 
@@ -635,7 +635,8 @@ defmodule Kanban.Agents.RosterTest do
       assert [%Agent{name: "P", status: :working, via: ["a", "b"]} = parent] = agents
       assert length(parent.current_tasks) == 2
       assert parent.claim_count == 2
-      assert Agents.fleet_health_from(agents).working == 1
+      # One entry for the parent, but Working counts each task it holds.
+      assert Agents.fleet_health_from(agents).working == 2
     end
 
     test "different owners' subagents never merge", ctx do

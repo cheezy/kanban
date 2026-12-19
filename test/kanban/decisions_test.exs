@@ -893,7 +893,7 @@ defmodule Kanban.DecisionsTest do
       assert user_fixture() |> Scope.for_user() |> Decisions.build_with_summary() == empty
     end
 
-    test "agents_working counts the agents in Doing when nothing is waiting", ctx do
+    test "agents_working counts the tasks held in Doing when nothing is waiting", ctx do
       {:ok, _} =
         ctx.cols["Doing"]
         |> task_fixture()
@@ -905,7 +905,7 @@ defmodule Kanban.DecisionsTest do
              }
     end
 
-    test "agents_working matches the Agents tab, a parent once for its subagents (W3172)",
+    test "agents_working counts a claim per task: a parent and its subagent count two (W3172)",
          ctx do
       ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude", ctx.owner)
       ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude (helper)", ctx.owner)
@@ -913,8 +913,19 @@ defmodule Kanban.DecisionsTest do
       tab_working =
         Enum.count(Kanban.Agents.list_agents_for_app(ctx.scope).agents, &(&1.status == :working))
 
-      assert Decisions.build_with_summary(ctx.scope).summary.agents_working == 1
+      assert Decisions.build_with_summary(ctx.scope).summary.agents_working == 2
+      # The tab still lists one busy agent: Claude, with its subagent rolled up.
       assert tab_working == 1
+    end
+
+    test "agents_working counts every Doing task one agent holds, and no Review task", ctx do
+      for _ <- 1..3,
+          do: ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude", ctx.owner)
+
+      ctx.cols["Review"] |> task_fixture() |> claim_task_fixture("Claude", ctx.owner)
+
+      assert Decisions.build_with_summary(ctx.scope).summary.agents_working == 3
+      assert Decisions.agents_working(ctx.scope) == 3
     end
 
     test "agents_working counts boards the plan does not unlock (W3172)", ctx do

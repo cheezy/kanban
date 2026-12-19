@@ -83,11 +83,13 @@ defmodule Kanban.Decisions do
       before the cap and without the per-item cap of 50, so a task two items
       hold up counts once and an item holding up more than 50 counts them all
       (still to a depth of 5)
-    * `:agents_working` - agents holding a task in Doing by claim on a board
-      the person can access and the plan unlocks, a parent and its subagents
-      counted once and dormant agents left out
-      (`Kanban.Agents.working_count_for_app/2`). It is the same number as the
-      working agents on the app's Agents tab.
+    * `:agents_working` - the Working count: one for each task in Doing that an
+      agent holds by claim on a board the person can access and the plan
+      unlocks, plus one for each live session between tasks, dormant agents left
+      out (`Kanban.Agents.working_count_for_app/2`). It counts claims, so an
+      agent holding two tasks counts two and a parent and its subagents each
+      count their own tasks. The `/agents` page's Working card follows the same
+      rule; the apps' Agents tab lists busy agents per agent.
 
   ## Options
 
@@ -364,8 +366,9 @@ defmodule Kanban.Decisions do
   defp summary(_scope, _ranked, _held_up), do: %{waiting: 0, held_up: 0, agents_working: 0}
 
   @doc """
-  The summary's `agents_working` for a person: the working agents on the
-  app's Agents tab (`Kanban.Agents.working_count_for_app/1`). A scope with no
+  The summary's `agents_working` for a person: the Working count of the app's
+  roster, one for each task an agent holds in Doing
+  (`Kanban.Agents.working_count_for_app/1`). A scope with no
   person counts 0. The `/agents` panel's view of what the apps receive
   (`KanbanWeb.AgentsLive.AppsView`) reads its count here, so the two never
   differ.

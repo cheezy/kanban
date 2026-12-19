@@ -11186,7 +11186,7 @@
           "agents_working": {
             "type": "integer",
             "minimum": 0,
-            "description": "Distinct agents holding a task in Doing by claim on a board the person can access and the plan unlocks, plus one for each live session between tasks on those boards (a signal within the Silent threshold and no claim). A parent agent and its subagents count once. The same number as the working agents of GET /api/me/agents, whose between_tasks lists those sessions."
+            "description": "The Working count: one for each task in Doing that an agent holds by claim on a board the person can access and the plan unlocks, plus one for each live session between tasks on those boards (a signal within the Silent threshold and no claim). It counts claims, not agents: an agent holding two tasks counts two, and two sessions with one name count as two. A task in Review or an archived task counts nothing. It is counted over the roster of GET /api/me/agents, whose between_tasks lists the sessions, but is not the number of busy agents that list shows, which is per agent."
           }
         }
       },

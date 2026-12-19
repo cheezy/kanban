@@ -90,11 +90,11 @@ defmodule Kanban.Agents.AppAgents do
   def overview(_scope, _opts), do: %{agents: [], goals: []}
 
   @doc """
-  The number of working agents on the app's Agents tab: the roster
-  `overview/2` returns, counted by `Kanban.Agents.working_count_from/1`. An
-  agent works while it holds a task in Doing by claim, each live session
-  between tasks counts one, a parent and its subagents count once, and a
-  board the plan does not unlock counts nowhere.
+  The Working count for the app's Agents tab: the roster `overview/2` returns,
+  counted by `Kanban.Agents.working_count_from/1`. Each task an agent holds in
+  Doing counts one (so an agent with two counts two, and the number can exceed
+  the agents listed), each live session between tasks counts one, a task in
+  Review counts nothing, and a board the plan does not unlock counts nowhere.
   The decisions summary's `agents_working` is this number. Takes the same
   options as `overview/2`; a scope with no user counts 0.
   """

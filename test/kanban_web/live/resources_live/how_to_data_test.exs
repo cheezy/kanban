@@ -3073,7 +3073,9 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert header =~ ":if={@between_tasks > 0}"
       assert header =~ ~s|label={gettext("Between tasks")}|
       assert card =~ ~s|gettext("Last signal")|
-      assert agents =~ "and agent sessions working between tasks"
+      assert agents =~ "**Working**: each task an agent holds in Doing, and each agent session"
+      assert agents =~ "working between tasks. An agent holding two tasks in Doing counts two"
+      assert agents =~ "so Working can be higher than the number of agents"
       assert agents =~ "It counts toward Working, never Idle."
       assert agents =~ "under **of which**, as **Between tasks**"
       assert agents =~ "until it claims a task or 30 minutes pass without a signal"

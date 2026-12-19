@@ -60,8 +60,9 @@ defmodule Kanban.Agents.Agent do
   `between_tasks` lists the agent's live sessions between tasks (Live Agent
   View design section 23, Phase 6), one `%{activity, last_signal_at}` per
   session, newest first, merged in by `Kanban.Agents.BetweenTasks`. An agent
-  with a live session and no claim is Between tasks: it counts as working
-  (`Kanban.Agents.Metrics.working_count_from/1`), is never idle or dormant,
+  with a live session and no claim is Between tasks: it counts one in Working
+  (`Kanban.Agents.Metrics.working_count_from/1`, which also counts one for each task
+  the agent holds in Doing), is never idle or dormant,
   and keeps `status` `:idle`, because the apps decode `status` as a closed
   enum of three values. A session's key, token and board never reach this
   struct.

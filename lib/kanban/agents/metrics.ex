@@ -136,25 +136,29 @@ defmodule Kanban.Agents.Metrics do
   defp count_signal(agents, signal), do: Enum.count(agents, &(&1.signal == signal))
 
   @doc """
-  The number of working agents in an already-built roster: the live (not
-  dormant) entries whose status is `:working`, which an agent has while it
-  holds a task in Doing by claim, plus one for each live session between tasks
-  (the agent's `between_tasks`, `Kanban.Agents.BetweenTasks`). This is the one
-  count of working agents: `fleet_health_from/1` takes its `:working` from it,
-  and so do the `/agents` header, the app's Agents tab and the decisions
-  summary's `agents_working`.
+  The Working count of an already-built roster: one for each task a live (not
+  dormant) agent holds in Doing, plus one for each live session between tasks
+  (the agent's `between_tasks`, `Kanban.Agents.BetweenTasks`). The Doing tasks
+  are the agent's `current_tasks` entries whose `column` is `:doing`; entries in
+  Review are not counted, and an archived task never has an entry. This is the
+  one Working count: `fleet_health_from/1` takes its `:working` from it, and so
+  do the `/agents` header, the decisions summary's `agents_working` and
+  `Kanban.Agents.working_count_for_app/2`.
 
-  Given a rolled-up roster (`Kanban.Agents.list_rolled_up_agents_from/2`), a
-  parent and its subagents are one entry and so count once. Each session
-  counts once: an agent holding a claim counts one for the claim and one for
-  each of its other sessions between tasks.
+  It counts claims, not agents, so it can be larger than the number of agents
+  that are working: an agent holding three tasks in Doing counts three, and two
+  sessions with one name count as two. Given a rolled-up roster
+  (`Kanban.Agents.list_rolled_up_agents_from/2`) a parent and its subagents are
+  one entry whose `current_tasks` holds the tasks of all of them, so each task
+  still counts once. The other `fleet_health_from/1` buckets (waiting, idle,
+  stuck, silent, failed hook) stay per agent.
   """
   @spec working_count_from([Agents.Agent.t()]) :: non_neg_integer()
   def working_count_from(agents) do
     agents
     |> Enum.reject(& &1.dormant)
     |> Enum.reduce(0, fn agent, count ->
-      count + working_claim(agent) + length(agent.between_tasks)
+      count + doing_task_count(agent) + length(agent.between_tasks)
     end)
   end
 
@@ -175,8 +179,7 @@ defmodule Kanban.Agents.Metrics do
   defp idle?(%{status: :idle, between_tasks: []}), do: true
   defp idle?(_agent), do: false
 
-  defp working_claim(%{status: :working}), do: 1
-  defp working_claim(_agent), do: 0
+  defp doing_task_count(%{current_tasks: tasks}), do: Enum.count(tasks, &(&1.column == :doing))
 
   # --- private helpers -------------------------------------------------------
 

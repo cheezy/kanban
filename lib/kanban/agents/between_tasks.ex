@@ -25,7 +25,8 @@ defmodule Kanban.Agents.BetweenTasks do
   claim stays `:idle`, because the apps decode a closed enum, and an agent
   with a claim stays `:working` while its other sessions are listed as
   between tasks. `Kanban.Agents.Metrics.working_count_from/1` counts one for
-  each session between tasks.
+  each session between tasks, in addition to one for each task the agent holds
+  in Doing.
 
   The Silent threshold is the sessions' own (`Kanban.Agents.signal_thresholds/0`):
   a session past it is not live and so is never read. The `session_key`, the

@@ -224,9 +224,10 @@ defmodule Kanban.Agents.BetweenTasksTest do
   end
 
   describe "working_count_from/1" do
-    test "Metrics.working_count_from counts each live session between tasks", ctx do
+    test "Metrics.working_count_from counts each live session between tasks and each Doing task",
+         ctx do
       bob = %Agent{name: "Bob", status: :idle, between_tasks: [%{}, %{}]}
-      cid = %Agent{name: "Cid", status: :working}
+      cid = %Agent{name: "Cid", status: :working, current_tasks: [%{column: :doing}]}
       gone = %Agent{name: "Gone", status: :idle, dormant: true, between_tasks: [%{}]}
 
       assert Agents.working_count_from([bob, cid, gone]) == 3

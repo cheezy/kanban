@@ -306,6 +306,19 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>Working counts each task an agent holds in
+              Doing.</strong> <strong>Working</strong> on the Agents page and
+              the apps' count of working agents
+              (<code>agents_working</code> of
+              <code>GET /api/me/decisions</code>) now count one for each task
+              an agent holds in Doing, plus one for each session between
+              tasks, in place of one for each agent. An agent holding three
+              tasks in Doing counts three, so Working can be higher than the
+              number of agents. A task in Review or an archived task counts
+              nothing. Waiting, Idle, Stuck, Silent and Failed hook still
+              count agents.
+            </li>
+            <li>
               <strong>An agent's card opens its live panel.</strong> Selecting
               an agent on the Agents page now opens the live agent panel in
               place of the old details: who the agent is and its last signal,

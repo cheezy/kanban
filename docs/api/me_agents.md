@@ -112,7 +112,7 @@ still in `goals`.
   has one in Review and none in Doing, and `idle` otherwise. An agent with a
   live session between tasks (a signal within the Silent threshold and no
   claim) keeps its status but counts toward the working count, once for each
-  such session, and an agent with only such a session is listed as `idle`.
+  such session (the count also adds one for each task an agent holds in Doing), and an agent with only such a session is listed as `idle`.
 - `stuck` is `true` when one of its Doing tasks has stalled: 30 minutes with
   no heartbeat when the agent's current claim has sent one, or 60 minutes with
   no activity when it has not (an agent on an older plugin). The claim itself

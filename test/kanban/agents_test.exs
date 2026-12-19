@@ -1154,39 +1154,137 @@ defmodule Kanban.AgentsTest do
       |> Agents.displayed_roster()
     end
 
-    test "Working count counts distinct agents holding a Doing claim", ctx do
+    defp doing_entry(identifier), do: %{identifier: identifier, title: "T", column: :doing}
+    defp review_entry(identifier), do: %{identifier: identifier, title: "T", column: :review}
+
+    defp archive!(task) do
+      task |> Ecto.Changeset.change(archived_at: DateTime.utc_now(:second)) |> Repo.update!()
+    end
+
+    test "one agent holding three Doing tasks counts three", ctx do
+      for _ <- 1..3, do: ctx.doing |> task_fixture() |> claim_task_fixture("Alpha", ctx.user)
+
+      roster = rolled_up_roster(ctx.scope)
+
+      assert [%Agent{name: "Alpha", status: :working}] = roster
+      assert Agents.working_count_from(roster) == 3
+    end
+
+    test "counts a claim per task across agents, not one per agent", ctx do
       ctx.doing |> task_fixture() |> claim_task_fixture("Alpha", ctx.user)
       ctx.doing |> task_fixture() |> claim_task_fixture("Alpha", ctx.user)
       ctx.doing |> task_fixture() |> claim_task_fixture("Beta", ctx.user)
-      ctx.review |> task_fixture() |> claim_task_fixture("Gamma", ctx.user)
 
-      assert ctx.scope |> rolled_up_roster() |> Agents.working_count_from() == 2
+      assert ctx.scope |> rolled_up_roster() |> Agents.working_count_from() == 3
     end
 
-    test "Working count counts a parent once for its subagents", ctx do
+    test "counts only the Doing tasks of an agent that also holds Review tasks", ctx do
+      ctx.doing |> task_fixture() |> claim_task_fixture("Alpha", ctx.user)
+      ctx.doing |> task_fixture() |> claim_task_fixture("Alpha", ctx.user)
+      ctx.review |> task_fixture() |> claim_task_fixture("Alpha", ctx.user)
+      ctx.review |> task_fixture() |> claim_task_fixture("Alpha", ctx.user)
+
+      roster = rolled_up_roster(ctx.scope)
+
+      assert [%Agent{current_tasks: entries}] = roster
+      assert Enum.frequencies_by(entries, & &1.column) == %{doing: 2, review: 2}
+      assert Agents.working_count_from(roster) == 2
+    end
+
+    test "an agent holding only Review tasks counts zero", ctx do
+      ctx.review |> task_fixture() |> claim_task_fixture("Reviewer", ctx.user)
+      ctx.review |> task_fixture() |> claim_task_fixture("Reviewer", ctx.user)
+
+      roster = rolled_up_roster(ctx.scope)
+
+      assert [%Agent{status: :waiting}] = roster
+      assert Agents.working_count_from(roster) == 0
+    end
+
+    test "a parent and a subagent each holding a task count two after the roll-up", ctx do
       ctx.doing |> task_fixture() |> claim_task_fixture("Parent", ctx.user)
-      ctx.doing |> task_fixture() |> claim_task_fixture("Parent (a)", ctx.user)
-      ctx.doing |> task_fixture() |> claim_task_fixture("Parent (b)", ctx.user)
+      ctx.doing |> task_fixture() |> claim_task_fixture("Parent (stride:task-runner)", ctx.user)
+
+      roster = rolled_up_roster(ctx.scope)
+
+      assert [%Agent{name: "Parent", via: ["stride:task-runner"]}] = roster
+      assert Agents.working_count_from(roster) == 2
+    end
+
+    test "an archived task in Doing is not counted", ctx do
+      ctx.doing |> task_fixture() |> claim_task_fixture("Alpha", ctx.user)
+      ctx.doing |> task_fixture() |> claim_task_fixture("Alpha", ctx.user) |> archive!()
+
+      assert ctx.scope |> rolled_up_roster() |> Agents.working_count_from() == 1
+
+      ctx.doing |> task_fixture() |> claim_task_fixture("Gone", ctx.user) |> archive!()
 
       assert ctx.scope |> rolled_up_roster() |> Agents.working_count_from() == 1
     end
 
-    test "Working count is zero with no claims", ctx do
+    test "a claim plus a session between tasks counts one each" do
+      agent = %Agent{
+        name: "Alpha",
+        status: :working,
+        current_tasks: [doing_entry("W1")],
+        between_tasks: [%{activity: "after_review", last_signal_at: DateTime.utc_now()}]
+      }
+
+      assert Agents.working_count_from([agent]) == 2
+    end
+
+    test "two Doing tasks and two sessions between tasks count four" do
+      agent = %Agent{
+        name: "Alpha",
+        status: :working,
+        current_tasks: [doing_entry("W1"), doing_entry("W2"), review_entry("W3")],
+        between_tasks: [%{}, %{}]
+      }
+
+      assert Agents.working_count_from([agent]) == 4
+    end
+
+    test "a session between tasks with no claim counts one" do
+      agent = %Agent{name: "Alpha", status: :idle, between_tasks: [%{}]}
+
+      assert Agents.working_count_from([agent]) == 1
+    end
+
+    test "a dormant agent counts zero, whatever it holds" do
+      agent = %Agent{
+        name: "Alpha",
+        status: :working,
+        dormant: true,
+        current_tasks: [doing_entry("W1"), doing_entry("W2")],
+        between_tasks: [%{}]
+      }
+
+      assert Agents.working_count_from([agent]) == 0
+      assert Agents.fleet_health_from([agent]).working == 0
+    end
+
+    test "an empty roster counts zero", ctx do
       assert Agents.working_count_from([]) == 0
 
-      ctx.review |> task_fixture() |> claim_task_fixture("Reviewer", ctx.user)
       assert ctx.scope |> rolled_up_roster() |> Agents.working_count_from() == 0
     end
 
-    test "leaves dormant agents out and agrees with fleet_health_from/1" do
+    test "agrees with fleet_health_from/1, which keeps the other buckets per agent" do
       agents = [
-        %Agent{name: "A", status: :working, dormant: false},
-        %Agent{name: "B", status: :working, dormant: true},
-        %Agent{name: "C", status: :idle, dormant: false}
+        %Agent{
+          name: "A",
+          status: :working,
+          current_tasks: [doing_entry("W1"), doing_entry("W2"), doing_entry("W3")]
+        },
+        %Agent{name: "B", status: :working, dormant: true, current_tasks: [doing_entry("W4")]},
+        %Agent{name: "C", status: :waiting, current_tasks: [review_entry("W5")]},
+        %Agent{name: "D", status: :idle}
       ]
 
-      assert Agents.working_count_from(agents) == 1
-      assert Agents.fleet_health_from(agents).working == 1
+      assert Agents.working_count_from(agents) == 3
+
+      assert Agents.fleet_health_from(agents) ==
+               %{working: 3, waiting: 1, idle: 1, stuck: 0, silent: 0, failed_hook: 0}
     end
   end
 

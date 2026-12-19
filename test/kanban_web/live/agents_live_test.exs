@@ -18,6 +18,7 @@ defmodule KanbanWeb.AgentsLiveTest do
   alias Kanban.AgentActivity
   alias Kanban.Agents
   alias Kanban.Boards
+  alias Kanban.Decisions
   alias Kanban.Repo
   alias Kanban.Tasks
   alias Kanban.Tasks.AgentWorkflow
@@ -1308,7 +1309,7 @@ defmodule KanbanWeb.AgentsLiveTest do
       assert fleet_count(html, "working") == 1
     end
 
-    test "Two subagents of one parent claiming at once count once each under the parent",
+    test "Two subagents of one parent roll up to one card and Working counts both tasks",
          %{conn: conn, user: user} do
       board = board_fixture(user)
       doing = column_fixture(board, %{name: "Doing"})
@@ -1323,10 +1324,10 @@ defmodule KanbanWeb.AgentsLiveTest do
       assert view |> element("[data-agent-roster-card]") |> has_element?()
       refute has_element?(view, ~s{[data-agent-name="Claude (a)"]})
       assert has_element?(view, ~s([data-agent-name="Claude"] [data-agent-via]), "via a, b")
-      assert fleet_count(html, "working") == 1
+      assert fleet_count(html, "working") == 2
     end
 
-    test "/agents header count equals the roster's working agents (W3172)",
+    test "/agents header counts each Doing task, the same as the app counts (W3172)",
          %{conn: conn, user: user} do
       board = board_fixture(user)
       doing = column_fixture(board, %{name: "Doing"})
@@ -1344,11 +1345,36 @@ defmodule KanbanWeb.AgentsLiveTest do
         |> LazyHTML.query(~s([data-agent-roster-card] [data-agent-status="working"]))
         |> Enum.count()
 
+      # Two cards (Claude and its two subagents' tasks, Codex), three claims.
       assert working_cards == 2
-      assert fleet_count(html, "working") == working_cards
+      assert fleet_count(html, "working") == 3
 
       assert fleet_count(html, "working") ==
                user |> Scope.for_user() |> Agents.working_count_for_app()
+    end
+
+    test "the header, the app's count and the decisions summary agree on two held tasks (W3172)",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      doing = column_fixture(board, %{name: "Doing"})
+      review = column_fixture(board, %{name: "Review"})
+
+      doing |> task_fixture() |> claim_task_fixture("Claude", user)
+      doing |> task_fixture() |> claim_task_fixture("Claude", user)
+      review |> task_fixture() |> claim_task_fixture("Claude", user)
+
+      # A Doing claim on a board this user cannot see is not theirs to count.
+      stranger = user_fixture()
+      theirs = stranger |> board_fixture() |> column_fixture(%{name: "Doing"})
+      theirs |> task_fixture() |> claim_task_fixture("Claude", stranger)
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+      scope = Scope.for_user(user)
+
+      assert fleet_count(html, "working") == 2
+      assert Agents.working_count_for_app(scope) == 2
+      assert Decisions.agents_working(scope) == 2
+      assert has_element?(view, ~s([data-agent-roster-card][data-agent-name="Claude"]))
     end
 
     test "/agents header counts a live session between tasks with the claims (W3257)",

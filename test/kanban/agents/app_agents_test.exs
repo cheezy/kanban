@@ -235,15 +235,16 @@ defmodule Kanban.Agents.AppAgentsTest do
 
     defp agents_working(scope), do: Decisions.build_with_summary(scope).summary.agents_working
 
-    test "agents_working equals the Agents tab's working count for the same user", ctx do
+    test "agents_working counts each Doing claim, where the Agents tab lists busy agents", ctx do
       ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude (a)", ctx.user)
       ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude (b)", ctx.user)
       ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Codex", ctx.user)
       ctx.cols["Review"] |> task_fixture() |> claim_task_fixture("Gemini", ctx.user)
 
-      assert Agents.working_count_for_app(ctx.scope) == 2
+      # Claude and its two subagents are one agent on the tab, but two claims.
+      assert Agents.working_count_for_app(ctx.scope) == 3
       assert working_on_tab(ctx.scope) == 2
-      assert agents_working(ctx.scope) == 2
+      assert agents_working(ctx.scope) == 3
     end
 
     test "A claim on a second board raises both app counts together", ctx do
