@@ -166,9 +166,10 @@ defmodule Kanban.Agents.Claims do
 
   @doc """
   The tasks an agent holds, as the `current_tasks` list: unarchived Doing and
-  Review tasks, Doing first, newest activity first within each column. Each
-  carries its `claimed_at`, nil for a task its creator holds without a claim,
-  and its `parent_id`, the goal it belongs to or nil.
+  Review tasks, Doing first, newest activity first within each column and the
+  newest id first among tasks last active in the same second. Each carries its
+  `claimed_at`, nil for a task its creator holds without a claim, and its
+  `parent_id`, the goal it belongs to or nil.
 
   Given the step states of `Kanban.Agents.TaskStep.states/2` (the `/agents`
   roster), each entry also carries `TaskStep.fields/3`: `step`,
@@ -214,7 +215,9 @@ defmodule Kanban.Agents.Claims do
     end)
   end
 
-  defp sort_key({rank, recency, _task, _ref}), do: {rank, -recency}
+  # The id breaks a tie, so tasks last active in the same second keep one order
+  # from read to read.
+  defp sort_key({rank, recency, task, _ref}), do: {rank, -recency, -task.id}
 
   defp with_fields({_rank, _recency, task, ref}, states, outcomes) do
     ref

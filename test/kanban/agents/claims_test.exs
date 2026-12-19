@@ -41,6 +41,37 @@ defmodule Kanban.Agents.ClaimsTest do
       assert [{^doing, _}, {^review, _}] = refs = Claims.held_refs(held, nil, nil)
       assert Enum.map(refs, &elem(&1, 1)) == Claims.current_tasks(held)
     end
+
+    # The query orders by `updated_at` alone, so two reads can return tasks of
+    # the same second in different orders.
+    test "tasks last active in the same second go newest id first, whatever order they came in" do
+      [a, b, c] = for id <- 1..3, do: task(%{id: id, identifier: "W#{id}"})
+
+      for held <- [[a, b, c], [c, b, a], [b, a, c], [c, a, b]] do
+        assert held |> Claims.current_tasks() |> Enum.map(& &1.identifier) == ["W3", "W2", "W1"]
+      end
+    end
+
+    test "Review tasks of the same second are ordered by id too, after every Doing task" do
+      review =
+        for id <- [5, 6], do: task(%{id: id, identifier: "W#{id}", column: %{name: "Review"}})
+
+      doing = for id <- [1, 2], do: task(%{id: id, identifier: "W#{id}"})
+
+      for held <- [review ++ doing, Enum.reverse(review) ++ Enum.reverse(doing)] do
+        assert held |> Claims.current_tasks() |> Enum.map(& &1.identifier) ==
+                 ["W2", "W1", "W6", "W5"]
+      end
+    end
+
+    test "a later activity still comes before a higher id" do
+      recent = task(%{id: 1, identifier: "W1", claimed_at: ~U[2026-01-01 10:00:01Z]})
+      older = task(%{id: 2, identifier: "W2", claimed_at: ~U[2026-01-01 10:00:00Z]})
+
+      for held <- [[recent, older], [older, recent]] do
+        assert held |> Claims.current_tasks() |> Enum.map(& &1.identifier) == ["W1", "W2"]
+      end
+    end
   end
 
   describe "recorded_claimer/1 and completer/1" do

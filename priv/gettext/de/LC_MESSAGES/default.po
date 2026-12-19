@@ -37,6 +37,7 @@ msgstr " · Aufgabenverwaltung"
 #: lib/kanban_web/components/boards_header.ex
 #: lib/kanban_web/components/goal_progress_header.ex
 #: lib/kanban_web/components/metrics_cumulative_flow.ex
+#: lib/kanban_web/components/step_tracker.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/controllers/page_html.ex
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
@@ -2729,6 +2730,8 @@ msgstr "Nicht ausgelöst"
 msgid "Reason"
 msgstr "Grund"
 
+#: lib/kanban_web/components/hooks_list.ex
+#: lib/kanban_web/components/step_tracker.ex
 #: lib/kanban_web/live/org_live/audit_stream_destination_view.ex
 #: lib/kanban_web/live/task_live/components/workflow_steps_section.ex
 #, elixir-autogen, elixir-format
@@ -4373,6 +4376,7 @@ msgstr "Prüfung erforderlich"
 msgid "Required"
 msgstr "Erforderlich"
 
+#: lib/kanban_web/components/step_tracker.ex
 #: lib/kanban_web/components/task_metadata_grid.ex
 #: lib/kanban_web/export/metrics_excel.ex
 #, elixir-autogen, elixir-format
@@ -4845,6 +4849,7 @@ msgstr "Wartet auf Prüfung"
 msgid "Where"
 msgstr "Wo"
 
+#: lib/kanban_web/components/step_tracker.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Workflow steps"
@@ -6938,6 +6943,7 @@ msgstr "Gestern"
 msgid "Daily completions over the last %{days} days"
 msgstr "Tägliche Abschlüsse der letzten %{days} Tage"
 
+#: lib/kanban_web/components/activity_log.ex
 #: lib/kanban_web/components/agent_detail_panel.ex
 #, elixir-autogen, elixir-format
 msgid "No activity yet."
@@ -8336,15 +8342,16 @@ msgstr "Kleine Aufgabe (0–1 wichtige Dateien)"
 msgid "Trivial change (docs only)"
 msgstr "Triviale Änderung (nur Dokumentation)"
 
+#: lib/kanban_web/components/step_tracker.ex
 #: lib/kanban_web/live/task_live/components/explorer_result_section.ex
 #, elixir-autogen, elixir-format
 msgid "%{minutes}m %{seconds}s"
-msgstr "%{minutes}m %{seconds}s"
+msgstr "%{minutes} Min. %{seconds} Sek."
 
 #: lib/kanban_web/live/task_live/components/explorer_result_section.ex
 #, elixir-autogen, elixir-format
 msgid "%{seconds}s"
-msgstr "%{seconds}s"
+msgstr "%{seconds} Sek."
 
 #: lib/kanban_web/live/task_live/components/explorer_result_section.ex
 #, elixir-autogen, elixir-format
@@ -9858,6 +9865,8 @@ msgstr "Ereignis"
 msgid "Events"
 msgstr "Ereignisse"
 
+#: lib/kanban_web/components/hooks_list.ex
+#: lib/kanban_web/components/step_tracker.ex
 #: lib/kanban_web/live/board_live/webhook_views.ex
 #: lib/kanban_web/live/import_live/show.ex
 #: lib/kanban_web/live/workspace_live/exports.ex
@@ -11487,6 +11496,8 @@ msgstr "Export anfordern"
 msgid "Requesting..."
 msgstr "Wird angefordert..."
 
+#: lib/kanban_web/components/hooks_list.ex
+#: lib/kanban_web/components/step_tracker.ex
 #: lib/kanban_web/live/workspace_live/exports.ex
 #, elixir-autogen, elixir-format
 msgid "Running"
@@ -21081,6 +21092,7 @@ msgid "%{count}m"
 msgstr "%{count} Min."
 
 #: lib/kanban_web/components/agent_step_chip.ex
+#: lib/kanban_web/components/step_tracker.ex
 #, elixir-autogen, elixir-format
 msgid "%{count}s"
 msgstr "%{count} Sek."
@@ -21136,6 +21148,7 @@ msgctxt "audit action"
 msgid "Credential redacted from agent activity"
 msgstr "Zugangsdaten aus der Agentenaktivität entfernt"
 
+#: lib/kanban_web/components/activity_log.ex
 #: lib/kanban_web/components/agent_hook_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "%{hook} failed"
@@ -21146,6 +21159,7 @@ msgstr "%{hook} fehlgeschlagen"
 msgid "%{hook} failed:"
 msgstr "%{hook} fehlgeschlagen:"
 
+#: lib/kanban_web/components/activity_log.ex
 #: lib/kanban_web/components/agent_hook_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "%{hook} passed"
@@ -21161,11 +21175,13 @@ msgstr "%{hook} bestanden · %{duration}"
 msgid "%{hook} running"
 msgstr "%{hook} läuft"
 
+#: lib/kanban_web/components/activity_log.ex
 #: lib/kanban_web/components/agent_hook_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "%{hook} skipped"
 msgstr "%{hook} übersprungen"
 
+#: lib/kanban_web/components/activity_log.ex
 #: lib/kanban_web/components/agent_hook_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "%{hook} timed out"
@@ -21191,3 +21207,115 @@ msgstr "Letztes Hook-Ergebnis von %{task}"
 msgctxt "agent status"
 msgid "Failed"
 msgstr "Fehlgeschlagen"
+
+#: lib/kanban_web/components/step_tracker.ex
+#, elixir-autogen, elixir-format
+msgid "%{days}d %{hours}h"
+msgstr "%{days} T. %{hours} Std."
+
+#: lib/kanban_web/components/step_tracker.ex
+#, elixir-autogen, elixir-format
+msgid "%{hours}h %{minutes}m"
+msgstr "%{hours} Std. %{minutes} Min."
+
+#: lib/kanban_web/components/activity_log.ex
+#, elixir-autogen, elixir-format
+msgid "%{step} finished"
+msgstr "%{step} abgeschlossen"
+
+#: lib/kanban_web/components/activity_log.ex
+#, elixir-autogen, elixir-format
+msgid "%{step} started"
+msgstr "%{step} gestartet"
+
+#: lib/kanban_web/components/step_tracker.ex
+#, elixir-autogen, elixir-format
+msgid "<1s"
+msgstr "<1 Sek."
+
+#: lib/kanban_web/components/activity_log.ex
+#, elixir-autogen, elixir-format
+msgid "Activity log"
+msgstr "Aktivitätsprotokoll"
+
+#: lib/kanban_web/components/hooks_list.ex
+#, elixir-autogen, elixir-format
+msgid "Hook runs"
+msgstr "Hook-Ausführungen"
+
+#: lib/kanban_web/components/hooks_list.ex
+#, elixir-autogen, elixir-format
+msgid "No hooks have run yet."
+msgstr "Es wurden noch keine Hooks ausgeführt."
+
+#: lib/kanban_web/components/hooks_list.ex
+#, elixir-autogen, elixir-format
+msgid "No result reported"
+msgstr "Kein Ergebnis gemeldet"
+
+#: lib/kanban_web/components/step_tracker.ex
+#, elixir-autogen, elixir-format
+msgid "No steps recorded yet."
+msgstr "Noch keine Schritte aufgezeichnet."
+
+#: lib/kanban_web/components/step_tracker.ex
+#, elixir-autogen, elixir-format
+msgid "Not reached"
+msgstr "Nicht erreicht"
+
+#: lib/kanban_web/components/hooks_list.ex
+#, elixir-autogen, elixir-format
+msgid "Passed"
+msgstr "Bestanden"
+
+#: lib/kanban_web/components/hooks_list.ex
+#, elixir-autogen, elixir-format
+msgid "The hook's output stays on the agent's machine, in %{path}."
+msgstr "Die Ausgabe des Hooks bleibt auf dem Rechner des Agenten, in %{path}."
+
+#: lib/kanban_web/components/hooks_list.ex
+#, elixir-autogen, elixir-format
+msgid "Timed out"
+msgstr "Zeitüberschreitung"
+
+#: lib/kanban_web/components/step_tracker.ex
+#, elixir-autogen, elixir-format
+msgctxt "workflow step"
+msgid "Claim"
+msgstr "Übernahme"
+
+#: lib/kanban_web/components/step_tracker.ex
+#, elixir-autogen, elixir-format
+msgctxt "workflow step"
+msgid "Complete"
+msgstr "Abschluss"
+
+#: lib/kanban_web/components/step_tracker.ex
+#, elixir-autogen, elixir-format
+msgctxt "workflow step"
+msgid "Explore"
+msgstr "Erkundung"
+
+#: lib/kanban_web/components/step_tracker.ex
+#, elixir-autogen, elixir-format
+msgctxt "workflow step"
+msgid "Implement"
+msgstr "Implementierung"
+
+#: lib/kanban_web/components/step_tracker.ex
+#, elixir-autogen, elixir-format
+msgctxt "workflow step"
+msgid "Plan"
+msgstr "Planung"
+
+#: lib/kanban_web/components/step_tracker.ex
+#, elixir-autogen, elixir-format
+msgctxt "workflow step"
+msgid "Review"
+msgstr "Überprüfung"
+
+#: lib/kanban_web/components/step_tracker.ex
+#, elixir-autogen, elixir-format
+msgctxt "workflow step"
+msgid "Review gate"
+msgstr "Prüffreigabe"

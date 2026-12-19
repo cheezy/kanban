@@ -1,0 +1,267 @@
+defmodule KanbanWeb.StepTracker do
+  @moduledoc """
+  The workflow steps of one claim (Live Agent View design, sections 7.3 and
+  16.1), from the `steps` of a `Kanban.Agents.LivePanel` card
+  (`Kanban.AgentActivity.Steps.Step`).
+
+  Each step shows its state as an icon and a word, so colour is never the only
+  signal, and its duration. A running step shows when it started and the time
+  elapsed at render; nothing counts it up in the browser. A skipped or failed
+  step shows its reason, which an agent wrote: it is rendered as plain text
+  through HEEx escaping only, never `raw/1`, Markdown or links.
+
+  `step_label/1`, `duration/1`, `reason_text/1` and `state_icon/1` are shared
+  with `KanbanWeb.HooksList` and `KanbanWeb.ActivityLog`, which show the same
+  steps. The component runs no query.
+  """
+  use KanbanWeb, :html
+
+  alias Kanban.AgentActivity.ActivityEvent
+
+  @second 1_000
+  @minute 60
+  @hour 3_600
+  @day 86_400
+
+  @hook_steps ActivityEvent.hook_steps() ++ ActivityEvent.result_steps()
+
+  @doc """
+  Renders the tracker, or one line when there are no steps.
+
+  ## Attrs
+
+    * `steps` - the card's `steps`, in workflow order.
+    * `needs_review` - the task's `needs_review`; the review gate is left out
+      unless it is true.
+    * `now` - the time a running step's elapsed time is measured to; `nil`
+      means `DateTime.utc_now/0` at render.
+  """
+  attr :steps, :list, required: true
+  attr :needs_review, :boolean, required: true
+  attr :now, :any, default: nil
+
+  def step_tracker(assigns) do
+    assigns =
+      assign(assigns,
+        steps: visible_steps(assigns.steps, assigns.needs_review),
+        now: assigns.now || DateTime.utc_now()
+      )
+
+    ~H"""
+    <p :if={@steps == []} data-step-tracker-empty style={empty_style()}>
+      {gettext("No steps recorded yet.")}
+    </p>
+    <ol
+      :if={@steps != []}
+      data-step-tracker
+      aria-label={gettext("Workflow steps")}
+      style={[
+        "list-style: none; margin: 0; padding: 0;",
+        "display: flex; flex-wrap: wrap; gap: 14px 12px;"
+      ]}
+    >
+      <li
+        :for={step <- @steps}
+        data-step={step.name}
+        data-status={step.status}
+        aria-current={step.status == :current && "step"}
+        style={item_style(reason(step))}
+      >
+        <span data-step-name style="font-size: 12px; font-weight: 600; color: var(--ink);">
+          {step_label(step.name)}
+        </span>
+        <span style="display: inline-flex; align-items: center; gap: 4px; max-width: 100%;">
+          <.state_icon state={step.status} />
+          <span data-step-state style={state_style(step.status)}>{status_label(step.status)}</span>
+        </span>
+        <.timing step={step} now={@now} />
+        <span
+          :if={reason(step)}
+          data-step-reason
+          style="font-size: 11px; color: var(--ink-2); max-width: 100%;"
+        >{reason(step)}</span>
+      </li>
+    </ol>
+    """
+  end
+
+  attr :step, :map, required: true
+  attr :now, :any, required: true
+
+  defp timing(%{step: %{status: :current}} = assigns) do
+    ~H"""
+    <.running_time started_at={@step.started_at} now={@now} />
+    """
+  end
+
+  defp timing(%{step: %{status: status}} = assigns) when status in [:done, :failed] do
+    ~H"""
+    <span data-step-duration style={time_style()}>{duration(length_ms(@step)) || "—"}</span>
+    """
+  end
+
+  defp timing(assigns), do: ~H""
+
+  # A review gate closed from the task's own columns has no reported duration,
+  # only its two times.
+  defp length_ms(%{duration_ms: nil, started_at: %DateTime{} = from, ended_at: %DateTime{} = to}),
+    do: DateTime.diff(to, from, :millisecond)
+
+  defp length_ms(step), do: step.duration_ms
+
+  @doc """
+  Renders when something running started and the time elapsed at render, or
+  nothing when its start is not known.
+  """
+  attr :started_at, :any, required: true
+  attr :now, :any, required: true
+
+  def running_time(assigns) do
+    ~H"""
+    <span :if={@started_at} data-running-time style={time_style()}>
+      {gettext("Started")} <.local_time value={@started_at} style={:time} /> ·
+      <span data-elapsed>{elapsed(@started_at, @now)}</span>
+    </span>
+    """
+  end
+
+  @doc """
+  Renders the decorative icon of a state, always beside that state's word.
+  Takes the statuses of a step, of a hook run and of an event.
+  """
+  attr :state, :atom, required: true
+
+  def state_icon(assigns) do
+    ~H"""
+    <span
+      data-state-icon={@state}
+      aria-hidden="true"
+      style={"display: inline-flex; flex-shrink: 0; color: #{icon_color(@state)};"}
+    >
+      <.icon
+        name={icon_name(@state)}
+        class={icon_class(@state)}
+      />
+    </span>
+    """
+  end
+
+  @doc "The inline style of a state's word."
+  @spec state_style(atom()) :: String.t()
+  def state_style(state) when state in [:failed, :timed_out],
+    do: "font-size: 11px; font-weight: 600; color: var(--st-blocked);"
+
+  def state_style(_state), do: "font-size: 11px; font-weight: 500; color: var(--ink-2);"
+
+  @doc "The inline style of a duration or a time."
+  @spec time_style() :: String.t()
+  def time_style do
+    "font-family: var(--font-mono); font-size: 11px; color: var(--ink-2); " <>
+      "font-variant-numeric: tabular-nums;"
+  end
+
+  @doc "The inline style of the line shown when there is nothing to list."
+  @spec empty_style() :: String.t()
+  def empty_style, do: "margin: 0; font-size: 12px; color: var(--ink-2);"
+
+  @doc """
+  The translated name of a step. A hook keeps its own name, as on the roster
+  card's step chip (`KanbanWeb.AgentStepChip`), and so does a name this version
+  does not know.
+  """
+  @spec step_label(String.t()) :: String.t()
+  def step_label("claim"), do: pgettext("workflow step", "Claim")
+  def step_label("explorer"), do: pgettext("workflow step", "Explore")
+  def step_label("planner"), do: pgettext("workflow step", "Plan")
+  def step_label("implementation"), do: pgettext("workflow step", "Implement")
+  def step_label("reviewer"), do: pgettext("workflow step", "Review")
+  def step_label("complete"), do: pgettext("workflow step", "Complete")
+  def step_label("review_gate"), do: pgettext("workflow step", "Review gate")
+  def step_label(name), do: name
+
+  @doc "Whether a step is one of the hooks, rather than a step of the agent's own."
+  @spec hook_step?(String.t()) :: boolean()
+  def hook_step?(name), do: name in @hook_steps
+
+  @doc """
+  A duration in its two largest units, rounded down: "41s", "3m 12s",
+  "10h 5m", "2d 3h", and "<1s" below a second. `nil` when it is not known. An
+  agent reports 0 for a hook it could not time (D242), so 0 is not known too.
+  """
+  @spec duration(integer() | nil) :: String.t() | nil
+  def duration(ms) when is_integer(ms) and ms > 0, do: ms |> div(@second) |> seconds_label()
+  def duration(_ms), do: nil
+
+  defp seconds_label(0), do: gettext("<1s")
+  defp seconds_label(s) when s < @minute, do: gettext("%{count}s", count: s)
+
+  defp seconds_label(s) when s < @hour,
+    do: gettext("%{minutes}m %{seconds}s", minutes: div(s, @minute), seconds: rem(s, @minute))
+
+  defp seconds_label(s) when s < @day do
+    gettext("%{hours}h %{minutes}m",
+      hours: div(s, @hour),
+      minutes: s |> rem(@hour) |> div(@minute)
+    )
+  end
+
+  defp seconds_label(s),
+    do: gettext("%{days}d %{hours}h", days: div(s, @day), hours: s |> rem(@day) |> div(@hour))
+
+  @doc """
+  The time from `started_at` to `now`, as `duration/1` shows it. A start in
+  the future, from a clock that runs ahead, shows as under a second.
+  """
+  @spec elapsed(DateTime.t(), DateTime.t()) :: String.t()
+  def elapsed(started_at, now),
+    do: now |> DateTime.diff(started_at, :millisecond) |> max(1) |> duration()
+
+  @doc """
+  Why a step or an event ended as it did, as the agent wrote it, or its reason
+  code when it gave no text. `timed_out` is a state of its own, not a reason.
+  """
+  @spec reason_text(map()) :: String.t() | nil
+  def reason_text(%{reason: reason, reason_code: code}),
+    do: present(reason) || (code != "timed_out" && present(code)) || nil
+
+  defp present(text) when is_binary(text), do: if(String.trim(text) != "", do: text)
+  defp present(_none), do: nil
+
+  defp reason(%{status: status} = step) when status in [:skipped, :failed], do: reason_text(step)
+  defp reason(_step), do: nil
+
+  defp visible_steps(steps, true), do: steps
+  defp visible_steps(steps, false), do: Enum.reject(steps, &(&1.name == "review_gate"))
+
+  defp status_label(:done), do: gettext("Done")
+  defp status_label(:current), do: gettext("Running")
+  defp status_label(:skipped), do: gettext("Skipped")
+  defp status_label(:failed), do: gettext("Failed")
+  defp status_label(:pending), do: gettext("Not reached")
+
+  defp icon_name(state) when state in [:done, :passed], do: "hero-check-circle"
+  defp icon_name(state) when state in [:current, :running], do: "hero-play-circle"
+  defp icon_name(:failed), do: "hero-x-circle"
+  defp icon_name(:timed_out), do: "hero-clock"
+  defp icon_name(:skipped), do: "hero-minus-circle"
+  defp icon_name(:no_result), do: "hero-question-mark-circle"
+  defp icon_name(:pending), do: "hero-ellipsis-horizontal-circle"
+
+  defp icon_class(state) when state in [:current, :running],
+    do: "size-4 motion-safe:animate-pulse"
+
+  defp icon_class(_state), do: "size-4"
+
+  defp icon_color(state) when state in [:done, :passed], do: "var(--st-done)"
+  defp icon_color(state) when state in [:current, :running], do: "var(--st-doing)"
+  defp icon_color(state) when state in [:failed, :timed_out], do: "var(--st-blocked)"
+  defp icon_color(_state), do: "var(--ink-3)"
+
+  # A reason needs room to read, so its step takes more of the row.
+  defp item_style(reason) do
+    basis = if reason, do: "260px", else: "124px"
+
+    "flex: 0 1 #{basis}; min-width: 0; max-width: 100%; overflow-wrap: anywhere; " <>
+      "display: flex; flex-direction: column; align-items: flex-start; gap: 3px;"
+  end
+end
