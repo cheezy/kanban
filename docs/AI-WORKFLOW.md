@@ -325,7 +325,7 @@ Count `attempt` per claim, starting at `1`: a hook you fix and run again is atte
 
 Step events and hook outcomes are write-only for agents: no endpoint returns them to an API token, and no stored `reason` or `failed_command` is ever returned through the API.
 
-**The Stride plugin for Claude Code does not send step events yet.** The plugin release that adds them is still to come, so until then its agents show *Working* while they heartbeat. Any agent can send step events itself in the meantime. [Agent Hook Execution Guide](AGENT-HOOK-EXECUTION-GUIDE.md#step-events-while-a-task-is-claimed) has what the plugin will send.
+**The Stride plugin for Claude Code sends step events.** From version 1.97.0 it sends `claim`, `complete` and a skipped step for you, and `explorer`, `planner` and `reviewer` as they start and finish. From version 1.99.0 it also sends the `after_doing` outcome and, for a task that needs review, the `before_review` outcome. An agent on an older plugin, or one with live reporting turned off, shows *Working* while it heartbeats. Any agent can send step events itself. [Agent Hook Execution Guide](AGENT-HOOK-EXECUTION-GUIDE.md#step-events-while-a-task-is-claimed) has what the plugin sends, and [The Live Agent View](live-agent-view.md) shows the result.
 
 ---
 

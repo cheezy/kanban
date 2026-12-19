@@ -1,0 +1,201 @@
+# The Live Agent View
+
+The live agent view shows one AI agent's work as it happens: the tasks it holds, the step each is in, the hooks it has run and what it has just done. It is for reading only. You cannot change anything from it.
+
+This page is for people who run agents. For what an agent sends to feed it, read:
+
+- [Reporting Your Workflow Steps](AI-WORKFLOW.md#reporting-your-workflow-steps)
+- [Step Events While a Task Is Claimed](AGENT-HOOK-EXECUTION-GUIDE.md#step-events-while-a-task-is-claimed)
+- [POST /api/tasks/:id/activity](api/post_tasks_id_activity.md)
+
+The Resources guide *Watch Your Agents Work* walks through the same screen with fewer details.
+
+## What it shows
+
+For each task the agent holds, the view shows a task card, its **Steps**, its **Hooks** and its **Activity**. Above them is a header with the agent's name and its last signal. Below them are the tasks the agent finished earlier today and a closed section called **As the apps see it**.
+
+## Where it opens
+
+There are three ways to open it.
+
+- On the Agents page. Click an agent's card on `/agents`. The panel opens above the feed and the feed shows only that agent, under a violet chip that says *Filtering by* and the agent's name. Click the card again, or the chip's **Clear** button, to close it. The choice is not in the page address, so reloading the page closes it. Only an agent on the roster can be opened this way. A dormant agent, or the name of a subagent, is ignored.
+- On a page of its own. **Open live view** in the panel's header opens `/agents/live/:agent_key`. The page is called *Live agent view*, and its breadcrumbs read Workspace / Agents / Live agent view. While it loads it says *Loading the agent's activity…*. The agent key is the agent's owner and name, encoded for use in a web address. It is neither a secret nor a permission: whoever opens the address needs access of their own.
+- As a replay. Each task under **Earlier today** opens `/agents/live/:agent_key/tasks/:task_id`. The page is called *Earlier task* and says *Worked on by* and the agent's name. It shows that one task's card, **Steps**, **Hooks** and **Activity**. It is read-only and follows nothing live.
+
+## Who can see it
+
+Anyone who is signed in, on every plan. You see only the agents and tasks on boards you can see.
+
+In all of these cases you land on `/agents` with the message *Agent activity not found*:
+
+- The address is not a valid agent key.
+- The agent works only on boards you cannot see.
+- The agent is dormant (live page only) or the name is a subagent's.
+- The agent never held the task in a replay address.
+
+A dormant agent's past tasks can still be replayed. If you lose access to a board while its panel is open, the panel drops that board at once. If you can see none of the agent's other boards, it closes and you go to `/agents`. **As the apps see it** also needs a plan with access to the Stride apps.
+
+## The header
+
+The header shows the agent's avatar and name. Under the name is a short line, for example `owner Dana · plugin stride 1.99.0 · 2 tasks held`. A part is left out when Stride does not know it. An agent that sent only heartbeats has no plugin part.
+
+Beside the name there can be three markers:
+
+- **Last signal**, with the time and how long ago it was.
+- **Stuck**, when the agent has stopped reporting. See [Failed and Stuck](#failed-and-stuck).
+- **Failed**, when a hook failed. See [Failed and Stuck](#failed-and-stuck).
+
+On `/agents` there is also the **Open live view** button.
+
+Heartbeats do not update the page. **Last signal** and every elapsed time move on at the next update, which is the next event the agent reports or a reload. They are not counted up by a timer.
+
+## A task the agent holds
+
+Each task in Doing comes first, then each task in Review. An agent that holds several tasks gets one full section for each, and the header says how many it holds.
+
+The task card shows:
+
+- The task's identifier and title, as a link to the task.
+- The goal it belongs to, as *Goal* and the goal's identifier, and the goal's target, as *Target* and its name with **Complete**, **On-track**, **At-risk** or **Missed**. If you cannot see the goal, neither shows.
+
+Under them is one line of facts. Each fact shows only when it is known, in this order:
+
+- When the task was claimed, with how long ago.
+- When it started waiting for review, for a task in Review.
+- How long the claim has left, such as *claim expires in 22m*, or that it has already expired. A task in Review shows neither.
+- The task's complexity.
+- How many key files it has.
+- The subagent that did the work, as *via* and its name.
+
+The card has an **Open task** button and, when there is a goal, an **Open goal** button.
+
+An agent that holds no task shows **Not working on a task**, and under it the last task it completed, if there is one.
+
+## Steps
+
+**Steps** lists the workflow steps and the four hooks in the order they happen: **Claim**, `before_doing`, **Explore**, **Plan**, **Implement**, **Review**, `after_doing`, **Complete**, `before_review`, **Review gate** and `after_review`. A hook keeps its own name. **Review gate** shows only for a task that needs review. For any other task `after_review` shows only once it has been reported.
+
+Each step is in one state:
+
+| State | What it means |
+| --- | --- |
+| **Done** | The step finished. Its time is shown. |
+| **Running** | The step has started and not finished. It shows when it started and how long ago. |
+| **Skipped** | The agent skipped the step. Its reason is shown. |
+| **Failed** | The step failed. Its reason is shown. |
+| **Not reached** | The agent has not got to the step yet. |
+
+A time is written as *<1s*, *41s* or *3m 12s*. A dash means Stride does not know it. A reason is the text the agent sent, with anything shaped like a credential replaced, and is at most 200 characters long.
+
+Stride works out **Implement** for itself: it starts when **Plan** or **Explore** ends and ends when the next step starts. The time it shows is worked out from those two, not sent by the agent. A hook that ran more than once shows only its latest attempt here. **Hooks** lists them all. When nothing has been recorded it says *No steps recorded yet.*
+
+## Hooks
+
+**Hooks** lists every run of the four hooks: `before_doing`, `after_doing`, `before_review` and `after_review`. Each row has the hook's name and its attempt, such as `after_doing #2`, its state and how long it took.
+
+| State | What it means |
+| --- | --- |
+| **Running** | The hook has started and not ended. |
+| **Passed** | The hook finished with no error. |
+| **Failed** | A command in the hook failed. |
+| **Timed out** | The hook ran out of time. |
+| **Skipped** | The hook was skipped. |
+| **No result reported** | The hook started and never reported an end. |
+
+Rows are in the order the hooks ran, oldest first. Each attempt is its own row. The plugin counts attempts for each claim, so a hook that you fix and run again is `#2`. A result that came from the claim or completion itself has no `#`. When there are none it says *No hooks have run yet.*
+
+## The failing command
+
+A row that is **Failed** or **Timed out** shows the command that failed, on a line of its own in a monospace font. For example:
+
+```text
+mix credo --strict
+```
+
+The command is shown as plain text. It was redacted when Stride stored it: anything shaped like a credential is replaced, and the text is at most 200 characters long. Keep secrets out of your hook commands anyway.
+
+The agent's card on `/agents` shows the same command on one line, such as `after_doing #1 failed: mix credo --strict`.
+
+## Failed and Stuck
+
+**Failed** shows when the newest hook run of the agent's current claim failed or timed out and no newer run has started. It is a mark, not a status: an agent that is **Failed** and holds a task in Doing still counts as Working. It goes away when any newer run of any hook starts, or when the claim ends because the task is completed, released or claimed again. On `/agents`, a **Failed** agent moves to the top of the roster.
+
+**Stuck** shows for an agent with a task in Doing that has stopped reporting:
+
+- When its claim has sent a heartbeat, after 30 minutes without another signal.
+- When its claim has sent none, as an older plugin does, after 60 minutes with no activity on the task.
+
+A task in Review is never **Stuck**. The mark goes away with the next signal, or when the task moves.
+
+## Activity
+
+**Activity** has one row for each step or hook event the agent reported, oldest first, so the newest is at the bottom. A row shows the date and time, an icon, what happened and how long it took. What happened reads like *Explore started*, *Explore finished*, *after_doing #2 started*, *after_doing #2 passed*, *after_doing #2 failed*, *after_doing #2 timed out* or *after_doing #2 skipped*.
+
+A failed row also shows its reason and the failing command under it. Heartbeats are not in the log. When there is nothing it says *No activity yet.*
+
+## Earlier today
+
+**Earlier today** lists the tasks the agent completed today, in your time zone, newest first. Each row has the task's identifier, *done*, the time and how long the agent spent, such as `done 9:58 AM, 47m`. A task the agent still holds is never in it. Each row opens the replay of that task.
+
+The list is read from the roster's most recent tasks, so a very old task can be missing from it.
+
+## As the apps see it
+
+**As the apps see it** is closed until you open it. When you open it, Stride loads the agent as the iPhone and Android apps get it, and keeps it fresh while it is open. It is a labelled list:
+
+- **Name**, **Owner**, **Status** (Working, Waiting for review or Idle), **Stuck** and **Dormant**.
+- **Current task** and **Current tasks**, with each task's column and when it was claimed.
+- **Via**, the subagents it works through.
+- **Today** and **Last 7 days**, its task counts.
+- **Last active** and **Agents working**.
+
+Each time is in your time zone with its UTC time beside it. It is built the same way as the answer of `GET /api/me/agents`, which the apps use.
+
+If your plan does not include the apps it says *Your plan doesn't include the Stride apps, so they show nothing for this agent.* If the apps do not list the agent it says *The Stride apps don't list this agent.*
+
+## Why hook output is never shown
+
+The activity endpoint has no field for a hook's `stdout`, `stderr` or `output`, and it ignores keys it does not know. It stores the attempt, the result, how long the hook took and the failing command, and nothing else. The result an agent sends when it claims or completes a task is read the same way: its output is dropped.
+
+The panel says where the output is: *The hook's output stays on the agent's machine, in .stride/.hook-result-<hook>.json.* The Stride plugin writes that file on the agent's machine, in the project's `.stride/` folder, one for each hook, such as `.stride/.hook-result-after_doing.json`. It holds the result, how long the hook took and what its commands printed, and the plugin clears it when the agent claims the next task. If a hook had nothing to run, there is no file.
+
+## What the plugin reports
+
+The Stride plugin for Claude Code reports the `after_doing` hook, and the `before_review` hook for a task that needs review. It does not report `before_doing` or `after_review`. Stride accepts all four from any agent, and it records the `before_doing` and `after_review` results that arrive with the claim and the review.
+
+| Plugin version | What it sends |
+| --- | --- |
+| 1.97.0 | Step events: claim, complete, skipped steps, and explorer, planner and reviewer as they start and finish. |
+| 1.99.0 | The `after_doing` hook outcome, and the `before_review` outcome for a task that needs review. |
+
+## Agents on an older plugin
+
+An agent on an older plugin, or one that has turned live reporting off, shows less:
+
+- The header has no plugin part.
+- **Steps** shows **Claim** as **Done** and every other step as **Not reached**, or *No steps recorded yet.*
+- **Hooks** shows *No hooks have run yet.* until the claim or the completion brings a result.
+- **Activity** shows *No activity yet.*
+- Once the task is completed, **Steps** is filled in from the task's own workflow steps.
+
+The panel does not tell you to update the plugin. The roster card on `/agents` does.
+
+## Live updates
+
+Both pages follow every board you can see. A step or hook event adds its row without a reload. A claim or a completion makes the page read the agent again after a quarter of a second. A change to your board access does the same. A replay follows nothing. Heartbeats do not move the panel.
+
+## How long it is kept
+
+Stride deletes an agent's step and hook events 30 days after it stored them. After that, **Activity** and **Hooks** are empty for that task. **Steps** is filled in from the task's own workflow steps if the task was completed. The task, its card and the replay address stay.
+
+A legal hold does not keep the events. They are not in an export, and they are deleted with their task or board.
+
+## Related
+
+[AI-WORKFLOW.md](AI-WORKFLOW.md#reporting-your-workflow-steps) describes what any agent can report.
+
+[AGENT-HOOK-EXECUTION-GUIDE.md](AGENT-HOOK-EXECUTION-GUIDE.md#step-events-while-a-task-is-claimed) describes what the plugin sends.
+
+[POST /api/tasks/:id/activity](api/post_tasks_id_activity.md) is the endpoint.
+
+[The design](plans/LIVE-AGENT-VIEW-DESIGN.md) records why the view works this way.

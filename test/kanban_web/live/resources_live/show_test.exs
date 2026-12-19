@@ -693,6 +693,24 @@ defmodule KanbanWeb.ResourcesLive.ShowTest do
       assert programs =~ ~s(href="/resources/staying-informed-with-notifications")
     end
 
+    test "serves Watch Your Agents Work with its title, bold labels and links", %{conn: conn} do
+      {:ok, view, html} = live(conn, ~p"/resources/watch-your-agents-work")
+
+      assert page_title(view) =~ "Watch Your Agents Work"
+      assert html =~ "Following the Steps"
+      assert html =~ "<strong>Open live view</strong>"
+      assert html =~ ~s(href="/resources/watching-your-agents")
+      refute html =~ "**", "renders a literal **"
+
+      # The hook's output file shows in code, and the guide says Stride never stores it.
+      assert html =~ ".stride/.hook-result-after_doing.json"
+      assert html =~ "<code"
+      assert html =~ "Stride doesn&#39;t store it."
+
+      {:ok, _view, watching} = live(conn, ~p"/resources/watching-your-agents")
+      assert watching =~ ~s(href="/resources/watch-your-agents-work")
+    end
+
     test "renders each boards guide with its links and screenshots", %{conn: conn} do
       images = %{
         "managing-board-settings" => [2, 4, 5],

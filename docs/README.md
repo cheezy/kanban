@@ -34,6 +34,7 @@ read Organizations and Workspaces, the first entry under Organization admins.
 - [Two-Factor Authentication](TWO-FACTOR-AUTHENTICATION.md) — Add a second sign-in factor to your account.
 - [Programs](programs.md) — Group delivery targets into a program with one date, a pooled status and estimate, and where programs show on the web, in email and in the API.
 - [Target Dependencies](target-dependencies.md) — Make one target wait on another: who can add a dependency, its limits, how it moves the dependent's and its program's estimates, the Waits on line, hidden predecessors and the feature flag.
+- [The Live Agent View](live-agent-view.md) — What an agent's live panel shows on /agents and on its own page: steps, hooks, the command that failed, Failed and Stuck, and why hook output stays on the agent's machine.
 - [The Stride Mobile Apps](mobile-apps.md) — The iPhone and iPad app, built and not yet released: what it does, signing in, notifications and quiet hours, reviewing on a phone, the status screens, devices and the Organization plan. The Android app is still to come.
 
 ## AI agent integrators

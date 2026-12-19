@@ -118,9 +118,10 @@ defmodule Kanban.HeartbeatDocsTest do
       end
     end
 
-    test "the guides do not describe the plugin's step events as released" do
+    test "the guides say the plugin sends step events from version 1.97.0" do
       for doc <- [workflow_steps_section(), hook_steps_section()] do
-        assert doc =~ "The Stride plugin for Claude Code does not send"
+        assert doc =~ "The Stride plugin for Claude Code sends"
+        assert doc =~ "1.97.0"
         refute doc =~ "sends step events for you"
       end
     end
@@ -171,7 +172,7 @@ defmodule Kanban.HeartbeatDocsTest do
             "`review_gate`",
             "stores them for 30 days",
             "a failed report is never fatal",
-            "does not send step events yet",
+            "sends step events from version 1.97.0",
             # W3276: the hook outcome entry.
             "**Hook outcomes on the activity endpoint.**",
             "`attempt`",

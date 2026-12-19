@@ -19,6 +19,24 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>The live agent view is explained.</strong>
+              <code>docs/live-agent-view.md</code> describes the live panel
+              that opens from an agent's card on <code>/agents</code>, on a
+              page of its own and in the replay of an earlier task: the
+              header, each task's <strong>Steps</strong> and
+              <strong>Hooks</strong>, what <strong>Done</strong>,
+              <strong>Running</strong>, <strong>Failed</strong> and
+              <strong>Timed out</strong> mean, the command that failed, when
+              an agent is <strong>Failed</strong> or <strong>Stuck</strong>
+              and what clears it, why a hook's output is never shown and that
+              it stays on the agent's machine, in
+              <code>.stride/.hook-result-&lt;hook&gt;.json</code>, how an
+              agent on an older plugin looks, and that its events are kept for
+              30 days. The new Resources guide
+              <em>Watch Your Agents Work</em> walks through it, and
+              <em>Watching Your Agents</em> now describes the live panel.
+            </li>
+            <li>
               <strong>Watch one agent on a page of its own.</strong>
               <code>/agents/live/:agent_key</code> shows one agent: each
               task it holds with its steps, its hook runs and its activity,
@@ -107,8 +125,7 @@
               <code>started</code>, <code>finished</code>,
               <code>failed</code> or <code>skipped</code>, and stores them for
               30 days, and a failed report is never fatal. The Stride plugin for Claude Code
-              does not send step events yet: the plugin release that adds
-              them is still to come. The Resources guide
+              sends step events from version 1.97.0. The Resources guide
               <em>Watching Your Agents</em> explains the chip.
             </li>
             <li>

@@ -70,6 +70,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
 
   @agents_and_planning_ids [
     "watching-your-agents",
+    "watch-your-agents-work",
     "your-work-across-boards",
     "planning-with-targets",
     "planning-with-programs"
@@ -202,7 +203,8 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
                "#{guide.id} bolds #{label}, which is code, not a UI label"
 
         # An aria-label is read out, not shown, so it can't be a bold label.
-        assert sources =~ ~r/(?<!aria-label=\{)gettext\(\s*"#{Regex.escape(label)}"/,
+        assert sources =~
+                 ~r/(?<!aria-label=\{)(?:gettext\(\s*|pgettext\("[^"]*",\s*)"#{Regex.escape(label)}"/,
                "#{guide.id} names **#{label}**, which no screen shows"
 
         # Other screens translate the column names too, so only the AI board's
@@ -1828,8 +1830,8 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
   end
 
   describe "total guide count" do
-    test "has all 52 guides" do
-      assert length(HowToData.all_how_tos()) == 52
+    test "has all 53 guides" do
+      assert length(HowToData.all_how_tos()) == 53
     end
 
     test "every guide id is unique across the area modules" do
@@ -2923,6 +2925,9 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
         # intervention steps left with the interventions (W3184).
         {"watching-your-agents", "Watching Your Agents", ["ai-agents", "monitoring"], 4,
          ~D[2026-10-24]},
+        # Leads with monitoring, which no other guide leads with, so it adds
+        # no guide to another chain (W3293).
+        {"watch-your-agents-work", "Watch Your Agents Work", ["monitoring"], 4, ~D[2026-12-19]},
         {"your-work-across-boards", "Your Work Across Boards", ["planning", "workflow"], 5,
          ~D[2026-10-24]},
         # Planning With Targets gained Reassigning or Reprioritizing a Goal

@@ -10,6 +10,9 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
 
   - `watching-your-agents` leads with `ai-agents`, so it ends that chain:
     writing tasks for AI → watching your agents.
+  - `watch-your-agents-work` leads with `monitoring`, a tag no other guide
+    leads with, so it forms a chain with the guides that carry `monitoring`
+    and is not in `ai-agents`.
   - The other three lead with `planning`, a tag only they carry, so they
     form a chain of their own: your work across boards → planning with
     targets → planning with programs.
@@ -59,7 +62,43 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
           %{
             title: "Looking at One Agent",
             content:
-              "Click an agent's card to filter the feed to that agent and open its live panel:\n\n- At the top: its owner, its plugin, how many tasks it holds and its last signal, with **Stuck** or **Failed** when either applies.\n- For each task it holds: how long the claim has left, or how long it has waited for review, then its **Steps**, **Hooks** and **Activity**. When it holds none, the panel says **Not working on a task** and shows the last one it completed.\n- **Earlier today**: the tasks it completed today.\n- **As the apps see it**: closed until you open it. It shows the agent exactly as the Stride apps for iPhone and Android see it: its owner, status, current tasks, the subagents it works through, its counts for today and the last 7 days, when it was last active, and how many agents are working. Each time shows in your time zone with its UTC time beside it. If your plan has no app access, or the apps don't list the agent, it says so.\n\nClick the card again, or **Clear**, to see every agent. **Open live view** opens the same panel on a page of its own, whose address you can share with anyone who can see the agent's board. The panel is for reading only.",
+              "Click an agent's card to filter the feed to that agent and open its live panel:\n\n- At the top: its owner, its plugin, how many tasks it holds and its last signal, with **Stuck** or **Failed** when either applies.\n- For each task it holds: its goal and target, when it was claimed, how long the claim has left, or how long it has waited for review, with **Open task** and **Open goal**, then its **Steps**, **Hooks** and **Activity**. A failed hook shows its command, and the hook's output stays on the agent's machine, in a file such as `.stride/.hook-result-after_doing.json`. When it holds no task, the panel says **Not working on a task** and shows the last one it completed.\n- **Earlier today**: the tasks it completed today. Each one opens a read-only replay.\n- **As the apps see it**: closed until you open it. It shows the agent exactly as the Stride apps for iPhone and Android see it: its owner, status, current tasks, the subagents it works through, its counts for today and the last 7 days, when it was last active, and how many agents are working. Each time shows in your time zone with its UTC time beside it. If your plan has no app access, or the apps don't list the agent, it says so.\n\nClick the card again, or **Clear**, to see every agent. **Open live view** opens the same panel on a page of its own, whose address you can share with anyone who can see the agent's board. The panel is for reading only. An agent on an older plugin shows less, and its steps and hook runs are kept for 30 days. [Watch Your Agents Work](/resources/watch-your-agents-work) follows one task through its steps and hooks.",
+            image: nil
+          }
+        ]
+      },
+      %{
+        id: "watch-your-agents-work",
+        title: "Watch Your Agents Work",
+        description:
+          "Follow one agent's task through its steps and hooks, see the command that failed, and learn when an agent shows as Failed or Stuck.",
+        tags: ["monitoring"],
+        content_type: "guide",
+        reading_time: 3,
+        created_at: ~D[2026-12-19],
+        steps: [
+          %{
+            title: "Opening an Agent's Live Panel",
+            content:
+              "Click **Agents** in the sidebar, then click an agent's card. Its live panel opens above the feed, and the feed shows only that agent. [Watching Your Agents](/resources/watching-your-agents) tours the rest of the page.\n\nThere are two more ways in:\n\n- **Open live view** in the panel's header opens it on a page of its own. Share its address with anyone who can see the agent's board.\n- Each task under **Earlier today** opens a read-only replay of that task. A replay follows nothing live.\n\nClick the card again, or **Clear**, to close the panel. **As the apps see it** is closed until you open it. It shows the agent the way the Stride apps list it.",
+            image: nil
+          },
+          %{
+            title: "Following the Steps",
+            content:
+              "Each task the agent holds has its own **Steps** list: **Claim**, **Explore**, **Plan**, **Implement**, **Review**, **Complete** and **Review gate**. **Review gate** shows only for a task that needs review. The hooks appear between the steps, each showing its latest attempt.\n\nEach step is **Done**, **Running**, **Skipped**, **Failed** or **Not reached**. A step that is **Running** shows when it started and how long ago. A step that is **Done** shows how long it took. A step that was skipped or failed shows the reason the agent gave.\n\nStride works out **Implement** for itself: its time runs from the end of the step before it to the start of the next one.",
+            image: nil
+          },
+          %{
+            title: "Reading the Hooks",
+            content:
+              "**Hooks** lists every run of the agent's hooks, oldest first. Each row has the hook's name and its attempt, as in `after_doing #2`. A hook you fix and run again is the next attempt, on a row of its own.\n\nA run is **Running**, **Passed**, **Failed**, **Timed out**, **Skipped** or **No result reported**. A run that is **Failed** or **Timed out** shows the command that failed, such as `mix credo --strict`.\n\nThe hook's output stays on the agent's machine, in a file named `.stride/.hook-result-` and the hook's name, such as `.stride/.hook-result-after_doing.json`. Stride doesn't store it.\n\nThe Stride plugin for Claude Code reports `after_doing`, and `before_review` for a task that needs review. The other two hooks show a row when their result comes with a claim or a review, or when an agent reports them itself.",
+            image: nil
+          },
+          %{
+            title: "When an Agent Is Failed or Stuck",
+            content:
+              "**Failed** shows in the header when the newest hook run failed or timed out and no newer run has started. It goes away when any hook starts again, or when the claim ends.\n\n**Stuck** shows for an agent with a task in Doing that has stopped reporting: after 30 minutes without a signal, or after 60 minutes without activity for an agent that sends no signal. A task in Review is never Stuck.\n\nAn agent on an older plugin, or one with live reporting turned off, shows less: **Claim** is **Done**, the other steps are **Not reached**, and **Hooks** says no hooks have run yet.\n\nStride keeps the steps and hook runs of a task for 30 days. After that, **Hooks** and **Activity** are empty for it. `docs/live-agent-view.md` in the Stride repository describes every part of the panel.",
             image: nil
           }
         ]
