@@ -122,11 +122,10 @@ defmodule Kanban.Agents do
   def displayed_roster(agents), do: Enum.reject(agents, & &1.dormant)
 
   @doc """
-  Orders the roster with the live ordering: stuck, then working agents longest
-  in their current step (else on their current task) first, then between
-  tasks, waiting, idle, dormant.
-  The rule and the places later states slot in are documented on
-  `Kanban.Agents.Roster.live_order/2`.
+  Orders the roster with the live ordering: Failed, then Silent and legacy
+  stuck, then Active and Quiet agents longest in their current step (else on
+  their current task) first, then between tasks, waiting, idle, dormant.
+  The rule is documented on `Kanban.Agents.Roster.live_order/2`.
   """
   @spec live_order([Agent.t()], DateTime.t()) :: [Agent.t()]
   defdelegate live_order(agents, now), to: Roster
@@ -208,24 +207,14 @@ defmodule Kanban.Agents do
   Delegates to `Kanban.Agents.Metrics.fleet_health/1`; see there for the
   returned map shape and the dormant-exclusion rule.
   """
-  @spec fleet_health(keyword()) :: %{
-          working: non_neg_integer(),
-          waiting: non_neg_integer(),
-          idle: non_neg_integer(),
-          stuck: non_neg_integer()
-        }
+  @spec fleet_health(keyword()) :: Metrics.fleet_health()
   def fleet_health(opts \\ []), do: Metrics.fleet_health(opts)
 
   @doc """
   Fleet-health rollup computed from an already-built agent list. Same shape as
   `fleet_health/1`; the caller supplies the roster so it is built only once.
   """
-  @spec fleet_health_from([Agent.t()]) :: %{
-          working: non_neg_integer(),
-          waiting: non_neg_integer(),
-          idle: non_neg_integer(),
-          stuck: non_neg_integer()
-        }
+  @spec fleet_health_from([Agent.t()]) :: Metrics.fleet_health()
   def fleet_health_from(agents), do: Metrics.fleet_health_from(agents)
 
   # --- Query (delegated to Kanban.Agents.Queries) ----------------------------

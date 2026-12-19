@@ -409,4 +409,49 @@ defmodule KanbanWeb.TargetRiskExplainerTest do
       refute html =~ "Why this target is at risk"
     end
   end
+
+  describe "target_risk_explainer/1 reads the stuck flag whatever the signal (W3295)" do
+    defp stalled_html(agent) do
+      render_explainer([
+        entry(:at_risk, target(1, "Launch"), [%{goal: goal(10, "Ship API"), agents: [agent]}])
+      ])
+    end
+
+    test "names a stuck agent Stuck with any signal" do
+      for signal <- [nil, :active, :quiet, :silent, :failed] do
+        html = stalled_html(%Kanban.Agents.Agent{name: "Ada", stuck: true, signal: signal})
+
+        assert html =~ ~s(data-target-risk-agent="Ada")
+        assert html =~ "Stuck"
+      end
+    end
+
+    test "does not name an agent Stuck that is not stuck, even when Failed or Silent" do
+      for signal <- [nil, :active, :silent, :failed] do
+        html =
+          stalled_html(%Kanban.Agents.Agent{
+            name: "Ada",
+            stuck: false,
+            dormant: true,
+            signal: signal
+          })
+
+        assert html =~ "Dormant"
+        refute html =~ "Stuck"
+      end
+    end
+
+    test "a Silent agent that is stuck and dormant shows both reasons" do
+      html =
+        stalled_html(%Kanban.Agents.Agent{
+          name: "Ada",
+          stuck: true,
+          dormant: true,
+          signal: :silent
+        })
+
+      assert html =~ "Stuck"
+      assert html =~ "Dormant"
+    end
+  end
 end

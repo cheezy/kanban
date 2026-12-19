@@ -153,47 +153,40 @@ defmodule Kanban.Agents.Claims do
       else: Agents.to_owner_map(task.completed_by) || Agents.to_owner_map(task.created_by)
   end
 
+  @typedoc "One `current_tasks` entry of an agent, as `held_refs/3` builds it."
+  @type entry :: %{
+          required(:identifier) => String.t(),
+          required(:title) => String.t(),
+          required(:column) => :doing | :review,
+          required(:parent_id) => integer() | nil,
+          required(:claimed_at) => DateTime.t() | nil,
+          optional(:step) => String.t() | nil,
+          optional(:step_started_at) => DateTime.t() | nil,
+          optional(:live_reporting) => boolean(),
+          optional(:waiting_since) => DateTime.t() | nil,
+          optional(:last_hook_outcome) => Kanban.AgentActivity.Steps.hook_outcome() | nil,
+          optional(:failed) => boolean()
+        }
+
   @doc """
-  The tasks an agent holds, as the `current_tasks` list: unarchived Doing and
+  The tasks an agent holds, each as the task paired with its `current_tasks`
+  entry (the roster reads the entries; `Kanban.Agents.LivePanel` also shows
+  more of the task than an entry carries): unarchived Doing and
   Review tasks, Doing first, newest activity first within each column and the
-  newest id first among tasks last active in the same second. Each carries its
-  `claimed_at`, nil for a task its creator holds without a claim, and its
-  `parent_id`, the goal it belongs to or nil.
+  newest id first among tasks last active in the same second. Each entry
+  carries its `claimed_at`, nil for a task its creator holds without a claim,
+  and its `parent_id`, the goal it belongs to or nil.
 
   Given the step states of `Kanban.Agents.TaskStep.states/1` (the `/agents`
   roster), each entry also carries `TaskStep.fields/3`: `step`,
-  `step_started_at`, `live_reporting` and, for a Review task,
-  `waiting_since`. Given the hook outcomes of
-  `Kanban.Agents.HookOutcome.outcomes/1`, each entry also carries
-  `HookOutcome.fields/2`: `last_hook_outcome` and `failed`. Without states
-  and outcomes (`nil`, the default) the entries are the five keys above, as
-  every other reader expects.
-  """
-  @spec current_tasks([map()], TaskStep.states() | nil, HookOutcome.outcomes() | nil) :: [
-          %{
-            required(:identifier) => String.t(),
-            required(:title) => String.t(),
-            required(:column) => :doing | :review,
-            required(:parent_id) => integer() | nil,
-            required(:claimed_at) => DateTime.t() | nil,
-            optional(:step) => String.t() | nil,
-            optional(:step_started_at) => DateTime.t() | nil,
-            optional(:live_reporting) => boolean(),
-            optional(:waiting_since) => DateTime.t() | nil,
-            optional(:last_hook_outcome) => Kanban.AgentActivity.Steps.hook_outcome() | nil,
-            optional(:failed) => boolean()
-          }
-        ]
-  def current_tasks(held_tasks, states \\ nil, outcomes \\ nil),
-    do: held_tasks |> held_refs(states, outcomes) |> Enum.map(&elem(&1, 1))
-
-  @doc """
-  `current_tasks/3` with each entry paired with the task it describes, in the
-  same order, for `Kanban.Agents.LivePanel`, which shows more of the task than
-  an entry carries.
+  `step_started_at`, `live_reporting` and, for a Review task, `waiting_since`.
+  Given the hook outcomes of `Kanban.Agents.HookOutcome.outcomes/1`, each entry
+  also carries `HookOutcome.fields/2`: `last_hook_outcome` and `failed`.
+  Without states and outcomes (`nil`) the entries are the five keys above.
+  The roster adds each entry's `signal` (`Kanban.Agents.Roster`).
   """
   @spec held_refs([map()], TaskStep.states() | nil, HookOutcome.outcomes() | nil) ::
-          [{task :: map(), entry :: map()}]
+          [{task :: map(), entry :: entry()}]
   def held_refs(held_tasks, states, outcomes) do
     held_tasks
     |> Enum.filter(&Agents.unarchived?/1)

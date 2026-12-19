@@ -261,4 +261,34 @@ defmodule Kanban.Targets.AppTargetsTest do
       assert AppTargets.reasons(%Agent{stuck: false, dormant: false}) == []
     end
   end
+
+  describe "reasons/1 reads the stuck flag whatever the signal (W3295)" do
+    @signals [nil, :active, :quiet, :silent, :failed]
+
+    test "a stuck agent is Stuck with any signal" do
+      for signal <- @signals do
+        assert AppTargets.reasons(%Agent{stuck: true, signal: signal}) == [:stuck]
+      end
+    end
+
+    test "an agent that is not stuck has no stuck reason with any signal" do
+      for signal <- @signals do
+        assert AppTargets.reasons(%Agent{stuck: false, signal: signal}) == []
+      end
+    end
+
+    test "a dormant agent keeps its reasons in order whatever the signal" do
+      for signal <- @signals do
+        assert AppTargets.reasons(%Agent{stuck: true, dormant: true, signal: signal}) ==
+                 [:stuck, :dormant]
+
+        assert AppTargets.reasons(%Agent{stuck: false, dormant: true, signal: signal}) ==
+                 [:dormant]
+      end
+    end
+
+    test "a Failed agent that is not stuck does not stall a goal by itself" do
+      assert AppTargets.reasons(%Agent{failed: true, signal: :failed}) == []
+    end
+  end
 end

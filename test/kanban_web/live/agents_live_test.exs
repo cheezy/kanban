@@ -1045,23 +1045,32 @@ defmodule KanbanWeb.AgentsLiveTest do
       assert fleet_count(html, "idle") == 0
     end
 
-    test "The /agents header counts a silent heartbeating agent as stuck",
+    test "The /agents header counts a silent heartbeating agent as working, not in the Stuck tile",
          %{conn: conn, user: user} do
       %{claimed: claimed} = heartbeating_claim(user)
       backdate_claim!(claimed, claimed_minutes_ago: 180, signal_minutes_ago: 45)
 
       {:ok, _view, html} = live(conn, ~p"/agents")
 
+      # Stuck counts only agents with no heartbeat; the silent one is counted in
+      # `silent` (W3295), which the header shows from W3296.
       assert fleet_count(html, "working") == 1
-      assert fleet_count(html, "stuck") == 1
+      assert fleet_count(html, "stuck") == 0
+      assert Agents.fleet_health(scope: Scope.for_user(user)).silent == 1
     end
 
-    test "A heartbeat clears stuck on the next /agents refresh", %{conn: conn, user: user} do
+    test "A heartbeat clears silent on the next /agents refresh", %{conn: conn, user: user} do
       %{claimed: claimed} = heartbeating_claim(user)
       backdate_claim!(claimed, claimed_minutes_ago: 120, signal_minutes_ago: 45)
+      scope = Scope.for_user(user)
 
       {:ok, view, html} = live(conn, ~p"/agents")
-      assert fleet_count(html, "stuck") == 1
+      assert fleet_count(html, "working") == 1
+
+      assert Agents.fleet_health(scope: scope) |> Map.take([:silent, :stuck]) == %{
+               silent: 1,
+               stuck: 0
+             }
 
       task =
         from(t in Tasks.Task, where: t.id == ^claimed.id, preload: :column)
@@ -1079,6 +1088,11 @@ defmodule KanbanWeb.AgentsLiveTest do
       send(view.pid, :refresh_agents_data)
 
       assert fleet_count(render(view), "stuck") == 0
+
+      assert Agents.fleet_health(scope: scope) |> Map.take([:silent, :stuck]) == %{
+               silent: 0,
+               stuck: 0
+             }
     end
 
     test "emphasizes stuck and idle with soft-background pills", %{conn: conn, user: user} do

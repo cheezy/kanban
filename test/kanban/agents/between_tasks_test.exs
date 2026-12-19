@@ -235,7 +235,9 @@ defmodule Kanban.Agents.BetweenTasksTest do
                working: 3,
                waiting: 0,
                idle: 0,
-               stuck: 0
+               stuck: 0,
+               silent: 0,
+               failed_hook: 0
              }
 
       assert ctx.scope |> roster_with_sessions() |> Agents.working_count_from() == 0

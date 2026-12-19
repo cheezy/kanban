@@ -11,6 +11,7 @@ defmodule Kanban.Targets.DeliveryRollupTest do
   alias Kanban.Accounts.Scope
   alias Kanban.Agents.Agent
   alias Kanban.Repo
+  alias Kanban.Targets.AppTargets
   alias Kanban.Targets.DeliveryRollup
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Tasks
@@ -759,5 +760,127 @@ defmodule Kanban.Targets.DeliveryRollupTest do
   defp backdate_updated_at(%{id: id}, %NaiveDateTime{} = at) do
     from(t in Kanban.Tasks.Task, where: t.id == ^id)
     |> Repo.update_all(set: [updated_at: at])
+  end
+
+  describe "build/2 reads the stuck flag the signal leaves unchanged (W3295)" do
+    # A heartbeating claim: claimed three hours ago, last signal `minutes` ago.
+    defp heartbeating(column, goal, name, minutes) do
+      column
+      |> agent_task(%{created_by_agent: name, parent_id: goal.id, claimed_at: ago(180)})
+      |> Ecto.Changeset.change(last_signal_at: %{ago(minutes) | microsecond: {0, 6}})
+      |> Repo.update!()
+    end
+
+    test "DeliveryRollup and target risk reasons still read the stuck flag", %{
+      scope: scope,
+      doing: doing
+    } do
+      target = delivery_target_fixture(scope.user)
+      goal = goal_on_target(doing, target)
+      heartbeating(doing, goal, "Silent", 40)
+      heartbeating(doing, goal, "Active", 1)
+      agent_task(doing, %{created_by_agent: "Legacy", parent_id: goal.id, claimed_at: ago(90)})
+
+      [entry] = DeliveryRollup.build(scope).targets
+
+      # The rollup stalls the goal on the Silent and the legacy agent, not the Active one.
+      assert agent_names(entry.stalled_agents) == ["Legacy", "Silent"]
+      assert [%{goal: %{id: goal_id}, agents: details}] = entry.stalled_details
+      assert goal_id == goal.id
+      assert agent_names(details) == ["Legacy", "Silent"]
+
+      reasons = Map.new(entry.agents, &{&1.name, AppTargets.reasons(&1)})
+      assert reasons == %{"Silent" => [:stuck], "Legacy" => [:stuck], "Active" => []}
+
+      signals = Map.new(entry.stalled_agents, &{&1.name, &1.signal})
+      assert signals == %{"Silent" => :silent, "Legacy" => nil}
+    end
+
+    test "a Silent agent stalls its goal and is named stuck", %{scope: scope, doing: doing} do
+      target = delivery_target_fixture(scope.user)
+      goal = goal_on_target(doing, target)
+      heartbeating(doing, goal, "Silent", 40)
+
+      [entry] = DeliveryRollup.build(scope).targets
+
+      assert [%Agent{name: "Silent", stuck: true, signal: :silent}] = entry.stalled_agents
+      assert Enum.map(entry.stalled_goals, & &1.id) == [goal.id]
+    end
+
+    test "an Active agent on a long run does not stall its goal", %{scope: scope, doing: doing} do
+      target = delivery_target_fixture(scope.user)
+      goal = goal_on_target(doing, target)
+      heartbeating(doing, goal, "Active", 1)
+
+      [entry] = DeliveryRollup.build(scope).targets
+
+      assert [%Agent{name: "Active", stuck: false, signal: :active}] = entry.agents
+      assert entry.stalled_agents == []
+      assert entry.stalled_goals == []
+    end
+
+    test "a Quiet agent at 20 minutes does not stall its goal", %{scope: scope, doing: doing} do
+      target = delivery_target_fixture(scope.user)
+      goal = goal_on_target(doing, target)
+      heartbeating(doing, goal, "Quiet", 20)
+
+      [entry] = DeliveryRollup.build(scope).targets
+
+      assert [%Agent{name: "Quiet", stuck: false, signal: :quiet}] = entry.agents
+      assert entry.stalled_goals == []
+    end
+
+    test "a Review task with an old heartbeat never stalls its goal", %{
+      scope: scope,
+      board: board
+    } do
+      review = column_fixture(board, %{name: "Review"})
+      target = delivery_target_fixture(scope.user)
+      goal = goal_on_target(review, target)
+      heartbeating(review, goal, "Waiting", 120)
+
+      [entry] = DeliveryRollup.build(scope).targets
+
+      assert [%Agent{name: "Waiting", stuck: false}] = entry.agents
+      assert entry.stalled_agents == []
+      assert entry.stalled_details == []
+    end
+
+    test "a legacy agent past 60 minutes stalls its goal with no signal, one at 45 does not", %{
+      scope: scope,
+      doing: doing
+    } do
+      target = delivery_target_fixture(scope.user)
+      goal = goal_on_target(doing, target)
+      agent_task(doing, %{created_by_agent: "Late", parent_id: goal.id, claimed_at: ago(90)})
+      agent_task(doing, %{created_by_agent: "Early", parent_id: goal.id, claimed_at: ago(45)})
+
+      [entry] = DeliveryRollup.build(scope).targets
+
+      assert [%Agent{name: "Late", stuck: true, signal: nil}] = entry.stalled_agents
+      assert Enum.map(entry.stalled_details, &agent_names(&1.agents)) == [["Late"]]
+    end
+
+    test "a legacy task stuck on a goal stalls it though the same agent heartbeats elsewhere", %{
+      scope: scope,
+      doing: doing
+    } do
+      target = delivery_target_fixture(scope.user)
+      stuck_goal = goal_on_target(doing, target)
+      moving_goal = goal_on_target(doing, target)
+
+      agent_task(doing, %{
+        created_by_agent: "Mixed",
+        parent_id: stuck_goal.id,
+        claimed_at: ago(90)
+      })
+
+      heartbeating(doing, moving_goal, "Mixed", 1)
+
+      [entry] = DeliveryRollup.build(scope).targets
+
+      assert [%Agent{name: "Mixed", stuck: true}] = entry.stalled_agents
+      assert Enum.map(entry.stalled_goals, & &1.id) == [stuck_goal.id]
+    end
   end
 end

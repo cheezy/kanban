@@ -726,4 +726,90 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
   defp json_type?(value, "array"), do: is_list(value)
   defp json_type?(value, "object"), do: is_map(value)
   defp json_type?(_value, _type), do: false
+
+  describe "GET /api/me/agents does not change with the signal (W3295)" do
+    defp heartbeating!(ctx, name, signal_minutes) do
+      ctx.cols["Doing"]
+      |> task_fixture()
+      |> claim_task_fixture(name, ctx.user, %{
+        claimed_at: :second |> DateTime.utc_now() |> DateTime.add(-3, :hour),
+        last_signal_at: DateTime.add(DateTime.utc_now(), -signal_minutes, :minute)
+      })
+    end
+
+    defp no_heartbeat!(ctx, name, minutes) do
+      ctx.cols["Doing"]
+      |> task_fixture()
+      |> claim_task_fixture(name, ctx.user, %{
+        claimed_at: :second |> DateTime.utc_now() |> DateTime.add(-minutes, :minute),
+        last_signal_at: nil
+      })
+    end
+
+    defp agents_json(ctx) do
+      assert %{"data" => %{"agents" => agents}} =
+               ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+      agents
+    end
+
+    test "GET /api/me/agents keeps the stuck key and its values unchanged", ctx do
+      heartbeating!(ctx, "Live late", 45)
+      heartbeating!(ctx, "Live early", 25)
+      heartbeating!(ctx, "Live fresh", 1)
+      no_heartbeat!(ctx, "Legacy late", 90)
+      no_heartbeat!(ctx, "Legacy early", 45)
+
+      assert ctx |> agents_json() |> Map.new(&{&1["name"], &1["stuck"]}) ==
+               %{
+                 "Live late" => true,
+                 "Live early" => false,
+                 "Live fresh" => false,
+                 "Legacy late" => true,
+                 "Legacy early" => false
+               }
+    end
+
+    test "keeps stuck for a legacy claim beside a live one under one name", ctx do
+      no_heartbeat!(ctx, "Legacy and active", 90)
+      heartbeating!(ctx, "Legacy and active", 1)
+      no_heartbeat!(ctx, "Legacy and silent", 20)
+      heartbeating!(ctx, "Legacy and silent", 45)
+      no_heartbeat!(ctx, "Legacy and quiet", 20)
+      heartbeating!(ctx, "Legacy and quiet", 10)
+
+      assert ctx |> agents_json() |> Map.new(&{&1["name"], &1["stuck"]}) ==
+               %{
+                 "Legacy and active" => true,
+                 "Legacy and silent" => true,
+                 "Legacy and quiet" => false
+               }
+    end
+
+    test "never returns a signal key, on the agent or on its tasks", ctx do
+      heartbeating!(ctx, "Live late", 45)
+      heartbeating!(ctx, "Live fresh", 1)
+      no_heartbeat!(ctx, "Legacy late", 90)
+
+      body = ctx.phone |> api_get("/api/me/agents") |> response(200)
+      refute body =~ ~s("signal")
+
+      for agent <- ctx |> agents_json() do
+        refute Map.has_key?(agent, "signal")
+        assert [entry] = agent["current_tasks"]
+        refute Map.has_key?(entry, "signal")
+        refute Map.has_key?(agent["current_task"], "signal")
+      end
+    end
+
+    test "returns the same agent keys as before for a silent agent", ctx do
+      heartbeating!(ctx, "Silent", 45)
+
+      assert [agent] = agents_json(ctx)
+
+      assert agent |> Map.keys() |> Enum.sort() ==
+               ~w(between_tasks current_task current_tasks dormant last_7d last_active_at
+                  name owner status stuck today via)
+    end
+  end
 end

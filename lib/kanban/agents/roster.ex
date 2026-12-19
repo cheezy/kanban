@@ -38,6 +38,17 @@ defmodule Kanban.Agents.Roster do
   agent is waiting on a human, not stalled. Reported as the independent
   `Agent.stuck` boolean, orthogonal to `:working` / `:waiting` / `:idle`.
 
+  ## Signal
+
+  Each `current_tasks` entry carries `signal`, the task's light from
+  `Kanban.AgentActivity.Liveness.signal_state/3` (`:active`, `:quiet`,
+  `:silent`, `:failed`, or nil with no heartbeat), and the agent's `signal`
+  is the worst of its entries' (`:failed`, `:silent`, `:quiet`, `:active`;
+  nil when none has one). It changes neither `stuck` nor its rule: a Silent
+  task is always stuck too, since both use the silent threshold on Doing
+  tasks, while a legacy task can be stuck with no signal. `failed` reads the
+  hook outcome alone, so it can be true while `signal` is nil.
+
   ## Dormant agents
 
   An agent is **dormant** when its most recent activity is older than
@@ -106,10 +117,11 @@ defmodule Kanban.Agents.Roster do
   `Kanban.Targets.DeliveryRollup` reads.
 
   `states`, from `Kanban.Agents.TaskStep.states/1`, gives each
-  `current_tasks` entry its step fields (`Kanban.Agents.Claims.current_tasks/2`);
-  without it the entries keep their five keys. `outcomes`, from
+  `current_tasks` entry its step fields (`Kanban.Agents.Claims.held_refs/3`);
+  without it the entries keep their five keys and `signal`. `outcomes`, from
   `Kanban.Agents.HookOutcome.outcomes/1`, gives each entry `last_hook_outcome`
-  and `failed`, and the agent `failed` when any of its entries is.
+  and `failed`, and the agent `failed` when any of its entries is. Without it
+  no entry is `:failed`.
   """
   @spec rolled_up_from_tasks(
           [Kanban.Tasks.Task.t()],
@@ -241,15 +253,48 @@ defmodule Kanban.Agents.Roster do
   # belongs to the claimer"). The agent is failed when any current task is.
   defp current_work_fields(own_tasks, members, now, {states, outcomes}) do
     held_tasks = held_by_members(own_tasks, members)
-    current_tasks = Claims.current_tasks(held_tasks, states, outcomes)
+    current_tasks = held_tasks |> Claims.held_refs(states, outcomes) |> with_signals(now)
 
     %{
       status: infer_status(held_tasks),
       stuck: stuck?(held_tasks, now),
       failed: Enum.any?(current_tasks, &(Map.get(&1, :failed) == true)),
+      signal: worst_signal(current_tasks),
       current_task: Agents.current_task(held_tasks),
       current_tasks: current_tasks
     }
+  end
+
+  # Gives each current_tasks entry its `signal` (`Liveness.signal_state/3`) from
+  # the task it describes and the hook outcome already on the entry, with the
+  # thresholds read once for the agent. Computed on every path, so a roster
+  # built without step states or outcomes still carries it (nil, or from
+  # the heartbeat alone). No query: it reads fields the task rows hold.
+  defp with_signals(refs, now) do
+    thresholds = Agents.signal_thresholds()
+
+    Enum.map(refs, fn {task, entry} ->
+      state =
+        task
+        |> Map.put(:last_hook_outcome, Map.get(entry, :last_hook_outcome))
+        |> Liveness.signal_state(thresholds, now)
+
+      Map.put(entry, :signal, state)
+    end)
+  end
+
+  # The agent's signal: the worst of its entries', failed, silent, quiet, then
+  # active. nil when none has one: an entry with no heartbeat is ignored.
+  @signal_rank %{active: 0, quiet: 1, silent: 2, failed: 3}
+
+  defp worst_signal(entries) do
+    entries
+    |> Enum.map(& &1.signal)
+    |> Enum.reject(&is_nil/1)
+    |> case do
+      [] -> nil
+      signals -> Enum.max_by(signals, &Map.fetch!(@signal_rank, &1))
+    end
   end
 
   # The per-agent throughput counters, split out of build_agent/3 to keep it
@@ -375,13 +420,15 @@ defmodule Kanban.Agents.Roster do
        or timed out and no newer attempt has started (`Kanban.Agents.HookOutcome`),
        whether the task is in Doing or Review, longest in their current step
        first (the Working key below; one with no Doing task comes last).
-    2. **Stuck** agents, longest on their current task first. When a later
-       phase adds **Silent**, it goes between Failed hook and Stuck.
-    3. **Working** agents, longest in their current step first, measured from
-       the current task's `step_started_at` (its `current_tasks` entry) to
-       `now`, or from its `claimed_at` when no step is known. An agent with
-       neither comes after those with one. Failed and stuck agents use the
-       same key.
+    2. **Silent** and legacy **stuck** agents, longest on their current task
+       first. A Silent task always sets `stuck` (the same threshold, on a Doing
+       task) and a failed hook always sets `failed`, so the `failed` and
+       `stuck` flags give groups 1 and 2 with no check of `signal`.
+    3. **Active** and **Quiet** (working) agents, longest in their current
+       step first, measured from the current task's `step_started_at` (its
+       `current_tasks` entry) to `now`, or from its `claimed_at` when no step
+       is known. An agent with neither comes after those with one. Failed
+       and stuck agents use the same key.
     4. **Between tasks**: agents with a live session between tasks
        (`Kanban.Agents.BetweenTasks`) and no Doing claim, most recent signal
        first. A waiting agent with a live session sorts here and keeps its

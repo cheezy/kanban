@@ -30,8 +30,14 @@ defmodule Kanban.Agents.ClaimsTest do
     )
   end
 
+  # The `current_tasks` entries of the tasks an agent holds, as the roster reads
+  # them: the entry of each `Claims.held_refs/3` pair.
+  defp entries(held, states \\ nil, outcomes \\ nil) do
+    held |> Claims.held_refs(states, outcomes) |> Enum.map(&elem(&1, 1))
+  end
+
   describe "held_refs/3" do
-    test "pairs each current_tasks/3 entry with its task, in the same order" do
+    test "pairs each current_tasks entry with its task, in the same order" do
       review = task(%{identifier: "W2", column: %{name: "Review"}})
       doing = task(%{identifier: "W1"})
       done = task(%{identifier: "W3", column: %{name: "Done"}})
@@ -39,7 +45,8 @@ defmodule Kanban.Agents.ClaimsTest do
       held = [review, doing, done, archived]
 
       assert [{^doing, _}, {^review, _}] = refs = Claims.held_refs(held, nil, nil)
-      assert Enum.map(refs, &elem(&1, 1)) == Claims.current_tasks(held)
+      assert Enum.map(refs, &elem(&1, 1)) == entries(held)
+      assert held |> entries() |> Enum.map(& &1.identifier) == ["W1", "W2"]
     end
 
     # The query orders by `updated_at` alone, so two reads can return tasks of
@@ -48,7 +55,7 @@ defmodule Kanban.Agents.ClaimsTest do
       [a, b, c] = for id <- 1..3, do: task(%{id: id, identifier: "W#{id}"})
 
       for held <- [[a, b, c], [c, b, a], [b, a, c], [c, a, b]] do
-        assert held |> Claims.current_tasks() |> Enum.map(& &1.identifier) == ["W3", "W2", "W1"]
+        assert held |> entries() |> Enum.map(& &1.identifier) == ["W3", "W2", "W1"]
       end
     end
 
@@ -59,7 +66,7 @@ defmodule Kanban.Agents.ClaimsTest do
       doing = for id <- [1, 2], do: task(%{id: id, identifier: "W#{id}"})
 
       for held <- [review ++ doing, Enum.reverse(review) ++ Enum.reverse(doing)] do
-        assert held |> Claims.current_tasks() |> Enum.map(& &1.identifier) ==
+        assert held |> entries() |> Enum.map(& &1.identifier) ==
                  ["W2", "W1", "W6", "W5"]
       end
     end
@@ -69,7 +76,7 @@ defmodule Kanban.Agents.ClaimsTest do
       older = task(%{id: 2, identifier: "W2", claimed_at: ~U[2026-01-01 10:00:00Z]})
 
       for held <- [[recent, older], [older, recent]] do
-        assert held |> Claims.current_tasks() |> Enum.map(& &1.identifier) == ["W1", "W2"]
+        assert held |> entries() |> Enum.map(& &1.identifier) == ["W1", "W2"]
       end
     end
   end
@@ -182,7 +189,7 @@ defmodule Kanban.Agents.ClaimsTest do
     end
   end
 
-  describe "current_tasks/1" do
+  describe "held_refs/3 entries" do
     test "lists Doing then Review tasks, newest first, and skips other columns and archived" do
       older = task(%{identifier: "W1", claimed_at: ~U[2026-01-01 10:00:00Z]})
 
@@ -198,7 +205,7 @@ defmodule Kanban.Agents.ClaimsTest do
       archived = task(%{identifier: "W5", archived_at: ~U[2026-01-02 00:00:00Z]})
 
       assert [review, older, done, newer, archived]
-             |> Claims.current_tasks()
+             |> entries()
              |> Enum.map(&{&1.identifier, &1.column}) == [
                {"W2", :doing},
                {"W1", :doing},
@@ -211,7 +218,7 @@ defmodule Kanban.Agents.ClaimsTest do
       unclaimed = task(%{identifier: "W2", claimed_at: nil})
 
       assert [claimed, unclaimed]
-             |> Claims.current_tasks()
+             |> entries()
              |> Map.new(&{&1.identifier, &1.claimed_at}) == %{
                "W1" => ~U[2026-01-01 10:00:00Z],
                "W2" => nil
@@ -219,18 +226,18 @@ defmodule Kanban.Agents.ClaimsTest do
     end
 
     test "is empty for no tasks" do
-      assert Claims.current_tasks([]) == []
+      assert entries([]) == []
     end
   end
 
-  describe "current_tasks/2 with step states (W3270)" do
+  describe "held_refs/3 entries with step states (W3270)" do
     @step_at ~U[2026-01-01 10:05:00.000000Z]
 
-    test "Claims.current_tasks carries step, step_started_at and live_reporting" do
+    test "held_refs/3 carries step, step_started_at and live_reporting" do
       held = task(%{id: 11, identifier: "W1"})
       states = %{11 => %{step: "planner", step_started_at: @step_at}}
 
-      assert [entry] = Claims.current_tasks([held], states)
+      assert [entry] = entries([held], states)
 
       assert entry == %{
                identifier: "W1",
@@ -255,17 +262,17 @@ defmodule Kanban.Agents.ClaimsTest do
       }
 
       assert [first, second]
-             |> Claims.current_tasks(states)
+             |> entries(states)
              |> Map.new(&{&1.identifier, &1.step}) == %{"W1" => "explorer", "W2" => "reviewer"}
     end
 
-    test "Claims.current_tasks marks a task with no signal since its claim as not live reporting" do
+    test "held_refs/3 marks a task with no signal since its claim as not live reporting" do
       # The claim writes last_signal_at in its own second: not a heartbeat.
       legacy = task(%{id: 31, last_signal_at: ~U[2026-01-01 10:00:00.900000Z]})
       silent = task(%{id: 32, identifier: "W2", last_signal_at: nil})
 
       assert [legacy, silent]
-             |> Claims.current_tasks(%{})
+             |> entries(%{})
              |> Enum.map(&{&1.step, &1.live_reporting}) == [{nil, false}, {nil, false}]
     end
 
@@ -273,7 +280,7 @@ defmodule Kanban.Agents.ClaimsTest do
       beating = task(%{id: 41, last_signal_at: ~U[2026-01-01 10:20:00.000000Z]})
 
       assert [%{step: nil, step_started_at: nil, live_reporting: true}] =
-               Claims.current_tasks([beating], %{})
+               entries([beating], %{})
     end
 
     test "a Review task carries no step and its review wait start" do
@@ -286,7 +293,7 @@ defmodule Kanban.Agents.ClaimsTest do
       states = %{51 => %{step: "review_gate", step_started_at: @step_at}}
 
       assert [%{column: :review, step: nil, step_started_at: nil, waiting_since: ^requested}] =
-               Claims.current_tasks([review], states)
+               entries([review], states)
     end
 
     test "a Review task with no review request time waits since its last update" do
@@ -298,17 +305,17 @@ defmodule Kanban.Agents.ClaimsTest do
           updated_at: ~N[2026-01-01 11:30:00]
         })
 
-      assert [%{waiting_since: ~U[2026-01-01 11:30:00Z]}] = Claims.current_tasks([review], %{})
+      assert [%{waiting_since: ~U[2026-01-01 11:30:00Z]}] = entries([review], %{})
     end
 
-    test "Claims.current_tasks with no step states keeps today's entries" do
+    test "held_refs/3 with no step states keeps today's entries" do
       held = [task(%{id: 61}), task(%{id: 62, identifier: "W2", column: %{name: "Review"}})]
 
-      entries = Claims.current_tasks(held)
+      built = entries(held)
 
-      assert entries == Claims.current_tasks(held, nil)
+      assert built == entries(held, nil, nil)
 
-      for entry <- entries do
+      for entry <- built do
         assert entry |> Map.keys() |> Enum.sort() ==
                  [:claimed_at, :column, :identifier, :parent_id, :title]
       end

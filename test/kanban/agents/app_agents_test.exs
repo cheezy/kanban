@@ -376,4 +376,82 @@ defmodule Kanban.Agents.AppAgentsTest do
       do: {"Etc/UTC", "Etc/GMT-12"},
       else: {"Etc/GMT-12", "Etc/UTC"}
   end
+
+  describe "the apps' stuck flag is unchanged by the signal (W3295)" do
+    defp beating!(ctx, name, signal_minutes) do
+      ctx.cols["Doing"]
+      |> task_fixture()
+      |> claim_task_fixture(name, ctx.user, %{
+        claimed_at: :second |> DateTime.utc_now() |> DateTime.add(-3, :hour),
+        last_signal_at: DateTime.add(DateTime.utc_now(), -signal_minutes, :minute)
+      })
+    end
+
+    defp legacy!(ctx, name, minutes) do
+      ctx.cols["Doing"]
+      |> task_fixture()
+      |> claim_task_fixture(name, ctx.user, %{
+        claimed_at: :second |> DateTime.utc_now() |> DateTime.add(-minutes, :minute),
+        last_signal_at: nil
+      })
+    end
+
+    defp stuck_by_name(ctx),
+      do:
+        ctx.scope
+        |> Agents.list_agents_for_app()
+        |> Map.fetch!(:agents)
+        |> Map.new(&{&1.name, &1.stuck})
+
+    test "keeps stuck for a live-capable agent past 30 minutes and a legacy one past 60", ctx do
+      beating!(ctx, "Live late", 31)
+      beating!(ctx, "Live early", 25)
+      legacy!(ctx, "Legacy late", 61)
+      legacy!(ctx, "Legacy early", 59)
+
+      assert stuck_by_name(ctx) ==
+               %{
+                 "Live late" => true,
+                 "Live early" => false,
+                 "Legacy late" => true,
+                 "Legacy early" => false
+               }
+    end
+
+    test "keeps stuck for a legacy claim beside a live one under one name", ctx do
+      legacy!(ctx, "Mixed", 90)
+      beating!(ctx, "Mixed", 1)
+      legacy!(ctx, "Fresh mixed", 20)
+      beating!(ctx, "Fresh mixed", 45)
+      legacy!(ctx, "Fine mixed", 20)
+      beating!(ctx, "Fine mixed", 1)
+
+      assert stuck_by_name(ctx) ==
+               %{"Mixed" => true, "Fresh mixed" => true, "Fine mixed" => false}
+    end
+
+    test "agrees with the web roster's stuck flag for every agent", ctx do
+      beating!(ctx, "Live late", 45)
+      beating!(ctx, "Live fine", 1)
+      legacy!(ctx, "Legacy late", 90)
+      legacy!(ctx, "Legacy fine", 10)
+
+      web = web_roster(ctx.scope) |> Map.new(&{&1.name, {&1.stuck, &1.signal}})
+
+      assert stuck_by_name(ctx) == Map.new(web, fn {name, {stuck, _signal}} -> {name, stuck} end)
+
+      assert web == %{
+               "Live late" => {true, :silent},
+               "Live fine" => {false, :active},
+               "Legacy late" => {true, nil},
+               "Legacy fine" => {false, nil}
+             }
+    end
+
+    test "the tab's agents carry the signal the web roster carries", ctx do
+      beating!(ctx, "Silent", 45)
+
+      assert %Agents.Agent{signal: :silent, stuck: true} = tab_agent(ctx.scope, "Silent")
+    end
+  end
 end

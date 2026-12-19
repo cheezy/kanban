@@ -71,7 +71,7 @@ defmodule Kanban.Agents.RosterTest do
       task =
         ctx.doing
         |> task_fixture(%{created_by_agent: "Writer"})
-        |> claim_task_fixture("Runner", ctx.user)
+        |> claim_task_fixture("Runner", ctx.user, %{last_signal_at: nil})
 
       agents = roster(ctx.scope)
       owner_key = Integer.to_string(ctx.user.id)
@@ -91,7 +91,8 @@ defmodule Kanban.Agents.RosterTest do
                  title: task.title,
                  column: :doing,
                  parent_id: nil,
-                 claimed_at: task.claimed_at
+                 claimed_at: task.claimed_at,
+                 signal: nil
                }
              ]
 
@@ -114,7 +115,8 @@ defmodule Kanban.Agents.RosterTest do
                  title: task.title,
                  column: :doing,
                  parent_id: nil,
-                 claimed_at: nil
+                 claimed_at: nil,
+                 signal: nil
                }
              ]
     end
@@ -193,8 +195,9 @@ defmodule Kanban.Agents.RosterTest do
 
   describe "current_tasks" do
     test "Agent current_tasks lists Doing and Review claims only", ctx do
-      doing_task = ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
-      review_task = ctx.review |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
+      legacy = %{last_signal_at: nil}
+      doing_task = ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user, legacy)
+      review_task = ctx.review |> task_fixture() |> claim_task_fixture("Runner", ctx.user, legacy)
 
       # Done keeps claimed_by_agent as history; it is never current work.
       ctx.done
@@ -209,14 +212,16 @@ defmodule Kanban.Agents.RosterTest do
                  title: doing_task.title,
                  column: :doing,
                  parent_id: nil,
-                 claimed_at: doing_task.claimed_at
+                 claimed_at: doing_task.claimed_at,
+                 signal: nil
                },
                %{
                  identifier: review_task.identifier,
                  title: review_task.title,
                  column: :review,
                  parent_id: nil,
-                 claimed_at: review_task.claimed_at
+                 claimed_at: review_task.claimed_at,
+                 signal: nil
                }
              ]
     end
@@ -549,7 +554,7 @@ defmodule Kanban.Agents.RosterTest do
       task =
         ctx.doing
         |> created_by("P", ctx.user)
-        |> claim_task_fixture("P (runner)", ctx.user)
+        |> claim_task_fixture("P (runner)", ctx.user, %{last_signal_at: nil})
 
       ctx.done |> created_by("P", ctx.user) |> complete_by("P (runner)", ctx.user)
 
@@ -564,7 +569,8 @@ defmodule Kanban.Agents.RosterTest do
                  title: task.title,
                  column: :doing,
                  parent_id: nil,
-                 claimed_at: task.claimed_at
+                 claimed_at: task.claimed_at,
+                 signal: nil
                }
              ]
 
@@ -774,7 +780,7 @@ defmodule Kanban.Agents.RosterTest do
       assert %Agent{failed: true, status: :waiting, current_tasks: [%{failed: true}]} = runner
     end
 
-    test "without states the entries keep their five keys", ctx do
+    test "without states the entries keep their five keys and signal", ctx do
       ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
 
       for agents <- [roster(ctx.scope), rolled_roster(ctx.scope)] do
@@ -786,6 +792,7 @@ defmodule Kanban.Agents.RosterTest do
                  :column,
                  :identifier,
                  :parent_id,
+                 :signal,
                  :title
                ]
       end

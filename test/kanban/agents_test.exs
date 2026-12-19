@@ -1330,7 +1330,8 @@ defmodule Kanban.AgentsTest do
 
   describe "fleet_health/1" do
     test "returns all zeros for an empty agent set" do
-      assert Agents.fleet_health() == %{working: 0, waiting: 0, idle: 0, stuck: 0}
+      assert Agents.fleet_health() ==
+               %{working: 0, waiting: 0, idle: 0, stuck: 0, silent: 0, failed_hook: 0}
     end
 
     test "counts agents per status with stuck as a cross-cutting count", %{board: board} do
@@ -1381,7 +1382,8 @@ defmodule Kanban.AgentsTest do
           claimed_at: ago(90)
         })
 
-      assert Agents.fleet_health() == %{working: 2, waiting: 1, idle: 1, stuck: 1}
+      assert Agents.fleet_health() ==
+               %{working: 2, waiting: 1, idle: 1, stuck: 1, silent: 0, failed_hook: 0}
     end
 
     test "all-idle agent set counts only idle", %{column: column} do
@@ -1395,7 +1397,8 @@ defmodule Kanban.AgentsTest do
           completed_at: ago(5)
         })
 
-      assert Agents.fleet_health() == %{working: 0, waiting: 0, idle: 1, stuck: 0}
+      assert Agents.fleet_health() ==
+               %{working: 0, waiting: 0, idle: 1, stuck: 0, silent: 0, failed_hook: 0}
     end
 
     test "respects :scope board filtering", %{column: column} do
@@ -1407,7 +1410,9 @@ defmodule Kanban.AgentsTest do
                working: 0,
                waiting: 0,
                idle: 0,
-               stuck: 0
+               stuck: 0,
+               silent: 0,
+               failed_hook: 0
              }
     end
   end
@@ -1638,7 +1643,9 @@ defmodule Kanban.AgentsTest do
           completed_at: days_ago(20)
         })
 
-      assert Agents.fleet_health() == %{working: 1, waiting: 0, idle: 0, stuck: 0}
+      assert Agents.fleet_health() ==
+               %{working: 1, waiting: 0, idle: 0, stuck: 0, silent: 0, failed_hook: 0}
+
       assert Enum.any?(Agents.list_agents(), &(&1.name == "Ghost" and &1.dormant))
     end
 
@@ -1653,7 +1660,8 @@ defmodule Kanban.AgentsTest do
           completed_at: days_ago(30)
         })
 
-      assert Agents.fleet_health() == %{working: 0, waiting: 0, idle: 0, stuck: 0}
+      assert Agents.fleet_health() ==
+               %{working: 0, waiting: 0, idle: 0, stuck: 0, silent: 0, failed_hook: 0}
     end
   end
 

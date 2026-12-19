@@ -23,6 +23,17 @@ defmodule Kanban.Agents.Agent do
   on the card, not a status, so a failed agent in Doing still counts as
   working. GET /api/me/agents does not return any of them until Phase 11.
 
+  `signal` is the light of the agent's live claims
+  (`Kanban.AgentActivity.Liveness`, Live Agent View design section 10.1).
+  Each `current_tasks` entry carries its own `signal` (`:active`, `:quiet`,
+  `:silent`, `:failed`, or nil when the claim has sent no heartbeat, as with a
+  legacy agent), and the agent's `signal` is the worst of its entries':
+  `:failed`, then `:silent`, `:quiet`, `:active`; nil when no entry has one,
+  including an agent with no current task. `stuck` is unchanged by it: it
+  keeps its rule, and a Silent task always sets it. `failed` can be true
+  while `signal` is nil, when a hook failed on a claim with no heartbeat.
+  `signal` is not returned by GET /api/me/agents until Phase 11.
+
   Identity is the composite of `name` and `owner_key` (W1244): two agents that
   share a `name` but are run by different humans are distinct agents. `owner_key`
   is the owning user's id as a string, or `"none"` when no human owner resolves
@@ -65,6 +76,7 @@ defmodule Kanban.Agents.Agent do
           status: status(),
           stuck: boolean(),
           failed: boolean(),
+          signal: Kanban.AgentActivity.Liveness.state() | nil,
           last_active_at: NaiveDateTime.t() | nil,
           dormant: boolean(),
           current_task:
@@ -87,7 +99,8 @@ defmodule Kanban.Agents.Agent do
               optional(:live_reporting) => boolean(),
               optional(:waiting_since) => DateTime.t() | nil,
               optional(:last_hook_outcome) => Kanban.AgentActivity.Steps.hook_outcome() | nil,
-              optional(:failed) => boolean()
+              optional(:failed) => boolean(),
+              optional(:signal) => Kanban.AgentActivity.Liveness.state() | nil
             }
           ],
           capabilities: [String.t()],
@@ -105,6 +118,7 @@ defmodule Kanban.Agents.Agent do
     :status,
     :current_task,
     :last_active_at,
+    signal: nil,
     owner_key: "none",
     stuck: false,
     failed: false,

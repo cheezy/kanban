@@ -63,6 +63,16 @@ defmodule Kanban.Agents.Metrics do
     }
   end
 
+  @typedoc "The fleet-health counts of `fleet_health/1` and `fleet_health_from/1`."
+  @type fleet_health :: %{
+          working: non_neg_integer(),
+          waiting: non_neg_integer(),
+          idle: non_neg_integer(),
+          stuck: non_neg_integer(),
+          silent: non_neg_integer(),
+          failed_hook: non_neg_integer()
+        }
+
   @doc """
   Returns fleet-health rollup counts for the scoped agent set.
 
@@ -70,11 +80,24 @@ defmodule Kanban.Agents.Metrics do
 
     * `:working` / `:waiting` / `:idle` — number of agents in each derived
       `Agent.status`. These three partition the agent set.
-    * `:stuck` — number of agents whose `Agent.stuck` flag is set. Because
-      stuck-ness is orthogonal to status (see the "Stuck agents" section of
-      `Kanban.Agents`), this is a cross-cutting count that overlaps the status
-      buckets — a stalled `:working` agent is counted in both `:working` and
-      `:stuck`.
+    * `:stuck` — number of agents whose `Agent.stuck` flag is set and whose
+      `Agent.signal` is nil, so only agents with no heartbeat (a legacy
+      agent past the 60-minute rule). An agent that sends heartbeats and has
+      gone quiet is counted in `:silent` instead. An agent holding a stuck
+      legacy claim beside a heartbeating one has a signal, so it is not
+      counted here: it is under `:silent` or `:failed_hook` when its signal
+      is one of those, and in neither count when it is Active or Quiet.
+      Because stuck-ness is orthogonal to status (see the "Stuck agents"
+      section of `Kanban.Agents`), this is a cross-cutting count that
+      overlaps the status buckets — a stalled `:working` agent is counted in
+      both `:working` and `:stuck`.
+    * `:silent` — number of agents whose `Agent.signal` is `:silent`.
+    * `:failed_hook` — number of agents whose `Agent.signal` is `:failed`.
+      An agent whose hook failed on a claim with no heartbeat has no signal
+      and is in neither.
+
+  An agent is counted once in `:stuck`, `:silent` and `:failed_hook` at most,
+  by its worst signal; the three overlap the status buckets the same way.
 
   Counts are derived from `Kanban.Agents.list_agents/1`, so the status and
   stuck rules are shared verbatim (no drift) and the `:scope` board filtering
@@ -82,12 +105,7 @@ defmodule Kanban.Agents.Metrics do
   section of `Kanban.Agents`), so the rollup reflects only live agents. An
   empty (or all-dormant) agent set returns all zeros.
   """
-  @spec fleet_health(keyword()) :: %{
-          working: non_neg_integer(),
-          waiting: non_neg_integer(),
-          idle: non_neg_integer(),
-          stuck: non_neg_integer()
-        }
+  @spec fleet_health(keyword()) :: fleet_health()
   def fleet_health(opts \\ []), do: fleet_health_from(Agents.list_agents(opts))
 
   @doc """
@@ -96,25 +114,26 @@ defmodule Kanban.Agents.Metrics do
   it is built only once. Pass the full roster (including dormant agents) — this
   function applies the dormant exclusion itself.
   """
-  @spec fleet_health_from([Agents.Agent.t()]) :: %{
-          working: non_neg_integer(),
-          waiting: non_neg_integer(),
-          idle: non_neg_integer(),
-          stuck: non_neg_integer()
-        }
+  @spec fleet_health_from([Agents.Agent.t()]) :: fleet_health()
   def fleet_health_from(agents) do
     # Dormant agents are excluded so the rollup reflects only live agents — a
     # long tail of weeks-idle agents must not inflate the idle bucket.
     live_agents = Enum.reject(agents, & &1.dormant)
-    by_status = Enum.frequencies_by(live_agents, & &1.status)
 
     %{
       working: working_count_from(live_agents),
-      waiting: Map.get(by_status, :waiting, 0),
+      waiting: Enum.count(live_agents, &(&1.status == :waiting)),
       idle: Enum.count(live_agents, &idle?/1),
-      stuck: Enum.count(live_agents, & &1.stuck)
+      stuck: Enum.count(live_agents, &legacy_stuck?/1),
+      silent: count_signal(live_agents, :silent),
+      failed_hook: count_signal(live_agents, :failed)
     }
   end
+
+  # Stuck with no heartbeat: a signal means the agent is counted under it.
+  defp legacy_stuck?(agent), do: agent.stuck and is_nil(agent.signal)
+
+  defp count_signal(agents, signal), do: Enum.count(agents, &(&1.signal == signal))
 
   @doc """
   The number of working agents in an already-built roster: the live (not
