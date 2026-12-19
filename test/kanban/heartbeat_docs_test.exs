@@ -186,7 +186,7 @@ defmodule Kanban.HeartbeatDocsTest do
             "**after_doing #1 failed:** `mix credo --strict`",
             "**after_doing #1 timed out:** `mix test`",
             "shows **Failed** with a warning icon",
-            "The agent's detail panel shows the same line under its current task.",
+            "The agent's live panel lists each hook run under its task.",
             "Hook output is never shown",
             "read-only members included"
           ] do

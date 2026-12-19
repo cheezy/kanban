@@ -63,7 +63,7 @@ defmodule KanbanWeb.AgentsLive.Filters do
   def toggle_agent(_current, identity), do: identity
 
   # Flip a member's presence in a MapSet: drop it when present, add it when
-  # absent. Backs the per-section collapse state for the detail panel.
+  # absent. Backs the per-section collapse state for the live agent panel.
   @doc false
   def toggle_member(set, member) do
     if MapSet.member?(set, member),

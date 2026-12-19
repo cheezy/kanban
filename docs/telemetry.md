@@ -1756,7 +1756,7 @@ the sections above explain which code emits each family and when.
 
 | Event | Kind | Measurements | Metadata | Description |
 |---|---|---|---|---|
-| `[:kanban, :agents_live, :panel_opened]` | event | `count` | `view` | A viewer opened the live agent panel. Emitted once per connected mount that found the agent or task. count is 1; view is :page for the full page, :replay for an earlier task, or :inline for the panel on /agents. No agent name, owner, task id, title or command is sent. |
+| `[:kanban, :agents_live, :panel_opened]` | event | `count` | `view` | A viewer opened the live agent panel. count is 1; view is :page for the full page or :replay for an earlier task, each emitted once per connected mount that found it, or :inline for the panel on /agents, emitted once per selection that opens one. No agent name, owner, task id, title or command is sent. |
 
 ### Domain `announcement`
 

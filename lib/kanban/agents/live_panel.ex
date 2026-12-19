@@ -100,13 +100,17 @@ defmodule Kanban.Agents.LivePanel do
   none. `earlier_today` lists what it completed today in the viewer's
   `:timezone` (an option, `"Etc/UTC"` by default), newest first; a task it
   holds is never in it. Both read the roster's capped set of recent tasks.
+
+  A caller that already read the roster's sets passes them as `:sets`, and the
+  panel covers what they hold: the result of `LiveRoster.fetch/2` for this same
+  `scope`, of every board or of one.
   """
   @spec build(Scope.t() | nil, identity(), keyword()) :: {:ok, t()} | :not_found
   def build(scope, identity, opts \\ [])
 
   def build(%Scope{user: %User{}} = scope, {_name, _owner_key} = identity, opts) do
     timezone = Keyword.get(opts, :timezone, @default_timezone)
-    sets = LiveRoster.fetch(scope)
+    sets = Keyword.get_lazy(opts, :sets, fn -> LiveRoster.fetch(scope) end)
 
     case sets |> LiveRoster.agents(timezone) |> Enum.find(&(identity(&1) == identity)) do
       nil -> :not_found

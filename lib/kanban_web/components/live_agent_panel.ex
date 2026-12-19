@@ -10,20 +10,20 @@ defmodule KanbanWeb.LiveAgentPanel do
   out. The same component serves `/agents` inline and the full page; only the
   inline use passes `show_live_link`.
 
-  The "As the apps see it" section follows `KanbanWeb.AgentDetailPanel`'s
-  collapse contract: its heading sends `on_toggle` with `phx-value-section`
-  `"apps"`, and the LiveView loads `apps_view` only while the section is in
-  `expanded_sections`. Unlike there, no set means collapsed.
+  The "As the apps see it" section (`KanbanWeb.LiveAgentPanel.AppsSection`) is
+  collapsed unless `expanded_sections` holds `"apps"`. Its heading sends
+  `on_toggle` with `phx-value-section` `"apps"`, and the LiveView loads
+  `apps_view` only while the section is expanded (W3175).
   """
   use KanbanWeb, :html
 
   alias KanbanWeb.ActivityLog
-  alias KanbanWeb.AgentDetailPanel.AppsSection
   alias KanbanWeb.AgentHookOutcome
   alias KanbanWeb.AgentKey
   alias KanbanWeb.Avatar
   alias KanbanWeb.AvatarPalette
   alias KanbanWeb.HooksList
+  alias KanbanWeb.LiveAgentPanel.AppsSection
   alias KanbanWeb.StepTracker
   alias KanbanWeb.TaskTokens
   alias KanbanWeb.TimeAgo

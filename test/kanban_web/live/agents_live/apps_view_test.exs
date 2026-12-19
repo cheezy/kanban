@@ -1,7 +1,7 @@
 defmodule KanbanWeb.AgentsLive.AppsViewTest do
   @moduledoc """
   Tests for `KanbanWeb.AgentsLive.AppsView` (W3175): the apps' view of one
-  agent for the `/agents` detail panel, built by the functions
+  agent for the `/agents` live panel, built by the functions
   `GET /api/me/agents` and the decisions summary use.
   """
   # async: false - some tests switch the global :plans_enforced application env on.

@@ -3,8 +3,7 @@ defmodule Kanban.Agents.Metrics do
   Fleet-level aggregate rollups derived from the visible Task set.
 
   This module holds the read-only aggregate functions for the Agents view —
-  the daily header counters, the fleet-health rollup, and the throughput
-  time-series with cycle time. They were extracted from
+  the daily header counters and the fleet-health rollup. They were extracted from
   `Kanban.Agents` (which kept growing past the module-size guideline) so the
   roster/event derivation and the aggregate rollups live behind clear,
   single-responsibility boundaries.
@@ -20,10 +19,6 @@ defmodule Kanban.Agents.Metrics do
   """
 
   alias Kanban.Agents
-
-  # Default number of trailing days in the throughput time-series window, one
-  # bucket per viewer-local day (see `default_trend_days/0`).
-  @default_trend_days 14
 
   @doc """
   Returns aggregate header counters for the Agents view.
@@ -164,40 +159,6 @@ defmodule Kanban.Agents.Metrics do
   defp working_claim(%{status: :working}), do: 1
   defp working_claim(_agent), do: 0
 
-  @doc """
-  Per-day throughput series and cycle-time metric computed from an
-  already-fetched task list over a `days`-day window, as a map of `:series`
-  (one `%{date: Date.t(), count: non_neg_integer()}` bucket per day, oldest
-  first, zero-filled, empty for a non-positive `days`) and `:avg_cycle_minutes`
-  (the average `time_spent_minutes` across completed tasks, `0.0` when none).
-  The agent detail panel uses it; callers that want the default window should
-  pass `default_trend_days/0`.
-
-  `timezone` keys each bucket on the viewer's local calendar day (via the same
-  `local_today/1` + `count_on_day/4` machinery the header's "Completed today"
-  stat uses), so the most-recent bar agrees with that stat.
-  An unknown/empty `timezone` falls back to UTC bucketing without raising.
-  """
-  @spec throughput_trends_from([Kanban.Tasks.Task.t()], integer(), String.t()) :: %{
-          series: [%{date: Date.t(), count: non_neg_integer()}],
-          avg_cycle_minutes: number()
-        }
-  def throughput_trends_from(tasks, days \\ @default_trend_days, timezone \\ "Etc/UTC") do
-    today = local_today(timezone)
-
-    %{
-      series: throughput_buckets(tasks, today, days, timezone),
-      avg_cycle_minutes: avg_cycle_minutes(tasks)
-    }
-  end
-
-  @doc """
-  The default throughput-trends window (in days), for callers of
-  `throughput_trends_from/3`.
-  """
-  @spec default_trend_days() :: pos_integer()
-  def default_trend_days, do: @default_trend_days
-
   # --- private helpers -------------------------------------------------------
 
   defp count_on_day(tasks, field, date, timezone) do
@@ -225,40 +186,9 @@ defmodule Kanban.Agents.Metrics do
     end)
   end
 
-  # All-time average `time_spent_minutes` across completed tasks, reported by
-  # `throughput_trends_from/3` (the agent detail panel's trends).
-  defp avg_cycle_minutes(tasks) do
-    minutes =
-      tasks
-      |> Enum.filter(&(not is_nil(&1.completed_at) and is_integer(&1.time_spent_minutes)))
-      |> Enum.map(& &1.time_spent_minutes)
-
-    average(minutes)
-  end
-
-  defp average([]), do: 0.0
-  defp average(list), do: Enum.sum(list) / length(list)
-
   # Local-day helpers live on `Kanban.Agents` as the single source of truth so
-  # the header, trends, and roster counts all anchor to the same local
+  # the header and roster counts all anchor to the same local
   # "today"/date boundary. These thin wrappers keep the call sites terse.
   defp local_today(timezone), do: Agents.local_today(timezone)
   defp local_date(dt, timezone), do: Agents.local_date(dt, timezone)
-
-  # One zero-filled throughput bucket per day across the trailing window, oldest
-  # first. Counts each day on the viewer's local calendar via count_on_day/4 (the
-  # same shared local-day count the header's "Completed today" stat uses), so
-  # the most-recent bar agrees with that stat; an unknown timezone falls back
-  # to UTC. A non-positive window yields an empty series.
-  defp throughput_buckets(_tasks, _today, days, _timezone) when days < 1, do: []
-
-  defp throughput_buckets(tasks, today, days, timezone) do
-    earliest = Date.add(today, -(days - 1))
-
-    earliest
-    |> Date.range(today)
-    |> Enum.map(fn date ->
-      %{date: date, count: count_on_day(tasks, :completed_at, date, timezone)}
-    end)
-  end
 end

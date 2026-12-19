@@ -126,13 +126,10 @@ defmodule Kanban.Agents.Roster do
     |> build_roster(tasks, {today, timezone}, {states, outcomes})
   end
 
-  @doc """
-  The identities whose work the roster entry `identity` counts once subagents
-  are rolled up: the identity itself and every subagent identity in `tasks`
-  that rolls up to it.
-  """
-  @spec members([Kanban.Tasks.Task.t()], {String.t(), String.t()}) :: [{String.t(), String.t()}]
-  def members(tasks, identity) do
+  # The identities whose work the roster entry `identity` counts once subagents
+  # are rolled up: the identity itself and every subagent identity in `tasks`
+  # that rolls up to it.
+  defp members(tasks, identity) do
     rolled =
       tasks
       |> distinct_agent_identities()
@@ -141,13 +138,9 @@ defmodule Kanban.Agents.Roster do
     Enum.uniq([identity | rolled])
   end
 
-  @doc """
-  The tasks any of the member identities took part in: created, completed or
-  live-claimed. Each task appears once, however many members touched it.
-  """
-  @spec member_tasks([Kanban.Tasks.Task.t()], [{String.t(), String.t()}]) ::
-          [Kanban.Tasks.Task.t()]
-  def member_tasks(tasks, members) do
+  # The tasks any of the member identities took part in: created, completed or
+  # live-claimed. Each task appears once, however many members touched it.
+  defp member_tasks(tasks, members) do
     Enum.filter(tasks, fn task ->
       Enum.any?(
         members,

@@ -1393,12 +1393,12 @@ defmodule KanbanWeb.AgentsLiveTest do
 
       for name <- ["GhostBot", "LiveBot (helper)"] do
         html = render_click(view, "select_agent", %{"agent" => name, "owner" => owner})
-        refute html =~ "data-agent-detail-panel"
+        refute html =~ "data-live-agent-panel"
         refute html =~ "data-agent-filter-indicator"
       end
     end
 
-    test "selecting a parent only its subagent worked opens its detail and keeps the subagent's events",
+    test "selecting a parent only its subagent worked opens its panel and keeps the subagent's events",
          %{conn: conn, user: user} do
       board = board_fixture(user)
       doing = column_fixture(board, %{name: "Doing"})
@@ -1416,9 +1416,9 @@ defmodule KanbanWeb.AgentsLiveTest do
           "owner" => Integer.to_string(user.id)
         })
 
-      assert html =~ "data-agent-detail-panel"
+      assert html =~ "data-live-agent-panel"
       assert has_element?(view, "[data-agent-filter-indicator]")
-      assert has_element?(view, "[data-agent-detail]", task.identifier)
+      assert has_element?(view, "[data-live-agent-panel]", task.identifier)
     end
   end
 
@@ -1443,35 +1443,36 @@ defmodule KanbanWeb.AgentsLiveTest do
       |> Tasks.update_task(%{created_by_agent: name, claimed_at: stale, status: :in_progress})
   end
 
-  describe "agent detail drill-down" do
+  describe "the inline live agent panel (W3291)" do
     setup [:register_and_log_in_user]
 
     @roster_card_for ~s([data-agent-roster-card][data-agent-name="Claude"])
 
-    test "selecting an agent opens the populated detail panel", %{conn: conn, user: user} do
+    test "Selecting a roster card renders the live agent panel inline",
+         %{conn: conn, user: user} do
       board = board_fixture(user)
       seed_working_agent(board, "Claude")
 
       {:ok, view, html} = live(conn, ~p"/agents")
-      refute html =~ "data-agent-detail-panel"
+      refute html =~ "data-live-agent-panel"
 
-      selected = view |> element(@roster_card_for) |> render_click()
+      view |> element(@roster_card_for) |> render_click()
 
-      assert selected =~ "data-agent-detail-panel"
-      assert selected =~ "data-agent-detail-name"
-      assert selected =~ "Current work"
+      assert has_element?(view, "[data-live-agent-panel]", "Claude")
+      assert has_element?(view, "[data-live-agent-panel] [data-live-panel-task]")
+      assert has_element?(view, "[data-agent-filter-indicator]")
     end
 
-    test "clearing the filter closes the detail panel", %{conn: conn, user: user} do
+    test "clearing the filter closes the panel", %{conn: conn, user: user} do
       board = board_fixture(user)
       seed_working_agent(board, "Claude")
 
       {:ok, view, _html} = live(conn, ~p"/agents")
       view |> element(@roster_card_for) |> render_click()
-      assert render(view) =~ "data-agent-detail-panel"
+      assert render(view) =~ "data-live-agent-panel"
 
       cleared = view |> element(~s([data-clear-agent-filter])) |> render_click()
-      refute cleared =~ "data-agent-detail-panel"
+      refute cleared =~ "data-live-agent-panel"
     end
 
     test "selecting the same agent again closes the panel", %{conn: conn, user: user} do
@@ -1480,29 +1481,13 @@ defmodule KanbanWeb.AgentsLiveTest do
 
       {:ok, view, _html} = live(conn, ~p"/agents")
       view |> element(@roster_card_for) |> render_click()
-      assert render(view) =~ "data-agent-detail-panel"
+      assert render(view) =~ "data-live-agent-panel"
 
       toggled_off = view |> element(@roster_card_for) |> render_click()
-      refute toggled_off =~ "data-agent-detail-panel"
+      refute toggled_off =~ "data-live-agent-panel"
     end
 
-    test "an unrecognized detail-section toggle payload is ignored", %{conn: conn, user: user} do
-      board = board_fixture(user)
-      seed_working_agent(board, "Claude")
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(@roster_card_for) |> render_click()
-      assert render(view) =~ "Current work"
-
-      # A client-forged section key outside the allow-list must not mutate the
-      # expanded-sections state (or crash) — the panel renders unchanged.
-      html = render_click(view, "toggle_detail_section", %{"section" => "forged"})
-
-      assert html =~ "data-agent-detail-panel"
-      assert html =~ "Current work"
-    end
-
-    test "the detail panel refreshes on a broadcast while an agent is selected",
+    test "the panel refreshes on a broadcast while an agent is selected",
          %{conn: conn, user: user} do
       board = board_fixture(user)
       column = column_fixture(board)
@@ -1525,15 +1510,15 @@ defmodule KanbanWeb.AgentsLiveTest do
 
       # The just-created completion is not in the panel until the debounced
       # refresh re-runs load_agents_data.
-      refute detail_html(render(view)) =~ new_task.identifier
+      refute has_element?(view, "[data-live-agent-panel]", new_task.identifier)
 
       send(view.pid, :refresh_agents_data)
 
-      # After the refresh it surfaces inside the detail panel region (not just the feed).
-      assert detail_html(render(view)) =~ new_task.identifier
+      # After the refresh it surfaces inside the panel (not just the feed).
+      assert has_element?(view, "[data-live-agent-panel]", new_task.identifier)
     end
 
-    test "shows No active task for a selected agent without a Doing task",
+    test "An agent selected with no current task shows Not working on a task",
          %{conn: conn, user: user} do
       board = board_fixture(user)
       column = column_fixture(board)
@@ -1550,66 +1535,10 @@ defmodule KanbanWeb.AgentsLiveTest do
         })
 
       {:ok, view, _html} = live(conn, ~p"/agents")
-      selected = view |> element(@roster_card_for) |> render_click()
-
-      assert selected =~ "data-agent-detail-panel"
-      assert selected =~ "No active task"
-    end
-
-    test "clicking a category toggle collapses then expands that category",
-         %{conn: conn, user: user} do
-      board = board_fixture(user)
-      seed_working_agent(board, "Claude")
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
       view |> element(@roster_card_for) |> render_click()
 
-      # Recent activity is expanded by default, so its event rows render.
-      assert detail_html(render(view)) =~ "data-agent-detail-event"
-
-      collapsed =
-        view
-        |> element(~s([data-agent-detail-section-toggle="activity"]))
-        |> render_click()
-
-      # Collapsing hides only the activity body; the panel and other sections stay.
-      refute detail_html(collapsed) =~ "data-agent-detail-event"
-      assert detail_html(collapsed) =~ "data-agent-detail-panel"
-      assert detail_html(collapsed) =~ "Current work"
-
-      expanded =
-        view
-        |> element(~s([data-agent-detail-section-toggle="activity"]))
-        |> render_click()
-
-      assert detail_html(expanded) =~ "data-agent-detail-event"
-    end
-
-    test "collapsing one category leaves the others expanded",
-         %{conn: conn, user: user} do
-      board = board_fixture(user)
-      seed_working_agent(board, "Claude")
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(@roster_card_for) |> render_click()
-
-      view
-      |> element(~s([data-agent-detail-section-toggle="activity"]))
-      |> render_click()
-
-      # The toggled category reflects the collapsed state...
-      activity_toggle =
-        view |> element(~s([data-agent-detail-section-toggle="activity"])) |> render()
-
-      assert activity_toggle =~ ~s(aria-expanded="false")
-      assert activity_toggle =~ "hero-chevron-right"
-
-      # ...while an untouched category stays expanded.
-      current_toggle =
-        view |> element(~s([data-agent-detail-section-toggle="current"])) |> render()
-
-      assert current_toggle =~ ~s(aria-expanded="true")
-      assert current_toggle =~ "hero-chevron-down"
+      assert has_element?(view, "[data-live-panel-no-task]", "Not working on a task")
+      refute has_element?(view, "[data-live-panel-task]")
     end
   end
 
@@ -1727,16 +1656,6 @@ defmodule KanbanWeb.AgentsLiveTest do
     |> String.split("</dd>", parts: 2)
     |> hd()
     |> String.trim()
-  end
-
-  # Slices the rendered page down to the detail-panel region (between the panel
-  # wrapper and the activity feed) so assertions are not confused by content
-  # that also appears in the feed.
-  defp detail_html(html) do
-    case String.split(html, "data-agent-detail", parts: 2) do
-      [_, rest] -> rest |> String.split("data-agent-feed", parts: 2) |> hd()
-      _ -> ""
-    end
   end
 
   describe "live roster ordering (W3182)" do
@@ -2711,7 +2630,7 @@ defmodule KanbanWeb.AgentsLiveTest do
       # Selected with the section collapsed (its default): nothing is loaded.
       view |> element(@claude_card) |> render_click()
       assert apps_view(view) == nil
-      assert render(view) =~ "Current work"
+      assert has_element?(view, "[data-live-agent-panel]")
 
       toggle_apps(view)
       assert {:ok, %{entry: %{name: "Claude"}, agents_working: 1}} = apps_view(view)
@@ -2764,10 +2683,11 @@ defmodule KanbanWeb.AgentsLiveTest do
   describe "the As the apps see it section (W3176)" do
     setup [:register_and_log_in_user]
 
-    @apps_entry "[data-agent-detail-apps] [data-apps-view-entry]"
-    @apps_toggle ~s([data-agent-detail-section-toggle="apps"])
+    @apps_entry "[data-live-panel-apps] [data-apps-view-entry]"
+    @apps_toggle ~s([data-live-panel-section-toggle="apps"])
 
-    test "/agents expands the apps section and shows the entry", %{conn: conn, user: user} do
+    test "Expanding As the apps see it in the live panel loads the apps' view",
+         %{conn: conn, user: user} do
       board = board_fixture(user)
       seed_working_agent(board, "Claude")
 
@@ -2845,7 +2765,8 @@ defmodule KanbanWeb.AgentsLiveTest do
              |> render() =~ new_task.identifier
     end
 
-    test "The open section shows no_entry once its agent goes dormant", %{conn: conn, user: user} do
+    test "The open section closes with the panel once its agent goes dormant",
+         %{conn: conn, user: user} do
       board = board_fixture(user)
       {:ok, task} = seed_working_agent(board, "Claude")
 
@@ -2855,7 +2776,7 @@ defmodule KanbanWeb.AgentsLiveTest do
       assert has_element?(view, @apps_entry)
 
       # Pull the rug: the agent's only activity now lies 15 days back, so the
-      # apps no longer list it, and the open section must say so on refresh.
+      # roster and the apps no longer list it, and the panel closes on refresh.
       stale = :second |> DateTime.utc_now() |> DateTime.add(-15, :day)
       {:ok, _stale} = Tasks.update_task(task, %{claimed_at: stale})
 
@@ -2865,9 +2786,8 @@ defmodule KanbanWeb.AgentsLiveTest do
         {:agent_event, %{kind: :claim, task_id: task.id, board_id: board.id}}
       )
 
-      assert apps_view_eventually(view, &(&1 == :no_entry)) == :no_entry
-      refute has_element?(view, @apps_entry)
-      assert has_element?(view, "[data-agent-detail-apps] [data-apps-view-no-entry]")
+      assert apps_view_eventually(view, &is_nil/1) == nil
+      refute has_element?(view, "[data-live-agent-panel]")
     end
   end
 
@@ -3278,7 +3198,7 @@ defmodule KanbanWeb.AgentsLiveTest do
       refute has_element?(first, "[data-agent-failed]")
     end
 
-    test "AgentsLive shows the same outcome in the selected agent's detail panel",
+    test "AgentsLive shows the same outcome in the selected agent's panel",
          %{conn: conn, user: user} do
       board = ai_optimized_board_fixture(user)
       claimed = claim_ready(user, board, "Ada")
@@ -3291,14 +3211,14 @@ defmodule KanbanWeb.AgentsLiveTest do
         "owner" => Integer.to_string(user.id)
       })
 
-      panel = "[data-agent-detail-panel]"
-      assert has_element?(view, "#{panel} [data-agent-hook-outcome][data-state='failed']")
-      assert has_element?(view, "#{panel} [data-agent-hook-command]", "mix credo --strict")
+      panel = "[data-live-agent-panel]"
+      assert has_element?(view, "#{panel} [data-hook-run='after_doing'][data-state='failed']")
+      assert has_element?(view, "#{panel} [data-failing-command]", "mix credo --strict")
 
       report_hook(user, claimed, "Ada", %{"state" => "started", "attempt" => 2})
 
       assert render_eventually(view, "after_doing #2 running")
-      assert has_element?(view, "#{panel} [data-agent-hook-outcome][data-state='running']")
+      assert has_element?(view, "#{panel} [data-hook-run='after_doing'][data-state='running']")
     end
 
     test "AgentsLive renders the outcome labels in every shipped locale",

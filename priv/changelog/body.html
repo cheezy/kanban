@@ -42,8 +42,8 @@
               <strong>after_doing #1 timed out:</strong> <code>mix test</code>,
               and its agent's card shows <strong>Failed</strong> with a warning
               icon and moves to the top of the roster until a newer attempt
-              starts. The agent's detail panel shows the same line under its
-              current task. Hook output is never shown, a task with no hook outcome
+              starts. The agent's live panel lists each hook run under its
+              task. Hook output is never shown, a task with no hook outcome
               shows no line, and every member who can see the board sees it,
               read-only members included. The labels are translated in all
               seven languages; the hook names and commands are not. The
@@ -287,6 +287,21 @@
             class="list-disc list-inside mb-4 ml-4 space-y-2 text-[13px] leading-relaxed"
             style="color: var(--ink-2);"
           >
+            <li>
+              <strong>An agent's card opens its live panel.</strong> Selecting
+              an agent on the Agents page now opens the live agent panel in
+              place of the old details: who the agent is and its last signal,
+              each task it holds with its steps, hooks and activity, what it
+              last completed when it holds none, and the tasks it completed
+              today. <strong>As the apps see it</strong> is at the panel's
+              foot, closed until you open it. <strong>Open live view</strong>
+              opens the same panel on a page of its own. The panel follows the
+              board filter, and selecting the card again or
+              <strong>Clear</strong> closes it. The old details' throughput
+              chart, success rate, claims, failures and recent activity lists
+              are gone; the feed beside the roster still shows the agent's
+              events.
+            </li>
             <li>
               <strong>The app's controls show for everyone.</strong> Now that
               the Stride app is in the App Store, the Devices tab in Settings,

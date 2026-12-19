@@ -157,14 +157,6 @@ defmodule Kanban.Agents.ClaimsTest do
     end
   end
 
-  describe "holds_name?/2" do
-    test "pools owners by name, with the claimer rule" do
-      assert %{} |> task() |> Claims.holds_name?("Runner")
-      refute %{} |> task() |> Claims.holds_name?("Writer")
-      assert %{claimed_by_agent: nil} |> task() |> Claims.holds_name?("Writer")
-    end
-  end
-
   describe "claimer_identity/1" do
     test "is the claimer and its owner key for a live claim, else nil" do
       assert %{} |> task() |> Claims.claimer_identity() == {"Runner", "7"}

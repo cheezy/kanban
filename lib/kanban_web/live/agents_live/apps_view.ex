@@ -1,7 +1,7 @@
 defmodule KanbanWeb.AgentsLive.AppsView do
   @moduledoc """
   What the mobile apps receive for the agent selected on `/agents` (W3175), for
-  the agent detail panel's "As the apps see it" section.
+  the live agent panel's "As the apps see it" section.
 
   It is built by the functions the API uses, so the panel and the apps can
   never drift:
@@ -34,7 +34,7 @@ defmodule KanbanWeb.AgentsLive.AppsView do
           | :no_entry
 
   @doc """
-  The detail panel's section key for this view: the view is loaded only while
+  The live agent panel's section key for this view: the view is loaded only while
   that section is expanded.
   """
   @spec section() :: String.t()

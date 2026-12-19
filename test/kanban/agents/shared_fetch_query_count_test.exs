@@ -72,7 +72,6 @@ defmodule Kanban.Agents.SharedFetchQueryCountTest do
     Agents.recent_activity(scope: scope, limit: 200)
     Agents.header_stats(scope: scope)
     Agents.fleet_health(scope: scope)
-    Agents.agent_detail("Claude", scope: scope)
   end
 
   # The W1242 render path: fetch once, derive everything from the shared list.
@@ -82,7 +81,6 @@ defmodule Kanban.Agents.SharedFetchQueryCountTest do
     Agents.recent_activity_from(tasks, 200)
     Agents.header_stats_from(tasks)
     Agents.fleet_health_from(agents)
-    Agents.agent_detail_from(tasks, "Claude")
   end
 
   test "the shared-fetch path issues far fewer queries than the per-metric path", %{scope: scope} do
@@ -93,11 +91,11 @@ defmodule Kanban.Agents.SharedFetchQueryCountTest do
     keyword_queries = count_queries(fn -> keyword_path(scope) end)
     shared_queries = count_queries(fn -> shared_path(scope) end)
 
-    # The old path re-fetches the task set for each of the 5 consumers. Since the
+    # The old path re-fetches the task set for each of the 4 consumers. Since the
     # W1733 projection each fetch is now a SINGLE joined SELECT (no main-SELECT +
     # 3 preload batches), so the per-metric path issues about one query per
     # consumer instead of ~4 — still far more than the shared path.
-    assert keyword_queries >= 5
+    assert keyword_queries >= 4
 
     # The new path fetches once (one projected SELECT) and every derivation reuses
     # that in-memory list with no further queries.

@@ -13,9 +13,7 @@ defmodule KanbanWeb.AgentsLive.Components.Roster do
   `select_agent` and `clear_agent_filter` events to the
   LiveView, which keeps the `handle_event/3` clauses and the selection state.
   The helpers here (the roster card's target annotation and the selected
-  agent's display name) are used only by this markup, and
-  `selected_outcome_entry/3` hands the detail panel the selected agent's
-  current hook outcome. Pure, no DB access.
+  agent's display name) are used only by this markup. Pure, no DB access.
   """
   use KanbanWeb, :html
 
@@ -113,29 +111,6 @@ defmodule KanbanWeb.AgentsLive.Components.Roster do
        do: Map.get(goal_targets, goal_id)
 
   defp annotation(_goal_targets, _agent), do: nil
-
-  @doc """
-  The selected agent's `current_tasks` entry for the task the detail panel
-  shows as its current work, so the panel can show the same last hook
-  outcome as the roster card (W3279). Read from the roster's `agents`, which
-  refresh on every agents broadcast. Nil when no agent is selected, the
-  panel shows no current task, or the roster has no entry for it.
-  """
-  @spec selected_outcome_entry([map()], {String.t(), String.t()} | nil, map() | nil) ::
-          map() | nil
-  def selected_outcome_entry(agents, {name, owner_key}, %{current_task: %{identifier: id}}) do
-    agents
-    |> Enum.find(&(Map.get(&1, :name) == name and Map.get(&1, :owner_key) == owner_key))
-    |> held_entry(id)
-  end
-
-  def selected_outcome_entry(_agents, _selected_agent, _detail), do: nil
-
-  defp held_entry(nil, _identifier), do: nil
-
-  defp held_entry(agent, identifier),
-    do:
-      agent |> Map.get(:current_tasks, []) |> Enum.find(&(Map.get(&1, :identifier) == identifier))
 
   # The human-readable agent name from a selected identity, for display.
   defp selected_agent_name({name, _owner_key}), do: name

@@ -12,7 +12,6 @@ defmodule Kanban.AgentsTest do
   alias Kanban.Agents
   alias Kanban.Agents.Agent
   alias Kanban.Agents.Event
-  alias Kanban.Agents.Metrics
   alias Kanban.Tasks
 
   setup do
@@ -343,35 +342,6 @@ defmodule Kanban.AgentsTest do
 
       assert claim.actor == "Runner"
       assert claim.owner == %{id: ctx.user.id, name: ctx.user.name, email: ctx.user.email}
-    end
-
-    test "the detail panel names the claimer's current work and claim", ctx do
-      task =
-        ctx.doing
-        |> task_fixture(%{created_by_agent: "Writer"})
-        |> claim_task_fixture("Runner", ctx.user)
-
-      runner = Agents.agent_detail({"Runner", Integer.to_string(ctx.user.id)}, scope: ctx.scope)
-
-      assert runner.current_task == %{
-               identifier: task.identifier,
-               title: task.title,
-               parent_id: nil,
-               claimed_at: task.claimed_at
-             }
-
-      assert [%{identifier: identifier}] = runner.claims
-      assert identifier == task.identifier
-
-      writer = Agents.agent_detail({"Writer", "none"}, scope: ctx.scope)
-      assert writer.current_task == nil
-      assert writer.claims == []
-
-      # The pooled bare-name path follows the same rule.
-      assert %{current_task: %{identifier: ^identifier}} =
-               Agents.agent_detail("Runner", scope: ctx.scope)
-
-      assert %{current_task: nil} = Agents.agent_detail("Writer", scope: ctx.scope)
     end
   end
 
@@ -1573,173 +1543,6 @@ defmodule Kanban.AgentsTest do
     end
   end
 
-  # The keyword throughput_trends/1 left with the /agents trends band (W3180);
-  # the detail panel computes the same map from a fetched set.
-  describe "Metrics.throughput_trends_from/3 over a fetched set" do
-    test "buckets throughput per day across the window, oldest first", %{
-      column: column,
-      user: user
-    } do
-      complete_with_cycle(column, user, days_ago(0), 10)
-      complete_with_cycle(column, user, days_ago(0), 20)
-      complete_with_cycle(column, user, days_ago(1), 30)
-
-      today = Date.utc_today()
-
-      assert trends_over_fetch(days: 3).series == [
-               %{date: Date.add(today, -2), count: 0},
-               %{date: Date.add(today, -1), count: 1},
-               %{date: today, count: 2}
-             ]
-    end
-
-    test "averages time_spent_minutes as the aggregate cycle-time metric", %{
-      column: column,
-      user: user
-    } do
-      complete_with_cycle(column, user, days_ago(0), 10)
-      complete_with_cycle(column, user, days_ago(0), 20)
-      complete_with_cycle(column, user, days_ago(1), 60)
-      # A completed task with no recorded time is excluded from the average.
-      complete_at(column, user, days_ago(0), :approved)
-
-      assert trends_over_fetch().avg_cycle_minutes == 30.0
-    end
-
-    test "returns a zero-filled series and zero cycle time for an empty window" do
-      today = Date.utc_today()
-
-      assert trends_over_fetch(days: 3) == %{
-               series: [
-                 %{date: Date.add(today, -2), count: 0},
-                 %{date: Date.add(today, -1), count: 0},
-                 %{date: today, count: 0}
-               ],
-               avg_cycle_minutes: 0.0
-             }
-    end
-
-    test "returns a single bucket for a one-day window", %{column: column, user: user} do
-      complete_with_cycle(column, user, days_ago(0), 15)
-
-      assert trends_over_fetch(days: 1).series == [
-               %{date: Date.utc_today(), count: 1}
-             ]
-    end
-
-    test "returns an empty series for a non-positive window" do
-      assert trends_over_fetch(days: 0).series == []
-    end
-
-    test "respects :scope board filtering", %{column: column, user: user} do
-      complete_with_cycle(column, user, days_ago(0), 10)
-
-      other_scope = Scope.for_user(user_fixture())
-      today = Date.utc_today()
-
-      assert trends_over_fetch(days: 2, scope: other_scope) == %{
-               series: [
-                 %{date: Date.add(today, -1), count: 0},
-                 %{date: today, count: 0}
-               ],
-               avg_cycle_minutes: 0.0
-             }
-    end
-
-    defp trends_over_fetch(opts \\ []) do
-      opts
-      |> Keyword.delete(:days)
-      |> Agents.fetch_tasks()
-      |> Metrics.throughput_trends_from(Keyword.get(opts, :days, Metrics.default_trend_days()))
-    end
-
-    defp complete_with_cycle(column, user, completed_at, minutes) do
-      {:ok, task} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          completed_by_agent: "Claude",
-          status: :completed,
-          completed_at: completed_at,
-          time_spent_minutes: minutes,
-          review_status: :approved,
-          reviewed_at: completed_at,
-          reviewed_by_id: user.id
-        })
-
-      task
-    end
-  end
-
-  describe "throughput_trends_from/3 local-day bucketing" do
-    test "buckets a completion on the viewer's local day even when its UTC instant is the next UTC day",
-         %{column: column} do
-      tz = "America/New_York"
-      {:ok, local_now} = DateTime.now(tz)
-      local_today = DateTime.to_date(local_now)
-      # 23:30 local today in a west zone lands on the NEXT UTC day — UTC bucketing
-      # would file it under the wrong day; local bucketing must use local_today.
-      {:ok, local_dt} = DateTime.new(local_today, ~T[23:30:00], tz)
-      utc_completed = local_dt |> DateTime.shift_zone!("Etc/UTC") |> DateTime.truncate(:second)
-
-      {:ok, task} =
-        column |> task_fixture() |> Tasks.update_task(%{completed_at: utc_completed})
-
-      series = Metrics.throughput_trends_from([task], 2, tz).series
-
-      assert series == [
-               %{date: Date.add(local_today, -1), count: 0},
-               %{date: local_today, count: 1}
-             ]
-    end
-
-    test "the most-recent bucket equals the local Completed-today value for the same task set and tz",
-         %{column: column, user: user} do
-      tasks = [
-        complete_at(column, user, days_ago(0), :approved),
-        complete_at(column, user, days_ago(0), :rejected),
-        complete_at(column, user, days_ago(5), :approved)
-      ]
-
-      tz = "America/Los_Angeles"
-
-      last_bucket = List.last(Metrics.throughput_trends_from(tasks, 7, tz).series)
-
-      assert last_bucket.count == Agents.header_stats_from(tasks, tz).completed_today
-    end
-
-    test "an unknown timezone falls back to UTC bucketing without raising",
-         %{column: column, user: user} do
-      task = complete_at(column, user, days_ago(0), :approved)
-
-      series = Metrics.throughput_trends_from([task], 2, "Mars/Phobos").series
-
-      assert series == [
-               %{date: Date.add(Date.utc_today(), -1), count: 0},
-               %{date: Date.utc_today(), count: 1}
-             ]
-    end
-
-    test "returns a zero-filled series anchored on the viewer's local today for an empty window" do
-      tz = "America/New_York"
-      {:ok, local_now} = DateTime.now(tz)
-      local_today = DateTime.to_date(local_now)
-
-      assert Metrics.throughput_trends_from([], 3, tz).series == [
-               %{date: Date.add(local_today, -2), count: 0},
-               %{date: Date.add(local_today, -1), count: 0},
-               %{date: local_today, count: 0}
-             ]
-    end
-
-    test "default_trend_days/0 is the default window and yields that many buckets" do
-      assert Metrics.default_trend_days() == 14
-
-      assert length(Metrics.throughput_trends_from([], Metrics.default_trend_days()).series) == 14
-    end
-  end
-
   describe "dormant classification" do
     test "flags an agent dormant when its last activity is older than 14 days",
          %{column: column} do
@@ -1854,243 +1657,6 @@ defmodule Kanban.AgentsTest do
     end
   end
 
-  describe "agent_detail/2" do
-    test "returns the drill-down for a populated agent", %{board: board, user: user} do
-      doing = column_fixture(board, %{name: "Doing"})
-      done = column_fixture(board, %{name: "Done"})
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-      {:ok, doing_task} =
-        doing
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          completed_by_agent: "Claude",
-          status: :in_progress,
-          claimed_at: now
-        })
-
-      {:ok, _rejected} =
-        done
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          completed_by_agent: "Claude",
-          status: :completed,
-          claimed_at: now,
-          completed_at: now,
-          review_status: :rejected,
-          reviewed_at: now,
-          reviewed_by_id: user.id
-        })
-
-      detail = Agents.agent_detail("Claude")
-
-      assert detail.name == "Claude"
-
-      assert %{identifier: identifier, title: title, parent_id: nil, claimed_at: %DateTime{}} =
-               detail.current_task
-
-      assert {identifier, title} == {doing_task.identifier, doing_task.title}
-      # Both tasks were claimed by Claude.
-      assert length(detail.claims) == 2
-      assert [%{identifier: _, title: _, at: %DateTime{}} | _] = detail.claims
-      assert length(detail.failures) == 1
-      assert detail.recent_activity != []
-    end
-
-    test "returns a 14-day daily completion series for the agent", %{column: column} do
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          completed_by_agent: "Claude",
-          status: :completed,
-          completed_at: now
-        })
-
-      detail = Agents.agent_detail("Claude")
-
-      assert length(detail.activity_series) == 14
-
-      assert Enum.all?(
-               detail.activity_series,
-               &match?(%{date: %Date{}, count: c} when is_integer(c) and c >= 0, &1)
-             )
-
-      # The series is oldest-first, so the most recent bucket (today) carries
-      # the single completion seeded above.
-      assert List.last(detail.activity_series).count == 1
-    end
-
-    test "returns an approved/rejected/in_progress outcome breakdown",
-         %{board: board, user: user} do
-      doing = column_fixture(board, %{name: "Doing"})
-      done = column_fixture(board, %{name: "Done"})
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-      for _ <- 1..2 do
-        {:ok, _} =
-          done
-          |> task_fixture()
-          |> Tasks.update_task(%{
-            created_by_agent: "Claude",
-            completed_by_agent: "Claude",
-            status: :completed,
-            completed_at: now,
-            review_status: :approved,
-            reviewed_at: now,
-            reviewed_by_id: user.id
-          })
-      end
-
-      {:ok, _} =
-        done
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          completed_by_agent: "Claude",
-          status: :completed,
-          completed_at: now,
-          review_status: :rejected,
-          reviewed_at: now,
-          reviewed_by_id: user.id
-        })
-
-      {:ok, _} =
-        doing
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          completed_by_agent: "Claude",
-          status: :in_progress,
-          claimed_at: now
-        })
-
-      detail = Agents.agent_detail("Claude")
-
-      assert detail.outcome.approved == 2
-      assert detail.outcome.rejected == 1
-      assert detail.outcome.in_progress == 1
-      assert_in_delta detail.outcome.success_rate, 2 / 3, 0.001
-    end
-
-    test "outcome.success_rate is 0.0 with no reviewed tasks (no divide-by-zero)",
-         %{column: column} do
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          completed_by_agent: "Claude",
-          status: :in_progress,
-          claimed_at: now
-        })
-
-      detail = Agents.agent_detail("Claude")
-
-      assert detail.outcome.success_rate == 0.0
-      assert detail.outcome.approved == 0
-      assert detail.outcome.rejected == 0
-    end
-
-    test "returns nil for an unknown agent" do
-      assert Agents.agent_detail("Nobody") == nil
-    end
-
-    test "surfaces rejected tasks as failures", %{column: column, user: user} do
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-      {:ok, task} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          completed_by_agent: "Claude",
-          status: :completed,
-          completed_at: now,
-          review_status: :rejected,
-          reviewed_at: now,
-          reviewed_by_id: user.id
-        })
-
-      detail = Agents.agent_detail("Claude")
-
-      assert [%{identifier: id, title: _, at: %DateTime{}}] = detail.failures
-      assert id == task.identifier
-    end
-
-    test "returns a nil current_task when its only Doing task is archived", %{board: board} do
-      doing = column_fixture(board, %{name: "Doing"})
-
-      {:ok, task} =
-        doing
-        |> task_fixture()
-        |> Tasks.update_task(%{created_by_agent: "Claude", status: :in_progress})
-
-      task |> Ecto.Changeset.change(archived_at: DateTime.utc_now(:second)) |> Repo.update!()
-
-      assert %{current_task: nil} = Agents.agent_detail("Claude")
-    end
-
-    test "returns a nil current_task when the agent holds no Doing task", %{column: column} do
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          completed_by_agent: "Claude",
-          status: :completed,
-          claimed_at: now,
-          completed_at: now
-        })
-
-      detail = Agents.agent_detail("Claude")
-
-      assert detail.current_task == nil
-      # Claim history is still surfaced even with no active task.
-      assert length(detail.claims) == 1
-      assert detail.failures == []
-    end
-
-    test "handles an agent whose only work was rejected", %{column: column, user: user} do
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          completed_by_agent: "Claude",
-          status: :completed,
-          completed_at: now,
-          review_status: :rejected,
-          reviewed_at: now,
-          reviewed_by_id: user.id
-        })
-
-      detail = Agents.agent_detail("Claude")
-
-      assert detail.current_task == nil
-      assert length(detail.failures) == 1
-    end
-
-    test "respects :scope and returns nil for another user's scope", %{column: column} do
-      {:ok, _} = column |> task_fixture() |> Tasks.update_task(%{created_by_agent: "Claude"})
-
-      other_scope = Scope.for_user(user_fixture())
-
-      assert Agents.agent_detail("Claude", scope: other_scope) == nil
-    end
-  end
-
   describe "shared-fetch parity (W1242)" do
     setup %{column: column} do
       now = DateTime.utc_now() |> DateTime.truncate(:second)
@@ -2127,15 +1693,6 @@ defmodule Kanban.AgentsTest do
 
       assert Agents.recent_activity_from(tasks, 200) ==
                Agents.recent_activity(scope: scope, limit: 200)
-
-      assert Agents.agent_detail_from(tasks, "Claude") ==
-               Agents.agent_detail("Claude", scope: scope)
-    end
-
-    test "agent_detail_from returns nil for an unknown agent", %{user: user} do
-      scope = Scope.for_user(user)
-      tasks = Agents.fetch_tasks(scope: scope)
-      assert Agents.agent_detail_from(tasks, "Nobody") == nil
     end
 
     test "the _from variants operate only on the scoped task list they are given" do
@@ -2147,7 +1704,6 @@ defmodule Kanban.AgentsTest do
       assert tasks == []
       assert Agents.list_agents_from(tasks) == []
       assert Agents.recent_activity_from(tasks, 200) == []
-      assert Agents.agent_detail_from(tasks, "Claude") == nil
     end
   end
 
@@ -2224,41 +1780,10 @@ defmodule Kanban.AgentsTest do
       assert [%Agent{owner_key: "none", owner: nil}] =
                Enum.filter(Agents.list_agents(), &(&1.name == "Ghost"))
     end
-
-    test "agent_detail_from keyed by identity drills into only that human's tasks",
-         %{column: column, user: user_a} do
-      user_b = user_fixture()
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          created_by_id: user_a.id,
-          claimed_at: now
-        })
-
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          created_by_id: user_b.id,
-          claimed_at: now
-        })
-
-      tasks = Agents.fetch_tasks([])
-      detail_a = Agents.agent_detail_from(tasks, {"Claude", Integer.to_string(user_a.id)})
-
-      # Only user_a's single claim is in the drill-down, not both humans' tasks.
-      assert detail_a.name == "Claude"
-      assert length(detail_a.claims) == 1
-    end
   end
 
   # A completed (and reviewed) task finished at `completed_at`, shared by the
-  # throughput-trends and roster tests.
+  # roster tests.
   defp complete_at(column, user, completed_at, review_status) do
     {:ok, task} =
       column

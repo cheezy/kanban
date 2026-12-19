@@ -5,9 +5,10 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
   Fetches the board-scoped task sets through `Kanban.Agents.LiveRoster` (no
   Ecto in the LiveView), derives every task-dependent assign (roster, events, header
-  stats, fleet health, drill-down, each named goal's target) and merges them
-  onto the socket. It builds no delivery rollup: each target's status and its
-  interventions are on the target page (W3183).
+  stats, fleet health, each named goal's target) and merges them onto the
+  socket, then loads the selected agent's live panel. It builds no delivery
+  rollup: each target's status and its interventions are on the target page
+  (W3183).
   The zero-DB placeholder used on the disconnected mount runs the same
   derivation on empty inputs, so both paths emit an identical set of assign
   keys. Keeps the narrow DB-error rescue that keeps last-good data (D125) and
@@ -22,6 +23,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   import Phoenix.LiveView, only: [put_flash: 3]
 
   alias Kanban.Agents
+  alias Kanban.Agents.LivePanel
   alias Kanban.Agents.LiveRoster
   alias Kanban.Agents.Metrics
   alias Kanban.Targets
@@ -40,7 +42,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # the workspace empty state, replaced on connect by the real load.
   @doc false
   def assign_placeholder_data(socket) do
-    assign_agents_data(socket, LiveRoster.empty())
+    socket |> assign_agents_data(LiveRoster.empty()) |> assign_agent_panel()
   end
 
   @doc false
@@ -55,6 +57,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
       socket
       |> assign_agents_data(task_sets)
+      |> assign_agent_panel(task_sets)
       |> assign_apps_view()
     rescue
       # Degrade gracefully on a transient DB failure (e.g. a statement timeout on
@@ -82,12 +85,12 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # (load_agents_data/1, real data) and the disconnected placeholder
   # (assign_placeholder_data/1, empty data) so both paths emit an identical set
   # of assign keys.
-  defp assign_agents_data(socket, %{tasks: tasks, roster_tasks: roster_tasks} = task_sets) do
+  defp assign_agents_data(socket, %{tasks: tasks} = task_sets) do
     timezone = socket.assigns.timezone
-    # The roster and the drill-down read the fetched tasks plus every live
-    # claim (W3170); events and header stats stay on the fetched tasks. Only
-    # the agents the page shows, so the fleet health and the roster agree
-    # (Kanban.Agents.LiveRoster, which an agent's own panel reads too).
+    # The roster reads the fetched tasks plus every live claim (W3170); events
+    # and header stats stay on the fetched tasks. Only the agents the page
+    # shows, so the fleet health and the roster agree (Kanban.Agents.LiveRoster,
+    # which an agent's own panel reads too).
     agents = LiveRoster.agents(task_sets, timezone)
 
     events = Agents.recent_activity_from(tasks, @recent_activity_limit)
@@ -96,7 +99,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
     assigns =
       socket
-      |> base_assigns(roster_tasks, agents, events)
+      |> base_assigns(agents, events)
       |> Map.merge(metrics)
       |> Map.put(:goal_targets, goal_targets_for(socket.assigns.current_scope, agents, events))
 
@@ -119,17 +122,14 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   defp current_goal_id(%{current_task: %{parent_id: goal_id}}), do: goal_id
   defp current_goal_id(_agent), do: nil
 
-  # The roster, event, and drill-down assigns derived from the shared task fetch.
-  defp base_assigns(socket, tasks, agents, events) do
+  # The roster and event assigns derived from the shared task fetch.
+  defp base_assigns(socket, agents, events) do
     %{
       # The live ordering (design section 6): the agents that need attention
       # first. The rule lives in the Agents context.
       agents: Agents.live_order(agents, DateTime.utc_now()),
       all_events: events,
       events: Filters.apply_filters(events, socket.assigns.filter, socket.assigns.selected_agent),
-      # Recompute the open agent's drill-down so it refreshes on the same
-      # PubSub debounce as the rest of the view; nil when nothing is selected.
-      agent_detail: agent_detail_for(tasks, socket.assigns.selected_agent),
       event_count_24h: count_events_within_24h(events)
     }
   end
@@ -149,34 +149,39 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     }
   end
 
-  # The drill-down for the selected agent, or nil when no agent is selected.
-  # Reads from the shared task list already fetched in load_agents_data/1 (no
-  # query in the LiveView).
-  defp agent_detail_for(_tasks, nil), do: nil
-
-  defp agent_detail_for(tasks, {_name, _owner_key} = identity),
-    do: Agents.agent_detail_from(tasks, identity)
-
-  # On a discrete select-agent click we don't have the shared task list in hand,
-  # so fall back to the keyword API (a single fetch on the click path — not the
-  # per-render hot path that load_agents_data/1 optimizes).
+  # The selected agent's live panel (W3291), nil when no agent is selected or
+  # the agent is not on the roster: it went dormant, or the board filter hides
+  # it. The selection itself stays, so the feed stays filtered, Clear stays in
+  # reach, and the panel returns when the agent does. A load passes the sets it
+  # read, so the panel refreshes with the roster card and from the same read; a
+  # selection reads them again.
   @doc false
-  def selected_agent_detail(_scope, nil), do: nil
+  def assign_agent_panel(socket, task_sets \\ nil) do
+    assign(socket, agent_panel: agent_panel_for(socket.assigns, task_sets))
+  end
 
-  def selected_agent_detail(scope, {_name, _owner_key} = identity),
-    do: Agents.agent_detail(identity, scope: scope)
+  defp agent_panel_for(%{selected_agent: nil}, _task_sets), do: nil
 
-  # The apps' view of the selected agent (W3175), loaded only while the
-  # panel's "apps" section is expanded, so a collapsed section, or no
-  # selection, costs no query. Called on every load (so a claim or a plan
-  # change refreshes an open section), on selection changes and on the
-  # section's toggle.
+  defp agent_panel_for(%{current_scope: scope} = assigns, task_sets) do
+    sets = task_sets || LiveRoster.fetch(scope, assigns.board_id)
+
+    case LivePanel.build(scope, assigns.selected_agent, timezone: assigns.timezone, sets: sets) do
+      {:ok, panel} -> panel
+      :not_found -> nil
+    end
+  end
+
+  # The apps' view of the selected agent (W3175), loaded only while the panel
+  # is open with its "apps" section expanded, so a collapsed section, or no
+  # panel, costs no query. Called on every load (so a claim or a plan change
+  # refreshes an open section), on selection changes and on the section's
+  # toggle, always after the panel is assigned.
   @doc false
   def assign_apps_view(socket) do
     assign(socket, apps_view: apps_view_for(socket.assigns))
   end
 
-  defp apps_view_for(%{selected_agent: {_name, _owner_key} = identity} = assigns) do
+  defp apps_view_for(%{agent_panel: %{}, selected_agent: identity} = assigns) do
     case MapSet.member?(assigns.expanded_detail_sections, AppsView.section()) do
       true -> AppsView.load(assigns.current_scope, identity, timezone: assigns.timezone)
       false -> nil

@@ -82,7 +82,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
                                  "lib/kanban_web/live/agents_live.ex",
                                  "lib/kanban_web/components/agents_header.ex",
                                  "lib/kanban_web/components/agent_activity_feed.ex",
-                                 "lib/kanban_web/components/agent_detail_panel.ex",
+                                 "lib/kanban_web/components/live_agent_panel.ex",
                                  "lib/kanban_web/components/agent_roster_card.ex",
                                  "lib/kanban_web/components/target_risk_explainer.ex",
                                  "lib/kanban_web/live/my_work_live.ex",
@@ -3138,8 +3138,31 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
                "@recent_activity_limit 200"
 
       assert agents =~ "the latest 200 events"
-      assert File.read!("lib/kanban/agents/detail.ex") =~ "@agent_detail_activity_limit 20"
-      assert agents =~ "its last 20 events"
+    end
+
+    test "the Looking at One Agent step names the live panel and the Open live view link" do
+      {:ok, watching} = HowToData.get_how_to("watching-your-agents")
+      step = Enum.find(watching.steps, &(&1.title == "Looking at One Agent"))
+      panel = File.read!("lib/kanban_web/components/live_agent_panel.ex")
+
+      assert step.content =~ "open its live panel"
+
+      for label <- [
+            "Steps",
+            "Hooks",
+            "Activity",
+            "Not working on a task",
+            "Earlier today",
+            "As the apps see it",
+            "Open live view"
+          ] do
+        assert step.content =~ "**#{label}**"
+        assert panel =~ ~s|gettext("#{label}")|
+      end
+
+      for gone <- ["Current work", "Failures", "Recent activity", "20 events"] do
+        refute step.content =~ gone
+      end
     end
 
     # The page about agents (W3184): the delivery band, the at-risk explainer

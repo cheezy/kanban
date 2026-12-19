@@ -23,6 +23,8 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
   import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
 
+  alias Kanban.Agents.LivePanel
+  alias Kanban.Agents.LiveRoster
   alias Kanban.Tasks
 
   setup [:register_and_log_in_user]
@@ -328,10 +330,10 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     })
   end
 
-  # W3175: the apps' view of the selected agent is read only while its panel
-  # section is expanded, so a selection with the section collapsed (its
-  # default) adds no query to a reload.
-  test "/agents query count is unchanged with the section collapsed",
+  # W3291: a selection adds only the live panel's own queries to a reload, which
+  # reads the roster's sets once. W3175: the apps' view is read only while its
+  # section is expanded, so the collapsed section (its default) adds none.
+  test "/agents reload with an agent selected adds only its live panel's queries",
        %{conn: conn, user: user} do
     seed_workspace(user)
     {:ok, view, _html} = live(conn, ~p"/agents")
@@ -348,9 +350,16 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     view |> element(~s([data-agent-roster-card][data-agent-name="Claude"])) |> render_click()
     collapsed = reload.()
 
-    assert collapsed == unselected,
+    scope = Kanban.Accounts.Scope.for_user(user)
+    sets = LiveRoster.fetch(scope)
+    identity = :sys.get_state(view.pid).socket.assigns.selected_agent
+    panel = count_queries(fn -> {:ok, _} = LivePanel.build(scope, identity, sets: sets) end)
+
+    assert panel > 0
+
+    assert collapsed == unselected + panel,
            "a reload with an agent selected and the apps section collapsed issued " <>
-             "#{collapsed} queries vs #{unselected} with no selection"
+             "#{collapsed} queries vs #{unselected} with no selection and #{panel} for the panel"
 
     render_click(view, "toggle_detail_section", %{"section" => "apps"})
     expanded = reload.()

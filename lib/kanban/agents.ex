@@ -19,7 +19,6 @@ defmodule Kanban.Agents do
     * `Kanban.Agents.Roster` — the agent roster (status, stuck/dormant flags,
       per-agent throughput), incl. the stuck/dormant classification rules.
     * `Kanban.Agents.Events` — the activity-event stream synthesis.
-    * `Kanban.Agents.Detail` — the per-agent drill-down.
     * `Kanban.Agents.Metrics` — fleet-level aggregate rollups.
     * `Kanban.Agents.AppAgents` — the app's Agents tab: the roster and the
       open goals its agents work on.
@@ -49,7 +48,6 @@ defmodule Kanban.Agents do
   alias Kanban.Agents.Agent
   alias Kanban.Agents.AppAgents
   alias Kanban.Agents.Claims
-  alias Kanban.Agents.Detail
   alias Kanban.Agents.Event
   alias Kanban.Agents.Events
   alias Kanban.Agents.HookOutcome
@@ -242,91 +240,6 @@ defmodule Kanban.Agents do
         }
   def fleet_health_from(agents), do: Metrics.fleet_health_from(agents)
 
-  @doc """
-  Returns a per-agent drill-down for the named agent, or `nil` if unknown.
-
-  Derived from the single scoped Task fetch (no N+1) for the agent's own tasks
-  (those it created or completed). The returned map contains:
-
-    * `:name` — the agent name (echoed back)
-    * `:current_task` — the agent's active Doing-column task as
-      `%{identifier, title}`, or `nil` when it holds none
-    * `:claims` — claim history: the tasks this agent claimed, each
-      `%{identifier, title, at}` (the `claimed_at` time), newest first
-    * `:failures` — tasks whose review was rejected, each
-      `%{identifier, title, at}` (the `reviewed_at` time), newest first
-    * `:recent_activity` — the agent's most recent derived `Event`s
-      (create/claim/complete/review), newest first
-    * `:activity_series` — a `[%{date, count}]` daily-completion series
-    * `:outcome` — `%{approved, rejected, in_progress, success_rate}`
-
-  Returns `nil` for an unknown agent (one with no visible tasks). `:scope`
-  board filtering is respected via the shared task fetch, so no task outside
-  the scoped board set is surfaced.
-
-  Accepts either an agent identity `{name, owner_key}` (W1244 — drills into only
-  that human's agent) or a bare `name` string (back-compat — pools every
-  same-named agent across humans). The `/agents` view passes the identity tuple.
-  """
-  @spec agent_detail({String.t(), String.t()} | String.t(), keyword()) ::
-          %{
-            name: String.t(),
-            current_task:
-              %{
-                identifier: String.t(),
-                title: String.t(),
-                parent_id: integer() | nil,
-                claimed_at: DateTime.t() | nil
-              }
-              | nil,
-            claims: [%{identifier: String.t(), title: String.t(), at: DateTime.t()}],
-            failures: [%{identifier: String.t(), title: String.t(), at: DateTime.t()}],
-            recent_activity: [Event.t()],
-            activity_series: [%{date: Date.t(), count: non_neg_integer()}],
-            outcome: %{
-              approved: non_neg_integer(),
-              rejected: non_neg_integer(),
-              in_progress: non_neg_integer(),
-              success_rate: float()
-            }
-          }
-          | nil
-  def agent_detail(name_or_identity, opts \\ []),
-    do: opts |> fetch_tasks() |> Detail.from_tasks(name_or_identity)
-
-  @doc """
-  Per-agent drill-down derived from an already-fetched task list. Same shape as
-  `agent_detail/2` (or `nil` for an unknown agent). The task list is assumed to
-  be scope-filtered already, so no scope is re-applied here.
-
-  Accepts an identity `{name, owner_key}` (per-human) or a bare `name` (pooled).
-  """
-  @spec agent_detail_from([Task.t()], {String.t(), String.t()} | String.t()) ::
-          %{
-            name: String.t(),
-            current_task:
-              %{
-                identifier: String.t(),
-                title: String.t(),
-                parent_id: integer() | nil,
-                claimed_at: DateTime.t() | nil
-              }
-              | nil,
-            claims: [%{identifier: String.t(), title: String.t(), at: DateTime.t()}],
-            failures: [%{identifier: String.t(), title: String.t(), at: DateTime.t()}],
-            recent_activity: [Event.t()],
-            activity_series: [%{date: Date.t(), count: non_neg_integer()}],
-            outcome: %{
-              approved: non_neg_integer(),
-              rejected: non_neg_integer(),
-              in_progress: non_neg_integer(),
-              success_rate: float()
-            }
-          }
-          | nil
-  def agent_detail_from(tasks, name_or_identity),
-    do: Detail.from_tasks(tasks, name_or_identity)
-
   # --- Query (delegated to Kanban.Agents.Queries) ----------------------------
   # The scoped task fetch/projection and cap helpers were extracted into
   # `Kanban.Agents.Queries` (W1738). These delegates keep the `Kanban.Agents`
@@ -346,7 +259,7 @@ defmodule Kanban.Agents do
   defdelegate fetch_target_bridged_tasks(opts), to: Queries
 
   # --- Shared identity primitives --------------------------------------------
-  # Owner/identity resolution reused by the Roster, Events, and Detail modules,
+  # Owner/identity resolution reused by the Roster and Events modules,
   # exposed as @doc false so they share one definition of the rules.
 
   @doc false
@@ -376,8 +289,8 @@ defmodule Kanban.Agents do
   # was created OR completed by this agent name AND the corresponding human
   # owner matches the identity's owner_key, or when this identity is its live
   # claimer (`Kanban.Agents.Claims`). This is the fix that stops two
-  # same-named agents under different humans from pooling their tasks. Shared by
-  # Roster and Detail. Which of these tasks is the agent's current work is
+  # same-named agents under different humans from pooling their tasks. Used by
+  # `Kanban.Targets.DeliveryRollup`. Which of these tasks is the agent's current work is
   # `Claims.holds?/2`'s call, not this one's.
   def filter_by_identity(tasks, identity) do
     Enum.filter(
@@ -388,7 +301,7 @@ defmodule Kanban.Agents do
 
   # --- Shared per-task primitives --------------------------------------------
   # Per-task facts (recency, column/status checks, completion counts, success
-  # rate) reused by the Roster, Detail, and Metrics modules.
+  # rate) reused by the Roster and the other `Kanban.Agents` modules.
 
   @doc false
   # Latest activity timestamp for a task (completed/reviewed/claimed or the
@@ -429,8 +342,7 @@ defmodule Kanban.Agents do
   # The current-task pill reflects active work only, so it surfaces an
   # unarchived Doing-column task. When an agent has work in both Doing and
   # Review, the Doing task wins; when its only open tasks are in Review, there
-  # is no pill. An archived task left in Doing is no current work. Shared by
-  # Roster and Detail.
+  # is no pill. An archived task left in Doing is no current work.
   def current_task(tasks) do
     case Enum.find(tasks, &(unarchived?(&1) and doing?(&1))) do
       nil -> nil
@@ -506,8 +418,7 @@ defmodule Kanban.Agents do
 
   @doc false
   # Approved over (approved + rejected) across the given tasks, or `0.0` when
-  # none have been reviewed. Used by the roster's per-agent success rate, the
-  # detail outcome breakdown, and `Kanban.Agents.Metrics`.
+  # none have been reviewed. Used by the roster's per-agent success rate.
   def success_rate(tasks) do
     approved = Enum.count(tasks, &(&1.review_status == :approved))
     rejected = Enum.count(tasks, &(&1.review_status == :rejected))

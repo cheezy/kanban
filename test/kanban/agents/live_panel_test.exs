@@ -561,6 +561,42 @@ defmodule Kanban.Agents.LivePanelTest do
     end
   end
 
+  describe "build/3 with the roster's :sets" do
+    test "builds the panel a build without them does, and reads the roster no more", ctx do
+      claim(ctx)
+      claim(ctx)
+      sets = LiveRoster.fetch(ctx.scope)
+
+      assert build!(ctx, sets: sets) == build!(ctx)
+
+      {_sets, fetch} = count_queries(fn -> LiveRoster.fetch(ctx.scope) end)
+      {_panel, with_sets} = count_queries(fn -> build!(ctx, sets: sets) end)
+      {_panel, without} = count_queries(fn -> build!(ctx) end)
+      assert without == with_sets + fetch
+    end
+
+    test "covers one board when the sets do", ctx do
+      claim(ctx)
+      second = ai_optimized_board_fixture(ctx.owner)
+      cols = second |> Columns.list_columns() |> Map.new(&{&1.name, &1})
+      there = claim(%{ctx | board: second, cols: cols})
+
+      panel = build!(ctx, sets: LiveRoster.fetch(ctx.scope, second.id))
+      assert Enum.map(panel.cards, & &1.task.id) == [there.id]
+      assert length(build!(ctx).cards) == 2
+    end
+
+    test "is :not_found for an agent the sets do not hold", ctx do
+      claim(ctx)
+      empty = ai_optimized_board_fixture(ctx.owner)
+
+      assert LivePanel.build(ctx.scope, ctx.id, sets: LiveRoster.empty()) == :not_found
+
+      sets = LiveRoster.fetch(ctx.scope, empty.id)
+      assert LivePanel.build(ctx.scope, ctx.id, sets: sets) == :not_found
+    end
+  end
+
   describe "every surface reads the same map" do
     test "two builds and a replay agree on a card in every state a held task can be in", ctx do
       goal = goal(ctx)

@@ -56,13 +56,13 @@ defmodule KanbanWeb.AgentsLive do
   alias Kanban.Boards
   alias Kanban.Boards.AccessSignal
   alias KanbanWeb.AgentActivityFeed
-  alias KanbanWeb.AgentDetailPanel
   alias KanbanWeb.AgentsHeader
   alias KanbanWeb.AgentsLive.Components.LiveIndicator
   alias KanbanWeb.AgentsLive.Components.Roster
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
   alias KanbanWeb.AgentsPresence
+  alias KanbanWeb.LiveAgentPanel
 
   @default_filter :all
   @refresh_debounce_ms 250
@@ -70,14 +70,11 @@ defmodule KanbanWeb.AgentsLive do
   @presence_topic "agents"
   @board_topics ["agents", "board"]
 
-  # The detail-panel category keys that can be collapsed/expanded. Used both to
-  # seed the all-expanded default and to validate an incoming toggle payload so
-  # the event can only flip a known section's view state (never an arbitrary
-  # key). Keep in sync with the `section=` values passed in AgentDetailPanel.
-  # "apps" (the apps' view of the agent, W3175) starts collapsed: it is loaded
-  # only while expanded, so a selection alone costs it no query.
-  @detail_sections ~w(current claims failures activity apps)
-  @default_expanded_sections ~w(current claims failures activity)
+  # The live panel's sections that can be collapsed/expanded, to validate an
+  # incoming toggle payload: the event can only flip a known section, never an
+  # arbitrary key. "apps" (the apps' view of the agent, W3175) starts collapsed
+  # and is loaded only while expanded, so a selection alone costs it no query.
+  @detail_sections ~w(apps)
 
   @impl true
   def mount(_params, _session, socket) do
@@ -165,7 +162,7 @@ defmodule KanbanWeb.AgentsLive do
       selected_agent: nil,
       refresh_scheduled?: false,
       silent_timer: nil,
-      expanded_detail_sections: MapSet.new(@default_expanded_sections),
+      expanded_detail_sections: MapSet.new(),
       apps_view: nil,
       connected_count: connected_count(socket),
       board_id: nil,
@@ -206,10 +203,8 @@ defmodule KanbanWeb.AgentsLive do
       {:noreply,
        socket
        |> assign(:selected_agent, selected)
-       |> assign(
-         :agent_detail,
-         DataLoader.selected_agent_detail(socket.assigns.current_scope, selected)
-       )
+       |> DataLoader.assign_agent_panel()
+       |> tap(&emit_panel_opened/1)
        |> assign(
          :events,
          Filters.apply_filters(socket.assigns.all_events, socket.assigns.filter, selected)
@@ -225,7 +220,7 @@ defmodule KanbanWeb.AgentsLive do
     {:noreply,
      socket
      |> assign(:selected_agent, nil)
-     |> assign(:agent_detail, nil)
+     |> assign(:agent_panel, nil)
      |> assign(:apps_view, nil)
      |> assign(
        :events,
@@ -243,10 +238,10 @@ defmodule KanbanWeb.AgentsLive do
         Filters.toggle_member(socket.assigns.expanded_detail_sections, section)
       )
 
-    {:noreply, refresh_apps_view(socket, section)}
+    {:noreply, DataLoader.assign_apps_view(socket)}
   end
 
-  # Ignore toggles for any key that is not a known detail-panel section: the
+  # Ignore toggles for any key that is not a known live-panel section: the
   # payload is client-supplied, so an unrecognized section must not mutate
   # state (security).
   @impl true
@@ -327,15 +322,13 @@ defmodule KanbanWeb.AgentsLive do
             <div class="flex-1 min-w-0 min-h-0 flex flex-col" style="padding: 16px;">
               <Roster.selected_agent_filter selected_agent={@selected_agent} />
 
-              <div :if={@agent_detail} data-agent-detail style="margin-bottom: 16px;">
-                <AgentDetailPanel.panel
-                  detail={@agent_detail}
+              <div :if={@agent_panel} style="margin-bottom: 16px;">
+                <LiveAgentPanel.live_agent_panel
+                  panel={@agent_panel}
+                  show_live_link
                   expanded_sections={@expanded_detail_sections}
                   on_toggle="toggle_detail_section"
                   apps_view={@apps_view}
-                  current_outcome={
-                    Roster.selected_outcome_entry(@agents, @selected_agent, @agent_detail)
-                  }
                 />
               </div>
 
@@ -354,10 +347,14 @@ defmodule KanbanWeb.AgentsLive do
     """
   end
 
-  # Only the apps section's toggle loads or drops the apps' view (W3175); the
-  # other sections are already in the loaded drill-down.
-  defp refresh_apps_view(socket, "apps"), do: DataLoader.assign_apps_view(socket)
-  defp refresh_apps_view(socket, _section), do: socket
+  # Counts an inline panel the viewer opened; closing one, or a refresh of the
+  # open one, is not counted. The full page (AgentsLive.Live) emits the same
+  # event with its own :view.
+  defp emit_panel_opened(%{assigns: %{agent_panel: nil}}), do: :ok
+
+  defp emit_panel_opened(_socket) do
+    Kanban.Telemetry.emit([:kanban, :agents_live, :panel_opened], %{count: 1}, %{view: :inline})
+  end
 
   # Whether the {name, owner_key} identity is one of the agents currently in the
   # rendered roster. Dormant agents are not in it, and a subagent is rolled up

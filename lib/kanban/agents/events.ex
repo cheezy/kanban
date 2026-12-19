@@ -28,10 +28,8 @@ defmodule Kanban.Agents.Events do
     |> Enum.take(limit)
   end
 
-  @doc false
-  # Exposed for `Kanban.Agents.Detail`, which filters these to one agent's
-  # events. The four lifecycle events a task can contribute, nils removed.
-  def events_for(task) do
+  # The four lifecycle events a task can contribute, nils removed.
+  defp events_for(task) do
     claim_owner_map = claim_owner(task)
 
     [
@@ -67,15 +65,13 @@ defmodule Kanban.Agents.Events do
     |> Enum.reject(&is_nil/1)
   end
 
-  @doc false
   # The agent associated with a claim: the claimer of a task held in Doing or
   # Review (W3170). Otherwise, in Stride's single-claim model the agent that
   # completes a task is the one that claimed and worked it, so prefer
   # `completed_by_agent`; fall back to the creating agent, then to nil (the feed
   # renders nil as a neutral fallback avatar). This keeps the Claims/All views
   # showing the working agent instead of a blank, without inventing a name.
-  # Exposed for `Kanban.Agents.Detail`'s claim-history derivation.
-  def claim_actor(task), do: Claims.claim_actor(task)
+  defp claim_actor(task), do: Claims.claim_actor(task)
 
   # The User behind a claim event, mirroring claim_actor's precedence: the
   # claim's assigned_to owner, then the completer, then the creator. Uses the
@@ -102,9 +98,7 @@ defmodule Kanban.Agents.Events do
 
   defp cycle_time_for(_kind, _task), do: nil
 
-  @doc false
-  # Coerces a Naive/DateTime stamp to a UTC `DateTime`. Exposed for
-  # `Kanban.Agents.Detail`, whose claim/failure refs reuse the same coercion.
-  def to_datetime(%DateTime{} = dt), do: dt
-  def to_datetime(%NaiveDateTime{} = ndt), do: DateTime.from_naive!(ndt, "Etc/UTC")
+  # Coerces a Naive/DateTime stamp to a UTC `DateTime`.
+  defp to_datetime(%DateTime{} = dt), do: dt
+  defp to_datetime(%NaiveDateTime{} = ndt), do: DateTime.from_naive!(ndt, "Etc/UTC")
 end

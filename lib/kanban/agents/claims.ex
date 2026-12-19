@@ -1,7 +1,7 @@
 defmodule Kanban.Agents.Claims do
   @moduledoc """
   Who holds a task right now (W3170): the claimer-attribution rules shared by
-  `Kanban.Agents.Roster`, `Kanban.Agents.Events` and `Kanban.Agents.Detail`.
+  `Kanban.Agents.Roster` and `Kanban.Agents.Events`.
 
   A task in Doing or Review belongs to the agent that claimed it,
   `claimed_by_agent`, under the human it was claimed for, `assigned_to`. Only
@@ -69,17 +69,6 @@ defmodule Kanban.Agents.Claims do
   end
 
   defp owner_key_of(owner), do: owner |> Agents.to_owner_map() |> Agents.owner_key_for_owner()
-
-  @doc """
-  `holds?/2` by agent name alone, pooling every owner, for the detail panel's
-  bare-name path.
-  """
-  @spec holds_name?(map(), String.t()) :: boolean()
-  def holds_name?(task, name) do
-    if active_claim?(task),
-      do: task.claimed_by_agent == name,
-      else: task.created_by_agent == name or task.completed_by_agent == name
-  end
 
   @doc """
   The identity `{name, owner_key}` of a task's live claimer, or nil when the

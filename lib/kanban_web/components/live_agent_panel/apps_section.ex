@@ -1,13 +1,13 @@
-defmodule KanbanWeb.AgentDetailPanel.AppsSection do
+defmodule KanbanWeb.LiveAgentPanel.AppsSection do
   @moduledoc """
-  The body of the agent detail panel's "As the apps see it" section.
+  The body of the live agent panel's "As the apps see it" section.
 
   Renders the result `KanbanWeb.AgentsLive.AppsView.load/3` assigns to
   `@apps_view` — the agent's entry exactly as `GET /api/me/agents` gives it
   to the iPhone and Android apps, plus the decisions summary's
   `agents_working` — as labelled plain text, never as raw JSON. Every time
   shows in the viewer's zone through `<.local_time>`, with its UTC value
-  beside it. `KanbanWeb.AgentDetailPanel` owns the section's heading and
+  beside it. `KanbanWeb.LiveAgentPanel` owns the section's heading and
   collapse; this module owns only what the expanded section shows.
   """
   use KanbanWeb, :html
