@@ -773,6 +773,7 @@ msgstr "无可用历史"
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/components/task_metadata_grid.ex
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
+#: lib/kanban_web/live/agents_live/components/status_filter.ex
 #: lib/kanban_web/live/board_live/webhook_views.ex
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
@@ -4799,6 +4800,7 @@ msgstr "人工任务"
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#: lib/kanban_web/live/agents_live/components/status_filter.ex
 #, elixir-autogen, elixir-format
 msgid "Idle"
 msgstr "空闲"
@@ -6846,6 +6848,7 @@ msgid "Stuck"
 msgstr "卡住"
 
 #: lib/kanban_web/components/agents_header.ex
+#: lib/kanban_web/live/agents_live/components/status_filter.ex
 #: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting"
@@ -20887,6 +20890,7 @@ msgstr "审核后"
 
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agents_header.ex
+#: lib/kanban_web/live/agents_live/components/status_filter.ex
 #, elixir-autogen, elixir-format
 msgid "Between tasks"
 msgstr "任务间隙"
@@ -21279,6 +21283,7 @@ msgid "Worked on by %{agent}"
 msgstr "由 %{agent} 处理"
 
 #: lib/kanban_web/components/agents_header.ex
+#: lib/kanban_web/live/agents_live/components/status_filter.ex
 #, elixir-autogen, elixir-format
 msgid "Failed hook"
 msgstr "钩子失败"
@@ -21318,3 +21323,13 @@ msgstr "无信号"
 msgctxt "signal light"
 msgid "last signal %{age}"
 msgstr "最后信号 %{age}"
+
+#: lib/kanban_web/live/agents_live/components/status_filter.ex
+#, elixir-autogen, elixir-format
+msgid "All statuses"
+msgstr "所有状态"
+
+#: lib/kanban_web/live/agents_live/components/roster.ex
+#, elixir-autogen, elixir-format
+msgid "No agent matches the status “%{status}”."
+msgstr "没有代理处于“%{status}”状态。"

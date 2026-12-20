@@ -2,7 +2,7 @@ defmodule KanbanWeb.AgentsLive.Components.Roster do
   @moduledoc """
   The agent-roster markup on `KanbanWeb.AgentsLive`: the left-hand roster
   aside (the agents `Kanban.Agents.displayed_roster/1` keeps, and the
-  empty-state line) and the "Filtering by <agent>" chip shown above the
+  empty-state line, which names the status filter when only that hides them) and the "Filtering by <agent>" chip shown above the
   activity feed while a roster agent is selected. Dormant agents are not
   shown, and a subagent's work is shown under its parent agent (W3171).
 
@@ -18,12 +18,18 @@ defmodule KanbanWeb.AgentsLive.Components.Roster do
   use KanbanWeb, :html
 
   alias KanbanWeb.AgentRosterCard
+  alias KanbanWeb.AgentsLive.Components.StatusFilter
 
   attr :agents, :any,
     required: true,
     doc: "the `:roster` stream; a card is rendered when its agent is inserted"
 
   attr :empty?, :boolean, required: true
+
+  attr :unmatched_status, :atom,
+    default: nil,
+    doc: "the status filter no agent matches, nil when one does or there are no agents"
+
   attr :selected_agent, :any, required: true
 
   attr :goal_targets, :map,
@@ -44,15 +50,16 @@ defmodule KanbanWeb.AgentsLive.Components.Roster do
       ]}
     >
       <p
-        :if={@empty?}
-        data-agents-roster-empty
+        :if={@empty? or @unmatched_status}
+        data-agents-roster-empty={@empty?}
+        data-agents-roster-no-match={@unmatched_status}
         style={[
           "margin: 0; padding: 16px; text-align: center;",
           "font-size: 12px; font-style: italic;",
           "color: var(--ink-3);"
         ]}
       >
-        {gettext("No agents have activity yet.")}
+        {empty_text(@unmatched_status)}
       </p>
       <div
         id="agents-roster"
@@ -71,6 +78,11 @@ defmodule KanbanWeb.AgentsLive.Components.Roster do
     </aside>
     """
   end
+
+  defp empty_text(nil), do: gettext("No agents have activity yet.")
+
+  defp empty_text(status),
+    do: gettext("No agent matches the status “%{status}”.", status: StatusFilter.label(status))
 
   attr :selected_agent, :any, required: true
 

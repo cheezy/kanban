@@ -172,9 +172,13 @@ defmodule Kanban.Agents.Metrics do
     |> Enum.reduce(0, fn agent, count -> count + length(agent.between_tasks) end)
   end
 
-  # An agent between tasks keeps status :idle on the wire but is working.
-  defp idle?(%{status: :idle, between_tasks: []}), do: true
-  defp idle?(_agent), do: false
+  @doc """
+  Whether the agent counts as idle. An agent between tasks keeps status `:idle`
+  on the wire but is working, so it does not.
+  """
+  @spec idle?(Agents.Agent.t()) :: boolean()
+  def idle?(%{status: :idle, between_tasks: []}), do: true
+  def idle?(_agent), do: false
 
   defp doing_task_count(%{current_tasks: tasks}), do: Enum.count(tasks, &(&1.column == :doing))
 

@@ -3,7 +3,7 @@ defmodule KanbanWeb.AgentsHeader do
   Header band that sits above the two-column body of the Agents view.
 
   Renders an H1 title, a subtitle with a pluralized 24-hour event count,
-  a board selector, and four right-aligned KV cards (Created today, Claimed
+  the board and status selectors, and four right-aligned KV cards (Created today, Claimed
   today, Completed today, Approved today). Stat tones reuse the task-status
   palette: a neutral ink for created, doing for claims, review for
   completed-today, and done for approved.
@@ -25,6 +25,7 @@ defmodule KanbanWeb.AgentsHeader do
   """
   use KanbanWeb, :html
 
+  alias KanbanWeb.AgentsLive.Components.StatusFilter
   alias KanbanWeb.SignalLight
 
   @doc """
@@ -53,6 +54,7 @@ defmodule KanbanWeb.AgentsHeader do
   # the stat cards can omit them.
   attr :boards, :list, default: []
   attr :board_id, :integer, default: nil
+  attr :status, :atom, default: nil
 
   def header(assigns) do
     ~H"""
@@ -93,7 +95,7 @@ defmodule KanbanWeb.AgentsHeader do
           "display: flex; flex-direction: column; align-items: flex-end;",
           "gap: 12px; min-width: 0;"
         ]}>
-          <.scope_filters boards={@boards} board_id={@board_id} />
+          <.scope_filters boards={@boards} board_id={@board_id} status={@status} />
 
           <dl
             data-agents-header-stats
@@ -230,6 +232,7 @@ defmodule KanbanWeb.AgentsHeader do
 
   attr :boards, :list, required: true
   attr :board_id, :integer, default: nil
+  attr :status, :atom, default: nil
 
   # The relocated Board scope filter (W1383), sized and styled to match the
   # /metrics workspace header selectors (compact, theme-aware, custom arrow,
@@ -254,6 +257,7 @@ defmodule KanbanWeb.AgentsHeader do
           {board.name}
         </option>
       </select>
+      <StatusFilter.status_filter status={@status} style={filter_select_style()} />
     </form>
     """
   end

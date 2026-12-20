@@ -156,6 +156,14 @@ defmodule Kanban.Agents.LivePanel do
     end
   end
 
+  @doc """
+  `panel` as it stands now: its light and everything else that depends on the
+  time, derived again from what `build/3` read, without a query. An agent that
+  has left the roster since keeps the panel it had.
+  """
+  @spec refresh(t()) :: t()
+  def refresh(%{source: source} = panel), do: rebuild(panel, source)
+
   defp on_panel?(%{cards: cards, source: source}, %{task_id: task_id}),
     do: is_map_key(source.sets.claims, task_id) and Enum.any?(cards, &(&1.task.id == task_id))
 

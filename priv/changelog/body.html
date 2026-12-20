@@ -337,6 +337,24 @@
               <code>docs/live-agent-view.md</code> describes the lights.
             </li>
             <li>
+              <strong>The Agents page has a status menu and keeps time by
+              itself.</strong> Beside the board menu on the Agents page
+              (<code>/agents</code>), a status menu narrows the list to one
+              status: Active, Quiet, Silent, Failed hook, Between tasks,
+              Waiting or Idle. The counts in the header do not change with
+              it, and a line names the status when no agent has it. The board
+              and the status are kept in the page address
+              (<code>?board_id=…&amp;status=…</code>), so a filtered page can
+              be reloaded or shared; an unknown status, or a board you cannot
+              see, is ignored. Every 15 seconds the Agents page and an
+              agent's live page move the signal lights, the ages and, on the
+              Agents page, the header counts on by themselves, without
+              reading the data again. An <strong>Active</strong> agent that
+              stops reporting turns <strong>Quiet</strong> after 2 minutes and
+              <strong>Silent</strong> after 30, while its task is in Doing.
+              The replay of a past task does not tick.
+            </li>
+            <li>
               <strong>Working counts each task an agent holds in
               Doing.</strong> <strong>Working</strong> on the Agents page and
               the apps' count of working agents

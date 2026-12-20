@@ -17,7 +17,7 @@ defmodule KanbanWeb.SignalLight do
   accessible name, so colour is never the only signal. The parts are
   separated by weight, never opacity (D214).
 
-  The age is computed at render from `now` and moves on each roster refresh.
+  The age is computed at render from `now` and moves on each roster refresh and tick.
   It is a relative duration, so it never goes through `KanbanWeb.LocalTime`;
   it comes from `KanbanWeb.TimeAgo.format_age/3`, which already says "ago" (or
   "just now"), and the translated sentence is built around that text. The

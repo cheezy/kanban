@@ -14,8 +14,8 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   keys. Keeps the narrow DB-error rescue that keeps last-good data (D125) and
   the single task fetch per load (W1734).
 
-  The roster is rendered from the `:roster` stream, reset on every load. The
-  page keeps the list and the sets it came from (`agents`, `task_sets`) as
+  The roster is rendered from the `:roster` stream, reset on every load to the
+  agents in the chosen status (`stream_roster/1`). The page keeps the list and the sets it came from (`agents`, `task_sets`) as
   well, for what needs the whole roster and so that
   `KanbanWeb.AgentsLive.Activity` can apply a broadcast event without a query.
 
@@ -117,8 +117,12 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
       |> Map.put(:task_sets, task_sets)
       |> Map.put(:goal_targets, goal_targets_for(socket.assigns.current_scope, agents, events))
 
-    socket |> assign(assigns) |> stream(:roster, assigns.agents, reset: true)
+    socket |> assign(assigns) |> stream_roster()
   end
+
+  @doc "Renders the roster again: the page's agents in the chosen status, in order."
+  def stream_roster(%{assigns: %{agents: agents, status: status}} = socket),
+    do: stream(socket, :roster, Filters.filter_agents(agents, status), reset: true)
 
   defp card_id(agent), do: "agent-" <> AgentKey.encode({agent.name, agent.owner_key})
 

@@ -773,6 +773,7 @@ msgstr "No hay historial disponible"
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/components/task_metadata_grid.ex
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
+#: lib/kanban_web/live/agents_live/components/status_filter.ex
 #: lib/kanban_web/live/board_live/webhook_views.ex
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
@@ -4807,6 +4808,7 @@ msgstr "Tarea humana"
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#: lib/kanban_web/live/agents_live/components/status_filter.ex
 #, elixir-autogen, elixir-format
 msgid "Idle"
 msgstr "Inactivo"
@@ -6893,6 +6895,7 @@ msgid "Stuck"
 msgstr "Atascado"
 
 #: lib/kanban_web/components/agents_header.ex
+#: lib/kanban_web/live/agents_live/components/status_filter.ex
 #: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting"
@@ -21021,6 +21024,7 @@ msgstr "Tras la revisión"
 
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agents_header.ex
+#: lib/kanban_web/live/agents_live/components/status_filter.ex
 #, elixir-autogen, elixir-format
 msgid "Between tasks"
 msgstr "Entre tareas"
@@ -21418,6 +21422,7 @@ msgid "Worked on by %{agent}"
 msgstr "Trabajado por %{agent}"
 
 #: lib/kanban_web/components/agents_header.ex
+#: lib/kanban_web/live/agents_live/components/status_filter.ex
 #, elixir-autogen, elixir-format
 msgid "Failed hook"
 msgstr "Hook fallido"
@@ -21457,3 +21462,13 @@ msgstr "En silencio"
 msgctxt "signal light"
 msgid "last signal %{age}"
 msgstr "última señal %{age}"
+
+#: lib/kanban_web/live/agents_live/components/status_filter.ex
+#, elixir-autogen, elixir-format
+msgid "All statuses"
+msgstr "Todos los estados"
+
+#: lib/kanban_web/live/agents_live/components/roster.ex
+#, elixir-autogen, elixir-format
+msgid "No agent matches the status “%{status}”."
+msgstr "Ningún agente tiene el estado «%{status}»."

@@ -306,7 +306,6 @@ defmodule KanbanWeb.AgentsHeaderTest do
       html = render(stats(), 0, fleet_health(%{working: 3}), %{between_tasks: 0})
 
       refute html =~ ~s(data-agents-fleet-health-stat="between_tasks")
-      refute html =~ "Between tasks"
       # Silent and Failed hook always show; Stuck only above 0.
       assert html =~ ~s(data-agents-fleet-health-stat="silent")
       assert html =~ ~s(data-agents-fleet-health-stat="failed_hook")

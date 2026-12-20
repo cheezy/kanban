@@ -27,8 +27,9 @@ defmodule KanbanWeb.AgentsLive.Live do
   and stops following a board the viewer loses. A step or hook outcome
   (`{:agent_activity, payload}`) is applied to the panel without a query, as on
   `/agents`; any other `{:agent_event, _}` (a claim, a completion) reads the
-  panel again, at most once per `@refresh_debounce_ms`. A replay shows a past
-  claim and follows neither.
+  panel again, at most once per `@refresh_debounce_ms`. Every 15 seconds a
+  `:tick` (`KanbanWeb.AgentsLive.Tick`) moves the panel's light on without a
+  query. A replay shows a past claim, follows neither and has no timer.
   """
   use KanbanWeb, :live_view
 
@@ -37,6 +38,7 @@ defmodule KanbanWeb.AgentsLive.Live do
   alias KanbanWeb.AgentKey
   alias KanbanWeb.AgentsLive.AppsView
   alias KanbanWeb.AgentsLive.DataLoader
+  alias KanbanWeb.AgentsLive.Tick
   alias KanbanWeb.LiveAgentPanel
 
   @refresh_debounce_ms 250
@@ -90,6 +92,9 @@ defmodule KanbanWeb.AgentsLive.Live do
     Process.send_after(self(), :refresh, @refresh_debounce_ms)
     {:noreply, assign(socket, refresh_scheduled?: true)}
   end
+
+  def handle_info(:tick, %{assigns: %{content: %{} = panel}} = socket),
+    do: {:noreply, socket |> assign(content: LivePanel.refresh(panel)) |> Tick.schedule()}
 
   # An agent that went dormant has no panel any more; the page keeps what it
   # last showed, since only a lost board ends it.
@@ -173,11 +178,14 @@ defmodule KanbanWeb.AgentsLive.Live do
         view: view(socket.assigns.live_action)
       })
 
-      socket
+      start_tick(socket)
     else
       _missing -> not_found(socket)
     end
   end
+
+  defp start_tick(%{assigns: %{live_action: :show}} = socket), do: Tick.schedule(socket)
+  defp start_tick(socket), do: socket
 
   defp load(%{assigns: assigns} = socket) do
     with {:ok, content} <- read(assigns.live_action, assigns) do

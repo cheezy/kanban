@@ -36,6 +36,17 @@ defmodule KanbanWeb.AgentsLive do
   tasks passes the Silent threshold, so a session that goes quiet leaves the
   page then, without waiting for the sweep.
 
+  Every 15 seconds a `:tick` (`KanbanWeb.AgentsLive.Tick`) derives each card,
+  the header counts and the open panel again from the sets already read, without
+  a query, so a light turns from Active to Quiet to Silent on time when no
+  message arrives.
+
+  The board and status filters are in the URL (`board_id`, `status`), so a
+  filtered page can be reloaded and shared. Both are client-supplied: a board the
+  viewer cannot see and an unknown status are ignored. The status only narrows
+  the roster already loaded, after each load, event and tick; the header counts
+  every agent.
+
   The page also listens for access changes, as the `me:agents` channel does:
   `{Kanban.Boards, :members_changed, board_id}` on each board's
   `"board:\#{id}"` topic (a member removed or downgraded, or the board
@@ -48,9 +59,10 @@ defmodule KanbanWeb.AgentsLive do
   To stay under the module-size guideline the LiveView keeps only its
   callbacks and the page shell; the rest lives in focused modules under
   `KanbanWeb.AgentsLive.*`: `DataLoader` (the board-scoped load and every
-  derived assign), `Activity` (a broadcast event applied without a load),
-  `Filters` (payload parsing and the kind/agent event filter), and the
-  `Components.Roster` and `Components.LiveIndicator` function components.
+  derived assign), `Activity` (a broadcast event or a tick applied without a
+  load), `Tick` (the timer), `Filters` (payload parsing, the roster's status
+  filter and the kind/agent event filter), and the `Components.Roster`,
+  `Components.StatusFilter` and `Components.LiveIndicator` function components.
 
   Each target's delivery status, its at-risk reasons and the Reassign,
   Reprioritize and Undo interventions live on the target page
@@ -68,6 +80,7 @@ defmodule KanbanWeb.AgentsLive do
   alias KanbanWeb.AgentsLive.Components.Roster
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
+  alias KanbanWeb.AgentsLive.Tick
   alias KanbanWeb.AgentsPresence
   alias KanbanWeb.LiveAgentPanel
 
@@ -84,7 +97,7 @@ defmodule KanbanWeb.AgentsLive do
   @detail_sections ~w(apps)
 
   @impl true
-  def mount(_params, _session, socket) do
+  def mount(params, _session, socket) do
     # The heavy board-scoped reads run ONLY on the connected mount. The static
     # (disconnected) first render seeds the same zero-DB empty state an
     # agent-less workspace shows, so first paint is instant; the connected mount
@@ -101,16 +114,44 @@ defmodule KanbanWeb.AgentsLive do
       Phoenix.PubSub.subscribe(Kanban.PubSub, @presence_topic)
       AgentsPresence.track_viewer(socket)
       AccessSignal.subscribe(socket.assigns.current_scope)
-      socket = assign(socket, initial_assigns(socket))
+      socket = assign(socket, initial_assigns(socket, params))
       each_board_topic(socket.assigns.boards, &Phoenix.PubSub.subscribe/2)
 
       # Seed the empty placeholder baseline first so a DB failure on the very
       # first connected load has last-good data to fall back to (load_agents_data
       # degrades gracefully instead of leaving the data assigns unset).
-      {:ok, socket |> DataLoader.assign_placeholder_data() |> load_agents_data()}
+      {:ok,
+       socket |> DataLoader.assign_placeholder_data() |> load_agents_data() |> Tick.schedule()}
     else
-      {:ok, socket |> assign(initial_assigns(socket)) |> DataLoader.assign_placeholder_data()}
+      {:ok,
+       socket |> assign(initial_assigns(socket, params)) |> DataLoader.assign_placeholder_data()}
     end
+  end
+
+  # The mount has already applied the first URL's filters, so only a change of
+  # them does anything here. A new status needs no query.
+  @impl true
+  def handle_params(params, _uri, socket),
+    do: {:noreply, show_filters(socket, filters(params, socket.assigns.boards))}
+
+  defp show_filters(
+         %{assigns: %{board_id: board_id, status: status}} = socket,
+         {board_id, status}
+       ),
+       do: socket
+
+  defp show_filters(%{assigns: %{board_id: board_id}} = socket, {board_id, status}),
+    do: socket |> assign(:status, status) |> DataLoader.stream_roster()
+
+  defp show_filters(socket, {board_id, status}),
+    do: socket |> assign(board_id: board_id, status: status) |> load_agents_data()
+
+  # The board and the status of a URL or a form, nil for one that names neither
+  # a board the viewer can see nor a known status.
+  defp filters(params, boards) do
+    board_id = Filters.parse_board_id(params["board_id"])
+
+    {kept_board_id(board_id, MapSet.new(boards, & &1.id)), Filters.parse_status(params["status"])}
   end
 
   # Subscribe to (or unsubscribe from) the per-board topics of `boards`. A task
@@ -163,7 +204,10 @@ defmodule KanbanWeb.AgentsLive do
   # The socket assigns that do not depend on the heavy task fetch. Seeded on both
   # the disconnected and connected mount so the first render has every
   # selector assign it needs before (or without) the data load.
-  defp initial_assigns(socket) do
+  defp initial_assigns(socket, params) do
+    boards = Boards.list_boards(socket.assigns.current_scope.user)
+    {board_id, status} = filters(params, boards)
+
     %{
       filter: @default_filter,
       selected_agent: nil,
@@ -172,8 +216,9 @@ defmodule KanbanWeb.AgentsLive do
       expanded_detail_sections: MapSet.new(),
       apps_view: nil,
       connected_count: connected_count(socket),
-      board_id: nil,
-      boards: Boards.list_boards(socket.assigns.current_scope.user)
+      board_id: board_id,
+      status: status,
+      boards: boards
     }
   end
 
@@ -192,10 +237,10 @@ defmodule KanbanWeb.AgentsLive do
 
   @impl true
   def handle_event("filter_change", params, socket) do
-    {:noreply,
-     socket
-     |> assign(:board_id, Filters.parse_board_id(params["board_id"]))
-     |> load_agents_data()}
+    {board_id, status} = filters(params, socket.assigns.boards)
+    query = for {key, value} <- [board_id: board_id, status: status], value, do: {key, value}
+
+    {:noreply, push_patch(socket, to: ~p"/agents?#{query}")}
   end
 
   @impl true
@@ -286,6 +331,9 @@ defmodule KanbanWeb.AgentsLive do
   end
 
   @impl true
+  def handle_info(:tick, socket),
+    do: {:noreply, socket |> Activity.recompute() |> Tick.schedule()}
+
   def handle_info(%{event: "presence_diff"}, socket) do
     {:noreply, assign(socket, :connected_count, AgentsPresence.count())}
   end
@@ -326,6 +374,7 @@ defmodule KanbanWeb.AgentsLive do
           event_count_24h={@event_count_24h}
           boards={@boards}
           board_id={@board_id}
+          status={@status}
         />
 
         <div data-agents-second-tier class="flex-1 min-h-0 flex flex-col">
@@ -335,6 +384,7 @@ defmodule KanbanWeb.AgentsLive do
             <Roster.roster
               agents={@streams.roster}
               empty?={@agents == []}
+              unmatched_status={Filters.unmatched_status(@agents, @status)}
               selected_agent={@selected_agent}
               goal_targets={@goal_targets}
             />

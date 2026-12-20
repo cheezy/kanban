@@ -47,7 +47,7 @@ Beside the name there can be three markers:
 
 On `/agents` there is also the **Open live view** button.
 
-Heartbeats do not update the page. **Last signal** and every elapsed time move on at the next update, which is the next event the agent reports or a reload. They are not counted up by a timer.
+Heartbeats do not update the page. Every 15 seconds the page moves **Last signal**, the signal light and every elapsed time on from what it has already read. It does not read the data again, so the new age is counted from the last signal the page knows. An **Active** agent that stops reporting turns **Quiet** after 2 minutes and **Silent** after 30, without a reload. A new signal shows at the next event the agent reports or a reload. The replay of a past task does not tick.
 
 ## A task the agent holds
 
@@ -129,7 +129,11 @@ A task in Review is never **Silent**. An agent whose plugin sends no signals has
 
 The 2 and 30 minutes are the defaults of `active_minutes` and `silent_minutes` under `config :kanban, Kanban.Agents` in `config/config.exs`. They can be changed there.
 
+The light turns by itself when signals stop. Every 15 seconds `/agents` and the agent's page work out each light again, so an agent that goes quiet moves from **Active** to **Quiet** and then to **Silent** without a reload.
+
 The header of `/agents` counts each agent once, under its worst light, as Silent and Failed hook. It adds **Stuck** when at least one agent without live reporting is stuck, and Between tasks when a session is between tasks. A target page names a stalled agent **Silent** when it reports live, and **Stuck** when it does not.
+
+Beside the board menu on `/agents` is a status menu. It narrows the list to one status: Active, Quiet, Silent, Failed hook, Between tasks, Waiting or Idle. *All statuses* shows every agent. The counts in the header do not change with the status. When no agent has the status you chose, a line says so and names the status. An open panel stays open when the status hides its card. The board and the status are kept in the page address, as `?board_id=…&status=…`, so you can reload or share a filtered page. A status the page does not know, or a board you cannot see, is ignored.
 
 ## Failed and Stuck
 
@@ -196,7 +200,7 @@ The panel does not tell you to update the plugin. The roster card on `/agents` d
 
 ## Live updates
 
-Both pages follow every board you can see. A step or hook event adds its row without a reload. A claim or a completion makes the page read the agent again after a quarter of a second. A change to your board access does the same. A replay follows nothing. Heartbeats do not move the panel.
+Both pages follow every board you can see. A step or hook event adds its row without a reload. A claim or a completion makes the page read the agent again after a quarter of a second. A change to your board access does the same. A replay follows nothing. Heartbeats do not move the panel. Every 15 seconds `/agents` and the agent's page move the light, the last signal and the elapsed times on, and `/agents` moves the header counts, without reading the data again. A replay does not tick.
 
 ## How long it is kept
 

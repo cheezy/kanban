@@ -3,15 +3,26 @@ defmodule KanbanWeb.AgentsLive.Filters do
   Client-payload parsing and in-memory filtering for `KanbanWeb.AgentsLive`,
   extracted from the LiveView to keep it under the module-size guideline.
 
-  Holds the allow-list parsers for the board/time-range selector and the
-  activity-feed kind tabs, the kind + selected-agent event filter shared by the
-  event handlers and the data load (`KanbanWeb.AgentsLive.DataLoader`), and the
-  two small toggles behind agent selection and detail-section collapse. Moved
-  unchanged; every function is pure (no socket, no DB access).
+  Holds the allow-list parsers for the board and status selectors and the
+  activity-feed kind tabs, the status filter of the roster, the roster as it
+  stands now (`recompute_signals/2`), the kind + selected-agent event filter
+  shared by the event handlers and the data load
+  (`KanbanWeb.AgentsLive.DataLoader`), and the two small toggles behind agent
+  selection and detail-section collapse. Every function works in memory, with
+  no socket and no DB access.
   """
 
   alias Kanban.Agents
+  alias Kanban.Agents.Agent
+  alias Kanban.Agents.LiveRoster
+  alias Kanban.Agents.Metrics
   alias Kanban.Agents.Rollup
+
+  @statuses [:active, :quiet, :silent, :failed_hook, :between_tasks, :waiting, :idle]
+  @statuses_by_param Map.new(@statuses, &{Atom.to_string(&1), &1})
+
+  @typedoc "A status the roster can be narrowed to."
+  @type status :: :active | :quiet | :silent | :failed_hook | :between_tasks | :waiting | :idle
 
   # The board select submits "" for "All boards" and a numeric id otherwise; an
   # unparseable value falls back to nil (all boards) rather than crashing.
@@ -24,6 +35,56 @@ defmodule KanbanWeb.AgentsLive.Filters do
   end
 
   def parse_board_id(_id), do: nil
+
+  @doc "The statuses the roster can be narrowed to, in the order the selector lists them."
+  @spec statuses() :: [status()]
+  def statuses, do: @statuses
+
+  @doc """
+  The status a URL or form value names, or nil (every status) for any other
+  value. The value is client-supplied, so it is looked up and never converted.
+  """
+  @spec parse_status(term()) :: status() | nil
+  def parse_status(param), do: Map.get(@statuses_by_param, param)
+
+  @doc """
+  The agents in `status`, in their order; every agent when it is nil.
+
+  Active, Quiet, Silent and Failed hook read the agent's signal light, so an
+  agent with no heartbeat is in none of them. Each status means what the
+  header's count of the same name means: an agent between tasks is not Idle.
+  """
+  @spec filter_agents([Agent.t()], status() | nil) :: [Agent.t()]
+  def filter_agents(agents, nil), do: agents
+  def filter_agents(agents, status), do: Enum.filter(agents, &in_status?(&1, status))
+
+  defp in_status?(agent, :failed_hook), do: agent.signal == :failed
+  defp in_status?(agent, :between_tasks), do: agent.between_tasks != []
+  defp in_status?(agent, :waiting), do: agent.status == :waiting
+  defp in_status?(agent, :idle), do: Metrics.idle?(agent)
+  defp in_status?(agent, signal), do: agent.signal == signal
+
+  @doc """
+  The status to name in the empty roster's line: `status` when there are agents
+  and none is in it, else nil.
+  """
+  @spec unmatched_status([Agent.t()], status() | nil) :: status() | nil
+  def unmatched_status([], _status), do: nil
+
+  def unmatched_status(agents, status),
+    do: if(filter_agents(agents, status) == [], do: status)
+
+  @doc """
+  The roster of the sets a load read, as it stands now, in the live order.
+
+  Time alone turns an Active agent Quiet and then Silent. The sets hold each
+  claim's last signal, so deriving the roster from them again
+  (`Kanban.Agents.LiveRoster.agents/2`) moves every light, and what follows from
+  it, by the rule a load uses and without a query.
+  """
+  @spec recompute_signals(LiveRoster.sets(), String.t()) :: [Agent.t()]
+  def recompute_signals(task_sets, timezone),
+    do: task_sets |> LiveRoster.agents(timezone) |> Agents.live_order(DateTime.utc_now())
 
   @doc false
   def parse_filter("all"), do: :all
