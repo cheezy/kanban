@@ -16,7 +16,8 @@ defmodule KanbanWeb.AgentsLive.Activity do
 
   `recompute/1` derives the whole page again on each tick. Both leave a card out
   of the stream while the status filter hides its agent; the header counts every
-  agent either way.
+  agent either way. On the wall (`/agents?view=wall`) both go to
+  `KanbanWeb.AgentsLive.WallState`, which moves the tiles on in the same way.
   """
 
   import Phoenix.Component, only: [assign: 2, assign: 3, update: 3]
@@ -28,15 +29,16 @@ defmodule KanbanWeb.AgentsLive.Activity do
   alias Kanban.Agents.LiveRoster
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
+  alias KanbanWeb.AgentsLive.WallState
   alias Phoenix.LiveView.Socket
 
   @doc "The socket with `payload` applied, or unchanged when it is not for this page."
   @spec apply_payload(Socket.t(), ActivityPayload.t()) :: Socket.t()
   def apply_payload(%{assigns: assigns} = socket, payload) do
-    if Enum.any?(assigns.boards, &(&1.id == payload.board_id)) do
-      socket |> apply_to_roster(payload) |> apply_to_panel(payload)
-    else
-      socket
+    cond do
+      not Enum.any?(assigns.boards, &(&1.id == payload.board_id)) -> socket
+      assigns.view == :wall -> WallState.apply_payload(socket, payload)
+      true -> socket |> apply_to_roster(payload) |> apply_to_panel(payload)
     end
   end
 
@@ -45,6 +47,8 @@ defmodule KanbanWeb.AgentsLive.Activity do
   stand now. The selection stays, also when its card leaves the filter.
   """
   @spec recompute(Socket.t()) :: Socket.t()
+  def recompute(%{assigns: %{view: :wall}} = socket), do: WallState.refresh(socket)
+
   def recompute(%{assigns: %{task_sets: sets, timezone: timezone}} = socket) do
     agents = Filters.recompute_signals(sets, timezone)
 

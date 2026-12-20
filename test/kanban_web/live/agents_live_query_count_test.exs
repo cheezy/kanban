@@ -407,6 +407,33 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     assert refresh == 1
   end
 
+  # W3301: the wall shows no card's target, so a wall load and refresh run none
+  # of the goal-target lookup the roster runs, and a broadcast runs no query.
+  test "/agents?view=wall runs no target lookup on load or on a live refresh",
+       %{conn: conn, user: user} do
+    seed_targeted_agents(user, 2)
+
+    {:ok, view, html} = live(conn, ~p"/agents?view=wall")
+    assert html =~ "data-agents-wall"
+
+    load =
+      count_goal_target_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents?view=wall") end)
+
+    assert load == 0
+
+    refresh =
+      count_goal_target_queries(fn ->
+        send(view.pid, :refresh_agents_data)
+        _ = render(view)
+      end)
+
+    assert refresh == 0
+    assert render(view) =~ "data-wall-tile"
+
+    roster = count_goal_target_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents") end)
+    assert roster == 1
+  end
+
   # W3180: the delivery trends band and the time-range menu left the page, and
   # the page still fetches its tasks in one query (W1734), so a load and a live
   # refresh must issue no more queries than they did before the removal. The baselines were measured

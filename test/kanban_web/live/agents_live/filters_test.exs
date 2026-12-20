@@ -70,6 +70,60 @@ defmodule KanbanWeb.AgentsLive.FiltersTest do
     end
   end
 
+  describe "parse_view/1" do
+    test "Filters.parse_view maps wall to :wall and anything else to :roster" do
+      assert Filters.parse_view("wall") == :wall
+      assert Filters.parse_view("roster") == :roster
+    end
+
+    test "gives the roster for any other value, a non-string and a near miss included" do
+      for value <- [
+            "",
+            "WALL",
+            "Wall",
+            " wall",
+            "wall ",
+            "walls",
+            "nonsense",
+            nil,
+            :wall,
+            1,
+            ["wall"],
+            %{}
+          ] do
+        assert Filters.parse_view(value) == :roster, "accepted #{inspect(value)}"
+      end
+    end
+
+    test "creates no atom for an unknown value" do
+      value = "view_#{System.unique_integer([:positive])}_unknown"
+
+      assert Filters.parse_view(value) == :roster
+      assert_raise ArgumentError, fn -> String.to_existing_atom(value) end
+    end
+  end
+
+  describe "query/3" do
+    test "names only what is chosen" do
+      assert Filters.query(nil, nil, :roster) == []
+      assert Filters.query(7, nil, :roster) == [board_id: 7]
+      assert Filters.query(nil, :quiet, :roster) == [status: :quiet]
+      assert Filters.query(nil, nil, :wall) == [view: :wall]
+    end
+
+    test "keeps the board and the status with the wall, in one order" do
+      assert Filters.query(7, :failed_hook, :wall) == [
+               board_id: 7,
+               status: :failed_hook,
+               view: :wall
+             ]
+    end
+
+    test "gives the roster for a view that is not the wall" do
+      assert Filters.query(7, :idle, :bogus) == [board_id: 7, status: :idle]
+    end
+  end
+
   describe "filter_agents/2" do
     test "Filters.filter_agents keeps only agents in the chosen status" do
       kept = Map.new(Filters.statuses(), &{&1, names(Filters.filter_agents(agents(), &1))})

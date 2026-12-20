@@ -21387,6 +21387,7 @@ msgid "All statuses"
 msgstr ""
 
 #: lib/kanban_web/live/agents_live/components/roster.ex
+#: lib/kanban_web/live/agents_live/components/wall.ex
 #, elixir-autogen, elixir-format
 msgid "No agent matches the status “%{status}”."
 msgstr ""
@@ -21405,3 +21406,28 @@ msgstr "Open live view of %{agent}"
 #, elixir-autogen, elixir-format
 msgid "Workflow steps: %{steps}"
 msgstr "Workflow steps: %{steps}"
+
+#: lib/kanban_web/live/agents_live/components/view_toggle.ex
+#, elixir-autogen, elixir-format
+msgid "Agents view"
+msgstr "Agents view"
+
+#: lib/kanban_web/live/agents_live/components/wall.ex
+#, elixir-autogen, elixir-format
+msgid "Live wall"
+msgstr "Live wall"
+
+#: lib/kanban_web/live/agents_live/components/wall.ex
+#, elixir-autogen, elixir-format
+msgid "No task is claimed right now."
+msgstr "No task is claimed right now."
+
+#: lib/kanban_web/live/agents_live/components/view_toggle.ex
+#, elixir-autogen, elixir-format
+msgid "Roster"
+msgstr "Roster"
+
+#: lib/kanban_web/live/agents_live/components/view_toggle.ex
+#, elixir-autogen, elixir-format
+msgid "Wall"
+msgstr "Wall"

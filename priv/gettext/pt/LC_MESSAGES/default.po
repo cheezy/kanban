@@ -21449,6 +21449,7 @@ msgid "All statuses"
 msgstr "Todos os status"
 
 #: lib/kanban_web/live/agents_live/components/roster.ex
+#: lib/kanban_web/live/agents_live/components/wall.ex
 #, elixir-autogen, elixir-format
 msgid "No agent matches the status “%{status}”."
 msgstr "Nenhum agente tem o status “%{status}”."
@@ -21467,3 +21468,28 @@ msgstr "Abrir a visualização ao vivo de %{agent}"
 #, elixir-autogen, elixir-format
 msgid "Workflow steps: %{steps}"
 msgstr "Etapas do fluxo de trabalho: %{steps}"
+
+#: lib/kanban_web/live/agents_live/components/view_toggle.ex
+#, elixir-autogen, elixir-format
+msgid "Agents view"
+msgstr "Visualização de agentes"
+
+#: lib/kanban_web/live/agents_live/components/wall.ex
+#, elixir-autogen, elixir-format
+msgid "Live wall"
+msgstr "Painel ao vivo"
+
+#: lib/kanban_web/live/agents_live/components/wall.ex
+#, elixir-autogen, elixir-format
+msgid "No task is claimed right now."
+msgstr "Nenhuma tarefa está reivindicada no momento."
+
+#: lib/kanban_web/live/agents_live/components/view_toggle.ex
+#, elixir-autogen, elixir-format
+msgid "Roster"
+msgstr "Lista"
+
+#: lib/kanban_web/live/agents_live/components/view_toggle.ex
+#, elixir-autogen, elixir-format
+msgid "Wall"
+msgstr "Painel"

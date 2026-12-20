@@ -19,6 +19,8 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   well, for what needs the whole roster and so that
   `KanbanWeb.AgentsLive.Activity` can apply a broadcast event without a query.
 
+  In wall mode (`KanbanWeb.AgentsLive.WallState`) a load derives only the tiles.
+
   The LiveView keeps the mount/event/info callbacks that call into this module.
   """
 
@@ -35,6 +37,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   alias KanbanWeb.AgentKey
   alias KanbanWeb.AgentsLive.AppsView
   alias KanbanWeb.AgentsLive.Filters
+  alias KanbanWeb.AgentsLive.WallState
 
   require Logger
 
@@ -50,7 +53,9 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   def assign_placeholder_data(socket) do
     socket
     |> stream_configure(:roster, dom_id: &card_id/1)
+    |> WallState.configure()
     |> assign_agents_data(LiveRoster.empty())
+    |> WallState.stream_tiles()
     |> assign_agent_panel()
   end
 
@@ -64,13 +69,21 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
       # Agents.live_order/2 (W3182).
       task_sets = LiveRoster.fetch(scope, socket.assigns.board_id)
 
-      socket
-      |> assign_agents_data(task_sets)
-      |> assign_agent_panel(task_sets)
-      |> assign_apps_view()
+      load_view(socket, task_sets)
     rescue
       error in [DBConnection.ConnectionError, Postgrex.Error] -> keep_last_data(socket, error)
     end
+  end
+
+  # The wall shows only its tiles, so it derives nothing else from the fetch.
+  defp load_view(%{assigns: %{view: :wall}} = socket, task_sets),
+    do: WallState.load(socket, task_sets)
+
+  defp load_view(socket, task_sets) do
+    socket
+    |> assign_agents_data(task_sets)
+    |> assign_agent_panel(task_sets)
+    |> assign_apps_view()
   end
 
   @doc """
@@ -119,6 +132,10 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
     socket |> assign(assigns) |> stream_roster()
   end
+
+  @doc "Renders the view again: the page's agents (or their tiles) in the chosen status."
+  def restream(%{assigns: %{view: :wall}} = socket), do: WallState.stream_tiles(socket)
+  def restream(socket), do: stream_roster(socket)
 
   @doc "Renders the roster again: the page's agents in the chosen status, in order."
   def stream_roster(%{assigns: %{agents: agents, status: status}} = socket),

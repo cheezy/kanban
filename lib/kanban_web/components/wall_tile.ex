@@ -18,7 +18,8 @@ defmodule KanbanWeb.WallTile do
   A long title is cut with an ellipsis by CSS only: the full title stays in the
   link's text and in its tooltip. Every agent-sent or user-written text (the
   names, the title, the failing command) is rendered through HEEx escaping,
-  never `raw/1`. The component runs no query and is not on a page yet.
+  never `raw/1`. The component runs no query; `KanbanWeb.AgentsLive.Components.Wall` puts the tiles
+  on `/agents?view=wall`.
   """
   use KanbanWeb, :html
 

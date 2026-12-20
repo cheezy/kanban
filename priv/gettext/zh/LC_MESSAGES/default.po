@@ -21332,6 +21332,7 @@ msgid "All statuses"
 msgstr "所有状态"
 
 #: lib/kanban_web/live/agents_live/components/roster.ex
+#: lib/kanban_web/live/agents_live/components/wall.ex
 #, elixir-autogen, elixir-format
 msgid "No agent matches the status “%{status}”."
 msgstr "没有代理处于“%{status}”状态。"
@@ -21350,3 +21351,28 @@ msgstr "打开 %{agent} 的实时视图"
 #, elixir-autogen, elixir-format
 msgid "Workflow steps: %{steps}"
 msgstr "工作流步骤：%{steps}"
+
+#: lib/kanban_web/live/agents_live/components/view_toggle.ex
+#, elixir-autogen, elixir-format
+msgid "Agents view"
+msgstr "代理视图"
+
+#: lib/kanban_web/live/agents_live/components/wall.ex
+#, elixir-autogen, elixir-format
+msgid "Live wall"
+msgstr "实时墙"
+
+#: lib/kanban_web/live/agents_live/components/wall.ex
+#, elixir-autogen, elixir-format
+msgid "No task is claimed right now."
+msgstr "目前没有已认领的任务。"
+
+#: lib/kanban_web/live/agents_live/components/view_toggle.ex
+#, elixir-autogen, elixir-format
+msgid "Roster"
+msgstr "列表"
+
+#: lib/kanban_web/live/agents_live/components/view_toggle.ex
+#, elixir-autogen, elixir-format
+msgid "Wall"
+msgstr "墙"

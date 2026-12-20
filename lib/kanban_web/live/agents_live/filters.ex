@@ -3,7 +3,8 @@ defmodule KanbanWeb.AgentsLive.Filters do
   Client-payload parsing and in-memory filtering for `KanbanWeb.AgentsLive`,
   extracted from the LiveView to keep it under the module-size guideline.
 
-  Holds the allow-list parsers for the board and status selectors and the
+  Holds the allow-list parsers for the board, status and view (roster or wall)
+  selectors, the query a control patches to (`query/3`), and the
   activity-feed kind tabs, the status filter of the roster, the roster as it
   stands now (`recompute_signals/2`), the kind + selected-agent event filter
   shared by the event handlers and the data load
@@ -46,6 +47,29 @@ defmodule KanbanWeb.AgentsLive.Filters do
   """
   @spec parse_status(term()) :: status() | nil
   def parse_status(param), do: Map.get(@statuses_by_param, param)
+
+  @doc """
+  The view a URL or form value names: `:wall` for "wall", the roster for any
+  other value. The value is client-supplied, so it is matched and never converted.
+  """
+  @spec parse_view(term()) :: :roster | :wall
+  def parse_view("wall"), do: :wall
+  def parse_view(_param), do: :roster
+
+  @doc """
+  The query of the `/agents` URL for a board, a status and a view: it names only
+  what is chosen, so the roster of every board in every status is the bare URL.
+  Every control that changes one of them patches to this, so none drops another.
+  """
+  @spec query(integer() | nil, status() | nil, :roster | :wall) :: keyword()
+  def query(board_id, status, view) do
+    for {key, value} <- [board_id: board_id, status: status, view: view_param(view)],
+        value,
+        do: {key, value}
+  end
+
+  defp view_param(:wall), do: :wall
+  defp view_param(_view), do: nil
 
   @doc """
   The agents in `status`, in their order; every agent when it is nil.

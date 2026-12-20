@@ -26,6 +26,7 @@ defmodule KanbanWeb.AgentsHeader do
   use KanbanWeb, :html
 
   alias KanbanWeb.AgentsLive.Components.StatusFilter
+  alias KanbanWeb.AgentsLive.Components.ViewToggle
   alias KanbanWeb.SignalLight
 
   @doc """
@@ -55,6 +56,7 @@ defmodule KanbanWeb.AgentsHeader do
   attr :boards, :list, default: []
   attr :board_id, :integer, default: nil
   attr :status, :atom, default: nil
+  attr :view, :atom, default: :roster
 
   def header(assigns) do
     ~H"""
@@ -95,7 +97,7 @@ defmodule KanbanWeb.AgentsHeader do
           "display: flex; flex-direction: column; align-items: flex-end;",
           "gap: 12px; min-width: 0;"
         ]}>
-          <.scope_filters boards={@boards} board_id={@board_id} status={@status} />
+          <.scope_filters boards={@boards} board_id={@board_id} status={@status} view={@view} />
 
           <dl
             data-agents-header-stats
@@ -233,32 +235,41 @@ defmodule KanbanWeb.AgentsHeader do
   attr :boards, :list, required: true
   attr :board_id, :integer, default: nil
   attr :status, :atom, default: nil
+  attr :view, :atom, default: :roster, values: [:roster, :wall]
 
   # The relocated Board scope filter (W1383), sized and styled to match the
   # /metrics workspace header selectors (compact, theme-aware, custom arrow,
   # aria-labelled) so both workspace dashboards present these controls
-  # consistently. Keeps the form id, phx-change event, and field name that
-  # KanbanWeb.AgentsLive.handle_event("filter_change", ...) depends on.
-  defp scope_filters(assigns) do
+  # consistently, with the Roster | Wall toggle beside them. Shared with the
+  # wall's toolbar (KanbanWeb.AgentsLive.Components.Wall). Keeps the form id,
+  # phx-change event, and field name that
+  # KanbanWeb.AgentsLive.handle_event("filter_change", ...) depends on; its
+  # hidden `view` field keeps a change of board or status in the view.
+  @doc false
+  def scope_filters(assigns) do
     ~H"""
-    <form
-      id="agents-filter-form"
-      phx-change="filter_change"
-      style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0;"
-    >
-      <select
-        id="agents-filter-board"
-        name="board_id"
-        aria-label={gettext("Board")}
-        style={filter_select_style()}
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+      <form
+        id="agents-filter-form"
+        phx-change="filter_change"
+        style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0;"
       >
-        <option value="" selected={is_nil(@board_id)}>{gettext("All boards")}</option>
-        <option :for={board <- @boards} value={board.id} selected={@board_id == board.id}>
-          {board.name}
-        </option>
-      </select>
-      <StatusFilter.status_filter status={@status} style={filter_select_style()} />
-    </form>
+        <input type="hidden" name="view" value={@view} />
+        <select
+          id="agents-filter-board"
+          name="board_id"
+          aria-label={gettext("Board")}
+          style={filter_select_style()}
+        >
+          <option value="" selected={is_nil(@board_id)}>{gettext("All boards")}</option>
+          <option :for={board <- @boards} value={board.id} selected={@board_id == board.id}>
+            {board.name}
+          </option>
+        </select>
+        <StatusFilter.status_filter status={@status} style={filter_select_style()} />
+      </form>
+      <ViewToggle.view_toggle view={@view} board_id={@board_id} status={@status} />
+    </div>
     """
   end
 

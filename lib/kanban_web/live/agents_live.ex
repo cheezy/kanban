@@ -61,8 +61,14 @@ defmodule KanbanWeb.AgentsLive do
   `KanbanWeb.AgentsLive.*`: `DataLoader` (the board-scoped load and every
   derived assign), `Activity` (a broadcast event or a tick applied without a
   load), `Tick` (the timer), `Filters` (payload parsing, the roster's status
-  filter and the kind/agent event filter), and the `Components.Roster`,
-  `Components.StatusFilter` and `Components.LiveIndicator` function components.
+  filter and the kind/agent event filter), `WallState` (the wall), and the
+  `Components.Roster`, `Components.StatusFilter`, `Components.ViewToggle`,
+  `Components.Wall` and `Components.LiveIndicator` function components.
+
+  `?view=wall` shows the wall (`Components.Wall`) in place of the roster, feed
+  and panel: one `KanbanWeb.WallTile` per claimed task, on the same route and
+  with the same board and status filters. Any other `view` shows the roster. A
+  wall load derives only the tiles.
 
   Each target's delivery status, its at-risk reasons and the Reassign,
   Reprioritize and Undo interventions live on the target page
@@ -78,6 +84,7 @@ defmodule KanbanWeb.AgentsLive do
   alias KanbanWeb.AgentsLive.Activity
   alias KanbanWeb.AgentsLive.Components.LiveIndicator
   alias KanbanWeb.AgentsLive.Components.Roster
+  alias KanbanWeb.AgentsLive.Components.Wall
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
   alias KanbanWeb.AgentsLive.Tick
@@ -95,6 +102,9 @@ defmodule KanbanWeb.AgentsLive do
   # arbitrary key. "apps" (the apps' view of the agent, W3175) starts collapsed
   # and is loaded only while expanded, so a selection alone costs it no query.
   @detail_sections ~w(apps)
+
+  # The events of the roster's panel and feed, which the wall has none of.
+  @roster_events ~w(select_agent clear_agent_filter toggle_detail_section filter_events)
 
   @impl true
   def mount(params, _session, socket) do
@@ -135,23 +145,27 @@ defmodule KanbanWeb.AgentsLive do
     do: {:noreply, show_filters(socket, filters(params, socket.assigns.boards))}
 
   defp show_filters(
-         %{assigns: %{board_id: board_id, status: status}} = socket,
-         {board_id, status}
+         %{assigns: %{board_id: board_id, status: status, view: view}} = socket,
+         {board_id, status, view}
        ),
        do: socket
 
-  defp show_filters(%{assigns: %{board_id: board_id}} = socket, {board_id, status}),
-    do: socket |> assign(:status, status) |> DataLoader.stream_roster()
+  defp show_filters(
+         %{assigns: %{board_id: board_id, view: view}} = socket,
+         {board_id, status, view}
+       ),
+       do: socket |> assign(:status, status) |> DataLoader.restream()
 
-  defp show_filters(socket, {board_id, status}),
-    do: socket |> assign(board_id: board_id, status: status) |> load_agents_data()
+  defp show_filters(socket, {board_id, status, view}),
+    do: socket |> assign(board_id: board_id, status: status, view: view) |> load_agents_data()
 
-  # The board and the status of a URL or a form, nil for one that names neither
-  # a board the viewer can see nor a known status.
+  # The board, the status and the view of a URL or a form: nil for a board the
+  # viewer cannot see or a status that is not known, the roster for any other view.
   defp filters(params, boards) do
     board_id = Filters.parse_board_id(params["board_id"])
 
-    {kept_board_id(board_id, MapSet.new(boards, & &1.id)), Filters.parse_status(params["status"])}
+    {kept_board_id(board_id, MapSet.new(boards, & &1.id)), Filters.parse_status(params["status"]),
+     Filters.parse_view(params["view"])}
   end
 
   # Subscribe to (or unsubscribe from) the per-board topics of `boards`. A task
@@ -206,7 +220,7 @@ defmodule KanbanWeb.AgentsLive do
   # selector assign it needs before (or without) the data load.
   defp initial_assigns(socket, params) do
     boards = Boards.list_boards(socket.assigns.current_scope.user)
-    {board_id, status} = filters(params, boards)
+    {board_id, status, view} = filters(params, boards)
 
     %{
       filter: @default_filter,
@@ -218,9 +232,16 @@ defmodule KanbanWeb.AgentsLive do
       connected_count: connected_count(socket),
       board_id: board_id,
       status: status,
+      view: view,
       boards: boards
     }
   end
+
+  # The wall has no panel, feed or selection, so a stale event for one is ignored.
+  @impl true
+  def handle_event(event, _params, %{assigns: %{view: :wall}} = socket)
+      when event in @roster_events,
+      do: {:noreply, socket}
 
   @impl true
   def handle_event("filter_events", %{"filter" => raw_filter}, socket) do
@@ -237,10 +258,9 @@ defmodule KanbanWeb.AgentsLive do
 
   @impl true
   def handle_event("filter_change", params, socket) do
-    {board_id, status} = filters(params, socket.assigns.boards)
-    query = for {key, value} <- [board_id: board_id, status: status], value, do: {key, value}
+    {board_id, status, view} = filters(params, socket.assigns.boards)
 
-    {:noreply, push_patch(socket, to: ~p"/agents?#{query}")}
+    {:noreply, push_patch(socket, to: ~p"/agents?#{Filters.query(board_id, status, view)}")}
   end
 
   @impl true
@@ -367,51 +387,63 @@ defmodule KanbanWeb.AgentsLive do
         class="stride-screen stride-pin-when-tall"
         style="display: flex; flex-direction: column; min-height: 0;"
       >
-        <AgentsHeader.header
-          stats={@stats}
-          fleet_health={@fleet_health}
-          between_tasks={@between_tasks_count}
-          event_count_24h={@event_count_24h}
-          boards={@boards}
-          board_id={@board_id}
-          status={@status}
-        />
+        <%= if @view == :wall do %>
+          <Wall.wall
+            tiles={@streams.wall_tiles}
+            empty?={@wall_tiles == []}
+            boards={@boards}
+            board_id={@board_id}
+            status={@status}
+            connected_count={@connected_count}
+          />
+        <% else %>
+          <AgentsHeader.header
+            stats={@stats}
+            fleet_health={@fleet_health}
+            between_tasks={@between_tasks_count}
+            event_count_24h={@event_count_24h}
+            boards={@boards}
+            board_id={@board_id}
+            status={@status}
+            view={@view}
+          />
 
-        <div data-agents-second-tier class="flex-1 min-h-0 flex flex-col">
-          <LiveIndicator.live_indicator connected_count={@connected_count} />
+          <div data-agents-second-tier class="flex-1 min-h-0 flex flex-col">
+            <LiveIndicator.live_indicator connected_count={@connected_count} />
 
-          <div data-agents-panes class="flex-1 min-h-0 flex flex-col md:flex-row">
-            <Roster.roster
-              agents={@streams.roster}
-              empty?={@agents == []}
-              unmatched_status={Filters.unmatched_status(@agents, @status)}
-              selected_agent={@selected_agent}
-              goal_targets={@goal_targets}
-            />
+            <div data-agents-panes class="flex-1 min-h-0 flex flex-col md:flex-row">
+              <Roster.roster
+                agents={@streams.roster}
+                empty?={@agents == []}
+                unmatched_status={Filters.unmatched_status(@agents, @status)}
+                selected_agent={@selected_agent}
+                goal_targets={@goal_targets}
+              />
 
-            <div class="flex-1 min-w-0 min-h-0 flex flex-col" style="padding: 16px;">
-              <Roster.selected_agent_filter selected_agent={@selected_agent} />
+              <div class="flex-1 min-w-0 min-h-0 flex flex-col" style="padding: 16px;">
+                <Roster.selected_agent_filter selected_agent={@selected_agent} />
 
-              <div :if={@agent_panel} style="margin-bottom: 16px;">
-                <LiveAgentPanel.live_agent_panel
-                  panel={@agent_panel}
-                  show_live_link
-                  expanded_sections={@expanded_detail_sections}
-                  on_toggle="toggle_detail_section"
-                  apps_view={@apps_view}
+                <div :if={@agent_panel} style="margin-bottom: 16px;">
+                  <LiveAgentPanel.live_agent_panel
+                    panel={@agent_panel}
+                    show_live_link
+                    expanded_sections={@expanded_detail_sections}
+                    on_toggle="toggle_detail_section"
+                    apps_view={@apps_view}
+                  />
+                </div>
+
+                <AgentActivityFeed.feed
+                  events={@events}
+                  filter={@filter}
+                  timezone={@timezone}
+                  goal_targets={@goal_targets}
+                  on_filter_change="filter_events"
                 />
               </div>
-
-              <AgentActivityFeed.feed
-                events={@events}
-                filter={@filter}
-                timezone={@timezone}
-                goal_targets={@goal_targets}
-                on_filter_change="filter_events"
-              />
             </div>
           </div>
-        </div>
+        <% end %>
       </div>
     </Layouts.app>
     """
