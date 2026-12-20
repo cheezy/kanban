@@ -3063,6 +3063,23 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert agents =~ "hasn't moved for over an hour"
       assert agents =~ "A task waiting in Review is never Silent or Stuck"
       assert roster =~ "Agents.doing?(task) and stale?(task, now)"
+
+      # The minutes are the defaults of the Stride server's configuration, and
+      # only an agent that reports live is counted Silent or Failed hook.
+      assert agents =~
+               "The 30 minutes and the hour are the defaults, and whoever runs the Stride server can change them."
+
+      assert agents =~
+               "**Failed hook**: agents that report live whose latest hook failed or timed out"
+
+      assert agents =~
+               "**Silent** over 30 minutes, by default and only while the task is in Doing"
+
+      assert agents =~ "no newer attempt has started, for an agent that reports live"
+
+      assert File.read!("lib/kanban/agent_activity/liveness.ex") =~
+               "`nil`: the claim has sent no heartbeat"
+
       assert agents =~ "is the work of the agent that claimed it"
       assert File.read!("lib/kanban/agents/claims.ex") =~ "def holds?(task, identity)"
       assert roster =~ "Enum.any?(tasks, &Agents.doing?/1) -> :working"
@@ -3148,6 +3165,20 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert agents =~ "the latest 200 events"
     end
 
+    test "Watch Your Agents Work names Silent and calls the minutes defaults" do
+      {:ok, guide} = HowToData.get_how_to("watch-your-agents-work")
+      step = Enum.find(guide.steps, &(&1.title == "When an Agent Is Failed or Stuck"))
+
+      assert guide.description =~ "Failed, Silent or Stuck"
+      assert String.length(guide.description) <= 160
+
+      assert step.content =~
+               "Those minutes are the defaults, and whoever runs the Stride server can change them."
+
+      assert File.read!("config/config.exs") =~
+               "active_minutes: 2, silent_minutes: 30, stuck_minutes: 60"
+    end
+
     test "the Looking at One Agent step names the live panel and the Open live view link" do
       {:ok, watching} = HowToData.get_how_to("watching-your-agents")
       step = Enum.find(watching.steps, &(&1.title == "Looking at One Agent"))
@@ -3216,14 +3247,15 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       card = File.read!("lib/kanban_web/components/agent_roster_card.ex")
       live_roster = File.read!("lib/kanban_web/live/agents_live/components/roster.ex")
 
-      # Failed hook (W3278), Stuck, Working longest on its task, Between tasks
-      # (W3257), Waiting, Idle, then Dormant.
+      # Failed hook (W3278), Stuck, Working longest in its current step,
+      # Between tasks (W3257), Waiting, Idle, then Dormant.
       assert roster =~ "1. **Failed hook** agents: any current task's latest hook outcome failed"
+      assert roster =~ "longest in their current step"
       assert roster =~ "4. **Between tasks**: agents with a live session between tasks"
       assert roster =~ "7. **Dormant** agents, most recently active first."
 
       assert agents =~
-               "stuck agents, then working agents, the one longest on its current task first, then agents between tasks, the most recent signal first, then agents waiting for review, then idle agents, the most recently active first"
+               "stuck agents, then working agents, the one longest in its current step first, then agents between tasks, the most recent signal first, then agents waiting for review, then idle agents, the most recently active first"
 
       assert agents =~ "folds into a Dormant group at the bottom"
 

@@ -27,7 +27,8 @@
               <strong>Hooks</strong>, what <strong>Done</strong>,
               <strong>Running</strong>, <strong>Failed</strong> and
               <strong>Timed out</strong> mean, the command that failed, when
-              an agent is <strong>Failed</strong> or <strong>Stuck</strong>
+              an agent is <strong>Failed</strong>, <strong>Silent</strong> or
+              <strong>Stuck</strong>
               and what clears it, why a hook's output is never shown and that
               it stays on the agent's machine, in
               <code>.stride/.hook-result-&lt;hook&gt;.json</code>, how an
@@ -153,7 +154,7 @@
               when that is estimated to finish, since its own work is counted
               from that date; or there is no forecast yet and its work trails
               the time gone by. It lists each stalled goal with
-              its stuck or dormant agents, and only goals you can see. Next
+              its silent, stuck or dormant agents, and only goals you can see. Next
               to each stalled goal, the target's owner, if they belong to the
               goal's board, and the board's owner get
               <strong>Reassign</strong> and <strong>Reprioritize</strong>,
@@ -318,7 +319,9 @@
               holding more than one task names the task on each light. An
               agent whose plugin sends no signals has no light: it still
               reads <strong>Stuck</strong> after 60 minutes without activity,
-              with <em>No live reporting - update the Stride plugin</em>. A
+              with <em>No live reporting - update the Stride plugin</em>, and
+              only an agent that reports live is counted Silent or Failed
+              hook. A
               task in Review is never Silent or Stuck. The header's
               <strong>of which</strong> counts are now <strong>Silent</strong>
               and <strong>Failed hook</strong>, always shown, then
@@ -328,13 +331,18 @@
               <strong>Why this target is at risk</strong> names a stalled
               agent <strong>Silent</strong> when it reports live and
               <strong>Stuck</strong> when it doesn't, and the live panel's
-              header shows the light beside its last signal. The thresholds
-              are <code>active_minutes</code> and
-              <code>silent_minutes</code> under
+              header shows the light beside its last signal. The minutes are
+              defaults that whoever runs the Stride server can change:
+              <code>active_minutes</code> (2), <code>silent_minutes</code>
+              (30) and <code>stuck_minutes</code> (60) under
               <code>config :kanban, Kanban.Agents</code>. The Stride apps and
               <code>GET /api/me/agents</code> keep <code>stuck</code> as it
-              was.
-              <code>docs/live-agent-view.md</code> describes the lights.
+              was, and keep saying Stuck for both kinds of agent until the
+              apps change in a later release.
+              <code>docs/live-agent-view.md</code>,
+              <code>docs/api/me_agents.md</code> and the Resources guides
+              <em>Watching Your Agents</em> and
+              <em>Watch Your Agents Work</em> explain the states.
             </li>
             <li>
               <strong>The Agents page has a status menu and keeps time by
@@ -446,9 +454,11 @@
               (<code>/targets/:id</code>) as
               <strong>Why this target is at risk</strong>. A roster card still
               names the delivery target and goal its agent's task is
-              advancing, and the roster now puts stuck agents first, then
-              working agents, the one longest on its task first, then agents
-              waiting for review, then idle agents, then dormant ones. The
+              advancing, and the roster now puts agents with a failed hook
+              first, then silent or stuck agents, then working agents, the one
+              longest in its current step first, then agents between tasks,
+              then agents waiting for review, then idle agents, then dormant
+              ones. The
               Resources guides <em>Watching Your Agents</em> and
               <em>Planning With Targets</em> describe the pages as they are
               now.
@@ -476,16 +486,20 @@
               the <code>claim_id</code> the claim returned. Each accepted
               heartbeat extends the claim to 60 minutes after it, so a claim
               expires only after an hour without one, and an agent that sends
-              them is Stuck only after 30 minutes without a signal. An agent
+              them is Silent on the Agents page after 30 minutes without a
+              signal (the Stride apps and
+              <code>GET /api/me/agents</code> still say Stuck). An agent
               whose claim sends no heartbeat, on an older plugin or with
               <code>STRIDE_LIVE_REPORTING=0</code> set before the claim, is
               Stuck after an hour
-              without its task moving, as before. A heartbeat answered
+              without its task moving, as before. Both are defaults that
+              whoever runs the Stride server can change. A heartbeat answered
               <code>409 not_claim_holder</code>, <code>claim_released</code>
               or <code>claim_expired</code> means the task is no longer the
               agent's: the plugin stops sending them and tells the agent once
               to stop and move on to the next task. The Resources guide
-              <em>Watching Your Agents</em> gives the new Stuck rule.
+              <em>Watching Your Agents</em> gives the new Silent and Stuck
+              rules.
             </li>
             <li>
               <strong>An agent working between tasks is no longer shown as

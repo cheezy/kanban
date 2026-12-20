@@ -47,7 +47,7 @@ Beside the name there can be three markers:
 
 On `/agents` there is also the **Open live view** button.
 
-Heartbeats do not update the page. Every 15 seconds the page moves **Last signal**, the signal light and every elapsed time on from what it has already read. It does not read the data again, so the new age is counted from the last signal the page knows. An **Active** agent that stops reporting turns **Quiet** after 2 minutes and **Silent** after 30, without a reload. A new signal shows at the next event the agent reports or a reload. The replay of a past task does not tick.
+Heartbeats do not update the page. Every 15 seconds the page moves **Last signal**, the signal light and every elapsed time on from what it has already read. It does not read the data again, so the new age is counted from the last signal the page knows. An **Active** agent that stops reporting turns **Quiet** after 2 minutes and **Silent** after 30 (by default), without a reload. A new signal shows at the next event the agent reports or a reload. The replay of a past task does not tick.
 
 ## A task the agent holds
 
@@ -123,25 +123,27 @@ On `/agents`, each live card shows a signal light under the agent's name for eac
 - **Active**: the last signal came less than 2 minutes ago.
 - **Quiet**: the last signal came 2 to 30 minutes ago.
 - **Silent**: the last signal came more than 30 minutes ago. It shows only while the task is in Doing.
-- **Failed**: the task's latest hook failed or timed out and no newer attempt has started.
+- **Failed**: the task's latest hook failed or timed out and no newer attempt has started. Only an agent that reports live has this light.
 
-A task in Review is never **Silent**. An agent whose plugin sends no signals has no light. See [Failed and Stuck](#failed-and-stuck).
+A task in Review is never **Silent**. An agent whose plugin sends no signals has no light, so it is never **Silent** or **Failed** here. A failed hook on such an agent still shows **Failed** on its card, without a light. See [Failed and Stuck](#failed-and-stuck).
 
-The 2 and 30 minutes are the defaults of `active_minutes` and `silent_minutes` under `config :kanban, Kanban.Agents` in `config/config.exs`. They can be changed there.
+The 2 and 30 minutes are the defaults of `active_minutes` and `silent_minutes`, and the 60 minutes of **Stuck** is the default of `stuck_minutes`, under `config :kanban, Kanban.Agents` in `config/config.exs`. They can be changed there.
 
 The light turns by itself when signals stop. Every 15 seconds `/agents` and the agent's page work out each light again, so an agent that goes quiet moves from **Active** to **Quiet** and then to **Silent** without a reload.
 
-The header of `/agents` counts each agent once, under its worst light, as Silent and Failed hook. It adds **Stuck** when at least one agent without live reporting is stuck, and Between tasks when a session is between tasks. A target page names a stalled agent **Silent** when it reports live, and **Stuck** when it does not.
+The header of `/agents` counts each agent that reports live once, under its worst light, as Silent and Failed hook. An agent without live reporting has no light, so it is in neither count. The header adds **Stuck** when at least one agent without live reporting is stuck, and Between tasks when a session is between tasks. A target page names a stalled agent **Silent** when it reports live, and **Stuck** when it does not.
 
-Beside the board menu on `/agents` is a status menu. It narrows the list to one status: Active, Quiet, Silent, Failed hook, Between tasks, Waiting or Idle. *All statuses* shows every agent. The counts in the header do not change with the status. When no agent has the status you chose, a line says so and names the status. An open panel stays open when the status hides its card. The board and the status are kept in the page address, as `?board_id=…&status=…`, so you can reload or share a filtered page. A status the page does not know, or a board you cannot see, is ignored.
+Beside the board menu on `/agents` is a status menu. It narrows the list to one status: Active, Quiet, Silent, Failed hook, Between tasks, Waiting or Idle. Active, Quiet, Silent and Failed hook list only agents that report live. *All statuses* shows every agent. The counts in the header do not change with the status. When no agent has the status you chose, a line says so and names the status. An open panel stays open when the status hides its card. The board and the status are kept in the page address, as `?board_id=…&status=…`, so you can reload or share a filtered page. A status the page does not know, or a board you cannot see, is ignored.
 
 ## Failed and Stuck
 
 **Failed** shows when the newest hook run of the agent's current claim failed or timed out and no newer run has started. It is a mark, not a status: an agent that is **Failed** and holds a task in Doing still counts as Working. It goes away when any newer run of any hook starts, or when the claim ends because the task is completed, released or claimed again. On `/agents`, a **Failed** agent moves to the top of the roster.
 
-An agent that reports live and has gone quiet for over 30 minutes is **Silent**, not **Stuck**. See [The signal light](#the-signal-light).
+The signal light and the header's Failed hook count and status need an agent that reports live. A hook that failed on an agent without live reporting still shows **Failed** on its card and in the panel's header, and the agent still moves to the top, but it has no light and is not in the Failed hook count or status.
 
-**Stuck** shows for an agent without live reporting that holds a task in Doing, after 60 minutes with no activity on the task. That is an agent on an older plugin, or one that has turned live reporting off before its claim. Its card says *No live reporting - update the Stride plugin*.
+An agent that reports live and has gone quiet for over 30 minutes (by default) is **Silent**, not **Stuck**. See [The signal light](#the-signal-light).
+
+**Stuck** shows for an agent without live reporting that holds a task in Doing, after 60 minutes (by default) with no activity on the task. That is an agent on an older plugin, or one that has turned live reporting off before its claim. Its card says *No live reporting - update the Stride plugin*.
 
 A task in Review is never **Stuck**. The mark goes away with the next signal, or when the task moves.
 
@@ -161,7 +163,7 @@ The list is read from the roster's most recent tasks, so a very old task can be 
 
 **As the apps see it** is closed until you open it. When you open it, Stride loads the agent as the iPhone and Android apps get it, and keeps it fresh while it is open. It is a labelled list:
 
-- **Name**, **Owner**, **Status** (Working, Waiting for review or Idle), **Stuck** and **Dormant**. **Stuck** here is the apps' own value, which an agent that reports live shows after 30 minutes without a signal.
+- **Name**, **Owner**, **Status** (Working, Waiting for review or Idle), **Stuck** and **Dormant**. **Stuck** here is the apps' own value, which an agent that reports live shows after 30 minutes (by default) without a signal.
 - **Current task** and **Current tasks**, with each task's column and when it was claimed.
 - **Via**, the subagents it works through.
 - **Today** and **Last 7 days**, its task counts.
