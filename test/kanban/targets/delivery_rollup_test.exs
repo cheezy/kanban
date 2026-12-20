@@ -883,4 +883,125 @@ defmodule Kanban.Targets.DeliveryRollupTest do
       assert Enum.map(entry.stalled_goals, & &1.id) == [stuck_goal.id]
     end
   end
+
+  describe "build/2 narrows the agent's signal to the goal it stalls (W3296)" do
+    # A claim three hours old that sent its last heartbeat `minutes` ago.
+    defp beating(column, goal, name, minutes) do
+      column
+      |> agent_task(%{created_by_agent: name, parent_id: goal.id, claimed_at: ago(180)})
+      |> Ecto.Changeset.change(last_signal_at: %{ago(minutes) | microsecond: {0, 6}})
+      |> Repo.update!()
+    end
+
+    defp detail_signals(entry),
+      do: Map.new(entry.stalled_details, fn d -> {d.goal.id, Enum.map(d.agents, & &1.signal)} end)
+
+    test "a heartbeating agent stuck on the goal is Silent there", %{scope: scope, doing: doing} do
+      target = delivery_target_fixture(scope.user)
+      goal = goal_on_target(doing, target)
+      beating(doing, goal, "Quiet one", 40)
+
+      [entry] = DeliveryRollup.build(scope).targets
+
+      assert detail_signals(entry) == %{goal.id => [:silent]}
+      assert [%Agent{stuck: true, signal: :silent}] = entry.stalled_agents
+    end
+
+    test "a legacy agent stuck on the goal has no signal there", %{scope: scope, doing: doing} do
+      target = delivery_target_fixture(scope.user)
+      goal = goal_on_target(doing, target)
+      agent_task(doing, %{created_by_agent: "Late", parent_id: goal.id, claimed_at: ago(90)})
+
+      [entry] = DeliveryRollup.build(scope).targets
+
+      assert detail_signals(entry) == %{goal.id => [nil]}
+    end
+
+    test "a legacy task on one goal and a heartbeating one on another read apart", %{
+      scope: scope,
+      doing: doing
+    } do
+      target = delivery_target_fixture(scope.user)
+      legacy_goal = goal_on_target(doing, target)
+      silent_goal = goal_on_target(doing, target)
+
+      agent_task(doing, %{
+        created_by_agent: "Mixed",
+        parent_id: legacy_goal.id,
+        claimed_at: ago(90)
+      })
+
+      beating(doing, silent_goal, "Mixed", 40)
+
+      [entry] = DeliveryRollup.build(scope).targets
+
+      # The roster's own signal is Silent, the one live light of the agent.
+      assert [%Agent{name: "Mixed", signal: :silent}] = entry.agents
+
+      assert detail_signals(entry) == %{legacy_goal.id => [nil], silent_goal.id => [:silent]}
+    end
+
+    test "a legacy agent beside a heartbeating Active task elsewhere is not Silent on its goal",
+         %{scope: scope, doing: doing} do
+      target = delivery_target_fixture(scope.user)
+      legacy_goal = goal_on_target(doing, target)
+      moving_goal = goal_on_target(doing, target)
+
+      agent_task(doing, %{
+        created_by_agent: "Mixed",
+        parent_id: legacy_goal.id,
+        claimed_at: ago(90)
+      })
+
+      beating(doing, moving_goal, "Mixed", 1)
+
+      [entry] = DeliveryRollup.build(scope).targets
+
+      assert [%Agent{signal: :active}] = entry.agents
+      assert detail_signals(entry) == %{legacy_goal.id => [nil]}
+    end
+
+    test "two stuck tasks on one goal, one legacy and one heartbeating, read Silent", %{
+      scope: scope,
+      doing: doing
+    } do
+      target = delivery_target_fixture(scope.user)
+      goal = goal_on_target(doing, target)
+      agent_task(doing, %{created_by_agent: "Both", parent_id: goal.id, claimed_at: ago(90)})
+      beating(doing, goal, "Both", 40)
+
+      [entry] = DeliveryRollup.build(scope).targets
+
+      assert detail_signals(entry) == %{goal.id => [:silent]}
+    end
+
+    test "an agent not stuck on the goal keeps the roster's signal", %{
+      scope: scope,
+      board: board
+    } do
+      review = column_fixture(board, %{name: "Review"})
+      target = delivery_target_fixture(scope.user)
+      goal = goal_on_target(review, target)
+      long_ago = ago(30 * 24 * 60)
+
+      task =
+        agent_task(review, %{
+          created_by_agent: "Sleeper",
+          parent_id: goal.id,
+          claimed_at: long_ago
+        })
+
+      task
+      |> Ecto.Changeset.change(last_signal_at: %{ago(20 * 24 * 60) | microsecond: {0, 6}})
+      |> Repo.update!()
+      |> backdate_updated_at(NaiveDateTime.add(NaiveDateTime.utc_now(), -20 * 86_400))
+
+      [entry] = DeliveryRollup.build(scope).targets
+
+      assert [%Agent{name: "Sleeper", dormant: true, stuck: false, signal: :quiet}] =
+               entry.stalled_agents
+
+      assert detail_signals(entry) == %{goal.id => [:quiet]}
+    end
+  end
 end

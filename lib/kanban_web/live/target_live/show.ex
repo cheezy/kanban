@@ -36,7 +36,7 @@ defmodule KanbanWeb.TargetLive.Show do
 
   Under the hero, an at-risk target shows a **Why this target is at risk**
   section through `KanbanWeb.TargetRiskExplainer`: its stalled member goals,
-  the stuck or dormant agents stalling each, an estimate past the target date
+  the silent, stuck or dormant agents stalling each, an estimate past the target date
   or the calendar-lag reason, and, behind `:target_dependencies`, the
   predecessor it waits on. It comes from this one target's rollup,
   `Kanban.Targets.DeliveryRollup.build_target/3` with the viewer's scope, never

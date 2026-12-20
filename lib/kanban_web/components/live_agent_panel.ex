@@ -10,6 +10,12 @@ defmodule KanbanWeb.LiveAgentPanel do
   out. The same component serves `/agents` inline and the full page; only the
   inline use passes `show_live_link`.
 
+  The header shows the agent's signal light (`KanbanWeb.SignalLight`, without
+  an age: the "Last signal" pill beside it carries the time), and a "Stuck"
+  pill only for an agent stuck with no signal (`Kanban.Agents.Agent.legacy_stuck?/1`,
+  an older plugin): a stuck agent with a signal reads as its light. The Failed
+  marker hides when the light already says Failed.
+
   The "As the apps see it" section (`KanbanWeb.LiveAgentPanel.AppsSection`) is
   collapsed unless `expanded_sections` holds `"apps"`. Its heading sends
   `on_toggle` with `phx-value-section` `"apps"`, and the LiveView loads
@@ -17,6 +23,7 @@ defmodule KanbanWeb.LiveAgentPanel do
   """
   use KanbanWeb, :html
 
+  alias Kanban.Agents.Agent
   alias KanbanWeb.ActivityLog
   alias KanbanWeb.AgentHookOutcome
   alias KanbanWeb.AgentKey
@@ -24,6 +31,7 @@ defmodule KanbanWeb.LiveAgentPanel do
   alias KanbanWeb.AvatarPalette
   alias KanbanWeb.HooksList
   alias KanbanWeb.LiveAgentPanel.AppsSection
+  alias KanbanWeb.SignalLight
   alias KanbanWeb.StepTracker
   alias KanbanWeb.TaskTokens
   alias KanbanWeb.TimeAgo
@@ -113,10 +121,15 @@ defmodule KanbanWeb.LiveAgentPanel do
       >
         {gettext("Last signal")} <.moment at={@header.last_signal_at} now={@now} />
       </span>
-      <span :if={@header.stuck} data-live-panel-stuck style={pill("st-blocked", "st-blocked-soft")}>
+      <SignalLight.signal_light state={Map.get(@header, :signal)} />
+      <span
+        :if={Agent.legacy_stuck?(@header)}
+        data-live-panel-stuck
+        style={pill("st-blocked", "st-blocked-soft")}
+      >
         {gettext("Stuck")}
       </span>
-      <AgentHookOutcome.failed_marker :if={@header.failed} />
+      <AgentHookOutcome.failed_marker :if={Agent.failed_marker?(@header)} />
       <.link
         :if={@show_live_link}
         navigate={live_path(@header)}

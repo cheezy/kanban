@@ -6888,6 +6888,7 @@ msgstr "Zurücksetzen"
 msgid "Operator"
 msgstr "Operator"
 
+#: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
@@ -21183,6 +21184,7 @@ msgid "Last hook outcome of %{task}"
 msgstr "Letztes Hook-Ergebnis von %{task}"
 
 #: lib/kanban_web/components/agent_hook_outcome.ex
+#: lib/kanban_web/components/signal_light.ex
 #, elixir-autogen, elixir-format
 msgctxt "agent status"
 msgid "Failed"
@@ -21419,3 +21421,44 @@ msgstr "Aktivität des Agenten wird geladen…"
 #, elixir-autogen, elixir-format
 msgid "Worked on by %{agent}"
 msgstr "Bearbeitet von %{agent}"
+
+#: lib/kanban_web/components/agents_header.ex
+#, elixir-autogen, elixir-format
+msgid "Failed hook"
+msgstr "Fehlgeschlagener Hook"
+
+#: lib/kanban_web/components/signal_light.ex
+#, elixir-autogen, elixir-format
+msgctxt "signal light"
+msgid "%{state}, %{age}"
+msgstr "%{state}, %{age}"
+
+#: lib/kanban_web/components/signal_light.ex
+#, elixir-autogen, elixir-format
+msgctxt "signal light"
+msgid "%{task}: %{state}"
+msgstr "%{task}: %{state}"
+
+#: lib/kanban_web/components/signal_light.ex
+#, elixir-autogen, elixir-format
+msgctxt "signal light"
+msgid "Active"
+msgstr "Aktiv"
+
+#: lib/kanban_web/components/signal_light.ex
+#, elixir-autogen, elixir-format
+msgctxt "signal light"
+msgid "Quiet"
+msgstr "Ruhig"
+
+#: lib/kanban_web/components/signal_light.ex
+#, elixir-autogen, elixir-format
+msgctxt "signal light"
+msgid "Silent"
+msgstr "Stumm"
+
+#: lib/kanban_web/components/signal_light.ex
+#, elixir-autogen, elixir-format
+msgctxt "signal light"
+msgid "last signal %{age}"
+msgstr "letztes Signal %{age}"

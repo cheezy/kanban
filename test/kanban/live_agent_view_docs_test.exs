@@ -25,6 +25,7 @@ defmodule Kanban.LiveAgentViewDocsTest do
     "lib/kanban_web/components/live_agent_panel/apps_section.ex",
     "lib/kanban_web/components/step_tracker.ex",
     "lib/kanban_web/components/hooks_list.ex",
+    "lib/kanban_web/components/signal_light.ex",
     "lib/kanban_web/components/activity_log.ex",
     "lib/kanban_web/live/agents_live/components/roster.ex",
     "lib/kanban_web/components/side_nav.ex"
@@ -47,9 +48,6 @@ defmodule Kanban.LiveAgentViewDocsTest do
 
   # Things the design describes that are not built yet.
   @not_built [
-    ~r/\bquiet\b/i,
-    ~r/\bsilent\b/i,
-    ~r/signal light/i,
     ~r/release task/i,
     ~r/comment on task/i,
     ~r/follow an agent/i,
@@ -342,7 +340,7 @@ defmodule Kanban.LiveAgentViewDocsTest do
     test "the components really have none of them" do
       sources = sources()
 
-      for word <- ["Quiet", "Silent", "Follow", "Release task", "Comment"] do
+      for word <- ["Follow", "Release task", "Comment"] do
         refute sources =~ ~s|gettext("#{word}|, "the panel now has #{word}: describe it"
       end
     end

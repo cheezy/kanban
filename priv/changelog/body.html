@@ -306,6 +306,37 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>Silent replaces Stuck for agents that report
+              live.</strong> Each live card on the Agents page
+              (<code>/agents</code>) now shows a signal light under the
+              agent's name for each task it holds, with how long ago its last
+              signal came: <strong>Active</strong> under 2 minutes,
+              <strong>Quiet</strong> 2 to 30 minutes,
+              <strong>Silent</strong> over 30 minutes (only while the task is
+              in Doing), and <strong>Failed</strong> when its latest hook
+              failed or timed out and no newer attempt has started. A card
+              holding more than one task names the task on each light. An
+              agent whose plugin sends no signals has no light: it still
+              reads <strong>Stuck</strong> after 60 minutes without activity,
+              with <em>No live reporting - update the Stride plugin</em>. A
+              task in Review is never Silent or Stuck. The header's
+              <strong>of which</strong> counts are now <strong>Silent</strong>
+              and <strong>Failed hook</strong>, always shown, then
+              <strong>Stuck</strong> when an agent without live reporting is
+              stuck, then <strong>Between tasks</strong> when above 0, and
+              each agent counts once, under its worst light. A target's
+              <strong>Why this target is at risk</strong> names a stalled
+              agent <strong>Silent</strong> when it reports live and
+              <strong>Stuck</strong> when it doesn't, and the live panel's
+              header shows the light beside its last signal. The thresholds
+              are <code>active_minutes</code> and
+              <code>silent_minutes</code> under
+              <code>config :kanban, Kanban.Agents</code>. The Stride apps and
+              <code>GET /api/me/agents</code> keep <code>stuck</code> as it
+              was.
+              <code>docs/live-agent-view.md</code> describes the lights.
+            </li>
+            <li>
               <strong>Working counts each task an agent holds in
               Doing.</strong> <strong>Working</strong> on the Agents page and
               the apps' count of working agents

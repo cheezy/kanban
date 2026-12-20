@@ -8,6 +8,7 @@ defmodule KanbanWeb.AgentsLiveTest do
   import Ecto.Query, only: [from: 2]
   import Phoenix.LiveViewTest
   import Kanban.AccountsFixtures
+  import Kanban.AgentActivityFixtures
   import Kanban.AgentSessionsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
@@ -254,7 +255,7 @@ defmodule KanbanWeb.AgentsLiveTest do
       refute has_element?(view, ~s([data-agent-name="Archiver"] [data-agent-current-task]))
       refute roster_html(html) =~ archived.identifier
       assert fleet_count(html, "working") == 0
-      assert fleet_count(html, "stuck") == 0
+      refute fleet_tile?(html, "stuck")
       assert fleet_count(html, "idle") == 1
     end
 
@@ -283,7 +284,7 @@ defmodule KanbanWeb.AgentsLiveTest do
       assert pill =~ live_task.identifier
       refute pill =~ archived.identifier
       assert fleet_count(html, "working") == 1
-      assert fleet_count(html, "stuck") == 0
+      refute fleet_tile?(html, "stuck")
     end
 
     test "an archived completed task still counts toward the agent's completed counts",
@@ -368,6 +369,10 @@ defmodule KanbanWeb.AgentsLiveTest do
       _ -> nil
     end
   end
+
+  # Whether the fleet-health overlay renders the tile for `marker`.
+  defp fleet_tile?(html, marker),
+    do: html =~ ~s(data-agents-fleet-health-stat="#{marker}")
 
   describe "unauthenticated access" do
     test "redirects to the log-in page when the user is not signed in", %{conn: conn} do
@@ -944,7 +949,7 @@ defmodule KanbanWeb.AgentsLiveTest do
       doing = column_fixture(board, %{name: "Doing"})
 
       {:ok, view, html} = live(conn, ~p"/agents")
-      assert fleet_count(html, "stuck") == 0
+      refute fleet_tile?(html, "stuck")
 
       stale =
         DateTime.utc_now() |> DateTime.add(-90 * 60, :second) |> DateTime.truncate(:second)
@@ -1021,6 +1026,158 @@ defmodule KanbanWeb.AgentsLiveTest do
     end
   end
 
+  describe "signal lights and the header's Silent, Failed hook and Stuck counts (W3296)" do
+    setup [:register_and_log_in_user]
+
+    # The roster card of one agent, cut out of the page.
+    defp card_html(html, name) do
+      [_, rest] = String.split(html, ~s(data-agent-name="#{name}"), parts: 2)
+      rest |> String.split("data-agent-roster-card", parts: 2) |> hd()
+    end
+
+    defp beating_claim(user, minutes) do
+      %{claimed: claimed} = heartbeating_claim(user)
+      backdate_claim!(claimed, claimed_minutes_ago: 180, signal_minutes_ago: minutes)
+      claimed
+    end
+
+    defp fail_hook!(task) do
+      activity_event_fixture(task, %{
+        step: "after_doing",
+        state: "failed",
+        attempt: 1,
+        reason: "exit 1",
+        reason_code: nil,
+        failed_command: "mix test",
+        occurred_at: DateTime.utc_now()
+      })
+    end
+
+    test "an Active claim shows its light on the card and counts in no overlay tile",
+         %{conn: conn, user: user} do
+      beating_claim(user, 1)
+
+      {:ok, _view, html} = live(conn, ~p"/agents")
+
+      card = card_html(html, "Runner")
+      assert card =~ ~s(data-signal="active")
+      assert card =~ "last signal 1m ago"
+      refute card =~ "data-agent-stuck"
+      assert fleet_count(html, "silent") == 0
+      assert fleet_count(html, "failed_hook") == 0
+      refute fleet_tile?(html, "stuck")
+    end
+
+    test "a Quiet claim shows the Quiet light", %{conn: conn, user: user} do
+      beating_claim(user, 10)
+
+      {:ok, _view, html} = live(conn, ~p"/agents")
+
+      assert card_html(html, "Runner") =~ ~s(data-signal="quiet")
+      assert fleet_count(html, "silent") == 0
+    end
+
+    test "a Silent claim shows Silent, never Stuck, and counts in the Silent tile",
+         %{conn: conn, user: user} do
+      beating_claim(user, 45)
+
+      {:ok, _view, html} = live(conn, ~p"/agents")
+
+      card = card_html(html, "Runner")
+      assert card =~ ~s(data-signal="silent")
+      assert card =~ "last signal 45m ago"
+      refute card =~ "data-agent-stuck"
+      refute card =~ "No live reporting"
+      assert fleet_count(html, "silent") == 1
+      refute fleet_tile?(html, "stuck")
+    end
+
+    test "a failed hook on a heartbeating claim shows Failed once and counts as Failed hook",
+         %{conn: conn, user: user} do
+      claimed = beating_claim(user, 1)
+      fail_hook!(claimed)
+
+      {:ok, _view, html} = live(conn, ~p"/agents")
+
+      card = card_html(html, "Runner")
+      assert card =~ ~s(data-signal="failed")
+      refute card =~ "data-agent-failed"
+      assert length(Regex.scan(~r/>Failed</, card)) == 1
+      assert fleet_count(html, "failed_hook") == 1
+      assert fleet_count(html, "silent") == 0
+    end
+
+    test "a failed hook on a claim with no heartbeat keeps the Failed marker and no light",
+         %{conn: conn, user: user} do
+      %{claimed: claimed} = heartbeating_claim(user)
+      fail_hook!(claimed)
+
+      {:ok, _view, html} = live(conn, ~p"/agents")
+
+      card = card_html(html, "Runner")
+      assert card =~ "data-agent-failed"
+      refute card =~ "data-signal-light"
+      assert fleet_count(html, "failed_hook") == 0
+    end
+
+    test "a legacy stuck agent shows Stuck and No live reporting and counts in the Stuck tile",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      doing = column_fixture(board, %{name: "Doing"})
+
+      {:ok, _} =
+        doing
+        |> task_fixture()
+        |> Tasks.update_task(%{
+          created_by_agent: "Legacy",
+          status: :in_progress,
+          claimed_at: DateTime.utc_now() |> DateTime.add(-90 * 60) |> DateTime.truncate(:second)
+        })
+
+      {:ok, _view, html} = live(conn, ~p"/agents")
+
+      card = card_html(html, "Legacy")
+      assert card =~ "data-agent-stuck"
+      refute card =~ "data-signal-light"
+      assert fleet_count(html, "stuck") == 1
+      assert fleet_count(html, "silent") == 0
+      assert fleet_count(html, "failed_hook") == 0
+    end
+
+    test "the header shows Silent and Failed hook at zero with no agents",
+         %{conn: conn} do
+      {:ok, _view, html} = live(conn, ~p"/agents")
+
+      assert fleet_count(html, "silent") == 0
+      assert fleet_count(html, "failed_hook") == 0
+      refute fleet_tile?(html, "stuck")
+    end
+
+    test "a heartbeat turns the card's light from Silent to Active on the next refresh",
+         %{conn: conn, user: user} do
+      claimed = beating_claim(user, 45)
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+      assert card_html(html, "Runner") =~ ~s(data-signal="silent")
+
+      task = from(t in Tasks.Task, where: t.id == ^claimed.id, preload: :column) |> Repo.one!()
+
+      assert {:ok, %{accepted: 1}} =
+               user
+               |> Scope.for_user()
+               |> AgentActivity.record_events(task, %{
+                 "claim_id" => claimed.claim_id,
+                 "events" => [%{"step" => "heartbeat"}]
+               })
+
+      send(view.pid, :refresh_agents_data)
+      html = render(view)
+
+      assert card_html(html, "Runner") =~ ~s(data-signal="active")
+      assert fleet_count(html, "silent") == 0
+    end
+  end
+
   describe "fleet-health rollup" do
     setup [:register_and_log_in_user]
 
@@ -1042,7 +1199,7 @@ defmodule KanbanWeb.AgentsLiveTest do
       assert html =~ "data-agents-fleet-health"
       assert fleet_count(html, "working") == 1
       assert fleet_count(html, "waiting") == 0
-      assert fleet_count(html, "stuck") == 0
+      refute fleet_tile?(html, "stuck")
       assert fleet_count(html, "idle") == 0
     end
 
@@ -1053,10 +1210,12 @@ defmodule KanbanWeb.AgentsLiveTest do
 
       {:ok, _view, html} = live(conn, ~p"/agents")
 
-      # Stuck counts only agents with no heartbeat; the silent one is counted in
-      # `silent` (W3295), which the header shows from W3296.
+      # Stuck counts only agents with no heartbeat, and shows only above 0; the
+      # silent one is counted in the Silent tile (W3295, shown from W3296).
       assert fleet_count(html, "working") == 1
-      assert fleet_count(html, "stuck") == 0
+      refute fleet_tile?(html, "stuck")
+      assert fleet_count(html, "silent") == 1
+      assert fleet_count(html, "failed_hook") == 0
       assert Agents.fleet_health(scope: Scope.for_user(user)).silent == 1
     end
 
@@ -1088,7 +1247,7 @@ defmodule KanbanWeb.AgentsLiveTest do
       # No broadcast per heartbeat: the page shows it on its next refresh.
       send(view.pid, :refresh_agents_data)
 
-      assert fleet_count(render(view), "stuck") == 0
+      refute fleet_tile?(render(view), "stuck")
 
       assert Agents.fleet_health(scope: scope) |> Map.take([:silent, :stuck]) == %{
                silent: 0,
@@ -1142,7 +1301,7 @@ defmodule KanbanWeb.AgentsLiveTest do
       assert html =~ "data-agents-fleet-health"
       assert fleet_count(html, "working") == 0
       assert fleet_count(html, "waiting") == 0
-      assert fleet_count(html, "stuck") == 0
+      refute fleet_tile?(html, "stuck")
       assert fleet_count(html, "idle") == 0
     end
 

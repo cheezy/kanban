@@ -48,6 +48,35 @@ defmodule KanbanWeb.API.Me.AgentJSONTest do
       assert item |> Map.keys() |> Enum.sort() == [:claimed_at, :column, :identifier, :title]
     end
 
+    test "nothing of the signal light reaches the apps (W3296)" do
+      held = %{
+        identifier: "W1",
+        title: "Build it",
+        column: :doing,
+        claimed_at: ~U[2026-11-20 09:00:00Z],
+        signal: :silent,
+        last_signal_at: ~U[2026-11-20 09:30:00Z],
+        failed: true
+      }
+
+      rendered =
+        AgentJSON.agent(%Agent{
+          name: "Claude",
+          status: :working,
+          stuck: true,
+          signal: :silent,
+          failed: true,
+          current_tasks: [held]
+        })
+
+      assert [item] = rendered.current_tasks
+      assert item |> Map.keys() |> Enum.sort() == [:claimed_at, :column, :identifier, :title]
+      refute Map.has_key?(rendered, :signal)
+      refute Map.has_key?(rendered, :failed)
+      refute Map.has_key?(rendered, :last_signal_at)
+      assert rendered.stuck == true
+    end
+
     test "AgentJSON renders empty current_tasks and via for an idle agent" do
       rendered = AgentJSON.agent(%Agent{name: "Codex", status: :idle})
 

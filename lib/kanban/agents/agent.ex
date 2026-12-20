@@ -27,7 +27,8 @@ defmodule Kanban.Agents.Agent do
   (`Kanban.AgentActivity.Liveness`, Live Agent View design section 10.1).
   Each `current_tasks` entry carries its own `signal` (`:active`, `:quiet`,
   `:silent`, `:failed`, or nil when the claim has sent no heartbeat, as with a
-  legacy agent), and the agent's `signal` is the worst of its entries':
+  legacy agent) and `last_signal_at`, the UTC time that signal was judged
+  from (nil when the signal is nil), and the agent's `signal` is the worst of its entries':
   `:failed`, then `:silent`, `:quiet`, `:active`; nil when no entry has one,
   including an agent with no current task. `stuck` is unchanged by it: it
   keeps its rule, and a Silent task always sets it. `failed` can be true
@@ -70,6 +71,32 @@ defmodule Kanban.Agents.Agent do
 
   @type status :: :working | :waiting | :idle
 
+  @doc """
+  Whether the agent is stuck with no light: `stuck` is true and `signal` is
+  nil, so no claim has sent a heartbeat (an agent on an older plugin). Such an
+  agent is "Stuck", with "No live reporting" on the task; a stuck agent with a
+  signal is shown under its light (Silent) instead. Reads the keys with
+  `Map.get/2`, so a plain map lacking either answers false.
+  """
+  @spec legacy_stuck?(map()) :: boolean()
+  def legacy_stuck?(agent), do: Map.get(agent, :stuck) == true and is_nil(Map.get(agent, :signal))
+
+  @doc """
+  Whether the agent is stuck with a light: the other half of
+  `legacy_stuck?/1`. Its claim reports live, so it is "Silent", never "Stuck".
+  """
+  @spec silent?(map()) :: boolean()
+  def silent?(agent), do: Map.get(agent, :stuck) == true and not is_nil(Map.get(agent, :signal))
+
+  @doc """
+  Whether the agent's hook failed and its light does not already say Failed, so
+  the Failed marker adds something. A hook that failed on a claim with no
+  heartbeat has no light, so it needs the marker.
+  """
+  @spec failed_marker?(map()) :: boolean()
+  def failed_marker?(agent),
+    do: Map.get(agent, :failed) == true and Map.get(agent, :signal) != :failed
+
   @type t :: %__MODULE__{
           name: String.t(),
           owner_key: String.t(),
@@ -101,7 +128,8 @@ defmodule Kanban.Agents.Agent do
               optional(:waiting_since) => DateTime.t() | nil,
               optional(:last_hook_outcome) => Kanban.AgentActivity.Steps.hook_outcome() | nil,
               optional(:failed) => boolean(),
-              optional(:signal) => Kanban.AgentActivity.Liveness.state() | nil
+              optional(:signal) => Kanban.AgentActivity.Liveness.state() | nil,
+              optional(:last_signal_at) => DateTime.t() | nil
             }
           ],
           capabilities: [String.t()],

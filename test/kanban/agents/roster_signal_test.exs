@@ -710,4 +710,68 @@ defmodule Kanban.Agents.RosterSignalTest do
       assert names(agents, DateTime.utc_now()) == ["Failed review", "Silent"]
     end
   end
+
+  describe "last_signal_at on each current task" do
+    defp times(agent), do: Map.new(agent.current_tasks, &{&1.identifier, &1.last_signal_at})
+
+    test "is the time the signal was judged from, as a UTC DateTime", ctx do
+      task = make(:quiet, ctx)
+
+      runner = ctx.scope |> roster() |> agent("Runner")
+
+      expected =
+        task |> fetched(ctx.scope) |> Liveness.last_signal() |> DateTime.from_naive!("Etc/UTC")
+
+      assert %{} = times(runner)
+      assert times(runner) == %{task.identifier => expected}
+      assert %DateTime{time_zone: "Etc/UTC"} = expected
+      assert abs(DateTime.diff(DateTime.utc_now(), expected)) < 700
+    end
+
+    test "is nil for a legacy claim, which has no signal", ctx do
+      old = legacy(ctx.doing, ctx, 20)
+
+      runner = ctx.scope |> roster() |> agent("Runner")
+
+      assert times(runner) == %{old.identifier => nil}
+      assert [%{signal: nil, last_signal_at: nil}] = runner.current_tasks
+    end
+
+    test "is set for every state that has a signal, and for a Review task", ctx do
+      tasks = for kind <- [:active, :quiet, :silent, :failed], do: make(kind, ctx)
+      review = beating(ctx.review, ctx, 600)
+
+      runner = ctx.scope |> roster(outcomes_for(failed: List.last(tasks))) |> agent("Runner")
+
+      for entry <- runner.current_tasks do
+        assert entry.signal != nil
+        assert %DateTime{} = entry.last_signal_at
+      end
+
+      assert runner |> times() |> Map.has_key?(review.identifier)
+    end
+
+    test "reads the return to Doing after a review, so the light and its age agree", ctx do
+      task = beating(ctx.doing, ctx, 7200)
+      returned = minutes_ago(1)
+      task |> Ecto.Changeset.change(%{reviewed_at: returned}) |> Repo.update!()
+
+      runner = ctx.scope |> roster() |> agent("Runner")
+
+      assert [%{signal: :active, last_signal_at: at}] = runner.current_tasks
+      assert at == returned
+    end
+
+    test "the per-identity roster carries it too, nil without a heartbeat", ctx do
+      beating(ctx.doing, ctx, 60, "Live")
+      legacy(ctx.doing, ctx, 10, "Old")
+
+      agents = identity_roster(ctx.scope)
+
+      assert [%{signal: :active, last_signal_at: %DateTime{}}] =
+               agent(agents, "Live").current_tasks
+
+      assert [%{signal: nil, last_signal_at: nil}] = agent(agents, "Old").current_tasks
+    end
+  end
 end

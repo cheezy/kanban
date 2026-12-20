@@ -14,12 +14,18 @@ defmodule KanbanWeb.AgentsHeader do
   and `:event_count_24h` and passes them in via attrs.
 
   Below the title and daily stat cards, a fleet-health rollup shows the
-  working / waiting / stuck / idle agent counts. Stuck and idle are rendered
-  as emphasized soft-background pills (stuck in the blocked/danger palette,
-  idle in the brand-orange attention palette) so ops can spot problems and
-  spare capacity at a glance; working and waiting stay as plain stat cards.
+  working / waiting / idle agent counts, and an "of which" overlay of the
+  working agents that need a look: Silent (grey ink), Failed hook and Stuck
+  (blocked/danger palette), and Between tasks, in that order. Silent and
+  Failed hook always show, even at 0; Stuck, the legacy count of an agent
+  stuck on an older plugin with no signal, shows only above 0, as Between
+  tasks does. Idle is rendered as an emphasized soft-background pill in the
+  brand-orange attention palette so ops can spot spare capacity at a glance;
+  working and waiting stay as plain stat cards.
   """
   use KanbanWeb, :html
+
+  alias KanbanWeb.SignalLight
 
   @doc """
   Renders the header band.
@@ -28,15 +34,15 @@ defmodule KanbanWeb.AgentsHeader do
 
     * `stats` — map with `:created_today`, `:claimed_today`,
       `:completed_today`, and `:approved_today` keys. Required.
-    * `fleet_health` — map with `:working`, `:waiting`, `:stuck`, and
-      `:idle` counts (the shape returned by `Kanban.Agents.fleet_health/1`).
-      Required.
+    * `fleet_health` — map with `:working`, `:waiting`, `:stuck`, `:idle`,
+      `:silent` and `:failed_hook` counts (the shape returned by
+      `Kanban.Agents.fleet_health/1`). Required.
     * `event_count_24h` — non-negative integer used in the pluralized
       subtitle copy. Required.
     * `between_tasks` — the number of live sessions between tasks, the part
       of Working that holds no claim (`Kanban.Agents.Metrics.between_tasks_count_from/1`).
-      Shown as "of which N between tasks" beside Stuck when above 0, and not
-      at all when 0. Defaults to 0.
+      Shown as "of which N between tasks" after the other overlay counts when
+      above 0, and not at all when 0. Defaults to 0.
   """
   attr :stats, :map, required: true
   attr :fleet_health, :map, required: true
@@ -124,7 +130,7 @@ defmodule KanbanWeb.AgentsHeader do
         </div>
       </div>
 
-      <%!-- The partition and the stuck overlay are separate <dl>s: a <dl> may
+      <%!-- The partition and the overlay are separate <dl>s: a <dl> may
             hold only dt/dd groups, not the divider or the "of which" label. --%>
       <div
         data-agents-fleet-health
@@ -169,9 +175,10 @@ defmodule KanbanWeb.AgentsHeader do
           ]}
         />
 
-        <%!-- Stuck is a cross-cutting overlay, not part of the partition above:
-             a stuck agent is already counted in working or waiting. Between
-             tasks is likewise a part of Working, shown only when above 0. --%>
+        <%!-- Silent, Failed hook and Stuck are a cross-cutting overlay, not part
+             of the partition above: such an agent is already counted in working
+             or waiting. Stuck (no signal, an older plugin) and Between tasks are
+             shown only when above 0; Silent and Failed hook always. --%>
         <div
           data-agents-fleet-health-overlay
           style="display: flex; align-items: center; gap: 8px;"
@@ -185,6 +192,21 @@ defmodule KanbanWeb.AgentsHeader do
           </span>
           <dl style="display: flex; align-items: stretch; flex-wrap: wrap; gap: 8px; margin: 0;">
             <.health_stat
+              marker="silent"
+              label={SignalLight.state_label(:silent)}
+              value={@fleet_health.silent}
+              tone="var(--ink-2)"
+              soft="var(--surface-2)"
+            />
+            <.health_stat
+              marker="failed_hook"
+              label={gettext("Failed hook")}
+              value={@fleet_health.failed_hook}
+              tone="var(--st-blocked)"
+              soft="var(--st-blocked-soft)"
+            />
+            <.health_stat
+              :if={@fleet_health.stuck > 0}
               marker="stuck"
               label={gettext("Stuck")}
               value={@fleet_health.stuck}
@@ -292,7 +314,7 @@ defmodule KanbanWeb.AgentsHeader do
 
   # One fleet-health count. When `soft` is given the card renders as an
   # emphasized pill (soft background + matching ink) to draw attention to the
-  # stuck and idle counts; otherwise it is a plain stat card like `kv/1`.
+  # silent, failed hook, stuck and idle counts; otherwise it is a plain stat card like `kv/1`.
   defp health_stat(assigns) do
     ~H"""
     <div

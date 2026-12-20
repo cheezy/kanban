@@ -47,7 +47,10 @@ defmodule Kanban.Targets.DeliveryRollup do
   agent; judging each goal by its own tasks keeps one stale task from marking
   every goal that agent ever touched. Each stalled detail's agent has its
   `stuck` flag narrowed to that goal, so an agent stuck on another goal's task
-  is listed only as `dormant` here, or not at all. `stalled_agents` keeps the
+  is listed only as `dormant` here, or not at all. Its `signal` is narrowed the
+  same way: `:silent` when a stuck task it holds on the goal has a heartbeat,
+  nil when every stuck task there is a legacy one (no heartbeat), and the
+  roster's own when it is not stuck on the goal. `stalled_agents` keeps the
   roster's own structs.
 
   ## Scoping / security
@@ -75,6 +78,7 @@ defmodule Kanban.Targets.DeliveryRollup do
   """
 
   alias Kanban.Accounts.Scope
+  alias Kanban.AgentActivity.Liveness
   alias Kanban.Agents
   alias Kanban.Agents.Agent
   alias Kanban.Agents.Claims
@@ -319,14 +323,27 @@ defmodule Kanban.Targets.DeliveryRollup do
   # agent stalls it when a task it holds there is stuck, or when it is dormant
   # and still holds one there. Each agent's `stuck` and `dormant` flags are
   # narrowed to this goal, so an agent stuck on another goal's task is not
-  # named Stuck here.
+  # named Stuck here, and so is its `signal`: stuck on this goal, it is
+  # `:silent` when a stuck task held here has a heartbeat (a Silent task is
+  # always stuck) and nil otherwise (a legacy task); not stuck here, the
+  # roster's `signal` is left alone.
   defp stalled_on_goal(target_agents, live) do
     Enum.flat_map(target_agents, fn agent ->
       held = Enum.filter(live, &Claims.holds?(&1, identity(agent)))
-      stuck = Enum.any?(held, &Roster.stuck_task?/1)
+      stuck_tasks = Enum.filter(held, &Roster.stuck_task?/1)
+      stuck = stuck_tasks != []
 
-      if held != [] and (stuck or agent.dormant), do: [%{agent | stuck: stuck}], else: []
+      if held != [] and (stuck or agent.dormant),
+        do: [narrow(agent, stuck, stuck_tasks)],
+        else: []
     end)
+  end
+
+  defp narrow(agent, false, _stuck_tasks), do: %{agent | stuck: false}
+
+  defp narrow(agent, true, stuck_tasks) do
+    signal = if Enum.any?(stuck_tasks, &Liveness.heartbeat?/1), do: :silent
+    %{agent | stuck: true, signal: signal}
   end
 
   # Member-goal id -> the goal's live tasks: unarchived and in Doing or Review.

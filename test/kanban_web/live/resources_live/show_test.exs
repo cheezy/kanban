@@ -43,7 +43,7 @@ defmodule KanbanWeb.ResourcesLive.ShowTest do
         assert html =~ "its work is rolled up into its parent&#39;s card", locale
         assert html =~ "via stride:task-runner", locale
         assert html =~ "is the work of the agent that claimed it", locale
-        assert html =~ "A task waiting in Review is never Stuck", locale
+        assert html =~ "A task waiting in Review is never Silent or Stuck", locale
         assert html =~ "its card names the target and the goal", locale
         assert html =~ "Each task an agent holds gets a step chip on its card", locale
         assert html =~ "No live reporting - update the Stride plugin", locale

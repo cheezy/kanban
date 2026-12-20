@@ -41,6 +41,7 @@ defmodule KanbanWeb.LiveAgentPanelTest do
         status: :working,
         stuck: false,
         failed: false,
+        signal: nil,
         via: [],
         between_tasks: []
       },
@@ -185,6 +186,77 @@ defmodule KanbanWeb.LiveAgentPanelTest do
 
         assert count(html, "[data-live-panel-stuck]") == if(stuck, do: 1, else: 0)
         assert count(html, "[data-agent-failed]") == if(failed, do: 1, else: 0)
+      end
+    end
+  end
+
+  describe "header signal light (W3296)" do
+    test "shows the light of each state beside the Last signal pill, with no age" do
+      for {state, word} <- [active: "Active", quiet: "Quiet", silent: "Silent", failed: "Failed"] do
+        html = render(panel(header: header(signal: state)))
+
+        assert count(html, "[data-signal-light]") == 1
+        assert attribute(html, "[data-signal-light]", "data-signal") == [to_string(state)]
+        assert text(html, "[data-signal-light-label]") == word
+        assert count(html, "[data-signal-light-age]") == 0
+        assert count(html, "[data-live-panel-signal]") == 1
+      end
+    end
+
+    test "shows no light when the agent has no signal, or the header has no signal key" do
+      assert count(render(panel(header: header(signal: nil))), "[data-signal-light]") == 0
+
+      bare = header() |> Map.delete(:signal)
+      assert count(render(panel(header: bare)), "[data-signal-light]") == 0
+    end
+
+    test "keeps the Last signal pill whatever the signal" do
+      for signal <- [nil, :active, :silent] do
+        html = render(panel(header: header(signal: signal)))
+        assert text(html, "[data-live-panel-signal]") =~ "Last signal"
+      end
+    end
+
+    test "shows Stuck only for a stuck agent with no signal" do
+      legacy = render(panel(header: header(stuck: true, signal: nil)))
+      assert count(legacy, "[data-live-panel-stuck]") == 1
+      assert text(legacy, "[data-live-panel-stuck]") == "Stuck"
+
+      for signal <- [:active, :quiet, :silent, :failed] do
+        html = render(panel(header: header(stuck: true, signal: signal)))
+        assert count(html, "[data-live-panel-stuck]") == 0
+        assert count(html, "[data-signal-light]") == 1
+      end
+
+      assert count(render(panel(header: header(stuck: false))), "[data-live-panel-stuck]") == 0
+    end
+
+    test "a stuck agent with no signal key at all still reads Stuck" do
+      bare = header(stuck: true) |> Map.delete(:signal)
+      assert count(render(panel(header: bare)), "[data-live-panel-stuck]") == 1
+    end
+
+    test "shows the Failed marker unless the light already says Failed" do
+      with_signal = render(panel(header: header(failed: true, signal: :failed)))
+      assert count(with_signal, "[data-agent-failed]") == 0
+      assert text(with_signal, "[data-signal-light-label]") == "Failed"
+
+      for signal <- [nil, :active, :quiet, :silent] do
+        html = render(panel(header: header(failed: true, signal: signal)))
+        assert count(html, "[data-agent-failed]") == 1
+      end
+
+      assert count(render(panel(header: header(failed: false))), "[data-agent-failed]") == 0
+    end
+
+    test "renders every state, stuck and failed in every locale" do
+      for locale <- @locales do
+        in_locale(locale, fn ->
+          for signal <- [nil, :active, :quiet, :silent, :failed] do
+            html = render(panel(header: header(signal: signal, stuck: true, failed: true)))
+            assert count(html, "[data-live-agent-panel]") == 1
+          end
+        end)
       end
     end
   end

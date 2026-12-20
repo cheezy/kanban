@@ -17,14 +17,6 @@ defmodule KanbanWeb.AgentHookOutcomeTest do
     )
   end
 
-  describe "failed?/1" do
-    test "is true only for an agent whose failed is true" do
-      assert AgentHookOutcome.failed?(%{failed: true})
-      refute AgentHookOutcome.failed?(%{failed: false})
-      refute AgentHookOutcome.failed?(%{})
-    end
-  end
-
   describe "outcome/1" do
     test "returns a showable outcome" do
       o = outcome(%{})

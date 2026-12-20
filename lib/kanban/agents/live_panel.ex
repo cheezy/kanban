@@ -63,8 +63,9 @@ defmodule Kanban.Agents.LivePanel do
   @typedoc """
   `plugin` and `plugin_version` are those of the newest activity event of the
   tasks the panel shows, nil when none named them. `last_signal_at` is the
-  newest signal of those tasks and of the agent's sessions between tasks; the
-  other fields are the roster's.
+  newest signal of those tasks and of the agent's sessions between tasks;
+  `signal` is the agent's light (`Kanban.Agents.Agent`, nil when no claim has
+  sent a heartbeat); the other fields are the roster's.
   """
   @type header :: %{
           name: String.t(),
@@ -77,6 +78,7 @@ defmodule Kanban.Agents.LivePanel do
           status: atom(),
           stuck: boolean(),
           failed: boolean(),
+          signal: Kanban.AgentActivity.Liveness.state() | nil,
           via: [String.t()],
           between_tasks: [map()]
         }
@@ -339,6 +341,7 @@ defmodule Kanban.Agents.LivePanel do
       :status,
       :stuck,
       :failed,
+      :signal,
       :via,
       :between_tasks
     ])

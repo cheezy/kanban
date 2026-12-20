@@ -7,7 +7,9 @@ defmodule KanbanWeb.TargetRiskExplainer do
   delivery target it lists the
   target's stalled member goals and, under each goal, the stuck or dormant
   agents that are stalling it — tying a named agent stall to the named target
-  it endangers.
+  it endangers. A stuck agent reads "Silent" when it has a signal (it had
+  heartbeats and went quiet) and "Stuck" when it has none (an older plugin,
+  `Kanban.Agents.Agent.legacy_stuck?/1`).
 
   It binds the `:targets` list from `Kanban.Targets.DeliveryRollup.build/2` on
   the Agents view, or the one entry `Kanban.Targets.DeliveryRollup.build_target/3`
@@ -30,9 +32,11 @@ defmodule KanbanWeb.TargetRiskExplainer do
   """
   use KanbanWeb, :html
 
+  alias Kanban.Agents.Agent
   alias Kanban.Targets.Status
   alias KanbanWeb.Avatar
   alias KanbanWeb.AvatarPalette
+  alias KanbanWeb.SignalLight
 
   @doc """
   Renders the at-risk target explainer.
@@ -290,7 +294,10 @@ defmodule KanbanWeb.TargetRiskExplainer do
 
   attr :agent, :map, required: true
 
-  # One stalled agent: avatar, name, and a chip per stall reason (stuck/dormant).
+  # One stalled agent: avatar, name, and a chip per stall reason. A stuck agent
+  # with a signal reads "Silent" (the rollup narrows its signal to the goal); a
+  # stuck agent with none, on an older plugin, reads "Stuck". The word is the
+  # reason, so colour is never the only signal.
   defp agent_row(assigns) do
     ~H"""
     <div
@@ -309,7 +316,18 @@ defmodule KanbanWeb.TargetRiskExplainer do
       ]}>
         {@agent.name}
       </span>
-      <span :if={@agent.stuck} data-target-risk-reason="stuck" style={reason_chip("blocked")}>
+      <span
+        :if={Agent.silent?(@agent)}
+        data-target-risk-reason="silent"
+        style={reason_chip_grey()}
+      >
+        {SignalLight.state_label(:silent)}
+      </span>
+      <span
+        :if={Agent.legacy_stuck?(@agent)}
+        data-target-risk-reason="stuck"
+        style={reason_chip("blocked")}
+      >
         {gettext("Stuck")}
       </span>
       <span :if={@agent.dormant} data-target-risk-reason="dormant" style={reason_chip("review")}>
@@ -317,6 +335,15 @@ defmodule KanbanWeb.TargetRiskExplainer do
       </span>
     </div>
     """
+  end
+
+  # The Silent chip: grey ink on the nested surface, legible in both themes.
+  defp reason_chip_grey do
+    [
+      "font-size: 9px; padding: 1px 5px; border-radius: 3px;",
+      "background: var(--surface-2); color: var(--ink-2);",
+      "font-family: var(--font-mono); font-weight: 600; flex-shrink: 0;"
+    ]
   end
 
   # A stall-reason chip toned by an --st-* token pair (soft background + ink).

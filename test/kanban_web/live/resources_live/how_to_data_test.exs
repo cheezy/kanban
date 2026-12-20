@@ -3055,10 +3055,13 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
 
       assert File.read!("config/config.exs") =~ "silent_minutes: 30, stuck_minutes: 60"
       assert roster =~ "if Liveness.heartbeat?(task),"
-      assert agents =~ "Once its claim has sent one, it is Stuck after 30 minutes without another"
-      assert agents =~ "An agent whose claim has sent no signal"
+
+      assert agents =~
+               "Once its claim has sent one, it is Silent after 30 minutes without another"
+
+      assert agents =~ "agents without live reporting, such as one on an older plugin"
       assert agents =~ "hasn't moved for over an hour"
-      assert agents =~ "A task waiting in Review is never Stuck"
+      assert agents =~ "A task waiting in Review is never Silent or Stuck"
       assert roster =~ "Agents.doing?(task) and stale?(task, now)"
       assert agents =~ "is the work of the agent that claimed it"
       assert File.read!("lib/kanban/agents/claims.ex") =~ "def holds?(task, identity)"
@@ -3081,8 +3084,6 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert agents =~ "until it claims a task or 30 minutes pass without a signal"
       assert agents =~ "In the Stride apps only the working count changes."
       assert agents =~ "and the time of its **Last signal**"
-      refute agents =~ "Silent"
-      refute agents =~ "Quiet"
 
       # The step chip and the No live reporting label (W3272) name the labels
       # the chip renders.

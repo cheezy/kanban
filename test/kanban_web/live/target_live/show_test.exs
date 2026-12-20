@@ -822,6 +822,21 @@ defmodule KanbanWeb.TargetLive.ShowTest do
       }
     end
 
+    # The heartbeat `update_task/2` cannot write: the agent's task last signalled
+    # 45 minutes ago, three hours into its claim.
+    defp heartbeat_silent!(name) do
+      now = DateTime.utc_now()
+
+      {1, _} =
+        from(t in Kanban.Tasks.Task, where: t.created_by_agent == ^name)
+        |> Repo.update_all(
+          set: [
+            claimed_at: now |> DateTime.add(-180, :minute) |> DateTime.truncate(:second),
+            last_signal_at: DateTime.add(now, -45, :minute)
+          ]
+        )
+    end
+
     # A target of `owner` with an open goal on `owner`'s own board and a stored
     # estimate `days` from today.
     defp open_target(owner, attrs, days) do
@@ -853,7 +868,21 @@ defmodule KanbanWeb.TargetLive.ShowTest do
       assert has_element?(view, "[data-target-risk-card='#{target.id}']")
       assert has_element?(view, "[data-target-risk-goal='#{goal.id}']", "Ship the API")
       assert has_element?(view, "[data-target-risk-agent='Ada']")
-      assert render(view) =~ "Stuck"
+      assert has_element?(view, "[data-target-risk-reason='stuck']", "Stuck")
+      refute has_element?(view, "[data-target-risk-reason='silent']")
+    end
+
+    test "Target page names a heartbeating stuck agent Silent, not Stuck",
+         %{conn: conn, user: user} do
+      %{target: target} = at_risk_target(user, stuck_agent_attrs())
+      heartbeat_silent!("Ada")
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+
+      assert has_element?(view, "[data-target-risk-agent='Ada']")
+      assert has_element?(view, "[data-target-risk-reason='silent']", "Silent")
+      refute has_element?(view, "[data-target-risk-reason='stuck']")
+      refute render(view) =~ "Stuck"
     end
 
     test "Target page shows the section under the progress header", %{conn: conn, user: user} do

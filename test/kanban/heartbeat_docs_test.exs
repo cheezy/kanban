@@ -43,11 +43,11 @@ defmodule Kanban.HeartbeatDocsTest do
     assert hook_section() =~ "The claim expires 60 minutes after the heartbeat"
   end
 
-  test "the guides' Stuck thresholds match the configured ones" do
+  test "the guides' Silent and Stuck thresholds match the configured ones" do
     assert File.read!("config/config.exs") =~ "silent_minutes: 30, stuck_minutes: 60"
-    assert workflow_section() =~ "Stuck after 30 minutes without one"
+    assert workflow_section() =~ "Silent after 30 minutes without one"
     assert workflow_section() =~ "Stuck after an hour with no activity"
-    assert hook_section() =~ "Stuck only after 30 minutes without one"
+    assert hook_section() =~ "Silent only after 30 minutes without one"
   end
 
   test "both guides give the same opt-out values and stop message" do

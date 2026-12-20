@@ -410,23 +410,50 @@ defmodule KanbanWeb.TargetRiskExplainerTest do
     end
   end
 
-  describe "target_risk_explainer/1 reads the stuck flag whatever the signal (W3295)" do
+  describe "target_risk_explainer/1 reads Silent, Stuck and Dormant apart (W3296)" do
     defp stalled_html(agent) do
       render_explainer([
         entry(:at_risk, target(1, "Launch"), [%{goal: goal(10, "Ship API"), agents: [agent]}])
       ])
     end
 
-    test "names a stuck agent Stuck with any signal" do
-      for signal <- [nil, :active, :quiet, :silent, :failed] do
+    defp reasons(html),
+      do: Regex.scan(~r/data-target-risk-reason="(\w+)"/, html) |> Enum.map(&Enum.at(&1, 1))
+
+    test "names a stuck agent Silent when it has a signal, never Stuck" do
+      for signal <- [:active, :quiet, :silent, :failed] do
         html = stalled_html(%Kanban.Agents.Agent{name: "Ada", stuck: true, signal: signal})
 
         assert html =~ ~s(data-target-risk-agent="Ada")
-        assert html =~ "Stuck"
+        assert reasons(html) == ["silent"]
+        assert html =~ "Silent"
+        refute html =~ "Stuck"
       end
     end
 
-    test "does not name an agent Stuck that is not stuck, even when Failed or Silent" do
+    test "names a stuck agent with no signal Stuck, the legacy case, never Silent" do
+      html = stalled_html(%Kanban.Agents.Agent{name: "Ada", stuck: true, signal: nil})
+
+      assert reasons(html) == ["stuck"]
+      assert html =~ "Stuck"
+      refute html =~ "Silent"
+    end
+
+    test "a plain map with no signal key reads Stuck" do
+      html = stalled_html(agent("Ada", stuck: true))
+
+      assert reasons(html) == ["stuck"]
+      refute html =~ "Silent"
+    end
+
+    test "a plain map with a signal key reads Silent" do
+      html = "Ada" |> agent(stuck: true) |> Map.put(:signal, :silent) |> stalled_html()
+
+      assert reasons(html) == ["silent"]
+      refute html =~ "Stuck"
+    end
+
+    test "names neither Silent nor Stuck for an agent that is only dormant" do
       for signal <- [nil, :active, :silent, :failed] do
         html =
           stalled_html(%Kanban.Agents.Agent{
@@ -436,12 +463,14 @@ defmodule KanbanWeb.TargetRiskExplainerTest do
             signal: signal
           })
 
+        assert reasons(html) == ["dormant"]
         assert html =~ "Dormant"
         refute html =~ "Stuck"
+        refute html =~ "Silent"
       end
     end
 
-    test "a Silent agent that is stuck and dormant shows both reasons" do
+    test "a Silent agent that is also dormant shows both reasons, Silent first" do
       html =
         stalled_html(%Kanban.Agents.Agent{
           name: "Ada",
@@ -450,8 +479,35 @@ defmodule KanbanWeb.TargetRiskExplainerTest do
           signal: :silent
         })
 
-      assert html =~ "Stuck"
-      assert html =~ "Dormant"
+      assert reasons(html) == ["silent", "dormant"]
+    end
+
+    test "a legacy stuck agent that is also dormant shows Stuck and Dormant" do
+      html =
+        stalled_html(%Kanban.Agents.Agent{name: "Ada", stuck: true, dormant: true, signal: nil})
+
+      assert reasons(html) == ["stuck", "dormant"]
+    end
+
+    test "the Silent chip is grey ink, not the blocked red, and carries its word" do
+      html = stalled_html(%Kanban.Agents.Agent{name: "Ada", stuck: true, signal: :silent})
+
+      [_, chip] = String.split(html, ~s(data-target-risk-reason="silent"), parts: 2)
+      chip = chip |> String.split("</span>", parts: 2) |> hd()
+
+      assert chip =~ "var(--ink-2)"
+      assert chip =~ "var(--surface-2)"
+      refute chip =~ "var(--st-blocked"
+      assert chip =~ "Silent"
+    end
+
+    test "the Stuck chip keeps the blocked tokens" do
+      html = stalled_html(%Kanban.Agents.Agent{name: "Ada", stuck: true, signal: nil})
+
+      [_, chip] = String.split(html, ~s(data-target-risk-reason="stuck"), parts: 2)
+      chip = chip |> String.split("</span>", parts: 2) |> hd()
+
+      assert chip =~ "var(--st-blocked)"
     end
   end
 end

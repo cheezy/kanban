@@ -101,13 +101,6 @@ defmodule KanbanWeb.AgentHookOutcome do
   end
 
   @doc """
-  True when the agent is in the Failed state. Read with `Map.get` because the
-  roster card also takes plain maps that carry no `failed`.
-  """
-  @spec failed?(map()) :: boolean()
-  def failed?(agent), do: Map.get(agent, :failed) == true
-
-  @doc """
   The entry's last hook outcome when it is one the card can show, else nil.
   """
   @spec outcome(map()) :: map() | nil

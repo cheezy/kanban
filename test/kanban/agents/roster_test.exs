@@ -92,7 +92,8 @@ defmodule Kanban.Agents.RosterTest do
                  column: :doing,
                  parent_id: nil,
                  claimed_at: task.claimed_at,
-                 signal: nil
+                 signal: nil,
+                 last_signal_at: nil
                }
              ]
 
@@ -116,7 +117,8 @@ defmodule Kanban.Agents.RosterTest do
                  column: :doing,
                  parent_id: nil,
                  claimed_at: nil,
-                 signal: nil
+                 signal: nil,
+                 last_signal_at: nil
                }
              ]
     end
@@ -213,7 +215,8 @@ defmodule Kanban.Agents.RosterTest do
                  column: :doing,
                  parent_id: nil,
                  claimed_at: doing_task.claimed_at,
-                 signal: nil
+                 signal: nil,
+                 last_signal_at: nil
                },
                %{
                  identifier: review_task.identifier,
@@ -221,7 +224,8 @@ defmodule Kanban.Agents.RosterTest do
                  column: :review,
                  parent_id: nil,
                  claimed_at: review_task.claimed_at,
-                 signal: nil
+                 signal: nil,
+                 last_signal_at: nil
                }
              ]
     end
@@ -570,7 +574,8 @@ defmodule Kanban.Agents.RosterTest do
                  column: :doing,
                  parent_id: nil,
                  claimed_at: task.claimed_at,
-                 signal: nil
+                 signal: nil,
+                 last_signal_at: nil
                }
              ]
 
@@ -781,7 +786,7 @@ defmodule Kanban.Agents.RosterTest do
       assert %Agent{failed: true, status: :waiting, current_tasks: [%{failed: true}]} = runner
     end
 
-    test "without states the entries keep their five keys and signal", ctx do
+    test "without states the entries keep their five keys, signal and its time", ctx do
       ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
 
       for agents <- [roster(ctx.scope), rolled_roster(ctx.scope)] do
@@ -792,6 +797,7 @@ defmodule Kanban.Agents.RosterTest do
                  :claimed_at,
                  :column,
                  :identifier,
+                 :last_signal_at,
                  :parent_id,
                  :signal,
                  :title

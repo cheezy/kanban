@@ -124,14 +124,11 @@ defmodule Kanban.Agents.Metrics do
       working: working_count_from(live_agents),
       waiting: Enum.count(live_agents, &(&1.status == :waiting)),
       idle: Enum.count(live_agents, &idle?/1),
-      stuck: Enum.count(live_agents, &legacy_stuck?/1),
+      stuck: Enum.count(live_agents, &Agents.Agent.legacy_stuck?/1),
       silent: count_signal(live_agents, :silent),
       failed_hook: count_signal(live_agents, :failed)
     }
   end
-
-  # Stuck with no heartbeat: a signal means the agent is counted under it.
-  defp legacy_stuck?(agent), do: agent.stuck and is_nil(agent.signal)
 
   defp count_signal(agents, signal), do: Enum.count(agents, &(&1.signal == signal))
 

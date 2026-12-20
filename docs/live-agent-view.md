@@ -41,8 +41,8 @@ The header shows the agent's avatar and name. Under the name is a short line, fo
 
 Beside the name there can be three markers:
 
-- **Last signal**, with the time and how long ago it was.
-- **Stuck**, when the agent has stopped reporting. See [Failed and Stuck](#failed-and-stuck).
+- **Last signal**, with the time and how long ago it was, beside the agent's signal light: **Active**, **Quiet**, **Silent** or **Failed**. See [The signal light](#the-signal-light).
+- **Stuck**, only for an agent that does not report live. See [Failed and Stuck](#failed-and-stuck).
 - **Failed**, when a hook failed. See [Failed and Stuck](#failed-and-stuck).
 
 On `/agents` there is also the **Open live view** button.
@@ -116,14 +116,28 @@ The command is shown as plain text. It was redacted when Stride stored it: anyth
 
 The agent's card on `/agents` shows the same command on one line, such as `after_doing #1 failed: mix credo --strict`.
 
+## The signal light
+
+On `/agents`, each live card shows a signal light under the agent's name for each task the agent holds, with *last signal* and how long ago it was. The panel's header shows the light beside its last signal. A card that holds more than one task names the task on each light.
+
+- **Active**: the last signal came less than 2 minutes ago.
+- **Quiet**: the last signal came 2 to 30 minutes ago.
+- **Silent**: the last signal came more than 30 minutes ago. It shows only while the task is in Doing.
+- **Failed**: the task's latest hook failed or timed out and no newer attempt has started.
+
+A task in Review is never **Silent**. An agent whose plugin sends no signals has no light. See [Failed and Stuck](#failed-and-stuck).
+
+The 2 and 30 minutes are the defaults of `active_minutes` and `silent_minutes` under `config :kanban, Kanban.Agents` in `config/config.exs`. They can be changed there.
+
+The header of `/agents` counts each agent once, under its worst light, as Silent and Failed hook. It adds **Stuck** when at least one agent without live reporting is stuck, and Between tasks when a session is between tasks. A target page names a stalled agent **Silent** when it reports live, and **Stuck** when it does not.
+
 ## Failed and Stuck
 
 **Failed** shows when the newest hook run of the agent's current claim failed or timed out and no newer run has started. It is a mark, not a status: an agent that is **Failed** and holds a task in Doing still counts as Working. It goes away when any newer run of any hook starts, or when the claim ends because the task is completed, released or claimed again. On `/agents`, a **Failed** agent moves to the top of the roster.
 
-**Stuck** shows for an agent with a task in Doing that has stopped reporting:
+An agent that reports live and has gone quiet for over 30 minutes is **Silent**, not **Stuck**. See [The signal light](#the-signal-light).
 
-- When its claim has sent a heartbeat, after 30 minutes without another signal.
-- When its claim has sent none, as an older plugin does, after 60 minutes with no activity on the task.
+**Stuck** shows for an agent without live reporting that holds a task in Doing, after 60 minutes with no activity on the task. That is an agent on an older plugin, or one that has turned live reporting off before its claim. Its card says *No live reporting - update the Stride plugin*.
 
 A task in Review is never **Stuck**. The mark goes away with the next signal, or when the task moves.
 
@@ -143,7 +157,7 @@ The list is read from the roster's most recent tasks, so a very old task can be 
 
 **As the apps see it** is closed until you open it. When you open it, Stride loads the agent as the iPhone and Android apps get it, and keeps it fresh while it is open. It is a labelled list:
 
-- **Name**, **Owner**, **Status** (Working, Waiting for review or Idle), **Stuck** and **Dormant**.
+- **Name**, **Owner**, **Status** (Working, Waiting for review or Idle), **Stuck** and **Dormant**. **Stuck** here is the apps' own value, which an agent that reports live shows after 30 minutes without a signal.
 - **Current task** and **Current tasks**, with each task's column and when it was claimed.
 - **Via**, the subagents it works through.
 - **Today** and **Last 7 days**, its task counts.

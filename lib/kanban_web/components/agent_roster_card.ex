@@ -12,6 +12,18 @@ defmodule KanbanWeb.AgentRosterCard do
   between tasks (its `between_tasks`, W3259), capability pills, and a
   four-cell stats grid (Today / 7d / Success / Claims).
 
+  Directly under the header, a wrapping row of signal lights
+  (`KanbanWeb.SignalLight`) shows one light for each held task whose
+  `current_tasks` entry carries a `signal`, with the age of its
+  `last_signal_at`; each light names its task only when the agent holds more
+  than one. A card with no signal shows no row. The header's Failed marker
+  hides when the agent's own `signal` is `:failed`, since the light already
+  says Failed; a hook that failed on a claim with no heartbeat still shows it.
+  A "Stuck" marker beside the status dot shows for an agent that is stuck with
+  no signal (`Kanban.Agents.Agent.legacy_stuck?/1`, an older plugin): its step
+  chip already says "No live reporting", and a stuck agent with a signal reads
+  as Silent through its light instead.
+
   All design tokens come from the `.stride-screen` cascade in
   `assets/css/app.css`. The status-dot pulse animation
   (`@keyframes sp-pulse`) is defined in that file. Every visible string is
@@ -20,10 +32,12 @@ defmodule KanbanWeb.AgentRosterCard do
   """
   use KanbanWeb, :html
 
+  alias Kanban.Agents.Agent
   alias KanbanWeb.AgentHookOutcome
   alias KanbanWeb.AgentStepChip
   alias KanbanWeb.Avatar
   alias KanbanWeb.AvatarPalette
+  alias KanbanWeb.SignalLight
 
   @doc """
   Renders one roster card.
@@ -34,7 +48,9 @@ defmodule KanbanWeb.AgentRosterCard do
     * `agent` — a `%Kanban.Agents.Agent{}` struct (or equivalent map)
       with `:name`, `:owner_key`, `:owner`, `:status`, `:current_task`,
       `:capabilities`, `:today`, `:last_7d`, `:success_rate`, and
-      `:claim_count`. The `:owner` (a `%{name, email}`-shaped map or `nil`)
+      `:claim_count`. Optional `:current_tasks` entries with a `:signal` and
+      `:last_signal_at` render signal lights; an optional `:signal`, `:stuck`
+      and `:failed` decide the header's Failed and Stuck markers. The `:owner` (a `%{name, email}`-shaped map or `nil`)
       renders as a secondary line under the agent name when present. An
       optional `:via` list of subagent names (W3171) renders as a "via …"
       line under the name when non-empty.
@@ -133,9 +149,24 @@ defmodule KanbanWeb.AgentRosterCard do
             {owner_label(@agent.owner)}
           </div>
         </div>
-        <AgentHookOutcome.failed_marker :if={AgentHookOutcome.failed?(@agent)} />
+        <AgentHookOutcome.failed_marker :if={Agent.failed_marker?(@agent)} />
+        <.stuck_marker :if={Agent.legacy_stuck?(@agent)} />
         <.status_dot status={@agent.status} />
       </header>
+
+      <div
+        :if={signal_entries(@agent) != []}
+        data-agent-signals
+        style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0;"
+      >
+        <SignalLight.signal_light
+          :for={entry <- signal_entries(@agent)}
+          state={entry.signal}
+          at={Map.get(entry, :last_signal_at)}
+          now={@now}
+          identifier={if length(held_tasks(@agent)) > 1, do: entry.identifier}
+        />
+      </div>
 
       <.target_annotation :if={@annotation} annotation={@annotation} />
 
@@ -198,6 +229,27 @@ defmodule KanbanWeb.AgentRosterCard do
         {@annotation.goal.title}
       </span>
     </div>
+    """
+  end
+
+  # The agent is stuck with no light (an older plugin): the word is the signal,
+  # in the blocked tokens, so colour is never the only one.
+  defp stuck_marker(assigns) do
+    ~H"""
+    <span
+      data-agent-stuck
+      role="img"
+      aria-label={gettext("Stuck")}
+      title={gettext("Stuck")}
+      style={[
+        "display: inline-flex; align-items: center; flex-shrink: 0;",
+        "padding: 2px 7px; border-radius: 999px;",
+        "font-size: 11px; font-weight: 600;",
+        "color: var(--st-blocked); background: var(--st-blocked-soft);"
+      ]}
+    >
+      <span aria-hidden="true">{gettext("Stuck")}</span>
+    </span>
     """
   end
 
@@ -402,6 +454,9 @@ defmodule KanbanWeb.AgentRosterCard do
     pill = pill_entry(agent)
     agent |> held_tasks() |> Enum.reject(&(&1 == pill))
   end
+
+  # The held tasks whose entry carries a light, in the held order.
+  defp signal_entries(agent), do: agent |> held_tasks() |> Enum.filter(&Map.get(&1, :signal))
 
   # Read with Map.get because the card also takes plain maps.
   defp held_tasks(agent), do: Map.get(agent, :current_tasks) || []

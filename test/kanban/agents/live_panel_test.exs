@@ -489,6 +489,72 @@ defmodule Kanban.Agents.LivePanelTest do
       assert [%{state: "failed", failed_command: "mix test [REDACTED]"}] = card.hooks
     end
 
+    test "the header carries the agent's signal: nil for a claim with no heartbeat", ctx do
+      claim(ctx)
+
+      assert %{header: %{signal: nil, stuck: false, failed: false}} = build!(ctx)
+    end
+
+    test "the header's signal is the light of a heartbeating claim", ctx do
+      for {seconds, light} <- [{60, :active}, {600, :quiet}, {2700, :silent}] do
+        task = claim(ctx, attrs: %{title: "Held #{seconds}"})
+
+        set(task,
+          claimed_at: minutes_ago(180) |> DateTime.truncate(:second),
+          last_signal_at: DateTime.add(DateTime.utc_now(), -seconds, :second)
+        )
+
+        assert %{header: %{signal: ^light}} = build!(ctx)
+
+        complete(ctx, task)
+      end
+    end
+
+    test "the header's signal is Failed for a failed hook on a heartbeating claim", ctx do
+      task = claim(ctx)
+
+      set(task,
+        claimed_at: minutes_ago(180) |> DateTime.truncate(:second),
+        last_signal_at: DateTime.add(DateTime.utc_now(), -60, :second)
+      )
+
+      activity_event_fixture(task, %{
+        step: "after_doing",
+        state: "failed",
+        attempt: 1,
+        reason: "exit 1",
+        reason_code: nil,
+        failed_command: "mix test",
+        occurred_at: DateTime.utc_now()
+      })
+
+      assert %{header: %{signal: :failed, failed: true}} = build!(ctx)
+    end
+
+    test "a failed hook on a claim with no heartbeat leaves the header's signal nil", ctx do
+      task = claim(ctx)
+
+      activity_event_fixture(task, %{
+        step: "after_doing",
+        state: "failed",
+        attempt: 1,
+        reason: "exit 1",
+        reason_code: nil,
+        failed_command: "mix test",
+        occurred_at: DateTime.utc_now()
+      })
+
+      assert %{header: %{signal: nil, failed: true}} = build!(ctx)
+    end
+
+    test "a legacy claim past the stuck threshold is stuck with a nil signal", ctx do
+      task = claim(ctx)
+      old = 120 |> minutes_ago() |> DateTime.truncate(:second)
+      set(task, claimed_at: old, last_signal_at: nil, updated_at: DateTime.to_naive(old))
+
+      assert %{header: %{stuck: true, signal: nil}} = build!(ctx)
+    end
+
     test "earlier_today follows the viewer's time zone and leaves held tasks out", ctx do
       zone = "Pacific/Auckland"
       midnight = zone |> Timezone.local_today() |> Timezone.start_of_local_day(zone)

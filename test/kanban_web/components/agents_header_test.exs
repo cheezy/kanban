@@ -23,13 +23,13 @@ defmodule KanbanWeb.AgentsHeaderTest do
   end
 
   defp fleet_health(overrides \\ %{}) do
-    Map.merge(%{working: 0, waiting: 0, stuck: 0, idle: 0}, overrides)
+    Map.merge(%{working: 0, waiting: 0, stuck: 0, idle: 0, silent: 0, failed_hook: 0}, overrides)
   end
 
   defp render(
          stats,
          event_count_24h,
-         fleet_health \\ %{working: 0, waiting: 0, stuck: 0, idle: 0},
+         fleet_health \\ fleet_health(),
          filters \\ %{}
        ) do
     assigns = %{
@@ -259,10 +259,12 @@ defmodule KanbanWeb.AgentsHeaderTest do
     end
 
     test "renders gettext-wrapped labels for each status" do
-      html = render(stats(), 0, fleet_health())
+      html = render(stats(), 0, fleet_health(%{stuck: 1}))
 
       assert html =~ "Working"
       assert html =~ "Waiting"
+      assert html =~ "Silent"
+      assert html =~ "Failed hook"
       assert html =~ "Stuck"
       assert html =~ "Idle"
     end
@@ -305,8 +307,10 @@ defmodule KanbanWeb.AgentsHeaderTest do
 
       refute html =~ ~s(data-agents-fleet-health-stat="between_tasks")
       refute html =~ "Between tasks"
-      # Stuck stays in the overlay as before.
-      assert html =~ ~s(data-agents-fleet-health-stat="stuck")
+      # Silent and Failed hook always show; Stuck only above 0.
+      assert html =~ ~s(data-agents-fleet-health-stat="silent")
+      assert html =~ ~s(data-agents-fleet-health-stat="failed_hook")
+      refute html =~ ~s(data-agents-fleet-health-stat="stuck")
     end
 
     test "defaults to no between-tasks note when the attr is omitted" do
@@ -319,6 +323,80 @@ defmodule KanbanWeb.AgentsHeaderTest do
 
       refute html =~ ~s(data-agents-fleet-health-stat="between_tasks")
     end
+  end
+
+  describe "header/1 — silent, failed hook and legacy stuck (W3296)" do
+    test "Silent and Failed hook show their tiles at zero, Stuck does not" do
+      html = render(stats(), 0, fleet_health())
+
+      assert health_value(html, "silent") == "0"
+      assert health_value(html, "failed_hook") == "0"
+      refute html =~ ~s(data-agents-fleet-health-stat="stuck")
+    end
+
+    test "Silent shows its count" do
+      html = render(stats(), 0, fleet_health(%{working: 3, silent: 2}))
+
+      assert health_value(html, "silent") == "2"
+      assert health_value(html, "failed_hook") == "0"
+    end
+
+    test "Failed hook shows its count" do
+      html = render(stats(), 0, fleet_health(%{working: 3, failed_hook: 4}))
+
+      assert health_value(html, "failed_hook") == "4"
+      assert health_value(html, "silent") == "0"
+    end
+
+    test "Stuck shows only above 0, with its count" do
+      assert render(stats(), 0, fleet_health(%{stuck: 0})) =~ "Silent"
+      refute render(stats(), 0, fleet_health(%{stuck: 0})) =~ ~s(fleet-health-stat="stuck")
+
+      html = render(stats(), 0, fleet_health(%{stuck: 3}))
+      assert health_value(html, "stuck") == "3"
+    end
+
+    test "the overlay orders Silent, Failed hook, Stuck, then Between tasks" do
+      html =
+        render(stats(), 0, fleet_health(%{working: 5, silent: 1, failed_hook: 1, stuck: 1}), %{
+          between_tasks: 1
+        })
+
+      [_, overlay] = String.split(html, "data-agents-fleet-health-overlay", parts: 2)
+
+      positions =
+        for marker <- ~w(silent failed_hook stuck between_tasks) do
+          {pos, _} = :binary.match(overlay, ~s(data-agents-fleet-health-stat="#{marker}"))
+          pos
+        end
+
+      assert positions == Enum.sort(positions)
+    end
+
+    test "Silent is grey ink, Failed hook and Stuck use the blocked tokens" do
+      html = render(stats(), 0, fleet_health(%{silent: 1, failed_hook: 1, stuck: 1}))
+
+      assert tile(html, "silent") =~ "var(--ink-2)"
+      refute tile(html, "silent") =~ "var(--st-blocked)"
+      assert tile(html, "failed_hook") =~ "var(--st-blocked)"
+      assert tile(html, "stuck") =~ "var(--st-blocked)"
+    end
+
+    test "the three overlay tiles stay out of the partition" do
+      html = render(stats(), 0, fleet_health(%{silent: 1, failed_hook: 1, stuck: 1}))
+
+      [partition, _] = String.split(html, "data-agents-fleet-health-overlay", parts: 2)
+
+      for marker <- ~w(silent failed_hook stuck) do
+        refute partition =~ ~s(fleet-health-stat="#{marker}")
+      end
+    end
+  end
+
+  # One tile's markup, from its marker to the next tile.
+  defp tile(html, marker) do
+    [_, rest] = String.split(html, ~s(data-agents-fleet-health-stat="#{marker}"), parts: 2)
+    rest |> String.split("data-agents-fleet-health-stat=", parts: 2) |> hd()
   end
 
   # The value <dd> of one fleet-health stat, trimmed.

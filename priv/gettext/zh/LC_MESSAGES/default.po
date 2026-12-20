@@ -6836,6 +6836,7 @@ msgstr "清除"
 msgid "Operator"
 msgstr "操作员"
 
+#: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
@@ -21041,6 +21042,7 @@ msgid "Last hook outcome of %{task}"
 msgstr "%{task} 的最近一次钩子结果"
 
 #: lib/kanban_web/components/agent_hook_outcome.ex
+#: lib/kanban_web/components/signal_light.ex
 #, elixir-autogen, elixir-format
 msgctxt "agent status"
 msgid "Failed"
@@ -21275,3 +21277,44 @@ msgstr "正在加载代理活动…"
 #, elixir-autogen, elixir-format
 msgid "Worked on by %{agent}"
 msgstr "由 %{agent} 处理"
+
+#: lib/kanban_web/components/agents_header.ex
+#, elixir-autogen, elixir-format
+msgid "Failed hook"
+msgstr "钩子失败"
+
+#: lib/kanban_web/components/signal_light.ex
+#, elixir-autogen, elixir-format
+msgctxt "signal light"
+msgid "%{state}, %{age}"
+msgstr "%{state}，%{age}"
+
+#: lib/kanban_web/components/signal_light.ex
+#, elixir-autogen, elixir-format
+msgctxt "signal light"
+msgid "%{task}: %{state}"
+msgstr "%{task}：%{state}"
+
+#: lib/kanban_web/components/signal_light.ex
+#, elixir-autogen, elixir-format
+msgctxt "signal light"
+msgid "Active"
+msgstr "活跃"
+
+#: lib/kanban_web/components/signal_light.ex
+#, elixir-autogen, elixir-format
+msgctxt "signal light"
+msgid "Quiet"
+msgstr "安静"
+
+#: lib/kanban_web/components/signal_light.ex
+#, elixir-autogen, elixir-format
+msgctxt "signal light"
+msgid "Silent"
+msgstr "无信号"
+
+#: lib/kanban_web/components/signal_light.ex
+#, elixir-autogen, elixir-format
+msgctxt "signal light"
+msgid "last signal %{age}"
+msgstr "最后信号 %{age}"

@@ -81,11 +81,6 @@ defmodule Kanban.SessionSignalDocsTest do
     assert workflow_section() =~ "**In the Stride apps** only the working count changes."
     assert workflow_section() =~ "The values above are placeholders."
     refute workflow_section() =~ ~r/"session_key": "[0-9a-f]{64}"/
-
-    for doc <- [workflow_section(), hook_section()] do
-      refute doc =~ "Silent"
-      refute doc =~ "Quiet"
-    end
   end
 
   test "the CHANGELOG Unreleased entry is mirrored in priv/changelog/body.html" do

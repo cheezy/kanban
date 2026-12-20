@@ -864,4 +864,224 @@ defmodule KanbanWeb.AgentRosterCardTest do
       end
     end
   end
+
+  describe "card/1 — signal lights, Failed and Stuck (W3296)" do
+    defp lit(identifier, column, signal, seconds_ago \\ 8) do
+      held(identifier, column, %{
+        signal: signal,
+        last_signal_at: signal && DateTime.add(@now, -seconds_ago)
+      })
+    end
+
+    defp signals_row(html) do
+      case Regex.run(~r/<div[^>]*data-agent-signals[^>]*>.*?<\/div>/s, html) do
+        [row] -> row
+        nil -> nil
+      end
+    end
+
+    defp light_count(html), do: length(Regex.scan(~r/data-signal-light(?![-\w])/, html))
+    defp failed_words(html), do: length(Regex.scan(~r/>Failed</, html))
+
+    test "a card with no held task shows no signals row, no marker and no Stuck" do
+      html = render_at(agent(%{current_tasks: []}))
+
+      refute html =~ "data-agent-signals"
+      refute html =~ "data-agent-stuck"
+      refute html =~ "data-agent-failed"
+    end
+
+    test "a plain map with no current_tasks, signal or stuck keys renders" do
+      map = agent() |> Map.from_struct() |> Map.drop([:current_tasks, :signal, :stuck, :failed])
+
+      html = render_at(map)
+
+      refute html =~ "data-agent-signals"
+      refute html =~ "data-agent-stuck"
+      assert html =~ "data-agent-roster-card"
+    end
+
+    test "held tasks with no signal key or a nil signal show no row" do
+      legacy = held("W1", :doing, %{live_reporting: false})
+      html = render_at(working([legacy, lit("W2", :review, nil)]))
+
+      refute html =~ "data-agent-signals"
+      assert light_count(html) == 0
+    end
+
+    test "one signalling task shows one light without its identifier, under the header" do
+      html = render_at(working([lit("W12", :doing, :quiet, 8)]))
+
+      row = signals_row(html)
+      assert row =~ ~s(data-signal="quiet")
+      assert row =~ "last signal 8s ago"
+      refute row =~ "data-signal-light-task"
+      assert light_count(html) == 1
+
+      {header_end, _} = :binary.match(html, "</header>")
+      {row_at, _} = :binary.match(html, "data-agent-signals")
+      {pill_at, _} = :binary.match(html, "data-agent-current-task")
+      assert header_end < row_at
+      assert row_at < pill_at
+    end
+
+    test "two signalling tasks show two lights, each with its identifier" do
+      html =
+        render_at(working([lit("W12", :doing, :active, 5), lit("W13", :review, :quiet, 600)]))
+
+      row = signals_row(html)
+      assert light_count(row) == 2
+      assert row =~ ~s(data-signal="active")
+      assert row =~ ~s(data-signal="quiet")
+      assert row =~ ~s(aria-label="W12: Active, last signal 5s ago")
+      assert row =~ ~s(aria-label="W13: Quiet, last signal 10m ago")
+    end
+
+    test "a held legacy task counts toward naming the identifier of the one light" do
+      html = render_at(working([lit("W12", :doing, :silent, 2700), held("W13", :review, %{})]))
+
+      assert light_count(html) == 1
+      assert signals_row(html) =~ ~s(aria-label="W12: Silent, last signal 45m ago")
+    end
+
+    test "a mix of live and legacy tasks lights only the live ones" do
+      entries = [
+        lit("W1", :doing, :active),
+        held("W2", :doing, %{live_reporting: false}),
+        lit("W3", :review, :quiet)
+      ]
+
+      html = render_at(working(entries))
+
+      assert light_count(html) == 2
+      assert signals_row(html) =~ "W1: Active"
+      assert signals_row(html) =~ "W3: Quiet"
+      refute signals_row(html) =~ "W2"
+    end
+
+    test "a Review task with a signal shows its light" do
+      html = render_at(working([lit("W9", :review, :quiet, 300)]))
+
+      assert signals_row(html) =~ ~s(data-signal="quiet")
+      assert signals_row(html) =~ "last signal 5m ago"
+    end
+
+    test "an entry without last_signal_at shows the light with no age" do
+      html = render_at(working([held("W5", :doing, %{signal: :active})]))
+
+      assert signals_row(html) =~ ~s(data-signal="active")
+      refute html =~ "last signal"
+    end
+
+    test "a hostile identifier is escaped" do
+      hostile = "<img src=x onerror=alert(1)>"
+
+      html =
+        render_at(working([lit(hostile, :doing, :active), lit("W2", :review, :quiet)]))
+
+      refute html =~ "<img src=x"
+      assert html =~ "&lt;img src=x"
+    end
+
+    test "a legacy stuck agent shows Stuck beside the dot and No live reporting" do
+      entry = held("W7", :doing, %{live_reporting: false, signal: nil})
+      html = render_at(working([entry]) |> Map.merge(%{stuck: true, signal: nil}))
+
+      assert html =~ "data-agent-stuck"
+      assert html =~ ~s(aria-label="Stuck")
+      assert html =~ ~r/data-agent-stuck.*?>\s*Stuck\s*<\/span>/s
+      assert html =~ "No live reporting - update the Stride plugin"
+      refute html =~ "data-agent-signals"
+
+      {stuck_at, _} = :binary.match(html, "data-agent-stuck")
+      {dot_at, _} = :binary.match(html, "data-agent-status-dot")
+      assert stuck_at < dot_at
+    end
+
+    test "a live silent agent is never Stuck although stuck is true" do
+      html =
+        render_at(
+          working([lit("W7", :doing, :silent, 2700)])
+          |> Map.merge(%{stuck: true, signal: :silent})
+        )
+
+      refute html =~ "data-agent-stuck"
+      refute html =~ "Stuck"
+      assert html =~ ~s(data-signal="silent")
+    end
+
+    test "stuck agents with any signal never show Stuck" do
+      for signal <- [:active, :quiet, :silent, :failed] do
+        html =
+          render_at(
+            working([lit("W7", :doing, signal)])
+            |> Map.merge(%{stuck: true, signal: signal})
+          )
+
+        refute html =~ "data-agent-stuck", "signal #{signal}"
+      end
+    end
+
+    test "an agent that is not stuck never shows Stuck, with or without a signal" do
+      for signal <- [nil, :active] do
+        html =
+          render_at(
+            working([lit("W7", :doing, signal)])
+            |> Map.merge(%{stuck: false, signal: signal})
+          )
+
+        refute html =~ "data-agent-stuck"
+      end
+    end
+
+    test "Failed with a Failed signal shows the word once, in the light, with no marker" do
+      html =
+        render_at(
+          working([lit("W7", :doing, :failed)])
+          |> Map.merge(%{failed: true, signal: :failed})
+        )
+
+      assert failed_words(html) == 1
+      refute html =~ "data-agent-failed"
+      assert signals_row(html) =~ ~s(data-signal="failed")
+    end
+
+    test "Failed with no signal shows the word once, in the marker, and no light" do
+      entry = held("W7", :doing, %{signal: nil, live_reporting: false})
+      html = render_at(working([entry]) |> Map.merge(%{failed: true, signal: nil}))
+
+      assert failed_words(html) == 1
+      assert html =~ "data-agent-failed"
+      refute html =~ "data-agent-signals"
+    end
+
+    test "Failed on one task while the agent's signal is another shows the marker" do
+      html =
+        render_at(
+          working([lit("W7", :doing, :silent)])
+          |> Map.merge(%{failed: true, signal: :silent})
+        )
+
+      assert html =~ "data-agent-failed"
+      assert failed_words(html) == 1
+    end
+
+    test "not failed shows no marker even with a Failed signal on an entry" do
+      html = render_at(working([lit("W7", :doing, :failed)]))
+
+      refute html =~ "data-agent-failed"
+    end
+
+    for locale <- ~w(de en es fr ja pt zh) do
+      test "renders lights, Stuck and Failed in #{locale}" do
+        Gettext.with_locale(KanbanWeb.Gettext, unquote(locale), fn ->
+          lit = working([lit("W1", :doing, :quiet), lit("W2", :review, :active)])
+          legacy = working([held("W3", :doing, %{live_reporting: false})])
+
+          assert render_at(Map.merge(lit, %{failed: true, signal: :quiet})) =~ "data-signal"
+          assert render_at(Map.merge(legacy, %{stuck: true, signal: nil})) =~ "data-agent-stuck"
+        end)
+      end
+    end
+  end
 end

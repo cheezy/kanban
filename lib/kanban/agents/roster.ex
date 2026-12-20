@@ -42,7 +42,10 @@ defmodule Kanban.Agents.Roster do
 
   Each `current_tasks` entry carries `signal`, the task's light from
   `Kanban.AgentActivity.Liveness.signal_state/3` (`:active`, `:quiet`,
-  `:silent`, `:failed`, or nil with no heartbeat), and the agent's `signal`
+  `:silent`, `:failed`, or nil with no heartbeat), and `last_signal_at`, the
+  time that light was judged from (`Liveness.last_signal/1`, a UTC `DateTime`;
+  nil when the signal is nil). It is that time, not the raw column, so the
+  light and its age agree after a review returns a task to Doing. The agent's `signal`
   is the worst of its entries' (`:failed`, `:silent`, `:quiet`, `:active`;
   nil when none has one). It changes neither `stuck` nor its rule: a Silent
   task is always stuck too, since both use the silent threshold on Doing
@@ -267,7 +270,8 @@ defmodule Kanban.Agents.Roster do
 
   # Gives each current_tasks entry its `signal` (`Liveness.signal_state/3`) from
   # the task it describes and the hook outcome already on the entry, with the
-  # thresholds read once for the agent. Computed on every path, so a roster
+  # thresholds read once for the agent, and `last_signal_at`, the time that
+  # signal was judged from (nil with no signal). Computed on every path, so a roster
   # built without step states or outcomes still carries it (nil, or from
   # the heartbeat alone). No query: it reads fields the task rows hold.
   defp with_signals(refs, now) do
@@ -279,9 +283,16 @@ defmodule Kanban.Agents.Roster do
         |> Map.put(:last_hook_outcome, Map.get(entry, :last_hook_outcome))
         |> Liveness.signal_state(thresholds, now)
 
-      Map.put(entry, :signal, state)
+      entry
+      |> Map.put(:signal, state)
+      |> Map.put(:last_signal_at, signal_time(state, task))
     end)
   end
+
+  defp signal_time(nil, _task), do: nil
+
+  defp signal_time(_state, task),
+    do: task |> Liveness.last_signal() |> DateTime.from_naive!("Etc/UTC")
 
   # The agent's signal: the worst of its entries', failed, silent, quiet, then
   # active. nil when none has one: an entry with no heartbeat is ignored.
