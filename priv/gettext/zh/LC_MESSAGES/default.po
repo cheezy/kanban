@@ -6834,6 +6834,7 @@ msgstr "清除"
 
 #: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/wall_tile.ex
 #, elixir-autogen, elixir-format
 msgid "Operator"
 msgstr "操作员"
@@ -9002,6 +9003,7 @@ msgstr "已编辑"
 
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/live_agent_panel.ex
+#: lib/kanban_web/components/wall_tile.ex
 #: lib/kanban_web/live/task_live/components/comment_row.ex
 #, elixir-autogen, elixir-format
 msgid "via %{name}"
@@ -21333,3 +21335,18 @@ msgstr "所有状态"
 #, elixir-autogen, elixir-format
 msgid "No agent matches the status “%{status}”."
 msgstr "没有代理处于“%{status}”状态。"
+
+#: lib/kanban_web/components/step_tracker.ex
+#, elixir-autogen, elixir-format
+msgid "%{step}: %{state}"
+msgstr "%{step}: %{state}"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Open live view of %{agent}"
+msgstr "打开 %{agent} 的实时视图"
+
+#: lib/kanban_web/components/step_tracker.ex
+#, elixir-autogen, elixir-format
+msgid "Workflow steps: %{steps}"
+msgstr "工作流步骤：%{steps}"

@@ -6831,6 +6831,7 @@ msgstr "クリア"
 
 #: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/wall_tile.ex
 #, elixir-autogen, elixir-format
 msgid "Operator"
 msgstr "オペレーター"
@@ -8999,6 +9000,7 @@ msgstr "編集済み"
 
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/live_agent_panel.ex
+#: lib/kanban_web/components/wall_tile.ex
 #: lib/kanban_web/live/task_live/components/comment_row.ex
 #, elixir-autogen, elixir-format
 msgid "via %{name}"
@@ -21330,3 +21332,18 @@ msgstr "すべてのステータス"
 #, elixir-autogen, elixir-format
 msgid "No agent matches the status “%{status}”."
 msgstr "ステータス「%{status}」のエージェントはいません。"
+
+#: lib/kanban_web/components/step_tracker.ex
+#, elixir-autogen, elixir-format
+msgid "%{step}: %{state}"
+msgstr "%{step}: %{state}"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Open live view of %{agent}"
+msgstr "%{agent} のライブビューを開く"
+
+#: lib/kanban_web/components/step_tracker.ex
+#, elixir-autogen, elixir-format
+msgid "Workflow steps: %{steps}"
+msgstr "ワークフローのステップ: %{steps}"

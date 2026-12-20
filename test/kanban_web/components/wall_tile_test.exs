@@ -1,0 +1,340 @@
+defmodule KanbanWeb.WallTileTest do
+  @moduledoc """
+  Contract tests for `KanbanWeb.WallTile.tile/1`, the tile of the live wall.
+  """
+  use ExUnit.Case, async: true
+
+  import Phoenix.LiveViewTest, only: [render_component: 2]
+
+  alias Kanban.AgentActivity.Steps.Step
+  alias KanbanWeb.AgentKey
+  alias KanbanWeb.WallTile
+
+  @now ~U[2026-12-18 12:00:00.000000Z]
+  @locales ~w(de en es fr ja pt zh)
+
+  @strip_names ~w(claim before_doing explore plan implement review after_doing complete)
+
+  defp steps(statuses \\ %{}),
+    do: Enum.map(@strip_names, &%{name: &1, status: Map.get(statuses, &1, :pending)})
+
+  defp tile(attrs) do
+    Map.merge(
+      %{
+        id: 7,
+        task_id: 7,
+        name: "Claude Opus",
+        owner_key: "15",
+        owner_name: "Dana",
+        via: nil,
+        identifier: "W3300",
+        title: "Add the wall tile",
+        column: :doing,
+        parent_id: nil,
+        claimed_at: DateTime.add(@now, -3_600),
+        step: "implementation",
+        step_started_at: DateTime.add(@now, -840),
+        time_in_step: 840,
+        waiting_since: nil,
+        live_reporting: true,
+        steps:
+          steps(%{
+            "claim" => :done,
+            "before_doing" => :done,
+            "explore" => :done,
+            "plan" => :skipped,
+            "implement" => :current
+          }),
+        last_hook_outcome: %{
+          hook: "before_doing",
+          state: "finished",
+          attempt: 1,
+          duration_ms: 4_000
+        },
+        failed: false,
+        stuck: false,
+        signal: :active,
+        last_signal_at: DateTime.add(@now, -5)
+      },
+      attrs
+    )
+  end
+
+  defp render(attrs \\ %{}, opts \\ []) do
+    assigns = Keyword.merge([tile: tile(attrs), now: @now], opts)
+    (&WallTile.tile/1) |> render_component(assigns) |> LazyHTML.from_fragment()
+  end
+
+  defp text(html, selector) do
+    html |> LazyHTML.query(selector) |> LazyHTML.text() |> String.split() |> Enum.join(" ")
+  end
+
+  defp count(html, selector), do: html |> LazyHTML.query(selector) |> Enum.count()
+
+  defp attribute(html, selector, name) do
+    html |> LazyHTML.query(selector) |> LazyHTML.attribute(name)
+  end
+
+  describe "tile/1 — what a tile shows" do
+    test "WallTile renders agent, owner, task identifier and title, step chip, step strip, last hook outcome and signal light" do
+      html = render(%{via: "Claude Explorer"})
+
+      assert text(html, "[data-wall-tile-name]") == "Claude Opus"
+      assert text(html, "[data-agent-via]") == "via Claude Explorer"
+      assert text(html, "[data-agent-owner]") =~ "Dana"
+      assert text(html, "[data-agent-step-chip]") =~ "W3300"
+      assert text(html, "[data-agent-step-chip]") =~ "Implementing"
+      assert text(html, "[data-wall-tile-title]") == "Add the wall tile"
+      assert count(html, "[data-step-tracker][data-variant=strip] li[data-step]") == 8
+      assert text(html, "[data-agent-hook-outcome]") =~ "before_doing #1 passed"
+      assert count(html, "[data-signal-light]") == 1
+      assert count(html, "[data-wall-tile]") == 1
+    end
+
+    test "a tile without a via or an owner shows neither line" do
+      html = render(%{via: nil, owner_name: nil})
+
+      assert count(html, "[data-agent-via]") == 0
+      assert count(html, "[data-agent-owner]") == 0
+    end
+
+    test "a tile with no signal renders no signal light" do
+      html = render(%{signal: nil, last_signal_at: nil})
+
+      assert count(html, "[data-signal-light]") == 0
+      assert count(html, "[data-wall-tile]") == 1
+    end
+
+    test "a tile with no hook outcome renders no hook line" do
+      assert count(render(%{last_hook_outcome: nil}), "[data-agent-hook-outcome]") == 0
+    end
+
+    test "a Review tile shows Waiting for review" do
+      html = render(%{column: :review, step: nil, step_started_at: nil, waiting_since: @now})
+
+      assert text(html, "[data-agent-step-chip]") =~ "Waiting for review"
+      assert attribute(html, "[data-wall-tile]", "data-column") == ["review"]
+    end
+
+    test "a tile renders without a now" do
+      html = render(%{}, now: nil)
+
+      assert count(html, "[data-wall-tile]") == 1
+    end
+
+    test "the tile id names the task" do
+      assert attribute(render(%{id: 42}), "[data-wall-tile]", "id") == ["wall-tile-42"]
+    end
+  end
+
+  describe "tile/1 — a Failed tile" do
+    @failed_outcome %{
+      hook: "after_doing",
+      state: "failed",
+      attempt: 2,
+      failed_command: "mix test --failed"
+    }
+
+    test "WallTile renders a Failed tile with the failing command in monospace as escaped text" do
+      html = render(%{failed: true, last_hook_outcome: @failed_outcome})
+
+      assert text(html, "[data-agent-hook-outcome]") =~ "after_doing #2 failed:"
+      assert text(html, "code[data-agent-hook-command]") == "mix test --failed"
+
+      assert [style] = attribute(html, "code[data-agent-hook-command]", "style")
+      assert style =~ "var(--font-mono)"
+    end
+
+    test "a failing command holding markup is escaped, never rendered" do
+      command = ~s[echo "<script>alert(1)</script>" && <b>x</b>]
+      outcome = %{@failed_outcome | failed_command: command}
+      html = render(%{last_hook_outcome: outcome})
+
+      raw =
+        render_component(&WallTile.tile/1, tile: tile(%{last_hook_outcome: outcome}), now: @now)
+
+      assert text(html, "code[data-agent-hook-command]") == command
+      assert count(html, "script") == 0
+      assert count(html, "code[data-agent-hook-command] b") == 0
+      assert raw =~ "&lt;script&gt;"
+      refute raw =~ "<script>"
+    end
+
+    test "a 200-character failing command wraps inside the tile" do
+      command = String.duplicate("mix test --seed 0 ", 12)
+      html = render(%{last_hook_outcome: %{@failed_outcome | failed_command: command}})
+
+      assert [style] = attribute(html, "code[data-agent-hook-command]", "style")
+      assert style =~ "overflow-wrap: anywhere"
+      assert style =~ "max-width: 100%"
+    end
+  end
+
+  describe "tile/1 — no step yet and legacy" do
+    test "WallTile renders a tile with no step yet and a legacy tile with No live reporting" do
+      no_step = render(%{step: nil, step_started_at: nil, steps: steps(), last_hook_outcome: nil})
+
+      assert count(no_step, "[data-agent-step-chip]") == 1
+      assert text(no_step, "[data-agent-step-chip]") =~ "Working"
+      assert count(no_step, "[data-step-tracker] li[data-status=pending]") == 8
+
+      legacy = render(%{live_reporting: false, step: nil, step_started_at: nil, steps: steps()})
+
+      assert text(legacy, "[data-agent-no-live-reporting]") =~ "No live reporting"
+      assert count(legacy, "[data-agent-step-chip]") == 0
+    end
+
+    test "a tile with no steps at all shows the empty line, not a strip" do
+      html = render(%{steps: []})
+
+      assert count(html, "[data-step-tracker]") == 0
+      assert text(html, "[data-step-tracker-empty]") == "No steps recorded yet."
+    end
+  end
+
+  describe "tile/1 — long text" do
+    test "WallTile truncates a long task title and keeps the full title in its accessible name" do
+      title = String.duplicate("A very long task title ", 12) |> String.trim()
+      html = render(%{title: title})
+
+      assert [style] = attribute(html, "[data-wall-tile-title]", "style")
+      assert style =~ "text-overflow: ellipsis"
+      assert style =~ "white-space: nowrap"
+      assert text(html, "[data-wall-tile-title]") == title
+      assert attribute(html, "[data-wall-tile]", "title") == [title]
+      assert text(html, "[data-wall-tile]") =~ title
+    end
+
+    test "a very long agent name is cut by CSS and kept in full in the text" do
+      name = String.duplicate("Agent", 40)
+      html = render(%{name: name})
+
+      assert [style] = attribute(html, "[data-wall-tile-name]", "style")
+      assert style =~ "text-overflow: ellipsis"
+      assert text(html, "[data-wall-tile-name]") == name
+      assert text(html, "[data-wall-tile] .sr-only") =~ name
+    end
+
+    test "a title holding markup is escaped" do
+      html = render(%{title: "<b>bold</b> <img src=x onerror=alert(1)>"})
+
+      assert text(html, "[data-wall-tile-title]") == "<b>bold</b> <img src=x onerror=alert(1)>"
+      assert count(html, "[data-wall-tile-title] b") == 0
+      assert count(html, "[data-wall-tile-title] img") == 0
+    end
+  end
+
+  describe "tile/1 — the link" do
+    test "WallTile links to /agents/live/:agent_key in the same tab" do
+      html = render()
+      key = AgentKey.encode({"Claude Opus", "15"})
+
+      assert attribute(html, "a[data-wall-tile]", "href") == ["/agents/live/#{key}"]
+      assert attribute(html, "a[data-wall-tile]", "data-phx-link") == ["redirect"]
+      assert attribute(html, "a[data-wall-tile]", "target") == []
+    end
+
+    test "the link carries the agent key only, never the task id or a token" do
+      [href] = attribute(render(%{id: 987_654}), "a[data-wall-tile]", "href")
+
+      refute href =~ "987654"
+      assert href == "/agents/live/" <> AgentKey.encode({"Claude Opus", "15"})
+    end
+
+    test "the link has a focus ring and a 44-pixel touch target" do
+      html = render()
+
+      assert [class] = attribute(html, "a[data-wall-tile]", "class")
+      assert class =~ "focus-visible:outline"
+      assert [style] = attribute(html, "a[data-wall-tile]", "style")
+      assert style =~ "min-height: 44px"
+      assert style =~ "min-width: 44px"
+    end
+
+    test "the link names the agent for a screen reader" do
+      assert text(render(), "a[data-wall-tile] > .sr-only") == "Open live view of Claude Opus"
+    end
+  end
+
+  describe "tile/1 — the strip and the panel agree" do
+    test "the strip shows the same state words as the panel's tracker for the same statuses" do
+      statuses = [:done, :current, :skipped, :failed, :pending]
+
+      for status <- statuses do
+        step = struct!(Step, name: "explorer", status: status)
+
+        panel =
+          (&KanbanWeb.StepTracker.step_tracker/1)
+          |> render_component(steps: [step], needs_review: false, now: @now)
+          |> LazyHTML.from_fragment()
+
+        strip = render(%{steps: [%{name: "explore", status: status}]})
+
+        assert text(strip, "li[data-step=explore]") =~ text(panel, "[data-step-state]")
+      end
+    end
+
+    test "a workflow that skips the review step shows that segment as Skipped" do
+      html = render(%{steps: steps(%{"review" => :skipped, "implement" => :done})})
+
+      assert attribute(html, "li[data-step=review]", "data-status") == ["skipped"]
+      assert text(html, "li[data-step=review]") =~ "Skipped"
+      assert count(html, "li[data-step=review] [data-state-icon=skipped]") == 1
+    end
+  end
+
+  describe "tile/1 — locales" do
+    test "WallTile strings render in all seven locales" do
+      parts =
+        for locale <- @locales, into: %{} do
+          html =
+            Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+              render(%{via: "Claude Explorer", steps: steps(%{"implement" => :failed})})
+            end)
+
+          # Nothing is left as an untranslated format string.
+          refute text(html, "[data-wall-tile]") =~ "%{"
+
+          [aria] = attribute(html, "[data-step-tracker]", "aria-label")
+
+          {locale,
+           %{
+             open: text(html, "a[data-wall-tile] > .sr-only"),
+             via: text(html, "[data-agent-via]"),
+             strip: aria
+           }}
+        end
+
+      english = parts["en"]
+      assert english.open == "Open live view of Claude Opus"
+
+      # The link name and the strip's label differ from English in every other
+      # locale, so neither is left untranslated. The via line is not compared:
+      # "via" is also French.
+      for locale <- @locales -- ["en"], key <- [:open, :strip] do
+        assert parts[locale][key] != english[key], "#{locale} leaves #{key} in English"
+      end
+
+      for locale <- @locales, key <- [:open, :via] do
+        assert parts[locale][key] =~ "Claude", "#{locale} #{key} drops the agent"
+      end
+    end
+
+    test "German and Japanese translate the via line, the link name and the strip" do
+      for {locale, via, open} <- [
+            {"de", "über Claude Explorer", "Live-Ansicht von Claude Opus öffnen"},
+            {"ja", "Claude Explorer 経由", "Claude Opus のライブビューを開く"}
+          ] do
+        html =
+          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+            render(%{via: "Claude Explorer"})
+          end)
+
+        assert text(html, "[data-agent-via]") == via
+        assert text(html, "a[data-wall-tile] > .sr-only") == open
+        assert [label] = attribute(html, "[data-step-tracker]", "aria-label")
+        refute label =~ "Workflow steps"
+      end
+    end
+  end
+end

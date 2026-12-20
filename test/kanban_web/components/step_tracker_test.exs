@@ -364,4 +364,131 @@ defmodule KanbanWeb.StepTrackerTest do
     assert text(html, ~s([data-step="before_doing"] [data-step-duration])) == "41s"
     assert text(html, ~s([data-step="complete"] [data-step-state])) == "Not reached"
   end
+
+  describe "strip variant" do
+    @strip_names ~w(claim before_doing explore plan implement review after_doing complete)
+
+    defp strip(statuses, opts \\ []) do
+      steps = Enum.map(@strip_names, &%{name: &1, status: Map.get(statuses, &1, :pending)})
+      assigns = Keyword.merge([steps: steps, variant: :strip, now: @now], opts)
+      (&StepTracker.step_tracker/1) |> render_component(assigns) |> LazyHTML.from_fragment()
+    end
+
+    test "StepTracker strip variant renders eight segments with done, current, skipped, failed and not reached" do
+      html =
+        strip(%{
+          "claim" => :done,
+          "before_doing" => :done,
+          "explore" => :skipped,
+          "plan" => :skipped,
+          "implement" => :current,
+          "review" => :failed
+        })
+
+      assert names(html) == @strip_names
+
+      assert html |> LazyHTML.query("li[data-step]") |> LazyHTML.attribute("data-status") ==
+               ~w(done done skipped skipped current failed pending pending)
+
+      for state <- ~w(done current skipped failed pending) do
+        assert count(html, "li[data-status=#{state}] [data-state-icon=#{state}]") >= 1
+        assert count(html, "li[data-status=#{state}] [data-step-bar]") >= 1
+      end
+
+      assert count(html, ~s(li[aria-current="step"])) == 1
+      assert count(html, "[data-variant=strip]") == 1
+    end
+
+    test "every segment carries text, so no state reads by colour alone" do
+      html = strip(%{"claim" => :done, "implement" => :current, "review" => :failed})
+
+      assert text(html, "li[data-step=claim]") == "Claim: Done"
+      assert text(html, "li[data-step=implement]") == "Implement Running"
+      assert text(html, "li[data-step=review]") == "Review Failed"
+      assert text(html, "li[data-step=complete]") == "Complete: Not reached"
+      assert text(html, "li[data-step=before_doing]") == "before_doing: Not reached"
+    end
+
+    test "the list's accessible name lists the eight steps with their states" do
+      html = strip(%{"claim" => :done, "explore" => :skipped})
+
+      assert [label] = html |> LazyHTML.query("ol") |> LazyHTML.attribute("aria-label")
+
+      assert label ==
+               "Workflow steps: Claim: Done, before_doing: Not reached, Explore: Skipped, " <>
+                 "Plan: Not reached, Implement: Not reached, Review: Not reached, " <>
+                 "after_doing: Not reached, Complete: Not reached"
+    end
+
+    test "a skipped review step reads as Skipped" do
+      html = strip(%{"review" => :skipped})
+
+      assert text(html, "li[data-step=review]") == "Review: Skipped"
+    end
+
+    test "the strip reads plain name and status maps and ignores needs_review" do
+      assert count(strip(%{}, needs_review: false), "li[data-step]") == 8
+      assert count(strip(%{}, needs_review: true), "li[data-step]") == 8
+    end
+
+    test "an empty strip shows the empty line" do
+      html = strip(%{}, steps: [])
+
+      assert text(html, "[data-step-tracker-empty]") == "No steps recorded yet."
+      assert count(html, "ol") == 0
+    end
+
+    test "the strip names are translated through strip_label/1, never left raw" do
+      assert StepTracker.strip_label("explore") == StepTracker.step_label("explorer")
+      assert StepTracker.strip_label("plan") == StepTracker.step_label("planner")
+      assert StepTracker.strip_label("implement") == StepTracker.step_label("implementation")
+      assert StepTracker.strip_label("review") == StepTracker.step_label("reviewer")
+      assert StepTracker.strip_label("claim") == StepTracker.step_label("claim")
+      assert StepTracker.strip_label("before_doing") == "before_doing"
+      assert StepTracker.strip_label("unknown") == "unknown"
+
+      for locale <- @locales -- ["en"] do
+        Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+          for name <- ~w(explore plan implement review) do
+            refute StepTracker.strip_label(name) == name, "#{locale} leaves #{name} raw"
+          end
+        end)
+      end
+    end
+
+    test "the strip's labels render in German and Japanese" do
+      for locale <- ~w(de ja) do
+        {html, running} =
+          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+            {strip(%{"claim" => :done, "implement" => :current}),
+             StepTracker.status_label(:current)}
+          end)
+
+        assert [label] = html |> LazyHTML.query("ol") |> LazyHTML.attribute("aria-label")
+        refute label =~ "Workflow steps"
+        refute label =~ "Done"
+        assert running != "Running"
+        assert text(html, "li[data-step=implement]") =~ running
+      end
+    end
+
+    test "status_label/1 words every status" do
+      assert Enum.map(~w(done current skipped failed pending)a, &StepTracker.status_label/1) ==
+               ["Done", "Running", "Skipped", "Failed", "Not reached"]
+    end
+
+    test "the full variant is unchanged and needs_review is optional" do
+      html = render([step("claim")], needs_review: false)
+
+      assert count(html, "[data-variant=strip]") == 0
+      assert text(html, "[data-step=claim] [data-step-state]") == "Done"
+
+      html =
+        (&StepTracker.step_tracker/1)
+        |> render_component(steps: [step("claim")], now: @now)
+        |> LazyHTML.from_fragment()
+
+      assert count(html, "[data-step=claim]") == 1
+    end
+  end
 end

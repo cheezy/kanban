@@ -6886,6 +6886,7 @@ msgstr "Zurücksetzen"
 
 #: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/wall_tile.ex
 #, elixir-autogen, elixir-format
 msgid "Operator"
 msgstr "Operator"
@@ -9065,6 +9066,7 @@ msgstr "bearbeitet"
 
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/live_agent_panel.ex
+#: lib/kanban_web/components/wall_tile.ex
 #: lib/kanban_web/live/task_live/components/comment_row.ex
 #, elixir-autogen, elixir-format
 msgid "via %{name}"
@@ -21477,3 +21479,18 @@ msgstr "Alle Status"
 #, elixir-autogen, elixir-format
 msgid "No agent matches the status “%{status}”."
 msgstr "Kein Agent hat den Status \"%{status}\"."
+
+#: lib/kanban_web/components/step_tracker.ex
+#, elixir-autogen, elixir-format
+msgid "%{step}: %{state}"
+msgstr "%{step}: %{state}"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Open live view of %{agent}"
+msgstr "Live-Ansicht von %{agent} öffnen"
+
+#: lib/kanban_web/components/step_tracker.ex
+#, elixir-autogen, elixir-format
+msgid "Workflow steps: %{steps}"
+msgstr "Workflow-Schritte: %{steps}"

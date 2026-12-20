@@ -35,10 +35,19 @@ defmodule KanbanWeb.StepTracker do
       unless it is true.
     * `now` - the time a running step's elapsed time is measured to; `nil`
       means `DateTime.utc_now/0` at render.
+    * `variant` - `:full` (the default) lists each step with its timing and
+      reason; `:strip` is the compact row of the wall tile (see `strip/1`).
   """
   attr :steps, :list, required: true
-  attr :needs_review, :boolean, required: true
+  attr :needs_review, :boolean, default: false
   attr :now, :any, default: nil
+  attr :variant, :atom, default: :full, values: [:full, :strip]
+
+  def step_tracker(%{variant: :strip} = assigns) do
+    ~H"""
+    <.strip steps={@steps} />
+    """
+  end
 
   def step_tracker(assigns) do
     assigns =
@@ -83,6 +92,76 @@ defmodule KanbanWeb.StepTracker do
       </li>
     </ol>
     """
+  end
+
+  # The compact strip of the wall tile: one segment per step of the claim, from
+  # `Kanban.Agents.Wall` (`%{name, status}` maps, claim to complete). Every
+  # segment has a bar, an icon and text, so no state reads by colour alone. The
+  # step that is running or has failed names itself; the others name themselves
+  # to a screen reader and in a tooltip, and the list's own label spells out
+  # all of them.
+  attr :steps, :list, required: true
+
+  defp strip(assigns) do
+    assigns = assign(assigns, :summary, strip_summary(assigns.steps))
+
+    ~H"""
+    <p :if={@steps == []} data-step-tracker-empty style={empty_style()}>
+      {gettext("No steps recorded yet.")}
+    </p>
+    <ol
+      :if={@steps != []}
+      data-step-tracker
+      data-variant="strip"
+      aria-label={gettext("Workflow steps: %{steps}", steps: @summary)}
+      style="list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; min-width: 0;"
+    >
+      <li
+        :for={step <- @steps}
+        data-step={step.name}
+        data-status={step.status}
+        aria-current={step.status == :current && "step"}
+        title={strip_text(step)}
+        style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;"
+      >
+        <span aria-hidden="true" data-step-bar style={bar_style(step.status)}></span>
+        <.state_icon state={step.status} />
+        <span
+          data-step-name
+          class={step.status not in [:current, :failed] && "sr-only"}
+          style="max-width: 100%; font-size: 11px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
+        >
+          {if step.status in [:current, :failed], do: strip_label(step.name), else: strip_text(step)}
+        </span>
+        <span
+          :if={step.status in [:current, :failed]}
+          data-step-state
+          style={state_style(step.status)}
+        >
+          {status_label(step.status)}
+        </span>
+      </li>
+    </ol>
+    """
+  end
+
+  defp strip_text(step),
+    do:
+      gettext("%{step}: %{state}", step: strip_label(step.name), state: status_label(step.status))
+
+  defp strip_summary(steps), do: steps |> Enum.map_join(", ", &strip_text/1)
+
+  # A filled bar for a step that ran, a dashed outline for one that did not.
+  defp bar_style(state) do
+    base = "display: block; width: 100%; height: 4px; border-radius: 2px; box-sizing: border-box;"
+
+    case state do
+      :done -> base <> " background: var(--st-done);"
+      :current -> base <> " background: var(--st-doing);"
+      :failed -> base <> " background: var(--st-blocked);"
+      :skipped -> base <> " border: 1px dashed var(--ink-3);"
+      _pending -> base <> " border: 1px solid var(--line);"
+    end
   end
 
   attr :step, :map, required: true
@@ -179,6 +258,18 @@ defmodule KanbanWeb.StepTracker do
   def step_label("review_gate"), do: pgettext("workflow step", "Review gate")
   def step_label(name), do: name
 
+  @doc """
+  The translated name of a segment of the wall's strip, whose names
+  (`Kanban.Agents.Wall`) are the steps' short names: `explore` is `explorer`
+  here. A hook keeps its own name.
+  """
+  @spec strip_label(String.t()) :: String.t()
+  def strip_label("explore"), do: step_label("explorer")
+  def strip_label("plan"), do: step_label("planner")
+  def strip_label("implement"), do: step_label("implementation")
+  def strip_label("review"), do: step_label("reviewer")
+  def strip_label(name), do: step_label(name)
+
   @doc "Whether a step is one of the hooks, rather than a step of the agent's own."
   @spec hook_step?(String.t()) :: boolean()
   def hook_step?(name), do: name in @hook_steps
@@ -233,11 +324,13 @@ defmodule KanbanWeb.StepTracker do
   defp visible_steps(steps, true), do: steps
   defp visible_steps(steps, false), do: Enum.reject(steps, &(&1.name == "review_gate"))
 
-  defp status_label(:done), do: gettext("Done")
-  defp status_label(:current), do: gettext("Running")
-  defp status_label(:skipped), do: gettext("Skipped")
-  defp status_label(:failed), do: gettext("Failed")
-  defp status_label(:pending), do: gettext("Not reached")
+  @doc "The translated word of a step's status."
+  @spec status_label(atom()) :: String.t()
+  def status_label(:done), do: gettext("Done")
+  def status_label(:current), do: gettext("Running")
+  def status_label(:skipped), do: gettext("Skipped")
+  def status_label(:failed), do: gettext("Failed")
+  def status_label(:pending), do: gettext("Not reached")
 
   defp icon_name(state) when state in [:done, :passed], do: "hero-check-circle"
   defp icon_name(state) when state in [:current, :running], do: "hero-play-circle"
