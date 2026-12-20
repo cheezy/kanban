@@ -117,11 +117,13 @@ defmodule Kanban.Agents.Agent do
             | nil,
           current_tasks: [
             %{
+              required(:id) => integer(),
               required(:identifier) => String.t(),
               required(:title) => String.t(),
               required(:column) => :doing | :review,
               required(:parent_id) => integer() | nil,
               required(:claimed_at) => DateTime.t() | nil,
+              required(:via) => String.t() | nil,
               optional(:step) => String.t() | nil,
               optional(:step_started_at) => DateTime.t() | nil,
               optional(:live_reporting) => boolean(),
@@ -129,6 +131,7 @@ defmodule Kanban.Agents.Agent do
               optional(:last_hook_outcome) => Kanban.AgentActivity.Steps.hook_outcome() | nil,
               optional(:failed) => boolean(),
               optional(:signal) => Kanban.AgentActivity.Liveness.state() | nil,
+              optional(:stuck) => boolean(),
               optional(:last_signal_at) => DateTime.t() | nil
             }
           ],

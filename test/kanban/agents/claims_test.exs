@@ -36,6 +36,40 @@ defmodule Kanban.Agents.ClaimsTest do
     held |> Claims.held_refs(states, outcomes) |> Enum.map(&elem(&1, 1))
   end
 
+  describe "held_refs/3 entry id and via (W3299)" do
+    test "an entry carries its task's id" do
+      held = [task(%{id: 41, identifier: "W1"}), task(%{id: 42, identifier: "W2"})]
+
+      assert held |> entries() |> Map.new(&{&1.identifier, &1.id}) == %{"W1" => 41, "W2" => 42}
+    end
+
+    test "via is the subagent behind a live claim" do
+      held = task(%{claimed_by_agent: "Parent (stride:task-runner)"})
+
+      assert [%{via: "stride:task-runner"}] = entries([held])
+    end
+
+    test "via is nil for a claim made under the agent's own name" do
+      assert [%{via: nil}] = entries([task(%{claimed_by_agent: "Parent"})])
+    end
+
+    test "via is nil for a task held only by its creator, with no claim" do
+      held = task(%{claimed_by_agent: nil, claimed_at: nil, created_by_agent: "Parent (runner)"})
+
+      assert [%{via: nil}] = entries([held])
+    end
+
+    test "via is nil when the claim name's parenthesised part is empty" do
+      assert [%{via: nil}] = entries([task(%{claimed_by_agent: "Parent ()"})])
+    end
+
+    test "via of a Review task's claim is the subagent too" do
+      held = task(%{column: %{name: "Review"}, claimed_by_agent: "Parent (runner)"})
+
+      assert [%{column: :review, via: "runner"}] = entries([held])
+    end
+  end
+
   describe "held_refs/3" do
     test "pairs each current_tasks entry with its task, in the same order" do
       review = task(%{identifier: "W2", column: %{name: "Review"}})
@@ -240,11 +274,13 @@ defmodule Kanban.Agents.ClaimsTest do
       assert [entry] = entries([held], states)
 
       assert entry == %{
+               id: 11,
                identifier: "W1",
                title: "A task",
                column: :doing,
                parent_id: nil,
                claimed_at: ~U[2026-01-01 10:00:00Z],
+               via: nil,
                step: "planner",
                step_started_at: @step_at,
                live_reporting: true,
@@ -317,7 +353,7 @@ defmodule Kanban.Agents.ClaimsTest do
 
       for entry <- built do
         assert entry |> Map.keys() |> Enum.sort() ==
-                 [:claimed_at, :column, :identifier, :parent_id, :title]
+                 [:claimed_at, :column, :id, :identifier, :parent_id, :title, :via]
       end
     end
   end

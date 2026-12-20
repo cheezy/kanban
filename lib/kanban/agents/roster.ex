@@ -271,7 +271,8 @@ defmodule Kanban.Agents.Roster do
   # Gives each current_tasks entry its `signal` (`Liveness.signal_state/3`) from
   # the task it describes and the hook outcome already on the entry, with the
   # thresholds read once for the agent, and `last_signal_at`, the time that
-  # signal was judged from (nil with no signal). Computed on every path, so a roster
+  # signal was judged from (nil with no signal), and `stuck`, whether this one
+  # task is stuck (`stuck_task?/2`). Computed on every path, so a roster
   # built without step states or outcomes still carries it (nil, or from
   # the heartbeat alone). No query: it reads fields the task rows hold.
   defp with_signals(refs, now) do
@@ -285,6 +286,7 @@ defmodule Kanban.Agents.Roster do
 
       entry
       |> Map.put(:signal, state)
+      |> Map.put(:stuck, stuck_task?(task, now))
       |> Map.put(:last_signal_at, signal_time(state, task))
     end)
   end

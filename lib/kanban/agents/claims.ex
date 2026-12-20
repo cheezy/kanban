@@ -155,11 +155,13 @@ defmodule Kanban.Agents.Claims do
 
   @typedoc "One `current_tasks` entry of an agent, as `held_refs/3` builds it."
   @type entry :: %{
+          required(:id) => integer(),
           required(:identifier) => String.t(),
           required(:title) => String.t(),
           required(:column) => :doing | :review,
           required(:parent_id) => integer() | nil,
           required(:claimed_at) => DateTime.t() | nil,
+          required(:via) => String.t() | nil,
           optional(:step) => String.t() | nil,
           optional(:step_started_at) => DateTime.t() | nil,
           optional(:live_reporting) => boolean(),
@@ -182,8 +184,10 @@ defmodule Kanban.Agents.Claims do
   `step_started_at`, `live_reporting` and, for a Review task, `waiting_since`.
   Given the hook outcomes of `Kanban.Agents.HookOutcome.outcomes/1`, each entry
   also carries `HookOutcome.fields/2`: `last_hook_outcome` and `failed`.
-  Without states and outcomes (`nil`) the entries are the five keys above.
-  The roster adds each entry's `signal` (`Kanban.Agents.Roster`).
+  Without states and outcomes (`nil`) the entries are the base keys above,
+  with the task's `id` and `via`, the subagent that holds the claim (nil for a
+  claim the agent holds itself). The roster adds each entry's `signal` and
+  `stuck` (`Kanban.Agents.Roster`).
   """
   @spec held_refs([map()], TaskStep.states() | nil, HookOutcome.outcomes() | nil) ::
           [{task :: map(), entry :: entry()}]
@@ -223,14 +227,27 @@ defmodule Kanban.Agents.Claims do
         rank = if column == :doing, do: 0, else: 1
 
         ref = %{
+          id: task.id,
           identifier: task.identifier,
           title: task.title,
           column: column,
           parent_id: Map.get(task, :parent_id),
-          claimed_at: task.claimed_at
+          claimed_at: task.claimed_at,
+          via: entry_via(task)
         }
 
         [{rank, recency, task, ref}]
+    end
+  end
+
+  # The subagent a live claim was made by, from its `claimed_by_agent` name
+  # ("Parent (subagent)"); nil for a claim made under the agent's own name.
+  defp entry_via(task) do
+    with true <- active_claim?(task),
+         {:ok, {_parent, subagent}} <- Rollup.split(task.claimed_by_agent) do
+      subagent
+    else
+      _ -> nil
     end
   end
 

@@ -1,0 +1,457 @@
+defmodule Kanban.Agents.WallTest do
+  use ExUnit.Case, async: true
+
+  alias Kanban.Agents
+  alias Kanban.Agents.Agent
+  alias Kanban.Agents.Wall
+
+  @now ~U[2026-06-01 12:00:00Z]
+
+  defp ago(seconds), do: DateTime.add(@now, -seconds, :second)
+
+  # A current_tasks entry with the keys Claims and Roster give it.
+  defp entry(id, attrs \\ %{}) do
+    Map.merge(
+      %{
+        id: id,
+        identifier: "W#{id}",
+        title: "Task #{id}",
+        column: :doing,
+        parent_id: nil,
+        claimed_at: ago(9000),
+        via: nil,
+        stuck: false,
+        signal: :active,
+        last_signal_at: ago(10),
+        step: nil,
+        step_started_at: nil,
+        live_reporting: true,
+        waiting_since: nil,
+        last_hook_outcome: nil,
+        failed: false
+      },
+      attrs
+    )
+  end
+
+  # An entry `seconds` into its current step.
+  defp in_step(id, seconds, attrs \\ %{}),
+    do: entry(id, Map.merge(%{step: "implementation", step_started_at: ago(seconds)}, attrs))
+
+  defp agent(name, entries, attrs \\ %{}) do
+    struct!(
+      Agent,
+      Map.merge(
+        %{
+          name: name,
+          owner: %{id: 1, name: "Ada", email: "ada@example.com"},
+          owner_key: "1",
+          status: :working,
+          current_tasks: entries
+        },
+        attrs
+      )
+    )
+  end
+
+  defp ids(agents, claims \\ %{}),
+    do: agents |> Wall.tiles(@now, claims) |> Enum.map(& &1.task_id)
+
+  describe "tiles/3 one tile per claimed task" do
+    test "an agent holding two tasks gets two tiles with the same name and owner" do
+      tiles = Wall.tiles([agent("Opus", [in_step(1, 100), in_step(2, 200)])], @now)
+
+      assert [%{task_id: 2}, %{task_id: 1}] = tiles
+      assert tiles |> Enum.map(& &1.name) |> Enum.uniq() == ["Opus"]
+      assert tiles |> Enum.map(& &1.owner_key) |> Enum.uniq() == ["1"]
+      assert tiles |> Enum.map(& &1.owner_name) |> Enum.uniq() == ["Ada"]
+    end
+
+    test "an agent holding a Doing and a Review task gets one tile for each" do
+      doing = in_step(1, 100)
+      review = entry(2, %{column: :review, waiting_since: ago(50), signal: nil})
+
+      assert [%{column: :doing}, %{column: :review}] =
+               Wall.tiles([agent("Opus", [review, doing])], @now)
+    end
+
+    test "each tile's id is its task's id" do
+      assert [%{id: 7, task_id: 7}] = Wall.tiles([agent("Opus", [in_step(7, 5)])], @now)
+    end
+
+    test "tiles of several agents are flattened into one list" do
+      agents = [agent("A", [in_step(1, 10)]), agent("B", [in_step(2, 20), in_step(3, 30)])]
+
+      assert agents |> ids() |> Enum.sort() == [1, 2, 3]
+    end
+
+    test "an empty roster gives no tiles" do
+      assert Wall.tiles([], @now) == []
+    end
+
+    test "an idle agent and a session between tasks hold no task and get no tile" do
+      idle = agent("Idle", [], %{status: :idle})
+
+      between =
+        agent("Between", [], %{between_tasks: [%{activity: "thinking", last_signal_at: ago(5)}]})
+
+      assert Wall.tiles([idle, between], @now) == []
+      assert Wall.tiles([idle, agent("Busy", [in_step(1, 5)]), between], @now) |> length() == 1
+    end
+  end
+
+  describe "tiles/3 fields" do
+    test "a tile carries every field the wall component reads" do
+      outcome = %{hook: "after_doing", attempt: 1, state: "failed", failed_command: "mix test"}
+
+      held =
+        in_step(5, 90, %{
+          via: "stride:task-runner",
+          parent_id: 99,
+          last_hook_outcome: outcome,
+          failed: true,
+          signal: :failed
+        })
+
+      assert [tile] = Wall.tiles([agent("Opus", [held])], @now)
+
+      assert %{
+               id: 5,
+               task_id: 5,
+               name: "Opus",
+               owner_key: "1",
+               owner_name: "Ada",
+               via: "stride:task-runner",
+               identifier: "W5",
+               title: "Task 5",
+               column: :doing,
+               parent_id: 99,
+               step: "implementation",
+               time_in_step: 90,
+               last_hook_outcome: ^outcome,
+               failed: true,
+               signal: :failed
+             } = tile
+
+      assert tile.step_started_at == ago(90)
+      assert tile.claimed_at == ago(9000)
+      assert tile.last_signal_at == ago(10)
+      assert tile.live_reporting
+      assert length(tile.steps) == 8
+    end
+
+    test "the owner name is nil for an agent with no owner" do
+      assert [%{owner_name: nil}] =
+               Wall.tiles([agent("Opus", [in_step(1, 5)], %{owner: nil})], @now)
+    end
+
+    test "via stays on the tile of the task the subagent claimed, not on a sibling's" do
+      tiles =
+        Wall.tiles([agent("Opus", [in_step(1, 200, %{via: "runner"}), in_step(2, 100)])], @now)
+
+      assert Map.new(tiles, &{&1.task_id, &1.via}) == %{1 => "runner", 2 => nil}
+    end
+
+    test "a task with no activity event has no step and no time in step" do
+      assert [tile] = Wall.tiles([agent("Opus", [entry(1)])], @now)
+
+      assert tile.step == nil
+      assert tile.step_started_at == nil
+      assert tile.time_in_step == nil
+    end
+
+    test "time in step is never negative when the step started after now" do
+      held = entry(1, %{step: "planner", step_started_at: DateTime.add(@now, 30, :second)})
+
+      assert [%{time_in_step: 0}] = Wall.tiles([agent("Opus", [held])], @now)
+    end
+
+    test "an entry from an older roster with only the base keys still makes a tile" do
+      bare = %{
+        id: 3,
+        identifier: "W3",
+        title: "Bare",
+        column: :doing,
+        parent_id: nil,
+        claimed_at: nil
+      }
+
+      assert [tile] = Wall.tiles([agent("Opus", [bare])], @now)
+
+      assert %{via: nil, signal: nil, stuck: false, failed: false, live_reporting: false} = tile
+      assert tile.last_hook_outcome == nil
+    end
+  end
+
+  describe "tiles/3 sort order" do
+    test "Failed, then Silent, then Active and Quiet, then Review, then any other" do
+      held = [
+        entry(1, %{column: :review, waiting_since: ago(10), signal: nil}),
+        in_step(2, 10, %{signal: :active}),
+        in_step(3, 10, %{signal: :silent}),
+        in_step(4, 10, %{failed: true, signal: :failed}),
+        in_step(5, 10, %{signal: :quiet}),
+        entry(6, %{column: :other, signal: nil})
+      ]
+
+      assert ids([agent("Opus", held)]) == [4, 3, 2, 5, 1, 6]
+    end
+
+    test "a Failed Review task is ahead of a Silent Doing task" do
+      held = [
+        in_step(1, 99_999, %{signal: :silent}),
+        entry(2, %{column: :review, failed: true, waiting_since: ago(5), signal: nil})
+      ]
+
+      assert ids([agent("Opus", held)]) == [2, 1]
+    end
+
+    test "a task whose signal is failed is Failed even without the failed flag" do
+      held = [in_step(1, 500, %{signal: :silent}), in_step(2, 5, %{signal: :failed})]
+
+      assert ids([agent("Opus", held)]) == [2, 1]
+    end
+
+    test "Active and Quiet tiles interleave by time in step, longest first" do
+      held = [
+        in_step(1, 100, %{signal: :active}),
+        in_step(2, 900, %{signal: :quiet}),
+        in_step(3, 500, %{signal: :active}),
+        in_step(4, 700, %{signal: :quiet})
+      ]
+
+      assert ids([agent("Opus", held)]) == [2, 4, 3, 1]
+    end
+
+    test "Failed tiles and Silent tiles each sort by time in step, longest first" do
+      held = [
+        in_step(1, 100, %{failed: true, signal: :failed}),
+        in_step(2, 300, %{failed: true, signal: :failed}),
+        in_step(3, 50, %{signal: :silent}),
+        in_step(4, 80, %{signal: :silent})
+      ]
+
+      assert ids([agent("Opus", held)]) == [2, 1, 4, 3]
+    end
+
+    test "time in step is taken across agents, not within one agent" do
+      agents = [agent("A", [in_step(1, 100)]), agent("B", [in_step(2, 900)])]
+
+      assert ids(agents) == [2, 1]
+    end
+
+    test "a tile with no step falls back to its claim time" do
+      held = [
+        in_step(1, 600),
+        entry(2, %{claimed_at: ago(1200)}),
+        entry(3, %{claimed_at: ago(300)})
+      ]
+
+      assert ids([agent("Opus", held)]) == [2, 1, 3]
+    end
+
+    test "a tile with neither a step nor a claim time comes last in its group" do
+      held = [entry(1, %{claimed_at: nil}), in_step(2, 5), entry(3, %{claimed_at: ago(60)})]
+
+      assert ids([agent("Opus", held)]) == [3, 2, 1]
+    end
+
+    test "Review tiles sort by the time they have waited, longest first" do
+      held = [
+        entry(1, %{column: :review, waiting_since: ago(100), signal: nil}),
+        entry(2, %{column: :review, waiting_since: ago(900), signal: nil}),
+        entry(3, %{column: :review, waiting_since: nil, claimed_at: ago(500), signal: nil})
+      ]
+
+      assert ids([agent("Opus", held)]) == [2, 3, 1]
+    end
+  end
+
+  describe "tiles/3 legacy agents with no heartbeat (section 10.2)" do
+    test "a stuck legacy task is ordered with the Silent tiles, ahead of Active" do
+      held = [
+        in_step(1, 9000, %{signal: :active}),
+        in_step(2, 100, %{signal: nil, stuck: true}),
+        in_step(3, 50, %{signal: :silent})
+      ]
+
+      assert ids([agent("Opus", held)]) == [2, 3, 1]
+    end
+
+    test "a stuck legacy task and a Silent task are one group, ordered by time in step" do
+      held = [
+        in_step(1, 100, %{signal: nil, stuck: true}),
+        in_step(2, 400, %{signal: :silent}),
+        in_step(3, 200, %{signal: nil, stuck: true})
+      ]
+
+      assert ids([agent("Opus", held)]) == [2, 3, 1]
+    end
+
+    test "a fresh legacy task is not stuck because a sibling is: it stays with Active" do
+      held = [
+        in_step(1, 100, %{signal: nil, stuck: false}),
+        in_step(2, 5000, %{signal: nil, stuck: true}),
+        in_step(3, 300, %{signal: :active})
+      ]
+
+      assert ids([agent("Opus", held)]) == [2, 3, 1]
+    end
+
+    test "a legacy task with no signal and not stuck sorts with Active and Quiet" do
+      held = [in_step(1, 100, %{signal: nil}), in_step(2, 200, %{signal: :quiet})]
+
+      assert ids([agent("Opus", held)]) == [2, 1]
+    end
+
+    test "a Review task is never ahead of a working legacy task" do
+      held = [
+        entry(1, %{column: :review, waiting_since: ago(99_999), signal: nil}),
+        in_step(2, 1, %{signal: nil})
+      ]
+
+      assert ids([agent("Opus", held)]) == [2, 1]
+    end
+  end
+
+  describe "tiles/3 ties" do
+    test "equal time in step breaks by agent name" do
+      agents = [agent("Zed", [in_step(1, 100)]), agent("Abe", [in_step(2, 100)])]
+
+      assert ids(agents) == [2, 1]
+    end
+
+    test "equal time and name break by owner key" do
+      agents = [
+        agent("Opus", [in_step(1, 100)], %{owner_key: "20"}),
+        agent("Opus", [in_step(2, 100)], %{owner_key: "10"})
+      ]
+
+      assert ids(agents) == [2, 1]
+    end
+
+    test "equal time, name and owner key break by task id" do
+      assert ids([agent("Opus", [in_step(9, 100), in_step(4, 100), in_step(6, 100)])]) ==
+               [4, 6, 9]
+    end
+
+    test "the order is the same for every input order" do
+      held = [in_step(1, 100), in_step(2, 100), in_step(3, 100), in_step(4, 100)]
+      agents = [agent("Opus", held), agent("Abe", [in_step(5, 100)])]
+
+      expected = ids(agents)
+
+      shuffled = [agent("Abe", [in_step(5, 100)]), agent("Opus", Enum.reverse(held))]
+
+      assert ids(Enum.reverse(agents)) == expected
+      assert ids(shuffled) == expected
+    end
+
+    test "equal time in step in different groups does not tie" do
+      held = [in_step(1, 100, %{signal: :active}), in_step(2, 100, %{signal: :silent})]
+
+      assert ids([agent("Opus", held)]) == [2, 1]
+    end
+  end
+
+  describe "tiles/3 eight-step strip" do
+    @claim_at ~U[2026-06-01 11:00:00Z]
+
+    defp event(step, state, seconds_ago) do
+      %{step: step, state: state, occurred_at: ago(seconds_ago), attempt: 1, id: seconds_ago}
+    end
+
+    defp claim(events, attrs \\ %{}),
+      do: Map.merge(%{claim_at: @claim_at, needs_review: false, events: events}, attrs)
+
+    defp strip(claims, id \\ 1) do
+      [tile] = Wall.tiles([agent("Opus", [in_step(id, 5)])], @now, claims)
+      Enum.map(tile.steps, &{&1.name, &1.status})
+    end
+
+    @names ~w(claim before_doing explore plan implement review after_doing complete)
+
+    test "a strip has the eight segments in order" do
+      assert claims_strip = strip(%{1 => claim([])})
+      assert Enum.map(claims_strip, &elem(&1, 0)) == @names
+    end
+
+    test "explorer, planner, implementation and reviewer are the explore, plan, implement and review segments" do
+      events = [
+        event("explorer", "finished", 3000),
+        event("planner", "finished", 2000),
+        event("implementation", "finished", 1500),
+        event("reviewer", "started", 600)
+      ]
+
+      statuses = %{1 => claim(events)} |> strip() |> Map.new()
+
+      assert %{"explore" => :done, "plan" => :done, "implement" => :done, "review" => :current} =
+               statuses
+    end
+
+    test "a failed hook and a skipped step show on their segments" do
+      events = [
+        event("before_doing", "finished", 3000),
+        event("explorer", "skipped", 2900),
+        event("after_doing", "failed", 100)
+      ]
+
+      statuses = %{1 => claim(events)} |> strip() |> Map.new()
+
+      assert %{"before_doing" => :done, "explore" => :skipped, "after_doing" => :failed} =
+               statuses
+    end
+
+    test "the review gate, before_review and after_review are not segments" do
+      events = [event("before_review", "finished", 100), event("review_gate", "started", 50)]
+
+      assert claim(events, %{needs_review: true}) |> then(&strip(%{1 => &1})) |> length() == 8
+    end
+
+    test "the claim segment is done once the claim is made, and the rest are pending" do
+      statuses = %{1 => claim([])} |> strip() |> Map.new()
+
+      assert statuses["claim"] == :done
+      assert statuses |> Map.delete("claim") |> Map.values() |> Enum.uniq() == [:pending]
+    end
+
+    test "every segment is pending when the claim is not in the claims map (Pull the Rug)" do
+      for claims <- [%{}, %{99 => claim([])}] do
+        assert [tile] = Wall.tiles([agent("Opus", [in_step(1, 5)])], @now, claims)
+        assert Enum.map(tile.steps, & &1.name) == @names
+        assert tile.steps |> Enum.map(& &1.status) |> Enum.uniq() == [:pending]
+      end
+    end
+
+    test "the tile is still present when the claims map is left out" do
+      assert [%{task_id: 1, steps: steps}] = Wall.tiles([agent("Opus", [in_step(1, 5)])], @now)
+      assert length(steps) == 8
+    end
+
+    test "a claim with no claim time gives an all-pending strip and does not crash" do
+      assert [_ | _] = statuses = strip(%{1 => claim([], %{claim_at: nil})})
+      assert statuses |> Enum.map(&elem(&1, 1)) |> Enum.uniq() == [:pending]
+    end
+
+    test "each tile reads the claim of its own task" do
+      held = [in_step(1, 10), in_step(2, 20)]
+      claims = %{1 => claim([event("explorer", "finished", 100)]), 2 => claim([])}
+
+      tiles = Wall.tiles([agent("Opus", held)], @now, claims)
+      by_id = Map.new(tiles, &{&1.task_id, Map.new(&1.steps, fn s -> {s.name, s.status} end)})
+
+      assert by_id[1]["explore"] == :done
+      assert by_id[2]["explore"] == :pending
+    end
+  end
+
+  describe "Kanban.Agents.wall_tiles/3" do
+    test "delegates to Wall.tiles/3, with claims optional" do
+      agents = [agent("Opus", [in_step(1, 100), in_step(2, 200)])]
+
+      assert Agents.wall_tiles(agents, @now) == Wall.tiles(agents, @now)
+      assert Agents.wall_tiles(agents, @now, %{}) == Wall.tiles(agents, @now, %{})
+    end
+  end
+end

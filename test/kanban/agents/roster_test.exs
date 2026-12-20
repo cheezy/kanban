@@ -87,11 +87,14 @@ defmodule Kanban.Agents.RosterTest do
 
       assert runner.current_tasks == [
                %{
+                 id: task.id,
                  identifier: task.identifier,
                  title: task.title,
                  column: :doing,
                  parent_id: nil,
                  claimed_at: task.claimed_at,
+                 via: nil,
+                 stuck: false,
                  signal: nil,
                  last_signal_at: nil
                }
@@ -112,11 +115,14 @@ defmodule Kanban.Agents.RosterTest do
       # No claim, so no claim time.
       assert writer.current_tasks == [
                %{
+                 id: task.id,
                  identifier: task.identifier,
                  title: task.title,
                  column: :doing,
                  parent_id: nil,
                  claimed_at: nil,
+                 via: nil,
+                 stuck: false,
                  signal: nil,
                  last_signal_at: nil
                }
@@ -210,20 +216,26 @@ defmodule Kanban.Agents.RosterTest do
 
       assert runner.current_tasks == [
                %{
+                 id: doing_task.id,
                  identifier: doing_task.identifier,
                  title: doing_task.title,
                  column: :doing,
                  parent_id: nil,
                  claimed_at: doing_task.claimed_at,
+                 via: nil,
+                 stuck: false,
                  signal: nil,
                  last_signal_at: nil
                },
                %{
+                 id: review_task.id,
                  identifier: review_task.identifier,
                  title: review_task.title,
                  column: :review,
                  parent_id: nil,
                  claimed_at: review_task.claimed_at,
+                 via: nil,
+                 stuck: false,
                  signal: nil,
                  last_signal_at: nil
                }
@@ -289,6 +301,46 @@ defmodule Kanban.Agents.RosterTest do
       })
 
       assert %Agent{stuck: false} = ctx.scope |> roster() |> agent("Writer")
+    end
+  end
+
+  describe "per-entry stuck flag (W3299)" do
+    test "each current_tasks entry says whether its own task is stuck", ctx do
+      stale = %{claimed_at: minutes_ago(90), last_signal_at: minutes_ago(90)}
+      fresh = %{claimed_at: minutes_ago(5), last_signal_at: minutes_ago(5)}
+
+      stale_task = ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user, stale)
+      fresh_task = ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user, fresh)
+
+      runner = ctx.scope |> roster() |> agent("Runner")
+      stuck_by_id = Map.new(runner.current_tasks, &{&1.id, &1.stuck})
+
+      assert runner.stuck
+      assert stuck_by_id == %{stale_task.id => true, fresh_task.id => false}
+    end
+
+    test "a Review task's entry is never stuck, however old", ctx do
+      ctx.review
+      |> task_fixture()
+      |> claim_task_fixture("Runner", ctx.user, %{
+        claimed_at: minutes_ago(300),
+        last_signal_at: minutes_ago(300)
+      })
+
+      assert %Agent{current_tasks: [%{column: :review, stuck: false}]} =
+               ctx.scope |> roster() |> agent("Runner")
+    end
+
+    test "the rolled-up roster carries the flag too", ctx do
+      ctx.doing
+      |> task_fixture()
+      |> claim_task_fixture("Runner", ctx.user, %{
+        claimed_at: minutes_ago(90),
+        last_signal_at: minutes_ago(90)
+      })
+
+      assert %Agent{current_tasks: [%{stuck: true}]} =
+               ctx.scope |> rolled_roster() |> agent("Runner")
     end
   end
 
@@ -569,11 +621,14 @@ defmodule Kanban.Agents.RosterTest do
 
       assert parent.current_tasks == [
                %{
+                 id: task.id,
                  identifier: task.identifier,
                  title: task.title,
                  column: :doing,
                  parent_id: nil,
                  claimed_at: task.claimed_at,
+                 via: "runner",
+                 stuck: false,
                  signal: nil,
                  last_signal_at: nil
                }
@@ -786,7 +841,7 @@ defmodule Kanban.Agents.RosterTest do
       assert %Agent{failed: true, status: :waiting, current_tasks: [%{failed: true}]} = runner
     end
 
-    test "without states the entries keep their five keys, signal and its time", ctx do
+    test "without states the entries keep their base keys, signal, stuck and its time", ctx do
       ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
 
       for agents <- [roster(ctx.scope), rolled_roster(ctx.scope)] do
@@ -796,11 +851,14 @@ defmodule Kanban.Agents.RosterTest do
         assert entry |> Map.keys() |> Enum.sort() == [
                  :claimed_at,
                  :column,
+                 :id,
                  :identifier,
                  :last_signal_at,
                  :parent_id,
                  :signal,
-                 :title
+                 :stuck,
+                 :title,
+                 :via
                ]
       end
     end

@@ -1,0 +1,170 @@
+defmodule Kanban.Agents.Wall do
+  @moduledoc """
+  The wall view's tiles (design section 8): one tile per claimed task, never
+  one per agent, so an agent holding a Doing and a Review task gets two. A
+  session between tasks holds no task and gets no tile.
+
+  Pure: it reads the rolled-up roster (`Kanban.Agents.list_rolled_up_agents_from/4`,
+  whose `current_tasks` entries already carry the step, the time it started,
+  the last hook outcome and the `signal` from `Kanban.AgentActivity.Liveness`)
+  and, for the eight-step strip, the held claims `Kanban.Agents.LiveRoster`
+  reads in one query for every task on the page. It never queries, holds no
+  threshold and never reads hook output: the failing command on a tile is the
+  redacted one the entry already carries.
+
+  ## Order
+
+  Failed, then Silent (a legacy agent's Stuck task counts as Silent, as
+  `Kanban.Agents.Roster.live_order/2` does), then Active and Quiet, longest in
+  the current step first, then tasks waiting for review, longest waiting
+  first, then any other tile. Ties break by agent name, owner key and task id,
+  so the order is the same on every refresh.
+
+  ## The strip
+
+  Eight segments, from `Kanban.AgentActivity.Steps.build/3`'s steps: claim,
+  before_doing, explore, plan, implement, review, after_doing and complete.
+  A task whose claim is not in the claims (unclaimed or moved between the
+  roster read and the claims read) still gets its tile, with every segment
+  pending.
+  """
+
+  alias Kanban.AgentActivity.Steps
+  alias Kanban.Agents.Agent
+
+  @typedoc "One segment of a tile's strip."
+  @type segment :: %{name: String.t(), status: :done | :current | :skipped | :failed | :pending}
+
+  @typedoc "One wall tile; its `id` is the task's id and is stable across refreshes."
+  @type tile :: %{
+          id: integer() | nil,
+          task_id: integer() | nil,
+          name: String.t(),
+          owner_key: String.t(),
+          owner_name: String.t() | nil,
+          via: String.t() | nil,
+          identifier: String.t(),
+          title: String.t(),
+          column: :doing | :review,
+          parent_id: integer() | nil,
+          claimed_at: DateTime.t() | nil,
+          step: String.t() | nil,
+          step_started_at: DateTime.t() | nil,
+          time_in_step: non_neg_integer() | nil,
+          waiting_since: DateTime.t() | nil,
+          live_reporting: boolean(),
+          steps: [segment()],
+          last_hook_outcome: map() | nil,
+          failed: boolean(),
+          stuck: boolean(),
+          signal: atom() | nil,
+          last_signal_at: DateTime.t() | nil
+        }
+
+  # {strip segment, Steps.build step}, in strip order.
+  @strip [
+    {"claim", "claim"},
+    {"before_doing", "before_doing"},
+    {"explore", "explorer"},
+    {"plan", "planner"},
+    {"implement", "implementation"},
+    {"review", "reviewer"},
+    {"after_doing", "after_doing"},
+    {"complete", "complete"}
+  ]
+
+  @doc """
+  One tile per task the agents hold, in the wall's order.
+
+  `claims` is the `%{task_id => claim}` map of
+  `Kanban.AgentActivity.held_claims/2`; without it every strip is pending.
+  `now` is a `DateTime`.
+  """
+  @spec tiles([Agent.t()], DateTime.t(), %{optional(integer()) => map()}) :: [tile()]
+  def tiles(agents, %DateTime{} = now, claims \\ %{}) do
+    agents
+    |> Enum.flat_map(fn agent -> Enum.map(agent.current_tasks, &tile(agent, &1, claims, now)) end)
+    |> Enum.sort_by(&sort_key(&1, now))
+  end
+
+  defp tile(agent, entry, claims, now) do
+    id = Map.get(entry, :id)
+    step_started_at = Map.get(entry, :step_started_at)
+
+    %{
+      id: id,
+      task_id: id,
+      name: agent.name,
+      owner_key: agent.owner_key,
+      owner_name: owner_name(agent.owner),
+      via: Map.get(entry, :via),
+      identifier: entry.identifier,
+      title: entry.title,
+      column: entry.column,
+      parent_id: Map.get(entry, :parent_id),
+      claimed_at: Map.get(entry, :claimed_at),
+      step: Map.get(entry, :step),
+      step_started_at: step_started_at,
+      time_in_step: time_in_step(step_started_at, now),
+      waiting_since: Map.get(entry, :waiting_since),
+      live_reporting: Map.get(entry, :live_reporting, false),
+      steps: strip(Map.get(claims, id)),
+      last_hook_outcome: Map.get(entry, :last_hook_outcome),
+      failed: Map.get(entry, :failed, false),
+      stuck: Map.get(entry, :stuck, false),
+      signal: Map.get(entry, :signal),
+      last_signal_at: Map.get(entry, :last_signal_at)
+    }
+  end
+
+  defp owner_name(%{name: name}), do: name
+  defp owner_name(_owner), do: nil
+
+  defp time_in_step(%DateTime{} = started_at, now),
+    do: max(DateTime.diff(now, started_at, :second), 0)
+
+  defp time_in_step(nil, _now), do: nil
+
+  defp strip(nil), do: Enum.map(@strip, fn {segment, _step} -> pending(segment) end)
+
+  defp strip(%{claim_at: claim_at, events: events} = claim) do
+    statuses =
+      events
+      |> Steps.build(claim_at, needs_review: Map.get(claim, :needs_review) == true)
+      |> Map.new(&{&1.name, &1.status})
+
+    Enum.map(@strip, fn {segment, step} ->
+      %{name: segment, status: Map.get(statuses, step, :pending)}
+    end)
+  end
+
+  defp pending(segment), do: %{name: segment, status: :pending}
+
+  # {group, time key, name, owner_key, task id}. A nil time key and a nil id
+  # sort after every integer (Erlang term order), so a tile with no time goes
+  # last in its group.
+  defp sort_key(tile, now) do
+    {group(tile), time_key(tile, now), tile.name, tile.owner_key, tile.task_id}
+  end
+
+  defp group(%{failed: true}), do: 0
+  defp group(%{signal: :failed}), do: 0
+  defp group(%{signal: :silent}), do: 1
+  defp group(%{stuck: true}), do: 1
+  defp group(%{column: :doing}), do: 2
+  defp group(%{column: :review}), do: 3
+  defp group(_tile), do: 4
+
+  # Minus the seconds since the tile's clock started, so the longest comes
+  # first: the step's start (else the claim) for a working tile, the wait's
+  # start (else the claim) for a task waiting for review.
+  defp time_key(tile, now) do
+    case since(tile) do
+      %DateTime{} = since -> -DateTime.diff(now, since, :second)
+      nil -> nil
+    end
+  end
+
+  defp since(%{column: :review} = tile), do: tile.waiting_since || tile.claimed_at
+  defp since(tile), do: tile.step_started_at || tile.claimed_at
+end
