@@ -110,6 +110,11 @@ config :swoosh, :api_client, false
 # Print only warnings and errors during test
 config :logger, level: :warning
 
+# `mix test` in a terminal turns ANSI colors on, which puts "\e[0m" between a
+# captured log message and its newline; redirected runs and hooks turn them off.
+# Keep them off so a log assertion means the same in both.
+config :logger, :default_formatter, colors: [enabled: false]
+
 # Initialize plugs at runtime for faster test compilation
 config :phoenix, :plug_init_mode, :runtime
 

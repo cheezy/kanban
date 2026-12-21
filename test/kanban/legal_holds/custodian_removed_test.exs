@@ -117,7 +117,6 @@ defmodule Kanban.LegalHolds.CustodianRemovedTest do
         capture_log(
           [
             level: :info,
-            colors: [enabled: false],
             format: "$message $metadata\n",
             metadata: [
               :audit_event,
