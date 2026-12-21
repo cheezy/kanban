@@ -88,7 +88,7 @@ Measurements section below has the figures with the per-VM `--max-cases`.
 | `bash test/partitioned_test.sh --warnings-as-errors` | The whole suite, with the same `--warnings-as-errors` flag as the `precommit` leg |
 | `MIX_ENV=test mix format --check-formatted` | `MIX_ENV=test` makes it reuse the test build the suite just compiled |
 | `MIX_ENV=test mix credo --strict` | As above |
-| `MIX_ENV=test mix sobelow --config` | As above. This is the repository's only static security scan in a blocking hook. `.sobelow-conf` sets `exit: false`, so it fails the hook only when sobelow cannot run, not on a finding |
+| `MIX_ENV=test mix sobelow --config` | As above. This is the repository's only static security scan in a blocking hook. `.sobelow-conf` sets `exit: :high`, so it fails the hook on a High confidence finding, or when sobelow cannot run; Medium and Low findings are printed and pass |
 | `[ -z "$(git status --porcelain --untracked-files=all)" ] \|\| (git add -A && git commit ...)` | The task commit. It used to test `git diff --quiet HEAD --`, which ignores untracked files, so a task that only added new files made no commit. It now commits whenever anything, untracked files included, is left over |
 | `m="$(git rev-parse --git-path stride-green-tree)"; ...` | Records the tree that was just tested green (see below) |
 

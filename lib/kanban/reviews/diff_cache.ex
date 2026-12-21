@@ -178,7 +178,7 @@ defmodule Kanban.Reviews.DiffCache do
   defp lookup(table, key, now) do
     case :ets.lookup(table, key) do
       [{^key, blob, expires_at, _size}] when expires_at > now ->
-        {:ok, Plug.Crypto.non_executable_binary_to_term(blob)}
+        {:ok, Plug.Crypto.non_executable_binary_to_term(blob, [:safe])}
 
       _ ->
         :miss

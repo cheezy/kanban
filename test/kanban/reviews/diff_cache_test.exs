@@ -52,6 +52,46 @@ defmodule Kanban.Reviews.DiffCacheTest do
              value
   end
 
+  # Puts `blob` under `key` as store/4 would, with a size of 0 so the byte
+  # counter stays right when the entry is replaced.
+  defp plant(table, key, blob) do
+    :ets.insert(table, {key, blob, System.monotonic_time(:millisecond) + 60_000, 0})
+  end
+
+  defp recomputed?(table, key) do
+    DiffCache.fetch_or_compute(key, fn -> :computed end, table: table) == :computed and
+      DiffCache.fetch_or_compute(key, fn -> flunk("computed twice") end, table: table) ==
+        :computed
+  end
+
+  test "a blob naming an unknown atom is recomputed and creates no atom" do
+    table = private_cache()
+    key = key()
+    name = "diff_cache_unknown_#{System.unique_integer([:positive])}"
+    # The external term format of an atom: version 131, SMALL_ATOM_UTF8_EXT.
+    plant(table, key, <<131, 119, byte_size(name), name::binary>>)
+
+    assert recomputed?(table, key)
+    assert_raise ArgumentError, fn -> String.to_existing_atom(name) end
+  end
+
+  test "a blob holding a function is recomputed" do
+    table = private_cache()
+    key = key()
+    plant(table, key, :erlang.term_to_binary([&String.length/1]))
+
+    assert recomputed?(table, key)
+  end
+
+  test "a truncated blob is recomputed" do
+    table = private_cache()
+    key = key()
+    blob = :erlang.term_to_binary([%{text: "def"}])
+    plant(table, key, binary_part(blob, 0, byte_size(blob) - 3))
+
+    assert recomputed?(table, key)
+  end
+
   test "an expired entry is not returned and a sweep deletes it" do
     key = key()
 
