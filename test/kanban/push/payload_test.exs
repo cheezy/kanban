@@ -1,7 +1,8 @@
 defmodule Kanban.Push.PayloadTest do
   @moduledoc """
   Tests for `Kanban.Push.PayloadBuilder`: the §9.4 content rules, the device
-  locale, the hide-titles policy, collapse ids, routes and data.
+  locale, the hide-titles policy, collapse ids, routes and data; and for the
+  message `Kanban.Push.FCM` and `Kanban.Push.APNs` make of each payload.
   """
   use ExUnit.Case, async: true
 
@@ -16,6 +17,8 @@ defmodule Kanban.Push.PayloadTest do
   @secret_reason "SECRET-UNCLAIM-REASON"
   @secret_note "SECRET-FAILED-NOTE"
   @secret_comment "SECRET-COMMENT-TEXT"
+  @secret_output "SECRET-HOOK-OUTPUT"
+  @secrets [@secret_notes, @secret_reason, @secret_note, @secret_comment, @secret_output]
 
   @push_events [
     :review_requested,
@@ -90,6 +93,23 @@ defmodule Kanban.Push.PayloadTest do
     }
   end
 
+  # One notification per kind of text a push must never carry (§9.4).
+  defp secret_notifications do
+    [
+      notification(:task_reviewed, %{
+        body: @secret_notes,
+        metadata: %{"outcome" => "changes_requested"}
+      }),
+      notification(:task_unclaimed, %{body: @secret_reason}),
+      notification(:after_goal_failed, %{
+        body: @secret_output,
+        metadata: %{"exit_code" => 1, "output" => @secret_output}
+      }),
+      notification(:mentioned, %{body: @secret_comment, metadata: %{"comment_id" => 9}}),
+      notification(:review_requested)
+    ]
+  end
+
   defp build(notification, context), do: PayloadBuilder.build(notification, context)
 
   defp review_body(title) do
@@ -101,6 +121,21 @@ defmodule Kanban.Push.PayloadTest do
 
   defp collapse_id(notification), do: PayloadBuilder.collapse_id(notification)
   defp decision_id(notification), do: PayloadBuilder.decision_id(notification)
+
+  defp android(%Payload{} = payload),
+    do: FCM.build_notification(%Device{platform: :android, push_token: "t"}, payload)
+
+  # The request body Pigeon posts to FCM.
+  defp encoded_android(%Payload{} = payload),
+    do: payload |> android() |> Pigeon.Encodable.binary_payload()
+
+  defp android_message(%Payload{} = payload),
+    do: payload |> encoded_android() |> Jason.decode!() |> Map.fetch!("message")
+
+  defp event_notification(:target_status_changed), do: target_notification("at_risk")
+
+  defp event_notification(type),
+    do: notification(type, %{metadata: %{"comment_id" => 9}})
 
   defp all_text(%Payload{} = payload) do
     [payload.title, payload.body | payload |> Payload.string_data() |> Map.values()]
@@ -173,31 +208,10 @@ defmodule Kanban.Push.PayloadTest do
 
   describe "content rules" do
     test "never includes notes, summaries, hook output or comment text" do
-      cases = [
-        notification(:task_reviewed, %{
-          body: @secret_notes,
-          metadata: %{"outcome" => "changes_requested"}
-        }),
-        notification(:task_unclaimed, %{body: @secret_reason}),
-        notification(:after_goal_failed, %{
-          body: "SECRET-HOOK-OUTPUT",
-          metadata: %{"exit_code" => 1, "output" => "SECRET-HOOK-OUTPUT"}
-        }),
-        notification(:mentioned, %{body: @secret_comment, metadata: %{"comment_id" => 9}}),
-        notification(:review_requested)
-      ]
+      for n <- secret_notifications() do
+        text = n |> build(context(decision: decision_item())) |> all_text()
 
-      for n <- cases do
-        payload = build(n, context(decision: decision_item()))
-        text = all_text(payload)
-
-        for secret <- [
-              @secret_notes,
-              @secret_reason,
-              @secret_note,
-              @secret_comment,
-              "SECRET-HOOK-OUTPUT"
-            ] do
+        for secret <- @secrets do
           refute text =~ secret, "#{n.event_type} leaked #{secret}"
         end
       end
@@ -456,18 +470,8 @@ defmodule Kanban.Push.PayloadTest do
 
     defp encoded_sizes(%Payload{} = payload) do
       apns = APNs.build_notification(%Device{push_token: "t"}, payload, "com.example.app")
-      fcm = FCM.build_notification(%Device{push_token: "t"}, payload)
 
-      fcm_message = %{
-        message: %{
-          token: "t",
-          notification: fcm.notification,
-          data: fcm.data,
-          android: fcm.android
-        }
-      }
-
-      {byte_size(Jason.encode!(apns.payload)), byte_size(Jason.encode!(fcm_message))}
+      {byte_size(Jason.encode!(apns.payload)), byte_size(encoded_android(payload))}
     end
 
     defp prefix_of_graphemes?(cut, original) do
@@ -744,6 +748,268 @@ defmodule Kanban.Push.PayloadTest do
 
       assert Enum.sort(PayloadBuilder.decision_events()) ==
                Enum.sort([:review_requested, :task_unclaimed, :claim_expired, :after_goal_failed])
+    end
+  end
+
+  describe "the Android message" do
+    @named_subject %{identifier: "W2701", title: "Add seat count", name: "Q4 launch"}
+    @locales Gettext.known_locales(KanbanWeb.Gettext)
+
+    defp event_payload(type, attrs \\ []),
+      do: build(event_notification(type), context([subject: @named_subject] ++ attrs))
+
+    test "an Android push carries its kind, ids, collapse_id and count as string data" do
+      assert android(event_payload(:review_requested)).data == %{
+               "kind" => "review_requested",
+               "route" => "review",
+               "notification_id" => "501",
+               "board_id" => "3",
+               "task_id" => "4812",
+               "decision_id" => "review:task:4812",
+               "collapse_id" => "review:task:4812",
+               "title" => "W2701 is ready for review",
+               "body" => "Add seat count",
+               "count" => "4"
+             }
+
+      assert android(event_payload(:target_status_changed)).data["target_id"] == "977"
+      assert android(event_payload(:mentioned)).data["comment_id"] == "9"
+
+      for type <- @push_events, {key, value} <- android(event_payload(type)).data do
+        assert is_binary(key) and is_binary(value), "#{type} #{key}: #{inspect(value)}"
+      end
+    end
+
+    test "the Android message follows the chosen shape" do
+      assert %{"token" => "t", "data" => %{}, "android" => android} =
+               message = android_message(event_payload(:review_requested))
+
+      assert android == %{"collapse_key" => "review:task:4812", "priority" => "high"}
+      assert message |> Map.keys() |> Enum.sort() == ["android", "data", "token"]
+
+      for type <- @push_events do
+        message = android_message(event_payload(type))
+        refute Map.has_key?(message, "notification"), "#{type}"
+        refute Map.has_key?(message["android"], "notification"), "#{type}"
+      end
+    end
+
+    test "a count of zero is sent so the app clears its number" do
+      assert android(event_payload(:review_requested, badge: 0)).data["count"] == "0"
+      assert android(event_payload(:goal_completed, badge: 0)).data["count"] == "0"
+    end
+
+    test "a count of zero is sent on a silent push too" do
+      assert android(%Payload{collapse_id: "c", badge: 0}).data ==
+               %{"collapse_id" => "c", "count" => "0"}
+    end
+
+    test "a push without a badge sends no count key" do
+      data = android(event_payload(:review_requested, badge: nil)).data
+
+      refute Map.has_key?(data, "count")
+      assert data["title"] == "W2701 is ready for review"
+      assert data["body"] == "Add seat count"
+    end
+
+    test "a badge that is not a count sends no count key" do
+      for badge <- [-1, 3.0, "3"] do
+        data = android(%Payload{collapse_id: "c", title: "T", badge: badge}).data
+        assert data == %{"collapse_id" => "c", "title" => "T"}, inspect(badge)
+      end
+    end
+
+    test "a large count is sent whole" do
+      assert android(%Payload{collapse_id: "c", title: "T", badge: 12_345}).data["count"] ==
+               "12345"
+    end
+
+    test "a badge replaces a count in the payload's data" do
+      for data <- [%{count: 99}, %{"count" => 99}] do
+        payload = %Payload{collapse_id: "c", title: "T", badge: 3, data: data}
+        assert android(payload).data["count"] == "3"
+        refute Map.has_key?(android(%{payload | badge: nil}).data, "count")
+        refute Map.has_key?(android(%{payload | badge: -1}).data, "count")
+      end
+    end
+
+    test "a silent push stays data-only" do
+      silent = %Payload{collapse_id: "c", badge: 4, data: %{kind: "review_requested"}}
+      message = android_message(silent)
+
+      assert message == %{
+               "token" => "t",
+               "android" => %{"collapse_key" => "c"},
+               "data" => %{"kind" => "review_requested", "collapse_id" => "c", "count" => "4"}
+             }
+
+      assert android_message(%{silent | title: "", body: ""}) == message
+    end
+
+    test "a title or body in the payload's data never makes a silent push visible" do
+      for data <- [%{title: "Leaked", body: "Leaked"}, %{"title" => "Leaked", "body" => "Leaked"}] do
+        message = android_message(%Payload{collapse_id: "c", data: data})
+        assert message["data"] == %{"collapse_id" => "c"}
+        assert message["android"] == %{"collapse_key" => "c"}
+      end
+    end
+
+    test "a title or body in the payload's data never replaces the push's own text" do
+      leaked = %{title: "Leaked", body: "Leaked"}
+
+      assert android(%Payload{collapse_id: "c", title: "T", body: "B", data: leaked}).data ==
+               %{"collapse_id" => "c", "title" => "T", "body" => "B"}
+
+      assert android(%Payload{collapse_id: "c", body: "B", data: leaked}).data ==
+               %{"collapse_id" => "c", "body" => "B"}
+
+      assert android(%Payload{collapse_id: "c", title: "T", data: leaked}).data ==
+               %{"collapse_id" => "c", "title" => "T"}
+    end
+
+    test "a blank title or body is left out, and the other still makes it visible" do
+      for {title, body, text} <- [
+            {"", "b", %{"body" => "b"}},
+            {nil, "b", %{"body" => "b"}},
+            {"t", "", %{"title" => "t"}},
+            {"t", nil, %{"title" => "t"}}
+          ] do
+        message = android_message(%Payload{collapse_id: "c", title: title, body: body})
+        assert message["data"] == Map.put(text, "collapse_id", "c")
+        assert message["android"]["priority"] == "high"
+      end
+    end
+
+    test "hidden titles never reach the Android message" do
+      for type <- @push_events, badge <- [0, 4] do
+        hidden = event_payload(type, hide_titles: true, badge: badge, decision: decision_item())
+        encoded = encoded_android(hidden)
+
+        refute encoded =~ "Add seat count", "#{type}"
+        refute encoded =~ "Q4 launch", "#{type}"
+        assert android(hidden).data["count"] == Integer.to_string(badge)
+
+        # The check bites: with titles shown the same event carries one.
+        shown = encoded_android(event_payload(type, badge: badge))
+        assert shown =~ "Add seat count" or shown =~ "Q4 launch", "#{type}"
+      end
+    end
+
+    test "a hidden title still names the event and its counts on Android" do
+      hidden = event_payload(:review_requested, hide_titles: true, decision: decision_item())
+      data = android(hidden).data
+
+      assert data["title"] == "W2701 is ready for review"
+      assert data["body"] == "2 checks passed\n1 check failed\nHolds up 3 tasks"
+
+      target = android(event_payload(:target_status_changed, hide_titles: true)).data
+      assert target["title"] == "A target is at risk"
+    end
+
+    test "the Android message never carries notes, reasons, hook output or comment text" do
+      for n <- secret_notifications() do
+        encoded = n |> build(context(decision: decision_item())) |> encoded_android()
+
+        for secret <- @secrets do
+          refute encoded =~ secret, "#{n.event_type} leaked #{secret}"
+        end
+      end
+    end
+
+    test "the Android text is in the device's locale" do
+      titles =
+        for locale <- @locales do
+          payload = event_payload(:review_requested, locale: locale, decision: decision_item())
+          data = android(payload).data
+
+          assert data["title"] == payload.title
+          assert data["body"] == payload.body
+          data["title"]
+        end
+
+      assert "W2701 is ready for review" in titles
+      assert titles == Enum.uniq(titles)
+    end
+
+    test "the summary push carries its title and count" do
+      for locale <- @locales do
+        summary = PayloadBuilder.summary(3, locale)
+        message = android_message(summary)
+
+        assert message["data"] == %{
+                 "kind" => "quiet_hours_summary",
+                 "route" => "now",
+                 "collapse_id" => "quiet_hours_summary",
+                 "title" => summary.title,
+                 "count" => "3"
+               }
+
+        assert message["android"] ==
+                 %{"collapse_key" => "quiet_hours_summary", "priority" => "high"}
+      end
+    end
+
+    test "the Android payload stays within the size bound" do
+      long = String.duplicate("\u3042", 5_000)
+      cut = String.duplicate("\u3042", 160)
+      subject = %{identifier: "W2701", title: long, name: long}
+
+      # The check bites: uncut, the title alone is over the limit.
+      assert byte_size(long) > 4_096
+
+      for locale <- @locales, type <- @push_events do
+        payload = event_payload(type, locale: locale, subject: subject, decision: decision_item())
+        size = byte_size(encoded_android(payload))
+
+        assert size < 4_096, "#{type} #{locale}: #{size} bytes"
+
+        data = android(payload).data
+        shown = data["title"] <> data["body"]
+        assert shown =~ cut
+        refute shown =~ cut <> "\u3042"
+      end
+    end
+  end
+
+  describe "the APNs message" do
+    test "the APNs notification is unchanged" do
+      payload = event_payload(:review_requested)
+      apns = APNs.build_notification(%Device{push_token: "t"}, payload, "com.example.app")
+
+      assert apns.payload == %{
+               "aps" => %{
+                 "alert" => %{
+                   "title" => "W2701 is ready for review",
+                   "body" => "Add seat count"
+                 },
+                 "badge" => 4,
+                 "mutable-content" => 1
+               },
+               "kind" => "review_requested",
+               "route" => "review",
+               "notification_id" => "501",
+               "board_id" => "3",
+               "task_id" => "4812",
+               "decision_id" => "review:task:4812",
+               "collapse_id" => "review:task:4812"
+             }
+
+      assert apns.collapse_id == "review:task:4812"
+      assert apns.topic == "com.example.app"
+    end
+
+    test "a silent APNs notification carries no badge and no count" do
+      silent = %Payload{collapse_id: "c", badge: 4, data: %{kind: "review_requested"}}
+      apns = APNs.build_notification(%Device{push_token: "t"}, silent, "com.example.app")
+
+      assert apns.payload == %{
+               "aps" => %{"content-available" => 1},
+               "kind" => "review_requested",
+               "collapse_id" => "c"
+             }
+
+      assert apns.push_type == "background"
+      assert apns.priority == 5
     end
   end
 end

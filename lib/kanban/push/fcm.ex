@@ -28,6 +28,10 @@ defmodule Kanban.Push.FCM do
 
   @credential_keys [:project_id, :service_account]
 
+  # The data keys the payload's own fields set. A key of the same name in its
+  # extra data is dropped, so it can neither show text nor pass for the count.
+  @field_keys ~w(title body count)
+
   # Pigeon's response atom -> the Kanban.Push.Adapter result. Every other
   # atom passes through as {:error, atom}.
   @results %{
@@ -63,18 +67,22 @@ defmodule Kanban.Push.FCM do
   end
 
   @doc """
-  The FCM v1 message for `payload`: the notification from its title and body
-  (a data-only message when it has neither), the payload's data as strings
-  with `"collapse_id"` added, and the collapse id as the Android `tag` and
-  `collapse_key`.
+  The FCM v1 message for `payload`, always data-only: Android shows a message
+  with a notification block itself while the app is in the background, so the
+  app builds every notification from the data instead
+  (docs/push-notifications.md, "The Android message").
+
+  The data is the payload's own as strings with `"collapse_id"` added, plus
+  `"title"` and `"body"` when they are not blank and the badge as `"count"`
+  (a whole number; 0 clears the app's number). The collapse id is also the
+  `collapse_key`. A visible message has high priority, so it arrives while the
+  device sleeps; a silent one keeps FCM's normal priority.
   """
   @spec build_notification(Device.t(), Payload.t()) :: Notification.t()
   def build_notification(%Device{push_token: token}, %Payload{} = payload) do
-    notification = notification(payload)
-
     {:token, token}
-    |> Notification.new(notification, Payload.string_data(payload))
-    |> Map.put(:android, android(payload.collapse_id, notification))
+    |> Notification.new(nil, data(payload))
+    |> Map.put(:android, android(payload.collapse_id, Payload.visible?(payload)))
   end
 
   @doc "Maps the notification Pigeon answered with to an adapter result."
@@ -84,19 +92,28 @@ defmodule Kanban.Push.FCM do
 
   def map_response(_other), do: {:error, :unknown_error}
 
-  defp notification(%Payload{title: title, body: body}) do
-    fields =
-      for {key, value} <- [{"title", title}, {"body", body}],
-          is_binary(value) and value != "",
-          into: %{} do
-        {key, value}
-      end
-
-    if map_size(fields) == 0, do: nil, else: fields
+  defp data(payload) do
+    payload
+    |> Payload.string_data()
+    |> Map.drop(@field_keys)
+    |> Map.merge(text(payload))
+    |> put_count(payload)
   end
 
-  defp android(collapse_id, nil), do: %{"collapse_key" => collapse_id}
+  defp text(%Payload{title: title, body: body}) do
+    for {key, value} <- [{"title", title}, {"body", body}],
+        is_binary(value) and value != "",
+        into: %{} do
+      {key, value}
+    end
+  end
 
-  defp android(collapse_id, _notification),
-    do: %{"collapse_key" => collapse_id, "notification" => %{"tag" => collapse_id}}
+  # 0 is a real count: it clears the app's number.
+  defp put_count(data, %Payload{badge: badge}) when is_integer(badge) and badge >= 0,
+    do: Map.put(data, "count", Integer.to_string(badge))
+
+  defp put_count(data, _payload), do: data
+
+  defp android(collapse_id, true), do: %{"collapse_key" => collapse_id, "priority" => "high"}
+  defp android(collapse_id, false), do: %{"collapse_key" => collapse_id}
 end

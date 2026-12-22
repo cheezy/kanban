@@ -147,7 +147,7 @@ defmodule Kanban.Push.AdapterTest do
   end
 
   describe "notification building" do
-    test "builds the APNs collapse id and the FCM tag" do
+    test "builds the APNs collapse id and the FCM collapse key" do
       apns = APNs.build_notification(device(), payload(), "com.example.app")
 
       assert apns.collapse_id == @collapse_id
@@ -166,14 +166,19 @@ defmodule Kanban.Push.AdapterTest do
       fcm = [platform: :android] |> device() |> FCM.build_notification(payload())
 
       assert fcm.target == {:token, "device-token"}
-      assert fcm.android["notification"]["tag"] == @collapse_id
-      assert fcm.android["collapse_key"] == @collapse_id
-      assert fcm.notification == %{"title" => "Review W12", "body" => "Agent finished"}
-      assert fcm.data["collapse_id"] == @collapse_id
+      assert fcm.android == %{"collapse_key" => @collapse_id, "priority" => "high"}
+      assert fcm.notification == nil
+
+      assert fcm.data == %{
+               "collapse_id" => @collapse_id,
+               "title" => "Review W12",
+               "body" => "Agent finished",
+               "count" => "3"
+             }
     end
 
     test "a payload with no title or body is a silent, data-only push" do
-      silent = payload(title: nil, body: "", badge: nil, data: %{count: 2})
+      silent = payload(title: nil, body: "", badge: nil, data: %{task_id: 4812})
 
       apns = APNs.build_notification(device(), silent, "com.example.app")
       refute Map.has_key?(apns.payload["aps"], "alert")
@@ -186,7 +191,7 @@ defmodule Kanban.Push.AdapterTest do
       fcm = [platform: :android] |> device() |> FCM.build_notification(silent)
       assert fcm.notification == nil
       assert fcm.android == %{"collapse_key" => @collapse_id}
-      assert fcm.data == %{"count" => "2", "collapse_id" => @collapse_id}
+      assert fcm.data == %{"task_id" => "4812", "collapse_id" => @collapse_id}
     end
 
     test "a silent payload never carries a badge, a visible one carries 0" do

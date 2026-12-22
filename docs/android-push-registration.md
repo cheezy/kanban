@@ -105,9 +105,11 @@ would clear the time zone or the push token on the server.
 ## A push that arrives
 
 `StrideMessagingService.onMessageReceived` asks core:push's `WidgetRefresher` to
-draw the home screen widget again from the cached list, and shows nothing
-itself ([Android Widget](android-widget.md#when-it-updates)). Firebase calls it
-for a message with a notification part only while the app is in front.
+draw the home screen widget again from the cached list, and shows nothing itself
+until W2855 is built ([Android Widget](android-widget.md#when-it-updates)). The
+server sends data-only messages, so Firebase calls it with the app in the
+background too
+([Push Notifications](push-notifications.md#the-android-message)).
 `RouteKeys` and `DecisionPush` name the keys a push carries and the decision
 each kind is about; the app's route table reads them
 ([Android App Shell](android-app-shell.md#taps-from-outside)).

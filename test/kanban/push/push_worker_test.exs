@@ -103,6 +103,35 @@ defmodule Kanban.Push.PushWorkerTest do
       )
   end
 
+  defp hide_titles!(ctx) do
+    org = organization_fixture()
+    organization_member_fixture(org, ctx.owner, :org_admin)
+
+    {:ok, _policy} =
+      SecurityPolicies.update_policy(ctx.owner, %{"hide_titles_in_notifications" => "true"})
+  end
+
+  # What FCM would be posted for the push `n` sends to `android`: the payload
+  # the worker gave the double, built and encoded.
+  defp android_message(n, android) do
+    test_pid = self()
+
+    expect(FCMMock, :send, fn device, payload ->
+      send(test_pid, {:android, device.id, payload})
+      :ok
+    end)
+
+    assert :ok = perform(n)
+    android_id = android.id
+    assert_received {:android, ^android_id, payload}
+
+    android
+    |> FCM.build_notification(payload)
+    |> Pigeon.Encodable.binary_payload()
+    |> Jason.decode!()
+    |> Map.fetch!("message")
+  end
+
   defp perform(notification), do: perform_job(PushWorker, %{notification_id: notification.id})
 
   describe "enqueue" do
@@ -205,15 +234,46 @@ defmodule Kanban.Push.PushWorkerTest do
       assert byte_size(Jason.encode!(apns.payload)) < 4_096
 
       fcm = FCM.build_notification(android, android_payload)
+      assert fcm.data["body"] == android_payload.body
+      assert byte_size(Pigeon.Encodable.binary_payload(fcm)) < 4_096
+    end
 
-      message = %{
-        token: "t",
-        notification: fcm.notification,
-        data: fcm.data,
-        android: fcm.android
-      }
+    test "a decision push to an Android device sends the new shape", ctx do
+      android = android_device!(ctx)
+      # Two decisions wait, so the count is theirs and not a constant.
+      pending_review!(ctx)
+      task = pending_review!(ctx)
+      n = notify_review!(ctx, task)
 
-      assert byte_size(Jason.encode!(%{message: message})) < 4_096
+      assert android_message(n, android) == %{
+               "token" => android.push_token,
+               "android" => %{
+                 "collapse_key" => "review:task:#{task.id}",
+                 "priority" => "high"
+               },
+               "data" => %{
+                 "kind" => "review_requested",
+                 "route" => "review",
+                 "notification_id" => to_string(n.id),
+                 "board_id" => to_string(ctx.board.id),
+                 "task_id" => to_string(task.id),
+                 "decision_id" => "review:task:#{task.id}",
+                 "collapse_id" => "review:task:#{task.id}",
+                 "title" => "#{task.identifier} is ready for review",
+                 "body" => task.title,
+                 "count" => "2"
+               }
+             }
+    end
+
+    test "an Android push hides the title when the Organization's policy says so", ctx do
+      hide_titles!(ctx)
+      android = android_device!(ctx)
+      task = pending_review!(ctx)
+      message = ctx |> notify_review!(task) |> android_message(android)
+
+      assert message["data"]["title"] == "#{task.identifier} is ready for review"
+      refute Jason.encode!(message) =~ task.title
     end
 
     test "a review approved before delivery is held as resolved", ctx do
@@ -497,12 +557,7 @@ defmodule Kanban.Push.PushWorkerTest do
     end
 
     test "hides the title when the Organization's policy says so", ctx do
-      org = organization_fixture()
-      organization_member_fixture(org, ctx.owner, :org_admin)
-
-      {:ok, _} =
-        SecurityPolicies.update_policy(ctx.owner, %{"hide_titles_in_notifications" => "true"})
-
+      hide_titles!(ctx)
       ios_device!(ctx)
       task = pending_review!(ctx)
       n = notify_review!(ctx, task)

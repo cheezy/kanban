@@ -37,12 +37,51 @@ and string data for the app.
 The collapse id is the decision id for a decision event, such as
 `review:task:4812`, or `event_type:subject_id` for an update, such as
 `goal_completed:977`. APNs sends it as the `apns-collapse-id` header. FCM sends
-it as the Android notification `tag` and the `collapse_key`, so a newer push
-replaces an older one for the same subject. A payload with no title and no body
-is a silent push: APNs gets `content-available` and FCM gets a data-only
-message. A silent APNs push never carries the badge, because Apple allows only
-`content-available` in a background push. On a visible push the badge is any
-whole number, and `0` clears the count on the app icon.
+it as the `collapse_key` and as `collapse_id` in the data, which the Android app
+uses as its notification tag. A newer push then replaces an older one for the
+same subject. A payload with no title and no body is a silent push: APNs gets
+`content-available`, and FCM gets a message with no `title` and no `body` in its
+data. A silent APNs push never carries the badge, because Apple allows only
+`content-available` in a background push. On a visible APNs push the badge is
+any whole number, and `0` clears the count on the app icon.
+
+### The Android message
+
+Every Android push is a data-only FCM message, and the app builds the
+notification itself (decided on 2026-12-22). The message has no `notification`
+block, neither at the top nor under `android`. Android shows a message with such
+a block by itself while the app is in the background and never calls the app's
+`onMessageReceived`, so the app's channel for the event, its count and its
+private lock-screen version would not apply.
+
+**Until W2855 is built, the Android app shows no notification for these
+messages.** It only draws its widget again.
+
+The text the app shows travels in the data. Every value is a string, as FCM
+requires, and a key with nothing to say is left out:
+
+| Data key | Value |
+|---|---|
+| `kind` | The event type, such as `review_requested`, or `quiet_hours_summary` |
+| `route` | Where a tap opens |
+| `notification_id`, `board_id`, `task_id`, `decision_id`, `target_id`, `comment_id` | The ids the route needs |
+| `collapse_id` | The collapse id, which the app uses as its notification tag |
+| `title`, `body` | The text the server built for the push, in the device's locale and with hide titles already applied |
+| `count` | The person's decisions count, whenever the payload has a badge. `"0"` clears the app's number |
+
+- **Silent or visible.** A message with neither `title` nor `body` is silent: the
+  app shows nothing for it. It still carries `count` when the payload has a
+  badge, since Apple's rule for background pushes does not apply here.
+- **The payload's own fields win.** `title`, `body` and `count` come only from
+  the payload's title, body and badge. A key of the same name in the payload's
+  extra data is dropped, so it can never show text that hide titles left out.
+- **Priority.** A visible message is sent with the Android priority `high`,
+  because FCM sends a data message at normal priority unless told otherwise, and
+  a normal one can wait until a sleeping device wakes. A silent message stays at
+  normal priority. FCM can lower an app install's `high` messages to normal when
+  its last 7 days of them led to no visible notification, so expect that on a
+  test device until W2855 is built.
+- **Channels.** The server names no channel. The app picks one from `kind`.
 
 ### Results
 
@@ -130,9 +169,10 @@ unclaim reason, hook output, code, comment text or the name of the person who
 acted. When the recipient's
 Organization turns on **Hide task titles in push notifications**, the title
 is left out and the push reads, for example, "W2701 is ready for review"; a
-target's name is replaced too ("A target is at risk"). The iOS badge is the person's
-decisions count, and the data says where a tap opens (`route`) plus the ids
-it needs.
+target's name is replaced too ("A target is at risk"). The iOS badge and the
+Android `count` are the person's decisions count, and the data says where a tap
+opens (`route`) plus the ids it needs. On Android the data carries the title and
+body too, as [The Android message](#the-android-message) describes.
 
 **Results.** A dead token (`:unregistered`) is cleared and the job carries on
 with the other devices. When a device was rate limited or the service was
@@ -181,9 +221,9 @@ the `:push` queue. For each person with quiet hours on, it takes the latest
 quiet period that has ended, when it ended less than two hours ago and no
 summary has been taken since (`last_summary_at`). If decisions are still
 waiting it sends one push with their count, such as "3 things waited
-overnight", in each device's locale. The push opens Now, its badge is the
-count, and it carries no task title, identifier or name, so it reads the same
-when the Organization hides titles.
+overnight", in each device's locale. The push opens Now, its badge (on
+Android, its `count`) is the count, and it carries no task title, identifier or
+name, so it reads the same when the Organization hides titles.
 
 - **Exactly once.** The worker takes a period with a conditional update of
   `last_summary_at` before it sends, and only one run can win it, so two runs

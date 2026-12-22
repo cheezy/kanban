@@ -7,12 +7,16 @@ defmodule Kanban.Push.Payload do
       by: the decision id for a decision event, such as `"review:task:4812"`,
       or `"event_type:subject_id"` for an update, such as
       `"goal_completed:977"`. APNs sends it as `apns-collapse-id`; FCM as the
-      Android notification `tag` and the `collapse_key`.
+      `collapse_key`. Both also put it in the data.
     * `:title` and `:body` — the visible text. With neither, the push is a
-      silent, data-only one that only refreshes the app and its widget.
-    * `:badge` — the iOS badge, the person's decisions count.
+      silent one that only refreshes the app and its widget. APNs sends them
+      as the alert; FCM in the data, from which the Android app builds the
+      notification.
+    * `:badge` — the person's decisions count: the iOS badge, and `count` in
+      the Android data.
     * `:data` — extra key/value pairs for the app. Keys and values are sent
-      as strings.
+      as strings. FCM drops a `title`, `body` or `count` from it, since those
+      come only from the fields above.
 
   The §9.4 content rules (kind, identifier, title, counts and agent names
   only; never free text, review notes, hook output, code or comments) are the

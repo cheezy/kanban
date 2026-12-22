@@ -93,13 +93,12 @@ which `DecisionsWidgetRefresher` implements. With no widget placed it does
 nothing, and WorkManager starts only when the first widget asks for it, so an
 app without the widget stores nothing for one.
 
-Two limits follow from reading only what the phone holds:
-
-- A push draws the widget from the list the app last cached, so a new decision
-  shows once the app has fetched the list.
-- Firebase shows a message with a notification part itself while the app is in
-  the background, and hands it to no service. Such a push does not reach the
-  widget; the 30-minute refresh, or the app's next load, does.
+A push reaches the widget with the app in the background too, because Stride's
+Android pushes are data-only
+([Push Notifications](push-notifications.md#the-android-message)). One limit
+follows from reading only what the phone holds: a push draws the widget from the
+list the app last cached, so a new decision shows once the app has fetched the
+list.
 
 ## Taps
 

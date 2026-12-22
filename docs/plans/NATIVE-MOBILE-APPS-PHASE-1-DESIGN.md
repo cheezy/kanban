@@ -849,9 +849,10 @@ The web review could use the same highlighter later. That's a separate task, not
   - The credentials come from runtime config and secrets ([§15](#15-ci-signing-and-releases)).
 - **Dead tokens.** An APNs `410 Unregistered` or an FCM `UNREGISTERED` clears that device's push token.
 - **Refused refreshes.** A token refresh the server refuses for an expired token, a disabled account or two-factor now required clears that device's push token too, since the app signs out on the refusal (W2811).
-- **Collapsing.** iOS uses `apns-collapse-id`, and Android a tag. For a decision event both are set to the decision id, such as `review:task:4812`. For an update event they're `event_type:subject_id`, such as `goal_completed:977`. A newer push about the same thing then replaces the older one.
+- **The Android message** is data-only, and the app builds every notification itself (decided on 2026-12-22). There is no `notification` block, neither at the top nor under `android`, because Android shows such a message by itself in the background and never calls the app's handler, so the app's channels, count and private lock-screen version would not apply. The title and body the server built, with hide titles already applied, travel in the string data beside the kind, the ids and the count. A visible message has the Android priority `high`, so it arrives while the device sleeps; a silent one, with no title or body, stays at normal. The app shows these messages from W2855 on ([Push Notifications](../push-notifications.md#the-android-message)).
+- **Collapsing.** iOS uses `apns-collapse-id`. Android uses FCM's `collapse_key`, and the app tags its notification with the `collapse_id` in the data. For a decision event both are set to the decision id, such as `review:task:4812`. For an update event they're `event_type:subject_id`, such as `goal_completed:977`. A newer push about the same thing then replaces the older one.
 - **Where a tap goes:** the route table in [§6.20](#620-routes-where-a-tap-opens).
-- **The badge** is set to the decisions count on iOS.
+- **The badge** is set to the decisions count on iOS. On Android the same number travels as the string `count` in the data, whenever the payload has a badge, and `0` clears it.
 - **The widget** is refreshed on each push: through the iOS Notification Service Extension, and on Android through `onMessageReceived` updating the Glance state. On iOS the extension reloads the widget's timelines but fetches nothing, because an extension must not use the API client and only the app writes the cache, so the widget shows a new decision once the app has fetched the list ([iOS Widget](../ios-widget.md#when-it-updates)).
 
 ### 7.9 Notification settings for push
@@ -1388,7 +1389,7 @@ New events, named by the rule in [`docs/telemetry.md`](../telemetry.md) and decl
 
 Phase 1c starts when the iOS beta is with the first Organizations ([decision 3](#24-decisions-needed)). It runs the same ten steps on Android: Gradle modules, the generated Kotlin client, AppAuth, the design system, then Now, Review, Boards, Agents, the status screens, New task, push channels, Settings, the Glance widget, the tablet layout, the quality pass, then a Play internal test, a closed test and production.
 
-**What the backend doesn't change for Android.** Android adds only FCM credentials and Play-specific store work. If a screen needs a server change during Phase 1c, it's made contract-first, and both apps are updated in the same task.
+**What the backend doesn't change for Android.** Android adds only FCM credentials, its data-only push message ([§7.8](#78-push-delivery)) and Play-specific store work. If a screen needs a server change during Phase 1c, it's made contract-first, and both apps are updated in the same task.
 
 **Turning this into Stride work.** Each phase becomes a Stride goal with one task per numbered item, split further where an item is larger than about three hours. Each Phase 1b and 1c task names the design screen it builds.
 
