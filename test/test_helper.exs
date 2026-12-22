@@ -62,7 +62,9 @@ Mox.defmock(Kanban.Push.FCMMock, for: Kanban.Push.Adapter)
 # whose name does not end in _race. The tests tagged :agent_session_race
 # (Kanban.AgentActivity.SessionsRaceTest) commit their rows on real
 # connections, so they are excluded on the same terms and refuse any database
-# whose name does not end in _race.
+# whose name does not end in _race. The tests tagged :agent_follow_race
+# (Kanban.AgentFollowsRaceTest) are excluded and refuse databases the same
+# way.
 ExUnit.start(
   capture_log: true,
   exclude: [
@@ -71,7 +73,8 @@ ExUnit.start(
     :push_settings_race,
     :device_token_race,
     :legal_hold_race,
-    :agent_session_race | Kanban.OpenSSL3.exclusions()
+    :agent_session_race,
+    :agent_follow_race | Kanban.OpenSSL3.exclusions()
   ]
 )
 

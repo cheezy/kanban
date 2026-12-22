@@ -7,6 +7,7 @@ defmodule Kanban.StorableTextFieldsTest do
   use Kanban.DataCase, async: true
 
   alias Kanban.Accounts.User
+  alias Kanban.AgentFollows.AgentFollow
   alias Kanban.ApiTokens.ApiToken
   alias Kanban.Boards.Board
   alias Kanban.Columns.Column
@@ -151,6 +152,14 @@ defmodule Kanban.StorableTextFieldsTest do
                  "output" => "line one\nline two\ttab",
                  "duration_ms" => 1
                })
+    end
+  end
+
+  describe "AgentFollow" do
+    test "changeset/2 refuses bad bytes in the agent name and owner key" do
+      for field <- [:agent_name, :owner_key] do
+        assert_refused(field, &AgentFollow.changeset(%AgentFollow{user_id: 1}, %{field => &1}))
+      end
     end
   end
 
