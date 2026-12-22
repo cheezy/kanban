@@ -171,6 +171,161 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     end
   end
 
+  @indicator "[data-agents-wall-toolbar] [data-agents-live-indicator]"
+
+  # Whether the title row comes to show `count` viewers. Presence tells the page
+  # about a viewer who joins or leaves in a message of its own.
+  defp counts?(view, count, tries \\ 100)
+  defp counts?(_view, _count, 0), do: false
+
+  defp counts?(view, count, tries) do
+    if has_element?(view, @indicator, "#{count} connected") do
+      true
+    else
+      Process.sleep(20)
+      counts?(view, count, tries - 1)
+    end
+  end
+
+  describe "the title row" do
+    # The heading, then the indicator, then the block with the filters: `+` is
+    # the next sibling, so any other order matches nothing.
+    @row "[data-agents-wall-toolbar] > h1 + [data-agents-live-indicator] + div"
+
+    test "the wall's title row holds the heading and the live indicator before the filters",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      assert has_element?(view, "[data-agents-wall-toolbar] > h1", "Agents")
+      assert has_element?(view, "#{@row} #agents-filter-form #agents-filter-board")
+      assert has_element?(view, "#{@row} #agents-view-toggle")
+      assert has_element?(view, ~s(#{@row}[style*="margin-left: auto"]))
+    end
+
+    test "the wall shows the live indicator once", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      indicators =
+        view
+        |> render()
+        |> LazyHTML.from_document()
+        |> LazyHTML.query("[data-agents-live-indicator]")
+
+      assert Enum.count(indicators) == 1
+      assert has_element?(view, @indicator)
+    end
+
+    test "an unknown board_id still renders the title row with All boards", %{conn: conn} do
+      for board_id <- ["0", "999999999", "nonsense", ""] do
+        {:ok, view, _html} = live(conn, ~p"/agents?#{[view: "wall", board_id: board_id]}")
+
+        assert has_element?(view, "#{@row} #agents-filter-board option[selected]", "All boards")
+        assert assigns(view).board_id == nil
+      end
+    end
+
+    test "never lists a board the viewer cannot see", %{conn: conn, team: team} do
+      other = team(user_fixture())
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall&board_id=#{other.board.id}")
+
+      assert has_element?(view, "#{@row} #agents-filter-board option[value='#{team.board.id}']")
+      refute has_element?(view, "#agents-filter-board option[value='#{other.board.id}']")
+      assert has_element?(view, "#{@row} #agents-filter-board option[selected]", "All boards")
+    end
+
+    test "a wall for a viewer with no boards still shows the title row" do
+      conn = log_in_user(build_conn(), user_fixture())
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      assert assigns(view).boards == []
+      assert has_element?(view, "[data-agents-wall-toolbar] > h1", "Agents")
+      assert has_element?(view, @indicator)
+      assert has_element?(view, "#{@row} #agents-filter-board option", "All boards")
+      assert has_element?(view, "#{@row} #agents-view-toggle")
+    end
+
+    test "a long board name cannot make the board filter wider than the page",
+         %{conn: conn, user: user} do
+      board = board_fixture(user, %{name: String.duplicate("W", 50)})
+
+      for path <- [~p"/agents?view=wall", ~p"/agents"] do
+        {:ok, view, _html} = live(conn, path)
+
+        assert has_element?(view, "#agents-filter-board option[value='#{board.id}']")
+
+        # Each level needs it: a level without one grows to the longest option.
+        capped = ~s([style*="max-width: 100%"])
+        form = "div#{capped} > #agents-filter-form#{capped}"
+        assert has_element?(view, "#{form} > #agents-filter-board#{capped}")
+      end
+    end
+
+    test "the title row speaks every locale and wraps when the words are longer" do
+      for {locale, heading, connected} <- [
+            {"en", "Agents", "2 connected"},
+            {"de", "Agenten", "2 verbunden"},
+            {"es", "Agentes", "2 conectados"},
+            {"fr", "Agents", "2 connectés"},
+            {"ja", "エージェント", "2件接続中"},
+            {"pt", "Agentes", "2 conectados"},
+            {"zh", "代理", "2 个已连接"}
+          ] do
+        html =
+          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+            render_component(&Wall.wall/1,
+              tiles: [],
+              empty?: true,
+              boards: [],
+              connected_count: 2
+            )
+          end)
+
+        row = html |> LazyHTML.from_fragment() |> LazyHTML.query("[data-agents-wall-toolbar]")
+
+        assert row |> LazyHTML.query("h1") |> LazyHTML.text() |> String.trim() == heading
+
+        assert row |> LazyHTML.query("[data-agents-live-indicator]") |> LazyHTML.text() =~
+                 connected
+
+        assert [style] = LazyHTML.attribute(row, "style")
+        assert style =~ "flex-wrap: wrap;"
+      end
+    end
+
+    test "the wall's viewer count follows a second viewer joining", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      assert counts?(view, 1)
+
+      {:ok, second, _html} = live(conn, ~p"/agents?view=wall")
+      assert counts?(view, 2)
+
+      GenServer.stop(second.pid)
+      assert counts?(view, 1)
+    end
+
+    test "switching from the wall to the roster and back keeps the controls and the URL",
+         %{conn: conn, team: team} do
+      query = "board_id=#{team.board.id}&status=active"
+      {:ok, view, _html} = live(conn, "/agents?#{query}&view=wall")
+      assert has_element?(view, "#{@row} #agents-filter-form")
+
+      view |> element("#agents-view-roster") |> render_click()
+      assert_patch(view, "/agents?#{query}")
+      assert has_element?(view, "[data-agents-header] #agents-filter-form")
+      assert has_element?(view, "[data-agents-header] #agents-view-toggle")
+      assert has_element?(view, "[data-agents-second-tier] > [data-agents-live-indicator]")
+      refute has_element?(view, "[data-agents-wall-toolbar]")
+
+      view |> element("#agents-view-wall") |> render_click()
+      assert_patch(view, "/agents?#{query}&view=wall")
+
+      board = "#agents-filter-board option[selected][value='#{team.board.id}']"
+      assert has_element?(view, "#{@row} #{board}")
+      assert has_element?(view, "#{@row} #agents-filter-form option[selected][value=active]")
+      assert has_element?(view, "#{@row} #agents-view-wall[aria-current=page]")
+    end
+  end
+
   describe "the wall" do
     test "shows a tile per claimed task in the wall's order, with no header cards, feed or panel",
          %{conn: conn, team: team, task: task} do

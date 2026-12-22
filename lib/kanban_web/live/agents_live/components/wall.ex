@@ -1,10 +1,13 @@
 defmodule KanbanWeb.AgentsLive.Components.Wall do
   @moduledoc """
   The wall of `/agents?view=wall` (Live Agent View design, section 23, Phase 12,
-  item 34; section 8): a slim toolbar (the board and status selectors and the
-  Roster | Wall toggle) over a responsive grid of `KanbanWeb.WallTile`, one per
-  claimed task, in the order of `Kanban.Agents.Wall.tiles/3`. It shows no header
-  cards, no feed and no panel.
+  item 34; section 8): a title row over a responsive grid of `KanbanWeb.WallTile`,
+  one per claimed task, in the order of `Kanban.Agents.Wall.tiles/3`. It shows no
+  header cards, no feed and no panel.
+
+  The title row holds the heading and the live indicator at the left, and the
+  board and status selectors and the Roster | Wall toggle at the right, where the
+  roster has them. It wraps when it runs out of width.
 
   The grid is the `:wall_tiles` stream: a tile is rendered when it is inserted,
   and `KanbanWeb.AgentsLive.WallState` inserts only the tiles a broadcast
@@ -29,23 +32,33 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   def wall(assigns) do
     ~H"""
     <div data-agents-wall class="flex-1 min-h-0 flex flex-col">
+      <%!-- The same band class, side padding and type as the roster's header, so
+            the controls keep their place when the view changes. --%>
       <div
         data-agents-wall-toolbar
+        class="stride-screen agents-header-band"
         style={[
-          "display: flex; align-items: center; justify-content: space-between;",
-          "flex-wrap: wrap; gap: 8px 24px; padding: 8px 24px;",
+          "display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px;",
+          "padding-left: 24px; padding-right: 24px;",
           "border-bottom: 1px solid var(--line); background: var(--surface);"
         ]}
       >
-        <AgentsHeader.scope_filters
-          boards={@boards}
-          board_id={@board_id}
-          status={@status}
-          view={:wall}
-        />
+        <h1 style={[
+          "margin: 0; font-size: 18px; font-weight: 600;",
+          "letter-spacing: -0.01em; color: var(--ink);"
+        ]}>
+          {gettext("Agents")}
+        </h1>
+        <LiveIndicator.live_indicator connected_count={@connected_count} variant={:inline} />
+        <div style="margin-left: auto; min-width: 0;">
+          <AgentsHeader.scope_filters
+            boards={@boards}
+            board_id={@board_id}
+            status={@status}
+            view={:wall}
+          />
+        </div>
       </div>
-
-      <LiveIndicator.live_indicator connected_count={@connected_count} />
 
       <div class="flex-1 min-h-0 overflow-y-auto" style="padding: 16px 24px;">
         <p

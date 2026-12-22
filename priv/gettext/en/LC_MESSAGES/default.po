@@ -4062,6 +4062,7 @@ msgstr "Active goals"
 #: lib/kanban_web/components/side_nav.ex
 #: lib/kanban_web/live/admin/user_live/index.html.heex
 #: lib/kanban_web/live/agents_live.ex
+#: lib/kanban_web/live/agents_live/components/wall.ex
 #: lib/kanban_web/live/agents_live/live.ex
 #, elixir-autogen, elixir-format
 msgid "Agents"

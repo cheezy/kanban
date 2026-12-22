@@ -1,16 +1,23 @@
 defmodule KanbanWeb.AgentsLive.Components.LiveIndicator do
   @moduledoc """
-  The "live · N connected" strip at the top of `KanbanWeb.AgentsLive`'s second
-  tier: a pulsing dot, the "live" label and the Presence-backed viewer count.
+  The "live · N connected" indicator of `KanbanWeb.AgentsLive`: a pulsing dot, the
+  "live" label and the Presence-backed viewer count. The roster shows it as a
+  `:strip` at the top of its second tier; the wall shows it `:inline`, beside the
+  heading in its title row.
 
   Split out of `KanbanWeb.AgentsLive` to keep it under the module-size
   guideline in `AGENTS.md`. Purely presentational: the LiveView keeps the
   Presence subscription and the `connected_count` assign (refreshed on each
-  `presence_diff`) and passes the count in. Moved unchanged; no DB access.
+  `presence_diff`) and passes the count in. No DB access.
   """
   use KanbanWeb, :html
 
   attr :connected_count, :integer, required: true
+
+  attr :variant, :atom,
+    default: :strip,
+    values: [:strip, :inline],
+    doc: "`:strip` is a full-width band with a bottom border, `:inline` has neither"
 
   def live_indicator(assigns) do
     ~H"""
@@ -18,10 +25,9 @@ defmodule KanbanWeb.AgentsLive.Components.LiveIndicator do
       data-agents-live-indicator
       style={[
         "display: flex; align-items: center; gap: 6px;",
-        "padding: 6px 24px;",
         "font-size: 11px;",
         "color: var(--ink-3);",
-        "border-bottom: 1px solid var(--line);"
+        variant_style(@variant)
       ]}
     >
       <span
@@ -38,6 +44,9 @@ defmodule KanbanWeb.AgentsLive.Components.LiveIndicator do
     </div>
     """
   end
+
+  defp variant_style(:strip), do: "padding: 6px 24px; border-bottom: 1px solid var(--line);"
+  defp variant_style(:inline), do: ""
 
   defp live_indicator_label(count) do
     ngettext("%{count} connected", "%{count} connected", count, count: count)

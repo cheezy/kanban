@@ -248,11 +248,14 @@ defmodule KanbanWeb.AgentsHeader do
   @doc false
   def scope_filters(assigns) do
     ~H"""
-    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%;">
       <form
         id="agents-filter-form"
         phx-change="filter_change"
-        style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0;"
+        style={[
+          "display: flex; flex-wrap: wrap; align-items: center; gap: 8px;",
+          "margin: 0; max-width: 100%;"
+        ]}
       >
         <input type="hidden" name="view" value={@view} />
         <select
@@ -276,9 +279,11 @@ defmodule KanbanWeb.AgentsHeader do
   # Compact select styling mirroring the /metrics workspace `window_selector`
   # (lib/kanban_web/live/metrics_live/workspace.ex) so the Agents and Metrics
   # scope filters look identical. Theme-aware tokens only — no hardcoded colors.
+  # A select is as wide as its longest option, so the max-width here, on the form
+  # and on the block around it keeps a long board name inside a phone's width.
   defp filter_select_style do
     [
-      "appearance: none; -webkit-appearance: none;",
+      "appearance: none; -webkit-appearance: none; max-width: 100%;",
       "padding: 4px 26px 4px 10px; border-radius: 5px;",
       "font: inherit; font-size: 12px; font-weight: 500;",
       "color: var(--ink-2);",
