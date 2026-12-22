@@ -117,6 +117,16 @@ Only a test named as `feature:agents GoalViewModelTest: "an empty group"` is
 looked up. To fix a row, PATCH the task's `behaviour_test_matrix`, then copy the
 server's rows into that file. There is no `lesson-ok` for a row.
 
+## Values added to a loop around a test
+
+Last, it checks the generators' tests the branch changes for a string added to
+the list of a `for value <- ["…", "…"] do` around a `test`. Each value is a test
+of its own, so each needs a proven entry in `.stride/.break-it-<task>.json` whose
+`test` ends in the value, as `android_project_test.exs:410[StubSource]`. Without
+that file, and with `--all`, it checks nothing. A list with anything but strings
+in it is read for its strings alone, and a list held in a module attribute is
+not read.
+
 ## Adding a lesson
 
 The lessons are the rules in `Mix.Android.Lessons`

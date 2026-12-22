@@ -23,6 +23,7 @@ defmodule Mix.Android.Lessons do
   alias Mix.Android.BehaviourMatrix
   alias Mix.Android.BorderPadding
   alias Mix.Android.DocLength
+  alias Mix.Android.LoopValues
   alias Mix.Android.ScreenshotCoverage
   alias Mix.Android.SessionEnd
   alias Mix.Android.UnusedImport
@@ -478,13 +479,18 @@ defmodule Mix.Android.Lessons do
   `all: true` every such file, and raises `Mix.Error` naming each broken
   lesson. Without git it says so and checks nothing. Then it checks what the
   app's sign-in stores do at a session's end and, except with `all: true`,
-  the behaviour matrix of the branch's task. `Mix.Lessons.check!/2` has the
-  options.
+  the behaviour matrix and the break-its of the branch's task.
+  `Mix.Lessons.check!/2` has the options.
   """
   @spec check!(keyword()) :: :ok
   def check!(opts) do
     :ok = Mix.Lessons.check!(__MODULE__, opts)
     :ok = SessionEnd.check!(opts)
-    if opts[:all], do: :ok, else: BehaviourMatrix.check!(opts)
+    if opts[:all], do: :ok, else: check_task!(opts)
+  end
+
+  defp check_task!(opts) do
+    :ok = BehaviourMatrix.check!(opts)
+    LoopValues.check!(opts)
   end
 end

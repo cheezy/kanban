@@ -82,7 +82,12 @@ defmodule Mix.Android.BehaviourMatrix do
 
   defp label(row), do: "row #{row["position"]} (#{row["category"]})"
 
-  defp branch(opts) do
+  @doc """
+  The branch checked out, which is named after its task, or `:none` without git
+  or when no file in `.stride/` could be named after it.
+  """
+  @spec branch(keyword()) :: {:ok, String.t()} | :none
+  def branch(opts) do
     find = Keyword.get(opts, :find_executable, &Ios.find_executable/1)
 
     if find.("git"),
