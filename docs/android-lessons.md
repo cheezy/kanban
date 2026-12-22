@@ -92,6 +92,21 @@ the convention plugins in `build-logic`; and the generators' tests are the
 | `loop-over-cases` | An assertion looped over cases with `.forEach {` | tests |
 | `exunit-loop-over-cases` | An `assert` or `refute` inside a `for` or an `Enum.each` in an ExUnit test, where a module-level `for` around `test` is not one | generators' tests |
 
+## The behaviour matrix
+
+After the lessons, the same command checks the behaviour test matrix of the
+branch's task, which it reads from `.stride/.task-<task>.json`, the file the
+task reviewer reads. The branch is named after the task; without that file, and
+with `--all`, it checks nothing. It fails when:
+
+- a row is still `planned` although the Kotlin tests it names are written;
+- a row is `passing` and its test class has no test of that name;
+- two rows name the same test.
+
+Only a test named as `feature:agents GoalViewModelTest: "an empty group"` is
+looked up. To fix a row, PATCH the task's `behaviour_test_matrix`, then copy the
+server's rows into that file. There is no `lesson-ok` for a row.
+
 ## Adding a lesson
 
 The lessons are the rules in `Mix.Android.Lessons`

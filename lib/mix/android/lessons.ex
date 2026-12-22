@@ -20,6 +20,7 @@ defmodule Mix.Android.Lessons do
 
   import Mix.Lessons, only: [block_rule: 5, file_rule: 5, rule: 5, rule: 6]
 
+  alias Mix.Android.BehaviourMatrix
   alias Mix.Android.BorderPadding
   alias Mix.Android.DocLength
   alias Mix.Android.ScreenshotCoverage
@@ -474,9 +475,13 @@ defmodule Mix.Android.Lessons do
   @doc """
   Checks the Kotlin, Gradle and Elixir test lines a branch adds, or with
   `all: true` every such file, and raises `Mix.Error` naming each broken
-  lesson. Without git it says so and checks nothing. `Mix.Lessons.check!/2`
-  has the options.
+  lesson. Without git it says so and checks nothing. Then it checks the
+  behaviour matrix of the branch's task, except with `all: true`.
+  `Mix.Lessons.check!/2` has the options.
   """
   @spec check!(keyword()) :: :ok
-  def check!(opts), do: Mix.Lessons.check!(__MODULE__, opts)
+  def check!(opts) do
+    :ok = Mix.Lessons.check!(__MODULE__, opts)
+    if opts[:all], do: :ok, else: BehaviourMatrix.check!(opts)
+  end
 end
