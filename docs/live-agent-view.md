@@ -58,7 +58,7 @@ Tiles are in this order:
 3. The other tasks in Doing, the longest in the current step first, counted from the claim when there is no step.
 4. Tasks in Review, the longest waiting first.
 
-The wall updates live. A step or hook event changes its tile without a reload and can move it, and a claim or a completion makes the page read the data again. Every 15 seconds the signal lights are worked out again from what the page has already read, so a light can turn without a new event. A tile with a running step counts its time up then. A tile without one, such as a task waiting for review, keeps the times it shows until something else about it changes or the page reads again.
+The wall updates live. A step or hook event changes its tile without a reload and can move it, and a claim or a completion makes the page read the data again. Every 15 seconds the signal lights and every time on the tiles, such as how long a task has waited for review, move on from what the page has already read, so a light can turn without a new event.
 
 Selecting a tile opens the live agent panel on the agent's own page, `/agents/live/:agent_key`. The same people see the wall as see the rest of the Agents page. See [Who can see it](#who-can-see-it).
 

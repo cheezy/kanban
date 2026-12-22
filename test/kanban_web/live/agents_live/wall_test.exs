@@ -108,6 +108,39 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
   defp age_task(task, _minutes), do: task
 
+  @clocks [:last_signal_at, :claimed_at, :review_requested_at, :waiting_since, :step_started_at]
+
+  # A minute passes on the page, with the tiles it shows no different from the
+  # ones it works out next: only what a tile renders from the clock is behind.
+  # `pass/2` ages the sets alone, so there the tile itself differs.
+  defp pass_a_minute(view) do
+    :sys.replace_state(view.pid, fn state ->
+      update_in(state.socket.assigns, fn assigns ->
+        sets = assigns.task_sets
+        sets = %{sets | tasks: back(sets.tasks), roster_tasks: back(sets.roster_tasks)}
+        %{assigns | task_sets: sets, wall_tiles: back(assigns.wall_tiles)}
+      end)
+    end)
+  end
+
+  defp back(items), do: Enum.map(items, &Enum.reduce(@clocks, &1, fn key, i -> back(i, key) end))
+
+  defp back(item, key) do
+    case item do
+      %{^key => %DateTime{} = at} -> Map.put(item, key, DateTime.add(at, -60))
+      _no_time -> item
+    end
+  end
+
+  # Moves the claimed `task` to Review, where it started waiting just now.
+  defp send_to_review(team, task) do
+    Task
+    |> where([t], t.id == ^task.id)
+    |> Repo.update_all(
+      set: [column_id: team.cols["Review"].id, review_requested_at: DateTime.utc_now()]
+    )
+  end
+
   # The queries `view` itself runs while `fun` does, up to its next render.
   defp queries_of(view, fun) do
     test = self()
@@ -441,6 +474,64 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assert queries_of(view, fn -> send(view.pid, :tick) end) == []
 
       assert has_element?(view, "#{tile(task)}[data-signal=quiet]")
+    end
+
+    test "the tick moves the last signal of a Doing tile with no running step",
+         %{conn: conn, team: team, task: task} do
+      codex = claim(team, "Codex")
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      assert Enum.all?(assigns(view).wall_tiles, &(&1.step_started_at == nil))
+      order = tile_ids(view)
+      age = "#{tile(task)} [data-signal-light-age]"
+      refute has_element?(view, age, "1m ago")
+
+      pass_a_minute(view)
+      assert queries_of(view, fn -> send(view.pid, :tick) end) == []
+
+      assert has_element?(view, age, "1m ago")
+      assert has_element?(view, "#{tile(codex)} [data-signal-light-age]", "1m ago")
+      assert has_element?(view, "#{tile(task)}[data-signal=active]")
+      assert tile_ids(view) == order
+    end
+
+    test "the tick moves the wait and the last signal of a Review tile",
+         %{conn: conn, team: team, task: task} do
+      send_to_review(team, task)
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      time = "#{tile(task)}[data-column=review] [data-agent-step-time]"
+      assert has_element?(view, time)
+      refute has_element?(view, time, "1m")
+
+      pass_a_minute(view)
+      assert queries_of(view, fn -> send(view.pid, :tick) end) == []
+
+      assert has_element?(view, time, "1m")
+      assert has_element?(view, "#{tile(task)} [data-signal-light-age]", "1m ago")
+    end
+
+    test "the tick moves the times of the tiles that stay when another tile moves",
+         %{conn: conn, team: team, task: task} do
+      codex = claim(team, "Codex")
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      # Codex's signal is long gone at the next tick, so its tile goes first.
+      pass_a_minute(view)
+
+      :sys.replace_state(view.pid, fn state ->
+        update_in(state.socket.assigns.task_sets, fn sets ->
+          age = fn tasks ->
+            Enum.map(tasks, &if(&1.id == codex.id, do: age_task(&1, 40), else: &1))
+          end
+
+          %{sets | tasks: age.(sets.tasks), roster_tasks: age.(sets.roster_tasks)}
+        end)
+      end)
+
+      send(view.pid, :tick)
+
+      assert has_element?(view, "#{tile(codex)}[data-signal=silent]")
+      assert has_element?(view, "#{tile(task)} [data-signal-light-age]", "1m ago")
+      assert tile_ids(view) == ["wall-tile-#{codex.id}", "wall-tile-#{task.id}"]
     end
 
     test "a tick and a broadcast in either order leave the broadcast's step and the clock's light",

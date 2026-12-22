@@ -12,7 +12,9 @@ defmodule KanbanWeb.AgentsLive.WallState do
   `{:agent_activity, _}` broadcast, or the passing of time on the 15-second tick.
   Both compare the tiles with the ones shown and send only the tiles that
   changed; a tile whose sort position changed is deleted and inserted again at
-  its new place. The status filter applies to the tiles: a tile is shown while
+  its new place. The tick sends the unchanged tiles again too, each where it is: a
+  tile renders its ages from the clock, so one that is not sent keeps the times it
+  showed. The status filter applies to the tiles: a tile is shown while
   its agent is in the chosen status.
   """
 
@@ -68,7 +70,10 @@ defmodule KanbanWeb.AgentsLive.WallState do
   @doc "The socket with the signals and the times worked out again from the sets it holds."
   def refresh(%{assigns: %{task_sets: sets, timezone: timezone} = assigns} = socket) do
     agents = Filters.recompute_signals(sets, timezone)
-    socket |> assign(:agents, agents) |> show(tiles(%{assigns | agents: agents}))
+    new = tiles(%{assigns | agents: agents})
+    unchanged = Enum.filter(new, &(&1 in assigns.wall_tiles))
+
+    socket |> assign(:agents, agents) |> show(new, unchanged)
   end
 
   defp tiles(%{agents: agents, status: status, task_sets: sets}),
@@ -77,13 +82,14 @@ defmodule KanbanWeb.AgentsLive.WallState do
       |> Filters.filter_agents(status)
       |> Agents.wall_tiles(DateTime.utc_now(), sets.claims)
 
-  # Shows `new` in place of the tiles shown now, sending only what differs.
-  defp show(%{assigns: %{wall_tiles: old}} = socket, new) do
+  # Shows `new` in place of the tiles shown now, sending only what differs and the
+  # `unchanged` tiles whose times have to move on.
+  defp show(%{assigns: %{wall_tiles: old}} = socket, new, unchanged \\ []) do
     socket = assign(socket, :wall_tiles, new)
 
     case diff(old, new) do
       :reset -> stream(socket, :wall_tiles, new, reset: true)
-      ops -> Enum.reduce(ops, socket, &send_op/2)
+      ops -> Enum.reduce(ops ++ Enum.map(unchanged, &{:insert, &1}), socket, &send_op/2)
     end
   end
 

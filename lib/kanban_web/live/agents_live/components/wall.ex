@@ -8,8 +8,9 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
 
   The grid is the `:wall_tiles` stream: a tile is rendered when it is inserted,
   and `KanbanWeb.AgentsLive.WallState` inserts only the tiles a broadcast
-  changes. The grid is one column below the `sm` breakpoint, so a phone shows
-  one tile per row. Pure, no DB access.
+  changes, and every tile on the 15-second tick, so its times move on. The grid is
+  one column below the `sm` breakpoint, so a phone shows one tile per row. Pure,
+  no DB access.
   """
   use KanbanWeb, :html
 
