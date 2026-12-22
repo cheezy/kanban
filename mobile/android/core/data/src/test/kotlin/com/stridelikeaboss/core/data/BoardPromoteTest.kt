@@ -61,7 +61,7 @@ class BoardPromoteTest {
         val request = server.takeRequest()
         assertEquals("POST", request.method)
         assertEquals("/api/me/boards/$BOARD/promote", request.url.encodedPath)
-        assertEquals("""{"task_ids":[4812,4790],"goal_ids":null,"needs_review":true}""", request.body?.utf8())
+        assertEquals("""{"task_ids":[4812,4790],"needs_review":true}""", request.body?.utf8())
     }
 
     @Test
@@ -70,7 +70,7 @@ class BoardPromoteTest {
 
         promote(needsReview = false)
         assertEquals(
-            """{"task_ids":[4812,4790],"goal_ids":null,"needs_review":false}""",
+            """{"task_ids":[4812,4790],"needs_review":false}""",
             server.takeRequest().body?.utf8()
         )
     }
@@ -87,12 +87,12 @@ class BoardPromoteTest {
     }
 
     @Test
-    fun `a promote of goals alone sends task_ids as null`() = runTest {
+    fun `a promote of goals alone leaves task_ids out`() = runTest {
         server.enqueue(answer(200, fixture("promoteMyBoardTasks")))
 
         promote(taskIds = emptyList(), goalIds = listOf(901))
         assertEquals(
-            """{"task_ids":null,"goal_ids":[901],"needs_review":true}""",
+            """{"goal_ids":[901],"needs_review":true}""",
             server.takeRequest().body?.utf8()
         )
     }

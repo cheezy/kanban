@@ -21,6 +21,9 @@ private const val STRIDE_CLIENT_PACKAGE = "com.stridelikeaboss.core.network.gene
  * - The decision `details` union has no discriminator, and the generator
  *   merges its members into one class with every property required, so it
  *   stays a `JsonObject` that the data layer reads by the decision's kind.
+ *
+ * No option stops the client writing an unset optional field as null, which
+ * the server reads as a value: core:network's `StrideJson.kt` does that.
  */
 internal fun GenerateTask.configureStrideClient(contract: RegularFile) {
     generatorName.set("kotlin")

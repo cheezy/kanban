@@ -103,6 +103,17 @@ internal class FixtureDecodingCasesTest {
     }
 
     @Test
+    fun `a response missing a required field that may be null fails to decode`() {
+        val body = SharedFixtures.json.parseToJsonElement(SharedFixtures.body("getMyNotificationSettings")).jsonObject
+        val settings = JsonObject(body.getValue("data").jsonObject - "time_zone")
+        val api = FixtureStrideApi(
+            replacing = mapOf("getMyNotificationSettings" to JsonObject(mapOf("data" to settings)).toString())
+        )
+
+        assertThrows(SerializationException::class.java) { runTest { api.getMyNotificationSettings() } }
+    }
+
+    @Test
     fun `a date with no offset is refused`() {
         val decisions = SharedFixtureFiles.changingFirstItem("listMyDecisions") {
             put("since", JsonPrimitive("2026-11-25T15:00:00"))

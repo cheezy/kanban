@@ -15,6 +15,7 @@ import com.stridelikeaboss.feature.capture.CaptureSession
 import com.stridelikeaboss.feature.now.NowSession
 import com.stridelikeaboss.feature.review.ReviewFile
 import com.stridelikeaboss.feature.review.ReviewSession
+import com.stridelikeaboss.feature.settings.notify.NotifySession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Optional
 import javax.inject.Inject
@@ -52,6 +53,7 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
     private var boards: BoardsSession? = null
     private var agents: AgentsSession? = null
     private var capture: CaptureSession? = null
+    private var notify: NotifySession? = null
     private var away = false
 
     /** What fills the app's window, as [RootScreen.of] decides it. */
@@ -62,7 +64,7 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
     val actions: ShellActions = router
 
     /**
-     * Decides the root's screen from [app] and [signIn] for as long as this
+     * Decides the root's screen from [app], [signIn] and [notify] for as long as this
      * view model lives, in the background too, so a sign-out clears the shell
      * with the destinations' sessions while the app is away. Only the first
      * call starts it: a new activity after a new configuration finds it running.
@@ -74,7 +76,8 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
         review: ReviewSession,
         boards: BoardsSession,
         capture: CaptureSession,
-        agents: AgentsSession
+        agents: AgentsSession,
+        notify: NotifySession
     ) {
         if (following != null) return
         this.now = now
@@ -82,9 +85,10 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
         this.boards = boards
         this.capture = capture
         this.agents = agents
-        root.value = RootScreen.of(app.value, signIn.value.phase)
+        this.notify = notify
+        root.value = RootScreen.of(app.value, signIn.value.phase, notify.gate.value)
         following = viewModelScope.launch {
-            combine(app, signIn) { update, person -> RootScreen.of(update, person.phase) }
+            combine(app, signIn, notify.gate) { update, person, gate -> RootScreen.of(update, person.phase, gate) }
                 .distinctUntilChanged()
                 .collect(::show)
         }
@@ -100,8 +104,8 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
     }
 
     /**
-     * Loads the summary, Now and the Review queue again and resumes the live
-     * channel when the app comes back to the front with the shell showing;
+     * Loads the summary, Now and the Review queue again, sends a push token the
+     * server lacks and resumes the live channel when the app comes back to the front with the shell showing;
      * the start a new configuration brings is no return.
      */
     fun onForeground() {
@@ -127,6 +131,7 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
                 boards?.forget()
                 agents?.forget()
                 capture?.forget()
+                notify?.forget()
             }
 
             screen != RootScreen.Shell -> live.stop()
@@ -139,6 +144,7 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
         review?.start()
         boards?.start()
         agents?.start()
+        notify?.start()
     }
 
     /** Opens the goal [goalId] over the Agents board. */

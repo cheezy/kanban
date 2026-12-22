@@ -181,7 +181,8 @@ full queue may leave out reviews still waiting
 `wipe()` deletes the database file and moves the epoch on. It runs:
 
 - on a refused refresh, through `CacheCleanup`, which `DataModule` binds into
-  the `SessionCleanup` set the refresh runs;
+  the `SessionCleanup` set the refresh runs, beside the push registration's
+  `PushCleanup`;
 - before each new sign-in is saved, through `CacheWipingSignInStore`, so a
   person who signs in after another starts with an empty cache; when the wipe
   fails, the sign-in is not saved;

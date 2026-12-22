@@ -10,6 +10,7 @@ import com.stridelikeaboss.app.boards.StubBoardSource
 import com.stridelikeaboss.app.capture.StubCaptureSource
 import com.stridelikeaboss.app.now.StubDecisionSource
 import com.stridelikeaboss.app.now.StubTaskActionSource
+import com.stridelikeaboss.app.push.StubNotifySource
 import com.stridelikeaboss.app.review.StubApproval
 import com.stridelikeaboss.app.review.StubApprovalSigning
 import com.stridelikeaboss.app.review.StubApprovalSource
@@ -81,6 +82,9 @@ internal object DebugSignInModule {
 
     @Provides
     fun stubCapture(): StubCaptureSource = StubCaptureSource { mode -> StubSignIn.named(mode)?.capture() }
+
+    @Provides
+    fun stubNotify(): StubNotifySource = StubNotifySource { mode, answer -> StubSignIn.named(mode)?.notify(answer) }
 
     @Provides
     fun stubTaskActions(): StubTaskActionSource = StubTaskActionSource { mode -> StubSignIn.named(mode)?.taskActions() }

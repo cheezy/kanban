@@ -9,11 +9,14 @@ import com.stridelikeaboss.core.auth.SignInStore
 import com.stridelikeaboss.core.auth.TokenStore
 import com.stridelikeaboss.core.data.Cache
 import com.stridelikeaboss.core.data.CacheWipingSignInStore
+import com.stridelikeaboss.core.push.PushForgettingSignInStore
+import com.stridelikeaboss.core.push.PushRegistration
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import javax.inject.Provider
 import javax.inject.Singleton
 
 /** The server this build signs in to, the one place a sign-in callback is handed to, and the token store. */
@@ -39,8 +42,10 @@ internal object AuthModule {
 
     /**
      * Where a sign-in keeps its pair, and what says the device is signed in:
-     * the token store again, which empties the cache before each new pair.
+     * the token store again, which empties the cache and forgets the last
+     * session's push token before each new pair.
      */
     @Provides
-    fun signInStore(store: TokenStore, cache: Cache): SignInStore = CacheWipingSignInStore(store, cache)
+    fun signInStore(store: TokenStore, cache: Cache, push: Provider<PushRegistration>): SignInStore =
+        PushForgettingSignInStore(CacheWipingSignInStore(store, cache), push::get)
 }

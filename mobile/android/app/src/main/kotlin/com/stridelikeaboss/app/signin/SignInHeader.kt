@@ -22,7 +22,7 @@ import com.stridelikeaboss.core.designsystem.R as DesignR
 internal fun SignInHeader(modifier: Modifier = Modifier) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = modifier) {
         Image(
-            painter = painterResource(R.drawable.ic_stride_logo_tile),
+            painter = painterResource(DesignR.drawable.ic_stride_logo_tile),
             contentDescription = null,
             modifier = Modifier.size(72.dp)
         )

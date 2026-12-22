@@ -54,6 +54,11 @@ import okhttp3.Call
  * and the read retry.
  */
 internal class OkHttpStrideApi(baseUrl: String, client: Call.Factory, private val io: CoroutineDispatcher) : StrideApi {
+    init {
+        // The generated client builds its Json at its first request; this sets it up before that.
+        StrideJsonSetup.json
+    }
+
     private val mobile = MobileApi(baseUrl, client)
     private val oauth = OAuthApi(baseUrl, client)
 

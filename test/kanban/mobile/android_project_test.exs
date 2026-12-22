@@ -394,13 +394,15 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     end
 
     # W2833 adds the shell's stub, which the same debug module binds; W2836
-    # Now's decisions and W2837 its cards' actions; W2846 the boards.
+    # Now's decisions and W2837 its cards' actions; W2846 the boards; W2854 the
+    # notifications prompt.
     for source <- [
           "StubSignInSource",
           "StubShellSource",
           "StubDecisionSource",
           "StubTaskActionSource",
-          "StubBoardSource"
+          "StubBoardSource",
+          "StubNotifySource"
         ] do
       @source source
 
@@ -492,6 +494,80 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     test "core:network puts JavaPhoenixClient in no API configuration" do
       refute read("core/network/build.gradle.kts") =~
                ~r/\b(api|compileOnlyApi)\(libs\.javaphoenixclient\)/
+    end
+  end
+
+  describe "the request bodies' JSON (W2854)" do
+    test "only StrideJson names the generated client's own Json" do
+      naming =
+        for path <- kotlin_sources(),
+            read(path) =~ ~r/\bgenerated\.infrastructure\.Serializer\b/,
+            do: path
+
+      assert naming == [
+               "core/network/src/main/kotlin/com/stridelikeaboss/core/network/StrideJson.kt"
+             ]
+    end
+  end
+
+  describe "Firebase (W2854)" do
+    @firebase_values "build-logic/convention/src/main/kotlin/com/stridelikeaboss/buildlogic/StrideFirebase.kt"
+
+    test "only core:push imports Firebase" do
+      importing =
+        for path <- kotlin_sources(),
+            not String.starts_with?(path, "core/push/"),
+            read(path) =~ ~r/^import com\.google\.firebase\b/m,
+            do: path
+
+      assert importing == []
+    end
+
+    test "only core:push takes Firebase" do
+      taking = for path <- gradle_scripts(), read(path) =~ ~r/\blibs\.firebase\b/, do: path
+
+      assert taking == ["core/push/build.gradle.kts"]
+    end
+
+    test "no Firebase file or plugin is in the repository" do
+      files =
+        for pattern <- [
+              "google-services.json",
+              "*/google-services.json",
+              "*/src/*/google-services.json"
+            ],
+            path <- @root |> Path.join(@android) |> Path.join(pattern) |> Path.wildcard(),
+            do: path
+
+      naming = for path <- gradle_scripts(), read(path) =~ "google-services", do: path
+
+      assert files ++ naming == []
+      refute read("gradle/libs.versions.toml") =~ "google-services"
+    end
+
+    test "the release build takes the release values and the debug build its own" do
+      source = read(@firebase_values)
+
+      assert source =~ ~s|val debug = project.firebaseValues("debug")|
+      assert source =~ ~s|val release = project.firebaseValues("release")|
+      assert source =~ ~s|mapOf("debug" to debug, "release" to release)|
+    end
+
+    test "the build refuses one Firebase project for both build types" do
+      assert read(@firebase_values) =~
+               ~r/if \(debug\.projectId\.isNotEmpty\(\) && debug\.projectId == release\.projectId\) \{\s+throw GradleException/
+    end
+
+    # The sender id is what a push token is issued for, so a release given its
+    # own project id beside the debug project's sender id is refused too.
+    test "the build refuses one Firebase sender for both build types" do
+      assert read(@firebase_values) =~
+               ~r/if \(debug\.senderId\.isNotEmpty\(\) && debug\.senderId == release\.senderId\) \{\s+throw GradleException/
+    end
+
+    test "Firebase starts only from the values the build was given" do
+      assert read("app/src/main/AndroidManifest.xml") =~
+               ~r/<provider\s+android:name="com\.google\.firebase\.provider\.FirebaseInitProvider"[^>]*tools:node="remove"/
     end
   end
 

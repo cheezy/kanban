@@ -13,6 +13,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.stridelikeaboss.app.push.StubNotifySource
 import com.stridelikeaboss.app.signin.DebugSignInModule
 import com.stridelikeaboss.app.signin.SignInViewModel
 import com.stridelikeaboss.app.signin.StubSignInSource
@@ -106,6 +107,10 @@ class ShellRefreshTest {
     internal object CountingStubModule {
         @Provides
         fun stubSignIn(server: ServerConfig): StubSignInSource = DebugSignInModule.stubSignIn(server)
+
+        /** Answered already, so the shell shows as soon as the stub signs in. */
+        @Provides
+        fun stubNotify(): StubNotifySource = DebugSignInModule.stubNotify()
 
         @Provides
         fun stubShell(): StubShellSource = StubShellSource { mode ->

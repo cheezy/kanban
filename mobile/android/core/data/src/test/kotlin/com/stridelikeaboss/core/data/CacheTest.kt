@@ -42,6 +42,26 @@ class CacheTest {
     }
 
     @Test
+    fun `an answer with an empty optional field reads back the same`() = runTest {
+        val cache = rule.cache()
+        val boards = FixtureStrideApi(replacing = mapOf("listMyBoards" to NO_WORKSPACE)).listMyBoards()
+
+        cache.store(boards, CacheKey.boards, cache.epoch())
+
+        assertNull(boards.`data`.single().workspace)
+        assertEquals(boards, cache.cached(CacheKey.boards)?.value)
+    }
+
+    @Test
+    fun `a copy stored with explicit nulls still reads`() = runTest {
+        val cache = rule.cache()
+        val raw = CacheKey(CacheKind.Boards, "me", JsonElement.serializer())
+        cache.store(strideJson.parseToJsonElement(NO_WORKSPACE), raw, cache.epoch())
+
+        assertEquals("Mine", cache.cached(CacheKey.boards)?.value?.`data`?.single()?.name)
+    }
+
+    @Test
     fun `a store with no fetch time given keeps the clock's time`() = runTest {
         val cache = rule.cache()
 
@@ -355,6 +375,10 @@ class CacheTest {
         const val LIMIT = 20
         const val REVIEW = 4812
         const val OTHER = 4813
+
+        /** One board of no workspace, its field written as an explicit null. */
+        const val NO_WORKSPACE = """{"data":[{"id":12,"name":"Mine","access":"owner","group":"personal",""" +
+            """"workspace":null,"counts":{"backlog":0,"ready":0,"doing":0,"review":0,"done":0},"idle_agents":0}]}"""
     }
 }
 

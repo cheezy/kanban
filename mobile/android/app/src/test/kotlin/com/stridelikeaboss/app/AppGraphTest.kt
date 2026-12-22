@@ -18,14 +18,18 @@ import com.stridelikeaboss.core.auth.SignInCallbacks
 import com.stridelikeaboss.core.auth.SignInStore
 import com.stridelikeaboss.core.auth.TokenPair
 import com.stridelikeaboss.core.data.Cache
+import com.stridelikeaboss.core.data.CacheCleanup
 import com.stridelikeaboss.core.data.CacheKey
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.network.AppUpdateState
+import com.stridelikeaboss.core.network.SessionCleanup
 import com.stridelikeaboss.core.network.SessionException
 import com.stridelikeaboss.core.network.StrideApi
 import com.stridelikeaboss.core.network.fixtures.FixtureStrideApi
 import com.stridelikeaboss.core.network.live.LiveChannel
 import com.stridelikeaboss.core.network.live.LiveLifecycle
+import com.stridelikeaboss.core.push.PushCleanup
+import com.stridelikeaboss.core.push.PushRegistration
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -37,6 +41,7 @@ import dagger.hilt.components.SingletonComponent
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CancellationException
@@ -68,7 +73,8 @@ import org.robolectric.annotation.GraphicsMode
  * server, a fixed signed-in pair for the refresh and a sign-in store that
  * reads signed out): a 426 the injected client receives switches the
  * running app to Update required, so the client and the app root share one
- * update state; a refused refresh wipes the injected cache; the cache runs
+ * update state; a refused refresh wipes the injected cache and forgets the
+ * push token of the graph's one registration; the cache runs
  * while every one of the client's threads is busy; the client's
  * dispatcher is a limited view beside Dispatchers.IO; and the live
  * lifecycle the shell drives is the graph's one live channel.
@@ -104,6 +110,12 @@ class AppGraphTest {
     @Inject
     lateinit var liveLifecycle: LiveLifecycle
 
+    @Inject
+    lateinit var push: Provider<PushRegistration>
+
+    @Inject
+    lateinit var cleanups: Set<@JvmSuppressWildcards SessionCleanup>
+
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Before
@@ -121,6 +133,19 @@ class AppGraphTest {
     @Test
     fun `the live lifecycle the graph gives is its one live channel`() {
         assertSame(live, liveLifecycle)
+    }
+
+    @Test
+    fun `the graph has one push registration`() {
+        assertSame(push.get(), push.get())
+    }
+
+    @Test
+    fun `a refused refresh forgets the push token as well as the cache`() {
+        assertEquals(
+            setOf(CacheCleanup::class, PushCleanup::class),
+            cleanups.map { cleanup -> cleanup::class }.toSet()
+        )
     }
 
     @Test

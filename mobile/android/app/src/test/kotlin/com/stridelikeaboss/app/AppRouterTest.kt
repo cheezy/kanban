@@ -5,6 +5,7 @@ import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.network.ShellSummary
 import com.stridelikeaboss.feature.agents.GoalTitle
 import com.stridelikeaboss.feature.boards.TaskTarget
+import com.stridelikeaboss.feature.settings.notify.NotifyGate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -18,6 +19,10 @@ import org.junit.Test
 class AppRouterTest {
     private val loaded = ShellSummary(name = "Alex Example", waiting = 4)
     private val router = AppRouter { loaded }
+
+    /** The root on a device whose notifications prompt was answered. */
+    private fun RootScreen.Companion.of(app: AppUiState, phase: SignInPhase): RootScreen =
+        of(app, phase, NotifyGate.ANSWERED)
 
     @Test
     fun `signed out shows Sign in`() {
@@ -50,6 +55,43 @@ class AppRouterTest {
         assertEquals(RootScreen.UpdateRequired(LINK), RootScreen.of(refused, SignInPhase.Starting))
         assertEquals(RootScreen.UpdateRequired(LINK), RootScreen.of(refused, signedIn(SignInPhase.Access.UNLOCKED)))
         assertEquals(RootScreen.SignIn, RootScreen.of(AppUiState.UpToDate, SignInPhase.Locked))
+    }
+
+    @Test
+    fun `an unanswered prompt shows in the shell's place`() {
+        val unlocked = signedIn(SignInPhase.Access.UNLOCKED)
+        val unknown = signedIn(SignInPhase.Access.UNKNOWN)
+
+        assertEquals(RootScreen.Notify, RootScreen.of(AppUiState.UpToDate, unlocked, NotifyGate.ASK))
+        assertEquals(RootScreen.Notify, RootScreen.of(AppUiState.UpToDate, unknown, NotifyGate.ASK))
+    }
+
+    @Test
+    fun `the root is blank while the prompt's answer is not read`() {
+        val signedIn = signedIn(SignInPhase.Access.UNLOCKED)
+
+        assertEquals(RootScreen.Blank, RootScreen.of(AppUiState.UpToDate, signedIn, NotifyGate.READING))
+    }
+
+    @Test
+    fun `Sign in, a locked plan and a plan check outrank the prompt`() {
+        val phases =
+            listOf(SignInPhase.SignedOut(), SignInPhase.Locked, signedIn(SignInPhase.Access.CHECKING))
+
+        assertEquals(
+            listOf(RootScreen.SignIn, RootScreen.SignIn, RootScreen.Blank),
+            phases.map { phase -> RootScreen.of(AppUiState.UpToDate, phase, NotifyGate.ASK) }
+        )
+    }
+
+    @Test
+    fun `update required outranks the prompt`() {
+        val signedIn = signedIn(SignInPhase.Access.UNLOCKED)
+
+        assertEquals(
+            RootScreen.UpdateRequired(LINK),
+            RootScreen.of(AppUiState.UpdateRequired(LINK), signedIn, NotifyGate.ASK)
+        )
     }
 
     @Test

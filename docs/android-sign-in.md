@@ -242,7 +242,9 @@ a browser that answers at once (or, for `waiting`, not at all), the shared
 fixtures for a server and a store in memory, so nothing leaves the device and
 nothing is kept. Its key maker suspends once, as the Keystore's does on its own
 dispatcher, so the page opens after the press has returned. A release build
-has no such source set and ignores the extra.
+has no such source set and ignores the extra. A stub sign-in opens on the shell; the
+`stride.stubNotify` extra shows the notifications prompt first
+([Android Push Registration](android-push-registration.md#seeing-and-testing-it)).
 
 ## The redirect
 
@@ -372,7 +374,7 @@ server's host opens the app.
 | The signing string, its refusals, the signature's encoding, the one sign-in for a missing or invalidated key, the cancels and the prompt for each release | `core/auth/src/test/.../ApprovalSignerTest.kt` (Robolectric, with a software P-256 key and a fake prompt) |
 | A signature from the Keystore key a sign-in made, after the person presses the PIN on the real prompt's pad, and a cancel closing the prompt | `core/auth/src/androidTest/.../ApprovalKeyTest.kt` (emulator, Android 11 and later) |
 | The stub sign-in's allow, cancel, locked and offline modes in the installed app | `app/src/androidTest/.../signin/SignInTest.kt` (emulator) |
-| The merged release manifest has no custom scheme, one verified filter, no AppAuth activity and only the network and biometric permissions | `app/src/test/.../ReleaseManifestTest.kt`, which reads the manifest the app convention plugin hands it |
+| The merged release manifest has no custom scheme, one verified filter, no AppAuth activity and only the permissions the test lists: network, biometric, notifications, Firebase's two (receiving a push and staying awake to hand it over) and `androidx.core`'s own for the app's receivers | `app/src/test/.../ReleaseManifestTest.kt`, which reads the manifest the app convention plugin hands it |
 | The callback activity and the browser choice | `app/src/test/.../auth/OAuthCallbackActivityTest.kt` (Robolectric) |
 | What the activity does with a web page the screen asks for: a browser named by package, nothing with no browser, and no crash when the browser has gone; and, with the browser open, that a new configuration keeps the sign-in waiting while leaving the front and coming back shows Sign in again | `app/src/test/.../MainActivityTest.kt` (Robolectric, through the stub sign-in) |
 | Which links the installed debug app answers, and that no other Stride page or callback look-alike opens it | `app/src/androidTest/.../auth/OAuthCallbackFilterTest.kt` and `OAuthCallbackOtherPagesTest.kt` (emulator) |

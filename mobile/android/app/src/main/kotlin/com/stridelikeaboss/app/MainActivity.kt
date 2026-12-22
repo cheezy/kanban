@@ -52,6 +52,8 @@ import com.stridelikeaboss.feature.review.ReviewQueueRoute
 import com.stridelikeaboss.feature.review.ReviewQueueViewModel
 import com.stridelikeaboss.feature.review.ReviewRoute
 import com.stridelikeaboss.feature.review.ReviewViewModel
+import com.stridelikeaboss.feature.settings.notify.NotifyPromptRoute
+import com.stridelikeaboss.feature.settings.notify.NotifyPromptViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -86,6 +88,7 @@ internal class MainActivity : FragmentActivity() {
     private val goals: GoalsViewModel by viewModels()
     private val target: TargetViewModel by viewModels()
     private val goal: GoalViewModel by viewModels()
+    private val notify: NotifyPromptViewModel by viewModels()
     private val agentsNavigator = object : AgentsNavigator {
         override fun openGoal(goalId: Int) = shell.openGoal(goalId)
 
@@ -118,7 +121,7 @@ internal class MainActivity : FragmentActivity() {
         unlocker.attach(this)
         enableEdgeToEdge()
         val agentsSessions = AgentsSessions(agents, targets, goals, target, goal)
-        shell.follow(app.uiState, signIn.uiState, now, review, boards, capture, agentsSessions)
+        shell.follow(app.uiState, signIn.uiState, now, review, boards, capture, agentsSessions, notify)
         val agentsScreens = ShellAgents(
             home = { AgentsRoute(agents, targets, goals, agentsNavigator) },
             marker = { AgentsLiveMarker(agents) },
@@ -155,7 +158,8 @@ internal class MainActivity : FragmentActivity() {
                     reviewFile = { taskId, index -> DiffRoute(diff, taskId, index, onBack = { shell.actions.back() }) },
                     task = { target -> TaskRoute(task, target, onOpenOnWeb = ::openTaskOnWeb) },
                     newTask = { CaptureRoute(capture, onSaved = boards::start, onClose = shell.actions::closeSheet) },
-                    agents = agentsScreens
+                    agents = agentsScreens,
+                    notify = { NotifyPromptRoute(notify) }
                 )
             }
         }

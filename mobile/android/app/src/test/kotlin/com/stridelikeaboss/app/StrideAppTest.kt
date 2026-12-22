@@ -1,6 +1,7 @@
 package com.stridelikeaboss.app
 
 import android.content.Context
+import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -20,6 +21,7 @@ import com.stridelikeaboss.app.signin.SignInUiState
 import com.stridelikeaboss.core.auth.ApprovalUnlock
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.feature.settings.notify.NotifyGate
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -68,11 +70,17 @@ class StrideAppTest {
         compose.enableAccessibilityChecks()
     }
 
-    private fun show(state: AppUiState, phase: SignInPhase, shell: ShellState = ShellState()) {
+    private fun show(
+        state: AppUiState,
+        phase: SignInPhase,
+        shell: ShellState = ShellState(),
+        gate: NotifyGate = NotifyGate.ANSWERED
+    ) {
         compose.setContent {
             StrideTheme {
                 StrideApp(
-                    screen = RootScreen.of(state, phase),
+                    screen = RootScreen.of(state, phase, gate),
+                    notify = { Text(PROMPT) },
                     signIn = SignInUiState(phase, ApprovalUnlock.DEVICE_CREDENTIAL),
                     signInActions = actions,
                     shell = shell,
@@ -92,6 +100,22 @@ class StrideAppTest {
         compose.onNodeWithText(string(DesignR.string.tab_agents)).assertIsDisplayed()
         compose.onNodeWithText(string(DesignR.string.sign_in_action)).assertDoesNotExist()
         compose.onNodeWithText(string(DesignR.string.update_required_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the notifications prompt shows in the shell's place until it is answered`() {
+        show(AppUiState.UpToDate, SIGNED_IN, ShellState(waiting = 4, person = PERSON), NotifyGate.ASK)
+
+        compose.onNodeWithText(PROMPT).assertIsDisplayed()
+        compose.onNodeWithText(string(DesignR.string.tab_now)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(PERSON, substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `an answered prompt shows nothing of itself`() {
+        show(AppUiState.UpToDate, SIGNED_IN)
+
+        compose.onNodeWithText(PROMPT).assertDoesNotExist()
     }
 
     @Test
@@ -164,6 +188,7 @@ class StrideAppTest {
         const val LINK = "https://play.google.com/store/apps/details?id=com.stridelikeaboss.app"
         const val APP_STORE = "App Store"
         const val PERSON = "Alex Example"
+        const val PROMPT = "The notifications prompt"
         val SIGNED_IN = SignInPhase.SignedIn(SignInPhase.Access.UNLOCKED)
     }
 }

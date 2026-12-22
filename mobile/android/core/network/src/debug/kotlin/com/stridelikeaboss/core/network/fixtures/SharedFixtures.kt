@@ -1,6 +1,6 @@
 package com.stridelikeaboss.core.network.fixtures
 
-import com.stridelikeaboss.core.network.generated.infrastructure.Serializer
+import com.stridelikeaboss.core.network.strideJson
 import kotlinx.serialization.json.Json
 
 /**
@@ -10,7 +10,7 @@ import kotlinx.serialization.json.Json
  */
 internal object SharedFixtures {
     /** The JSON the generated client decodes with, so a fixture reads as a response would. */
-    val json: Json get() = Serializer.kotlinxSerializationJson
+    val json: Json get() = strideJson
 
     /** The body of [operationId]'s fixture; fails when there is none. */
     fun body(operationId: String): String {

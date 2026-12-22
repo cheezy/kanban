@@ -16,8 +16,9 @@ import org.w3c.dom.Element
  * on its one path, and register no custom URL scheme: a library that adds one
  * (AppAuth's redirect receiver does) fails here until it is removed. It must
  * also keep `allowBackup` false and name both backup rule files, which keep
- * the token store out of a backup and a device transfer, and name the per-app
- * language list, whose locales LocaleConfigTest checks.
+ * the token store out of a backup and a device transfer, name the per-app
+ * language list, whose locales LocaleConfigTest checks, and open nothing of
+ * Firebase's but the receiver Google Play services sends a push to.
  */
 class ReleaseManifestTest {
     private val text: String by lazy {
@@ -87,7 +88,7 @@ class ReleaseManifestTest {
     }
 
     @Test
-    fun `the release merged manifest asks for the network and biometric permissions only`() {
+    fun `the release merged manifest asks for the network, biometric and notification permissions only`() {
         val asked = children(manifest, "uses-permission").mapNotNull { android(it, "name") }.toSet()
 
         assertEquals(
@@ -96,12 +97,59 @@ class ReleaseManifestTest {
                 "android.permission.ACCESS_NETWORK_STATE",
                 "android.permission.USE_BIOMETRIC",
                 "android.permission.USE_FINGERPRINT",
+                "android.permission.POST_NOTIFICATIONS",
+                // Firebase's two: to receive a push, and to stay awake while it hands one over.
+                "com.google.android.c2dm.permission.RECEIVE",
+                "android.permission.WAKE_LOCK",
                 // androidx.core's own, which lets the app's receivers hear only the app.
                 "com.stridelikeaboss.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
             ),
             asked
         )
     }
+
+    @Test
+    fun `the release merged manifest starts no Firebase by itself`() {
+        assertEquals(null, component(FIREBASE_INIT_PROVIDER))
+    }
+
+    @Test
+    fun `the release merged manifest makes no push token before the app asks for one`() {
+        val application = children(manifest, "application").single()
+        val values = children(application, "meta-data").associate { android(it, "name") to android(it, "value") }
+
+        assertEquals("false", values["firebase_messaging_auto_init_enabled"])
+    }
+
+    @Test
+    fun `the release merged manifest keeps the push service to the app`() {
+        val service = component(MESSAGING_SERVICE)
+
+        assertNotNull("core:push's service is merged", service)
+        assertEquals("false", android(service!!, "exported"))
+    }
+
+    @Test
+    fun `only the app's activities and Google's own guarded receiver are open to other apps`() {
+        val open = components().filter { android(it, "exported") == "true" }
+            .associate { android(it, "name") to android(it, "permission") }
+
+        assertEquals(
+            mapOf(
+                "com.stridelikeaboss.app.MainActivity" to null,
+                CALLBACK_ACTIVITY to null,
+                // Only Google Play services holds the permission to send a push.
+                "com.google.firebase.iid.FirebaseInstanceIdReceiver" to "com.google.android.c2dm.permission.SEND",
+                // Android's own shell and system alone hold DUMP.
+                "androidx.profileinstaller.ProfileInstallReceiver" to "android.permission.DUMP"
+            ),
+            open
+        )
+    }
+
+    private fun components(): List<Element> = children(manifest, "application").single().childElements()
+
+    private fun component(name: String): Element? = components().firstOrNull { android(it, "name") == name }
 
     private fun filters(): List<Element> = children(manifest, "application")
         .flatMap { application -> application.childElements() }
@@ -120,6 +168,8 @@ class ReleaseManifestTest {
         const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
         const val VIEW = "android.intent.action.VIEW"
         const val CALLBACK_ACTIVITY = "com.stridelikeaboss.app.auth.OAuthCallbackActivity"
+        const val FIREBASE_INIT_PROVIDER = "com.google.firebase.provider.FirebaseInitProvider"
+        const val MESSAGING_SERVICE = "com.stridelikeaboss.core.push.StrideMessagingService"
         const val OAUTH_SCHEME_ATTRIBUTE = """android:scheme="com.stridelikeaboss.app""""
         val DATA_ATTRIBUTES =
             listOf("scheme", "host", "port", "path", "pathPrefix", "pathPattern", "pathAdvancedPattern", "pathSuffix")

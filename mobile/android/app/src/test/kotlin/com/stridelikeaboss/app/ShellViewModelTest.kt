@@ -13,6 +13,8 @@ import com.stridelikeaboss.feature.boards.TaskTarget
 import com.stridelikeaboss.feature.capture.CaptureSession
 import com.stridelikeaboss.feature.now.NowSession
 import com.stridelikeaboss.feature.review.ReviewSession
+import com.stridelikeaboss.feature.settings.notify.NotifyGate
+import com.stridelikeaboss.feature.settings.notify.NotifySession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +37,7 @@ class ShellViewModelTest {
     private val boards = RecordingSession()
     private val capture = RecordingSession()
     private val agents = RecordingSession()
+    private val notify = RecordingNotify()
     private val viewModel = ShellViewModel(
         AppRouter {
             loads += 1
@@ -482,16 +485,109 @@ class ShellViewModelTest {
         )
     }
 
+    @Test
+    fun `nothing starts behind the notifications prompt`() = runTest(main) {
+        notify.gate.value = NotifyGate.ASK
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(RootScreen.Notify, viewModel.screen.value)
+        assertEquals(0, loads)
+        assertEquals(listOf("stop"), live.calls)
+        assertEquals(emptyList<String>(), now.calls + review.calls + boards.calls + agents.calls + notify.calls)
+    }
+
+    @Test
+    fun `answering the prompt shows the shell and starts it once`() = runTest(main) {
+        notify.gate.value = NotifyGate.ASK
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+
+        notify.gate.value = NotifyGate.ANSWERED
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(RootScreen.Shell, viewModel.screen.value)
+        assertEquals(1, loads)
+        assertEquals(listOf("start"), now.calls)
+        assertEquals(listOf("start"), notify.calls)
+    }
+
+    @Test
+    fun `the root shows blank until the prompt's answer is read`() = runTest(main) {
+        notify.gate.value = NotifyGate.READING
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(RootScreen.Blank, viewModel.screen.value)
+        assertEquals(0, loads)
+    }
+
+    @Test
+    fun `the push token is looked at with the shell and back in front, and not after a new configuration`() =
+        runTest(main) {
+            viewModel.follow(app, signIn, now, review, boards)
+            testScheduler.advanceUntilIdle()
+
+            viewModel.onForeground()
+            viewModel.onBackground()
+            viewModel.onForeground()
+
+            assertEquals(listOf("start", "start"), notify.calls)
+        }
+
+    @Test
+    fun `a sign-out from the prompt forgets its choices and shows Sign in`() = runTest(main) {
+        notify.gate.value = NotifyGate.ASK
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+
+        signIn.value = signIn(SignInPhase.SignedOut())
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(RootScreen.SignIn, viewModel.screen.value)
+        assertEquals(listOf("forget"), notify.calls)
+    }
+
+    @Test
+    fun `signing in again on a device that answered shows no prompt`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        signIn.value = signIn(SignInPhase.SignedOut())
+        testScheduler.advanceUntilIdle()
+
+        signIn.value = signIn(SignInPhase.SignedIn(SignInPhase.Access.UNLOCKED))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(RootScreen.Shell, viewModel.screen.value)
+        assertEquals(listOf("start", "forget", "start"), notify.calls)
+    }
+
     private fun signIn(phase: SignInPhase) = SignInUiState(phase, ApprovalUnlock.DEVICE_CREDENTIAL)
 
-    /** The shell's sessions with New task's and Agents' recorded too, for the tests that look at the others. */
+    /** The shell's sessions with New task's, Agents' and the prompt's too, for the tests that look at the others. */
     private fun ShellViewModel.follow(
         app: StateFlow<AppUiState>,
         signIn: StateFlow<SignInUiState>,
         now: NowSession,
         review: ReviewSession,
-        boards: BoardsSession
-    ) = follow(app, signIn, now, review, boards, capture, agents)
+        boards: BoardsSession,
+        capture: CaptureSession = this@ShellViewModelTest.capture,
+        agents: AgentsSession = this@ShellViewModelTest.agents
+    ) = follow(app, signIn, now, review, boards, capture, agents, notify)
+
+    /** The notifications prompt, answered unless a test says otherwise, keeping each call the shell makes. */
+    private class RecordingNotify : NotifySession {
+        override val gate = MutableStateFlow(NotifyGate.ANSWERED)
+        val calls = mutableListOf<String>()
+
+        override fun start() {
+            calls += "start"
+        }
+
+        override fun forget() {
+            calls += "forget"
+        }
+    }
 
     /** A screen's session, keeping each call the shell makes, in order. */
     private class RecordingSession :

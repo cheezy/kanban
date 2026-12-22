@@ -5,7 +5,9 @@
     <!-- The app talks to the Stride server only, and asks for no other permission
          here. androidx.biometric, which says what the device unlocks with, merges
          in USE_BIOMETRIC and USE_FINGERPRINT, two permissions Android grants
-         without asking; ReleaseManifestTest holds the merged list. -->
+         without asking. core:push and Firebase merge in POST_NOTIFICATIONS, which
+         the app asks for from Turn on notifications, WAKE_LOCK and Firebase's own
+         permission to receive a push; ReleaseManifestTest holds the merged list. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
@@ -79,6 +81,13 @@
             tools:node="remove" />
         <activity
             android:name="net.openid.appauth.AuthorizationManagementActivity"
+            tools:node="remove" />
+        <!-- StrideApplication starts Firebase from the build's own values
+             (docs/android-push-registration.md); its provider would look for a
+             google-services.json this repository does not hold. -->
+        <provider
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
             tools:node="remove" />
     </application>
 

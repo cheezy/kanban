@@ -48,6 +48,10 @@ navigation3 = "1.2.2"
 # Live updates (core:network): the Phoenix channel client the design names,
 # the latest stable release on 2026-12-10 (W2835).
 javaPhoenixClient = "1.3.1"
+# Pushes (core:push): the latest stable release of Firebase Cloud Messaging on
+# 2026-12-22 (W2854). It is the one Firebase artifact here, so it is pinned by
+# itself rather than through Firebase's BOM.
+firebaseMessaging = "26.0.3"
 
 [libraries]
 # Gradle plugins, used by the convention plugins in build-logic.
@@ -72,6 +76,10 @@ javaphoenixclient = { module = "com.github.dsrees:JavaPhoenixClient", version.re
 # The token store (core:auth)
 androidx-datastore = { module = "androidx.datastore:datastore", version.ref = "datastore" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
+
+# Pushes (core:push, W2854): the token, and awaiting Google's Tasks for it.
+firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebaseMessaging" }
+kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "kotlinxCoroutines" }
 
 # Sign-in (core:auth, W2829)
 appauth = { module = "net.openid:appauth", version.ref = "appauth" }

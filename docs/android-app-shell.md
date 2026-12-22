@@ -12,14 +12,16 @@ and the sign-in before it is in [Android Sign-in](android-sign-in.md).
 
 ## The root
 
-`RootScreen.of` decides what the activity shows from two things: the app-wide
-update state and the sign-in's phase. The first that applies wins:
+`RootScreen.of` decides what the activity shows from three things: the app-wide
+update state, the sign-in's phase and whether the notifications prompt was
+answered on this device. The first that applies wins:
 
 | Root | When |
 |---|---|
 | Update required | the server refused this version (a 426) |
 | Sign in | signed out, signing in, or the plan does not include the app |
-| Blank | the token store has not answered yet, or a new sign-in is checking the plan |
+| Blank | the token store has not answered yet, a new sign-in is checking the plan, or the prompt's answer is being read |
+| Turn on notifications | signed in, and the prompt has no answer on this device ([Android Push Registration](android-push-registration.md)) |
 | Shell | signed in, with the plan checked or unknown (offline) |
 
 Blank is the background alone, so nothing of the last person shows while the
@@ -111,7 +113,8 @@ state, so the next person never gets it
 ([Android Live Channel](android-live-channel.md)). Now follows the same
 moments through `NowSession`: the shell starts it with the channel and on a
 return to the front, and forgets what it showed at Sign in; the Agents screen
-follows them through `AgentsSession` the same way.
+follows them through `AgentsSession` the same way, and the push registration
+through `NotifySession`, which sends a changed token at each of those moments.
 
 ## Settings and the New task sheet
 
@@ -123,7 +126,7 @@ to through `CaptureSession`, as Now's is forgotten.
 
 ## Tests
 
-- `AppRouterTest`: the root's order, selecting and resetting stacks, the
+- `AppRouterTest`: the root's order, the notifications prompt's place in it, selecting and resetting stacks, the
   badge, back, sign-out and the late answer, open backlog, a goal's title and
   back arrow, and a review over a goal.
 - `AppShellTest`: what each state shows, what TalkBack reads, the 48 dp
@@ -133,8 +136,9 @@ to through `CaptureSession`, as Now's is forgotten.
   [Android New task](android-capture.md).
 - `ShellViewModelTest`: the summary loads once when the shell starts showing,
   again on a return to the front, not on a second start with no stop, and not
-  while another root shows; and the live channel resumes, stops and forgets as
-  the root and the app's place in front change.
+  while another root shows; the live channel resumes, stops and forgets as
+  the root and the app's place in front change; and nothing starts behind the
+  notifications prompt.
 - `ShellRefreshTest`: through the real activity, a new configuration loads the
   summary no second time and a return to the front loads it again.
 - `ApiShellSummaryTest` (core:network): the name and the waiting count read

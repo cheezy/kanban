@@ -73,12 +73,12 @@ class CaptureRepositoryTest {
     }
 
     @Test
-    fun `a blank description is sent as null`() = runTest {
+    fun `a blank description is left out`() = runTest {
         server.enqueue(answer(201, fixture("captureMyTask")))
 
         save(kind = CaptureKind.WORK, description = " \n ")
         assertEquals(
-            """{"board_id":12,"type":"work","title":"Add search","description":null}""",
+            """{"board_id":12,"type":"work","title":"Add search"}""",
             server.takeRequest().body?.utf8()
         )
     }

@@ -10,6 +10,7 @@ import com.stridelikeaboss.app.agents.StubTargets
 import com.stridelikeaboss.app.boards.StubBoards
 import com.stridelikeaboss.app.capture.StubCapture
 import com.stridelikeaboss.app.now.StubDecisions
+import com.stridelikeaboss.app.push.StubNotify
 import com.stridelikeaboss.app.review.StubReview
 import com.stridelikeaboss.app.review.StubReviewFile
 import com.stridelikeaboss.app.review.StubReviewQueue
@@ -44,6 +45,7 @@ import com.stridelikeaboss.core.network.ApiTokenExchange
 import com.stridelikeaboss.core.network.ShellSummarySource
 import com.stridelikeaboss.core.network.fixtures.FixtureBodies
 import com.stridelikeaboss.core.network.fixtures.FixtureStrideApi
+import com.stridelikeaboss.feature.settings.notify.NotifyServices
 import java.time.Clock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -127,6 +129,9 @@ internal enum class StubSignIn(val mode: String) {
 
     /** New task's boards and saves, from the same fixtures as [services]. */
     fun capture(): CaptureSource = StubCapture(FixtureStrideApi())
+
+    /** The notifications prompt, answered as [answer] names, or counted as answered with none. */
+    fun notify(answer: String?): NotifyServices = StubNotify.named(answer).services(FixtureStrideApi())
 
     /** Now's moves, replies and attempts, answered from the same fixtures. */
     fun taskActions(): TaskActions = TaskActionRepository.create(FixtureStrideApi())
