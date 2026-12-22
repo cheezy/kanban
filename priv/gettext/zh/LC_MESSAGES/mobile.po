@@ -2713,5 +2713,29 @@ msgstr "其他通知"
 #: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_approve_biometric_android"
-msgid "Approve still asks for a fingerprint or face check."
-msgstr "批准仍需要验证指纹或面部。"
+msgid "Approve still asks for a fingerprint or face check"
+msgstr "批准仍需要验证指纹或面部"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_footer_approve"
+msgid "approve"
+msgstr "批准"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_footer_next_file"
+msgid "next file"
+msgstr "下一个文件"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_footer_next_previous"
+msgid "next and previous task"
+msgstr "下一个和上一个任务"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_footer_request_changes"
+msgid "request changes"
+msgstr "请求修改"

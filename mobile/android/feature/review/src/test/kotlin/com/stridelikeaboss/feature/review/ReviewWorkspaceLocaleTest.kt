@@ -85,41 +85,41 @@ class ReviewWorkspaceLocaleTest(
         fun locales(): List<Array<String>> = listOf(
             arrayOf(
                 "en",
-                "Approve still asks for a fingerprint or face check.",
+                "Approve still asks for a fingerprint or face check",
                 "Met",
                 "Not met",
                 "Pick a review to see its spec beside its diff."
             ),
             arrayOf(
                 "de",
-                "Freigeben fragt weiterhin nach Fingerabdruck oder Gesicht.",
+                "Freigeben fragt weiterhin nach Fingerabdruck oder Gesicht",
                 "Erfüllt",
                 "Nicht erfüllt",
                 "Wählen Sie eine Überprüfung, um ihre Vorgaben neben ihrem Diff zu sehen."
             ),
             arrayOf(
                 "es",
-                "Aprobar sigue pidiendo tu huella o tu rostro.",
+                "Aprobar sigue pidiendo tu huella o tu rostro",
                 "Cumplido",
                 "No cumplido",
                 "Elige una revisión para ver su especificación junto a su diff."
             ),
             arrayOf(
                 "fr",
-                "Approuver demande toujours votre empreinte ou votre visage.",
+                "Approuver demande toujours votre empreinte ou votre visage",
                 "Rempli",
                 "Non rempli",
                 "Choisissez une révision pour voir sa spécification à côté de son diff."
             ),
-            arrayOf("ja", "承認には引き続き指紋または顔の確認が必要です。", "達成", "未達成", "レビューを選ぶと、仕様と差分が並んで表示されます。"),
+            arrayOf("ja", "承認には引き続き指紋または顔の確認が必要です", "達成", "未達成", "レビューを選ぶと、仕様と差分が並んで表示されます。"),
             arrayOf(
                 "pt",
-                "Aprovar continua pedindo sua impressão digital ou seu rosto.",
+                "Aprovar continua pedindo sua impressão digital ou seu rosto",
                 "Cumprido",
                 "Não cumprido",
                 "Escolha uma revisão para ver a especificação ao lado do diff."
             ),
-            arrayOf("b+zh+Hans", "批准仍需要验证指纹或面部。", "已达成", "未达成", "选择一个审查，即可并排查看其规格和差异。")
+            arrayOf("b+zh+Hans", "批准仍需要验证指纹或面部", "已达成", "未达成", "选择一个审查，即可并排查看其规格和差异。")
         )
     }
 }

@@ -57,21 +57,20 @@ class ReviewWorkspaceLayoutTest {
     }
 
     @Test
-    fun `the spec reads summary, criteria, verdicts, checks, files and the approval's note`() {
-        assertEquals(SPEC + WorkspaceBlock.APPROVAL_NOTE, picked.specBlocks(ReviewWorkspaceLayout.SIDE_BY_SIDE))
-        assertEquals(SPEC + WorkspaceBlock.APPROVAL_NOTE, picked.specBlocks(ReviewWorkspaceLayout.STACKED))
+    fun `the spec reads summary, criteria, verdicts, checks and files, and the footer has the approval's note`() {
+        assertEquals(SPEC, picked.specBlocks(ReviewWorkspaceLayout.SIDE_BY_SIDE))
+        assertEquals(SPEC, picked.specBlocks(ReviewWorkspaceLayout.STACKED))
+        assertTrue(picked.showsApprovalNote)
     }
 
     @Test
-    fun `at the largest sizes the buttons follow the approval's note`() {
-        assertEquals(
-            SPEC + WorkspaceBlock.APPROVAL_NOTE + WorkspaceBlock.ACTIONS,
-            picked.specBlocks(ReviewWorkspaceLayout.STACKED_BUTTONS_LAST)
-        )
+    fun `at the largest sizes the buttons follow the spec`() {
+        assertEquals(SPEC + WorkspaceBlock.ACTIONS, picked.specBlocks(ReviewWorkspaceLayout.STACKED_BUTTONS_LAST))
     }
 
     @Test
     fun `once approved the biometric line and the buttons go`() {
+        assertFalse(Workspaces.decided.showsApprovalNote)
         assertEquals(SPEC, Workspaces.decided.specBlocks(ReviewWorkspaceLayout.STACKED_BUTTONS_LAST))
         assertEquals(listOf(WorkspaceBlock.HEADER, WorkspaceBlock.APPROVED), Workspaces.decided.headBlocks)
     }
@@ -80,12 +79,14 @@ class ReviewWorkspaceLayoutTest {
     fun `once changes are requested the biometric line goes`() {
         val sent = picked.copy(review = picked.review.copy(changesRequested = ChangesRequestedNotice("W2701", null)))
 
+        assertFalse(sent.showsApprovalNote)
         assertEquals(SPEC, sent.specBlocks(ReviewWorkspaceLayout.SIDE_BY_SIDE))
         assertEquals(listOf(WorkspaceBlock.HEADER, WorkspaceBlock.CHANGES_REQUESTED), sent.headBlocks)
     }
 
     @Test
     fun `where the server keeps Approve elsewhere the biometric line does not show`() {
+        assertFalse(Workspaces.elsewhere.showsApprovalNote)
         assertEquals(SPEC, Workspaces.elsewhere.specBlocks(ReviewWorkspaceLayout.SIDE_BY_SIDE))
         assertEquals(listOf(WorkspaceBlock.HEADER, WorkspaceBlock.LARGE_CHANGE), Workspaces.elsewhere.headBlocks)
     }

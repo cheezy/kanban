@@ -526,8 +526,8 @@ arrives later asks to be picked rather than bringing the decided one back. A rev
 elsewhere (Already decided) stays, as does one with a file screen pushed over it until that
 screen goes. The phone's review screen, and an iPad in a compact window, keep the toast and
 **Next**.
-The design's keyboard shortcuts (J, K, F, A and R) and their hints are not
-built yet.
+The design's keyboard shortcuts (J, K, F, A and R) work the picked review, and
+the workspace's footer names them (`ReviewShortcut`, `ReviewShortcutFooter`).
 
 ## A change too large for a phone
 

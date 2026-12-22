@@ -25,7 +25,7 @@ internal data class ReviewWorkspaceUiState(
     /** The path the spec's file list marks: rows and pages agree on it when an index has moved. */
     val shownPath: String? get() = diff.shownFile?.path.takeIf { showsFile }
 
-    /** Whether the spec says Approve asks for a fingerprint or face: until anyone decides, where this device may approve. */
+    /** Whether the footer says Approve asks for a fingerprint or face: until anyone decides, where this device may approve. */
     val showsApprovalNote: Boolean get() = review.showsActions && !review.over && !review.approvesElsewhere
 
     /** The header and what a decision or a refusal says under it, in the as-built note's order. */
@@ -41,10 +41,9 @@ internal data class ReviewWorkspaceUiState(
             if (review.changesRequested != null) add(WorkspaceBlock.CHANGES_REQUESTED)
         }
 
-    /** The spec's sections, the approval's note at its end, and the buttons after it where [layout] puts them last. */
+    /** The spec's sections, and the buttons after them where [layout] puts them last. */
     fun specBlocks(layout: ReviewWorkspaceLayout): List<WorkspaceBlock> = buildList {
         review.review?.specSections?.mapTo(this, WorkspaceBlock::of)
-        if (showsApprovalNote) add(WorkspaceBlock.APPROVAL_NOTE)
         if (layout == ReviewWorkspaceLayout.STACKED_BUTTONS_LAST && review.showsActions) add(WorkspaceBlock.ACTIONS)
     }
 
@@ -79,7 +78,6 @@ internal enum class WorkspaceBlock {
     VERDICTS,
     CHECKS,
     FILES,
-    APPROVAL_NOTE,
     ACTIONS;
 
     companion object {

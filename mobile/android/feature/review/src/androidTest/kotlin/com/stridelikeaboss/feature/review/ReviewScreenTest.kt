@@ -162,9 +162,12 @@ class ReviewScreenTest {
                     viewModel,
                     changes,
                     DiffViewModel({ error("the review opens no file here") }, { source }),
+                    ReviewQueueViewModel({ error("the review reads no queue here") }, Clock.fixed(NOW, ZoneOffset.UTC)),
                     TASK_ID,
+                    covered = false,
                     onOpenFile = { file -> opened += file },
                     onNext = { nexts += 1 },
+                    onShow = {},
                     onSeePlans = {},
                     onOpenOnWeb = { taskId -> webs += taskId }
                 )

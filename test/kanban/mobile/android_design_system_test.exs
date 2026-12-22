@@ -330,6 +330,7 @@ defmodule Kanban.Mobile.AndroidDesignSystemTest do
                      fontWeight = FontWeight.Medium,
                      lineHeight = 1.3.em
                  )
+                 public val keyCap: TextStyle = code.copy(fontSize = 11.sp, lineHeight = 1.2.em, letterSpacing = (-0.005).em)
 
                  /** The styles shown in capitals: upper-case their text in the reader's locale. */
              """

@@ -13,11 +13,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.lifecycle.SavedStateHandle
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.core.designsystem.StrideTheme
-import dagger.Lazy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -38,24 +35,13 @@ class ReviewHandoverTest {
 
     private enum class Showing { PHONE, WORKSPACE, OTHER_PICK, NONE }
 
-    private val reviews = FakeReviewSource().apply {
-        answer = { FakeReviewSource.Answer.Shown(Workspaces.review, NOW) }
-    }
-    private val approval = FakeApprovalSource()
-    private val queue = ReviewQueueViewModel(Lazy { FakeReviewQueue() }, FIXED_CLOCK)
-    private val review = ReviewViewModel(
-        Lazy { reviews },
-        FIXED_CLOCK,
-        ApproveFlow(Lazy { approval }, FakeApprovalSigning(), CountingKeys()),
-        ApprovalPrompts(ApplicationProvider.getApplicationContext())
-    )
-    private val changes = RequestChangesViewModel(
-        RequestChangesFlow(Lazy { FakeChangesSource() }, CountingKeys()),
-        Lazy { reviews },
-        SavedStateHandle()
-    )
-    private val diff = DiffViewModel(Lazy { FakeReviewFileSource() }, Lazy { reviews })
-    private val workspace = ReviewWorkspaceViewModel()
+    private val models = ReviewRouteModels()
+    private val reviews = models.reviews
+    private val approval = models.approval
+    private val review = models.review
+    private val changes = models.changes
+    private val diff = models.diff
+    private val workspace = models.workspace
 
     private var showing by mutableStateOf(Showing.PHONE)
     private val ended = mutableListOf<Int>()
@@ -182,9 +168,24 @@ class ReviewHandoverTest {
             window = LocalContext.current.activity()?.window
             StrideTheme(darkTheme = false) {
                 when (showing) {
-                    Showing.PHONE -> ReviewRoute(review, changes, diff, Reviews.TASK_ID, {}, {}, {}, {})
+                    Showing.PHONE -> ReviewRoute(
+                        review,
+                        changes,
+                        diff,
+                        models.queue,
+                        Reviews.TASK_ID,
+                        covered = false,
+                        onOpenFile = {},
+                        onNext = {},
+                        onShow = {},
+                        onSeePlans = {},
+                        onOpenOnWeb = {}
+                    )
+
                     Showing.WORKSPACE -> Workspace(Reviews.TASK_ID)
+
                     Showing.OTHER_PICK -> Workspace(OTHER)
+
                     Showing.NONE -> Unit
                 }
             }
@@ -194,7 +195,16 @@ class ReviewHandoverTest {
 
     @Composable
     private fun Workspace(picked: Int) {
-        ReviewWorkspaceRoute(queue, review, changes, diff, workspace, picked, navigator)
+        ReviewWorkspaceRoute(
+            models.queue,
+            review,
+            changes,
+            diff,
+            workspace,
+            picked,
+            covered = false,
+            navigator = navigator
+        )
     }
 
     private val navigator = object : ReviewWorkspaceNavigator {

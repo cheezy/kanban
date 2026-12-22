@@ -331,11 +331,16 @@ defmodule Kanban.Mobile.Strings.ReviewMsgids do
       dpgettext_noop(
         "mobile",
         "review_approve_biometric_android",
-        "Approve still asks for a fingerprint or face check."
+        "Approve still asks for a fingerprint or face check"
       ),
       dpgettext_noop("mobile", "review_shortcut_next", "Next review"),
       dpgettext_noop("mobile", "review_shortcut_previous", "Previous review"),
-      dpgettext_noop("mobile", "review_shortcut_next_previous", "Next and previous review")
+      dpgettext_noop("mobile", "review_shortcut_next_previous", "Next and previous review"),
+      # The Android workspace's footer, in the board's own words (W2861).
+      dpgettext_noop("mobile", "review_footer_next_previous", "next and previous task"),
+      dpgettext_noop("mobile", "review_footer_next_file", "next file"),
+      dpgettext_noop("mobile", "review_footer_approve", "approve"),
+      dpgettext_noop("mobile", "review_footer_request_changes", "request changes")
     ]
   end
 end

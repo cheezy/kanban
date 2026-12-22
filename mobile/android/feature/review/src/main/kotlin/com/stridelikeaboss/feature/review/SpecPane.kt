@@ -83,8 +83,6 @@ internal fun WorkspaceBlockContent(
         WorkspaceBlock.FILES ->
             FilesSection(review, scope.largest, scope.onOpenFile, narrow, scope.state.shownPath)
 
-        WorkspaceBlock.APPROVAL_NOTE -> ApprovalNote()
-
         WorkspaceBlock.ACTIONS -> InlineActions(state, actions.onDecide, actions.onOpenOnWeb)
     }
 }
@@ -105,15 +103,4 @@ private fun WorkspaceHeader(review: ReviewContent, scope: WorkspaceBlockScope, w
             HeaderActions(state, actions.onDecide, actions.onOpenOnWeb, Modifier.fillMaxWidth())
         }
     }
-}
-
-/** The board's bio note, at the spec's end: Approve still asks for a fingerprint or face check. */
-@Composable
-private fun ApprovalNote() {
-    Text(
-        text = stringResource(DesignR.string.review_approve_biometric_android),
-        style = StrideTextStyles.footnote.wrapping(),
-        color = StrideTheme.colors.ink3,
-        modifier = Modifier.testTag(ReviewWorkspaceTags.APPROVAL_NOTE)
-    )
 }

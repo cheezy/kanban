@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.view.KeyboardShortcutGroup
+import android.view.Menu
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -202,7 +204,16 @@ internal class MainActivity : FragmentActivity() {
                     now = { NowRoute(now, navigator) },
                     review = { ReviewQueueRoute(review, onOpen = shell::pickReview) },
                     reviewWorkspace = { picked ->
-                        ReviewWorkspaceRoute(review, reviewDetail, changes, diff, workspace, picked, reviewNavigator)
+                        ReviewWorkspaceRoute(
+                            review,
+                            reviewDetail,
+                            changes,
+                            diff,
+                            workspace,
+                            picked,
+                            covered = shellState.coversReview,
+                            navigator = reviewNavigator
+                        )
                     },
                     boards = { BoardsRoute(boards, onOpenTask = shell::openTask) },
                     reviewDetail = { taskId ->
@@ -210,14 +221,25 @@ internal class MainActivity : FragmentActivity() {
                             reviewDetail,
                             changes,
                             diff,
+                            review,
                             taskId,
+                            covered = shellState.coversReview,
                             onOpenFile = shell::openReviewFile,
                             onNext = { shell.openNextReview(taskId) },
+                            onShow = shell::showReview,
                             onSeePlans = ::openPricing,
                             onOpenOnWeb = ::openReviewOnWeb
                         )
                     },
-                    reviewFile = { taskId, index -> DiffRoute(diff, taskId, index, onBack = { shell.actions.back() }) },
+                    reviewFile = { taskId, index ->
+                        DiffRoute(
+                            diff,
+                            taskId,
+                            index,
+                            covered = shellState.coversReview,
+                            onBack = { shell.actions.back() }
+                        )
+                    },
                     task = { target -> TaskRoute(task, target, onOpenOnWeb = ::openTaskOnWeb) },
                     newTask = { CaptureRoute(capture, onSaved = boards::start, onClose = shell.actions::closeSheet) },
                     agents = agentsScreens,
@@ -259,6 +281,12 @@ internal class MainActivity : FragmentActivity() {
             is Route.Web -> openWebPage(route.url)
             else -> shell.open(route)
         }
+    }
+
+    /** Lists the review's keys in the system's keyboard shortcuts helper, on every screen. */
+    override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>, menu: Menu?, deviceId: Int) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        data += reviewShortcutGroup(resources)
     }
 
     override fun onDestroy() {

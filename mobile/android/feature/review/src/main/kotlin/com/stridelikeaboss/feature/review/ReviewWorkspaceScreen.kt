@@ -32,6 +32,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -53,6 +54,8 @@ import com.stridelikeaboss.core.designsystem.component.ListDetailPane
 import com.stridelikeaboss.core.designsystem.component.OfflineNotice
 import com.stridelikeaboss.core.designsystem.component.wrapping
 import java.util.TimeZone
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /** Where the workspace sends the person: the app's shell keeps which review is picked. */
@@ -75,6 +78,7 @@ public interface ReviewWorkspaceNavigator {
  * The Review destination beside the navigation rail: the queue, and beside it
  * the spec and the files of the [picked] review. The decisions run in the
  * phone screens' own view models, and [workspace] puts their states together.
+ * [covered] says a sheet of the shell's is open, which turns the shortcuts off.
  */
 @Composable
 public fun ReviewWorkspaceRoute(
@@ -84,11 +88,14 @@ public fun ReviewWorkspaceRoute(
     diff: DiffViewModel,
     workspace: ReviewWorkspaceViewModel,
     picked: Int?,
+    covered: Boolean,
     navigator: ReviewWorkspaceNavigator,
     modifier: Modifier = Modifier
 ) {
     val waiting by queue.uiState.collectAsStateWithLifecycle()
     val state by workspace.uiState.collectAsStateWithLifecycle()
+    val sheet by changes.uiState.collectAsStateWithLifecycle()
+    val shown = state.forPick(picked)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val activity = LocalContext.current.activity()
     LaunchedEffect(workspace, queue, review, diff, picked, lifecycle) {
@@ -114,10 +121,11 @@ public fun ReviewWorkspaceRoute(
         )
     }
     ReviewWorkspaceScreen(
-        state = state.forPick(picked),
+        state = shown,
         queue = waiting,
         actions = remember(queue, review, diff, navigator) { workspaceActions(queue, review, diff, navigator) },
-        modifier = modifier
+        modifier = modifier,
+        shortcuts = shown.shortcuts(waiting, blocked = covered || sheet.open)
     )
 }
 
@@ -163,12 +171,16 @@ internal fun ReviewWorkspaceScreen(
     actions: ReviewWorkspaceActions,
     modifier: Modifier = Modifier,
     adaptiveInfo: WindowAdaptiveInfo = currentWindowAdaptiveInfoV2(),
-    timeZone: TimeZone = TimeZone.getDefault()
+    timeZone: TimeZone = TimeZone.getDefault(),
+    shortcuts: ReviewShortcuts = ReviewShortcuts()
 ) {
     ListDetailPane(
         list = { QueueColumn(queue, state.picked, actions.onPick, actions.onRefresh, timeZone = timeZone) },
         detail = { Workspace(state, actions, timeZone) },
-        modifier = modifier,
+        modifier = modifier.reviewShortcuts(
+            shortcuts,
+            ReviewShortcutActions(actions.onPick, actions.files.onNext, actions.onDecide)
+        ),
         adaptiveInfo = adaptiveInfo
     )
 }
@@ -224,7 +236,7 @@ private fun Waiting(content: ReviewScreenContent) {
     }
 }
 
-/** The board: the header across the workspace, then the spec and the file, which scroll apart. */
+/** The board: the header across the workspace, then the spec and the file, which scroll apart, over the footer. */
 @Composable
 private fun SideBySide(review: ReviewContent, scope: WorkspaceBlockScope, width: Dp) {
     val state = scope.state
@@ -244,7 +256,7 @@ private fun SideBySide(review: ReviewContent, scope: WorkspaceBlockScope, width:
             key(state.picked) {
                 LazyColumn(
                     modifier = Modifier.weight(SPEC_WEIGHT).fillMaxHeight().testTag(ReviewWorkspaceTags.SPEC),
-                    contentPadding = PaddingValues(top = 16.dp, bottom = 16.dp + bottomInset),
+                    contentPadding = PaddingValues(vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(state.specBlocks(scope.layout), key = { block -> block.name }) { block ->
@@ -253,27 +265,30 @@ private fun SideBySide(review: ReviewContent, scope: WorkspaceBlockScope, width:
                 }
             }
             Box(Modifier.weight(FILE_WEIGHT).fillMaxHeight()) {
-                if (state.showsFile) FilePane(state.diff, scope.actions.files, scope.timeZone, bottomInset)
+                if (state.showsFile) FilePane(state.diff, scope.actions.files, scope.timeZone)
             }
         }
+        ShortcutFooter(
+            state.showsApprovalNote,
+            PaddingValues(start = 24.dp, top = 10.dp, end = 24.dp, bottom = 18.dp + bottomInset)
+        )
     }
 }
 
-/** The narrow workspace: the header, the spec and the file shown in one scroll. */
+/** The narrow workspace: the header, the spec, the file shown and the footer in one scroll. */
 @Composable
 private fun Stacked(review: ReviewContent, scope: WorkspaceBlockScope, width: Dp) {
     val state = scope.state
     val files = scope.actions.files
     val blocks = state.headBlocks + state.specBlocks(scope.layout)
     val fileItem by rememberUpdatedState(blocks.size)
+    val page by rememberUpdatedState(state.diff.page)
     val list = rememberLazyListState()
     val scrolling = rememberCoroutineScope()
-    val turned = remember(files, list) {
-        fun showing(turn: () -> Unit): () -> Unit = {
-            turn()
-            scrolling.launch { list.animateScrollToItem(fileItem) }
-        }
-        DiffActions(showing(files.onNext), showing(files.onPrevious), files.onShowPage)
+    // A turned page starts at the file's top, whichever of F, a drag and TalkBack turned it. A new version of the
+    // files starts over from its first page, which is no turn.
+    LaunchedEffect(list, state.diff.filesVersion) {
+        snapshotFlow { page }.drop(1).collectLatest { list.animateScrollToItem(fileItem) }
     }
     val opening = scope.opening { row ->
         scope.actions.onOpenFile(row)
@@ -284,7 +299,7 @@ private fun Stacked(review: ReviewContent, scope: WorkspaceBlockScope, width: Dp
         canPage,
         stringResource(DesignR.string.diff_next_file),
         stringResource(DesignR.string.diff_previous_file),
-        turned
+        files
     )
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -293,7 +308,7 @@ private fun Stacked(review: ReviewContent, scope: WorkspaceBlockScope, width: Dp
             modifier = Modifier
                 .widthIn(max = MAX_WIDTH)
                 .fillMaxSize()
-                .turnsFile(canPage, list, turned.onNext, turned.onPrevious)
+                .turnsFile(canPage, list, files.onNext, files.onPrevious)
                 .testTag(ReviewWorkspaceTags.STACKED)
                 .semantics { customActions = turns },
             contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 12.dp + bottomInset)
@@ -302,6 +317,14 @@ private fun Stacked(review: ReviewContent, scope: WorkspaceBlockScope, width: Dp
                 Box(Modifier.padding(bottom = 12.dp)) { WorkspaceBlockContent(block, review, opening, width) }
             }
             if (state.showsFile) fileBelow(state.diff, scope.timeZone)
+            // The list's own padding is the rest of the footer's.
+            item(key = SPEC_KEY + ReviewWorkspaceTags.FOOTER) {
+                ShortcutFooter(
+                    state.showsApprovalNote,
+                    PaddingValues(top = 10.dp, bottom = 6.dp),
+                    Modifier.padding(top = 12.dp)
+                )
+            }
         }
     }
 }
@@ -315,6 +338,7 @@ internal object ReviewWorkspaceTags {
     const val CRITERION = "review-workspace-criterion"
     const val APPROVAL_NOTE = "review-workspace-approval-note"
     const val HEADER_ACTIONS = "review-workspace-header-actions"
+    const val FOOTER = "review-workspace-footer"
 }
 
 /** The board's `0.85fr 1.15fr` grid. */

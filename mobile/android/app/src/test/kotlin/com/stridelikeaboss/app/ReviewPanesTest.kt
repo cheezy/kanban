@@ -108,6 +108,29 @@ class ReviewPanesTest {
         assertEquals(FIRST, shell.pickedReview)
     }
 
+    @Test
+    fun `New task covers a review until it closes`() {
+        router.pickReview(FIRST)
+        assertFalse(shell.coversReview)
+
+        router.openNewTask()
+        assertTrue(shell.coversReview)
+
+        router.closeSheet()
+        assertFalse(shell.coversReview)
+    }
+
+    @Test
+    fun `Settings covers a review until it closes`() {
+        router.pickReview(FIRST)
+
+        router.openSettings()
+        assertTrue(shell.coversReview)
+
+        router.back()
+        assertFalse(shell.coversReview)
+    }
+
     private companion object {
         const val FIRST = 2701
         const val SECOND = 2694

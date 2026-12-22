@@ -176,7 +176,7 @@ class ReviewWorkspaceScreenshotTest {
         const val TABLET = "w1192dp-h1700dp-xhdpi"
         const val GERMAN_TABLET = "de-w1192dp-h4200dp-xhdpi"
         const val NARROWEST = "w512dp-h2700dp-xhdpi"
-        const val GERMAN_NARROWEST = "de-w512dp-h7000dp-xhdpi"
+        const val GERMAN_NARROWEST = "de-w512dp-h7600dp-xhdpi"
         const val LARGEST = 2f
 
         val UTC: TimeZone = TimeZone.getTimeZone("UTC")

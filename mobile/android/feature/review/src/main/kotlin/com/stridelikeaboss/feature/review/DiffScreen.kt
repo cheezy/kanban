@@ -36,13 +36,15 @@ import java.util.TimeZone
 
 /**
  * File [index] of [taskId]'s review over [viewModel], kept out of screenshots
- * while it shows. Back to verdicts goes through [onBack].
+ * while it shows. Back to verdicts goes through [onBack]. [covered] says a
+ * sheet of the shell's is open over it, which turns its shortcut off.
  */
 @Composable
 public fun DiffRoute(
     viewModel: DiffViewModel,
     taskId: Int,
     index: Int,
+    covered: Boolean,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -62,7 +64,8 @@ public fun DiffRoute(
             onShowPage = viewModel::showPage,
             onBack = onBack
         ),
-        modifier = modifier
+        modifier = modifier,
+        shortcuts = state.shortcuts(covered)
     )
 }
 
@@ -80,15 +83,20 @@ internal class DiffActions(
 /**
  * The AndroidDiff board: the file's header, its notes and its lines, one
  * file to a page, with Back to verdicts, Previous and Next pinned under them.
+ * F is Next on a keyboard while [shortcuts] has it on.
  */
 @Composable
 internal fun DiffScreen(
     state: DiffUiState,
     actions: DiffActions,
     modifier: Modifier = Modifier,
-    timeZone: TimeZone = TimeZone.getDefault()
+    timeZone: TimeZone = TimeZone.getDefault(),
+    shortcuts: ReviewShortcuts = ReviewShortcuts()
 ) {
-    Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier.fillMaxSize().reviewShortcuts(shortcuts, ReviewShortcutActions(onNextFile = actions.onNext)),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             when (state.screen) {
                 DiffScreenContent.LOADING -> Column(Modifier.widthIn(max = MAX_WIDTH).padding(PAGE_PADDING)) {

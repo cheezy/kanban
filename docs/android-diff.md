@@ -25,7 +25,9 @@ files list, with no Previous, Next or Back.
 Previous and Next page through the review's files in the Review screen's
 order. `DiffViewModel` keeps each loaded page, so paging back shows it again
 without a fetch. The two buttons sit side by side, and stack under 375 dp or at
-200% font scale (`DiffBarLayout`), so their labels keep room to read.
+200% font scale (`DiffBarLayout`), so their labels keep room to read. F on a
+hardware keyboard does what Next does
+([keyboard shortcuts](android-review-workspace.md#keyboard-shortcuts)).
 
 ## Loading, 409 and offline
 

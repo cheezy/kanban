@@ -62,22 +62,28 @@ import java.util.TimeZone
 /**
  * The review of [taskId] over [viewModel], with [ReviewEffects] around it: a
  * file opens through [onOpenFile], and the task id goes to [onOpenOnWeb] for
- * Approve on tablet or web. Files the tablet's workspace left in [diff] go,
- * since this screen shows none.
+ * Approve on tablet or web. J and K go to [onShow] with the review beside
+ * this one in [queue], and [covered] says a sheet of the shell's is open.
  */
 @Composable
 public fun ReviewRoute(
     viewModel: ReviewViewModel,
     changes: RequestChangesViewModel,
     diff: DiffViewModel,
+    queue: ReviewQueueViewModel,
     taskId: Int,
+    covered: Boolean,
     onOpenFile: (ReviewFile) -> Unit,
     onNext: () -> Unit,
+    onShow: (Int) -> Unit,
     onSeePlans: () -> Unit,
     onOpenOnWeb: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val waiting by queue.uiState.collectAsStateWithLifecycle()
+    val sheet by changes.uiState.collectAsStateWithLifecycle()
+    // Files the tablet's workspace left in [diff] go, since this screen shows none.
     LaunchedEffect(diff, taskId) { diff.closeBeside() }
     ReviewEffects(viewModel, changes, taskId, onOpenFile, onNext, onSeePlans, onOpenOnWeb)
     ReviewScreen(
@@ -90,7 +96,9 @@ public fun ReviewRoute(
         onNext = viewModel::next,
         onSeePlans = viewModel::seePlans,
         onOpenOnWeb = viewModel::openOnWeb,
-        modifier = modifier
+        modifier = modifier,
+        shortcuts = state.shortcuts(taskId, waiting, blocked = covered || sheet.open),
+        onShow = onShow
     )
 }
 
@@ -112,12 +120,17 @@ internal fun ReviewScreen(
     onSeePlans: () -> Unit,
     onOpenOnWeb: () -> Unit,
     modifier: Modifier = Modifier,
-    timeZone: TimeZone = TimeZone.getDefault()
+    timeZone: TimeZone = TimeZone.getDefault(),
+    shortcuts: ReviewShortcuts = ReviewShortcuts(),
+    onShow: (Int) -> Unit = {}
 ) {
     val largest = LocalDensity.current.fontScale >= LARGEST_SCALE
     val pinned = state.pinsBar(largest)
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier.fillMaxSize().reviewShortcuts(shortcuts, ReviewShortcutActions(onShow, onDecide = onDecide)),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
             ReviewList(
                 state,

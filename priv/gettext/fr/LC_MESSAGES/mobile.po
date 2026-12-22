@@ -2760,5 +2760,29 @@ msgstr "Autres notifications"
 #: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_approve_biometric_android"
-msgid "Approve still asks for a fingerprint or face check."
-msgstr "Approuver demande toujours votre empreinte ou votre visage."
+msgid "Approve still asks for a fingerprint or face check"
+msgstr "Approuver demande toujours votre empreinte ou votre visage"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_footer_approve"
+msgid "approve"
+msgstr "approuver"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_footer_next_file"
+msgid "next file"
+msgstr "fichier suivant"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_footer_next_previous"
+msgid "next and previous task"
+msgstr "tâche suivante et précédente"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_footer_request_changes"
+msgid "request changes"
+msgstr "demander des modifications"

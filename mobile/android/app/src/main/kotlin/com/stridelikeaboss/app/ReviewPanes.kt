@@ -15,6 +15,9 @@ internal val ShellState.pickedReview: Int?
 /** Whether back closes the picked review rather than going to Now. */
 internal val ShellState.backClosesReview: Boolean get() = showsReviewWorkspace && !atRoot
 
+/** Whether the shell's own sheet or Settings is open over a review, whose keyboard shortcuts then wait. */
+internal val ShellState.coversReview: Boolean get() = settingsOpen || sheet != null
+
 /** This state with the review of [taskId] over the queue in place of what was there, or the queue alone. */
 internal fun ShellState.withPickedReview(taskId: Int?): ShellState {
     val queue = ShellState.ROOTS.getValue(Destination.REVIEW)

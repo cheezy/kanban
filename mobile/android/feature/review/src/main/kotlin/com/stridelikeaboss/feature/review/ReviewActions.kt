@@ -165,12 +165,13 @@ private fun NeedsConnection(modifier: Modifier = Modifier.fillMaxWidth()) {
     )
 }
 
-/** A `.btn`'s height and padding, and the icons its board draws on Request changes and on Approve. */
+/** A `.btn`'s height and padding, and what its board draws on Request changes and on Approve: icons, or keys. */
 private class ButtonSize(
     val minHeight: Dp,
     val padding: PaddingValues,
     @param:DrawableRes val returnIcon: Int? = null,
-    @param:DrawableRes val approveIcon: Int? = null
+    @param:DrawableRes val approveIcon: Int? = null,
+    val showsKeys: Boolean = false
 )
 
 private val BAR_BUTTON = ButtonSize(
@@ -184,7 +185,7 @@ private val INLINE_BUTTON = ButtonSize(
     PaddingValues(horizontal = 16.dp, vertical = 12.dp),
     approveIcon = R.drawable.ic_review_fingerprint
 )
-private val HEADER_BUTTON = ButtonSize(48.dp, PaddingValues(horizontal = 20.dp))
+private val HEADER_BUTTON = ButtonSize(48.dp, PaddingValues(horizontal = 20.dp), showsKeys = true)
 
 @Composable
 private fun RequestChangesButton(
@@ -208,6 +209,12 @@ private fun RequestChangesButton(
             ).waiting(state.needsConnection).testTag(ReviewTags.REQUEST_CHANGES)
         ) {
             ButtonLabel(size.returnIcon, stringResource(DesignR.string.review_request_changes))
+            if (size.showsKeys) {
+                ButtonKey(
+                    ReviewShortcut.REQUEST_CHANGES,
+                    if (enabled) KeyCapColors.onPage() else KeyCapColors.disabled()
+                )
+            }
         }
     }
 }
@@ -230,6 +237,12 @@ private fun ApproveButton(
             modifier = modifier.pill(enabled, size.minHeight).waiting(state.needsConnection).testTag(ReviewTags.APPROVE)
         ) {
             ButtonLabel(size.approveIcon, stringResource(DesignR.string.review_approve))
+            if (size.showsKeys) {
+                ButtonKey(
+                    ReviewShortcut.APPROVE,
+                    if (enabled) KeyCapColors.onMainButton() else KeyCapColors.disabled()
+                )
+            }
         }
     }
 }
@@ -318,6 +331,13 @@ private fun RowScope.ButtonLabel(@DrawableRes icon: Int?, text: String) {
         Spacer(Modifier.size(6.dp))
     }
     Text(text = text, style = MaterialTheme.typography.labelLarge.wrapping(), textAlign = TextAlign.Center)
+}
+
+/** The key that does what the button does, `.btn`'s 6 dp after its label; TalkBack reads the label alone. */
+@Composable
+private fun ButtonKey(shortcut: ReviewShortcut, colors: KeyCapColors) {
+    Spacer(Modifier.size(6.dp))
+    KeyCap(shortcut, colors, Modifier.clearAndSetSemantics {})
 }
 
 @Composable

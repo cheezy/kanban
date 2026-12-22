@@ -159,6 +159,8 @@ defmodule Kanban.Mobile.StringsTest do
     widget_open_app widget_updated widget_gallery_description
     review_workspace_pick review_approve_biometric review_approve_biometric_android
     review_shortcut_next review_shortcut_previous review_shortcut_next_previous
+    review_footer_next_previous review_footer_next_file review_footer_approve
+    review_footer_request_changes
   )
 
   @plural_forms %{
@@ -266,7 +268,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 396
+      assert length(pot_keys(:string)) == 400
       assert length(pot_keys(:plural)) == 47
 
       lacking_a_string =

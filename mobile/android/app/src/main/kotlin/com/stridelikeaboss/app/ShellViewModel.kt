@@ -280,6 +280,11 @@ internal class ShellViewModel(
         router.nextReview(review?.nextAfter(taskId))
     }
 
+    /** Shows the review of [taskId], J's or K's, in place of the review on top. */
+    fun showReview(taskId: Int) {
+        router.nextReview(taskId)
+    }
+
     /** Shows the review of [taskId], picked in the Review queue. */
     fun pickReview(taskId: Int) {
         router.pickReview(taskId)

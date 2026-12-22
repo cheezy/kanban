@@ -125,6 +125,11 @@ screens and the workspace share it: a fold shows the picked review alone, and
 unfolding puts the queue beside it. System back closes the picked review, then
 goes to Now.
 
+The review's [keyboard shortcuts](android-review-workspace.md#keyboard-shortcuts)
+are off while Settings or the New task sheet lies over it
+(`ShellState.coversReview`). J and K on the phone's review replace the review on
+top (`ShellViewModel.showReview`), so back still goes to where it was opened.
+
 The phone and the columns draw the same stack with the same view models, so a
 fold, a rotation or a resize keeps the pick: narrower shows it alone, with Back
 to targets over a target and Back over a goal, and wider puts the list beside

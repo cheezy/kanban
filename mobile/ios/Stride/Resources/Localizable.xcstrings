@@ -11935,43 +11935,43 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freigeben fragt weiterhin nach Fingerabdruck oder Gesicht."
+            "value": "Freigeben fragt weiterhin nach Fingerabdruck oder Gesicht"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Approve still asks for a fingerprint or face check."
+            "value": "Approve still asks for a fingerprint or face check"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aprobar sigue pidiendo tu huella o tu rostro."
+            "value": "Aprobar sigue pidiendo tu huella o tu rostro"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Approuver demande toujours votre empreinte ou votre visage."
+            "value": "Approuver demande toujours votre empreinte ou votre visage"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "承認には引き続き指紋または顔の確認が必要です。"
+            "value": "承認には引き続き指紋または顔の確認が必要です"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aprovar continua pedindo sua impressão digital ou seu rosto."
+            "value": "Aprovar continua pedindo sua impressão digital ou seu rosto"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "批准仍需要验证指纹或面部。"
+            "value": "批准仍需要验证指纹或面部"
           }
         }
       }
@@ -14379,6 +14379,194 @@
           "stringUnit": {
             "state": "translated",
             "value": "已标记的排在前面"
+          }
+        }
+      }
+    },
+    "review_footer_approve": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "freigeben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "approve"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aprobar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "approuver"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "承認"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aprovar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "批准"
+          }
+        }
+      }
+    },
+    "review_footer_next_file": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nächste Datei"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "next file"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "siguiente archivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fichier suivant"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次のファイル"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "próximo arquivo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一个文件"
+          }
+        }
+      }
+    },
+    "review_footer_next_previous": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nächste und vorherige Aufgabe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "next and previous task"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tarea siguiente y anterior"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tâche suivante et précédente"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次と前のタスク"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tarefa seguinte e anterior"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一个和上一个任务"
+          }
+        }
+      }
+    },
+    "review_footer_request_changes": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Änderungen anfordern"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "request changes"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "solicitar cambios"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "demander des modifications"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更を依頼"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "solicitar alterações"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请求修改"
           }
         }
       }

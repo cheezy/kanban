@@ -49,16 +49,52 @@ width and the font scale:
 The spec has the summary, the acceptance criteria with a word for each status
 (Met, Not met or Not assessed), the reviewer verdicts, the checks and the
 files. The verdicts take one tile to a row beside the file, and in a stacked
-spec narrower than 360 dp; a wider stacked spec has two. The spec ends with
-"Approve still asks for a fingerprint or face check.". The line goes once the
-review is decided, here or by someone else, and does not show where a large
-change can be approved only on another device. It stays while Approve waits for
-a connection or for a resubmitted review to reload.
+spec narrower than 360 dp; a wider stacked spec has two.
 
-The first file opens with the review. A row of the files list, or a swipe
-across the diff, shows another one; there is no Next file or Back button, and
+The footer names the [keyboard shortcuts](#keyboard-shortcuts) and ends with
+"Approve still asks for a fingerprint or face check". It stays in place under
+the spec and the file side by side, and is the end of the scroll when stacked.
+The line about Approve goes once the review is decided, here or by someone
+else, and does not show where a large change can be approved only on another
+device. It stays while Approve waits for a connection or for a resubmitted
+review to reload.
+
+The first file opens with the review. A row of the files list, a swipe across
+the diff or F shows another one; there is no Next file or Back button, and
 TalkBack has Next and Previous as actions of the file. The spec marks the
 file on show by its path.
+
+## Keyboard shortcuts
+
+| Key | What it does | Where |
+|---|---|---|
+| J, K | shows the next or the previous review of the queue | the workspace, the phone's review |
+| F | shows the next file | the workspace, the phone's file screen |
+| A | what a tap on Approve does, BiometricPrompt included | the workspace, the phone's review |
+| R | opens Request changes | the workspace, the phone's review |
+
+`ReviewShortcut` in `:feature:review` holds the keys, and
+`Modifier.reviewShortcuts` runs them with `onPreviewKeyEvent` around the whole
+screen. A key does only what could be tapped then: A is off offline, on a
+large change this device may not approve and once the review is decided. J and
+K stop at the ends of the queue, and wait while an approval is on its way.
+
+The screen matches the key and never the letter it types, so the shortcuts
+work in every input language. It leaves a key alone while a text field has the
+focus, while the key is held down, and with Ctrl, Alt or Meta. All shortcuts
+are off while a sheet or Settings is open: `ShellState.coversReview` in `:app`
+covers the shell's own.
+
+A key reaches only what holds the focus, so the screen takes the focus when
+nothing inside it has it: at first, on another review, after a sheet closes,
+and when the control that had it goes or is disabled, such as a notice's Close.
+It leaves the focus alone when the person moves it to something else, such as
+the navigation rail.
+
+The header's buttons show their keys, which TalkBack does not read. The
+system's list of keyboard shortcuts (Meta+/) has all five under Review, which
+`MainActivity.onProvideKeyboardShortcuts` hands over from
+`reviewShortcutGroup`.
 
 ## After a decision
 
@@ -108,10 +144,15 @@ that may be approved first in its queue
 - `ReviewWorkspaceScreenshotTest`: a picked, a decided, a too-large and an
   empty workspace in both themes, at 100% and 200%, on the tablet and at the
   narrowest width.
+- `ReviewShortcutsStateTest`, `ReviewShortcutsTest` and
+  `ReviewShortcutsRouteTest`: which keys are on in each state, what each one
+  sends, and A through the view models with one prompt.
 - `ListDetailPaneTest` (core:designsystem): the columns' widths and a hinge.
 - `ReviewHandoverTest`: the phone's screens and the workspace passing a
   review to each other.
 - `:app`: `ReviewPanesTest`, `AppShellPanesTest`, `AdaptiveLayoutTest` and
   `ProcessDeathTest` hold the pick through a fold, a rotation and a process
-  that ended; `ReviewWorkspaceTest` approves a large change on a tablet
-  emulator.
+  that ended; `ReviewKeysTest` presses the keys in the running app, and
+  `KeyboardShortcutsHelperTest` reads the system's list;
+  `ReviewWorkspaceTest` approves a large change on a tablet emulator, and
+  `KeyboardShortcutTest` sends the keys through Android's own input.

@@ -464,6 +464,20 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun `a review J or K names replaces the one on top, and back still goes to where it was opened`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.openReview(2701)
+
+        viewModel.showReview(2694)
+
+        assertEquals(
+            listOf(ShellRoute.Home(Destination.NOW), ShellRoute.Review(2694)),
+            viewModel.uiState.value.stack
+        )
+    }
+
+    @Test
     fun `the workspace's Next picks the review the queue names after the one decided`() = runTest(main) {
         viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()

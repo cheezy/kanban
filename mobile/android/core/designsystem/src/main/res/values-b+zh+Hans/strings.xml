@@ -261,7 +261,7 @@
     <string name="review_all_passed">全部通过</string>
     <string name="review_already_decided">已有决定</string>
     <string name="review_approve">批准</string>
-    <string name="review_approve_biometric_android">批准仍需要验证指纹或面部。</string>
+    <string name="review_approve_biometric_android">批准仍需要验证指纹或面部</string>
     <string name="review_approve_cancel">取消</string>
     <string name="review_approve_elsewhere">请在平板或网页上批准</string>
     <string name="review_approve_elsewhere_hint">在网页上打开此审查</string>
@@ -315,6 +315,10 @@
     </plurals>
     <string name="review_flagged">已标记</string>
     <string name="review_flagged_first">已标记的排在前面</string>
+    <string name="review_footer_approve">批准</string>
+    <string name="review_footer_next_file">下一个文件</string>
+    <string name="review_footer_next_previous">下一个和上一个任务</string>
+    <string name="review_footer_request_changes">请求修改</string>
     <string name="review_holds_up">阻塞 %1$s</string>
     <string name="review_large_hint">请在平板或网页上批准。你仍可以在这里请求修改。</string>
     <plurals name="review_large_lines">

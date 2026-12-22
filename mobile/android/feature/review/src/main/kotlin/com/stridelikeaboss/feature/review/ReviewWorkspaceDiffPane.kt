@@ -20,9 +20,10 @@ import kotlin.math.abs
  * one would first turn the new files to the old one's page.
  */
 @Composable
-internal fun FilePane(state: DiffUiState, actions: DiffActions, timeZone: TimeZone, bottomInset: Dp) {
-    val padding = PaddingValues(top = 16.dp, bottom = 16.dp + bottomInset)
-    key(state.taskId, state.filesVersion) { DiffPager(state, actions, timeZone, Dp.Unspecified, padding) }
+internal fun FilePane(state: DiffUiState, actions: DiffActions, timeZone: TimeZone) {
+    key(state.taskId, state.filesVersion) {
+        DiffPager(state, actions, timeZone, Dp.Unspecified, PaddingValues(vertical = 16.dp))
+    }
 }
 
 /** The file under the spec in the narrow workspace's one scroll: only the one shown, since a pager needs a height. */

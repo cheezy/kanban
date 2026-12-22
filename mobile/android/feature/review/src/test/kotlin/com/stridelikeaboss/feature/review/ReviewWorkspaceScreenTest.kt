@@ -11,7 +11,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -19,9 +21,11 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -29,10 +33,11 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.core.data.ReviewSize
@@ -78,6 +83,54 @@ class ReviewWorkspaceScreenTest {
     }
 
     @Test
+    fun `the footer runs across the workspace at its foot, the approval's note at its end`() {
+        show(Workspaces.picked)
+
+        val workspace = bounds(ReviewWorkspaceTags.WORKSPACE)
+        val footer = bounds(ReviewWorkspaceTags.FOOTER)
+        assertEquals(workspace.left to workspace.right, footer.left to footer.right)
+        assertEquals(workspace.bottom, footer.bottom)
+        assertTrue(maxOf(bounds(ReviewWorkspaceTags.SPEC).bottom, bounds(DiffTags.PAGER).bottom) <= footer.top)
+        val note = bounds(ReviewWorkspaceTags.APPROVAL_NOTE)
+        assertEquals((footer.right - 24.dp).value, note.right.value, 1f)
+        assertTrue(note.top >= footer.top)
+    }
+
+    @Test
+    fun `the footer reads each key before what it does, J and K as one`() {
+        show(Workspaces.picked)
+
+        val hints = listOf(
+            listOf("J", "K", "next and previous task"),
+            listOf("F", "next file"),
+            listOf("A", "approve"),
+            listOf("R", "request changes")
+        )
+        val missing = hints.filter { hint ->
+            compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Text, hint.map(::AnnotatedString)))
+                .fetchSemanticsNodes().size != 1
+        }
+        assertEquals(emptyList<List<String>>(), missing)
+    }
+
+    @Test
+    fun `the header's buttons show their keys, which TalkBack leaves out`() {
+        show(Workspaces.picked)
+
+        val keys = hasAnyAncestor(hasTestTag(ReviewWorkspaceTags.HEADER_ACTIONS)) and (hasText("R") or hasText("A"))
+        compose.onAllNodes(keys).assertCountEquals(0)
+        compose.onNodeWithTag(ReviewTags.APPROVE).assert(hasTextExactly("Approve"))
+        compose.onNodeWithTag(ReviewTags.REQUEST_CHANGES).assert(hasTextExactly("Request changes"))
+    }
+
+    @Test
+    fun `with nothing picked there is no footer`() {
+        show(Workspaces.empty)
+
+        compose.onAllNodesWithTag(ReviewWorkspaceTags.FOOTER).assertCountEquals(0)
+    }
+
+    @Test
     @Config(qualifiers = UPRIGHT)
     fun `held upright the queue stays, with the spec above the file and the buttons under the header`() {
         show(Workspaces.picked)
@@ -85,18 +138,19 @@ class ReviewWorkspaceScreenTest {
         assertTrue(bounds(ReviewQueueTags.LIST).right <= bounds(ReviewWorkspaceTags.STACKED).left)
         assertTrue(bounds(ReviewTags.TITLE).bottom <= bounds(ReviewWorkspaceTags.HEADER_ACTIONS).top)
         assertTrue(bounds(ReviewWorkspaceTags.HEADER_ACTIONS).bottom <= bounds(ReviewTags.SUMMARY).top)
-        assertTrue(bounds(ReviewWorkspaceTags.APPROVAL_NOTE).bottom <= bounds(DiffTags.HEADER).top)
+        compose.onNodeWithTag(ReviewWorkspaceTags.STACKED).performScrollToNode(hasTestTag(ReviewWorkspaceTags.FOOTER))
+        assertTrue(bounds(DiffTags.HEADER).bottom <= bounds(ReviewWorkspaceTags.FOOTER).top)
         compose.onAllNodesWithTag(DiffTags.PAGER).assertCountEquals(0)
     }
 
     @Test
     @Config(qualifiers = "w1192dp-h6000dp-xhdpi")
-    fun `at the largest text the buttons follow the spec and its note, before the file`() {
+    fun `at the largest text the buttons follow the spec, before the file and the footer`() {
         RuntimeEnvironment.setFontScale(1.5f)
         show(Workspaces.picked)
 
-        assertTrue(bounds(ReviewWorkspaceTags.APPROVAL_NOTE).bottom <= bounds(ReviewTags.INLINE_ACTIONS).top)
         assertTrue(bounds(ReviewTags.INLINE_ACTIONS).bottom <= bounds(DiffTags.HEADER).top)
+        assertTrue(bounds(DiffTags.HEADER).bottom <= bounds(ReviewWorkspaceTags.FOOTER).top)
         compose.onAllNodesWithTag(ReviewWorkspaceTags.HEADER_ACTIONS).assertCountEquals(0)
     }
 
@@ -169,6 +223,32 @@ class ReviewWorkspaceScreenTest {
     }
 
     @Test
+    @Config(qualifiers = UPRIGHT_SHORT)
+    fun `held upright a turned page starts at the file's top, however it was turned`() {
+        var state by mutableStateOf(Workspaces.picked.copy(diff = Workspaces.picked.diff.copy(page = 1)))
+        showing({ state })
+        compose.onNodeWithTag(ReviewTags.TITLE).assertIsDisplayed()
+
+        state = state.copy(diff = state.diff.copy(page = 0))
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(DiffTags.HEADER).assertIsDisplayed()
+        compose.onAllNodesWithTag(ReviewTags.TITLE).assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = UPRIGHT_SHORT)
+    fun `held upright another version of the files, back at its first page, leaves the spec where it was`() {
+        var state by mutableStateOf(Workspaces.picked.copy(diff = Workspaces.picked.diff.copy(page = 1)))
+        showing({ state })
+
+        state = state.copy(diff = state.diff.copy(page = 0, filesVersion = "another"))
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ReviewTags.TITLE).assertIsDisplayed()
+    }
+
+    @Test
     fun `a large change the server lets this device approve shows no notice and keeps Approve`() {
         show(Workspaces.picked.copy(review = Workspaces.picked.review.copy(review = ReviewContent(Workspaces.large))))
 
@@ -204,7 +284,7 @@ class ReviewWorkspaceScreenTest {
     fun `a decided review keeps its spec and file under the toast, and its biometric line goes`() {
         var state by mutableStateOf(Workspaces.picked)
         showing({ state })
-        compose.onNodeWithText(NOTE).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(NOTE).assertIsDisplayed()
 
         state = Workspaces.decided
         compose.waitForIdle()
@@ -336,8 +416,9 @@ class ReviewWorkspaceScreenTest {
     private companion object {
         /** The 11 inch tablet held upright, less its rail. */
         const val UPRIGHT = "w712dp-h2600dp-xhdpi"
+        const val UPRIGHT_SHORT = "w712dp-h700dp-xhdpi"
         const val HINGE_LEFT = 586
         const val HINGE_RIGHT = 606
-        const val NOTE = "Approve still asks for a fingerprint or face check."
+        const val NOTE = "Approve still asks for a fingerprint or face check"
     }
 }

@@ -52,6 +52,10 @@ does not open. A row that opens is a 48 dp touch target and sends
 title stays Review over the review, and the file screen
 ([Android Diff](android-diff.md)) titles it with the file's name.
 
+With a hardware keyboard, J and K show the next and the previous review of the
+queue, A does what a tap on Approve does and R opens Request changes
+([keyboard shortcuts](android-review-workspace.md#keyboard-shortcuts)).
+
 At 200% font scale the action bar scrolls with the content instead of staying
 pinned, so the list keeps room to read (`LARGEST_SCALE`, 1.5).
 

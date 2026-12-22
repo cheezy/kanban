@@ -44,6 +44,14 @@ internal data class ReviewQueueUiState(
         return (waiting.drop(place + 1) + waiting.take(place.coerceAtLeast(0))).firstOrNull()
     }
 
+    /** The review below [taskId] in the queue, or null at its end; the first when the queue does not hold [taskId]. */
+    fun below(taskId: Int?): Int? = rows.getOrNull(placeOf(taskId) + 1)?.taskId
+
+    /** The review above [taskId] in the queue, or null at its start and when the queue does not hold [taskId]. */
+    fun above(taskId: Int?): Int? = rows.getOrNull(placeOf(taskId) - 1)?.taskId
+
+    private fun placeOf(taskId: Int?): Int = rows.indexOfFirst { row -> row.taskId == taskId }
+
     val content: ReviewQueueContent
         get() = when {
             rows.isNotEmpty() -> ReviewQueueContent.ROWS

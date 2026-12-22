@@ -164,6 +164,8 @@ defmodule Kanban.Mobile.AndroidRoles do
   # label.
   # The Goal screen's (W2852): a task's 14.5 px `.ttitle` at 500 and line
   # height 1.3.
+  # The review workspace's (W2861): a `.kbd` key cap's 11 px mono at line
+  # height 1.2, which inherits the letter spacing of `.tab-app`.
   @component_styles [
     {"live", "footnote", %{"size" => 12, "weight" => 600}},
     {"segment", "footnote", %{"weight" => 500}},
@@ -198,7 +200,8 @@ defmodule Kanban.Mobile.AndroidRoles do
     {"targetMeta", "footnote", %{"size" => 12.5}},
     {"tileCount", "title", %{"size" => 20, "line_height" => 1.1}},
     {"tileLabel", "footnote", %{"size" => 11.5}},
-    {"goalTaskTitle", "body", %{"size" => 14.5, "weight" => 500, "line_height" => 1.3}}
+    {"goalTaskTitle", "body", %{"size" => 14.5, "weight" => 500, "line_height" => 1.3}},
+    {"keyCap", "code", %{"size" => 11, "line_height" => 1.2, "letter_spacing" => -0.005}}
   ]
 
   @doc "Every Material 3 colour role with the colour token it is, in Material's own order."
