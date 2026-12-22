@@ -28,6 +28,7 @@ defmodule Mix.Android.Lessons do
   alias Mix.Android.SessionEnd
   alias Mix.Android.StaleStatement
   alias Mix.Android.UnusedImport
+  alias Mix.Android.UnusedPublic
 
   @android "mobile/android/"
 
@@ -480,20 +481,16 @@ defmodule Mix.Android.Lessons do
   `all: true` every such file, and raises `Mix.Error` naming each broken
   lesson. Without git it says so and checks nothing. Then it checks what the
   app's sign-in stores do at a session's end and, except with `all: true`,
-  the behaviour matrix and the break-its of the branch's task, and what its
-  documents still state.
+  the behaviour matrix and the break-its of the branch's task, the public code
+  it leaves unused and what its documents still state.
   `Mix.Lessons.check!/2` has the options.
   """
   @spec check!(keyword()) :: :ok
   def check!(opts) do
     :ok = Mix.Lessons.check!(__MODULE__, opts)
     :ok = SessionEnd.check!(opts)
-    if opts[:all], do: :ok, else: check_task!(opts)
+    if opts[:all], do: :ok, else: Enum.each(task_checks(), & &1.check!(opts))
   end
 
-  defp check_task!(opts) do
-    :ok = BehaviourMatrix.check!(opts)
-    :ok = LoopValues.check!(opts)
-    StaleStatement.check!(opts)
-  end
+  defp task_checks, do: [BehaviourMatrix, LoopValues, UnusedPublic, StaleStatement]
 end

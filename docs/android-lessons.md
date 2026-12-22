@@ -119,13 +119,39 @@ server's rows into that file. There is no `lesson-ok` for a row.
 
 ## Values added to a loop around a test
 
-Last, it checks the generators' tests the branch changes for a string added to
+Next, it checks the generators' tests the branch changes for a string added to
 the list of a `for value <- ["…", "…"] do` around a `test`. Each value is a test
 of its own, so each needs a proven entry in `.stride/.break-it-<task>.json` whose
 `test` ends in the value, as `android_project_test.exs:410[StubSource]`. Without
 that file, and with `--all`, it checks nothing. A list with anything but strings
 in it is read for its strings alone, and a list held in a module attribute is
 not read.
+
+## Public code nothing uses
+
+Then, except with `--all`, it looks for a `public` Kotlin declaration that no
+production code uses once the branch is done. Neither the compiler nor ktlint
+reports one, and a test that still calls it keeps it looking alive. It looks up:
+
+- each declaration on a line the branch adds, in a module's `src/main`;
+- each declaration a production line the branch removes had used.
+
+`:app`, which no module uses, has its own lesson (`default-public`). A use is a
+name in any module's Kotlin outside `src/test` and `src/androidTest`, or in a
+manifest. A comment, an import or an `override` is not a use, though importing
+an object's member by name is. A member of an `object` or a companion is looked
+up as `Owner.name`, and anything else by its name alone, so an unused one that
+shares its name with something in use passes.
+
+Delete what it names, with the tests that only call it. Code a later task will
+call stays with a `// lesson-ok: <reason>` naming that task, on its line or
+directly above it.
+
+## A number left in another document
+
+Last, except with `--all`, it looks for a number the branch changed in one
+document or generator that another still states, such as "three colours". Change
+the copy too, or name it with the reason it stays in `.stride/.stale-<task>.md`.
 
 ## Adding a lesson
 
