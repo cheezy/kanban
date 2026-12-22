@@ -2,10 +2,13 @@ package com.stridelikeaboss.feature.agents
 
 import android.content.Context
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertAll
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
@@ -20,13 +23,16 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import java.util.Locale
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -182,6 +188,33 @@ class TargetsScreenTest {
         compose.waitForIdle()
 
         assertEquals(0, refreshes)
+    }
+
+    @Test
+    @Config(qualifiers = "de-w255dp-h3000dp-xhdpi")
+    fun `in the narrowest column the heading's count goes under a heading it would break`() {
+        RuntimeEnvironment.setFontScale(2f)
+        show(LIST)
+
+        assertUnder(string(DesignR.string.agents_side_targets).uppercase(Locale.GERMAN), "1 gefährdet")
+    }
+
+    @Test
+    @Config(qualifiers = "de-w255dp-h3000dp-xhdpi")
+    fun `in the narrowest column a second pill goes under the first`() {
+        RuntimeEnvironment.setFontScale(2f)
+        show(LIST.copy(rows = LIST.rows.filter { row -> row.pills.size > 1 }))
+        val pills = LIST.rows.first { row -> row.pills.size > 1 }.pills.map { pill -> string(pill.label) }
+
+        assertUnder(pills[0], pills[1], hasAnyAncestor(hasTestTag(AgentsTags.TARGET_ROWS)))
+    }
+
+    /** Asserts that [lower] starts below where [upper] ends, each found among the nodes [among] keeps. */
+    private fun assertUnder(upper: String, lower: String, among: SemanticsMatcher = hasText("", substring = true)) {
+        val (above, below) = listOf(upper, lower).map { text ->
+            compose.onNode(hasText(text) and among, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        }
+        assertTrue("$lower starts at ${below.top}, $upper ends at ${above.bottom}", below.top >= above.bottom)
     }
 
     private fun show(targets: TargetsUiState, side: AgentsSide = AgentsSide.TARGETS) {

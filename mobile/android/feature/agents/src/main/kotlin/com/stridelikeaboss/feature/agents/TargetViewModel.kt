@@ -56,7 +56,7 @@ public class TargetViewModel @Inject internal constructor(private val source: La
     }
 
     override fun forget() {
-        leave(changingConfigurations = false)
+        stopFollowing()
         session += 1
         state.value = TargetUiState()
     }
@@ -74,9 +74,17 @@ public class TargetViewModel @Inject internal constructor(private val source: La
         reload(targetId)
     }
 
-    /** The screen went, unless a new configuration brings it straight back. */
-    internal fun leave(changingConfigurations: Boolean) {
-        if (changingConfigurations) return
+    /**
+     * The screen of [targetId] went, unless a new configuration brings it
+     * straight back. A target picked beside the list opens before the one it
+     * replaces goes, so the older screen leaves the newer target followed.
+     */
+    internal fun leave(targetId: Int, changingConfigurations: Boolean) {
+        if (changingConfigurations || state.value.targetId != targetId) return
+        stopFollowing()
+    }
+
+    private fun stopFollowing() {
         following?.cancel()
         following = null
     }

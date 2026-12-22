@@ -12,7 +12,8 @@ behaves as [iOS Settings](ios-settings.md) does.
 
 ## Where it opens
 
-The avatar on Now opens Settings as a screen pushed over the whole shell
+The avatar on Now, or the rail's last row on a window of 600 dp and wider,
+opens Settings as a screen pushed over the whole shell
 ([Android App Shell](android-app-shell.md)), with a back arrow and no Close
 button. It stays a pushed screen on a tablet too, in a column of at most
 640 dp, as the board's note says. `ShellViewModel` tells the screen when it

@@ -27,7 +27,9 @@ import com.stridelikeaboss.core.designsystem.component.wrapping
 
 /**
  * One chip of the board's `.seg` on Android: its label with a count, if any,
- * beside it or, when [stacks], under it; the chosen one in orange.
+ * beside it or, when [stacks], under it; the chosen one in orange. A chip that
+ * [wraps] breaks its label to leave the count room, which one in a row that
+ * scrolls, with no width of its own, cannot do.
  */
 @Composable
 internal fun SegmentChip(
@@ -36,7 +38,8 @@ internal fun SegmentChip(
     selected: Boolean,
     role: Role,
     onClick: () -> Unit,
-    stacks: Boolean = false
+    stacks: Boolean = false,
+    wraps: Boolean = false
 ) {
     val colors = StrideTheme.colors
     val ink = if (selected) colors.strideOrangeInk else colors.ink2
@@ -51,8 +54,8 @@ internal fun SegmentChip(
         // The chosen chip keeps its border, drawn clear, so its padding stays the board's 12 plus the line.
         border = BorderStroke(LINE, if (selected) Color.Transparent else colors.lineInput)
     ) {
-        val content: @Composable () -> Unit = {
-            Text(stringResource(label), color = ink, style = StrideTextStyles.segment.wrapping())
+        val content: @Composable (Modifier) -> Unit = { labelModifier ->
+            Text(stringResource(label), labelModifier, color = ink, style = StrideTextStyles.segment.wrapping())
             count?.let { number ->
                 Text(
                     text = remember(number, locale) { SwitchLayout.count(number, locale) },
@@ -63,13 +66,15 @@ internal fun SegmentChip(
         }
         val padded = Modifier.defaultMinSize(minHeight = CHIP_HEIGHT).padding(horizontal = 12.dp + LINE)
         if (stacks) {
-            Column(padded.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) { content() }
+            Column(padded.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                content(Modifier)
+            }
         } else {
             Row(
                 padded,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
-            ) { content() }
+            ) { content(if (wraps) Modifier.weight(1f, fill = false) else Modifier) }
         }
     }
 }

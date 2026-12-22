@@ -73,8 +73,9 @@ internal data class ShellState(
     /** Whether a target is on top, whose top bar shows its Open on the web button. */
     val onTarget: Boolean get() = stack.last() is ShellRoute.Target
 
-    /** Whether the screen beside the rail draws its own title, as Review's queue column does. */
-    val titleInPane: Boolean get() = selected == Destination.REVIEW && atRoot
+    /** Whether the screen draws its own title: beside the rail, Review's queue column and the status columns do. */
+    fun titlesItself(besideRail: Boolean): Boolean =
+        besideRail && ((selected == Destination.REVIEW && atRoot) || statusPanes != null)
 
     /**
      * Whether back goes to Now: from another destination's first screen, with

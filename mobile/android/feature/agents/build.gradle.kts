@@ -13,6 +13,7 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(libs.androidx.lifecycle.viewmodel)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.compose.material3.adaptive.layout)
 
     testImplementation(libs.androidx.compose.ui.test.junit4.accessibility)
 }

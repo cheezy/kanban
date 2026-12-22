@@ -105,7 +105,8 @@ forgets it with the roster through `AgentsSessions`:
 
 - **The heading and tiles**: Targets with how many are at risk, then one tile
   per status (On-track, At-risk, Missed, Complete) with its count, read by
-  TalkBack as one. At the largest text the tiles stack one to a row.
+  TalkBack as one. In a column narrower than a phone the tiles are two to a
+  row, and at the largest text they stack one to a row.
 - **The rows**, in the server's order: the name, the server's status as its
   pill (Unknown status for a value this build does not know) and Archived
   after it for an archived target, the done fraction as a bar, the due date
@@ -245,6 +246,18 @@ shows, or shows the saved copy, under the offline banner with its fetch time.
 The cache keeps the last 20 goals opened, under `CacheKey.goal`. A goal loads,
 and a late answer is dropped, as on the Target screen.
 
+## Beside the rail
+
+On a window of 600 dp and wider the board is a list with the picked target or
+goal beside it, and a task opened from there takes the detail's place. The
+shell reads the columns from its one Agents stack
+([Android App Shell](android-app-shell.md#wide-windows)) and
+`StatusListDetailPane` here lays them out. No artboard draws them. No row is
+drawn as selected, and until a pick the detail says "Pick a target or a goal to
+see it here." The list can be as narrow as 256 dp, so a row's pills, a
+section's count and a filter's long label go onto another line there instead of
+being cut.
+
 ## Tests
 
 `AgentRepositoryTest` covers the mapping, the cache and the pushes;
@@ -258,6 +271,9 @@ real client, `TargetsViewModelTest` the states, opening, refresh and late
 answers, `TargetsScreenTest` the rows, tiles, taps and pull, `TargetDaysTest`
 the calendar dates, `StatusTileTest` the tile's TalkBack text, and
 `TargetsScreenshotTest` each state as the roster's are.
+`StatusListDetailPaneTest` covers the columns' widths, a hinge, the pick and
+the task in the detail's place, and `StatusListDetailPaneScreenshotTest` draws
+them on a tablet and at their narrowest.
 
 For the Goals side, `GoalListRepositoryTest` covers the mapping and the cache
 of each filter, `GoalListStatusTest` each status the contract names and the

@@ -9,12 +9,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
@@ -63,7 +63,9 @@ internal class ShellTest(private val destination: Destination) {
             hasText(string(Destination.NOW.label)) and hasStateDescription(waiting),
             WAIT_MILLIS
         )
-        compose.onNodeWithContentDescription(string(DesignR.string.shell_settings)).assertIsDisplayed()
+        // The avatar on the bar's screens, the rail's last row beside it.
+        val settings = string(DesignR.string.shell_settings)
+        compose.onNode((hasContentDescription(settings) or hasText(settings)) and hasClickAction()).assertIsDisplayed()
         if (destination == Destination.NOW) tap(string(Destination.REVIEW.label))
 
         val name = string(destination.label)

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
@@ -58,9 +59,14 @@ internal class TargetTest {
         compose.onNode(risk).assertIsDisplayed()
         // The checks run on an action, so this swipe is what reads the whole screen.
         compose.onNode(risk).performTouchInput { swipeUp() }
-        compose.onNode(hasContentDescription(string(DesignR.string.shell_back_to_targets))).performClick()
+        if (!showsRail()) {
+            compose.onNode(hasContentDescription(string(DesignR.string.shell_back_to_targets))).performClick()
+        }
+        // On a phone the list again; beside the rail it never left.
         compose.waitUntilExactlyOneExists(hasText(TARGET) and hasClickAction(), WAIT_MILLIS)
     }
+
+    private fun showsRail(): Boolean = compose.onAllNodes(hasTestTag(RAIL_TAG)).fetchSemanticsNodes().isNotEmpty()
 
     private fun signIn() {
         val launch = Intent(context, MainActivity::class.java).putExtra(SignInViewModel.STUB_EXTRA, "allow")

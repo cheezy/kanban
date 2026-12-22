@@ -1,6 +1,7 @@
 package com.stridelikeaboss.app
 
 import androidx.compose.runtime.Stable
+import androidx.lifecycle.SavedStateHandle
 import com.stridelikeaboss.core.network.ShellSummarySource
 import com.stridelikeaboss.feature.agents.GoalTitle
 import com.stridelikeaboss.feature.boards.TaskTarget
@@ -29,11 +30,20 @@ internal interface ShellActions {
  * does. It keeps them only while the shell is the screen: any other screen
  * (a sign-out, Update required) clears them, and a summary that set out
  * before the clear is dropped when it lands, so nothing of the last person
- * stays behind. Called on the main thread.
+ * stays behind. [saved] keeps where the shell was through the app's process
+ * ending. Called on the main thread.
  */
-internal class AppRouter(private val summary: ShellSummarySource) : ShellActions {
+internal class AppRouter(saved: SavedStateHandle = SavedStateHandle(), private val summary: ShellSummarySource) :
+    ShellActions {
     private val state = MutableStateFlow(ShellState())
     val uiState: StateFlow<ShellState> = state.asStateFlow()
+
+    /** What an ended process left, until the root says whether the person is still signed in. */
+    private var restoring: ShellState? = ShellSavedState.read(saved)
+
+    init {
+        ShellSavedState.keep(saved) { restoring ?: state.value }
+    }
 
     private var session = 0
     private var request = 0
@@ -44,12 +54,19 @@ internal class AppRouter(private val summary: ShellSummarySource) : ShellActions
 
     /**
      * Keeps the shell only while [screen] is the shell. Returns true when the
-     * shell has just started showing, when its summary is to be loaded.
+     * shell has just started showing, when its summary is to be loaded. What
+     * an ended process left waits behind a blank root, and shows with the
+     * shell or is dropped with the person's sign-in.
      */
     fun follow(screen: RootScreen): Boolean {
         val wasShell = showsShell
         showing = screen
-        if (screen == RootScreen.Shell) return !wasShell
+        if (screen == RootScreen.Shell) {
+            restoring?.let { state.value = it }
+            restoring = null
+            return !wasShell
+        }
+        if (screen != RootScreen.Blank) restoring = null
         session += 1
         state.value = ShellState()
         return false
@@ -140,11 +157,15 @@ internal class AppRouter(private val summary: ShellSummarySource) : ShellActions
         }
     }
 
-    /** Opens the target [targetId] on the selected destination's stack, over the screen it was opened from. */
-    fun openTarget(targetId: Int) {
-        state.update { shell ->
-            shell.copy(stacks = shell.stacks + (shell.selected to shell.stack + ShellRoute.Target(targetId)))
-        }
+    /** Shows the goal [goalId] picked on the Agents board in place of what was picked before it. */
+    fun pickGoal(goalId: Int): Unit = pick(ShellRoute.Goal(goalId))
+
+    /** Shows the target [targetId] picked on the Agents board in place of what was picked before it. */
+    fun pickTarget(targetId: Int): Unit = pick(ShellRoute.Target(targetId))
+
+    /** On the phone the board shows alone, so there is nothing over it to replace. */
+    private fun pick(route: ShellRoute) {
+        state.update { shell -> shell.copy(stacks = shell.stacks + (shell.selected to shell.stack.take(1) + route)) }
     }
 
     /** Keeps the name of the file the file screen shows, for the top bar's title. */

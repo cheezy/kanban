@@ -142,9 +142,24 @@ class TargetsViewModelTest {
     fun `the tiles stand one to a row at the largest text`() = runTest(main) {
         start()
 
-        assertEquals(1, state.tileRows(1f).size)
-        assertEquals(1, state.tileRows(1.3f).size)
-        assertEquals(4, state.tileRows(1.5f).size)
+        assertEquals(1, state.tileRows(1f, PHONE).size)
+        assertEquals(1, state.tileRows(1.3f, PHONE).size)
+        assertEquals(4, state.tileRows(1.5f, PHONE).size)
+    }
+
+    @Test
+    fun `the tiles stand two to a row in a column narrower than a phone`() = runTest(main) {
+        start()
+
+        assertEquals(listOf(2, 2), state.tileRows(1f, 319f).map { tiles -> tiles.size })
+        assertEquals(listOf(4), state.tileRows(1f, 320f).map { tiles -> tiles.size })
+    }
+
+    @Test
+    fun `the largest text keeps one tile to a row in a narrow column`() = runTest(main) {
+        start()
+
+        assertEquals(4, state.tileRows(2f, 224f).size)
     }
 
     @Test
@@ -331,5 +346,10 @@ class TargetsViewModelTest {
     private fun kotlinx.coroutines.test.TestScope.start() {
         viewModel.start()
         testScheduler.advanceUntilIdle()
+    }
+
+    private companion object {
+        /** A phone's list, less its padding. */
+        const val PHONE = 379f
     }
 }

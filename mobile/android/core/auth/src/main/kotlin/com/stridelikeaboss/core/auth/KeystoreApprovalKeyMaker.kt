@@ -111,6 +111,8 @@ internal object ApprovalKeySpec {
                 .setInvalidatedByBiometricEnrollment(true)
                 .setIsStrongBoxBacked(strongBox)
         if (sdk >= Build.VERSION_CODES.R) {
+            // Lint cannot see that sdk is the device's own release, which generate() passes.
+            //noinspection NewApi
             spec.setUserAuthenticationParameters(
                 0,
                 KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL

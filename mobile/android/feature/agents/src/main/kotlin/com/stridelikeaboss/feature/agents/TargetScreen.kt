@@ -50,8 +50,8 @@ public fun TargetRoute(
     val activity = LocalContext.current.activity()
     val leads by rememberUpdatedState(navigator)
     LaunchedEffect(viewModel, targetId) { viewModel.open(targetId) }
-    DisposableEffect(viewModel, activity) {
-        onDispose { viewModel.leave(activity?.isChangingConfigurations == true) }
+    DisposableEffect(viewModel, targetId, activity) {
+        onDispose { viewModel.leave(targetId, activity?.isChangingConfigurations == true) }
     }
     LaunchedEffect(viewModel, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {

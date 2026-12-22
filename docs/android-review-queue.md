@@ -53,7 +53,8 @@ the view model. A debug build's stub sign-in reads the fixtures through
 
 Pull to refresh fetches again. A refresh that fails keeps the rows on screen.
 
-On a phone the shell's top bar titles the screen. Beside the rail, as the
+Over the navigation bar the shell's top bar titles the screen. Beside the rail
+(a window of 600 dp and wider, a phone on its side too), as the
 AndroidTabletReview board draws it, the queue is a 300 dp column with its own
 "Review" title and the waiting count beside it (under it when the title would
 not fit), compact `ReviewQueueRow`s divided by lines instead of cards. A row's verdict
@@ -79,7 +80,7 @@ divider and the review
 workspace, which says "Pick a review to see its spec beside its diff." (a
 queue row does not open the [review screen](android-review.md) yet), or the
 empty sentence when nothing waits. The shell hides its top
-bar on Review's first screen there (`ShellState.titleInPane`).
+bar on Review's first screen there (`ShellState.titlesItself`).
 
 ## A late answer never wins
 

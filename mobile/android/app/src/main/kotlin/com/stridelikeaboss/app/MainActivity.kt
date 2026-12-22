@@ -9,11 +9,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.DEFAULT_ARGS_KEY
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.MutableCreationExtras
 import com.stridelikeaboss.app.auth.WebFallback
+import com.stridelikeaboss.app.push.NotifyModule
 import com.stridelikeaboss.app.review.ActivityUnlocker
 import com.stridelikeaboss.app.route.Route
 import com.stridelikeaboss.app.route.RouteTable
@@ -103,9 +107,9 @@ internal class MainActivity : FragmentActivity() {
     private val notify: NotifyPromptViewModel by viewModels()
     private val settings: SettingsViewModel by viewModels()
     private val agentsNavigator = object : AgentsNavigator {
-        override fun openGoal(goalId: Int) = shell.openGoal(goalId)
+        override fun openGoal(goalId: Int) = shell.pickGoal(goalId)
 
-        override fun openTarget(targetId: Int) = shell.openTarget(targetId)
+        override fun openTarget(targetId: Int) = shell.pickTarget(targetId)
     }
     internal val targetNavigator = object : TargetNavigator {
         override fun openGoal(goalId: Int) = shell.openGoal(goalId)
@@ -139,6 +143,19 @@ internal class MainActivity : FragmentActivity() {
             is NowDestination.Web -> start(WebFallback.customTab(this, destination.url))
         }
     }
+
+    /**
+     * What a launch hands the view models' saved state: the debug build's stub
+     * modes alone. Any app can start this activity, and an extra under a saved
+     * name would set the shell's place or a draft; a route goes through [openRoute].
+     */
+    override val defaultViewModelCreationExtras: CreationExtras
+        get() = MutableCreationExtras(super.defaultViewModelCreationExtras).also { extras ->
+            extras[DEFAULT_ARGS_KEY] = Bundle().apply {
+                putString(SignInViewModel.STUB_EXTRA, intent.getStringExtra(SignInViewModel.STUB_EXTRA))
+                putString(NotifyModule.STUB_EXTRA, intent.getStringExtra(NotifyModule.STUB_EXTRA))
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

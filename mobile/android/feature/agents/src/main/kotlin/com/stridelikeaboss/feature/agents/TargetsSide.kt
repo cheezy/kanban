@@ -3,6 +3,7 @@ package com.stridelikeaboss.feature.agents
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -65,14 +66,16 @@ private fun TargetsHeading(state: TargetsUiState) {
     )
 }
 
-/** The status tiles, in one row or, at the largest text, one to a row. */
+/** The status tiles, in the rows the state gives them for the text's size and the column's width. */
 @Composable
 private fun TargetTiles(state: TargetsUiState) {
-    val rows = state.tileRows(LocalDensity.current.fontScale)
-    Column(Modifier.testTag(AgentsTags.TARGET_TILES), verticalArrangement = Arrangement.spacedBy(TILE_GAP)) {
-        rows.forEach { tiles ->
-            Row(horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
-                tiles.forEach { tile -> StatusTile(tile.status, tile.count, Modifier.weight(1f)) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val rows = state.tileRows(LocalDensity.current.fontScale, maxWidth.value)
+        Column(Modifier.testTag(AgentsTags.TARGET_TILES), verticalArrangement = Arrangement.spacedBy(TILE_GAP)) {
+            rows.forEach { tiles ->
+                Row(horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
+                    tiles.forEach { tile -> StatusTile(tile.status, tile.count, Modifier.weight(1f)) }
+                }
             }
         }
     }

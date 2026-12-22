@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -57,7 +58,10 @@ internal fun TargetRow(row: TargetRowContent, onOpen: (TargetRowContent) -> Unit
                     color = MaterialTheme.colorScheme.onSurface,
                     style = StrideTextStyles.targetName.wrapping()
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     row.pills.forEach { pill -> TonePill(text = stringResource(pill.label), tone = pill.tone) }
                 }
             }
@@ -107,10 +111,11 @@ internal fun StackingRow(modifier: Modifier = Modifier, content: @Composable () 
             }
         layout(width, height) {
             if (oneRow) {
-                leadingPlaceable.placeRelative(0, (height - leadingPlaceable.height) / 2)
+                val centre = Alignment.CenterVertically
+                leadingPlaceable.placeRelative(0, centre.align(leadingPlaceable.height, height))
                 trailingPlaceable.placeRelative(
                     width - trailingPlaceable.width,
-                    (height - trailingPlaceable.height) / 2
+                    centre.align(trailingPlaceable.height, height)
                 )
             } else {
                 leadingPlaceable.placeRelative(0, 0)

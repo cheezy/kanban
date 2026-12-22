@@ -108,7 +108,8 @@ private fun GoalsFilterBar(chips: List<GoalsFilterChip>, onSelect: (GoalsFilter)
                     count = chip.count,
                     selected = chip.selected,
                     role = Role.RadioButton,
-                    onClick = { onSelect(chip.filter) }
+                    onClick = { onSelect(chip.filter) },
+                    wraps = true
                 )
             }
         }

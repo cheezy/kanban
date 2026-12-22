@@ -403,7 +403,7 @@ class ShellViewModelTest {
         testScheduler.advanceUntilIdle()
         viewModel.actions.select(Destination.AGENTS)
 
-        viewModel.openTarget(31)
+        viewModel.pickTarget(31)
 
         val shell = viewModel.uiState.value
         assertEquals(listOf(ShellRoute.Home(Destination.AGENTS), ShellRoute.Target(31)), shell.stack)
@@ -416,7 +416,7 @@ class ShellViewModelTest {
         viewModel.follow(app, signIn, now, review, boards)
         testScheduler.advanceUntilIdle()
         viewModel.actions.select(Destination.AGENTS)
-        viewModel.openTarget(31)
+        viewModel.pickTarget(31)
 
         viewModel.openAgents()
 

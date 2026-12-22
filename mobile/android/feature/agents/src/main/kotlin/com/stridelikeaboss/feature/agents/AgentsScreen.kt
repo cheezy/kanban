@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -243,23 +242,19 @@ private fun LazyListScope.goals(state: AgentsUiState, onOpenGoal: (GoalContent) 
     }
 }
 
-/** The board's `.ucase` heading with its `.meta` count, if any, beside it, the heading read as one by TalkBack. */
+/**
+ * The board's `.ucase` heading with its `.meta` count beside it, if any, or
+ * under it where the heading would break mid-word; TalkBack reads them as one.
+ */
 @Composable
 internal fun SectionHeading(title: String, detail: String?, modifier: Modifier = Modifier) {
     val colors = StrideTheme.colors
-    Row(
-        modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = title.uppercase(currentLocale()),
-            color = colors.ink3,
-            style = StrideTextStyles.label.wrapping(),
-            modifier = Modifier.weight(1f)
-        )
-        detail?.let { count ->
-            Text(text = count, color = colors.ink3, style = StrideTextStyles.footnote.wrapping())
+    StackingRow(modifier.semantics(mergeDescendants = true) { heading() }) {
+        Text(text = title.uppercase(currentLocale()), color = colors.ink3, style = StrideTextStyles.label.wrapping())
+        Box {
+            detail?.let { count ->
+                Text(text = count, color = colors.ink3, style = StrideTextStyles.footnote.wrapping())
+            }
         }
     }
 }

@@ -408,7 +408,7 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     # removes both and no build file names one.
     test "AppAuth's activities are removed from the main manifest" do
       removed =
-        ~r/<activity\s+android:name="(net\.openid\.appauth\.[A-Za-z]+)"\s+tools:node="remove"\s*\/>/
+        ~r/<activity\s+android:name="(net\.openid\.appauth\.[A-Za-z]+)"[^>]*tools:node="remove"/
         |> Regex.scan(read("app/src/main/AndroidManifest.xml"), capture: :all_but_first)
         |> List.flatten()
         |> Enum.sort()

@@ -98,7 +98,9 @@ class RouteTest {
         val signIn = context.getString(DesignR.string.sign_in_action)
         compose.waitUntilExactlyOneExists(hasText(signIn), WAIT_MILLIS)
         compose.onNodeWithText(signIn).performClick()
-        val settings = hasContentDescription(context.getString(DesignR.string.shell_settings))
+        // The avatar over the bar, or the rail's last row on a tablet.
+        val name = context.getString(DesignR.string.shell_settings)
+        val settings = hasContentDescription(name) or hasText(name)
         compose.waitUntilExactlyOneExists(settings and hasClickAction(), WAIT_MILLIS)
     }
 

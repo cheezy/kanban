@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onLast
@@ -59,7 +60,8 @@ internal class GoalsTest {
         compose.onNode(noTarget).assertIsSelected().assertIsDisplayed()
 
         tap(GOAL)
-        compose.waitUntilExactlyOneExists(hasText(IDENTIFIER), WAIT_MILLIS)
+        // The goal's bar; beside the rail its row shows the identifier too.
+        compose.waitUntilExactlyOneExists(isHeading() and hasText(IDENTIFIER), WAIT_MILLIS)
         compose.waitUntilExactlyOneExists(
             hasText(context.getString(DesignR.string.goal_part_of, TARGET)),
             WAIT_MILLIS

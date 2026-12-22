@@ -254,14 +254,63 @@ class AppRouterTest {
     }
 
     @Test
-    fun `only Review's first screen draws its own title`() {
-        assertFalse(router.uiState.value.titleInPane)
+    fun `beside the rail Review's first screen draws its own title, and a review over it does not`() {
+        assertFalse(router.uiState.value.titlesItself(besideRail = true))
 
         router.select(Destination.REVIEW)
-        assertTrue(router.uiState.value.titleInPane)
+        assertTrue(router.uiState.value.titlesItself(besideRail = true))
+        assertFalse(router.uiState.value.titlesItself(besideRail = false))
 
         router.push(PUSHED, Destination.REVIEW)
-        assertFalse(router.uiState.value.titleInPane)
+        assertFalse(router.uiState.value.titlesItself(besideRail = true))
+    }
+
+    @Test
+    fun `beside the rail the status columns draw their own titles, and a goal's review does not`() {
+        router.select(Destination.AGENTS)
+        router.pickGoal(GOAL_ID)
+        assertTrue(router.uiState.value.titlesItself(besideRail = true))
+        assertFalse(router.uiState.value.titlesItself(besideRail = false))
+
+        router.openReviewHere(TASK_ID)
+        assertFalse(router.uiState.value.titlesItself(besideRail = true))
+    }
+
+    @Test
+    fun `picking a target replaces the goal picked before it`() {
+        router.select(Destination.AGENTS)
+        router.pickGoal(GOAL_ID)
+
+        router.pickTarget(TARGET_ID)
+
+        assertEquals(listOf(home(Destination.AGENTS), ShellRoute.Target(TARGET_ID)), router.uiState.value.stack)
+    }
+
+    @Test
+    fun `picking a goal closes a task open over the target picked before it`() {
+        router.select(Destination.AGENTS)
+        router.pickTarget(TARGET_ID)
+        router.openGoal(GOAL_ID)
+        router.openTask(TARGET)
+
+        router.pickGoal(GOAL_ID + 1)
+
+        assertEquals(listOf(home(Destination.AGENTS), ShellRoute.Goal(GOAL_ID + 1)), router.uiState.value.stack)
+    }
+
+    @Test
+    fun `a goal opened from a target lies over it, and back returns to the target`() {
+        router.select(Destination.AGENTS)
+        router.pickTarget(TARGET_ID)
+
+        router.openGoal(GOAL_ID)
+        assertEquals(
+            listOf(home(Destination.AGENTS), ShellRoute.Target(TARGET_ID), ShellRoute.Goal(GOAL_ID)),
+            router.uiState.value.stack
+        )
+
+        router.back()
+        assertEquals(listOf(home(Destination.AGENTS), ShellRoute.Target(TARGET_ID)), router.uiState.value.stack)
     }
 
     @Test
@@ -318,7 +367,7 @@ class AppRouterTest {
     @Test
     fun `Agents opens on its first screen, with a target over it closed`() {
         router.select(Destination.AGENTS)
-        router.openTarget(TARGET_ID)
+        router.pickTarget(TARGET_ID)
         router.select(Destination.NOW)
 
         router.openAgents()
@@ -331,7 +380,7 @@ class AppRouterTest {
     @Test
     fun `the back arrow names the targets while a target is on top`() {
         router.select(Destination.AGENTS)
-        router.openTarget(TARGET_ID)
+        router.pickTarget(TARGET_ID)
 
         assertEquals(DesignR.string.shell_back_to_targets, router.uiState.value.backLabel)
     }
@@ -339,7 +388,7 @@ class AppRouterTest {
     @Test
     fun `the back arrow names the target while its goal is on top`() {
         router.select(Destination.AGENTS)
-        router.openTarget(TARGET_ID)
+        router.pickTarget(TARGET_ID)
         router.openGoal(GOAL_ID)
 
         assertEquals(DesignR.string.shell_back_to_target, router.uiState.value.backLabel)
@@ -357,7 +406,7 @@ class AppRouterTest {
     @Test
     fun `a task over a target's goal has a plain back arrow`() {
         router.select(Destination.AGENTS)
-        router.openTarget(TARGET_ID)
+        router.pickTarget(TARGET_ID)
         router.openGoal(GOAL_ID)
         router.openTask(TARGET)
 
@@ -415,7 +464,7 @@ class AppRouterTest {
     @Test
     fun `the navigation bar stays under a target, as AndroidTarget draws it`() {
         router.select(Destination.AGENTS)
-        router.openTarget(TARGET_ID)
+        router.pickTarget(TARGET_ID)
 
         assertTrue(router.uiState.value.showsNavigationBar)
     }

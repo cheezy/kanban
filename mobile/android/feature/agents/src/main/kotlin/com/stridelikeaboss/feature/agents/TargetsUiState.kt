@@ -47,13 +47,23 @@ internal data class TargetsUiState(
     val tiles: List<TargetTile>
         get() = TargetStatus.entries.map { status -> TargetTile(status, rows.count { row -> row.status == status }) }
 
-    /** The tiles as the header lays them out: all in one row, or one to a row from [TILE_STACK_SCALE]. */
-    fun tileRows(fontScale: Float): List<List<TargetTile>> =
-        if (fontScale >= TILE_STACK_SCALE) tiles.map(::listOf) else listOf(tiles)
+    /**
+     * The tiles as the header lays them out over [width] dp: all in one row,
+     * two to a row in a column under [TILE_PAIR_WIDTH], or one to a row from
+     * [TILE_STACK_SCALE].
+     */
+    fun tileRows(fontScale: Float, width: Float): List<List<TargetTile>> = when {
+        fontScale >= TILE_STACK_SCALE -> tiles.map(::listOf)
+        width < TILE_PAIR_WIDTH -> tiles.chunked(2)
+        else -> listOf(tiles)
+    }
 
     private companion object {
         /** From the design's extra-large text the labels outgrow a quarter of the row, as German's do. */
         const val TILE_STACK_SCALE = 1.5f
+
+        /** Just under a 360 dp phone's list, less its padding: beside a detail the list is narrower and the labels break. */
+        const val TILE_PAIR_WIDTH = 320f
     }
 }
 

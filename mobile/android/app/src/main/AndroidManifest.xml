@@ -112,12 +112,15 @@
         <!-- AppAuth only picks the browser for the authorize page (core:auth's
              AppAuthBrowser). Its two activities are taken out of the merge: the
              redirect receiver would register a custom URL scheme, and the
-             callback arrives at OAuthCallbackActivity instead. -->
+             callback arrives at OAuthCallbackActivity instead. Lint cannot
+             find a removed entry's class, which :app does not compile against. -->
         <activity
             android:name="net.openid.appauth.RedirectUriReceiverActivity"
+            tools:ignore="MissingClass"
             tools:node="remove" />
         <activity
             android:name="net.openid.appauth.AuthorizationManagementActivity"
+            tools:ignore="MissingClass"
             tools:node="remove" />
         <!-- StrideApplication starts Firebase from the build's own values
              (docs/android-push-registration.md); its provider would look for a
@@ -125,6 +128,7 @@
         <provider
             android:name="com.google.firebase.provider.FirebaseInitProvider"
             android:authorities="${applicationId}.firebaseinitprovider"
+            tools:ignore="MissingClass"
             tools:node="remove" />
         <!-- StrideApplication gives WorkManager its configuration when the widget
              first asks for it (docs/android-widget.md), so an app without the

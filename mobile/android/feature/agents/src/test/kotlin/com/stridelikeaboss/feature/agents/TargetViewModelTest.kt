@@ -413,7 +413,7 @@ class TargetViewModelTest {
     @Test
     fun `coming back to a target shows it while it loads again`() = runTest(main) {
         open()
-        viewModel.leave(changingConfigurations = false)
+        viewModel.leave(TARGET, changingConfigurations = false)
         source.holdNext()
         open()
 
@@ -424,7 +424,7 @@ class TargetViewModelTest {
     @Test
     fun `coming back to a target the person lost shows not found`() = runTest(main) {
         open()
-        viewModel.leave(changingConfigurations = false)
+        viewModel.leave(TARGET, changingConfigurations = false)
         source.answer = { FakeTargetDetail.Answer.Gone }
         open()
 
@@ -434,7 +434,7 @@ class TargetViewModelTest {
     @Test
     fun `a new configuration loads nothing again`() = runTest(main) {
         open()
-        viewModel.leave(changingConfigurations = true)
+        viewModel.leave(TARGET, changingConfigurations = true)
         open()
 
         assertEquals(listOf(TARGET), source.asked)
@@ -452,11 +452,22 @@ class TargetViewModelTest {
     @Test
     fun `a return to the front loads nothing once the screen went`() = runTest(main) {
         open()
-        viewModel.leave(changingConfigurations = false)
+        viewModel.leave(TARGET, changingConfigurations = false)
         viewModel.start()
         testScheduler.advanceUntilIdle()
 
         assertEquals(listOf(TARGET), source.asked)
+    }
+
+    @Test
+    fun `a target opened in another's place stays followed when the old screen goes`() = runTest(main) {
+        open()
+        viewModel.open(TARGET + 1)
+        viewModel.leave(TARGET, changingConfigurations = false)
+        viewModel.start()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(TARGET, TARGET + 1, TARGET + 1), source.asked)
     }
 
     @Test

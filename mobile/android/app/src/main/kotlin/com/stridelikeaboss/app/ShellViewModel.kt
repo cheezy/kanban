@@ -43,7 +43,8 @@ import kotlinx.coroutines.launch
 /**
  * Holds the app root's screen and the shell's [AppRouter] for the activity,
  * so the back stacks and an open sheet outlive a new configuration: a
- * rotation, a fold or a window resized beside another app. The live channel
+ * rotation, a fold or a window resized beside another app. The activity's
+ * saved state keeps them through the app's process ending. The live channel
  * runs only while the shell shows in front: a sign-out forgets its last
  * states, and any other screen or a trip to the background stops it.
  */
@@ -61,7 +62,7 @@ internal class ShellViewModel(
         live: LiveLifecycle,
         resolver: RouteResolver
     ) : this(
-        AppRouter(stub.getOrNull()?.summary(launch.get<String>(SignInViewModel.STUB_EXTRA)) ?: app.get()),
+        AppRouter(launch, stub.getOrNull()?.summary(launch.get<String>(SignInViewModel.STUB_EXTRA)) ?: app.get()),
         live,
         resolver
     )
@@ -146,6 +147,7 @@ internal class ShellViewModel(
     fun onForeground() {
         if (away && router.showsShell) {
             refresh()
+            if (uiState.value.settingsOpen) settings?.start()
             live.resume()
         }
         away = false
@@ -241,17 +243,21 @@ internal class ShellViewModel(
         boards?.start()
         agents?.start()
         notify?.start()
-        if (uiState.value.settingsOpen) settings?.start()
     }
 
-    /** Opens the goal [goalId] over the Agents board. */
+    /** Shows the goal [goalId], picked on the Agents board. */
+    fun pickGoal(goalId: Int) {
+        router.pickGoal(goalId)
+    }
+
+    /** Shows the target [targetId], picked on the Agents board. */
+    fun pickTarget(targetId: Int) {
+        router.pickTarget(targetId)
+    }
+
+    /** Opens the goal [goalId] over the screen that shows. */
     fun openGoal(goalId: Int) {
         router.openGoal(goalId)
-    }
-
-    /** Opens the target [targetId] over the Agents board. */
-    fun openTarget(targetId: Int) {
-        router.openTarget(targetId)
     }
 
     /** Leaves a target or a goal for the Agents board, which its view model has put on its Goals side. */

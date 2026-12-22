@@ -332,6 +332,22 @@ class GoalsScreenTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = "de-w255dp-h2000dp-xxhdpi")
+    fun `in the narrowest column a long filter's label breaks to leave its count room`() {
+        RuntimeEnvironment.setFontScale(LARGEST)
+        show(Goals.state())
+        val widths = listOf("14", "2").map { count ->
+            compose.onNode(
+                hasAnyAncestor(hasTestTag(AgentsTags.GOALS_FILTERS)) and hasText(count),
+                useUnmergedTree = true
+            ).fetchSemanticsNode().size.width
+        }
+
+        // The digits have one width, so a whole 2 is half of the roomy Done chip's 14.
+        assertEquals(widths[0] / 2f, widths[1].toFloat(), 1f)
+    }
+
     private fun filter(label: Int) = compose.onNode(
         hasAnyAncestor(hasTestTag(AgentsTags.GOALS_FILTERS)) and hasText(string(label))
     )

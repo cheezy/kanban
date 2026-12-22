@@ -29,17 +29,18 @@ app decides. Only the shell shows what the server said about the person.
 
 ## The shell
 
-`AppShell` draws the top app bar (beside the rail, Review's first screen
-draws its own title in the queue column instead, `ShellState.titleInPane`), the selected destination's screen and the
-navigation Material's `NavigationSuiteScaffoldLayout` places for the window:
-on a phone, a navigation bar of Now, Review, Boards and Agents with its pill
-indicator, its destinations directly above the system's navigation bar,
-whose inset is the board's 24 dp; on a wider window, the
-AndroidTabletReview board's 88 dp rail on surface-2, with the New task button, its icon alone, at its top. On Now's
-first screen the top bar shows the person's avatar, which opens Settings, and
-on a phone the New task button floats above the bar; another destination, or
-a screen pushed on Now, shows neither, while the rail keeps its New task
-button on every destination. A pushed screen shows a back arrow labelled Back, or Back to the review over
+`AppShell` draws the top app bar (beside the rail, Review's queue and the
+status columns draw their own titles instead, `ShellState.titlesItself`), the
+selected destination's screen and the navigation Material's
+`NavigationSuiteScaffoldLayout` places for the window ([below](#wide-windows)):
+under 600 dp wide, a navigation bar of Now, Review, Boards and Agents with its
+pill indicator, its destinations directly above the system's navigation bar,
+whose inset is the board's 24 dp; from 600 dp, the AndroidTabletReview board's
+88 dp rail on surface-2, with the New task button, its icon alone, at its top
+and Settings, with the person's avatar, as its last row. Over the bar, Now's
+first screen shows the avatar in its top bar, which opens Settings, and the New
+task button floating above the bar; another destination, or a screen pushed on
+Now, shows neither, while the rail keeps both on every destination. A pushed screen shows a back arrow labelled Back, or Back to the review over
 a review's file, or Back to Boards over a task opened from Boards, or Back to targets over a
 target, or Back to the target over a goal opened from one. A task
 ([Android Task](android-task.md)) opens over the screen it was opened from,
@@ -72,6 +73,10 @@ selected destination, a back stack for each destination, whether Settings is
 open, the open sheet, the person's name and the count of decisions waiting.
 Because the view model holds them, the back stacks and an open sheet outlive a
 new configuration: a rotation, a fold or a window resized beside another app.
+`ShellSavedState` keeps the same in the activity's saved state, as ids and flags
+and never a name, a count or a title, so they outlive the app's process too.
+What an ended process left waits behind the blank root and shows with the
+shell; Sign in or Update required drops it.
 Navigation 3's `NavDisplay` draws each stack, and the composables send every
 change back to the router through `ShellActions`.
 
@@ -84,6 +89,40 @@ change back to the router through `ShellActions`.
 - Back closes Settings first, then pops a pushed screen, then goes from
   another destination's first screen to Now. On Now's first screen it leaves
   the app to Android.
+
+### Wide windows
+
+`windowShowsRail` alone picks the layout, from the window's width: 600 dp and
+wider has the rail, whatever the device, height or posture. A phone on its side
+has it, and half of a split screen has the bar once it is narrower than that.
+On a window too short for the rail's rows, the rail scrolls.
+
+Beside the rail the Agents destination shows status in columns, which
+`ShellState.statusPanes` reads from the one Agents stack:
+
+| Column | What it holds |
+|---|---|
+| List | the Agents board, with no row drawn as selected |
+| Detail | the target or goal picked on the board, and what it opened over it; "Pick a target or a goal to see it here." until one is picked |
+| Task | a task opened from the detail, in the detail's place |
+
+A pick on the board (`AppRouter.pickTarget`, `pickGoal`) replaces the one
+before it and closes an open task, while a goal opened from a target still lies
+over the target. Each column has its own top bar, with a back arrow only over a
+screen that has one behind it in that column. System back closes the task, then
+the last screen of the detail, then the pick. `StatusListDetailPane` in
+`:feature:agents` lays the columns out with Material's
+`ListDetailPaneScaffold`: a 300 dp list and the rest for the detail, or two
+halves when the columns share less than twice that, and each side of a
+half-open hinge. A review opened from a goal, and its files, fill the space
+beside the rail.
+
+The phone and the columns draw the same stack with the same view models, so a
+fold, a rotation or a resize keeps the pick: narrower shows it alone with Back
+to targets, wider puts the list beside it. Android makes a new activity when
+the orientation changes or a size crosses one of the app's resource folders,
+and resizes the open one otherwise. Both keep an open review with a Request changes draft, an open file
+at its page and the New task sheet with its text.
 
 ### The summary
 
@@ -142,7 +181,9 @@ the task of the app that held the link. With no browser it opens the app.
 
 Any app can send either activity an intent. An id that is not a positive
 number is dropped, a link to another site is ignored, a link's own extras are
-never read, and a route only ever opens a screen.
+never read, and a route only ever opens a screen. An extra never reaches the
+saved state of a view model, which would set the shell's place or write a
+draft: `MainActivity` hands them only the debug build's stub modes.
 
 `ShellViewModel.open` keeps the route until the shell shows, so a tap at Sign in
 opens after it, and only the latest one opens. `RouteResolver` then asks the
@@ -206,6 +247,17 @@ to through `CaptureSession`, as Now's is forgotten.
   in German, and the tablet's rail. The sheet's own tests are in
   [Android New task](android-capture.md) and Settings' in
   [Android Settings](android-settings.md).
+- `AppShellPanesTest`: the rail's Settings row, the status columns' own bars
+  and back, and a window resized in place keeping an open review and file.
+- `AdaptiveLayoutTest`: through the real activity, the rail or the bar at each
+  width, and the pick, a task, a file, a sheet and a Request changes draft kept
+  as the window turns, folds, splits and resizes. A test changes the window with
+  Robolectric's qualifiers and makes the activity again.
+- `ProcessDeathTest`: the pick, a task over a goal and the New task sheet shown
+  again by a new activity from what the ended one saved, and a launch by another
+  app that can set neither the shell's place nor a draft.
+- `StatusPanesTest` and `ShellSavedStateTest`: which screens each column holds,
+  and what is kept, refused and dropped.
 - `ShellViewModelTest`: the summary loads once when the shell starts showing,
   again on a return to the front, not on a second start with no stop, and not
   while another root shows; the live channel resumes, stops and forgets as

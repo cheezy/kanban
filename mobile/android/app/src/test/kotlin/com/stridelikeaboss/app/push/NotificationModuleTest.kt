@@ -21,9 +21,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
-/** What the app's graph builds its notifications from. */
+/**
+ * What the app's graph builds its notifications from. Its application is a
+ * plain one: the app's own starts a watcher that finds nobody signed in and
+ * takes the notifications away, sometimes before a test has looked.
+ */
 @RunWith(AndroidJUnit4::class)
+@Config(application = Application::class)
 class NotificationModuleTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val manager = app.getSystemService(NotificationManager::class.java)

@@ -24,7 +24,9 @@ the Review and goal screens do the same.
 
 The bar title is Task. The back arrow reads Back to Boards over a task opened
 from Boards, and Back elsewhere. The navigation bar hides under a task and
-shows again on the way back.
+shows again on the way back. Beside the rail, which stays, a task opened from a
+goal takes the detail's place and the status list stays beside it
+([Android App Shell](android-app-shell.md#wide-windows)).
 
 ## What it shows
 
