@@ -11,6 +11,7 @@ import com.stridelikeaboss.core.auth.TokenStoreException
 import com.stridelikeaboss.core.data.Cache
 import com.stridelikeaboss.core.data.CacheKey
 import com.stridelikeaboss.core.network.fixtures.FixtureStrideApi
+import dagger.hilt.android.testing.HiltTestApplication
 import java.util.concurrent.Executors
 import javax.inject.Provider
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -22,9 +23,15 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
-/** The sign-in store the app's graph hands a sign-in. */
+/**
+ * The sign-in store the app's graph hands a sign-in. The app itself does not
+ * run: it opens the token store as it starts, and DataStore refuses the second
+ * one this test makes.
+ */
 @RunWith(AndroidJUnit4::class)
+@Config(application = HiltTestApplication::class)
 class AuthModuleTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 

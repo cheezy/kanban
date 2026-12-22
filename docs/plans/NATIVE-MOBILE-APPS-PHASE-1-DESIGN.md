@@ -1151,7 +1151,7 @@ kanban/
 
 | Source | Generator | Copies | Check |
 |---|---|---|---|
-| `assets/css/app.css` (the `.stride-screen` tokens) | `mix mobile.tokens` | `mobile/shared/tokens.json`, iOS colour assets, the Compose colour and type file | an ExUnit test regenerates in memory and compares |
+| `assets/css/app.css` (the `.stride-screen` tokens) | `mix mobile.tokens` | `mobile/shared/tokens.json`, iOS colour assets, the Compose colour and type file, the widget's colour resources | an ExUnit test regenerates in memory and compares |
 | `priv/gettext/*/LC_MESSAGES/mobile.po` (a new `mobile` domain) | `mix mobile.strings` | the Xcode string catalog, Android `strings.xml` for each locale and the per-app language list | a test fails when a string is missing in any locale, or a copy is stale |
 | `priv/openapi/stride-api.json` | `mix mobile.api` | `mobile/shared/openapi.json`, `mobile/ios/StrideKit/Sources/StrideKit/openapi.json`, derived for the Swift generator, and `mobile/android/core/network/openapi.json`, derived for the Kotlin generator | `test/kanban/mobile/api_contract_test.exs`, `test/kanban/mobile/swift_contract_test.exs` and `test/kanban/mobile/kotlin_contract_test.exs` fail when a copy is stale; the fixture test (§7.11); both app CI jobs run when the contract changes |
 

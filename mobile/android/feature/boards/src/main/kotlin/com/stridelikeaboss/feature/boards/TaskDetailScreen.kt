@@ -60,8 +60,8 @@ public fun TaskRoute(
     val activity = LocalContext.current.activity()
     val webs by rememberUpdatedState(onOpenOnWeb)
     LaunchedEffect(viewModel, target) { viewModel.open(target) }
-    DisposableEffect(viewModel, activity) {
-        onDispose { viewModel.leave(activity?.isChangingConfigurations == true) }
+    DisposableEffect(viewModel, activity, target) {
+        onDispose { viewModel.leave(target, activity?.isChangingConfigurations == true) }
     }
     LaunchedEffect(viewModel, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {

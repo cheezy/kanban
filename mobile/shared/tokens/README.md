@@ -16,9 +16,10 @@ MIX_ENV=test mix mobile.tokens
 and commit the result in the same task.
 `test/kanban/mobile/tokens_test.exs` regenerates the file in memory and fails
 while the committed copy is stale, and
-`test/kanban/mobile/ios_design_system_test.exs` and
-`test/kanban/mobile/android_design_system_test.exs` do the same for the iOS
-files and the Android file the task also writes. The Elixir CI workflow skips
+`test/kanban/mobile/ios_design_system_test.exs`,
+`test/kanban/mobile/android_design_system_test.exs` and
+`test/kanban/mobile/android_color_resources_test.exs` do the same for the iOS
+and Android files the task also writes. The Elixir CI workflow skips
 a pull request confined to `mobile/`, so run those tests locally before
 committing one. See section 14 of
 [docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md](../../../docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md).
@@ -113,3 +114,15 @@ In the app, `DesignTokenTest` checks the file against `tokens.json` in both
 themes, holds the colours and the Material roles to the contrast floors of
 [docs/dark-mode-contract.md](../../../docs/dark-mode-contract.md), and checks
 that every text style grows with the font scale up to 200%.
+
+## The Android colour resources
+
+A layout the launcher draws while the app is not running reads resources and
+cannot reach the Compose theme. For the widget's initial layout the task writes
+the colours it uses as `mobile/android/core/designsystem/src/main/res/values/colors.xml`
+and `values-night/colors.xml`, each named `stride_` and the token's name, so
+`surface-2` is `@color/stride_surface_2`. `Kanban.Mobile.AndroidColorResources`
+builds them from the tokens in its `tokens/0`, and
+`test/kanban/mobile/android_color_resources_test.exs` fails while a committed
+file is stale or holds a colour the layout does not use. A screen takes its
+colours from the Compose theme, never from these.

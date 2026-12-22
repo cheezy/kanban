@@ -9,8 +9,10 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.app.auth.AuthModule
+import com.stridelikeaboss.app.auth.StoredSignIn
 import com.stridelikeaboss.app.network.IoDispatcher
 import com.stridelikeaboss.app.network.NetworkModule
+import com.stridelikeaboss.app.widget.DecisionsWidgetEntryPoint
 import com.stridelikeaboss.core.auth.ServerConfig
 import com.stridelikeaboss.core.auth.SessionClear
 import com.stridelikeaboss.core.auth.SessionTokens
@@ -31,9 +33,11 @@ import com.stridelikeaboss.core.network.live.LiveChannel
 import com.stridelikeaboss.core.network.live.LiveLifecycle
 import com.stridelikeaboss.core.push.PushCleanup
 import com.stridelikeaboss.core.push.PushRegistration
+import com.stridelikeaboss.core.push.WidgetRefresher
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
@@ -77,8 +81,9 @@ import org.robolectric.annotation.GraphicsMode
  * update state; a refused refresh wipes the injected cache and forgets the
  * push token of the graph's one registration; the cache runs
  * while every one of the client's threads is busy; the client's
- * dispatcher is a limited view beside Dispatchers.IO; and the live
- * lifecycle the shell drives is the graph's one live channel.
+ * dispatcher is a limited view beside Dispatchers.IO; the live
+ * lifecycle the shell drives is the graph's one live channel; and one widget
+ * refresher serves every asker.
  */
 @HiltAndroidTest
 @UninstallModules(AuthModule::class)
@@ -115,6 +120,9 @@ class AppGraphTest {
     lateinit var push: Provider<PushRegistration>
 
     @Inject
+    lateinit var widgets: WidgetRefresher
+
+    @Inject
     lateinit var cleanups: Set<@JvmSuppressWildcards SessionCleanup>
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
@@ -139,6 +147,13 @@ class AppGraphTest {
     @Test
     fun `the graph has one push registration`() {
         assertSame(push.get(), push.get())
+    }
+
+    @Test
+    fun `a push, Now and the widget's own work share one widget refresher`() {
+        val widget = EntryPointAccessors.fromApplication(context, DecisionsWidgetEntryPoint::class.java)
+
+        assertSame(widgets, widget.refresher())
     }
 
     @Test
@@ -272,6 +287,10 @@ class AppGraphTest {
         @Provides
         @Singleton
         fun signInStore(): SignInStore = NeverSignedIn
+
+        @Provides
+        @StoredSignIn
+        fun storedSignIn(): Flow<Boolean> = NeverSignedIn.signedIn
 
         @Provides
         fun sessionClear(): SessionClear = SessionClear { true }

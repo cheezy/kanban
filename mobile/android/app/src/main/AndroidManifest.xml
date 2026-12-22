@@ -8,7 +8,10 @@
          without asking. core:push and Firebase merge in POST_NOTIFICATIONS, which
          the app asks for from Turn on notifications, RECEIVE_BOOT_COMPLETED and
          WAKE_LOCK, which Android grants without asking, and Firebase's own
-         permission to receive a push; ReleaseManifestTest holds the merged list. -->
+         permission to receive a push. WorkManager, which the widget's repeating
+         work runs on, merges in FOREGROUND_SERVICE, which Android also grants
+         without asking and the app never uses; ReleaseManifestTest holds the
+         merged list. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
@@ -90,6 +93,19 @@
             android:name="com.google.firebase.provider.FirebaseInitProvider"
             android:authorities="${applicationId}.firebaseinitprovider"
             tools:node="remove" />
+        <!-- StrideApplication gives WorkManager its configuration when the widget
+             first asks for it (docs/android-widget.md), so an app without the
+             widget starts no work and writes no database for it. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
     </application>
 
 </manifest>

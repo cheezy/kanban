@@ -16,11 +16,15 @@ defmodule Mix.Tasks.Mobile.Tokens do
   And it writes the Android app's Compose theme,
   `mobile/android/core/designsystem/src/main/kotlin/com/stridelikeaboss/core/designsystem/DesignTokens.kt`
   (W2830): every colour token in both themes, Material's colour scheme and
-  type scale drawn from the tokens, the text styles and the radii in dp.
+  type scale drawn from the tokens, the text styles and the radii in dp. The
+  colours a layout the launcher draws needs are resources instead, in
+  `res/values/colors.xml` and `res/values-night/colors.xml` of the same module
+  (W2858).
 
   `Kanban.Mobile.Tokens` does the parsing and describes the file's shape.
   `Kanban.Mobile.IosDesignSystem` describes the iOS files, and
-  `Kanban.Mobile.AndroidDesignSystem` the Android one.
+  `Kanban.Mobile.AndroidDesignSystem` and
+  `Kanban.Mobile.AndroidColorResources` the Android ones.
 
   ## Usage
 
@@ -31,12 +35,14 @@ defmodule Mix.Tasks.Mobile.Tokens do
   `lib/kanban/mobile/type_scale.ex` or the Material roles in
   `lib/kanban/mobile/android_roles.ex` change:
   `test/kanban/mobile/tokens_test.exs`,
-  `test/kanban/mobile/ios_design_system_test.exs` and
-  `test/kanban/mobile/android_design_system_test.exs` fail while a committed
+  `test/kanban/mobile/ios_design_system_test.exs`,
+  `test/kanban/mobile/android_design_system_test.exs` and
+  `test/kanban/mobile/android_color_resources_test.exs` fail while a committed
   file is stale. Never edit the generated files by hand.
   """
   use Mix.Task
 
+  alias Kanban.Mobile.AndroidColorResources
   alias Kanban.Mobile.AndroidDesignSystem
   alias Kanban.Mobile.IosDesignSystem
   alias Kanban.Mobile.Tokens
@@ -52,7 +58,7 @@ defmodule Mix.Tasks.Mobile.Tokens do
   end
 
   @doc """
-  Renders the tokens, the iOS files and the Android file and writes them,
+  Renders the tokens, the iOS files and the Android files and writes them,
   returning `:ok`.
 
   Options, which tests use to stay out of the repository:
@@ -71,7 +77,9 @@ defmodule Mix.Tasks.Mobile.Tokens do
     json = Tokens.render!(css)
     tokens = Tokens.build!(css)
     ios_files = IosDesignSystem.render!(tokens)
-    android_files = AndroidDesignSystem.render!(tokens)
+
+    android_files =
+      tokens |> AndroidDesignSystem.render!() |> Map.merge(AndroidColorResources.render!(tokens))
 
     opts |> Keyword.get(:output, Tokens.output_path()) |> write!(json)
     write_ios!(root, tokens, ios_files)

@@ -28,10 +28,14 @@ public fun interface NowNavigator {
 
 /**
  * What the shell tells Now: [start] when the shell shows, signed in, or comes
- * back to the front, and [forget] at a sign-out.
+ * back to the front, [focus] when a tap outside the app asks for Now, and
+ * [forget] at a sign-out.
  */
 public interface NowSession {
     public fun start()
+
+    /** Closes an open sheet and, with a [cardId], shows every kind and brings that card into view. */
+    public fun focus(cardId: String?)
 
     public fun forget()
 }

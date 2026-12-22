@@ -59,9 +59,13 @@ public class ReviewViewModel @Inject internal constructor(
         viewModelScope.launch { load(asked, taskId) }
     }
 
-    /** The screen went: it forgets the review unless a new configuration brings the screen straight back. */
-    internal fun leave(changingConfigurations: Boolean) {
-        if (!changingConfigurations) forget()
+    /**
+     * The screen of [taskId] went: it forgets the review unless a new
+     * configuration brings the screen straight back, or a review opened in
+     * its place shows already, since the old screen goes after the new one came.
+     */
+    internal fun leave(taskId: Int, changingConfigurations: Boolean) {
+        if (!changingConfigurations && state.value.taskId == taskId) forget()
     }
 
     /** Shows what a decision's 409 said, which disables both buttons until a reload. */

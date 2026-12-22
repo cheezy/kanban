@@ -93,6 +93,16 @@ The generated client writes only the fields a request sets
 (`StrideJson.kt` in `core:network`): an unset optional field sent as `null`
 would clear the time zone or the push token on the server.
 
+## A push that arrives
+
+`StrideMessagingService.onMessageReceived` asks core:push's `WidgetRefresher` to
+draw the home screen widget again from the cached list, and shows nothing
+itself ([Android Widget](android-widget.md#when-it-updates)). Firebase calls it
+for a message with a notification part only while the app is in front.
+`RouteKeys` and `DecisionPush` name the keys a push carries and the decision
+each kind is about; the app's route table reads them
+([Android App Shell](android-app-shell.md#taps-from-outside)).
+
 ## The Firebase project
 
 No Firebase file or plugin is in the repository. `StrideFirebase.kt` in
@@ -147,6 +157,10 @@ and nothing is kept. A release build has no stub.
 - `QuietHoursTextTest`: times and zone names, half-hour zones among them.
 - `PushRegistrationTest`, `PushStoreTest`, `FirebasePushTokensTest`,
   `FirebaseSetupTest` and `PushForgettingSignInStoreTest` in `core:push`.
+- `StrideMessagingServiceTest`: a new token registered, and a push that draws
+  the widget again.
+- `RouteKeysTest`, `RouteKeysIdTest` and `DecisionPushTest`: the keys read and
+  written, the ids refused, and each kind's decision.
 - `NotificationSettingsRepositoryTest` (`core:data`) and `RequestBodyTest`
   (`core:network`): the requests' bodies and each refusal.
 - `NotifyPromptActivityTest` and, on an emulator, `NotifyPromptTest`: the

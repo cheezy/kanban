@@ -30,15 +30,20 @@ public data class DecisionCardContent(
         get() = holdsUp.takeIf { it > 0 }
 }
 
-/** Why a decision waits on the person: the kind line at the top of a [DecisionCard]. */
-public enum class DecisionKind(@param:StringRes internal val label: Int) {
-    Review(R.string.decision_kind_review),
-    Released(R.string.decision_kind_released),
-    ClaimExpired(R.string.decision_kind_claim_expired),
-    HookFailed(R.string.decision_kind_hook_failed),
-    ReadyEmpty(R.string.decision_kind_ready_empty);
+/**
+ * Why a decision waits on the person: the kind line at the top of a
+ * [DecisionCard] and in a row of the home screen widget. A problem is a kind
+ * Now's Problems filter and the widget's problem count hold.
+ */
+public enum class DecisionKind(@param:StringRes public val label: Int, public val isProblem: Boolean) {
+    Review(R.string.decision_kind_review, isProblem = false),
+    Released(R.string.decision_kind_released, isProblem = true),
+    ClaimExpired(R.string.decision_kind_claim_expired, isProblem = true),
+    HookFailed(R.string.decision_kind_hook_failed, isProblem = true),
+    ReadyEmpty(R.string.decision_kind_ready_empty, isProblem = false);
 
-    internal fun color(colors: StrideColors): Color = when (this) {
+    /** The colour of the kind's dot and line, in the theme [colors] is of. */
+    public fun color(colors: StrideColors): Color = when (this) {
         Review -> colors.stReview
         Released -> colors.stReady
         ClaimExpired -> colors.stDoing

@@ -70,8 +70,26 @@ public class NowViewModel @Inject internal constructor(
         state.value = NowUiState()
     }
 
+    /** A card the shown list lacks is asked for; before the first list, [start]'s own load brings it. */
+    override fun focus(cardId: String?) {
+        dismissSheet()
+        if (cardId == null) {
+            focusShown()
+            return
+        }
+        state.update { now -> now.copy(filter = NowFilter.ALL, focusedCardId = cardId) }
+        val shown = state.value
+        if (shown.hasAnswer && shown.focusIndex == null) viewModelScope.launch { load() }
+    }
+
+    /** The focused card came into view, so a later list does not move the person's scroll. */
+    internal fun focusShown() {
+        state.update { now -> now.copy(focusedCardId = null) }
+    }
+
+    /** A chosen filter drops a focus still waiting for its card. */
     internal fun select(filter: NowFilter) {
-        state.update { now -> now.copy(filter = filter) }
+        state.update { now -> now.copy(filter = filter, focusedCardId = null) }
     }
 
     /** Does what [action] does: opens a sheet, moves the task to Backlog, or asks the screen to open where it goes. */

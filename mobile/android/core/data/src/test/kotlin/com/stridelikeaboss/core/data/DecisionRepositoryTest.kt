@@ -40,6 +40,8 @@ class DecisionRepositoryTest {
 
     private val channel = FakeLiveUpdates()
 
+    private var stored = 0
+
     @Test
     fun `a load maps the fixture in the server's order`() = runTest {
         val inbox = loaded(repository())
@@ -305,6 +307,67 @@ class DecisionRepositoryTest {
     }
 
     @Test
+    fun `a load that is stored tells the listener once`() = runTest {
+        repository().load { _, _ -> true }
+
+        assertEquals(1, stored)
+    }
+
+    @Test
+    fun `the listener finds the new list in the cache`() = runTest {
+        val cache = rule.cache()
+        var held: Int? = null
+        val repository = DecisionRepository(
+            api = FixtureStrideApi(),
+            cache = cache,
+            channel = channel,
+            network = emptyFlow(),
+            server = SERVER,
+            clock = Clock.fixed(NOW, ZoneOffset.UTC),
+            // lesson-ok: the listener is synchronous, as the widget's refresher is
+            onStored = { held = kotlinx.coroutines.runBlocking { cache.waitingDecisions() }?.waiting }
+        )
+
+        repository.load { _, _ -> true }
+
+        assertEquals(4, held)
+    }
+
+    @Test
+    fun `a live push that is stored tells the listener`() = runTest {
+        channel.push(LiveTopic.INBOX, LiveUpdate.Decisions(list(fixture())))
+
+        repository().live().test { awaitItem() }
+
+        assertEquals(1, stored)
+    }
+
+    @Test
+    fun `an answer the screen dropped tells the listener nothing`() = runTest {
+        repository().load { _, _ -> false }
+
+        assertEquals(0, stored)
+    }
+
+    @Test
+    fun `an answer a wipe overtook tells the listener nothing`() = runTest {
+        val cache = rule.cache()
+
+        repository(FixtureStrideApi(onCall = { cache.wipeBlocking() }), cache).load { _, _ -> true }
+
+        assertEquals(0, stored)
+    }
+
+    @Test
+    fun `a cache that cannot open tells the listener nothing`() = runTest {
+        val cache = rule.cache(openDatabase = { throw SQLiteCantOpenDatabaseException("unable to open database file") })
+
+        succeeds { repository(cache = cache).load { _, _ -> true } }
+
+        assertEquals(0, stored)
+    }
+
+    @Test
     fun `a push of the agents is not a decision`() = runTest {
         channel.push(LiveTopic.INBOX, LiveUpdate.Agents(MeAgents(agents = emptyList(), goals = emptyList())))
         channel.push(LiveTopic.INBOX, LiveUpdate.Decisions(list(fixture().replace("\"waiting\": 4", "\"waiting\": 7"))))
@@ -371,7 +434,8 @@ class DecisionRepositoryTest {
         channel = channel,
         network = network,
         server = SERVER,
-        clock = Clock.fixed(NOW, ZoneOffset.UTC)
+        clock = Clock.fixed(NOW, ZoneOffset.UTC),
+        onStored = { stored += 1 }
     )
 
     private fun <T> TestScope.listen(flow: Flow<T>): List<T> {

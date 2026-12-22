@@ -5,6 +5,7 @@ defmodule Mix.Tasks.Mobile.TokensTest do
 
   import ExUnit.CaptureIO
 
+  alias Kanban.Mobile.AndroidColorResources
   alias Kanban.Mobile.AndroidDesignSystem
   alias Kanban.Mobile.IosDesignSystem
   alias Kanban.Mobile.Tokens
@@ -83,6 +84,13 @@ defmodule Mix.Tasks.Mobile.TokensTest do
     [{path, content}] = @css |> Tokens.build!() |> AndroidDesignSystem.render!() |> Map.to_list()
     assert printed =~ "Wrote #{Path.join(dir, path)}"
     assert dir |> Path.join(path) |> File.read!() == content
+
+    unwritten_colors =
+      for {path, content} <- @css |> Tokens.build!() |> AndroidColorResources.render!(),
+          dir |> Path.join(path) |> File.read() != {:ok, content},
+          do: path
+
+    assert unwritten_colors == []
 
     first = File.read!(output)
     capture_io(fn -> @task.generate(opts) end)

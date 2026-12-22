@@ -235,7 +235,7 @@ class GoalViewModelTest {
     @Test
     fun `a goal archived while a task was open is gone on the way back`() = runTest(main) {
         open()
-        viewModel.leave(changingConfigurations = false)
+        viewModel.leave(GOAL, changingConfigurations = false)
         source.answer = { FakeGoalDetail.Answer.Gone }
         open()
 
@@ -493,7 +493,7 @@ class GoalViewModelTest {
     @Test
     fun `coming back from a task shows the goal while it loads again`() = runTest(main) {
         open()
-        viewModel.leave(changingConfigurations = false)
+        viewModel.leave(GOAL, changingConfigurations = false)
         source.holdNext()
         open()
 
@@ -502,9 +502,21 @@ class GoalViewModelTest {
     }
 
     @Test
+    fun `a goal opened in another's place is still followed when the old screen goes`() = runTest(main) {
+        open()
+        open(OTHER)
+        viewModel.leave(GOAL, changingConfigurations = false)
+
+        viewModel.start()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(GOAL, OTHER, OTHER), source.asked)
+    }
+
+    @Test
     fun `a new configuration loads nothing again`() = runTest(main) {
         open()
-        viewModel.leave(changingConfigurations = true)
+        viewModel.leave(GOAL, changingConfigurations = true)
         open()
 
         assertEquals(listOf(GOAL), source.asked)
@@ -522,7 +534,7 @@ class GoalViewModelTest {
     @Test
     fun `a return to the front loads nothing once the screen went`() = runTest(main) {
         open()
-        viewModel.leave(changingConfigurations = false)
+        viewModel.leave(GOAL, changingConfigurations = false)
         viewModel.start()
         testScheduler.advanceUntilIdle()
 

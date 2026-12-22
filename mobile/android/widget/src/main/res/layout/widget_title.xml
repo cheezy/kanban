@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the launcher shows before the app has drawn the widget: after a
+     restart until the first unlock, in the widget picker, and when a drawing
+     fails. It is the title alone, as the Surfaces artboard draws that state.
+     The launcher inflates it with its own theme, so its colours are the
+     generated resources, in light and dark, never that theme's. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_frame"
+    android:backgroundTint="@color/stride_line"
+    android:padding="1dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_face"
+        android:backgroundTint="@color/stride_surface_2"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <ImageView
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_stride_logo_tile" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="bottom|start"
+            android:text="@string/widget_waiting_title"
+            android:textColor="@color/stride_ink"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</FrameLayout>

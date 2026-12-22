@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -68,7 +69,8 @@ public fun NowRoute(viewModel: NowViewModel, navigator: NowNavigator, modifier: 
         onAction = viewModel::act,
         onOpenBoard = viewModel::openBoard,
         onCloseNotice = viewModel::dismissNotice,
-        modifier = modifier
+        modifier = modifier,
+        onFocusShown = viewModel::focusShown
     )
     NowSheetHost(
         state = state,
@@ -90,31 +92,39 @@ internal fun NowScreen(
     onOpenBoard: (NowCard) -> Unit,
     onCloseNotice: () -> Unit,
     modifier: Modifier = Modifier,
-    timeZone: TimeZone = TimeZone.getDefault()
+    timeZone: TimeZone = TimeZone.getDefault(),
+    onFocusShown: () -> Unit = {}
 ) {
+    val list = rememberLazyListState()
+    val shown by rememberUpdatedState(onFocusShown)
+    LaunchedEffect(state.focusIndex) {
+        state.focusIndex?.let { index ->
+            list.scrollToItem(index)
+            shown()
+        }
+    }
     Column(modifier = modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         NowHeader(state, Modifier.widthIn(max = MAX_WIDTH))
         LazyColumn(
+            state = list,
             modifier = Modifier.widthIn(max = MAX_WIDTH).fillMaxWidth().testTag(NowTags.LIST),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            state.offlineSince?.let { fetchedAt ->
-                item(key = "offline") { OfflineBanner(fetchedAt = fetchedAt, timeZone = timeZone) }
-            }
-            item(key = "filters") { NowFilterBar(state, onFilter) }
-            state.notice?.let { notice ->
-                item(key = "notice") {
-                    StrideNotice(nowString(notice.text), notice.icon, notice.tone, onClose = onCloseNotice)
+            items(state.leadingRows, key = { row -> row.name }) { row ->
+                when (row) {
+                    NowRow.OFFLINE -> state.offlineSince?.let { at ->
+                        OfflineBanner(fetchedAt = at, timeZone = timeZone)
+                    }
+
+                    NowRow.FILTERS -> NowFilterBar(state, onFilter)
+
+                    NowRow.NOTICE -> state.notice?.let { notice ->
+                        StrideNotice(nowString(notice.text), notice.icon, notice.tone, onClose = onCloseNotice)
+                    }
+
+                    NowRow.SORTED -> SortedHeading()
                 }
-            }
-            item(key = "sorted") {
-                Text(
-                    text = stringResource(DesignR.string.now_sorted).uppercase(currentLocale()),
-                    color = StrideTheme.colors.ink3,
-                    style = StrideTextStyles.label.wrapping(),
-                    modifier = Modifier.padding(start = 2.dp, top = 2.dp, end = 2.dp).semantics { heading() }
-                )
             }
             when (state.content) {
                 NowContent.LOADING -> item(key = "loading") { LoadingSkeleton() }
@@ -129,6 +139,17 @@ internal fun NowScreen(
             }
         }
     }
+}
+
+/** How the cards are sorted, as the heading over them. */
+@Composable
+private fun SortedHeading() {
+    Text(
+        text = stringResource(DesignR.string.now_sorted).uppercase(currentLocale()),
+        color = StrideTheme.colors.ink3,
+        style = StrideTextStyles.label.wrapping(),
+        modifier = Modifier.padding(start = 2.dp, top = 2.dp, end = 2.dp).semantics { heading() }
+    )
 }
 
 /** Three sunken cards in the shape of decision cards, read as one label. */

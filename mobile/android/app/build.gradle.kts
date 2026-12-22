@@ -83,6 +83,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.compose.material3.adaptive.navigation.suite)
+    // The widget's repeating work; the application gives WorkManager its configuration on demand.
+    implementation(libs.androidx.work.runtime)
 
     testImplementation(libs.androidx.compose.ui.test.junit4.accessibility)
     testImplementation(libs.okhttp.mockwebserver)

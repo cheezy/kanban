@@ -16,6 +16,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.app.MainActivity
 import com.stridelikeaboss.app.auth.AuthModule
+import com.stridelikeaboss.app.auth.StoredSignIn
 import com.stridelikeaboss.app.push.PushModule
 import com.stridelikeaboss.app.push.RecordingPushRegistration
 import com.stridelikeaboss.core.auth.ServerConfig
@@ -218,6 +219,10 @@ class SignOutGraphTest {
         @Provides
         @Singleton
         fun signInStore(): SignInStore = FakeSignInStore
+
+        @Provides
+        @StoredSignIn
+        fun storedSignIn(): Flow<Boolean> = signedIn
 
         @Provides
         fun sessionClear(): SessionClear = SessionClear {

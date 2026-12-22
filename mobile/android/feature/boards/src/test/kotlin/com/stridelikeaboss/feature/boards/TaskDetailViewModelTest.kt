@@ -333,7 +333,7 @@ class TaskDetailViewModelTest {
         viewModel.open(TaskTarget(Tasks.TASK_ID, Tasks.BOARD_ID))
         runCurrent()
         val late = source.loads.single()
-        viewModel.leave(changingConfigurations = false)
+        viewModel.leave(TaskTarget(Tasks.TASK_ID, Tasks.BOARD_ID), changingConfigurations = false)
 
         late.answer(Tasks.memberTable)
         runCurrent()
@@ -346,7 +346,7 @@ class TaskDetailViewModelTest {
     fun `a rotation keeps the task and loads nothing again`() = runTest(main) {
         val target = TaskTarget(Tasks.TASK_ID, Tasks.BOARD_ID)
         opened(target = target)
-        viewModel.leave(changingConfigurations = true)
+        viewModel.leave(target, changingConfigurations = true)
         viewModel.open(target)
         runCurrent()
 
@@ -362,6 +362,18 @@ class TaskDetailViewModelTest {
 
         assertNull(state.task)
         assertEquals(Tasks.captured.id, source.loads.last().taskId)
+    }
+
+    @Test
+    fun `a task opened in another's place stays when the old screen goes`() = runTest(main) {
+        val second = TaskTarget(Tasks.captured.id, Tasks.BOARD_ID)
+        opened()
+
+        viewModel.open(second)
+        viewModel.leave(TaskTarget(Tasks.TASK_ID, Tasks.BOARD_ID), changingConfigurations = false)
+        runCurrent()
+
+        assertEquals(second, state.target)
     }
 
     @Test

@@ -19,6 +19,8 @@ core:data's `DecisionSource` is what the screen reads, and
   answer to the screen, which says whether it showed it. Only an answer the
   screen showed is cached, under the cache epoch read before the request.
 - `cached` reads the last answer the cache kept, with its fetch time.
+- `onStored`, which the app gives it, runs after each list the cache kept, and
+  draws the home screen widget again ([Android Widget](android-widget.md)).
 - `live` is each whole state `me:inbox` pushes, through `LiveChannel`'s
   `updates`; each one is cached too.
 - `reconnects` fires each time the live channel connects again after it was
@@ -144,6 +146,11 @@ network coming back loads again. The `DecisionSource` is made only at the
 first `start` (`dagger.Lazy`), so a launch that never signs in builds no cache
 or channel for it.
 
+A tap outside the app that names a card calls `focus` with the card's id
+([Android App Shell](android-app-shell.md#taps-from-outside)): it closes an open
+sheet, chooses All, and scrolls the card into view once, asking for the list
+again when the card is not in it. Choosing a filter first drops the wait.
+
 The activity's `NowNavigator` opens a Review card's review on Now's stack
 (`AppRouter.openReview`), a board on the Boards destination's Backlog, and a
 web page in the browser. The review screen is [Android Review](android-review.md).
@@ -173,6 +180,8 @@ count as `segmentCount` (mono 11), and a problem card's buttons as
   that fails after an action's answer, a reply sent once,
   its limits and its failures, the attempt sheet, a task that moved, access
   removed before a move, an answer after a sign-out, and `web=1`.
+- `NowFocusTest` and `NowFocusScrollTest` cover a card a tap outside the app
+  asks for: the filter, the sheet, a card not loaded yet, and the one scroll.
 - `WebLinkTest` covers `web=1` with and without a query, a fragment, and a
   `web` value already there.
 - `NowScreenTest` covers the taps, the filters and a disabled chip, a chosen

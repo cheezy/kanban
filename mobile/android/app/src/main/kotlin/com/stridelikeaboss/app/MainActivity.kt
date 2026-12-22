@@ -15,12 +15,14 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.stridelikeaboss.app.auth.WebFallback
 import com.stridelikeaboss.app.review.ActivityUnlocker
+import com.stridelikeaboss.app.route.RouteTable
 import com.stridelikeaboss.app.signin.SignInEffect
 import com.stridelikeaboss.app.signin.SignInViewModel
 import com.stridelikeaboss.app.signin.StrideWeb
 import com.stridelikeaboss.app.update.openStore
 import com.stridelikeaboss.core.auth.ServerConfig
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.core.push.RouteKeys
 import com.stridelikeaboss.feature.agents.AgentsLiveMarker
 import com.stridelikeaboss.feature.agents.AgentsNavigator
 import com.stridelikeaboss.feature.agents.AgentsRoute
@@ -138,6 +140,8 @@ internal class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         val agentsSessions = AgentsSessions(agents, targets, goals, target, goal)
         shell.follow(app.uiState, signIn.uiState, now, review, boards, capture, agentsSessions, notify, settings)
+        // An activity Android made again has its route already.
+        if (savedInstanceState == null) openRoute(intent)
         val agentsScreens = ShellAgents(
             home = { AgentsRoute(agents, targets, goals, agentsNavigator) },
             marker = { AgentsLiveMarker(agents) },
@@ -189,6 +193,20 @@ internal class MainActivity : FragmentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { goal.title.collect(shell::showGoalTitle) }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openRoute(intent)
+    }
+
+    /**
+     * Opens what [intent]'s route keys name, as a widget row's do. A launch
+     * from Recents brings the old intent again, and its tap was long ago.
+     */
+    private fun openRoute(intent: Intent) {
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        RouteKeys.of(intent::getStringExtra)?.let { keys -> shell.open(RouteTable.route(keys)) }
     }
 
     override fun onDestroy() {

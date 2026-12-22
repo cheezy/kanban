@@ -17,8 +17,8 @@ import org.w3c.dom.Element
  * (AppAuth's redirect receiver does) fails here until it is removed. It must
  * also keep `allowBackup` false and name both backup rule files, which keep
  * the token store out of a backup and a device transfer, name the per-app
- * language list, whose locales LocaleConfigTest checks, and open nothing of
- * Firebase's but the receiver Google Play services sends a push to.
+ * language list, whose locales LocaleConfigTest checks, and open no library's
+ * component but the ones a system permission guards.
  */
 class ReleaseManifestTest {
     private val text: String by lazy {
@@ -103,6 +103,8 @@ class ReleaseManifestTest {
                 "android.permission.WAKE_LOCK",
                 // core:push's own: a token still to be deleted is not forgotten over a restart.
                 "android.permission.RECEIVE_BOOT_COMPLETED",
+                // WorkManager's, for work in the foreground, which the widget's never is.
+                "android.permission.FOREGROUND_SERVICE",
                 // androidx.core's own, which lets the app's receivers hear only the app.
                 "com.stridelikeaboss.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
             ),
@@ -141,7 +143,28 @@ class ReleaseManifestTest {
     }
 
     @Test
-    fun `only the app's activities and Google's own guarded receiver are open to other apps`() {
+    fun `the release merged manifest keeps the widget's receiver to Android`() {
+        val receiver = component(WIDGET_RECEIVER)
+
+        assertNotNull("the widget's receiver is merged", receiver)
+        assertEquals("false", android(receiver!!, "exported"))
+    }
+
+    @Test
+    fun `the release merged manifest starts no WorkManager by itself`() {
+        val startup = component("androidx.startup.InitializationProvider")
+
+        assertNotNull("the other libraries' initializers stay", startup)
+        assertEquals(
+            emptyList<String>(),
+            children(startup!!, "meta-data").mapNotNull {
+                android(it, "name")
+            }.filter { it.startsWith("androidx.work") }
+        )
+    }
+
+    @Test
+    fun `only the app's activities and components a system permission guards are open to other apps`() {
         val open = components().filter { android(it, "exported") == "true" }
             .associate { android(it, "name") to android(it, "permission") }
 
@@ -152,7 +175,11 @@ class ReleaseManifestTest {
                 // Only Google Play services holds the permission to send a push.
                 "com.google.firebase.iid.FirebaseInstanceIdReceiver" to "com.google.android.c2dm.permission.SEND",
                 // Android's own shell and system alone hold DUMP.
-                "androidx.profileinstaller.ProfileInstallReceiver" to "android.permission.DUMP"
+                "androidx.profileinstaller.ProfileInstallReceiver" to "android.permission.DUMP",
+                "androidx.work.impl.diagnostics.DiagnosticsReceiver" to "android.permission.DUMP",
+                // Android's own scheduler and widget service alone hold these two.
+                "androidx.work.impl.background.systemjob.SystemJobService" to "android.permission.BIND_JOB_SERVICE",
+                "androidx.glance.appwidget.GlanceRemoteViewsService" to "android.permission.BIND_REMOTEVIEWS"
             ),
             open
         )
@@ -182,6 +209,7 @@ class ReleaseManifestTest {
         const val FIREBASE_INIT_PROVIDER = "com.google.firebase.provider.FirebaseInitProvider"
         const val MESSAGING_SERVICE = "com.stridelikeaboss.core.push.StrideMessagingService"
         const val DELETION_JOB = "com.stridelikeaboss.core.push.PushDeletionJob"
+        const val WIDGET_RECEIVER = "com.stridelikeaboss.app.widget.DecisionsWidgetReceiver"
         const val OAUTH_SCHEME_ATTRIBUTE = """android:scheme="com.stridelikeaboss.app""""
         val DATA_ATTRIBUTES =
             listOf("scheme", "host", "port", "path", "pathPrefix", "pathPattern", "pathAdvancedPattern", "pathSuffix")

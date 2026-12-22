@@ -30,7 +30,8 @@ public class DecisionRepository internal constructor(
     private val channel: LiveUpdates,
     private val network: Flow<Boolean>,
     private val server: String,
-    private val clock: Clock
+    private val clock: Clock,
+    private val onStored: () -> Unit
 ) : DecisionSource {
     override suspend fun load(show: (DecisionInbox, Instant) -> Boolean): DecisionLoad {
         val epoch = cache.epoch()
@@ -70,13 +71,15 @@ public class DecisionRepository internal constructor(
 
     override fun online(): Flow<Boolean> = network
 
-    /** A store refused after a wipe, or by a cache that cannot open now, leaves the screen as it is. */
+    /** A store refused after a wipe, or by a cache that cannot open now, leaves the screen and [onStored] as they are. */
     private suspend fun keep(response: DecisionListResponse, epoch: CacheEpoch, fetchedAt: Instant) {
         try {
             cache.store(response, CacheKey.decisions, epoch, fetchedAt)
         } catch (_: CacheException) {
             // The answer is shown; only its offline copy is missing.
+            return
         }
+        onStored()
     }
 
     private sealed interface Fetch {
@@ -91,13 +94,18 @@ public class DecisionRepository internal constructor(
     }
 
     public companion object {
-        /** The app's repository over its one API client, cache, live channel and network state, for [server]'s pages. */
+        /**
+         * The app's repository over its one API client, cache, live channel
+         * and network state, for [server]'s pages. [onStored] hears of a list
+         * once the cache holds it, for a reader of the cache elsewhere.
+         */
         public fun create(
             api: StrideApi,
             cache: Cache,
             channel: LiveUpdates,
             connectivity: Connectivity,
             server: String,
+            onStored: () -> Unit,
             clock: Clock = Clock.systemUTC()
         ): DecisionRepository = DecisionRepository(
             api = api,
@@ -105,7 +113,8 @@ public class DecisionRepository internal constructor(
             channel = channel,
             network = connectivity.online,
             server = server,
-            clock = clock
+            clock = clock,
+            onStored = onStored
         )
     }
 }

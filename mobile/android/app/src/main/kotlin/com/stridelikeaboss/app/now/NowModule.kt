@@ -11,6 +11,7 @@ import com.stridelikeaboss.core.data.TaskActionRepository
 import com.stridelikeaboss.core.data.TaskActions
 import com.stridelikeaboss.core.network.StrideApi
 import com.stridelikeaboss.core.network.live.LiveChannel
+import com.stridelikeaboss.core.push.WidgetRefresher
 import dagger.BindsOptionalOf
 import dagger.Module
 import dagger.Provides
@@ -74,8 +75,16 @@ internal abstract class NowModule {
             cache: Provider<Cache>,
             channel: Provider<LiveChannel>,
             connectivity: Provider<Connectivity>,
-            server: ServerConfig
+            server: ServerConfig,
+            widgets: WidgetRefresher
         ): DecisionSource = stub.getOrNull()?.decisions(launch.get<String>(SignInViewModel.STUB_EXTRA))
-            ?: DecisionRepository.create(api.get(), cache.get(), channel.get(), connectivity.get(), server.origin)
+            ?: DecisionRepository.create(
+                api = api.get(),
+                cache = cache.get(),
+                channel = channel.get(),
+                connectivity = connectivity.get(),
+                server = server.origin,
+                onStored = widgets::refresh
+            )
     }
 }

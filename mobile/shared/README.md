@@ -44,7 +44,10 @@ It also writes the Android app's Compose theme,
 built by `Kanban.Mobile.AndroidDesignSystem`;
 `test/kanban/mobile/android_design_system_test.exs` fails when it is stale, and
 the section on the Android file in [tokens/README.md](tokens/README.md)
-describes it.
+describes it. For the widget's initial layout it writes three colours as
+resources, `values/colors.xml` and `values-night/colors.xml` in the same
+module's `src/main/res/`, built by `Kanban.Mobile.AndroidColorResources` and
+held by `test/kanban/mobile/android_color_resources_test.exs`.
 
 `mix mobile.api` checks `priv/openapi/stride-api.json` before it copies it:
 the contract must parse, every operation needs a unique `operationId`, and

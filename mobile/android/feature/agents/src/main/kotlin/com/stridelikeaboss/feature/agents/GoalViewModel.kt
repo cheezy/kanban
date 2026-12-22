@@ -69,7 +69,8 @@ public class GoalViewModel @Inject internal constructor(
     }
 
     override fun forget() {
-        leave(changingConfigurations = false)
+        following?.cancel()
+        following = null
         session += 1
         shown = null
         state.value = GoalUiState()
@@ -88,9 +89,13 @@ public class GoalViewModel @Inject internal constructor(
         reload(goalId)
     }
 
-    /** The screen went, unless a new configuration brings it straight back. */
-    internal fun leave(changingConfigurations: Boolean) {
-        if (changingConfigurations) return
+    /**
+     * The screen of [goalId] went, unless a new configuration brings it
+     * straight back. A goal opened in its place, whose screen comes before
+     * the old one goes, stays followed.
+     */
+    internal fun leave(goalId: Int, changingConfigurations: Boolean) {
+        if (changingConfigurations || state.value.goalId != goalId) return
         following?.cancel()
         following = null
     }

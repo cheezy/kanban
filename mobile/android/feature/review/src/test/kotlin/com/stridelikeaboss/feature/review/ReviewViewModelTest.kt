@@ -449,12 +449,24 @@ class ReviewViewModelTest {
         viewModel.open(Reviews.TASK_ID)
         runCurrent()
 
-        viewModel.leave(changingConfigurations = false)
+        viewModel.leave(Reviews.TASK_ID, changingConfigurations = false)
         gate.complete(shown(Reviews.seatCount))
         runCurrent()
 
         assertNull(state.review)
         assertEquals(listOf(false), source.shown)
+    }
+
+    @Test
+    fun `a review opened in another's place stays when the old screen goes`() = runTest(main) {
+        opened()
+
+        viewModel.open(Reviews.TASK_ID + 1)
+        viewModel.leave(Reviews.TASK_ID, changingConfigurations = false)
+        runCurrent()
+
+        assertEquals(Reviews.TASK_ID + 1, state.taskId)
+        assertEquals(Reviews.seatCount, review.review)
     }
 
     @Test
@@ -477,7 +489,7 @@ class ReviewViewModelTest {
     fun `a new configuration keeps the review`() = runTest(main) {
         opened()
 
-        viewModel.leave(changingConfigurations = true)
+        viewModel.leave(Reviews.TASK_ID, changingConfigurations = true)
         viewModel.open(Reviews.TASK_ID)
         runCurrent()
 
@@ -689,7 +701,7 @@ class ReviewViewModelTest {
         viewModel.decide(ReviewDecision.APPROVE)
         runCurrent()
 
-        viewModel.leave(changingConfigurations = false)
+        viewModel.leave(Reviews.TASK_ID, changingConfigurations = false)
         held.complete(ApproveSend.Answered(ApproveAnswer.Approved))
         runCurrent()
 

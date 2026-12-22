@@ -51,9 +51,13 @@ public class TaskDetailViewModel @Inject internal constructor(private val source
         viewModelScope.launch { load(asked, target.taskId) }
     }
 
-    /** The screen went: it forgets the task unless a new configuration brings the screen straight back. */
-    internal fun leave(changingConfigurations: Boolean) {
-        if (!changingConfigurations) forget()
+    /**
+     * The screen of [target] went: it forgets the task unless a new
+     * configuration brings the screen straight back, or a task opened in its
+     * place shows already, since the old screen goes after the new one came.
+     */
+    internal fun leave(target: TaskTarget, changingConfigurations: Boolean) {
+        if (!changingConfigurations && state.value.target == target) forget()
     }
 
     /** The list scrolled to the comments; it does so once. */

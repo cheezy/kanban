@@ -15,6 +15,13 @@ task itself, so the screen always loads it. `ShellRoute.Task` lives in the
 app's `ShellState.kt` rather than in `feature:boards`, because a feature module
 cannot depend on another, and every destination can open a task.
 
+A tap outside the app opens a task on Boards when what it was about is over: a
+review already decided, or a card Now no longer has
+([Android App Shell](android-app-shell.md#taps-from-outside)). Such a task can
+open in the place of another. The old screen leaves after the new one shows, so
+`TaskDetailViewModel.leave` names its task and clears nothing once another shows;
+the Review and goal screens do the same.
+
 The bar title is Task. The back arrow reads Back to Boards over a task opened
 from Boards, and Back elsewhere. The navigation bar hides under a task and
 shows again on the way back.

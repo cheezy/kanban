@@ -21,6 +21,7 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Provider
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
 
 /** The server this build signs in to, the one place a sign-in callback is handed to, and the token store. */
 @Module
@@ -51,6 +52,11 @@ internal object AuthModule {
     @Provides
     fun signInStore(store: TokenStore, cache: Cache, push: Provider<PushRegistration>): SignInStore =
         PushForgettingSignInStore(CacheWipingSignInStore(store, cache), push::get)
+
+    /** The token store's own answer, which wipes no cache as it reads signed out. */
+    @Provides
+    @StoredSignIn
+    fun storedSignIn(store: TokenStore): Flow<Boolean> = store.signedIn
 
     /** What the person's own sign-out clears: the token store again, with the approval key. */
     @Provides

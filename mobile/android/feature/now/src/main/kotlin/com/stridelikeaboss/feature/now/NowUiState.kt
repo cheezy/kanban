@@ -23,8 +23,26 @@ internal data class NowUiState(
     /** The cards whose move to Backlog is on its way, whose buttons wait for its answer. */
     val moving: Set<String> = emptySet(),
     val notice: NowNotice? = null,
-    val sheet: NowSheet? = null
+    val sheet: NowSheet? = null,
+    /** The card a tap outside the app asked for, until it has come into view. */
+    val focusedCardId: String? = null
 ) {
+    /** The rows above the cards, which the screen draws in this order. */
+    val leadingRows: List<NowRow>
+        get() = NowRow.entries.filter { row ->
+            when (row) {
+                NowRow.OFFLINE -> offlineSince != null
+                NowRow.NOTICE -> notice != null
+                NowRow.FILTERS, NowRow.SORTED -> true
+            }
+        }
+
+    /** The focused card's place in the list, the rows above the cards counted, or null while it does not show. */
+    val focusIndex: Int?
+        get() = visibleCards.indexOfFirst { card -> card.id == focusedCardId }
+            .takeIf { index -> index >= 0 }
+            ?.let { index -> leadingRows.size + index }
+
     fun isMoving(card: NowCard): Boolean = card.id in moving
 
     /** Whether [card]'s [action] can be tapped: as the card says, and not while its move is on its way. */
@@ -67,6 +85,9 @@ internal data class NowUiState(
     fun count(filter: NowFilter): Int = cards.count { card -> filter.includes(card.kind) }
 }
 
+/** A row above the cards, in the order the screen draws them. */
+internal enum class NowRow { OFFLINE, FILTERS, NOTICE, SORTED }
+
 /** What fills the screen below its filters. */
 internal enum class NowContent {
     /** The first answer is on its way. */
@@ -84,10 +105,7 @@ internal enum class NowContent {
 internal enum class NowFilter(@param:StringRes val label: Int, private val kinds: Set<DecisionKind>) {
     ALL(DesignR.string.now_filter_all, DecisionKind.entries.toSet()),
     REVIEWS(DesignR.string.now_filter_reviews, setOf(DecisionKind.Review)),
-    PROBLEMS(
-        DesignR.string.now_filter_problems,
-        setOf(DecisionKind.Released, DecisionKind.ClaimExpired, DecisionKind.HookFailed)
-    ),
+    PROBLEMS(DesignR.string.now_filter_problems, DecisionKind.entries.filter(DecisionKind::isProblem).toSet()),
     READY(DesignR.string.now_filter_ready, setOf(DecisionKind.ReadyEmpty));
 
     fun includes(kind: DecisionKind): Boolean = kind in kinds

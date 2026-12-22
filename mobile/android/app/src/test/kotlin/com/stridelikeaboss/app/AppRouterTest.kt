@@ -559,6 +559,59 @@ class AppRouterTest {
         assertEquals(ShellRoute.Task(target), router.uiState.value.stack.last())
     }
 
+    @Test
+    fun `a route opens over its destination's first screen, not over what showed there`() {
+        router.push(PUSHED, Destination.BOARDS)
+
+        router.open(ShellRoute.Task(TARGET), Destination.BOARDS)
+
+        val shell = router.uiState.value
+        assertEquals(Destination.BOARDS, shell.selected)
+        assertEquals(listOf(home(Destination.BOARDS), ShellRoute.Task(TARGET)), shell.stack)
+    }
+
+    @Test
+    fun `a route with no screen of its own opens the destination's first screen`() {
+        router.push(PUSHED, Destination.NOW)
+        router.select(Destination.AGENTS)
+
+        router.open(null, Destination.NOW)
+
+        val shell = router.uiState.value
+        assertEquals(Destination.NOW, shell.selected)
+        assertEquals(listOf(home(Destination.NOW)), shell.stack)
+    }
+
+    @Test
+    fun `a route leaves the other destinations where they were`() {
+        router.push(PUSHED, Destination.BOARDS)
+
+        router.open(ShellRoute.Review(TASK_ID), Destination.REVIEW)
+
+        assertEquals(
+            listOf(home(Destination.BOARDS), PUSHED),
+            router.uiState.value.stacks.getValue(Destination.BOARDS)
+        )
+    }
+
+    @Test
+    fun `a route closes Settings, which would cover it`() {
+        router.openSettings()
+
+        router.open(null, Destination.NOW)
+
+        assertFalse(router.uiState.value.settingsOpen)
+    }
+
+    @Test
+    fun `a route keeps an open New task sheet with its draft`() {
+        router.openNewTask()
+
+        router.open(ShellRoute.Review(TASK_ID), Destination.REVIEW)
+
+        assertEquals(ShellSheet.NEW_TASK, router.uiState.value.sheet)
+    }
+
     private fun signedIn(access: SignInPhase.Access) = SignInPhase.SignedIn(access)
 
     private fun home(destination: Destination) = ShellRoute.Home(destination)

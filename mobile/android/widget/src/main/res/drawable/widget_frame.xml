@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's outer shape, the AndroidSurfaces artboard's 24 radius. It is
+     drawn white and tinted with the theme's line colour, so it holds no colour
+     of its own. A drawable, since Android 11 and earlier round no corner of a
+     widget themselves. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@android:color/white" />
+    <corners android:radius="24dp" />
+</shape>

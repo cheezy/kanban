@@ -161,16 +161,22 @@ internal class AppRouter(private val summary: ShellSummarySource) : ShellActions
      * Shows the Boards destination's first screen, where Boards shows the
      * board a screen elsewhere sent the person to.
      */
-    fun openBoards(): Unit = openFirstScreen(Destination.BOARDS)
+    fun openBoards(): Unit = open(null, Destination.BOARDS)
 
     /** Shows the Agents destination's first screen, where Agents shows its Goals side. */
-    fun openAgents(): Unit = openFirstScreen(Destination.AGENTS)
+    fun openAgents(): Unit = open(null, Destination.AGENTS)
 
-    private fun openFirstScreen(destination: Destination) {
+    /**
+     * Shows [route], or no more than the first screen, on the destination [on],
+     * from its start and with Settings closed. An open New task sheet stays,
+     * with what was typed in it.
+     */
+    fun open(route: ShellRoute?, on: Destination) {
         state.update { shell ->
             shell.copy(
-                selected = destination,
-                stacks = shell.stacks + (destination to ShellState.ROOTS.getValue(destination))
+                selected = on,
+                stacks = shell.stacks + (on to ShellState.ROOTS.getValue(on) + listOfNotNull(route)),
+                settingsOpen = false
             )
         }
     }

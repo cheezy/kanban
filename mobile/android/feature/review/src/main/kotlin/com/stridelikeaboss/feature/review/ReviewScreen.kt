@@ -93,10 +93,10 @@ public fun ReviewRoute(
     val plans by rememberUpdatedState(onSeePlans)
     val webs by rememberUpdatedState(onOpenOnWeb)
     LaunchedEffect(viewModel, taskId) { viewModel.open(taskId) }
-    DisposableEffect(viewModel, changes, activity) {
+    DisposableEffect(viewModel, changes, activity, taskId) {
         onDispose {
             val changing = activity?.isChangingConfigurations == true
-            viewModel.leave(changing)
+            viewModel.leave(taskId, changing)
             changes.leave(changing)
         }
     }

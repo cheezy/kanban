@@ -3,6 +3,10 @@ package com.stridelikeaboss.app
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.stridelikeaboss.app.route.Route
+import com.stridelikeaboss.app.route.RouteCheck
+import com.stridelikeaboss.app.route.RouteDestination
+import com.stridelikeaboss.app.route.RouteResolver
 import com.stridelikeaboss.app.signin.SignInUiState
 import com.stridelikeaboss.app.signin.SignInViewModel
 import com.stridelikeaboss.core.network.ShellSummarySource
@@ -40,17 +44,28 @@ import kotlinx.coroutines.launch
  * states, and any other screen or a trip to the background stops it.
  */
 @HiltViewModel
-internal class ShellViewModel(private val router: AppRouter, private val live: LiveLifecycle) : ViewModel() {
+internal class ShellViewModel(
+    private val router: AppRouter,
+    private val live: LiveLifecycle,
+    private val check: RouteCheck
+) : ViewModel() {
     @Inject
     constructor(
         app: Provider<ShellSummarySource>,
         stub: Optional<StubShellSource>,
         launch: SavedStateHandle,
-        live: LiveLifecycle
-    ) : this(AppRouter(stub.getOrNull()?.summary(launch.get<String>(SignInViewModel.STUB_EXTRA)) ?: app.get()), live)
+        live: LiveLifecycle,
+        resolver: RouteResolver
+    ) : this(
+        AppRouter(stub.getOrNull()?.summary(launch.get<String>(SignInViewModel.STUB_EXTRA)) ?: app.get()),
+        live,
+        resolver
+    )
 
     private val root = MutableStateFlow<RootScreen>(RootScreen.Blank)
     private var following: Job? = null
+    private var pending: Route? = null
+    private var opening: Job? = null
     private var now: NowSession? = null
     private var review: ReviewSession? = null
     private var boards: BoardsSession? = null
@@ -128,12 +143,40 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
         away = false
     }
 
+    /**
+     * Opens [route] once the shell shows, so one that came with a launch or
+     * at Sign in opens after it. Only the latest opens, and a sign-out drops
+     * the one being checked.
+     */
+    fun open(route: Route) {
+        pending = route
+        if (router.showsShell) openPending()
+    }
+
+    private fun openPending() {
+        val route = pending ?: return
+        pending = null
+        opening?.cancel()
+        opening = viewModelScope.launch {
+            when (val destination = check.destination(route)) {
+                is RouteDestination.Now -> {
+                    router.open(null, Destination.NOW)
+                    now?.focus(destination.cardId)
+                }
+
+                is RouteDestination.Screen -> router.open(destination.route, destination.on)
+            }
+        }
+    }
+
     private fun show(screen: RootScreen) {
         root.value = screen
+        if (screen != RootScreen.Shell) opening?.cancel()
         when {
             router.follow(screen) -> {
                 refresh()
                 if (!away) live.resume()
+                openPending()
             }
 
             screen == RootScreen.SignIn -> {

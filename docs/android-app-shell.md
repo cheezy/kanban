@@ -116,6 +116,33 @@ return to the front, and forgets what it showed at Sign in; the Agents screen
 follows them through `AgentsSession` the same way, and the push registration
 through `NotifySession`, which sends a changed token at each of those moments.
 
+## Taps from outside
+
+A tap outside the app, today on the home screen widget
+([Android Widget](android-widget.md)), opens `MainActivity` with the keys of a
+push (`RouteKeys` in core:push: `kind`, `task_id` and `board_id`). `RouteTable`
+turns them into a `Route`, and keys it cannot read open Now. Any app can send
+the activity an intent, so an id that is not a positive number is dropped, and
+a route only ever opens a screen.
+
+`ShellViewModel.open` keeps the route until the shell shows, so a tap at Sign in
+opens after it, and only the latest one opens. `RouteResolver` then asks the
+server whether it still applies, since a tap can come long after its push:
+
+| Push kind | Opens | When it no longer applies |
+|---|---|---|
+| `review_requested` | the review, on Review | the task on Boards, marked as already decided, when the review is gone |
+| `task_unclaimed`, `claim_expired` | Now, at the card | the task on Boards, or Now when the keys name no board |
+| `after_goal_failed` | Now, at the goal's card | the goal, on Agents |
+
+When the server cannot be asked, a review still opens and says itself what is
+wrong, and a card opens Now. The check caches nothing.
+
+`AppRouter.open` shows the screen over its destination's first one and closes
+Settings; an open New task sheet stays, with what was typed in it. A sign-out
+drops a route still being checked. A launch from the recent apps brings the old
+intent again, which the activity ignores.
+
 ## Settings and the New task sheet
 
 Settings is a screen pushed over the whole shell, with no navigation bar, on
@@ -128,7 +155,8 @@ to through `CaptureSession`, as Now's is forgotten.
 
 - `AppRouterTest`: the root's order, the notifications prompt's place in it, selecting and resetting stacks, the
   badge, back, sign-out and the late answer, open backlog, a goal's title and
-  back arrow, and a review over a goal.
+  back arrow, a review over a goal, and a route from outside opened over
+  another destination, from Settings and under the New task sheet.
 - `AppShellTest`: what each state shows, what TalkBack reads, the 48 dp
   targets and which action each control sends.
 - `AppShellScreenshotTest`: Now, a pushed board and Settings in both themes,
@@ -137,8 +165,15 @@ to through `CaptureSession`, as Now's is forgotten.
 - `ShellViewModelTest`: the summary loads once when the shell starts showing,
   again on a return to the front, not on a second start with no stop, and not
   while another root shows; the live channel resumes, stops and forgets as
-  the root and the app's place in front change; and nothing starts behind the
-  notifications prompt.
+  the root and the app's place in front change; nothing starts behind the
+  notifications prompt; and a route waits for the shell, gives way to a newer
+  one and is dropped at a sign-out.
+- `RouteTableTest` and `RouteResolverTest`: the route each push kind asks for,
+  and where it leads while it applies, once it does not and when the server
+  cannot say.
+- `RouteActivityTest`: a tap through the real activity, at a launch and while
+  the app is open, a screen opened over another of its kind, and a launch from
+  the recent apps.
 - `ShellRefreshTest`: through the real activity, a new configuration loads the
   summary no second time and a return to the front loads it again.
 - `ApiShellSummaryTest` (core:network): the name and the waiting count read

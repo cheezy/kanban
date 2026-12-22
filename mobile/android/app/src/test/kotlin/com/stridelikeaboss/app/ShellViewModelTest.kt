@@ -1,5 +1,7 @@
 package com.stridelikeaboss.app
 
+import com.stridelikeaboss.app.route.Route
+import com.stridelikeaboss.app.route.RouteDestination
 import com.stridelikeaboss.app.signin.SignInPhase
 import com.stridelikeaboss.app.signin.SignInUiState
 import com.stridelikeaboss.core.auth.ApprovalUnlock
@@ -16,6 +18,7 @@ import com.stridelikeaboss.feature.review.ReviewSession
 import com.stridelikeaboss.feature.settings.SettingsSession
 import com.stridelikeaboss.feature.settings.notify.NotifyGate
 import com.stridelikeaboss.feature.settings.notify.NotifySession
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,8 +48,19 @@ class ShellViewModelTest {
             loads += 1
             ShellSummary(name = "Alex Example", waiting = loads)
         },
-        live
+        live,
+        ::checked
     )
+
+    /** What the check answers for each route, and the routes it was asked about. */
+    private val destinations = mutableMapOf<Route, suspend () -> RouteDestination>()
+    private val asked = mutableListOf<Route>()
+
+    private suspend fun checked(route: Route): RouteDestination {
+        asked += route
+        return destinations.getValue(route)()
+    }
+
     private val app = MutableStateFlow<AppUiState>(AppUiState.UpToDate)
     private val signIn = MutableStateFlow(signIn(SignInPhase.SignedIn(SignInPhase.Access.UNLOCKED)))
 
@@ -633,6 +647,130 @@ class ShellViewModelTest {
         assertEquals(false, viewModel.uiState.value.settingsOpen)
     }
 
+    @Test
+    fun `a route to a screen opens it on its destination`() = runTest(main) {
+        destinations[REVIEW] = { REVIEW_SCREEN }
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+
+        viewModel.open(REVIEW)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(Destination.REVIEW, viewModel.uiState.value.selected)
+        assertEquals(ShellRoute.Review(2701), viewModel.uiState.value.stack.last())
+    }
+
+    @Test
+    fun `a route to a card opens Now's first screen and focuses the card`() = runTest(main) {
+        destinations[Route.Now()] = { RouteDestination.Now("claim-2702") }
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.openReview(2690)
+
+        viewModel.open(Route.Now())
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(true, viewModel.uiState.value.atRoot)
+        assertEquals(listOf("start", "focus claim-2702"), now.calls)
+    }
+
+    @Test
+    fun `a route that came before the shell shows waits for it`() = runTest(main) {
+        destinations[REVIEW] = { REVIEW_SCREEN }
+        signIn.value = signIn(SignInPhase.Starting)
+        viewModel.follow(app, signIn, now, review, boards)
+        viewModel.open(REVIEW)
+        testScheduler.advanceUntilIdle()
+        assertEquals(emptyList<Route>(), asked)
+
+        signIn.value = signIn(SignInPhase.SignedIn(SignInPhase.Access.UNLOCKED))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(ShellRoute.Review(2701), viewModel.uiState.value.stack.last())
+    }
+
+    @Test
+    fun `a route that came at Sign in opens after it, once`() = runTest(main) {
+        destinations[REVIEW] = { REVIEW_SCREEN }
+        signIn.value = signIn(SignInPhase.SignedOut())
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.open(REVIEW)
+
+        signIn.value = signIn(SignInPhase.SignedIn(SignInPhase.Access.UNLOCKED))
+        testScheduler.advanceUntilIdle()
+        signIn.value = signIn(SignInPhase.SignedOut())
+        testScheduler.advanceUntilIdle()
+        signIn.value = signIn(SignInPhase.SignedIn(SignInPhase.Access.UNLOCKED))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf<Route>(REVIEW), asked)
+        assertEquals(Destination.NOW, viewModel.uiState.value.selected)
+    }
+
+    @Test
+    fun `only the latest of the routes that wait opens`() = runTest(main) {
+        destinations[REVIEW] = { REVIEW_SCREEN }
+        viewModel.open(Route.Now())
+        viewModel.open(REVIEW)
+
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf<Route>(REVIEW), asked)
+    }
+
+    @Test
+    fun `a newer route drops the older one's check`() = runTest(main) {
+        val answer = CompletableDeferred<RouteDestination>()
+        destinations[REVIEW] = { answer.await() }
+        destinations[Route.Now()] = { RouteDestination.Now() }
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+
+        viewModel.open(REVIEW)
+        testScheduler.advanceUntilIdle()
+        viewModel.open(Route.Now())
+        answer.complete(REVIEW_SCREEN)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(Destination.NOW, viewModel.uiState.value.selected)
+    }
+
+    @Test
+    fun `a sign-out during the check opens nothing for the next person`() = runTest(main) {
+        val answer = CompletableDeferred<RouteDestination>()
+        destinations[REVIEW] = { answer.await() }
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.open(REVIEW)
+        testScheduler.advanceUntilIdle()
+
+        signIn.value = signIn(SignInPhase.SignedOut())
+        testScheduler.advanceUntilIdle()
+        signIn.value = signIn(SignInPhase.SignedIn(SignInPhase.Access.UNLOCKED))
+        testScheduler.advanceUntilIdle()
+        answer.complete(REVIEW_SCREEN)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(Destination.NOW, viewModel.uiState.value.selected)
+    }
+
+    @Test
+    fun `the same route twice opens twice`() = runTest(main) {
+        destinations[REVIEW] = { REVIEW_SCREEN }
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.open(REVIEW)
+        testScheduler.advanceUntilIdle()
+        viewModel.actions.back()
+
+        viewModel.open(REVIEW)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(ShellRoute.Review(2701), viewModel.uiState.value.stack.last())
+    }
+
     /** The shell's sessions with the ones most tests do not look at. */
     private fun ShellViewModel.follow(
         app: StateFlow<AppUiState>,
@@ -676,6 +814,10 @@ class ShellViewModelTest {
             calls += "close"
         }
 
+        override fun focus(cardId: String?) {
+            calls += "focus $cardId"
+        }
+
         override fun forget() {
             calls += "forget"
         }
@@ -712,5 +854,7 @@ class ShellViewModelTest {
 
     private companion object {
         const val LINK = "https://play.google.com/store/apps/details?id=com.stridelikeaboss.app"
+        val REVIEW = Route.Review(taskId = 2701, boardId = 12)
+        val REVIEW_SCREEN = RouteDestination.Screen(ShellRoute.Review(2701), Destination.REVIEW)
     }
 }

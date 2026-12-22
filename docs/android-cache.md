@@ -78,10 +78,10 @@ The app's one `Cache` is built by `DataModule` in `:app`. Its queries run on a
 dispatcher of its own, one thread of `Dispatchers.IO` apart from the API
 client's: a refused refresh wipes the cache while the client's threads wait
 for that refresh, so a cache sharing them could wait for ever. Every call takes
-one lock, so a store, a read and a wipe never overlap. The Glance widget, which
-a later goal builds, reads the decisions count through this same `Cache`: it
-runs in the app's process, so the lock keeps its reads apart from the app's
-stores.
+one lock, so a store, a read and a wipe never overlap. The home screen
+widget reads the decisions through this same `Cache` and stores nothing in it
+(`waitingDecisions`, [Android Widget](android-widget.md)): it runs in the app's
+process, so the lock keeps its reads apart from the app's stores.
 
 `DecisionRepository` in core:data is the first reader: it keeps
 `CacheKey.decisions` for the Now screen, storing an answer only after the
