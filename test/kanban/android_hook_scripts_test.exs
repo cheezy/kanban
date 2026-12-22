@@ -135,6 +135,38 @@ defmodule Kanban.AndroidHookScriptsTest do
       refute output =~ "mix[test] test --warnings-as-errors"
     end
 
+    test "runs the Gradle checks once more, with no clean, when Android lint itself crashed",
+         %{repo: repo} do
+      write!(repo, "lib/x.ex")
+
+      assert {output, 0} = run_checks(repo, [{"STUB_GRADLE_LINT", "once"}])
+      assert output =~ "Android lint itself crashed"
+      assert gradle_check_runs(output) == 2
+      refute output =~ "gradlew[mobile/android] clean"
+      assert output =~ "STUB_SUITE_RAN"
+    end
+
+    test "fails after one rerun when Android lint crashes again", %{repo: repo} do
+      assert {output, 1} = run_checks(repo, [{"STUB_GRADLE_LINT", "always"}])
+      assert gradle_check_runs(output) == 2
+      assert output =~ "a Gradle check failed"
+      refute output =~ "mix[test] test --warnings-as-errors"
+    end
+
+    test "never reruns when another task failed beside the lint crash", %{repo: repo} do
+      env = [{"STUB_GRADLE_LINT", "once"}, {"STUB_GRADLE_LINT_BESIDE", ":app:testDebugUnitTest"}]
+      assert {output, 1} = run_checks(repo, env)
+      assert gradle_check_runs(output) == 1
+      assert output =~ "a Gradle check failed"
+    end
+
+    test "never reruns a failed lint task that did not crash", %{repo: repo} do
+      env = [{"STUB_GRADLE_LINT", "once"}, {"STUB_GRADLE_LINT_MESSAGE", "Lint found errors"}]
+      assert {output, 1} = run_checks(repo, env)
+      assert gradle_check_runs(output) == 1
+      assert output =~ "a Gradle check failed"
+    end
+
     test "runs the Phoenix checks after the Gradle checks pass", %{repo: repo} do
       write!(repo, "lib/x.ex")
 
@@ -274,6 +306,11 @@ defmodule Kanban.AndroidHookScriptsTest do
     run_script(repo, "android_checks.sh", env)
   end
 
+  # How many times the script ran the Gradle checks.
+  defp gradle_check_runs(output) do
+    ~r/#{Regex.escape(@gradle_checks)}/ |> Regex.scan(output) |> length()
+  end
+
   # A macOS JDK folder in dirs with a java and the release file that names its
   # version; returns its home.
   defp jdk!(dirs, folder, version) do
@@ -308,7 +345,11 @@ defmodule Kanban.AndroidHookScriptsTest do
   # that the script must never run. With $STUB_GRADLE_KSP set, the checks fail
   # with KSP's stale snapshot error in two modules: until a clean when "once",
   # every time when "always", from $STUB_GRADLE_KSP_TASK (kspDebugKotlin unless
-  # set). The clean's marker sits in the ignored bin/.
+  # set). The clean's marker sits in the ignored bin/. With $STUB_GRADLE_LINT
+  # set, two lintAnalyze tasks fail, on the first run when "once" and on every
+  # run when "always", with lint's own crash message unless
+  # $STUB_GRADLE_LINT_MESSAGE replaces it, and beside them the task
+  # $STUB_GRADLE_LINT_BESIDE names.
   defp gradle_project!(repo) do
     stub!(repo, "gradle", "echo PATH_GRADLE_RAN\n")
 
@@ -323,6 +364,16 @@ defmodule Kanban.AndroidHookScriptsTest do
         echo "Execution failed for task '$module:${STUB_GRADLE_KSP_TASK:-kspDebugKotlin}' (registered by plugin 'com.android.internal.library')."
         echo "> Number of loaded files in snapshots differs. Reported changed files: [/u/.gradle/caches/9.9.3/transforms/a1/transformed/output.bin]"
         echo "  Current snapshot data files: [/u/.gradle/caches/9.9.3/transforms/b2/transformed/output.bin]"
+      done
+      exit 1
+    fi
+    crashed="$PWD/../../bin/stub-lint-crashed"
+    if [ "${STUB_GRADLE_LINT:-}" = always ] || { [ "${STUB_GRADLE_LINT:-}" = once ] && [ ! -f "$crashed" ]; }; then
+      touch "$crashed"
+      for task in :app:lintAnalyzeDebugAndroidTest :app:lintAnalyzeDebugUnitTest ${STUB_GRADLE_LINT_BESIDE:-}; do
+        echo "* What went wrong:"
+        echo "Execution failed for task '$task' (registered by plugin 'com.android.internal.application')."
+        echo "   > ${STUB_GRADLE_LINT_MESSAGE:-Unexpected failure during lint analysis (this is a bug in lint or one of the libraries it depends on)}"
       done
       exit 1
     fi

@@ -392,7 +392,10 @@ at the first failure, so a failing check leaves the task uncommitted:
    wrapper in `mobile/android`:
    `./gradlew ktlintCheck lintDebug testDebugUnitTest verifyRoborazziDebug assembleDebugAndroidTest`.
    `lintDebug` is Android lint, which no hook or CI step ran until W2859 found
-   errors two earlier tasks had left.
+   errors two earlier tasks had left. Lint can crash on code it passes a minute
+   later, as it did in W2860. When its `lintAnalyze` tasks are all that failed
+   and the log holds lint's own crash message, the script runs the Gradle checks
+   once more. An error lint finds in the app never gets a second run.
    `assembleDebug` is left out, because the unit tests compile the app.
    `assembleDebugAndroidTest` builds every module's test APK, as the emulator
    job's root `connectedDebugAndroidTest` does, so a test manifest that does not

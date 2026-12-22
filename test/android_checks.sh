@@ -21,7 +21,8 @@
 # compile the app. The emulator tests (connectedDebugAndroidTest) cannot fit in a hook; the
 # agent runs them by hand before completing, and CI runs them. When KSP fails on
 # a stale incremental snapshot, the script stops the daemon, cleans the whole
-# project and runs the checks once more.
+# project and runs the checks once more. When Android lint itself crashes, and
+# nothing else failed, it runs the checks once more as they are.
 #
 # Until W2825 adds the Gradle project, mobile/android/settings.gradle.kts does
 # not exist and the Gradle step is skipped, the guard android.yml uses. Once it
@@ -58,6 +59,14 @@ run_gradle_checks() {
 # incremental snapshot.
 stale_ksp_snapshot() {
   grep -q 'Number of loaded files in snapshots differs' "$1"
+}
+
+# Whether the Gradle checks in the log file $1 failed only because Android lint
+# itself crashed: every task that failed is a lintAnalyze task, and lint says
+# the failure is its own. A lint error in the app fails lintDebug instead.
+lint_crashed() {
+  grep -q 'Unexpected failure during lint analysis' "$1" &&
+    ! grep "^Execution failed for task '" "$1" | grep -qv "^Execution failed for task '[^']*:lintAnalyze[^']*'"
 }
 
 echo "== checking the added Kotlin, Gradle and Elixir test lines against the stride-android lessons"
@@ -125,6 +134,12 @@ if [ -f mobile/android/settings.gradle.kts ]; then
       echo "== the Gradle daemon did not stop; cleaning anyway"
     (cd mobile/android && ./gradlew clean --console=plain) ||
       { rm -f "$gradle_log"; echo "== the clean failed, so the Phoenix checks and the task commit do not run"; exit 1; }
+    run_gradle_checks "$gradle_log"
+    gradle_status=$?
+  # Android lint crashed on two test files of a branch it passed on the next
+  # run (W2860), which here would fail a task commit whose code is right.
+  elif [ "$gradle_status" -ne 0 ] && lint_crashed "$gradle_log"; then
+    echo "== Android lint itself crashed; running the Gradle checks once more"
     run_gradle_checks "$gradle_log"
     gradle_status=$?
   fi
