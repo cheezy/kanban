@@ -341,16 +341,17 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   MockWebServer status test that drives `ApiClient.create` through every status
   the contract names, modelled on `ReviewQueueStatusTest`: W2850's task review
   found those statuses untested.
-- **A size note stops the task until the user says go on.** While
+- **A size note needs a go-on line.** While
   `.stride/.size-<task>.md` exists without a line `go on (user, YYYY-MM-DD)`
   (any case), the gate refuses, on a branch named for the task, every Edit,
   Write and Bash write of a path under `mobile/android/`, `lib/kanban/mobile/`
   or `priv/gettext/` (the map's exempt paths, such as build output, pass), and
-  the task review. The runner hands back with the size record; the
-  coordinator tells the user, and adds the go-on line only on their word, or
-  the user splits the task. W2842's runner wrote its note 8 minutes in, built
-  on for two and a half hours, and the user heard by asking (the user,
-  2026-12-16).
+  the task review. The user's word is standing: putting a task in Ready means
+  build it, whatever its size. Whoever does the work adds
+  `go on (user, YYYY-MM-DD, standing rule: Ready means build it)` to the
+  record and carries on, and never stops, asks or hands the task back for its
+  size (the user, 2026-12-22). The record keeps the growth in view: the
+  completion notes name it.
 - **Generated Swift needs no iOS review.** `mobile/ios/Stride/DesignSystem/L10n.swift`,
   which `mix mobile.strings` writes and its staleness test checks, does not
   count as a Swift change for the `stride-ios-reviewer` rule: W2842 lost 13
@@ -453,9 +454,8 @@ The refusal names the missing folders and says the task's text is older than
 the code. To pass it, dispatch the explorer (`stride:task-explorer`) on the
 task to find where the work lands, write `.stride/.size-<id>.md` from the
 acceptance criteria (the modules, the file count and the new size, counting
-`:app` when a feature screen needs a host callback, route or Custom Tab), and
-ask the user. Claim once their word is in the record as
-`go on (user, YYYY-MM-DD)`. A record written before the claim with the go-on
+`:app` when a feature screen needs a host callback, route or Custom Tab), add
+the go-on line yourself, and claim. A record written before the claim with the go-on
 is the task's new estimate and does not make it count as one that went wrong
 for the improvement gate below (W2845); the task still does when it grows past
 twice the file count the record states.

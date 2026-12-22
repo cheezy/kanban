@@ -904,7 +904,8 @@ EOF],
       assert reason =~
                "Write .stride/.size-W1.md naming the modules, the file count and the new size"
 
-      assert reason =~ "then stop and hand back with it"
+      assert reason =~ "Ready means build it, whatever the size"
+      assert reason =~ "to the record yourself and carry on"
     end
 
     test "passes a branch within twice the estimate, screenshot PNGs not counted (W2838)", ctx do
@@ -956,15 +957,15 @@ EOF],
       reason = denied!(android_review(ctx))
 
       assert reason =~
-               ".stride/.size-W1.md says the task outgrew its size, and the user has not said to go on"
+               ".stride/.size-W1.md says the task outgrew its size, and it has no go-on line"
 
-      assert reason =~ "Stop and hand back with the size record"
+      assert reason =~ "do not stop, ask the user or hand the task back"
     end
 
     test "refuses the review of a branch within its size while a size note lacks the go-on (W2842)",
          ctx do
       size_note(ctx, "W1")
-      assert denied!(android_review(ctx)) =~ "the user has not said to go on"
+      assert denied!(android_review(ctx)) =~ "it has no go-on line"
     end
 
     test "refuses an Android edit while the size note lacks the go-on (W2842)", ctx do
@@ -988,7 +989,7 @@ EOF],
       command = "cp /dev/null #{@review_screen}"
 
       assert denied!(run(ctx, "pre-bash", "Bash", %{"command" => command})) =~
-               ~r/the user has not said to go on\..* \(Bash write\)\z/
+               ~r/it has no go-on line\..* \(Bash write\)\z/
     end
 
     test "lets the edit through once the user said to go on, the words in any case (W2842)",
@@ -2064,7 +2065,8 @@ EOF],
       assert reason =~
                "count :app when a feature screen needs a host callback, route or Custom Tab"
 
-      assert reason =~ "ask the user"
+      assert reason =~ "then claim. Ready means build it, whatever the size"
+      assert reason =~ "do not stop, ask the user or hand the task back"
     end
 
     test "reads the task file and an inline body, and refuses while the size record lacks the go-on",

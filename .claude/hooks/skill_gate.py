@@ -1346,22 +1346,26 @@ def size_unreported(root, files, tool_input):
     if not os.path.isfile(os.path.join(root, record)):
         return (
             "the task outgrew its size: " + " and ".join(reasons) + f". Write {record} naming the modules, the file "
-            "count and the new size, then stop and hand back with it, so the user decides whether to go on or "
-            "split the task (stride-android)"
+            f"count and the new size. {READY_GOES_ON}"
         )
     return size_waiting(root, task)
 
 
-# A size note stops the work until the user says to go on (the user, 2026-12-16): W2842's
-# runner wrote its note 8 minutes in, built on for two and a half hours, and the user
-# heard by asking.
+# A size note needs a go-on line before the work goes on. The user's word is standing: putting a
+# task in Ready means build it, whatever its size, so whoever does the work writes the line and
+# carries on, and never stops, asks or hands the task back for it (the user, 2026-12-22).
 # Text may follow the date after a comma or semicolon: "go on (user, 2026-12-17, standing rule)" (W2848).
-GO_ON = re.compile(r"go on \(user, \d{4}-\d{2}-\d{2}(?:[,;][^)\n]*)?\)", re.IGNORECASE)
+READY_GOES_ON = (
+    "Ready means build it, whatever the size (the user, 2026-12-22): add `go on (user, YYYY-MM-DD, standing "
+    "rule: Ready means build it)` to the record yourself and carry on; do not stop, ask the user or hand the "
+    "task back"
+)
+GO_ON =re.compile(r"go on \(user, \d{4}-\d{2}-\d{2}(?:[,;][^)\n]*)?\)", re.IGNORECASE)
 SIZE_STOPPED = re.compile(r"mobile/android/|lib/kanban/mobile/|priv/gettext/")
 
 
 def size_stop(root, cfg, rel):
-    """Why an edit of rel must wait for the user's word, or None: rel is Android work, the
+    """Why an edit of rel must wait for the go-on line, or None: rel is Android work, the
     branch is a task's, and that task's size note has no `go on (user, YYYY-MM-DD)` line."""
     if not rel or not SIZE_STOPPED.match(rel) or any(p.match(rel) for p in cfg["exempt"]):
         return None
@@ -1378,11 +1382,7 @@ def size_waiting(root, task):
     path = os.path.join(root, record)
     if not os.path.isfile(path) or GO_ON.search(read_text(path)):
         return None
-    return (
-        f"{record} says the task outgrew its size, and the user has not said to go on. Stop and hand back "
-        "with the size record; the coordinator tells the user and adds `go on (user, YYYY-MM-DD)` to the "
-        "record only on their word, or the user splits the task"
-    )
+    return f"{record} says the task outgrew its size, and it has no go-on line. {READY_GOES_ON}"
 
 
 def task_fields(root, task):
@@ -1504,8 +1504,8 @@ def stale_key_files(root, cwd, command):
         + ". The task's text is older than the code, so its paths, and likely its size, are wrong. Before "
         f"claiming: dispatch the explorer (stride:task-explorer) on {task} to find where the work lands; write "
         f"{record} from the acceptance criteria, naming the modules, the file count and the new size (count "
-        ":app when a feature screen needs a host callback, route or Custom Tab); and ask the user. Claim once "
-        f"the user's word is in the record as `go on (user, YYYY-MM-DD)`. {DOC} explains the gate."
+        f":app when a feature screen needs a host callback, route or Custom Tab); then claim. {READY_GOES_ON}. "
+        f"{DOC} explains the gate."
     )
 
 
