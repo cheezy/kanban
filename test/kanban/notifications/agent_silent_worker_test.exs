@@ -9,14 +9,18 @@ defmodule Kanban.Notifications.AgentSilentWorkerTest do
   import Kanban.BoardsFixtures
   import Kanban.TasksFixtures
 
+  alias Kanban.Accounts.Scope
   alias Kanban.AgentActivity
   alias Kanban.AgentFollows.AgentFollow
   alias Kanban.Agents
+  alias Kanban.Agents.LivePanel
+  alias Kanban.Agents.LiveRoster
   alias Kanban.Boards
   alias Kanban.Columns
   alias Kanban.Notifications.AgentSilentWorker
   alias Kanban.Notifications.Events
   alias Kanban.Notifications.Notification
+  alias Kanban.Tasks
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskClaim
 
@@ -301,6 +305,85 @@ defmodule Kanban.Notifications.AgentSilentWorkerTest do
 
       assert :ok = ctx.now |> DateTime.add(ctx.threshold + 60, :second) |> sweep()
       assert length(rows()) == 2
+    end
+
+    test "AgentSilentWorker sends nothing until the Silent threshold after a late return to Doing",
+         ctx do
+      # Both the signal and the verdict are far older than the threshold.
+      verdict = ctx.now |> ago(ctx.threshold + 600) |> DateTime.truncate(:second)
+      task = held_task(ctx, ctx.threshold + 900, column: "Review", reviewed_at: verdict)
+      assert {:ok, _} = task |> Repo.reload!() |> Tasks.move_task(ctx.cols["Doing"], 0)
+
+      update_task(task, returned_to_doing_at: ctx.now)
+
+      for seconds <- [0, 60, ctx.threshold] do
+        assert :ok = ctx.now |> DateTime.add(seconds, :second) |> sweep()
+        assert rows() == []
+      end
+
+      assert :ok = ctx.now |> DateTime.add(ctx.threshold + 1, :second) |> sweep()
+      assert [%Notification{task_id: task_id}] = rows()
+      assert task_id == task.id
+    end
+
+    test "a task whose signal and verdict are past the lookback is found by its return", ctx do
+      task = held_task(ctx, ctx.threshold + @lookback + 600)
+      update_task(task, returned_to_doing_at: ago(ctx.now, ctx.threshold + 60))
+
+      assert listed(ctx) == [task.id]
+      assert :ok = sweep(ctx)
+      assert [%Notification{}] = rows()
+    end
+
+    test "the roster, the live panel and the sweep agree on a returned task", ctx do
+      scope = Scope.for_user(ctx.owner)
+      identity = {"Claude", to_string(ctx.owner.id)}
+      task = held_task(ctx, ctx.threshold + 900)
+
+      states = fn ->
+        [agent] = scope |> LiveRoster.fetch() |> LiveRoster.agents("Etc/UTC")
+        {:ok, panel} = LivePanel.build(scope, identity)
+        {agent.signal, panel.header.signal, listed(%{ctx | now: DateTime.utc_now()})}
+      end
+
+      assert states.() == {:silent, :silent, [task.id]}
+
+      # The board moves it, so this is the stamp the board writes.
+      update_task(task, column_id: ctx.cols["Review"].id)
+      assert {:ok, _} = task |> Repo.reload!() |> Tasks.move_task(ctx.cols["Doing"], 0)
+      assert states.() == {:active, :active, []}
+
+      update_task(task, returned_to_doing_at: ago(ctx.now, ctx.threshold + 60))
+      assert states.() == {:silent, :silent, [task.id]}
+    end
+
+    test "an agent whose task returns after weeks in Review is on the roster the sweep speaks of",
+         ctx do
+      day = 24 * 60 * 60
+      claimed_at = ctx.now |> ago(16 * day) |> DateTime.truncate(:second)
+      task = held_task(ctx, 15 * day, claimed_at: claimed_at)
+
+      dormant = fn ->
+        sets = ctx.owner |> Scope.for_user() |> LiveRoster.fetch()
+        for agent <- LiveRoster.agents(sets, "Etc/UTC"), do: agent.dormant
+      end
+
+      # Weeks with no activity: dormant, so off the page.
+      assert dormant.() == []
+
+      update_task(task, returned_to_doing_at: ago(ctx.now, ctx.threshold + 60))
+      assert listed(ctx) == [task.id]
+      assert dormant.() == [false]
+    end
+
+    test "a task returned from Review between the query and the notification sends nothing",
+         ctx do
+      task = held_task(ctx, ctx.threshold + 60)
+      assert [listed] = AgentActivity.list_newly_silent_tasks(ctx.now, @lookback)
+      update_task(task, returned_to_doing_at: ctx.now)
+
+      assert :ok = Events.agent_silent(listed)
+      assert rows() == []
     end
 
     test "a task that signalled or moved between the query and the notification sends nothing",

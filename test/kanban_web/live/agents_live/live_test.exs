@@ -435,8 +435,52 @@ defmodule KanbanWeb.AgentsLive.LiveTest do
         assert conn.status == 200
 
         assert texts(conn.resp_body, "#agent-live-view") == [
-                 "Live agent view Loading the agent's activity…"
+                 "← Agents Live agent view Loading the agent's activity…"
                ]
+      end
+    end
+  end
+
+  describe "the back link" do
+    @back ~s(#agent-live-view > [data-agent-live-back][href="/agents"])
+
+    test "AgentsLive.Live shows a back link to /agents on the agent page and on a replay", ctx do
+      claim(ctx)
+      past = past_task(ctx)
+
+      for path <- [page(ctx.key), replay(ctx.key, past.id)] do
+        {:ok, lv, _html} = live(ctx.conn, path)
+
+        assert has_element?(lv, "[data-live-panel-task]")
+        assert has_element?(lv, "#{@back}:first-child", "Agents")
+        assert has_element?(lv, ~s(#{@back}[aria-label="Back to Agents"]))
+        assert has_element?(lv, ~s(#{@back} [aria-hidden="true"]), "←")
+        assert has_element?(lv, ~s(#{@back}[class*="focus-visible:outline"]))
+
+        lv |> element(@back) |> render_click()
+        assert_redirect(lv, "/agents")
+      end
+    end
+
+    test "AgentsLive.Live shows the back link while the page loads", ctx do
+      past = past_task(ctx)
+
+      for path <- [page(ctx.key), replay(ctx.key, past.id)] do
+        html = ctx.conn |> get(path) |> html_response(200) |> LazyHTML.from_document()
+
+        assert html |> LazyHTML.query("[data-agent-live-loading]") |> Enum.count() == 1
+        assert html |> LazyHTML.query(@back) |> Enum.count() == 1
+      end
+    end
+
+    test "every locale translates the link's name" do
+      for locale <- ~w(de es fr ja pt zh) do
+        name =
+          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+            Gettext.gettext(KanbanWeb.Gettext, "Back to Agents")
+          end)
+
+        refute name in ["Back to Agents", ""], locale
       end
     end
   end

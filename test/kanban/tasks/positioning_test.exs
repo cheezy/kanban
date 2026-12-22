@@ -84,6 +84,64 @@ defmodule Kanban.Tasks.PositioningTest do
     end
   end
 
+  describe "moving from Review to Doing stamps returned_to_doing_at" do
+    setup %{board: board} do
+      %{
+        ready: column_fixture(board, %{name: "Ready", position: 1}),
+        doing: column_fixture(board, %{name: "Doing", position: 2}),
+        review: column_fixture(board, %{name: "Review", position: 3})
+      }
+    end
+
+    defp returned_to_doing_at(task), do: Repo.reload!(task).returned_to_doing_at
+    defp move(task, column), do: task |> Repo.reload!() |> Kanban.Tasks.move_task(column, 0)
+
+    test "Moving a task from Review to Doing stamps returned_to_doing_at", ctx do
+      task = task_fixture(ctx.review)
+      before = DateTime.utc_now()
+
+      assert {:ok, _} = move(task, ctx.doing)
+
+      first = returned_to_doing_at(task)
+      assert DateTime.compare(first, before) in [:gt, :eq]
+      assert DateTime.diff(DateTime.utc_now(), first) in 0..5
+
+      # The verdict and the last signal are left as they were.
+      moved = Repo.reload!(task)
+      assert {moved.reviewed_at, moved.last_signal_at} == {nil, nil}
+
+      # A second return counts from then.
+      assert {:ok, _} = move(task, ctx.review)
+      assert returned_to_doing_at(task) == first
+      assert {:ok, _} = move(task, ctx.doing)
+      assert task |> returned_to_doing_at() |> DateTime.after?(first)
+    end
+
+    test "columns named in another case or padded count too", ctx do
+      review = ctx.review |> Ecto.Changeset.change(name: " REVIEW ") |> Repo.update!()
+      doing = ctx.doing |> Ecto.Changeset.change(name: "doing ") |> Repo.update!()
+      task = task_fixture(review)
+
+      assert {:ok, _} = move(task, doing)
+      assert returned_to_doing_at(task)
+    end
+
+    test "Reordering inside Doing or moving there from Ready stamps nothing", ctx do
+      task = task_fixture(ctx.doing)
+      _other = task_fixture(ctx.doing)
+      assert {:ok, _} = task |> Repo.reload!() |> Kanban.Tasks.move_task(ctx.doing, 1)
+      assert returned_to_doing_at(task) == nil
+
+      from_ready = task_fixture(ctx.ready)
+      assert {:ok, _} = move(from_ready, ctx.doing)
+      assert returned_to_doing_at(from_ready) == nil
+
+      elsewhere = task_fixture(ctx.review)
+      assert {:ok, _} = move(elsewhere, ctx.ready)
+      assert returned_to_doing_at(elsewhere) == nil
+    end
+  end
+
   describe "get_next_position/1" do
     test "returns 0 for empty column", %{column: column} do
       assert Positioning.get_next_position(column) == 0

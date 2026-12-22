@@ -337,6 +337,14 @@ defmodule Kanban.AgentActivity.LivenessTest do
       assert state(legacy) == nil
       assert Roster.stuck_task?(legacy, @now)
     end
+
+    test "a legacy task returned to Doing is stuck 60 minutes after the return" do
+      returned = &doing(@claimed_at, %{returned_to_doing_at: &1})
+
+      assert 60 |> minutes_ago() |> returned.() |> state() == nil
+      refute 60 |> minutes_ago() |> returned.() |> Roster.stuck_task?(@now)
+      assert (60 * 60 + 1) |> ago() |> returned.() |> Roster.stuck_task?(@now)
+    end
   end
 
   describe "signal_state/3 returning from review" do
@@ -373,6 +381,40 @@ defmodule Kanban.AgentActivity.LivenessTest do
       for reviewed <- [1, 10, 45] do
         task = doing(minutes_ago(120), %{reviewed_at: minutes_ago(reviewed)})
 
+        assert state(task) == :silent == Roster.stuck_task?(task, @now)
+      end
+    end
+
+    test "Liveness counts silence from the return to Doing, not from an older verdict" do
+      # Both after the claim, two days ago.
+      old = minutes_ago(40 * 60)
+
+      for verdict <- [nil, old], signal <- [minutes_ago(120), old] do
+        returned = fn at -> doing(signal, %{reviewed_at: verdict, returned_to_doing_at: at}) end
+        state_after = fn seconds -> seconds |> ago() |> returned.() |> state() end
+
+        assert state_after.(5) == :active
+        assert state_after.(10 * 60) == :quiet
+        # Exactly at the threshold, then one second past it.
+        assert state_after.(30 * 60) == :quiet
+        assert state_after.(30 * 60 + 1) == :silent
+        assert ago(5) |> returned.() |> Liveness.last_signal() == ago(5)
+      end
+    end
+
+    test "a later signal or verdict still outranks the return to Doing" do
+      old = %{returned_to_doing_at: minutes_ago(120)}
+
+      assert state(doing(ago(30), old)) == :active
+      verdict = Map.put(old, :reviewed_at, minutes_ago(10))
+      assert state(doing(minutes_ago(240), verdict)) == :quiet
+    end
+
+    test "returned_to_doing_at agrees with Roster.stuck_task?/2" do
+      for returned <- [1, 10, 45] do
+        task = doing(minutes_ago(120), %{returned_to_doing_at: minutes_ago(returned)})
+
+        assert Roster.stuck_task?(task, @now) == (returned == 45)
         assert state(task) == :silent == Roster.stuck_task?(task, @now)
       end
     end

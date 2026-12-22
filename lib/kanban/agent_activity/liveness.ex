@@ -34,9 +34,10 @@ defmodule Kanban.AgentActivity.Liveness do
   in UTC, with `thresholds` from `Kanban.Agents.signal_thresholds/0`.
 
   `task` is a task map with its `column` and, where it has them,
-  `claimed_at`, `last_signal_at`, `reviewed_at` and `last_hook_outcome` (the
-  latest hook outcome of the claim, `Kanban.Agents.HookOutcome`). Any of
-  those but `column` may be missing and counts as nil. In order of precedence:
+  `claimed_at`, `last_signal_at`, `reviewed_at`, `returned_to_doing_at` and
+  `last_hook_outcome` (the latest hook outcome of the claim,
+  `Kanban.Agents.HookOutcome`). Any of those but `column` may be missing and
+  counts as nil. In order of precedence:
 
     * `nil`: the claim has sent no heartbeat (`heartbeat?/1`), as with a
       legacy agent, whatever its hooks did. It keeps the stuck threshold
@@ -90,14 +91,16 @@ defmodule Kanban.AgentActivity.Liveness do
   end
 
   @doc """
-  When a heartbeating task last showed life: its newest signal, or its return
-  to Doing after review (`reviewed_at`), whichever is later, so time spent
-  waiting on a human in Review never counts as the agent's silence. nil when
-  the task has neither.
+  When a heartbeating task last showed life: its newest signal, its verdict
+  (`reviewed_at`) or its last move from Review back to Doing
+  (`returned_to_doing_at`), whichever is latest, so time spent waiting on a
+  human in Review never counts as the agent's silence, even when the task goes
+  back long after its verdict or with none. nil when the task has none of them.
   """
   @spec last_signal(map()) :: NaiveDateTime.t() | nil
   def last_signal(task) do
-    [Map.get(task, :last_signal_at), Map.get(task, :reviewed_at)]
+    [:last_signal_at, :reviewed_at, :returned_to_doing_at]
+    |> Enum.map(&Map.get(task, &1))
     |> Enum.reject(&is_nil/1)
     |> Enum.map(&naive/1)
     |> newest()

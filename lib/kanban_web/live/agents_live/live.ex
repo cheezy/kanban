@@ -32,7 +32,12 @@ defmodule KanbanWeb.AgentsLive.Live do
   query. A replay shows a past claim, follows neither and has no timer.
 
   A live view's task cards offer Release task (`ReleaseActions`) and Comment
-  on task (`CommentActions`); a replay offers neither.
+  on task (`CommentActions`), and its header Follow (`FollowActions`); a replay
+  offers none of them.
+
+  Both pages open with a link back to `/agents`, above the content and there
+  while it loads. The panel inside `/agents` has none, so it is not part of
+  `KanbanWeb.LiveAgentPanel`.
   """
   use KanbanWeb, :live_view
 
@@ -42,6 +47,7 @@ defmodule KanbanWeb.AgentsLive.Live do
   alias KanbanWeb.AgentsLive.AppsView
   alias KanbanWeb.AgentsLive.CommentActions
   alias KanbanWeb.AgentsLive.DataLoader
+  alias KanbanWeb.AgentsLive.FollowActions
   alias KanbanWeb.AgentsLive.ReleaseActions
   alias KanbanWeb.AgentsLive.Tick
   alias KanbanWeb.LiveAgentPanel
@@ -95,8 +101,11 @@ defmodule KanbanWeb.AgentsLive.Live do
       when event in @comment_events,
       do: CommentActions.handle_event(event, params, socket, panel_key: :content)
 
+  def handle_event("toggle_follow", params, %{assigns: %{live_action: :show}} = socket),
+    do: FollowActions.handle_event("toggle_follow", params, socket, panel_key: :content)
+
   def handle_event(event, _params, socket)
-      when event in @release_events or event in @comment_events,
+      when event in @release_events or event in @comment_events or event == "toggle_follow",
       do: {:noreply, socket}
 
   @impl true
@@ -156,6 +165,16 @@ defmodule KanbanWeb.AgentsLive.Live do
         data-agent-live-view={@live_action}
         style="display: flex; flex-direction: column; gap: 16px; padding: 20px 24px;"
       >
+        <.link
+          navigate={~p"/agents"}
+          data-agent-live-back
+          aria-label={gettext("Back to Agents")}
+          class={["hover:underline", Actions.focus_class()]}
+          style="align-self: flex-start; font-size: 12px; color: var(--ink-2);"
+        >
+          <span aria-hidden="true">←</span> {gettext("Agents")}
+        </.link>
+
         <h1 class={if @live_action == :show, do: "sr-only"} style={title_style()}>{@page_title}</h1>
 
         <p

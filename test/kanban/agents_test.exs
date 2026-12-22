@@ -163,6 +163,7 @@ defmodule Kanban.AgentsTest do
                  :completed_by_agent,
                  :claimed_by_agent,
                  :last_signal_at,
+                 :returned_to_doing_at,
                  :review_status,
                  :needs_review,
                  :time_spent_minutes,

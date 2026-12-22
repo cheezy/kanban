@@ -65,10 +65,11 @@ defmodule Kanban.Notifications.FollowEvents do
 
   @doc """
   Notifies followers that `task`'s agent went Silent. Only its id, column and
-  `last_signal_at` are used: the sweep loads no title or agent name, so they
-  are read here. Nothing is sent for a task with no `last_signal_at` or never
-  claimed, nor for one that signalled, was claimed again, moved to another
-  column or was deleted since `task` was read, as that silence is over.
+  the times `Kanban.AgentActivity.Liveness.last_signal/1` reads are used: the
+  sweep loads no title or agent name, so they are read here. Nothing is sent
+  for a task with no `last_signal_at` or never claimed, nor for one that
+  signalled, was claimed again, moved to another column, came back from Review
+  or was deleted since `task` was read, as that silence is over.
   """
   @spec agent_silent(Task.t()) :: :ok
   def agent_silent(%Task{last_signal_at: nil}), do: :ok
@@ -90,17 +91,21 @@ defmodule Kanban.Notifications.FollowEvents do
     :claimed_by_agent,
     :assigned_to_id,
     :last_signal_at,
-    :reviewed_at
+    :reviewed_at,
+    :returned_to_doing_at
   ]
 
-  # A claim and every report write last_signal_at, and a completion moves the
-  # task, so an unchanged pair is the silence that was swept.
-  defp still_silent(%Task{id: id, column_id: column_id, last_signal_at: last_signal_at}) do
-    Task
-    |> where([t], t.id == ^id and t.column_id == ^column_id)
-    |> where([t], t.last_signal_at == ^last_signal_at)
-    |> select([t], struct(t, ^@notified_fields))
-    |> Repo.one()
+  # A claim and every report write last_signal_at, a completion moves the task
+  # and a return from Review is stamped, so a task in the same column with the
+  # same last signal is in the silence that was swept.
+  defp still_silent(%Task{id: id, column_id: column_id} = swept) do
+    task =
+      Task
+      |> where([t], t.id == ^id and t.column_id == ^column_id)
+      |> select([t], struct(t, ^@notified_fields))
+      |> Repo.one()
+
+    if task && Liveness.last_signal(task) == Liveness.last_signal(swept), do: task
   end
 
   @doc """

@@ -60,6 +60,7 @@ defmodule KanbanWeb.API.TaskParamFilter do
     reviewed_by_id
     reviewed_at
     review_requested_at
+    returned_to_doing_at
     workflow_steps
     explorer_result
     reviewer_result
@@ -109,6 +110,7 @@ defmodule KanbanWeb.API.TaskParamFilter do
     reviewed_by_id
     reviewed_at
     review_requested_at
+    returned_to_doing_at
     workflow_steps
     explorer_result
     reviewer_result
@@ -162,6 +164,8 @@ defmodule KanbanWeb.API.TaskParamFilter do
   # writes it (W3168). `last_signal_at` is deliberately NOT here yet: the claim
   # sets it, but the signal workflow that keeps it current does not exist, so
   # it takes the catch-all reason until that workflow names its own endpoint.
+  # `returned_to_doing_at` takes it too: a board drag stamps it as well as a
+  # review that asks for changes.
   @claim_and_completion_update_fields ~w(
     status assigned_to_id claimed_at claim_expires_at claimed_by_agent completed_at
     completed_by_id completed_by_agent completion_summary completion_notes

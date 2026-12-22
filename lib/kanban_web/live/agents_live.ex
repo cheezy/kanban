@@ -24,7 +24,8 @@ defmodule KanbanWeb.AgentsLive do
 
   The panel's two task actions live in `ReleaseActions` (Release task) and
   `CommentActions` (Comment on task, whose thread is also read again on a
-  comment or attachment broadcast for its task).
+  comment or attachment broadcast for its task). The Follow toggle in its header
+  is handled by `FollowActions`.
 
   Re-derivation is debounced (`@refresh_debounce_ms`) so a burst of
   events does not redrive the full Agents queries on every message. A DB
@@ -92,6 +93,7 @@ defmodule KanbanWeb.AgentsLive do
   alias KanbanWeb.AgentsLive.Components.Wall
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
+  alias KanbanWeb.AgentsLive.FollowActions
   alias KanbanWeb.AgentsLive.ReleaseActions
   alias KanbanWeb.AgentsLive.Tick
   alias KanbanWeb.AgentsPresence
@@ -116,7 +118,7 @@ defmodule KanbanWeb.AgentsLive do
   @comment_events ~w(open_comment keep_comment discard_comment)
   @comment_sources CommentActions.message_sources()
   @roster_events ~w(select_agent clear_agent_filter toggle_detail_section filter_events
-                    open_comment) ++ @release_events
+                    open_comment toggle_follow) ++ @release_events
 
   @impl true
   def mount(params, _session, socket) do
@@ -354,6 +356,10 @@ defmodule KanbanWeb.AgentsLive do
   @impl true
   def handle_event(event, params, socket) when event in @comment_events,
     do: CommentActions.handle_event(event, params, socket, panel_key: :agent_panel)
+
+  @impl true
+  def handle_event("toggle_follow", params, socket),
+    do: FollowActions.handle_event("toggle_follow", params, socket, panel_key: :agent_panel)
 
   # Any other event is ignored. A tab opened before W3183 can still send the
   # Reassign, Reprioritize and Undo events this page no longer handles; ignoring

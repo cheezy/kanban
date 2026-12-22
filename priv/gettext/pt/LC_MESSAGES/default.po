@@ -21621,3 +21621,43 @@ msgstr "O agente concluiu esta tarefa."
 #, elixir-autogen, elixir-format
 msgid "The agent went Silent on this task."
 msgstr "O agente ficou silencioso nesta tarefa."
+
+#: lib/kanban_web/live/agents_live/live.ex
+#, elixir-autogen, elixir-format
+msgid "Back to Agents"
+msgstr "Voltar para Agentes"
+
+#: lib/kanban_web/components/live_agent_panel/follow_toggle.ex
+#, elixir-autogen, elixir-format
+msgid "Choose how you hear about agents you follow"
+msgstr "Escolha como receber avisos dos agentes que você segue"
+
+#: lib/kanban_web/components/live_agent_panel/follow_toggle.ex
+#, elixir-autogen, elixir-format
+msgid "Follow"
+msgstr "Seguir"
+
+#: lib/kanban_web/components/live_agent_panel/follow_toggle.ex
+#, elixir-autogen, elixir-format
+msgid "Follow: %{agent}"
+msgstr "Seguir: %{agent}"
+
+#: lib/kanban_web/components/live_agent_panel/follow_toggle.ex
+#, elixir-autogen, elixir-format
+msgid "Following"
+msgstr "Seguindo"
+
+#: lib/kanban_web/components/live_agent_panel/follow_toggle.ex
+#, elixir-autogen, elixir-format
+msgid "Following: %{agent}"
+msgstr "Seguindo: %{agent}"
+
+#: lib/kanban_web/live/agents_live/follow_actions.ex
+#, elixir-autogen, elixir-format
+msgid "You can follow at most %{max} agents. Stop following one to follow another."
+msgstr "Você pode seguir no máximo %{max} agentes. Deixe de seguir um para seguir outro."
+
+#: lib/kanban_web/live/agents_live/follow_actions.ex
+#, elixir-autogen, elixir-format
+msgid "This agent has no activity you can see right now, so it was not followed."
+msgstr "Este agente não tem atividade que você possa ver no momento, então ele não foi seguido."

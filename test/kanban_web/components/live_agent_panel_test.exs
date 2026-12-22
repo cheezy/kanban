@@ -23,7 +23,13 @@ defmodule KanbanWeb.LiveAgentPanelTest do
 
   defp panel(attrs \\ []) do
     Map.merge(
-      %{header: header(), cards: [card()], last_completed: nil, earlier_today: []},
+      %{
+        header: header(),
+        following: false,
+        cards: [card()],
+        last_completed: nil,
+        earlier_today: []
+      },
       Map.new(attrs)
     )
   end
@@ -135,6 +141,30 @@ defmodule KanbanWeb.LiveAgentPanelTest do
 
     test "counts one held task in the singular" do
       assert panel() |> render() |> text("[data-live-panel-about]") =~ "1 task held"
+    end
+
+    test "Following in German fits the header, whose parts wrap on a narrow screen" do
+      html = in_locale("de", fn -> render(panel(following: true), show_live_link: true) end)
+
+      assert text(html, "#follow-agent-button") == "Gefolgt"
+
+      # The header, and in it the row that holds the toggle and the page link.
+      for row <- ["header", "header > div:has([data-live-panel-follow])"] do
+        assert [style] = attribute(html, row, "style")
+        assert style =~ "flex-wrap: wrap"
+      end
+
+      for shrinks <- [
+            "header > div:has([data-live-panel-follow])",
+            "[data-live-panel-follow]"
+          ] do
+        assert [style] = attribute(html, shrinks, "style")
+        assert style =~ "min-width: 0"
+      end
+
+      # The long link is free to break onto more lines.
+      assert [link] = attribute(html, "[data-live-panel-follow-preferences]", "style")
+      refute link =~ "nowrap"
     end
 
     test "LiveAgentPanel renders no version when the client field is absent" do
@@ -372,7 +402,7 @@ defmodule KanbanWeb.LiveAgentPanelTest do
     end
 
     # A viewer who owns no board: release is in live_agent_panel/actions_test.exs.
-    test "LiveAgentPanel renders Comment on task, no release control by default and no follow" do
+    test "LiveAgentPanel renders Follow and Comment on task, and no release control by default" do
       html =
         render(panel(earlier_today: [earlier([])]),
           show_live_link: true,
@@ -383,6 +413,8 @@ defmodule KanbanWeb.LiveAgentPanelTest do
       controls = texts(html, "a, button")
 
       assert controls == [
+               "Follow",
+               "Choose how you hear about agents you follow",
                "Open live view",
                "W2519 Add the roster card",
                "G490",
@@ -394,7 +426,7 @@ defmodule KanbanWeb.LiveAgentPanelTest do
                "As the apps see it"
              ]
 
-      for word <- ~w(Release Follow Pause Stop Active Quiet Silent) do
+      for word <- ~w(Release Pause Stop Active Quiet Silent) do
         refute text(html, "[data-live-agent-panel]") =~ word
       end
 
@@ -567,7 +599,7 @@ defmodule KanbanWeb.LiveAgentPanelTest do
       html = render(panel(cards: [], last_completed: last))
 
       assert text(html, "[data-live-panel-last]") =~ "Dec 10, 9:58 AM (8d ago)"
-      assert attribute(html, "a", "href") == []
+      assert attribute(html, "a", "href") == ["/users/notifications"]
     end
 
     test "says only Not working on a task for an agent that completed none" do

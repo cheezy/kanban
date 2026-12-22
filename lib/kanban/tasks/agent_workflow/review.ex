@@ -210,7 +210,8 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
   # shows it and the app's in_column_since reads it, not the first claim's
   # claimed_at, which the task keeps. The claim gets a fresh hour from the
   # return, as from a claim: the review can outlast the claim's hour, and an
-  # expired claim would answer the holder's heartbeats with claim_expired.
+  # expired claim would answer the holder's heartbeats with claim_expired. For
+  # the same reason the agent's silence counts from returned_to_doing_at.
   defp run_return_to_doing_transaction(task, user, doing_column) do
     Repo.transaction(fn ->
       next_position = Positioning.get_next_position_locked(doing_column)
@@ -221,7 +222,8 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
           status: :in_progress,
           reviewed_by_id: user.id,
           column_id: doing_column.id,
-          position: next_position
+          position: next_position,
+          returned_to_doing_at: DateTime.utc_now()
         })
         |> renew_claim()
         |> Ecto.Changeset.force_change(:changed_files, [])

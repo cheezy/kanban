@@ -22,7 +22,7 @@ defmodule Kanban.AgentActivity.SilentTasks do
 
   # The ids, and the timestamps Liveness reads. The sweep has no user scope, so
   # it loads no title or agent name: FollowEvents reads those for its own task.
-  @fields [:id, :column_id, :claimed_at, :last_signal_at, :reviewed_at]
+  @fields [:id, :column_id, :claimed_at, :last_signal_at, :reviewed_at, :returned_to_doing_at]
 
   @doc """
   The tasks that are Silent at `now` and became so within the last
@@ -52,7 +52,9 @@ defmodule Kanban.AgentActivity.SilentTasks do
       where: t.type in [:work, :defect],
       where: not is_nil(t.claimed_by_agent) and not is_nil(t.assigned_to_id),
       where: not is_nil(t.claimed_at) and not is_nil(t.last_signal_at),
-      where: t.last_signal_at >= ^since or t.reviewed_at >= ^since,
+      where:
+        t.last_signal_at >= ^since or t.reviewed_at >= ^since or
+          t.returned_to_doing_at >= ^since,
       order_by: [asc: t.last_signal_at, asc: t.id],
       select: struct(t, ^(@fields ++ [column: [:id, :name]])),
       preload: [column: c]

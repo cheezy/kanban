@@ -16,6 +16,8 @@ defmodule Kanban.Agents.LivePanelTest do
   alias Kanban.Accounts.Scope
   alias Kanban.AgentActivity
   alias Kanban.AgentActivity.ActivityEvent
+  alias Kanban.AgentFollows
+  alias Kanban.AgentFollows.AgentFollow
   alias Kanban.Agents.LivePanel
   alias Kanban.Agents.LiveRoster
   alias Kanban.Boards.BoardUser
@@ -624,6 +626,43 @@ defmodule Kanban.Agents.LivePanelTest do
       assert Enum.all?(three.cards, &(&1.target && &1.log != []))
       assert three_count == one_count
       assert three_count <= 18
+    end
+  end
+
+  describe "following" do
+    test "LivePanel build loads the following flag", ctx do
+      claim(ctx)
+      {_name, owner_key} = ctx.id
+
+      # Neither another viewer's follow nor another owner's agent counts.
+      for {user, key} <- [{user_fixture(), owner_key}, {ctx.owner, "none"}],
+          do: Repo.insert!(%AgentFollow{user_id: user.id, agent_name: @agent, owner_key: key})
+
+      refute build!(ctx).following
+
+      assert :ok = AgentFollows.follow(ctx.scope, ctx.id)
+      assert build!(ctx).following
+
+      assert :ok = AgentFollows.unfollow(ctx.scope, ctx.id)
+      refute build!(ctx).following
+    end
+
+    test "put_following changes the flag alone, and a tick or a release keeps it", ctx do
+      task = claim(ctx)
+      panel = build!(ctx)
+      {followed, queries} = count_queries(fn -> LivePanel.put_following(panel, true) end)
+
+      assert queries == 0
+      assert followed.following
+      assert Map.drop(followed, [:following, :source]) == Map.drop(panel, [:following, :source])
+
+      assert LivePanel.refresh(followed).following
+      assert LivePanel.release(followed, task.id).following
+
+      refute followed
+             |> LivePanel.put_following(false)
+             |> LivePanel.refresh()
+             |> Map.get(:following)
     end
   end
 

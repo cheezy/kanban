@@ -21504,3 +21504,43 @@ msgstr "代理完成了此任务。"
 #, elixir-autogen, elixir-format
 msgid "The agent went Silent on this task."
 msgstr "代理在处理此任务时没有信号了。"
+
+#: lib/kanban_web/live/agents_live/live.ex
+#, elixir-autogen, elixir-format
+msgid "Back to Agents"
+msgstr "返回代理"
+
+#: lib/kanban_web/components/live_agent_panel/follow_toggle.ex
+#, elixir-autogen, elixir-format
+msgid "Choose how you hear about agents you follow"
+msgstr "选择如何接收你关注的代理的通知"
+
+#: lib/kanban_web/components/live_agent_panel/follow_toggle.ex
+#, elixir-autogen, elixir-format
+msgid "Follow"
+msgstr "关注"
+
+#: lib/kanban_web/components/live_agent_panel/follow_toggle.ex
+#, elixir-autogen, elixir-format
+msgid "Follow: %{agent}"
+msgstr "关注:%{agent}"
+
+#: lib/kanban_web/components/live_agent_panel/follow_toggle.ex
+#, elixir-autogen, elixir-format
+msgid "Following"
+msgstr "已关注"
+
+#: lib/kanban_web/components/live_agent_panel/follow_toggle.ex
+#, elixir-autogen, elixir-format
+msgid "Following: %{agent}"
+msgstr "已关注:%{agent}"
+
+#: lib/kanban_web/live/agents_live/follow_actions.ex
+#, elixir-autogen, elixir-format
+msgid "You can follow at most %{max} agents. Stop following one to follow another."
+msgstr "你最多可以关注 %{max} 个代理。请先取消关注一个,再关注其他代理。"
+
+#: lib/kanban_web/live/agents_live/follow_actions.ex
+#, elixir-autogen, elixir-format
+msgid "This agent has no activity you can see right now, so it was not followed."
+msgstr "此代理目前没有你可以查看的活动,因此未关注。"

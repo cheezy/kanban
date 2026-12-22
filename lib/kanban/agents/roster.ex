@@ -28,7 +28,8 @@ defmodule Kanban.Agents.Roster do
   `last_signal_at` falls in a later second than its `claimed_at`; the claim
   writes both, so its own write is not a heartbeat) is stuck after the silent
   threshold (30 minutes) with no signal, measured from `last_signal_at` or,
-  when later, its return to Doing from Review (`reviewed_at`). A heartbeat in
+  when later, its verdict or its return to Doing from Review
+  (`Kanban.AgentActivity.Liveness.last_signal/1`). A heartbeat in
   the claim's own second cannot be told apart from the claim and is not
   counted. A
   Doing task with no heartbeat, from an agent on an older plugin, is stuck

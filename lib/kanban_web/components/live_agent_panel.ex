@@ -14,7 +14,8 @@ defmodule KanbanWeb.LiveAgentPanel do
   an age: the "Last signal" pill beside it carries the time), and a "Stuck"
   pill only for an agent stuck with no signal (`Kanban.Agents.Agent.legacy_stuck?/1`,
   an older plugin): a stuck agent with a signal reads as its light. The Failed
-  marker hides when the light already says Failed.
+  marker hides when the light already says Failed. The header also holds the
+  Follow toggle (`KanbanWeb.LiveAgentPanel.FollowToggle`).
 
   The "As the apps see it" section (`KanbanWeb.LiveAgentPanel.AppsSection`) is
   collapsed unless `expanded_sections` holds `"apps"`. Its heading sends
@@ -35,6 +36,7 @@ defmodule KanbanWeb.LiveAgentPanel do
   alias KanbanWeb.HooksList
   alias KanbanWeb.LiveAgentPanel.Actions
   alias KanbanWeb.LiveAgentPanel.AppsSection
+  alias KanbanWeb.LiveAgentPanel.FollowToggle
   alias KanbanWeb.SignalLight
   alias KanbanWeb.StepTracker
   alias KanbanWeb.TaskTokens
@@ -72,6 +74,7 @@ defmodule KanbanWeb.LiveAgentPanel do
     >
       <.panel_header
         header={@panel.header}
+        following={@panel.following}
         held={length(@panel.cards)}
         now={@now}
         show_live_link={@show_live_link}
@@ -103,6 +106,7 @@ defmodule KanbanWeb.LiveAgentPanel do
   end
 
   attr :header, :map, required: true
+  attr :following, :boolean, required: true
   attr :held, :integer, required: true
   attr :now, :any, required: true
   attr :show_live_link, :boolean, required: true
@@ -145,15 +149,18 @@ defmodule KanbanWeb.LiveAgentPanel do
         {gettext("Stuck")}
       </span>
       <AgentHookOutcome.failed_marker :if={Agent.failed_marker?(@header)} />
-      <.link
-        :if={@show_live_link}
-        navigate={live_path(@header)}
-        data-live-panel-link
-        class={focus_class()}
-        style={[button_style(), "margin-left: auto;"]}
-      >
-        {gettext("Open live view")}
-      </.link>
+      <div style="display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; margin-left: auto; min-width: 0;">
+        <FollowToggle.follow_toggle name={@header.name} following={@following} />
+        <.link
+          :if={@show_live_link}
+          navigate={live_path(@header)}
+          data-live-panel-link
+          class={focus_class()}
+          style={button_style()}
+        >
+          {gettext("Open live view")}
+        </.link>
+      </div>
     </header>
     """
   end

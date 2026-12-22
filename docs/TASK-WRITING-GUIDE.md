@@ -898,7 +898,7 @@ body contains any of `status`, `identifier`, `position`, `claimed_at`,
 `completion_summary`, `completion_notes`, `actual_complexity`,
 `actual_files_changed`, `time_spent_minutes`, `review_status`, `review_notes`,
 `review_report`, `reviewed_by_id`, `reviewed_at`, `review_requested_at`,
-`workflow_steps`, `explorer_result`, `reviewer_result`, `archived_at`,
+`returned_to_doing_at`, `workflow_steps`, `explorer_result`, `reviewer_result`, `archived_at`,
 `assigned_to_id` or `parent_id`, the server removes them, records the attempt in
 its log and still creates the task with `201`. Keys that are not task fields at
 all, such as `notes`, are dropped silently.

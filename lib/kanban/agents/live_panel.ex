@@ -11,6 +11,7 @@ defmodule Kanban.Agents.LivePanel do
     * `apply_events/2` puts broadcast events on a panel already built, from
       what that panel holds and with no query.
     * `release/2` takes a released task's card off a panel, with no query.
+    * `put_following/2` says whether the viewer follows the agent, with no query.
 
   ## Who may see what
 
@@ -39,6 +40,7 @@ defmodule Kanban.Agents.LivePanel do
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.AgentActivity.HeldClaim
+  alias Kanban.AgentFollows
   alias Kanban.Agents
   alias Kanban.Agents.Agent
   alias Kanban.Agents.Claims
@@ -93,10 +95,14 @@ defmodule Kanban.Agents.LivePanel do
           time_spent_minutes: integer() | nil
         }
 
-  @typedoc "`released` is set by `release/2` alone."
+  @typedoc """
+  `following` is whether the viewer follows the agent (`Kanban.AgentFollows`).
+  `released` is set by `release/2` alone.
+  """
   @type t :: %{
           optional(:released) => true,
           header: header(),
+          following: boolean(),
           cards: [Cards.card()],
           last_completed: past_task() | nil,
           earlier_today: [past_task()],
@@ -106,9 +112,11 @@ defmodule Kanban.Agents.LivePanel do
   @typedoc """
   What `build/3` read, kept so that `apply_events/2` derives the panel again
   without reading: the roster's sets, the viewer's timezone, the stored events
-  of the shown tasks, each held task's claim start and the cards' own reads.
+  of the shown tasks, each held task's claim start, the cards' own reads and
+  whether the viewer follows the agent.
   """
   @type source :: %{
+          following: boolean(),
           sets: LiveRoster.sets(),
           timezone: String.t(),
           events: %{integer() => [map()]},
@@ -166,6 +174,14 @@ defmodule Kanban.Agents.LivePanel do
   """
   @spec refresh(t()) :: t()
   def refresh(%{source: source} = panel), do: rebuild(panel, source)
+
+  @doc """
+  `panel` after the viewer followed or unfollowed its agent, without a query.
+  A later `apply_events/2` or `refresh/1` keeps it.
+  """
+  @spec put_following(t(), boolean()) :: t()
+  def put_following(%{source: source} = panel, following),
+    do: %{panel | following: following, source: %{source | following: following}}
 
   defp on_panel?(%{cards: cards, source: source}, %{task_id: task_id}),
     do: is_map_key(source.sets.claims, task_id) and Enum.any?(cards, &(&1.task.id == task_id))
@@ -312,6 +328,7 @@ defmodule Kanban.Agents.LivePanel do
     held = held(agent, sets)
 
     %{
+      following: AgentFollows.following?(scope, identity(agent)),
       sets: sets,
       timezone: timezone,
       events: shown_events(scope, held, completed_tasks(agent, held, sets)),
@@ -333,11 +350,11 @@ defmodule Kanban.Agents.LivePanel do
     held = held(agent, sets)
     completed = completed_tasks(agent, held, sets)
     shown = shown_tasks(held, completed)
-    entries = Enum.map(held, &current_entry(&1, identity(agent), source.starts))
 
     %{
       header: header(agent, shown, events),
-      cards: Cards.build_all(entries, events, source.cards),
+      following: source.following,
+      cards: agent |> entries(held, source) |> Cards.build_all(events, source.cards),
       last_completed: last_completed(held, shown),
       earlier_today: earlier_today(completed, timezone),
       source: source
@@ -359,6 +376,9 @@ defmodule Kanban.Agents.LivePanel do
   end
 
   defp task_id({task, _ref}), do: task.id
+
+  defp entries(agent, held, %{starts: starts}),
+    do: Enum.map(held, &current_entry(&1, identity(agent), starts))
 
   defp current_entry({task, ref}, identity, starts) do
     %{

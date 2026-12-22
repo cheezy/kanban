@@ -389,6 +389,11 @@ defmodule Kanban.Tasks.Task do
     # Kanban.Reviews.waiting_since/1 ages pending reviews from it (D348).
     field :review_requested_at, :utc_datetime
 
+    # When the task last went from Review back to Doing: a board drag, or a
+    # review that asked for changes. Server-set only: no changeset casts it.
+    # Kanban.AgentActivity.Liveness counts its agent's silence from then.
+    field :returned_to_doing_at, :utc_datetime_usec
+
     # After-Goal Tracking (W493 / G113)
     # Goal-only: set on goals when their last child completes, gating the
     # goal's transition to Done on an agent-reported `after_goal` exit

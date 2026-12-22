@@ -389,18 +389,18 @@ defmodule Kanban.Tasks.Positioning do
 
     now = DateTime.utc_now(:second)
     is_cross_column_move = new_column.id != old_column_id
+    old_column = if is_cross_column_move, do: Columns.get_column!(old_column_id)
 
     position =
       if is_cross_column_move do
-        handle_cross_column_move(task, new_column, new_position, old_column_id, now)
+        handle_cross_column_move(task, new_column, new_position, old_column, now)
       else
         ColumnRenumbering.insert_at_index(new_column, task, new_position, now)
       end
 
-    updated_task = finalize_task_move(task, new_column, position, is_cross_column_move, now)
+    updated_task = finalize_task_move(task, new_column, position, old_column, now)
 
     if is_cross_column_move do
-      old_column = Columns.get_column!(old_column_id)
       History.create_move_history(updated_task, old_column.name, new_column.name)
 
       Goals.update_parent_goal_position(updated_task, old_column_id, new_column.id, now)
@@ -426,13 +426,13 @@ defmodule Kanban.Tasks.Positioning do
     Logger.info("Task moved to temporary position #{temp_position}")
   end
 
-  defp handle_cross_column_move(task, new_column, new_position, old_column_id, now) do
-    old_column = Columns.get_column!(old_column_id)
+  defp handle_cross_column_move(task, new_column, new_position, old_column, now) do
     ColumnRenumbering.close_up_after_removal(old_column, task.position, now)
     ColumnRenumbering.insert_at_index(new_column, task, new_position, now)
   end
 
-  defp finalize_task_move(task, new_column, new_position, cross_column?, now) do
+  # `old_column` is nil for a reorder inside one column.
+  defp finalize_task_move(task, new_column, new_position, old_column, now) do
     Logger.info(
       "Updating task #{task.id} to final position: column_id=#{new_column.id}, position=#{new_position}"
     )
@@ -440,7 +440,7 @@ defmodule Kanban.Tasks.Positioning do
     updates =
       %{column_id: new_column.id, position: new_position}
       |> Map.merge(determine_status_for_column(new_column, task))
-      |> Map.merge(review_entry_updates(new_column, task, cross_column?))
+      |> Map.merge(review_move_updates(old_column, new_column, task))
       |> stamp_if_changed(task, now)
 
     Task
@@ -456,16 +456,25 @@ defmodule Kanban.Tasks.Positioning do
   end
 
   # A drag into Review from another column starts the task's review wait; a
-  # reorder inside Review does not (see Kanban.Reviews.waiting_since/1). The
-  # column is matched as `Kanban.Columns.named?/2` matches a name.
-  # The stamp only moves forward (Kanban.Tasks.ReviewStamp).
-  defp review_entry_updates(column, task, true) do
-    if Columns.named?(column, "Review"),
-      do: %{review_requested_at: ReviewStamp.next(task.review_requested_at)},
-      else: %{}
-  end
+  # reorder inside Review does not (see Kanban.Reviews.waiting_since/1). That
+  # stamp only moves forward (Kanban.Tasks.ReviewStamp). A drag from Review
+  # back to Doing starts its agent's silence again
+  # (Kanban.AgentActivity.Liveness.last_signal/1). Columns are matched as
+  # `Kanban.Columns.named?/2` matches a name.
+  defp review_move_updates(nil, _new_column, _task), do: %{}
 
-  defp review_entry_updates(_column, _task, _cross_column?), do: %{}
+  defp review_move_updates(old_column, new_column, task) do
+    cond do
+      Columns.named?(new_column, "Review") ->
+        %{review_requested_at: ReviewStamp.next(task.review_requested_at)}
+
+      Columns.named?(old_column, "Review") and Columns.named?(new_column, "Doing") ->
+        %{returned_to_doing_at: DateTime.utc_now()}
+
+      true ->
+        %{}
+    end
+  end
 
   # A same-column, same-position move rewrites the row with the values it
   # already holds; it must not look updated to an incremental sync.

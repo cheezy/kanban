@@ -51,8 +51,9 @@ defmodule Kanban.LiveAgentViewDocsTest do
      "The hook's output stays on the agent's machine, in %{path}."}
   ]
 
-  # Things the design describes that are not built yet.
-  @not_built [
+  # Comment on task (W3305) and Follow (W3309) are built, and a later task
+  # documents them. Until then no text may name one without explaining it.
+  @not_documented [
     ~r/comment on task/i,
     ~r/follow an agent/i,
     ~r/\*\*follow\*\*/i,
@@ -327,7 +328,7 @@ defmodule Kanban.LiveAgentViewDocsTest do
     end
   end
 
-  describe "nothing describes a feature that is not built" do
+  describe "nothing half describes a feature whose documentation is still to come" do
     test "the page, the guide and the CHANGELOG entry name none of them" do
       for {name, text} <- [
             {@page, page()},
@@ -335,16 +336,20 @@ defmodule Kanban.LiveAgentViewDocsTest do
             {"the CHANGELOG entry", changelog_entry()},
             {"the changelog page", changelog_html_entry()}
           ],
-          pattern <- @not_built do
-        refute text =~ pattern, "#{name} names #{inspect(pattern)}, which is not built"
+          pattern <- @not_documented do
+        refute text =~ pattern, "#{name} names #{inspect(pattern)}, which is not documented"
       end
     end
+  end
 
-    test "the components really have none of them" do
-      sources = sources()
+  describe "the back link and the return to Doing" do
+    test "the page names the back link on the agent's page and on a replay" do
+      assert page() |> String.split("← **Agents**") |> length() == 3
+      assert File.read!("lib/kanban_web/live/agents_live/live.ex") =~ "data-agent-live-back"
+    end
 
-      # Comment on task is built (W3305); its documentation is still to come.
-      refute sources =~ ~s|gettext("Follow|, "the panel now has Follow: describe it"
+    test "the page says silence counts from the return to Doing" do
+      assert page() =~ "its agent gets the same 30 minutes from that move before it is **Silent**"
     end
   end
 

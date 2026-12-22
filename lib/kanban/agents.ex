@@ -47,6 +47,7 @@ defmodule Kanban.Agents do
   """
 
   alias Kanban.Accounts.User
+  alias Kanban.AgentActivity.Liveness
   alias Kanban.Agents.Agent
   alias Kanban.Agents.AppAgents
   alias Kanban.Agents.Claims
@@ -294,13 +295,12 @@ defmodule Kanban.Agents do
   # rate) reused by the Roster and the other `Kanban.Agents` modules.
 
   @doc false
-  # Latest activity timestamp for a task (completed/reviewed/claimed or the
-  # claimer's last signal, falling back to inserted_at), as a `NaiveDateTime`.
-  # The single recency rule used to order the roster and to classify
-  # stuck/dormant agents. `last_signal_at` is read with Map.get so a map from
-  # an older projection still works.
+  # Latest activity timestamp for a task (completed, claimed, or its
+  # `Liveness.last_signal/1`: a signal, a verdict or a return from Review to
+  # Doing), falling back to inserted_at, as a `NaiveDateTime`. The single
+  # recency rule used to order the roster and to classify stuck/dormant agents.
   def task_recency(task) do
-    [task.completed_at, task.reviewed_at, task.claimed_at, Map.get(task, :last_signal_at)]
+    [task.completed_at, task.claimed_at, Liveness.last_signal(task)]
     |> Enum.reject(&is_nil/1)
     |> Enum.map(&to_naive/1)
     |> case do

@@ -132,6 +132,26 @@ defmodule Kanban.Tasks.AgentWorkflow.ReviewTest do
       assert remaining in (duration - 5)..duration
     end
 
+    test "a return to Doing stamps returned_to_doing_at; an approval does not", ctx do
+      task = set_review_status(ctx.in_review_task, :changes_requested, ctx.user)
+      assert {:ok, _doing_task} = AgentWorkflow.mark_reviewed(task, ctx.user)
+
+      returned_at = Repo.reload!(task).returned_to_doing_at
+      assert DateTime.diff(DateTime.utc_now(), returned_at) in 0..5
+
+      other = create_open_task(ctx.ready, ctx.user, %{"needs_review" => true})
+      claimed = claim_for(other, ctx.user, ctx.board)
+
+      {:ok, completed, _} =
+        AgentWorkflow.complete_task(claimed, ctx.user, valid_complete_params(), "Claude")
+
+      approved =
+        completed |> Repo.preload([:column]) |> set_review_status(:approved, ctx.user)
+
+      assert {:ok, done_task, _hooks} = AgentWorkflow.mark_reviewed(approved, ctx.user)
+      assert Repo.reload!(done_task).returned_to_doing_at == nil
+    end
+
     test "rejected moves the task back to Doing", ctx do
       task = set_review_status(ctx.in_review_task, :rejected, ctx.user)
 

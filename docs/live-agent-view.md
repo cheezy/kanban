@@ -19,8 +19,8 @@ For each task the agent holds, the view shows a task card, its **Steps**, its **
 There are four ways to open it.
 
 - On the Agents page. Click an agent's card on `/agents`. The panel opens above the feed and the feed shows only that agent, under a violet chip that says *Filtering by* and the agent's name. Click the card again, or the chip's **Clear** button, to close it. The choice is not in the page address, so reloading the page closes it. Only an agent on the roster can be opened this way. A dormant agent, or the name of a subagent, is ignored.
-- On a page of its own. **Open live view** in the panel's header opens `/agents/live/:agent_key`. The page is called *Live agent view*, and its breadcrumbs read Workspace / Agents / Live agent view. While it loads it says *Loading the agent's activity…*. The agent key is the agent's owner and name, encoded for use in a web address. It is neither a secret nor a permission: whoever opens the address needs access of their own.
-- As a replay. Each task under **Earlier today** opens `/agents/live/:agent_key/tasks/:task_id`. The page is called *Earlier task* and says *Worked on by* and the agent's name. It shows that one task's card, **Steps**, **Hooks** and **Activity**. It is read-only and follows nothing live.
+- On a page of its own. **Open live view** in the panel's header opens `/agents/live/:agent_key`. The page is called *Live agent view*, and its breadcrumbs read Workspace / Agents / Live agent view. ← **Agents** at the top goes back to the Agents page, and it is there while the page loads. While it loads it says *Loading the agent's activity…*. The agent key is the agent's owner and name, encoded for use in a web address. It is neither a secret nor a permission: whoever opens the address needs access of their own.
+- As a replay. Each task under **Earlier today** opens `/agents/live/:agent_key/tasks/:task_id`. The page is called *Earlier task* and says *Worked on by* and the agent's name. It has the same ← **Agents** link at the top. It shows that one task's card, **Steps**, **Hooks** and **Activity**. It is read-only and follows nothing live.
 - From the wall. Selecting a tile on the [Wall view](#wall-view) opens the agent's own page, `/agents/live/:agent_key`, in the same tab.
 
 ## Who can see it
@@ -152,7 +152,7 @@ On `/agents`, each live card shows a signal light under the agent's name for eac
 - **Silent**: the last signal came more than 30 minutes ago. It shows only while the task is in Doing.
 - **Failed**: the task's latest hook failed or timed out and no newer attempt has started. Only an agent that reports live has this light.
 
-A task in Review is never **Silent**. An agent whose plugin sends no signals has no light, so it is never **Silent** or **Failed** here. A failed hook on such an agent still shows **Failed** on its card, without a light. See [Failed and Stuck](#failed-and-stuck).
+A task in Review is never **Silent**. When a task goes back from Review to Doing, by a review that asks for changes or by a move on the board, its agent gets the same 30 minutes from that move before it is **Silent**, however long the task waited for review. An agent whose plugin sends no signals has no light, so it is never **Silent** or **Failed** here. A failed hook on such an agent still shows **Failed** on its card, without a light. See [Failed and Stuck](#failed-and-stuck).
 
 The 2 and 30 minutes are the defaults of `active_minutes` and `silent_minutes`, and the 60 minutes of **Stuck** is the default of `stuck_minutes`, under `config :kanban, Kanban.Agents` in `config/config.exs`. They can be changed there.
 
@@ -170,7 +170,7 @@ The signal light and the header's Failed hook count and status need an agent tha
 
 An agent that reports live and has gone quiet for over 30 minutes (by default) is **Silent**, not **Stuck**. See [The signal light](#the-signal-light).
 
-**Stuck** shows for an agent without live reporting that holds a task in Doing, after 60 minutes (by default) with no activity on the task. That is an agent on an older plugin, or one that has turned live reporting off before its claim. Its card says *No live reporting - update the Stride plugin*.
+**Stuck** shows for an agent without live reporting that holds a task in Doing, after 60 minutes (by default) with no activity on the task. A move from Review back to Doing counts as activity. That is an agent on an older plugin, or one that has turned live reporting off before its claim. Its card says *No live reporting - update the Stride plugin*.
 
 A task in Review is never **Stuck**. The mark goes away with the next signal, or when the task moves.
 
