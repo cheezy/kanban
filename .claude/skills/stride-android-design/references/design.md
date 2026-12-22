@@ -192,6 +192,8 @@ From `stride-ios-design`, in Android terms:
   text (W2808).
 - The widget stops growing its text at a set scale and drops content when it
   does not fit, since no accessibility check reads a widget (W2815).
+  On Android the text grows with the font size and `DecisionsWidgetFit` drops
+  what does not fit (W2858).
 
 ## The artifact
 

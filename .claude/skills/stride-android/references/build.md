@@ -17,7 +17,7 @@ mobile/android/
 ├── app/                      com.stridelikeaboss.app, Hilt application, MainActivity
 ├── core/{network,auth,data,designsystem,push}/
 ├── feature/{now,review,boards,agents,capture,settings}/
-└── widget/
+└── widget/                   the home screen widget: Glance and WorkManager (W2858)
 ```
 
 ## The convention plugins
