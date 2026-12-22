@@ -17,7 +17,6 @@
     </plurals>
     <string name="agents_detail_empty">ターゲットかゴールを選ぶと、ここに表示されます。</string>
     <string name="agents_empty">まだエージェントはいません。あなたのボードでタスクを担当すると、ここに表示されます。</string>
-    <string name="agents_goals_later">すべてのゴールは次のバージョンのアプリでここに表示されます。エージェントが今取り組んでいるゴールは「エージェント」にあります。</string>
     <plurals name="agents_goals_open">
         <item quantity="other">オープン %1$d 件</item>
     </plurals>

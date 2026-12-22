@@ -157,7 +157,6 @@
     "agent_waiting_review": "レビュー待ち",
     "agents_detail_empty": "ターゲットかゴールを選ぶと、ここに表示されます。",
     "agents_empty": "まだエージェントはいません。あなたのボードでタスクを担当すると、ここに表示されます。",
-    "agents_goals_later": "すべてのゴールは次のバージョンのアプリでここに表示されます。エージェントが今取り組んでいるゴールは「エージェント」にあります。",
     "agents_live": "ライブ",
     "agents_loading": "エージェントを読み込み中",
     "agents_side_agents": "エージェント",

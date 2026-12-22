@@ -118,8 +118,8 @@ public class CacheKey<T> internal constructor(
         internal fun goal(id: Int): CacheKey<MeGoalDetailResponse> =
             CacheKey(CacheKind.Goal, "$id", MeGoalDetailResponse.serializer())
 
-        /** The goals list under [filter], or every goal when it is null. */
-        internal fun goals(filter: GoalFilter?): CacheKey<MeGoalListResponse> =
-            CacheKey(CacheKind.Goals, filter?.name ?: "all", MeGoalListResponse.serializer())
+        /** The first page of the goals under [filter]. */
+        internal fun goals(filter: GoalFilter): CacheKey<MeGoalListResponse> =
+            CacheKey(CacheKind.Goals, filter.name, MeGoalListResponse.serializer())
     }
 }

@@ -28,6 +28,7 @@ import com.stridelikeaboss.feature.agents.AgentsViewModel
 import com.stridelikeaboss.feature.agents.GoalNavigator
 import com.stridelikeaboss.feature.agents.GoalRoute
 import com.stridelikeaboss.feature.agents.GoalViewModel
+import com.stridelikeaboss.feature.agents.GoalsViewModel
 import com.stridelikeaboss.feature.agents.TargetNavigator
 import com.stridelikeaboss.feature.agents.TargetRoute
 import com.stridelikeaboss.feature.agents.TargetViewModel
@@ -82,6 +83,7 @@ internal class MainActivity : FragmentActivity() {
     private val capture: CaptureViewModel by viewModels()
     private val agents: AgentsViewModel by viewModels()
     private val targets: TargetsViewModel by viewModels()
+    private val goals: GoalsViewModel by viewModels()
     private val target: TargetViewModel by viewModels()
     private val goal: GoalViewModel by viewModels()
     private val agentsNavigator = object : AgentsNavigator {
@@ -115,10 +117,10 @@ internal class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         unlocker.attach(this)
         enableEdgeToEdge()
-        val agentsSessions = AgentsSessions(agents, targets, target, goal)
+        val agentsSessions = AgentsSessions(agents, targets, goals, target, goal)
         shell.follow(app.uiState, signIn.uiState, now, review, boards, capture, agentsSessions)
         val agentsScreens = ShellAgents(
-            home = { AgentsRoute(agents, targets, agentsNavigator) },
+            home = { AgentsRoute(agents, targets, goals, agentsNavigator) },
             marker = { AgentsLiveMarker(agents) },
             goal = { goalId -> GoalRoute(goal, goalId, goalNavigator) },
             target = { targetId -> TargetRoute(target, targetId, targetNavigator) },

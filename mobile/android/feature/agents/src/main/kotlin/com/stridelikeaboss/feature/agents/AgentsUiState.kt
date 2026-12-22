@@ -36,24 +36,32 @@ internal data class AgentsUiState(
             else -> AgentsContent.EMPTY
         }
 
-    /** The switch's chips: Goals counts the open goals once the roster answered, Targets the [targets] once known. */
-    fun chips(targets: Int?): List<AgentsSideChip> = AgentsSide.entries.map { chip ->
+    /** The switch's chips: Targets counts the [targets] and Goals the [openGoals], each once known. */
+    fun chips(targets: Int?, openGoals: Int?): List<AgentsSideChip> = AgentsSide.entries.map { chip ->
         val count = when (chip) {
             AgentsSide.AGENTS -> null
             AgentsSide.TARGETS -> targets
-            AgentsSide.GOALS -> goals.size.takeIf { hasAnswer }
+            AgentsSide.GOALS -> openGoals
         }
         AgentsSideChip(chip, chip == side, count)
     }
 
-    val showsTargets: Boolean get() = side == AgentsSide.TARGETS
+    /** The fetch time the offline banner names: the chosen side's own, [targets] or [goals] beside the roster's. */
+    fun bannerSince(targets: Instant?, goals: Instant?): Instant? = when (side) {
+        AgentsSide.AGENTS -> offlineSince
+        AgentsSide.TARGETS -> targets
+        AgentsSide.GOALS -> goals
+    }
 
-    /** The fetch time the offline banner names: the Targets side's own [targets] there, the roster's elsewhere. */
-    fun bannerSince(targets: Instant?): Instant? = if (showsTargets) targets else offlineSince
+    /** A pull refreshes the lists only: the live channel keeps the roster current. */
+    val pullsToRefresh: Boolean get() = side != AgentsSide.AGENTS
 
-    /** The sentence a side not built yet shows in place of its list, or null on a side that is built. */
-    val laterText: AgentsText?
-        get() = AgentsText(DesignR.string.agents_goals_later).takeIf { side == AgentsSide.GOALS }
+    /** Whether the chosen side is refreshing: [targets] and [goals] say it of their own. */
+    fun isRefreshing(targets: Boolean, goals: Boolean): Boolean = when (side) {
+        AgentsSide.AGENTS -> false
+        AgentsSide.TARGETS -> targets
+        AgentsSide.GOALS -> goals
+    }
 
     val showsWorkingNow: Boolean get() = rows.isNotEmpty()
 

@@ -58,10 +58,10 @@ hands the shell as a slot too. Boards' first screen is the Boards screen
 ([Android Boards](android-boards.md)), a third slot, which holds the chosen
 board itself, so the shell pushes no route for a board. Agents' first screen
 is the Agents screen ([Android Agents](android-agents.md)), a fourth slot; its
-top bar carries the Live marker while the roster is current, and a goal card
-pushes `ShellRoute.Goal` on Agents' stack, titled with the goal's identifier
-once it shows and Goal until then. A goal's task in Review pushes its review
-over the goal, and Back returns there.
+top bar carries the Live marker while the roster is current, and a goal card,
+or a row of its Goals side, pushes `ShellRoute.Goal` on Agents' stack, titled
+with the goal's identifier once it shows and Goal until then. A goal's task in
+Review pushes its review over the goal, and Back returns there.
 
 ### State
 

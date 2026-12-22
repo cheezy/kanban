@@ -18,7 +18,6 @@
     </plurals>
     <string name="agents_detail_empty">Escolha um alvo ou uma meta para vê-lo aqui.</string>
     <string name="agents_empty">Ainda não há agentes. Um agente aparece aqui quando assume uma tarefa em um dos seus quadros.</string>
-    <string name="agents_goals_later">Todas as metas vão abrir aqui na próxima versão do app. As metas em que seus agentes trabalham agora estão em Agentes.</string>
     <plurals name="agents_goals_open">
         <item quantity="one">%1$d aberta</item>
         <item quantity="other">%1$d abertas</item>

@@ -190,6 +190,7 @@ class TargetsScreenTest {
                 AgentsScreen(
                     state = Agents.state(side = side),
                     targets = targets,
+                    goals = GoalsUiState(),
                     actions = AgentsActions(
                         onOpenTarget = { row -> opened += row },
                         onRefreshTargets = { refreshes += 1 }

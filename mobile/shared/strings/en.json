@@ -204,7 +204,6 @@
     "agent_waiting_review": "Waiting for review",
     "agents_detail_empty": "Pick a target or a goal to see it here.",
     "agents_empty": "No agents yet. An agent shows here once it claims a task on one of your boards.",
-    "agents_goals_later": "Every goal opens here in the next version of the app. The goals your agents work on now are under Agents.",
     "agents_live": "Live",
     "agents_loading": "Loading agents",
     "agents_side_agents": "Agents",

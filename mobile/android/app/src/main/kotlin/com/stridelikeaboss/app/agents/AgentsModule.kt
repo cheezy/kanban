@@ -8,6 +8,8 @@ import com.stridelikeaboss.core.data.Cache
 import com.stridelikeaboss.core.data.Connectivity
 import com.stridelikeaboss.core.data.GoalDetailRepository
 import com.stridelikeaboss.core.data.GoalDetailSource
+import com.stridelikeaboss.core.data.GoalListRepository
+import com.stridelikeaboss.core.data.GoalListSource
 import com.stridelikeaboss.core.data.TargetDetailRepository
 import com.stridelikeaboss.core.data.TargetDetailSource
 import com.stridelikeaboss.core.data.TargetRepository
@@ -48,6 +50,12 @@ internal fun interface StubTargetDetailSource {
     fun target(mode: String?): TargetDetailSource?
 }
 
+/** A debug build's stub of the goals the Goals side reads, from the same fixtures. A release build binds none. */
+internal fun interface StubGoalListSource {
+    /** The stub for the sign-in stub named [mode], or null when [mode] names none. */
+    fun goals(mode: String?): GoalListSource?
+}
+
 /** A debug build's stub of one goal, from the same fixtures. A release build binds none. */
 internal fun interface StubGoalDetailSource {
     /** The stub for the sign-in stub named [mode], or null when [mode] names none. */
@@ -73,6 +81,10 @@ internal abstract class AgentsModule {
     /** Bound only by a debug build, in its own source set. */
     @BindsOptionalOf
     abstract fun stubTarget(): StubTargetDetailSource
+
+    /** Bound only by a debug build, in its own source set. */
+    @BindsOptionalOf
+    abstract fun stubGoals(): StubGoalListSource
 
     /** Bound only by a debug build, in its own source set. */
     @BindsOptionalOf
@@ -112,6 +124,17 @@ internal abstract class AgentsModule {
             clock: Clock
         ): TargetDetailSource = stub.getOrNull()?.target(launch.get<String>(SignInViewModel.STUB_EXTRA))
             ?: TargetDetailRepository.create(api.get(), cache.get(), connectivity.get(), clock)
+
+        @Provides
+        fun goals(
+            stub: Optional<StubGoalListSource>,
+            launch: SavedStateHandle,
+            api: Provider<StrideApi>,
+            cache: Provider<Cache>,
+            connectivity: Provider<Connectivity>,
+            clock: Clock
+        ): GoalListSource = stub.getOrNull()?.goals(launch.get<String>(SignInViewModel.STUB_EXTRA))
+            ?: GoalListRepository.create(api.get(), cache.get(), connectivity.get(), clock)
 
         @Provides
         fun goal(

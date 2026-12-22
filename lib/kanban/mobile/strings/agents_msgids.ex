@@ -35,11 +35,6 @@ defmodule Kanban.Mobile.Strings.AgentsMsgids do
         "%{busy} of %{count} busy"
       ),
       dpngettext_noop("mobile", "agents_goals_open", "%{count} open", "%{count} open"),
-      dpgettext_noop(
-        "mobile",
-        "agents_goals_later",
-        "Every goal opens here in the next version of the app. The goals your agents work on now are under Agents."
-      ),
       dpgettext_noop("mobile", "agents_loading", "Loading agents"),
       dpgettext_noop("mobile", "agents_detail_empty", "Pick a target or a goal to see it here."),
       dpgettext_noop(

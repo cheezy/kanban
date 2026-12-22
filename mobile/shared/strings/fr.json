@@ -204,7 +204,6 @@
     "agent_waiting_review": "En attente de révision",
     "agents_detail_empty": "Choisissez une cible ou un objectif pour l’afficher ici.",
     "agents_empty": "Aucun agent pour l’instant. Un agent apparaît ici dès qu’il prend une tâche sur l’un de vos tableaux.",
-    "agents_goals_later": "Tous les objectifs s’ouvriront ici dans la prochaine version de l’app. Les objectifs sur lesquels vos agents travaillent sont sous Agents.",
     "agents_live": "En direct",
     "agents_loading": "Chargement des agents",
     "agents_side_agents": "Agents",

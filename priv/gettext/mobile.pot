@@ -2707,12 +2707,6 @@ msgstr ""
 
 #: lib/kanban/mobile/strings/agents_msgids.ex
 #, elixir-autogen, elixir-format
-msgctxt "agents_goals_later"
-msgid "Every goal opens here in the next version of the app. The goals your agents work on now are under Agents."
-msgstr ""
-
-#: lib/kanban/mobile/strings/agents_msgids.ex
-#, elixir-autogen, elixir-format
 msgctxt "agents_goals_open"
 msgid "%{count} open"
 msgid_plural "%{count} open"

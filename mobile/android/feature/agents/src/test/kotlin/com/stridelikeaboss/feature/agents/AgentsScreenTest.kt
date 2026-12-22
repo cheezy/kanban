@@ -165,14 +165,15 @@ class AgentsScreenTest {
 
         compose.onNodeWithTag(AgentsTags.TARGETS_LOADING).assertIsDisplayed()
         compose.onAllNodesWithTag(AgentsTags.ROW).assertCountEquals(0)
-        compose.onAllNodesWithTag(AgentsTags.LATER).assertCountEquals(0)
+        compose.onAllNodesWithTag(AgentsTags.GOALS_FILTERS).assertCountEquals(0)
     }
 
     @Test
-    fun `Goals shows that it comes later`() {
+    fun `Goals shows its filters and no roster`() {
         show(Agents.state(side = AgentsSide.GOALS))
 
-        compose.onNodeWithText(string(DesignR.string.agents_goals_later)).assertIsDisplayed()
+        compose.onNodeWithTag(AgentsTags.GOALS_FILTERS).assertIsDisplayed()
+        compose.onAllNodesWithTag(AgentsTags.ROW).assertCountEquals(0)
         compose.onAllNodesWithTag(AgentsTags.GOALS).assertCountEquals(0)
     }
 
@@ -222,6 +223,7 @@ class AgentsScreenTest {
                 AgentsScreen(
                     state = state,
                     targets = TargetsUiState(),
+                    goals = GoalsUiState(),
                     actions = AgentsActions(onSelect = { side ->
                         sides += side
                     }, onOpenGoal = { goal -> opened += goal }),

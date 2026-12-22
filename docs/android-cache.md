@@ -90,6 +90,8 @@ screen showed it and each `me:inbox` push
 `CacheKey.reviewQueue` the same way for the Review queue,
 `AgentRepository` keeps `CacheKey.agents` for the Agents screen,
 `TargetRepository` keeps `CacheKey.targets` for its Targets side,
+`GoalListRepository` keeps `CacheKey.goals(filter)` for its Goals side, the
+first page of each filter,
 `TargetDetailRepository` keeps `CacheKey.target` for the Target screen, and
 `GoalDetailRepository` keeps `CacheKey.goal` for the Goal screen, the last 20
 goals opened

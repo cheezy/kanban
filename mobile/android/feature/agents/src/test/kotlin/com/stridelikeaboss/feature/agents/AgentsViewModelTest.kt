@@ -248,7 +248,6 @@ class AgentsViewModelTest {
         val restored = viewModel(SavedStateHandle(mapOf("agents.side" to "GOALS")))
 
         assertEquals(AgentsSide.GOALS, restored.uiState.value.side)
-        assertEquals(AgentsText(DesignR.string.agents_goals_later), restored.uiState.value.laterText)
     }
 
     @Test
@@ -256,41 +255,69 @@ class AgentsViewModelTest {
         val restored = viewModel(SavedStateHandle(mapOf("agents.side" to "LEADERBOARD")))
 
         assertEquals(AgentsSide.AGENTS, restored.uiState.value.side)
-        assertNull(restored.uiState.value.laterText)
     }
 
     @Test
-    fun `Targets shows its list rather than a later notice`() = runTest(main) {
+    fun `the chip of the chosen side is the selected one`() = runTest(main) {
         viewModel.select(AgentsSide.TARGETS)
 
-        assertNull(state.laterText)
-        assertTrue(state.showsTargets)
-        assertEquals(listOf(false, true, false), state.chips(null).map { chip -> chip.selected })
+        assertEquals(listOf(false, true, false), state.chips(null, null).map { chip -> chip.selected })
     }
 
     @Test
-    fun `the Targets chip counts the targets it is given`() = runTest(main) {
-        assertEquals(listOf(null, 5, null), state.chips(5).map { chip -> chip.count })
+    fun `the Targets and Goals chips count what they are given`() = runTest(main) {
+        assertEquals(listOf(null, 5, 14), state.chips(5, 14).map { chip -> chip.count })
     }
 
     @Test
-    fun `the banner names the targets' fetch time on Targets and the roster's elsewhere`() = runTest(main) {
-        val targetsFetched = Agents.now.minusSeconds(60)
-        assertNull(state.bannerSince(targetsFetched))
-
-        viewModel.select(AgentsSide.TARGETS)
-
-        assertEquals(targetsFetched, state.bannerSince(targetsFetched))
-    }
-
-    @Test
-    fun `Goals counts the open goals once the roster answered`() = runTest(main) {
-        assertEquals(listOf(null, null, null), state.chips(null).map { chip -> chip.count })
-
+    fun `a chip shows no count before its side answered`() = runTest(main) {
         viewModel.start()
         testScheduler.advanceUntilIdle()
 
-        assertEquals(listOf(null, null, 2), state.chips(null).map { chip -> chip.count })
+        assertEquals(listOf(null, null, null), state.chips(null, null).map { chip -> chip.count })
+    }
+
+    @Test
+    fun `the banner names no time on Agents while the roster is live`() = runTest(main) {
+        assertNull(state.bannerSince(TARGETS_FETCHED, GOALS_FETCHED))
+    }
+
+    @Test
+    fun `the banner names the targets' fetch time on Targets`() = runTest(main) {
+        viewModel.select(AgentsSide.TARGETS)
+
+        assertEquals(TARGETS_FETCHED, state.bannerSince(TARGETS_FETCHED, GOALS_FETCHED))
+    }
+
+    @Test
+    fun `the banner names the goals' fetch time on Goals`() = runTest(main) {
+        viewModel.select(AgentsSide.GOALS)
+
+        assertEquals(GOALS_FETCHED, state.bannerSince(TARGETS_FETCHED, GOALS_FETCHED))
+    }
+
+    @Test
+    fun `Agents neither pulls nor shows another side's refresh`() = runTest(main) {
+        assertFalse(state.pullsToRefresh)
+        assertFalse(state.isRefreshing(targets = true, goals = true))
+    }
+
+    @Test
+    fun `Targets pulls and shows its own refresh alone`() = runTest(main) {
+        viewModel.select(AgentsSide.TARGETS)
+
+        assertTrue(state.pullsToRefresh)
+        assertTrue(state.isRefreshing(targets = true, goals = false))
+        assertFalse(state.isRefreshing(targets = false, goals = true))
+    }
+
+    @Test
+    fun `Goals pulls and shows its own refresh alone`() = runTest(main) {
+        viewModel.select(AgentsSide.GOALS)
+
+        assertTrue(state.pullsToRefresh)
+        assertTrue(state.isRefreshing(targets = false, goals = true))
+        assertFalse(state.isRefreshing(targets = true, goals = false))
     }
 
     @Test
@@ -492,5 +519,9 @@ class AgentsViewModelTest {
     private companion object {
         const val MINUTE = 60_000L
         const val HALF_MINUTE = 30_000L
+
+        /** When each other side last answered, both before the roster did. */
+        val TARGETS_FETCHED: Instant = Agents.now.minusSeconds(60)
+        val GOALS_FETCHED: Instant = Agents.now.minusSeconds(120)
     }
 }

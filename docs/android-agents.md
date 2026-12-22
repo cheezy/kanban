@@ -43,10 +43,10 @@ draws it:
 - **The switch**: Agents, Targets and Goals, as tabs. The side the person
   picked is kept in the view model's `SavedStateHandle`, so it outlives a
   rotation and the process being stopped; a side this build does not know
-  opens Agents, and a sign-out goes back to Agents. Goals counts the open
-  goals once the roster has answered, and Targets counts the targets once
-  they have. Targets shows the targets ([The Targets side](#the-targets-side));
-  Goals says it opens in the next version of the app.
+  opens Agents, and a sign-out goes back to Agents. Goals counts the person's
+  open goals and Targets the targets, each once its own list has answered.
+  Targets shows the targets ([The Targets side](#the-targets-side)) and Goals
+  the goals ([The Goals side](#the-goals-side)).
 - **Working now**: a heading with how many agents are busy, then one card of
   rows. A row shows the agent's avatar, its name, its task (the identifier in
   the code type, then the title) or Waiting for review, when it was last
@@ -119,6 +119,48 @@ forgets it with the roster through `AgentsSessions`:
 A late answer, one after a newer answer showed or after a sign-out, is
 dropped and not cached, as on the roster.
 
+## The Goals side
+
+The Goals side follows the iOS app's Goals list and the AndroidGoals board, as
+section 6.19 of the design says: the person's goals across every workspace,
+with their status, board and target. core:data's `GoalListSource` reads
+`GET /api/me/goals`, and `GoalListRepository` is the one the app builds
+(`AgentsModule`); a debug build's stub sign-in reads the fixture through
+`StubGoalList`.
+
+`GoalsViewModel` puts the side in `GoalsUiState`, and the shell starts and
+forgets it with the roster through `AgentsSessions`:
+
+- **The filters**: Open, Done and No target, each with the server's count. The
+  app sends the chosen filter to the API and never filters on the device. The
+  chips are radio buttons in a group named Filter goals, so TalkBack says
+  Selected or Not selected beside the orange, and they wrap at large text. Two
+  lines of chips are 16 dp apart, the switch's line and the filters' too, not
+  the board's 10: any closer, the 32 dp chips' 48 dp touch areas overlap and
+  the emulator's accessibility check cuts one short.
+- **One list for each filter**: a filter keeps its own rows, total and next
+  page, and shows them at once when it is chosen again, while its first page
+  is asked for again. A sign-out clears the lists and goes back to Open.
+- **The rows**, in the server's order: the identifier and title, the done
+  fraction, or Hook failed or Done in its place, the bar in the status colours,
+  how many tasks wait on the person and how many are in progress, the board,
+  and the target or No target. A tap opens the Goal screen by the goal's id, so
+  two workspaces' goals with one identifier stay apart.
+- **Show more** asks for the next page, 100 goals at a time, and waits while it
+  is on its way. When the page's total differs from the total its first page
+  gave, a goal came or went meanwhile, so the filter is read again from page 1
+  rather than showing a goal twice or missing one.
+- **Loading, empty and offline**: a skeleton read as Loading goals, No goals
+  match this filter under the filters, and offline the filter's saved goals
+  under the banner with their fetch time, or that nothing is saved. A pull
+  refreshes the chosen filter alone; a failed refresh keeps the list and shows
+  the banner.
+
+Only a filter's first page is cached, under `CacheKey.goals(filter)` and the
+epoch read before the request, and only when the screen showed it. An answer
+that arrives after a newer first page of its filter, or after a sign-out, is
+dropped.
+
 ## The Target screen
 
 A target opened from the list shows over the Agents board, under the title
@@ -163,13 +205,14 @@ after another one opened, or after a sign-out, is dropped.
 
 ## The Goal screen
 
-A goal opened from its card on the Agents board or from its row on a target
-shows over that screen, as the AndroidGoal board draws, with the navigation
-bar still below it. The top bar is titled with the goal's identifier once the
-goal shows and Goal until then, and its back arrow is named Back to the target
-over a target. core:data's `GoalDetailSource` reads `GET /api/me/goals/:id`,
-and `GoalDetailRepository` is the one the app builds (`AgentsModule`); a debug
-build's stub sign-in reads the fixture through `StubGoalDetail`.
+A goal opened from its card on the Agents board, from the Goals side or from
+its row on a target shows over that screen, as the AndroidGoal board draws,
+with the navigation bar still below it. The top bar is titled with the goal's
+identifier once the goal shows and Goal until then, and its back arrow is named
+Back to the target over a target. core:data's `GoalDetailSource` reads
+`GET /api/me/goals/:id`, and `GoalDetailRepository` is the one the app builds
+(`AgentsModule`); a debug build's stub sign-in reads the fixture through
+`StubGoalDetail`.
 
 `GoalViewModel` puts the open goal in `GoalUiState`:
 
@@ -211,6 +254,16 @@ real client, `TargetsViewModelTest` the states, opening, refresh and late
 answers, `TargetsScreenTest` the rows, tiles, taps and pull, `TargetDaysTest`
 the calendar dates, `StatusTileTest` the tile's TalkBack text, and
 `TargetsScreenshotTest` each state as the roster's are.
+
+For the Goals side, `GoalListRepositoryTest` covers the mapping and the cache
+of each filter, `GoalListStatusTest` each status the contract names and the
+filter and page the request carries, `GoalsViewModelTest` the filters, Show
+more, a changed total, late answers, the saved copy, two workspaces and the
+sign-out, `ListedGoalContentTest` what a row says, `GoalsScreenTest` what
+TalkBack reads, the taps and the wrapping filters, `GoalsLocalesTest` the
+filters and the empty line in every language, `GoalsScreenshotTest` each state
+as the roster's are, `:app`'s `ShellActivityTest` a goal opened from the list,
+and `GoalsTest` the same on a device.
 
 For the Target screen, `TargetDetailRepositoryTest` covers the mapping, each
 status and the cache, `CacheTargetTest` forgetting a target,

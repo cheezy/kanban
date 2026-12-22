@@ -164,7 +164,13 @@ class TargetsScreenshotTest {
         compose.setContent {
             StrideTheme(darkTheme = darkTheme) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-                    AgentsScreen(state = SIDE, targets = targets, actions = AgentsActions(), timeZone = UTC)
+                    AgentsScreen(
+                        state = SIDE,
+                        targets = targets,
+                        goals = Goals.counting(SIDE.goals.size),
+                        actions = AgentsActions(),
+                        timeZone = UTC
+                    )
                 }
             }
         }

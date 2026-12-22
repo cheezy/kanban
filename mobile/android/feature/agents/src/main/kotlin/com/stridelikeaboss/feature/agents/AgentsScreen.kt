@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -45,9 +46,7 @@ import com.stridelikeaboss.core.designsystem.component.GoalContent
 import com.stridelikeaboss.core.designsystem.component.GoalSection
 import com.stridelikeaboss.core.designsystem.component.OfflineBanner
 import com.stridelikeaboss.core.designsystem.component.OfflineNotice
-import com.stridelikeaboss.core.designsystem.component.StatusTone
 import com.stridelikeaboss.core.designsystem.component.StrideCard
-import com.stridelikeaboss.core.designsystem.component.StrideNotice
 import com.stridelikeaboss.core.designsystem.component.currentLocale
 import com.stridelikeaboss.core.designsystem.component.wrapping
 import java.util.TimeZone
@@ -60,25 +59,37 @@ public interface AgentsNavigator {
     public fun openTarget(targetId: Int)
 }
 
-/** The Agents tab over [viewModel] and its Targets side over [targets], opening a goal or a target through [navigator]. */
+/**
+ * The Agents tab over [viewModel], with its Targets side over [targets] and
+ * its Goals side over [goals], opening a goal or a target through [navigator].
+ */
 @Composable
 public fun AgentsRoute(
     viewModel: AgentsViewModel,
     targets: TargetsViewModel,
+    goals: GoalsViewModel,
     navigator: AgentsNavigator,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val targetsState by targets.uiState.collectAsStateWithLifecycle()
+    val goalsState by goals.uiState.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val opens by rememberUpdatedState(navigator)
-    LaunchedEffect(viewModel, targets, lifecycle) {
+    LaunchedEffect(viewModel, targets, goals, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             launch { viewModel.countMinutes() }
             launch {
                 targets.effects.collect { effect ->
                     when (effect) {
                         is TargetsEffect.OpenTarget -> opens.openTarget(effect.targetId)
+                    }
+                }
+            }
+            launch {
+                goals.effects.collect { effect ->
+                    when (effect) {
+                        is GoalsEffect.OpenGoal -> opens.openGoal(effect.goalId)
                     }
                 }
             }
@@ -92,71 +103,85 @@ public fun AgentsRoute(
     AgentsScreen(
         state = state,
         targets = targetsState,
+        goals = goalsState,
         actions = AgentsActions(
             onSelect = viewModel::select,
             onOpenGoal = viewModel::openGoal,
             onOpenTarget = targets::openTarget,
-            onRefreshTargets = targets::refresh
+            onRefreshTargets = targets::refresh,
+            onRefreshGoals = goals::refresh,
+            goals = GoalsActions(goals::select, goals::openGoal, goals::showMore)
         ),
         modifier = modifier
     )
 }
 
-/** What the Agents screen sends back: a side chosen, a goal or target opened, a pull to refresh the targets. */
+/** What the Agents screen sends back: a side chosen, a goal or target opened, a pull to refresh a list. */
 @Immutable
 internal data class AgentsActions(
     val onSelect: (AgentsSide) -> Unit = {},
     val onOpenGoal: (GoalContent) -> Unit = {},
     val onOpenTarget: (TargetRowContent) -> Unit = {},
-    val onRefreshTargets: () -> Unit = {}
-)
+    val onRefreshTargets: () -> Unit = {},
+    val onRefreshGoals: () -> Unit = {},
+    val goals: GoalsActions = GoalsActions()
+) {
+    /** A pull asks again for the chosen side's list; the live channel keeps the roster current. */
+    fun refresh(side: AgentsSide) = when (side) {
+        AgentsSide.AGENTS -> Unit
+        AgentsSide.TARGETS -> onRefreshTargets()
+        AgentsSide.GOALS -> onRefreshGoals()
+    }
+}
 
 /**
  * The AndroidAgents board: the switch, then the side chosen (who is working
- * now and the open goals on Agents, the targets on Targets) in one column at
- * most 640 dp wide. A pull refreshes the Targets side alone.
+ * now and the open goals on Agents, the targets on Targets, all the goals on
+ * Goals) in one column at most 640 dp wide.
  */
 @Composable
 internal fun AgentsScreen(
     state: AgentsUiState,
     targets: TargetsUiState,
+    goals: GoalsUiState,
     actions: AgentsActions,
     modifier: Modifier = Modifier,
     timeZone: TimeZone = TimeZone.getDefault()
 ) {
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     PullToRefreshBox(
-        isRefreshing = targets.refreshing,
-        onRefresh = actions.onRefreshTargets,
+        isRefreshing = state.isRefreshing(targets.refreshing, goals.refreshing),
+        onRefresh = { actions.refresh(state.side) },
         modifier = modifier.fillMaxSize(),
-        enabled = state.showsTargets,
+        enabled = state.pullsToRefresh,
         contentAlignment = Alignment.TopCenter
     ) {
+        val gaps = SideGaps.of(state.side)
         LazyColumn(
             modifier = Modifier.widthIn(max = MAX_WIDTH).fillMaxWidth().testTag(AgentsTags.LIST),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp + bottomInset),
-            verticalArrangement = Arrangement.spacedBy(itemGap(state.showsTargets))
+            verticalArrangement = Arrangement.spacedBy(gaps.between)
         ) {
             item(key = "switch") {
-                AgentsSwitch(state.chips(targets.count), actions.onSelect, Modifier.padding(bottom = 4.dp))
+                AgentsSwitch(
+                    state.chips(targets.count, goals.openCount),
+                    actions.onSelect,
+                    Modifier.padding(bottom = 4.dp + gaps.underTop)
+                )
             }
-            state.bannerSince(targets.offlineSince)?.let { fetchedAt ->
-                item(key = "offline") { OfflineBanner(fetchedAt = fetchedAt, timeZone = timeZone) }
-            }
-            val later = state.laterText
-            if (state.showsTargets) {
-                targetsSide(targets, actions.onOpenTarget)
-            } else if (later == null) {
-                agentsSide(state, actions.onOpenGoal)
-            } else {
-                item(key = "later") {
-                    StrideNotice(
-                        text = agentsString(later),
-                        icon = R.drawable.ic_agents_later,
-                        tone = StatusTone.Ready,
-                        modifier = Modifier.testTag(AgentsTags.LATER)
+            state.bannerSince(targets.offlineSince, goals.offlineSince)?.let { fetchedAt ->
+                item(key = "offline") {
+                    OfflineBanner(
+                        fetchedAt = fetchedAt,
+                        modifier = Modifier.padding(bottom = gaps.underTop),
+                        timeZone = timeZone
                     )
                 }
+            }
+            when (state.side) {
+                AgentsSide.AGENTS -> agentsSide(state, actions.onOpenGoal)
+                AgentsSide.TARGETS -> targetsSide(targets, actions.onOpenTarget)
+                AgentsSide.GOALS -> goalsSide(goals, actions.goals)
             }
         }
     }
@@ -279,7 +304,6 @@ internal object AgentsTags {
     const val ROWS = "agents-rows"
     const val ROW = "agents-row"
     const val GOALS = "agents-goals"
-    const val LATER = "agents-later"
     const val LOADING = "agents-loading"
     const val NOTHING_SAVED = "agents-nothing-saved"
     const val EMPTY = "agents-empty"
@@ -291,10 +315,26 @@ internal object AgentsTags {
     const val TARGETS_LOADING = "agents-targets-loading"
     const val TARGETS_NOTHING_SAVED = "agents-targets-nothing-saved"
     const val TARGETS_EMPTY = "agents-targets-empty"
+    const val GOALS_FILTERS = "agents-goals-filters"
+    const val GOAL_ROW = "agents-goal-row"
+    const val GOALS_MORE = "agents-goals-more"
+    const val GOALS_NOTHING_SAVED = "agents-goals-nothing-saved"
+    const val GOALS_EMPTY = "agents-goals-empty"
 }
 
-/** The board's gap between items: the Targets `.scroll`'s 10 px, the Agents side's 8. */
-private fun itemGap(targets: Boolean) = if (targets) 10.dp else 8.dp
+/**
+ * The gaps the boards draw on a side: [between] its items, and [underTop],
+ * which the switch and the banner carry themselves where the items touch.
+ */
+private data class SideGaps(val between: Dp, val underTop: Dp = 0.dp) {
+    companion object {
+        fun of(side: AgentsSide): SideGaps = when (side) {
+            AgentsSide.AGENTS -> SideGaps(between = 8.dp)
+            AgentsSide.TARGETS -> SideGaps(between = 10.dp)
+            AgentsSide.GOALS -> SideGaps(between = 0.dp, underTop = GOALS_GAP)
+        }
+    }
+}
 
 private val MAX_WIDTH = 640.dp
 private val CARD_LINE = 1.dp

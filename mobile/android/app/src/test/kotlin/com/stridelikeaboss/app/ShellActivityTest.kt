@@ -61,7 +61,7 @@ class ShellActivityTest {
     private val partOfTarget = app.getString(DesignR.string.goal_part_of, TARGET)
     private val riskHeading = app.getString(DesignR.string.target_risk_heading)
     private val openOnWeb = app.getString(DesignR.string.now_open_on_web)
-    private val goalsLater = app.getString(DesignR.string.agents_goals_later)
+    private val goalsFilters = app.getString(DesignR.string.goals_filter_label)
     private val readyBoard = app.getString(DesignR.string.now_ready_empty_board, BOARD).uppercase(Locale.ENGLISH)
     private val waiting = app.resources.getQuantityString(DesignR.plurals.goal_waiting_on_you, COUNT, COUNT)
 
@@ -135,7 +135,7 @@ class ShellActivityTest {
 
             scenario.onActivity { activity -> activity.targetNavigator.showGoals() }
 
-            compose.waitUntilExactlyOneExists(hasText(goalsLater), WAIT_MILLIS)
+            compose.waitUntilExactlyOneExists(hasContentDescription(goalsFilters), WAIT_MILLIS)
             compose.waitUntilDoesNotExist(hasContentDescription(backToTargets), WAIT_MILLIS)
         }
     }
@@ -174,8 +174,24 @@ class ShellActivityTest {
 
             scenario.onActivity { activity -> activity.goalNavigator.showGoals() }
 
-            compose.waitUntilExactlyOneExists(hasText(goalsLater), WAIT_MILLIS)
+            compose.waitUntilExactlyOneExists(hasContentDescription(goalsFilters), WAIT_MILLIS)
             compose.waitUntilDoesNotExist(hasContentDescription(backToTarget), WAIT_MILLIS)
+        }
+    }
+
+    @Test
+    fun `a goal on the Goals side opens its Goal screen, and back returns to the list`() {
+        signIn().use {
+            tapOnAgents(DesignR.string.agents_side_goals)
+            compose.waitUntilExactlyOneExists(hasContentDescription(goalsFilters), WAIT_MILLIS)
+            val row = hasText(GOAL) and hasClickAction()
+            compose.waitUntilExactlyOneExists(row, WAIT_MILLIS)
+
+            compose.onNode(row).performClick()
+
+            compose.waitUntilExactlyOneExists(hasText(partOfTarget), WAIT_MILLIS)
+            compose.onNode(hasContentDescription(back)).performClick()
+            compose.waitUntilExactlyOneExists(hasContentDescription(goalsFilters), WAIT_MILLIS)
         }
     }
 
@@ -203,14 +219,19 @@ class ShellActivityTest {
 
     /** Opens the fixtures' at-risk target from the Agents board's Targets side. */
     private fun openTarget() {
-        compose.onNode(hasText(app.getString(DesignR.string.tab_agents)) and hasClickAction()).performClick()
-        val targets = hasText(app.getString(DesignR.string.agents_side_targets)) and hasClickAction()
-        compose.waitUntilExactlyOneExists(targets, WAIT_MILLIS)
-        compose.onNode(targets).performClick()
+        tapOnAgents(DesignR.string.agents_side_targets)
         val row = hasText(TARGET) and hasClickAction()
         compose.waitUntilExactlyOneExists(row, WAIT_MILLIS)
         compose.onNode(row).performClick()
         compose.waitUntilExactlyOneExists(hasContentDescription(backToTargets), WAIT_MILLIS)
+    }
+
+    /** Opens the Agents tab on one [side] of its switch. */
+    private fun tapOnAgents(side: Int) {
+        compose.onNode(hasText(app.getString(DesignR.string.tab_agents)) and hasClickAction()).performClick()
+        val chip = hasText(app.getString(side)) and hasClickAction()
+        compose.waitUntilExactlyOneExists(chip, WAIT_MILLIS)
+        compose.onNode(chip).performClick()
     }
 
     @Test

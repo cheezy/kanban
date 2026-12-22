@@ -157,7 +157,6 @@
     "agent_waiting_review": "等待审查",
     "agents_detail_empty": "选择一个交付目标或目标，即可在此查看。",
     "agents_empty": "还没有智能体。智能体在你的看板上认领任务后会显示在这里。",
-    "agents_goals_later": "所有目标将在下一版应用中在这里打开。智能体正在处理的目标在“智能体”下。",
     "agents_live": "实时",
     "agents_loading": "正在加载智能体",
     "agents_side_agents": "智能体",
