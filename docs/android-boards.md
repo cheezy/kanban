@@ -157,7 +157,7 @@ check unpicks it and leaves its tasks unpicked.
 - **What is sent**: the picked goals go in `goal_ids` beside the picked tasks
   in `task_ids`; a task under a picked goal is not sent again, since the server
   expands a goal to its live Backlog tasks itself. A promote of goals alone
-  sends `task_ids` as null, which the server reads as not sent.
+  leaves `task_ids` out.
 - **Counting**: a goal counts once in "Move N to Ready", and goals and tasks
   share the 100-pick limit. Picking a goal frees the picks of its tasks, so a
   goal can still be picked at the limit when its tasks are among the picks.

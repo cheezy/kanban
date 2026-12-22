@@ -240,7 +240,9 @@ adb shell am start -n com.stridelikeaboss.app/.MainActivity --es stride.stubSign
 `StubSignIn` in `app/src/debug` runs the real view model and `OAuthFlow` with
 a browser that answers at once (or, for `waiting`, not at all), the shared
 fixtures for a server and a store in memory, so nothing leaves the device and
-nothing is kept. Its key maker suspends once, as the Keystore's does on its own
+nothing is kept. Sign out of this device in Settings empties that store, which
+returns to Sign in ([Android Settings](android-settings.md)). The stub's key
+maker suspends once, as the Keystore's does on its own
 dispatcher, so the page opens after the press has returned. A release build
 has no such source set and ignores the extra. A stub sign-in opens on the shell; the
 `stride.stubNotify` extra shows the notifications prompt first

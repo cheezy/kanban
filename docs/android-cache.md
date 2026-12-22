@@ -189,7 +189,8 @@ full queue may leave out reviews still waiting
 - each time `CacheWipingSignInStore.signedIn` says signed out, as at a launch
   that starts signed out, so what a failed sign-out left behind does not stay
   until the next sign-in; a wipe that fails there still says signed out;
-- on sign-out, which calls the same cleanup when it is built.
+- on Sign out of this device, through `StoredDeviceSession`, before the tokens
+  are cleared ([Android Settings](android-settings.md#sign-out-of-this-device)).
 
 A wipe that cannot delete the file clears every row and scrubs the file
 instead. One that can do neither throws `CacheException.Unavailable` and owes

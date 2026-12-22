@@ -235,7 +235,10 @@ prints its value:
 
 No team id, key id, bundle id or project id is written in the code; each comes
 from these variables. On Fly, set them as secrets. The review app uses its own
-Firebase project and the APNs sandbox.
+Firebase project and the APNs sandbox. The Android app takes the matching
+client values at build time
+([Android Push Registration](android-push-registration.md#the-firebase-project)):
+a debug build the review app's project, a release build production's.
 
 ### Which APNs endpoint a device uses
 
@@ -247,7 +250,8 @@ wrong endpoint is refused (`:bad_device_token`), so the app must report the
 environment of the build it is running, not whether it is a beta.
 
 Each iOS device records its environment in `push_environment`: `sandbox` or
-`production`. With APNs configured, Stride runs
+`production`. An Android device records one too, but FCM has one endpoint, so
+nothing chooses by it. With APNs configured, Stride runs
 one connection to each endpoint: `Kanban.Push.APNs.SandboxDispatcher` and
 `Kanban.Push.APNs.ProductionDispatcher`. It sends each push through the one
 that matches the device. One `.p8` key works for both endpoints.

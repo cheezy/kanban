@@ -71,7 +71,7 @@ general patterns. The design's sections 7, 9 and 11 are the contract.
 **The cache (W2834)**
 - Cache API responses through core:data's `Cache` (Room 2.8, one `cache_entry` row of JSON per response, `stride-cache.db`), each with its fetch time as `Cached.fetchedAt`, which a view model puts in its `UiState` beside the value; each response already has its `CacheKind` and its `CacheKey`, `internal`, as are `forgetReview` and `Connectivity.stateIn`, until code in another module first uses it, when that task makes it `public` (W2834, `docs/android-cache.md`).
 - Read `cache.epoch()` before a request and pass it to `store`: a wipe, or a `forgetReview` of that review, after the epoch makes the store throw `Superseded`, so a late answer never stores what was wiped or decided (iOS `Cache.epoch`, W2834).
-- Call `forgetReview(taskId)` when a review leaves the person's hands (approved, changes requested, 404, decided elsewhere); it removes the files and scrubs the file, and a scrub that stops short is owed across launches through a marker in `noBackupFilesDir` (iOS W2992, W3030, W2834).
+- Call `forgetReview(taskId)` when a review leaves the person's hands (approved, changes requested, 404, decided elsewhere); it removes the files and scrubs the file, and a scrub that stops short is owed across launches through a marker in `noBackupFilesDir` (iOS W2992, W3030, W2834). A task, target or goal forgotten while the database cannot be opened is kept in `OwedRemovals` and removed at the next open, so give a new `forget…` the same path and a test with the database shut (W2851, W2852).
 - Run the cache on its own `@CacheDispatcher` (one thread of `Dispatchers.IO`, `DataModule`), never the client's `io`: a refused refresh runs `CacheCleanup`'s wipe while the client's threads wait on that refresh (W2834).
 - Reset the file only when it is damaged (`SQLiteDatabaseCorruptException`) or Room cannot vouch for its schema (`IllegalStateException`); any other open failure keeps it and throws `Unavailable` (`openFailure`, W2834).
 - Test a corrupt file by throwing `SQLiteDatabaseCorruptException` from a fake open: Android's default error handler deletes a file it finds corrupt as it opens, so garbage bytes alone never reach the app's own reset. Room 2.8's `fallbackToDestructiveMigration` covers a downgrade too; no `OnDowngrade` line is needed (W2834).
@@ -88,13 +88,14 @@ general patterns. The design's sections 7, 9 and 11 are the contract.
 - Read a refused refresh as `SessionException.SignedOut`: on Android the client's authenticator refreshes a 401 first, so a plain 401 from the socket-token request is "ask again", unlike iOS (W2835, `SocketTokenAnswer`).
 - Replace what a screen shows with each channel's full state; never merge.
 - A push carries no version: `me:inbox` can push a list built before an action committed after the action's answer. Keep what the action took away off pushed lists until a list without it comes or a load answers, and mark nothing offline when the reload after an action's answer fails (W2837, `NowViewModel.movedAway`).
-- Send the FCM token only to `PUT /api/me/devices/current`, only when its digest changed; keep only the digest, and forget it on sign-out (iOS W2811, W2814).
-- Create one notification channel per event type at first launch; ask `POST_NOTIFICATIONS` (Android 13 and later) only from the Turn on notifications prompt (design §6.2).
+- Send the FCM token only to `PUT /api/me/devices/current`, only when its digest changed; keep only the digest, and forget it on sign-out (iOS W2811, W2814; on Android core:push's `DevicePushRegistration`, W2854, `docs/android-push-registration.md`).
+- Create one notification channel per event type at first launch; ask `POST_NOTIFICATIONS` (Android 13 and later) only from the Turn on notifications prompt (design §6.2; `feature:settings`' `NotifyPromptRoute`, W2854).
 - Show in a notification and the widget only what design §9.4 allows; never agent free text, review notes, hook output, code or comments. A push opens the app; never an approve or reply action.
 - Open a route from a push or link only after checking it still applies, and compare the session after that check's suspension point (iOS W2813).
 
 **Sign-out**
-- Run the device sign-out's steps in order (unregister push, `DELETE /api/me/devices/current`, drop the FCM token, wipe the cache, clear the tokens), the local steps even when the server or the network fails (iOS W2814).
+- Run the device sign-out's steps in order (unregister push, `DELETE /api/me/devices/current`, drop the FCM token, wipe the cache, clear the tokens), the local steps even when the server or the network fails (iOS W2814; on Android `DeviceSignOut` in `:feature:settings`, W2857, `docs/android-settings.md`).
+- At planning, list what a sign-out or a session's end still owes the server, Firebase or the disk when it fails, and give each item an owner that outlives the process, as `PushDeletionJob`'s persisted job is: a retry in a flow ends with the app, and a captive portal already counts as online. Test it with the app closed, after a restart and with a network that does not reach the internet (W2854, W2857).
 
 ## References
 

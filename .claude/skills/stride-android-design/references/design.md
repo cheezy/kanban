@@ -212,12 +212,12 @@ the shared board. The boards, by the module that builds them:
 |---|---|
 | `feature:now` | `AndroidMain`, `AndroidNowReply`, `AndroidNowAttempt`, `AndroidDecided` |
 | `feature:review` | `AndroidReviewQueue`, `AndroidReview`, `AndroidTabletReview`, `AndroidDiff`, `AndroidApprove`, `AndroidChanges`, `AndroidResubmitted`, `AndroidPlanRequired` |
-| `feature:boards` | `AndroidBoard`, `AndroidBoardPromote`, `AndroidTask`, `AndroidGoals`, `AndroidGoal` |
-| `feature:agents` | `AndroidAgents`, `AndroidTargets`, `AndroidTarget` |
+| `feature:boards` | `AndroidBoard`, `AndroidBoardPromote`, `AndroidTask`, `AndroidGoals` |
+| `feature:agents` | `AndroidAgents`, `AndroidTargets`, `AndroidTarget`, `AndroidGoal` |
 | `feature:capture` | `AndroidCapture` |
-| `feature:settings` | `AndroidSettings` |
+| `feature:settings` | `AndroidSettings`, `AndroidNotify` |
 | `app` (sign-in, onboarding) | `AndroidOnboarding` |
-| `core:push`, `widget` | `AndroidNotify`, `AndroidSurfaces` |
+| `core:push`, `widget` | `AndroidSurfaces` |
 | every screen | `AndroidDark`, `AndroidLarge`, `AndroidLargestText` (dark theme, large and largest text) |
 | foldables | `DuoBoard`, `DuoCapture`, `DuoDiff`, `DuoNotify`, `DuoReview`, `DuoReviewLargest`, `DuoSignIn` |
 

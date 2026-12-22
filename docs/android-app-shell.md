@@ -146,8 +146,13 @@ intent again, which the activity ignores.
 ## Settings and the New task sheet
 
 Settings is a screen pushed over the whole shell, with no navigation bar, on
-the sunken surface, and a back arrow labelled Back to Now; it is a placeholder
-until its task fills it. The New task sheet is held at the shell's level, over
+the sunken surface, with a back arrow labelled Back to Now. `:feature:settings`
+draws it ([Android Settings](android-settings.md)), and `MainActivity` hands it
+to the shell as a slot. The shell starts it through `SettingsSession` when it
+opens and on a return to the front while it is open, closes it when the person
+leaves it, and forgets it at Sign in.
+
+The New task sheet is held at the shell's level, over
 every destination, and a sign-out forgets its form and the board it last saved
 to through `CaptureSession`, as Now's is forgotten.
 
@@ -159,15 +164,16 @@ to through `CaptureSession`, as Now's is forgotten.
   another destination, from Settings and under the New task sheet.
 - `AppShellTest`: what each state shows, what TalkBack reads, the 48 dp
   targets and which action each control sends.
-- `AppShellScreenshotTest`: Now, a pushed board and Settings in both themes,
-  Now at 200% in German, and the tablet's rail. The sheet's own tests are in
-  [Android New task](android-capture.md).
+- `AppShellScreenshotTest`: Now and a pushed board in both themes, Now at 200%
+  in German, and the tablet's rail. The sheet's own tests are in
+  [Android New task](android-capture.md) and Settings' in
+  [Android Settings](android-settings.md).
 - `ShellViewModelTest`: the summary loads once when the shell starts showing,
   again on a return to the front, not on a second start with no stop, and not
   while another root shows; the live channel resumes, stops and forgets as
-  the root and the app's place in front change; nothing starts behind the
-  notifications prompt; and a route waits for the shell, gives way to a newer
-  one and is dropped at a sign-out.
+  the root and the app's place in front change; Settings starts, closes and is
+  forgotten; nothing starts behind the notifications prompt; and a route waits
+  for the shell, gives way to a newer one and is dropped at a sign-out.
 - `RouteTableTest` and `RouteResolverTest`: the route each push kind asks for,
   and where it leads while it applies, once it does not and when the server
   cannot say.

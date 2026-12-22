@@ -76,16 +76,21 @@ here shows up there.
   `core/designsystem/src/main/res/font/`, byte for byte the iOS files, lower
   case names; the OFL licence in `src/main/assets/licenses/`.
 - **Permissions.** The app's own manifest asks for INTERNET and
-  ACCESS_NETWORK_STATE only, until a task needs another (push adds
-  POST_NOTIFICATIONS on Android 13 and later, asked from the design's section
-  6.2); `android_project_test.exs` pins that list. androidx.biometric merges
-  USE_BIOMETRIC and USE_FINGERPRINT into the built app, and
-  `ReleaseManifestTest` pins the merged release list (W2829).
+  ACCESS_NETWORK_STATE only, until a task needs another;
+  `android_project_test.exs` pins that list. androidx.biometric merges
+  USE_BIOMETRIC and USE_FINGERPRINT into the built app, core:push merges
+  POST_NOTIFICATIONS and RECEIVE_BOOT_COMPLETED (`PushDeletionJob`, W2857), and
+  Firebase its own RECEIVE and WAKE_LOCK; `ReleaseManifestTest` pins the merged
+  release list (W2829, W2854).
+- **Firebase (W2854).** No google-services plugin or file: `StrideFirebase.kt`
+  gives each build type its project from Gradle properties or the environment,
+  and `StrideApplication` starts Firebase from them
+  (`docs/android-push-registration.md`).
 - **No backup.** `android:allowBackup="false"`, so the tokens the app stores
   never reach a backup. Keep it off. It does not stop a device-to-device
   transfer on Android 12 and later, so `res/xml/data_extraction_rules.xml`
   (12 and later) and `res/xml/backup_rules.xml` (9 to 11) also exclude
-  `files/auth/`, `TokenStore.FOLDER`; `BackupRulesTest` and
+  `files/auth/`, `TokenStore.FOLDER`, and `files/push/`, `PushStore.FOLDER`; `BackupRulesTest` and
   `ReleaseManifestTest` guard both (W2827).
 - **The generated client (W2826).** openapi-generator 7.28's `kotlin`
   generator, `jvm-okhttp4` with kotlinx.serialization, reads

@@ -79,12 +79,21 @@ TalkBack as such, and the iOS app draws the same one.
 - **Until the deletion is done.** Firebase deletes a token only online, so
   `PushStore` marks a deletion as owed before a token is first sent and clears
   the mark when Firebase says the token is gone. While it is owed, each later
-  `forget()` tries again, the one at a signed-out launch included. A deletion
-  that ends after a newer send leaves the mark for the new token.
+  `forget()` tries again, the one at a signed-out launch included, and so does
+  `PushDeletionJob`, which needs no one to open the app. A deletion that ends
+  after a newer send leaves the mark for the new token.
+- **With the app closed.** `forget()` schedules `PushDeletionJob` with
+  JobScheduler before it asks Firebase. Android runs the job once a network
+  reaches the internet, after a restart of the phone too, which is why
+  `core:push` asks for `RECEIVE_BOOT_COMPLETED`, and again at growing intervals
+  while the deletion fails. The job deletes nothing when it finds someone
+  signed in.
 - **Sign out of this device.** `unregister()` waits for a send on its way,
-  sends an empty `push_token`, then drops the digest and has Firebase delete
-  the token whatever the server answered. Call it before the device is revoked. The
-  Settings screen's sign-out is its caller once that screen is built.
+  sends an empty `push_token` and drops the digest whatever the server
+  answered, marking the deletion as owed. Settings' sign-out calls it before
+  the device is revoked, and `forget()`, which has Firebase delete the token,
+  after it; offline it calls only `forget()`
+  ([Android Settings](android-settings.md#sign-out-of-this-device)).
 - **Secrets.** Never log, print or screenshot the token; the tests use made-up
   text. The store's folder is left out of backups and device transfers, since
   a restored digest would name another device's token.
@@ -161,6 +170,8 @@ and nothing is kept. A release build has no stub.
   the widget again.
 - `RouteKeysTest`, `RouteKeysIdTest` and `DecisionPushTest`: the keys read and
   written, the ids refused, and each kind's decision.
+- `PushDeletionJobTest` in `core:push`: when the job runs and what it does; its
+  twin in `:app`'s emulator tests runs it in the device's own JobScheduler.
 - `NotificationSettingsRepositoryTest` (`core:data`) and `RequestBodyTest`
   (`core:network`): the requests' bodies and each refusal.
 - `NotifyPromptActivityTest` and, on an emulator, `NotifyPromptTest`: the

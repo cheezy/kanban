@@ -24,7 +24,7 @@ sign-in builds `StubCapture` over the shared fixtures instead):
   the person can only read, so a read-only board, or one no longer shared,
   never shows in the menu.
 - `save` sends `POST /api/me/tasks` with the board, Work or Defect, the title
-  and the description, sent as `null` when blank. The server puts the task in that
+  and the description, left out when blank. The server puts the task in that
   board's Backlog with `created_via: "mobile"`. A save the server took keeps
   the board's id under `CacheKey.captureBoard`, under the epoch read before
   the request, so an answer that lands after a sign-out's wipe remembers
