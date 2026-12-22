@@ -83,7 +83,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.WorkingWithTasks do
           %{
             title: "When a Claim Runs Out",
             content:
-              "A claim lasts 60 minutes. When it runs out, nothing moves: the task stays in **Doing** and stays assigned, and the person whose agent claimed it gets a notification. When Stride's plans are switched on, a free board sends no notifications.\n\nIf the agent has stopped and you want another one to take the task, drag the card back to **Ready**. The task stays assigned, and agents only take tasks that are unassigned or assigned to their own person, so if the next agent uses someone else's API token, click **Edit task** and set **Assigned To** to **Unassigned**. If tasks often run out of time, split them into smaller ones.",
+              "A claim lasts 60 minutes. When it runs out, nothing moves: the task stays in **Doing** and stays assigned, and the person whose agent claimed it gets a notification. When Stride's plans are switched on, a free board sends no notification for this.\n\nIf the agent has stopped and you want another one to take the task, drag the card back to **Ready**. The task stays assigned, and agents only take tasks that are unassigned or assigned to their own person, so if the next agent uses someone else's API token, click **Edit task** and set **Assigned To** to **Unassigned**. If tasks often run out of time, split them into smaller ones.",
             image: nil
           },
           %{
@@ -117,7 +117,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.WorkingWithTasks do
           %{
             title: "When to Review",
             content:
-              "A task with **Needs Review** ticked moves to the **Review** column when the agent finishes it. The board owner and members with edit access each get a notification, and an email unless they've turned **Review requests** off in their notification settings. When Stride's plans are switched on, a free board sends no notifications.\n\nReview is your chance to:\n\n- Check the work meets the acceptance criteria\n- Catch problems before the task counts as done\n- Give the agent specific feedback\n\nOnly the board owner and members with edit access can approve work or request changes.",
+              "A task with **Needs Review** ticked moves to the **Review** column when the agent finishes it. The board owner and members with edit access each get a notification, and an email unless they've turned **Review requests** off in their notification settings. When Stride's plans are switched on, a free board sends no notification for this.\n\nReview is your chance to:\n\n- Check the work meets the acceptance criteria\n- Catch problems before the task counts as done\n- Give the agent specific feedback\n\nOnly the board owner and members with edit access can approve work or request changes.",
             image: nil
           },
           %{

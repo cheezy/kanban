@@ -67,9 +67,10 @@ are enforced, a person whose plan does not include the Stride app gets the
 - **The eight switches** are the event types that can push, decisions first
   (`review_requested`, `task_unclaimed`, `claim_expired`,
   `after_goal_failed`), then updates (`task_reviewed`, `goal_completed`,
-  `target_status_changed`, `mentioned`). The other five event types,
-  `task_assigned`, `board_access_changed`, `weekly_digest`, `comment_added`
-  and `program_status_changed`, never push and are not listed.
+  `target_status_changed`, `mentioned`). The other eight event types,
+  `task_assigned`, `board_access_changed`, `weekly_digest`, `comment_added`,
+  `program_status_changed`, `agent_hook_failed`, `agent_silent` and
+  `agent_task_completed`, never push and are not listed.
 - **Defaults.** A person who has changed nothing has mode `decisions`, the
   four decision events on, the four updates off, and quiet hours off from
   22:00 to 07:00. Reading the settings writes nothing.

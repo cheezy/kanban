@@ -145,7 +145,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.TaskDetails do
           %{
             title: "Notifications Need a Paid Board",
             content:
-              "When Stride's plans are switched on, a free board sends no notifications. On a paid board, a mentioned person also needs to belong to an Organization to get the email, and only Organization members can change their notification preferences.\n\nComments and mentions themselves work on every board. [Free and Paid Boards](/resources/free-and-paid-boards) explains plans.",
+              "When Stride's plans are switched on, a free board sends no notification for a mention. On a paid board, a mentioned person also needs to belong to an Organization to get the email, and only Organization members can change their notification preferences.\n\nComments and mentions themselves work on every board. [Free and Paid Boards](/resources/free-and-paid-boards) explains plans.",
             image: nil
           },
           %{

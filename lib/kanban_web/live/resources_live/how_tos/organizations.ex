@@ -60,7 +60,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.Organizations do
           %{
             title: "Integrations and Notifications",
             content:
-              "**Integrations** (webhooks and Slack or Discord messages) need a paid board. On a free board the Integrations window shows the lock and sends nothing. Endpoints already on the board are kept, and the switched-on ones are marked Paused until the board moves into an Organization.\n\n**Notifications** need you to belong to an Organization, and they come only from paid boards. Without an Organization, your notifications page shows the lock, but tasks waiting for you are still listed in the **Review queue** and **My Work**.",
+              "**Integrations** (webhooks and Slack or Discord messages) need a paid board. On a free board the Integrations window shows the lock and sends nothing. Endpoints already on the board are kept, and the switched-on ones are marked Paused until the board moves into an Organization.\n\n**Notifications** need you to belong to an Organization, and they come only from paid boards, except the ones about agents you follow. Without an Organization, your notifications page shows the lock, but tasks waiting for you are still listed in the **Review queue** and **My Work**.",
             image: "/images/resources/guides/free-and-paid-boards-step-5.png",
             image_width: 609,
             image_height: 228

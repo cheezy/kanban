@@ -21561,3 +21561,63 @@ msgstr "Descartar o comentário não salvo?"
 #, elixir-autogen, elixir-format
 msgid "Keep editing"
 msgstr "Continuar editando"
+
+#: lib/kanban_web/emails/notification_email.ex
+#, elixir-autogen, elixir-format
+msgid "A followed agent completed a task"
+msgstr "Um agente que você segue concluiu uma tarefa"
+
+#: lib/kanban_web/emails/notification_email.ex
+#, elixir-autogen, elixir-format
+msgid "A followed agent failed a hook"
+msgstr "Um hook de um agente que você segue falhou"
+
+#: lib/kanban_web/emails/notification_email.ex
+#, elixir-autogen, elixir-format
+msgid "A followed agent went silent"
+msgstr "Um agente que você segue ficou silencioso"
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "An agent you follow completes a task."
+msgstr "Um agente que você segue conclui uma tarefa."
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "An agent you follow fails a hook."
+msgstr "Um hook de um agente que você segue falha."
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "An agent you follow stops sending signals while working on a task."
+msgstr "Um agente que você segue para de enviar sinais enquanto trabalha em uma tarefa."
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "Followed agent completed tasks"
+msgstr "Tarefas concluídas por agentes seguidos"
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "Followed agent hook failures"
+msgstr "Falhas de hooks de agentes seguidos"
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "Followed agent silent"
+msgstr "Agentes seguidos silenciosos"
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "The %{hook} hook failed."
+msgstr "O hook %{hook} falhou."
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "The agent completed this task."
+msgstr "O agente concluiu esta tarefa."
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "The agent went Silent on this task."
+msgstr "O agente ficou silencioso nesta tarefa."

@@ -110,10 +110,19 @@ emails, so a rolled-back notification never pushes and `notify/3` never
 sends. A recipient gets a job only when all three hold:
 
 - push is on for the event type: their saved switch, else the default (on
-  for the four decision events, off for the four updates; the other five
+  for the four decision events, off for the four updates; the other eight
   event types never push);
 - they have at least one device that is not revoked and has a push token;
 - they have paid access (`Kanban.Plans.unlocked_user_ids/1`).
+
+The other eight are `task_assigned`, `board_access_changed`,
+`weekly_digest`, `comment_added`, `program_status_changed` and the three
+follow types, `agent_hook_failed`, `agent_silent` and
+`agent_task_completed`. The follow types do not push yet because the apps
+have no live agent screen to open, and the push switches they decode are a
+fixed required list. Pushing them needs app-side work in the mobile 1.1
+release stream
+([section 21.1](plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md)).
 
 A recipient with in-app and email off but push on gets a hidden row
 (`in_app: false`) only when a push can reach them.

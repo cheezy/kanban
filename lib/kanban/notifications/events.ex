@@ -1,7 +1,9 @@
 defmodule Kanban.Notifications.Events do
   @moduledoc """
   Turns task lifecycle, board membership, delivery-target and program status
-  moments into `Kanban.Notifications.notify/3` calls.
+  moments into `Kanban.Notifications.notify/3` calls. The three moments of a
+  followed agent are worded in `Kanban.Notifications.FollowEvents` and called
+  through here.
 
   Every function here is a side effect hung off a write that has already
   committed. They never raise and always return `:ok`: a failure is logged
@@ -47,23 +49,20 @@ defmodule Kanban.Notifications.Events do
   """
 
   import Ecto.Query, warn: false
+  import Kanban.Notifications.EventSupport
 
   alias Kanban.Boards
   alias Kanban.Boards.Board
   alias Kanban.ChangesetText
-  alias Kanban.Columns.Column
   alias Kanban.Notifications
+  alias Kanban.Notifications.FollowEvents
   alias Kanban.Notifications.GoalCompletedWorker
   alias Kanban.Plans
   alias Kanban.Programs.Program
-  alias Kanban.Repo
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Tasks.Task
 
-  require Logger
-
   @write_access [:owner, :modify]
-  @title_max 255
   @body_max 500
   @board_access_changes [:added, :access_changed, :removed]
 
@@ -238,6 +237,15 @@ defmodule Kanban.Notifications.Events do
     safely(:after_goal_failed, goal, fn -> emit_after_goal_failed(goal, attempt) end)
   end
 
+  @doc "See `Kanban.Notifications.FollowEvents.agent_hook_failed/2`."
+  defdelegate agent_hook_failed(task, outcome), to: FollowEvents
+
+  @doc "See `Kanban.Notifications.FollowEvents.agent_silent/1`."
+  defdelegate agent_silent(task), to: FollowEvents
+
+  @doc "See `Kanban.Notifications.FollowEvents.agent_task_completed/1`."
+  defdelegate agent_task_completed(task), to: FollowEvents
+
   @doc """
   Returns the users with owner or modify access to the board.
   """
@@ -410,7 +418,7 @@ defmodule Kanban.Notifications.Events do
       board
       |> board_location(change)
       |> Map.merge(%{
-        title: String.slice(board.name, 0, @title_max),
+        title: clip_title(board.name),
         actor_name: actor_name(actor),
         metadata: access_metadata(change, access, Keyword.get(opts, :tokens_revoked)),
         dedupe_key: board_access_key(board, user_id, change, access, opts)
@@ -448,7 +456,7 @@ defmodule Kanban.Notifications.Events do
   # any of them. The status is worded (and translated) at display time.
   defp emit_target_status_changed(target, status, changed_at) do
     Notifications.notify(:target_status_changed, [%{id: target.owner_id}], %{
-      title: String.slice(target.name, 0, @title_max),
+      title: clip_title(target.name),
       url_path: "/targets/#{target.id}",
       board_id: nil,
       metadata: %{
@@ -462,7 +470,7 @@ defmodule Kanban.Notifications.Events do
   # Board-less like a target: a program spans targets on many boards.
   defp emit_program_status_changed(program, status, changed_at) do
     Notifications.notify(:program_status_changed, [%{id: program.owner_id}], %{
-      title: String.slice(program.name, 0, @title_max),
+      title: clip_title(program.name),
       url_path: "/programs/#{program.id}",
       board_id: nil,
       metadata: %{
@@ -501,15 +509,6 @@ defmodule Kanban.Notifications.Events do
 
   defp goal_recipients(goal), do: id_recipients([goal.created_by_id, goal.assigned_to_id])
 
-  defp id_recipients(ids) do
-    ids
-    |> Enum.reject(&is_nil/1)
-    |> Enum.uniq()
-    |> Enum.map(&%{id: &1})
-  end
-
-  defp task_path(board_id, task), do: "/boards/#{board_id}/tasks/#{task.id}/edit"
-
   # The streak starts right after the last successful attempt (exit code 0,
   # including the grace worker's synthetic success).
   defp failure_streak_start(attempts) do
@@ -535,77 +534,4 @@ defmodule Kanban.Notifications.Events do
   end
 
   defp failure_details(_attempt), do: %{}
-
-  defp attrs(task, board_id, url_path, dedupe_key) do
-    %{
-      title: title(task),
-      url_path: url_path,
-      board_id: board_id,
-      task_id: task.id,
-      dedupe_key: dedupe_key
-    }
-  end
-
-  defp title(task) do
-    [task.identifier, task.title]
-    |> Enum.reject(&is_nil/1)
-    |> Enum.join(": ")
-    |> String.slice(0, @title_max)
-  end
-
-  # Read the board from the database: a :column preloaded before a move in
-  # the same update would be stale.
-  defp board_id_for(%Task{column_id: column_id}) do
-    Column
-    |> where([c], c.id == ^column_id)
-    |> select([c], c.board_id)
-    |> Repo.one!()
-  end
-
-  defp unix(%DateTime{} = datetime), do: DateTime.to_unix(datetime)
-
-  defp unix(%NaiveDateTime{} = datetime) do
-    datetime
-    |> DateTime.from_naive!("Etc/UTC")
-    |> DateTime.to_unix()
-  end
-
-  # Microseconds, so two revoking re-saves of the same access level (stamped
-  # with the time of the revocation) never share a key.
-  defp unix_us(%DateTime{} = datetime), do: DateTime.to_unix(datetime, :microsecond)
-
-  defp unix_us(%NaiveDateTime{} = datetime) do
-    datetime
-    |> DateTime.from_naive!("Etc/UTC")
-    |> DateTime.to_unix(:microsecond)
-  end
-
-  defp safely(event, subject, fun) do
-    case fun.() do
-      {:error, reason} -> log_failure(event, subject_label(subject), describe(reason))
-      _ok -> :ok
-    end
-  rescue
-    exception -> log_failure(event, subject_label(subject), inspect(exception.__struct__))
-  end
-
-  defp subject_label(%Board{id: id}), do: "board #{id}"
-  defp subject_label(%DeliveryTarget{id: id}), do: "target #{id}"
-  defp subject_label(%Program{id: id}), do: "program #{id}"
-  defp subject_label(%Task{id: id}), do: "task #{id}"
-
-  defp describe(%Ecto.Changeset{errors: errors}) do
-    errors
-    |> Keyword.keys()
-    |> inspect()
-  end
-
-  defp describe(reason), do: inspect(reason)
-
-  # Ids and an error kind only — never titles or exception messages, which
-  # can carry task or board text.
-  defp log_failure(event, subject, reason) do
-    Logger.warning("notification #{event} not emitted for #{subject}: #{reason}")
-    :ok
-  end
 end

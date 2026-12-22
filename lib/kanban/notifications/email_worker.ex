@@ -16,8 +16,11 @@ defmodule Kanban.Notifications.EmailWorker do
 
   While paid plans are enforced it also skips, with reason `:plan_locked`, a
   notification whose recipient has no paid access, and one on a board that
-  is not paid. A free user gets no notification email even from a paid
-  board, where their bell and preferences are locked too. The check runs at
+  is not paid. The follow types
+  (`Kanban.Notifications.Preference.follow_event_types/0`) are free on every
+  plan, so for them only the recipient is checked. A free user gets no
+  notification email even from a paid board, where their bell and
+  preferences are locked too. The check runs at
   send time, so a job queued before enforcement was switched on, before a
   board left its Organization or before the user left theirs, delivers
   nothing; the notification row itself is kept.
@@ -59,6 +62,8 @@ defmodule Kanban.Notifications.EmailWorker do
   alias KanbanWeb.Emails.NotificationEmail
 
   require Logger
+
+  @follow_types Preference.follow_event_types()
 
   @doc """
   Enqueues one delivery job per notification.
@@ -131,6 +136,11 @@ defmodule Kanban.Notifications.EmailWorker do
   # The recipient first, then the board. The board id, not the preloaded
   # board, so its workspace is read fresh.
   defp check_plan(%Notification{board_id: nil, user: user}),
+    do: plan_verdict(Plans.user_unlocked?(user))
+
+  # Following an agent is free on every board; the recipient still needs paid
+  # access for the email.
+  defp check_plan(%Notification{event_type: type, user: user}) when type in @follow_types,
     do: plan_verdict(Plans.user_unlocked?(user))
 
   defp check_plan(%Notification{board_id: board_id, user: user}),

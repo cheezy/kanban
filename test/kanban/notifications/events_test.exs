@@ -13,6 +13,7 @@ defmodule Kanban.Notifications.EventsTest do
   import Kanban.TasksFixtures
 
   alias Kanban.Accounts.Scope
+  alias Kanban.AgentFollows.AgentFollow
   alias Kanban.Boards
   alias Kanban.Columns
   alias Kanban.Notifications.EmailWorker
@@ -23,6 +24,7 @@ defmodule Kanban.Notifications.EventsTest do
   alias Kanban.Tasks
   alias Kanban.Tasks.AgentWorkflow
   alias Kanban.Tasks.Interventions
+  alias Kanban.Tasks.TaskClaim
 
   setup do
     owner = user_fixture()
@@ -874,6 +876,187 @@ defmodule Kanban.Notifications.EventsTest do
 
       assert log =~ "notification program_status_changed not emitted for program #{program.id}"
       refute log =~ "Private program name"
+    end
+  end
+
+  describe "follow events" do
+    @signal ~U[2026-06-09 10:00:00.000001Z]
+
+    setup ctx do
+      claimer = user_fixture()
+      {:ok, _} = Boards.add_user_to_board(ctx.board, claimer, :modify, ctx.owner)
+      {:ok, claim_id} = TaskClaim.record(ctx.task.id, DateTime.utc_now())
+
+      task =
+        claim_task_fixture(ctx.task, "Claude", claimer, %{
+          last_signal_at: @signal
+        })
+
+      identity = {"Claude", Integer.to_string(claimer.id)}
+
+      %{claimer: claimer, claim_id: claim_id, task: task, identity: identity}
+    end
+
+    defp follow(user, {name, owner_key}) do
+      Repo.insert!(%AgentFollow{user_id: user.id, agent_name: name, owner_key: owner_key})
+    end
+
+    defp notified(type), do: type |> rows() |> Enum.map(& &1.user_id)
+
+    test "Events agent_hook_failed notifies followers who are board members only", ctx do
+      outsider = user_fixture()
+      follow(ctx.reader, ctx.identity)
+      follow(outsider, ctx.identity)
+
+      assert :ok =
+               Events.agent_hook_failed(ctx.task, %{
+                 step: "after_doing",
+                 attempt: 2,
+                 failed_command: "mix test --secret",
+                 reason: "boom"
+               })
+
+      assert [%Notification{} = row] = rows(:agent_hook_failed)
+      assert row.user_id == ctx.reader.id
+      assert row.board_id == ctx.board.id
+      assert row.task_id == ctx.task.id
+      assert row.title == "#{ctx.task.identifier}: Ship the inbox"
+      assert row.body == nil
+      assert row.url_path == "/boards/#{ctx.board.id}/tasks/#{ctx.task.id}/edit"
+      assert row.metadata == %{"hook" => "after_doing"}
+      assert row.dedupe_key == "agent_hook_failed:#{ctx.claim_id}:after_doing:2"
+      refute inspect(Map.from_struct(row)) =~ "mix test"
+    end
+
+    test "another owner's agent with the same name notifies no one", ctx do
+      follow(ctx.reader, {"Claude", Integer.to_string(ctx.editor.id)})
+
+      assert :ok = Events.agent_silent(ctx.task)
+      assert rows(:agent_silent) == []
+    end
+
+    test "a hook name that is not a hook sends nothing", ctx do
+      follow(ctx.reader, ctx.identity)
+
+      assert :ok = Events.agent_hook_failed(ctx.task, %{step: "implementation", attempt: 1})
+      assert :ok = Events.agent_hook_failed(ctx.task, %{attempt: 1})
+      assert rows(:agent_hook_failed) == []
+    end
+
+    test "Two retries of one hook failure in parallel insert one notification", ctx do
+      follow(ctx.reader, ctx.identity)
+      outcome = %{step: "after_doing", attempt: 1}
+
+      1..2
+      |> Enum.map(fn _ ->
+        Elixir.Task.async(fn -> Events.agent_hook_failed(ctx.task, outcome) end)
+      end)
+      |> Enum.each(&assert(Elixir.Task.await(&1) == :ok))
+
+      assert notified(:agent_hook_failed) == [ctx.reader.id]
+
+      Events.agent_hook_failed(ctx.task, %{outcome | attempt: 2})
+      assert length(rows(:agent_hook_failed)) == 2
+    end
+
+    test "Events agent_silent dedupes on claim and last signal", ctx do
+      follow(ctx.reader, ctx.identity)
+
+      assert :ok = Events.agent_silent(ctx.task)
+      assert :ok = Events.agent_silent(ctx.task)
+
+      assert [row] = rows(:agent_silent)
+
+      assert row.dedupe_key ==
+               "agent_silent:#{ctx.claim_id}:#{DateTime.to_unix(@signal, :microsecond)}"
+
+      later = DateTime.add(@signal, 1, :microsecond)
+      Events.agent_silent(%{ctx.task | last_signal_at: later})
+      assert length(rows(:agent_silent)) == 2
+
+      {:ok, _new_claim} = TaskClaim.record(ctx.task.id, DateTime.utc_now())
+      Events.agent_silent(ctx.task)
+      assert length(rows(:agent_silent)) == 3
+    end
+
+    test "a task that was never claimed or never signalled sends nothing", ctx do
+      follow(ctx.reader, ctx.identity)
+
+      assert :ok = Events.agent_silent(%{ctx.task | last_signal_at: nil})
+
+      Repo.delete_all(TaskClaim)
+      assert :ok = Events.agent_silent(ctx.task)
+      assert :ok = Events.agent_hook_failed(ctx.task, %{step: "after_doing", attempt: 1})
+
+      assert rows(:agent_silent) ++ rows(:agent_hook_failed) == []
+    end
+
+    test "agent_task_completed notifies a follower of a Done task once", ctx do
+      follow(ctx.reader, ctx.identity)
+      completed_at = ~U[2026-06-09 11:00:00Z]
+      task = %{ctx.task | status: :completed, completed_at: completed_at}
+
+      assert :ok = Events.agent_task_completed(task)
+      assert :ok = Events.agent_task_completed(task)
+
+      assert [row] = rows(:agent_task_completed)
+      assert row.user_id == ctx.reader.id
+
+      assert row.dedupe_key ==
+               "agent_task_completed:#{task.id}:#{DateTime.to_unix(completed_at)}"
+
+      refute_enqueued(worker: EmailWorker, args: %{notification_id: row.id})
+    end
+
+    test "Events agent_task_completed with no followers notifies no one", ctx do
+      assert :ok =
+               Events.agent_task_completed(%{ctx.task | completed_at: ~U[2026-06-09 11:00:00Z]})
+
+      assert :ok = Events.agent_task_completed(%{ctx.task | completed_at: nil})
+      assert rows(:agent_task_completed) == []
+    end
+
+    test "a follower who turned in-app and email off gets nothing", ctx do
+      follow(ctx.reader, ctx.identity)
+
+      {:ok, _} =
+        ctx.reader
+        |> Scope.for_user()
+        |> Kanban.Notifications.update_preference(:agent_silent, %{in_app: false, email: false})
+
+      assert :ok = Events.agent_silent(ctx.task)
+      assert rows(:agent_silent) == []
+    end
+
+    test "a credential-shaped task title is redacted from a follow notification", ctx do
+      follow(ctx.reader, ctx.identity)
+      token = "ghp_" <> String.duplicate("a1B2", 9)
+
+      assert :ok = Events.agent_silent(%{ctx.task | title: "Rotate #{token}"})
+
+      assert [row] = rows(:agent_silent)
+      refute row.title =~ token
+      assert row.title =~ "#{ctx.task.identifier}: Rotate [redacted: "
+    end
+
+    test "a task with no claiming agent sends nothing", ctx do
+      follow(ctx.reader, ctx.identity)
+
+      assert :ok = Events.agent_silent(%{ctx.task | claimed_by_agent: nil})
+      assert rows(:agent_silent) == []
+    end
+
+    test "a failure is logged with the task id only and returns :ok", ctx do
+      follow(ctx.reader, ctx.identity)
+      break_notification_inserts()
+
+      log =
+        capture_log([level: :warning], fn ->
+          assert :ok = Events.agent_silent(ctx.task)
+        end)
+
+      assert log =~ "notification agent_silent not emitted for task #{ctx.task.id}"
+      refute log =~ "Ship the inbox"
     end
   end
 

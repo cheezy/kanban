@@ -17,9 +17,11 @@ defmodule KanbanWeb.NotificationLabels do
 
   use Gettext, backend: KanbanWeb.Gettext
 
+  alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.Notifications.Notification
 
   @access_levels ~w(owner modify read_only)
+  @hooks ActivityEvent.hook_steps() ++ ActivityEvent.result_steps()
 
   @doc """
   Returns the translated category name for an event type, e.g.
@@ -39,6 +41,9 @@ defmodule KanbanWeb.NotificationLabels do
   def category(:after_goal_failed), do: gettext("After-goal hook failures")
   def category(:target_status_changed), do: gettext("Delivery target status")
   def category(:program_status_changed), do: gettext("Program status")
+  def category(:agent_hook_failed), do: gettext("Followed agent hook failures")
+  def category(:agent_silent), do: gettext("Followed agent silent")
+  def category(:agent_task_completed), do: gettext("Followed agent completed tasks")
 
   @doc """
   Returns a short translated sentence saying when an event type is sent,
@@ -70,6 +75,13 @@ defmodule KanbanWeb.NotificationLabels do
   def description(:program_status_changed),
     do: gettext("A program you own becomes at risk or misses its date.")
 
+  def description(:agent_hook_failed), do: gettext("An agent you follow fails a hook.")
+
+  def description(:agent_silent),
+    do: gettext("An agent you follow stops sending signals while working on a task.")
+
+  def description(:agent_task_completed), do: gettext("An agent you follow completes a task.")
+
   def description(:board_access_changed),
     do: gettext("You are added to or removed from a board, or your access changes.")
 
@@ -94,7 +106,10 @@ defmodule KanbanWeb.NotificationLabels do
       (left out when none were);
     * `:target_status_changed` and `:program_status_changed` — that the
       target or program became at risk of missing its date or missed it,
-      with the date.
+      with the date;
+    * `:agent_hook_failed` — which hook failed;
+    * `:agent_silent` and `:agent_task_completed` — what the followed agent
+      did.
   """
   @spec detail(Notification.t()) :: String.t() | nil
   def detail(%Notification{
@@ -135,6 +150,16 @@ defmodule KanbanWeb.NotificationLabels do
   def detail(%Notification{event_type: type, metadata: metadata})
       when type in [:target_status_changed, :program_status_changed],
       do: target_status_detail(metadata)
+
+  def detail(%Notification{event_type: :agent_hook_failed, metadata: %{"hook" => hook}})
+      when hook in @hooks,
+      do: gettext("The %{hook} hook failed.", hook: hook)
+
+  def detail(%Notification{event_type: :agent_silent}),
+    do: gettext("The agent went Silent on this task.")
+
+  def detail(%Notification{event_type: :agent_task_completed}),
+    do: gettext("The agent completed this task.")
 
   def detail(_notification), do: nil
 

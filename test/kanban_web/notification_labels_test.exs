@@ -24,6 +24,47 @@ defmodule KanbanWeb.NotificationLabelsTest do
     end
   end
 
+  describe "follow types" do
+    test "word the hook by name and the other two by what the agent did" do
+      detail = fn type, metadata ->
+        NotificationLabels.detail(%Notification{event_type: type, metadata: metadata})
+      end
+
+      assert detail.(:agent_hook_failed, %{"hook" => "after_doing"}) ==
+               "The after_doing hook failed."
+
+      assert detail.(:agent_hook_failed, %{"hook" => "rm -rf /"}) == nil
+      assert detail.(:agent_hook_failed, %{}) == nil
+      assert detail.(:agent_silent, %{}) == "The agent went Silent on this task."
+      assert detail.(:agent_task_completed, %{}) == "The agent completed this task."
+    end
+
+    test "category, description and detail are translated in every locale" do
+      words = fn ->
+        for type <- [:agent_hook_failed, :agent_silent, :agent_task_completed],
+            text <- [
+              NotificationLabels.category(type),
+              NotificationLabels.description(type),
+              NotificationLabels.detail(%Notification{
+                event_type: type,
+                metadata: %{"hook" => "after_doing"}
+              })
+            ],
+            do: text
+      end
+
+      english = words.()
+
+      for locale <- ~w(de es fr ja pt zh) do
+        translated = Gettext.with_locale(KanbanWeb.Gettext, locale, words)
+
+        for {text, source} <- Enum.zip(translated, english) do
+          refute text == source, "#{inspect(source)} not translated for #{locale}"
+        end
+      end
+    end
+  end
+
   describe "description/1" do
     test "every event type has a distinct, non-empty description" do
       descriptions =

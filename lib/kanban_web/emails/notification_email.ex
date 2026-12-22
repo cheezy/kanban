@@ -74,6 +74,9 @@ defmodule KanbanWeb.Emails.NotificationEmail do
   defp heading(:after_goal_failed), do: gettext("After-goal hook failed")
   defp heading(:target_status_changed), do: gettext("Target status changed")
   defp heading(:program_status_changed), do: gettext("Program status changed")
+  defp heading(:agent_hook_failed), do: gettext("A followed agent failed a hook")
+  defp heading(:agent_silent), do: gettext("A followed agent went silent")
+  defp heading(:agent_task_completed), do: gettext("A followed agent completed a task")
 
   defp content_lines(notification) do
     Enum.reject(

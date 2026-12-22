@@ -58,12 +58,17 @@ defmodule Kanban.Notifications do
 
   While paid plans are enforced, `notify/3` drops every event on a board that
   is not paid (`Kanban.Plans.board_unlocked?/1`): nothing is inserted,
-  broadcast or emailed, and it returns `{:ok, []}`. Board-less events are
+  broadcast or emailed, and it returns `{:ok, []}`. The one exception is the
+  three follow types, `agent_hook_failed`, `agent_silent` and
+  `agent_task_completed`: following an agent is free on every plan (Live
+  Agent View design, decision 1), so they are delivered, emailed and listed
+  on any board the recipient belongs to. Board-less events are
   gated by their producers. A recipient without paid access gets no email
   job, even on a paid board, and `Kanban.Notifications.EmailWorker` checks
-  both the recipient and the board again before it sends. The inbox and the unread count show only
-  paid boards' rows and board-less rows, and `update_preference/3` refuses
-  users without paid access.
+  both the recipient and the board again before it sends (the recipient only,
+  for a follow type). The inbox and the unread count show only paid boards'
+  rows, board-less rows and follow type rows, and `update_preference/3`
+  refuses users without paid access.
 
   ## Default preferences
 
@@ -84,14 +89,18 @@ defmodule Kanban.Notifications do
   | `target_status_changed`  | yes              |
   | `program_status_changed` | yes              |
   | `mentioned`              | yes              |
+  | `agent_hook_failed`      | yes              |
+  | `agent_silent`           | yes              |
   | `weekly_digest`          | yes              |
   | `goal_completed`         | no               |
   | `comment_added`          | no               |
+  | `agent_task_completed`   | no               |
 
   Push is on by default for the four decision events (`review_requested`,
   `task_unclaimed`, `claim_expired` and `after_goal_failed`) and off for
   everything else; `task_assigned`, `board_access_changed`, `weekly_digest`,
-  `comment_added` and `program_status_changed` never push.
+  `comment_added`, `program_status_changed`, `agent_hook_failed`,
+  `agent_silent` and `agent_task_completed` never push.
 
   ## Push settings
 

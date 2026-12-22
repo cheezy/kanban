@@ -19,7 +19,7 @@ defmodule Kanban.Notifications.Preferences do
   alias Kanban.Plans
   alias Kanban.Repo
 
-  @email_off_by_default [:goal_completed, :comment_added]
+  @email_off_by_default [:goal_completed, :comment_added, :agent_task_completed]
 
   @type event_type :: atom()
 

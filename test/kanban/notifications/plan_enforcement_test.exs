@@ -191,6 +191,70 @@ defmodule Kanban.Notifications.PlanEnforcementTest do
     end
   end
 
+  describe "follow types with enforcement on" do
+    setup :enforce_plans
+
+    @follow_types [:agent_hook_failed, :agent_silent, :agent_task_completed]
+
+    defp follow_notify(type, board, recipients) do
+      Notifications.notify(type, recipients, %{title: "W1: Ship it", board_id: board.id})
+    end
+
+    defp listed(user) do
+      user
+      |> Kanban.Accounts.Scope.for_user()
+      |> Notifications.list_notifications()
+      |> Enum.map(& &1.event_type)
+      |> Enum.sort()
+    end
+
+    test "Follow notifications are delivered on an unpaid board while comment_added is dropped" do
+      %{member: member, board: board} = board_with_member()
+
+      for type <- @follow_types do
+        assert {:ok, [%Notification{event_type: ^type}]} = follow_notify(type, board, [member])
+      end
+
+      assert {:ok, []} = follow_notify(:comment_added, board, [member])
+      assert {:ok, []} = review_requested(board, [member])
+
+      assert Enum.map(rows(), & &1.event_type) == @follow_types
+      assert listed(member) == Enum.sort(@follow_types)
+      assert member |> Kanban.Accounts.Scope.for_user() |> Notifications.unread_count() == 3
+    end
+
+    test "a follower with paid access is emailed about a free board" do
+      %{member: member, board: board} = board_with_member()
+      organization_member_fixture(organization_fixture(), member)
+
+      assert {:ok, [notification]} = follow_notify(:agent_silent, board, [member])
+      assert_enqueued(worker: EmailWorker, args: %{notification_id: notification.id})
+
+      assert :ok = run_email_job(notification)
+      assert_email_sent(to: [{"", member.email}])
+    end
+
+    test "a follower without paid access gets the row but no email" do
+      %{member: member, board: board} = board_with_member()
+
+      assert {:ok, [notification]} = follow_notify(:agent_hook_failed, board, [member])
+      refute_enqueued(worker: EmailWorker)
+
+      attach_telemetry(@skipped)
+      assert :ok = run_email_job(notification)
+
+      refute_email_sent()
+      assert_receive {:telemetry_event, @skipped, _, %{reason: :plan_locked}}
+    end
+
+    test "a follower who is not a member of the free board hears nothing" do
+      %{board: board} = board_with_member()
+
+      assert {:ok, []} = follow_notify(:agent_silent, board, [user_fixture()])
+      assert rows() == []
+    end
+  end
+
   describe "Events.board_access_changed/4 with enforcement on" do
     setup :enforce_plans
 

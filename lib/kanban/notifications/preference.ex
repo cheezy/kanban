@@ -30,8 +30,15 @@ defmodule Kanban.Notifications.Preference do
     :board_access_changed,
     :after_goal_failed,
     :target_status_changed,
-    :program_status_changed
+    :program_status_changed,
+    :agent_hook_failed,
+    :agent_silent,
+    :agent_task_completed
   ]
+
+  # What a followed agent does. Free on every plan (Live Agent View design,
+  # decision 1), so these alone pass the board plan gate.
+  @follow_event_types [:agent_hook_failed, :agent_silent, :agent_task_completed]
 
   @type t :: %__MODULE__{}
 
@@ -50,6 +57,13 @@ defmodule Kanban.Notifications.Preference do
   Returns every notification event type, in display order.
   """
   def event_types, do: @event_types
+
+  @doc """
+  Returns the event types a followed agent raises
+  (`Kanban.Notifications.FollowEvents`). They are delivered and listed on a
+  board with no paid plan; every other type is not.
+  """
+  def follow_event_types, do: @follow_event_types
 
   @doc """
   Casts only the delivery flags. `user_id` and `event_type` are set on the

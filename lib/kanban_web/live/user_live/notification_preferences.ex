@@ -11,7 +11,7 @@ defmodule KanbanWeb.UserLive.NotificationPreferences do
 
   The push settings the Stride app shows are here too, so web and app agree
   (docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md §7.9): a Push switch on the
-  rows of the eight events that can push (the four that never push show
+  rows of the eight events that can push (the seven that never push show
   none), the mode preset, and quiet hours with the time zone they follow. They
   save through `Kanban.Notifications.update_push_settings/3` with
   `via: :web`; their components are in
@@ -41,7 +41,14 @@ defmodule KanbanWeb.UserLive.NotificationPreferences do
   # events, which nothing emits yet.
   @groups [
     reviews: [:review_requested, :task_reviewed],
-    tasks: [:task_assigned, :task_unclaimed, :claim_expired],
+    tasks: [
+      :task_assigned,
+      :task_unclaimed,
+      :claim_expired,
+      :agent_hook_failed,
+      :agent_silent,
+      :agent_task_completed
+    ],
     goals: [
       :goal_completed,
       :after_goal_failed,

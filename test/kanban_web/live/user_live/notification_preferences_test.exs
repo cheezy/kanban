@@ -70,6 +70,20 @@ defmodule KanbanWeb.UserLive.NotificationPreferencesTest do
                Enum.sort(Notifications.event_types())
     end
 
+    test "The preferences page lists the three follow types", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/users/notifications")
+
+      for type <- [:agent_hook_failed, :agent_silent, :agent_task_completed] do
+        assert has_element?(view, "#group-tasks #pref-row-#{type}")
+        assert has_element?(view, "#pref-#{type}-in_app[checked]")
+        refute has_element?(view, "#pref-#{type}-push")
+      end
+
+      assert checked?(view, :agent_hook_failed, :email)
+      assert checked?(view, :agent_silent, :email)
+      refute checked?(view, :agent_task_completed, :email)
+    end
+
     test "groups rows under readable headings", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/users/notifications")
 

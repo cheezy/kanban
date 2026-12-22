@@ -38,12 +38,15 @@ defmodule Kanban.Notifications.PreferencesTest do
   end
 
   describe "default_preference/1" do
-    test "in-app is on everywhere; email is off only for goals and comments" do
+    test "in-app is on everywhere; email is off only for the noisy types" do
       for type <- Preferences.event_types() do
         default = Preferences.default_preference(type)
 
         assert %Preference{event_type: ^type, in_app: true, user_id: nil} = default
-        assert default.email == type not in [:goal_completed, :comment_added]
+
+        assert default.email ==
+                 type not in [:goal_completed, :comment_added, :agent_task_completed]
+
         assert default.push == PushSettings.default_push?(type)
       end
     end

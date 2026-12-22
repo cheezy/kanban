@@ -21444,3 +21444,63 @@ msgstr "要放弃未保存的评论吗？"
 #, elixir-autogen, elixir-format
 msgid "Keep editing"
 msgstr "继续编辑"
+
+#: lib/kanban_web/emails/notification_email.ex
+#, elixir-autogen, elixir-format
+msgid "A followed agent completed a task"
+msgstr "你关注的代理完成了一个任务"
+
+#: lib/kanban_web/emails/notification_email.ex
+#, elixir-autogen, elixir-format
+msgid "A followed agent failed a hook"
+msgstr "你关注的代理有钩子执行失败"
+
+#: lib/kanban_web/emails/notification_email.ex
+#, elixir-autogen, elixir-format
+msgid "A followed agent went silent"
+msgstr "你关注的代理没有信号了"
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "An agent you follow completes a task."
+msgstr "你关注的代理完成任务时。"
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "An agent you follow fails a hook."
+msgstr "你关注的代理有钩子执行失败时。"
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "An agent you follow stops sending signals while working on a task."
+msgstr "你关注的代理在处理任务期间停止发送信号时。"
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "Followed agent completed tasks"
+msgstr "关注的代理完成的任务"
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "Followed agent hook failures"
+msgstr "关注的代理钩子失败"
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "Followed agent silent"
+msgstr "关注的代理无信号"
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "The %{hook} hook failed."
+msgstr "%{hook} 钩子执行失败。"
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "The agent completed this task."
+msgstr "代理完成了此任务。"
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "The agent went Silent on this task."
+msgstr "代理在处理此任务时没有信号了。"

@@ -31,7 +31,10 @@ defmodule Kanban.NotificationsTest do
     :board_access_changed,
     :after_goal_failed,
     :target_status_changed,
-    :program_status_changed
+    :program_status_changed,
+    :agent_hook_failed,
+    :agent_silent,
+    :agent_task_completed
   ]
 
   defp scope(user), do: Scope.for_user(user)
@@ -57,7 +60,7 @@ defmodule Kanban.NotificationsTest do
       for type <- @all_types do
         pref = Notifications.default_preference(type)
         assert %Preference{event_type: ^type, in_app: true, id: nil, user_id: nil} = pref
-        assert pref.email == type not in [:goal_completed, :comment_added]
+        assert pref.email == type not in [:goal_completed, :comment_added, :agent_task_completed]
       end
     end
 

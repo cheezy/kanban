@@ -146,6 +146,20 @@ defmodule KanbanWeb.API.Me.NotificationSettingsControllerTest do
                "Europe/London"
     end
 
+    test "turning a follow type's push on is 422 and the eight switches stay", ctx do
+      for type <- ~w(agent_hook_failed agent_silent agent_task_completed) do
+        assert ctx.phone
+               |> put_settings(%{"switches" => %{type => true}})
+               |> json_response(422) == %{"errors" => %{type => ["never pushes"]}}
+      end
+
+      switches = show(ctx.phone) |> json_response(200) |> get_in(["data", "switches"])
+
+      assert switches |> Map.keys() |> Enum.sort() ==
+               ~w(after_goal_failed claim_expired goal_completed mentioned
+                  review_requested target_status_changed task_reviewed task_unclaimed)
+    end
+
     test "keys the app may not change are ignored", ctx do
       other = user_fixture()
 

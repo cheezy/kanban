@@ -875,7 +875,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
         assert header =~ ~s{gettext("#{label}")}
       end
 
-      caveat = "When Stride's plans are switched on, a free board sends no notifications."
+      caveat = "When Stride's plans are switched on, a free board sends no notification for this."
       assert monitoring =~ caveat
       assert reviewing =~ caveat
       assert File.read!("lib/kanban/notifications.ex") =~ "Kanban.Plans.board_unlocked?/1"
@@ -2193,7 +2193,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert File.read!("lib/kanban_web/live/board_live/webhook_state.ex") =~
                "Sends again once this board moves into an Organization."
 
-      assert free =~ "they come only from paid boards"
+      assert free =~ "they come only from paid boards, except the ones about agents you follow"
 
       assert File.read!("lib/kanban/notifications.ex") =~
                "drops every event on a board that\n  is not paid"
@@ -3781,7 +3781,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert preferences =~ "Plans.check_user(scope, :notifications"
 
       assert comments =~
-               "When Stride's plans are switched on, a free board sends no notifications."
+               "When Stride's plans are switched on, a free board sends no notification for a mention."
 
       for path <- ["lib/kanban/tasks/comment_policy.ex", "lib/kanban/tasks/comments.ex"] do
         refute File.read!(path) =~ ~r/Plans\./, "#{path} now gates comments on a plan"
@@ -3979,8 +3979,11 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
 
       assert content =~ "never in the bell"
 
-      assert preferences =~ "@email_off_by_default [:goal_completed, :comment_added]"
-      assert content =~ "except the email for **Completed goals** and **Comments**"
+      assert preferences =~
+               "@email_off_by_default [:goal_completed, :comment_added, :agent_task_completed]"
+
+      assert content =~
+               "except the email for **Completed goals**, **Comments** and **Followed agent completed tasks**"
 
       # Every user sees the push settings (W2913).
       assert content =~
@@ -3994,7 +3997,11 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       # Two gates: the board must be paid, and the user must be in an Organization.
       assert delivery =~ "A free board's events are dropped while plans are enforced"
       assert preferences =~ "Plans.check_user(scope, :notifications, surface: :context)"
-      assert content =~ "a free board sends no notifications at all, even to Organization members"
+
+      assert content =~
+               "a free board sends no notifications, even to Organization members, except the ones about agents you follow"
+
+      assert delivery =~ "defp check_board_plan(type, _attrs) when type in @follow_types, do: :ok"
       assert content =~ "only Organization members can change their preferences"
 
       # Comments has a preference row but nothing produces it.

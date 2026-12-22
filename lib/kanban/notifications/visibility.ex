@@ -6,8 +6,10 @@ defmodule Kanban.Notifications.Visibility do
   `query/1` is the visibility rule `Kanban.Notifications` applies to every
   read and mark function: the scoped user's own in-app rows, on boards they
   still hold a `board_users` row on (or with no board), and while paid plans
-  are enforced only paid boards' rows. Hidden rows are kept, so they
-  reappear if the user rejoins the board or the board becomes paid.
+  are enforced only paid boards' rows, plus the follow types
+  (`Kanban.Notifications.Preference.follow_event_types/0`), which are free on
+  every plan. Hidden rows are kept, so they reappear if the user rejoins the
+  board or the board becomes paid.
   """
 
   import Ecto.Query, warn: false
@@ -16,8 +18,11 @@ defmodule Kanban.Notifications.Visibility do
   alias Kanban.Accounts.User
   alias Kanban.Boards.BoardUser
   alias Kanban.Notifications.Notification
+  alias Kanban.Notifications.Preference
   alias Kanban.Plans
   alias Kanban.Repo
+
+  @follow_types Preference.follow_event_types()
 
   @doc """
   The query of every notification the scoped user can see.
@@ -73,14 +78,16 @@ defmodule Kanban.Notifications.Visibility do
 
   defp maybe_task_statuses(query, _statuses), do: query
 
-  # While plans are enforced only paid boards' rows and board-less rows show.
+  # While plans are enforced only paid boards' rows, board-less rows and the
+  # follow types show.
   defp paid_boards_only(query) do
     if Plans.enforced?(),
       do:
         where(
           query,
           [n],
-          is_nil(n.board_id) or n.board_id in subquery(Plans.paid_board_ids_query())
+          is_nil(n.board_id) or n.event_type in ^@follow_types or
+            n.board_id in subquery(Plans.paid_board_ids_query())
         ),
       else: query
   end

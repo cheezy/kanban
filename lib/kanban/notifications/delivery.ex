@@ -15,7 +15,10 @@ defmodule Kanban.Notifications.Delivery do
 
   While paid plans are enforced, an event on a board that is not paid is
   dropped before anything is locked, inserted or enqueued, and a recipient
-  without paid access gets no email job.
+  without paid access gets no email job. The follow types
+  (`Kanban.Notifications.Preference.follow_event_types/0`) are free on every
+  plan, so the board gate lets them through; the recipient's paid access
+  still decides the email.
   """
 
   import Ecto.Query, warn: false
@@ -25,12 +28,15 @@ defmodule Kanban.Notifications.Delivery do
   alias Kanban.Notifications.EmailWorker
   alias Kanban.Notifications.Notification
   alias Kanban.Notifications.NotificationTelemetry
+  alias Kanban.Notifications.Preference
   alias Kanban.Notifications.Preferences
   alias Kanban.Notifications.Recipients
   alias Kanban.Plans
   alias Kanban.Push.PushWorker
   alias Kanban.Repo
   alias Kanban.Tasks.Task
+
+  @follow_types Preference.follow_event_types()
 
   @type notify_attrs :: %{
           optional(:title) => String.t(),
@@ -92,7 +98,7 @@ defmodule Kanban.Notifications.Delivery do
     with {:ok, type} <-
            event_type |> Preferences.normalize_event_type() |> invalid_event_type_error(),
          :ok <- validate_task_board(type, attrs),
-         :ok <- check_board_plan(attrs),
+         :ok <- check_board_plan(type, attrs),
          {:ok, inserted} <- insert_for_recipients(type, recipients, attrs) do
       inserted
       |> broadcast_created()
@@ -177,7 +183,10 @@ defmodule Kanban.Notifications.Delivery do
 
   # A free board's events are dropped while plans are enforced. Returning
   # {:ok, []} ends notify/3's with chain before any lock, insert or job.
-  defp check_board_plan(attrs) do
+  # Following an agent is free, so the follow types are never dropped here.
+  defp check_board_plan(type, _attrs) when type in @follow_types, do: :ok
+
+  defp check_board_plan(_type, attrs) do
     case attrs |> fetch_attr(:board_id) |> cast_optional_id() do
       nil -> :ok
       board_id -> if Plans.board_unlocked?(board_id), do: :ok, else: {:ok, []}

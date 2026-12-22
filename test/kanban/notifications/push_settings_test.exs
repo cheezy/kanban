@@ -16,7 +16,8 @@ defmodule Kanban.Notifications.PushSettingsTest do
 
   @decisions ~w(review_requested task_unclaimed claim_expired after_goal_failed)a
   @updates ~w(task_reviewed goal_completed target_status_changed mentioned)a
-  @never ~w(task_assigned board_access_changed weekly_digest comment_added program_status_changed)a
+  @never ~w(task_assigned board_access_changed weekly_digest comment_added program_status_changed
+            agent_hook_failed agent_silent agent_task_completed)a
 
   setup do
     user = user_fixture()
@@ -142,7 +143,15 @@ defmodule Kanban.Notifications.PushSettingsTest do
   end
 
   describe "validation" do
-    test "the four never-push events refuse push true", ctx do
+    test "PushSettings refuses true for agent_silent", ctx do
+      assert errors(ctx.scope, %{"switches" => %{"agent_silent" => true}}) == %{
+               agent_silent: ["never pushes"]
+             }
+
+      assert Repo.all(Preference) == []
+    end
+
+    test "the never-push events refuse push true", ctx do
       for type <- @never do
         assert errors(ctx.scope, %{"switches" => %{Atom.to_string(type) => true}}) == %{
                  type => ["never pushes"]

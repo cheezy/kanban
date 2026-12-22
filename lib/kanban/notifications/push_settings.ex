@@ -16,9 +16,14 @@ defmodule Kanban.Notifications.PushSettings do
     * updates: `task_reviewed`, `goal_completed`, `target_status_changed` and
       `mentioned`, off by default.
 
-  The other five types (`never_push_events/0`) never push, and a request to
+  The other eight types (`never_push_events/0`) never push, and a request to
   turn one on is refused. `program_status_changed` is one of them: the
-  mobile apps have no program screen to open yet.
+  mobile apps have no program screen to open yet. So are the three follow
+  types, `agent_hook_failed`, `agent_silent` and `agent_task_completed`: the
+  apps have no live agent screen to open, and the switches they decode are a
+  fixed required list, so pushing these needs app-side work in the mobile
+  1.1 release stream (docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md
+  section 21.1).
 
   ## Modes are presets
 
