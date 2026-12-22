@@ -92,12 +92,22 @@ the convention plugins in `build-logic`; and the generators' tests are the
 | `loop-over-cases` | An assertion looped over cases with `.forEach {` | tests |
 | `exunit-loop-over-cases` | An `assert` or `refute` inside a `for` or an `Enum.each` in an ExUnit test, where a module-level `for` around `test` is not one | generators' tests |
 
+## The end of a session
+
+After the lessons, the same command reads the app's main sources, with `--all`
+or without it, for a class that wraps a `SignInStore` and passes its `signedIn`
+straight through. A token store that lost its key signs the person out with no
+refused refresh, so no `SessionCleanup` runs, and what the class keeps for the
+session would outlive it. React to signed out there, as
+`CacheWipingSignInStore` does. A class that keeps nothing says so with a
+`// lesson-ok: <reason>` on the line named or directly above it.
+
 ## The behaviour matrix
 
-After the lessons, the same command checks the behaviour test matrix of the
-branch's task, which it reads from `.stride/.task-<task>.json`, the file the
-task reviewer reads. The branch is named after the task; without that file, and
-with `--all`, it checks nothing. It fails when:
+Then it checks the behaviour test matrix of the branch's task, which it reads
+from `.stride/.task-<task>.json`, the file the task reviewer reads. The branch
+is named after the task; without that file, and with `--all`, it checks no
+matrix. It fails when:
 
 - a row is still `planned` although the Kotlin tests it names are written;
 - a row is `passing` and its test class has no test of that name;
