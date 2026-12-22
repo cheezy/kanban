@@ -82,7 +82,8 @@ own `updatePeriodMillis` is off. The widget is also drawn again:
 
 - when a list reaches the cache, from a fetch or the live channel
   (`DecisionRepository`'s `onStored`);
-- when the person signs in or out, whatever did it (`WidgetSignInWatcher`);
+- when the person signs in or out, whatever did it (`WidgetSignInWatcher`, which
+  at signed out also takes away the notifications still shown);
 - when a push reaches `StrideMessagingService`
   ([Android Push Registration](android-push-registration.md));
 - when it is placed or resized, after a restart, after an app update and when
@@ -135,7 +136,7 @@ refresh.
 
 The picker's preview is the initial layout, the title alone, since it is drawn
 before the app runs. The launcher inflates that layout itself and cannot read
-the Compose theme, so `mix mobile.tokens` writes the three colours it uses as
+the Compose theme, so `mix mobile.tokens` writes the colours it uses as
 resources, in core:designsystem's `res/values/colors.xml` and
 `res/values-night/colors.xml`
 ([design tokens](../mobile/shared/tokens/README.md#the-android-colour-resources)).

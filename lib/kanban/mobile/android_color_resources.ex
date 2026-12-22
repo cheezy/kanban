@@ -4,11 +4,13 @@ defmodule Kanban.Mobile.AndroidColorResources do
   `Kanban.Mobile.Tokens.build!/1` makes (W2858). `mix mobile.tokens` writes
   them beside `Kanban.Mobile.AndroidDesignSystem`'s Compose theme.
 
-  A screen takes its colours from the Compose theme. A layout the launcher
-  draws while the app is not running cannot: it reads resources alone. So
-  `tokens/0` names the tokens such a layout uses, and each is written as
-  `stride_` and its name, `--surface-2` as `@color/stride_surface_2`: the light
-  value in `res/values/colors.xml`, the dark one in `res/values-night/colors.xml`.
+  A screen takes its colours from the Compose theme. What Android draws for the
+  app cannot: a layout the launcher shows while the app is not running, and a
+  notification, take a colour from resources. So `tokens/0` names the tokens
+  they use, and each is written as `stride_` and its name, `--surface-2` as
+  `@color/stride_surface_2` and `--stride-orange-ink`, which already starts with
+  it, as `@color/stride_orange_ink`: the light value in `res/values/colors.xml`,
+  the dark one in `res/values-night/colors.xml`.
 
   `test/kanban/mobile/android_color_resources_test.exs` fails while a committed
   file is stale. Refresh them with `MIX_ENV=test mix mobile.tokens`, and never
@@ -20,7 +22,8 @@ defmodule Kanban.Mobile.AndroidColorResources do
 
   # What the widget's layout before the first unlock draws: its face, its
   # border and its title (mobile/android/widget/src/main/res/layout/widget_title.xml).
-  @tokens ~w(surface-2 line ink)
+  # Then a notification's icon and action, core:push's PushNotificationFactory.
+  @tokens ~w(surface-2 line ink stride-orange-ink)
 
   @hex_re ~r/^#([0-9a-f]{6})([0-9a-f]{2})?$/
 
@@ -55,8 +58,11 @@ defmodule Kanban.Mobile.AndroidColorResources do
   end
 
   defp color(token, theme, colors) do
-    ~s(    <color name="stride_#{String.replace(token, "-", "_")}">#{value!(token, theme, colors[token])}</color>)
+    ~s(    <color name="#{name(token)}">#{value!(token, theme, colors[token])}</color>)
   end
+
+  defp name("stride-" <> _rest = token), do: String.replace(token, "-", "_")
+  defp name(token), do: "stride_" <> String.replace(token, "-", "_")
 
   defp value!(token, theme, nil) do
     raise ArgumentError, "mobile.tokens: --#{token} has no #{theme} value"

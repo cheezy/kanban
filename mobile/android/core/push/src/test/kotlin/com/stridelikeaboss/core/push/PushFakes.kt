@@ -1,11 +1,16 @@
 package com.stridelikeaboss.core.push
 
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.net.Uri
 import androidx.datastore.core.DataStore
 import com.stridelikeaboss.core.auth.SessionTokens
 import com.stridelikeaboss.core.auth.SessionWriter
 import com.stridelikeaboss.core.auth.SignInStore
 import com.stridelikeaboss.core.auth.TokenPair
 import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -69,6 +74,29 @@ internal class FakeSession(@Volatile var pair: TokenPair? = TokenPair("example-a
         pair = null
     }
 }
+
+/** A session whose reads are [answer]'s: one that ends meanwhile, one that is slow or one that cannot be read. */
+@OptIn(SessionWriter::class)
+internal class SessionAnswering(private val answer: suspend () -> TokenPair?) : SessionTokens by FakeSession() {
+    override suspend fun read(): TokenPair? = answer()
+}
+
+/** The app's tap intents, without the app: they name an activity here and hold the keys as its do. */
+internal class FakeTaps(private val context: Context) : TapIntents {
+    override fun intent(keys: RouteKeys): Intent = Intent().setClassName(context, ACTIVITY).apply {
+        data = Uri.fromParts("example", keys.toString(), null)
+        for ((name, value) in keys.toMap()) putExtra(name, value)
+    }
+
+    companion object {
+        const val ACTIVITY = "com.example.OpenedActivity"
+    }
+}
+
+/** This context in the locale [tag] names, as a phone set to it reads its strings. */
+internal fun Context.inLocale(tag: String): Context = createConfigurationContext(
+    Configuration(resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }
+)
 
 /** The server's side of the device's endpoints: it keeps each request as "METHOD path body". */
 internal class DeviceServer : Dispatcher() {

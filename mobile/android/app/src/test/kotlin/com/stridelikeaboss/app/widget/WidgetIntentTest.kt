@@ -46,5 +46,13 @@ class WidgetIntentTest {
         assertFalse(intent(review).filterEquals(intent(review.copy(kind = "claim_expired"))))
     }
 
+    @Test
+    fun `two targets' intents are two to Android`() {
+        val target = RouteKeys("target_status_changed", taskId = null, boardId = null, targetId = 31)
+
+        assertFalse(intent(target).filterEquals(intent(target.copy(targetId = 32))))
+        assertFalse(intent(target).filterEquals(intent(target.copy(collapseId = "target_status_changed:31"))))
+    }
+
     private fun intent(keys: RouteKeys) = WidgetModule.openIntent(context, keys)
 }

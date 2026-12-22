@@ -309,6 +309,7 @@
     "info_plist_face_id_usage": "O Stride usa o Face ID para confirmar suas aprovações.",
     "notify_action_open": "Abrir",
     "notify_action_open_review": "Abrir revisão",
+    "notify_channel_other": "Outras notificações",
     "notify_decisions": "Só quando algo trava",
     "notify_decisions_detail": "Recomendado. Revisões, tarefas liberadas, reservas expiradas, hooks after-goal com falha",
     "notify_every": "Todos os eventos",

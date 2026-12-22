@@ -2703,3 +2703,9 @@ msgstr "言語とライト／ダークは Android の設定に従います。"
 msgctxt "settings_time_save"
 msgid "Save"
 msgstr "保存"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_channel_other"
+msgid "Other notifications"
+msgstr "その他の通知"

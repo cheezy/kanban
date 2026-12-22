@@ -309,6 +309,7 @@
     "info_plist_face_id_usage": "Stride bestätigt Ihre Genehmigungen mit Face ID.",
     "notify_action_open": "Öffnen",
     "notify_action_open_review": "Prüfung öffnen",
+    "notify_channel_other": "Andere Benachrichtigungen",
     "notify_decisions": "Nur wenn etwas blockiert",
     "notify_decisions_detail": "Empfohlen. Überprüfungen, freigegebene Aufgaben, abgelaufene Übernahmen, fehlgeschlagene After-Goal-Hooks",
     "notify_every": "Jedes Ereignis",

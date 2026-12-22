@@ -15,12 +15,14 @@ import kotlinx.coroutines.launch
 /**
  * Draws the widget again when the person signs in or out, whatever screen or
  * refused refresh did it, for as long as the process runs. [signedIn] is the
- * token store's own answer.
+ * token store's own answer. At signed out it runs [onSignedOut] too, which
+ * takes the last person's notifications off the phone.
  */
 internal class WidgetSignInWatcher(
     private val signedIn: Flow<Boolean>,
     private val widgets: WidgetRefresher,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val onSignedOut: () -> Unit = {}
 ) {
     private val started = AtomicBoolean(false)
 
@@ -32,7 +34,10 @@ internal class WidgetSignInWatcher(
                 .retryWhen { cause, attempt ->
                     (cause is TokenStoreException).also { retries -> if (retries) delay(pause(attempt)) }
                 }
-                .collect { widgets.refresh() }
+                .collect { signedIn ->
+                    if (!signedIn) onSignedOut()
+                    widgets.refresh()
+                }
         }
     }
 

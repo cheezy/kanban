@@ -6,14 +6,16 @@ defmodule Kanban.Mobile.Strings.NotifyMsgids do
   server's own push texts (`Kanban.Push.PayloadBuilder`), and they, "Every
   event", "Quiet hours" and "Not now" read as the web's translations; the rest
   are the app's own, as are the notifications' Open and Open review actions
-  (design section 6.13, W2812). Add a string here, then run
+  (design section 6.13, W2812) and the name of Android's notification channel
+  for an event the app does not know (W2855). Add a string here, then run
   `MIX_ENV=test mix gettext.extract --merge` and translate it in every locale.
   """
   use Gettext, backend: KanbanWeb.Gettext
 
   @doc "The English text of the prompt's strings."
   @spec msgids() :: [String.t() | {String.t(), String.t()}]
-  def msgids, do: Enum.concat([sample_msgids(), choice_msgids(), action_msgids()])
+  def msgids,
+    do: Enum.concat([sample_msgids(), choice_msgids(), action_msgids(), channel_msgids()])
 
   # The three sample notifications and the text above the choices.
   defp sample_msgids do
@@ -86,5 +88,12 @@ defmodule Kanban.Mobile.Strings.NotifyMsgids do
       dpgettext_noop("mobile", "notify_action_open", "Open"),
       dpgettext_noop("mobile", "notify_action_open_review", "Open review")
     ]
+  end
+
+  # Android lists a channel for each event under the event's own name, from the
+  # settings' strings. This one names the channel of a push whose event an
+  # older app does not know, so it says only that it is none of the others.
+  defp channel_msgids do
+    [dpgettext_noop("mobile", "notify_channel_other", "Other notifications")]
   end
 end

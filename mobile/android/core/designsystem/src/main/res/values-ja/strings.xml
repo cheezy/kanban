@@ -166,6 +166,7 @@
     </plurals>
     <string name="notify_action_open">開く</string>
     <string name="notify_action_open_review">レビューを開く</string>
+    <string name="notify_channel_other">その他の通知</string>
     <string name="notify_decisions">何かが止まっているときだけ</string>
     <string name="notify_decisions_detail">おすすめ。レビュー、解放されたタスク、期限切れの担当、失敗した after-goal フック</string>
     <string name="notify_every">すべてのイベント</string>

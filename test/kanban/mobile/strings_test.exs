@@ -141,7 +141,7 @@ defmodule Kanban.Mobile.StringsTest do
     goals_filter_label goals_no_target goals_loading goals_empty
     notify_sample_now notify_samples_label notify_title notify_promise notify_decisions
     notify_decisions_detail notify_every_detail notify_quiet_hours_detail notify_turn_on
-    notify_save_failed notify_quiet_hours_held
+    notify_save_failed notify_quiet_hours_held notify_channel_other
     settings_decisions settings_updates settings_custom_detail settings_time_zone_search
     settings_time_zone_none settings_event_task_unclaimed settings_event_claim_expired
     settings_event_after_goal_failed settings_event_task_reviewed settings_event_mentioned
@@ -266,7 +266,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 394
+      assert length(pot_keys(:string)) == 395
       assert length(pot_keys(:plural)) == 47
 
       lacking_a_string =

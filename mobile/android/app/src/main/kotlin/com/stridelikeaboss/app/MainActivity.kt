@@ -22,6 +22,7 @@ import com.stridelikeaboss.app.signin.StrideWeb
 import com.stridelikeaboss.app.update.openStore
 import com.stridelikeaboss.core.auth.ServerConfig
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.core.push.PushNotifier
 import com.stridelikeaboss.core.push.RouteKeys
 import com.stridelikeaboss.feature.agents.AgentsLiveMarker
 import com.stridelikeaboss.feature.agents.AgentsNavigator
@@ -77,6 +78,9 @@ internal class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var server: ServerConfig
+
+    @Inject
+    lateinit var notifier: PushNotifier
 
     private val app: AppViewModel by viewModels()
     private val signIn: SignInViewModel by viewModels()
@@ -201,12 +205,16 @@ internal class MainActivity : FragmentActivity() {
     }
 
     /**
-     * Opens what [intent]'s route keys name, as a widget row's do. A launch
-     * from Recents brings the old intent again, and its tap was long ago.
+     * Opens what [intent]'s route keys name, as a widget row's or a
+     * notification's do. A launch from Recents brings the old intent again,
+     * and its tap was long ago.
      */
     private fun openRoute(intent: Intent) {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        RouteKeys.of(intent::getStringExtra)?.let { keys -> shell.open(RouteTable.route(keys)) }
+        RouteKeys.of(intent::getStringExtra)?.let { keys ->
+            notifier.dismiss(keys)
+            shell.open(RouteTable.route(keys))
+        }
     }
 
     override fun onDestroy() {

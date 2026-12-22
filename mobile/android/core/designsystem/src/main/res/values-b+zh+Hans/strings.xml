@@ -166,6 +166,7 @@
     </plurals>
     <string name="notify_action_open">打开</string>
     <string name="notify_action_open_review">打开审查</string>
+    <string name="notify_channel_other">其他通知</string>
     <string name="notify_decisions">仅在有事情被阻塞时</string>
     <string name="notify_decisions_detail">推荐。审查、被释放的任务、过期的认领、失败的 after-goal 钩子</string>
     <string name="notify_every">所有事件</string>

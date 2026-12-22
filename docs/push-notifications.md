@@ -54,8 +54,8 @@ a block by itself while the app is in the background and never calls the app's
 `onMessageReceived`, so the app's channel for the event, its count and its
 private lock-screen version would not apply.
 
-**Until W2855 is built, the Android app shows no notification for these
-messages.** It only draws its widget again.
+The app draws each one in core:push's `PushNotifier`
+([Android Push Registration](android-push-registration.md#a-push-that-arrives)).
 
 The text the app shows travels in the data. Every value is a string, as FCM
 requires, and a key with nothing to say is left out:
@@ -67,7 +67,7 @@ requires, and a key with nothing to say is left out:
 | `notification_id`, `board_id`, `task_id`, `decision_id`, `target_id`, `comment_id` | The ids the route needs |
 | `collapse_id` | The collapse id, which the app uses as its notification tag |
 | `title`, `body` | The text the server built for the push, in the device's locale and with hide titles already applied |
-| `count` | The person's decisions count, whenever the payload has a badge. `"0"` clears the app's number |
+| `count` | The person's decisions count, whenever the payload has a badge. `"0"` means nothing waits, and the notification has no number |
 
 - **Silent or visible.** A message with neither `title` nor `body` is silent: the
   app shows nothing for it. It still carries `count` when the payload has a
@@ -80,7 +80,7 @@ requires, and a key with nothing to say is left out:
   a normal one can wait until a sleeping device wakes. A silent message stays at
   normal priority. FCM can lower an app install's `high` messages to normal when
   its last 7 days of them led to no visible notification, so expect that on a
-  test device until W2855 is built.
+  device whose person muted most channels.
 - **Channels.** The server names no channel. The app picks one from `kind`.
 
 ### Results

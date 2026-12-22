@@ -118,10 +118,16 @@ through `NotifySession`, which sends a changed token at each of those moments.
 
 ## Taps from outside
 
-A tap outside the app, today on the home screen widget
-([Android Widget](android-widget.md)), opens `MainActivity` with the keys of a
-push (`RouteKeys` in core:push: `kind`, `task_id` and `board_id`). `RouteTable`
-turns them into a `Route`, and keys it cannot read open Now. Any app can send
+A tap outside the app, on the home screen widget
+([Android Widget](android-widget.md)) or a notification
+([Android Push Registration](android-push-registration.md#what-a-notification-shows)),
+opens `MainActivity` with the keys of a push (`RouteKeys` in core:push). A
+widget's row gives `kind`, `task_id` and `board_id`; a notification adds `route`,
+`notification_id`, `decision_id`, `target_id`, `comment_id` and `collapse_id`,
+and the activity takes the notification with that `collapse_id` away.
+`RouteTable` reads `kind`, `task_id` and `board_id` and turns them into a
+`Route`. Keys it cannot read open Now, and so does an event that is not a
+decision until W2856 gives it a route. Any app can send
 the activity an intent, so an id that is not a positive number is dropped, and
 a route only ever opens a screen.
 

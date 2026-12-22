@@ -182,6 +182,7 @@
     </plurals>
     <string name="notify_action_open">Open</string>
     <string name="notify_action_open_review">Open review</string>
+    <string name="notify_channel_other">Other notifications</string>
     <string name="notify_decisions">Only when it blocks something</string>
     <string name="notify_decisions_detail">Recommended. Reviews, released tasks, expired claims, failed goal hooks</string>
     <string name="notify_every">Every event</string>

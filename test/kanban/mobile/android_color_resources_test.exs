@@ -1,7 +1,7 @@
 defmodule Kanban.Mobile.AndroidColorResourcesTest do
   @moduledoc """
-  The colour resources the launcher draws the widget's first layout with,
-  generated from the design tokens (W2858).
+  The colour resources the launcher draws the widget's first layout with (W2858)
+  and Android a notification (W2855), generated from the design tokens.
   """
   use ExUnit.Case, async: true
 
@@ -11,16 +11,19 @@ defmodule Kanban.Mobile.AndroidColorResourcesTest do
   @root Path.expand("../../..", __DIR__)
   @refresh_hint "The Android colour resources are stale. Refresh them with: MIX_ENV=test mix mobile.tokens"
   @layout "mobile/android/widget/src/main/res/layout/widget_title.xml"
+  @notification "mobile/android/core/push/src/main/kotlin/com/stridelikeaboss/core/push/PushNotificationFactory.kt"
 
   @light %{
     "surface-2" => %{"hex" => "#f9f8f6"},
     "line" => %{"hex" => "#c0c1c3"},
-    "ink" => %{"hex" => "#111114"}
+    "ink" => %{"hex" => "#111114"},
+    "stride-orange-ink" => %{"hex" => "#a01600"}
   }
   @dark %{
     "surface-2" => %{"hex" => "#1b1c1f"},
     "line" => %{"hex" => "#414245"},
-    "ink" => %{"hex" => "#edeef2"}
+    "ink" => %{"hex" => "#edeef2"},
+    "stride-orange-ink" => %{"hex" => "#ffb769"}
   }
 
   defp render!(light \\ @light, dark \\ @dark) do
@@ -49,13 +52,17 @@ defmodule Kanban.Mobile.AndroidColorResourcesTest do
       assert file(render!(), "light") =~ ~s(<color name="stride_surface_2">#FFF9F8F6</color>)
     end
 
+    test "writes a token already named stride- under its own name" do
+      assert file(render!(), "light") =~ ~s(<color name="stride_orange_ink">#FFA01600</color>)
+    end
+
     test "puts the alpha of an eight-digit hex first, as Android reads a colour" do
       files = render!(Map.put(@light, "line", %{"hex" => "#1111145c"}))
 
       assert file(files, "light") =~ ~s(<color name="stride_line">#5C111114</color>)
     end
 
-    test "leaves out a colour no such layout draws" do
+    test "leaves out a colour neither draws" do
       files = render!(Map.put(@light, "bg", %{"hex" => "#ffffff"}))
 
       assert files == render!()
@@ -94,16 +101,21 @@ defmodule Kanban.Mobile.AndroidColorResourcesTest do
       assert stale == [], @refresh_hint
     end
 
-    test "hold the colours the widget's first layout names, and no other" do
-      layout = @root |> Path.join(@layout) |> File.read!()
-      named = ~r/@color\/(stride_\w+)/ |> Regex.scan(layout, capture: :all_but_first)
+    test "hold the colours the widget's first layout and a notification name, and no other" do
+      named =
+        names(~r/@color\/(stride_\w+)/, source(@layout)) ++
+          names(~r/R\.color\.(stride_\w+)/, source(@notification))
 
-      written =
-        ~r/<color name="(\w+)"/ |> Regex.scan(file(app_files(), "light"), capture: :all_but_first)
+      written = names(~r/<color name="(\w+)"/, file(app_files(), "light"))
 
       assert named |> Enum.uniq() |> Enum.sort() == Enum.sort(written)
     end
   end
+
+  defp source(path), do: @root |> Path.join(path) |> File.read!()
+
+  defp names(regex, text),
+    do: regex |> Regex.scan(text, capture: :all_but_first) |> List.flatten()
 
   defp app_files do
     @root

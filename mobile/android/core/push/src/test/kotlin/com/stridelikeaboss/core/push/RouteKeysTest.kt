@@ -26,6 +26,32 @@ class RouteKeysTest {
         assertEquals(keys, RouteKeys.of(keys.toMap()::get))
     }
 
+    // No one push carries all nine: a mention has no decision or target id.
+    @Test
+    fun `every key a push carries reads back as it was written`() {
+        val keys = RouteKeys(
+            kind = "mentioned",
+            taskId = 4812,
+            boardId = 12,
+            route = "comments",
+            notificationId = 9001,
+            decisionId = "review:task:4812",
+            targetId = 31,
+            commentId = 77,
+            collapseId = "mentioned:4812"
+        )
+
+        assertEquals("each under a name of its own", 9, keys.toMap().size)
+        assertEquals(keys, RouteKeys.of(keys.toMap()::get))
+    }
+
+    @Test
+    fun `a blank route, decision id or collapse id is left out`() {
+        val data = mapOf("kind" to "mentioned", "route" to "", "decision_id" to " ", "collapse_id" to "")
+
+        assertEquals(RouteKeys("mentioned", taskId = null, boardId = null), RouteKeys.of(data::get))
+    }
+
     @Test
     fun `no kind asks for no route`() {
         assertNull(RouteKeys.of(mapOf("task_id" to "4812", "board_id" to "12")::get))

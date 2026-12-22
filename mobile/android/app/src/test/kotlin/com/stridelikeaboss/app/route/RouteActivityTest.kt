@@ -1,6 +1,8 @@
 package com.stridelikeaboss.app.route
 
 import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.Intent
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
@@ -17,6 +19,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.stridelikeaboss.app.MainActivity
 import com.stridelikeaboss.app.signin.SignInViewModel
 import com.stridelikeaboss.core.designsystem.R as DesignR
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +37,7 @@ class RouteActivityTest {
     val compose = createEmptyComposeRule()
 
     private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val manager = app.getSystemService(NotificationManager::class.java)
     private val back = app.getString(DesignR.string.shell_back)
     private val now = app.getString(DesignR.string.tab_now)
     private val nowTab = hasText(now) and hasClickAction()
@@ -103,6 +107,30 @@ class RouteActivityTest {
     }
 
     @Test
+    fun `opening a notification takes that one away`() {
+        signIn().use { scenario ->
+            show("review:task:1")
+            show("review:task:2")
+
+            tap(scenario, row("review_requested", REVIEW_TASK).putExtra("collapse_id", "review:task:1"))
+
+            assertEquals(listOf("review:task:2"), shown())
+        }
+    }
+
+    @Test
+    fun `a launch from Recents takes no notification away`() {
+        signIn().use { scenario ->
+            show("review:task:1")
+
+            val old = row("review_requested", REVIEW_TASK).putExtra("collapse_id", "review:task:1")
+            tap(scenario, old.addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
+
+            assertEquals(listOf("review:task:1"), shown())
+        }
+    }
+
+    @Test
     fun `an intent with no keys leaves the screen as it is`() {
         signIn().use { scenario ->
             compose.onNode(hasText(app.getString(DesignR.string.tab_boards)) and hasClickAction()).performClick()
@@ -118,6 +146,13 @@ class RouteActivityTest {
         .putExtra("kind", kind)
         .putExtra("task_id", taskId.toString())
         .putExtra("board_id", "12")
+
+    private fun show(tag: String) {
+        val notification = Notification.Builder(app, "review_requested").setSmallIcon(DesignR.drawable.ic_notification)
+        manager.notify(tag, 1, notification.build())
+    }
+
+    private fun shown() = manager.activeNotifications.map { shown -> shown.tag }
 
     private fun tap(scenario: ActivityScenario<MainActivity>, intent: Intent) {
         scenario.onActivity { activity ->

@@ -56,6 +56,33 @@ class WidgetSignInWatcherTest {
     }
 
     @Test
+    fun `each sign-out runs what a sign-out does`() = runTest {
+        var signOuts = 0
+        val signedIn = MutableStateFlow(true)
+        WidgetSignInWatcher(signedIn, widgets, backgroundScope, onSignedOut = { signOuts++ }).start()
+        runCurrent()
+        assertEquals("not while signed in", 0, signOuts)
+
+        signedIn.value = false
+        runCurrent()
+        assertEquals(1, signOuts)
+
+        signedIn.value = true
+        runCurrent()
+        assertEquals("not at the next sign-in", 1, signOuts)
+    }
+
+    @Test
+    fun `a start that finds the person signed out runs what a sign-out does`() = runTest {
+        var signOuts = 0
+
+        WidgetSignInWatcher(MutableStateFlow(false), widgets, backgroundScope, onSignedOut = { signOuts++ }).start()
+        runCurrent()
+
+        assertEquals(1, signOuts)
+    }
+
+    @Test
     fun `starting twice watches once`() = runTest {
         val watcher = WidgetSignInWatcher(MutableStateFlow(true), widgets, backgroundScope)
 

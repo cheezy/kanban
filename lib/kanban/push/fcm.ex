@@ -74,9 +74,9 @@ defmodule Kanban.Push.FCM do
 
   The data is the payload's own as strings with `"collapse_id"` added, plus
   `"title"` and `"body"` when they are not blank and the badge as `"count"`
-  (a whole number; 0 clears the app's number). The collapse id is also the
-  `collapse_key`. A visible message has high priority, so it arrives while the
-  device sleeps; a silent one keeps FCM's normal priority.
+  (a whole number; with 0 the notification has no number). The collapse id is
+  also the `collapse_key`. A visible message has high priority, so it arrives
+  while the device sleeps; a silent one keeps FCM's normal priority.
   """
   @spec build_notification(Device.t(), Payload.t()) :: Notification.t()
   def build_notification(%Device{push_token: token}, %Payload{} = payload) do
@@ -108,7 +108,7 @@ defmodule Kanban.Push.FCM do
     end
   end
 
-  # 0 is a real count: it clears the app's number.
+  # 0 is a real count: nothing waits, and the notification has no number.
   defp put_count(data, %Payload{badge: badge}) when is_integer(badge) and badge >= 0,
     do: Map.put(data, "count", Integer.to_string(badge))
 

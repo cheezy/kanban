@@ -309,6 +309,7 @@
     "info_plist_face_id_usage": "Stride usa Face ID para confirmar tus aprobaciones.",
     "notify_action_open": "Abrir",
     "notify_action_open_review": "Abrir revisión",
+    "notify_channel_other": "Otras notificaciones",
     "notify_decisions": "Solo cuando algo se bloquea",
     "notify_decisions_detail": "Recomendado. Revisiones, tareas liberadas, reservas caducadas, hooks after-goal fallidos",
     "notify_every": "Cada evento",

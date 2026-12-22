@@ -182,6 +182,7 @@
     </plurals>
     <string name="notify_action_open">Öffnen</string>
     <string name="notify_action_open_review">Prüfung öffnen</string>
+    <string name="notify_channel_other">Andere Benachrichtigungen</string>
     <string name="notify_decisions">Nur wenn etwas blockiert</string>
     <string name="notify_decisions_detail">Empfohlen. Überprüfungen, freigegebene Aufgaben, abgelaufene Übernahmen, fehlgeschlagene After-Goal-Hooks</string>
     <string name="notify_every">Jedes Ereignis</string>

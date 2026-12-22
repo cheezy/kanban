@@ -104,15 +104,65 @@ would clear the time zone or the push token on the server.
 
 ## A push that arrives
 
-`StrideMessagingService.onMessageReceived` asks core:push's `WidgetRefresher` to
-draw the home screen widget again from the cached list, and shows nothing itself
-until W2855 is built ([Android Widget](android-widget.md#when-it-updates)). The
-server sends data-only messages, so Firebase calls it with the app in the
-background too
-([Push Notifications](push-notifications.md#the-android-message)).
-`RouteKeys` and `DecisionPush` name the keys a push carries and the decision
-each kind is about; the app's route table reads them
-([Android App Shell](android-app-shell.md#taps-from-outside)).
+The server sends data-only messages, so Firebase calls
+`StrideMessagingService.onMessageReceived` with the app in the background too,
+and starts the app for it when it is closed
+([Push Notifications](push-notifications.md#the-android-message)). It asks
+core:push's `WidgetRefresher` to draw the home screen widget again from the
+cached list ([Android Widget](android-widget.md#when-it-updates)), and
+`PushNotifier` to show the push. `RouteKeys` and `DecisionPush` name the keys a
+push carries and the decision each kind is about; the app's route table reads
+them ([Android App Shell](android-app-shell.md#taps-from-outside)).
+
+### The channels
+
+`NotificationKind` has an entry for each `kind` the server sends, and
+`test/kanban/mobile/notification_kinds_test.exs` fails when the two differ. Each
+entry is one notification channel, which the person mutes in Android's settings:
+
+| Group | Channels | Importance |
+|---|---|---|
+| Decisions | `review_requested`, `task_unclaimed`, `claim_expired`, `after_goal_failed`, `quiet_hours_summary` | High: it also shows over what is open |
+| Updates | `task_reviewed`, `goal_completed`, `target_status_changed`, `mentioned` | Default: it waits in the shade |
+| None | `other`, for a kind this version of the app does not know | Default |
+
+- **Made at launch.** `StrideApplication` calls `NotificationChannels.create` at
+  each start, and again when the language changes, which renames them. Android
+  keeps the person's mute through both.
+- **An id never changes.** Android keeps a mute under the channel's id, so a new
+  id would undo it. Raising a channel's importance here reaches new
+  installs only. Lowering it also reaches a phone that has the channel already,
+  unless the person has changed that channel.
+- **The names are the settings' own.** A channel is named after its event, in
+  the same words as the Settings screen uses.
+
+### What a notification shows
+
+`PushNotificationFactory` builds it from the message's data alone and adds no
+text but the event's name and the action's label.
+
+- **Title and body** are the server's, as they come. With hide titles on, the
+  server leaves out a task's title and a target's name but still sends the
+  counts and the target's date, and nothing here adds to them.
+- **Number.** `count` is taken only when it is written in digits alone and fits
+  a whole number. `true`, `-1` and `1.5` are refused and leave the number unset.
+  A launcher may show the numbers of several notifications added together.
+- **Tag.** It is the message's `collapse_id`, so a later push about the same
+  thing takes the place of the earlier one. Without one it is the message's id.
+- **Lock screen.** The notification is private, and its public version holds the
+  event's name and nothing from the push. Android shows the public version only
+  when the person hides sensitive content on the lock screen; otherwise it shows
+  the whole notification.
+- **One action.** Open, or Open review for a review request, which does what a
+  tap does. No notification approves anything. The tap is an immutable
+  `PendingIntent` that names the app's own `MainActivity`, and opening the app
+  through either one takes the notification away.
+- **Nothing to show.** A message with neither a title nor a body draws nothing
+  and only refreshes the widget.
+- **Signed out.** A push can still come between a sign-out and the deletion of
+  the token. `PushNotifier` draws nothing without a stored session, and looks
+  again after it has drawn. When a session ends, `WidgetSignInWatcher` in `:app`
+  takes away what is still shown.
 
 ## The Firebase project
 
@@ -169,7 +219,16 @@ and nothing is kept. A release build has no stub.
 - `PushRegistrationTest`, `PushStoreTest`, `FirebasePushTokensTest`,
   `FirebaseSetupTest` and `PushForgettingSignInStoreTest` in `core:push`.
 - `StrideMessagingServiceTest`: a new token registered, and a push that draws
-  the widget again.
+  the widget again and shows on its own channel.
+- `PushMessageTest` and `PushMessageCountTest`: what is read from the data, and
+  which text is a count.
+- `NotificationChannelsTest`, `NotificationChannelsAtLaunchTest` in `:app` and,
+  on an emulator, `:app`'s own `NotificationChannelsTest`: the channels, their
+  names in each locale, and a mute that lasts.
+- `PushNotificationFactoryTest` and `PushNotifierTest`: what a notification
+  holds, what replaces it and what takes it away.
+- `NotificationModuleTest` in `:app`: the tap's intent, and the notifications a
+  sign-out clears.
 - `RouteKeysTest`, `RouteKeysIdTest` and `DecisionPushTest`: the keys read and
   written, the ids refused, and each kind's decision.
 - `PushDeletionJobTest` in `core:push`: when the job runs and what it does; its

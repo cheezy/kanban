@@ -17,9 +17,9 @@ defmodule Mix.Tasks.Mobile.Tokens do
   `mobile/android/core/designsystem/src/main/kotlin/com/stridelikeaboss/core/designsystem/DesignTokens.kt`
   (W2830): every colour token in both themes, Material's colour scheme and
   type scale drawn from the tokens, the text styles and the radii in dp. The
-  colours a layout the launcher draws needs are resources instead, in
-  `res/values/colors.xml` and `res/values-night/colors.xml` of the same module
-  (W2858).
+  colours a layout the launcher draws needs (W2858) and a notification's accent
+  (W2855) are resources instead, in `res/values/colors.xml` and
+  `res/values-night/colors.xml` of the same module.
 
   `Kanban.Mobile.Tokens` does the parsing and describes the file's shape.
   `Kanban.Mobile.IosDesignSystem` describes the iOS files, and

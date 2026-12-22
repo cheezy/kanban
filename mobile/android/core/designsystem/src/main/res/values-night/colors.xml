@@ -5,4 +5,5 @@
     <color name="stride_surface_2">#FF1E1F22</color>
     <color name="stride_line">#FF414245</color>
     <color name="stride_ink">#FFEDEEF2</color>
+    <color name="stride_orange_ink">#FFFFB769</color>
 </resources>

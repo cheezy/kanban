@@ -107,8 +107,10 @@ can be tried again. Back waits while the sign-out runs, and the changes still
 on their way are dropped.
 
 Nothing here logs, prints or draws a push token, a refresh token or the
-approval key. The home screen widget is drawn again when the token store says
-signed out ([Android Widget](android-widget.md)).
+approval key. When the token store says signed out, the home screen widget is
+drawn again ([Android Widget](android-widget.md)) and the notifications still
+shown are taken away
+([Android Push Registration](android-push-registration.md#what-a-notification-shows)).
 
 ## Seeing and testing it
 

@@ -117,12 +117,14 @@ that every text style grows with the font scale up to 200%.
 
 ## The Android colour resources
 
-A layout the launcher draws while the app is not running reads resources and
-cannot reach the Compose theme. For the widget's initial layout the task writes
-the colours it uses as `mobile/android/core/designsystem/src/main/res/values/colors.xml`
+A layout the launcher draws while the app is not running, and a notification,
+which Android draws, read resources and cannot reach the Compose theme. For the
+widget's initial layout and the notifications the task writes the colours they
+use as `mobile/android/core/designsystem/src/main/res/values/colors.xml`
 and `values-night/colors.xml`, each named `stride_` and the token's name, so
-`surface-2` is `@color/stride_surface_2`. `Kanban.Mobile.AndroidColorResources`
+`surface-2` is `@color/stride_surface_2`, and `stride-orange-ink`, which already
+starts with it, is `@color/stride_orange_ink`. `Kanban.Mobile.AndroidColorResources`
 builds them from the tokens in its `tokens/0`, and
 `test/kanban/mobile/android_color_resources_test.exs` fails while a committed
-file is stale or holds a colour the layout does not use. A screen takes its
+file is stale or holds a colour neither uses. A screen takes its
 colours from the Compose theme, never from these.

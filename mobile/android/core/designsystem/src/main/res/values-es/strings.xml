@@ -182,6 +182,7 @@
     </plurals>
     <string name="notify_action_open">Abrir</string>
     <string name="notify_action_open_review">Abrir revisión</string>
+    <string name="notify_channel_other">Otras notificaciones</string>
     <string name="notify_decisions">Solo cuando algo se bloquea</string>
     <string name="notify_decisions_detail">Recomendado. Revisiones, tareas liberadas, reservas caducadas, hooks after-goal fallidos</string>
     <string name="notify_every">Cada evento</string>

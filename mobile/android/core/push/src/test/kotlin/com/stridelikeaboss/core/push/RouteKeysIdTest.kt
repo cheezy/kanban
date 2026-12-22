@@ -10,12 +10,24 @@ import org.junit.runners.Parameterized
 class RouteKeysIdTest(@Suppress("unused") private val name: String, private val text: String, private val id: Int?) {
     @Test
     fun `an id reads as a positive number or not at all`() {
-        val keys = RouteKeys.of(mapOf("kind" to "review_requested", "task_id" to text, "board_id" to text)::get)
+        val data = IDS.associateWith { text } + ("kind" to "review_requested")
 
-        assertEquals(RouteKeys("review_requested", taskId = id, boardId = id), keys)
+        assertEquals(
+            RouteKeys(
+                "review_requested",
+                taskId = id,
+                boardId = id,
+                notificationId = id,
+                targetId = id,
+                commentId = id
+            ),
+            RouteKeys.of(data::get)
+        )
     }
 
     companion object {
+        private val IDS = listOf("task_id", "board_id", "notification_id", "target_id", "comment_id")
+
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
         fun ids(): List<Array<Any?>> = listOf(

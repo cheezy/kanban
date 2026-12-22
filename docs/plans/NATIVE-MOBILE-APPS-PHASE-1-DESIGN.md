@@ -493,7 +493,7 @@ A biometric check on its own happens only in the app. A compromised app could sk
   - one action, **Open review**.
 - **Every notification opens the app.** "There is no Approve on a notification: approving needs the review screen and Face ID."
   - On iOS each event type has its own notification category.
-  - On Android each event type has its own notification channel, so it can be muted in system settings.
+  - On Android each event type has its own notification channel, so it can be muted in system settings. The quiet-hours summary has one too, and so does any event the app does not know.
 - **The body's facts come from structured fields only:** verdict counts, the holds-up count and the identifier and title ([§9.4](#94-what-a-notification-and-the-widget-may-show)).
 - **Where a tap goes** is set per event in [§6.20](#620-routes-where-a-tap-opens).
 - **The widget:**
@@ -852,7 +852,7 @@ The web review could use the same highlighter later. That's a separate task, not
 - **The Android message** is data-only, and the app builds every notification itself (decided on 2026-12-22). There is no `notification` block, neither at the top nor under `android`, because Android shows such a message by itself in the background and never calls the app's handler, so the app's channels, count and private lock-screen version would not apply. The title and body the server built, with hide titles already applied, travel in the string data beside the kind, the ids and the count. A visible message has the Android priority `high`, so it arrives while the device sleeps; a silent one, with no title or body, stays at normal. The app shows these messages from W2855 on ([Push Notifications](../push-notifications.md#the-android-message)).
 - **Collapsing.** iOS uses `apns-collapse-id`. Android uses FCM's `collapse_key`, and the app tags its notification with the `collapse_id` in the data. For a decision event both are set to the decision id, such as `review:task:4812`. For an update event they're `event_type:subject_id`, such as `goal_completed:977`. A newer push about the same thing then replaces the older one.
 - **Where a tap goes:** the route table in [§6.20](#620-routes-where-a-tap-opens).
-- **The badge** is set to the decisions count on iOS. On Android the same number travels as the string `count` in the data, whenever the payload has a badge, and `0` clears it.
+- **The badge** is set to the decisions count on iOS. On Android the same number travels as the string `count` in the data, whenever the payload has a badge; with `0` the notification has no number.
 - **The widget** is refreshed on each push: through the iOS Notification Service Extension, and on Android through `onMessageReceived` updating the Glance state. On iOS the extension reloads the widget's timelines but fetches nothing, because an extension must not use the API client and only the app writes the cache, so the widget shows a new decision once the app has fetched the list ([iOS Widget](../ios-widget.md#when-it-updates)).
 
 ### 7.9 Notification settings for push
