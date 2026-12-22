@@ -38,10 +38,13 @@ defmodule KanbanWeb.AgentsLive.Live do
   alias KanbanWeb.AgentKey
   alias KanbanWeb.AgentsLive.AppsView
   alias KanbanWeb.AgentsLive.DataLoader
+  alias KanbanWeb.AgentsLive.ReleaseActions
   alias KanbanWeb.AgentsLive.Tick
   alias KanbanWeb.LiveAgentPanel
+  alias KanbanWeb.LiveAgentPanel.Actions
 
   @refresh_debounce_ms 250
+  @release_events ~w(open_release cancel_release release_task)
 
   @impl true
   def mount(params, _session, socket) do
@@ -53,6 +56,8 @@ defmodule KanbanWeb.AgentsLive.Live do
         content: nil,
         expanded_sections: MapSet.new(),
         apps_view: nil,
+        release: nil,
+        owner_board_ids: MapSet.new(),
         board_ids: MapSet.new(),
         visible_ids: MapSet.new(),
         refresh_scheduled?: false
@@ -68,6 +73,19 @@ defmodule KanbanWeb.AgentsLive.Live do
 
   # The section is client-supplied, so an unknown one changes nothing.
   def handle_event("toggle_section", _params, socket), do: {:noreply, socket}
+
+  # A replay offers no action, so a forged one is ignored.
+  def handle_event(event, params, %{assigns: %{live_action: :show}} = socket)
+      when event in @release_events do
+    ReleaseActions.handle_event(event, params, socket,
+      panel_key: :content,
+      reload: &reload/1,
+      owner_board_ids: socket.assigns.owner_board_ids
+    )
+  end
+
+  def handle_event(event, _params, socket) when event in @release_events,
+    do: {:noreply, socket}
 
   @impl true
   def handle_info({Kanban.Boards, :members_changed, _board_id}, socket) do
@@ -98,19 +116,8 @@ defmodule KanbanWeb.AgentsLive.Live do
 
   # An agent that went dormant has no panel any more; the page keeps what it
   # last showed, since only a lost board ends it.
-  def handle_info(:refresh, socket) do
-    socket = assign(socket, refresh_scheduled?: false)
-
-    try do
-      case load(socket) do
-        {:ok, socket} -> {:noreply, socket}
-        :not_found -> {:noreply, socket}
-      end
-    rescue
-      error in [DBConnection.ConnectionError, Postgrex.Error] ->
-        {:noreply, DataLoader.keep_last_data(socket, error)}
-    end
-  end
+  def handle_info(:refresh, socket),
+    do: {:noreply, socket |> assign(refresh_scheduled?: false) |> reload()}
 
   # Every other message on a board topic is ignored.
   def handle_info(_other, socket), do: {:noreply, socket}
@@ -150,6 +157,7 @@ defmodule KanbanWeb.AgentsLive.Live do
           expanded_sections={@expanded_sections}
           on_toggle="toggle_section"
           apps_view={@apps_view}
+          owner_board_ids={@owner_board_ids}
         />
 
         <div
@@ -166,6 +174,10 @@ defmodule KanbanWeb.AgentsLive.Live do
           <LiveAgentPanel.task_section card={@content} now={DateTime.utc_now()} />
         </div>
       </div>
+
+      <:modals>
+        <Actions.release_dialog :if={@release} release={@release} />
+      </:modals>
     </Layouts.app>
     """
   end
@@ -193,6 +205,18 @@ defmodule KanbanWeb.AgentsLive.Live do
     end
   end
 
+  # Reads the page again, keeping what it shows when the agent has no panel any
+  # more or the database cannot answer.
+  defp reload(socket) do
+    case load(socket) do
+      {:ok, socket} -> socket
+      :not_found -> socket
+    end
+  rescue
+    error in [DBConnection.ConnectionError, Postgrex.Error] ->
+      DataLoader.keep_last_data(socket, error)
+  end
+
   defp read(:show, assigns),
     do: LivePanel.build(assigns.current_scope, assigns.identity, timezone: assigns.timezone)
 
@@ -216,7 +240,8 @@ defmodule KanbanWeb.AgentsLive.Live do
   # subscribed to twice. A lost board's topic is kept, as its messages only
   # make the page read itself again through the scope.
   defp subscribe_boards(socket) do
-    visible = socket.assigns.current_scope.user |> Boards.list_boards() |> MapSet.new(& &1.id)
+    boards = Boards.list_boards(socket.assigns.current_scope.user)
+    visible = MapSet.new(boards, & &1.id)
     followed = socket.assigns.board_ids
 
     for id <- MapSet.difference(visible, followed) do
@@ -226,6 +251,7 @@ defmodule KanbanWeb.AgentsLive.Live do
     socket
     |> follow_agents(visible)
     |> assign(board_ids: MapSet.union(followed, visible))
+    |> assign(owner_board_ids: ReleaseActions.owner_board_ids(boards))
   end
 
   # A lost board's agents topic is left, since its messages carry the event.

@@ -195,6 +195,7 @@ msgstr "Board erfolgreich erstellt"
 msgid "Board updated successfully"
 msgstr "Board erfolgreich aktualisiert"
 
+#: lib/kanban_web/components/live_agent_panel/actions.ex
 #: lib/kanban_web/controllers/oauth_html/authorize.html.heex
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
 #: lib/kanban_web/live/admin/organization_live/form.ex
@@ -21347,7 +21348,7 @@ msgstr "Zuletzt erledigt:"
 msgid "Not working on a task"
 msgstr "Arbeitet an keiner Aufgabe"
 
-#: lib/kanban_web/components/live_agent_panel.ex
+#: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
 msgid "Open goal"
 msgstr "Ziel öffnen"
@@ -21357,7 +21358,7 @@ msgstr "Ziel öffnen"
 msgid "Open live view"
 msgstr "Live-Ansicht öffnen"
 
-#: lib/kanban_web/components/live_agent_panel.ex
+#: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
 msgid "Open task"
 msgstr "Aufgabe öffnen"
@@ -21531,3 +21532,38 @@ msgstr "Vom Board-Eigentümer freigegeben"
 msgctxt "audit action"
 msgid "Task released by board owner"
 msgstr "Aufgabe vom Board-Eigentümer freigegeben"
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Agent: %{name}"
+msgstr "Agent: %{name}"
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Only a board owner can release this task."
+msgstr "Nur ein Board-Besitzer kann diese Aufgabe freigeben."
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Release task"
+msgstr "Aufgabe freigeben"
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Task %{identifier} was released."
+msgstr "Aufgabe %{identifier} wurde freigegeben."
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The task could not be released."
+msgstr "Die Aufgabe konnte nicht freigegeben werden."
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "The task goes back to Ready and the agent is told to stop on its next signal."
+msgstr "Die Aufgabe geht zurück nach „Bereit“, und der Agent wird bei seinem nächsten Signal angewiesen, aufzuhören."
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The task is no longer held, so it was not released."
+msgstr "Die Aufgabe ist nicht mehr beansprucht und wurde daher nicht freigegeben."

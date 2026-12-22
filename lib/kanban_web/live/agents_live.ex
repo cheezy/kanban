@@ -87,9 +87,11 @@ defmodule KanbanWeb.AgentsLive do
   alias KanbanWeb.AgentsLive.Components.Wall
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
+  alias KanbanWeb.AgentsLive.ReleaseActions
   alias KanbanWeb.AgentsLive.Tick
   alias KanbanWeb.AgentsPresence
   alias KanbanWeb.LiveAgentPanel
+  alias KanbanWeb.LiveAgentPanel.Actions
 
   @default_filter :all
   @refresh_debounce_ms 250
@@ -104,7 +106,9 @@ defmodule KanbanWeb.AgentsLive do
   @detail_sections ~w(apps)
 
   # The events of the roster's panel and feed, which the wall has none of.
-  @roster_events ~w(select_agent clear_agent_filter toggle_detail_section filter_events)
+  @release_events ~w(open_release cancel_release release_task)
+  @roster_events ~w(select_agent clear_agent_filter toggle_detail_section filter_events) ++
+                   @release_events
 
   @impl true
   def mount(params, _session, socket) do
@@ -156,8 +160,12 @@ defmodule KanbanWeb.AgentsLive do
        ),
        do: socket |> assign(:status, status) |> DataLoader.restream()
 
-  defp show_filters(socket, {board_id, status, view}),
-    do: socket |> assign(board_id: board_id, status: status, view: view) |> load_agents_data()
+  defp show_filters(socket, {board_id, status, view}) do
+    socket
+    |> assign(board_id: board_id, status: status, view: view, release: nil)
+    |> DataLoader.drop_released_panel()
+    |> load_agents_data()
+  end
 
   # The board, the status and the view of a URL or a form: nil for a board the
   # viewer cannot see or a status that is not known, the roster for any other view.
@@ -192,6 +200,7 @@ defmodule KanbanWeb.AgentsLive do
     socket
     |> assign(:boards, wanted)
     |> assign(:board_id, kept_board_id(socket.assigns.board_id, wanted_ids))
+    |> DataLoader.drop_released_panel()
     |> maybe_schedule_refresh()
   end
 
@@ -229,6 +238,7 @@ defmodule KanbanWeb.AgentsLive do
       silent_timer: nil,
       expanded_detail_sections: MapSet.new(),
       apps_view: nil,
+      release: nil,
       connected_count: connected_count(socket),
       board_id: board_id,
       status: status,
@@ -321,6 +331,15 @@ defmodule KanbanWeb.AgentsLive do
   # state (security).
   @impl true
   def handle_event("toggle_detail_section", _params, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_event(event, params, socket) when event in @release_events do
+    ReleaseActions.handle_event(event, params, socket,
+      panel_key: :agent_panel,
+      reload: &load_agents_data/1,
+      owner_board_ids: ReleaseActions.owner_board_ids(socket.assigns.boards)
+    )
+  end
 
   # Any other event is ignored. A tab opened before W3183 can still send the
   # Reassign, Reprioritize and Undo events this page no longer handles; ignoring
@@ -430,6 +449,7 @@ defmodule KanbanWeb.AgentsLive do
                     expanded_sections={@expanded_detail_sections}
                     on_toggle="toggle_detail_section"
                     apps_view={@apps_view}
+                    owner_board_ids={ReleaseActions.owner_board_ids(@boards)}
                   />
                 </div>
 
@@ -445,6 +465,10 @@ defmodule KanbanWeb.AgentsLive do
           </div>
         <% end %>
       </div>
+
+      <:modals>
+        <Actions.release_dialog :if={@release && @view != :wall} release={@release} />
+      </:modals>
     </Layouts.app>
     """
   end

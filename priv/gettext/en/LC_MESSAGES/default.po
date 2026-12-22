@@ -195,6 +195,7 @@ msgstr ""
 msgid "Board updated successfully"
 msgstr ""
 
+#: lib/kanban_web/components/live_agent_panel/actions.ex
 #: lib/kanban_web/controllers/oauth_html/authorize.html.heex
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
 #: lib/kanban_web/live/admin/organization_live/form.ex
@@ -21258,7 +21259,7 @@ msgstr ""
 msgid "Not working on a task"
 msgstr ""
 
-#: lib/kanban_web/components/live_agent_panel.ex
+#: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
 msgid "Open goal"
 msgstr ""
@@ -21268,7 +21269,7 @@ msgstr ""
 msgid "Open live view"
 msgstr ""
 
-#: lib/kanban_web/components/live_agent_panel.ex
+#: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
 msgid "Open task"
 msgstr ""
@@ -21441,4 +21442,39 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgctxt "audit action"
 msgid "Task released by board owner"
+msgstr ""
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Agent: %{name}"
+msgstr ""
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Only a board owner can release this task."
+msgstr ""
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Release task"
+msgstr ""
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Task %{identifier} was released."
+msgstr ""
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The task could not be released."
+msgstr ""
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "The task goes back to Ready and the agent is told to stop on its next signal."
+msgstr ""
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The task is no longer held, so it was not released."
 msgstr ""

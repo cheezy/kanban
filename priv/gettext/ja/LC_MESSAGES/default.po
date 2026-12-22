@@ -195,6 +195,7 @@ msgstr "ボードが正常に作成されました"
 msgid "Board updated successfully"
 msgstr "ボードが正常に更新されました"
 
+#: lib/kanban_web/components/live_agent_panel/actions.ex
 #: lib/kanban_web/controllers/oauth_html/authorize.html.heex
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
 #: lib/kanban_web/live/admin/organization_live/form.ex
@@ -21200,7 +21201,7 @@ msgstr "最後に完了:"
 msgid "Not working on a task"
 msgstr "作業中のタスクはありません"
 
-#: lib/kanban_web/components/live_agent_panel.ex
+#: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
 msgid "Open goal"
 msgstr "ゴールを開く"
@@ -21210,7 +21211,7 @@ msgstr "ゴールを開く"
 msgid "Open live view"
 msgstr "ライブビューを開く"
 
-#: lib/kanban_web/components/live_agent_panel.ex
+#: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
 msgid "Open task"
 msgstr "タスクを開く"
@@ -21384,3 +21385,38 @@ msgstr "ボード所有者が解放しました"
 msgctxt "audit action"
 msgid "Task released by board owner"
 msgstr "ボード所有者によるタスクの解放"
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Agent: %{name}"
+msgstr "エージェント: %{name}"
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Only a board owner can release this task."
+msgstr "このタスクを解放できるのはボードの所有者のみです。"
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Release task"
+msgstr "タスクを解放"
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Task %{identifier} was released."
+msgstr "タスク %{identifier} を解放しました。"
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The task could not be released."
+msgstr "タスクを解放できませんでした。"
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "The task goes back to Ready and the agent is told to stop on its next signal."
+msgstr "タスクは Ready に戻り、エージェントは次のシグナル時に停止するよう指示されます。"
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The task is no longer held, so it was not released."
+msgstr "タスクはすでに保持されていないため、解放されませんでした。"

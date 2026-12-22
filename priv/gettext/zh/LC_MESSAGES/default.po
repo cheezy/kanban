@@ -195,6 +195,7 @@ msgstr "看板创建成功"
 msgid "Board updated successfully"
 msgstr "看板更新成功"
 
+#: lib/kanban_web/components/live_agent_panel/actions.ex
 #: lib/kanban_web/controllers/oauth_html/authorize.html.heex
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
 #: lib/kanban_web/live/admin/organization_live/form.ex
@@ -21203,7 +21204,7 @@ msgstr "最近完成："
 msgid "Not working on a task"
 msgstr "当前没有处理任务"
 
-#: lib/kanban_web/components/live_agent_panel.ex
+#: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
 msgid "Open goal"
 msgstr "打开目标"
@@ -21213,7 +21214,7 @@ msgstr "打开目标"
 msgid "Open live view"
 msgstr "打开实时视图"
 
-#: lib/kanban_web/components/live_agent_panel.ex
+#: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
 msgid "Open task"
 msgstr "打开任务"
@@ -21387,3 +21388,38 @@ msgstr "已由看板所有者释放"
 msgctxt "audit action"
 msgid "Task released by board owner"
 msgstr "看板所有者释放了任务"
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Agent: %{name}"
+msgstr "代理：%{name}"
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Only a board owner can release this task."
+msgstr "只有看板所有者可以释放此任务。"
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Release task"
+msgstr "释放任务"
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Task %{identifier} was released."
+msgstr "任务 %{identifier} 已释放。"
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The task could not be released."
+msgstr "无法释放该任务。"
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "The task goes back to Ready and the agent is told to stop on its next signal."
+msgstr "任务将返回“待办”，代理会在下一次发送信号时收到停止指令。"
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The task is no longer held, so it was not released."
+msgstr "该任务已无人认领，因此未执行释放。"

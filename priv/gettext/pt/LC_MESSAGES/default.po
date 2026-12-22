@@ -195,6 +195,7 @@ msgstr "Quadro criado com sucesso"
 msgid "Board updated successfully"
 msgstr "Quadro atualizado com sucesso"
 
+#: lib/kanban_web/components/live_agent_panel/actions.ex
 #: lib/kanban_web/controllers/oauth_html/authorize.html.heex
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
 #: lib/kanban_web/live/admin/organization_live/form.ex
@@ -21320,7 +21321,7 @@ msgstr "Última concluída:"
 msgid "Not working on a task"
 msgstr "Não está trabalhando em nenhuma tarefa"
 
-#: lib/kanban_web/components/live_agent_panel.ex
+#: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
 msgid "Open goal"
 msgstr "Abrir meta"
@@ -21330,7 +21331,7 @@ msgstr "Abrir meta"
 msgid "Open live view"
 msgstr "Abrir visualização ao vivo"
 
-#: lib/kanban_web/components/live_agent_panel.ex
+#: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
 msgid "Open task"
 msgstr "Abrir tarefa"
@@ -21504,3 +21505,38 @@ msgstr "Liberada pelo proprietário do quadro"
 msgctxt "audit action"
 msgid "Task released by board owner"
 msgstr "Tarefa liberada pelo proprietário do quadro"
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Agent: %{name}"
+msgstr "Agente: %{name}"
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Only a board owner can release this task."
+msgstr "Apenas um proprietário do quadro pode liberar esta tarefa."
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Release task"
+msgstr "Liberar tarefa"
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Task %{identifier} was released."
+msgstr "A tarefa %{identifier} foi liberada."
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The task could not be released."
+msgstr "Não foi possível liberar a tarefa."
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "The task goes back to Ready and the agent is told to stop on its next signal."
+msgstr "A tarefa volta para Pronto e o agente é instruído a parar no próximo sinal."
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The task is no longer held, so it was not released."
+msgstr "A tarefa não está mais reivindicada, por isso não foi liberada."

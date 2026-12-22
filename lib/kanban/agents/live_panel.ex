@@ -10,6 +10,7 @@ defmodule Kanban.Agents.LivePanel do
     * `replay/3` gives one card for a past claim of one task.
     * `apply_events/2` puts broadcast events on a panel already built, from
       what that panel holds and with no query.
+    * `release/2` takes a released task's card off a panel, with no query.
 
   ## Who may see what
 
@@ -92,7 +93,9 @@ defmodule Kanban.Agents.LivePanel do
           time_spent_minutes: integer() | nil
         }
 
+  @typedoc "`released` is set by `release/2` alone."
   @type t :: %{
+          optional(:released) => true,
           header: header(),
           cards: [Cards.card()],
           last_completed: past_task() | nil,
@@ -213,7 +216,7 @@ defmodule Kanban.Agents.LivePanel do
   def replay(scope, identity, task_id, opts \\ [])
 
   def replay(%Scope{user: %User{}} = scope, {_name, _owner_key} = identity, task_id, opts) do
-    with {:ok, id} <- parse_id(task_id),
+    with {:ok, id} <- parse_task_id(task_id),
          %{} = task <- Queries.fetch_task(scope, id) do
       replay_task(scope, identity, task, Keyword.get(opts, :timezone, @default_timezone))
     else
@@ -227,6 +230,78 @@ defmodule Kanban.Agents.LivePanel do
     do: sets |> LiveRoster.agents(timezone) |> Enum.find(&(identity(&1) == identity))
 
   defp identity(%Agent{name: name, owner_key: owner_key}), do: {name, owner_key}
+
+  @doc """
+  A task id a client sent, as an integer a bigint column can hold, or `:error`.
+  """
+  @spec parse_task_id(term()) :: {:ok, pos_integer()} | :error
+  def parse_task_id(id) when is_integer(id) and id > 0 and id <= @max_task_id, do: {:ok, id}
+
+  def parse_task_id(id) when is_binary(id) and byte_size(id) <= @max_task_id_digits do
+    case Integer.parse(id) do
+      {parsed, ""} when parsed > 0 and parsed <= @max_task_id -> {:ok, parsed}
+      _other -> :error
+    end
+  end
+
+  def parse_task_id(_id), do: :error
+
+  @doc """
+  `panel` with the task `task_id` released: its card is gone, without a query.
+
+  A release clears the claim, so an agent with no other work leaves the roster
+  and `build/3` no longer answers for it. The result, marked `released: true`,
+  is what the page that released the task keeps showing: with no card left it
+  says the agent is not working on a task, and `refresh/1` does not bring the
+  card back. A later `build/3` replaces it. A task the panel has no card for
+  changes nothing.
+  """
+  @spec release(t(), integer()) :: t()
+  def release(%{cards: cards} = panel, task_id) do
+    case Enum.reject(cards, &(&1.task.id == task_id)) do
+      ^cards -> panel
+      [] -> not_working(panel)
+      kept -> without_card(panel, kept, task_id)
+    end
+  end
+
+  defp not_working(%{header: header, source: source} = panel) do
+    Map.merge(panel, %{
+      header: idle(header),
+      cards: [],
+      last_completed: nil,
+      earlier_today: [],
+      source: %{source | sets: LiveRoster.empty()},
+      released: true
+    })
+  end
+
+  defp without_card(%{source: source} = panel, kept, task_id) do
+    sets = without_task(source.sets, task_id)
+    Map.merge(panel, %{cards: kept, source: %{source | sets: sets}, released: true})
+  end
+
+  # Or a later refresh/1 would build the released card again.
+  defp without_task(%{roster_tasks: tasks, claims: claims} = sets, task_id) do
+    %{
+      sets
+      | roster_tasks: Enum.reject(tasks, &(&1.id == task_id)),
+        claims: Map.delete(claims, task_id)
+    }
+  end
+
+  defp idle(header) do
+    %{
+      header
+      | status: :idle,
+        stuck: false,
+        failed: false,
+        signal: nil,
+        last_signal_at: nil,
+        via: [],
+        between_tasks: []
+    }
+  end
 
   # ---------------------------------------------------------------------------
   # Panel
@@ -387,17 +462,6 @@ defmodule Kanban.Agents.LivePanel do
   # ---------------------------------------------------------------------------
   # Replay
   # ---------------------------------------------------------------------------
-
-  defp parse_id(id) when is_integer(id) and id > 0 and id <= @max_task_id, do: {:ok, id}
-
-  defp parse_id(id) when is_binary(id) and byte_size(id) <= @max_task_id_digits do
-    case Integer.parse(id) do
-      {parsed, ""} when parsed > 0 and parsed <= @max_task_id -> {:ok, parsed}
-      _other -> :error
-    end
-  end
-
-  defp parse_id(_id), do: :error
 
   defp replay_task(scope, identity, %{id: id} = task, timezone) do
     events = AgentActivity.list_for_tasks(scope, [id])

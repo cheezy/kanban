@@ -371,7 +371,8 @@ defmodule KanbanWeb.LiveAgentPanelTest do
       assert count(html, "[data-live-panel-expiry]") == 0
     end
 
-    test "LiveAgentPanel renders no release, comment or follow control" do
+    # A viewer who owns no board: release is in live_agent_panel/actions_test.exs.
+    test "LiveAgentPanel renders no release control by default, and no comment or follow" do
       html =
         render(panel(earlier_today: [earlier([])]),
           show_live_link: true,

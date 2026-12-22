@@ -23,6 +23,9 @@ defmodule KanbanWeb.LiveAgentPanel do
   """
   use KanbanWeb, :html
 
+  import KanbanWeb.LiveAgentPanel.Actions,
+    only: [button_style: 0, focus_class: 0, goal_path: 1, task_path: 1]
+
   alias Kanban.Agents.Agent
   alias KanbanWeb.ActivityLog
   alias KanbanWeb.AgentHookOutcome
@@ -30,6 +33,7 @@ defmodule KanbanWeb.LiveAgentPanel do
   alias KanbanWeb.Avatar
   alias KanbanWeb.AvatarPalette
   alias KanbanWeb.HooksList
+  alias KanbanWeb.LiveAgentPanel.Actions
   alias KanbanWeb.LiveAgentPanel.AppsSection
   alias KanbanWeb.SignalLight
   alias KanbanWeb.StepTracker
@@ -47,6 +51,10 @@ defmodule KanbanWeb.LiveAgentPanel do
   attr :expanded_sections, :any, default: nil, doc: "a MapSet of expanded sections, or nil"
   attr :on_toggle, :string, default: nil, doc: "the event the apps section's heading sends"
   attr :apps_view, :any, default: nil, doc: "the result of `KanbanWeb.AgentsLive.AppsView.load/3`"
+
+  attr :owner_board_ids, :any,
+    default: nil,
+    doc: "the boards the viewer owns, as a MapSet: their tasks offer Release task"
 
   def live_agent_panel(assigns) do
     assigns =
@@ -69,7 +77,13 @@ defmodule KanbanWeb.LiveAgentPanel do
         show_live_link={@show_live_link}
       />
 
-      <.task_section :for={card <- @panel.cards} :key={card.task.id} card={card} now={@now} />
+      <.task_section
+        :for={card <- @panel.cards}
+        :key={card.task.id}
+        card={card}
+        now={@now}
+        owner_board_ids={@owner_board_ids}
+      />
 
       <.no_task :if={@panel.cards == []} last={@panel.last_completed} now={@now} />
 
@@ -147,10 +161,13 @@ defmodule KanbanWeb.LiveAgentPanel do
   Renders one task of the agent: its card, then its own steps, hooks and
   activity. The panel shows one for each held task, and the replay page
   (`KanbanWeb.AgentsLive.Live`) shows the card of
-  `Kanban.Agents.LivePanel.replay/4` with it. It sends no event.
+  `Kanban.Agents.LivePanel.replay/4` with it. It sends no event of its own;
+  with `owner_board_ids` its card offers Release task
+  (`KanbanWeb.LiveAgentPanel.Actions`), which the replay page does not pass.
   """
   attr :card, :map, required: true
   attr :now, :any, required: true
+  attr :owner_board_ids, :any, default: nil
 
   def task_section(assigns) do
     ~H"""
@@ -159,7 +176,7 @@ defmodule KanbanWeb.LiveAgentPanel do
       aria-label={"#{@card.task.identifier} #{@card.task.title}"}
       style="display: flex; flex-direction: column; gap: 16px; min-width: 0;"
     >
-      <.task_card card={@card} now={@now} />
+      <.task_card card={@card} now={@now} owner_board_ids={@owner_board_ids} />
 
       <.part label={gettext("Steps")} name="steps">
         <StepTracker.step_tracker
@@ -183,6 +200,7 @@ defmodule KanbanWeb.LiveAgentPanel do
 
   attr :card, :map, required: true
   attr :now, :any, required: true
+  attr :owner_board_ids, :any, required: true
 
   defp task_card(assigns) do
     ~H"""
@@ -234,25 +252,7 @@ defmodule KanbanWeb.LiveAgentPanel do
         </span>
       </p>
 
-      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-        <.link
-          navigate={task_path(@card.task)}
-          data-live-panel-open="task"
-          class={focus_class()}
-          style={button_style()}
-        >
-          {gettext("Open task")}
-        </.link>
-        <.link
-          :if={@card.goal}
-          navigate={goal_path(@card.goal)}
-          data-live-panel-open="goal"
-          class={focus_class()}
-          style={button_style()}
-        >
-          {gettext("Open goal")}
-        </.link>
-      </div>
+      <Actions.actions card={@card} owner_board_ids={@owner_board_ids} />
     </div>
     """
   end
@@ -510,15 +510,9 @@ defmodule KanbanWeb.LiveAgentPanel do
   defp expanded?(nil, _section), do: false
   defp expanded?(%MapSet{} = sections, section), do: MapSet.member?(sections, section)
 
-  defp task_path(task), do: ~p"/boards/#{task.board_id}/tasks/#{task.id}/edit"
-  defp goal_path(goal), do: ~p"/boards/#{goal.board_id}/goals/#{goal.id}"
-
   defp live_path(header), do: ~p"/agents/live/#{agent_key(header)}"
   defp replay_path(header, task), do: ~p"/agents/live/#{agent_key(header)}/tasks/#{task.id}"
   defp agent_key(header), do: AgentKey.encode({header.name, header.owner_key})
-
-  defp focus_class,
-    do: "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
 
   defp box,
     do:
@@ -529,12 +523,6 @@ defmodule KanbanWeb.LiveAgentPanel do
     do:
       "margin: 0; font-family: var(--font-mono); font-size: 10.5px; font-weight: 500; " <>
         "text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3);"
-
-  defp button_style,
-    do:
-      "display: inline-flex; align-items: center; min-height: 34px; padding: 7px 12px; " <>
-        "border: 1px solid var(--line); border-radius: 6px; background: var(--surface); " <>
-        "font-size: 12.5px; font-weight: 500; color: var(--ink);"
 
   defp pill(ink, background),
     do:

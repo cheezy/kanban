@@ -1,0 +1,358 @@
+defmodule KanbanWeb.AgentsLive.ActionsTest do
+  @moduledoc """
+  Release task from the live agent panel, on `/agents` and on the agent's own
+  page (W3304).
+  """
+  # Not async: the LiveViews read the test's database connection, and a
+  # telemetry handler is global.
+  use KanbanWeb.ConnCase, async: false
+
+  import Ecto.Query
+  import Kanban.AccountsFixtures
+  import Kanban.BoardsFixtures
+  import Kanban.TasksFixtures
+  import Phoenix.LiveViewTest
+
+  alias Kanban.Boards
+  alias Kanban.Boards.BoardUser
+  alias Kanban.Columns
+  alias Kanban.Repo
+  alias Kanban.Tasks
+  alias Kanban.Tasks.Task
+  alias Kanban.TelemetryHelpers
+  alias KanbanWeb.AgentKey
+
+  setup :register_and_log_in_user
+
+  @agent "Claude"
+  @panel "[data-live-agent-panel]"
+  @release "[data-live-panel-release]"
+  @dialog "[data-release-dialog]"
+  @confirm "[data-release-confirm]"
+  @cancel "[data-release-cancel]"
+  @no_task "#{@panel} [data-live-panel-no-task]"
+  @taken [:kanban, :agents_live, :action_taken]
+  @hosts [:inline, :page]
+
+  setup %{user: user} do
+    %{team: team(user)}
+  end
+
+  defp team(owner) do
+    board = ai_optimized_board_fixture(owner)
+    cols = board |> Columns.list_columns() |> Map.new(&{&1.name, &1})
+    %{owner: owner, board: board, cols: cols}
+  end
+
+  # A board someone else owns, with `user` on it under `access`.
+  defp shared_team(user, access) do
+    theirs = team(user_fixture())
+    {:ok, _} = Boards.add_user_to_board(theirs.board, user, access, theirs.owner)
+    theirs
+  end
+
+  defp claim(team) do
+    task = task_fixture(team.cols["Ready"], %{title: "Build the importer"})
+
+    {:ok, claimed, _hook} =
+      Tasks.claim_next_task([], team.owner, team.board.id, task.identifier, @agent)
+
+    claimed
+  end
+
+  defp complete(team, task) do
+    Task
+    |> where([t], t.id == ^task.id)
+    |> Repo.update_all(
+      set: [
+        column_id: team.cols["Done"].id,
+        status: :completed,
+        completed_at: DateTime.utc_now(:second),
+        completed_by_agent: @agent,
+        completed_by_id: team.owner.id
+      ]
+    )
+  end
+
+  # The panel of the team's agent, on either page.
+  defp open(conn, :inline, team) do
+    {:ok, view, _html} = live(conn, ~p"/agents")
+
+    view
+    |> element(
+      ~s([data-agent-roster-card][data-agent-name="#{@agent}"][phx-value-owner="#{team.owner.id}"])
+    )
+    |> render_click()
+
+    view
+  end
+
+  defp open(conn, :page, team) do
+    key = AgentKey.encode({@agent, to_string(team.owner.id)})
+    {:ok, view, _html} = live(conn, ~p"/agents/live/#{key}")
+    view
+  end
+
+  defp ask(view, task) do
+    view |> element("#release-task-button-#{task.id}") |> render_click()
+    view
+  end
+
+  defp confirm(view) do
+    view |> element(@confirm) |> render_click()
+    view
+  end
+
+  # The reloads the page runs after a broadcast, and on its timer.
+  defp settle(view, :inline) do
+    send(view.pid, :refresh_agents_data)
+    send(view.pid, :tick)
+    render(view)
+    view
+  end
+
+  defp settle(view, :page) do
+    send(view.pid, :refresh)
+    send(view.pid, :tick)
+    render(view)
+    view
+  end
+
+  # Polls until `fun` is true, for a reload a page debounces.
+  defp eventually?(fun, attempts \\ 40)
+  defp eventually?(fun, 0), do: fun.()
+
+  defp eventually?(fun, attempts) do
+    if fun.() do
+      true
+    else
+      Process.sleep(50)
+      eventually?(fun, attempts - 1)
+    end
+  end
+
+  defp status(task), do: Repo.get!(Task, task.id).status
+
+  defp column_id(task), do: Repo.get!(Task, task.id).column_id
+
+  for host <- @hosts do
+    describe "release on the #{host} panel" do
+      @host host
+
+      test "AgentsLive releases a task after Confirm", %{conn: conn, team: team} do
+        task = claim(team)
+        view = open(conn, @host, team)
+
+        refute has_element?(view, @dialog)
+        ask(view, task)
+
+        assert has_element?(view, @dialog, task.identifier)
+        assert has_element?(view, @dialog, "Build the importer")
+        assert has_element?(view, "#{@dialog} [data-release-agent]", "Agent: #{@agent}")
+        # Nothing changes until Confirm.
+        assert status(task) == :in_progress
+
+        html = view |> confirm() |> render()
+
+        assert html =~ "Task #{task.identifier} was released."
+        assert status(task) == :open
+        assert column_id(task) == team.cols["Ready"].id
+        refute has_element?(view, @dialog)
+        assert has_element?(view, @no_task, "Not working on a task")
+        refute has_element?(view, @release)
+
+        # The agent has left the roster, and the reload does not undo the page.
+        settle(view, @host)
+        assert has_element?(view, @no_task, "Not working on a task")
+        refute has_element?(view, "#{@panel} [data-live-panel-task]")
+      end
+
+      test "shows an agent with other work as not working", %{conn: conn, team: team} do
+        complete(team, claim(team))
+        task = claim(team)
+        view = open(conn, @host, team)
+
+        view |> ask(task) |> confirm() |> settle(@host)
+
+        assert has_element?(view, @no_task, "Not working on a task")
+        assert has_element?(view, "#{@panel} [data-live-panel-last]")
+      end
+
+      test "keeps the agent's other task", %{conn: conn, team: team} do
+        kept = claim(team)
+        task = claim(team)
+        view = open(conn, @host, team)
+
+        view |> ask(task) |> confirm() |> settle(@host)
+
+        assert has_element?(view, "[data-live-panel-task=#{kept.identifier}]")
+        refute has_element?(view, "[data-live-panel-task=#{task.identifier}]")
+        assert status(kept) == :in_progress
+      end
+
+      test "AgentsLive releases nothing on Cancel", %{conn: conn, team: team} do
+        task = claim(team)
+        view = open(conn, @host, team)
+
+        view |> ask(task) |> element(@cancel) |> render_click()
+
+        refute has_element?(view, @dialog)
+        assert has_element?(view, "#release-task-button-#{task.id}")
+        assert status(task) == :in_progress
+      end
+
+      test "AgentsLive release while the agent completes the task shows a refusal flash", %{
+        conn: conn,
+        team: team
+      } do
+        task = claim(team)
+        view = conn |> open(@host, team) |> ask(task)
+
+        complete(team, task)
+        html = view |> confirm() |> render()
+
+        assert html =~ "The task is no longer held, so it was not released."
+        assert status(task) == :completed
+        refute has_element?(view, @dialog)
+      end
+
+      test "offers a modify member no release and refuses a forged one", %{
+        conn: conn,
+        user: user
+      } do
+        theirs = shared_team(user, :modify)
+        task = claim(theirs)
+        view = open(conn, @host, theirs)
+
+        assert has_element?(view, "[data-live-panel-task=#{task.identifier}]")
+        refute has_element?(view, @release)
+
+        # A forged open is ignored.
+        render_click(view, "open_release", %{"id" => task.id})
+        refute has_element?(view, @dialog)
+
+        html = render_click(view, "release_task", %{"id" => to_string(task.id)})
+
+        assert html =~ "Only a board owner can release this task."
+        assert status(task) == :in_progress
+        assert has_element?(view, "[data-live-panel-task=#{task.identifier}]")
+      end
+
+      test "refuses an owner who lost the access while the dialog was open", %{
+        conn: conn,
+        user: user,
+        team: team
+      } do
+        task = claim(team)
+        view = conn |> open(@host, team) |> ask(task)
+
+        # A board keeps one owner, so the row is changed directly, with no
+        # broadcast: the page still believes the viewer owns the board.
+        BoardUser
+        |> where([bu], bu.board_id == ^team.board.id and bu.user_id == ^user.id)
+        |> Repo.update_all(set: [access: :modify])
+
+        html = view |> confirm() |> render()
+
+        assert html =~ "Only a board owner can release this task."
+        assert status(task) == :in_progress
+
+        # The access change the context would have broadcast takes the button.
+        send(view.pid, {Kanban.Boards, :members_changed, team.board.id})
+        render(view)
+        refute has_element?(view, @release)
+      end
+
+      test "ignores a missing or malformed id", %{conn: conn, team: team} do
+        task = claim(team)
+        view = open(conn, @host, team)
+
+        for params <- [%{}, %{"id" => "abc"}, %{"id" => "99999999999999999999"}, %{"id" => [1]}] do
+          render_click(view, "open_release", params)
+          refute has_element?(view, @dialog)
+
+          assert render_click(view, "release_task", params) =~
+                   "Only a board owner can release this task."
+        end
+
+        assert status(task) == :in_progress
+      end
+
+      test "renders the dialog outside the page's scrolling main", %{conn: conn, team: team} do
+        task = claim(team)
+        view = conn |> open(@host, team) |> ask(task)
+
+        assert has_element?(view, "#app-shell [data-delayed-modal] #{@dialog}")
+        refute has_element?(view, "main [data-delayed-modal]")
+      end
+
+      test "action_taken is emitted with action release and result ok", %{conn: conn, team: team} do
+        task = claim(team)
+        view = open(conn, @host, team)
+        TelemetryHelpers.attach_telemetry(@taken)
+
+        view |> ask(task) |> element(@cancel) |> render_click()
+        refute_receive {:telemetry_event, @taken, _, _}
+
+        view |> ask(task) |> confirm()
+
+        assert_receive {:telemetry_event, @taken, %{count: 1}, metadata}
+        assert metadata == %{action: :release, result: :ok}
+
+        render_click(view, "release_task", %{"id" => task.id})
+
+        assert_receive {:telemetry_event, @taken, %{count: 1}, metadata}
+        assert metadata == %{action: :release, result: :refused}
+      end
+    end
+  end
+
+  test "another open panel and the board page follow a release", %{conn: conn, team: team} do
+    task = claim(team)
+    watcher = user_fixture()
+    {:ok, _} = Boards.add_user_to_board(team.board, watcher, :modify, team.owner)
+    theirs = open(log_in_user(build_conn(), watcher), :inline, team)
+    {:ok, board_view, _html} = live(conn, ~p"/boards/#{team.board.id}")
+    ready = ~s([data-column-id="#{team.cols["Ready"].id}"])
+
+    assert has_element?(theirs, "[data-live-panel-task=#{task.identifier}]")
+    refute has_element?(board_view, ready, task.identifier)
+
+    conn |> open(:page, team) |> ask(task) |> confirm()
+
+    assert eventually?(fn ->
+             not has_element?(theirs, "[data-live-panel-task=#{task.identifier}]")
+           end)
+
+    assert eventually?(fn -> has_element?(board_view, ready, task.identifier) end)
+  end
+
+  test "a replay ignores a forged release", %{conn: conn, team: team} do
+    task = claim(team)
+    key = AgentKey.encode({@agent, to_string(team.owner.id)})
+    {:ok, view, _html} = live(conn, ~p"/agents/live/#{key}/tasks/#{task.id}")
+
+    refute has_element?(view, @release)
+    render_click(view, "release_task", %{"id" => task.id})
+
+    assert status(task) == :in_progress
+  end
+
+  test "the wall ignores a release", %{conn: conn, team: team} do
+    task = claim(team)
+    {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+    render_click(view, "release_task", %{"id" => task.id})
+
+    assert status(task) == :in_progress
+  end
+
+  test "a change of filter drops the panel a release left", %{conn: conn, team: team} do
+    task = claim(team)
+    view = conn |> open(:inline, team) |> ask(task) |> confirm()
+
+    render_patch(view, ~p"/agents?board_id=#{team.board.id}")
+
+    refute has_element?(view, @panel)
+  end
+end

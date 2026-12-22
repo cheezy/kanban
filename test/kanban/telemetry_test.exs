@@ -102,15 +102,18 @@ defmodule Kanban.TelemetryTest do
     # One of the four hook steps (W3276).
     :hook,
     # agents_live.panel_opened's :page, :replay and :inline (W3290).
-    :view
+    :view,
+    # agents_live.action_taken's fixed action and result atoms (W3304).
+    :action,
+    :result
   ]
   @leaked_values ["a@example.com", "203.0.113.5", "Secret title", "Private body", "tok-123"]
   # "on" covers decision.acted_on.
   @particles ~w(out in up off down on)
   # Irregular past tenses that do not end in "ed" (notification.read, digest.sent,
   # goal.reassignment_undone, decisions.built, push.held,
-  # agent_activity.retention_swept).
-  @irregular_past ~w(read sent undone built held swept)
+  # agent_activity.retention_swept, agents_live.action_taken).
+  @irregular_past ~w(read sent undone built held swept taken)
 
   def raising_handler(_event, _measurements, _metadata, _config), do: raise("handler boom")
 

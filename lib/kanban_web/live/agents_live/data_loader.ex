@@ -203,9 +203,26 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
     case LivePanel.build(scope, assigns.selected_agent, timezone: assigns.timezone, sets: sets) do
       {:ok, panel} -> panel
-      :not_found -> nil
+      :not_found -> released_panel(assigns[:agent_panel], assigns.selected_agent)
     end
   end
+
+  # An agent whose only work was a task just released here has left the roster;
+  # the page keeps the emptied panel while that agent stays selected.
+  defp released_panel(%{released: true, header: header} = panel, {name, owner_key}) do
+    if header.name == name and header.owner_key == owner_key, do: panel
+  end
+
+  defp released_panel(_panel, _identity), do: nil
+
+  # A change of boards, of the board filter or of the view ends what a release
+  # left on the page, so the next load reads the panel through the viewer's
+  # scope alone.
+  @doc false
+  def drop_released_panel(%{assigns: %{agent_panel: %{released: true}}} = socket),
+    do: assign(socket, agent_panel: nil)
+
+  def drop_released_panel(socket), do: socket
 
   # The apps' view of the selected agent (W3175), loaded only while the panel
   # is open with its "apps" section expanded, so a collapsed section, or no

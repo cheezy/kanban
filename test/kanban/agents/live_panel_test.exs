@@ -178,7 +178,7 @@ defmodule Kanban.Agents.LivePanelTest do
 
   @card_keys ~w(failed goal hooks live_reporting log source steps target task via waiting_since)a
   @task_keys ~w(board_id claim_expires_at claimed_at column complexity completed_at id identifier
-                key_file_count needs_review title)a
+                key_file_count needs_review title status)a
 
   defp assert_whole(card) do
     assert card |> Map.keys() |> Enum.sort() == @card_keys

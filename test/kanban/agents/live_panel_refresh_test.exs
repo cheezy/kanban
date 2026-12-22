@@ -35,6 +35,12 @@ defmodule Kanban.Agents.LivePanelRefreshTest do
     %{panel: panel, task: task}
   end
 
+  defp ready_column(board_id) do
+    %Kanban.Boards.Board{id: board_id}
+    |> Columns.list_columns()
+    |> Enum.find(&(&1.name == "Ready"))
+  end
+
   # The panel as it looks `minutes` later, with nothing new read.
   defp later(panel, minutes) do
     update_in(panel.source.sets.roster_tasks, fn tasks ->
@@ -77,5 +83,65 @@ defmodule Kanban.Agents.LivePanelRefreshTest do
     gone = put_in(panel.source.sets, LiveRoster.empty())
 
     assert LivePanel.refresh(gone) == gone
+  end
+
+  describe "release/2" do
+    test "leaves an agent not working, and refresh/1 does not bring the card back", %{
+      panel: panel,
+      task: task
+    } do
+      {released, 0} = count_queries(fn -> LivePanel.release(panel, task.id) end)
+
+      assert released.cards == []
+      assert released.released
+      assert %{status: :idle, signal: nil, last_signal_at: nil, via: []} = released.header
+      assert released.header.name == @agent
+      assert LivePanel.refresh(released) == released
+    end
+
+    test "changes nothing for a task it has no card for", %{panel: panel, task: task} do
+      assert LivePanel.release(panel, task.id + 1) == panel
+    end
+
+    test "keeps the other cards", %{panel: panel, task: task} do
+      [card] = panel.cards
+      other = put_in(card.task.id, task.id + 1)
+
+      released = LivePanel.release(%{panel | cards: [card, other]}, task.id)
+
+      assert released.cards == [other]
+      assert released.header == panel.header
+    end
+
+    test "does not build the released card again beside a kept one", %{task: task} do
+      owner_id = Repo.get!(Task, task.id).assigned_to_id
+      owner = Repo.get!(Kanban.Accounts.User, owner_id)
+      column = Repo.get!(Kanban.Columns.Column, task.column_id)
+      next = column.board_id |> ready_column() |> task_fixture()
+
+      {:ok, next, _} =
+        Tasks.claim_next_task([], owner, column.board_id, next.identifier, @agent)
+
+      {:ok, panel} =
+        owner |> Scope.for_user() |> LivePanel.build({@agent, to_string(owner.id)})
+
+      refreshed = panel |> LivePanel.release(task.id) |> LivePanel.refresh()
+
+      assert [card] = refreshed.cards
+      assert card.task.id == next.id
+    end
+  end
+
+  describe "parse_task_id/1" do
+    test "takes an id a bigint column can hold, as an integer or its digits" do
+      assert LivePanel.parse_task_id(7) == {:ok, 7}
+      assert LivePanel.parse_task_id("7") == {:ok, 7}
+    end
+
+    test "refuses anything else" do
+      for id <- [nil, "", "abc", "7a", "-1", "0", 0, -1, "99999999999999999999", [7], %{}] do
+        assert LivePanel.parse_task_id(id) == :error, inspect(id)
+      end
+    end
   end
 end
