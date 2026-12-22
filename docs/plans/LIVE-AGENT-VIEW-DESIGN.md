@@ -2,7 +2,7 @@
 
 **Roadmap item:** *Live agent view*, in progress since 2026-12-10 ([ROADMAP](../../ROADMAP.md)). The item first promised hook output; it now promises hook outcomes ([§11.3](#113-hook-runs)).
 
-**Status:** proposal. Nothing in this document is built yet. Every statement about today's code was checked against the source on 2026-10-28; references are given as `path:line` so they can be re-checked.
+**Status:** being built phase by phase ([§23](#23-phased-delivery)); `CHANGELOG.md` records what has shipped. Every statement about today's code was checked against the source on 2026-10-28; references are given as `path:line` so they can be re-checked.
 
 **Revised 2026-12-09**, after the iOS app showed the wrong agent states for two sessions working at once ([§3.4](#34-observed-on-2026-12-09)). The revision adds subagent roll-up, counting by claim, a claim id for reporting, the Review and silence rules ([§13.3](#133-roster-rules)) and the mobile apps ([§13.4](#134-the-mobile-apps)). The references in §3.2 to §3.4 were rechecked that day. The claim code has since moved to `lib/kanban/tasks/agent_workflow/claiming.ex`, and other references from October may have moved too.
 
@@ -13,6 +13,8 @@
 - **Delivery is re-sequenced into thirteen phases,** each released to every user when it is complete, with no feature flags ([§23](#23-phased-delivery)).
 
 The references added on 2026-12-10 were checked against the source that day.
+
+**Revised 2026-12-22**, with a new layout for the wall view ([§8](#8-the-wall-view)): stat cards, status pills, a Latest activity panel, cards for sessions between tasks and an idle strip. It is built as a follow-up to Phase 12 ([§23](#23-phased-delivery)).
 
 The live agent view turns the `/agents` page from a record of what agents **have done** into a window on what they **are doing**: which task each agent holds, which step of the Stride workflow it is in, how long it has been there, and how each of its hooks turned out: passed, failed or timed out, how long it took, and which command failed. Hook output itself is not sent (decided 2026-12-10, [§11.3](#113-hook-runs)).
 
@@ -207,7 +209,7 @@ The mobile apps are not affected. Their Agents tab never showed these sections. 
 | Detail panel | Becomes the live agent panel ([§7](#7-the-live-agent-panel)), with an "As the apps see it" section ([§7.6](#76-as-the-apps-see-it)) |
 | Activity feed | Shows the latest events, with no time range |
 | Live indicator | Says "viewers", since it counts people watching the page and not agents |
-| — | Gains the wall view ([§8](#8-the-wall-view)) |
+| — | Gains the wall view ([§8](#8-the-wall-view)). Its layout of 2026-12-22 adds the same counts and today's tiles, and a Latest activity panel of its own |
 
 ### 4.3 Open questions for the redesign
 
@@ -220,7 +222,7 @@ Each question is settled with the product owner before the screens are decompose
 | C | Does a roster card keep **the target its agent is advancing**, and does the roster keep its **at-risk-first ordering** (W1589)? | **Keep the target name** on the current task ([§7.2](#72-current-task-card)). **Replace the ordering** with the live ordering of [§6](#6-live-roster-cards), which puts the agents that need attention first. |
 | D | Which of the header's **agent counts, today's tiles and cycle time** stay? | **The agent counts and today's tiles stay.** Cycle time leaves; the Metrics page has it. |
 | E | With the trends gone, does the **time-range selector** still earn its place? | **No.** The page is about now; history is on the Metrics page. |
-| F | Is the **wall view** ([§8](#8-the-wall-view)) wanted, or is the roster enough? | **Yes**, built in Phase 12. |
+| F | Is the **wall view** ([§8](#8-the-wall-view)) wanted, or is the roster enough? | **Yes**, built in Phase 12 as a grid of tiles. The fuller layout decided on 2026-12-22 follows it ([§23](#23-phased-delivery)). |
 | G | What do the **mobile app problems** need from this page? | **The same rules everywhere:** the web header, the apps' Now count and the apps' Agents tab read one roster function (Phase 1). **And show what the apps get:** an "As the apps see it" section in the agent panel, shown to everyone who can see the agent ([§7.6](#76-as-the-apps-see-it)). |
 | H | Should the plugins **send hook output** to the server at all, or only the steps and signals? | **No output; outcomes only.** Every team's hooks print different things, so the text is often only useful to the team that wrote them, and it can hold secrets. Each hook run's outcome is sent instead: hook, attempt, passed, failed or timed out, duration and the failing command ([§11.3](#113-hook-runs)). |
 
@@ -233,7 +235,7 @@ The live view **extends `/agents`**; it does not replace it.
 | Route | What | Router placement |
 |---|---|---|
 | `/agents` | Today's page without its delivery sections ([§4.1](#41-what-leaves-the-page)), with live roster cards ([§6](#6-live-roster-cards)) and a Roster / Wall toggle. | Existing route in `live_session :require_authenticated_user` (`router.ex:700`). |
-| `/agents?view=wall` | The wall view ([§8](#8-the-wall-view)). | Same route; `handle_params/3` switches the layout. |
+| `/agents?view=wall` | The wall view ([§8](#8-the-wall-view)): a grid of tiles, then the layout of 2026-12-22. | Same route; `handle_params/3` switches the layout. |
 | `/agents/live/:agent_key` | The live agent panel as a shareable full page. `agent_key` encodes `{name, owner_key}` (URL-safe, not a database id). | New route in the same `live_session :require_authenticated_user` block, because it shows board data and must require a signed-in user and the Organization two-factor rule exactly like `/agents`. |
 | `/agents/live/:agent_key/tasks/:task_id` | Replay of one past task's steps and hook outcomes. | Same block. |
 
@@ -343,12 +345,40 @@ A collapsed section at the foot of the panel shows this agent's entry exactly as
 
 ## 8. The wall view
 
-`/agents?view=wall` is a grid for leaving open on a second screen:
+`/agents?view=wall` is a page for leaving open on a second screen: the counts, every task being worked on and what just happened. The layout below was decided on 2026-12-22. It is to replace the tiles-only grid built in Phase 12, one part at a time; [§23](#23-phased-delivery) lists the work.
 
-- One tile per claimed task on the selected boards, so an agent holding two tasks has two tiles: agent, task identifier and title, step chip, step strip, last hook outcome, signal light.
-- Sort order: Failed, Silent, then Active and Quiet by time in step.
-- No header cards, no feed, no detail panel; selecting a tile opens the live agent panel in the same tab.
-- Tiles reflow to one column on phones.
+From top to bottom:
+
+1. **Title row.** The heading "Agents" and the live indicator with its viewer count are at the left. The board filter and the Roster / Wall toggle are at the upper right, where the roster has them.
+2. **Stat cards**, side by side:
+   - The **fleet card** counts Working ("of which 1 between tasks"), Waiting ("on review"), Idle ("no task"), Silent ("over 30 min", from the configured threshold) and Failed hook ("needs you").
+   - The **Today card** counts the tasks created, claimed, completed and approved in the viewer's own day.
+
+   For the same boards, every number equals the one on the roster. As there, a Stuck count for agents on older plugins shows only when it is above 0.
+3. **Status pills**: All, Active, Quiet, Silent, Failed hook, Between tasks, Waiting and Idle, one chosen at a time. They replace the status menu on the wall; the roster keeps its menu. A pill selects agents, as that menu does, and shows every card of the agents it selects.
+4. **Cards**, with the idle strip below them, and the **Latest activity** panel to their right.
+
+The cards:
+
+- One tile per claimed task on the selected boards, so an agent holding two tasks has two tiles: agent, owner, signal light, task identifier and title, step chip, step strip and last hook outcome. One line under the title names the task's goal and target and the subagent doing the work ("via stride:task-runner"); a part that is not known is left out.
+- One **between-tasks card** per live session between tasks ([§11.5](#115-session-signals)): agent, owner, "Between tasks", what the session is running when the plugin reported it, and its last signal. It has no step strip.
+- Sort order: Failed, Silent, then Active and Quiet by time in step (longest first), then the between-tasks cards, then tasks waiting for review (longest waiting first). A stuck task of an agent on an older plugin sorts with Silent, and its tile says "No live reporting" ([§19](#19-agents-on-older-plugins)).
+- Selecting a tile or a between-tasks card opens the live agent panel ([§7](#7-the-live-agent-panel)) in the same tab. The wall has no detail panel of its own.
+
+The **idle strip** is one row that gives the number of idle agents and each one's name, owner and last activity, the most recently active first. An idle agent holds no task and has no session between tasks. Dormant agents are not in it. Selecting an agent opens its live agent panel in the same tab.
+
+The **Latest activity** panel:
+
+- Lists the latest 20 entries, newest first, each with its time, the agent and what happened: a claim, a workflow step started or finished, a hook started, passed, failed or timed out (with the failing command), a move to Review, and a completion. An `after_goal` outcome names its goal.
+- Never lists a heartbeat: heartbeats are not stored as events; only the task's last-signal time is kept ([§11.2](#112-activity-events)). A last signal shows on the card instead.
+- Shows no hook output, since none is sent ([§11.3](#113-hook-runs)).
+
+What each filter changes:
+
+- The board filter changes the whole page. Only boards the viewer can see are ever counted or listed ([§17](#17-permissions-and-plans)).
+- The status pills change the cards and the idle strip, never the counts or the Latest activity panel. The idle strip shows for All and Idle only.
+
+On phones the page is one column, in the same order, with Latest activity below the cards and the idle strip. The title row and the pills wrap, and nothing scrolls sideways.
 
 ---
 
@@ -559,7 +589,7 @@ Ports: stride, stride-copilot, stride-gemini, stride-codex, stride-opencode and 
 | `KanbanWeb.API.AgentActivityController` | The activity and session signal endpoints, using the existing JSON error helpers. |
 | `KanbanWeb.AgentsLive` | Gains live cards, the wall layout and stream handling. |
 | `KanbanWeb.AgentsLive.Live` | New LiveView for `/agents/live/:agent_key` and the replay route. |
-| Components | `LiveRosterCard` additions, `StepTracker`, `HooksList`, `ActivityLog`, `SignalLight`, `WallTile`. |
+| Components | `LiveRosterCard` additions, `StepTracker`, `HooksList`, `ActivityLog`, `SignalLight`, `WallTile`; for the wall's new layout, `WallStats`, `StatusPills`, `LatestActivity` and `IdleStrip`. |
 
 `Kanban.Agents.Roster` reads `claimed_by_agent` and `Liveness` for status; no queries move into LiveViews.
 
@@ -823,7 +853,10 @@ No agent names, task titles or commands in metadata.
 - A broadcast updates one card without re-running the roster query.
 - The hooks list shows each attempt with its state and duration, and a failed one's command, to any member who can see the board, read-only members included. No hook output appears anywhere on the page.
 - Release task by owner; refused for others.
-- Wall view layout and ordering; phone width shows one column.
+- Wall view layout and ordering; phone width shows one column, with Latest activity below the cards.
+- The wall's stat cards show the roster's numbers for the same boards. A status pill changes the cards and the idle strip and leaves the counts and Latest activity alone; the board filter changes them all.
+- Latest activity lists steps, hooks, claims, moves to Review and completions, newest first, at most 20, and never a heartbeat or a task on a board the viewer cannot see.
+- A session between tasks has a card, and an idle agent that is not dormant is in the idle strip.
 - Legacy agent shows the "No live reporting" label and the old stuck rule.
 - Locale rendering and telemetry events.
 - `/agents` renders no delivery trends, delivery health, at-risk explainer, cycle time or time-range menu, and no longer loads them. A roster card still names its task's target, and the roster is in the live ordering.
@@ -863,7 +896,7 @@ Re-sequenced on 2026-12-10 (decisions 20 and 21). The work is cut into thirteen 
 
 **Every phase includes** its tests, its strings in every locale, both themes, its docs (API pages, the user docs and Resources how-tos it changes), its telemetry and its `CHANGELOG.md` entry under `[Unreleased]`, mirrored in `priv/changelog/body.html`. There is no separate docs phase.
 
-**Order.** Phases 1 and 3 can be built side by side. Then 2, 4, 5, 6, 7, 8 and 9 in that order. Phases 10 to 13 follow 9 in any order, except that 11 needs 10.
+**Order.** Phases 1 and 3 can be built side by side. Then 2, 4, 5, 6, 7, 8 and 9 in that order. Phases 10 to 13 follow 9 in any order, except that 11 and 12 need 10.
 
 **Server before plugin.** In a phase that needs the plugin, the server part is released first. A plugin that reaches a server without the endpoint gets a `404`, which is never fatal ([§12](#12-plugin-changes)). Users must update the plugin for each plugin release, so the plugin work of Phases 5 and 6 goes out as one stride release, and that of Phases 7 and 8 as another.
 
@@ -880,7 +913,7 @@ Re-sequenced on 2026-12-10 (decisions 20 and 21). The work is cut into thirteen 
 | 9. Live agent panel | Step tracker, hooks list, activity log, full page and replay | 8 |
 | 10. Quiet and Silent | The signal light; Stuck becomes Silent on the web | 9 |
 | 11. Mobile | Step, signal and Between tasks in both apps | 10, app releases |
-| 12. Wall view | A grid for a second screen | 9 |
+| 12. Wall view | A page for a second screen: a grid of tiles first, then the counts, pills, activity and idle agents of [§8](#8-the-wall-view) | 9, 10 |
 | 13. Actions | Release task, comment, follow an agent | 9 |
 
 ### Phase 1 — Correct roster
@@ -980,7 +1013,18 @@ Moved on 2026-12-16 to the mobile 1.1 release stream: it is not built as part of
 
 ### Phase 12 — Wall view
 
-34. `/agents?view=wall` ([§8](#8-the-wall-view)).
+34. `/agents?view=wall`: one tile per claimed task ([§8](#8-the-wall-view)).
+
+Follow-up decided on 2026-12-22, to match the approved visual design. It needs no plugin release, and each part is useful on its own:
+
+- the title row, with the board filter and the Roster / Wall toggle at the upper right;
+- the status pills;
+- the fleet card and the Today card;
+- the Latest activity panel, and the query it reads;
+- a card for each session between tasks;
+- the idle strip;
+- the goal and target on each tile;
+- the user page, the how-to and the changelog.
 
 ### Phase 13 — Actions
 
