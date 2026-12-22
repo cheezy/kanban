@@ -4,6 +4,9 @@ defmodule Mix.Android.UnusedImport do
   file. ktlint refuses them, but only when it runs: in W2839 about 35 reached
   the Android reviewer after a file was split, and `mix android.lessons`
   passed.
+
+  A value read from the theme uses no import: `colorScheme.background` hid the
+  unused `background` modifier from W2859's checks.
   """
 
   # Operator and delegate functions are called through syntax (`by`, `+`,
@@ -13,6 +16,8 @@ defmodule Mix.Android.UnusedImport do
                 iterator next hasNext plusAssign minusAssign timesAssign divAssign remAssign)
 
   @import ~r/^\s*import\s+([\w.`]+?)(?:\s+as\s+(`?\w+`?))?\s*;?\s*$/
+
+  @theme_value ~r/\b(colorScheme|typography|shapes|colors)\s*\.\s*\w+/
 
   @doc "Each unused import: its line, what to show, and every line of the file."
   @spec unused(String.t()) :: [Mix.Lessons.file_finding()]
@@ -34,6 +39,7 @@ defmodule Mix.Android.UnusedImport do
     numbered
     |> Enum.reject(fn {_text, n} -> n in lines end)
     |> Enum.map_join("\n", &elem(&1, 0))
+    |> String.replace(@theme_value, "\\1")
   end
 
   defp import_name({text, n}) do

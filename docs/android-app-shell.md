@@ -108,9 +108,10 @@ Beside the rail the Agents destination shows status in columns, which
 
 A pick on the board (`AppRouter.pickTarget`, `pickGoal`) replaces the one
 before it and closes an open task, while a goal opened from a target still lies
-over the target. Each column has its own top bar, with a back arrow only over a
-screen that has one behind it in that column. System back closes the task, then
-the last screen of the detail, then the pick. `StatusListDetailPane` in
+over the target. Each column has its own top bar. The board's has no back arrow,
+the detail's has one only over a screen the pick opened, and the task's always
+has one. System back closes the task, then the last screen of the detail, then
+the pick. `StatusListDetailPane` in
 `:feature:agents` lays the columns out with Material's
 `ListDetailPaneScaffold`: a 300 dp list and the rest for the detail, or two
 halves when the columns share less than twice that, and each side of a
@@ -118,11 +119,12 @@ half-open hinge. A review opened from a goal, and its files, fill the space
 beside the rail.
 
 The phone and the columns draw the same stack with the same view models, so a
-fold, a rotation or a resize keeps the pick: narrower shows it alone with Back
-to targets, wider puts the list beside it. Android makes a new activity when
-the orientation changes or a size crosses one of the app's resource folders,
-and resizes the open one otherwise. Both keep an open review with a Request changes draft, an open file
-at its page and the New task sheet with its text.
+fold, a rotation or a resize keeps the pick: narrower shows it alone, with Back
+to targets over a target and Back over a goal, and wider puts the list beside
+it. Android makes a new activity when the orientation changes or a size crosses
+one of the app's resource folders, and resizes the open one otherwise. Both keep
+an open review with a Request changes draft, an open file at its page and the
+New task sheet with its text.
 
 ### The summary
 

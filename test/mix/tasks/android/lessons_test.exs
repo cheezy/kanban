@@ -483,6 +483,36 @@ defmodule Mix.Tasks.Android.LessonsTest do
       assert ids(@ui, source) == []
     end
 
+    test "takes a theme value of the same name for no use" do
+      source = """
+      import androidx.compose.foundation.background
+
+      internal val bar = MaterialTheme.colorScheme.background
+      """
+
+      assert ids(@ui, source) == ["unused-import"]
+    end
+
+    test "keeps a modifier beside a theme value of the same name" do
+      source = """
+      import androidx.compose.foundation.background
+
+      internal val bar = Modifier.background(MaterialTheme.colorScheme.background)
+      """
+
+      assert ids(@ui, source) == []
+    end
+
+    test "keeps an imported theme object whose value is read" do
+      source = """
+      import com.stridelikeaboss.core.designsystem.StrideTheme.colors
+
+      internal val done = colors.stDone
+      """
+
+      assert ids(@ui, source) == []
+    end
+
     test "checks tests and Gradle files too" do
       source = "import org.junit.Test\nimport org.junit.Before\n\n@Test fun a() {}\n"
 
