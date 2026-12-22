@@ -618,7 +618,7 @@ One route table covers push taps, widget taps and web links that open the app. W
 | `after_goal_failed` | Decisions | Now, on the "Goal hook failed" card; if a later attempt succeeded, the Goal (§6.18) |
 | `task_reviewed` | Updates | the read-only task (§6.9) |
 | `goal_completed` | Updates | the Goal (§6.18) |
-| `target_status_changed` | Updates | the Target (§6.17), or the Goals list (§6.19) if you aren't the owner |
+| `target_status_changed` | Updates | the Target (§6.17), or the Goals list (§6.19) if you may not see it |
 | `mentioned` | Updates | the read-only task, scrolled to its comments |
 | the quiet-hours summary | — | Now |
 
@@ -638,6 +638,7 @@ One route table covers push taps, widget taps and web links that open the app. W
 
 - **Falling back to the web.** A link to something the app can't show (an archived task, a board outside the plan, a page with no app screen) opens in the system browser.
 - **The site files.** The server serves `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`, listing only the paths above and the sign-in callback, `/oauth/callback` (§7.1, W2964), so other web pages never open the app.
+- **Android 9 to 11.** Those releases cannot tell `/boards/:id` from `/boards/new` in a manifest, so a board, goal or target link stays in the browser there; the Review queue, Agents and a task open the app (W2856).
 
 ---
 

@@ -165,6 +165,32 @@ class SignInCallbacksTest {
         assertNull(OnWeb.mark("https://www.stridelikeaboss.com/a b", production))
     }
 
+    @Test
+    fun `a Stride page is marked once, after its query and before its fragment`() {
+        val page = "https://www.stridelikeaboss.com/boards/12/tasks/9/edit"
+        val marked = mapOf(
+            page to "$page?web=1",
+            "$page?tab=files#comment-4" to "$page?tab=files&web=1#comment-4",
+            "$page?web=1#comment-4" to "$page?web=1#comment-4"
+        )
+
+        assertEquals(marked, marked.keys.associateWith { url -> OnWeb.mark(url, production) })
+    }
+
+    @Test
+    fun `a page of another site is not marked`() {
+        val others = listOf(
+            "https://stridelikeaboss.com/review",
+            "https://www.stridelikeaboss.com.evil.example/review",
+            "https://www.stridelikeaboss.com@evil.example/review",
+            "https://www.stridelikeaboss.com:444/review",
+            "http://www.stridelikeaboss.com/review",
+            "/review"
+        )
+
+        assertEquals(emptyList<String>(), others.mapNotNull { url -> OnWeb.mark(url, production) })
+    }
+
     private companion object {
         const val STATE = "EXAMPLE-state"
         const val CALLBACK = "https://www.stridelikeaboss.com/oauth/callback"

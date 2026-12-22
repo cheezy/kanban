@@ -15,7 +15,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.stridelikeaboss.app.auth.WebFallback
 import com.stridelikeaboss.app.review.ActivityUnlocker
+import com.stridelikeaboss.app.route.Route
 import com.stridelikeaboss.app.route.RouteTable
+import com.stridelikeaboss.app.route.isFromRecents
 import com.stridelikeaboss.app.signin.SignInEffect
 import com.stridelikeaboss.app.signin.SignInViewModel
 import com.stridelikeaboss.app.signin.StrideWeb
@@ -192,6 +194,9 @@ internal class MainActivity : FragmentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) { signIn.effects.collect { effect -> run(effect) } }
         }
         lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { shell.webPages.collect(::openWebPage) }
+        }
+        lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { diff.title.collect(shell::showFileName) }
         }
         lifecycleScope.launch {
@@ -206,14 +211,17 @@ internal class MainActivity : FragmentActivity() {
 
     /**
      * Opens what [intent]'s route keys name, as a widget row's or a
-     * notification's do. A launch from Recents brings the old intent again,
-     * and its tap was long ago.
+     * notification's do, or else the page of an App Link. A page for the web
+     * needs no sign-in, so it opens at once.
      */
     private fun openRoute(intent: Intent) {
-        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        RouteKeys.of(intent::getStringExtra)?.let { keys ->
-            notifier.dismiss(keys)
-            shell.open(RouteTable.route(keys))
+        if (intent.isFromRecents) return
+        val keys = RouteKeys.of(intent::getStringExtra)
+        keys?.let(notifier::dismiss)
+        when (val route = keys?.let(RouteTable::route) ?: intent.dataString?.let(RouteTable::route)) {
+            null -> Unit
+            is Route.Web -> openWebPage(route.url)
+            else -> shell.open(route)
         }
     }
 
@@ -247,7 +255,7 @@ internal class MainActivity : FragmentActivity() {
 
     /** The Goals side of the Agents board, where a target or a goal that is gone sends the person. */
     private fun showAgentsGoals() {
-        agents.showGoals()
+        agents.selectGoals()
         shell.openAgents()
     }
 

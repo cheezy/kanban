@@ -101,6 +101,11 @@ public class NotifyPromptViewModel @Inject internal constructor(private val serv
         services.get().push.registerInBackground()
     }
 
+    /** Not while an answer is on its way, which ends the prompt itself. */
+    override fun putAside() {
+        if (shown.value == NotifyGate.ASK && state.value.canAnswer) shown.value = NotifyGate.ANSWERED
+    }
+
     override fun forget() {
         session += 1
         opened = false

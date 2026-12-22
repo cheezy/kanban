@@ -10,7 +10,7 @@ public enum class NotifyGate {
     /** Nobody has answered here, so the prompt shows before the shell. */
     ASK,
 
-    /** The prompt was answered, or its answer cannot be read, which must not ask twice. */
+    /** The prompt was answered or put aside, or its answer cannot be read, which must not ask twice. */
     ANSWERED
 }
 
@@ -20,6 +20,9 @@ public interface NotifySession {
 
     /** The shell shows, or is back in front: a push token the server does not have is sent. */
     public fun start()
+
+    /** A tap from outside leads past the prompt: it closes unanswered, and the next launch asks again. */
+    public fun putAside()
 
     /** A sign-out: the choices and any answer still on its way go; the prompt's own answer stays. */
     public fun forget()

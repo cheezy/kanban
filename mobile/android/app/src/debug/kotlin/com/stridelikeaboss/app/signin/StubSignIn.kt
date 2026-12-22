@@ -15,6 +15,7 @@ import com.stridelikeaboss.app.push.StubNotify
 import com.stridelikeaboss.app.review.StubReview
 import com.stridelikeaboss.app.review.StubReviewFile
 import com.stridelikeaboss.app.review.StubReviewQueue
+import com.stridelikeaboss.app.route.StubPageCheck
 import com.stridelikeaboss.app.settings.StubDeviceSession
 import com.stridelikeaboss.app.settings.StubSettings
 import com.stridelikeaboss.core.auth.ApprovalKey
@@ -35,6 +36,7 @@ import com.stridelikeaboss.core.data.CaptureSource
 import com.stridelikeaboss.core.data.DecisionSource
 import com.stridelikeaboss.core.data.GoalDetailSource
 import com.stridelikeaboss.core.data.GoalListSource
+import com.stridelikeaboss.core.data.PageCheckSource
 import com.stridelikeaboss.core.data.ReviewFileSource
 import com.stridelikeaboss.core.data.ReviewQueueSource
 import com.stridelikeaboss.core.data.ReviewSource
@@ -136,6 +138,9 @@ internal enum class StubSignIn(val mode: String) {
 
     /** One goal, from the same fixtures as [services]. */
     fun goal(): GoalDetailSource = StubGoalDetail(FixtureStrideApi(), Clock.systemUTC())
+
+    /** The check a route from outside makes, from the same fixtures as [services]. */
+    fun pages(): PageCheckSource = StubPageCheck(FixtureStrideApi())
 
     /** New task's boards and saves, from the same fixtures as [services]. */
     fun capture(): CaptureSource = StubCapture(FixtureStrideApi())

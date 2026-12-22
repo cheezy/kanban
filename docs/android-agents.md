@@ -86,6 +86,10 @@ counts sessions and versions: an answer that arrives after a sign-out, or
 after a push already replaced what the screen shows, is dropped and not
 cached, so the next person never sees the last one's agents.
 
+`selectGoals` and `selectTargets` turn the switch for a tap from outside whose
+target is gone: Goals after a push and Targets after a link
+([Android App Shell](android-app-shell.md#taps-from-outside)).
+
 ## The Targets side
 
 The Targets side follows the iOS app's Targets list and the AndroidTargets

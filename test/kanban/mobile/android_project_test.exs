@@ -98,6 +98,26 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     |> List.flatten()
   end
 
+  # The manifest's element for one of the app's activities, its filters included.
+  defp activity(manifest, name) do
+    [element] =
+      Regex.run(~r/<activity\s+android:name="#{Regex.escape(name)}".*?<\/activity>/s, manifest)
+
+    element
+  end
+
+  # The part of docs/universal-links.md that says which pages open an app.
+  defp universal_links_table do
+    [_before, rest] =
+      @root
+      |> Path.join("docs/universal-links.md")
+      |> File.read!()
+      |> String.split("## Which links open the app\n", parts: 2)
+
+    [table, _after] = String.split(rest, "The sign-in callback is the claimed", parts: 2)
+    table
+  end
+
   defp set_of(source, pattern) do
     [_, items] = Regex.run(pattern, source)
 
@@ -315,20 +335,48 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     test "the main manifest's callback filter is autoVerify on the HTTPS host and exact path" do
       manifest = read("app/src/main/AndroidManifest.xml")
 
-      assert [[filter]] = Regex.scan(@verified_filter, manifest),
-             "the main manifest has exactly one verified filter"
+      callback_activity = activity(manifest, ".auth.OAuthCallbackActivity")
 
-      [callback_activity] =
-        Regex.run(
-          ~r/<activity\s+android:name="\.auth\.OAuthCallbackActivity".*?<\/activity>/s,
-          manifest
-        )
+      assert [[filter]] = Regex.scan(@verified_filter, callback_activity),
+             "OAuthCallbackActivity has exactly one verified filter"
 
-      assert callback_activity =~ filter, "the verified filter is on OAuthCallbackActivity"
       assert filter =~ ~s|android:scheme="https"|
       assert filter =~ ~s|android:host="www.stridelikeaboss.com"|
       assert filter =~ ~s|android:path="/oauth/callback"|
       refute filter =~ ~r/android:path(Prefix|Pattern|AdvancedPattern|Suffix)=/
+    end
+
+    # W2856: docs/universal-links.md lists the pages that open an app, which the
+    # Apple file claims too. An id there is `:id`; here it is the pattern the
+    # manifest uses for one.
+    test "the verified filters claim the pages docs/universal-links.md lists" do
+      manifest = read("app/src/main/AndroidManifest.xml")
+
+      claimed =
+        for [filter] <- Regex.scan(@verified_filter, manifest),
+            [path] <-
+              Regex.scan(~r/android:path(?:Pattern|AdvancedPattern)?="([^"]+)"/, filter,
+                capture: :all_but_first
+              ),
+            do: String.replace(path, [".*", "[1-9][0-9]*"], ":id")
+
+      listed =
+        ~r/^\| [^|]+ \| `(\/[^`]*)` \|$/m
+        |> Regex.scan(universal_links_table(), capture: :all_but_first)
+        |> List.flatten()
+        |> Enum.map(&String.replace(&1, ~r/:[a-z_]+/, ":id"))
+
+      assert length(listed) == 7
+      assert Enum.sort(claimed) == Enum.sort(listed)
+    end
+
+    test "the main manifest has no verified filter but the callback's and the links'" do
+      manifest = read("app/src/main/AndroidManifest.xml")
+
+      link_activity = activity(manifest, ".route.LinkActivity")
+
+      assert [[_filter]] = Regex.scan(@verified_filter, link_activity)
+      assert length(Regex.scan(@verified_filter, manifest)) == 2
     end
 
     test "the Kotlin and Gradle local-host lists match the debug cleartext domains" do
@@ -395,8 +443,9 @@ defmodule Kanban.Mobile.AndroidProjectTest do
 
     # W2833 adds the shell's stub, which the same debug module binds; W2836
     # Now's decisions and W2837 its cards' actions; W2846 the boards; W2854 the
-    # notifications prompt.
+    # notifications prompt; W2856 the check of a tapped page.
     for source <- [
+          "StubPageCheckSource",
           "StubSignInSource",
           "StubShellSource",
           "StubDecisionSource",

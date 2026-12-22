@@ -19,6 +19,7 @@ import com.stridelikeaboss.app.review.StubChangesSource
 import com.stridelikeaboss.app.review.StubReviewFileSource
 import com.stridelikeaboss.app.review.StubReviewQueueSource
 import com.stridelikeaboss.app.review.StubReviewSource
+import com.stridelikeaboss.app.route.StubPageCheckSource
 import com.stridelikeaboss.app.settings.StubSettingsSource
 import com.stridelikeaboss.core.auth.ServerConfig
 import dagger.Module
@@ -82,6 +83,9 @@ internal object DebugSignInModule {
 
     @Provides
     fun stubGoal(): StubGoalDetailSource = StubGoalDetailSource { mode -> StubSignIn.named(mode)?.goal() }
+
+    @Provides
+    fun stubPages(): StubPageCheckSource = StubPageCheckSource { mode -> StubSignIn.named(mode)?.pages() }
 
     @Provides
     fun stubCapture(): StubCaptureSource = StubCaptureSource { mode -> StubSignIn.named(mode)?.capture() }

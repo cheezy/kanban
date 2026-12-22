@@ -17,7 +17,7 @@ references.
 | FCM registration | `StrideKit/Push/` (`PushRegistration`, `PushTokenMemory`) | [docs/ios-push-registration.md](../../../../docs/ios-push-registration.md) |
 | Settings and sign-out | `SettingsModel`, `DeviceSignOut` | [docs/ios-settings.md](../../../../docs/ios-settings.md) |
 | Glance widget (`:widget`'s `DecisionsWidgetData` and `DecisionsWidgetLoader`, built in W2858) | `Stride/Widget/` (`DecisionsWidgetContent`) | [docs/ios-widget.md](../../../../docs/ios-widget.md), [docs/android-widget.md](../../../../docs/android-widget.md) |
-| Navigation and routes (`:app`'s `RouteTable` and `RouteResolver` over core:push's `RouteKeys`, W2858) | `AppRouter`, `RouteInbox`, `RouteResolver` | [docs/ios-app-shell.md](../../../../docs/ios-app-shell.md), [docs/android-app-shell.md](../../../../docs/android-app-shell.md) |
+| Navigation and routes (`:app`'s `RouteTable` and `RouteResolver` over core:push's `RouteKeys`, W2858, and App Links through `LinkActivity`, W2856) | `AppRouter`, `RouteInbox`, `RouteResolver` | [docs/ios-app-shell.md](../../../../docs/ios-app-shell.md), [docs/android-app-shell.md](../../../../docs/android-app-shell.md) |
 
 ## The server facts both apps rely on
 

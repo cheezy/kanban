@@ -29,6 +29,19 @@ class StrideWebTest {
     }
 
     @Test
+    fun `a board opens on its own page on the web, kept on the web`() {
+        assertEquals("https://www.stridelikeaboss.com/boards/12?web=1", web.board(12))
+    }
+
+    @Test
+    fun `a goal opens on its board's goal page on the web, kept on the web`() {
+        assertEquals(
+            "https://www.stridelikeaboss.com/boards/12/goals/2684?web=1",
+            web.goal(boardId = 12, goalId = 2684)
+        )
+    }
+
+    @Test
     fun `a target opens on its own page on the web, kept on the web`() {
         assertEquals("https://www.stridelikeaboss.com/targets/31?web=1", web.target(31))
     }

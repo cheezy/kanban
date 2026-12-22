@@ -181,7 +181,9 @@ gettext domain.
 screen and gives `ShellViewModel` the view model as a `BoardsSession`: the
 shell calls `start` when it shows signed in and on a return to the front, and
 `forget` at Sign in, which drops every answer in flight. `openBacklog(boardId)`
-selects Boards and asks the screen to open that board on its Backlog. The
+selects Boards and asks the screen to open that board on its Backlog, and
+`openBoard(boardId)`, for a link to a board, on the column that shows; a board
+the shown list leaves out opens once the boards are read again. The
 chosen board lives in the view model, so the shell pushes no route for it
 ([Android App Shell](android-app-shell.md)).
 

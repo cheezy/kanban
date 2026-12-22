@@ -46,11 +46,11 @@ class ReleaseManifestTest {
 
     @Test
     fun `Android manifest test - the intent filter is autoVerify and limited to the oauth callback`() {
-        val views = filters().filter { filter -> children(filter, "action").any { android(it, "name") == VIEW } }
+        val callback = requireNotNull(component(CALLBACK_ACTIVITY)) { "the callback activity is merged" }
 
-        assertEquals("one VIEW filter", 1, views.size)
-        val filter = views.single()
+        val filter = children(callback, "intent-filter").single()
         assertEquals("true", android(filter, "autoVerify"))
+        assertEquals(listOf(VIEW), children(filter, "action").map { android(it, "name") })
         assertEquals(
             setOf("android.intent.category.DEFAULT", "android.intent.category.BROWSABLE"),
             children(filter, "category").mapNotNull { android(it, "name") }.toSet()
@@ -60,7 +60,17 @@ class ReleaseManifestTest {
             listOf(mapOf("scheme" to "https", "host" to "www.stridelikeaboss.com", "path" to "/oauth/callback")),
             data.map { attributes -> attributes.filterValues { it != null } }
         )
-        assertEquals(CALLBACK_ACTIVITY, android(filter.parentNode as Element, "name"))
+    }
+
+    @Test
+    fun `only the callback and the app's own pages open from a link`() {
+        val opened = components().filter { component ->
+            children(component, "intent-filter").any { filter ->
+                children(filter, "action").any { android(it, "name") == VIEW }
+            }
+        }
+
+        assertEquals(setOf(CALLBACK_ACTIVITY, LINK_ACTIVITY), opened.map { android(it, "name") }.toSet())
     }
 
     @Test
@@ -172,6 +182,7 @@ class ReleaseManifestTest {
             mapOf(
                 "com.stridelikeaboss.app.MainActivity" to null,
                 CALLBACK_ACTIVITY to null,
+                LINK_ACTIVITY to null,
                 // Only Google Play services holds the permission to send a push.
                 "com.google.firebase.iid.FirebaseInstanceIdReceiver" to "com.google.android.c2dm.permission.SEND",
                 // Android's own shell and system alone hold DUMP.
@@ -206,6 +217,7 @@ class ReleaseManifestTest {
         const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
         const val VIEW = "android.intent.action.VIEW"
         const val CALLBACK_ACTIVITY = "com.stridelikeaboss.app.auth.OAuthCallbackActivity"
+        const val LINK_ACTIVITY = "com.stridelikeaboss.app.route.LinkActivity"
         const val FIREBASE_INIT_PROVIDER = "com.google.firebase.provider.FirebaseInitProvider"
         const val MESSAGING_SERVICE = "com.stridelikeaboss.core.push.StrideMessagingService"
         const val DELETION_JOB = "com.stridelikeaboss.core.push.PushDeletionJob"

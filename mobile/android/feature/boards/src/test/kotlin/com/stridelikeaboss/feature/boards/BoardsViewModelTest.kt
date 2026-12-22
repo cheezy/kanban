@@ -438,6 +438,73 @@ class BoardsViewModelTest {
     }
 
     @Test
+    fun `a link's board shows on the column that showed`() = runTest(main) {
+        listed()
+        viewModel.select(BoardColumn.READY)
+        runCurrent()
+
+        viewModel.openBoard(Boards.web.id)
+        runCurrent()
+
+        assertEquals(Boards.web.id, state.boardId)
+        assertEquals(Boards.web.id to BoardColumn.READY, lastColumn.boardId to lastColumn.column)
+        assertEquals(1, source.lists.size)
+    }
+
+    @Test
+    fun `a link's board opens when it came before the boards did`() = runTest(main) {
+        viewModel.openBoard(Boards.web.id)
+        listed()
+
+        assertEquals(Boards.web.id, state.boardId)
+        assertEquals(Boards.web.id, lastColumn.boardId)
+    }
+
+    @Test
+    fun `a link's board the shown list leaves out opens once the boards are read again`() = runTest(main) {
+        listed(Boards.all.filterNot { board -> board.id == Boards.web.id })
+
+        viewModel.openBoard(Boards.web.id)
+        runCurrent()
+        assertNull("the older list hides until the new one comes", state.sections)
+        source.lists.last().answer(Boards.all)
+        runCurrent()
+
+        assertEquals(2, source.lists.size)
+        assertEquals(Boards.web.id, state.boardId)
+        assertEquals(Boards.web.id, lastColumn.boardId)
+    }
+
+    @Test
+    fun `a link's board neither the shown list nor the next one holds leaves the first board`() = runTest(main) {
+        val others = Boards.all.filterNot { board -> board.id == Boards.web.id }
+        listed(others)
+
+        viewModel.openBoard(Boards.web.id)
+        runCurrent()
+        source.lists.last().answer(others)
+        runCurrent()
+
+        assertEquals(2, source.lists.size)
+        assertEquals(Boards.api.id, state.boardId)
+    }
+
+    @Test
+    fun `a link's board that was gone before shows again when the server lists it`() = runTest(main) {
+        listed()
+        lastColumn.gone()
+        runCurrent()
+
+        viewModel.openBoard(Boards.api.id)
+        runCurrent()
+        source.lists.last().answer(Boards.all)
+        runCurrent()
+
+        assertEquals(Boards.api.id, state.boardId)
+        assertFalse(state.boardGone)
+    }
+
+    @Test
     fun `a sign-out drops the answers in flight`() = runTest(main) {
         viewModel.start()
         runCurrent()

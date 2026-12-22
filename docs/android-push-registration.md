@@ -44,6 +44,9 @@ never cover half the screen.
 - **Once.** Either answer is kept on the device by `PushStore` and survives a
   sign-out, so the prompt does not come back on that install. A push store
   that cannot be read shows the shell, not the prompt.
+- **A tap from outside**, such as an App Link, puts the prompt aside for the
+  screen it opens. That is no answer, so the prompt comes back at the next
+  launch. A prompt whose answer is on its way stays until it lands.
 - **A sign-out** forgets the choices on the prompt and drops what set out
   before it.
 

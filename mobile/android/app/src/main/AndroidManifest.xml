@@ -76,6 +76,39 @@
                     android:scheme="https" />
             </intent-filter>
         </activity>
+        <!-- The six web pages the app shows, as verified App Links
+             (docs/universal-links.md). One filter pools its paths over its one
+             scheme and host. pathAdvancedPattern, which tells /boards/7 from
+             /boards/new and /boards/7/settings, is read from Android 12 (API 31)
+             on; earlier releases skip those lines, so a board, goal or target
+             link stays in the browser there. RouteTable decides on the exact
+             page, and a filter cannot leave a web=1 link out, so LinkActivity
+             gives the browser what is not the app's. -->
+        <activity
+            android:name=".route.LinkActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="www.stridelikeaboss.com" />
+                <data android:path="/review" />
+                <data android:path="/agents" />
+                <data android:pathPattern="/boards/.*/tasks/.*/edit" />
+                <data
+                    android:pathAdvancedPattern="/boards/[1-9][0-9]*"
+                    tools:targetApi="31" />
+                <data
+                    android:pathAdvancedPattern="/boards/[1-9][0-9]*/goals/[1-9][0-9]*"
+                    tools:targetApi="31" />
+                <data
+                    android:pathAdvancedPattern="/targets/[1-9][0-9]*"
+                    tools:targetApi="31" />
+            </intent-filter>
+        </activity>
         <!-- AppAuth only picks the browser for the authorize page (core:auth's
              AppAuthBrowser). Its two activities are taken out of the merge: the
              redirect receiver would register a custom URL scheme, and the

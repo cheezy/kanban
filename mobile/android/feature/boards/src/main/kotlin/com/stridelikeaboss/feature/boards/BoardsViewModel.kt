@@ -87,6 +87,20 @@ public class BoardsViewModel @Inject internal constructor(
         choose(boardId, BoardColumn.BACKLOG)
     }
 
+    /**
+     * Chooses the board a link names, on the column that shows. The list shown
+     * can be older than the board, and a chosen board it leaves out would lose
+     * to the first one, so then the boards are read again before any shows.
+     */
+    override fun openBoard(boardId: Int) {
+        val sections = state.value.sections
+        val listed = sections == null || sections.any { section -> section.boards.any { board -> board.id == boardId } }
+        if (!listed) current = state.value.copy(sections = null)
+        choose(boardId)
+        val asked = session
+        if (!listed) viewModelScope.launch { refresh(asked) }
+    }
+
     internal fun choose(boardId: Int) {
         choose(boardId, state.value.column)
     }

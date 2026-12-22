@@ -1,13 +1,14 @@
 package com.stridelikeaboss.app
 
+import app.cash.turbine.test
 import com.stridelikeaboss.app.route.Route
 import com.stridelikeaboss.app.route.RouteDestination
+import com.stridelikeaboss.app.route.RouteSource
 import com.stridelikeaboss.app.signin.SignInPhase
 import com.stridelikeaboss.app.signin.SignInUiState
 import com.stridelikeaboss.core.auth.ApprovalUnlock
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.network.ShellSummary
-import com.stridelikeaboss.core.network.live.LiveLifecycle
 import com.stridelikeaboss.feature.agents.AgentsSession
 import com.stridelikeaboss.feature.agents.GoalTitle
 import com.stridelikeaboss.feature.boards.BoardsSession
@@ -15,17 +16,17 @@ import com.stridelikeaboss.feature.boards.TaskTarget
 import com.stridelikeaboss.feature.capture.CaptureSession
 import com.stridelikeaboss.feature.now.NowSession
 import com.stridelikeaboss.feature.review.ReviewSession
-import com.stridelikeaboss.feature.settings.SettingsSession
 import com.stridelikeaboss.feature.settings.notify.NotifyGate
-import com.stridelikeaboss.feature.settings.notify.NotifySession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -771,6 +772,159 @@ class ShellViewModelTest {
         assertEquals(ShellRoute.Review(2701), viewModel.uiState.value.stack.last())
     }
 
+    @Test
+    fun `a check that answers after a sign-out stopped it opens nothing for the next person`() = runTest(main) {
+        val answer = CompletableDeferred<RouteDestination>()
+        destinations[REVIEW] = { withContext(NonCancellable) { answer.await() } }
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.open(REVIEW)
+        testScheduler.advanceUntilIdle()
+
+        signIn.value = signIn(SignInPhase.SignedOut())
+        testScheduler.advanceUntilIdle()
+        signIn.value = signIn(SignInPhase.SignedIn(SignInPhase.Access.UNLOCKED))
+        testScheduler.advanceUntilIdle()
+        answer.complete(REVIEW_SCREEN)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(Destination.NOW, viewModel.uiState.value.selected)
+    }
+
+    @Test
+    fun `a route to a board shows Boards on it, from its first screen`() = runTest(main) {
+        destinations[Route.Board(12)] = { RouteDestination.Board(12) }
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.actions.select(Destination.BOARDS)
+        viewModel.openTask(TaskTarget(2690))
+
+        viewModel.open(Route.Board(12))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(ShellRoute.Home(Destination.BOARDS)), viewModel.uiState.value.stack)
+        assertEquals(listOf("start", "openBoard 12"), boards.calls)
+    }
+
+    @Test
+    fun `a target that is gone after a push shows the Goals side of Agents`() = runTest(main) {
+        val target = Route.Target(31, RouteSource.PUSH)
+        destinations[target] = { RouteDestination.Goals }
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+
+        viewModel.open(target)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(ShellRoute.Home(Destination.AGENTS)), viewModel.uiState.value.stack)
+        assertEquals(listOf("start", "selectGoals"), agents.calls)
+    }
+
+    @Test
+    fun `a target that is gone after a link shows the Targets side of Agents`() = runTest(main) {
+        val target = Route.Target(31, RouteSource.LINK)
+        destinations[target] = { RouteDestination.Targets }
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+
+        viewModel.open(target)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(ShellRoute.Home(Destination.AGENTS)), viewModel.uiState.value.stack)
+        assertEquals(listOf("start", "selectTargets"), agents.calls)
+    }
+
+    @Test
+    fun `a route to the web asks for its page once and leaves the shell as it is`() = runTest(main) {
+        destinations[Route.Board(12)] = { RouteDestination.Web(WEB_PAGE) }
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.actions.select(Destination.AGENTS)
+        val before = viewModel.uiState.value
+
+        viewModel.open(Route.Board(12))
+        testScheduler.advanceUntilIdle()
+
+        viewModel.webPages.test {
+            assertEquals(WEB_PAGE, awaitItem())
+            expectNoEvents()
+        }
+        viewModel.webPages.test { expectNoEvents() }
+        assertEquals(before, viewModel.uiState.value)
+    }
+
+    @Test
+    fun `a web page still waiting at a sign-out never opens for the next person`() = runTest(main) {
+        destinations[Route.Board(12)] = { RouteDestination.Web(WEB_PAGE) }
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.open(Route.Board(12))
+        testScheduler.advanceUntilIdle()
+
+        signIn.value = signIn(SignInPhase.SignedOut())
+        testScheduler.advanceUntilIdle()
+
+        viewModel.webPages.test { expectNoEvents() }
+    }
+
+    @Test
+    fun `a route closes Settings and keeps an open New task`() = runTest(main) {
+        destinations[REVIEW] = { REVIEW_SCREEN }
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.actions.openNewTask()
+        viewModel.actions.openSettings()
+
+        viewModel.open(REVIEW)
+        testScheduler.advanceUntilIdle()
+
+        val shell = viewModel.uiState.value
+        assertEquals(false, shell.settingsOpen)
+        assertEquals(ShellSheet.NEW_TASK, shell.sheet)
+        assertEquals(ShellRoute.Review(2701), shell.stack.last())
+    }
+
+    @Test
+    fun `a route at the notifications prompt puts it aside and opens`() = runTest(main) {
+        destinations[REVIEW] = { REVIEW_SCREEN }
+        notify.gate.value = NotifyGate.ASK
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+
+        viewModel.open(REVIEW)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("putAside", notify.calls.firstOrNull())
+        assertEquals(RootScreen.Shell, viewModel.screen.value)
+        assertEquals(ShellRoute.Review(2701), viewModel.uiState.value.stack.last())
+    }
+
+    @Test
+    fun `a route that waited for the sign-in puts the prompt after it aside`() = runTest(main) {
+        destinations[REVIEW] = { REVIEW_SCREEN }
+        notify.gate.value = NotifyGate.ASK
+        signIn.value = signIn(SignInPhase.SignedOut())
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.open(REVIEW)
+
+        signIn.value = signIn(SignInPhase.SignedIn(SignInPhase.Access.UNLOCKED))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(RootScreen.Shell, viewModel.screen.value)
+        assertEquals(ShellRoute.Review(2701), viewModel.uiState.value.stack.last())
+    }
+
+    @Test
+    fun `a prompt with no route waiting stays until it is answered`() = runTest(main) {
+        notify.gate.value = NotifyGate.ASK
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(emptyList<String>(), notify.calls)
+        assertEquals(RootScreen.Notify, viewModel.screen.value)
+    }
+
     /** The shell's sessions with the ones most tests do not look at. */
     private fun ShellViewModel.follow(
         app: StateFlow<AppUiState>,
@@ -782,78 +936,9 @@ class ShellViewModelTest {
         agents: AgentsSession = this@ShellViewModelTest.agents
     ) = follow(app, signIn, now, review, boards, capture, agents, notify, settings)
 
-    /** The notifications prompt, answered unless a test says otherwise, keeping each call the shell makes. */
-    private class RecordingNotify : NotifySession {
-        override val gate = MutableStateFlow(NotifyGate.ANSWERED)
-        val calls = mutableListOf<String>()
-
-        override fun start() {
-            calls += "start"
-        }
-
-        override fun forget() {
-            calls += "forget"
-        }
-    }
-
-    /** A screen's session, keeping each call the shell makes, in order. */
-    private class RecordingSession :
-        NowSession,
-        ReviewSession,
-        BoardsSession,
-        CaptureSession,
-        AgentsSession,
-        SettingsSession {
-        val calls = mutableListOf<String>()
-
-        override fun start() {
-            calls += "start"
-        }
-
-        override fun close() {
-            calls += "close"
-        }
-
-        override fun focus(cardId: String?) {
-            calls += "focus $cardId"
-        }
-
-        override fun forget() {
-            calls += "forget"
-        }
-
-        /** The review the queue names after any task. */
-        var next: Int? = null
-
-        override fun nextAfter(taskId: Int): Int? {
-            calls += "nextAfter $taskId"
-            return next
-        }
-
-        override fun openBacklog(boardId: Int) {
-            calls += "openBacklog $boardId"
-        }
-    }
-
-    /** The live channel, keeping each call the shell makes, in order. */
-    private class RecordingLive : LiveLifecycle {
-        val calls = mutableListOf<String>()
-
-        override fun resume() {
-            calls += "resume"
-        }
-
-        override fun stop() {
-            calls += "stop"
-        }
-
-        override fun forget() {
-            calls += "forget"
-        }
-    }
-
     private companion object {
         const val LINK = "https://play.google.com/store/apps/details?id=com.stridelikeaboss.app"
+        const val WEB_PAGE = "https://www.stridelikeaboss.com/boards/12?web=1"
         val REVIEW = Route.Review(taskId = 2701, boardId = 12)
         val REVIEW_SCREEN = RouteDestination.Screen(ShellRoute.Review(2701), Destination.REVIEW)
     }

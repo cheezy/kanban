@@ -80,7 +80,10 @@ public class AgentsViewModel @Inject internal constructor(
     }
 
     /** The Goals side, which a target that can't be opened leads to. */
-    public fun showGoals(): Unit = select(AgentsSide.GOALS)
+    override fun selectGoals(): Unit = select(AgentsSide.GOALS)
+
+    /** The Targets side, which a link to a target that can't be opened leads to. */
+    override fun selectTargets(): Unit = select(AgentsSide.TARGETS)
 
     internal fun select(side: AgentsSide) {
         saved[SIDE_KEY] = side.name

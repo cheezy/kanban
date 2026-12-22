@@ -79,7 +79,8 @@ change back to the router through `ShellActions`.
   selected takes it back to its first screen.
 - A route can be pushed on a destination that is not selected, which keeps the
   selection. `openBacklog(boardId)` selects Boards, takes it back to its first
-  screen and asks the Boards screen to open that board on its Backlog column.
+  screen and asks the Boards screen to open that board on its Backlog column; a
+  link to a board does the same on the column that shows.
 - Back closes Settings first, then pops a pushed screen, then goes from
   another destination's first screen to Now. On Now's first screen it leaves
   the app to Android.
@@ -118,36 +119,67 @@ through `NotifySession`, which sends a changed token at each of those moments.
 
 ## Taps from outside
 
-A tap outside the app, on the home screen widget
-([Android Widget](android-widget.md)) or a notification
-([Android Push Registration](android-push-registration.md#what-a-notification-shows)),
-opens `MainActivity` with the keys of a push (`RouteKeys` in core:push). A
-widget's row gives `kind`, `task_id` and `board_id`; a notification adds `route`,
-`notification_id`, `decision_id`, `target_id`, `comment_id` and `collapse_id`,
-and the activity takes the notification with that `collapse_id` away.
-`RouteTable` reads `kind`, `task_id` and `board_id` and turns them into a
-`Route`. Keys it cannot read open Now, and so does an event that is not a
-decision until W2856 gives it a route. Any app can send
-the activity an intent, so an id that is not a positive number is dropped, and
-a route only ever opens a screen.
+A tap outside the app comes from the home screen widget
+([Android Widget](android-widget.md)), a notification
+([Android Push Registration](android-push-registration.md#what-a-notification-shows))
+or an App Link ([universal links](universal-links.md)), and all three go
+through one `RouteTable` and one `RouteResolver` (W2856, section 6.20 of
+[the design](plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md)).
+
+The widget and a notification open `MainActivity` with the keys of a push
+(`RouteKeys` in core:push). A widget's row gives `kind`, `task_id` and
+`board_id`; a notification adds `route`, `notification_id`, `decision_id`,
+`target_id`, `comment_id` and `collapse_id`, and the activity takes the
+notification with that `collapse_id` away. `RouteTable` reads `kind`,
+`task_id`, `board_id` and `target_id`. Keys it cannot read open Now.
+
+An App Link opens `LinkActivity`, which has no screen. It hands a page the app
+shows to `MainActivity` as the intent's data, and gives any other page to a
+browser it names by package, marked `web=1`, since the manifest's filter
+cannot leave out a `web=1` link or a page such as `/boards/7/tasks/new/edit`.
+It is an activity of its own because Android may start a link's activity inside
+the task of the app that held the link. With no browser it opens the app.
+
+Any app can send either activity an intent. An id that is not a positive
+number is dropped, a link to another site is ignored, a link's own extras are
+never read, and a route only ever opens a screen.
 
 `ShellViewModel.open` keeps the route until the shell shows, so a tap at Sign in
 opens after it, and only the latest one opens. `RouteResolver` then asks the
-server whether it still applies, since a tap can come long after its push:
+server whether the page still applies, since a tap can come long after its
+push, through core:data's `PageCheckSource`:
 
 | Push kind | Opens | When it no longer applies |
 |---|---|---|
 | `review_requested` | the review, on Review | the task on Boards, marked as already decided, when the review is gone |
 | `task_unclaimed`, `claim_expired` | Now, at the card | the task on Boards, or Now when the keys name no board |
 | `after_goal_failed` | Now, at the goal's card | the goal, on Agents |
+| `task_reviewed` | the task, on Boards | the task's own screen says so |
+| `goal_completed` | the goal, on Agents | the goal's own screen says so |
+| `target_status_changed` | the target, on Agents | the Goals side of Agents, when the target is gone or is not the person's |
+| `mentioned` | the task, at its comments | the task's own screen says so |
+| `quiet_hours_summary` | Now | |
 
-When the server cannot be asked, a review still opens and says itself what is
-wrong, and a card opens Now. The check caches nothing.
+| Web path | Opens | When it no longer applies |
+|---|---|---|
+| `/review` | the Review queue | |
+| `/agents` | Agents | |
+| `/boards/:id` | Boards, on that board | the web, when the person's boards leave it out |
+| `/boards/:id/goals/:goal_id` | the goal | the web, when it is gone or outside the plan |
+| `/boards/:id/tasks/:task_id/edit` | the review while it waits, else the task; the task at its comments with a `#comment-` fragment | the web, when the task is archived, gone or outside the plan |
+| `/targets/:id` | the target | the Targets side of Agents, when the person may not see it |
+| any other page, or one with `web=1` | the web, in a named browser | |
+
+When the server cannot be asked, as offline, the screen opens all the same and
+says itself what is wrong, and a card opens Now. The check stores nothing, and
+a page it finds gone is forgotten from the cache.
 
 `AppRouter.open` shows the screen over its destination's first one and closes
-Settings; an open New task sheet stays, with what was typed in it. A sign-out
-drops a route still being checked. A launch from the recent apps brings the old
-intent again, which the activity ignores.
+Settings; an open New task sheet stays, with what was typed in it. The
+notifications prompt is put aside, not answered, so it is asked again at the
+next launch. A sign-out drops a route still being checked and a web page not
+opened yet. A launch from the recent apps brings the old intent again, which
+the activity ignores.
 
 ## Settings and the New task sheet
 
@@ -180,12 +212,20 @@ to through `CaptureSession`, as Now's is forgotten.
   the root and the app's place in front change; Settings starts, closes and is
   forgotten; nothing starts behind the notifications prompt; and a route waits
   for the shell, gives way to a newer one and is dropped at a sign-out.
-- `RouteTableTest` and `RouteResolverTest`: the route each push kind asks for,
-  and where it leads while it applies, once it does not and when the server
-  cannot say.
+- `RouteTableTest` and `RouteResolverTest`: the route each push kind and web
+  path asks for, the pages that stay on the web, and where a route leads while
+  it applies, once it does not and when the server cannot say.
+- `AppLinkManifestTest`: which pages the release manifest's filter catches,
+  matched by Android's own `IntentFilter`, on Android 12 and later and before.
+- `LinkActivityTest`: a page handed to the app, one given to a named browser,
+  and the extras, other sites and old intents left behind.
 - `RouteActivityTest`: a tap through the real activity, at a launch and while
-  the app is open, a screen opened over another of its kind, and a launch from
-  the recent apps.
+  the app is open, a screen opened over another of its kind, a New task draft
+  and the notifications prompt, and a launch from the recent apps.
+- `PageCheckRepositoryTest` (core:data): what the check says for each answer
+  the server can give, and what it leaves in the cache.
+- `RouteTest` (on an emulator): an App Link opens the review, and which pages
+  the installed app answers.
 - `ShellRefreshTest`: through the real activity, a new configuration loads the
   summary no second time and a return to the front loads it again.
 - `ApiShellSummaryTest` (core:network): the name and the waiting count read

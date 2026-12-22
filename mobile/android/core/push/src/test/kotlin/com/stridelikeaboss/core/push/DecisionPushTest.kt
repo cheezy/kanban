@@ -20,18 +20,8 @@ class DecisionPushTest {
     }
 
     @Test
-    fun `a push is found by its kind`() {
-        assertEquals(DecisionPush.RELEASED, DecisionPush.ofPush("task_unclaimed"))
-    }
-
-    @Test
     fun `a decision finds its push`() {
         assertEquals(DecisionPush.HOOK_FAILED, DecisionPush.ofDecision("hook_failed"))
-    }
-
-    @Test
-    fun `a push kind this app does not know finds nothing`() {
-        assertNull(DecisionPush.ofPush("mentioned"))
     }
 
     @Test

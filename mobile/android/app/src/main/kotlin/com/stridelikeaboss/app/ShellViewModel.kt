@@ -27,6 +27,9 @@ import javax.inject.Inject
 import javax.inject.Provider
 import kotlin.jvm.optionals.getOrNull
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,6 +37,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -74,6 +78,10 @@ internal class ShellViewModel(
     private var notify: NotifySession? = null
     private var settings: SettingsSession? = null
     private var away = false
+    private val web = Channel<String>(Channel.BUFFERED)
+
+    /** The Stride pages a route leads to that the app does not show, once each, for the browser. */
+    val webPages: Flow<String> = web.receiveAsFlow()
 
     /** What fills the app's window, as [RootScreen.of] decides it. */
     val screen: StateFlow<RootScreen> = root.asStateFlow()
@@ -145,12 +153,13 @@ internal class ShellViewModel(
 
     /**
      * Opens [route] once the shell shows, so one that came with a launch or
-     * at Sign in opens after it. Only the latest opens, and a sign-out drops
-     * the one being checked.
+     * at Sign in opens after it, and one at the notifications prompt puts the
+     * prompt aside. Only the latest opens, and a sign-out drops the one being checked.
      */
     fun open(route: Route) {
         pending = route
         if (router.showsShell) openPending()
+        if (root.value == RootScreen.Notify) notify?.putAside()
     }
 
     private fun openPending() {
@@ -158,20 +167,45 @@ internal class ShellViewModel(
         pending = null
         opening?.cancel()
         opening = viewModelScope.launch {
-            when (val destination = check.destination(route)) {
-                is RouteDestination.Now -> {
-                    router.open(null, Destination.NOW)
-                    now?.focus(destination.cardId)
-                }
+            val destination = check.destination(route)
+            // A check can answer after its cancel, as after a sign-out, and must then open nothing.
+            ensureActive()
+            go(destination)
+        }
+    }
 
-                is RouteDestination.Screen -> router.open(destination.route, destination.on)
+    private fun go(destination: RouteDestination) {
+        when (destination) {
+            is RouteDestination.Now -> {
+                router.open(null, Destination.NOW)
+                now?.focus(destination.cardId)
             }
+
+            is RouteDestination.Screen -> router.open(destination.route, destination.on)
+
+            is RouteDestination.Board -> {
+                router.openBoards()
+                boards?.openBoard(destination.boardId)
+            }
+
+            RouteDestination.Goals -> {
+                agents?.selectGoals()
+                router.openAgents()
+            }
+
+            RouteDestination.Targets -> {
+                agents?.selectTargets()
+                router.openAgents()
+            }
+
+            is RouteDestination.Web -> web.trySend(destination.url)
         }
     }
 
     private fun show(screen: RootScreen) {
         root.value = screen
         if (screen != RootScreen.Shell) opening?.cancel()
+        if (screen == RootScreen.Notify && pending != null) notify?.putAside()
         when {
             router.follow(screen) -> {
                 refresh()
@@ -180,6 +214,7 @@ internal class ShellViewModel(
             }
 
             screen == RootScreen.SignIn -> {
+                forgetWebPages()
                 live.forget()
                 now?.forget()
                 review?.forget()
@@ -192,6 +227,11 @@ internal class ShellViewModel(
 
             screen != RootScreen.Shell -> live.stop()
         }
+    }
+
+    /** A page asked for while the app was away belongs to the person who left. */
+    private fun forgetWebPages() {
+        while (web.tryReceive().isSuccess) continue
     }
 
     private fun refresh() {

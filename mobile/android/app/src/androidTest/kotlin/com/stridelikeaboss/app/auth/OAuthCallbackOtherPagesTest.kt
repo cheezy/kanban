@@ -8,9 +8,8 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
 /**
- * Each other page on the Stride host, and the callback path on another host
- * or scheme, which the verified App Link must leave to the browser. Names stay
- * without spaces, which D8 rejects below API 30.
+ * Callback look-alikes and pages the app does not claim, which stay with the
+ * browser. Names stay without spaces, which D8 rejects below API 30.
  */
 @RunWith(Parameterized::class)
 class OAuthCallbackOtherPagesTest(private val link: String) {

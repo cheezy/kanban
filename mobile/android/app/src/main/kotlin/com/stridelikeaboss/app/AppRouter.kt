@@ -163,7 +163,7 @@ internal class AppRouter(private val summary: ShellSummarySource) : ShellActions
      */
     fun openBoards(): Unit = open(null, Destination.BOARDS)
 
-    /** Shows the Agents destination's first screen, where Agents shows its Goals side. */
+    /** Shows the Agents destination's first screen, on the side its view model shows. */
     fun openAgents(): Unit = open(null, Destination.AGENTS)
 
     /**

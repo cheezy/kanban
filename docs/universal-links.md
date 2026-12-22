@@ -76,17 +76,28 @@ The Android file has no paths. An Android app declares the paths it handles in
 the intent filters of its own manifest. This file only says which signed app
 may handle this host's links.
 
-The Android app claims one path: `/oauth/callback`, in an
-`android:autoVerify="true"` filter on `https://www.stridelikeaboss.com`
-(W2966). Android checks this file when the app is installed; on a device,
+The Android app claims the same seven pages, in two `android:autoVerify="true"`
+filters on `https://www.stridelikeaboss.com`: `/oauth/callback` on
+`OAuthCallbackActivity` (W2966) and the six pages on `LinkActivity` (W2856).
+Android 12 and later read the manifest's `pathAdvancedPattern`, which tells
+`/boards/7` from `/boards/new` and `/boards/7/settings`. Android 9 to 11 skip
+those entries, so there a board, goal or target link stays in the browser, and
+only the Review queue, Agents and a task open the app.
+
+Android checks this file when the app is installed; on a device,
 `adb shell pm get-app-links com.stridelikeaboss.app` shows whether the host
 verified, and `adb shell pm verify-app-links --re-verify com.stridelikeaboss.app`
 checks again. It verifies only for a build signed with a certificate listed in
-`STRIDE_ANDROID_CERT_FINGERPRINTS`. An Android filter cannot exclude a query,
-so a `web=1` callback would come back to the app: when the callback reaches the
-app outside a sign-in, it opens the page with `web=1` in a browser it names by
-package, never through a plain link. [Android sign-in](android-sign-in.md) has
-the details.
+`STRIDE_ANDROID_CERT_FINGERPRINTS`; until it does, Android 12 and later open
+the link in the browser.
+
+An Android filter cannot exclude a query, so a `web=1` link comes back to the
+app, where iOS leaves it in the browser. The app opens such a page, a page a
+filter let in that it has no screen for, and a callback that arrives outside a
+sign-in, with `web=1` in a browser it names by package, never through a plain
+link, so the page does not go back and forth.
+[Android App Shell](android-app-shell.md#taps-from-outside) has the route of
+each page, and [Android sign-in](android-sign-in.md) the callback.
 
 ## Environment variables
 

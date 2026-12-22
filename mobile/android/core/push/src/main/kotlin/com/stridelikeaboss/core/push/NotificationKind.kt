@@ -14,12 +14,12 @@ internal enum class NotificationGroup(val id: String, val title: Int, val import
  * event's channel, so it never changes once released: Android keeps a mute
  * under it. `notification_kinds_test.exs` holds the kinds to the server's.
  */
-internal enum class NotificationKind(
-    val push: String,
-    val title: Int,
-    val detail: Int,
-    val group: NotificationGroup,
-    val action: Int = DesignR.string.notify_action_open
+public enum class NotificationKind(
+    internal val push: String,
+    internal val title: Int,
+    internal val detail: Int,
+    internal val group: NotificationGroup,
+    internal val action: Int = DesignR.string.notify_action_open
 ) {
     REVIEW_REQUESTED(
         "review_requested",
@@ -77,8 +77,8 @@ internal enum class NotificationKind(
         NotificationGroup.UPDATES
     );
 
-    companion object {
+    public companion object {
         /** The kind the server names [push], or null for one this app does not know. */
-        fun ofPush(push: String): NotificationKind? = entries.find { entry -> entry.push == push }
+        public fun ofPush(push: String): NotificationKind? = entries.find { entry -> entry.push == push }
     }
 }

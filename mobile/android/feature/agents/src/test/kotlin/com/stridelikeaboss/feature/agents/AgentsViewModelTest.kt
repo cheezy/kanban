@@ -237,11 +237,22 @@ class AgentsViewModelTest {
     fun `Show Goals from a target puts the switch on Goals, kept after the activity is recreated`() = runTest(main) {
         viewModel.select(AgentsSide.TARGETS)
 
-        viewModel.showGoals()
+        viewModel.selectGoals()
 
         assertEquals(AgentsSide.GOALS, state.side)
         assertEquals(AgentsSide.GOALS, viewModel(saved).uiState.value.side)
     }
+
+    @Test
+    fun `a link to a target that is gone puts the switch on Targets, kept after the activity is recreated`() =
+        runTest(main) {
+            viewModel.select(AgentsSide.GOALS)
+
+            viewModel.selectTargets()
+
+            assertEquals(AgentsSide.TARGETS, state.side)
+            assertEquals(AgentsSide.TARGETS, viewModel(saved).uiState.value.side)
+        }
 
     @Test
     fun `the switch keeps its side after process death`() = runTest(main) {

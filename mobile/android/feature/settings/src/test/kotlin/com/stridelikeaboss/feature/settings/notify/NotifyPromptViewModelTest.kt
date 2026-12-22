@@ -544,6 +544,52 @@ class NotifyPromptViewModelTest {
         assertEquals(NotifyGate.ANSWERED, viewModel.gate.value)
     }
 
+    @Test
+    fun `a prompt put aside for a route closes, keeps no answer and is asked again on the next launch`() =
+        runTest(main) {
+            opened()
+
+            viewModel.putAside()
+            runCurrent()
+
+            assertEquals(NotifyGate.ANSWERED, viewModel.gate.value)
+            assertNull(answers.kept)
+            assertEquals(0, settings.saves.size)
+            assertEquals(NotifyGate.ASK, relaunched().gate.value)
+        }
+
+    @Test
+    fun `a prompt whose answer is on its way is not put aside`() = runTest(main) {
+        settings.saveWaits = CompletableDeferred()
+        opened()
+        turnOn(granted = true)
+
+        viewModel.putAside()
+        runCurrent()
+
+        assertEquals(NotifyGate.ASK, viewModel.gate.value)
+    }
+
+    @Test
+    fun `a prompt whose permission Android still asks for is not put aside`() = runTest(main) {
+        opened()
+        viewModel.turnOn()
+
+        viewModel.putAside()
+        runCurrent()
+
+        assertEquals(NotifyGate.ASK, viewModel.gate.value)
+    }
+
+    @Test
+    fun `putting aside before the answer is read leaves the prompt to come`() = runTest(main) {
+        viewModel.putAside()
+        assertEquals(NotifyGate.READING, viewModel.gate.value)
+        runCurrent()
+
+        assertEquals(NotifyGate.ASK, viewModel.gate.value)
+    }
+
     private fun launchApp() = NotifyPromptViewModel(
         Lazy {
             NotifyServices(settings, push, answers, access) { deviceZone }

@@ -92,11 +92,11 @@ public sealed interface CallbackRoute {
  * does, so the caller opens the marked page in a named browser, never through
  * an intent the verified App Link would answer again.
  */
-internal object OnWeb {
+public object OnWeb {
     private const val MARK = "web=1"
 
     /** The URL with `web=1` added, as it is when already marked, or null when it is not a Stride page. */
-    fun mark(url: String, server: ServerConfig): String? {
+    public fun mark(url: String, server: ServerConfig): String? {
         val uri =
             try {
                 URI(url)

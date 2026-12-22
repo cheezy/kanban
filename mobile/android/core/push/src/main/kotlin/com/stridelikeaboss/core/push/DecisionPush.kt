@@ -13,9 +13,6 @@ public enum class DecisionPush(public val push: String, public val decision: Str
     HOOK_FAILED("after_goal_failed", "hook_failed");
 
     public companion object {
-        /** The decision a push of kind [push] is about, or null for one this app does not know. */
-        public fun ofPush(push: String): DecisionPush? = entries.find { entry -> entry.push == push }
-
         /** The push for the API's decision kind [decision], or null when it has none. */
         public fun ofDecision(decision: String): DecisionPush? = entries.find { entry -> entry.decision == decision }
     }
