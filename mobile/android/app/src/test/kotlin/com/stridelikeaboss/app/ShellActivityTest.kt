@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -56,6 +57,8 @@ class ShellActivityTest {
     private val boards = app.getString(DesignR.string.tab_boards)
     private val back = app.getString(DesignR.string.shell_back)
     private val backToTargets = app.getString(DesignR.string.shell_back_to_targets)
+    private val backToTarget = app.getString(DesignR.string.shell_back_to_target)
+    private val partOfTarget = app.getString(DesignR.string.goal_part_of, TARGET)
     private val riskHeading = app.getString(DesignR.string.target_risk_heading)
     private val openOnWeb = app.getString(DesignR.string.now_open_on_web)
     private val goalsLater = app.getString(DesignR.string.agents_goals_later)
@@ -137,6 +140,67 @@ class ShellActivityTest {
         }
     }
 
+    @Test
+    fun `a target's goal opens titled with its identifier, and its task opens read-only over it`() {
+        signIn().use {
+            openGoal()
+            compose.waitUntilExactlyOneExists(hasText(GOAL_IDENTIFIER), WAIT_MILLIS)
+
+            compose.onNode(hasText(GOAL_TASK) and hasClickAction()).performClick()
+
+            compose.waitUntilExactlyOneExists(hasContentDescription(back), WAIT_MILLIS)
+            compose.waitUntilDoesNotExist(hasText(partOfTarget), WAIT_MILLIS)
+        }
+    }
+
+    @Test
+    fun `a goal's review opens over the goal, and back returns to it`() {
+        signIn().use { scenario ->
+            openGoal()
+
+            scenario.onActivity { activity -> activity.goalNavigator.openReview(REVIEW_TASK) }
+            compose.waitUntilExactlyOneExists(hasContentDescription(back), WAIT_MILLIS)
+            compose.waitUntilDoesNotExist(hasText(partOfTarget), WAIT_MILLIS)
+
+            compose.onNode(hasContentDescription(back)).performClick()
+            compose.waitUntilExactlyOneExists(hasText(partOfTarget), WAIT_MILLIS)
+        }
+    }
+
+    @Test
+    fun `Show Goals leaves a goal for the Goals side of Agents`() {
+        signIn().use { scenario ->
+            openGoal()
+
+            scenario.onActivity { activity -> activity.goalNavigator.showGoals() }
+
+            compose.waitUntilExactlyOneExists(hasText(goalsLater), WAIT_MILLIS)
+            compose.waitUntilDoesNotExist(hasContentDescription(backToTarget), WAIT_MILLIS)
+        }
+    }
+
+    @Test
+    fun `a new configuration keeps the goal open`() {
+        signIn().use { scenario ->
+            openGoal()
+
+            scenario.recreate()
+
+            compose.waitUntilExactlyOneExists(hasText(partOfTarget), WAIT_MILLIS)
+            compose.waitUntilExactlyOneExists(hasText(GOAL_IDENTIFIER), WAIT_MILLIS)
+        }
+    }
+
+    /** Opens the at-risk target's one goal. */
+    private fun openGoal() {
+        openTarget()
+        val row = hasText(GOAL) and hasClickAction()
+        compose.waitUntilAtLeastOneExists(row, WAIT_MILLIS)
+        compose.onAllNodes(row).onLast().performScrollTo().performClick()
+        compose.waitUntilExactlyOneExists(hasContentDescription(backToTarget), WAIT_MILLIS)
+        compose.waitUntilExactlyOneExists(hasText(partOfTarget), WAIT_MILLIS)
+    }
+
     /** Opens the fixtures' at-risk target from the Agents board's Targets side. */
     private fun openTarget() {
         compose.onNode(hasText(app.getString(DesignR.string.tab_agents)) and hasClickAction()).performClick()
@@ -203,5 +267,11 @@ class ShellActivityTest {
         /** The fixtures' at-risk target. */
         const val TARGET = "1.0 launch"
         const val TARGET_ID = 3
+
+        /** That target's goal, its one task, and a task whose review the fixtures hold. */
+        const val GOAL = "Ship the Stride app"
+        const val GOAL_IDENTIFIER = "G88"
+        const val GOAL_TASK = "Add the goals routes"
+        const val REVIEW_TASK = 2701
     }
 }

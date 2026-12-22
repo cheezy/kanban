@@ -3,8 +3,9 @@
 This document is for contributors who work on the native Android app in
 `mobile/android`. It describes the Agents destination's first screen in
 `:feature:agents`: where the roster comes from, how it stays live, what each
-row and goal card shows, what the switch's three sides do, what the Target
-screen shows, and what shows while loading, with nothing to show and offline.
+row and goal card shows, what the switch's three sides do, what the Target and
+Goal screens show, and what shows while loading, with nothing to show and
+offline.
 The endpoint is `GET /api/me/agents` in the [API reference](api/README.md),
 the live channel is in [Android Live Channel](android-live-channel.md), the
 cache is in [Android Cache](android-cache.md), and the screen follows the iOS
@@ -160,6 +161,43 @@ The target loads as its screen opens, on each return to the front, on a pull
 and when the network comes back; a rotation loads nothing. A target answered
 after another one opened, or after a sign-out, is dropped.
 
+## The Goal screen
+
+A goal opened from its card on the Agents board or from its row on a target
+shows over that screen, as the AndroidGoal board draws, with the navigation
+bar still below it. The top bar is titled with the goal's identifier once the
+goal shows and Goal until then, and its back arrow is named Back to the target
+over a target. core:data's `GoalDetailSource` reads `GET /api/me/goals/:id`,
+and `GoalDetailRepository` is the one the app builds (`AgentsModule`); a debug
+build's stub sign-in reads the fixture through `StubGoalDetail`.
+
+`GoalViewModel` puts the open goal in `GoalUiState`:
+
+- **The header**: the name, the identifier and board, the done fraction with a
+  bar in the status colours, the agents in the locale's list format, and Part
+  of the target when the goal belongs to one. The counts are the server's
+  `counts`, archived work included, so they match the target's row; the app
+  never recounts them from the tasks below.
+- **The groups**: Backlog, Ready, Doing, Review and Done, in the web's order
+  whatever order the answer uses, each with its count. An empty group says
+  Nothing in its column, and Done ends with how many of its tasks are archived.
+- **A task's row**: the identifier and title, its agent, and its time in the
+  column, counted from the server's `in_column_since` and read by TalkBack in
+  words. It counts on at each new minute while the screen shows.
+- **A tap** opens the task's review, over the goal, only when the task needs a
+  review and the server says this person can review it (`reviewable`); any
+  other task opens read-only through `ShellRoute.Task`. The column alone never
+  decides it.
+
+A 404, as for an archived goal, removes the cached copy first and then clears
+the screen for a sentence saying the goal is gone, with Show Goals leading to
+the Goals side of Agents. An answer that set out before the 404 is dropped,
+and a later failure never reads the cache for that goal
+([Android Cache](android-cache.md#forgetting)). Any other failure keeps what
+shows, or shows the saved copy, under the offline banner with its fetch time.
+The cache keeps the last 20 goals opened, under `CacheKey.goal`. A goal loads,
+and a late answer is dropped, as on the Target screen.
+
 ## Tests
 
 `AgentRepositoryTest` covers the mapping, the cache and the pushes;
@@ -183,3 +221,14 @@ the session, `TargetScreenTest` what TalkBack reads and the taps,
 language, `TargetScreenshotTest` each state as the roster's are, `:app`'s
 `ShellActivityTest` opening one from the list, and `TargetTest` the same on a
 device.
+
+For the Goal screen, `GoalDetailRepositoryTest` covers the mapping, each
+status and the cache, `CacheGoalTest` forgetting a goal and the last 20 kept,
+`GoalDetailContentTest` the header, the groups and where a row leads,
+`GoalViewModelTest` the 404, the saved copy, late answers, the minutes and the
+session, `EachMinuteTest`, `ColumnTimesTest` and `NameListsTest` the minute,
+the time in the column and the agents' names, `GoalScreenTest` what TalkBack
+reads and the taps, `GoalLocalesTest` the sentences in every language,
+`GoalScreenshotTest` each state as the roster's are, `:app`'s `AppRouterTest`
+and `ShellActivityTest` the title, the back arrow and the review and task over
+the goal, and `GoalTest` a goal opened from its target on a device.

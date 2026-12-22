@@ -25,7 +25,9 @@ import com.stridelikeaboss.feature.agents.AgentsNavigator
 import com.stridelikeaboss.feature.agents.AgentsRoute
 import com.stridelikeaboss.feature.agents.AgentsSessions
 import com.stridelikeaboss.feature.agents.AgentsViewModel
-import com.stridelikeaboss.feature.agents.GoalLaterScreen
+import com.stridelikeaboss.feature.agents.GoalNavigator
+import com.stridelikeaboss.feature.agents.GoalRoute
+import com.stridelikeaboss.feature.agents.GoalViewModel
 import com.stridelikeaboss.feature.agents.TargetNavigator
 import com.stridelikeaboss.feature.agents.TargetRoute
 import com.stridelikeaboss.feature.agents.TargetViewModel
@@ -35,6 +37,7 @@ import com.stridelikeaboss.feature.boards.BoardsRoute
 import com.stridelikeaboss.feature.boards.BoardsViewModel
 import com.stridelikeaboss.feature.boards.TaskDetailViewModel
 import com.stridelikeaboss.feature.boards.TaskRoute
+import com.stridelikeaboss.feature.boards.TaskTarget
 import com.stridelikeaboss.feature.capture.CaptureRoute
 import com.stridelikeaboss.feature.capture.CaptureViewModel
 import com.stridelikeaboss.feature.now.NowDestination
@@ -80,6 +83,7 @@ internal class MainActivity : FragmentActivity() {
     private val agents: AgentsViewModel by viewModels()
     private val targets: TargetsViewModel by viewModels()
     private val target: TargetViewModel by viewModels()
+    private val goal: GoalViewModel by viewModels()
     private val agentsNavigator = object : AgentsNavigator {
         override fun openGoal(goalId: Int) = shell.openGoal(goalId)
 
@@ -90,10 +94,14 @@ internal class MainActivity : FragmentActivity() {
 
         override fun openOnWeb(targetId: Int) = openTargetOnWeb(targetId)
 
-        override fun showGoals() {
-            agents.showGoals()
-            shell.openAgents()
-        }
+        override fun showGoals() = showAgentsGoals()
+    }
+    internal val goalNavigator = object : GoalNavigator {
+        override fun openTask(taskId: Int, boardId: Int) = shell.openTask(TaskTarget(taskId, boardId = boardId))
+
+        override fun openReview(taskId: Int) = shell.openReviewHere(taskId)
+
+        override fun showGoals() = showAgentsGoals()
     }
     internal val navigator = NowNavigator { destination ->
         when (destination) {
@@ -107,12 +115,12 @@ internal class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         unlocker.attach(this)
         enableEdgeToEdge()
-        val agentsSessions = AgentsSessions(agents, targets, target)
+        val agentsSessions = AgentsSessions(agents, targets, target, goal)
         shell.follow(app.uiState, signIn.uiState, now, review, boards, capture, agentsSessions)
         val agentsScreens = ShellAgents(
             home = { AgentsRoute(agents, targets, agentsNavigator) },
             marker = { AgentsLiveMarker(agents) },
-            goal = { GoalLaterScreen() },
+            goal = { goalId -> GoalRoute(goal, goalId, goalNavigator) },
             target = { targetId -> TargetRoute(target, targetId, targetNavigator) },
             targetAction = { TargetWebAction(target) }
         )
@@ -155,6 +163,9 @@ internal class MainActivity : FragmentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { diff.title.collect(shell::showFileName) }
         }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { goal.title.collect(shell::showGoalTitle) }
+        }
     }
 
     override fun onDestroy() {
@@ -183,6 +194,12 @@ internal class MainActivity : FragmentActivity() {
             is SignInEffect.OpenAuthorizePage -> signIn.onAuthorizePage(signIn.browser.open(this, effect.url))
             is SignInEffect.OpenWebPage -> openWebPage(effect.url)
         }
+    }
+
+    /** The Goals side of the Agents board, where a target or a goal that is gone sends the person. */
+    private fun showAgentsGoals() {
+        agents.showGoals()
+        shell.openAgents()
     }
 
     /** Approve on tablet or web: the web's Review page on [taskId], in a Custom Tab. */

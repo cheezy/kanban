@@ -6836,53 +6836,6 @@
         }
       }
     },
-    "goal_status_later": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Zielstatus öffnet sich hier in der nächsten Version der App. Bis dahin finden Sie das Ziel im Web."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Goal status opens here in the next version of the app. Until then, see the goal on the web."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El estado del objetivo se abrirá aquí en la próxima versión de la app. Hasta entonces, consulta el objetivo en la web."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L’état de l’objectif s’ouvrira ici dans la prochaine version de l’app. D’ici là, consultez l’objectif sur le web."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ゴールの状況は次のバージョンのアプリでここに表示されます。それまではウェブでゴールを確認してください。"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O status da meta vai abrir aqui na próxima versão do app. Até lá, veja a meta na web."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "目标状态将在下一版应用中在这里打开。在此之前，请在网页上查看该目标。"
-          }
-        }
-      }
-    },
     "goal_task_in_column": {
       "extractionState": "manual",
       "localizations": {
@@ -19255,6 +19208,53 @@
           "stringUnit": {
             "state": "translated",
             "value": "返回审查"
+          }
+        }
+      }
+    },
+    "shell_back_to_target": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurück zur Zielvorgabe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to the target"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volver a la meta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retour à la cible"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ターゲットに戻る"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltar para o alvo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回交付目标"
           }
         }
       }

@@ -325,6 +325,11 @@ defmodule Kanban.Mobile.AndroidDesignSystemTest do
                  public val targetMeta: TextStyle = footnote.copy(fontSize = 12.5.sp)
                  public val tileCount: TextStyle = title.copy(fontSize = 20.sp, lineHeight = 1.1.em)
                  public val tileLabel: TextStyle = footnote.copy(fontSize = 11.5.sp)
+                 public val goalTaskTitle: TextStyle = body.copy(
+                     fontSize = 14.5.sp,
+                     fontWeight = FontWeight.Medium,
+                     lineHeight = 1.3.em
+                 )
 
                  /** The styles shown in capitals: upper-case their text in the reader's locale. */
              """

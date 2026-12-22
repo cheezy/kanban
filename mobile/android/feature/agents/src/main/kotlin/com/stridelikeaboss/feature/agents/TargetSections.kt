@@ -1,32 +1,23 @@
 package com.stridelikeaboss.feature.agents
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideTextStyles
@@ -37,7 +28,6 @@ import com.stridelikeaboss.core.designsystem.component.StrideCard
 import com.stridelikeaboss.core.designsystem.component.StrideNotice
 import com.stridelikeaboss.core.designsystem.component.StrideProgressBar
 import com.stridelikeaboss.core.designsystem.component.TonePill
-import com.stridelikeaboss.core.designsystem.component.textScaled
 import com.stridelikeaboss.core.designsystem.component.wrapping
 
 /** The board's header: the name, then the pills and the dates, which wrap under them when they do not fit beside. */
@@ -212,48 +202,3 @@ internal fun TargetFooter() {
         modifier = Modifier.padding(horizontal = 4.dp)
     )
 }
-
-/** The board's not-found state: the lock, the sentence and Show Goals. */
-@Composable
-internal fun TargetNotFound(onShowGoals: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 40.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Icon(
-            painterResource(R.drawable.ic_target_gone),
-            contentDescription = null,
-            tint = StrideTheme.colors.ink3,
-            modifier = Modifier.size(textScaled(LOCK))
-        )
-        Text(
-            text = stringResource(DesignR.string.target_not_found),
-            color = StrideTheme.colors.ink2,
-            style = StrideTextStyles.body.wrapping(),
-            textAlign = TextAlign.Center
-        )
-        OutlinedButton(
-            onClick = onShowGoals,
-            shape = CircleShape,
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                contentColor = MaterialTheme.colorScheme.onSurface
-            ),
-            border = BorderStroke(BUTTON_LINE, MaterialTheme.colorScheme.outline),
-            contentPadding = PaddingValues(horizontal = 20.dp + BUTTON_LINE),
-            modifier = Modifier.heightIn(min = 48.dp)
-        ) {
-            Text(
-                text = stringResource(DesignR.string.target_show_goals),
-                style = MaterialTheme.typography.labelLarge.wrapping(),
-                textAlign = TextAlign.Center
-            )
-        }
-    }
-}
-
-private const val LOCK = 32f
-private val BUTTON_LINE = 1.dp

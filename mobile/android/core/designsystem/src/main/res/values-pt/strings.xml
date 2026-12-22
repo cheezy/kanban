@@ -166,7 +166,6 @@
         <item quantity="one">%1$d/%2$d</item>
         <item quantity="other">%1$d/%2$d</item>
     </plurals>
-    <string name="goal_status_later">O status da meta vai abrir aqui na próxima versão do app. Até lá, veja a meta na web.</string>
     <string name="goal_task_in_column">Na coluna %1$s há %2$s</string>
     <string name="goal_title">Meta</string>
     <plurals name="goal_waiting_on_you">
@@ -460,6 +459,7 @@
     <string name="shell_back_to_boards">Voltar para Quadros</string>
     <string name="shell_back_to_now">Voltar para Agora</string>
     <string name="shell_back_to_review">Voltar para a revisão</string>
+    <string name="shell_back_to_target">Voltar para o alvo</string>
     <string name="shell_back_to_targets">Voltar para Alvos</string>
     <string name="shell_close">Fechar</string>
     <string name="shell_new_task">Nova tarefa</string>

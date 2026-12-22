@@ -152,7 +152,6 @@
     <plurals name="goal_progress_fraction">
         <item quantity="other">%1$d/%2$d</item>
     </plurals>
-    <string name="goal_status_later">ゴールの状況は次のバージョンのアプリでここに表示されます。それまではウェブでゴールを確認してください。</string>
     <string name="goal_task_in_column">%1$sの列に入って%2$s</string>
     <string name="goal_title">ゴール</string>
     <plurals name="goal_waiting_on_you">
@@ -419,6 +418,7 @@
     <string name="shell_back_to_boards">ボードに戻る</string>
     <string name="shell_back_to_now">いまに戻る</string>
     <string name="shell_back_to_review">レビューに戻る</string>
+    <string name="shell_back_to_target">ターゲットに戻る</string>
     <string name="shell_back_to_targets">ターゲットに戻る</string>
     <string name="shell_close">閉じる</string>
     <string name="shell_new_task">新しいタスク</string>

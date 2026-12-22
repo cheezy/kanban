@@ -1,41 +1,20 @@
 package com.stridelikeaboss.feature.agents
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -132,36 +111,32 @@ internal fun TargetScreen(
     modifier: Modifier = Modifier,
     timeZone: TimeZone = TimeZone.getDefault()
 ) {
-    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    PullToRefreshBox(
-        isRefreshing = state.refreshing,
-        onRefresh = actions.onRefresh,
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.TopCenter
-    ) {
-        LazyColumn(
-            modifier = Modifier.widthIn(max = MAX_WIDTH).fillMaxSize().testTag(TargetTags.LIST),
-            contentPadding = PaddingValues(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 16.dp + bottomInset),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            when (state.content) {
-                TargetScreenContent.LOADING -> item(key = "loading") { TargetSkeleton() }
+    DetailList(state.refreshing, actions.onRefresh, TargetTags.LIST, modifier) {
+        when (state.content) {
+            TargetScreenContent.LOADING -> item(key = "loading") {
+                DetailSkeleton(stringResource(DesignR.string.target_loading), SKELETON_HEIGHTS)
+            }
 
-                TargetScreenContent.NOTHING_SAVED -> item(key = "nothing") {
-                    OfflineNotice(
-                        stringResource(DesignR.string.now_offline_nothing),
-                        Modifier.testTag(TargetTags.NOTHING_SAVED)
-                    )
+            TargetScreenContent.NOTHING_SAVED -> item(key = "nothing") {
+                OfflineNotice(
+                    stringResource(DesignR.string.now_offline_nothing),
+                    Modifier.testTag(TargetTags.NOTHING_SAVED)
+                )
+            }
+
+            TargetScreenContent.NOT_FOUND -> item(key = "not-found") {
+                DetailGone(
+                    R.drawable.ic_target_gone,
+                    stringResource(DesignR.string.target_not_found),
+                    actions.onShowGoals
+                )
+            }
+
+            TargetScreenContent.TARGET -> {
+                state.offlineSince?.let { fetchedAt ->
+                    item(key = "offline") { OfflineBanner(fetchedAt = fetchedAt, timeZone = timeZone) }
                 }
-
-                TargetScreenContent.NOT_FOUND -> item(key = "not-found") { TargetNotFound(actions.onShowGoals) }
-
-                TargetScreenContent.TARGET -> {
-                    state.offlineSince?.let { fetchedAt ->
-                        item(key = "offline") { OfflineBanner(fetchedAt = fetchedAt, timeZone = timeZone) }
-                    }
-                    state.target?.let { target -> targetSections(target, actions.onOpenGoal) }
-                }
+                state.target?.let { target -> targetSections(target, actions.onOpenGoal) }
             }
         }
     }
@@ -176,32 +151,6 @@ private fun LazyListScope.targetSections(target: TargetDetailContent, onOpenGoal
     item(key = "footer") { TargetFooter() }
 }
 
-/** Sunken boxes in the shape of the header, the progress and the goals, read as one label. */
-@Composable
-private fun TargetSkeleton() {
-    val label = stringResource(DesignR.string.target_loading)
-    Column(
-        modifier = Modifier.clearAndSetSemantics { contentDescription = label },
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        for (height in SKELETON_HEIGHTS) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(height)
-                    .background(StrideTheme.colors.surfaceSunken, MaterialTheme.shapes.large)
-            )
-        }
-    }
-}
-
-/** The activity this context belongs to, through any wrappers. */
-private tailrec fun Context.activity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.activity()
-    else -> null
-}
-
 /** The tags the tests find the Target screen's parts by. */
 internal object TargetTags {
     const val LIST = "target-list"
@@ -212,5 +161,4 @@ internal object TargetTags {
     const val GOAL = "target-goal"
 }
 
-private val MAX_WIDTH = 640.dp
 private val SKELETON_HEIGHTS = listOf(56.dp, 112.dp, 72.dp, 72.dp)

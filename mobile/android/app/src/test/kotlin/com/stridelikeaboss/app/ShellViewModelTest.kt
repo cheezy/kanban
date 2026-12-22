@@ -7,6 +7,7 @@ import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.network.ShellSummary
 import com.stridelikeaboss.core.network.live.LiveLifecycle
 import com.stridelikeaboss.feature.agents.AgentsSession
+import com.stridelikeaboss.feature.agents.GoalTitle
 import com.stridelikeaboss.feature.boards.BoardsSession
 import com.stridelikeaboss.feature.boards.TaskTarget
 import com.stridelikeaboss.feature.capture.CaptureSession
@@ -347,6 +348,33 @@ class ShellViewModelTest {
         assertEquals(listOf(ShellRoute.Home(Destination.AGENTS), ShellRoute.Goal(512)), shell.stack)
         assertEquals(DesignR.string.goal_title, shell.title)
         assertEquals(false, shell.showsAgentsActions)
+    }
+
+    @Test
+    fun `a goal's identifier titles the bar once the goal shows`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.actions.select(Destination.AGENTS)
+        viewModel.openGoal(512)
+
+        viewModel.showGoalTitle(GoalTitle(512, "G512"))
+
+        assertEquals("G512", viewModel.uiState.value.goalIdentifier)
+    }
+
+    @Test
+    fun `a goal's review opens over the goal`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.actions.select(Destination.AGENTS)
+        viewModel.openGoal(512)
+
+        viewModel.openReviewHere(2608)
+
+        assertEquals(
+            listOf(ShellRoute.Home(Destination.AGENTS), ShellRoute.Goal(512), ShellRoute.Review(2608)),
+            viewModel.uiState.value.stack
+        )
     }
 
     @Test

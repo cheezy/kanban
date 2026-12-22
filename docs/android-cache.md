@@ -89,8 +89,10 @@ screen showed it and each `me:inbox` push
 ([Android Now](android-now.md)). `ReviewQueueRepository` keeps
 `CacheKey.reviewQueue` the same way for the Review queue,
 `AgentRepository` keeps `CacheKey.agents` for the Agents screen,
-`TargetRepository` keeps `CacheKey.targets` for its Targets side, and
-`TargetDetailRepository` keeps `CacheKey.target` for the Target screen
+`TargetRepository` keeps `CacheKey.targets` for its Targets side,
+`TargetDetailRepository` keeps `CacheKey.target` for the Target screen, and
+`GoalDetailRepository` keeps `CacheKey.goal` for the Goal screen, the last 20
+goals opened
 ([Android Agents](android-agents.md)).
 
 ## Where it lives
@@ -140,8 +142,10 @@ code, so its removal pays no scrub, and its text can stay in the file's free
 pages until a later scrub or wipe.
 
 `forgetTarget(targetId)` removes a target a 404 said the person may not view,
-on the same terms ([Android Agents](android-agents.md#the-target-screen)). When
-the database cannot be opened as a task or a target is forgotten, the entry
+on the same terms ([Android Agents](android-agents.md#the-target-screen)), and
+`forgetGoal(goalId)` a goal a 404 said is gone, as an archived one is
+([Android Agents](android-agents.md#the-goal-screen)). When the database cannot
+be opened as a task, a target or a goal is forgotten, the entry
 reads as missing from then on, and the next read of it that opens the database
 removes its row. `OwedRemovals` keeps that record in memory and in
 `stride-cache.removals-owed` in the app's no-backup folder, one entry id a
@@ -216,6 +220,8 @@ core:data's JVM tests run on Robolectric against a real database file:
   review a newer queue left out refused.
 - `CacheTargetTest`: a target forgotten, its older answers refused, and a
   removal the shut database missed, owed at the next launch until it is paid.
+- `CacheGoalTest`: the last 20 goals kept, a goal forgotten alone, its older
+  answers refused, and a removal the shut database missed.
 - `CacheRecoveryTest`: damaged, foreign and newer files reset (a newer file's
   own tables dropped too), an unopenable file kept, an open cancelled passed
   on, wipes that cannot delete, and scrubs, owed and paid, that leave no byte

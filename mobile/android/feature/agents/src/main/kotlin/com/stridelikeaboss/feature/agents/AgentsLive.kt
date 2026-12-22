@@ -3,13 +3,9 @@ package com.stridelikeaboss.feature.agents
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,8 +20,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideTextStyles
 import com.stridelikeaboss.core.designsystem.StrideTheme
-import com.stridelikeaboss.core.designsystem.component.StatusTone
-import com.stridelikeaboss.core.designsystem.component.StrideNotice
 import com.stridelikeaboss.core.designsystem.component.textScaled
 import com.stridelikeaboss.core.designsystem.component.wrapping
 
@@ -53,22 +47,4 @@ internal fun LiveMarker(modifier: Modifier = Modifier) {
     }
 }
 
-/** What a goal opens until Goal status is built: a notice that it opens here in the next version. */
-@Composable
-public fun GoalLaterScreen(modifier: Modifier = Modifier) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize().widthIn(max = MAX_WIDTH),
-        contentPadding = PaddingValues(16.dp)
-    ) {
-        item {
-            StrideNotice(
-                text = stringResource(DesignR.string.goal_status_later),
-                icon = R.drawable.ic_agents_later,
-                tone = StatusTone.Ready
-            )
-        }
-    }
-}
-
 private const val DOT = 7f
-private val MAX_WIDTH = 640.dp

@@ -23,7 +23,6 @@ import com.stridelikeaboss.core.designsystem.StrideTextStyles
 import com.stridelikeaboss.core.designsystem.StrideTheme
 import com.stridelikeaboss.core.designsystem.component.StrideProgressBar
 import com.stridelikeaboss.core.designsystem.component.TonePill
-import com.stridelikeaboss.core.designsystem.component.progressFraction
 import com.stridelikeaboss.core.designsystem.component.wrapping
 
 /**
@@ -62,14 +61,7 @@ internal fun TargetGoalRow(goal: TargetGoalContent, onOpen: (TargetGoalContent) 
 @Composable
 private fun PillOrFraction(goal: TargetGoalContent) {
     goal.pill?.let { pill -> TonePill(text = stringResource(pill.label), tone = pill.tone) }
-    goal.fraction?.let { fraction ->
-        Text(
-            text = progressFraction(agentsString(fraction), StrideTheme.colors.ink3),
-            color = MaterialTheme.colorScheme.onSurface,
-            style = StrideTextStyles.targetName.copy(fontFeatureSettings = TABULAR),
-            modifier = Modifier.clearAndSetSemantics {}
-        )
-    }
+    goal.fraction?.let { fraction -> FractionText(fraction) }
 }
 
 /** The note with the board at the row's end, or the board alone. */

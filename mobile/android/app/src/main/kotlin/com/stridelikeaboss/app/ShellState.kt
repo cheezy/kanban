@@ -1,6 +1,7 @@
 package com.stridelikeaboss.app
 
 import com.stridelikeaboss.core.designsystem.R as DesignR
+import com.stridelikeaboss.feature.agents.GoalTitle
 import com.stridelikeaboss.feature.boards.TaskTarget
 
 /**
@@ -15,7 +16,8 @@ internal data class ShellState(
     val sheet: ShellSheet? = null,
     val waiting: Int = 0,
     val person: String? = null,
-    val fileName: String? = null
+    val fileName: String? = null,
+    val goalTitle: GoalTitle? = null
 ) {
     /** The selected destination's back stack. */
     val stack: List<ShellRoute> get() = stacks.getValue(selected)
@@ -42,9 +44,17 @@ internal data class ShellState(
     /** The file's name, which titles the top bar in place of [title] while a review's file is on top and has one. */
     val fileTitle: String? get() = fileName?.takeIf { stack.last() is ShellRoute.ReviewFile }
 
+    /** The goal's identifier, which titles the top bar in place of [title] while that goal is on top and shows. */
+    val goalIdentifier: String? get() = goalTitle?.takeIf { stack.last() == ShellRoute.Goal(it.goalId) }?.identifier
+
+    /** Whether a goal is on top, opened from its target. */
+    private val onTargetsGoal: Boolean
+        get() = stack.last() is ShellRoute.Goal && stack.getOrNull(stack.size - 2) is ShellRoute.Target
+
     /** The top bar's back arrow's name: the screen it goes back to where the design names one, else Back. */
     val backLabel: Int
         get() = when {
+            onTargetsGoal -> DesignR.string.shell_back_to_target
             stack.last() is ShellRoute.ReviewFile -> DesignR.string.shell_back_to_review
             onTask && selected == Destination.BOARDS -> DesignR.string.shell_back_to_boards
             onTarget -> DesignR.string.shell_back_to_targets
@@ -86,7 +96,7 @@ internal sealed interface ShellRoute {
     /** A destination's first screen, at the bottom of its stack. */
     data class Home(val destination: Destination) : ShellRoute
 
-    /** A task's review, opened from a Review card on Now. */
+    /** A task's review, opened from a Review card on Now or a goal's task in Review. */
     data class Review(val taskId: Int) : ShellRoute
 
     /** A changed file of a review, by its place in the review's stored diffs, which the file task draws. */

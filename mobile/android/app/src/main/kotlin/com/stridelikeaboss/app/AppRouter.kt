@@ -2,6 +2,7 @@ package com.stridelikeaboss.app
 
 import androidx.compose.runtime.Stable
 import com.stridelikeaboss.core.network.ShellSummarySource
+import com.stridelikeaboss.feature.agents.GoalTitle
 import com.stridelikeaboss.feature.boards.TaskTarget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -100,6 +101,13 @@ internal class AppRouter(private val summary: ShellSummarySource) : ShellActions
         }
     }
 
+    /** Opens the review of [taskId] on the selected destination's stack, over the screen it was opened from. */
+    fun openReviewHere(taskId: Int) {
+        state.update { shell ->
+            shell.copy(stacks = shell.stacks + (shell.selected to shell.stack + ShellRoute.Review(taskId)))
+        }
+    }
+
     /** Shows the review of [taskId] in place of the review on top, or goes back when [taskId] is null. */
     fun nextReview(taskId: Int?) {
         if (taskId == null) {
@@ -142,6 +150,11 @@ internal class AppRouter(private val summary: ShellSummarySource) : ShellActions
     /** Keeps the name of the file the file screen shows, for the top bar's title. */
     fun showFileName(name: String?) {
         state.update { shell -> shell.copy(fileName = name) }
+    }
+
+    /** Keeps the shown goal's identifier, for the top bar's title. */
+    fun showGoalTitle(title: GoalTitle?) {
+        state.update { shell -> shell.copy(goalTitle = title) }
     }
 
     /**

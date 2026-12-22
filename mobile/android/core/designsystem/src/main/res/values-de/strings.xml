@@ -166,7 +166,6 @@
         <item quantity="one">%1$d/%2$d</item>
         <item quantity="other">%1$d/%2$d</item>
     </plurals>
-    <string name="goal_status_later">Der Zielstatus öffnet sich hier in der nächsten Version der App. Bis dahin finden Sie das Ziel im Web.</string>
     <string name="goal_task_in_column">Spalte %1$s, seit %2$s</string>
     <string name="goal_title">Ziel</string>
     <plurals name="goal_waiting_on_you">
@@ -460,6 +459,7 @@
     <string name="shell_back_to_boards">Zurück zu den Boards</string>
     <string name="shell_back_to_now">Zurück zu Jetzt</string>
     <string name="shell_back_to_review">Zurück zur Überprüfung</string>
+    <string name="shell_back_to_target">Zurück zur Zielvorgabe</string>
     <string name="shell_back_to_targets">Zurück zu den Zielvorgaben</string>
     <string name="shell_close">Schließen</string>
     <string name="shell_new_task">Neue Aufgabe</string>

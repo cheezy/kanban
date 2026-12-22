@@ -129,6 +129,14 @@ public class Cache internal constructor(
      */
     internal suspend fun forgetTarget(targetId: Int): Unit = forget(CacheKey.target(targetId))
 
+    /**
+     * Removes a goal that is archived or gone, on [forgetTask]'s terms.
+     *
+     * @throws CacheException.Unavailable when the database cannot be used
+     *   just now; the refusal holds, and the goal reads as missing.
+     */
+    internal suspend fun forgetGoal(goalId: Int): Unit = forget(CacheKey.goal(goalId))
+
     /** Deletes the whole file when the row can be neither removed nor noted for the next launch, as on a full disk. */
     private suspend fun forget(key: CacheKey<*>): Unit = locked {
         forgotten[key.id] = ++moments

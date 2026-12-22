@@ -12,7 +12,8 @@ public enum class StatusTone {
     Done,
     Blocked;
 
-    internal fun ink(colors: StrideColors): Color = when (this) {
+    /** The status ink, which a status dot is filled with too. */
+    public fun ink(colors: StrideColors): Color = when (this) {
         Backlog -> colors.stBacklog
         Ready -> colors.stReady
         Doing -> colors.stDoing

@@ -2719,12 +2719,6 @@ msgid_plural "%{count} open"
 msgstr[0] "%{count} ouvert"
 msgstr[1] "%{count} ouverts"
 
-#: lib/kanban/mobile/strings/agents_msgids.ex
-#, elixir-autogen, elixir-format
-msgctxt "goal_status_later"
-msgid "Goal status opens here in the next version of the app. Until then, see the goal on the web."
-msgstr "L’état de l’objectif s’ouvrira ici dans la prochaine version de l’app. D’ici là, consultez l’objectif sur le web."
-
 #: lib/kanban/mobile/strings/msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "targets_at_risk"
@@ -2738,3 +2732,9 @@ msgstr[1] "%{count} à risque"
 msgctxt "shell_back_to_targets"
 msgid "Back to targets"
 msgstr "Retour aux cibles"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "shell_back_to_target"
+msgid "Back to the target"
+msgstr "Retour à la cible"

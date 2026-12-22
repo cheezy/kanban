@@ -152,7 +152,6 @@
     <plurals name="goal_progress_fraction">
         <item quantity="other">%1$d/%2$d</item>
     </plurals>
-    <string name="goal_status_later">目标状态将在下一版应用中在这里打开。在此之前，请在网页上查看该目标。</string>
     <string name="goal_task_in_column">已在%1$s列中%2$s</string>
     <string name="goal_title">目标</string>
     <plurals name="goal_waiting_on_you">
@@ -419,6 +418,7 @@
     <string name="shell_back_to_boards">返回看板</string>
     <string name="shell_back_to_now">返回现在</string>
     <string name="shell_back_to_review">返回审查</string>
+    <string name="shell_back_to_target">返回交付目标</string>
     <string name="shell_back_to_targets">返回交付目标</string>
     <string name="shell_close">关闭</string>
     <string name="shell_new_task">新任务</string>

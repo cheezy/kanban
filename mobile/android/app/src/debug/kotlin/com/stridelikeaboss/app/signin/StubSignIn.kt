@@ -3,6 +3,7 @@ package com.stridelikeaboss.app.signin
 import android.app.Activity
 import android.net.Uri
 import com.stridelikeaboss.app.agents.StubAgents
+import com.stridelikeaboss.app.agents.StubGoalDetail
 import com.stridelikeaboss.app.agents.StubTargetDetail
 import com.stridelikeaboss.app.agents.StubTargets
 import com.stridelikeaboss.app.boards.StubBoards
@@ -27,6 +28,7 @@ import com.stridelikeaboss.core.data.AgentSource
 import com.stridelikeaboss.core.data.BoardSource
 import com.stridelikeaboss.core.data.CaptureSource
 import com.stridelikeaboss.core.data.DecisionSource
+import com.stridelikeaboss.core.data.GoalDetailSource
 import com.stridelikeaboss.core.data.ReviewFileSource
 import com.stridelikeaboss.core.data.ReviewQueueSource
 import com.stridelikeaboss.core.data.ReviewSource
@@ -114,6 +116,9 @@ internal enum class StubSignIn(val mode: String) {
 
     /** One target, from the same fixtures as [services]. */
     fun target(): TargetDetailSource = StubTargetDetail(FixtureStrideApi(), Clock.systemUTC())
+
+    /** One goal, from the same fixtures as [services]. */
+    fun goal(): GoalDetailSource = StubGoalDetail(FixtureStrideApi(), Clock.systemUTC())
 
     /** New task's boards and saves, from the same fixtures as [services]. */
     fun capture(): CaptureSource = StubCapture(FixtureStrideApi())

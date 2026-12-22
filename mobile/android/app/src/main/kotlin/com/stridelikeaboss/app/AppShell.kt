@@ -390,7 +390,8 @@ private fun ShellTopBar(state: ShellState, actions: ShellActions, agents: ShellA
     TopAppBar(
         title = {
             val file = state.fileTitle
-            if (file != null) FileTitle(file) else BarTitle(stringResource(state.title), afterBack = !state.atRoot)
+            val title = state.goalIdentifier ?: stringResource(state.title)
+            if (file != null) FileTitle(file) else BarTitle(title, afterBack = !state.atRoot)
         },
         navigationIcon = {
             if (!state.atRoot) BackButton(stringResource(state.backLabel), onClick = { actions.back() })

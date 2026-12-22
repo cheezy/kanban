@@ -38,7 +38,8 @@ first screen the top bar shows the person's avatar, which opens Settings, and
 on a phone the New task button floats above the bar; another destination, or
 a screen pushed on Now, shows neither, while the rail keeps its New task
 button on every destination. A pushed screen shows a back arrow labelled Back, or Back to the review over
-a review's file, or Back to Boards over a task opened from Boards. A task
+a review's file, or Back to Boards over a task opened from Boards, or Back to targets over a
+target, or Back to the target over a goal opened from one. A task
 ([Android Task](android-task.md)) opens over the screen it was opened from,
 titled Task, with the navigation bar hidden until the way back.
 
@@ -58,8 +59,9 @@ hands the shell as a slot too. Boards' first screen is the Boards screen
 board itself, so the shell pushes no route for a board. Agents' first screen
 is the Agents screen ([Android Agents](android-agents.md)), a fourth slot; its
 top bar carries the Live marker while the roster is current, and a goal card
-pushes `ShellRoute.Goal` on Agents' stack, titled Goal, which says Goal status
-opens in the next version until the Goal status task fills it.
+pushes `ShellRoute.Goal` on Agents' stack, titled with the goal's identifier
+once it shows and Goal until then. A goal's task in Review pushes its review
+over the goal, and Back returns there.
 
 ### State
 
@@ -122,7 +124,8 @@ to through `CaptureSession`, as Now's is forgotten.
 ## Tests
 
 - `AppRouterTest`: the root's order, selecting and resetting stacks, the
-  badge, back, sign-out and the late answer, and open backlog.
+  badge, back, sign-out and the late answer, open backlog, a goal's title and
+  back arrow, and a review over a goal.
 - `AppShellTest`: what each state shows, what TalkBack reads, the 48 dp
   targets and which action each control sends.
 - `AppShellScreenshotTest`: Now, a pushed board and Settings in both themes,
@@ -137,6 +140,7 @@ to through `CaptureSession`, as Now's is forgotten.
 - `ApiShellSummaryTest` (core:network): the name and the waiting count read
   from the fixtures, and either half left null when the server cannot give it.
 - `ShellActivityTest`: the shell after a stub sign-in, and a new configuration
-  keeping the selection and the open sheet with what was typed in it.
+  keeping the selection and the open sheet with what was typed in it; a target
+  and its goal opened, kept and left.
 - `ShellTest` (on an emulator): each destination opens with its TalkBack
   labels under the Accessibility Test Framework's checks.

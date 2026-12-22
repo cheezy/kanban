@@ -15,7 +15,6 @@ import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -69,13 +68,8 @@ public class AgentsViewModel @Inject internal constructor(
         state.value = AgentsUiState()
     }
 
-    /** Counts each row's Last active again on each minute while the screen collects it, as iOS's minute timeline does. */
-    internal suspend fun countMinutes() {
-        while (true) {
-            recount()
-            delay(MINUTE_MILLIS - clock.millis() % MINUTE_MILLIS)
-        }
-    }
+    /** Counts each row's Last active again on each minute while the screen collects it. */
+    internal suspend fun countMinutes(): Unit = eachMinute(clock) { recount() }
 
     private fun recount() {
         val roster = shown ?: return
@@ -161,6 +155,5 @@ public class AgentsViewModel @Inject internal constructor(
 
     private companion object {
         const val SIDE_KEY = "agents.side"
-        const val MINUTE_MILLIS = 60_000L
     }
 }

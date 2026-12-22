@@ -12,8 +12,8 @@ import java.util.Locale
  * ([MeasureFormat.FormatWidth.NARROW]) and "2 minutes" to TalkBack
  * ([MeasureFormat.FormatWidth.WIDE]). A negative wait is none.
  */
-internal object ElapsedTime {
-    internal fun text(waited: Duration, locale: Locale, width: MeasureFormat.FormatWidth): String {
+public object ElapsedTime {
+    public fun text(waited: Duration, locale: Locale, width: MeasureFormat.FormatWidth): String {
         val minutes = waited.toMinutes().coerceAtLeast(0)
         val measure =
             when {

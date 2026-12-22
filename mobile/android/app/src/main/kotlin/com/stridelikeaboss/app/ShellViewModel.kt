@@ -8,6 +8,7 @@ import com.stridelikeaboss.app.signin.SignInViewModel
 import com.stridelikeaboss.core.network.ShellSummarySource
 import com.stridelikeaboss.core.network.live.LiveLifecycle
 import com.stridelikeaboss.feature.agents.AgentsSession
+import com.stridelikeaboss.feature.agents.GoalTitle
 import com.stridelikeaboss.feature.boards.BoardsSession
 import com.stridelikeaboss.feature.boards.TaskTarget
 import com.stridelikeaboss.feature.capture.CaptureSession
@@ -150,7 +151,7 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
         router.openTarget(targetId)
     }
 
-    /** Leaves a target for the Agents board, which its view model has put on its Goals side. */
+    /** Leaves a target or a goal for the Agents board, which its view model has put on its Goals side. */
     fun openAgents() {
         router.openAgents()
     }
@@ -158,6 +159,11 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
     /** Opens the review of [taskId] over Now. */
     fun openReview(taskId: Int) {
         router.openReview(taskId)
+    }
+
+    /** Opens the review of [taskId] over the screen that shows. */
+    fun openReviewHere(taskId: Int) {
+        router.openReviewHere(taskId)
     }
 
     /** The Approved toast's Next after [taskId]: the next review the queue holds, else back to where the review opened. */
@@ -178,6 +184,11 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
     /** Titles the top bar with [name] while a review's file is on top. */
     fun showFileName(name: String?) {
         router.showFileName(name)
+    }
+
+    /** Titles the top bar with [title]'s identifier while its goal is on top. */
+    fun showGoalTitle(title: GoalTitle?) {
+        router.showGoalTitle(title)
     }
 
     /** Opens [boardId] on the Boards destination, on its Backlog column. */

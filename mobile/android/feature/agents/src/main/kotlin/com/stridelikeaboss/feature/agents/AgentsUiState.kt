@@ -4,7 +4,6 @@ import androidx.compose.runtime.Immutable
 import com.stridelikeaboss.core.data.AgentGoal
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.component.GoalContent
-import com.stridelikeaboss.core.designsystem.component.ProgressCounts
 import java.time.Instant
 
 /**
@@ -91,25 +90,15 @@ internal enum class AgentsContent {
 internal data class AgentGoalCard(val id: Int, val content: GoalContent) {
     companion object {
         /** The waiting-on-you count is the goal's tasks in Review, as the iOS app counts it. */
-        fun of(goal: AgentGoal): AgentGoalCard {
-            val counts = goal.counts
-            val progress = ProgressCounts(
-                total = counts.total,
-                done = counts.completed,
-                review = counts.review,
-                doing = counts.doing,
-                blocked = counts.blocked
+        fun of(goal: AgentGoal): AgentGoalCard = AgentGoalCard(
+            id = goal.id,
+            content = GoalContent(
+                identifier = goal.identifier,
+                title = goal.title,
+                progress = goal.counts.toProgress(),
+                waitingOnYou = goal.counts.review,
+                hookFailed = goal.hookFailed
             )
-            return AgentGoalCard(
-                id = goal.id,
-                content = GoalContent(
-                    identifier = goal.identifier,
-                    title = goal.title,
-                    progress = progress,
-                    waitingOnYou = counts.review,
-                    hookFailed = goal.hookFailed
-                )
-            )
-        }
+        )
     }
 }

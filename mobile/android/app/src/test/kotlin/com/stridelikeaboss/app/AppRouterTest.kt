@@ -3,6 +3,7 @@ package com.stridelikeaboss.app
 import com.stridelikeaboss.app.signin.SignInPhase
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.network.ShellSummary
+import com.stridelikeaboss.feature.agents.GoalTitle
 import com.stridelikeaboss.feature.boards.TaskTarget
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
@@ -294,13 +295,79 @@ class AppRouterTest {
     }
 
     @Test
-    fun `a goal over a target has a plain back arrow and no target on top`() {
+    fun `the back arrow names the target while its goal is on top`() {
         router.select(Destination.AGENTS)
         router.openTarget(TARGET_ID)
         router.openGoal(GOAL_ID)
 
-        assertEquals(DesignR.string.shell_back, router.uiState.value.backLabel)
+        assertEquals(DesignR.string.shell_back_to_target, router.uiState.value.backLabel)
         assertFalse(router.uiState.value.onTarget)
+    }
+
+    @Test
+    fun `a goal opened from the Agents board has a plain back arrow`() {
+        router.select(Destination.AGENTS)
+        router.openGoal(GOAL_ID)
+
+        assertEquals(DesignR.string.shell_back, router.uiState.value.backLabel)
+    }
+
+    @Test
+    fun `a task over a target's goal has a plain back arrow`() {
+        router.select(Destination.AGENTS)
+        router.openTarget(TARGET_ID)
+        router.openGoal(GOAL_ID)
+        router.openTask(TARGET)
+
+        assertEquals(DesignR.string.shell_back, router.uiState.value.backLabel)
+    }
+
+    @Test
+    fun `the shown goal's identifier titles the bar while that goal is on top`() {
+        router.select(Destination.AGENTS)
+        router.openGoal(GOAL_ID)
+        assertNull(router.uiState.value.goalIdentifier)
+
+        router.showGoalTitle(GoalTitle(GOAL_ID, "G512"))
+
+        assertEquals("G512", router.uiState.value.goalIdentifier)
+    }
+
+    @Test
+    fun `another goal's identifier never titles the goal on top`() {
+        router.select(Destination.AGENTS)
+        router.showGoalTitle(GoalTitle(GOAL_ID + 1, "G513"))
+        router.openGoal(GOAL_ID)
+
+        assertNull(router.uiState.value.goalIdentifier)
+    }
+
+    @Test
+    fun `a task over the goal drops the goal's identifier from the bar`() {
+        router.select(Destination.AGENTS)
+        router.openGoal(GOAL_ID)
+        router.showGoalTitle(GoalTitle(GOAL_ID, "G512"))
+        router.openTask(TARGET)
+
+        assertNull(router.uiState.value.goalIdentifier)
+    }
+
+    @Test
+    fun `a review opened from a goal lies over it, and back returns to the goal`() {
+        router.select(Destination.AGENTS)
+        router.openGoal(GOAL_ID)
+
+        router.openReviewHere(TASK_ID)
+
+        val shell = router.uiState.value
+        assertEquals(Destination.AGENTS, shell.selected)
+        assertEquals(
+            listOf(home(Destination.AGENTS), ShellRoute.Goal(GOAL_ID), ShellRoute.Review(TASK_ID)),
+            shell.stack
+        )
+
+        router.back()
+        assertEquals(listOf(home(Destination.AGENTS), ShellRoute.Goal(GOAL_ID)), router.uiState.value.stack)
     }
 
     @Test

@@ -28,14 +28,7 @@ internal data class TargetGoalContent(
 ) {
     companion object {
         fun of(goal: TargetGoal): TargetGoalContent {
-            val counts = goal.counts
-            val progress = ProgressCounts(
-                total = counts.total,
-                done = counts.completed,
-                review = counts.review,
-                doing = counts.doing,
-                blocked = counts.blocked
-            )
+            val progress = goal.counts.toProgress()
             val pill = when {
                 goal.hookFailed -> TargetPill(DesignR.string.goal_hook_failed, StatusTone.Blocked)
                 goal.completed -> TargetPill(DesignR.string.goal_done, StatusTone.Done)
@@ -49,18 +42,11 @@ internal data class TargetGoalContent(
                 board = goal.board,
                 progress = progress,
                 pill = pill,
-                fraction = if (pill == null) fraction(progress) else null,
+                fraction = if (pill == null) progress.fraction() else null,
                 note = joined(waiting, counted(DesignR.plurals.progress_in_progress, progress.doing)),
                 noteReading = waiting
             )
         }
-
-        private fun fraction(progress: ProgressCounts): AgentsText = AgentsText.plural(
-            DesignR.plurals.goal_progress_fraction,
-            progress.total,
-            progress.done,
-            progress.total
-        )
 
         private fun counted(plural: Int, count: Int): AgentsText? =
             if (count > 0) AgentsText.plural(plural, count, count) else null
