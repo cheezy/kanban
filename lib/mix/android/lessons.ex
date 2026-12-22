@@ -284,6 +284,14 @@ defmodule Mix.Android.Lessons do
           "padding plus the border width (`.padding(horizontal = 7.dp + ROW_LINE)`), " <>
           "or the content sits one border too close to the edge",
         "stride-android-design, Before you write (W2832, W3039)"
+      ),
+      rule(
+        "list-detail-scaffold",
+        ~r/\b(?:Navigable)?ListDetailPaneScaffold\s*\(/,
+        [:ui],
+        "Lay a list beside its detail with core:designsystem's `ListDetailPane`, which sets " <>
+          "the panes' widths and keeps each to its side of a hinge",
+        "stride-android-design, Before you write (W2859, W2860)"
       )
     ]
   end
