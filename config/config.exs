@@ -190,7 +190,9 @@ config :error_tracker, filter: KanbanWeb.ErrorTrackerFilter
 # (Kanban.Imports.Workers.CleanupWorker, W3067), and the agent activity
 # retention every five minutes, which deletes stale agent sessions and
 # activity events past their retention (Kanban.AgentActivity.Retention,
-# W3255, W3269).
+# W3255, W3269), and the sweep every five minutes that tells an agent's
+# followers when it went Silent (Kanban.Notifications.AgentSilentWorker,
+# W3308).
 config :kanban, Oban,
   repo: Kanban.Repo,
   engine: Oban.Engines.Basic,
@@ -219,6 +221,7 @@ config :kanban, Oban,
     {Oban.Plugins.Cron,
      crontab: [
        {"*/5 * * * *", Kanban.Notifications.ClaimExpiryWorker},
+       {"*/5 * * * *", Kanban.Notifications.AgentSilentWorker},
        {"0 13 * * 1", Kanban.Notifications.DigestFanoutWorker},
        {"17 * * * *", Kanban.Notifications.TargetStatusWorker},
        {"23 3 * * *", Kanban.Metrics.RetentionWorker},
@@ -268,6 +271,10 @@ config :kanban, Kanban.Agents, active_minutes: 2, silent_minutes: 30, stuck_minu
 # How far back the claim-expiry sweeper looks for expired claims, so the
 # first run after a deploy does not notify about historical claims.
 config :kanban, Kanban.Notifications.ClaimExpiryWorker, lookback_seconds: 2 * 60 * 60
+
+# How far back the Silent sweeper looks for agents that went Silent, so the
+# first run after a deploy does not notify followers about old silences.
+config :kanban, Kanban.Notifications.AgentSilentWorker, lookback_seconds: 2 * 60 * 60
 
 # How many days of stored telemetry metrics (the metrics_events table) to keep.
 # The daily Kanban.Metrics.RetentionWorker removes older rows, batch_size rows

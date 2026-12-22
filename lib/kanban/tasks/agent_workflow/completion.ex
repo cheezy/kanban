@@ -20,6 +20,12 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   the calling process's dictionary, so everything here stays in the caller's
   process.
 
+  A completion tells the agent's followers
+  (`Kanban.Notifications.Events.agent_task_completed/1`) once, after its last
+  transaction: on the move to Review when the task needs review, whose later
+  approval does not tell them again, and on the move to Done when it does not.
+  A retried request for a task still waiting for its review tells nobody.
+
   Not a public entry point. `Kanban.Tasks.AgentWorkflow` owns the public API,
   its defaults and its documentation, and delegates `complete_task/4` here with
   every argument; callers outside the agent workflow call the facade, never
@@ -156,6 +162,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
       # gap is telemetry-visible instead of a silently blind review queue.
       ChangedFilesAudit.audit_review_bound_task(updated_task, board_id)
       Events.review_requested(updated_task)
+      if not awaiting_review?(task), do: Events.agent_task_completed(updated_task)
 
       hooks =
         Metadata.build_completion_hooks(updated_task, board, agent_name, needs_review?: true)
@@ -166,6 +173,13 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
     end
   end
 
+  # A task its agent already completed that sits in Review with no verdict: a
+  # retried request, which stamps a new `review_requested_at`.
+  defp awaiting_review?(%{completed_by_id: nil}), do: false
+
+  defp awaiting_review?(task),
+    do: task.review_status in [nil, :pending] and Kanban.Columns.named?(task.column, "Review")
+
   defp auto_move_to_done(updated_task, user, board, columns, agent_name) do
     board_id = board.id
     done_column = columns.done
@@ -175,6 +189,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
         Support.maybe_schedule_after_goal_grace(updated_task, last_child_tag)
         final_task = Support.finalize_completion(updated_task, user, board_id, done_column)
         GoalTelemetry.completed(completed_goal_id, board_id)
+        Events.agent_task_completed(final_task)
 
         hooks =
           Metadata.build_completion_hooks(final_task, board, agent_name,

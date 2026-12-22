@@ -41,7 +41,10 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   emits `[:kanban, :api, :hook_outcome_recorded]` with source
   `:result_payload` (`Kanban.AgentActivity.ReportTelemetry`) and, once
   committed, is broadcast to the live agent pages
-  (`Kanban.Tasks.Broadcaster.broadcast_agent_activity/1`).
+  (`Kanban.Tasks.Broadcaster.broadcast_agent_activity/1`) and, when it failed,
+  notifies the agent's followers
+  (`Kanban.Notifications.Events.agent_hook_failed/2`). A goal has no claiming
+  agent, so a failed `after_goal` notifies no follower.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -51,6 +54,7 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   alias Kanban.AgentActivity.Redactor
   alias Kanban.AgentActivity.ReportTelemetry
   alias Kanban.Columns.Column
+  alias Kanban.Notifications.Events
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.Task
@@ -212,17 +216,23 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
     end
   end
 
-  # The broadcast waits for the commit (`record/4` holds it), so a page never
-  # hears of an outcome that was rolled back.
+  # The broadcast and the notification wait for the commit (`record/4` holds
+  # them), so nobody hears of an outcome that was rolled back.
   defp recorded(event, task) do
     ReportTelemetry.emit_result_outcome(event)
 
     AfterCommit.defer(fn ->
       event |> ActivityPayload.build(task) |> Broadcaster.broadcast_agent_activity()
+      notify_failure(event, task)
     end)
 
     {:ok, :recorded}
   end
+
+  defp notify_failure(%ActivityEvent{state: "failed"} = event, task),
+    do: Events.agent_hook_failed(task, event)
+
+  defp notify_failure(_event, _task), do: :ok
 
   defp changeset(task, hook, outcome, opts) do
     %ActivityEvent{task_id: task.id, board_id: board_id(task), owner_id: task.assigned_to_id}

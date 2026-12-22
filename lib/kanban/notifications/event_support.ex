@@ -90,6 +90,10 @@ defmodule Kanban.Notifications.EventSupport do
     end
   rescue
     exception -> log_failure(event, subject_label(subject), inspect(exception.__struct__))
+  catch
+    # An exit (a dead or timed-out process) or a throw. Its value can carry
+    # query text, so only the kind is logged.
+    kind, _value -> log_failure(event, subject_label(subject), "#{kind}")
   end
 
   defp subject_label(%Board{id: id}), do: "board #{id}"

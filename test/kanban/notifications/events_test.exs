@@ -18,6 +18,7 @@ defmodule Kanban.Notifications.EventsTest do
   alias Kanban.Columns
   alias Kanban.Notifications.EmailWorker
   alias Kanban.Notifications.Events
+  alias Kanban.Notifications.EventSupport
   alias Kanban.Notifications.GoalCompletedWorker
   alias Kanban.Notifications.Notification
   alias Kanban.Reviews
@@ -971,11 +972,12 @@ defmodule Kanban.Notifications.EventsTest do
                "agent_silent:#{ctx.claim_id}:#{DateTime.to_unix(@signal, :microsecond)}"
 
       later = DateTime.add(@signal, 1, :microsecond)
-      Events.agent_silent(%{ctx.task | last_signal_at: later})
+      signalled = ctx.task |> Ecto.Changeset.change(last_signal_at: later) |> Repo.update!()
+      Events.agent_silent(signalled)
       assert length(rows(:agent_silent)) == 2
 
       {:ok, _new_claim} = TaskClaim.record(ctx.task.id, DateTime.utc_now())
-      Events.agent_silent(ctx.task)
+      Events.agent_silent(signalled)
       assert length(rows(:agent_silent)) == 3
     end
 
@@ -1008,6 +1010,36 @@ defmodule Kanban.Notifications.EventsTest do
       refute_enqueued(worker: EmailWorker, args: %{notification_id: row.id})
     end
 
+    test "agent_task_completed for a task waiting for review is keyed by its review request",
+         ctx do
+      follow(ctx.reader, ctx.identity)
+      requested_at = ~U[2026-06-09 11:00:00Z]
+      waiting = %{ctx.task | completed_at: nil, review_requested_at: requested_at}
+
+      assert :ok = Events.agent_task_completed(waiting)
+      assert :ok = Events.agent_task_completed(waiting)
+
+      assert [row] = rows(:agent_task_completed)
+
+      assert row.dedupe_key ==
+               "agent_task_completed:#{ctx.task.id}:#{DateTime.to_unix(requested_at)}"
+
+      # A task with neither time was never completed.
+      assert :ok = Events.agent_task_completed(%{waiting | review_requested_at: nil})
+      assert length(rows(:agent_task_completed)) == 1
+    end
+
+    test "a hook failure with no attempt counts as the first attempt", ctx do
+      follow(ctx.reader, ctx.identity)
+
+      assert :ok = Events.agent_hook_failed(ctx.task, %{step: "after_doing", attempt: nil})
+      assert :ok = Events.agent_hook_failed(ctx.task, %{step: "after_doing"})
+      assert :ok = Events.agent_hook_failed(ctx.task, %{step: "after_doing", attempt: 1})
+
+      assert [row] = rows(:agent_hook_failed)
+      assert row.dedupe_key == "agent_hook_failed:#{ctx.claim_id}:after_doing:1"
+    end
+
     test "Events agent_task_completed with no followers notifies no one", ctx do
       assert :ok =
                Events.agent_task_completed(%{ctx.task | completed_at: ~U[2026-06-09 11:00:00Z]})
@@ -1032,7 +1064,9 @@ defmodule Kanban.Notifications.EventsTest do
       follow(ctx.reader, ctx.identity)
       token = "ghp_" <> String.duplicate("a1B2", 9)
 
-      assert :ok = Events.agent_silent(%{ctx.task | title: "Rotate #{token}"})
+      ctx.task |> Ecto.Changeset.change(title: "Rotate #{token}") |> Repo.update!()
+
+      assert :ok = Events.agent_silent(ctx.task)
 
       assert [row] = rows(:agent_silent)
       refute row.title =~ token
@@ -1042,7 +1076,9 @@ defmodule Kanban.Notifications.EventsTest do
     test "a task with no claiming agent sends nothing", ctx do
       follow(ctx.reader, ctx.identity)
 
-      assert :ok = Events.agent_silent(%{ctx.task | claimed_by_agent: nil})
+      ctx.task |> Ecto.Changeset.change(claimed_by_agent: nil) |> Repo.update!()
+
+      assert :ok = Events.agent_silent(ctx.task)
       assert rows(:agent_silent) == []
     end
 
@@ -1061,6 +1097,21 @@ defmodule Kanban.Notifications.EventsTest do
   end
 
   describe "failure handling" do
+    test "an exit or a throw is logged by its kind only and returns :ok", ctx do
+      log =
+        capture_log([level: :warning], fn ->
+          assert :ok =
+                   EventSupport.safely(:agent_silent, ctx.task, fn -> exit("private text") end)
+
+          assert :ok =
+                   EventSupport.safely(:agent_silent, ctx.task, fn -> throw("private text") end)
+        end)
+
+      assert log =~ "notification agent_silent not emitted for task #{ctx.task.id}: exit"
+      assert log =~ "notification agent_silent not emitted for task #{ctx.task.id}: throw"
+      refute log =~ "private text"
+    end
+
     test "a target event failure is logged with the target id only and returns :ok", ctx do
       target = delivery_target_fixture(ctx.owner, %{name: "Private target name"})
       break_notification_inserts()

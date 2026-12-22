@@ -14,19 +14,28 @@ defmodule Kanban.Notifications.FollowEvents do
 
   Dedupe keys make a retried event notify once:
 
-    * a hook failure uses the claim id, the hook and the attempt;
-    * going Silent uses the claim id and the `last_signal_at` it went silent
-      after, so a later silence of the same claim is a new notification;
-    * a completion uses the task id and `completed_at`.
+    * a hook failure uses the claim id, the hook and the attempt. An outcome
+      with no attempt, as a `*_result` payload has none, counts as attempt 1,
+      so a payload and a live report of one failure share a key;
+    * going Silent uses the claim id and the time its silence is counted from
+      (`Kanban.AgentActivity.Liveness.last_signal/1`: its last signal, or a
+      later return from Review), so a later silence of the same claim is a
+      new notification;
+    * a completion uses the task id and `completed_at`, or
+      `review_requested_at` for a task its agent completed that is still
+      waiting for review.
   """
 
+  import Ecto.Query, only: [select: 3, where: 3]
   import Kanban.Notifications.EventSupport
 
   alias Kanban.AgentActivity.ActivityEvent
+  alias Kanban.AgentActivity.Liveness
   alias Kanban.AgentActivity.Redactor
   alias Kanban.AgentFollows
   alias Kanban.Agents
   alias Kanban.Notifications
+  alias Kanban.Repo
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskClaim
 
@@ -35,7 +44,8 @@ defmodule Kanban.Notifications.FollowEvents do
   @doc """
   Notifies followers that a hook of `task` failed. `outcome` holds the hook's
   name as `:step` and its `:attempt`, as a
-  `Kanban.AgentActivity.ActivityEvent` does; nothing else in it is read.
+  `Kanban.AgentActivity.ActivityEvent` does; nothing else in it is read. A nil
+  attempt counts as the first.
 
   Nothing is sent for a name that is not a hook or a task never claimed.
   """
@@ -43,7 +53,7 @@ defmodule Kanban.Notifications.FollowEvents do
           :ok
   def agent_hook_failed(%Task{} = task, %{step: step} = outcome) when step in @hooks do
     safely(:agent_hook_failed, task, fn ->
-      attempt = Map.get(outcome, :attempt)
+      attempt = Map.get(outcome, :attempt) || 1
 
       notify_for_claim(:agent_hook_failed, task, "#{step}:#{attempt}", %{
         metadata: %{"hook" => step}
@@ -54,27 +64,57 @@ defmodule Kanban.Notifications.FollowEvents do
   def agent_hook_failed(%Task{}, _outcome), do: :ok
 
   @doc """
-  Notifies followers that `task`'s agent went Silent. Nothing is sent for a
-  task with no `last_signal_at` or never claimed.
+  Notifies followers that `task`'s agent went Silent. Only its id, column and
+  `last_signal_at` are used: the sweep loads no title or agent name, so they
+  are read here. Nothing is sent for a task with no `last_signal_at` or never
+  claimed, nor for one that signalled, was claimed again, moved to another
+  column or was deleted since `task` was read, as that silence is over.
   """
   @spec agent_silent(Task.t()) :: :ok
   def agent_silent(%Task{last_signal_at: nil}), do: :ok
 
-  def agent_silent(%Task{last_signal_at: last_signal_at} = task) do
-    safely(:agent_silent, task, fn ->
-      notify_for_claim(:agent_silent, task, "#{unix_us(last_signal_at)}", %{})
+  def agent_silent(%Task{} = swept) do
+    safely(:agent_silent, swept, fn ->
+      with %Task{} = task <- still_silent(swept) do
+        silent_since = task |> Liveness.last_signal() |> unix_us()
+        notify_for_claim(:agent_silent, task, "#{silent_since}", %{})
+      end
     end)
   end
 
+  @notified_fields [
+    :id,
+    :identifier,
+    :title,
+    :column_id,
+    :claimed_by_agent,
+    :assigned_to_id,
+    :last_signal_at,
+    :reviewed_at
+  ]
+
+  # A claim and every report write last_signal_at, and a completion moves the
+  # task, so an unchanged pair is the silence that was swept.
+  defp still_silent(%Task{id: id, column_id: column_id, last_signal_at: last_signal_at}) do
+    Task
+    |> where([t], t.id == ^id and t.column_id == ^column_id)
+    |> where([t], t.last_signal_at == ^last_signal_at)
+    |> select([t], struct(t, ^@notified_fields))
+    |> Repo.one()
+  end
+
   @doc """
-  Notifies followers that `task` was completed. Nothing is sent for a task
-  with no `completed_at`.
+  Notifies followers that `task`'s agent completed it. Call it once per
+  completion: when the task moves to Done, or to Review if it needs review.
+  Nothing is sent for a task with neither `completed_at` nor
+  `review_requested_at`.
   """
   @spec agent_task_completed(Task.t()) :: :ok
-  def agent_task_completed(%Task{completed_at: nil}), do: :ok
+  def agent_task_completed(%Task{completed_at: nil, review_requested_at: nil}), do: :ok
 
-  def agent_task_completed(%Task{completed_at: completed_at} = task) do
+  def agent_task_completed(%Task{} = task) do
     safely(:agent_task_completed, task, fn ->
+      completed_at = task.completed_at || task.review_requested_at
       key = "agent_task_completed:#{task.id}:#{unix(completed_at)}"
       notify_followers(:agent_task_completed, task, key, %{})
     end)

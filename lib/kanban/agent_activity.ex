@@ -31,6 +31,9 @@ defmodule Kanban.AgentActivity do
   without a read. A report that stored a step also sends one `{:agent_event, _}`
   of kind `:step` there (`Kanban.Tasks.Broadcaster.broadcast_agent_event/3`),
   which refreshes the apps' roster. A heartbeat-only report sends neither.
+  Each stored hook outcome that failed or timed out then notifies the agent's
+  followers (`Kanban.Notifications.Events.agent_hook_failed/2`), which logs a
+  failure of its own and never changes the answer.
 
   ## Who may report
 
@@ -70,9 +73,11 @@ defmodule Kanban.AgentActivity do
   alias Kanban.AgentActivity.Report
   alias Kanban.AgentActivity.ReportTelemetry
   alias Kanban.AgentActivity.ResultOutcomes
+  alias Kanban.AgentActivity.SilentTasks
   alias Kanban.Boards
   alias Kanban.Columns
   alias Kanban.Columns.Column
+  alias Kanban.Notifications.Events
   alias Kanban.Queries.BoardScope
   alias Kanban.Repo
   alias Kanban.Tasks.AgentWorkflow
@@ -152,7 +157,15 @@ defmodule Kanban.AgentActivity do
   defp accepted(task, report, stored) do
     broadcast(task, stored)
     ReportTelemetry.emit(report.events)
+    notify_failures(task, stored)
     {:ok, %{accepted: report.count, directive: nil}}
+  end
+
+  # A timed out hook is stored as failed too. Events sends nothing for a
+  # failed step that is not a hook.
+  defp notify_failures(task, events) do
+    for %{state: "failed"} = event <- events, do: Events.agent_hook_failed(task, event)
+    :ok
   end
 
   # Runs after the commit, so a page never hears of an event it cannot read.
@@ -186,6 +199,16 @@ defmodule Kanban.AgentActivity do
   defdelegate record_result_outcome(task, hook, payload, opts \\ []),
     to: ResultOutcomes,
     as: :record
+
+  @doc """
+  The tasks whose agent is Silent at `now` and went Silent within the last
+  `lookback_seconds`, on any board: a system read for
+  `Kanban.Notifications.AgentSilentWorker`, with no scope. A task in Review
+  and one whose claim never sent a heartbeat are never listed. See
+  `Kanban.AgentActivity.SilentTasks`.
+  """
+  @spec list_newly_silent_tasks(DateTime.t(), pos_integer()) :: [Task.t()]
+  defdelegate list_newly_silent_tasks(now, lookback_seconds), to: SilentTasks, as: :list
 
   @doc """
   The current claim of each of `tasks` that is held and on a board `scope`'s

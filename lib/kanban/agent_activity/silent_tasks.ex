@@ -1,0 +1,61 @@
+defmodule Kanban.AgentActivity.SilentTasks do
+  @moduledoc """
+  The read `Kanban.Notifications.AgentSilentWorker` sweeps: held tasks whose
+  agent went Silent recently.
+
+  `Kanban.AgentActivity.Liveness` alone decides what is Silent, from
+  `Kanban.Agents.signal_thresholds/0`. The query only narrows the rows it is
+  asked about. A task whose last hook failed shows as Failed on the agent
+  pages; its silence is still listed here, because the rows carry no hook
+  outcome and so Liveness judges the silence by itself.
+
+  Call it as `Kanban.AgentActivity.list_newly_silent_tasks/2`.
+  """
+
+  import Ecto.Query, only: [from: 2]
+
+  alias Kanban.AgentActivity.Liveness
+  alias Kanban.Agents
+  alias Kanban.Columns
+  alias Kanban.Repo
+  alias Kanban.Tasks.Task
+
+  # The ids, and the timestamps Liveness reads. The sweep has no user scope, so
+  # it loads no title or agent name: FollowEvents reads those for its own task.
+  @fields [:id, :column_id, :claimed_at, :last_signal_at, :reviewed_at]
+
+  @doc """
+  The tasks that are Silent at `now` and became so within the last
+  `lookback_seconds`, oldest signal first. Each holds only its ids, its
+  timestamps and its `:column`'s id and name.
+  """
+  @spec list(DateTime.t(), pos_integer()) :: [Task.t()]
+  def list(%DateTime{} = now, lookback_seconds)
+      when is_integer(lookback_seconds) and lookback_seconds > 0 do
+    thresholds = Agents.signal_thresholds()
+    since = DateTime.add(now, -(thresholds.silent_minutes * 60 + lookback_seconds), :second)
+
+    since
+    |> signalled_since()
+    |> Repo.all()
+    |> Enum.filter(&(Liveness.signal_state(&1, thresholds, now) == :silent))
+  end
+
+  # Tasks held in Doing that last showed life, by a signal or by coming back
+  # from Review, at or after `since`.
+  defp signalled_since(since) do
+    from(t in Task,
+      join: c in assoc(t, :column),
+      as: :column,
+      where: ^Columns.name_matches(:column, "Doing"),
+      where: t.status != :completed and is_nil(t.archived_at),
+      where: t.type in [:work, :defect],
+      where: not is_nil(t.claimed_by_agent) and not is_nil(t.assigned_to_id),
+      where: not is_nil(t.claimed_at) and not is_nil(t.last_signal_at),
+      where: t.last_signal_at >= ^since or t.reviewed_at >= ^since,
+      order_by: [asc: t.last_signal_at, asc: t.id],
+      select: struct(t, ^(@fields ++ [column: [:id, :name]])),
+      preload: [column: c]
+    )
+  end
+end

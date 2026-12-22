@@ -64,6 +64,8 @@ Report a hook run as two events on its hook step:
 
 Count attempts per claim: a hook that fails, is fixed and runs again reports `attempt: 2`. Two reports for different attempts may arrive in either order; both are stored.
 
+A hook that failed or timed out notifies the people who follow the agent, once per claim, hook and attempt, so sending the same report again does not notify them twice. A failure without an `attempt` counts as the first.
+
 ### Request Body Example
 
 A heartbeat:
