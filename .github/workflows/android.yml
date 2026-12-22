@@ -122,6 +122,9 @@ jobs:
       - name: ktlint
         run: ./gradlew ktlintCheck
 
+      - name: Android lint
+        run: ./gradlew lintDebug
+
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
 

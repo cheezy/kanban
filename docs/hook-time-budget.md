@@ -390,7 +390,9 @@ at the first failure, so a failing check leaves the task uncommitted:
 3. The Gradle checks of the build job in
    [android.yml](../.github/workflows/android.yml), through the committed
    wrapper in `mobile/android`:
-   `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug assembleDebugAndroidTest`.
+   `./gradlew ktlintCheck lintDebug testDebugUnitTest verifyRoborazziDebug assembleDebugAndroidTest`.
+   `lintDebug` is Android lint, which no hook or CI step ran until W2859 found
+   errors two earlier tasks had left.
    `assembleDebug` is left out, because the unit tests compile the app.
    `assembleDebugAndroidTest` builds every module's test APK, as the emulator
    job's root `connectedDebugAndroidTest` does, so a test manifest that does not
@@ -443,6 +445,10 @@ dependencies, which these times leave out. Both fit the 290 s override and
 the 600 s default. W2825's own changes reach `docs/` and `test/`, so its whole
 hook ran the full Phoenix half after the warm Gradle step: 243 s in all, under
 both budgets, but with less than a minute to spare on the override.
+
+`lintDebug` joined the step after W2859. Timed once on the same machine, in a
+checkout whose other Gradle checks had just passed, the first run with it took
+28 s, part of it from the build cache, and the next, with nothing changed, 4 s.
 
 ## Keeping it in shape
 

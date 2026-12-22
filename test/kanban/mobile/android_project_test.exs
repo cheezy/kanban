@@ -277,6 +277,12 @@ defmodule Kanban.Mobile.AndroidProjectTest do
       assert workflow =~ ~r/^  EMULATOR_API_LEVEL: "37\.0"$/m
     end
 
+    # No hook or CI step ran lint until W2859 found errors two earlier tasks left.
+    test "CI's build job runs Android lint" do
+      workflow = @root |> Path.join(".github/workflows/android.yml") |> File.read!()
+      assert step_block(workflow, "Android lint") =~ ~r/^        run: \.\/gradlew lintDebug$/m
+    end
+
     # The emulator runner can fail before the tests run, when Android's input
     # service starts after sys.boot_completed (run 48161097853), so CI tries a
     # failed first attempt once more, the same way.

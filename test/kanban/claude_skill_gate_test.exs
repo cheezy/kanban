@@ -2211,6 +2211,39 @@ EOF],
       "cat <<'EOF'\nsource .stride/env.sh\nEOF"
     ]
 
+    @file_printers [
+      ~S[cat .stride_auth.md],
+      ~S[cat < .stride_auth.md],
+      ~S[cat .stride_auth.md 2>/dev/null],
+      ~S[cd docs && cat ../.stride_auth.md],
+      ~S[FOO=1 head -5 ~/work/.stride_auth.md],
+      ~S(sed 's/stride_[a-z]*/MASK/' .stride_auth.md),
+      ~S[sed -n -e 's/a/b/p' .stride_auth.md | cut -c1-20],
+      ~S[grep -n Token .stride_auth.md],
+      ~S[grep -e Token .stride_auth.md],
+      ~S[grep --regexp=Token .stride_auth.md],
+      ~S[sed < .stride_auth.md s/a/b/],
+      ~S[cat .stride_auth.md 2> .stride/errors.txt],
+      ~S[awk '{print $1}' .stride_auth.md > /dev/stderr],
+      ~S[cat .stride_auth*],
+      "bash <<'EOF'\ncat .stride_auth.md\nEOF"
+    ]
+
+    @file_readers [
+      ~S[T=$(sed -n 's/a/b/p' .stride_auth.md)],
+      ~S[T="$(grep Token .stride_auth.md | cut -c1-9)"; echo ok],
+      ~S[U=$(echo x; cat .stride_auth.md)],
+      ~S[grep -c Token .stride_auth.md],
+      ~S[grep -qi token .stride_auth.md && echo there],
+      ~S[grep --count Token .stride_auth.md],
+      ~S[sed -n 1p .stride_auth.md > .stride/first.txt],
+      ~S[cat .stride_auth.md &> .stride/all.txt],
+      ~S[grep -rn .stride_auth.md docs/],
+      ~S[ls -l .stride_auth.md],
+      ~S[echo "cat .stride_auth.md"],
+      "cat > .stride/tok.sh <<'EOF'\nsed -n 1p .stride_auth.md\nEOF"
+    ]
+
     @unassigned_urls [
       ~S[curl -s -X POST "$URL/api/tasks/claim"],
       ~S[curl -s "${BASE}/api/tasks/W1"],
@@ -2254,6 +2287,20 @@ EOF],
       for command <- @token_keepers do
         assert run(ctx, "pre-bash", "Bash", %{"command" => command}) == nil,
                "expected no refusal for: #{command}"
+      end
+    end
+
+    for command <- @file_printers do
+      test "refuses to print the auth file: #{command}", ctx do
+        reason = denied!(run(ctx, "pre-bash", "Bash", %{"command" => unquote(command)}))
+        assert reason =~ "prints .stride_auth.md into the transcript"
+        assert reason =~ "`U=$(bash url.sh); T=$(bash tok.sh)`"
+      end
+    end
+
+    for command <- @file_readers do
+      test "lets a command that prints no line of the auth file through: #{command}", ctx do
+        assert run(ctx, "pre-bash", "Bash", %{"command" => unquote(command)}) == nil
       end
     end
 

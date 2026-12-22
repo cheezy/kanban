@@ -190,21 +190,27 @@ a completion payload whose notes say "outside mobile/" passes (W2826).
 W2845's runner sourced a helper that read `.stride_auth.md` and printed the
 token into the transcript, and its `/complete` curl then failed with "No host
 part", because the URL variable had been set in an earlier Bash call and a
-shell keeps nothing between calls. The `Bash` hook refuses two things, whatever
-skills are loaded:
+shell keeps nothing between calls. W2859's runner printed `.stride_auth.md`
+through a mask that missed the end of both tokens. The `Bash` hook refuses three
+things, whatever skills are loaded:
 
 - **`source <file>` or `. <file>`** on `.stride_auth.md`, or on a file whose
   text mentions `.stride_auth.md`. The file's own code can print the token. A
   path the gate cannot resolve (it holds `$`, a backtick or a glob) passes, and
   so does `bash <file>`, which runs the helper in a shell of its own and prints
   only what it is written to print.
+- **A command that prints `.stride_auth.md`**, masked or not: `cat`, `sed`,
+  `grep`, `awk`, `head`, `tail`, `cut`, `less` and the like with the file among
+  their arguments, a pipe after it included. A read inside `$(...)`, a redirect
+  to a file, and `grep -c`, `-q` or `-l` pass, since none prints a line of it,
+  and so does a search for the file's name.
 - **A Stride API curl whose URL begins with a variable the same command never
   assigns.** The gate looks at a `curl` with `$VAR/api/tasks...` or
   `${VAR}/api/tasks...` and looks for `VAR=` (also after `export`, `declare` or
   `local`) or `read VAR` in the command. `${VAR:-default}` passes, since it has
   a value of its own, and so does a literal URL.
 
-Both refusals say to assign the values first, in the one command, from scripts
+Each refusal says to assign the values first, in the one command, from scripts
 that print only the one value: `U=$(bash url.sh); T=$(bash tok.sh)`, then
 `curl "$U/api/tasks/..." -H "Authorization: Bearer $T"`. A test uses a fake
 token that does not start with `stride_dev_` or `stride_prod_`, which the

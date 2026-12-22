@@ -19,7 +19,7 @@ The commands an Android task runs, in full. Gradle commands run in
 
 | What | Command |
 |---|---|
-| The hook's Gradle step | `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug assembleDebugAndroidTest --console=plain` |
+| The hook's Gradle step | `./gradlew ktlintCheck lintDebug testDebugUnitTest verifyRoborazziDebug assembleDebugAndroidTest --console=plain` |
 | Build every module's test APK | `./gradlew assembleDebugAndroidTest` |
 | Build the app | `./gradlew assembleDebug` |
 | Fix formatting | `./gradlew ktlintFormat`, then read what it changed |
@@ -99,7 +99,7 @@ or test it through Robolectric qualifiers. Put every setting back when done.
 requests that touch `mobile/android/`, `mobile/shared/`, `priv/openapi/` or the
 workflow, apart from Markdown alone. Jobs: `project` (is there a Gradle
 project), `build` (AGP pin check, `assembleDebug`, `ktlintCheck`,
-`testDebugUnitTest`, `verifyRoborazziDebug`, test results kept for a week on
+`lintDebug`, `testDebugUnitTest`, `verifyRoborazziDebug`, test results kept for a week on
 failure), and `instrumented` (`connectedDebugAndroidTest` on an API 37.0
 google_apis x86_64 pixel_7 emulator, with one retry step). Read a run with
 `gh run view <id>`; for a failure, dispatch `stride-android-ci-triage`.

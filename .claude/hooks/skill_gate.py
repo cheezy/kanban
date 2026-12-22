@@ -745,12 +745,16 @@ def edit_tool_note(rels):
     )
 
 
-# Two ways a Bash command put the token in the transcript or broke the call (W2845): its
-# runner sourced a helper that read .stride_auth.md and printed the token, and its /complete
-# curl failed with "No host part" because the URL variable was set in an earlier call, whose
-# shell state is gone.
+# Ways a Bash command put the token in the transcript or broke the call: W2845's runner sourced
+# a helper that read .stride_auth.md and printed the token, and its /complete curl failed with
+# "No host part" because the URL variable was set in an earlier call, whose shell state is gone;
+# W2859's runner printed the file through a mask that missed the tokens' ends.
 SOURCERS = {"source", "."}
 STRIDE_AUTH = ".stride_auth.md"
+GREPS = {"grep", "egrep", "fgrep", "rg"}
+PATTERN_FIRST = GREPS | {"sed", "awk", "gawk"}
+PRINTERS = PATTERN_FIRST | {"cat", "head", "tail", "cut", "less", "more", "nl", "tac", "bat", "strings"}
+QUIET_GREP = re.compile(r"-[a-zA-Z]*[cqlL][a-zA-Z]*|--(count|quiet|silent|files-with-matches|files-without-match)")
 URL_VARIABLE = re.compile(r"\$(?:\{(\w+)(:?[-=+?][^}]*)?\}|(\w+))(.*)", re.S)
 ASSIGN_FIRST = "(?:^|[\\s;&|({])"
 
@@ -775,6 +779,26 @@ def sources_credentials(cwd, tokens):
     return STRIDE_AUTH in read_text(os.path.join(cwd, path))
 
 
+def prints_credentials(tokens):
+    """Whether the simple command prints lines of .stride_auth.md: a command that prints a file,
+    outside $(...), with no redirect to a file. A mask in it does not help: W2859's sed mask
+    stopped short and printed the end of both tokens. grep -c, -q and -l print no line."""
+    words = drop_assignments(tokens)
+    name = os.path.basename(words[0]) if words else ""
+    if name not in PRINTERS:
+        return False
+    if any(t in (">", ">>", ">|", "&>") and before != "2" and not after.startswith("/dev/")
+           for before, t, after in zip(words, words[1:], words[2:])):
+        return False
+    flags = [w for w in words[1:] if w.startswith("-") and len(w) > 1]
+    if name in GREPS and any(QUIET_GREP.fullmatch(f) for f in flags):
+        return False
+    files = [w for w in words[1:] if w not in flags]
+    if name in PATTERN_FIRST and not any(re.match(r"-\w*[ef]|--(regexp|expression|file)", f) for f in flags):
+        files = files[1:]
+    return any(os.path.basename(f).startswith(".stride_auth") and not f.endswith((")", "`")) for f in files)
+
+
 def unassigned_url_variable(command, tokens):
     """The variable a Stride API curl's URL begins with, when the command never assigns it, else None."""
     if not any(os.path.basename(t) == "curl" or t.endswith(("(curl", "`curl")) for t in tokens):
@@ -793,7 +817,7 @@ def unassigned_url_variable(command, tokens):
 
 def credential_command(root, cwd, command):
     """Why a Bash command must be rewritten, or None: it sources a file that reads .stride_auth.md,
-    or it curls the Stride API with a URL that begins with a variable it never assigns."""
+    prints that file, or curls the Stride API with a URL that begins with a variable it never assigns."""
     stripped = strip_heredocs(command)
     try:
         segs = segments(stripped)
@@ -811,6 +835,13 @@ def credential_command(root, cwd, command):
                 "token into the transcript. Never source it. Assign the values first, in this command, from a script "
                 "that prints only the one value: `U=$(bash url.sh); T=$(bash tok.sh)`, then use \"$U\" and \"$T\". "
                 f"{DOC} explains the gate."
+            )
+        if prints_credentials(tokens):
+            return (
+                f"Skill gate: this command prints {STRIDE_AUTH} into the transcript, and a mask can miss part of a "
+                "token. Never print it, masked or not. Read the one value inside $(...) from a script that prints "
+                "only that value: `U=$(bash url.sh); T=$(bash tok.sh)`, then use \"$U\" and \"$T\". `grep -c` says "
+                f"whether a line is there. {DOC} explains the gate."
             )
         name = unassigned_url_variable(stripped, tokens)
         if name:

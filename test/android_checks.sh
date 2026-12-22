@@ -15,9 +15,10 @@
 # them again when it runs them at all.
 #
 # Then the Gradle checks of android.yml's build job, through the committed
-# wrapper in mobile/android: ktlint, the JVM unit tests and the Roborazzi
-# screenshot check. assembleDebug is left out, since the unit tests compile the
-# app. The emulator tests (connectedDebugAndroidTest) cannot fit in a hook; the
+# wrapper in mobile/android: ktlint, Android lint, the JVM unit tests and the
+# Roborazzi screenshot check. Nothing ran lint until W2859 found errors two
+# earlier tasks had left. assembleDebug is left out, since the unit tests
+# compile the app. The emulator tests (connectedDebugAndroidTest) cannot fit in a hook; the
 # agent runs them by hand before completing, and CI runs them. When KSP fails on
 # a stale incremental snapshot, the script stops the daemon, cleans the whole
 # project and runs the checks once more.
@@ -43,7 +44,7 @@ cd "$(dirname "$0")/.." || exit 1
 # lists every Gradle transform path it read, so for that error only the
 # "What went wrong" lines are printed.
 run_gradle_checks() {
-  (cd mobile/android && ./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug assembleDebugAndroidTest --console=plain) >"$1" 2>&1
+  (cd mobile/android && ./gradlew ktlintCheck lintDebug testDebugUnitTest verifyRoborazziDebug assembleDebugAndroidTest --console=plain) >"$1" 2>&1
   status=$?
   if grep -q 'Number of loaded files in snapshots differs' "$1"; then
     sed -n -e "s/^\(Execution failed for task '[^']*'\).*/* What went wrong: \1: Number of loaded files in snapshots differs/p" "$1"
