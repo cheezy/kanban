@@ -218,6 +218,8 @@ defmodule Kanban.Tasks do
   def unclaim_task(task, user, reason \\ nil),
     do: AgentWorkflow.unclaim_task(task, user, reason)
 
+  defdelegate release_task_as_owner(scope, task), to: AgentWorkflow
+
   def complete_task(task, user, params, agent_name \\ "Unknown"),
     do: AgentWorkflow.complete_task(task, user, params, agent_name)
 

@@ -8,7 +8,7 @@ defmodule Kanban.Tasks.AgentWorkflow do
   ## Module organization (W2355)
 
   This module is the single public entry point for the agent task lifecycle.
-  The work lives in four focused siblings under `Kanban.Tasks.AgentWorkflow.*`,
+  The work lives in five focused siblings under `Kanban.Tasks.AgentWorkflow.*`,
   which it calls internally; callers outside the agent workflow keep calling
   this module, never a sibling.
 
@@ -26,6 +26,10 @@ defmodule Kanban.Tasks.AgentWorkflow do
       `unclaim_task/3` (the refusal checks, the release transaction back to
       Ready, and the unclaim notification, webhook and telemetry), with all
       their private helpers.
+    * `Kanban.Tasks.AgentWorkflow.OwnerRelease` — a board owner releasing
+      another member's claim (`release_task_as_owner/2`): the live owner and
+      claim-state refusals, the audit row and the assignee's notification,
+      around `Claiming`'s own unclaim transaction and side effects.
     * `Kanban.Tasks.AgentWorkflow.Review` — the review and done transitions:
       `mark_reviewed/3` (the approved branch to Done, scheduling the after_goal
       grace window, then `Support.finalize_completion/5`, then the goal
@@ -46,15 +50,17 @@ defmodule Kanban.Tasks.AgentWorkflow do
       `workflow_steps` shape check), with all their private helpers.
 
   What stays here is only the public API — claim, complete, review, unclaim,
-  mark done, `authorized_reviewer?/2` and `claim_duration_seconds/0`, with
+  owner release, mark done, `authorized_reviewer?/2` and `claim_duration_seconds/0`, with
   the defaults and documentation of each. `claim_next_task`, `unclaim_task`
   and `claim_duration_seconds` pass every argument through to `Claiming`,
-  `complete_task` to `Completion`, and `mark_reviewed`, `mark_done` and
+  `complete_task` to `Completion`, `release_task_as_owner` to `OwnerRelease`,
+  and `mark_reviewed`, `mark_done` and
   `authorized_reviewer?` to `Review`.
   """
 
   alias Kanban.Tasks.AgentWorkflow.Claiming
   alias Kanban.Tasks.AgentWorkflow.Completion
+  alias Kanban.Tasks.AgentWorkflow.OwnerRelease
   alias Kanban.Tasks.AgentWorkflow.Review
 
   @doc """
@@ -105,6 +111,25 @@ defmodule Kanban.Tasks.AgentWorkflow do
   `:reason`, and the task stays claimed (D383); it is never stripped.
   """
   def unclaim_task(task, user, reason \\ nil), do: Claiming.unclaim_task(task, user, reason)
+
+  @doc """
+  Releases a task held in Doing back to Ready for the owner of its board,
+  whoever holds the claim. `scope` names the caller; `task` only its id.
+
+  The owner access is read live from the board of the task's column. The move
+  and its side effects are those of `unclaim_task/3`. Releasing another
+  member's claim also writes a `task_released_by_owner` audit row and tells
+  the assignee the board owner released it; an owner releasing their own
+  claim goes through `unclaim_task/3`, with no audit row.
+
+  A task in Review is refused, although its status is still `:in_progress`:
+  only a task held in Doing is released.
+
+  Returns `{:ok, task}`, `{:error, :not_authorized}` (not this board's owner,
+  or no such task, so existence is not revealed), `{:error, :not_claimed}`
+  (not held in Doing) or `{:error, :column_not_found}` (no Ready column).
+  """
+  defdelegate release_task_as_owner(scope, task), to: OwnerRelease
 
   @doc """
   Completes a task by moving it to the Review column with completion summary.

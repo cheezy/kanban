@@ -232,6 +232,10 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   defp move_to_review(task, user, params, review_column) do
     Repo.transaction(fn ->
       next_position = Positioning.get_next_position_locked(review_column)
+
+      # Released or completed since it was read: see `claim_unchanged_under_lock?/1`.
+      if not Support.claim_unchanged_under_lock?(task), do: Repo.rollback(:invalid_status)
+
       changeset = completion_changeset(task, user, params, review_column, next_position)
 
       case Repo.update(changeset) do

@@ -67,6 +67,9 @@ defmodule Kanban.Telemetry.Catalog.Families do
     {:comment_deleted_by_owner,
      [:user_id, :organization_id, :board_id, :task_id, :comment_id, :author_user_id],
      "A board owner deleted someone else's comment. organization_id is set when the board is in an Organization, so the row is listed in that Organization's audit log."},
+    {:task_released_by_owner,
+     [:user_id, :organization_id, :board_id, :task_id, :assignee_user_id],
+     "A board owner released a task another member's agent had claimed. organization_id is set when the board is in an Organization, so the row is listed in that Organization's audit log."},
     {:attachment_deleted_by_owner,
      [
        :user_id,

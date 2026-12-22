@@ -42,6 +42,9 @@ defmodule KanbanWeb.AuditLogActions do
   def action_label("attachment_deleted_by_owner"),
     do: pgettext("audit action", "Attachment deleted by board owner")
 
+  def action_label("task_released_by_owner"),
+    do: pgettext("audit action", "Task released by board owner")
+
   def action_label("completion_notes_credential_suspected"),
     do: pgettext("audit action", "Possible credential in completion notes")
 

@@ -569,6 +569,33 @@ defmodule Kanban.Notifications.EventsTest do
     end
   end
 
+  describe "task_released_by_owner/2" do
+    test "tells only the assignee, with the released_by_owner detail and no body", ctx do
+      task =
+        struct(ctx.task, %{
+          claimed_at: ~U[2026-02-03 04:05:06Z],
+          assigned_to_id: ctx.editor.id,
+          created_by_id: ctx.owner.id
+        })
+
+      assert :ok = Events.task_released_by_owner(task, %{ctx.owner | name: "Board Owner"})
+
+      assert [notification] = rows(:task_unclaimed)
+      assert notification.user_id == ctx.editor.id
+      assert notification.actor_name == "Board Owner"
+      assert notification.body == nil
+      assert notification.metadata == %{"released_by_owner" => true}
+
+      assert notification.dedupe_key ==
+               "task_unclaimed:#{task.id}:#{DateTime.to_unix(task.claimed_at)}"
+    end
+
+    test "sends nothing for a task with no assignee", ctx do
+      assert :ok = Events.task_released_by_owner(%{ctx.task | assigned_to_id: nil}, ctx.owner)
+      assert rows(:task_unclaimed) == []
+    end
+  end
+
   describe "board_access_changed/4" do
     setup do
       # The shared setup adds two members, which now notifies them.

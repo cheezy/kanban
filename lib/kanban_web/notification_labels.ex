@@ -117,6 +117,12 @@ defmodule KanbanWeb.NotificationLabels do
       }),
       do: gettext("Changes requested")
 
+  def detail(%Notification{
+        event_type: :task_unclaimed,
+        metadata: %{"released_by_owner" => true}
+      }),
+      do: gettext("Released by the board owner")
+
   def detail(%Notification{event_type: :task_unclaimed, body: body})
       when is_binary(body) and body != "",
       do: gettext("Returned to Ready. Reason:")

@@ -103,12 +103,22 @@ defmodule KanbanWeb.NotificationLabelsTest do
       end
     end
 
+    test "says the board owner released the task" do
+      released = %Notification{
+        event_type: :task_unclaimed,
+        metadata: %{"released_by_owner" => true}
+      }
+
+      assert NotificationLabels.detail(released) == "Released by the board owner"
+    end
+
     test "translates the review and unclaim wording in every locale" do
       notifications = [
         %Notification{event_type: :task_reviewed, metadata: %{"outcome" => "approved"}},
         %Notification{event_type: :task_reviewed, metadata: %{"outcome" => "changes_requested"}},
         %Notification{event_type: :task_unclaimed, body: "blocked"},
-        %Notification{event_type: :task_unclaimed}
+        %Notification{event_type: :task_unclaimed},
+        %Notification{event_type: :task_unclaimed, metadata: %{"released_by_owner" => true}}
       ]
 
       for notification <- notifications, locale <- ~w(de es fr ja pt zh) do

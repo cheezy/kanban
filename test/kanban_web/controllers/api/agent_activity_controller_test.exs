@@ -133,6 +133,23 @@ defmodule KanbanWeb.API.AgentActivityControllerTest do
                ctx.conn |> report(ctx.task, heartbeat(ctx.claim_id)) |> json_response(409)
     end
 
+    test "after an owner release the old claim_id gets 409 claim_released", ctx do
+      member = user_fixture()
+      {:ok, _} = Boards.add_user_to_board(ctx.board, member, :modify, ctx.user)
+      conn = token_conn(member, ctx.board)
+
+      {:ok, task} =
+        Tasks.create_task(ctx.ready, %{"title" => "Held", "created_by_id" => ctx.user.id})
+
+      claim_id = claim(conn, task)
+
+      owner_scope = Kanban.Accounts.Scope.for_user(ctx.user)
+      assert {:ok, _} = Tasks.release_task_as_owner(owner_scope, task)
+
+      assert %{"error" => "claim_released"} =
+               conn |> report(task, heartbeat(claim_id)) |> json_response(409)
+    end
+
     test "after expiry returns 409 claim_expired and changes nothing", ctx do
       expired = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
       set_claim(ctx.task, claim_expires_at: expired)

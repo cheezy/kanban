@@ -14,6 +14,8 @@ defmodule Kanban.Tasks.AgentWorkflow.Support do
   functions perform the authorization checks.
   """
 
+  import Ecto.Query, only: [from: 2]
+
   alias Kanban.AfterGoal
   alias Kanban.Boards
   alias Kanban.Columns
@@ -37,6 +39,26 @@ defmodule Kanban.Tasks.AgentWorkflow.Support do
   @doc false
   def board_write_access?(board_id, %{id: user_id}) do
     Boards.get_user_access(board_id, user_id) in [:owner, :modify]
+  end
+
+  # Whether the task's row still holds the claim state `task` was read with.
+  # Unclaim, owner release and completion each check a struct and then write it,
+  # so each calls this inside its transaction: the row lock holds any other
+  # writer until the commit, and a stale write is refused instead of undoing the
+  # one that got there first (a completion moving a released task to Review).
+  # Heartbeats and reorders change none of these fields. A deleted row is false.
+  @doc false
+  def claim_unchanged_under_lock?(%Task{id: id} = task) do
+    fields = [:status, :column_id, :assigned_to_id, :claimed_at]
+
+    query =
+      from(t in Task,
+        where: t.id == ^id,
+        lock: "FOR NO KEY UPDATE",
+        select: map(t, ^fields)
+      )
+
+    Repo.one(query) == Map.take(task, fields)
   end
 
   # Matched as `Kanban.Columns.named?/2` matches a name (case and surrounding

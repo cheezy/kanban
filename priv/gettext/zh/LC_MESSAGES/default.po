@@ -21376,3 +21376,14 @@ msgstr "列表"
 #, elixir-autogen, elixir-format
 msgid "Wall"
 msgstr "墙"
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "Released by the board owner"
+msgstr "已由看板所有者释放"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Task released by board owner"
+msgstr "看板所有者释放了任务"

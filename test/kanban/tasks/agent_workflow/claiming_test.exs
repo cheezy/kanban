@@ -244,6 +244,15 @@ defmodule Kanban.Tasks.AgentWorkflow.ClaimingTest do
       assert move_rows(task) == [{"Ready", "Doing"}, {"Doing", "Ready"}]
     end
 
+    test "refuses a stale struct whose task was already released", ctx do
+      task = create_open_task(ctx.ready, ctx.user)
+      claimed = claim_for(task, ctx.user, ctx.board)
+      {:ok, _unclaimed} = AgentWorkflow.unclaim_task(claimed, ctx.user)
+
+      assert {:error, :not_claimed} = AgentWorkflow.unclaim_task(claimed, ctx.user)
+      assert move_rows(task) == [{"Ready", "Doing"}, {"Doing", "Ready"}]
+    end
+
     test "returns {:error, :not_claimed} for an open task", ctx do
       task = create_open_task(ctx.ready, ctx.user)
 

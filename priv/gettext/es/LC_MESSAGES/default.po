@@ -21515,3 +21515,14 @@ msgstr "Lista"
 #, elixir-autogen, elixir-format
 msgid "Wall"
 msgstr "Panel"
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "Released by the board owner"
+msgstr "Liberada por el propietario del tablero"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Task released by board owner"
+msgstr "Tarea liberada por el propietario del tablero"

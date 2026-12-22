@@ -21431,3 +21431,14 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Wall"
 msgstr ""
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "Released by the board owner"
+msgstr ""
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Task released by board owner"
+msgstr ""

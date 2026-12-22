@@ -129,6 +129,16 @@ defmodule Kanban.Notifications.Events do
   end
 
   @doc """
+  Tells the assignee of `task`, the row as it was before the release, that
+  `owner`, its board's owner, released their claim. Only the assignee is told;
+  the metadata says who released it in kind, and there is no body.
+  """
+  @spec task_released_by_owner(Task.t(), %{id: integer()}) :: :ok
+  def task_released_by_owner(%Task{} = task, owner) do
+    safely(:task_unclaimed, task, fn -> emit_task_released_by_owner(task, owner) end)
+  end
+
+  @doc """
   Notifies `user` that their membership of `board` changed: they were
   `:added`, their access changed (`:access_changed`), or they were
   `:removed`.
@@ -319,15 +329,31 @@ defmodule Kanban.Notifications.Events do
   defp review_body(_task), do: nil
 
   defp emit_task_unclaimed(task, user, reason) do
+    attrs =
+      task
+      |> unclaim_attrs(user)
+      |> Map.put(:body, body_text(reason))
+
+    Notifications.notify(:task_unclaimed, id_recipients([user.id, task.created_by_id]), attrs)
+  end
+
+  defp emit_task_released_by_owner(task, owner) do
+    attrs =
+      task
+      |> unclaim_attrs(owner)
+      |> Map.put(:metadata, %{"released_by_owner" => true})
+
+    Notifications.notify(:task_unclaimed, id_recipients([task.assigned_to_id]), attrs)
+  end
+
+  # One key per claim, whichever way it was released.
+  defp unclaim_attrs(task, actor) do
     board_id = board_id_for(task)
     dedupe_key = "task_unclaimed:#{task.id}:#{unix(claim_stamp(task))}"
 
-    attrs =
-      task
-      |> attrs(board_id, task_path(board_id, task), dedupe_key)
-      |> Map.merge(%{body: body_text(reason), actor_name: actor_name(user)})
-
-    Notifications.notify(:task_unclaimed, id_recipients([user.id, task.created_by_id]), attrs)
+    task
+    |> attrs(board_id, task_path(board_id, task), dedupe_key)
+    |> Map.put(:actor_name, actor_name(actor))
   end
 
   defp claim_stamp(%Task{claimed_at: nil, updated_at: updated_at}), do: updated_at

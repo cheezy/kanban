@@ -8,6 +8,10 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
   (`Kanban.Tasks.History.record_move/3`), inside the transaction that moves
   the task, so a refused or failed move records nothing.
 
+  `Kanban.Tasks.AgentWorkflow.OwnerRelease` reuses the unclaim's transaction
+  and side effects (`perform_unclaim_transaction/2`, `after_unclaim/5`), so an
+  owner's release and an agent's unclaim cannot drift.
+
   Not a public entry point. `Kanban.Tasks.AgentWorkflow` owns the public API,
   its defaults and its documentation, and delegates `claim_next_task/6`,
   `unclaim_task/3` and `claim_duration_seconds/0` here with every argument;
@@ -225,8 +229,15 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
     case unclaim_refusal(task, user, reason) do
       nil ->
         ready_column = Support.get_column_by_name(task.column.board_id, "Ready")
-        result = perform_unclaim_transaction(task, ready_column)
-        handle_unclaim_result(result, task, user, reason)
+
+        case perform_unclaim_transaction(task, ready_column) do
+          {:ok, updated_task} ->
+            notify = &Events.task_unclaimed(&1, user, reason)
+            {:ok, after_unclaim(updated_task, task, user, reason, notify)}
+
+          {:error, refusal} ->
+            {:error, refusal}
+        end
 
       refusal ->
         refusal
@@ -255,9 +266,16 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
     end
   end
 
-  defp perform_unclaim_transaction(task, ready_column) do
+  # The move itself, shared by `unclaim_task/3` and
+  # `Kanban.Tasks.AgentWorkflow.OwnerRelease`, which do their own authorization
+  # first. `task` carries its `:column`; a task no longer held as it was read
+  # rolls back with `:not_claimed`.
+  @doc false
+  def perform_unclaim_transaction(task, ready_column) do
     Repo.transaction(fn ->
       next_position = Positioning.get_next_position_locked(ready_column)
+
+      if not Support.claim_unchanged_under_lock?(task), do: Repo.rollback(:not_claimed)
 
       changeset =
         task
@@ -285,7 +303,12 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
     end)
   end
 
-  defp handle_unclaim_result({:ok, updated_task}, task, user, reason) do
+  # The after-commit side effects of an unclaim, shared with the owner release.
+  # `task` is the row before the release cleared it, so the event and telemetry
+  # name the agent that held the claim. `notify` receives `task` and sends the
+  # path's own notification. Returns the released task, preloaded.
+  @doc false
+  def after_unclaim(updated_task, task, user, reason, notify) do
     updated_task = Repo.preload(updated_task, [:column, :assigned_to, :created_by])
 
     if reason do
@@ -298,17 +321,11 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
       {:task_updated, updated_task}
     )
 
-    # `task` is the row before the unclaim cleared it, so the event names the
-    # agent that held the claim.
     Broadcaster.broadcast_agent_event(task, :task_unclaimed, task.column.board_id)
-    Events.task_unclaimed(task, user, reason)
+    notify.(task)
     Broadcaster.emit_webhook(updated_task, :task_unclaimed, task.column.board_id)
     TaskTelemetry.unclaimed(task, user.id, task.column.board_id, reason_given?(reason))
-    {:ok, updated_task}
-  end
-
-  defp handle_unclaim_result({:error, changeset}, _task, _user, _reason) do
-    {:error, changeset}
+    updated_task
   end
 
   # Only whether a reason was given reaches telemetry, never the reason.
