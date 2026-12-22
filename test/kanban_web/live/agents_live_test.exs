@@ -3295,6 +3295,10 @@ defmodule KanbanWeb.AgentsLiveTest do
   describe "hook outcomes on the roster (W3279)" do
     setup [:register_and_log_in_user]
 
+    # A hook report is a heartbeat only in a later second than the claim, and
+    # Failed is the signal light with a heartbeat but the marker without one
+    # (W3296). The claim is backdated so a report always lands in a later
+    # second: without it, which of the two showed depended on the clock.
     defp claim_ready(user, board, agent_name) do
       ready = board |> Kanban.Columns.list_columns() |> Enum.find(&(&1.name == "Ready"))
       task = task_fixture(ready)
@@ -3302,8 +3306,11 @@ defmodule KanbanWeb.AgentsLiveTest do
       {:ok, claimed, _hook} =
         Tasks.claim_next_task([], user, board.id, task.identifier, agent_name)
 
+      backdate_claim!(claimed, claimed_minutes_ago: 2, signal_minutes_ago: 1)
       claimed
     end
+
+    @failed_light "[data-signal-light][data-signal='failed']"
 
     # The claim id is a field of the claim's result only, so read it before
     # the task is read again with its column.
@@ -3339,7 +3346,7 @@ defmodule KanbanWeb.AgentsLiveTest do
                "after_doing #1 failed:"
              )
 
-      assert has_element?(view, "#{card} [data-agent-failed]", "Failed")
+      assert has_element?(view, "#{card} #{@failed_light}", "Failed")
     end
 
     test "AgentsLive shows a Failed agent first in the roster", %{conn: conn, user: user} do
@@ -3352,7 +3359,8 @@ defmodule KanbanWeb.AgentsLiveTest do
 
       report_hook(user, bea, "Bea", @failed)
 
-      assert render_eventually(view, "data-agent-failed")
+      assert render_eventually(view, "after_doing #1 failed:")
+      assert has_element?(view, ~s([data-agent-name="Bea"] #{@failed_light}))
       assert roster_order(roster_html(render(view)), ["Ada", "Bea"]) == ["Bea", "Ada"]
     end
 
@@ -3367,7 +3375,7 @@ defmodule KanbanWeb.AgentsLiveTest do
       {:ok, view, _html} = live(conn, ~p"/agents")
 
       assert has_element?(view, "[data-agent-hook-command]", "mix credo --strict")
-      assert has_element?(view, "[data-agent-failed]")
+      assert has_element?(view, @failed_light)
     end
 
     test "AgentsLive updates the card when an outcome arrives during a refresh",
@@ -3390,11 +3398,12 @@ defmodule KanbanWeb.AgentsLiveTest do
 
       assert render_eventually(first, "after_doing #1 timed out:")
       assert render_eventually(second, "after_doing #1 timed out:")
-      assert has_element?(first, "[data-agent-failed]")
+      assert has_element?(first, @failed_light)
 
       report_hook(user, claimed, "Ada", %{"state" => "started", "attempt" => 2})
       assert render_eventually(first, "after_doing #2 running")
-      refute has_element?(first, "[data-agent-failed]")
+      assert has_element?(first, "[data-signal-light][data-signal='active']")
+      refute has_element?(first, @failed_light)
     end
 
     test "AgentsLive shows the same outcome in the selected agent's panel",
