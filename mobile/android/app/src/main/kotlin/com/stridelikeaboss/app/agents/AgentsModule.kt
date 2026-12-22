@@ -6,6 +6,8 @@ import com.stridelikeaboss.core.data.AgentRepository
 import com.stridelikeaboss.core.data.AgentSource
 import com.stridelikeaboss.core.data.Cache
 import com.stridelikeaboss.core.data.Connectivity
+import com.stridelikeaboss.core.data.TargetDetailRepository
+import com.stridelikeaboss.core.data.TargetDetailSource
 import com.stridelikeaboss.core.data.TargetRepository
 import com.stridelikeaboss.core.data.TargetSource
 import com.stridelikeaboss.core.network.StrideApi
@@ -38,6 +40,12 @@ internal fun interface StubTargetSource {
     fun targets(mode: String?): TargetSource?
 }
 
+/** A debug build's stub of one target, from the same fixtures. A release build binds none. */
+internal fun interface StubTargetDetailSource {
+    /** The stub for the sign-in stub named [mode], or null when [mode] names none. */
+    fun target(mode: String?): TargetDetailSource?
+}
+
 /**
  * What the Agents tab reads: the roster through the one API client, cache and
  * live channel, on NowModule's clock, or a debug build's stub when the launch
@@ -53,6 +61,10 @@ internal abstract class AgentsModule {
     /** Bound only by a debug build, in its own source set. */
     @BindsOptionalOf
     abstract fun stubTargets(): StubTargetSource
+
+    /** Bound only by a debug build, in its own source set. */
+    @BindsOptionalOf
+    abstract fun stubTarget(): StubTargetDetailSource
 
     companion object {
         @Provides
@@ -77,5 +89,16 @@ internal abstract class AgentsModule {
             clock: Clock
         ): TargetSource = stub.getOrNull()?.targets(launch.get<String>(SignInViewModel.STUB_EXTRA))
             ?: TargetRepository.create(api.get(), cache.get(), connectivity.get(), clock)
+
+        @Provides
+        fun target(
+            stub: Optional<StubTargetDetailSource>,
+            launch: SavedStateHandle,
+            api: Provider<StrideApi>,
+            cache: Provider<Cache>,
+            connectivity: Provider<Connectivity>,
+            clock: Clock
+        ): TargetDetailSource = stub.getOrNull()?.target(launch.get<String>(SignInViewModel.STUB_EXTRA))
+            ?: TargetDetailRepository.create(api.get(), cache.get(), connectivity.get(), clock)
     }
 }

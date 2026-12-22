@@ -364,6 +364,18 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun `Show Goals leaves a target for the Agents board`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.actions.select(Destination.AGENTS)
+        viewModel.openTarget(31)
+
+        viewModel.openAgents()
+
+        assertEquals(listOf(ShellRoute.Home(Destination.AGENTS)), viewModel.uiState.value.stack)
+    }
+
+    @Test
     fun `Now does not start while another screen shows`() = runTest(main) {
         app.value = AppUiState.UpdateRequired(LINK)
         viewModel.follow(app, signIn, now, review, boards)

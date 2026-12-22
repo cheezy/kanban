@@ -22,12 +22,15 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.stridelikeaboss.app.auth.installBrowser
 import com.stridelikeaboss.app.signin.SignInViewModel
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import java.util.Locale
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -52,6 +55,10 @@ class ShellActivityTest {
     private val titleLabel = app.getString(DesignR.string.capture_title)
     private val boards = app.getString(DesignR.string.tab_boards)
     private val back = app.getString(DesignR.string.shell_back)
+    private val backToTargets = app.getString(DesignR.string.shell_back_to_targets)
+    private val riskHeading = app.getString(DesignR.string.target_risk_heading)
+    private val openOnWeb = app.getString(DesignR.string.now_open_on_web)
+    private val goalsLater = app.getString(DesignR.string.agents_goals_later)
     private val readyBoard = app.getString(DesignR.string.now_ready_empty_board, BOARD).uppercase(Locale.ENGLISH)
     private val waiting = app.resources.getQuantityString(DesignR.plurals.goal_waiting_on_you, COUNT, COUNT)
 
@@ -88,6 +95,58 @@ class ShellActivityTest {
 
             compose.waitUntilExactlyOneExists(hasText(boards) and hasClickAction() and isSelected(), WAIT_MILLIS)
         }
+    }
+
+    @Test
+    fun `a target opens from the Targets side with its risk, and its top bar opens it on the web`() {
+        app.installBrowser("org.example.browser", customTabs = true)
+        signIn().use {
+            openTarget()
+
+            compose.waitUntilExactlyOneExists(hasText(riskHeading), WAIT_MILLIS)
+            compose.onNode(hasContentDescription(openOnWeb)).performClick()
+            compose.waitForIdle()
+
+            val started = shadowOf(app).nextStartedActivity
+            assertEquals("${BuildConfig.STRIDE_SERVER_URL}/targets/$TARGET_ID?web=1", started.dataString)
+        }
+    }
+
+    @Test
+    fun `a new configuration keeps the target open`() {
+        signIn().use { scenario ->
+            openTarget()
+            compose.waitUntilExactlyOneExists(hasText(riskHeading), WAIT_MILLIS)
+
+            scenario.recreate()
+
+            compose.waitUntilExactlyOneExists(hasText(riskHeading), WAIT_MILLIS)
+        }
+    }
+
+    @Test
+    fun `Show Goals leaves a target for the Goals side of Agents`() {
+        signIn().use { scenario ->
+            openTarget()
+            compose.waitUntilExactlyOneExists(hasText(riskHeading), WAIT_MILLIS)
+
+            scenario.onActivity { activity -> activity.targetNavigator.showGoals() }
+
+            compose.waitUntilExactlyOneExists(hasText(goalsLater), WAIT_MILLIS)
+            compose.waitUntilDoesNotExist(hasContentDescription(backToTargets), WAIT_MILLIS)
+        }
+    }
+
+    /** Opens the fixtures' at-risk target from the Agents board's Targets side. */
+    private fun openTarget() {
+        compose.onNode(hasText(app.getString(DesignR.string.tab_agents)) and hasClickAction()).performClick()
+        val targets = hasText(app.getString(DesignR.string.agents_side_targets)) and hasClickAction()
+        compose.waitUntilExactlyOneExists(targets, WAIT_MILLIS)
+        compose.onNode(targets).performClick()
+        val row = hasText(TARGET) and hasClickAction()
+        compose.waitUntilExactlyOneExists(row, WAIT_MILLIS)
+        compose.onNode(row).performClick()
+        compose.waitUntilExactlyOneExists(hasContentDescription(backToTargets), WAIT_MILLIS)
     }
 
     @Test
@@ -140,5 +199,9 @@ class ShellActivityTest {
         /** The stub's Review card and the board its Ready card names. */
         const val REVIEW_TITLE = "Add a sign-in screen"
         const val BOARD = "Stride Development"
+
+        /** The fixtures' at-risk target. */
+        const val TARGET = "1.0 launch"
+        const val TARGET_ID = 3
     }
 }

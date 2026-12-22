@@ -234,6 +234,16 @@ class AgentsViewModelTest {
     }
 
     @Test
+    fun `Show Goals from a target puts the switch on Goals, kept after the activity is recreated`() = runTest(main) {
+        viewModel.select(AgentsSide.TARGETS)
+
+        viewModel.showGoals()
+
+        assertEquals(AgentsSide.GOALS, state.side)
+        assertEquals(AgentsSide.GOALS, viewModel(saved).uiState.value.side)
+    }
+
+    @Test
     fun `the switch keeps its side after process death`() = runTest(main) {
         val restored = viewModel(SavedStateHandle(mapOf("agents.side" to "GOALS")))
 

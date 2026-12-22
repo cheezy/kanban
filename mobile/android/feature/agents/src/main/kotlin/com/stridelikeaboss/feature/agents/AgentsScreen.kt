@@ -218,9 +218,9 @@ private fun LazyListScope.goals(state: AgentsUiState, onOpenGoal: (GoalContent) 
     }
 }
 
-/** The board's `.ucase` heading with its `.meta` count beside it, the heading read as one by TalkBack. */
+/** The board's `.ucase` heading with its `.meta` count, if any, beside it, the heading read as one by TalkBack. */
 @Composable
-internal fun SectionHeading(title: String, detail: String, modifier: Modifier = Modifier) {
+internal fun SectionHeading(title: String, detail: String?, modifier: Modifier = Modifier) {
     val colors = StrideTheme.colors
     Row(
         modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() },
@@ -233,7 +233,9 @@ internal fun SectionHeading(title: String, detail: String, modifier: Modifier = 
             style = StrideTextStyles.label.wrapping(),
             modifier = Modifier.weight(1f)
         )
-        Text(text = detail, color = colors.ink3, style = StrideTextStyles.footnote.wrapping())
+        detail?.let { count ->
+            Text(text = count, color = colors.ink3, style = StrideTextStyles.footnote.wrapping())
+        }
     }
 }
 

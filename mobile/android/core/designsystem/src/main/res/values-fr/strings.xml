@@ -460,6 +460,7 @@
     <string name="shell_back_to_boards">Retour à Tableaux</string>
     <string name="shell_back_to_now">Retour à Maintenant</string>
     <string name="shell_back_to_review">Retour à la révision</string>
+    <string name="shell_back_to_targets">Retour aux cibles</string>
     <string name="shell_close">Fermer</string>
     <string name="shell_new_task">Nouvelle tâche</string>
     <string name="shell_settings">Paramètres</string>
@@ -500,7 +501,6 @@
     <string name="target_show_goals">Voir les objectifs</string>
     <string name="target_status_at_risk">À risque</string>
     <string name="target_status_complete">Terminé</string>
-    <string name="target_status_later">L’état de la cible s’ouvrira ici dans la prochaine version de l’app. D’ici là, consultez la cible sur le web.</string>
     <string name="target_status_missed">Non atteint</string>
     <string name="target_status_on_track">Dans les temps</string>
     <plurals name="target_task_progress">

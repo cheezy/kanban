@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -48,14 +50,6 @@ public fun StrideNotice(
     val filled = modifier
         .fillMaxWidth()
         .background(tone.fill(colors), RoundedCornerShape(StrideRadius.lg))
-    val sign: @Composable (Modifier) -> Unit = { placed ->
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = null,
-            tint = tone.ink(colors),
-            modifier = placed.size(textScaled(ICON))
-        )
-    }
     // The words read as one: the row merges them without a Close, their own column with one.
     val sentence: @Composable (Modifier, Modifier) -> Unit = { placed, words ->
         Column(modifier = placed, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -87,7 +81,7 @@ public fun StrideNotice(
             modifier = filled.padding(12.dp).semantics(mergeDescendants = true) {},
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            sign(Modifier.padding(top = 1.dp))
+            NoticeIcon(icon, tone, Modifier.padding(top = 1.dp))
             sentence(Modifier.weight(1f), Modifier)
         }
     } else {
@@ -96,7 +90,7 @@ public fun StrideNotice(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            sign(Modifier)
+            NoticeIcon(icon, tone)
             sentence(Modifier.weight(1f).padding(vertical = 12.dp), Modifier.semantics(mergeDescendants = true) {})
             IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
                 Icon(
@@ -142,6 +136,50 @@ public fun StrideNotice(
         }
         action?.invoke()
     }
+}
+
+/**
+ * The design's `.notice` whose words are more than a sentence (Target's Why
+ * it's at risk): [icon] beside a [title], a heading to TalkBack, over
+ * [content], 6 dp apart, whose parts read one by one.
+ */
+@Composable
+public fun StrideNotice(
+    title: String,
+    @DrawableRes icon: Int,
+    tone: StatusTone,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val colors = StrideTheme.colors
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(tone.fill(colors), RoundedCornerShape(StrideRadius.lg))
+            .padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        NoticeIcon(icon, tone, Modifier.padding(top = 1.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = title,
+                color = colors.ink,
+                style = StrideTextStyles.noticeTitle.wrapping(),
+                modifier = Modifier.semantics { heading() }
+            )
+            content()
+        }
+    }
+}
+
+@Composable
+private fun NoticeIcon(@DrawableRes icon: Int, tone: StatusTone, modifier: Modifier = Modifier) {
+    Icon(
+        painter = painterResource(icon),
+        contentDescription = null,
+        tint = tone.ink(StrideTheme.colors),
+        modifier = modifier.size(textScaled(ICON))
+    )
 }
 
 private const val ICON = 20f

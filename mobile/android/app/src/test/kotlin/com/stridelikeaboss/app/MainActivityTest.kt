@@ -131,6 +131,21 @@ class MainActivityTest {
     }
 
     @Test
+    fun `Open on the web from a target opens its page in a Custom Tab in the named browser`() {
+        app.installBrowser("org.example.browser", customTabs = true)
+        val launch = Intent(app, MainActivity::class.java).putExtra(SignInViewModel.STUB_EXTRA, "allow")
+
+        ActivityScenario.launch<MainActivity>(launch).use { scenario ->
+            scenario.onActivity { activity -> activity.targetNavigator.openOnWeb(31) }
+            val started = shadowOf(app).nextStartedActivity
+
+            assertEquals("${BuildConfig.STRIDE_SERVER_URL}/targets/31?web=1", started.dataString)
+            assertEquals("org.example.browser", started.`package`)
+            assertTrue(started.hasExtra(CustomTabsIntent.EXTRA_SESSION))
+        }
+    }
+
+    @Test
     fun `with no browser installed Approve on tablet or web opens nothing`() {
         val launch = Intent(app, MainActivity::class.java).putExtra(SignInViewModel.STUB_EXTRA, "allow")
 

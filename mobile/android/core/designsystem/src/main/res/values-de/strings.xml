@@ -460,6 +460,7 @@
     <string name="shell_back_to_boards">Zurück zu den Boards</string>
     <string name="shell_back_to_now">Zurück zu Jetzt</string>
     <string name="shell_back_to_review">Zurück zur Überprüfung</string>
+    <string name="shell_back_to_targets">Zurück zu den Zielvorgaben</string>
     <string name="shell_close">Schließen</string>
     <string name="shell_new_task">Neue Aufgabe</string>
     <string name="shell_settings">Einstellungen</string>
@@ -500,7 +501,6 @@
     <string name="target_show_goals">Ziele anzeigen</string>
     <string name="target_status_at_risk">Gefährdet</string>
     <string name="target_status_complete">Abgeschlossen</string>
-    <string name="target_status_later">Der Status der Zielvorgabe öffnet sich hier in der nächsten Version der App. Bis dahin finden Sie die Zielvorgabe im Web.</string>
     <string name="target_status_missed">Verpasst</string>
     <string name="target_status_on_track">Im Plan</string>
     <plurals name="target_task_progress">

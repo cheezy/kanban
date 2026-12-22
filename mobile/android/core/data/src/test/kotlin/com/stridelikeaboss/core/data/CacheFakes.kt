@@ -28,6 +28,7 @@ internal class CacheRule : ExternalResource() {
 
     val storeFile: File get() = context.getDatabasePath(Cache.DATABASE_NAME)
     val marker: File get() = File(context.noBackupFilesDir, Cache.SCRUB_MARKER)
+    val removals: File get() = File(context.noBackupFilesDir, Cache.REMOVALS_FILE)
 
     override fun before() {
         executor = Executors.newFixedThreadPool(THREADS)
@@ -43,12 +44,14 @@ internal class CacheRule : ExternalResource() {
         scrub: (SupportSQLiteDatabase) -> Boolean = StoreScrub::run,
         deleteStore: () -> Unit = { context.deleteDatabase(Cache.DATABASE_NAME) },
         openDatabase: () -> StrideDatabase = { StrideDatabase.build(context, Cache.DATABASE_NAME) },
-        scrubMarker: () -> File = { marker }
+        scrubMarker: () -> File = { marker },
+        removalsFile: () -> File = { removals }
     ): Cache = Cache(
         openDatabase = openDatabase,
         storeExists = { storeFile.exists() },
         deleteStore = deleteStore,
         scrubMarker = scrubMarker,
+        removalsFile = removalsFile,
         dispatcher = dispatcher,
         clock = Clock.fixed(NOW, ZoneOffset.UTC),
         scrub = scrub

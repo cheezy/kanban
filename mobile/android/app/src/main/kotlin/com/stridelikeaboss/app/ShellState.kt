@@ -34,7 +34,7 @@ internal data class ShellState(
         get() = when {
             onTask -> DesignR.string.task_title
             stack.last() is ShellRoute.Goal -> DesignR.string.goal_title
-            stack.last() is ShellRoute.Target -> DesignR.string.target_title
+            onTarget -> DesignR.string.target_title
             onReview -> Destination.REVIEW.label
             else -> selected.label
         }
@@ -42,11 +42,12 @@ internal data class ShellState(
     /** The file's name, which titles the top bar in place of [title] while a review's file is on top and has one. */
     val fileTitle: String? get() = fileName?.takeIf { stack.last() is ShellRoute.ReviewFile }
 
-    /** The top bar's back arrow's name: back to the review over a file, to Boards over a board's task, else Back. */
+    /** The top bar's back arrow's name: the screen it goes back to where the design names one, else Back. */
     val backLabel: Int
         get() = when {
             stack.last() is ShellRoute.ReviewFile -> DesignR.string.shell_back_to_review
             onTask && selected == Destination.BOARDS -> DesignR.string.shell_back_to_boards
+            onTarget -> DesignR.string.shell_back_to_targets
             else -> DesignR.string.shell_back
         }
 
@@ -58,6 +59,9 @@ internal data class ShellState(
 
     /** Whether the top bar shows the Agents board's Live marker: on Agents' first screen only. */
     val showsAgentsActions: Boolean get() = selected == Destination.AGENTS && atRoot
+
+    /** Whether a target is on top, whose top bar shows its Open on the web button. */
+    val onTarget: Boolean get() = stack.last() is ShellRoute.Target
 
     /** Whether the screen beside the rail draws its own title, as Review's queue column does. */
     val titleInPane: Boolean get() = selected == Destination.REVIEW && atRoot

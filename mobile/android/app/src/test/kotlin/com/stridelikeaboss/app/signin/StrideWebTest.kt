@@ -27,4 +27,9 @@ class StrideWebTest {
             web.task(boardId = 12, taskId = 2701)
         )
     }
+
+    @Test
+    fun `a target opens on its own page on the web, kept on the web`() {
+        assertEquals("https://www.stridelikeaboss.com/targets/31?web=1", web.target(31))
+    }
 }

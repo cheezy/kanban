@@ -3,13 +3,13 @@
 This document is for contributors who work on the native Android app in
 `mobile/android`. It describes the Agents destination's first screen in
 `:feature:agents`: where the roster comes from, how it stays live, what each
-row and goal card shows, what the switch's three sides do, and what shows
-while loading, with nothing to show and offline. The endpoint is
-`GET /api/me/agents` in the [API reference](api/README.md), the live channel
-is in [Android Live Channel](android-live-channel.md), the cache is in
-[Android Cache](android-cache.md), and the screen follows the iOS app's
-Agents screen and the AndroidAgents board of the Stride Mobile 1.0 design
-artifact.
+row and goal card shows, what the switch's three sides do, what the Target
+screen shows, and what shows while loading, with nothing to show and offline.
+The endpoint is `GET /api/me/agents` in the [API reference](api/README.md),
+the live channel is in [Android Live Channel](android-live-channel.md), the
+cache is in [Android Cache](android-cache.md), and the screen follows the iOS
+app's Agents screen and the AndroidAgents board of the Stride Mobile 1.0
+design artifact.
 
 ## Where the roster comes from
 
@@ -109,8 +109,7 @@ forgets it with the roster through `AgentsSessions`:
   time zone.
 - **Opening a row**: a row opens its Target screen, with a chevron, only when
   the server's `can_open` is true, or, when it sends no `can_open`, only when
-  the person owns the target. Any other row is plain text with no tap. The
-  Target screen itself comes in a later version of the app and says so.
+  the person owns the target. Any other row is plain text with no tap.
 - **Loading, empty and offline**: a skeleton read as Loading targets, a line
   when the person has no target, and offline the saved list under the banner
   with its fetch time, or that nothing is saved. A pull to refresh asks again
@@ -118,6 +117,48 @@ forgets it with the roster through `AgentsSessions`:
 
 A late answer, one after a newer answer showed or after a sign-out, is
 dropped and not cached, as on the roster.
+
+## The Target screen
+
+A target opened from the list shows over the Agents board, under the title
+Target with the navigation bar still below it, as the AndroidTarget board
+draws. core:data's `TargetDetailSource` reads `GET /api/me/targets/:id`, and
+`TargetDetailRepository` is the one the app builds (`AgentsModule`); a debug
+build's stub sign-in reads the fixture through `StubTargetDetail`.
+
+`TargetViewModel` puts the open target in `TargetUiState`:
+
+- **The header**: the name, the status pill, Archived after it for an archived
+  target, and the due date with the estimate, as on the list's row.
+- **Why it's at risk**: a box only on an at-risk target whose `risk` gives a
+  reason, as section 6.17 of the design says: the slip, as one sentence with
+  both dates, and each stalled goal with its agents and whether each is Stuck,
+  Dormant or both. The sentences come from the answer's structured fields,
+  never from free text. An at-risk target with no `risk`, and a missed one,
+  show no box.
+- **The progress**: a bar, the percent and tasks done, and the estimated
+  finish, marked when the server says it slipped and left out when there is
+  no estimate.
+- **The goals**, in the server's order: the identifier and title, the goal's
+  tasks as a bar with its fraction, or Hook failed or Done in place of the
+  fraction, how many wait on the person and how many are in progress, and the
+  board. A tap opens the goal. A target with no goals says so.
+- **The web**: the top bar's button opens the target's page on the web
+  (`StrideWeb.target`) in a Custom Tab, for a person who only views the target
+  too. The app edits nothing here.
+
+The answer decides who sees it. Any 200 is shown and cached under
+`CacheKey.target`, whatever its `owner` says, as on the web. A 404 removes the
+cached copy first and then clears the screen for "This target can't be
+opened", with Show Goals leading to the Goals side of Agents; an answer that
+set out before the 404 is dropped, and a later failure never reads the cache
+for that target ([Android Cache](android-cache.md#forgetting)). Any other
+failure keeps what shows, or shows the saved copy, under the offline banner
+with its fetch time.
+
+The target loads as its screen opens, on each return to the front, on a pull
+and when the network comes back; a rotation loads nothing. A target answered
+after another one opened, or after a sign-out, is dropped.
 
 ## Tests
 
@@ -132,3 +173,13 @@ real client, `TargetsViewModelTest` the states, opening, refresh and late
 answers, `TargetsScreenTest` the rows, tiles, taps and pull, `TargetDaysTest`
 the calendar dates, `StatusTileTest` the tile's TalkBack text, and
 `TargetsScreenshotTest` each state as the roster's are.
+
+For the Target screen, `TargetDetailRepositoryTest` covers the mapping, each
+status and the cache, `CacheTargetTest` forgetting a target,
+`TargetDetailContentTest` and `TaskSharesTest` the risk box, the progress and
+the goal rows, `TargetViewModelTest` the 404, the saved copy, late answers and
+the session, `TargetScreenTest` what TalkBack reads and the taps,
+`TargetLocalesTest` the explainer and the not-found sentence in every
+language, `TargetScreenshotTest` each state as the roster's are, `:app`'s
+`ShellActivityTest` opening one from the list, and `TargetTest` the same on a
+device.

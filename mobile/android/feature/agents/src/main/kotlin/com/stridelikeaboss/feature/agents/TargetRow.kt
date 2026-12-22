@@ -88,7 +88,7 @@ internal fun TargetRow(row: TargetRowContent, onOpen: (TargetRowContent) -> Unit
  * the largest German text makes it, the trailing part under the text.
  */
 @Composable
-private fun StackingRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun StackingRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Layout(content = content, modifier = modifier.fillMaxWidth()) { measurables, constraints ->
         val (leading, trailing) = measurables
         val gap = GAP.roundToPx()
@@ -121,7 +121,7 @@ private fun StackingRow(modifier: Modifier = Modifier, content: @Composable () -
 }
 
 /** Lays the row [by] past each side of its slot, as the board's `margin: 0 -16px` takes it to the screen's edges. */
-private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints ->
+internal fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints ->
     val extra = (by * 2).roundToPx()
     val placeable = measurable.measure(
         constraints.copy(
@@ -134,8 +134,10 @@ private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints 
 }
 
 private const val CHEVRON = 14f
-private const val TABULAR = "tnum"
 private val GAP = 8.dp
 
-/** The Agents list's side padding, which a target row bleeds through. */
-private val LIST_PADDING = 16.dp
+/** Digits of one width, as the boards' `tabular-nums`. */
+internal const val TABULAR = "tnum"
+
+/** The Agents and Target lists' side padding, which a target's or a goal's row bleeds through. */
+internal val LIST_PADDING = 16.dp

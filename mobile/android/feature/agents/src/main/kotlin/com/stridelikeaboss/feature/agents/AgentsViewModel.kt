@@ -85,6 +85,9 @@ public class AgentsViewModel @Inject internal constructor(
         }
     }
 
+    /** The Goals side, which a target that can't be opened leads to. */
+    public fun showGoals(): Unit = select(AgentsSide.GOALS)
+
     internal fun select(side: AgentsSide) {
         saved[SIDE_KEY] = side.name
         state.update { now -> now.copy(side = side) }

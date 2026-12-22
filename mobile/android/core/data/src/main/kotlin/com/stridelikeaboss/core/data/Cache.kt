@@ -27,6 +27,7 @@ public class Cache internal constructor(
     private val storeExists: () -> Boolean,
     private val deleteStore: () -> Unit,
     private val scrubMarker: () -> File,
+    removalsFile: () -> File,
     private val dispatcher: CoroutineDispatcher,
     private val clock: Clock,
     private val scrub: (SupportSQLiteDatabase) -> Boolean = StoreScrub::run
@@ -37,8 +38,10 @@ public class Cache internal constructor(
     private var moments = 0L
     private val decided = HashMap<String, Long>()
 
-    /** When each task a 404 removed was forgotten, which refuses a store of it that set out before. */
+    /** When each entry a 404 removed was forgotten, which refuses a store of it that set out before. */
     private val forgotten = HashMap<String, Long>()
+
+    private val unremoved = OwedRemovals(removalsFile)
 
     /** The newest review queue given since the last wipe, which refuses a late store of a review it left out. */
     private var queue: QueueAnswer? = null
@@ -71,6 +74,7 @@ public class Cache internal constructor(
             val entry =
                 CacheEntry(key.id, key.kind.slug, key.parent?.id, key.generation, fetchedAt.toEpochMilli(), payload)
             val evicted = db.runInTransaction<Written> { write(db.cache(), key, entry) }
+            unremoved.settle(key.id)
             evicted.ids.forEach(stored::remove)
             if (key.kind == CacheKind.Review) stored[key.id] = maxOf(stored[key.id] ?: Long.MIN_VALUE, since.moment)
             if (key.reviewId != null && (evicted.rows > 0 || owesScrub())) scrubNow(db)
@@ -79,13 +83,14 @@ public class Cache internal constructor(
 
     /**
      * The entry under [key] with its fetch time, or null when nothing is
-     * cached there. An entry that no longer decodes, say after a field
-     * became required, is removed and reads as null.
+     * cached there or a 404 forgot it. An entry that no longer decodes, say
+     * after a field became required, is removed and reads as null.
      *
      * @throws CacheException.Unavailable when the database cannot be used just now.
      */
     public suspend fun <T> cached(key: CacheKey<T>): Cached<T>? = locked {
         val db = open()
+        if (key.id in unremoved) removeForgotten(db, key)
         db.cache().entry(key.id)?.let { entry -> decode(db, key, entry) }
     }
 
@@ -112,14 +117,39 @@ public class Cache internal constructor(
      * refuses any answer for it that set out before now.
      *
      * @throws CacheException.Unavailable when the database cannot be used
-     *   just now; the refusal holds all the same.
+     *   just now; the refusal holds, and the task reads as missing.
      */
-    internal suspend fun forgetTask(taskId: Int) {
-        val key = CacheKey.task(taskId)
-        locked {
-            forgotten[key.id] = ++moments
-            open().cache().removeWithChildren(key.id)
+    internal suspend fun forgetTask(taskId: Int): Unit = forget(CacheKey.task(taskId))
+
+    /**
+     * Removes a target the person may no longer view, on [forgetTask]'s terms.
+     *
+     * @throws CacheException.Unavailable when the database cannot be used
+     *   just now; the refusal holds, and the target reads as missing.
+     */
+    internal suspend fun forgetTarget(targetId: Int): Unit = forget(CacheKey.target(targetId))
+
+    /** Deletes the whole file when the row can be neither removed nor noted for the next launch, as on a full disk. */
+    private suspend fun forget(key: CacheKey<*>): Unit = locked {
+        forgotten[key.id] = ++moments
+        var safe = unremoved.add(key.id)
+        try {
+            removeForgotten(open(), key)
+            safe = true
+        } finally {
+            if (!safe) closeAndDelete()
         }
+    }
+
+    private fun closeAndDelete() {
+        database?.close()
+        database = null
+        deleteStore()
+    }
+
+    private fun removeForgotten(db: StrideDatabase, key: CacheKey<*>) {
+        db.cache().removeWithChildren(key.id)
+        unremoved.settle(key.id)
     }
 
     /**
@@ -230,10 +260,9 @@ public class Cache internal constructor(
         queue = null
         leftOut.clear()
         stored.clear()
-        database?.close()
-        database = null
-        deleteStore()
+        closeAndDelete()
         if (storeExists()) clearInPlace() else forgiveScrub()
+        unremoved.clear()
     }
 
     private fun <T> write(dao: CacheDao, key: CacheKey<T>, entry: CacheEntry): Written {
@@ -355,6 +384,7 @@ public class Cache internal constructor(
         public const val DATABASE_NAME: String = "stride-cache.db"
 
         internal const val SCRUB_MARKER: String = "stride-cache.scrub-owed"
+        internal const val REMOVALS_FILE: String = "stride-cache.removals-owed"
 
         /**
          * The app's one cache. Nothing is opened or written until the first
@@ -369,6 +399,7 @@ public class Cache internal constructor(
                 storeExists = { app.getDatabasePath(DATABASE_NAME).exists() },
                 deleteStore = { app.deleteDatabase(DATABASE_NAME) },
                 scrubMarker = { File(app.noBackupFilesDir, SCRUB_MARKER) },
+                removalsFile = { File(app.noBackupFilesDir, REMOVALS_FILE) },
                 dispatcher = dispatcher,
                 clock = clock
             )

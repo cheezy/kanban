@@ -419,6 +419,7 @@
     <string name="shell_back_to_boards">ボードに戻る</string>
     <string name="shell_back_to_now">いまに戻る</string>
     <string name="shell_back_to_review">レビューに戻る</string>
+    <string name="shell_back_to_targets">ターゲットに戻る</string>
     <string name="shell_close">閉じる</string>
     <string name="shell_new_task">新しいタスク</string>
     <string name="shell_settings">設定</string>
@@ -458,7 +459,6 @@
     <string name="target_show_goals">ゴールを表示</string>
     <string name="target_status_at_risk">リスクあり</string>
     <string name="target_status_complete">完了</string>
-    <string name="target_status_later">ターゲットの状況は次のバージョンのアプリでここに表示されます。それまではウェブでターゲットを確認してください。</string>
     <string name="target_status_missed">未達</string>
     <string name="target_status_on_track">順調</string>
     <plurals name="target_task_progress">

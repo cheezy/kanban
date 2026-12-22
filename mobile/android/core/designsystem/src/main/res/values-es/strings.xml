@@ -460,6 +460,7 @@
     <string name="shell_back_to_boards">Volver a Tableros</string>
     <string name="shell_back_to_now">Volver a Ahora</string>
     <string name="shell_back_to_review">Volver a la revisión</string>
+    <string name="shell_back_to_targets">Volver a Metas</string>
     <string name="shell_close">Cerrar</string>
     <string name="shell_new_task">Nueva tarea</string>
     <string name="shell_settings">Configuración</string>
@@ -500,7 +501,6 @@
     <string name="target_show_goals">Ver Objetivos</string>
     <string name="target_status_at_risk">En riesgo</string>
     <string name="target_status_complete">Completado</string>
-    <string name="target_status_later">El estado de la meta se abrirá aquí en la próxima versión de la app. Hasta entonces, consulta la meta en la web.</string>
     <string name="target_status_missed">Incumplido</string>
     <string name="target_status_on_track">En curso</string>
     <plurals name="target_task_progress">

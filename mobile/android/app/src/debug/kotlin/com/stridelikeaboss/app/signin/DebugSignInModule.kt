@@ -2,6 +2,7 @@ package com.stridelikeaboss.app.signin
 
 import com.stridelikeaboss.app.StubShellSource
 import com.stridelikeaboss.app.agents.StubAgentSource
+import com.stridelikeaboss.app.agents.StubTargetDetailSource
 import com.stridelikeaboss.app.agents.StubTargetSource
 import com.stridelikeaboss.app.boards.StubBoardSource
 import com.stridelikeaboss.app.capture.StubCaptureSource
@@ -66,6 +67,9 @@ internal object DebugSignInModule {
 
     @Provides
     fun stubTargets(): StubTargetSource = StubTargetSource { mode -> StubSignIn.named(mode)?.targets() }
+
+    @Provides
+    fun stubTarget(): StubTargetDetailSource = StubTargetDetailSource { mode -> StubSignIn.named(mode)?.target() }
 
     @Provides
     fun stubCapture(): StubCaptureSource = StubCaptureSource { mode -> StubSignIn.named(mode)?.capture() }

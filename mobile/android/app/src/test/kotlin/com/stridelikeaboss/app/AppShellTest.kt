@@ -228,6 +228,42 @@ class AppShellTest {
     }
 
     @Test
+    fun `a target shows under Target with Back to targets, its button and the bar, as AndroidTarget draws`() {
+        val stack = listOf(ShellRoute.Home(Destination.AGENTS), ShellRoute.Target(TARGET_ID))
+        var shown: Int? = null
+        showAgents(stack, onTarget = { targetId -> shown = targetId })
+
+        assertEquals(TARGET_ID, shown)
+        compose.onNode(isHeading() and hasText(string(DesignR.string.target_title))).assertIsDisplayed()
+        compose.onNodeWithText(TARGET_BUTTON).assertIsDisplayed()
+        compose.onNodeWithText(LIVE_MARKER).assertDoesNotExist()
+        destination(Destination.AGENTS).assertIsSelected()
+        compose.onNodeWithContentDescription(string(DesignR.string.shell_back_to_targets)).performClick()
+        assertEquals(listOf("back"), actions.calls)
+    }
+
+    @Test
+    fun `the Agents board's first screen shows its Live marker and no target's button`() {
+        showAgents(listOf(ShellRoute.Home(Destination.AGENTS)))
+
+        compose.onNodeWithText(LIVE_MARKER).assertIsDisplayed()
+        compose.onNodeWithText(TARGET_BUTTON).assertDoesNotExist()
+    }
+
+    private fun showAgents(stack: List<ShellRoute>, onTarget: (Int) -> Unit = {}) {
+        val state = ShellState(
+            selected = Destination.AGENTS,
+            stacks = ShellState.ROOTS + (Destination.AGENTS to stack)
+        )
+        val screens = ShellAgents(
+            marker = { Text(LIVE_MARKER) },
+            target = { targetId -> onTarget(targetId) },
+            targetAction = { Text(TARGET_BUTTON) }
+        )
+        compose.setContent { StrideTheme { AppShell(state, actions, agents = screens) } }
+    }
+
+    @Test
     fun `the Boards destination's first screen is the Boards screen`() {
         var shown = false
         compose.setContent {
@@ -555,6 +591,9 @@ class AppShellTest {
         const val SHEET_TEXT = "The screen's own sheet"
         const val BOARD_ID = 7
         const val TASK_ID = 2701
+        const val TARGET_ID = 31
+        const val TARGET_BUTTON = "The target's button"
+        const val LIVE_MARKER = "The Live marker"
         const val TABLET = "w1280dp-h800dp-xhdpi"
         val SYSTEM_BAR = 48.dp
         val START_INSET = 40.dp

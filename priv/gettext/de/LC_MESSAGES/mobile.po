@@ -2725,12 +2725,6 @@ msgctxt "goal_status_later"
 msgid "Goal status opens here in the next version of the app. Until then, see the goal on the web."
 msgstr "Der Zielstatus öffnet sich hier in der nächsten Version der App. Bis dahin finden Sie das Ziel im Web."
 
-#: lib/kanban/mobile/strings/agents_msgids.ex
-#, elixir-autogen, elixir-format
-msgctxt "target_status_later"
-msgid "Target status opens here in the next version of the app. Until then, see the target on the web."
-msgstr "Der Status der Zielvorgabe öffnet sich hier in der nächsten Version der App. Bis dahin finden Sie die Zielvorgabe im Web."
-
 #: lib/kanban/mobile/strings/msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "targets_at_risk"
@@ -2738,3 +2732,9 @@ msgid "%{count} at risk"
 msgid_plural "%{count} at risk"
 msgstr[0] "%{count} gefährdet"
 msgstr[1] "%{count} gefährdet"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "shell_back_to_targets"
+msgid "Back to targets"
+msgstr "Zurück zu den Zielvorgaben"

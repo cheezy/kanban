@@ -150,6 +150,11 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
         router.openTarget(targetId)
     }
 
+    /** Leaves a target for the Agents board, which its view model has put on its Goals side. */
+    fun openAgents() {
+        router.openAgents()
+    }
+
     /** Opens the review of [taskId] over Now. */
     fun openReview(taskId: Int) {
         router.openReview(taskId)

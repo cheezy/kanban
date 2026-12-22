@@ -2,6 +2,7 @@ package com.stridelikeaboss.core.data
 
 import com.stridelikeaboss.core.network.generated.models.MeAgent
 import com.stridelikeaboss.core.network.generated.models.MeAgentGoal
+import com.stridelikeaboss.core.network.generated.models.MeAgentGoalCounts
 import com.stridelikeaboss.core.network.generated.models.MeAgents
 
 /**
@@ -31,12 +32,14 @@ private fun MeAgentGoal.toGoal(): AgentGoal = AgentGoal(
     id = id,
     identifier = identifier,
     title = title,
-    counts = AgentGoalCounts(
-        total = counts.total.coerceAtLeast(0),
-        completed = counts.completed.coerceAtLeast(0),
-        doing = counts.doing.coerceAtLeast(0),
-        review = counts.review.coerceAtLeast(0),
-        blocked = counts.blocked.coerceAtLeast(0)
-    ),
+    counts = counts.toCounts(),
     hookFailed = hookFailed
+)
+
+internal fun MeAgentGoalCounts.toCounts(): AgentGoalCounts = AgentGoalCounts(
+    total = total.coerceAtLeast(0),
+    completed = completed.coerceAtLeast(0),
+    doing = doing.coerceAtLeast(0),
+    review = review.coerceAtLeast(0),
+    blocked = blocked.coerceAtLeast(0)
 )

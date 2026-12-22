@@ -6,8 +6,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -109,6 +111,19 @@ class StrideNoticeTest {
 
         compose.onNode(announced and hasText(TITLE) and hasText(TEXT)).assertExists()
         compose.onNode(hasClickAction() and hasText(TEXT)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a notice with content reads its title as a heading, apart from the content`() {
+        compose.setContent {
+            StrideTheme(darkTheme = false) {
+                StrideNotice(title = TITLE, icon = R.drawable.ic_warning, tone = StatusTone.Doing) { Text(TEXT) }
+            }
+        }
+
+        compose.onNode(isHeading() and hasText(TITLE)).assertExists()
+        compose.onNode(hasText(TEXT) and hasText(TITLE)).assertDoesNotExist()
+        compose.onNodeWithText(TEXT).assertIsDisplayed()
     }
 
     private companion object {

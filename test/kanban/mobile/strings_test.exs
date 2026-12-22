@@ -51,13 +51,15 @@ defmodule Kanban.Mobile.StringsTest do
   # screen lock (W2829).
   # The Android shell's back arrow and its label, Back to Now (W2833), and
   # Back to the review over a review's file (W2840), and Back to Boards over a
-  # task opened from a board (W2845).
+  # task opened from a board (W2845), and Back to targets over a target
+  # (W2851).
   # The tablet review queue's short section names, its "All 4" pill and its
   # reading, its note on a large change and the reading of a long wait (W2838).
-  # The Android Agents screen's goal count and the notices for its sides and
-  # Goal status, which open in a later version (W2849).
+  # The Android Agents screen's goal count and the notices for its Goals
+  # side and Goal status, which open in a later version (W2849).
   @app_only ~w(
     shell_back shell_back_to_now shell_back_to_review shell_back_to_boards
+    shell_back_to_targets
     verdict_section_short_acceptance_criteria verdict_section_short_testing_strategy
     verdict_section_short_patterns verdict_section_short_pitfalls
     verdict_section_short_security_considerations verdict_section_pill_testing_strategy
@@ -128,7 +130,7 @@ defmodule Kanban.Mobile.StringsTest do
     agents_live agents_side_agents agents_side_targets agents_side_goals agents_working_now
     agents_loading agents_detail_empty agents_empty agent_chip_doing
     agent_chip_review agent_chip_idle agent_on_task agent_waiting_review agent_last_active
-    agent_no_activity agents_goals_open agents_goals_later goal_status_later target_status_later
+    agent_no_activity agents_goals_open agents_goals_later goal_status_later
     targets_due targets_due_estimate targets_footer targets_status_unknown
     targets_loading targets_empty targets_archived
     target_loading target_risk_heading target_work_done target_estimated_finish

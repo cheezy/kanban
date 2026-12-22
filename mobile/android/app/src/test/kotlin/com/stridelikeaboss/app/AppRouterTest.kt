@@ -273,6 +273,45 @@ class AppRouterTest {
     }
 
     @Test
+    fun `Agents opens on its first screen, with a target over it closed`() {
+        router.select(Destination.AGENTS)
+        router.openTarget(TARGET_ID)
+        router.select(Destination.NOW)
+
+        router.openAgents()
+
+        val shell = router.uiState.value
+        assertEquals(Destination.AGENTS, shell.selected)
+        assertEquals(listOf(home(Destination.AGENTS)), shell.stack)
+    }
+
+    @Test
+    fun `the back arrow names the targets while a target is on top`() {
+        router.select(Destination.AGENTS)
+        router.openTarget(TARGET_ID)
+
+        assertEquals(DesignR.string.shell_back_to_targets, router.uiState.value.backLabel)
+    }
+
+    @Test
+    fun `a goal over a target has a plain back arrow and no target on top`() {
+        router.select(Destination.AGENTS)
+        router.openTarget(TARGET_ID)
+        router.openGoal(GOAL_ID)
+
+        assertEquals(DesignR.string.shell_back, router.uiState.value.backLabel)
+        assertFalse(router.uiState.value.onTarget)
+    }
+
+    @Test
+    fun `the navigation bar stays under a target, as AndroidTarget draws it`() {
+        router.select(Destination.AGENTS)
+        router.openTarget(TARGET_ID)
+
+        assertTrue(router.uiState.value.showsNavigationBar)
+    }
+
+    @Test
     fun `a review opened from Now is titled Review, and so is its file`() {
         router.openReview(TASK_ID)
         assertEquals(Destination.NOW, router.uiState.value.selected)
@@ -420,6 +459,8 @@ class AppRouterTest {
         const val OTHER_TASK_ID = 2719
         const val TASK_ID = 2701
         const val NEXT_TASK_ID = 2690
+        const val TARGET_ID = 31
+        const val GOAL_ID = 512
         const val FILE_INDEX = 2
         const val FILE_NAME = "admin.html.heex"
         val PUSHED = ShellRoute.Task(TaskTarget(OTHER_TASK_ID, boardId = 7))

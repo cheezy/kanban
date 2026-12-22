@@ -203,7 +203,7 @@ private fun GoalRow(content: @Composable () -> Unit) {
  * weight. Every locale's fraction starts with the done count; one that did not
  * would draw the whole fraction in [restInk].
  */
-internal fun progressFraction(fraction: String, restInk: Color): AnnotatedString {
+public fun progressFraction(fraction: String, restInk: Color): AnnotatedString {
     val done = fraction.takeWhile(Char::isDigit)
     return buildAnnotatedString {
         append(done)

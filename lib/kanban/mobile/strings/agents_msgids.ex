@@ -18,7 +18,7 @@ defmodule Kanban.Mobile.Strings.AgentsMsgids do
   end
 
   # The screen: the live marker, the switch, the lists' headings and counts,
-  # the sides and Goal status the Android app opens in a later version
+  # the Goals side and Goal status the Android app opens in a later version
   # (W2849), and the loading and empty states (Targets is in
   # `Kanban.Mobile.Strings.TargetsMsgids`).
   defp agents_screen_msgids do
@@ -44,11 +44,6 @@ defmodule Kanban.Mobile.Strings.AgentsMsgids do
         "mobile",
         "goal_status_later",
         "Goal status opens here in the next version of the app. Until then, see the goal on the web."
-      ),
-      dpgettext_noop(
-        "mobile",
-        "target_status_later",
-        "Target status opens here in the next version of the app. Until then, see the target on the web."
       ),
       dpgettext_noop("mobile", "agents_loading", "Loading agents"),
       dpgettext_noop("mobile", "agents_detail_empty", "Pick a target or a goal to see it here."),

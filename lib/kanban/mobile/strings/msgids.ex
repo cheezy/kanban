@@ -311,7 +311,8 @@ defmodule Kanban.Mobile.Strings.Msgids do
       dpgettext_noop("mobile", "shell_back", "Back"),
       dpgettext_noop("mobile", "shell_back_to_now", "Back to Now"),
       dpgettext_noop("mobile", "shell_back_to_review", "Back to the review"),
-      dpgettext_noop("mobile", "shell_back_to_boards", "Back to Boards")
+      dpgettext_noop("mobile", "shell_back_to_boards", "Back to Boards"),
+      dpgettext_noop("mobile", "shell_back_to_targets", "Back to targets")
     ]
   end
 

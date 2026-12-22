@@ -26,7 +26,10 @@ import com.stridelikeaboss.feature.agents.AgentsRoute
 import com.stridelikeaboss.feature.agents.AgentsSessions
 import com.stridelikeaboss.feature.agents.AgentsViewModel
 import com.stridelikeaboss.feature.agents.GoalLaterScreen
-import com.stridelikeaboss.feature.agents.TargetLaterScreen
+import com.stridelikeaboss.feature.agents.TargetNavigator
+import com.stridelikeaboss.feature.agents.TargetRoute
+import com.stridelikeaboss.feature.agents.TargetViewModel
+import com.stridelikeaboss.feature.agents.TargetWebAction
 import com.stridelikeaboss.feature.agents.TargetsViewModel
 import com.stridelikeaboss.feature.boards.BoardsRoute
 import com.stridelikeaboss.feature.boards.BoardsViewModel
@@ -76,10 +79,21 @@ internal class MainActivity : FragmentActivity() {
     private val capture: CaptureViewModel by viewModels()
     private val agents: AgentsViewModel by viewModels()
     private val targets: TargetsViewModel by viewModels()
+    private val target: TargetViewModel by viewModels()
     private val agentsNavigator = object : AgentsNavigator {
         override fun openGoal(goalId: Int) = shell.openGoal(goalId)
 
         override fun openTarget(targetId: Int) = shell.openTarget(targetId)
+    }
+    internal val targetNavigator = object : TargetNavigator {
+        override fun openGoal(goalId: Int) = shell.openGoal(goalId)
+
+        override fun openOnWeb(targetId: Int) = openTargetOnWeb(targetId)
+
+        override fun showGoals() {
+            agents.showGoals()
+            shell.openAgents()
+        }
     }
     internal val navigator = NowNavigator { destination ->
         when (destination) {
@@ -93,12 +107,14 @@ internal class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         unlocker.attach(this)
         enableEdgeToEdge()
-        shell.follow(app.uiState, signIn.uiState, now, review, boards, capture, AgentsSessions(agents, targets))
+        val agentsSessions = AgentsSessions(agents, targets, target)
+        shell.follow(app.uiState, signIn.uiState, now, review, boards, capture, agentsSessions)
         val agentsScreens = ShellAgents(
             home = { AgentsRoute(agents, targets, agentsNavigator) },
             marker = { AgentsLiveMarker(agents) },
             goal = { GoalLaterScreen() },
-            target = { TargetLaterScreen() }
+            target = { targetId -> TargetRoute(target, targetId, targetNavigator) },
+            targetAction = { TargetWebAction(target) }
         )
         setContent {
             val screen by shell.screen.collectAsStateWithLifecycle()
@@ -177,6 +193,11 @@ internal class MainActivity : FragmentActivity() {
     /** The web's page of [taskId] on [boardId], in a Custom Tab, so the app's App Links never catch it. */
     internal fun openTaskOnWeb(boardId: Int, taskId: Int) {
         start(WebFallback.customTab(this, StrideWeb(server).task(boardId, taskId)))
+    }
+
+    /** The web's page of the target [targetId], in a Custom Tab, for a viewer as for its owner. */
+    internal fun openTargetOnWeb(targetId: Int) {
+        start(WebFallback.customTab(this, StrideWeb(server).target(targetId)))
     }
 
     /** In a named browser. */

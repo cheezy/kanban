@@ -148,11 +148,16 @@ internal class AppRouter(private val summary: ShellSummarySource) : ShellActions
      * Shows the Boards destination's first screen, where Boards shows the
      * board a screen elsewhere sent the person to.
      */
-    fun openBoards() {
+    fun openBoards(): Unit = openFirstScreen(Destination.BOARDS)
+
+    /** Shows the Agents destination's first screen, where Agents shows its Goals side. */
+    fun openAgents(): Unit = openFirstScreen(Destination.AGENTS)
+
+    private fun openFirstScreen(destination: Destination) {
         state.update { shell ->
             shell.copy(
-                selected = Destination.BOARDS,
-                stacks = shell.stacks + (Destination.BOARDS to ShellState.ROOTS.getValue(Destination.BOARDS))
+                selected = destination,
+                stacks = shell.stacks + (destination to ShellState.ROOTS.getValue(destination))
             )
         }
     }

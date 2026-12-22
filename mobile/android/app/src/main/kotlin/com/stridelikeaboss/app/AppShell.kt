@@ -179,7 +179,7 @@ private fun ShellMain(
                 Modifier.consumeWindowInsets(NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start))
             },
             // Beside the rail, Review's queue column draws its own title.
-            topBar = { if (onBar || !state.titleInPane) ShellTopBar(state, actions, latestAgents.marker) },
+            topBar = { if (onBar || !state.titleInPane) ShellTopBar(state, actions, latestAgents) },
             bottomBar = { if (onBar && state.showsNavigationBar) ShellNavigationBar(state, actions, readings) },
             floatingActionButton = {
                 if (onBar && state.showsNowActions) NewTaskButton(onClick = actions::openNewTask)
@@ -386,7 +386,7 @@ private fun DestinationIcon(destination: Destination, count: Int?) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ShellTopBar(state: ShellState, actions: ShellActions, agentsMarker: @Composable () -> Unit) {
+private fun ShellTopBar(state: ShellState, actions: ShellActions, agents: ShellAgents) {
     TopAppBar(
         title = {
             val file = state.fileTitle
@@ -410,7 +410,8 @@ private fun ShellTopBar(state: ShellState, actions: ShellActions, agentsMarker: 
                     }
                 }
             }
-            if (state.showsAgentsActions) agentsMarker()
+            if (state.showsAgentsActions) agents.marker()
+            if (state.onTarget) agents.targetAction()
         },
         colors = barColors(MaterialTheme.colorScheme.background)
     )
