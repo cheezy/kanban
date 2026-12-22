@@ -77,14 +77,17 @@ import com.stridelikeaboss.core.designsystem.component.AgentAvatar
 import com.stridelikeaboss.core.designsystem.component.AgentAvatarContent
 import com.stridelikeaboss.core.designsystem.component.AvatarSize
 import com.stridelikeaboss.core.designsystem.component.CountBadge
+import com.stridelikeaboss.core.designsystem.component.StrideBackButton
+import com.stridelikeaboss.core.designsystem.component.StrideBarTitle
+import com.stridelikeaboss.core.designsystem.component.strideBarColors
 import com.stridelikeaboss.feature.boards.TaskTarget
 
 /**
  * The app once signed in, as the AndroidMain, AndroidSettings,
  * AndroidTabletReview and AndroidCapture artboards draw it: the top app bar,
  * the selected destination's screen and the navigation bar or rail, with
- * Settings pushed over it and the New task sheet, [newTask], held over every
- * destination. Only Review's queue, [review], is told whether the rail shows.
+ * [settings] pushed over it and the New task sheet, [newTask], over both.
+ * Only Review's queue, [review], is told whether the rail shows.
  */
 @Composable
 internal fun AppShell(
@@ -98,7 +101,8 @@ internal fun AppShell(
     reviewFile: @Composable (taskId: Int, index: Int) -> Unit = { _, _ -> },
     task: @Composable (TaskTarget) -> Unit = {},
     newTask: @Composable () -> Unit = {},
-    agents: ShellAgents = ShellAgents()
+    agents: ShellAgents = ShellAgents(),
+    settings: @Composable () -> Unit = {}
 ) {
     // NavDisplay keeps an entry's content from the frame it first showed, so
     // the entry reads the state through this rather than the value it captured.
@@ -110,6 +114,7 @@ internal fun AppShell(
     val latestFile by rememberUpdatedState(reviewFile)
     val latestTask by rememberUpdatedState(task)
     val latestAgents by rememberUpdatedState(agents)
+    val latestSettings by rememberUpdatedState(settings)
     val screens = if (state.settingsOpen) listOf(ShellScreen.MAIN, ShellScreen.SETTINGS) else listOf(ShellScreen.MAIN)
     NavDisplay(backStack = screens, modifier = modifier, onBack = { actions.back() }) { screen ->
         NavEntry(screen) {
@@ -126,7 +131,7 @@ internal fun AppShell(
                     latestAgents
                 )
 
-                ShellScreen.SETTINGS -> SettingsPlaceholder(onBack = { actions.back() })
+                ShellScreen.SETTINGS -> latestSettings()
             }
         }
     }
@@ -391,10 +396,10 @@ private fun ShellTopBar(state: ShellState, actions: ShellActions, agents: ShellA
         title = {
             val file = state.fileTitle
             val title = state.goalIdentifier ?: stringResource(state.title)
-            if (file != null) FileTitle(file) else BarTitle(title, afterBack = !state.atRoot)
+            if (file != null) FileTitle(file) else StrideBarTitle(title, afterBack = !state.atRoot)
         },
         navigationIcon = {
-            if (!state.atRoot) BackButton(stringResource(state.backLabel), onClick = { actions.back() })
+            if (!state.atRoot) StrideBackButton(stringResource(state.backLabel), onClick = { actions.back() })
         },
         actions = {
             if (state.showsNowActions) {
@@ -414,7 +419,7 @@ private fun ShellTopBar(state: ShellState, actions: ShellActions, agents: ShellA
             if (state.showsAgentsActions) agents.marker()
             if (state.onTarget) agents.targetAction()
         },
-        colors = barColors(MaterialTheme.colorScheme.background)
+        colors = strideBarColors(MaterialTheme.colorScheme.background)
     )
 }
 

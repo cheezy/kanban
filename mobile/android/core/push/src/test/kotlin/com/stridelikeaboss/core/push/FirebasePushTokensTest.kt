@@ -148,6 +148,38 @@ class FirebasePushTokensTest {
     }
 
     @Test
+    fun `a deletion Firebase finished needs no other try`() = runTest {
+        assertTrue(deleting { Tasks.forResult(null) }.deleted())
+    }
+
+    @Test
+    fun `a deletion that failed needs another try`() = runTest {
+        assertFalse(deleting { Tasks.forException(IOException("SERVICE_NOT_AVAILABLE")) }.deleted())
+    }
+
+    @Test
+    fun `a deletion Firebase cancelled needs another try`() = runTest {
+        assertFalse(deleting { Tasks.forCanceled() }.deleted())
+    }
+
+    @Test
+    fun `a deletion with no Firebase needs no other try`() = runTest {
+        assertTrue(deleting { null }.deleted())
+    }
+
+    @Test
+    fun `whether a deletion worked is known only once it ends`() = runTest {
+        val deletion = TaskCompletionSource<Void>()
+        val deleted = async { deleting { deletion.task }.deleted() }
+        runCurrent()
+        assertFalse(deleted.isCompleted)
+
+        deletion.setResult(null)
+
+        assertTrue(deleted.await())
+    }
+
+    @Test
     fun `a caller that is cancelled stops rather than reading no token`() = runTest {
         var read = false
         val waiting = async {
@@ -163,4 +195,7 @@ class FirebasePushTokensTest {
     }
 
     private fun tokens(ask: () -> Task<String>?): FirebasePushTokens = FirebasePushTokens(ask = ask, drop = { null })
+
+    private fun deleting(drop: () -> Task<Void>?): FirebasePushTokens =
+        FirebasePushTokens(ask = { null }, drop = drop).apply { delete() }
 }

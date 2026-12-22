@@ -408,6 +408,7 @@
     <string name="review_verdict_passed">Bestanden</string>
     <string name="review_verdicts">Urteile des Reviewers</string>
     <string name="review_workspace_pick">Wählen Sie eine Überprüfung, um ihre Vorgaben neben ihrem Diff zu sehen.</string>
+    <string name="settings_android_sounds">Ton und Vibration für jedes Ereignis in den Android-Einstellungen</string>
     <string name="settings_cancel">Abbrechen</string>
     <string name="settings_custom">Benutzerdefiniert</string>
     <string name="settings_custom_detail">Ihre Schalter unten folgen keiner Voreinstellung</string>
@@ -428,6 +429,7 @@
     <string name="settings_event_task_reviewed_detail">Ihre Aufgabe wurde genehmigt oder es wurden Änderungen angefordert</string>
     <string name="settings_event_task_unclaimed">Aufgabe zurückgegeben</string>
     <string name="settings_event_task_unclaimed_detail">Ein Agent hat eine Aufgabe mit Begründung zurückgegeben</string>
+    <string name="settings_follows_android">Sprache sowie heller oder dunkler Modus folgen Ihren Android-Einstellungen.</string>
     <string name="settings_load_failed">Ihre Einstellungen konnten nicht geladen werden.</string>
     <string name="settings_loading">Ihre Einstellungen werden geladen</string>
     <string name="settings_manage_devices">Ihre anderen Geräte im Web verwalten</string>
@@ -448,6 +450,7 @@
     <string name="settings_signed_in_admin">Angemeldet am %1$s · Ihr Admin kann es abmelden</string>
     <string name="settings_signing_out">Wird abgemeldet…</string>
     <string name="settings_this_device">Dieses Gerät</string>
+    <string name="settings_time_save">Speichern</string>
     <string name="settings_time_zone">Zeitzone</string>
     <string name="settings_time_zone_none">Keine Zeitzone passt zu „%1$s“</string>
     <string name="settings_time_zone_search">Zeitzonen suchen</string>

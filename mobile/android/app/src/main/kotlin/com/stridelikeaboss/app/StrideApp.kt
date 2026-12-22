@@ -15,10 +15,10 @@ import com.stridelikeaboss.feature.boards.TaskTarget
 /**
  * The app's root, as [RootScreen] decides it: Update required, the Sign in
  * screen, the background alone while the sign-in has not answered, the
- * notifications prompt, or the
- * shell, with its destinations' first screens, pushed screens and the New
- * task sheet as slots. Only the shell shows what the server said about the person, so a device
- * that is signed out shows none of it.
+ * notifications prompt, or the shell, with its destinations' first screens,
+ * pushed screens, the New task sheet and Settings as slots. Only the shell
+ * shows what the server said about the person, so a device that is signed out
+ * shows none of it.
  */
 @Composable
 internal fun StrideApp(
@@ -37,7 +37,8 @@ internal fun StrideApp(
     task: @Composable (TaskTarget) -> Unit = {},
     newTask: @Composable () -> Unit = {},
     agents: ShellAgents = ShellAgents(),
-    notify: @Composable () -> Unit = {}
+    notify: @Composable () -> Unit = {},
+    settings: @Composable () -> Unit = {}
 ) {
     when (screen) {
         is RootScreen.UpdateRequired ->
@@ -60,7 +61,8 @@ internal fun StrideApp(
             reviewFile,
             task,
             newTask,
-            agents
+            agents,
+            settings
         )
     }
 }

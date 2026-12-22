@@ -34,9 +34,9 @@ public class PushStore internal constructor(private val store: DataStore<StoredP
         guarded { store.updateData { if (stillCurrent()) it.copy(digest = digest) else it } }
     }
 
-    /** Drops the digest, and says whether a deletion is owed. */
+    /** Drops the digest, and says whether a deletion is owed: a digest dropped here owes one too. */
     internal suspend fun forgetDigest(): Boolean = guarded {
-        store.updateData { it.copy(digest = null) }.deletionOwed
+        store.updateData { it.copy(digest = null, deletionOwed = it.deletionOwed || it.digest != null) }.deletionOwed
     }
 
     /** Remembers, across starts, that Firebase's token is to be deleted when the session ends. */

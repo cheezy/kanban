@@ -15,6 +15,7 @@ import com.stridelikeaboss.feature.capture.CaptureSession
 import com.stridelikeaboss.feature.now.NowSession
 import com.stridelikeaboss.feature.review.ReviewFile
 import com.stridelikeaboss.feature.review.ReviewSession
+import com.stridelikeaboss.feature.settings.SettingsSession
 import com.stridelikeaboss.feature.settings.notify.NotifySession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Optional
@@ -27,6 +28,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -54,6 +57,7 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
     private var agents: AgentsSession? = null
     private var capture: CaptureSession? = null
     private var notify: NotifySession? = null
+    private var settings: SettingsSession? = null
     private var away = false
 
     /** What fills the app's window, as [RootScreen.of] decides it. */
@@ -77,7 +81,8 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
         boards: BoardsSession,
         capture: CaptureSession,
         agents: AgentsSession,
-        notify: NotifySession
+        notify: NotifySession,
+        settings: SettingsSession
     ) {
         if (following != null) return
         this.now = now
@@ -86,11 +91,17 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
         this.capture = capture
         this.agents = agents
         this.notify = notify
+        this.settings = settings
         root.value = RootScreen.of(app.value, signIn.value.phase, notify.gate.value)
         following = viewModelScope.launch {
             combine(app, signIn, notify.gate) { update, person, gate -> RootScreen.of(update, person.phase, gate) }
                 .distinctUntilChanged()
                 .collect(::show)
+        }
+        viewModelScope.launch {
+            // The shell starts with Settings closed, and there is nothing to close until it opened once.
+            uiState.map { shell -> shell.settingsOpen }.distinctUntilChanged().dropWhile { open -> !open }
+                .collect { open -> if (open) settings.start() else settings.close() }
         }
     }
 
@@ -104,9 +115,10 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
     }
 
     /**
-     * Loads the summary, Now and the Review queue again, sends a push token the
-     * server lacks and resumes the live channel when the app comes back to the front with the shell showing;
-     * the start a new configuration brings is no return.
+     * Loads the summary, Now, the Review queue and an open Settings again,
+     * sends a push token the server lacks and resumes the live channel when the
+     * app comes back to the front with the shell showing; the start a new
+     * configuration brings is no return.
      */
     fun onForeground() {
         if (away && router.showsShell) {
@@ -132,6 +144,7 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
                 agents?.forget()
                 capture?.forget()
                 notify?.forget()
+                settings?.forget()
             }
 
             screen != RootScreen.Shell -> live.stop()
@@ -145,6 +158,7 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
         boards?.start()
         agents?.start()
         notify?.start()
+        if (uiState.value.settingsOpen) settings?.start()
     }
 
     /** Opens the goal [goalId] over the Agents board. */

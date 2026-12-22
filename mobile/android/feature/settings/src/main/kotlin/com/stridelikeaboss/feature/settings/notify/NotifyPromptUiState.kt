@@ -36,21 +36,7 @@ internal data class NotifyPromptUiState(
     /** Whether a control answers: none does while Android asks or a save is on its way. */
     val canAnswer: Boolean get() = step == NotifyStep.CHOOSING
 
-    val options: List<NotifyOption>
-        get() = listOf(
-            NotifyOption(
-                mode = NotifyMode.DECISIONS,
-                title = DesignR.string.notify_decisions,
-                detail = DesignR.string.notify_decisions_detail,
-                chosen = mode == NotifyMode.DECISIONS
-            ),
-            NotifyOption(
-                mode = NotifyMode.EVERY,
-                title = DesignR.string.notify_every,
-                detail = DesignR.string.notify_every_detail,
-                chosen = mode == NotifyMode.EVERY
-            )
-        )
+    val options: List<NotifyOption> get() = NotifyOption.all(chosen = mode)
 }
 
 /** One of the two answers to which events notify. */
@@ -59,7 +45,25 @@ internal data class NotifyOption(
     @StringRes val title: Int,
     @StringRes val detail: Int,
     val chosen: Boolean
-)
+) {
+    companion object {
+        /** Both answers; a null [chosen] marks neither. */
+        fun all(chosen: NotifyMode?): List<NotifyOption> = listOf(
+            NotifyOption(
+                mode = NotifyMode.DECISIONS,
+                title = DesignR.string.notify_decisions,
+                detail = DesignR.string.notify_decisions_detail,
+                chosen = chosen == NotifyMode.DECISIONS
+            ),
+            NotifyOption(
+                mode = NotifyMode.EVERY,
+                title = DesignR.string.notify_every,
+                detail = DesignR.string.notify_every_detail,
+                chosen = chosen == NotifyMode.EVERY
+            )
+        )
+    }
+}
 
 /** The quiet hours: clock times in [zone], an IANA name. */
 internal data class QuietHours(val start: LocalTime, val end: LocalTime, val zone: String)

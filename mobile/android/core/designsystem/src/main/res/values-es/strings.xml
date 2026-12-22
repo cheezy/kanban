@@ -408,6 +408,7 @@
     <string name="review_verdict_passed">Aprobado</string>
     <string name="review_verdicts">Veredictos del revisor</string>
     <string name="review_workspace_pick">Elige una revisión para ver su especificación junto a su diff.</string>
+    <string name="settings_android_sounds">Sonido y vibración de cada evento en los ajustes de Android</string>
     <string name="settings_cancel">Cancelar</string>
     <string name="settings_custom">Personalizado</string>
     <string name="settings_custom_detail">Tus interruptores de abajo no siguen ningún ajuste predefinido</string>
@@ -428,6 +429,7 @@
     <string name="settings_event_task_reviewed_detail">Un revisor aprobó tu tarea o pidió cambios</string>
     <string name="settings_event_task_unclaimed">Tarea devuelta</string>
     <string name="settings_event_task_unclaimed_detail">Un agente devolvió una tarea con un motivo</string>
+    <string name="settings_follows_android">El idioma y el modo claro u oscuro siguen tus ajustes de Android.</string>
     <string name="settings_load_failed">No se pudo cargar tu configuración.</string>
     <string name="settings_loading">Cargando tu configuración</string>
     <string name="settings_manage_devices">Gestiona tus otros dispositivos en la web</string>
@@ -448,6 +450,7 @@
     <string name="settings_signed_in_admin">Sesión iniciada el %1$s · tu administrador puede cerrarla</string>
     <string name="settings_signing_out">Cerrando sesión…</string>
     <string name="settings_this_device">Este dispositivo</string>
+    <string name="settings_time_save">Guardar</string>
     <string name="settings_time_zone">Zona horaria</string>
     <string name="settings_time_zone_none">Ninguna zona horaria coincide con «%1$s»</string>
     <string name="settings_time_zone_search">Buscar zonas horarias</string>

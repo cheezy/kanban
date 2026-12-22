@@ -14,10 +14,12 @@ import com.stridelikeaboss.core.network.fixtures.FixtureStrideApi
 import java.util.concurrent.Executors
 import javax.inject.Provider
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -54,6 +56,15 @@ class AuthModuleTest {
         signIn()
 
         assertEquals("forget", push.calls.first())
+    }
+
+    @Test
+    fun `the graph's sign-out clears the app's own token store`() = runTest {
+        val tokens = TokenStore.create(context)
+
+        // Robolectric has no Keystore, so an empty store is what the clear can be seen to reach.
+        assertTrue(AuthModule.sessionClear(tokens, StandardTestDispatcher(testScheduler)).clear())
+        assertNull(tokens.read())
     }
 
     private suspend fun signIn() {

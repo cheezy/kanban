@@ -77,6 +77,11 @@ public class TokenStore internal constructor(private val store: DataStore<Stored
      */
     @SessionWriter
     override suspend fun clear() {
+        removeAll()
+    }
+
+    /** [clear] for this module's [SessionClear], the sign-out the person asks for. */
+    internal suspend fun removeAll() {
         guarded { store.updateData { StoredTokens(null) } }
     }
 

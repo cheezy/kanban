@@ -16,9 +16,18 @@ public interface PushRegistration {
     /** Takes a [token] Firebase just gave, on the same terms as [register], without waiting for the send. */
     public fun onNewToken(token: String)
 
-    /** Clears the token on the server, for a sign-out the person asks for: call it before the device is revoked. */
+    /**
+     * Clears the token on the server, for a sign-out the person asks for: call
+     * it before the device is revoked, and [forget] after, which deletes Firebase's token.
+     */
     public suspend fun unregister()
 
-    /** Drops the token here once the session has ended; it never waits for a send or the network. */
+    /**
+     * Drops and deletes the token here once the session has ended. It never waits for a send or the
+     * network: a deletion that fails is finished later, with the app closed too.
+     */
     public suspend fun forget()
+
+    /** Deletes a token [forget] could not, and waits: whether none is left to delete. Only for a signed-out device. */
+    public suspend fun finishForgetting(): Boolean
 }

@@ -101,6 +101,8 @@ class ReleaseManifestTest {
                 // Firebase's two: to receive a push, and to stay awake while it hands one over.
                 "com.google.android.c2dm.permission.RECEIVE",
                 "android.permission.WAKE_LOCK",
+                // core:push's own: a token still to be deleted is not forgotten over a restart.
+                "android.permission.RECEIVE_BOOT_COMPLETED",
                 // androidx.core's own, which lets the app's receivers hear only the app.
                 "com.stridelikeaboss.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
             ),
@@ -127,6 +129,15 @@ class ReleaseManifestTest {
 
         assertNotNull("core:push's service is merged", service)
         assertEquals("false", android(service!!, "exported"))
+    }
+
+    @Test
+    fun `the release merged manifest lets only Android run the job that deletes the push token`() {
+        val job = component(DELETION_JOB)
+
+        assertNotNull("core:push's job is merged", job)
+        assertEquals("false", android(job!!, "exported"))
+        assertEquals("android.permission.BIND_JOB_SERVICE", android(job, "permission"))
     }
 
     @Test
@@ -170,6 +181,7 @@ class ReleaseManifestTest {
         const val CALLBACK_ACTIVITY = "com.stridelikeaboss.app.auth.OAuthCallbackActivity"
         const val FIREBASE_INIT_PROVIDER = "com.google.firebase.provider.FirebaseInitProvider"
         const val MESSAGING_SERVICE = "com.stridelikeaboss.core.push.StrideMessagingService"
+        const val DELETION_JOB = "com.stridelikeaboss.core.push.PushDeletionJob"
         const val OAUTH_SCHEME_ATTRIBUTE = """android:scheme="com.stridelikeaboss.app""""
         val DATA_ATTRIBUTES =
             listOf("scheme", "host", "port", "path", "pathPrefix", "pathPattern", "pathAdvancedPattern", "pathSuffix")

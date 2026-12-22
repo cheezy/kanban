@@ -8,6 +8,7 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -44,6 +45,7 @@ class PushRegistrationTest {
     private val session = FakeSession()
     private val tokens = FakePushTokens()
     private val access = FakeNotificationAccess()
+    private val retries = AtomicInteger()
     private lateinit var io: ExecutorCoroutineDispatcher
     private lateinit var scope: CoroutineScope
     private lateinit var diskScope: CoroutineScope
@@ -122,6 +124,7 @@ class PushRegistrationTest {
         push.register()
 
         push.unregister()
+        push.forget()
 
         assertEquals(listOf(sandbox("example-token-one"), CLEARED), device.requests)
         assertEquals(1, tokens.deletes.get())
@@ -137,8 +140,41 @@ class PushRegistrationTest {
     }
 
     @Test
-    fun `unregister deletes a token the app never recorded`() = runTest {
+    fun `unregister leaves the Firebase token for the forget after the revoke`() = runTest {
+        push.register()
+
         push.unregister()
+
+        assertEquals(0, tokens.deletes.get())
+        assertNull(store.digest())
+    }
+
+    @Test
+    fun `an unregister then a forget deletes a token the app never recorded`() = runTest {
+        push.unregister()
+        push.forget()
+
+        assertEquals(1, tokens.deletes.get())
+    }
+
+    @Test
+    fun `a sign-out deletes the token when the disk took no note of it`() = runTest {
+        disk.failWrite = true
+        push.unregister()
+        disk.failWrite = false
+
+        push.forget()
+
+        assertEquals(1, tokens.deletes.get())
+    }
+
+    @Test
+    fun `a sign-out whose deletion ran asks for no second one`() = runTest {
+        push.unregister()
+        push.forget()
+        settle()
+
+        push.forget()
 
         assertEquals(1, tokens.deletes.get())
     }
@@ -149,6 +185,7 @@ class PushRegistrationTest {
         device.answer = { DeviceServer.status(500, """{"error":"Internal server error"}""") }
 
         push.unregister()
+        push.forget()
 
         assertNull(store.digest())
         assertEquals(1, tokens.deletes.get())
@@ -160,6 +197,7 @@ class PushRegistrationTest {
         server.close()
 
         push.unregister()
+        push.forget()
 
         assertNull(store.digest())
         assertEquals(1, tokens.deletes.get())
@@ -341,13 +379,75 @@ class PushRegistrationTest {
     }
 
     @Test
-    fun `an unregister whose deletion failed is finished by the next forget`() = runTest {
+    fun `a sign-out whose deletion failed is finished by the next forget`() = runTest {
         tokens.deletion = {}
         push.unregister()
+        push.forget()
 
         push.forget()
 
         assertEquals(2, tokens.deletes.get())
+    }
+
+    @Test
+    fun `a sign-out has its deletion tried again later`() = runTest {
+        push.unregister()
+
+        push.forget()
+
+        assertEquals(1, retries.get())
+    }
+
+    @Test
+    fun `a forget with nothing to delete asks for no later try`() = runTest {
+        push.forget()
+
+        assertEquals(0, retries.get())
+    }
+
+    @Test
+    fun `a deletion that failed offline is finished later`() = runTest {
+        tokens.deletion = {}
+        push.unregister()
+        push.forget()
+        tokens.deletion = { done -> done() }
+
+        assertTrue(registration(PushEnvironment.SANDBOX).finishForgetting())
+        settle()
+
+        assertEquals(2, tokens.deletes.get())
+        assertFalse(store.forgetDigest())
+    }
+
+    @Test
+    fun `a deletion that fails again is still to be finished`() = runTest {
+        tokens.deletion = {}
+        push.unregister()
+        push.forget()
+
+        assertFalse(push.finishForgetting())
+        assertTrue(store.forgetDigest())
+    }
+
+    @Test
+    fun `a deletion that was done leaves nothing to finish`() = runTest {
+        push.unregister()
+        push.forget()
+        settle()
+
+        assertTrue(push.finishForgetting())
+        assertEquals(1, tokens.deletes.get())
+    }
+
+    @Test
+    fun `a later try asks for no other, which Android gives it by itself`() = runTest {
+        tokens.deletion = {}
+        push.unregister()
+        push.forget()
+
+        push.finishForgetting()
+
+        assertEquals(1, retries.get())
     }
 
     @Test
@@ -544,7 +644,7 @@ class PushRegistrationTest {
     }
 
     private fun registration(environment: PushEnvironment) =
-        DevicePushRegistration(api, tokens, store, access, environment, scope)
+        DevicePushRegistration(api, tokens, store, access, environment, { retries.incrementAndGet() }, scope)
 
     /** Waits for what the registration started in its own scope. */
     private suspend fun settle() {

@@ -367,6 +367,7 @@
     <string name="review_verdict_passed">通过</string>
     <string name="review_verdicts">评审结论</string>
     <string name="review_workspace_pick">选择一个审查，即可并排查看其规格和差异。</string>
+    <string name="settings_android_sounds">在 Android 设置中管理每个事件的声音和振动</string>
     <string name="settings_cancel">取消</string>
     <string name="settings_custom">自定义</string>
     <string name="settings_custom_detail">下方的开关不符合任何预设</string>
@@ -387,6 +388,7 @@
     <string name="settings_event_task_reviewed_detail">审阅者批准了你的任务或要求修改</string>
     <string name="settings_event_task_unclaimed">任务已退回</string>
     <string name="settings_event_task_unclaimed_detail">智能体退回了一项任务并说明了原因</string>
+    <string name="settings_follows_android">语言和浅色或深色模式跟随你的 Android 设置。</string>
     <string name="settings_load_failed">无法加载你的设置。</string>
     <string name="settings_loading">正在加载你的设置</string>
     <string name="settings_manage_devices">在网页上管理你的其他设备</string>
@@ -407,6 +409,7 @@
     <string name="settings_signed_in_admin">%1$s 登录 · 你的管理员可以将其退出登录</string>
     <string name="settings_signing_out">正在退出登录…</string>
     <string name="settings_this_device">此设备</string>
+    <string name="settings_time_save">保存</string>
     <string name="settings_time_zone">时区</string>
     <string name="settings_time_zone_none">没有与“%1$s”匹配的时区</string>
     <string name="settings_time_zone_search">搜索时区</string>

@@ -12,6 +12,7 @@ import com.stridelikeaboss.app.auth.AuthModule
 import com.stridelikeaboss.app.network.IoDispatcher
 import com.stridelikeaboss.app.network.NetworkModule
 import com.stridelikeaboss.core.auth.ServerConfig
+import com.stridelikeaboss.core.auth.SessionClear
 import com.stridelikeaboss.core.auth.SessionTokens
 import com.stridelikeaboss.core.auth.SessionWriter
 import com.stridelikeaboss.core.auth.SignInCallbacks
@@ -271,6 +272,9 @@ class AppGraphTest {
         @Provides
         @Singleton
         fun signInStore(): SignInStore = NeverSignedIn
+
+        @Provides
+        fun sessionClear(): SessionClear = SessionClear { true }
     }
 
     private object NeverSignedIn : SignInStore {

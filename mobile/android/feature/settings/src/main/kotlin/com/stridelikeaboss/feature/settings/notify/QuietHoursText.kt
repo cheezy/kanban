@@ -1,9 +1,9 @@
 package com.stridelikeaboss.feature.settings.notify
 
 import android.icu.util.TimeZone
+import android.text.format.DateFormat
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
 
 /**
@@ -11,9 +11,11 @@ import java.util.Locale
  * they are formatted as they are and never converted.
  */
 internal object QuietHoursText {
-    /** [time] as the locale writes a short time. */
-    fun time(time: LocalTime, locale: Locale): String =
-        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(time)
+    /** [time] as the locale writes it on the clock the person chose in Android's settings. */
+    fun time(time: LocalTime, locale: Locale, is24Hour: Boolean): String {
+        val pattern = DateFormat.getBestDateTimePattern(locale, if (is24Hour) "Hm" else "hm")
+        return DateTimeFormatter.ofPattern(pattern, locale).format(time)
+    }
 
     /** The zone's name the year round, as "United Kingdom Time", or its id when this Android does not know it. */
     fun zone(id: String, locale: Locale): String {

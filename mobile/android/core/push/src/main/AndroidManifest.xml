@@ -5,6 +5,10 @@
          which the app asks for from Turn on notifications alone. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Android keeps PushDeletionJob over a restart only with this permission,
+         which it grants without asking. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <application>
         <!-- Firebase makes a push token only when the app asks for one, which it
              does after the person turned notifications on. -->
@@ -19,6 +23,12 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
+
+        <!-- Only Android itself holds the permission to run a job. -->
+        <service
+            android:name=".PushDeletionJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 
 </manifest>

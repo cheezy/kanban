@@ -21,31 +21,51 @@ class QuietHoursTextTest {
 
     @Test
     fun `a time reads as the 24-hour clock in German`() {
-        assertEquals("22:00", QuietHoursText.time(LocalTime.of(22, 0), Locale.GERMANY))
+        assertEquals("22:00", QuietHoursText.time(LocalTime.of(22, 0), Locale.GERMANY, is24Hour = true))
     }
 
     @Test
     fun `a time reads as the 12-hour clock in American English`() {
-        assertEquals("10:00 PM", plain(QuietHoursText.time(LocalTime.of(22, 0), Locale.US)))
+        assertEquals("10:00 PM", plain(QuietHoursText.time(LocalTime.of(22, 0), Locale.US, is24Hour = false)))
     }
 
     @Test
     fun `a time reads as the 24-hour clock in British English`() {
-        assertEquals("07:00", QuietHoursText.time(LocalTime.of(7, 0), Locale.UK))
+        assertEquals("07:00", QuietHoursText.time(LocalTime.of(7, 0), Locale.UK, is24Hour = true))
+    }
+
+    @Test
+    fun `a 12-hour device clock wins over a locale that writes 24 hours`() {
+        assertEquals("10:00 PM", plain(QuietHoursText.time(LocalTime.of(22, 0), Locale.GERMANY, is24Hour = false)))
+    }
+
+    @Test
+    fun `a 24-hour device clock wins over a locale that writes 12 hours`() {
+        assertEquals("22:00", QuietHoursText.time(LocalTime.of(22, 0), Locale.US, is24Hour = true))
+    }
+
+    @Test
+    fun `midnight reads as twelve on a 12-hour clock`() {
+        assertEquals("12:00 AM", plain(QuietHoursText.time(LocalTime.MIDNIGHT, Locale.US, is24Hour = false)))
+    }
+
+    @Test
+    fun `a 12-hour clock puts the half of the day first in Japanese`() {
+        assertEquals("午後10:00", plain(QuietHoursText.time(LocalTime.of(22, 0), Locale.JAPAN, is24Hour = false)))
     }
 
     @Test
     fun `a time does not move with a device in a half-hour zone`() {
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kolkata"))
 
-        assertEquals("22:30", QuietHoursText.time(LocalTime.of(22, 30), Locale.GERMANY))
+        assertEquals("22:30", QuietHoursText.time(LocalTime.of(22, 30), Locale.GERMANY, is24Hour = true))
     }
 
     @Test
     fun `a time does not move with a device in a quarter-hour zone`() {
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kathmandu"))
 
-        assertEquals("06:15", QuietHoursText.time(LocalTime.of(6, 15), Locale.GERMANY))
+        assertEquals("06:15", QuietHoursText.time(LocalTime.of(6, 15), Locale.GERMANY, is24Hour = true))
     }
 
     @Test

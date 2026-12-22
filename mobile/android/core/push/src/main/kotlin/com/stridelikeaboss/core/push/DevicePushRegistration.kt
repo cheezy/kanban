@@ -25,6 +25,7 @@ public class DevicePushRegistration internal constructor(
     private val store: PushStore,
     private val access: NotificationAccess,
     private val environment: PushEnvironment,
+    private val retry: DeletionRetry,
     private val scope: CoroutineScope
 ) : PushRegistration {
     private val sending = Mutex()
@@ -32,6 +33,10 @@ public class DevicePushRegistration internal constructor(
 
     /** Counts the sends, so a deletion that ends after a newer one says nothing about its token. */
     private val sends = AtomicInteger()
+
+    /** Set by [unregister], so the [forget] after it deletes the token when the disk took no note of it. */
+    @Volatile
+    private var deletionDue = false
 
     /** Google Play services can take long over a token, so it is asked for outside the lock. */
     override suspend fun register() {
@@ -56,21 +61,36 @@ public class DevicePushRegistration internal constructor(
      */
     override suspend fun unregister() {
         epoch.incrementAndGet()
+        deletionDue = true
         kept { store.oweDeletion() }
         sending.withLock {
             put(UserDeviceUpdate(pushToken = ""))
             epoch.incrementAndGet()
         }
         forgetDigest()
-        deleteToken()
     }
 
     override suspend fun forget() {
-        epoch.incrementAndGet()
-        if (forgetDigest()) deleteToken()
+        if (!owesDeletion()) return
+        retry.schedule()
+        deleteToken()
     }
 
-    /** Offline the deletion fails and stays owed, so the next [forget] tries it again. */
+    override suspend fun finishForgetting(): Boolean {
+        if (!owesDeletion()) return true
+        deleteToken()
+        return tokens.deleted()
+    }
+
+    /** Ends the session's sends, and says whether its token is still to be deleted. */
+    private suspend fun owesDeletion(): Boolean {
+        epoch.incrementAndGet()
+        val owed = forgetDigest() || deletionDue
+        deletionDue = false
+        return owed
+    }
+
+    /** Offline the deletion fails and stays owed, so [retry] or the next [forget] tries it again. */
     private fun deleteToken() {
         val before = sends.get()
         tokens.delete { scope.launch { kept { store.deletionDone { sends.get() == before } } } }
@@ -143,7 +163,14 @@ public class DevicePushRegistration internal constructor(
             access: NotificationAccess,
             environment: PushEnvironment,
             scope: CoroutineScope
-        ): PushRegistration =
-            DevicePushRegistration(api, FirebasePushTokens.create(context), store, access, environment, scope)
+        ): PushRegistration = DevicePushRegistration(
+            api = api,
+            tokens = FirebasePushTokens.create(context),
+            store = store,
+            access = access,
+            environment = environment,
+            retry = JobDeletionRetry(context),
+            scope = scope
+        )
     }
 }

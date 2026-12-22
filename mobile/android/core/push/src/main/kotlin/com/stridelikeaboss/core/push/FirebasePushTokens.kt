@@ -31,6 +31,13 @@ internal class FirebasePushTokens(private val ask: () -> Task<String>?, private 
         deletion?.addOnSuccessListener({ it.run() }) { done() }
     }
 
+    /** With no Firebase, or one that refused at once, no push can come and no wait would help. */
+    override suspend fun deleted(): Boolean {
+        val deletion = dropping ?: return true
+        settle { deletion }
+        return deletion.isSuccessful
+    }
+
     /** What the task [start] gives comes to, or null when it fails. */
     private suspend fun <T> settle(start: () -> Task<T>?): T? {
         val task = started(start) ?: return null

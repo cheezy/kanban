@@ -367,6 +367,7 @@
     <string name="review_verdict_passed">合格</string>
     <string name="review_verdicts">レビュアーの判定</string>
     <string name="review_workspace_pick">レビューを選ぶと、仕様と差分が並んで表示されます。</string>
+    <string name="settings_android_sounds">Android の設定で各イベントの音とバイブレーションを変更</string>
     <string name="settings_cancel">キャンセル</string>
     <string name="settings_custom">カスタム</string>
     <string name="settings_custom_detail">下のスイッチはどちらのプリセットとも一致しません</string>
@@ -387,6 +388,7 @@
     <string name="settings_event_task_reviewed_detail">レビュアーがあなたのタスクを承認したか、変更を依頼しました</string>
     <string name="settings_event_task_unclaimed">タスクが返却されました</string>
     <string name="settings_event_task_unclaimed_detail">エージェントが理由を添えてタスクを返却しました</string>
+    <string name="settings_follows_android">言語とライト／ダークは Android の設定に従います。</string>
     <string name="settings_load_failed">設定を読み込めませんでした。</string>
     <string name="settings_loading">設定を読み込んでいます</string>
     <string name="settings_manage_devices">ほかのデバイスを Web で管理</string>
@@ -407,6 +409,7 @@
     <string name="settings_signed_in_admin">%1$s にサインイン · 管理者がサインアウトできます</string>
     <string name="settings_signing_out">サインアウト中…</string>
     <string name="settings_this_device">このデバイス</string>
+    <string name="settings_time_save">保存</string>
     <string name="settings_time_zone">タイムゾーン</string>
     <string name="settings_time_zone_none">「%1$s」に一致するタイムゾーンはありません</string>
     <string name="settings_time_zone_search">タイムゾーンを検索</string>

@@ -308,14 +308,13 @@ class AppShellTest {
     }
 
     @Test
-    fun `Settings covers the shell with its title and a back arrow labelled Back to Now`() {
-        show(ShellState(settingsOpen = true))
+    fun `Settings covers the shell`() {
+        compose.setContent {
+            StrideTheme { AppShell(ShellState(settingsOpen = true), actions, settings = { Text(SETTINGS_TEXT) }) }
+        }
 
-        compose.onNode(isHeading() and hasText(string(DesignR.string.shell_settings))).assertIsDisplayed()
+        compose.onNodeWithText(SETTINGS_TEXT).assertIsDisplayed()
         compose.onNode(hasText(string(DesignR.string.tab_review))).assertDoesNotExist()
-        compose.onNodeWithContentDescription(string(DesignR.string.shell_back_to_now)).performClick()
-
-        assertEquals(listOf("back"), actions.calls)
     }
 
     @Test
@@ -588,6 +587,7 @@ class AppShellTest {
 
     private companion object {
         const val PERSON = "Alex Example"
+        const val SETTINGS_TEXT = "The Settings screen"
         const val SHEET_TEXT = "The screen's own sheet"
         const val BOARD_ID = 7
         const val TASK_ID = 2701

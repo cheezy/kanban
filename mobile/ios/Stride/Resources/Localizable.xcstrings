@@ -16721,6 +16721,53 @@
         }
       }
     },
+    "settings_android_sounds": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ton und Vibration für jedes Ereignis in den Android-Einstellungen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound and vibration for each event in Android settings"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonido y vibración de cada evento en los ajustes de Android"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son et vibration de chaque événement dans les paramètres Android"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Android の設定で各イベントの音とバイブレーションを変更"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Som e vibração de cada evento nas configurações do Android"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Android 设置中管理每个事件的声音和振动"
+          }
+        }
+      }
+    },
     "settings_cancel": {
       "extractionState": "manual",
       "localizations": {
@@ -17657,6 +17704,53 @@
           "stringUnit": {
             "state": "translated",
             "value": "智能体退回了一项任务并说明了原因"
+          }
+        }
+      }
+    },
+    "settings_follows_android": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprache sowie heller oder dunkler Modus folgen Ihren Android-Einstellungen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language and light or dark follow your Android settings."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El idioma y el modo claro u oscuro siguen tus ajustes de Android."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La langue et le mode clair ou sombre suivent vos paramètres Android."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "言語とライト／ダークは Android の設定に従います。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O idioma e o modo claro ou escuro seguem as configurações do Android."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语言和浅色或深色模式跟随你的 Android 设置。"
           }
         }
       }
@@ -18691,6 +18785,53 @@
           "stringUnit": {
             "state": "translated",
             "value": "此设备"
+          }
+        }
+      }
+    },
+    "settings_time_save": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speichern"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存"
           }
         }
       }

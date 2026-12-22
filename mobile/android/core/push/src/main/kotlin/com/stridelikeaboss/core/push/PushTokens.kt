@@ -10,4 +10,7 @@ internal interface PushTokens {
      * a new one. Calls [done] once it is gone, and never when that fails.
      */
     fun delete(done: () -> Unit = {})
+
+    /** Waits for the last [delete], and says whether it is worth no other try. */
+    suspend fun deleted(): Boolean
 }

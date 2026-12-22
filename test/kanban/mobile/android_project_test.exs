@@ -402,7 +402,8 @@ defmodule Kanban.Mobile.AndroidProjectTest do
           "StubDecisionSource",
           "StubTaskActionSource",
           "StubBoardSource",
-          "StubNotifySource"
+          "StubNotifySource",
+          "StubSettingsSource"
         ] do
       @source source
 

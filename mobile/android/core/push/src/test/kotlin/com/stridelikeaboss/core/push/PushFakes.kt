@@ -10,6 +10,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import mockwebserver3.Dispatcher
@@ -35,8 +36,17 @@ internal class FakePushTokens(@Volatile var token: String? = "example-token-one"
 
     override fun delete(done: () -> Unit) {
         deletes.incrementAndGet()
-        deletion(done)
+        gone = false
+        deletion {
+            gone = true
+            done()
+        }
     }
+
+    @Volatile
+    private var gone = true
+
+    override suspend fun deleted(): Boolean = gone
 }
 
 internal class FakeNotificationAccess(override var asksPermission: Boolean = true, @Volatile var on: Boolean = true) :
@@ -143,6 +153,16 @@ internal class RecordingPush(private val log: MutableList<String> = mutableListO
 
     override suspend fun forget() {
         log += "forget"
+    }
+
+    /** What [finishForgetting] answers, and what it waits for when a test wants to act meanwhile. */
+    var finishes = true
+    var finishWaits: CompletableDeferred<Unit>? = null
+
+    override suspend fun finishForgetting(): Boolean {
+        log += "finishForgetting"
+        finishWaits?.await()
+        return finishes
     }
 }
 

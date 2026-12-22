@@ -2732,3 +2732,21 @@ msgstr "Zurück zu den Zielvorgaben"
 msgctxt "shell_back_to_target"
 msgid "Back to the target"
 msgstr "Zurück zur Zielvorgabe"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_android_sounds"
+msgid "Sound and vibration for each event in Android settings"
+msgstr "Ton und Vibration für jedes Ereignis in den Android-Einstellungen"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_follows_android"
+msgid "Language and light or dark follow your Android settings."
+msgstr "Sprache sowie heller oder dunkler Modus folgen Ihren Android-Einstellungen."
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_time_save"
+msgid "Save"
+msgstr "Speichern"

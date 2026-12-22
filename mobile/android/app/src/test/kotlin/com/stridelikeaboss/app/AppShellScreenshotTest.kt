@@ -14,9 +14,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The shell as the AndroidMain and AndroidSettings artboards draw it: Now's
- * first screen with its badge, avatar and New task, a pushed route and
- * Settings, in both themes; Now at 200% font
+ * The shell as the AndroidMain artboard draws it: Now's first screen with its
+ * badge, avatar and New task, and a pushed route, in both themes; Now at 200% font
  * scale in German, whose labels run longest; and the tablet, where the shell
  * draws AndroidTabletReview's rail in place of the bar.
  */
@@ -51,14 +50,6 @@ class AppShellScreenshotTest {
     fun boardDark() = capture(BOARD, darkTheme = true)
 
     @Test
-    @Config(qualifiers = PHONE)
-    fun settingsLight() = capture(SETTINGS, darkTheme = false)
-
-    @Test
-    @Config(qualifiers = PHONE)
-    fun settingsDark() = capture(SETTINGS, darkTheme = true)
-
-    @Test
     @Config(qualifiers = TABLET)
     fun tabletLight() = capture(NOW, darkTheme = false)
 
@@ -90,6 +81,5 @@ class AppShellScreenshotTest {
         const val LARGEST = 2f
         val NOW = ShellState(waiting = 4, person = "Alex Example")
         val BOARD = ShellState(selected = Destination.BOARDS, waiting = 4)
-        val SETTINGS = NOW.copy(settingsOpen = true)
     }
 }

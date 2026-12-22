@@ -2732,3 +2732,21 @@ msgstr "Voltar para Alvos"
 msgctxt "shell_back_to_target"
 msgid "Back to the target"
 msgstr "Voltar para o alvo"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_android_sounds"
+msgid "Sound and vibration for each event in Android settings"
+msgstr "Som e vibração de cada evento nas configurações do Android"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_follows_android"
+msgid "Language and light or dark follow your Android settings."
+msgstr "O idioma e o modo claro ou escuro seguem as configurações do Android."
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_time_save"
+msgid "Save"
+msgstr "Guardar"

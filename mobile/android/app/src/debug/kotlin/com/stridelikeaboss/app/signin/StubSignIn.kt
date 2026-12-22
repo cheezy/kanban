@@ -10,10 +10,13 @@ import com.stridelikeaboss.app.agents.StubTargets
 import com.stridelikeaboss.app.boards.StubBoards
 import com.stridelikeaboss.app.capture.StubCapture
 import com.stridelikeaboss.app.now.StubDecisions
+import com.stridelikeaboss.app.push.NoPushRegistration
 import com.stridelikeaboss.app.push.StubNotify
 import com.stridelikeaboss.app.review.StubReview
 import com.stridelikeaboss.app.review.StubReviewFile
 import com.stridelikeaboss.app.review.StubReviewQueue
+import com.stridelikeaboss.app.settings.StubDeviceSession
+import com.stridelikeaboss.app.settings.StubSettings
 import com.stridelikeaboss.core.auth.ApprovalKey
 import com.stridelikeaboss.core.auth.ApprovalKeyMaker
 import com.stridelikeaboss.core.auth.ApprovalUnlock
@@ -45,8 +48,11 @@ import com.stridelikeaboss.core.network.ApiTokenExchange
 import com.stridelikeaboss.core.network.ShellSummarySource
 import com.stridelikeaboss.core.network.fixtures.FixtureBodies
 import com.stridelikeaboss.core.network.fixtures.FixtureStrideApi
+import com.stridelikeaboss.feature.settings.DeviceSignOut
+import com.stridelikeaboss.feature.settings.SettingsServices
 import com.stridelikeaboss.feature.settings.notify.NotifyServices
 import java.time.Clock
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.yield
@@ -74,6 +80,9 @@ internal enum class StubSignIn(val mode: String) {
     /** The person is still on the authorize page, so the screen stays on Signing in. */
     WAITING("waiting");
 
+    /** The store of the last launch's sign-in, which Settings signs out of. */
+    private var signedIn = MemorySignInStore()
+
     fun services(server: ServerConfig): SignInServices {
         val callbacks = SignInCallbacks(server)
         val api = FixtureStrideApi(
@@ -81,6 +90,7 @@ internal enum class StubSignIn(val mode: String) {
             unreachable = if (this == OFFLINE) setOf("oauthToken") else emptySet()
         )
         val store = MemorySignInStore()
+        signedIn = store
         return SignInServices(
             flow = OAuthFlow(server, callbacks, StubApprovalKeyMaker, ApiTokenExchange(api), store),
             access = ApiAppAccess(api),
@@ -133,6 +143,14 @@ internal enum class StubSignIn(val mode: String) {
     /** The notifications prompt, answered as [answer] names, or counted as answered with none. */
     fun notify(answer: String?): NotifyServices = StubNotify.named(answer).services(FixtureStrideApi())
 
+    /** Settings, from the same fixtures as [services], signing out of the same store. */
+    fun settings(io: CoroutineDispatcher): SettingsServices = SettingsServices(
+        source = StubSettings(FixtureStrideApi(), Clock.systemUTC()),
+        signOut = DeviceSignOut(NoPushRegistration, StubDeviceSession { signedIn.signOut() }),
+        deviceZone = { "Europe/London" },
+        zoneDispatcher = io
+    )
+
     /** Now's moves, replies and attempts, answered from the same fixtures. */
     fun taskActions(): TaskActions = TaskActionRepository.create(FixtureStrideApi())
 
@@ -151,7 +169,7 @@ internal enum class StubSignIn(val mode: String) {
     }
 }
 
-/** Signed in from the first save until the process ends; the fixture pair itself is kept nowhere. */
+/** Signed in from a save until [signOut] or the process ends; the fixture pair itself is kept nowhere. */
 internal class MemorySignInStore : SignInStore {
     private val isSignedIn = MutableStateFlow(false)
 
@@ -159,6 +177,11 @@ internal class MemorySignInStore : SignInStore {
 
     override suspend fun save(pair: TokenPair) {
         isSignedIn.value = true
+    }
+
+    /** Settings' sign-out of the stub. */
+    fun signOut() {
+        isSignedIn.value = false
     }
 }
 

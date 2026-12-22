@@ -408,6 +408,7 @@
     <string name="review_verdict_passed">Aprovado</string>
     <string name="review_verdicts">Veredictos do revisor</string>
     <string name="review_workspace_pick">Escolha uma revisão para ver a especificação ao lado do diff.</string>
+    <string name="settings_android_sounds">Som e vibração de cada evento nas configurações do Android</string>
     <string name="settings_cancel">Cancelar</string>
     <string name="settings_custom">Personalizado</string>
     <string name="settings_custom_detail">Seus interruptores abaixo não seguem nenhuma predefinição</string>
@@ -428,6 +429,7 @@
     <string name="settings_event_task_reviewed_detail">Um revisor aprovou sua tarefa ou pediu alterações</string>
     <string name="settings_event_task_unclaimed">Tarefa devolvida</string>
     <string name="settings_event_task_unclaimed_detail">Um agente devolveu uma tarefa com um motivo</string>
+    <string name="settings_follows_android">O idioma e o modo claro ou escuro seguem as configurações do Android.</string>
     <string name="settings_load_failed">Não foi possível carregar suas configurações.</string>
     <string name="settings_loading">Carregando suas configurações</string>
     <string name="settings_manage_devices">Gerencie seus outros dispositivos na web</string>
@@ -448,6 +450,7 @@
     <string name="settings_signed_in_admin">Conectado em %1$s · seu administrador pode desconectá-lo</string>
     <string name="settings_signing_out">Saindo…</string>
     <string name="settings_this_device">Este dispositivo</string>
+    <string name="settings_time_save">Guardar</string>
     <string name="settings_time_zone">Fuso horário</string>
     <string name="settings_time_zone_none">Nenhum fuso horário corresponde a “%1$s”</string>
     <string name="settings_time_zone_search">Pesquisar fusos horários</string>

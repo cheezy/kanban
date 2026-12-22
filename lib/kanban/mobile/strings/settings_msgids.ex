@@ -1,12 +1,13 @@
 defmodule Kanban.Mobile.Strings.SettingsMsgids do
   @moduledoc """
-  Lists the `mobile` strings of the Settings sheet the avatar opens (design
-  sections 6.12 and 7.9, W2814), for `Kanban.Mobile.Strings.Msgids`. The two
-  modes, quiet hours and its line are the notifications prompt's own strings
+  Lists the `mobile` strings of the Settings the avatar opens, a sheet on iOS
+  and a pushed screen on Android (design sections 6.12 and 7.9, W2814, W2857),
+  for `Kanban.Mobile.Strings.Msgids`. The two modes, quiet hours and its line
+  are the notifications prompt's own strings
   (`Kanban.Mobile.Strings.NotifyMsgids`). "Notify me", "Custom", "Starts",
   "Ends", "Time zone", "Review requested", "Goal completed", "Target status
-  changed", "Sign out" and "Cancel" read as the web's translations; the rest
-  are the app's own. Add a string here, then run
+  changed", "Sign out", "Cancel" and "Save" read as the web's translations; the
+  rest are the app's own. Add a string here, then run
   `MIX_ENV=test mix gettext.extract --merge` and translate it in every locale.
   """
   use Gettext, backend: KanbanWeb.Gettext
@@ -108,6 +109,11 @@ defmodule Kanban.Mobile.Strings.SettingsMsgids do
   defp device_msgids do
     [
       dpgettext_noop("mobile", "settings_system_sounds", "Sounds and banners in iOS Settings"),
+      dpgettext_noop(
+        "mobile",
+        "settings_android_sounds",
+        "Sound and vibration for each event in Android settings"
+      ),
       dpgettext_noop("mobile", "settings_this_device", "This device"),
       dpgettext_noop("mobile", "settings_signed_in", "Signed in %{date}"),
       dpgettext_noop(
@@ -126,11 +132,17 @@ defmodule Kanban.Mobile.Strings.SettingsMsgids do
       ),
       dpgettext_noop("mobile", "settings_sign_out_confirm", "Sign out"),
       dpgettext_noop("mobile", "settings_cancel", "Cancel"),
+      dpgettext_noop("mobile", "settings_time_save", "Save"),
       dpgettext_noop("mobile", "settings_signing_out", "Signing out…"),
       dpgettext_noop(
         "mobile",
         "settings_follows_ios",
         "Language and light or dark follow your iOS settings."
+      ),
+      dpgettext_noop(
+        "mobile",
+        "settings_follows_android",
+        "Language and light or dark follow your Android settings."
       )
     ]
   end

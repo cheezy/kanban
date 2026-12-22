@@ -174,8 +174,8 @@ public class SignedApproval(
 internal interface ApprovalKeySource {
     fun open(): KeyOpening
 
-    /** Deletes the stored key; a key that cannot be deleted is left for the next sign-in to replace. */
-    fun delete()
+    /** Whether the stored key is gone; one that cannot be deleted is left for the next sign-in to replace. */
+    fun delete(): Boolean
 }
 
 internal sealed interface KeyOpening {
@@ -213,22 +213,22 @@ internal class KeystoreApprovalKeySource(
         KeyOpening.Unavailable
     }
 
-    override fun delete() {
-        try {
-            loadKeyStore(loadStore).deleteEntry(ApprovalKeySpec.ALIAS)
-        } catch (_: GeneralSecurityException) {
-            // Left in place: the sign-in's new key replaces it under the one alias.
-        } catch (_: IOException) {
-            // Left in place, as above.
-        } catch (_: ProviderException) {
-            // Left in place, as above.
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: IllegalStateException) {
-            // Left in place, as above.
-        } catch (_: IllegalArgumentException) {
-            // Left in place, as above.
-        }
+    /** A key left in place is replaced by the next sign-in's, under the one alias. */
+    override fun delete(): Boolean = try {
+        loadKeyStore(loadStore).deleteEntry(ApprovalKeySpec.ALIAS)
+        true
+    } catch (_: GeneralSecurityException) {
+        false
+    } catch (_: IOException) {
+        false
+    } catch (_: ProviderException) {
+        false
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: IllegalStateException) {
+        false
+    } catch (_: IllegalArgumentException) {
+        false
     }
 
     private companion object {

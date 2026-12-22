@@ -27,6 +27,9 @@ internal class StrideWeb(server: ServerConfig) {
     val signUp: String = "$origin/users/register"
     val pricing: String = "$origin/pricing"
 
+    /** The web's list of the person's devices, on their own settings page. */
+    val devices: String = "$origin/users/settings?section=devices"
+
     /** The web's Review page on [taskId], marked `web=1` as the iOS app's link is, so it stays on the web. */
     fun review(taskId: Int): String = "$origin/review?task=$taskId&web=1"
 

@@ -68,7 +68,8 @@ private class StubNotificationAccess(private val shows: Boolean) : NotificationA
     override fun enabled(): Boolean = shows
 }
 
-private object NoPushRegistration : PushRegistration {
+/** A stub sign-in's push registration, which sends nothing to Firebase or the server. */
+internal object NoPushRegistration : PushRegistration {
     override suspend fun register() = Unit
 
     override fun registerInBackground() = Unit
@@ -78,4 +79,6 @@ private object NoPushRegistration : PushRegistration {
     override suspend fun unregister() = Unit
 
     override suspend fun forget() = Unit
+
+    override suspend fun finishForgetting(): Boolean = true
 }

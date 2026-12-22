@@ -3,9 +3,7 @@ package com.stridelikeaboss.app.push
 import com.stridelikeaboss.core.push.PushRegistration
 
 /** Keeps each call that changes the device's push token, and never the token. */
-internal class RecordingPushRegistration : PushRegistration {
-    val calls = mutableListOf<String>()
-
+internal class RecordingPushRegistration(val calls: MutableList<String> = mutableListOf()) : PushRegistration {
     override suspend fun register() {
         calls += "register"
     }
@@ -24,5 +22,10 @@ internal class RecordingPushRegistration : PushRegistration {
 
     override suspend fun forget() {
         calls += "forget"
+    }
+
+    override suspend fun finishForgetting(): Boolean {
+        calls += "finish forgetting"
+        return true
     }
 }

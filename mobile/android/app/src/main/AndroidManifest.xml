@@ -6,7 +6,8 @@
          here. androidx.biometric, which says what the device unlocks with, merges
          in USE_BIOMETRIC and USE_FINGERPRINT, two permissions Android grants
          without asking. core:push and Firebase merge in POST_NOTIFICATIONS, which
-         the app asks for from Turn on notifications, WAKE_LOCK and Firebase's own
+         the app asks for from Turn on notifications, RECEIVE_BOOT_COMPLETED and
+         WAKE_LOCK, which Android grants without asking, and Firebase's own
          permission to receive a push; ReleaseManifestTest holds the merged list. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

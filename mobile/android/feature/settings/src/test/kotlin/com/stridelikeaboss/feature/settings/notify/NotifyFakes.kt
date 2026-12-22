@@ -69,6 +69,11 @@ internal class FakePush : PushRegistration {
     override suspend fun forget() {
         others += 1
     }
+
+    override suspend fun finishForgetting(): Boolean {
+        others += 1
+        return true
+    }
 }
 
 /** The device's kept answer, which outlives a view model as the store on disk does. */

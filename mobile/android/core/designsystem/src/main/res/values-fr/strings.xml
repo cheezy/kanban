@@ -408,6 +408,7 @@
     <string name="review_verdict_passed">Réussi</string>
     <string name="review_verdicts">Verdicts du relecteur</string>
     <string name="review_workspace_pick">Choisissez une révision pour voir sa spécification à côté de son diff.</string>
+    <string name="settings_android_sounds">Son et vibration de chaque événement dans les paramètres Android</string>
     <string name="settings_cancel">Annuler</string>
     <string name="settings_custom">Personnalisé</string>
     <string name="settings_custom_detail">Vos interrupteurs ci-dessous ne suivent aucun préréglage</string>
@@ -428,6 +429,7 @@
     <string name="settings_event_task_reviewed_detail">Un relecteur a approuvé votre tâche ou demandé des modifications</string>
     <string name="settings_event_task_unclaimed">Tâche rendue</string>
     <string name="settings_event_task_unclaimed_detail">Un agent a rendu une tâche en donnant une raison</string>
+    <string name="settings_follows_android">La langue et le mode clair ou sombre suivent vos paramètres Android.</string>
     <string name="settings_load_failed">Vos paramètres n’ont pas pu être chargés.</string>
     <string name="settings_loading">Chargement de vos paramètres</string>
     <string name="settings_manage_devices">Gérer vos autres appareils sur le web</string>
@@ -448,6 +450,7 @@
     <string name="settings_signed_in_admin">Connecté le %1$s · votre administrateur peut le déconnecter</string>
     <string name="settings_signing_out">Déconnexion…</string>
     <string name="settings_this_device">Cet appareil</string>
+    <string name="settings_time_save">Enregistrer</string>
     <string name="settings_time_zone">Fuseau horaire</string>
     <string name="settings_time_zone_none">Aucun fuseau horaire ne correspond à « %1$s »</string>
     <string name="settings_time_zone_search">Rechercher un fuseau horaire</string>

@@ -384,13 +384,20 @@ class ApprovalSignerTest {
         assertSame(cancel, thrown)
     }
 
+    @Test
+    fun `a delete the Keystore takes says the key is gone`() {
+        val source = KeystoreApprovalKeySource({ KeyStore.getInstance("PKCS12").apply { load(null) } }, never)
+
+        assertTrue(source.delete())
+    }
+
     // Each delete test turns a thrown failure into an assertion here, so it fails as this test's own.
     @Test
     fun `a Keystore that will not load leaves the key for the new sign-in`() {
         val source = KeystoreApprovalKeySource({ throw KeyStoreException("no provider") }, never)
 
         try {
-            source.delete()
+            assertFalse(source.delete())
         } catch (e: IOException) {
             throw AssertionError("the delete threw", e)
         }
@@ -402,7 +409,7 @@ class ApprovalSignerTest {
         val source = KeystoreApprovalKeySource({ KeyStore.getInstance("PKCS12") }, never)
 
         try {
-            source.delete()
+            assertFalse(source.delete())
         } catch (e: KeyStoreException) {
             throw AssertionError("the delete threw", e)
         }
@@ -413,7 +420,7 @@ class ApprovalSignerTest {
         val source = KeystoreApprovalKeySource({ throw ProviderException("busy") }, never)
 
         try {
-            source.delete()
+            assertFalse(source.delete())
         } catch (e: ProviderException) {
             throw AssertionError("the delete threw", e)
         }
@@ -424,7 +431,7 @@ class ApprovalSignerTest {
         val source = KeystoreApprovalKeySource({ throw IllegalStateException("not ready") }, never)
 
         try {
-            source.delete()
+            assertFalse(source.delete())
         } catch (e: IllegalStateException) {
             throw AssertionError("the delete threw", e)
         }
@@ -435,7 +442,7 @@ class ApprovalSignerTest {
         val source = KeystoreApprovalKeySource({ throw IllegalArgumentException("refused") }, never)
 
         try {
-            source.delete()
+            assertFalse(source.delete())
         } catch (e: IllegalArgumentException) {
             throw AssertionError("the delete threw", e)
         }
@@ -719,8 +726,9 @@ class ApprovalSignerTest {
         override fun open(): KeyOpening =
             queue.removeFirstOrNull()?.invoke() ?: throw AssertionError("opened once more")
 
-        override fun delete() {
+        override fun delete(): Boolean {
             events += "delete"
+            return true
         }
     }
 

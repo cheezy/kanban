@@ -2,7 +2,9 @@ package com.stridelikeaboss.app.auth
 
 import android.content.Context
 import com.stridelikeaboss.app.BuildConfig
+import com.stridelikeaboss.app.network.IoDispatcher
 import com.stridelikeaboss.core.auth.ServerConfig
+import com.stridelikeaboss.core.auth.SessionClear
 import com.stridelikeaboss.core.auth.SessionTokens
 import com.stridelikeaboss.core.auth.SignInCallbacks
 import com.stridelikeaboss.core.auth.SignInStore
@@ -18,6 +20,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Provider
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
 
 /** The server this build signs in to, the one place a sign-in callback is handed to, and the token store. */
 @Module
@@ -48,4 +51,9 @@ internal object AuthModule {
     @Provides
     fun signInStore(store: TokenStore, cache: Cache, push: Provider<PushRegistration>): SignInStore =
         PushForgettingSignInStore(CacheWipingSignInStore(store, cache), push::get)
+
+    /** What the person's own sign-out clears: the token store again, with the approval key. */
+    @Provides
+    fun sessionClear(store: TokenStore, @IoDispatcher io: CoroutineDispatcher): SessionClear =
+        SessionClear.create(store, io)
 }

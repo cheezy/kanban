@@ -32,4 +32,9 @@ class StrideWebTest {
     fun `a target opens on its own page on the web, kept on the web`() {
         assertEquals("https://www.stridelikeaboss.com/targets/31?web=1", web.target(31))
     }
+
+    @Test
+    fun `the person's devices open on their section of the web's settings`() {
+        assertEquals("https://www.stridelikeaboss.com/users/settings?section=devices", web.devices)
+    }
 }

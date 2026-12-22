@@ -408,6 +408,7 @@
     <string name="review_verdict_passed">Passed</string>
     <string name="review_verdicts">Reviewer verdicts</string>
     <string name="review_workspace_pick">Pick a review to see its spec beside its diff.</string>
+    <string name="settings_android_sounds">Sound and vibration for each event in Android settings</string>
     <string name="settings_cancel">Cancel</string>
     <string name="settings_custom">Custom</string>
     <string name="settings_custom_detail">Your switches below follow neither preset</string>
@@ -428,6 +429,7 @@
     <string name="settings_event_task_reviewed_detail">A reviewer approved your task or asked for changes</string>
     <string name="settings_event_task_unclaimed">Task released</string>
     <string name="settings_event_task_unclaimed_detail">An agent gave a task back with a reason</string>
+    <string name="settings_follows_android">Language and light or dark follow your Android settings.</string>
     <string name="settings_load_failed">Your settings couldn\'t be loaded.</string>
     <string name="settings_loading">Loading your settings</string>
     <string name="settings_manage_devices">Manage your other devices on the web</string>
@@ -448,6 +450,7 @@
     <string name="settings_signed_in_admin">Signed in %1$s · your admin can sign it out</string>
     <string name="settings_signing_out">Signing out…</string>
     <string name="settings_this_device">This device</string>
+    <string name="settings_time_save">Save</string>
     <string name="settings_time_zone">Time zone</string>
     <string name="settings_time_zone_none">No time zone matches “%1$s”</string>
     <string name="settings_time_zone_search">Search time zones</string>

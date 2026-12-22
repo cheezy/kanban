@@ -3,6 +3,7 @@ package com.stridelikeaboss.app
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -52,6 +53,9 @@ import com.stridelikeaboss.feature.review.ReviewQueueRoute
 import com.stridelikeaboss.feature.review.ReviewQueueViewModel
 import com.stridelikeaboss.feature.review.ReviewRoute
 import com.stridelikeaboss.feature.review.ReviewViewModel
+import com.stridelikeaboss.feature.settings.SettingsNavigator
+import com.stridelikeaboss.feature.settings.SettingsRoute
+import com.stridelikeaboss.feature.settings.SettingsViewModel
 import com.stridelikeaboss.feature.settings.notify.NotifyPromptRoute
 import com.stridelikeaboss.feature.settings.notify.NotifyPromptViewModel
 import dagger.hilt.android.AndroidEntryPoint
@@ -89,6 +93,7 @@ internal class MainActivity : FragmentActivity() {
     private val target: TargetViewModel by viewModels()
     private val goal: GoalViewModel by viewModels()
     private val notify: NotifyPromptViewModel by viewModels()
+    private val settings: SettingsViewModel by viewModels()
     private val agentsNavigator = object : AgentsNavigator {
         override fun openGoal(goalId: Int) = shell.openGoal(goalId)
 
@@ -108,6 +113,17 @@ internal class MainActivity : FragmentActivity() {
 
         override fun showGoals() = showAgentsGoals()
     }
+    internal val settingsNavigator = object : SettingsNavigator {
+        override fun back() {
+            shell.actions.back()
+        }
+
+        override fun openNotificationSettings() = start(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        )
+
+        override fun openDevices() = start(WebFallback.customTab(this@MainActivity, StrideWeb(server).devices))
+    }
     internal val navigator = NowNavigator { destination ->
         when (destination) {
             is NowDestination.Review -> shell.openReview(destination.taskId)
@@ -121,7 +137,7 @@ internal class MainActivity : FragmentActivity() {
         unlocker.attach(this)
         enableEdgeToEdge()
         val agentsSessions = AgentsSessions(agents, targets, goals, target, goal)
-        shell.follow(app.uiState, signIn.uiState, now, review, boards, capture, agentsSessions, notify)
+        shell.follow(app.uiState, signIn.uiState, now, review, boards, capture, agentsSessions, notify, settings)
         val agentsScreens = ShellAgents(
             home = { AgentsRoute(agents, targets, goals, agentsNavigator) },
             marker = { AgentsLiveMarker(agents) },
@@ -159,7 +175,8 @@ internal class MainActivity : FragmentActivity() {
                     task = { target -> TaskRoute(task, target, onOpenOnWeb = ::openTaskOnWeb) },
                     newTask = { CaptureRoute(capture, onSaved = boards::start, onClose = shell.actions::closeSheet) },
                     agents = agentsScreens,
-                    notify = { NotifyPromptRoute(notify) }
+                    notify = { NotifyPromptRoute(notify) },
+                    settings = { SettingsRoute(settings, settingsNavigator) }
                 )
             }
         }
@@ -228,13 +245,13 @@ internal class MainActivity : FragmentActivity() {
         start(WebFallback.intent(this, url))
     }
 
-    /** Starts [intent], when there is one; with no browser installed the screen stays as it is. */
+    /** Starts [intent], when there is one; with nothing to open it the screen stays as it is. */
     private fun start(intent: Intent?) {
         if (intent == null) return
         try {
             startActivity(intent)
         } catch (_: ActivityNotFoundException) {
-            // The browser went between the lookup and the start.
+            // The browser went between the lookup and the start, or this Android has no such settings page.
         }
     }
 }

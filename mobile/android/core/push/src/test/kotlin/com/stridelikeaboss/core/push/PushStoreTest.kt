@@ -87,6 +87,23 @@ class PushStoreTest {
     }
 
     @Test
+    fun `a digest dropped with no deletion noted owes one`() = runTest {
+        val store = store()
+        store.recordDigest("digest-one") { true }
+
+        assertTrue(store.forgetDigest())
+    }
+
+    @Test
+    fun `the deletion a dropped digest owes is still owed at the next forget`() = runTest {
+        val store = store()
+        store.recordDigest("digest-one") { true }
+        store.forgetDigest()
+
+        assertTrue(store.forgetDigest())
+    }
+
+    @Test
     fun `a deletion stays owed until it is done`() = runTest {
         val store = store()
         store.oweDeletion()

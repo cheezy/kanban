@@ -13,6 +13,7 @@ import com.stridelikeaboss.feature.boards.TaskTarget
 import com.stridelikeaboss.feature.capture.CaptureSession
 import com.stridelikeaboss.feature.now.NowSession
 import com.stridelikeaboss.feature.review.ReviewSession
+import com.stridelikeaboss.feature.settings.SettingsSession
 import com.stridelikeaboss.feature.settings.notify.NotifyGate
 import com.stridelikeaboss.feature.settings.notify.NotifySession
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +39,7 @@ class ShellViewModelTest {
     private val capture = RecordingSession()
     private val agents = RecordingSession()
     private val notify = RecordingNotify()
+    private val settings = RecordingSession()
     private val viewModel = ShellViewModel(
         AppRouter {
             loads += 1
@@ -564,7 +566,74 @@ class ShellViewModelTest {
 
     private fun signIn(phase: SignInPhase) = SignInUiState(phase, ApprovalUnlock.DEVICE_CREDENTIAL)
 
-    /** The shell's sessions with New task's, Agents' and the prompt's too, for the tests that look at the others. */
+    @Test
+    fun `Settings starts when it opens and not with the shell`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        assertEquals(emptyList<String>(), settings.calls)
+
+        viewModel.actions.openSettings()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("start"), settings.calls)
+    }
+
+    @Test
+    fun `leaving Settings closes it, and opening it again starts it again`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.actions.openSettings()
+        testScheduler.advanceUntilIdle()
+
+        viewModel.actions.back()
+        testScheduler.advanceUntilIdle()
+        viewModel.actions.openSettings()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("start", "close", "start"), settings.calls)
+    }
+
+    @Test
+    fun `an open Settings loads again back in front`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.actions.openSettings()
+        testScheduler.advanceUntilIdle()
+
+        viewModel.onBackground()
+        viewModel.onForeground()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("start", "start"), settings.calls)
+    }
+
+    @Test
+    fun `a closed Settings loads nothing back in front`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+
+        viewModel.onBackground()
+        viewModel.onForeground()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(emptyList<String>(), settings.calls)
+    }
+
+    @Test
+    fun `a sign-out forgets Settings and leaves it closed for the next person`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.actions.openSettings()
+        testScheduler.advanceUntilIdle()
+
+        signIn.value = signIn(SignInPhase.SignedOut())
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(1, settings.calls.count { call -> call == "forget" })
+        assertEquals(false, viewModel.uiState.value.settingsOpen)
+    }
+
+    /** The shell's sessions with the ones most tests do not look at. */
     private fun ShellViewModel.follow(
         app: StateFlow<AppUiState>,
         signIn: StateFlow<SignInUiState>,
@@ -573,7 +642,7 @@ class ShellViewModelTest {
         boards: BoardsSession,
         capture: CaptureSession = this@ShellViewModelTest.capture,
         agents: AgentsSession = this@ShellViewModelTest.agents
-    ) = follow(app, signIn, now, review, boards, capture, agents, notify)
+    ) = follow(app, signIn, now, review, boards, capture, agents, notify, settings)
 
     /** The notifications prompt, answered unless a test says otherwise, keeping each call the shell makes. */
     private class RecordingNotify : NotifySession {
@@ -595,11 +664,16 @@ class ShellViewModelTest {
         ReviewSession,
         BoardsSession,
         CaptureSession,
-        AgentsSession {
+        AgentsSession,
+        SettingsSession {
         val calls = mutableListOf<String>()
 
         override fun start() {
             calls += "start"
+        }
+
+        override fun close() {
+            calls += "close"
         }
 
         override fun forget() {

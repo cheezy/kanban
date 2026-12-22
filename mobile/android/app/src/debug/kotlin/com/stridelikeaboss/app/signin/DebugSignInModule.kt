@@ -8,6 +8,7 @@ import com.stridelikeaboss.app.agents.StubTargetDetailSource
 import com.stridelikeaboss.app.agents.StubTargetSource
 import com.stridelikeaboss.app.boards.StubBoardSource
 import com.stridelikeaboss.app.capture.StubCaptureSource
+import com.stridelikeaboss.app.network.IoDispatcher
 import com.stridelikeaboss.app.now.StubDecisionSource
 import com.stridelikeaboss.app.now.StubTaskActionSource
 import com.stridelikeaboss.app.push.StubNotifySource
@@ -18,11 +19,13 @@ import com.stridelikeaboss.app.review.StubChangesSource
 import com.stridelikeaboss.app.review.StubReviewFileSource
 import com.stridelikeaboss.app.review.StubReviewQueueSource
 import com.stridelikeaboss.app.review.StubReviewSource
+import com.stridelikeaboss.app.settings.StubSettingsSource
 import com.stridelikeaboss.core.auth.ServerConfig
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineDispatcher
 
 /**
  * Binds a debug build's stubs, answered from the same fixtures; a release
@@ -85,6 +88,10 @@ internal object DebugSignInModule {
 
     @Provides
     fun stubNotify(): StubNotifySource = StubNotifySource { mode, answer -> StubSignIn.named(mode)?.notify(answer) }
+
+    @Provides
+    fun stubSettings(@IoDispatcher io: CoroutineDispatcher): StubSettingsSource =
+        StubSettingsSource { mode -> StubSignIn.named(mode)?.settings(io) }
 
     @Provides
     fun stubTaskActions(): StubTaskActionSource = StubTaskActionSource { mode -> StubSignIn.named(mode)?.taskActions() }
