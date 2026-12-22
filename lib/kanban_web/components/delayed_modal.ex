@@ -27,6 +27,11 @@ defmodule KanbanWeb.DelayedModal do
   attr :show, :boolean, default: false
   attr :on_cancel, JS, default: %JS{}
 
+  attr :server_cancel, :boolean,
+    default: false,
+    doc:
+      "When true, the close button and Escape only run `on_cancel`; the dialog stays until the server removes it, so the server can ask first."
+
   attr :opening, :any,
     default: nil,
     doc:
@@ -60,7 +65,7 @@ defmodule KanbanWeb.DelayedModal do
       id={@id}
       phx-mounted={@show && show_modal(@id)}
       phx-remove={hide_modal(@id)}
-      data-cancel={JS.exec(@on_cancel, "phx-remove")}
+      data-cancel={cancel_command(@on_cancel, @server_cancel)}
       class="relative z-50 hidden"
       data-delayed-modal
       phx-hook={@close_on_click_away && "DelayedModalClickAway"}
@@ -125,6 +130,9 @@ defmodule KanbanWeb.DelayedModal do
     </div>
     """
   end
+
+  defp cancel_command(on_cancel, true), do: on_cancel
+  defp cancel_command(on_cancel, false), do: JS.exec(on_cancel, "phx-remove")
 
   @doc """
   The modal root's DOM id: `id` alone, or `id` and `opening` joined by `-`.

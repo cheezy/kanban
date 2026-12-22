@@ -4462,6 +4462,7 @@ msgstr "此目标暂无子项。"
 msgid "Open goal %{id}"
 msgstr "打开目标 %{id}"
 
+#: lib/kanban_web/components/live_agent_panel/actions.ex
 #: lib/kanban_web/live/board_live/members_form_component.ex
 #: lib/kanban_web/live/task_live/components/attachment_items.ex
 #, elixir-autogen, elixir-format
@@ -21423,3 +21424,23 @@ msgstr "任务将返回“待办”，代理会在下一次发送信号时收到
 #, elixir-autogen, elixir-format
 msgid "The task is no longer held, so it was not released."
 msgstr "该任务已无人认领，因此未执行释放。"
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Comment on task"
+msgstr "评论任务"
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Discard"
+msgstr "放弃"
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Discard your unsaved comment?"
+msgstr "要放弃未保存的评论吗？"
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Keep editing"
+msgstr "继续编辑"

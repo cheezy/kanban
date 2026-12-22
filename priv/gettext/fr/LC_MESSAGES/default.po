@@ -4470,6 +4470,7 @@ msgstr "Cet objectif n'a pas encore d'enfants."
 msgid "Open goal %{id}"
 msgstr "Ouvrir l'objectif %{id}"
 
+#: lib/kanban_web/components/live_agent_panel/actions.ex
 #: lib/kanban_web/live/board_live/members_form_component.ex
 #: lib/kanban_web/live/task_live/components/attachment_items.ex
 #, elixir-autogen, elixir-format
@@ -21517,3 +21518,23 @@ msgstr "La tâche retourne dans Prêt et l’agent reçoit l’ordre de s’arr�
 #, elixir-autogen, elixir-format
 msgid "The task is no longer held, so it was not released."
 msgstr "La tâche n’est plus détenue, elle n’a donc pas été libérée."
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Comment on task"
+msgstr "Commenter la tâche"
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Discard"
+msgstr "Abandonner"
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Discard your unsaved comment?"
+msgstr "Abandonner le commentaire non enregistré ?"
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Keep editing"
+msgstr "Continuer la modification"

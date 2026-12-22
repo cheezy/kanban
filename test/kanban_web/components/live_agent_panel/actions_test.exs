@@ -1,5 +1,7 @@
 defmodule KanbanWeb.LiveAgentPanel.ActionsTest do
-  use ExUnit.Case, async: true
+  # A DataCase for the comment dialog, whose thread is a live component that
+  # reads the database when rendered.
+  use Kanban.DataCase, async: true
   use Gettext, backend: KanbanWeb.Gettext
 
   import Phoenix.LiveViewTest, only: [render_component: 2]
@@ -28,9 +30,9 @@ defmodule KanbanWeb.LiveAgentPanel.ActionsTest do
     }
   end
 
-  defp actions(card, owner_board_ids) do
+  defp actions(card, owner_board_ids, commentable \\ false) do
     (&Actions.actions/1)
-    |> render_component(card: card, owner_board_ids: owner_board_ids)
+    |> render_component(card: card, owner_board_ids: owner_board_ids, commentable: commentable)
     |> LazyHTML.from_fragment()
   end
 
@@ -90,6 +92,87 @@ defmodule KanbanWeb.LiveAgentPanel.ActionsTest do
       html = actions(card(column: " doing "), MapSet.new([55]))
 
       assert texts(html, @release) == ["Release task"]
+    end
+  end
+
+  describe "comment on task" do
+    defp comment_dialog(comment) do
+      comment =
+        Map.merge(
+          %{
+            task_id: 2519,
+            board_id: 55,
+            identifier: "W2519",
+            title: "Add the roster card",
+            opening: 3,
+            confirming?: true
+          },
+          Map.new(comment)
+        )
+
+      # The thread renders here too, with no viewer and an unknown task; only
+      # the dialog's own markup is read.
+      (&Actions.comment_dialog/1)
+      |> render_component(comment: comment, current_scope: nil)
+      |> LazyHTML.from_fragment()
+    end
+
+    test "Actions renders Comment on task for a read_only member" do
+      # A read_only member owns no board here, so only the comment is offered.
+      html = actions(card(), MapSet.new(), true)
+
+      assert texts(html, "a, button") == ["Open task", "Open goal", "Comment on task"]
+      assert attribute(html, "[data-live-panel-comment]", "id") == ["comment-task-button-2519"]
+
+      [click] = attribute(html, "[data-live-panel-comment]", "phx-click")
+      assert [["push_focus", _], ["push", %{"event" => "open_comment"}]] = Jason.decode!(click)
+    end
+
+    test "offers no comment unless the card is commentable" do
+      html =
+        (&Actions.actions/1)
+        |> render_component(card: card())
+        |> LazyHTML.from_fragment()
+
+      assert texts(html, "[data-live-panel-comment]") == []
+    end
+
+    test "the dialog's close controls ask the thread, and the title stays plain text" do
+      html = comment_dialog(title: "<b>bold</b>")
+
+      assert texts(html, "[data-comment-title]") == ["<b>bold</b>"]
+      assert html |> LazyHTML.query("b") |> Enum.empty?()
+
+      [cancel] = attribute(html, "[data-delayed-modal]", "data-cancel")
+
+      assert [["push", %{"event" => "request_close", "target" => target}]] =
+               Jason.decode!(cancel)
+
+      assert target == "#comment-thread-agent_panel-2519"
+      assert attribute(html, "[data-comment-close]", "phx-target") == [target]
+    end
+
+    test "the discard prompt takes the focus, so it is scrolled into view" do
+      [mounted] = attribute(comment_dialog([]), "[data-comment-keep]", "phx-mounted")
+
+      assert [["focus", _]] = Jason.decode!(mounted)
+    end
+
+    test "the dialog is translated in every locale" do
+      for locale <- @locales do
+        Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+          body = comment_dialog([]) |> texts("[data-comment-dialog]") |> Enum.join()
+
+          for message <- ["Comment on task", "Discard your unsaved comment?", "Keep editing"] do
+            refute body =~ message, "#{locale}: #{message}"
+          end
+
+          assert body =~ gettext("Comment on task")
+          assert body =~ gettext("Discard your unsaved comment?")
+          assert body =~ gettext("Keep editing")
+          assert body =~ gettext("Discard")
+        end)
+      end
     end
   end
 

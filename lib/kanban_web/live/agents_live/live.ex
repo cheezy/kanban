@@ -30,6 +30,9 @@ defmodule KanbanWeb.AgentsLive.Live do
   panel again, at most once per `@refresh_debounce_ms`. Every 15 seconds a
   `:tick` (`KanbanWeb.AgentsLive.Tick`) moves the panel's light on without a
   query. A replay shows a past claim, follows neither and has no timer.
+
+  A live view's task cards offer Release task (`ReleaseActions`) and Comment
+  on task (`CommentActions`); a replay offers neither.
   """
   use KanbanWeb, :live_view
 
@@ -37,6 +40,7 @@ defmodule KanbanWeb.AgentsLive.Live do
   alias Kanban.Boards
   alias KanbanWeb.AgentKey
   alias KanbanWeb.AgentsLive.AppsView
+  alias KanbanWeb.AgentsLive.CommentActions
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.ReleaseActions
   alias KanbanWeb.AgentsLive.Tick
@@ -45,6 +49,8 @@ defmodule KanbanWeb.AgentsLive.Live do
 
   @refresh_debounce_ms 250
   @release_events ~w(open_release cancel_release release_task)
+  @comment_events ~w(open_comment keep_comment discard_comment)
+  @comment_sources CommentActions.message_sources()
 
   @impl true
   def mount(params, _session, socket) do
@@ -57,6 +63,7 @@ defmodule KanbanWeb.AgentsLive.Live do
         expanded_sections: MapSet.new(),
         apps_view: nil,
         release: nil,
+        comment: nil,
         owner_board_ids: MapSet.new(),
         board_ids: MapSet.new(),
         visible_ids: MapSet.new(),
@@ -84,13 +91,18 @@ defmodule KanbanWeb.AgentsLive.Live do
     )
   end
 
-  def handle_event(event, _params, socket) when event in @release_events,
-    do: {:noreply, socket}
+  def handle_event(event, params, %{assigns: %{live_action: :show}} = socket)
+      when event in @comment_events,
+      do: CommentActions.handle_event(event, params, socket, panel_key: :content)
+
+  def handle_event(event, _params, socket)
+      when event in @release_events or event in @comment_events,
+      do: {:noreply, socket}
 
   @impl true
   def handle_info({Kanban.Boards, :members_changed, _board_id}, socket) do
     case socket |> subscribe_boards() |> load() do
-      {:ok, socket} -> {:noreply, socket}
+      {:ok, socket} -> {:noreply, CommentActions.sync(socket)}
       :not_found -> {:noreply, not_found(socket)}
     end
   end
@@ -118,6 +130,10 @@ defmodule KanbanWeb.AgentsLive.Live do
   # last showed, since only a lost board ends it.
   def handle_info(:refresh, socket),
     do: {:noreply, socket |> assign(refresh_scheduled?: false) |> reload()}
+
+  def handle_info(message, socket)
+      when is_tuple(message) and elem(message, 0) in @comment_sources,
+      do: CommentActions.handle_info(message, socket)
 
   # Every other message on a board topic is ignored.
   def handle_info(_other, socket), do: {:noreply, socket}
@@ -177,6 +193,7 @@ defmodule KanbanWeb.AgentsLive.Live do
 
       <:modals>
         <Actions.release_dialog :if={@release} release={@release} />
+        <Actions.comment_dialog :if={@comment} comment={@comment} current_scope={@current_scope} />
       </:modals>
     </Layouts.app>
     """

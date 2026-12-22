@@ -150,6 +150,38 @@ defmodule KanbanWeb.DelayedModalTest do
     end
   end
 
+  describe "delayed_modal/1 — server_cancel" do
+    # What the close button and Escape run.
+    defp data_cancel(extra) do
+      assigns =
+        [
+          id: "comment-modal",
+          label: "Comment",
+          show: true,
+          on_cancel: Phoenix.LiveView.JS.push("request_close"),
+          inner_block: simple_inner("Body")
+        ] ++ extra
+
+      [cancel] =
+        (&DelayedModal.delayed_modal/1)
+        |> render_component(assigns)
+        |> root()
+        |> LazyHTML.attribute("data-cancel")
+
+      cancel
+    end
+
+    test "leaves the dialog for the server to remove" do
+      assert [["push", %{"event" => "request_close"}]] =
+               [server_cancel: true] |> data_cancel() |> Jason.decode!()
+    end
+
+    test "hides the dialog at once by default" do
+      assert [["push", _], ["exec", %{"attr" => "phx-remove"}]] =
+               [] |> data_cancel() |> Jason.decode!()
+    end
+  end
+
   describe "delayed_modal/1 — close on click away" do
     test "is off by default, so a click outside a form never closes it" do
       html =

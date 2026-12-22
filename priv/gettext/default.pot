@@ -4470,6 +4470,7 @@ msgstr ""
 msgid "Open goal %{id}"
 msgstr ""
 
+#: lib/kanban_web/components/live_agent_panel/actions.ex
 #: lib/kanban_web/live/board_live/members_form_component.ex
 #: lib/kanban_web/live/task_live/components/attachment_items.ex
 #, elixir-autogen, elixir-format
@@ -21477,4 +21478,24 @@ msgstr ""
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
 msgid "The task is no longer held, so it was not released."
+msgstr ""
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Comment on task"
+msgstr ""
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Discard"
+msgstr ""
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Discard your unsaved comment?"
+msgstr ""
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Keep editing"
 msgstr ""

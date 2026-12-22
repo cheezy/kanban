@@ -2,8 +2,10 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   @moduledoc """
   The task comment thread: the list of comments plus the composer and the
   inline edit and delete controls, shared by the task view modal
-  (`KanbanWeb.TaskLive.ViewComponent`) and the task edit form
-  (`KanbanWeb.TaskLive.FormComponent`) so the two can no longer diverge.
+  (`KanbanWeb.TaskLive.ViewComponent`), the task edit form
+  (`KanbanWeb.TaskLive.FormComponent`) and the live agent panel's Comment on
+  task dialog (`KanbanWeb.LiveAgentPanel.Actions`) so they can no longer
+  diverge.
 
   Each comment shows its author's avatar and name ("Unknown" for legacy rows
   with no author; the agent name plus "via <user>" for comments an agent
@@ -37,9 +39,23 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
 
   ## Assigns
 
-    * `id` — use `dom_id/2`, which keeps the two hosts' ids distinct.
+    * `id` — use `dom_id/2`, which keeps the hosts' ids distinct.
     * `task_id` — the task whose comments to show.
     * `current_scope` — the viewer's scope; `nil` renders read-only.
+    * `opening` — optional; a new value starts with an empty draft.
+
+  ## The live agent panel host
+
+  The `:agent_panel` host is a dialog that must not lose a draft unasked, so
+  there the composer and the edit form also send their text as it is typed.
+  Its Close controls send `request_close` to this component, which answers
+  with `{CommentThreadComponent, {:close_requested, id, unsaved?}}` (see
+  `KanbanWeb.TaskLive.CommentDrafts`), and a saved comment sends
+  `{CommentThreadComponent, {:comment_created, task_id}}`. The other hosts
+  get neither message.
+
+  The thread does not authorize reading: a host must show it only to a member
+  of the task's board.
 
   ## Live refresh
 
@@ -59,17 +75,19 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   alias KanbanWeb.SectionHead
   alias KanbanWeb.TaskLive.AttachmentUploads
   alias KanbanWeb.TaskLive.CommentAttachments
+  alias KanbanWeb.TaskLive.CommentDrafts
   alias KanbanWeb.TaskLive.Components.AttachmentItems
   alias KanbanWeb.TaskLive.Components.CommentRow
   alias KanbanWeb.TaskLive.Components.MentionField
 
-  @hosts [:view, :form]
+  @hosts [:view, :form, :agent_panel]
 
   # The most suggestions one mention_search reply carries.
   @mention_limit 8
 
   @doc """
-  The component id for the thread mounted in `host` (`:view` or `:form`).
+  The component id for the thread mounted in `host` (`:view`, `:form` or
+  `:agent_panel`).
   """
   def dom_id(host, task_id) when host in @hosts, do: "comment-thread-#{host}-#{task_id}"
 
@@ -101,18 +119,24 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
 
   @impl true
   def update(%{id: id, task_id: task_id} = assigns, socket) do
-    same_task? = Map.get(socket.assigns, :task_id) == task_id
+    opening = Map.get(assigns, :opening)
+
+    same_draft? =
+      Map.get(socket.assigns, :task_id) == task_id and
+        Map.get(socket.assigns, :opening) == opening
 
     {:ok,
      socket
      |> assign(:id, id)
      |> assign(:task_id, task_id)
      |> assign(:current_scope, Map.get(assigns, :current_scope))
-     |> reset_or_keep_drafts(same_task?)
+     |> assign(:opening, opening)
+     |> assign(:agent_panel?, id == dom_id(:agent_panel, task_id))
+     |> reset_or_keep_drafts(same_draft?)
      |> load_thread()}
   end
 
-  # A re-render for the same task must not wipe a draft or an open edit.
+  # A re-render for the same task and opening must not wipe a draft or an open edit.
   defp reset_or_keep_drafts(socket, true) do
     socket
     |> assign_new(:comment_form, fn -> new_comment_form(socket.assigns.id) end)
@@ -122,6 +146,7 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
 
   defp reset_or_keep_drafts(socket, false) do
     socket
+    |> CommentDrafts.cancel_staged()
     |> assign(:comment_form, new_comment_form(socket.assigns.id))
     |> clear_editing()
   end
@@ -155,9 +180,40 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   @impl true
   def handle_event("cancel_edit", _params, socket), do: {:noreply, clear_editing(socket)}
 
-  # The file input needs a phx-change; the draft stays in the browser.
+  # The file input needs a phx-change; the draft stays in the browser, except
+  # in the agent panel, which has to know whether there is one.
   @impl true
+  def handle_event(
+        "validate",
+        %{"task_comment" => params},
+        %{assigns: %{agent_panel?: true}} = socket
+      )
+      when is_map(params) do
+    changeset = TaskComment.changeset(%TaskComment{}, params)
+    {:noreply, assign(socket, :comment_form, comment_form(changeset, socket.assigns.id))}
+  end
+
   def handle_event("validate", _params, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_event("validate_edit", %{"task_comment" => params}, socket) when is_map(params) do
+    case editing_entry(socket) do
+      %{comment: comment} ->
+        changeset = TaskComment.changeset(comment, params)
+        {:noreply, assign(socket, :edit_form, edit_form(changeset, socket, comment.id))}
+
+      nil ->
+        {:noreply, socket}
+    end
+  end
+
+  # The agent panel's dialog asks before it closes.
+  @impl true
+  def handle_event("request_close", _params, %{assigns: %{agent_panel?: true}} = socket) do
+    %{id: id} = socket.assigns
+    send(self(), {__MODULE__, {:close_requested, id, CommentDrafts.dirty?(socket.assigns)}})
+    {:noreply, socket}
+  end
 
   @impl true
   def handle_event("cancel-upload", %{"ref" => ref}, socket) when is_binary(ref),
@@ -240,6 +296,7 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   # visible rows; the browser is told to bring it into view (see app.js).
   defp handle_create_result({:ok, comment}, socket) do
     {socket, failed} = CommentAttachments.store(socket, comment)
+    notify_created(socket)
 
     {:noreply,
      socket
@@ -279,6 +336,11 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
 
   defp handle_delete_result({:error, :legal_hold}, socket),
     do: {:noreply, removal_refused(socket, :legal_hold)}
+
+  defp notify_created(%{assigns: %{agent_panel?: true, task_id: task_id}}),
+    do: send(self(), {__MODULE__, {:comment_created, task_id}})
+
+  defp notify_created(_socket), do: :ok
 
   defp notify_failed_files(socket, nil), do: socket
   defp notify_failed_files(socket, message), do: notify_flash(socket, :error, message)
@@ -367,6 +429,9 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
 
   defp find_entry(_socket, _raw_id), do: nil
 
+  defp editing_entry(%{assigns: %{editing_id: id, entries: entries}}),
+    do: Enum.find(entries, &(&1.comment.id == id))
+
   defp task_ref(socket), do: %Task{id: socket.assigns.task_id}
 
   defp new_comment_form(id), do: comment_form(TaskComment.changeset(%TaskComment{}, %{}), id)
@@ -407,6 +472,7 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
           attachments={Map.get(@comment_attachments, entry.comment.id, [])}
           moderate={@moderates_files?}
           held={@board_held?}
+          on_change={@agent_panel? && "validate_edit"}
         />
       </div>
 
@@ -416,7 +482,7 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
         for={@comment_form}
         id={"#{@id}-composer"}
         phx-target={@myself}
-        phx-change={@can_attach? && "validate"}
+        phx-change={(@can_attach? || @agent_panel?) && "validate"}
         phx-submit="add_comment"
         style="margin-top: 16px;"
       >

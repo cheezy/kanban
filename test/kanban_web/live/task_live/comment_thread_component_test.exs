@@ -34,6 +34,50 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponentTest do
     :ok
   end
 
+  describe "dom_id/2" do
+    test "CommentThreadComponent dom_id accepts the agent_panel host" do
+      assert CommentThreadComponent.dom_id(:agent_panel, 7) == "comment-thread-agent_panel-7"
+      assert CommentThreadComponent.dom_id(:view, 7) == "comment-thread-view-7"
+
+      host = Enum.random([:elsewhere])
+      assert_raise FunctionClauseError, fn -> CommentThreadComponent.dom_id(host, 7) end
+    end
+
+    test "only the agent panel's thread answers a close request or reports a save" do
+      owner = user_fixture()
+      task = owner |> board_fixture() |> column_fixture() |> task_fixture()
+
+      for host <- [:view, :form, :agent_panel] do
+        {:ok, socket} =
+          CommentThreadComponent.update(
+            %{
+              id: CommentThreadComponent.dom_id(host, task.id),
+              task_id: task.id,
+              current_scope: Scope.for_user(owner)
+            },
+            %Phoenix.LiveView.Socket{assigns: %{__changed__: %{}, flash: %{}}}
+          )
+
+        {:noreply, socket} = CommentThreadComponent.handle_event("request_close", %{}, socket)
+
+        {:noreply, _socket} =
+          CommentThreadComponent.handle_event(
+            "add_comment",
+            %{"task_comment" => %{"content" => "Note #{host}"}},
+            socket
+          )
+
+        if host == :agent_panel do
+          assert_received {CommentThreadComponent, {:close_requested, _id, false}}
+          assert_received {CommentThreadComponent, {:comment_created, _task_id}}
+        else
+          refute_received {CommentThreadComponent, {:close_requested, _id, _unsaved}}
+          refute_received {CommentThreadComponent, {:comment_created, _task_id}}
+        end
+      end
+    end
+  end
+
   describe "a reply as the first action on a decision" do
     test "a web reply on a released task emits acted_on via web" do
       Kanban.TelemetryHelpers.attach_telemetry([:kanban, :decision, :acted_on])

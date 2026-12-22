@@ -4470,6 +4470,7 @@ msgstr "Dieses Ziel hat noch keine Unterelemente."
 msgid "Open goal %{id}"
 msgstr "Ziel %{id} öffnen"
 
+#: lib/kanban_web/components/live_agent_panel/actions.ex
 #: lib/kanban_web/live/board_live/members_form_component.ex
 #: lib/kanban_web/live/task_live/components/attachment_items.ex
 #, elixir-autogen, elixir-format
@@ -21567,3 +21568,23 @@ msgstr "Die Aufgabe geht zurück nach „Bereit“, und der Agent wird bei seine
 #, elixir-autogen, elixir-format
 msgid "The task is no longer held, so it was not released."
 msgstr "Die Aufgabe ist nicht mehr beansprucht und wurde daher nicht freigegeben."
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Comment on task"
+msgstr "Aufgabe kommentieren"
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Discard"
+msgstr "Verwerfen"
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Discard your unsaved comment?"
+msgstr "Nicht gespeicherten Kommentar verwerfen?"
+
+#: lib/kanban_web/components/live_agent_panel/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Keep editing"
+msgstr "Weiter bearbeiten"

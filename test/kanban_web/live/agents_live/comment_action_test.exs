@@ -1,0 +1,458 @@
+defmodule KanbanWeb.AgentsLive.CommentActionTest do
+  @moduledoc """
+  Comment on task from the live agent panel, on `/agents` and on the agent's own
+  page (W3305).
+  """
+  # Not async: the LiveViews read the test's database connection, and a
+  # telemetry handler is global.
+  use KanbanWeb.ConnCase, async: false
+
+  import Ecto.Query
+  import Kanban.AccountsFixtures
+  import Kanban.BoardsFixtures
+  import Kanban.TasksFixtures
+  import Phoenix.LiveViewTest
+
+  alias Kanban.Accounts.Scope
+  alias Kanban.Boards
+  alias Kanban.Boards.BoardUser
+  alias Kanban.Columns
+  alias Kanban.Notifications.Notification
+  alias Kanban.Repo
+  alias Kanban.Tasks
+  alias Kanban.Tasks.TaskComment
+  alias Kanban.TelemetryHelpers
+  alias KanbanWeb.AgentKey
+  alias KanbanWeb.TaskLive.CommentThreadComponent
+
+  setup :register_and_log_in_user
+
+  @agent "Claude"
+  @button "[data-live-panel-comment]"
+  @dialog "[data-comment-dialog]"
+  @prompt "[data-comment-discard-prompt]"
+  @taken [:kanban, :agents_live, :action_taken]
+  @hosts [:inline, :page]
+
+  setup %{user: user} do
+    %{team: team(user)}
+  end
+
+  defp team(owner) do
+    board = ai_optimized_board_fixture(owner)
+    cols = board |> Columns.list_columns() |> Map.new(&{&1.name, &1})
+    %{owner: owner, board: board, cols: cols}
+  end
+
+  # A board someone else owns, with `user` on it under `access`.
+  defp shared_team(user, access) do
+    theirs = team(user_fixture())
+    {:ok, _} = Boards.add_user_to_board(theirs.board, user, access, theirs.owner)
+    theirs
+  end
+
+  defp claim(team) do
+    task = task_fixture(team.cols["Ready"], %{title: "Build the importer"})
+
+    {:ok, claimed, _hook} =
+      Tasks.claim_next_task([], team.owner, team.board.id, task.identifier, @agent)
+
+    claimed
+  end
+
+  # The panel of the team's agent, on either page.
+  defp open(conn, :inline, team) do
+    {:ok, view, _html} = live(conn, ~p"/agents")
+
+    view
+    |> element(
+      ~s([data-agent-roster-card][data-agent-name="#{@agent}"][phx-value-owner="#{team.owner.id}"])
+    )
+    |> render_click()
+
+    view
+  end
+
+  defp open(conn, :page, team) do
+    key = AgentKey.encode({@agent, to_string(team.owner.id)})
+    {:ok, view, _html} = live(conn, ~p"/agents/live/#{key}")
+    view
+  end
+
+  defp ask(view, task) do
+    view |> element("#comment-task-button-#{task.id}") |> render_click()
+    view
+  end
+
+  defp thread(task), do: "#" <> CommentThreadComponent.dom_id(:agent_panel, task.id)
+  defp composer(task), do: thread(task) <> "-composer"
+
+  defp type(view, task, content) do
+    view
+    |> element(composer(task))
+    |> render_change(%{"task_comment" => %{"content" => content}})
+
+    view
+  end
+
+  defp submit(view, task, content) do
+    view
+    |> element(composer(task))
+    |> render_submit(%{"task_comment" => %{"content" => content}})
+
+    render(view)
+    view
+  end
+
+  # The thread answers with a message to the page, which the next render shows.
+  defp close(view) do
+    view |> element("[data-comment-close]") |> render_click()
+    render(view)
+    view
+  end
+
+  defp click(view, selector) do
+    view |> element(selector) |> render_click()
+    render(view)
+    view
+  end
+
+  defp comments(task),
+    do: TaskComment |> where([c], c.task_id == ^task.id) |> Repo.all()
+
+  defp comment!(user, task, content) do
+    {:ok, comment} =
+      user |> Scope.for_user() |> Tasks.create_comment(task, %{"content" => content})
+
+    comment
+  end
+
+  # Removes the membership with no broadcast, so no page knows yet.
+  defp drop_membership(board, user) do
+    BoardUser
+    |> where([bu], bu.board_id == ^board.id and bu.user_id == ^user.id)
+    |> Repo.delete_all()
+  end
+
+  defp task_view(conn, team, task) do
+    {:ok, view, _html} = live(conn, ~p"/boards/#{team.board.id}")
+    render_hook(view, "view_task", %{"id" => to_string(task.id)})
+    view
+  end
+
+  # Polls until `fun` is true, for a view another process updates.
+  defp eventually?(fun, attempts \\ 40)
+  defp eventually?(fun, 0), do: fun.()
+
+  defp eventually?(fun, attempts) do
+    if fun.() do
+      true
+    else
+      Process.sleep(50)
+      eventually?(fun, attempts - 1)
+    end
+  end
+
+  for host <- @hosts do
+    describe "comment on the #{host} panel" do
+      @host host
+
+      test "AgentsLive saves a comment from the panel and it shows in the task view", %{
+        conn: conn,
+        team: team
+      } do
+        member = user_fixture(%{name: "Ada"})
+        {:ok, _} = Boards.add_user_to_board(team.board, member, :modify, team.owner)
+        task = claim(team)
+        other_tab = task_view(conn, team, task)
+        view = open(conn, @host, team)
+
+        refute has_element?(view, @dialog)
+        ask(view, task)
+
+        assert has_element?(view, "#app-shell [data-delayed-modal] #{@dialog}", task.identifier)
+        assert has_element?(view, @dialog, "Build the importer")
+        refute has_element?(view, "main [data-delayed-modal]")
+
+        submit(view, task, "Please check @[Ada](user:#{member.id})")
+
+        assert [%TaskComment{} = comment] = comments(task)
+        assert has_element?(view, thread(task) <> " [data-comment]", "Please check")
+        assert render(view) =~ "Comment added successfully"
+
+        view_thread = "#" <> CommentThreadComponent.dom_id(:view, task.id)
+
+        assert eventually?(fn ->
+                 has_element?(other_tab, "#{view_thread} [data-comment]", "Please check")
+               end)
+
+        assert [%Notification{user_id: notified, metadata: metadata}] =
+                 Notification |> where([n], n.event_type == :mentioned) |> Repo.all()
+
+        assert notified == member.id
+        assert metadata == %{"comment_id" => comment.id}
+      end
+
+      test "offers a read_only member the button and saves their comment", %{
+        conn: conn,
+        user: user
+      } do
+        theirs = shared_team(user, :read_only)
+        task = claim(theirs)
+        view = open(conn, @host, theirs)
+
+        ask(view, task)
+        # No file input, yet the draft is still followed.
+        refute has_element?(view, composer(task) <> ~s( input[type="file"]))
+        type(view, task, "A note")
+        close(view)
+        assert has_element?(view, @prompt)
+
+        submit(view, task, "A note")
+
+        assert [%TaskComment{content: "A note"}] = comments(task)
+        refute has_element?(view, @prompt)
+      end
+
+      test "AgentsLive asks before discarding an unsaved draft", %{conn: conn, team: team} do
+        task = claim(team)
+        view = open(conn, @host, team)
+
+        # Nothing typed, and only blanks typed, close at once.
+        view |> ask(task) |> close()
+        refute has_element?(view, @dialog)
+        view |> ask(task) |> type(task, "  \n ") |> close()
+        refute has_element?(view, @dialog)
+
+        view |> ask(task) |> type(task, "Half a thought") |> close()
+        assert has_element?(view, @prompt, "Discard your unsaved comment?")
+
+        click(view, "[data-comment-keep]")
+        refute has_element?(view, @prompt)
+        assert has_element?(view, composer(task) <> " textarea", "Half a thought")
+
+        # A reload of the thread keeps the draft.
+        comment!(team.owner, task, "From elsewhere")
+
+        assert eventually?(fn ->
+                 has_element?(view, thread(task) <> " [data-comment]", "From elsewhere")
+               end)
+
+        assert has_element?(view, composer(task) <> " textarea", "Half a thought")
+
+        view |> close() |> click("[data-comment-discard]")
+        refute has_element?(view, @dialog)
+        assert length(comments(task)) == 1
+
+        ask(view, task)
+        refute has_element?(view, composer(task) <> " textarea", "Half a thought")
+      end
+
+      test "asks before discarding a changed edit, not an unchanged one", %{
+        conn: conn,
+        team: team
+      } do
+        task = claim(team)
+        comment = comment!(team.owner, task, "Original")
+        view = open(conn, @host, team)
+        edit = ~s(#{thread(task)} button[phx-click="edit_comment"])
+        form = "#{thread(task)}-edit-#{comment.id}"
+
+        view |> ask(task) |> click(edit) |> close()
+        refute has_element?(view, @dialog)
+
+        view |> ask(task) |> click(edit)
+
+        view
+        |> element(form)
+        |> render_change(%{"task_comment" => %{"content" => "Rewritten"}})
+
+        close(view)
+        assert has_element?(view, @prompt)
+      end
+
+      test "asks before discarding a staged file", %{conn: conn, team: team} do
+        task = claim(team)
+        view = conn |> open(@host, team) |> ask(task)
+
+        view
+        |> file_input(composer(task), :comment_attachments, [
+          %{name: "notes.txt", content: "hello", type: "text/plain"}
+        ])
+        |> render_upload("notes.txt")
+
+        close(view)
+
+        assert has_element?(view, @prompt)
+      end
+
+      test "a dialog opened again starts with an empty draft", %{conn: conn, team: team} do
+        task = claim(team)
+        view = conn |> open(@host, team) |> ask(task) |> type(task, "Left behind")
+        entry = thread(task) <> " progress"
+
+        view
+        |> file_input(composer(task), :comment_attachments, [
+          %{name: "notes.txt", content: "hello", type: "text/plain"}
+        ])
+        |> render_upload("notes.txt")
+
+        assert has_element?(view, entry)
+
+        # A second opening keeps the thread's component id.
+        render_click(view, "open_comment", %{"id" => task.id})
+
+        refute has_element?(view, composer(task) <> " textarea", "Left behind")
+        refute has_element?(view, entry)
+      end
+
+      test "action_taken is emitted with action comment after a save", %{conn: conn, team: team} do
+        task = claim(team)
+        view = conn |> open(@host, team) |> ask(task)
+        TelemetryHelpers.attach_telemetry(@taken)
+
+        # The changeset refuses an empty comment, so nothing was done.
+        submit(view, task, "   ")
+        assert comments(task) == []
+        refute_receive {:telemetry_event, @taken, _, _}
+
+        submit(view, task, "Done")
+
+        assert_receive {:telemetry_event, @taken, %{count: 1}, metadata}
+        assert metadata == %{action: :comment, result: :ok}
+        refute_receive {:telemetry_event, @taken, _, _}
+      end
+
+      test "keeps the dialog when the task is released or archived under it", %{
+        conn: conn,
+        user: user,
+        team: team
+      } do
+        task = claim(team)
+        view = conn |> open(@host, team) |> ask(task) |> type(task, "Before you go")
+        scope = Scope.for_user(user)
+
+        {:ok, released} = Tasks.release_task_as_owner(scope, task)
+        {:ok, _archived} = Tasks.archive_task(released)
+        send(view.pid, if(@host == :inline, do: :refresh_agents_data, else: :refresh))
+        render(view)
+
+        assert has_element?(view, @dialog, task.identifier)
+        assert has_element?(view, composer(task) <> " textarea", "Before you go")
+        submit(view, task, "Before you go")
+        assert [%TaskComment{}] = comments(task)
+      end
+
+      test "closes the dialog of a member removed from the board", %{conn: conn, user: user} do
+        theirs = shared_team(user, :modify)
+        task = claim(theirs)
+        view = conn |> open(@host, theirs) |> ask(task) |> type(task, "Unsent")
+
+        {:ok, _} = Boards.remove_user_from_board(theirs.board, user, theirs.owner)
+
+        # The full page leaves altogether; the inline one only drops the dialog.
+        if @host == :page do
+          assert_redirect(view, ~p"/agents")
+        else
+          assert eventually?(fn -> not has_element?(view, @dialog) end)
+        end
+      end
+
+      test "shows a removed member nothing newer before the access change arrives", %{
+        conn: conn,
+        user: user
+      } do
+        theirs = shared_team(user, :modify)
+        task = claim(theirs)
+        view = conn |> open(@host, theirs) |> ask(task)
+        drop_membership(theirs.board, user)
+
+        comment!(theirs.owner, task, "Private")
+        render(view)
+
+        refute render(view) =~ "Private"
+      end
+
+      test "opens nothing for a forged, unknown or lost task", %{conn: conn, user: user} do
+        theirs = shared_team(user, :modify)
+        task = claim(theirs)
+        view = open(conn, @host, theirs)
+
+        for params <- [%{}, %{"id" => "abc"}, %{"id" => task.id + 1000}, %{"id" => [1]}] do
+          render_click(view, "open_comment", params)
+          refute has_element?(view, @dialog)
+        end
+
+        render_click(view, "keep_comment", %{})
+        render_click(view, "discard_comment", %{})
+
+        drop_membership(theirs.board, user)
+        render_click(view, "open_comment", %{"id" => task.id})
+        refute has_element?(view, @dialog)
+      end
+    end
+  end
+
+  test "AgentsLive.Live refuses a forged comment from a non-member", %{conn: conn, user: user} do
+    theirs = shared_team(user, :modify)
+    task = claim(theirs)
+    view = conn |> open(:page, theirs) |> ask(task)
+
+    drop_membership(theirs.board, user)
+    submit(view, task, "Let me in")
+
+    assert render(view) =~ "You must be a board member to comment on this task"
+    assert comments(task) == []
+  end
+
+  test "Two viewers commenting on one task from the panel both appear", %{
+    conn: conn,
+    team: team
+  } do
+    watcher = user_fixture()
+    {:ok, _} = Boards.add_user_to_board(team.board, watcher, :read_only, team.owner)
+    task = claim(team)
+    mine = conn |> open(:inline, team) |> ask(task)
+    theirs = build_conn() |> log_in_user(watcher) |> open(:page, team) |> ask(task)
+
+    submit(mine, task, "First viewer")
+    submit(theirs, task, "Second viewer")
+
+    for view <- [mine, theirs], content <- ["First viewer", "Second viewer"] do
+      assert eventually?(fn ->
+               has_element?(view, thread(task) <> " [data-comment]", content)
+             end)
+    end
+  end
+
+  test "a replay offers no comment and ignores a forged one", %{conn: conn, team: team} do
+    task = claim(team)
+    key = AgentKey.encode({@agent, to_string(team.owner.id)})
+    {:ok, view, _html} = live(conn, ~p"/agents/live/#{key}/tasks/#{task.id}")
+
+    refute has_element?(view, @button)
+    render_click(view, "open_comment", %{"id" => task.id})
+
+    refute has_element?(view, @dialog)
+  end
+
+  test "the wall opens no comment dialog", %{conn: conn, team: team} do
+    task = claim(team)
+    view = open(conn, :inline, team)
+
+    # The selected panel is still held behind the wall.
+    render_patch(view, ~p"/agents?view=wall")
+    render_click(view, "open_comment", %{"id" => task.id})
+
+    refute has_element?(view, @dialog)
+  end
+
+  test "a change of view keeps the open draft", %{conn: conn, team: team} do
+    task = claim(team)
+    view = conn |> open(:inline, team) |> ask(task) |> type(task, "Still here")
+
+    render_patch(view, ~p"/agents?view=wall")
+
+    assert has_element?(view, composer(task) <> " textarea", "Still here")
+  end
+end

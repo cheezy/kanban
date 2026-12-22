@@ -83,6 +83,7 @@ defmodule KanbanWeb.LiveAgentPanel do
         card={card}
         now={@now}
         owner_board_ids={@owner_board_ids}
+        commentable
       />
 
       <.no_task :if={@panel.cards == []} last={@panel.last_completed} now={@now} />
@@ -162,12 +163,14 @@ defmodule KanbanWeb.LiveAgentPanel do
   activity. The panel shows one for each held task, and the replay page
   (`KanbanWeb.AgentsLive.Live`) shows the card of
   `Kanban.Agents.LivePanel.replay/4` with it. It sends no event of its own;
-  with `owner_board_ids` its card offers Release task
-  (`KanbanWeb.LiveAgentPanel.Actions`), which the replay page does not pass.
+  with `owner_board_ids` its card offers Release task and with `commentable`
+  Comment on task (`KanbanWeb.LiveAgentPanel.Actions`), neither of which the
+  replay page passes.
   """
   attr :card, :map, required: true
   attr :now, :any, required: true
   attr :owner_board_ids, :any, default: nil
+  attr :commentable, :boolean, default: false
 
   def task_section(assigns) do
     ~H"""
@@ -176,7 +179,12 @@ defmodule KanbanWeb.LiveAgentPanel do
       aria-label={"#{@card.task.identifier} #{@card.task.title}"}
       style="display: flex; flex-direction: column; gap: 16px; min-width: 0;"
     >
-      <.task_card card={@card} now={@now} owner_board_ids={@owner_board_ids} />
+      <.task_card
+        card={@card}
+        now={@now}
+        owner_board_ids={@owner_board_ids}
+        commentable={@commentable}
+      />
 
       <.part label={gettext("Steps")} name="steps">
         <StepTracker.step_tracker
@@ -201,6 +209,7 @@ defmodule KanbanWeb.LiveAgentPanel do
   attr :card, :map, required: true
   attr :now, :any, required: true
   attr :owner_board_ids, :any, required: true
+  attr :commentable, :boolean, required: true
 
   defp task_card(assigns) do
     ~H"""
@@ -252,7 +261,7 @@ defmodule KanbanWeb.LiveAgentPanel do
         </span>
       </p>
 
-      <Actions.actions card={@card} owner_board_ids={@owner_board_ids} />
+      <Actions.actions card={@card} owner_board_ids={@owner_board_ids} commentable={@commentable} />
     </div>
     """
   end

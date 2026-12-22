@@ -372,7 +372,7 @@ defmodule KanbanWeb.LiveAgentPanelTest do
     end
 
     # A viewer who owns no board: release is in live_agent_panel/actions_test.exs.
-    test "LiveAgentPanel renders no release control by default, and no comment or follow" do
+    test "LiveAgentPanel renders Comment on task, no release control by default and no follow" do
       html =
         render(panel(earlier_today: [earlier([])]),
           show_live_link: true,
@@ -389,11 +389,12 @@ defmodule KanbanWeb.LiveAgentPanelTest do
                "Q4 Launch",
                "Open task",
                "Open goal",
+               "Comment on task",
                "W2514",
                "As the apps see it"
              ]
 
-      for word <- ~w(Release Comment Follow Pause Stop Active Quiet Silent) do
+      for word <- ~w(Release Follow Pause Stop Active Quiet Silent) do
         refute text(html, "[data-live-agent-panel]") =~ word
       end
 

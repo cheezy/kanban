@@ -22,6 +22,10 @@ defmodule KanbanWeb.AgentsLive do
   `{:agent_event, %{kind: :step}}` sent beside it is for the apps, so it
   reloads only while the panel's section with the apps' view is open.
 
+  The panel's two task actions live in `ReleaseActions` (Release task) and
+  `CommentActions` (Comment on task, whose thread is also read again on a
+  comment or attachment broadcast for its task).
+
   Re-derivation is debounced (`@refresh_debounce_ms`) so a burst of
   events does not redrive the full Agents queries on every message. A DB
   timeout or missing bridge on the load path degrades gracefully (logs, keeps
@@ -53,8 +57,8 @@ defmodule KanbanWeb.AgentsLive do
   deleted) and `{Kanban.Boards, :access_gained, board_ids}` on the viewer's
   `Kanban.Boards.AccessSignal` topic. Either re-reads the viewer's boards,
   moves the topic subscriptions to match, clears a filter on a lost board and
-  reloads, so a lost board's agents leave the page at once. Every other
-  message on a board topic is ignored.
+  reloads, so a lost board's agents leave the page at once. Apart from the open
+  comment thread's broadcasts, every other message on a board topic is ignored.
 
   To stay under the module-size guideline the LiveView keeps only its
   callbacks and the page shell; the rest lives in focused modules under
@@ -82,6 +86,7 @@ defmodule KanbanWeb.AgentsLive do
   alias KanbanWeb.AgentActivityFeed
   alias KanbanWeb.AgentsHeader
   alias KanbanWeb.AgentsLive.Activity
+  alias KanbanWeb.AgentsLive.CommentActions
   alias KanbanWeb.AgentsLive.Components.LiveIndicator
   alias KanbanWeb.AgentsLive.Components.Roster
   alias KanbanWeb.AgentsLive.Components.Wall
@@ -107,8 +112,11 @@ defmodule KanbanWeb.AgentsLive do
 
   # The events of the roster's panel and feed, which the wall has none of.
   @release_events ~w(open_release cancel_release release_task)
-  @roster_events ~w(select_agent clear_agent_filter toggle_detail_section filter_events) ++
-                   @release_events
+  # The wall opens no comment dialog, but one already open can still be closed.
+  @comment_events ~w(open_comment keep_comment discard_comment)
+  @comment_sources CommentActions.message_sources()
+  @roster_events ~w(select_agent clear_agent_filter toggle_detail_section filter_events
+                    open_comment) ++ @release_events
 
   @impl true
   def mount(params, _session, socket) do
@@ -201,6 +209,7 @@ defmodule KanbanWeb.AgentsLive do
     |> assign(:boards, wanted)
     |> assign(:board_id, kept_board_id(socket.assigns.board_id, wanted_ids))
     |> DataLoader.drop_released_panel()
+    |> CommentActions.sync()
     |> maybe_schedule_refresh()
   end
 
@@ -239,6 +248,7 @@ defmodule KanbanWeb.AgentsLive do
       expanded_detail_sections: MapSet.new(),
       apps_view: nil,
       release: nil,
+      comment: nil,
       connected_count: connected_count(socket),
       board_id: board_id,
       status: status,
@@ -341,6 +351,10 @@ defmodule KanbanWeb.AgentsLive do
     )
   end
 
+  @impl true
+  def handle_event(event, params, socket) when event in @comment_events,
+    do: CommentActions.handle_event(event, params, socket, panel_key: :agent_panel)
+
   # Any other event is ignored. A tab opened before W3183 can still send the
   # Reassign, Reprioritize and Undo events this page no longer handles; ignoring
   # them keeps the page alive instead of crashing it into a remount.
@@ -388,8 +402,12 @@ defmodule KanbanWeb.AgentsLive do
       else: {:noreply, sync_boards(socket)}
   end
 
-  # Every other message on a board topic (task moves, edits, comments) is
-  # ignored: the agents topic already reports the changes this page shows.
+  def handle_info(message, socket)
+      when is_tuple(message) and elem(message, 0) in @comment_sources,
+      do: CommentActions.handle_info(message, socket)
+
+  # Every other message on a board topic (task moves, edits) is ignored: the
+  # agents topic already reports the changes this page shows.
   def handle_info(_other, socket), do: {:noreply, socket}
 
   @impl true
@@ -468,6 +486,8 @@ defmodule KanbanWeb.AgentsLive do
 
       <:modals>
         <Actions.release_dialog :if={@release && @view != :wall} release={@release} />
+        <%!-- Kept across a change of view, so browser back drops no draft unasked. --%>
+        <Actions.comment_dialog :if={@comment} comment={@comment} current_scope={@current_scope} />
       </:modals>
     </Layouts.app>
     """
