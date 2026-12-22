@@ -354,7 +354,8 @@ defmodule Kanban.Notifications.Events do
     Notifications.notify(:task_unclaimed, id_recipients([task.assigned_to_id]), attrs)
   end
 
-  # One key per claim, whichever way it was released.
+  # One key per claim, whichever way it was released. Claims made in the same
+  # second share it (see the moduledoc).
   defp unclaim_attrs(task, actor) do
     board_id = board_id_for(task)
     dedupe_key = "task_unclaimed:#{task.id}:#{unix(claim_stamp(task))}"

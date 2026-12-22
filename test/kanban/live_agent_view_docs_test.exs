@@ -6,11 +6,16 @@ defmodule Kanban.LiveAgentViewDocsTest do
 
   The three must agree with each other and with the panel: every bold label
   is a string the panel renders, they all give the retention period and the
-  hook result file, none of them describes a feature that is not built, and
+  hook result file, all of them explain the panel's three actions (W3310), and
   the two workflow guides no longer say the plugin does not send step events.
   """
   use ExUnit.Case, async: true
 
+  alias Kanban.AgentFollows
+  alias Kanban.Notifications.Preference
+  alias Kanban.Notifications.Preferences
+  alias Kanban.Notifications.PushSettings
+  alias Kanban.Tasks.CommentPolicy
   alias KanbanWeb.ResourcesLive.HowToData
 
   @page "docs/live-agent-view.md"
@@ -25,6 +30,7 @@ defmodule Kanban.LiveAgentViewDocsTest do
     "lib/kanban_web/components/live_agent_panel.ex",
     "lib/kanban_web/components/live_agent_panel/actions.ex",
     "lib/kanban_web/components/live_agent_panel/apps_section.ex",
+    "lib/kanban_web/components/live_agent_panel/follow_toggle.ex",
     "lib/kanban_web/components/step_tracker.ex",
     "lib/kanban_web/components/hooks_list.ex",
     "lib/kanban_web/components/signal_light.ex",
@@ -51,14 +57,7 @@ defmodule Kanban.LiveAgentViewDocsTest do
      "The hook's output stays on the agent's machine, in %{path}."}
   ]
 
-  # Comment on task (W3305) and Follow (W3309) are built, and a later task
-  # documents them. Until then no text may name one without explaining it.
-  @not_documented [
-    ~r/comment on task/i,
-    ~r/follow an agent/i,
-    ~r/\*\*follow\*\*/i,
-    ~r/\*\*comment\*\*/i
-  ]
+  @actions_lead "Release, comment on and follow from the live agent panel."
 
   defp page, do: File.read!(@page)
 
@@ -76,23 +75,45 @@ defmodule Kanban.LiveAgentViewDocsTest do
     Enum.find(watching.steps, &(&1.title == "Looking at One Agent"))
   end
 
-  defp changelog_entry do
-    [_, rest] = "CHANGELOG.md" |> File.read!() |> String.split("## [Unreleased]\n", parts: 2)
-    unreleased = rest |> String.split(~r/\n## \[/, parts: 2) |> hd()
-    [_, entry] = String.split(unreleased, "- " <> @entry_lead, parts: 2)
-    "- " <> @entry_lead <> (entry |> String.split(~r/\n- \*\*/, parts: 2) |> hd())
+  # The text from one heading of the page to the next heading.
+  defp page_section(heading) do
+    [_, rest] = String.split(page(), "\n" <> heading, parts: 2)
+    rest |> String.split(~r/\n##+ /, parts: 2) |> hd()
   end
 
-  defp changelog_html_entry do
+  # Every text that explains the actions, with how each marks a bold label.
+  defp action_texts do
+    markdown = &"**#{&1}**"
+
+    [
+      {@page, page_section("## Actions\n"), markdown},
+      {"the guide", guide_step("Acting on an Agent's Work"), markdown},
+      {"the CHANGELOG entry", actions_entry(), markdown},
+      {"the changelog page", actions_html_entry(), &"<strong>#{&1}</strong>"}
+    ]
+  end
+
+  defp changelog_entry, do: changelog_entry(@entry_lead)
+  defp actions_entry, do: changelog_entry("**#{@actions_lead}**")
+
+  defp changelog_entry(lead) do
+    [_, rest] = "CHANGELOG.md" |> File.read!() |> String.split("## [Unreleased]\n", parts: 2)
+    unreleased = rest |> String.split(~r/\n## \[/, parts: 2) |> hd()
+    [_, entry] = String.split(unreleased, "- " <> lead, parts: 2)
+    "- " <> lead <> (entry |> String.split(~r/\n- \*\*/, parts: 2) |> hd())
+  end
+
+  defp changelog_html_entry, do: changelog_html_entry("The live agent view is explained.")
+  defp actions_html_entry, do: changelog_html_entry(@actions_lead)
+
+  defp changelog_html_entry(lead) do
     [_, rest] =
       "priv/changelog/body.html" |> File.read!() |> String.split("[Unreleased]", parts: 2)
 
     unreleased =
       rest |> String.split("<section", parts: 2) |> hd() |> String.replace(~r/\s+/, " ")
 
-    [_, entry] =
-      String.split(unreleased, "<strong>The live agent view is explained.</strong>", parts: 2)
-
+    [_, entry] = String.split(unreleased, "<strong>#{lead}</strong>", parts: 2)
     entry |> String.split("</li>", parts: 2) |> hd()
   end
 
@@ -117,7 +138,8 @@ defmodule Kanban.LiveAgentViewDocsTest do
                "Opening an Agent's Live Panel",
                "Following the Steps",
                "Reading the Hooks",
-               "When an Agent Is Failed or Stuck"
+               "When an Agent Is Failed or Stuck",
+               "Acting on an Agent's Work"
              ]
 
       assert Enum.all?(guide.steps, &is_nil(&1.image))
@@ -328,17 +350,101 @@ defmodule Kanban.LiveAgentViewDocsTest do
     end
   end
 
-  describe "nothing half describes a feature whose documentation is still to come" do
-    test "the page, the guide and the CHANGELOG entry name none of them" do
-      for {name, text} <- [
-            {@page, page()},
-            {"the guide", guide_text()},
-            {"the CHANGELOG entry", changelog_entry()},
-            {"the changelog page", changelog_html_entry()}
-          ],
-          pattern <- @not_documented do
-        refute text =~ pattern, "#{name} names #{inspect(pattern)}, which is not documented"
+  describe "the three actions" do
+    test "the page, the guide and both changelogs name all three and who may use each" do
+      for {name, text, bold} <- action_texts() do
+        for action <- ["Release task", "Comment on task", "Follow"] do
+          assert text =~ bold.(action), "#{name} does not name #{action}"
+        end
+
+        assert text =~ "read-only members included", "#{name} does not say who may comment"
+
+        assert text =~ ~r/board owner|owner of the task's board/,
+               "#{name} does not say who may release"
       end
+
+      actions = File.read!("lib/kanban_web/components/live_agent_panel/actions.ex")
+      assert actions =~ "MapSet.member?(owner_board_ids, task.board_id)"
+
+      for access <- [:owner, :modify, :read_only] do
+        assert CommentPolicy.allowed?(%{user_id: 1, access: access}, :comment)
+      end
+    end
+
+    test "none of them promises push for follow notifications" do
+      for type <- Preference.follow_event_types() do
+        assert type in PushSettings.never_push_events()
+      end
+
+      assert page_section("### Follow\n") =~
+               "These notifications do not push to the Stride apps for iPhone and Android. " <>
+                 "Push for them needs the mobile 1.1 release of the apps."
+
+      assert guide_step("Acting on an Agent's Work") =~
+               "These notifications don't push to the Stride apps yet."
+
+      for text <- [actions_entry(), actions_html_entry()] do
+        assert text =~ "These notifications do not push to the iPhone and Android apps"
+      end
+    end
+
+    test "none of them calls a comment a message to the agent" do
+      assert page_section("### Comment on task\n") =~ "A comment is not a message to the agent."
+      assert guide_step("Acting on an Agent's Work") =~ "It is not a message to the agent"
+
+      for text <- [actions_entry(), actions_html_entry()] do
+        assert text =~ "an agent sees them only when its workflow reads comments"
+      end
+    end
+
+    test "the page gives the release's wording, codes and audit entry as built" do
+      release = page_section("### Release task\n")
+      notice = "The task goes back to Ready and the agent is told to stop on its next signal."
+
+      assert release =~ "*#{notice}*"
+      assert sources() =~ ~s|gettext("#{notice}")|
+
+      activity = File.read!("lib/kanban/agent_activity.ex")
+
+      for code <- ["claim_released", "not_claim_holder"] do
+        assert release =~ "`#{code}`"
+        assert activity =~ "{:error, :#{code}}"
+      end
+
+      assert release =~
+               "When you release a claim that belongs to another member, Stride writes an entry in the audit log"
+    end
+
+    # follow_action_test.exs and follow_events_test.exs hold the behaviour.
+    test "the page and the guide say when Follow is refused and which failures it misses" do
+      follow = page_section("### Follow\n")
+      guide = guide_step("Acting on an Agent's Work")
+
+      assert follow =~ "Stride refuses it and says so"
+      assert follow =~ "a failure the agent does not report"
+      assert follow =~ "the light says **Failed** rather than **Silent**"
+      assert guide =~ "Stride can't follow one with no work you can see"
+
+      for text <- [guide, actions_entry(), actions_html_entry()] do
+        assert text =~ "reports a failed hook"
+      end
+    end
+
+    test "the page gives the follow cap, the sweep and the email defaults as configured" do
+      follow = page_section("### Follow\n")
+
+      assert follow =~ "up to #{AgentFollows.max_follows()} agents"
+      assert follow =~ "Stride looks every five minutes"
+
+      assert File.read!("config/config.exs") =~
+               ~s|{"*/5 * * * *", Kanban.Notifications.AgentSilentWorker}|
+
+      assert follow =~
+               "Email starts on for a failed hook and for **Silent**, and off for a completed task."
+
+      email = &Preferences.default_preference(&1).email
+      assert email.(:agent_hook_failed) and email.(:agent_silent)
+      refute email.(:agent_task_completed)
     end
   end
 

@@ -312,6 +312,17 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
       assert length(rows(:agent_task_completed)) == 1
     end
 
+    test "a new claim's completion of a task moved back to Review by hand notifies", ctx do
+      task = claimed_task(ctx, %{"needs_review" => true})
+      assert {:ok, in_review, _hooks} = complete(task, ctx.user)
+
+      claimed_again = DateTime.add(in_review.review_requested_at, 1)
+      Task |> where(id: ^task.id) |> Repo.update_all(set: [claimed_at: claimed_again])
+
+      assert {:ok, _in_review, _hooks} = complete(fresh(task), ctx.user)
+      assert length(rows(:agent_task_completed)) == 2
+    end
+
     test "a refused completion sends nothing", ctx do
       assert {:error, :not_authorized} = complete(ctx.task, ctx.other)
       assert rows(:agent_task_completed) == []

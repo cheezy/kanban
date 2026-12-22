@@ -565,6 +565,23 @@ defmodule KanbanWeb.AgentsLive.LiveTest do
       assert has_element?(lv, "[data-live-panel-section-toggle=apps][aria-expanded=true]")
     end
 
+    test "someone else's change keeps a page whose agent has no work left",
+         %{other: other} = ctx do
+      task = claim(other)
+      {:ok, lv, _html} = live(ctx.conn, page(other.key))
+      lv |> element("#comment-task-button-#{task.id}") |> render_click()
+      {:ok, _} = Task |> Repo.get!(task.id) |> Tasks.unclaim_task(other.owner, nil)
+
+      send(lv.pid, {Kanban.Boards, :members_changed, other.board.id})
+      render(lv)
+
+      assert has_element?(lv, "[data-comment-dialog]", task.identifier)
+
+      # Losing the board still ends the page.
+      {:ok, _} = Boards.remove_user_from_board(other.board, ctx.user, other.owner)
+      assert_redirect(lv, "/agents")
+    end
+
     test "other messages on a board topic are ignored", %{other: other} = ctx do
       claim(other)
       {:ok, lv, _html} = live(ctx.conn, page(other.key))

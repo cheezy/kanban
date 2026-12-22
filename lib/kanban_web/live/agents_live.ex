@@ -211,6 +211,7 @@ defmodule KanbanWeb.AgentsLive do
     |> assign(:boards, wanted)
     |> assign(:board_id, kept_board_id(socket.assigns.board_id, wanted_ids))
     |> DataLoader.drop_released_panel()
+    |> ReleaseActions.sync(ReleaseActions.owner_board_ids(wanted))
     |> CommentActions.sync()
     |> maybe_schedule_refresh()
   end

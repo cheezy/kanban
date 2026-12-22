@@ -88,6 +88,26 @@ defmodule Kanban.Tasks.TaskClaim do
   end
 
   @doc """
+  The id of the claim `task` was read under: the latest one no later than its
+  `claimed_at`, so a claim made since then is not taken for it. A task keeps
+  its `claimed_at` to the second, so of two claims made in one second this is
+  the later. A task with no `claimed_at`, its claim already released, answers
+  as `latest_id/1` does.
+  """
+  @spec id_of(Task.t()) :: integer() | nil
+  def id_of(%Task{id: task_id, claimed_at: nil}), do: latest_id(task_id)
+
+  def id_of(%Task{id: task_id, claimed_at: at}) do
+    next_second = at |> DateTime.truncate(:second) |> DateTime.add(1) |> usec()
+
+    from(c in __MODULE__,
+      where: c.task_id == ^task_id and c.claimed_at < ^next_second,
+      select: max(c.id)
+    )
+    |> Repo.one()
+  end
+
+  @doc """
   Whether the task with `task_id` was claimed strictly after `at`.
   """
   @spec claimed_after?(integer(), DateTime.t()) :: boolean()

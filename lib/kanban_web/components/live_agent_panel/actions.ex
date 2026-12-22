@@ -13,7 +13,7 @@ defmodule KanbanWeb.LiveAgentPanel.Actions do
   `request_close`. `KanbanWeb.AgentsLive.CommentActions` handles them.
 
   Release task shows only when the viewer owns the task's board and the task is
-  one `Kanban.Tasks.release_task_as_owner/2` can release. That is a hint: the
+  one `Kanban.Tasks.release_task_as_owner/3` can release. That is a hint: the
   server decides again on `release_task`.
 
   `actions/1` sends `open_release`; `release_dialog/1` sends `cancel_release`

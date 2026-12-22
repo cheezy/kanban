@@ -21544,3 +21544,8 @@ msgstr "你最多可以关注 %{max} 个代理。请先取消关注一个,再关
 #, elixir-autogen, elixir-format
 msgid "This agent has no activity you can see right now, so it was not followed."
 msgstr "此代理目前没有你可以查看的活动,因此未关注。"
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The task was claimed again in the meantime, so it was not released."
+msgstr "该任务在此期间已被重新认领，因此未执行释放。"

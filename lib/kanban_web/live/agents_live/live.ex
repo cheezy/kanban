@@ -21,7 +21,9 @@ defmodule KanbanWeb.AgentsLive.Live do
 
   The page listens for `{Kanban.Boards, :members_changed, board_id}` on the
   topic of every board the viewer can see, and then reads itself again through
-  the scope. A viewer removed from the board leaves for `/agents` at once.
+  the scope. A viewer removed from the board leaves for `/agents` at once. An
+  agent with no work left to show does not end a live view while the viewer
+  still sees the board that changed.
 
   A live view (`:show`) also follows the `"agents:ID"` topic of those boards,
   and stops following a board the viewer loses. A step or hook outcome
@@ -109,10 +111,12 @@ defmodule KanbanWeb.AgentsLive.Live do
       do: {:noreply, socket}
 
   @impl true
-  def handle_info({Kanban.Boards, :members_changed, _board_id}, socket) do
-    case socket |> subscribe_boards() |> load() do
-      {:ok, socket} -> {:noreply, CommentActions.sync(socket)}
-      :not_found -> {:noreply, not_found(socket)}
+  def handle_info({Kanban.Boards, :members_changed, board_id}, socket) do
+    socket = subscribe_boards(socket)
+
+    case load(socket) do
+      {:ok, socket} -> {:noreply, sync_dialogs(socket)}
+      :not_found -> {:noreply, without_panel(socket, board_id)}
     end
   end
 
@@ -302,6 +306,18 @@ defmodule KanbanWeb.AgentsLive.Live do
 
     assign(socket, visible_ids: visible)
   end
+
+  # An agent whose work has ended has no panel, which is no reason to leave (and
+  # lose an open comment draft) when the change was to a board the viewer still
+  # sees. A replay is of one past task, so not finding it ends the page.
+  defp without_panel(%{assigns: %{live_action: :show}} = socket, board_id) do
+    if follows?(socket, board_id), do: sync_dialogs(socket), else: not_found(socket)
+  end
+
+  defp without_panel(socket, _board_id), do: not_found(socket)
+
+  defp sync_dialogs(socket),
+    do: socket |> ReleaseActions.sync(socket.assigns.owner_board_ids) |> CommentActions.sync()
 
   defp follows?(socket, board_id), do: MapSet.member?(socket.assigns.visible_ids, board_id)
 

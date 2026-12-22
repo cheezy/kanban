@@ -85,6 +85,31 @@ defmodule Kanban.Tasks.TaskClaimTest do
     end
   end
 
+  describe "id_of/1" do
+    test "names the claim the task was read under, not a later one", ctx do
+      task = task_fixture(ctx.cols["Ready"])
+      at = ~U[2026-11-19 10:00:00.500000Z]
+      assert TaskClaim.id_of(%{task | claimed_at: ~U[2026-11-19 10:00:00Z]}) == nil
+
+      {:ok, first} = TaskClaim.record(task.id, at)
+      {:ok, second} = TaskClaim.record(task.id, DateTime.add(at, 1))
+
+      # The task keeps the claim's time without its microseconds.
+      assert TaskClaim.id_of(%{task | claimed_at: ~U[2026-11-19 10:00:00Z]}) == first
+      assert TaskClaim.id_of(%{task | claimed_at: ~U[2026-11-19 10:00:01Z]}) == second
+    end
+
+    test "names the latest claim of a task that is no longer claimed", ctx do
+      task = task_fixture(ctx.cols["Ready"])
+      assert TaskClaim.id_of(%{task | claimed_at: nil}) == nil
+
+      {:ok, _} = TaskClaim.record(task.id, ~U[2026-11-19 10:00:00Z])
+      {:ok, latest} = TaskClaim.record(task.id, ~U[2026-11-19 10:01:00Z])
+
+      assert TaskClaim.id_of(%{task | claimed_at: nil}) == latest
+    end
+  end
+
   describe "claimed_after?/2" do
     test "is true only for a claim strictly after the given time", ctx do
       task = task_fixture(ctx.cols["Ready"])

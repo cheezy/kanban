@@ -1,6 +1,6 @@
 # The Live Agent View
 
-The live agent view shows one AI agent's work as it happens: the tasks it holds, the step each is in, the hooks it has run and what it has just done. It is for reading only. You cannot change anything from it. To see every held task at once instead, use the [Wall view](#wall-view).
+The live agent view shows one AI agent's work as it happens: the tasks it holds, the step each is in, the hooks it has run and what it has just done. From it you can also comment on a task, follow the agent and, on a board you own, release a task. See [Actions](#actions). To see every held task at once instead, use the [Wall view](#wall-view).
 
 This page is for people who run agents. For what an agent sends to feed it, read:
 
@@ -72,7 +72,7 @@ Beside the name there can be three markers:
 - **Stuck**, only for an agent that does not report live. See [Failed and Stuck](#failed-and-stuck).
 - **Failed**, when a hook failed. See [Failed and Stuck](#failed-and-stuck).
 
-On `/agents` there is also the **Open live view** button.
+The header also has the **Follow** button, with a link to your notification preferences under it. See [Follow](#follow). On `/agents` there is also the **Open live view** button.
 
 Heartbeats do not update the page. Every 15 seconds the page moves **Last signal**, the signal light and every elapsed time on from what it has already read. It does not read the data again, so the new age is counted from the last signal the page knows. An **Active** agent that stops reporting turns **Quiet** after 2 minutes and **Silent** after 30 (by default), without a reload. A new signal shows at the next event the agent reports or a reload. The replay of a past task does not tick.
 
@@ -94,9 +94,55 @@ Under them is one line of facts. Each fact shows only when it is known, in this 
 - How many key files it has.
 - The subagent that did the work, as *via* and its name.
 
-The card has an **Open task** button and, when there is a goal, an **Open goal** button.
+The card has an **Open task** button and, when there is a goal, an **Open goal** button. Beside them is **Comment on task** and, on a task in Doing on a board you own, **Release task**. See [Actions](#actions).
 
 An agent that holds no task shows **Not working on a task**, and under it the last task it completed, if there is one.
+
+## Actions
+
+You can do three things from the live panel, on `/agents` and on the agent's own page. The replay of a past task, the wall and the agents' cards on `/agents` have none of them.
+
+| Action | Who can use it | Where it is |
+| --- | --- | --- |
+| **Release task** | An owner of the task's board. An org-admin of the board's Organization counts as an owner. | On the card of a task in Doing |
+| **Comment on task** | Any member of the task's board, read-only members included, and an org-admin of the board's Organization | On the card of a task in Doing or Review |
+| **Follow** | Anyone who can see the panel, on every plan | In the header |
+
+### Release task
+
+Use it to take a task back from an agent, for example one that is **Silent** or working on the wrong thing. **Release task** asks you to confirm first. It names the task and the agent and says *The task goes back to Ready and the agent is told to stop on its next signal.* **Cancel** changes nothing.
+
+When you confirm:
+
+- The task goes back to Ready with nobody assigned, so it can be claimed again. A task that is no longer held in Doing is not released, and neither is one that was claimed again while the confirmation was open. A message says so.
+- The agent is not interrupted. Its next signal is answered `409` with the code `claim_released`, which tells it that it no longer holds the task. If the task has already been claimed again, the code is `not_claim_holder`. The Stride plugin for Claude Code then tells the agent to stop work on the task.
+- An agent that sends no signals, such as one on an older plugin, is not told. It finds out when it tries to complete the task, which Stride refuses once the task is back in Ready.
+
+When you release a claim that belongs to another member, Stride writes an entry in the audit log, which holds ids and no task text, and notifies that member as their notification preferences and the board's plan allow. Releasing the claim of your own agent writes no audit entry.
+
+### Comment on task
+
+**Comment on task** opens the task's own comment thread, the same one the task's page shows. Your comment appears on both. If you close it with a comment you have not added, it asks before it discards your text.
+
+A comment is not a message to the agent. Nothing is sent to it and its work is not interrupted. An agent sees comments only when its workflow reads them, through [GET /api/tasks/:id/comments](api/get_tasks_id_comments.md). To stop an agent, release its task.
+
+### Follow
+
+**Follow** tells you about an agent without keeping its panel open. The button then says **Following**. Press it again to stop. You follow the agent, not one task or one board: its name together with its owner. You can follow up to 100 agents, your own included.
+
+The agent must hold a task, or have finished one lately, on a board you can see. If you release its only task and it has finished none, **Follow** stays on the open panel but Stride refuses it and says so. Follow the agent first.
+
+You are notified when an agent you follow:
+
+- Fails a hook and reports it. A hook that timed out counts, and each failed attempt is its own notification. Stride cannot tell you about a failure the agent does not report: see [What the plugin reports](#what-the-plugin-reports).
+- Goes **Silent** on a task in Doing. Stride looks every five minutes, so the notification can come a few minutes after the agent has sent nothing for 30 minutes (by default). When its last hook failed too, the light says **Failed** rather than **Silent**, and you still get this notification. An agent that sends no signals is never **Silent**, so you hear nothing about its silence.
+- Completes a task. For a task that needs review, that is when it moves to Review. The approval does not notify you again.
+
+You hear only about tasks on boards you are a member of. If you leave a board you stop hearing about its tasks. An org-admin who can see a board without being a member of it can follow an agent there, but is not notified about that board's tasks.
+
+Set how you hear about each of the three on the notification preferences page, `/users/notifications`. **Choose how you hear about agents you follow**, under the button, opens it. All three start with in-app notifications on. Email starts on for a failed hook and for **Silent**, and off for a completed task. When Stride's plans are switched on, you need to belong to an Organization to read your notifications, get email and change these preferences.
+
+These notifications do not push to the Stride apps for iPhone and Android. Push for them needs the mobile 1.1 release of the apps.
 
 ## Steps
 

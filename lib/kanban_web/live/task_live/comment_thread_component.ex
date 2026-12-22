@@ -54,8 +54,11 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   `{CommentThreadComponent, {:comment_created, task_id}}`. The other hosts
   get neither message.
 
-  The thread does not authorize reading: a host must show it only to a member
-  of the task's board.
+  The thread does not authorize reading for the `:view` and `:form` hosts: they
+  must show it only to a member of the task's board. For the `:agent_panel`
+  host a viewer who is no longer a member is shown no comment and no file, and
+  the host gets `{CommentThreadComponent, {:access_lost, task_id}}`, on which it
+  closes the dialog.
 
   ## Live refresh
 
@@ -390,6 +393,17 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
     |> assign_thread(Tasks.list_comment_thread(socket.assigns.current_scope, task_ref(socket)))
     |> assign_attachments()
     |> CommentAttachments.sync_upload()
+  end
+
+  # Any member may comment, so a viewer who may not is off the board. The
+  # /agents pages can show a card of a board whose access changes they have not
+  # heard of, so there the thread checks the access itself (W3310).
+  defp assign_thread(
+         %{assigns: %{agent_panel?: true, task_id: task_id}} = socket,
+         {:ok, %{can_comment: false}}
+       ) do
+    send(self(), {__MODULE__, {:access_lost, task_id}})
+    assign_thread(socket, {:error, :not_found})
   end
 
   defp assign_thread(socket, {:ok, %{board_id: board_id, can_comment: can, entries: entries}}) do

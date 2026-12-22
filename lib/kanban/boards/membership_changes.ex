@@ -22,8 +22,10 @@ defmodule Kanban.Boards.MembershipChanges do
   gets a `board_access_changed` notification through
   `Kanban.Notifications.Events.board_access_changed/4`, and
   `{Kanban.Boards, :members_changed, board_id}` is broadcast on the board's
-  `"board:<id>"` topic so open boards refresh their assignee filter. The
-  committed change is also reported as telemetry through
+  `"board:<id>"` topic so open boards refresh their assignee filter. An added
+  user's own pages, not on that topic yet, are told through
+  `Kanban.Boards.AccessSignal.member_added/2`. The committed change is also
+  reported as telemetry through
   `Kanban.Boards.BoardTelemetry.membership_changed/4`, including changes a
   user makes to their own membership.
 
@@ -37,6 +39,7 @@ defmodule Kanban.Boards.MembershipChanges do
   alias Kanban.Accounts.User
   alias Kanban.ApiTokens
   alias Kanban.Boards
+  alias Kanban.Boards.AccessSignal
   alias Kanban.Boards.Board
   alias Kanban.Boards.BoardTelemetry
   alias Kanban.Boards.BoardUser
@@ -353,6 +356,8 @@ defmodule Kanban.Boards.MembershipChanges do
       "board:#{board.id}",
       {Kanban.Boards, :members_changed, board.id}
     )
+
+    if change == :added, do: AccessSignal.member_added(user.id, board.id)
 
     Events.board_access_changed(board, user, event_change(change),
       actor: actor,

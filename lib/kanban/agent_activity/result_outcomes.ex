@@ -30,7 +30,8 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   lock on the task, the same row `Kanban.AgentActivity` locks when it stores
   a live report, so the two writes run one after the other. A live outcome
   stored after a payload outcome removes it (`supersede/2`), so either order
-  leaves one outcome per hook.
+  leaves one outcome per hook. Under the same lock, an outcome whose task was
+  claimed again since it was read is skipped: it is not the current claim's.
 
   An `after_goal` report is stored on the goal, which has no claim, so no
   claim check runs. Its `attempt` is the goal's 1-based attempt count, and a
@@ -78,7 +79,7 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   `after_review`) or `after_goal`, in which case `task` is the goal as
   updated with the reported attempt. Returns `{:ok, :recorded}`,
   `{:ok, :skipped}` (no integer `exit_code`, a live outcome already stored,
-  or an attempt already recorded) or `{:error, reason}`, which is logged.
+  the task claimed again since, or an attempt already recorded) or `{:error, reason}`, which is logged.
 
   `opts[:now]` is the time stored as `occurred_at` (default
   `DateTime.utc_now/0`).
@@ -202,7 +203,7 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
     Repo.transact(fn ->
       lock_task(task.id)
 
-      if live_outcome?(task.id, hook),
+      if claimed_since?(task) or live_outcome?(task.id, hook),
         do: {:ok, :skipped},
         else: task |> changeset(hook, outcome, opts) |> insert(task, [])
     end)
@@ -256,6 +257,11 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
 
   defp lock_task(task_id),
     do: from(t in Task, where: t.id == ^task_id, select: t.id, lock: "FOR UPDATE") |> Repo.one()
+
+  # The payload came with a claim that is over: the task was released and
+  # claimed again since it was read. Events belong to a claim by their time, so
+  # this outcome would be shown as the new claim's.
+  defp claimed_since?(task), do: TaskClaim.id_of(task) != TaskClaim.latest_id(task.id)
 
   defp live_outcome?(task_id, hook) do
     since = claim_since(task_id)

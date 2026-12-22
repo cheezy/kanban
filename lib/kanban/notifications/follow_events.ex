@@ -12,7 +12,9 @@ defmodule Kanban.Notifications.FollowEvents do
   like a credential redacted; no failing command, reason or other agent text is
   copied anywhere, only the hook's name, in metadata.
 
-  Dedupe keys make a retried event notify once:
+  Dedupe keys make a retried event notify once. The claim id in them is that of
+  the claim the task was read under (`Kanban.Tasks.TaskClaim.id_of/1`), so a task
+  claimed again before the notice is sent does not use up the new claim's key:
 
     * a hook failure uses the claim id, the hook and the attempt. An outcome
       with no attempt, as a `*_result` payload has none, counts as attempt 1,
@@ -88,6 +90,7 @@ defmodule Kanban.Notifications.FollowEvents do
     :identifier,
     :title,
     :column_id,
+    :claimed_at,
     :claimed_by_agent,
     :assigned_to_id,
     :last_signal_at,
@@ -126,7 +129,7 @@ defmodule Kanban.Notifications.FollowEvents do
   end
 
   defp notify_for_claim(type, task, suffix, extra) do
-    case TaskClaim.latest_id(task.id) do
+    case TaskClaim.id_of(task) do
       nil -> :ok
       claim_id -> notify_followers(type, task, "#{type}:#{claim_id}:#{suffix}", extra)
     end

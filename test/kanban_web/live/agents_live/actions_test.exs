@@ -216,6 +216,58 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
         refute has_element?(view, @dialog)
       end
 
+      test "a dialog opened for one claim does not release the next one", %{
+        conn: conn,
+        team: team
+      } do
+        task = claim(team)
+        view = conn |> open(@host, team) |> ask(task)
+
+        {:ok, _} = Task |> Repo.get!(task.id) |> Tasks.unclaim_task(team.owner, nil)
+
+        {:ok, again, _hook} =
+          Tasks.claim_next_task([], team.owner, team.board.id, task.identifier, "Other agent")
+
+        html = view |> confirm() |> render()
+
+        assert html =~ "The task was claimed again in the meantime, so it was not released."
+        assert status(task) == :in_progress
+        assert Repo.get!(Task, task.id).claimed_by_agent == "Other agent"
+        assert again.id == task.id
+        refute has_element?(view, @dialog)
+        # The agent no longer holds it, so its panel offers it no more.
+        settle(view, @host)
+        refute has_element?(view, @release)
+      end
+
+      test "closes the dialog of an owner who stops owning the board", %{
+        conn: conn,
+        user: user,
+        team: team
+      } do
+        task = claim(team)
+        view = conn |> open(@host, team) |> ask(task)
+
+        BoardUser
+        |> where([bu], bu.board_id == ^team.board.id and bu.user_id == ^user.id)
+        |> Repo.update_all(set: [access: :modify])
+
+        send(view.pid, {Kanban.Boards, :members_changed, team.board.id})
+        render(view)
+
+        refute has_element?(view, @dialog)
+      end
+
+      test "keeps the dialog on someone else's access change", %{conn: conn, team: team} do
+        task = claim(team)
+        view = conn |> open(@host, team) |> ask(task)
+
+        send(view.pid, {Kanban.Boards, :members_changed, team.board.id})
+        render(view)
+
+        assert has_element?(view, @dialog, task.identifier)
+      end
+
       test "offers a modify member no release and refuses a forged one", %{
         conn: conn,
         user: user

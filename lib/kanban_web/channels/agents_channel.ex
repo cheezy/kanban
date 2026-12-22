@@ -16,9 +16,9 @@ defmodule KanbanWeb.AgentsChannel do
   completed or reviewed), a `{Kanban.Boards, :members_changed, board_id}`
   broadcast on its board topic, a `board_access_changed` notification, or a
   `{Kanban.Boards, :access_gained, board_ids}` signal naming a board the
-  channel does not cover yet (`Kanban.Boards.AccessSignal`, D466: a gain
-  that sends no notification, such as a board moved into the person's
-  Organization) asks for a rebuild, coalesced to one per second
+  channel does not cover yet (`Kanban.Boards.AccessSignal`, D466: every
+  gain, one that sends no notification included, such as a board moved into
+  the person's Organization) asks for a rebuild, coalesced to one per second
   (`KanbanWeb.Coalescer`).
   The board topic is subscribed for `members_changed` alone: it is the only
   signal for an access loss that sends no notification, such as an org-admin

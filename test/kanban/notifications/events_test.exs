@@ -976,9 +976,26 @@ defmodule Kanban.Notifications.EventsTest do
       Events.agent_silent(signalled)
       assert length(rows(:agent_silent)) == 2
 
-      {:ok, _new_claim} = TaskClaim.record(ctx.task.id, DateTime.utc_now())
-      Events.agent_silent(signalled)
+      again = DateTime.add(ctx.task.claimed_at, 60)
+      {:ok, _new_claim} = TaskClaim.record(ctx.task.id, again)
+      reclaimed = signalled |> Ecto.Changeset.change(claimed_at: again) |> Repo.update!()
+      Events.agent_silent(reclaimed)
       assert length(rows(:agent_silent)) == 3
+    end
+
+    test "a late failure keeps its own claim's key when the task was claimed again", ctx do
+      follow(ctx.reader, ctx.identity)
+      outcome = %{step: "after_doing", attempt: 1}
+      again = DateTime.add(ctx.task.claimed_at, 60)
+      {:ok, next_id} = TaskClaim.record(ctx.task.id, again)
+
+      assert :ok = Events.agent_hook_failed(ctx.task, outcome)
+      assert :ok = Events.agent_hook_failed(%{ctx.task | claimed_at: again}, outcome)
+
+      assert :agent_hook_failed |> rows() |> Enum.map(& &1.dedupe_key) |> Enum.sort() ==
+               Enum.sort(
+                 for id <- [ctx.claim_id, next_id], do: "agent_hook_failed:#{id}:after_doing:1"
+               )
     end
 
     test "a task that was never claimed or never signalled sends nothing", ctx do

@@ -21638,3 +21638,8 @@ msgstr "Vous pouvez suivre au maximum %{max} agents. Cessez d'en suivre un pour 
 #, elixir-autogen, elixir-format
 msgid "This agent has no activity you can see right now, so it was not followed."
 msgstr "Cet agent n'a aucune activité que vous puissiez voir en ce moment, il n'a donc pas été suivi."
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The task was claimed again in the meantime, so it was not released."
+msgstr "La tâche a été réclamée à nouveau entre-temps, elle n’a donc pas été libérée."

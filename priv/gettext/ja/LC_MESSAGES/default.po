@@ -21541,3 +21541,8 @@ msgstr "フォローできるエージェントは最大 %{max} 件です。別�
 #, elixir-autogen, elixir-format
 msgid "This agent has no activity you can see right now, so it was not followed."
 msgstr "このエージェントには現在表示できるアクティビティがないため、フォローされませんでした。"
+
+#: lib/kanban_web/live/agents_live/release_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The task was claimed again in the meantime, so it was not released."
+msgstr "その間にタスクが再度クレームされたため、解放されませんでした。"

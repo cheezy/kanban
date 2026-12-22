@@ -4,10 +4,12 @@ defmodule KanbanWeb.AgentsLive.CommentActions do
   it: `KanbanWeb.AgentsLive` and `KanbanWeb.AgentsLive.Live`.
 
   The dialog's thread is `KanbanWeb.TaskLive.CommentThreadComponent`, which
-  writes through `Kanban.Tasks`. It does not authorize reading, so the dialog
-  opens only for a card of the panel on a board the viewer may comment on
-  (`Kanban.Tasks.CommentPolicy`, asked each time), is read again on a
-  broadcast only while that still holds, and closes when it stops holding.
+  writes through `Kanban.Tasks`. The dialog opens only for a card of the panel
+  on a board the viewer may comment on (`Kanban.Tasks.CommentPolicy`, asked
+  each time), is read again on a broadcast only while that still holds, and
+  closes when it stops holding. The thread itself also shows nothing to a
+  viewer who is no longer on the board and asks the page to close it, since any
+  re-render reads it again.
 
   The `:comment` assign, apart from the panel so that it outlives a released or
   archived card, is `nil` or the open task. A comment saved from the dialog
@@ -62,6 +64,15 @@ defmodule KanbanWeb.AgentsLive.CommentActions do
 
   def handle_info({CommentThreadComponent, {:close_requested, thread_id, unsaved?}}, socket) do
     {:noreply, close_requested(socket, thread_id, unsaved?)}
+  end
+
+  # The thread found the viewer no longer on the board, whether or not the page
+  # has heard of the access change.
+  def handle_info({CommentThreadComponent, {:access_lost, task_id}}, socket) do
+    case socket.assigns.comment do
+      %{task_id: ^task_id} -> {:noreply, assign(socket, comment: nil)}
+      _closed_or_other_task -> {:noreply, socket}
+    end
   end
 
   def handle_info({_source, _changed, %{task_id: task_id} = payload}, socket) do

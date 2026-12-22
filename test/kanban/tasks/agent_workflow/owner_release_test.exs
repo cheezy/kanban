@@ -20,6 +20,7 @@ defmodule Kanban.Tasks.AgentWorkflow.OwnerReleaseTest do
   alias Kanban.Tasks
   alias Kanban.Tasks.AgentWorkflow
   alias Kanban.Tasks.Task
+  alias Kanban.Tasks.TaskClaim
   alias Kanban.Webhooks.DeliveryWorker
   alias Kanban.Webhooks.Endpoint
 
@@ -345,6 +346,26 @@ defmodule Kanban.Tasks.AgentWorkflow.OwnerReleaseTest do
                AgentWorkflow.complete_task(ctx.claimed, ctx.other, valid_complete_params())
 
       assert stored(ctx).completed_by_id == nil
+    end
+
+    test "refuses a task held under another claim than the one confirmed", ctx do
+      shown = TaskClaim.latest_claims([ctx.claimed.id])[ctx.claimed.id]
+      earlier = DateTime.add(shown, -1, :microsecond)
+
+      assert {:error, :claim_changed} =
+               Tasks.release_task_as_owner(ctx.owner_scope, ctx.claimed, earlier)
+
+      assert_still_claimed(ctx)
+      assert_nothing_recorded()
+
+      # Whether the claim changed is told to the owner only.
+      assert {:error, :not_authorized} =
+               ctx.other
+               |> Scope.for_user()
+               |> Tasks.release_task_as_owner(ctx.claimed, earlier)
+
+      assert {:ok, %Task{status: :open}} =
+               Tasks.release_task_as_owner(ctx.owner_scope, ctx.claimed, shown)
     end
 
     test "answers not_claimed, without raising, when the task is deleted meanwhile", ctx do

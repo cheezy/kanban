@@ -31,6 +31,8 @@ defmodule Kanban.Tasks.AgentWorkflowTest do
     {:mark_reviewed, 3},
     # A board owner releasing another member's claim (W3303).
     {:release_task_as_owner, 2},
+    # With the time of the claim the owner was shown (W3310).
+    {:release_task_as_owner, 3},
     {:unclaim_task, 2},
     {:unclaim_task, 3}
   ]

@@ -3378,6 +3378,19 @@ defmodule KanbanWeb.AgentsLiveTest do
       assert has_element?(view, @failed_light)
     end
 
+    test "AgentsLive shows the agents of a board the viewer is added to while it is open",
+         %{conn: conn, user: user} do
+      owner = user_fixture()
+      board = ai_optimized_board_fixture(owner)
+      claim_ready(owner, board, "Ada")
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      refute has_element?(view, ~s([data-agent-name="Ada"]))
+
+      {:ok, _} = Boards.add_user_to_board(board, user, :read_only, owner)
+
+      assert render_eventually(view, ~s(data-agent-name="Ada"))
+    end
+
     test "AgentsLive updates the card when an outcome arrives during a refresh",
          %{conn: conn, user: user} do
       board = ai_optimized_board_fixture(user)

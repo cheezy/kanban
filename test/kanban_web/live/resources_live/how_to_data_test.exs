@@ -3179,6 +3179,52 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
                "active_minutes: 2, silent_minutes: 30, stuck_minutes: 60"
     end
 
+    # Guide text is English in every locale; the buttons it names are not, so
+    # each must have a translation a reader can match to the screen (W3310).
+    test "Watch Your Agents Work explains the panel's three actions, translated in every locale" do
+      {:ok, guide} = HowToData.get_how_to("watch-your-agents-work")
+      step = Enum.find(guide.steps, &(&1.title == "Acting on an Agent's Work"))
+
+      labels = [
+        "Release task",
+        "Comment on task",
+        "Follow",
+        "Following",
+        "Choose how you hear about agents you follow"
+      ]
+
+      for label <- labels do
+        assert step.content =~ "**#{label}**"
+      end
+
+      locales = Gettext.known_locales(KanbanWeb.Gettext)
+      assert length(locales) == 7
+
+      for locale <- locales -- ["en"], label <- labels do
+        Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+          assert Gettext.gettext(KanbanWeb.Gettext, label) != label,
+                 "#{label} is not translated in #{locale}"
+        end)
+      end
+
+      {:ok, watching} = HowToData.get_how_to("watching-your-agents")
+      looking = Enum.find(watching.steps, &(&1.title == "Looking at One Agent"))
+      refute looking.content =~ "reading only"
+      assert looking.content =~ "comment on a task, follow the agent"
+    end
+
+    # Watch Your Agents Work sends the reader there for these notifications.
+    test "Staying Informed With Notifications lists the follow events and an owner's release" do
+      {:ok, guide} = HowToData.get_how_to("staying-informed-with-notifications")
+      notifies = Enum.find(guide.steps, &(&1.title == "What Notifies You"))
+
+      for type <- Kanban.Notifications.Preference.follow_event_types() do
+        assert notifies.content =~ "**#{KanbanWeb.NotificationLabels.category(type)}**"
+      end
+
+      assert notifies.content =~ "When a board owner releases a task you hold, you are told."
+    end
+
     test "both agent guides say how to open the wall and what a tile shows" do
       toggle = File.read!("lib/kanban_web/live/agents_live/components/view_toggle.ex")
       assert toggle =~ ~s|roster: gettext("Roster"), wall: gettext("Wall")|

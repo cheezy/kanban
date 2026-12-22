@@ -1,8 +1,7 @@
 defmodule Kanban.Boards.AccessSignalTest do
   @moduledoc """
   Tests for `Kanban.Boards.AccessSignal`, the per-user signal for a
-  board-access gain that sends no `board_access_changed` notification (D466),
-  and for the paths that send it.
+  board-access gain (D466), and for the paths that send it.
   """
   use Kanban.DataCase, async: true
 
@@ -170,6 +169,39 @@ defmodule Kanban.Boards.AccessSignalTest do
       AccessSignal.subscribe(user)
 
       assert :ok = AccessSignal.organization_gained(user.id, organization_fixture().id)
+
+      refute_receive {Kanban.Boards, :access_gained, _board_ids}, 50
+    end
+  end
+
+  describe "adding a member to a board" do
+    test "signals the added user alone, and a removal signals nobody" do
+      owner = user_fixture()
+      added = user_fixture()
+      board = board_fixture(owner)
+      AccessSignal.subscribe(added)
+      AccessSignal.subscribe(owner)
+
+      assert {:ok, _} = Boards.add_user_to_board(board, added, :read_only, owner)
+
+      board_ids = [board.id]
+      assert_receive {Kanban.Boards, :access_gained, ^board_ids}
+      refute_receive {Kanban.Boards, :access_gained, _board_ids}, 50
+
+      assert {:ok, _} = Boards.remove_user_from_board(board, added, owner)
+      refute_receive {Kanban.Boards, :access_gained, _board_ids}, 50
+    end
+
+    test "member_added/2 is dropped with a rolled-back transaction" do
+      user = user_fixture()
+      AccessSignal.subscribe(user)
+
+      AfterCommit.after_commit(fn ->
+        Repo.transaction(fn ->
+          assert :ok = AccessSignal.member_added(user.id, 1)
+          Repo.rollback(:undone)
+        end)
+      end)
 
       refute_receive {Kanban.Boards, :access_gained, _board_ids}, 50
     end

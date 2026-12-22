@@ -15,6 +15,7 @@ defmodule Kanban.AgentActivity.ResultOutcomesTest do
   alias Kanban.Columns
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
+  alias Kanban.Tasks.TaskClaim
 
   @hook_event [:kanban, :api, :hook_outcome_recorded]
   @audit_event [:kanban, :audit, :agent_activity_credential_redacted]
@@ -87,6 +88,15 @@ defmodule Kanban.AgentActivity.ResultOutcomesTest do
 
       assert board_id == ctx.board.id
       assert owner_id == ctx.owner.id
+    end
+
+    test "an outcome that arrives after the task was claimed again is skipped", ctx do
+      {:ok, _} = TaskClaim.record(ctx.task.id, DateTime.add(ctx.task.claimed_at, 60))
+
+      assert {:ok, :skipped} =
+               AgentActivity.record_result_outcome(ctx.task, "before_doing", result(0))
+
+      assert rows(ctx.task) == []
     end
 
     test "a failed payload is stored failed with its redacted failed_command", ctx do
@@ -212,7 +222,11 @@ defmodule Kanban.AgentActivity.ResultOutcomesTest do
 
       # A later claim starts after the live outcome was stored.
       later = DateTime.add(DateTime.utc_now(), 60, :second)
-      Repo.insert_all(Kanban.Tasks.TaskClaim, [%{task_id: ctx.task.id, claimed_at: later}])
+      {:ok, _} = TaskClaim.record(ctx.task.id, later)
+
+      Task
+      |> where([t], t.id == ^ctx.task.id)
+      |> Repo.update_all(set: [claimed_at: DateTime.truncate(later, :second)])
 
       assert {:ok, :recorded} =
                ctx.task

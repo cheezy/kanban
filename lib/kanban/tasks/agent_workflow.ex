@@ -27,7 +27,7 @@ defmodule Kanban.Tasks.AgentWorkflow do
       Ready, and the unclaim notification, webhook and telemetry), with all
       their private helpers.
     * `Kanban.Tasks.AgentWorkflow.OwnerRelease` — a board owner releasing
-      another member's claim (`release_task_as_owner/2`): the live owner and
+      another member's claim (`release_task_as_owner/3`): the live owner and
       claim-state refusals, the audit row and the assignee's notification,
       around `Claiming`'s own unclaim transaction and side effects.
     * `Kanban.Tasks.AgentWorkflow.Review` — the review and done transitions:
@@ -125,11 +125,17 @@ defmodule Kanban.Tasks.AgentWorkflow do
   A task in Review is refused, although its status is still `:in_progress`:
   only a task held in Doing is released.
 
+  `claimed_at` is the time of the claim the owner was shown, as the live
+  panel's cards hold it. A task claimed again since is then refused, so
+  confirming the release of one agent does not release the next. `nil`, the
+  default, releases whatever claim the task has.
+
   Returns `{:ok, task}`, `{:error, :not_authorized}` (not this board's owner,
   or no such task, so existence is not revealed), `{:error, :not_claimed}`
-  (not held in Doing) or `{:error, :column_not_found}` (no Ready column).
+  (not held in Doing), `{:error, :claim_changed}` (held under another claim)
+  or `{:error, :column_not_found}` (no Ready column).
   """
-  defdelegate release_task_as_owner(scope, task), to: OwnerRelease
+  defdelegate release_task_as_owner(scope, task, claimed_at \\ nil), to: OwnerRelease
 
   @doc """
   Completes a task by moving it to the Review column with completion summary.

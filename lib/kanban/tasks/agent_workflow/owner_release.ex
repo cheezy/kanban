@@ -14,7 +14,7 @@ defmodule Kanban.Tasks.AgentWorkflow.OwnerRelease do
   owner release refuses it.
 
   Not a public entry point. `Kanban.Tasks.AgentWorkflow` owns the public API
-  and its documentation, and delegates `release_task_as_owner/2` here; callers
+  and its documentation, and delegates `release_task_as_owner/3` here; callers
   outside the agent workflow call the facade, never this module.
   """
 
@@ -30,19 +30,35 @@ defmodule Kanban.Tasks.AgentWorkflow.OwnerRelease do
   alias Kanban.Tasks.AgentWorkflow.Claiming
   alias Kanban.Tasks.AgentWorkflow.Support
   alias Kanban.Tasks.Task
+  alias Kanban.Tasks.TaskClaim
 
   @doc false
-  def release_task_as_owner(%Scope{user: %{id: user_id} = owner}, %Task{id: task_id})
+  def release_task_as_owner(scope, task, claimed_at \\ nil)
+
+  def release_task_as_owner(%Scope{user: %{id: user_id} = owner}, %Task{id: task_id}, claimed_at)
       when is_integer(user_id) do
     # Access is checked before claim state, so a caller who is not the owner
     # learns nothing about the task, not even whether it exists.
     with {:ok, task} <- fetch_as_owner(task_id, user_id),
-         :ok <- ensure_held_in_doing(task) do
+         :ok <- ensure_held_in_doing(task),
+         :ok <- ensure_same_claim(task, claimed_at) do
       release(task, owner)
     end
   end
 
-  def release_task_as_owner(_scope, _task), do: {:error, :not_authorized}
+  def release_task_as_owner(_scope, _task, _claimed_at), do: {:error, :not_authorized}
+
+  defp ensure_same_claim(_task, nil), do: :ok
+
+  # Read as the live panel reads it: from the claim history, to the
+  # microsecond, or from the task when it has none.
+  defp ensure_same_claim(%Task{id: id} = task, %DateTime{} = claimed_at) do
+    current = [id] |> TaskClaim.latest_claims() |> Map.get(id, task.claimed_at)
+
+    if DateTime.compare(current, claimed_at) == :eq,
+      do: :ok,
+      else: {:error, :claim_changed}
+  end
 
   # Reloaded from the database: the board is the one of the task's column, never
   # one the caller supplies.

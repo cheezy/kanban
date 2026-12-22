@@ -373,6 +373,28 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
         refute render(view) =~ "Private"
       end
 
+      test "a thread read again for a removed member closes and shows nothing", %{
+        conn: conn,
+        user: user
+      } do
+        theirs = shared_team(user, :modify)
+        task = claim(theirs)
+        view = conn |> open(@host, theirs) |> ask(task)
+        drop_membership(theirs.board, user)
+        comment!(theirs.owner, task, "Private")
+
+        # What any re-render of the page does to an open thread.
+        Phoenix.LiveView.send_update(view.pid, CommentThreadComponent,
+          id: CommentThreadComponent.dom_id(:agent_panel, task.id),
+          refresh: true
+        )
+
+        render(view)
+
+        refute render(view) =~ "Private"
+        refute has_element?(view, @dialog)
+      end
+
       test "opens nothing for a forged, unknown or lost task", %{conn: conn, user: user} do
         theirs = shared_team(user, :modify)
         task = claim(theirs)

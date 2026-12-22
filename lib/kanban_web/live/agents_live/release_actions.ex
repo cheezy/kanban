@@ -4,9 +4,11 @@ defmodule KanbanWeb.AgentsLive.ReleaseActions do
   `KanbanWeb.AgentsLive` and `KanbanWeb.AgentsLive.Live`.
 
   `open_release` opens the confirmation, `cancel_release` closes it and
-  `release_task` releases through `Kanban.Tasks.release_task_as_owner/2`,
+  `release_task` releases through `Kanban.Tasks.release_task_as_owner/3`,
   which authorizes every call: neither the button nor the open dialog is
-  trusted. Each `release_task` emits
+  trusted. The dialog names one agent, so it passes the claim it was opened
+  for, and a task claimed again since is refused. `sync/2` closes the dialog
+  when the viewer stops owning the board. Each `release_task` emits
   `[:kanban, :agents_live, :action_taken]`.
   """
   use Gettext, backend: KanbanWeb.Gettext
@@ -42,19 +44,29 @@ defmodule KanbanWeb.AgentsLive.ReleaseActions do
     do: {:noreply, assign(socket, release: nil)}
 
   def handle_event("release_task", params, socket, opts) do
-    result = release(socket.assigns.current_scope, params["id"])
+    parsed = LivePanel.parse_task_id(params["id"])
+    result = release(socket.assigns, parsed)
     emit(result)
 
-    {:noreply, show_result(socket, result, opts)}
+    {:noreply, show_result(socket, parsed, result, opts)}
   end
 
-  defp show_result(socket, result, opts) do
+  @doc "After an access change: closes the dialog of a board the viewer no longer owns."
+  def sync(%{assigns: %{release: %{board_id: board_id}}} = socket, owner_board_ids) do
+    if MapSet.member?(owner_board_ids, board_id),
+      do: socket,
+      else: assign(socket, release: nil)
+  end
+
+  def sync(socket, _owner_board_ids), do: socket
+
+  defp show_result(socket, parsed, result, opts) do
     reload = Keyword.fetch!(opts, :reload)
 
     socket
     |> assign(release: nil)
     |> flash(result)
-    |> remove_card(result, Keyword.fetch!(opts, :panel_key))
+    |> remove_card(parsed, result, Keyword.fetch!(opts, :panel_key))
     |> reload.()
   end
 
@@ -74,19 +86,28 @@ defmodule KanbanWeb.AgentsLive.ReleaseActions do
   defp dialog_for(task, agent_name) do
     %{
       task_id: task.id,
+      board_id: task.board_id,
       identifier: task.identifier,
       title: task.title,
       agent_name: agent_name,
+      claimed_at: task.claimed_at,
       opening: [:positive] |> System.unique_integer()
     }
   end
 
-  defp release(scope, raw_id) do
-    case LivePanel.parse_task_id(raw_id) do
-      {:ok, id} -> Tasks.release_task_as_owner(scope, %Task{id: id})
-      :error -> {:error, :not_authorized}
-    end
+  defp release(assigns, {:ok, id}) do
+    Tasks.release_task_as_owner(
+      assigns.current_scope,
+      %Task{id: id},
+      confirmed_claim(assigns.release, id)
+    )
   end
+
+  defp release(_assigns, :error), do: {:error, :not_authorized}
+
+  # The claim comes from the dialog the server holds, never from the client.
+  defp confirmed_claim(%{task_id: id, claimed_at: claimed_at}, id), do: claimed_at
+  defp confirmed_claim(_no_dialog, _id), do: nil
 
   # Fixed values only: no name, title or id (design section 20).
   defp emit(result) do
@@ -111,16 +132,29 @@ defmodule KanbanWeb.AgentsLive.ReleaseActions do
 
   defp refusal(:not_authorized), do: gettext("Only a board owner can release this task.")
   defp refusal(:not_claimed), do: gettext("The task is no longer held, so it was not released.")
+
+  defp refusal(:claim_changed),
+    do: gettext("The task was claimed again in the meantime, so it was not released.")
+
   defp refusal(_reason), do: gettext("The task could not be released.")
 
   # Before the reload, which keeps this panel only if the agent has left the
-  # roster.
-  defp remove_card(socket, {:ok, task}, panel_key) do
-    case socket.assigns[panel_key] do
-      nil -> socket
-      panel -> assign(socket, panel_key, LivePanel.release(panel, task.id))
-    end
+  # roster and otherwise builds a card the agent still holds again. A refusal
+  # because the claim is over takes the card too, or it would stay on a page
+  # whose agent has no other work.
+  defp remove_card(socket, {:ok, id}, result, panel_key) do
+    if claim_over?(result),
+      do: release_card(socket, socket.assigns[panel_key], id, panel_key),
+      else: socket
   end
 
-  defp remove_card(socket, _refused, _panel_key), do: socket
+  defp remove_card(socket, :error, _result, _panel_key), do: socket
+
+  defp claim_over?({:ok, _task}), do: true
+  defp claim_over?({:error, reason}), do: reason in [:not_claimed, :claim_changed]
+
+  defp release_card(socket, nil, _id, _panel_key), do: socket
+
+  defp release_card(socket, panel, id, panel_key),
+    do: assign(socket, panel_key, LivePanel.release(panel, id))
 end

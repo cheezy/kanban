@@ -19,6 +19,30 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>Release, comment on and follow from the live agent
+                panel.</strong>
+              The live panel on <code>/agents</code> and
+              <code>/agents/live/:agent_key</code> now has three actions.
+              <strong>Release task</strong> lets a board owner take back a task
+              in Doing: after a confirmation the task goes back to Ready, and
+              the agent is told on its next signal, which is answered
+              <code>409 claim_released</code>. An agent that sends no signals
+              finds out when it tries to complete the task. Releasing another
+              member's claim is written to the audit log and that member is
+              notified. <strong>Comment on task</strong> lets any board member,
+              read-only members included, add to the task's own comments; an
+              agent sees them only when its workflow reads comments.
+              <strong>Follow</strong> notifies you when an agent reports a failed
+              hook, goes <strong>Silent</strong> or completes a task on a board
+              you are a member of, in the app and, for a failed hook and
+              <strong>Silent</strong>, by email unless you change it on the
+              notification preferences page. These notifications do not push to
+              the iPhone and Android apps, which need their 1.1 release for it.
+              The labels are translated in all seven languages.
+              <code>docs/live-agent-view.md</code> and the Resources guide
+              <em>Watch Your Agents Work</em> explain all three.
+            </li>
+            <li>
               <strong>Watch every claimed task on one wall.</strong>
               The Agents page now has a <strong>Roster</strong> and
               <strong>Wall</strong> toggle. The wall, at

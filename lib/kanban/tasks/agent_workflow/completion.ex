@@ -174,11 +174,23 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   end
 
   # A task its agent already completed that sits in Review with no verdict: a
-  # retried request, which stamps a new `review_requested_at`.
+  # retried request, which stamps a new `review_requested_at`. Not one claimed
+  # again since that completion: a card moved to Review by hand is completed for
+  # the first time under its new claim.
   defp awaiting_review?(%{completed_by_id: nil}), do: false
 
-  defp awaiting_review?(task),
-    do: task.review_status in [nil, :pending] and Kanban.Columns.named?(task.column, "Review")
+  defp awaiting_review?(task) do
+    task.review_status in [nil, :pending] and Kanban.Columns.named?(task.column, "Review") and
+      not claimed_since_completion?(task)
+  end
+
+  defp claimed_since_completion?(%{
+         claimed_at: %DateTime{} = at,
+         review_requested_at: %DateTime{} = requested
+       }),
+       do: DateTime.after?(at, requested)
+
+  defp claimed_since_completion?(_task), do: false
 
   defp auto_move_to_done(updated_task, user, board, columns, agent_name) do
     board_id = board.id

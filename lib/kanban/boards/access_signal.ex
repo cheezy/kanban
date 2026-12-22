@@ -1,13 +1,12 @@
 defmodule Kanban.Boards.AccessSignal do
   @moduledoc """
-  The per-user signal for a board-access gain that sends no
-  `board_access_changed` notification (D466).
+  The per-user signal for a board-access gain (D466).
 
   The app's live channels (`KanbanWeb.AgentsChannel` on `me:agents`,
   `KanbanWeb.InboxChannel` on `me:inbox`) hear a lost board on its
   `"board:<id>"` topic, which they already subscribe to (D460). A gained board
   is the reverse: its topic is the one they are not subscribed to yet. So the
-  paths that grant access without a notification also broadcast
+  paths that grant access also broadcast
   `{Kanban.Boards, :access_gained, board_ids}` on each gaining user's own
   topic, `"user:<id>:board_access"`, and the channels rebuild and re-subscribe
   their board topics (`KanbanWeb.MeChannel.sync_boards/2`) when it arrives:
@@ -21,6 +20,11 @@ defmodule Kanban.Boards.AccessSignal do
     * `organization_gained/2`: a user who became an org-admin
       (`Kanban.Organizations.MembershipWrites.appoint_org_admin/4`), for
       every board in the Organization's workspaces.
+    * `member_added/2`: a user added to one board
+      (`Kanban.Boards.MembershipChanges`). They get a notification too, which
+      the channels hear, but `/agents` (`KanbanWeb.AgentsLive`) does not: the
+      notification bell's hook keeps it (W3310). A channel that hears both
+      rebuilds once.
 
   Plain Organization membership grants no board access, so adding a member
   (including SCIM provisioning) sends nothing.
@@ -43,9 +47,9 @@ defmodule Kanban.Boards.AccessSignal do
   so the notification bell's hook, which passes unknown messages on to every
   authenticated LiveView, never sees it.
 
-  Both functions read the audience and broadcast through
+  Each function broadcasts through
   `Kanban.Telemetry.AfterCommit.defer/2`: straight away when called after a
-  commit, as both callers do, and held until the outer commit when the
+  commit, as the callers do, and held until the outer commit when the
   caller's transaction is wrapped in `Kanban.Telemetry.AfterCommit.after_commit/1`.
   A user with no open channel has no subscriber, so the broadcast is a no-op.
   """
@@ -88,6 +92,14 @@ defmodule Kanban.Boards.AccessSignal do
       board_id |> board_audience() |> Enum.each(&broadcast(&1, [board_id]))
     end)
   end
+
+  @doc """
+  Signals to the user with `user_id` that they were added to the board with
+  `board_id`. Call it once the membership has committed. Returns `:ok`.
+  """
+  @spec member_added(integer(), integer()) :: :ok
+  def member_added(user_id, board_id) when is_integer(user_id) and is_integer(board_id),
+    do: AfterCommit.defer(fn -> broadcast(user_id, [board_id]) end)
 
   @doc """
   Signals to the user with `user_id` a gain of every board in the
