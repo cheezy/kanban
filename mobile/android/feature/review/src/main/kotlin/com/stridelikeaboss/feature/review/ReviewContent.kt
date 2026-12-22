@@ -7,6 +7,7 @@ import android.icu.util.MeasureUnit
 import androidx.compose.runtime.Immutable
 import com.stridelikeaboss.core.data.Review
 import com.stridelikeaboss.core.data.ReviewCriteria
+import com.stridelikeaboss.core.data.ReviewCriterion
 import com.stridelikeaboss.core.data.ReviewSection
 import com.stridelikeaboss.core.data.ReviewVerdictResult
 import com.stridelikeaboss.core.data.ReviewedFile
@@ -40,10 +41,11 @@ internal data class ReviewContent(val review: Review) {
 
     val passed: Int = tiles.count { tile -> tile.state == VerdictState.Passed }
 
-    /** The tiles two to a row as the design's grid lays them out, or one to a row at the largest sizes. */
-    fun tileRows(largest: Boolean): List<ReviewTileRow> = tiles.chunked(if (largest) 1 else TILES_PER_ROW).map { row ->
-        ReviewTileRow(row, fillers = if (largest) 0 else TILES_PER_ROW - row.size)
-    }
+    /** The tiles two to a row as the design's grid lays them out, or one to a row in [oneColumn]. */
+    fun tileRows(oneColumn: Boolean): List<ReviewTileRow> =
+        tiles.chunked(if (oneColumn) 1 else TILES_PER_ROW).map { row ->
+            ReviewTileRow(row, fillers = if (oneColumn) 0 else TILES_PER_ROW - row.size)
+        }
 
     val failedNotes: List<String> = tiles.mapNotNull { tile -> tile.note }
 
@@ -64,6 +66,22 @@ internal data class ReviewContent(val review: Review) {
         add(ReviewSectionKind.CHECKS)
         if (files.isNotEmpty()) add(ReviewSectionKind.FILES)
     }
+
+    /** The acceptance criteria's lines; one with no text draws no line, though the reviewer's count holds it. */
+    val criteria: List<CriterionLine> =
+        review.criterionLines.filter { line -> line.text.isNotBlank() }.map(CriterionLine::of)
+
+    /** The tablet spec's sections: the screen's, with the criteria before the verdicts that sum them up. */
+    val specSections: List<SpecSection> = buildList {
+        if (review.summary != null) add(SpecSection.SUMMARY)
+        if (criteria.isNotEmpty()) add(SpecSection.CRITERIA)
+        if (tiles.isNotEmpty()) add(SpecSection.VERDICTS)
+        add(SpecSection.CHECKS)
+        if (files.isNotEmpty()) add(SpecSection.FILES)
+    }
+
+    /** "4 of 4 met" of the criteria the reviewer marked, or null when none is marked. */
+    fun criteriaMetText(locale: Locale): ReviewText? = review.criteria?.metText(locale)
 
     /** "3 of 4 passed", the passed count in the locale's digits. */
     fun passedText(locale: Locale): ReviewText {
@@ -186,6 +204,40 @@ internal enum class ReviewSectionKind {
     FILES
 }
 
+/** Which section of the tablet's spec shows. */
+internal enum class SpecSection {
+    SUMMARY,
+    CRITERIA,
+    VERDICTS,
+    CHECKS,
+    FILES
+}
+
+/** One acceptance criterion and what the reviewer marked it, not assessed when the server's status says neither. */
+@Immutable
+internal data class CriterionLine(val text: String, val state: VerdictState) {
+    /** The status in words, which the board says with its icon alone. */
+    val word: ReviewText
+        get() = ReviewText(
+            when (state) {
+                VerdictState.Passed -> DesignR.string.review_criterion_met
+                VerdictState.Failed -> DesignR.string.review_criterion_not_met
+                VerdictState.NotAssessed -> DesignR.string.review_verdict_not_assessed
+            }
+        )
+
+    companion object {
+        fun of(criterion: ReviewCriterion): CriterionLine = CriterionLine(
+            criterion.text,
+            when (criterion.status) {
+                "met" -> VerdictState.Passed
+                "not_met" -> VerdictState.Failed
+                else -> VerdictState.NotAssessed
+            }
+        )
+    }
+}
+
 /** A result's colour: the done, blocked or doing ink, or the quiet one. */
 internal enum class ReviewTone {
     DONE,
@@ -225,14 +277,7 @@ internal data class ReviewTile(
     /** What TalkBack reads: the verdict as a sentence, then the criteria met. */
     fun reading(locale: Locale): ReviewText {
         val verdict = ReviewText(state.sentence, listOf(name))
-        val met = criteria?.let { counted ->
-            ReviewText(
-                DesignR.plurals.review_criteria_met,
-                listOf(number(counted.met, locale), counted.count),
-                counted.count
-            )
-        }
-        return listOfNotNull(verdict, met).parts() ?: verdict
+        return listOfNotNull(verdict, criteria?.metText(locale)).parts() ?: verdict
     }
 
     companion object {
@@ -248,6 +293,9 @@ internal data class ReviewTile(
 @Immutable
 internal data class ReviewFileRow(val file: ReviewedFile) {
     val opens: Boolean get() = file.index != null
+
+    /** Whether the file at [path] beside the spec is this row's. */
+    fun isShown(path: String?): Boolean = path == file.path
 
     /** The counts show only for a file that opens. */
     val showsCounts: Boolean get() = opens
@@ -286,6 +334,9 @@ internal data class ReviewFileRow(val file: ReviewedFile) {
         const val MINUS = "−"
     }
 }
+
+private fun ReviewCriteria.metText(locale: Locale): ReviewText =
+    ReviewText(DesignR.plurals.review_criteria_met, listOf(number(met, locale), count), count)
 
 private fun number(value: Int, locale: Locale): String = NumberFormat.getIntegerInstance(locale).format(value)
 

@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 
 /**
  * Holds the review the Review screen shows, from the server, else the copy
@@ -48,6 +49,12 @@ public class ReviewViewModel @Inject internal constructor(
     /** Bumped by [leave], so an answer that set out for a closed screen is dropped. */
     private var session = 0
     private var following: Job? = null
+    private val holds = TaskHolds()
+
+    /** A screen of [taskId]'s review came. */
+    internal fun enter(taskId: Int) {
+        holds.enter(taskId)
+    }
 
     /** Shows the review of [taskId]; the one already open keeps what it shows. */
     internal fun open(taskId: Int) {
@@ -60,12 +67,21 @@ public class ReviewViewModel @Inject internal constructor(
     }
 
     /**
-     * The screen of [taskId] went: it forgets the review unless a new
-     * configuration brings the screen straight back, or a review opened in
-     * its place shows already, since the old screen goes after the new one came.
+     * A screen of [taskId] went: once the frame that took it is over, the
+     * review is forgotten, unless a new configuration brings the screen
+     * back, another screen holds the task or another review shows.
+     * [onDecidedLeft] hears of a decided review that went that way.
      */
-    internal fun leave(taskId: Int, changingConfigurations: Boolean) {
-        if (!changingConfigurations && state.value.taskId == taskId) forget()
+    internal fun leave(taskId: Int, changingConfigurations: Boolean, onDecidedLeft: () -> Unit = {}) {
+        holds.leave(taskId)
+        if (changingConfigurations) return
+        viewModelScope.launch {
+            yield()
+            if (taskId in holds || state.value.taskId != taskId) return@launch
+            val decided = state.value.decided
+            forget()
+            if (decided) onDecidedLeft()
+        }
     }
 
     /** Shows what a decision's 409 said, which disables both buttons until a reload. */

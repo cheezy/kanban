@@ -261,6 +261,7 @@
     <string name="review_all_passed">すべて合格</string>
     <string name="review_already_decided">決定済み</string>
     <string name="review_approve">承認</string>
+    <string name="review_approve_biometric_android">承認には引き続き指紋または顔の確認が必要です。</string>
     <string name="review_approve_cancel">キャンセル</string>
     <string name="review_approve_elsewhere">タブレットかWebで承認</string>
     <string name="review_approve_elsewhere_hint">このレビューをWebで開きます</string>

@@ -42,9 +42,11 @@ tasks.withType<Test>().configureEach {
     )
 }
 
-// The test fixtures hold StrideRoborazzi, the shared screenshot options. The
-// Compose compiler runs on them too, so they need the Compose runtime.
 dependencies {
+    implementation(libs.androidx.compose.material3.adaptive.layout)
+
+    // The test fixtures hold StrideRoborazzi, the shared screenshot options. The
+    // Compose compiler runs on them too, so they need the Compose runtime.
     testFixturesImplementation(platform(libs.androidx.compose.bom))
     testFixturesImplementation(libs.androidx.compose.ui)
     testFixturesImplementation(libs.roborazzi)

@@ -16,6 +16,10 @@ file's name, and the back arrow reads Back to the review.
 The window keeps `FLAG_SECURE` through `SecureWindow`, as the Review screen
 does, so the code stays out of screenshots and the recent apps.
 
+In the tablet's [review workspace](android-review-workspace.md) the same file
+stands beside the review's spec instead, paged by a swipe or a row of the
+files list, with no Previous, Next or Back.
+
 ## Paging
 
 Previous and Next page through the review's files in the Review screen's

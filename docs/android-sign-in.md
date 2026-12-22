@@ -236,6 +236,7 @@ adb shell am start -n com.stridelikeaboss.app/.MainActivity --es stride.stubSign
 | `locked` | The web allows the device, and the plan does not include the app |
 | `offline` | The token exchange cannot reach the server |
 | `waiting` | The person is still on the authorize page, so the screen stays on Signing in |
+| `large` | As `allow`, with the first review a large change this device may approve |
 
 `StubSignIn` in `app/src/debug` runs the real view model and `OAuthFlow` with
 a browser that answers at once (or, for `waiting`, not at all), the shared

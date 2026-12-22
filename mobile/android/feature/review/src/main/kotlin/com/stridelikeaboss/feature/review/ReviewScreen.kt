@@ -24,14 +24,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -46,10 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideTextStyles
 import com.stridelikeaboss.core.designsystem.StrideTheme
@@ -64,19 +58,18 @@ import com.stridelikeaboss.core.designsystem.component.TonePill
 import com.stridelikeaboss.core.designsystem.component.currentLocale
 import com.stridelikeaboss.core.designsystem.component.wrapping
 import java.util.TimeZone
-import kotlinx.coroutines.launch
 
 /**
- * The review of [taskId] over [viewModel], kept out of screenshots while it
- * shows, with the Request changes sheet over it from [changes]. A file opens
- * through [onOpenFile], and a toast's Next and the plan notice's link go
- * through [onNext] and [onSeePlans], and Approve on tablet or web hands the
- * task id to [onOpenOnWeb]; both decisions run in the view models.
+ * The review of [taskId] over [viewModel], with [ReviewEffects] around it: a
+ * file opens through [onOpenFile], and the task id goes to [onOpenOnWeb] for
+ * Approve on tablet or web. Files the tablet's workspace left in [diff] go,
+ * since this screen shows none.
  */
 @Composable
 public fun ReviewRoute(
     viewModel: ReviewViewModel,
     changes: RequestChangesViewModel,
+    diff: DiffViewModel,
     taskId: Int,
     onOpenFile: (ReviewFile) -> Unit,
     onNext: () -> Unit,
@@ -85,50 +78,8 @@ public fun ReviewRoute(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val sheet by changes.uiState.collectAsStateWithLifecycle()
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val activity = LocalContext.current.activity()
-    val opens by rememberUpdatedState(onOpenFile)
-    val nexts by rememberUpdatedState(onNext)
-    val plans by rememberUpdatedState(onSeePlans)
-    val webs by rememberUpdatedState(onOpenOnWeb)
-    LaunchedEffect(viewModel, taskId) { viewModel.open(taskId) }
-    DisposableEffect(viewModel, changes, activity, taskId) {
-        onDispose {
-            val changing = activity?.isChangingConfigurations == true
-            viewModel.leave(taskId, changing)
-            changes.leave(changing)
-        }
-    }
-    LaunchedEffect(viewModel, changes, lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            launch { changes.settled.collect(viewModel::settleChanges) }
-            viewModel.requests.collect { request ->
-                when (request) {
-                    is ReviewEffect.OpenFile -> opens(request.file)
-                    is ReviewEffect.RequestChanges -> changes.open(request.target)
-                    ReviewEffect.CloseChanges -> changes.close()
-                    ReviewEffect.Next -> nexts()
-                    ReviewEffect.SeePlans -> plans()
-                    is ReviewEffect.OpenOnWeb -> webs(request.taskId)
-                }
-            }
-        }
-    }
-    SecureWindow()
-    RequestChangesSheet(
-        sheet,
-        remember(changes) {
-            RequestChangesActions(
-                onType = changes::type,
-                onAdd = changes::add,
-                onSend = changes::send,
-                onDismiss = changes::dismiss,
-                onDismissPlan = changes::dismissPlan,
-                onSeePlans = { plans() }
-            )
-        }
-    )
+    LaunchedEffect(diff, taskId) { diff.closeBeside() }
+    ReviewEffects(viewModel, changes, taskId, onOpenFile, onNext, onSeePlans, onOpenOnWeb)
     ReviewScreen(
         state = state,
         onOpenFile = viewModel::openFile,
@@ -204,7 +155,7 @@ private fun ReviewList(
                 item(key = "offline") { OfflineBanner(fetchedAt = fetchedAt, timeZone = timeZone) }
             }
             when (state.content) {
-                ReviewScreenContent.LOADING -> item(key = "loading") { LoadingSkeleton() }
+                ReviewScreenContent.LOADING -> item(key = "loading") { ReviewSkeleton() }
 
                 ReviewScreenContent.NOTHING_SAVED -> item(key = "nothing") {
                     OfflineNotice(
@@ -213,7 +164,7 @@ private fun ReviewList(
                     )
                 }
 
-                ReviewScreenContent.UNAVAILABLE -> item(key = "unavailable") { Unavailable() }
+                ReviewScreenContent.UNAVAILABLE -> item(key = "unavailable") { ReviewUnavailable() }
 
                 ReviewScreenContent.REVIEW -> state.review?.let { review ->
                     reviewItems(
@@ -243,8 +194,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.reviewItems(
     largest: Boolean,
     actions: ReviewItemActions
 ) {
-    item(key = "header") { Header(review) }
-    state.notice?.let { notice -> item(key = "notice") { Notice(notice, state, actions.onReload) } }
+    item(key = "header") { ReviewHeader(review, HEADER_PADDING) }
+    state.notice?.let { notice -> item(key = "notice") { Conflict(notice, state, actions.onReload) } }
     state.problemText?.let { problem ->
         item(key = "problem") { ApproveProblemNotice(problem, actions.onDismissProblem) }
     }
@@ -268,13 +219,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.reviewItems(
 
 /** The identifier, priority and pills, then the title and who did the work in how long. */
 @Composable
-private fun Header(review: ReviewContent) {
+internal fun ReviewHeader(review: ReviewContent, modifier: Modifier = Modifier) {
     val colors = StrideTheme.colors
     val locale = currentLocale()
     val holdsUp = remember(review, locale) { review.holdsUpText(locale) }
     val details = remember(review, locale) { review.detailsText(locale) }
     Column(
-        modifier = Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 2.dp),
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         FlowRow(
@@ -314,7 +265,7 @@ private fun Header(review: ReviewContent) {
 
 /** A 409's notice: who decided and when, or that a new version came, with Reload. */
 @Composable
-private fun Notice(notice: ReviewNotice, state: ReviewUiState, onReload: () -> Unit) {
+internal fun Conflict(notice: ReviewNotice, state: ReviewUiState, onReload: () -> Unit) {
     val locale = currentLocale()
     val decided = remember(notice, state.now, locale) { notice.decidedText(state.now, locale) }
     StrideNotice(
@@ -350,7 +301,7 @@ private fun ReloadButton(onReload: () -> Unit) {
 
 /** Sunken blocks in the shape of the header and the first sections, read as one label. */
 @Composable
-private fun LoadingSkeleton() {
+internal fun ReviewSkeleton() {
     val label = stringResource(DesignR.string.review_loading)
     Column(
         modifier = Modifier.fillMaxWidth().clearAndSetSemantics {
@@ -372,7 +323,7 @@ private fun LoadingSkeleton() {
 
 /** A 404: the review is no longer the person's to decide. */
 @Composable
-private fun Unavailable() {
+internal fun ReviewUnavailable() {
     Text(
         text = stringResource(DesignR.string.review_unavailable),
         color = StrideTheme.colors.ink2,
@@ -421,7 +372,7 @@ internal object ReviewTags {
 }
 
 /** From this font scale the bar scrolls with the content, as AndroidLargestText draws it. */
-private const val LARGEST_SCALE = 1.5f
+internal const val LARGEST_SCALE = 1.5f
 
 /** The widest the queue's list and a review's content and buttons grow on a tablet. */
 internal val MAX_WIDTH = 640.dp
@@ -429,4 +380,8 @@ internal val MAX_WIDTH = 640.dp
 /** The list's padding, with the navigation bar's inset under it when no pinned bar takes that inset. */
 private fun listPadding(bottomInset: Dp): PaddingValues =
     PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp + bottomInset)
+
+/** The phone's `.scroll` header sits 2 dp inside the cards under it. */
+private val HEADER_PADDING = Modifier.padding(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 2.dp)
+
 private val SKELETON_HEIGHTS = listOf(96.dp, 120.dp, 140.dp)

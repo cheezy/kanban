@@ -76,6 +76,44 @@ class ReviewRepositoryTest {
     }
 
     @Test
+    fun `a load keeps each acceptance criterion in the server's order with its status`() = runTest {
+        assertEquals(
+            listOf(
+                ReviewCriterion("The screen signs a person in", "met"),
+                ReviewCriterion("Both themes pass contrast", "met")
+            ),
+            criteria(fixture("getMyReview"))
+        )
+    }
+
+    @Test
+    fun `a criterion the reviewer left unmarked, or marked in a new way, keeps what the server said`() = runTest {
+        val body = fixture("getMyReview")
+            .replaceFirst(MET, """"status": null""")
+            .replaceFirst(MET, """"status": "partly"""")
+
+        assertEquals(listOf(null, "partly"), criteria(body).map { criterion -> criterion.status })
+    }
+
+    @Test
+    fun `a criterion with no text keeps its line, so the count and the list agree`() = runTest {
+        val body = fixture("getMyReview").replaceFirst(""""The screen signs a person in"""", "null")
+
+        assertEquals(listOf("", "Both themes pass contrast"), criteria(body).map { criterion -> criterion.text })
+    }
+
+    /** The criteria the screen gets when the server answers with [body]. */
+    private suspend fun criteria(body: String): List<ReviewCriterion> {
+        server.enqueue(answer(200, body))
+        var shown: Review? = null
+        repository().load(TASK) { review, _ ->
+            shown = review
+            true
+        }
+        return requireNotNull(shown).criterionLines
+    }
+
+    @Test
     fun `a load keeps when the review was asked for and how large it is`() = runTest {
         server.enqueue(answer(200, fixture("getMyReview")))
         var shown: Review? = null
@@ -288,6 +326,9 @@ class ReviewRepositoryTest {
 
     private companion object {
         const val TASK = 4812
+
+        /** How the shared fixture writes a met criterion. */
+        const val MET = """"status": "met""""
         val NOW: Instant = Instant.parse("2026-12-11T10:00:00Z")
         const val STORE_URL = "https://play.google.com/store/apps/details?id=com.stridelikeaboss.app"
         const val UPDATE_REQUIRED = """{"error":"app_update_required","min_version":"9.0.0","store_url":"$STORE_URL"}"""

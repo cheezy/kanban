@@ -62,6 +62,9 @@ import com.stridelikeaboss.feature.review.ReviewQueueRoute
 import com.stridelikeaboss.feature.review.ReviewQueueViewModel
 import com.stridelikeaboss.feature.review.ReviewRoute
 import com.stridelikeaboss.feature.review.ReviewViewModel
+import com.stridelikeaboss.feature.review.ReviewWorkspaceNavigator
+import com.stridelikeaboss.feature.review.ReviewWorkspaceRoute
+import com.stridelikeaboss.feature.review.ReviewWorkspaceViewModel
 import com.stridelikeaboss.feature.settings.SettingsNavigator
 import com.stridelikeaboss.feature.settings.SettingsRoute
 import com.stridelikeaboss.feature.settings.SettingsViewModel
@@ -97,6 +100,7 @@ internal class MainActivity : FragmentActivity() {
     private val reviewDetail: ReviewViewModel by viewModels()
     private val changes: RequestChangesViewModel by viewModels()
     private val diff: DiffViewModel by viewModels()
+    private val workspace: ReviewWorkspaceViewModel by viewModels()
     private val task: TaskDetailViewModel by viewModels()
     private val capture: CaptureViewModel by viewModels()
     private val agents: AgentsViewModel by viewModels()
@@ -124,6 +128,17 @@ internal class MainActivity : FragmentActivity() {
         override fun openReview(taskId: Int) = shell.openReviewHere(taskId)
 
         override fun showGoals() = showAgentsGoals()
+    }
+    internal val reviewNavigator = object : ReviewWorkspaceNavigator {
+        override fun pick(taskId: Int) = shell.pickReview(taskId)
+
+        override fun next(taskId: Int) = shell.pickNextReview(taskId)
+
+        override fun ended(taskId: Int) = shell.endReview(taskId)
+
+        override fun seePlans() = openPricing()
+
+        override fun openOnWeb(taskId: Int) = openReviewOnWeb(taskId)
     }
     internal val settingsNavigator = object : SettingsNavigator {
         override fun back() {
@@ -185,16 +200,20 @@ internal class MainActivity : FragmentActivity() {
                     shellActions = shell.actions,
                     onOpenStore = { link -> openStore(link) },
                     now = { NowRoute(now, navigator) },
-                    review = { wide -> ReviewQueueRoute(review, wide) },
+                    review = { ReviewQueueRoute(review, onOpen = shell::pickReview) },
+                    reviewWorkspace = { picked ->
+                        ReviewWorkspaceRoute(review, reviewDetail, changes, diff, workspace, picked, reviewNavigator)
+                    },
                     boards = { BoardsRoute(boards, onOpenTask = shell::openTask) },
                     reviewDetail = { taskId ->
                         ReviewRoute(
                             reviewDetail,
                             changes,
+                            diff,
                             taskId,
                             onOpenFile = shell::openReviewFile,
                             onNext = { shell.openNextReview(taskId) },
-                            onSeePlans = { start(WebFallback.customTab(this, StrideWeb(server).pricing)) },
+                            onSeePlans = ::openPricing,
                             onOpenOnWeb = ::openReviewOnWeb
                         )
                     },
@@ -274,6 +293,11 @@ internal class MainActivity : FragmentActivity() {
     private fun showAgentsGoals() {
         agents.selectGoals()
         shell.openAgents()
+    }
+
+    /** See plans: the web's Pricing page, in a Custom Tab. */
+    private fun openPricing() {
+        start(WebFallback.customTab(this, StrideWeb(server).pricing))
     }
 
     /** Approve on tablet or web: the web's Review page on [taskId], in a Custom Tab. */

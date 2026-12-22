@@ -328,6 +328,7 @@
     "review_already_decided": "已有决定",
     "review_approve": "批准",
     "review_approve_biometric": "批准仍需要面容 ID 或触控 ID。",
+    "review_approve_biometric_android": "批准仍需要验证指纹或面部。",
     "review_approve_cancel": "取消",
     "review_approve_elsewhere": "请在平板或网页上批准",
     "review_approve_elsewhere_hint": "在网页上打开此审查",

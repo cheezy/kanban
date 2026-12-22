@@ -50,6 +50,13 @@ internal data class DiffUiState(
     /** The top bar's title: the shown file's name. */
     val title: String? get() = shownFile?.path?.substringAfterLast('/')
 
+    /** The page of the file the server stored as [index], or null when none pages. */
+    fun placeOf(index: Int): Int? = openable.indexOfFirst { file -> file.index == index }.takeIf { place -> place >= 0 }
+
+    /** The page of the file at [path], or null when none pages. */
+    fun placeOf(path: String?): Int? =
+        openable.indexOfFirst { file -> file.path == path }.takeIf { place -> place >= 0 }
+
     /** What page [place] shows. */
     fun page(place: Int): DiffPageUi {
         val file = openable[place]
@@ -110,6 +117,9 @@ internal data class DiffPage(
 ) {
     /** The copy shown is as the server sent it last, not an older one kept for offline. */
     fun isCurrent(online: Boolean): Boolean = online && !lastLoadFailed
+
+    /** The copy shown once its review was decided: what the server says of it since no longer counts. */
+    fun kept(): DiffPage = copy(gone = false)
 }
 
 private fun DiffPage?.screen(online: Boolean): DiffPageContent = when {

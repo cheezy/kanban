@@ -464,6 +464,31 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun `the workspace's Next picks the review the queue names after the one decided`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.pickReview(2701)
+        review.next = 2690
+
+        viewModel.pickNextReview(2701)
+
+        assertEquals("nextAfter 2701", review.calls.last())
+        assertEquals(2690, viewModel.uiState.value.pickedReview)
+    }
+
+    @Test
+    fun `a decided review that was left is picked no longer, whatever the queue holds next`() = runTest(main) {
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+        viewModel.pickReview(2701)
+        review.next = 2690
+
+        viewModel.endReview(2701)
+
+        assertEquals(null, viewModel.uiState.value.pickedReview)
+    }
+
+    @Test
     fun `a sign-out forgets the board New task last saved to`() = runTest(main) {
         viewModel.follow(app, signIn, now, review, boards, capture, agents)
         testScheduler.advanceUntilIdle()

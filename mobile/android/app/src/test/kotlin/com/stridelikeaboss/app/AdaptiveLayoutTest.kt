@@ -4,6 +4,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -240,6 +241,54 @@ class AdaptiveLayoutTest {
         scenario.resize(PHONE)
 
         app.keepsChanges(TYPED)
+    }
+
+    @Test
+    fun `unfolding puts the queue beside the picked review, and folding shows the review alone again`() =
+        signedIn { scenario ->
+            app.pickReview()
+            app.hides(app.reviewRow)
+
+            scenario.resize(UNFOLDED)
+            app.shows(app.reviewRow and isSelected())
+            app.shows(app.reviewSummary)
+
+            scenario.resize(PHONE)
+            app.shows(app.reviewSummary)
+            app.hides(app.reviewRow)
+        }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `a tablet turned upright keeps the picked review beside the queue`() = signedIn { scenario ->
+        app.pickReview()
+
+        scenario.resize(TABLET_UPRIGHT)
+
+        app.shows(app.reviewRow and isSelected())
+        app.shows(app.reviewSummary)
+    }
+
+    @Test
+    fun `unfolding keeps the Request changes draft of the picked review`() = signedIn { scenario ->
+        app.pickReview()
+        app.draftChanges(TYPED)
+
+        scenario.resize(UNFOLDED)
+
+        app.keepsChanges(TYPED)
+    }
+
+    @Test
+    fun `unfolding with a file open shows the review's workspace`() = signedIn { scenario ->
+        app.pickReview()
+        app.tap(hasContentDescription(SECOND_FILE, substring = true) and hasClickAction())
+        app.shows(secondFileTitle)
+
+        scenario.resize(UNFOLDED)
+
+        app.shows(app.reviewRow and isSelected())
+        app.shows(app.reviewSummary)
     }
 
     private val secondFileTitle = isHeading() and hasText(SECOND_FILE)

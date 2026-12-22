@@ -88,6 +88,8 @@ class AppShellPanesTest {
                 AppShell(
                     shell,
                     actions,
+                    review = { Screen("queue") },
+                    reviewWorkspace = { picked -> Screen("workspace $picked") },
                     reviewDetail = { id -> Screen("review $id") },
                     reviewFile = { id, index -> Screen("file $id $index") },
                     task = { target -> Screen("task ${target.taskId}") },
@@ -282,6 +284,15 @@ class AppShellPanesTest {
     @Test
     fun `the status columns run under the system's bar at the bottom`() {
         show(TARGET)
+        drawSystemBar()
+
+        val bottoms = listOf(LIST, "target 31").map { compose.onNodeWithTag(it).getUnclippedBoundsInRoot().bottom }
+        val window = compose.onRoot().getUnclippedBoundsInRoot().bottom
+        assertEquals(listOf(window, window), bottoms)
+    }
+
+    private fun drawSystemBar() {
+        compose.waitForIdle()
         compose.runOnUiThread {
             val view = compose.activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
             val insets = WindowInsetsCompat.Builder()
@@ -289,11 +300,62 @@ class AppShellPanesTest {
                 .build()
             ViewCompat.dispatchApplyWindowInsets(view, insets)
         }
-
-        val bottoms = listOf(LIST, "target 31").map { compose.onNodeWithTag(it).getUnclippedBoundsInRoot().bottom }
-        val window = compose.onRoot().getUnclippedBoundsInRoot().bottom
-        assertEquals(listOf(window, window), bottoms)
     }
+
+    @Test
+    fun `beside the rail a picked review shows in the workspace, and folded in place on its own`() {
+        show()
+        shell = review(REVIEW)
+        compose.onNodeWithTag("workspace 2701").assertIsDisplayed()
+        compose.onNodeWithTag("review 2701").assertDoesNotExist()
+
+        rail = false
+        compose.onNodeWithTag("review 2701").assertIsDisplayed()
+        compose.onNodeWithTag("workspace 2701").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a file open over the review on the phone shows in the workspace once unfolded`() {
+        rail = false
+        show()
+        shell = review(REVIEW, ShellRoute.ReviewFile(TASK_ID, 1))
+        compose.onNodeWithTag("file 2701 1").assertIsDisplayed()
+
+        rail = true
+        compose.onNodeWithTag("workspace 2701").assertIsDisplayed()
+    }
+
+    @Test
+    fun `system back closes the picked review, and leaves the queue alone to go to Now`() {
+        show()
+        shell = review(REVIEW)
+        compose.waitForIdle()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        assertEquals(listOf("close review"), actions.calls)
+
+        shell = review()
+        compose.waitForIdle()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        assertEquals(1, actions.calls.count { call -> call == "close review" })
+        assertEquals(2, actions.calls.size)
+    }
+
+    @Test
+    fun `the workspace runs under the system's bar at the bottom`() {
+        show()
+        shell = review()
+        drawSystemBar()
+
+        assertEquals(
+            compose.onRoot().getUnclippedBoundsInRoot().bottom,
+            compose.onNodeWithTag("workspace null").getUnclippedBoundsInRoot().bottom
+        )
+    }
+
+    private fun review(vararg over: ShellRoute) = ShellState(
+        selected = Destination.REVIEW,
+        stacks = ShellState.ROOTS + (Destination.REVIEW to listOf(ShellRoute.Home(Destination.REVIEW)) + over)
+    )
 
     private companion object {
         const val SYSTEM_BAR_PX = 96

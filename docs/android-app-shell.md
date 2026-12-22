@@ -111,12 +111,19 @@ before it and closes an open task, while a goal opened from a target still lies
 over the target. Each column has its own top bar. The board's has no back arrow,
 the detail's has one only over a screen the pick opened, and the task's always
 has one. System back closes the task, then the last screen of the detail, then
-the pick. `StatusListDetailPane` in
-`:feature:agents` lays the columns out with Material's
+the pick. `StatusListDetailPane` in `:feature:agents` lays the columns out with
+`ListDetailPane` in `:core:designsystem`, over Material's
 `ListDetailPaneScaffold`: a 300 dp list and the rest for the detail, or two
 halves when the columns share less than twice that, and each side of a
 half-open hinge. A review opened from a goal, and its files, fill the space
 beside the rail.
+
+Beside the rail the Review destination is the queue with the picked review
+beside it ([Android Review Workspace](android-review-workspace.md)). The pick
+is the review on Review's own stack (`ShellState.pickedReview`), so the phone's
+screens and the workspace share it: a fold shows the picked review alone, and
+unfolding puts the queue beside it. System back closes the picked review, then
+goes to Now.
 
 The phone and the columns draw the same stack with the same view models, so a
 fold, a rotation or a resize keeps the pick: narrower shows it alone, with Back

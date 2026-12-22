@@ -375,6 +375,7 @@
     "review_already_decided": "Already decided",
     "review_approve": "Approve",
     "review_approve_biometric": "Approve still asks for Face ID or Touch ID.",
+    "review_approve_biometric_android": "Approve still asks for a fingerprint or face check.",
     "review_approve_cancel": "Cancel",
     "review_approve_elsewhere": "Approve on tablet or web",
     "review_approve_elsewhere_hint": "Opens this review on the web",

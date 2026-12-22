@@ -71,7 +71,7 @@ import com.stridelikeaboss.feature.boards.TaskTarget
  * the selected destination's screen and the navigation bar or rail, with
  * [settings] pushed over it and the New task sheet, [newTask], over both.
  * With [showsRail] the rail takes the bar's place, the Agents destination is
- * columns, and Review's queue, [review], is told to draw its own.
+ * columns, and Review is its [reviewWorkspace] rather than its [review] queue.
  */
 @Composable
 internal fun AppShell(
@@ -79,7 +79,8 @@ internal fun AppShell(
     actions: ShellActions,
     modifier: Modifier = Modifier,
     now: @Composable () -> Unit = {},
-    review: @Composable (wide: Boolean) -> Unit = {},
+    review: @Composable () -> Unit = {},
+    reviewWorkspace: @Composable (picked: Int?) -> Unit = {},
     boards: @Composable () -> Unit = {},
     reviewDetail: @Composable (taskId: Int) -> Unit = {},
     reviewFile: @Composable (taskId: Int, index: Int) -> Unit = { _, _ -> },
@@ -94,6 +95,7 @@ internal fun AppShell(
     val latest by rememberUpdatedState(state)
     val latestNow by rememberUpdatedState(now)
     val latestReview by rememberUpdatedState(review)
+    val latestWorkspace by rememberUpdatedState(reviewWorkspace)
     val latestBoards by rememberUpdatedState(boards)
     val latestDetail by rememberUpdatedState(reviewDetail)
     val latestFile by rememberUpdatedState(reviewFile)
@@ -110,6 +112,7 @@ internal fun AppShell(
                     actions,
                     latestNow,
                     latestReview,
+                    latestWorkspace,
                     latestBoards,
                     latestDetail,
                     latestFile,
@@ -142,7 +145,8 @@ private fun ShellMain(
     state: ShellState,
     actions: ShellActions,
     now: @Composable () -> Unit,
-    review: @Composable (wide: Boolean) -> Unit,
+    review: @Composable () -> Unit,
+    reviewWorkspace: @Composable (picked: Int?) -> Unit,
     boards: @Composable () -> Unit,
     reviewDetail: @Composable (taskId: Int) -> Unit,
     reviewFile: @Composable (taskId: Int, index: Int) -> Unit,
@@ -157,11 +161,10 @@ private fun ShellMain(
     val latestFile by rememberUpdatedState(reviewFile)
     val latestTask by rememberUpdatedState(task)
     val latestAgents by rememberUpdatedState(agents)
-    val latestRail by rememberUpdatedState(showsRail)
     val screen: @Composable (ShellRoute) -> Unit = { route ->
         when (route) {
             NOW_HOME -> latestNow()
-            REVIEW_HOME -> latestReview(latestRail)
+            REVIEW_HOME -> latestReview()
             BOARDS_HOME -> latestBoards()
             AGENTS_HOME -> latestAgents.home()
             is ShellRoute.Review -> latestDetail(route.taskId)
@@ -174,6 +177,8 @@ private fun ShellMain(
     }
     val readings = Destination.entries.associateWith { badgeReading(state.badge(it)) }
     val panes = if (showsRail) state.statusPanes else null
+    val showsWorkspace = showsRail && state.showsReviewWorkspace
+    val padsItsOwnEnd = panes != null || showsWorkspace
     NavigationSuiteScaffoldLayout(
         navigationSuite = { if (showsRail) ShellNavigationRail(state, actions, readings) },
         navigationSuiteType = if (showsRail) NavigationSuiteType.NavigationRail else NavigationSuiteType.None
@@ -193,8 +198,8 @@ private fun ShellMain(
             floatingActionButton = {
                 if (!showsRail && state.showsNowActions) NewTaskButton(onClick = actions::openNewTask)
             },
-            // A status column pads its own list's end, which scrolls under the system's bar.
-            contentWindowInsets = contentInsets(state.showsNavigationBar && panes == null)
+            // A column beside the rail pads its own list's end, which scrolls under the system's bar.
+            contentWindowInsets = contentInsets(state.showsNavigationBar && !padsItsOwnEnd)
         ) { padding ->
             val inset = Modifier.padding(padding).consumeWindowInsets(padding)
             key(state.selected) {
@@ -202,6 +207,11 @@ private fun ShellMain(
                 if (panes != null) {
                     kept.SaveableStateProvider(PANES) {
                         StatusPanesScreen(panes, actions, latestAgents, screen, inset)
+                    }
+                } else if (showsWorkspace) {
+                    kept.SaveableStateProvider(WORKSPACE) {
+                        BackHandler(enabled = state.backClosesReview) { actions.closeReview() }
+                        Box(inset) { reviewWorkspace(state.pickedReview) }
                     }
                 } else {
                     kept.SaveableStateProvider(STACK) {
@@ -356,6 +366,7 @@ private fun NewTaskButton(onClick: () -> Unit) {
 }
 
 private const val PANES = "panes"
+private const val WORKSPACE = "workspace"
 private const val STACK = "stack"
 private val NOW_HOME = ShellRoute.Home(Destination.NOW)
 private val REVIEW_HOME = ShellRoute.Home(Destination.REVIEW)

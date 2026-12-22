@@ -75,12 +75,14 @@ the row only draws them. Every verdict pill draws the board's mono 10.5 sp
 capitals at 600 (`StrideTextStyles.verdict`). On the phone card the testing
 section's pill reads "Tests", as the board draws it (`VerdictSection.pill`),
 while the Review screen's tile keeps "Testing" and TalkBack reads "Testing
-failed". After the rows come a
-divider and the review
-workspace, which says "Pick a review to see its spec beside its diff." (a
-queue row does not open the [review screen](android-review.md) yet), or the
-empty sentence when nothing waits. The shell hides its top
-bar on Review's first screen there (`ShellState.titlesItself`).
+failed". Beside the queue is the
+[review workspace](android-review-workspace.md), which shows the review picked
+in it; the picked row is an orange-soft card, read as selected, with no line
+under it. The shell hides its top bar over the workspace
+(`ShellState.titlesItself`).
+
+On the phone a tap on a card opens the [review screen](android-review.md) over
+the queue.
 
 ## A late answer never wins
 

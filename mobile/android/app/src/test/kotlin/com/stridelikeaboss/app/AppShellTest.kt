@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -395,26 +396,36 @@ class AppShellTest {
     }
 
     @Test
-    fun `on the phone Review keeps the top bar and draws its queue narrow`() {
-        var drawnWide: Boolean? = null
-        compose.setContent {
-            StrideTheme { AppShell(ShellState(selected = Destination.REVIEW), actions, review = { drawnWide = it }) }
-        }
+    fun `on the phone Review keeps the top bar and draws its queue, not the workspace`() {
+        val drawn = mutableListOf<String>()
+        showReview(drawn)
 
         compose.onNode(isHeading() and hasText(string(Destination.REVIEW.label))).assertIsDisplayed()
-        assertEquals(false, drawnWide)
+        assertEquals(listOf("queue"), drawn)
     }
 
     @Test
     @Config(qualifiers = TABLET)
-    fun `beside the rail Review's first screen has no top bar and draws its queue wide`() {
-        var drawnWide: Boolean? = null
-        compose.setContent {
-            StrideTheme { AppShell(ShellState(selected = Destination.REVIEW), actions, review = { drawnWide = it }) }
-        }
+    fun `beside the rail Review's first screen has no top bar and draws the workspace with nothing picked`() {
+        val drawn = mutableListOf<String>()
+        showReview(drawn)
 
         compose.onAllNodes(isHeading() and hasText(string(Destination.REVIEW.label))).assertCountEquals(0)
-        assertEquals(true, drawnWide)
+        assertEquals(listOf("workspace null"), drawn)
+    }
+
+    private fun showReview(drawn: MutableList<String>) {
+        compose.setContent {
+            StrideTheme {
+                AppShell(
+                    ShellState(selected = Destination.REVIEW),
+                    actions,
+                    review = { SideEffect { drawn += "queue" } },
+                    reviewWorkspace = { picked -> SideEffect { drawn += "workspace $picked" } }
+                )
+            }
+        }
+        compose.waitForIdle()
     }
 
     @Test
@@ -624,5 +635,9 @@ internal class RecordingShellActions : ShellActions {
 
     override fun closeSheet() {
         calls += "close sheet"
+    }
+
+    override fun closeReview() {
+        calls += "close review"
     }
 }

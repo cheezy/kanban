@@ -328,6 +328,7 @@
     "review_already_decided": "決定済み",
     "review_approve": "承認",
     "review_approve_biometric": "承認には引き続き Face ID または Touch ID が必要です。",
+    "review_approve_biometric_android": "承認には引き続き指紋または顔の確認が必要です。",
     "review_approve_cancel": "キャンセル",
     "review_approve_elsewhere": "タブレットかWebで承認",
     "review_approve_elsewhere_hint": "このレビューをWebで開きます",

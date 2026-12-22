@@ -23,6 +23,9 @@ internal interface ShellActions {
     fun openNewTask()
 
     fun closeSheet()
+
+    /** Leaves the review picked in the tablet's workspace for the queue alone. */
+    fun closeReview()
 }
 
 /**
@@ -136,6 +139,16 @@ internal class AppRouter(saved: SavedStateHandle = SavedStateHandle(), private v
         }
     }
 
+    /** Shows the review of [taskId], picked in the Review queue, in place of the one picked before it. */
+    fun pickReview(taskId: Int) {
+        state.update { shell -> shell.withPickedReview(taskId) }
+    }
+
+    /** Shows the review of [next] in the workspace after [taskId]'s, or the queue alone, while that one is still picked. */
+    fun pickNextReview(taskId: Int, next: Int?) {
+        state.update { shell -> if (shell.pickedReview == taskId) shell.withPickedReview(next) else shell }
+    }
+
     /** Opens a changed file of the review on top, on the selected destination's stack. */
     fun openReviewFile(taskId: Int, index: Int) {
         state.update { shell ->
@@ -229,5 +242,9 @@ internal class AppRouter(saved: SavedStateHandle = SavedStateHandle(), private v
 
     override fun closeSheet() {
         state.update { shell -> shell.copy(sheet = null) }
+    }
+
+    override fun closeReview() {
+        state.update { shell -> shell.withPickedReview(null) }
     }
 }

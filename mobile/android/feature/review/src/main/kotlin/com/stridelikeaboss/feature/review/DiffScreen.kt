@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -25,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stridelikeaboss.core.designsystem.R as DesignR
@@ -47,28 +49,32 @@ public fun DiffRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val activity = LocalContext.current.activity()
     LaunchedEffect(viewModel, taskId, index) { viewModel.open(taskId, index) }
-    DisposableEffect(viewModel, activity) {
-        onDispose { viewModel.leave(activity?.isChangingConfigurations == true) }
+    DisposableEffect(viewModel, activity, taskId) {
+        viewModel.enter(taskId)
+        onDispose { viewModel.leave(taskId, activity?.isChangingConfigurations == true) }
     }
     SecureWindow()
     DiffScreen(
         state = state,
         actions = DiffActions(
-            onBack = onBack,
             onNext = viewModel::next,
             onPrevious = viewModel::previous,
-            onShowPage = viewModel::showPage
+            onShowPage = viewModel::showPage,
+            onBack = onBack
         ),
         modifier = modifier
     )
 }
 
-/** What the file screen sends back: Back to verdicts, Next, Previous and the page a swipe settled on. */
+/**
+ * What a review's files send back: Next, Previous and the page a swipe settled
+ * on, and the file screen's Back to verdicts, which the workspace has none of.
+ */
 internal class DiffActions(
-    val onBack: () -> Unit,
     val onNext: () -> Unit,
     val onPrevious: () -> Unit,
-    val onShowPage: (Int) -> Unit
+    val onShowPage: (Int) -> Unit,
+    val onBack: () -> Unit = {}
 )
 
 /**
@@ -90,10 +96,7 @@ internal fun DiffScreen(
                 }
 
                 DiffScreenContent.NOTHING_SAVED -> Column(Modifier.widthIn(max = MAX_WIDTH).padding(PAGE_PADDING)) {
-                    OfflineNotice(
-                        stringResource(DesignR.string.now_offline_nothing),
-                        Modifier.testTag(DiffTags.NOTHING_SAVED)
-                    )
+                    NothingSaved()
                 }
 
                 DiffScreenContent.GONE -> FileGone()
@@ -107,7 +110,13 @@ internal fun DiffScreen(
 
 /** One file to a page; Next file and Previous file are also TalkBack actions on the pager, so no swipe is needed. */
 @Composable
-private fun DiffPager(state: DiffUiState, actions: DiffActions, timeZone: TimeZone) {
+internal fun DiffPager(
+    state: DiffUiState,
+    actions: DiffActions,
+    timeZone: TimeZone,
+    maxWidth: Dp = MAX_WIDTH,
+    padding: PaddingValues = PAGE_PADDING
+) {
     val count by rememberUpdatedState(state.pageCount)
     val pager = rememberPagerState(initialPage = state.page) { count }
     val shows by rememberUpdatedState(actions.onShowPage)
@@ -121,7 +130,7 @@ private fun DiffPager(state: DiffUiState, actions: DiffActions, timeZone: TimeZo
         key = { place -> state.page(place).key },
         modifier = Modifier.fillMaxSize().testTag(DiffTags.PAGER).semantics { customActions = pagerActions }
     ) { place ->
-        DiffPageView(state.page(place), timeZone)
+        DiffPageView(state.page(place), timeZone, maxWidth, padding)
     }
 }
 
@@ -133,7 +142,7 @@ private fun FollowPage(pager: PagerState, page: Int) {
     }
 }
 
-private fun pagingActions(
+internal fun pagingActions(
     canPage: Boolean,
     next: String,
     previous: String,
@@ -155,37 +164,38 @@ private fun pagingActions(
 
 /** One file's page: the offline banner, then the file, or what stands in for it. */
 @Composable
-private fun DiffPageView(page: DiffPageUi, timeZone: TimeZone) {
+private fun DiffPageView(page: DiffPageUi, timeZone: TimeZone, maxWidth: Dp, padding: PaddingValues) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
-            modifier = Modifier.widthIn(max = MAX_WIDTH).fillMaxWidth().testTag(DiffTags.LIST),
-            contentPadding = PAGE_PADDING
-        ) {
-            page.offlineSince?.let { fetchedAt ->
-                item(key = "offline") {
-                    OfflineBanner(
-                        fetchedAt = fetchedAt,
-                        modifier = Modifier.padding(bottom = BLOCK_GAP),
-                        timeZone = timeZone
-                    )
-                }
-            }
-            when (page.screen) {
-                DiffPageContent.LOADING -> item(key = "loading") { DiffSkeleton() }
+            modifier = Modifier.widthIn(max = maxWidth).fillMaxWidth().testTag(DiffTags.LIST),
+            contentPadding = padding
+        ) { pageItems(page, timeZone) }
+    }
+}
 
-                DiffPageContent.NOTHING_SAVED -> item(key = "nothing") {
-                    OfflineNotice(
-                        stringResource(DesignR.string.now_offline_nothing),
-                        Modifier.testTag(DiffTags.NOTHING_SAVED)
-                    )
-                }
-
-                DiffPageContent.GONE -> item(key = "gone") { FileGone() }
-
-                DiffPageContent.FILE -> page.content?.let { content -> fileItems(content, page) }
-            }
+/** What one file's page lists, also the end of the workspace's one scroll on a tablet held upright. */
+internal fun LazyListScope.pageItems(page: DiffPageUi, timeZone: TimeZone) {
+    page.offlineSince?.let { fetchedAt ->
+        item(key = "offline") {
+            OfflineBanner(
+                fetchedAt = fetchedAt,
+                modifier = Modifier.padding(bottom = BLOCK_GAP),
+                timeZone = timeZone
+            )
         }
     }
+    when (page.screen) {
+        DiffPageContent.LOADING -> item(key = "loading") { DiffSkeleton() }
+        DiffPageContent.NOTHING_SAVED -> item(key = "nothing") { NothingSaved() }
+        DiffPageContent.GONE -> item(key = "gone") { FileGone() }
+        DiffPageContent.FILE -> page.content?.let { content -> fileItems(content, page) }
+    }
+}
+
+/** Offline, with no copy of the file on the device. */
+@Composable
+internal fun NothingSaved() {
+    OfflineNotice(stringResource(DesignR.string.now_offline_nothing), Modifier.testTag(DiffTags.NOTHING_SAVED))
 }
 
 /** The tags the screen's tests find its parts by. */

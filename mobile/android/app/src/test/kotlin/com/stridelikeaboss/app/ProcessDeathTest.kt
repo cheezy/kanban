@@ -17,6 +17,9 @@ import com.stridelikeaboss.app.agents.StubTargetDetailSource
 import com.stridelikeaboss.app.agents.StubTargetSource
 import com.stridelikeaboss.app.capture.StubCaptureSource
 import com.stridelikeaboss.app.push.StubNotifySource
+import com.stridelikeaboss.app.review.StubReviewFileSource
+import com.stridelikeaboss.app.review.StubReviewQueueSource
+import com.stridelikeaboss.app.review.StubReviewSource
 import com.stridelikeaboss.app.signin.DebugSignInModule
 import com.stridelikeaboss.app.signin.SignInServices
 import com.stridelikeaboss.app.signin.StubSignInSource
@@ -103,6 +106,17 @@ class ProcessDeathTest {
 
         app.shows(app.risk)
         app.shows(app.backToTargets)
+    }
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun `beside the rail the picked review shows again after process death`() {
+        app.pickReview()
+
+        dieAndReturn()
+
+        app.shows(app.reviewRow and isSelected())
+        app.shows(app.reviewSummary)
     }
 
     @Test
@@ -198,6 +212,15 @@ class ProcessDeathTest {
 
         @Provides
         fun goal(): StubGoalDetailSource = DebugSignInModule.stubGoal()
+
+        @Provides
+        fun reviewQueue(server: ServerConfig): StubReviewQueueSource = DebugSignInModule.stubReviewQueue(server)
+
+        @Provides
+        fun review(): StubReviewSource = DebugSignInModule.stubReview()
+
+        @Provides
+        fun reviewFile(): StubReviewFileSource = DebugSignInModule.stubReviewFile()
 
         @Provides
         fun capture(): StubCaptureSource = DebugSignInModule.stubCapture()

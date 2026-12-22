@@ -375,6 +375,7 @@
     "review_already_decided": "Já decidida",
     "review_approve": "Aprovar",
     "review_approve_biometric": "Aprovar continua pedindo Face ID ou Touch ID.",
+    "review_approve_biometric_android": "Aprovar continua pedindo sua impressão digital ou seu rosto.",
     "review_approve_cancel": "Cancelar",
     "review_approve_elsewhere": "Aprovar no tablet ou na web",
     "review_approve_elsewhere_hint": "Abre esta revisão na web",

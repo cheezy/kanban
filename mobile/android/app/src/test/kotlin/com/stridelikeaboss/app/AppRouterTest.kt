@@ -254,7 +254,7 @@ class AppRouterTest {
     }
 
     @Test
-    fun `beside the rail Review's first screen draws its own title, and a review over it does not`() {
+    fun `beside the rail Review's first screen draws its own title, and a task over it does not`() {
         assertFalse(router.uiState.value.titlesItself(besideRail = true))
 
         router.select(Destination.REVIEW)

@@ -311,7 +311,7 @@ defmodule Kanban.Mobile.Strings.ReviewMsgids do
     ]
   end
 
-  # The iPad's review workspace: its empty detail, each acceptance
+  # The tablets' review workspace: its empty detail, each acceptance
   # criterion's status and the note under Approve (W2817).
   defp review_workspace_msgids do
     [
@@ -326,6 +326,12 @@ defmodule Kanban.Mobile.Strings.ReviewMsgids do
         "mobile",
         "review_approve_biometric",
         "Approve still asks for Face ID or Touch ID."
+      ),
+      # Android's own wording; the iOS app shows the one above (W2860).
+      dpgettext_noop(
+        "mobile",
+        "review_approve_biometric_android",
+        "Approve still asks for a fingerprint or face check."
       ),
       dpgettext_noop("mobile", "review_shortcut_next", "Next review"),
       dpgettext_noop("mobile", "review_shortcut_previous", "Previous review"),

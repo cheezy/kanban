@@ -36,8 +36,13 @@ public data class Review(
     val holdsUp: List<String>,
     /** When the task last entered Review, which an approval is bound to; null for a task from before the stamp. */
     val reviewRequestedAt: OffsetDateTime?,
-    val size: ReviewSize
+    val size: ReviewSize,
+    /** The acceptance criteria in the server's order, the ones the reviewer left unmarked too. */
+    val criterionLines: List<ReviewCriterion> = emptyList()
 )
+
+/** One acceptance criterion; [status] is the server's value, null when the reviewer marked none. */
+public data class ReviewCriterion(val text: String, val status: String?)
 
 /** How big the change is: its files, unless the server could not count them, and its changed lines. */
 public data class ReviewSize(val files: Int, val filesUnknown: Boolean, val changedLines: Int)
@@ -171,6 +176,9 @@ public fun ReviewDetailResponse.toReview(): Review {
         reviewRequestedAt = detail.reviewRequestedAt,
         size = detail.propertySize.let { size ->
             ReviewSize(size.files.atLeastZero(), size.filesUnknown, size.changedLines.atLeastZero())
+        },
+        criterionLines = detail.acceptanceCriteria.map { line ->
+            ReviewCriterion(line.criterion.orEmpty(), line.status)
         }
     )
 }

@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideRadius
@@ -37,16 +38,25 @@ import com.stridelikeaboss.core.designsystem.component.currentLocale
 import com.stridelikeaboss.core.designsystem.component.textScaled
 import com.stridelikeaboss.core.designsystem.component.wrapping
 
-/** AndroidApprove's Approved `.toast`: ink, with the tasks it lets start and Next, announced when it appears. */
+/**
+ * AndroidApprove's Approved `.toast`: ink, with the tasks it lets start and
+ * Next, announced when it appears. It floats at [elevation], or lies flat in
+ * the tablet's workspace, where it covers nothing.
+ */
 @Composable
-internal fun ApprovedToast(notice: ApprovedNotice, onNext: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ApprovedToast(
+    notice: ApprovedNotice,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier,
+    elevation: Dp = TOAST_ELEVATION
+) {
     val locale = currentLocale()
     val text = remember(notice, locale) { notice.text(locale) }
     Surface(
         shape = RoundedCornerShape(StrideRadius.sm),
         color = StrideTheme.colors.ink,
         contentColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        shadowElevation = 6.dp,
+        shadowElevation = elevation,
         modifier = modifier.fillMaxWidth().testTag(ReviewTags.APPROVED)
     ) {
         Row(
@@ -145,6 +155,9 @@ internal fun ApproveProblemNotice( // lesson-ok: names the board's StrideNotice,
         onClose = onClose
     )
 }
+
+/** How high a decision's toast floats over the phone's list. */
+internal val TOAST_ELEVATION = 6.dp
 
 private const val ICON = 20f
 private const val LINK_ICON = 14f

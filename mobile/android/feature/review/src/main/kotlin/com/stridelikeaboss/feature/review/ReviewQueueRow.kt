@@ -22,6 +22,9 @@ import java.time.Instant
 /** A row of the Review queue: the review it opens and what its card shows. */
 @Immutable
 internal data class ReviewQueueRow(val id: String, val taskId: Int, val content: ReviewQueueCardContent) {
+    /** Whether the tablet's workspace shows this row's review, the one of task [picked]. */
+    fun isPicked(picked: Int?): Boolean = taskId == picked
+
     companion object {
         /** [review]'s row, its age counted up to [now]. */
         fun of(review: QueuedReview, now: Instant): ReviewQueueRow {

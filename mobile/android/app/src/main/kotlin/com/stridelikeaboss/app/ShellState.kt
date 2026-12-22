@@ -74,8 +74,7 @@ internal data class ShellState(
     val onTarget: Boolean get() = stack.last() is ShellRoute.Target
 
     /** Whether the screen draws its own title: beside the rail, Review's queue column and the status columns do. */
-    fun titlesItself(besideRail: Boolean): Boolean =
-        besideRail && ((selected == Destination.REVIEW && atRoot) || statusPanes != null)
+    fun titlesItself(besideRail: Boolean): Boolean = besideRail && (showsReviewWorkspace || statusPanes != null)
 
     /**
      * Whether back goes to Now: from another destination's first screen, with

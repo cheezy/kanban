@@ -109,7 +109,7 @@ androidx-lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmode
 # The app shell (app, W2833): the navigation suite is BOM-managed.
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
 androidx-compose-material3-adaptive-navigation-suite = { module = "androidx.compose.material3:material3-adaptive-navigation-suite" }
-# The status list and detail panes (feature:agents, W2859), BOM-managed too.
+# A list beside its detail (core:designsystem, W2859 and W2860), BOM-managed too.
 androidx-compose-material3-adaptive-layout = { module = "androidx.compose.material3.adaptive:adaptive-layout" }
 
 # App

@@ -435,12 +435,38 @@ class RequestChangesViewModelTest {
         opened()
         viewModel.type("Cover the empty seat list.")
 
-        viewModel.leave(changingConfigurations = true)
+        viewModel.leave(Reviews.TASK_ID, changingConfigurations = true)
+        runCurrent()
         assertTrue(state.open)
-        viewModel.leave(changingConfigurations = false)
+        viewModel.leave(Reviews.TASK_ID, changingConfigurations = false)
+        runCurrent()
 
         assertFalse(state.open)
         assertNull(saved.get<String>("request_changes_text"))
+    }
+
+    @Test
+    fun `a second screen of the review keeps the sheet and its notes`() = runTest(main) {
+        viewModel.enter(Reviews.TASK_ID)
+        opened()
+        viewModel.type("Cover the empty seat list.")
+
+        viewModel.leave(Reviews.TASK_ID, changingConfigurations = false)
+        viewModel.enter(Reviews.TASK_ID)
+        runCurrent()
+
+        assertEquals("Cover the empty seat list.", state.text)
+        assertTrue(state.open)
+    }
+
+    @Test
+    fun `leaving one review never closes the sheet on another`() = runTest(main) {
+        opened()
+
+        viewModel.leave(Reviews.TASK_ID + 1, changingConfigurations = false)
+        runCurrent()
+
+        assertTrue(state.open)
     }
 
     @Test

@@ -198,7 +198,13 @@ class ReviewQueueScreenshotTest {
             StrideTheme(darkTheme = darkTheme) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
                     val wide = LocalConfiguration.current.screenWidthDp >= RAIL_WIDTH_DP
-                    ReviewQueueScreen(state = state(wide), wide = wide, onRefresh = {}, timeZone = UTC)
+                    val queue = state(wide)
+                    if (wide) {
+                        val workspace = ReviewWorkspaceUiState(placeholder = queue.workspaceText)
+                        ReviewWorkspaceScreen(workspace, queue, Workspaces.noActions, timeZone = UTC)
+                    } else {
+                        ReviewQueueScreen(queue, onOpen = {}, onRefresh = {}, timeZone = UTC)
+                    }
                 }
             }
         }

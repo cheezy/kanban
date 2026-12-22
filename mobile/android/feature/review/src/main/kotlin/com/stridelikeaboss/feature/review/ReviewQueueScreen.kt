@@ -6,21 +6,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,45 +50,51 @@ import com.stridelikeaboss.core.designsystem.component.textScaled
 import com.stridelikeaboss.core.designsystem.component.wrapping
 import java.util.TimeZone
 
-/** The Review queue over [viewModel]; [wide] when the window shows the navigation rail. */
+/** The phone's Review queue over [viewModel]; a card opens its task's review through [onOpen]. */
 @Composable
-public fun ReviewQueueRoute(viewModel: ReviewQueueViewModel, wide: Boolean, modifier: Modifier = Modifier) {
+public fun ReviewQueueRoute(viewModel: ReviewQueueViewModel, onOpen: (Int) -> Unit, modifier: Modifier = Modifier) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    ReviewQueueScreen(state = state, wide = wide, onRefresh = viewModel::refresh, modifier = modifier)
+    ReviewQueueScreen(state = state, onOpen = onOpen, onRefresh = viewModel::refresh, modifier = modifier)
 }
 
-/**
- * The AndroidReviewQueue board on a phone, or the queue column of the
- * AndroidTabletReview board beside the workspace when [wide].
- */
+/** The AndroidReviewQueue board; the tablet's queue is [QueueColumn]. */
 @Composable
 internal fun ReviewQueueScreen(
     state: ReviewQueueUiState,
-    wide: Boolean,
+    onOpen: (Int) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
     timeZone: TimeZone = TimeZone.getDefault()
 ) {
-    if (wide) {
-        Row(modifier.fillMaxSize()) {
-            Column(Modifier.width(QUEUE_COLUMN).fillMaxHeight().background(MaterialTheme.colorScheme.background)) {
-                PaneHeader(state)
-                QueueList(state, onRefresh, timeZone, Modifier.fillMaxWidth(), compactRows = true)
-            }
-            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Workspace(state, Modifier.weight(1f))
+    Column(modifier = modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (state.showsWaiting) {
+            WaitingLine(
+                state.waiting,
+                MaterialTheme.typography.bodyMedium,
+                StrideTheme.colors.ink2,
+                Modifier.widthIn(max = MAX_WIDTH).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+            )
         }
-    } else {
-        Column(modifier = modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (state.showsWaiting) {
-                WaitingLine(
-                    state.waiting,
-                    MaterialTheme.typography.bodyMedium,
-                    StrideTheme.colors.ink2,
-                    Modifier.widthIn(max = MAX_WIDTH).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-                )
-            }
-            QueueList(state, onRefresh, timeZone, Modifier.widthIn(max = MAX_WIDTH).fillMaxWidth())
+        QueueList(state, onRefresh, timeZone, Modifier.widthIn(max = MAX_WIDTH).fillMaxWidth()) { row ->
+            ReviewQueueCard(row.content, onClick = { onOpen(row.taskId) })
+        }
+    }
+}
+
+/** The AndroidTabletReview board's queue column, edge-to-edge `.rq` rows with the [picked] task's marked. */
+@Composable
+internal fun QueueColumn(
+    state: ReviewQueueUiState,
+    picked: Int?,
+    onPick: (Int) -> Unit,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    timeZone: TimeZone = TimeZone.getDefault()
+) {
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        PaneHeader(state)
+        QueueList(state, onRefresh, timeZone, Modifier.fillMaxWidth(), compactRows = true) { row ->
+            ReviewQueueRow(row.content, selected = row.isPicked(picked), onClick = { onPick(row.taskId) })
         }
     }
 }
@@ -127,8 +132,9 @@ private fun WaitingLine(count: Int, style: TextStyle, color: Color, modifier: Mo
 }
 
 /**
- * The queue under the offline banner; pulling it down fetches the queue again.
- * The tablet's column draws [compactRows], the board's edge-to-edge `.rq` rows.
+ * The queue under the offline banner, a [row] for a review; pulling it down
+ * fetches the queue again. The tablet's column has [compactRows], with no gap
+ * between them, and clears the navigation bar itself.
  */
 @Composable
 private fun QueueList(
@@ -136,13 +142,15 @@ private fun QueueList(
     onRefresh: () -> Unit,
     timeZone: TimeZone,
     modifier: Modifier,
-    compactRows: Boolean = false
+    compactRows: Boolean = false,
+    row: @Composable (ReviewQueueRow) -> Unit
 ) {
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val inset = if (compactRows) Modifier.padding(horizontal = 16.dp) else Modifier
     PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh, modifier = modifier) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().testTag(ReviewQueueTags.LIST),
-            contentPadding = if (compactRows) COLUMN_PADDING else LIST_PADDING,
+            contentPadding = if (compactRows) PaddingValues(bottom = 16.dp + bottomInset) else LIST_PADDING,
             verticalArrangement = Arrangement.spacedBy(if (compactRows) 0.dp else 12.dp)
         ) {
             state.offlineSince?.let { fetchedAt ->
@@ -160,9 +168,7 @@ private fun QueueList(
 
                 ReviewQueueContent.EMPTY -> item(key = "empty") { EmptyState() }
 
-                ReviewQueueContent.ROWS -> items(state.rows, key = { row -> row.id }) { row ->
-                    if (compactRows) ReviewQueueRow(row.content) else ReviewQueueCard(row.content)
-                }
+                ReviewQueueContent.ROWS -> items(state.rows, key = { review -> review.id }) { review -> row(review) }
             }
         }
     }
@@ -217,19 +223,6 @@ private fun EmptyState() {
     }
 }
 
-/** The tablet's workspace, which a later task fills with the review; until then it says what to do. */
-@Composable
-private fun Workspace(state: ReviewQueueUiState, modifier: Modifier) {
-    Box(modifier.fillMaxHeight().padding(24.dp).testTag(ReviewQueueTags.WORKSPACE), Alignment.Center) {
-        Text(
-            text = stringResource(state.workspaceText),
-            color = StrideTheme.colors.ink2,
-            style = MaterialTheme.typography.bodyLarge.wrapping(),
-            textAlign = TextAlign.Center
-        )
-    }
-}
-
 /** The tags the screen's tests find its parts by. */
 internal object ReviewQueueTags {
     const val LIST = "review-queue-list"
@@ -237,12 +230,9 @@ internal object ReviewQueueTags {
     const val LOADING = "review-queue-loading"
     const val NOTHING_SAVED = "review-queue-nothing-saved"
     const val EMPTY = "review-queue-empty"
-    const val WORKSPACE = "review-queue-workspace"
 }
 
-private val QUEUE_COLUMN = 300.dp
 private val LIST_PADDING = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)
-private val COLUMN_PADDING = PaddingValues(bottom = 16.dp)
 private val SKELETON_HEIGHT = 140.dp
 private const val SKELETON_CARDS = 3
 private const val EMPTY_ICON = 24f

@@ -71,6 +71,28 @@ class ApprovalRepositoryTest {
     }
 
     @Test
+    fun `a challenge names only the version of the review, never the kind of device`() = runTest {
+        server.enqueue(answer(200, fixture("createMyReviewApprovalChallenge")))
+
+        approvals().challenge(TASK, FINGERPRINT, REQUESTED_AT)
+
+        assertEquals(setOf("review_fingerprint", "review_requested_at"), sentKeys())
+    }
+
+    @Test
+    fun `an approval sends the signature and what it signed, never the kind of device`() = runTest {
+        server.enqueue(answer(200, fixture("approveMyReview")))
+
+        send()
+
+        assertEquals(setOf("nonce", "signature", "review_requested_at"), sentKeys())
+    }
+
+    /** The names in the JSON body the server got. */
+    private fun sentKeys(): Set<String> =
+        JSONObject(requireNotNull(server.takeRequest().body).utf8()).keys().asSequence().toSet()
+
+    @Test
     fun `a challenge refused for an edited review asks to reload`() = runTest {
         server.enqueue(answer(409, conflict("edited", "pending", null, null)))
 

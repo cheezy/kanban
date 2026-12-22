@@ -287,6 +287,7 @@
     <string name="review_all_passed">All passed</string>
     <string name="review_already_decided">Already decided</string>
     <string name="review_approve">Approve</string>
+    <string name="review_approve_biometric_android">Approve still asks for a fingerprint or face check.</string>
     <string name="review_approve_cancel">Cancel</string>
     <string name="review_approve_elsewhere">Approve on tablet or web</string>
     <string name="review_approve_elsewhere_hint">Opens this review on the web</string>

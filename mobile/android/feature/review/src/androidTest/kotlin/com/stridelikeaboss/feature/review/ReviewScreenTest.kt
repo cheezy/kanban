@@ -161,6 +161,7 @@ class ReviewScreenTest {
                 ReviewRoute(
                     viewModel,
                     changes,
+                    DiffViewModel({ error("the review opens no file here") }, { source }),
                     TASK_ID,
                     onOpenFile = { file -> opened += file },
                     onNext = { nexts += 1 },

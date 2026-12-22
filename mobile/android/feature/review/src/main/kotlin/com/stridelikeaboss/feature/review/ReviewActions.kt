@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -129,22 +130,61 @@ internal fun InlineActions(state: ReviewUiState, onDecide: (ReviewDecision) -> U
     }
 }
 
+/** The tablet header's `.btn`s at its end, the board's 8 dp apart; they wrap, still at the end, in a narrow header. */
+@Composable
+internal fun HeaderActions(
+    state: ReviewUiState,
+    onDecide: (ReviewDecision) -> Unit,
+    onOpenOnWeb: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.testTag(ReviewWorkspaceTags.HEADER_ACTIONS),
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            RequestChangesButton(state, onDecide, HEADER_BUTTON, Modifier)
+            ApproveHereOrOnWeb(state, onDecide, onOpenOnWeb, HEADER_BUTTON, Modifier)
+        }
+        if (state.needsConnection) NeedsConnection(Modifier)
+    }
+}
+
 /** Why both buttons wait while offline; each button already says it, so TalkBack reads it there only. */
 @Composable
-private fun NeedsConnection() {
+private fun NeedsConnection(modifier: Modifier = Modifier.fillMaxWidth()) {
     Text(
         text = stringResource(DesignR.string.now_needs_connection),
         color = StrideTheme.colors.ink3,
         style = MaterialTheme.typography.bodySmall,
-        modifier = Modifier.fillMaxWidth().clearAndSetSemantics { testTag = ReviewTags.NEEDS_CONNECTION }
+        modifier = modifier.clearAndSetSemantics { testTag = ReviewTags.NEEDS_CONNECTION }
     )
 }
 
-/** A `.btn`'s height and padding, and whether Request changes draws its return icon, which only the bar's does. */
-private class ButtonSize(val minHeight: Dp, val padding: PaddingValues, @param:DrawableRes val returnIcon: Int?)
+/** A `.btn`'s height and padding, and the icons its board draws on Request changes and on Approve. */
+private class ButtonSize(
+    val minHeight: Dp,
+    val padding: PaddingValues,
+    @param:DrawableRes val returnIcon: Int? = null,
+    @param:DrawableRes val approveIcon: Int? = null
+)
 
-private val BAR_BUTTON = ButtonSize(48.dp, PaddingValues(horizontal = 20.dp), R.drawable.ic_review_return)
-private val INLINE_BUTTON = ButtonSize(44.dp, PaddingValues(horizontal = 16.dp, vertical = 12.dp), null)
+private val BAR_BUTTON = ButtonSize(
+    48.dp,
+    PaddingValues(horizontal = 20.dp),
+    R.drawable.ic_review_return,
+    R.drawable.ic_review_fingerprint
+)
+private val INLINE_BUTTON = ButtonSize(
+    44.dp,
+    PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+    approveIcon = R.drawable.ic_review_fingerprint
+)
+private val HEADER_BUTTON = ButtonSize(48.dp, PaddingValues(horizontal = 20.dp))
 
 @Composable
 private fun RequestChangesButton(
@@ -189,7 +229,7 @@ private fun ApproveButton(
             contentPadding = size.padding,
             modifier = modifier.pill(enabled, size.minHeight).waiting(state.needsConnection).testTag(ReviewTags.APPROVE)
         ) {
-            ButtonLabel(R.drawable.ic_review_fingerprint, stringResource(DesignR.string.review_approve))
+            ButtonLabel(size.approveIcon, stringResource(DesignR.string.review_approve))
         }
     }
 }

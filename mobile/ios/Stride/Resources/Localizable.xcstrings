@@ -11929,6 +11929,53 @@
         }
       }
     },
+    "review_approve_biometric_android": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freigeben fragt weiterhin nach Fingerabdruck oder Gesicht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approve still asks for a fingerprint or face check."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprobar sigue pidiendo tu huella o tu rostro."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approuver demande toujours votre empreinte ou votre visage."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "承認には引き続き指紋または顔の確認が必要です。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprovar continua pedindo sua impressão digital ou seu rosto."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "批准仍需要验证指纹或面部。"
+          }
+        }
+      }
+    },
     "review_approve_cancel": {
       "extractionState": "manual",
       "localizations": {

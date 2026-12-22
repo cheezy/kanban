@@ -85,16 +85,16 @@ class ReviewViewModelTest {
             source.answer = { shown(Reviews.seatCount.copy(verdicts = Reviews.seatCount.verdicts.drop(1))) }
             opened()
 
-            assertEquals(listOf(2, 1), review.tileRows(largest = false).map { row -> row.tiles.size })
-            assertEquals(listOf(0, 1), review.tileRows(largest = false).map { row -> row.fillers })
-            assertEquals(listOf(0, 0, 0), review.tileRows(largest = true).map { row -> row.fillers })
+            assertEquals(listOf(2, 1), review.tileRows(oneColumn = false).map { row -> row.tiles.size })
+            assertEquals(listOf(0, 1), review.tileRows(oneColumn = false).map { row -> row.fillers })
+            assertEquals(listOf(0, 0, 0), review.tileRows(oneColumn = true).map { row -> row.fillers })
         }
 
     @Test
     fun `the acceptance tile's label holds its criteria count and the others are their names`() = runTest(main) {
         opened()
 
-        val tiles = review.tileRows(largest = false).flatMap { row -> row.tiles }
+        val tiles = review.tileRows(oneColumn = false).flatMap { row -> row.tiles }
         val acceptance = tiles.first { tile -> tile.criteria != null }
         val counted = acceptance.label(Locale.US)
         assertEquals(DesignR.string.review_tile_label, counted.resource)
@@ -450,6 +450,7 @@ class ReviewViewModelTest {
         runCurrent()
 
         viewModel.leave(Reviews.TASK_ID, changingConfigurations = false)
+        runCurrent()
         gate.complete(shown(Reviews.seatCount))
         runCurrent()
 

@@ -41,6 +41,8 @@ internal object NoShellActions : ShellActions {
     override fun openNewTask() = Unit
 
     override fun closeSheet() = Unit
+
+    override fun closeReview() = Unit
 }
 
 // Robolectric's legacy graphics cannot draw the screens' vector icons, and its

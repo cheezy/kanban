@@ -1,5 +1,6 @@
 package com.stridelikeaboss.core.designsystem.component
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,10 +18,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.stridelikeaboss.core.designsystem.R
@@ -32,21 +36,24 @@ import com.stridelikeaboss.core.designsystem.StrideTheme
  * title, then its verdicts by their short names (one "All 4" pill when the
  * content gives [ReviewQueueCardContent.allPassed]), its file count, what it
  * holds up and where a large change may be approved, above a line. Given
- * [onClick], the row opens the review.
+ * [onClick], the row opens the review; the [selected] one, the board's
+ * `.rq.on`, is an orange-soft card with no line, set in from the edges.
  */
 @Composable
 public fun ReviewQueueRow(
     content: ReviewQueueCardContent,
     modifier: Modifier = Modifier,
+    selected: Boolean = false,
     onClick: (() -> Unit)? = null
 ) {
-    val line = MaterialTheme.colorScheme.outlineVariant
+    val line = if (selected) Color.Transparent else MaterialTheme.colorScheme.outlineVariant
     Column(
         modifier =
             modifier
                 .fillMaxWidth()
+                .then(if (selected) Modifier.selectedCard() else Modifier)
                 .then(if (onClick == null) Modifier else Modifier.clickable(onClick = onClick))
-                .semantics(mergeDescendants = true) {}
+                .semantics(mergeDescendants = true) { if (selected) this.selected = true }
                 .drawBehind {
                     val y = size.height - ROW_LINE.toPx() / 2
                     drawLine(line, Offset(0f, y), Offset(size.width, y), ROW_LINE.toPx())
@@ -62,13 +69,19 @@ public fun ReviewQueueRow(
         Text(
             text = content.title,
             color = MaterialTheme.colorScheme.onSurface,
-            style = StrideTextStyles.queueRowTitle.wrapping()
+            style = (if (selected) StrideTextStyles.noticeTitle else StrideTextStyles.queueRowTitle).wrapping()
         )
         content.agent?.let { agent -> DecisionAgentRow(agent) }
         content.issue?.let { issue -> DecisionIssue(issue) }
         RowPills(content)
     }
 }
+
+/** The `.rq.on` of the Android boards: `margin: 4px 8px`, the 16 dp corner and orange-soft. */
+@Composable
+private fun Modifier.selectedCard(): Modifier = padding(horizontal = 8.dp, vertical = 4.dp)
+    .clip(MaterialTheme.shapes.large)
+    .background(MaterialTheme.colorScheme.primaryContainer)
 
 @Composable
 private fun RowPills(content: ReviewQueueCardContent) {

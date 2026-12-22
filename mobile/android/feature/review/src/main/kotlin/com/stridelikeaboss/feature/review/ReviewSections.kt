@@ -24,6 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -33,9 +36,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideRadius
@@ -59,11 +64,11 @@ internal fun SummarySection(review: ReviewContent) {
     }
 }
 
-/** The verdict tiles two to a row, one to a row at the largest sizes, and the failed tiles' notes. */
+/** The verdict tiles two to a row, or in [oneColumn], and the failed tiles' notes. */
 @Composable
-internal fun VerdictsSection(review: ReviewContent, largest: Boolean) {
+internal fun VerdictsSection(review: ReviewContent, largest: Boolean, oneColumn: Boolean = largest) {
     val locale = currentLocale()
-    val rows = remember(review, largest) { review.tileRows(largest) }
+    val rows = remember(review, oneColumn) { review.tileRows(oneColumn) }
     val passed = remember(review, locale) { review.passedText(locale) }
     Section(
         heading = stringResource(DesignR.string.review_verdicts),
@@ -144,9 +149,9 @@ private fun FailedNote(note: String) {
     )
 }
 
-/** Pitfalls, project checks, security and exploratory testing, a result on each row. */
+/** Pitfalls, project checks, security and exploratory testing: a result beside its name, or under it when [stacked]. */
 @Composable
-internal fun ChecksSection(review: ReviewContent, largest: Boolean) {
+internal fun ChecksSection(review: ReviewContent, stacked: Boolean) {
     StrideCard(
         contentPadding = CHECKS_PADDING,
         spacing = 0.dp,
@@ -154,19 +159,19 @@ internal fun ChecksSection(review: ReviewContent, largest: Boolean) {
     ) {
         SectionHeading(stringResource(DesignR.string.review_checks), Modifier.padding(top = 6.dp, bottom = 4.dp))
         review.pitfalls?.let { verdict ->
-            CheckRow(stringResource(DesignR.string.verdict_section_pitfalls), largest, divided = false) {
+            CheckRow(stringResource(DesignR.string.verdict_section_pitfalls), stacked, divided = false) {
                 VerdictPill(verdict, text = review.pitfallsText?.let { text -> reviewString(text) })
             }
         }
-        ResultRow(DesignR.string.review_project_checks, review.checksResult(), largest, review.checksDivided)
-        ResultRow(DesignR.string.review_security, review.securityResult(), largest, divided = true)
-        ResultRow(DesignR.string.review_exploratory, review.exploratoryResult(), largest, divided = true)
+        ResultRow(DesignR.string.review_project_checks, review.checksResult(), stacked, review.checksDivided)
+        ResultRow(DesignR.string.review_security, review.securityResult(), stacked, divided = true)
+        ResultRow(DesignR.string.review_exploratory, review.exploratoryResult(), stacked, divided = true)
     }
 }
 
 @Composable
-private fun ResultRow(label: Int, result: ReviewResult, largest: Boolean, divided: Boolean) {
-    CheckRow(stringResource(label), largest, divided) {
+private fun ResultRow(label: Int, result: ReviewResult, stacked: Boolean, divided: Boolean) {
+    CheckRow(stringResource(label), stacked, divided) {
         Text(
             text = reviewString(result.text),
             style = (if (result.strong) StrideTextStyles.buttonSmall else StrideTextStyles.subheadline).wrapping(),
@@ -175,13 +180,13 @@ private fun ResultRow(label: Int, result: ReviewResult, largest: Boolean, divide
     }
 }
 
-/** A check's name and result on one row, or the result under the name at the largest sizes. */
+/** A check's name and result on one row, or [stacked], the result under the name. */
 @Composable
-private fun CheckRow(name: String, largest: Boolean, divided: Boolean, value: @Composable () -> Unit) {
+private fun CheckRow(name: String, stacked: Boolean, divided: Boolean, value: @Composable () -> Unit) {
     val line = if (divided) Modifier.topLine(StrideTheme.colors.line) else Modifier
     val rowModifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.testTag(ReviewTags.CHECK_ROW)
     val nameText = @Composable { CheckName(name) }
-    if (largest) {
+    if (stacked) {
         Column(rowModifier.then(line).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             nameText()
             value()
@@ -203,9 +208,19 @@ private fun CheckName(name: String) {
     Text(text = name, style = StrideTextStyles.subheadline.wrapping(), color = MaterialTheme.colorScheme.onSurface)
 }
 
-/** The changed files, flagged ones first; a row opens only when the server stored its diff. */
+/**
+ * The changed files, flagged ones first; a row opens only when the server
+ * stored its diff. A [stacked] row gives the path a line of its own, as the
+ * tablet's narrow spec does, where the row of [shownPath] is marked.
+ */
 @Composable
-internal fun FilesSection(review: ReviewContent, largest: Boolean, onOpenFile: (ReviewFileRow) -> Unit) {
+internal fun FilesSection(
+    review: ReviewContent,
+    largest: Boolean,
+    onOpenFile: (ReviewFileRow) -> Unit,
+    stacked: Boolean = false,
+    shownPath: String? = null
+) {
     StrideCard(
         contentPadding = SECTION_PADDING,
         spacing = 2.dp,
@@ -227,14 +242,20 @@ internal fun FilesSection(review: ReviewContent, largest: Boolean, onOpenFile: (
             }
         }
         review.files.forEachIndexed { index, row ->
-            FileRow(row, largest, divided = index > 0, onOpenFile)
+            FileRow(row, stacked || largest, divided = index > 0, row.isShown(shownPath), onOpenFile)
         }
     }
 }
 
-/** One file, read as one sentence; its parts flow onto more lines only at the largest sizes. */
+/** One file, read as one sentence; its parts flow onto more lines when [stacked]. The [shown] one has a bar. */
 @Composable
-private fun FileRow(row: ReviewFileRow, largest: Boolean, divided: Boolean, onOpenFile: (ReviewFileRow) -> Unit) {
+private fun FileRow(
+    row: ReviewFileRow,
+    stacked: Boolean,
+    divided: Boolean,
+    shown: Boolean,
+    onOpenFile: (ReviewFileRow) -> Unit
+) {
     val reading = reviewString(remember(row) { row.reading() })
     val opening = if (row.opens) Modifier.clickable(role = Role.Button) { onOpenFile(row) } else Modifier
     val line = if (divided) Modifier.topLine(StrideTheme.colors.line) else Modifier
@@ -243,9 +264,13 @@ private fun FileRow(row: ReviewFileRow, largest: Boolean, divided: Boolean, onOp
         .heightIn(min = FILE_ROW_HEIGHT)
         .testTag(ReviewTags.FILE_ROW)
         .then(opening)
-        .clearAndSetSemantics { contentDescription = reading }
+        .clearAndSetSemantics {
+            contentDescription = reading
+            if (shown) selected = true
+        }
         .then(line)
-    if (largest) {
+        .then(if (shown) Modifier.shownBar(MaterialTheme.colorScheme.primary) else Modifier)
+    if (stacked) {
         FlowRow(
             modifier = modifier.padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -312,7 +337,7 @@ private fun Section(heading: String, tag: String, meta: String? = null, content:
 
 /** The design's `.ucase` heading: the label style in capitals, read as a heading. */
 @Composable
-private fun SectionHeading(text: String, modifier: Modifier = Modifier) {
+internal fun SectionHeading(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text.uppercase(currentLocale()),
         style = StrideTextStyles.label.wrapping(),
@@ -360,6 +385,17 @@ private val FILE_ROW_HEIGHT = 46.dp
 /** The board's `.row` gap of 8 between a heading and its note, split around the `Spacer` that pushes the note to the end. */
 private val HEADING_GAP = 8.dp
 
+/** A bar on the start edge of the file shown beside the spec, which keeps every ink on the card's own surface. */
+private fun Modifier.shownBar(color: Color): Modifier = drawWithContent {
+    drawContent()
+    val width = SHOWN_BAR.toPx()
+    val start = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - width
+    val inset = 6.dp.toPx()
+    drawRoundRect(color, Offset(start, inset), Size(width, size.height - 2 * inset), CornerRadius(width / 2))
+}.padding(start = SHOWN_BAR + 7.dp)
+
+private val SHOWN_BAR = 3.dp
+
 /** The board's `border-top` on a border-box row: a 1 dp line drawn inside the row's own height. */
-private fun Modifier.topLine(color: Color): Modifier =
+internal fun Modifier.topLine(color: Color): Modifier =
     drawBehind { drawRect(color, size = Size(size.width, 1.dp.toPx())) }.padding(top = 1.dp)

@@ -9,7 +9,9 @@ shows offline. The endpoint is `GET /api/me/reviews/{task_id}` in the
 [API reference](api/README.md), the cache is in [Android Cache](android-cache.md),
 and the screen follows the iOS app's review screen and the AndroidReview,
 AndroidDecided, AndroidResubmitted and AndroidLargestText boards of the Stride
-Mobile 1.0 design artifact.
+Mobile 1.0 design artifact. On a window of 600 dp and wider the Review
+destination shows the same review beside the queue, in the
+[review workspace](android-review-workspace.md).
 
 ## Where the review comes from
 

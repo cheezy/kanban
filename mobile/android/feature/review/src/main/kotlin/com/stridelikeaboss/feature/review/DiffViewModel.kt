@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 
 /**
  * Holds the files the file screen pages through: the review's file list from
@@ -49,27 +50,99 @@ public class DiffViewModel @Inject internal constructor(
     /** The files being fetched, so a page that settles again asks for nothing twice. */
     private val loading = mutableSetOf<Int>()
 
-    /** Bumped by [leave], so an answer that set out for a closed screen is dropped. */
+    /** Bumped by [forget], so an answer that set out for a closed screen is dropped. */
     private var session = 0
     private var following: Job? = null
+    private var starting: Job? = null
+    private val holds = TaskHolds()
 
-    /** The file the screen opened on, which the screen shows once the review's files come. */
-    private var opened = 0
+    /** The file the file screen opened on, shown once the review's files come; null while only the workspace asked. */
+    private var opened: Int? = null
 
-    /** Shows file [index] of [taskId]'s review; the file already open keeps what it shows. */
-    internal fun open(taskId: Int, index: Int) {
-        if (following != null && state.value.taskId == taskId) return
-        forget()
-        state.value = DiffUiState(taskId = taskId)
-        opened = index
-        val asked = session
-        following = viewModelScope.launch { follow(asked) }
-        viewModelScope.launch { start(asked, taskId) }
+    /** The version of the files [openBeside] last took, so a list that a 409 replaced never comes back. */
+    private var handed: String? = null
+
+    /** The review was decided: the server has dropped its files, so what shows is kept and no longer refreshed. */
+    private var settled = false
+
+    /** A screen of [taskId]'s files came. */
+    internal fun enter(taskId: Int) {
+        holds.enter(taskId)
     }
 
-    /** The screen went: it forgets the files unless a new configuration brings the screen straight back. */
-    internal fun leave(changingConfigurations: Boolean) {
-        if (!changingConfigurations) forget()
+    /** Shows file [index] of [taskId]'s review; the file already opened keeps the page it shows. */
+    internal fun open(taskId: Int, index: Int) {
+        if (follows(taskId)) {
+            if (opened == index) return
+            opened = index
+            if (state.value.filesVersion != null) showOpened(index)
+            return
+        }
+        val asked = begin(taskId)
+        opened = index
+        starting = viewModelScope.launch { start(asked, taskId) }
+    }
+
+    /**
+     * Shows [review]'s files beside its spec, the first one at first. A new
+     * version of the files keeps the file shown, found by its path; a review
+     * with no stored diff shows none.
+     */
+    internal fun openBeside(taskId: Int, review: Review) {
+        if (review.files.none { file -> file.index != null }) {
+            if (state.value.taskId == taskId) forget()
+            return
+        }
+        if (!follows(taskId)) begin(taskId)
+        if (settled) return
+        state.update { current -> current.copy(reviewGone = false) }
+        if (handed == review.filesVersion) return
+        handed = review.filesVersion
+        starting?.cancel()
+        val shown = state.value
+        if (shown.filesVersion != review.filesVersion) {
+            latest.clear()
+            loading.clear()
+            showFiles(review.files, review.filesVersion)
+            val place = state.value.placeOf(shown.shownFile?.path) ?: opened?.let(state.value::placeOf) ?: 0
+            state.update { current -> current.copy(page = place) }
+        }
+        showPage(state.value.page)
+    }
+
+    /** Shows the file at [path], as a tapped row of the spec's file list asks. */
+    internal fun showFile(path: String) {
+        state.value.placeOf(path)?.let(::showPage)
+    }
+
+    /** [taskId]'s review was decided: the file shown stays, though the server no longer has it. */
+    internal fun settle(taskId: Int) {
+        if (settled || !follows(taskId)) return
+        settled = true
+        following?.cancel()
+        state.update { shown ->
+            shown.copy(pages = shown.pages.mapValues { (_, page) -> if (page.content == null) page else page.kept() })
+        }
+    }
+
+    /** The review's own screen shows: files that only the workspace asked for go when no screen holds them. */
+    internal fun closeBeside() {
+        val taskId = state.value.taskId ?: return
+        if (opened == null && taskId !in holds) forget()
+    }
+
+    /**
+     * A screen of [taskId]'s files went: they are forgotten once the frame
+     * that took it is over, unless a new configuration brings the screen back
+     * or another screen of them came.
+     */
+    internal fun leave(taskId: Int, changingConfigurations: Boolean) {
+        holds.leave(taskId)
+        if (changingConfigurations) return
+        viewModelScope.launch {
+            yield()
+            if (taskId !in holds && state.value.taskId == taskId) forget()
+        }
     }
 
     /** Shows the next file, the first after the last. */
@@ -89,7 +162,7 @@ public class DiffViewModel @Inject internal constructor(
         state.update { current -> current.copy(page = place) }
         val index = shown.openable[place].index ?: return
         val page = shown.pages[index]
-        val wanted = page?.gone != true && (page?.content == null || !page.isCurrent(shown.online))
+        val wanted = page?.gone != true && (page?.content == null || (!settled && !page.isCurrent(shown.online)))
         if (wanted && index !in loading) {
             val asked = session
             viewModelScope.launch { load(asked, place) }
@@ -103,7 +176,23 @@ public class DiffViewModel @Inject internal constructor(
         loading.clear()
         following?.cancel()
         following = null
+        starting?.cancel()
+        starting = null
+        opened = null
+        handed = null
+        settled = false
         state.value = DiffUiState()
+    }
+
+    private fun follows(taskId: Int): Boolean = following != null && state.value.taskId == taskId
+
+    /** Follows the network for [taskId]'s files from an empty screen, and returns the session it began. */
+    private fun begin(taskId: Int): Int {
+        forget()
+        state.value = DiffUiState(taskId = taskId)
+        val asked = session
+        following = viewModelScope.launch { follow(asked) }
+        return asked
     }
 
     /** Reads the review's files, the cache's copy first, then fetches the file opened. */
@@ -112,17 +201,14 @@ public class DiffViewModel @Inject internal constructor(
         val review = saved?.review ?: fetchReview(asked, taskId) ?: return
         if (asked != session) return
         showFiles(review.files, review.filesVersion)
-        showOpened()
+        opened?.let(::showOpened)
     }
 
-    /** Shows the file the screen opened on; one the review no longer has is gone. */
-    private fun showOpened() {
-        val place = state.value.openable.indexOfFirst { file -> file.index == opened }
-        if (place < 0) {
-            state.update { shown -> shown.copy(reviewGone = true) }
-        } else {
-            showPage(place)
-        }
+    /** Shows file [index], which the file screen opened on; one the review no longer has is gone. */
+    private fun showOpened(index: Int) {
+        val place = state.value.placeOf(index)
+        state.update { shown -> shown.copy(reviewGone = place == null) }
+        place?.let(::showPage)
     }
 
     private suspend fun fetchReview(asked: Int, taskId: Int): Review? {
@@ -157,7 +243,9 @@ public class DiffViewModel @Inject internal constructor(
         when (result) {
             ReviewFileLoad.Loaded -> Unit
 
-            ReviewFileLoad.Gone -> mark(target.index) { page -> page.copy(gone = true) }
+            ReviewFileLoad.Gone -> mark(target.index) { page ->
+                if (settled && page.content != null) page.kept() else page.copy(gone = true)
+            }
 
             is ReviewFileLoad.Failed -> {
                 result.moved?.let(::move)
@@ -192,7 +280,7 @@ public class DiffViewModel @Inject internal constructor(
             state.update { current -> current.copy(reviewFailed = false) }
             val review = fetchReview(asked, taskId) ?: return
             showFiles(review.files, review.filesVersion)
-            showOpened()
+            opened?.let(::showOpened)
         } else if (shown.pageCount > 0) {
             load(asked, shown.page)
         }
@@ -206,8 +294,8 @@ public class DiffViewModel @Inject internal constructor(
     /** A 409 moved the file: the reloaded review's files replace the older version's, and the page follows the file. */
     private fun move(moved: ReviewFileMove) {
         showFiles(moved.files, moved.target.filesVersion)
-        val place = state.value.openable.indexOfFirst { file -> file.index == moved.target.index }
-        if (place >= 0) state.update { shown -> shown.copy(page = place) }
+        val place = state.value.placeOf(moved.target.index) ?: return
+        state.update { shown -> shown.copy(page = place) }
     }
 
     private fun showFiles(files: List<ReviewedFile>, filesVersion: String) {

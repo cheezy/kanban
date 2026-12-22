@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -34,6 +35,7 @@ class ReviewQueueScreenTest {
     val compose = createComposeRule()
 
     private var refreshes = 0
+    private val opened = mutableListOf<Int>()
 
     @Before
     fun checks() {
@@ -160,6 +162,15 @@ class ReviewQueueScreenTest {
     }
 
     @Test
+    fun `tapping a card opens that task's review`() {
+        show(ROWS)
+
+        compose.onNodeWithText("Sign audit log entries").performClick()
+
+        assertEquals(listOf(2690), opened)
+    }
+
+    @Test
     fun `pulling the list down fetches the queue again`() {
         show(ROWS)
 
@@ -184,14 +195,19 @@ class ReviewQueueScreenTest {
     fun `the tablet workspace repeats the empty sentence when nothing waits`() {
         show(ReviewQueueUiState(fetchedAt = NOW, hasAnswer = true), wide = true)
 
-        compose.onNodeWithTag(ReviewQueueTags.WORKSPACE).assertIsDisplayed()
+        compose.onNodeWithTag(ReviewWorkspaceTags.NOTHING_PICKED).assertIsDisplayed()
         compose.onAllNodesWithText("No reviews are waiting for you.").assertCountEquals(2)
     }
 
     private fun show(state: ReviewQueueUiState, wide: Boolean = false) {
         compose.setContent {
             StrideTheme(darkTheme = false) {
-                ReviewQueueScreen(state = state, wide = wide, onRefresh = { refreshes += 1 }, timeZone = UTC)
+                if (wide) {
+                    val workspace = ReviewWorkspaceUiState(placeholder = state.workspaceText)
+                    ReviewWorkspaceScreen(workspace, state, Workspaces.noActions, timeZone = UTC)
+                } else {
+                    ReviewQueueScreen(state, { opened += it }, { refreshes += 1 }, timeZone = UTC)
+                }
             }
         }
     }

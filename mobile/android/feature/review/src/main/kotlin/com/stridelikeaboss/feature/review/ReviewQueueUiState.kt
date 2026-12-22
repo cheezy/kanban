@@ -29,7 +29,7 @@ internal data class ReviewQueueUiState(
     /** The fetch time the offline banner names, or null when the queue is online or shows nothing fetched. */
     val offlineSince: Instant? get() = fetchedAt.takeIf { isOffline }
 
-    /** What the tablet's workspace says until a later task shows a review in it. */
+    /** What the tablet's workspace says while no review is picked. */
     @get:StringRes
     val workspaceText: Int
         get() = when (content) {

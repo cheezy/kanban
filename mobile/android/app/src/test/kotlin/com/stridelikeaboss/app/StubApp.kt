@@ -65,6 +65,13 @@ internal class StubApp(private val compose: ComposeTestRule) {
         shows(taskTitle)
     }
 
+    /** Opens Review and the fixtures' first review from its queue. */
+    fun pickReview() {
+        tap(tab(Destination.REVIEW))
+        tap(reviewRow)
+        shows(reviewSummary)
+    }
+
     /** Opens the Request changes sheet of the review on screen and types [text] in it. */
     fun draftChanges(text: String) {
         tap(hasText(string(DesignR.string.review_request_changes)) and hasClickAction())
@@ -109,6 +116,10 @@ internal class StubApp(private val compose: ComposeTestRule) {
     val changesField = hasSetTextAction() and hasText(string(DesignR.string.review_changes_field))
     val captureField = hasSetTextAction() and hasText(string(DesignR.string.capture_title))
 
+    /** The queue's row of the first review, and what its agent says it did. */
+    val reviewRow = hasText(REVIEW_TITLE, substring = true) and hasClickAction()
+    val reviewSummary = hasText(REVIEW_SUMMARY)
+
     companion object {
         const val REVIEW_TASK = 2701
         const val PHONE = "w411dp-h914dp-xxhdpi"
@@ -128,5 +139,7 @@ internal class StubApp(private val compose: ComposeTestRule) {
         private const val TARGET = "1.0 launch"
         private const val GOAL = "Ship the Stride app"
         private const val GOAL_TASK = "Add the goals routes"
+        private const val REVIEW_TITLE = "Add a sign-in screen"
+        private const val REVIEW_SUMMARY = "Adds the sign-in screen and its view model, with tests for both themes."
     }
 }

@@ -280,6 +280,21 @@ internal class ShellViewModel(
         router.nextReview(review?.nextAfter(taskId))
     }
 
+    /** Shows the review of [taskId], picked in the Review queue. */
+    fun pickReview(taskId: Int) {
+        router.pickReview(taskId)
+    }
+
+    /** The workspace's Next after [taskId]: the next review the queue holds, else the queue alone. */
+    fun pickNextReview(taskId: Int) {
+        router.pickNextReview(taskId, review?.nextAfter(taskId))
+    }
+
+    /** The decided review of [taskId] was left in the workspace: coming back to it would find nothing. */
+    fun endReview(taskId: Int) {
+        router.pickNextReview(taskId, next = null)
+    }
+
     /** Opens [file] of a review over the review. */
     fun openReviewFile(file: ReviewFile) {
         router.openReviewFile(file.taskId, file.index)

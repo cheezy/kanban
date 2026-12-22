@@ -2709,3 +2709,9 @@ msgstr "保存"
 msgctxt "notify_channel_other"
 msgid "Other notifications"
 msgstr "其他通知"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_approve_biometric_android"
+msgid "Approve still asks for a fingerprint or face check."
+msgstr "批准仍需要验证指纹或面部。"

@@ -80,7 +80,10 @@ internal enum class StubSignIn(val mode: String) {
     OFFLINE("offline"),
 
     /** The person is still on the authorize page, so the screen stays on Signing in. */
-    WAITING("waiting");
+    WAITING("waiting"),
+
+    /** As [ALLOW], with a large change waiting for review that this device may approve. */
+    LARGE("large");
 
     /** The store of the last launch's sign-in, which Settings signs out of. */
     private var signedIn = MemorySignInStore()
@@ -113,10 +116,10 @@ internal enum class StubSignIn(val mode: String) {
 
     /** The Review queue, from the same fixtures as [services]. */
     fun reviewQueue(server: ServerConfig): ReviewQueueSource =
-        StubReviewQueue(FixtureStrideApi(), server.origin, Clock.systemUTC())
+        StubReviewQueue(FixtureStrideApi(replacing = reviews), server.origin, Clock.systemUTC())
 
     /** A review, from the same fixtures as [services]. */
-    fun review(): ReviewSource = StubReview(FixtureStrideApi(), Clock.systemUTC())
+    fun review(): ReviewSource = StubReview(FixtureStrideApi(replacing = reviews), Clock.systemUTC())
 
     /** A review's files, from the same fixtures as [services]. */
     fun reviewFile(): ReviewFileSource = StubReviewFile(FixtureStrideApi(), Clock.systemUTC())
@@ -158,6 +161,10 @@ internal enum class StubSignIn(val mode: String) {
 
     /** Now's moves, replies and attempts, answered from the same fixtures. */
     fun taskActions(): TaskActions = TaskActionRepository.create(FixtureStrideApi())
+
+    /** The review bodies this mode answers with in place of the shared fixtures. */
+    private val reviews: Map<String, String>
+        get() = if (this == LARGE) FixtureBodies.largeReview() else emptyMap()
 
     /** What the authorize page sends back, or null while the person is still on it. */
     private val answer: String?

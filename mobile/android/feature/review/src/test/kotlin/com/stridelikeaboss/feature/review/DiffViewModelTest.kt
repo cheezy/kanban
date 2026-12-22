@@ -35,7 +35,9 @@ class DiffViewModelTest {
     private val main = StandardTestDispatcher()
     private val files = FakeReviewFileSource()
     private val reviews = FakeReviewSource()
-    private val viewModel = DiffViewModel(Lazy { files }, Lazy { reviews })
+
+    // Built after setMain: its scope is made with it, for the title, and keeps the Main it was made with.
+    private val viewModel by lazy { DiffViewModel(Lazy { files }, Lazy { reviews }) }
 
     private val state: DiffUiState get() = viewModel.uiState.value
     private val shown: DiffPageUi get() = state.page(state.page)
@@ -345,7 +347,8 @@ class DiffViewModelTest {
         val gate = files.holdNext()
         opened(index = Diffs.heex.index)
 
-        viewModel.leave(changingConfigurations = false)
+        viewModel.leave(Reviews.TASK_ID, changingConfigurations = false)
+        runCurrent()
         gate.complete(FakeReviewFileSource.Answer.Shown(Diffs.heex))
         runCurrent()
 
@@ -357,12 +360,133 @@ class DiffViewModelTest {
     fun `a rotation keeps the file shown`() = runTest(main) {
         opened(index = Diffs.heex.index)
 
-        viewModel.leave(changingConfigurations = true)
+        viewModel.leave(Reviews.TASK_ID, changingConfigurations = true)
+        runCurrent()
         viewModel.open(Reviews.TASK_ID, Diffs.heex.index)
         runCurrent()
 
         assertEquals(1, files.asked.size)
         assertEquals(DiffPageContent.FILE, shown.screen)
+    }
+
+    @Test
+    fun `another file of the review already open shows that file`() = runTest(main) {
+        opened(index = Diffs.heex.index)
+
+        opened(index = 3)
+
+        assertEquals(3, state.shownFile?.index)
+        assertEquals(listOf(Diffs.heex.index, 3), files.asked.map { target -> target.index })
+    }
+
+    @Test
+    fun `the file opened keeps the page it was turned to`() = runTest(main) {
+        opened(index = Diffs.heex.index)
+        viewModel.next()
+        runCurrent()
+
+        opened(index = Diffs.heex.index)
+
+        assertEquals(1, state.page)
+    }
+
+    @Test
+    fun `a second holder keeps the files when the first leaves`() = runTest(main) {
+        viewModel.enter(Reviews.TASK_ID)
+        opened(index = Diffs.heex.index)
+        viewModel.enter(Reviews.TASK_ID)
+
+        viewModel.leave(Reviews.TASK_ID, changingConfigurations = false)
+        runCurrent()
+
+        assertEquals(Diffs.heex.index, state.shownFile?.index)
+    }
+
+    @Test
+    fun `a holder that comes in the same frame keeps the files`() = runTest(main) {
+        viewModel.enter(Reviews.TASK_ID)
+        opened(index = Diffs.heex.index)
+
+        viewModel.leave(Reviews.TASK_ID, changingConfigurations = false)
+        viewModel.enter(Reviews.TASK_ID)
+        runCurrent()
+
+        assertEquals(Diffs.heex.index, state.shownFile?.index)
+    }
+
+    @Test
+    fun `leaving another review's files keeps the ones shown`() = runTest(main) {
+        opened(index = Diffs.heex.index)
+
+        viewModel.leave(Reviews.TASK_ID + 1, changingConfigurations = false)
+        runCurrent()
+
+        assertEquals(Diffs.heex.index, state.shownFile?.index)
+    }
+
+    @Test
+    fun `the review's own screen drops files only the workspace asked for`() = runTest(main) {
+        viewModel.openBeside(Reviews.TASK_ID, Reviews.seatCount)
+        runCurrent()
+
+        viewModel.closeBeside()
+
+        assertNull(state.taskId)
+    }
+
+    @Test
+    fun `the review's own screen keeps the files the file screen opened`() = runTest(main) {
+        opened(index = Diffs.heex.index)
+
+        viewModel.closeBeside()
+
+        assertEquals(Diffs.heex.index, state.shownFile?.index)
+    }
+
+    @Test
+    fun `the review's own screen keeps files another screen still holds`() = runTest(main) {
+        viewModel.enter(Reviews.TASK_ID)
+        viewModel.openBeside(Reviews.TASK_ID, Reviews.seatCount)
+        runCurrent()
+
+        viewModel.closeBeside()
+
+        assertEquals(Diffs.heex.index, state.shownFile?.index)
+    }
+
+    @Test
+    fun `a review fetched again with no stored diff takes its files away`() = runTest(main) {
+        opened(index = Diffs.heex.index)
+
+        viewModel.openBeside(Reviews.TASK_ID, Reviews.noDiffs)
+
+        assertNull(state.taskId)
+    }
+
+    @Test
+    fun `a file the review no longer has leaves its other files beside the spec`() = runTest(main) {
+        viewModel.openBeside(Reviews.TASK_ID, Reviews.seatCount)
+        opened(index = 99)
+        assertEquals(DiffScreenContent.GONE, state.screen)
+
+        viewModel.openBeside(Reviews.TASK_ID, Reviews.seatCount)
+
+        assertEquals(DiffScreenContent.FILES, state.screen)
+        assertEquals(Diffs.heex.index, state.shownFile?.index)
+    }
+
+    @Test
+    fun `the file screen's own read of the review never replaces the files beside the spec`() = runTest(main) {
+        val gate = reviews.holdNext()
+        opened(index = 3)
+        viewModel.openBeside(Reviews.TASK_ID, Reviews.seatCount)
+        runCurrent()
+
+        gate.complete(FakeReviewSource.Answer.Shown(Reviews.seatCount.copy(filesVersion = "older"), NOW))
+        runCurrent()
+
+        assertEquals(Reviews.FILES_VERSION, state.filesVersion)
+        assertEquals(3, state.shownFile?.index)
     }
 
     @Test

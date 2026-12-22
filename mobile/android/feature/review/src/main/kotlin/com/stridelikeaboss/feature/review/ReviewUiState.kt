@@ -1,6 +1,7 @@
 package com.stridelikeaboss.feature.review
 
 import androidx.compose.runtime.Immutable
+import com.stridelikeaboss.core.data.ReviewConflict
 import java.time.Instant
 import java.time.OffsetDateTime
 
@@ -37,6 +38,9 @@ internal data class ReviewUiState(
 
     /** Approved, or changes requested, here: the review is over for this screen. */
     val decided: Boolean get() = approved != null || changesRequested != null
+
+    /** Decided, here or by someone else: the server drops the review and its files. */
+    val over: Boolean get() = decided || notice?.conflict is ReviewConflict.AlreadyDecided
 
     val decidable: Boolean
         get() = review != null && notice == null && !isOffline && !unavailable && !approving && !decided

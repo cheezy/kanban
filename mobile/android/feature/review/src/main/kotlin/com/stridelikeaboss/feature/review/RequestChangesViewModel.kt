@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 
 /**
  * The Request changes sheet over the review shown: the notes, kept through a
@@ -39,6 +40,12 @@ public class RequestChangesViewModel @Inject internal constructor(
 
     private var following: Job? = null
     private var closeAfterSend = false
+    private val holds = TaskHolds()
+
+    /** A screen of [taskId]'s review came, over which the sheet may open. */
+    internal fun enter(taskId: Int) {
+        holds.enter(taskId)
+    }
 
     /** Opens the sheet on [target], with the notes kept for that task. */
     internal fun open(target: ChangesTarget) {
@@ -102,9 +109,18 @@ public class RequestChangesViewModel @Inject internal constructor(
         state.value = RequestChangesUiState(online = state.value.online)
     }
 
-    /** The review screen went: a new configuration brings it straight back, so the sheet stays. */
-    internal fun leave(changingConfigurations: Boolean) {
-        if (!changingConfigurations) close()
+    /**
+     * A screen of [taskId]'s review went: its sheet and notes go once the
+     * frame that took it is over, unless a new configuration brings the
+     * screen back or another screen of that review came.
+     */
+    internal fun leave(taskId: Int, changingConfigurations: Boolean) {
+        holds.leave(taskId)
+        if (changingConfigurations) return
+        viewModelScope.launch {
+            yield()
+            if (taskId !in holds && saved.get<Int>(TASK) == taskId) close()
+        }
     }
 
     private fun settle(target: ChangesTarget, result: ChangesResult) {

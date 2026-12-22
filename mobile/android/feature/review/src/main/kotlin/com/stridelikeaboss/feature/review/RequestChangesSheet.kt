@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideButtonDefaults
@@ -271,14 +272,23 @@ private fun ChangesButtons(state: RequestChangesUiState, actions: RequestChanges
     }
 }
 
-/** AndroidChanges' sent `.toast`: ink, the task and who picks the changes up, and Next, announced when it appears. */
+/**
+ * AndroidChanges' sent `.toast`: ink, the task and who picks the changes up,
+ * and Next, announced when it appears. It floats or lies flat by its
+ * [elevation], as [ApprovedToast] does.
+ */
 @Composable
-internal fun ChangesRequestedToast(notice: ChangesRequestedNotice, onNext: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ChangesRequestedToast(
+    notice: ChangesRequestedNotice,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier,
+    elevation: Dp = TOAST_ELEVATION
+) {
     Surface(
         shape = RoundedCornerShape(StrideRadius.sm),
         color = StrideTheme.colors.ink,
         contentColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        shadowElevation = 6.dp,
+        shadowElevation = elevation,
         modifier = modifier.fillMaxWidth().testTag(ReviewTags.CHANGES_SENT)
     ) {
         Row(
