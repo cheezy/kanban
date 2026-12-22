@@ -1,6 +1,6 @@
 # The Live Agent View
 
-The live agent view shows one AI agent's work as it happens: the tasks it holds, the step each is in, the hooks it has run and what it has just done. It is for reading only. You cannot change anything from it.
+The live agent view shows one AI agent's work as it happens: the tasks it holds, the step each is in, the hooks it has run and what it has just done. It is for reading only. You cannot change anything from it. To see every held task at once instead, use the [Wall view](#wall-view).
 
 This page is for people who run agents. For what an agent sends to feed it, read:
 
@@ -16,11 +16,12 @@ For each task the agent holds, the view shows a task card, its **Steps**, its **
 
 ## Where it opens
 
-There are three ways to open it.
+There are four ways to open it.
 
 - On the Agents page. Click an agent's card on `/agents`. The panel opens above the feed and the feed shows only that agent, under a violet chip that says *Filtering by* and the agent's name. Click the card again, or the chip's **Clear** button, to close it. The choice is not in the page address, so reloading the page closes it. Only an agent on the roster can be opened this way. A dormant agent, or the name of a subagent, is ignored.
 - On a page of its own. **Open live view** in the panel's header opens `/agents/live/:agent_key`. The page is called *Live agent view*, and its breadcrumbs read Workspace / Agents / Live agent view. While it loads it says *Loading the agent's activity…*. The agent key is the agent's owner and name, encoded for use in a web address. It is neither a secret nor a permission: whoever opens the address needs access of their own.
 - As a replay. Each task under **Earlier today** opens `/agents/live/:agent_key/tasks/:task_id`. The page is called *Earlier task* and says *Worked on by* and the agent's name. It shows that one task's card, **Steps**, **Hooks** and **Activity**. It is read-only and follows nothing live.
+- From the wall. Selecting a tile on the [Wall view](#wall-view) opens the agent's own page, `/agents/live/:agent_key`, in the same tab.
 
 ## Who can see it
 
@@ -34,6 +35,32 @@ In all of these cases you land on `/agents` with the message *Agent activity not
 - The agent never held the task in a replay address.
 
 A dormant agent's past tasks can still be replayed. If you lose access to a board while its panel is open, the panel drops that board at once. If you can see none of the agent's other boards, it closes and you go to `/agents`. **As the apps see it** also needs a plan with access to the Stride apps.
+
+## Wall view
+
+The wall is the Agents page laid out for watching many tasks at once. It shows one tile for each task an agent holds in Doing or Review, so an agent with two tasks has two tiles. A session between tasks holds no task and has no tile, and neither does a dormant agent.
+
+Open it with the toggle beside the board and status menus on `/agents`: **Roster** is the usual page and **Wall** is the wall, at `/agents?view=wall`. The toggle keeps the board and the status you chose. The wall has no header counts, feed or panel. The status menu shows the tiles of the agents in that status. When there is nothing to show it says *No task is claimed right now.*, or names the status you chose.
+
+Each tile shows:
+
+- The agent's name, the subagent that did the work, as *via* and its name, and the owner.
+- The [signal light](#the-signal-light) and how long ago the last signal came, when the task has one.
+- The task's identifier with the step the agent is in and the time in it, or how long it has waited for review. A task in Doing whose claim has sent no signal and no step, such as one from an older plugin, shows *No live reporting - update the Stride plugin* instead, with no step or time.
+- The task's title.
+- A strip of eight steps: **Claim**, `before_doing`, **Explore**, **Plan**, **Implement**, **Review**, `after_doing` and **Complete**, each **Done**, **Running**, **Skipped**, **Failed** or **Not reached**.
+- The last hook outcome, with the command that failed. Hook output is never shown.
+
+Tiles are in this order:
+
+1. Tasks whose latest hook failed.
+2. **Silent** tasks, and **Stuck** tasks of agents without live reporting.
+3. The other tasks in Doing, the longest in the current step first, counted from the claim when there is no step.
+4. Tasks in Review, the longest waiting first.
+
+The wall updates live. A step or hook event changes its tile without a reload and can move it, and a claim or a completion makes the page read the data again. Every 15 seconds the signal lights are worked out again from what the page has already read, so a light can turn without a new event. A tile with a running step counts its time up then. A tile without one, such as a task waiting for review, keeps the times it shows until something else about it changes or the page reads again.
+
+Selecting a tile opens the live agent panel on the agent's own page, `/agents/live/:agent_key`. The same people see the wall as see the rest of the Agents page. See [Who can see it](#who-can-see-it).
 
 ## The header
 
@@ -202,7 +229,7 @@ The panel does not tell you to update the plugin. The roster card on `/agents` d
 
 ## Live updates
 
-Both pages follow every board you can see. A step or hook event adds its row without a reload. A claim or a completion makes the page read the agent again after a quarter of a second. A change to your board access does the same. A replay follows nothing. Heartbeats do not move the panel. Every 15 seconds `/agents` and the agent's page move the light, the last signal and the elapsed times on, and `/agents` moves the header counts, without reading the data again. A replay does not tick.
+Both pages follow every board you can see. A step or hook event adds its row without a reload. A claim or a completion makes the page read the agent again after a quarter of a second. A change to your board access does the same. A replay follows nothing. Heartbeats do not move the panel. Every 15 seconds `/agents` and the agent's page move the light, the last signal and the elapsed times on, and `/agents` moves the header counts, without reading the data again. A replay does not tick. The [Wall view](#wall-view) follows the same events and the same 15-second timer.
 
 ## How long it is kept
 

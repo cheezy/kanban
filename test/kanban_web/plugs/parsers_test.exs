@@ -5,8 +5,10 @@ defmodule KanbanWeb.Plugs.ParsersTest do
 
   alias KanbanWeb.Plugs.Parsers
 
+  # The parsers as KanbanWeb.Endpoint configures them;
+  # KanbanWeb.EndpointBodyLimitsTest pins the endpoint's own limits.
   @opts Parsers.init(
-          parsers: [:urlencoded, :multipart, :json],
+          parsers: [:urlencoded, :multipart, {:json, length: 8_000_000}],
           pass: ["*/*"],
           json_decoder: Jason
         )

@@ -536,10 +536,13 @@ The request is parsed before it is routed, so this 400 is decided before the
 the `Accept` header says, and it is the same fixed body whether or not the token
 is valid. It never echoes the query string, the body or the parser's error.
 
-A body over the 8 MB parser limit gets a `413` with the same shape (a draft
+A JSON body over the 8 MB parser limit gets a `413` with the same shape (a draft
 sent to
 [POST /api/import_rewrites/:id/draft](post_import_rewrites_id_draft.md#payload-too-large-413)
-has a 2 MiB cap of its own and its own `413` body):
+has a 2 MiB cap of its own and its own `413` body). A form (urlencoded) body is
+limited to 1 MB, and so are the parts of a multipart body that are not files. A
+JSON body made of very many tiny values can need too much memory to decode and
+gets the same `413` below its size limit:
 
 ```json
 {

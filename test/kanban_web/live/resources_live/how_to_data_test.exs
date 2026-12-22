@@ -3179,6 +3179,35 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
                "active_minutes: 2, silent_minutes: 30, stuck_minutes: 60"
     end
 
+    test "both agent guides say how to open the wall and what a tile shows" do
+      toggle = File.read!("lib/kanban_web/live/agents_live/components/view_toggle.ex")
+      assert toggle =~ ~s|roster: gettext("Roster"), wall: gettext("Wall")|
+
+      for {id, title} <- [
+            {"watching-your-agents", "Opening the Agents Page"},
+            {"watch-your-agents-work", "Opening an Agent's Live Panel"}
+          ] do
+        {:ok, guide} = HowToData.get_how_to(id)
+        content = Enum.find(guide.steps, &(&1.title == title)).content
+
+        for phrase <- [
+              "`/agents?view=wall`",
+              "**Wall**",
+              "**Roster**",
+              "signal light",
+              "step and the time in it",
+              "the task's title",
+              "a strip of the steps",
+              "the last hook outcome",
+              "*No live reporting - update the Stride plugin* instead of a step and time"
+            ] do
+          assert content =~ phrase, "#{id} lost #{phrase}"
+        end
+
+        refute content =~ ~r/\b(Pause|Stop)\b/
+      end
+    end
+
     test "the Looking at One Agent step names the live panel and the Open live view link" do
       {:ok, watching} = HowToData.get_how_to("watching-your-agents")
       step = Enum.find(watching.steps, &(&1.title == "Looking at One Agent"))

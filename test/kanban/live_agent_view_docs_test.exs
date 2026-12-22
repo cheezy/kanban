@@ -19,7 +19,8 @@ defmodule Kanban.LiveAgentViewDocsTest do
   @entry_lead "**The live agent view is explained.**"
 
   # Where each bold label of the page and the guide is rendered: the panel and
-  # its parts, the roster's filter chip and the sidebar.
+  # its parts, the roster's filter chip, the wall and its toggle, and the
+  # sidebar.
   @label_sources [
     "lib/kanban_web/components/live_agent_panel.ex",
     "lib/kanban_web/components/live_agent_panel/apps_section.ex",
@@ -28,6 +29,8 @@ defmodule Kanban.LiveAgentViewDocsTest do
     "lib/kanban_web/components/signal_light.ex",
     "lib/kanban_web/components/activity_log.ex",
     "lib/kanban_web/live/agents_live/components/roster.ex",
+    "lib/kanban_web/live/agents_live/components/view_toggle.ex",
+    "lib/kanban_web/live/agents_live/components/wall.ex",
     "lib/kanban_web/components/side_nav.ex"
   ]
 
@@ -39,6 +42,7 @@ defmodule Kanban.LiveAgentViewDocsTest do
     {"No steps recorded yet.", "No steps recorded yet."},
     {"No hooks have run yet.", "No hooks have run yet."},
     {"No activity yet.", "No activity yet."},
+    {"No task is claimed right now.", "No task is claimed right now."},
     {"Your plan doesn't include the Stride apps, so they show nothing for this agent.",
      "Your plan doesn't include the Stride apps, so they show nothing for this agent."},
     {"The Stride apps don't list this agent.", "The Stride apps don't list this agent."},
@@ -52,8 +56,7 @@ defmodule Kanban.LiveAgentViewDocsTest do
     ~r/comment on task/i,
     ~r/follow an agent/i,
     ~r/\*\*follow\*\*/i,
-    ~r/\*\*comment\*\*/i,
-    ~r/wall view/i
+    ~r/\*\*comment\*\*/i
   ]
 
   defp page, do: File.read!(@page)

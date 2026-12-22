@@ -73,8 +73,12 @@ defmodule KanbanWeb.Endpoint do
   # HTML (D353). It must be the first plug that parses the query string:
   # an earlier plug that calls fetch_query_params would raise the 400 outside
   # the wrapper, and the /api client would get an HTML error page.
+  #
+  # JSON has its own 8 MB limit, which docs/api/README.md promises API
+  # clients; urlencoded and multipart keep Plug's lower defaults. Keep the
+  # limit on the JSON parser: a top-level :length would raise all three.
   plug KanbanWeb.Plugs.Parsers,
-    parsers: [:urlencoded, :multipart, :json],
+    parsers: [:urlencoded, :multipart, {:json, length: 8_000_000}],
     pass: ["*/*"],
     json_decoder: Phoenix.json_library()
 
