@@ -2,13 +2,98 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
   @moduledoc """
   What the wall sends of its tiles when they change (W3301): only the tiles that
   changed, a moved tile at its new place, and the whole wall when the tiles that
-  did not change moved too.
+  did not change moved too. And which tiles it holds when a tile's signal changes
+  while a status is chosen (W3338), without a page.
   """
-  use ExUnit.Case, async: true
+  use Kanban.DataCase, async: true
 
+  import Kanban.AccountsFixtures
+  import Kanban.BoardsFixtures
+  import Kanban.TasksFixtures
+
+  alias Kanban.Accounts.Scope
+  alias Kanban.AgentActivity.ActivityEvent
+  alias Kanban.AgentActivity.ActivityPayload
+  alias Kanban.Agents.LiveRoster
+  alias Kanban.Columns
+  alias Kanban.Tasks
+  alias Kanban.Tasks.Task
   alias KanbanWeb.AgentsLive.WallState
+  alias Phoenix.LiveView.Socket
 
   defp tile(id, step \\ "claim"), do: %{id: id, step: step}
+
+  describe "a tile's signal changes while a status is chosen" do
+    # One claimed task whose last signal, 10 minutes ago, makes its agent Quiet.
+    setup do
+      owner = user_fixture()
+      board = ai_optimized_board_fixture(owner)
+      ready = board |> Columns.list_columns() |> Enum.find(&(&1.name == "Ready"))
+      %{identifier: identifier} = task_fixture(ready)
+      {:ok, task, _} = Tasks.claim_next_task([], owner, board.id, identifier, "Runner")
+
+      Task
+      |> where([t], t.id == ^task.id)
+      |> Repo.update_all(set: [claimed_at: ago(3600), last_signal_at: ago(600)])
+
+      %{task: task, sets: owner |> Scope.for_user() |> LiveRoster.fetch()}
+    end
+
+    defp ago(seconds), do: DateTime.add(DateTime.utc_now(), -seconds)
+
+    # A mounted socket carries a lifecycle, which a stream hooks into.
+    defp wall(sets, status) do
+      %Socket{private: %{live_temp: %{}, lifecycle: %Phoenix.LiveView.Lifecycle{}}}
+      |> Phoenix.Component.assign(timezone: "Etc/UTC", status: status)
+      |> WallState.configure()
+      |> WallState.load(sets)
+    end
+
+    defp shown(socket), do: Enum.map(socket.assigns.wall_tiles, & &1.id)
+
+    defp signal(task) do
+      now = DateTime.utc_now()
+
+      ActivityPayload.build(
+        %ActivityEvent{
+          id: 1,
+          task_id: task.id,
+          step: "implementation",
+          state: "started",
+          source: "live",
+          occurred_at: now
+        },
+        task,
+        %{last_signal_at: now, claim_expires_at: DateTime.add(now, 3600)}
+      )
+    end
+
+    test "a broadcast takes the tile out of the status it leaves", %{task: task, sets: sets} do
+      wall = wall(sets, :quiet)
+      assert shown(wall) == [task.id]
+
+      moved = WallState.apply_payload(wall, signal(task))
+
+      assert shown(moved) == []
+      assert moved.assigns.status == :quiet
+    end
+
+    test "a broadcast brings the tile into the status it enters", %{task: task, sets: sets} do
+      wall = wall(sets, :active)
+      assert shown(wall) == []
+
+      assert wall |> WallState.apply_payload(signal(task)) |> shown() == [task.id]
+    end
+
+    test "the tick takes the tile out once its signal is too old", %{task: task, sets: sets} do
+      wall = wall(sets, :quiet)
+      old = Enum.map(sets.roster_tasks, &%{&1 | last_signal_at: ago(1900)})
+      aged = Phoenix.Component.assign(wall, :task_sets, %{sets | roster_tasks: old})
+
+      assert shown(wall) == [task.id]
+      assert aged |> WallState.refresh() |> shown() == []
+    end
+  end
 
   describe "diff/2" do
     test "sends nothing for tiles that did not change" do

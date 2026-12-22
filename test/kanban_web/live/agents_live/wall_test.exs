@@ -93,6 +93,21 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
   defp tile(task), do: "#wall-tile-#{task.id}"
 
+  # The ids of the status pills that say they are pressed.
+  defp pressed(view) do
+    view
+    |> render()
+    |> LazyHTML.from_document()
+    |> LazyHTML.query(~s(#agents-status-pills button[aria-pressed="true"]))
+    |> LazyHTML.attribute("id")
+  end
+
+  defp press(view, status), do: view |> element("#agents-status-#{status}") |> render_click()
+
+  defp fail_hook(team, task, agent) do
+    report(team, task, [step("after_doing", "failed", %{"attempt" => 1})], agent)
+  end
+
   # `minutes` pass on the page with no message to it.
   defp pass(view, minutes) do
     :sys.replace_state(view.pid, fn state ->
@@ -321,7 +336,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
       board = "#agents-filter-board option[selected][value='#{team.board.id}']"
       assert has_element?(view, "#{@row} #{board}")
-      assert has_element?(view, "#{@row} #agents-filter-form option[selected][value=active]")
+      assert pressed(view) == ["agents-status-active"]
       assert has_element?(view, "#{@row} #agents-view-wall[aria-current=page]")
     end
   end
@@ -387,7 +402,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       render(view)
       assert length(tile_ids(view)) == 2
 
-      view |> element("#agents-filter-form") |> render_change(%{status: "active"})
+      view |> element("#agents-status-active") |> render_click()
       assert_patch(view, ~p"/agents?status=active&view=wall")
       assert tile_ids(view) == []
 
@@ -474,6 +489,108 @@ defmodule KanbanWeb.AgentsLive.WallTest do
                roster,
                "[data-agent-roster-card] [data-agent-step-chip][data-step=implementation]"
              )
+    end
+  end
+
+  describe "the status pills" do
+    test "choosing a pill narrows the tiles and patches the URL with board and view",
+         %{conn: conn, team: team, task: task} do
+      codex = claim(team, "Codex")
+      fail_hook(team, codex, "Codex")
+      board = team.board.id
+
+      {:ok, view, _html} = live(conn, ~p"/agents?board_id=#{board}&view=wall")
+      assert length(tile_ids(view)) == 2
+
+      press(view, :failed_hook)
+      url = ~p"/agents?board_id=#{board}&status=failed_hook&view=wall"
+      assert_patch(view, url)
+      assert tile_ids(view) == ["wall-tile-#{codex.id}"]
+      assert pressed(view) == ["agents-status-failed_hook"]
+
+      {:ok, reloaded, _html} = live(conn, url)
+      assert tile_ids(reloaded) == ["wall-tile-#{codex.id}"]
+      assert pressed(reloaded) == ["agents-status-failed_hook"]
+
+      press(view, :all)
+      assert_patch(view, ~p"/agents?board_id=#{board}&view=wall")
+      assert has_element?(view, tile(task))
+      assert has_element?(view, tile(codex))
+      assert pressed(view) == ["agents-status-all"]
+    end
+
+    test "changing the board on the wall keeps the chosen status", %{conn: conn, user: user} do
+      other = team(user)
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      press(view, :active)
+
+      # Only the board is given, so the status comes from the form itself.
+      view |> form("#agents-filter-form", %{board_id: other.board.id}) |> render_change()
+
+      assert_patch(view, ~p"/agents?board_id=#{other.board.id}&status=active&view=wall")
+      assert pressed(view) == ["agents-status-active"]
+    end
+
+    test "an unknown status on the wall selects All", %{conn: conn, team: team, task: task} do
+      for status <- ["stuck", "ACTIVE", "zz-unknown-zz", "", ["active"]] do
+        {:ok, view, html} = live(conn, ~p"/agents?#{[status: status, view: "wall"]}")
+
+        assert pressed(view) == ["agents-status-all"]
+        assert has_element?(view, tile(task))
+        refute html =~ "zz-unknown-zz"
+
+        view |> form("#agents-filter-form", %{board_id: team.board.id}) |> render_change()
+        assert_patch(view, ~p"/agents?board_id=#{team.board.id}&view=wall")
+      end
+    end
+
+    test "a wall opened without a status has All pressed", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      assert pressed(view) == ["agents-status-all"]
+      refute has_element?(view, "#agents-filter-status")
+      refute has_element?(view, "select[name=status]")
+    end
+
+    test "choosing a pill runs no query", %{conn: conn, team: team} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      assert queries_of(view, fn -> press(view, :quiet) end) == []
+      assert_patch(view, ~p"/agents?status=quiet&view=wall")
+      assert pressed(view) == ["agents-status-quiet"]
+      assert tile_ids(view) == []
+
+      # The counter does count: a change of board loads.
+      change = fn ->
+        view |> form("#agents-filter-form", %{board_id: team.board.id}) |> render_change()
+      end
+
+      refute queries_of(view, change) == []
+    end
+
+    test "a tile that leaves the chosen status on a broadcast leaves the wall",
+         %{conn: conn, team: team, task: task} do
+      codex = claim(team, "Codex")
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      press(view, :active)
+      assert length(tile_ids(view)) == 2
+
+      fail_hook(team, codex, "Codex")
+
+      assert tile_ids(view) == ["wall-tile-#{task.id}"]
+      assert pressed(view) == ["agents-status-active"]
+    end
+
+    test "the roster still has the status menu", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/agents?status=active")
+
+      assert has_element?(
+               view,
+               "#agents-filter-form select[name=status] option[selected][value=active]"
+             )
+
+      refute has_element?(view, "#agents-status-pills")
+      refute has_element?(view, "#agents-filter-form input[name=status]")
     end
   end
 

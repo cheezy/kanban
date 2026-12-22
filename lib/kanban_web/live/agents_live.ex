@@ -66,9 +66,9 @@ defmodule KanbanWeb.AgentsLive do
   `KanbanWeb.AgentsLive.*`: `DataLoader` (the board-scoped load and every
   derived assign), `Activity` (a broadcast event or a tick applied without a
   load), `Tick` (the timer), `Filters` (payload parsing, the roster's status
-  filter and the kind/agent event filter), `WallState` (the wall), and the
-  `Components.Roster`, `Components.StatusFilter`, `Components.ViewToggle`,
-  `Components.Wall` and `Components.LiveIndicator` function components.
+  filter and the kind/agent event filter), `WallState` (the wall), and the components
+  `Components.Roster`, `Components.StatusFilter`, `Components.StatusPills`,
+  `Components.ViewToggle`, `Components.Wall` and `Components.LiveIndicator`.
 
   `?view=wall` shows the wall (`Components.Wall`) in place of the roster, feed
   and panel: one `KanbanWeb.WallTile` per claimed task, on the same route and

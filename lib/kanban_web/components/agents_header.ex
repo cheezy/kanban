@@ -244,7 +244,10 @@ defmodule KanbanWeb.AgentsHeader do
   # wall's toolbar (KanbanWeb.AgentsLive.Components.Wall). Keeps the form id,
   # phx-change event, and field name that
   # KanbanWeb.AgentsLive.handle_event("filter_change", ...) depends on; its
-  # hidden `view` field keeps a change of board or status in the view.
+  # hidden `view` field keeps a change of board or status in the view. The wall
+  # chooses a status with its pills (KanbanWeb.AgentsLive.Components.StatusPills),
+  # so there a hidden `status` field takes the menu's place and keeps the status
+  # when the board changes.
   @doc false
   def scope_filters(assigns) do
     ~H"""
@@ -269,7 +272,12 @@ defmodule KanbanWeb.AgentsHeader do
             {board.name}
           </option>
         </select>
-        <StatusFilter.status_filter status={@status} style={filter_select_style()} />
+        <StatusFilter.status_filter
+          :if={@view == :roster}
+          status={@status}
+          style={filter_select_style()}
+        />
+        <input :if={@view == :wall} type="hidden" name="status" value={@status || ""} />
       </form>
       <ViewToggle.view_toggle view={@view} board_id={@board_id} status={@status} />
     </div>

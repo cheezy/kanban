@@ -40,7 +40,7 @@ A dormant agent's past tasks can still be replayed. If you lose access to a boar
 
 The wall is the Agents page laid out for watching many tasks at once. It shows one tile for each task an agent holds in Doing or Review, so an agent with two tasks has two tiles. A session between tasks holds no task and has no tile, and neither does a dormant agent.
 
-Open it with the toggle beside the board and status menus on `/agents`: **Roster** is the usual page and **Wall** is the wall, at `/agents?view=wall`. The toggle keeps the board and the status you chose. The wall has no header counts, feed or panel. The status menu shows the tiles of the agents in that status. When there is nothing to show it says *No task is claimed right now.*, or names the status you chose.
+Open it with the toggle beside the board and status menus on `/agents`: **Roster** is the usual page and **Wall** is the wall, at `/agents?view=wall`. The toggle keeps the board and the status you chose. The wall has no header counts, feed or panel. In place of the status menu, the wall has a row of buttons, one for all agents and one for each status in the menu. Choosing one shows the tiles of the agents in that status and puts the status in the address, so you can reload or share the wall as you see it. When there is nothing to show it says *No task is claimed right now.*, or names the status you chose.
 
 Each tile shows:
 

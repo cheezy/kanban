@@ -775,6 +775,7 @@ msgstr "Não há histórico disponível"
 #: lib/kanban_web/components/task_metadata_grid.ex
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
 #: lib/kanban_web/live/agents_live/components/status_filter.ex
+#: lib/kanban_web/live/agents_live/components/status_pills.ex
 #: lib/kanban_web/live/board_live/webhook_views.ex
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
@@ -4895,6 +4896,7 @@ msgstr "%{m}min"
 
 #: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/components/archive_filter_chips.ex
+#: lib/kanban_web/live/agents_live/components/status_pills.ex
 #: lib/kanban_web/live/notification_live/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "All"

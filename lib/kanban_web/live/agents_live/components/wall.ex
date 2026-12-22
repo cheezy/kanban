@@ -1,13 +1,14 @@
 defmodule KanbanWeb.AgentsLive.Components.Wall do
   @moduledoc """
   The wall of `/agents?view=wall` (Live Agent View design, section 23, Phase 12,
-  item 34; section 8): a title row over a responsive grid of `KanbanWeb.WallTile`,
-  one per claimed task, in the order of `Kanban.Agents.Wall.tiles/3`. It shows no
-  header cards, no feed and no panel.
+  item 34; section 8): a title row, the status pills
+  (`KanbanWeb.AgentsLive.Components.StatusPills`) and a responsive grid of
+  `KanbanWeb.WallTile`, one per claimed task, in the order of
+  `Kanban.Agents.Wall.tiles/3`. It shows no header cards, no feed and no panel.
 
   The title row holds the heading and the live indicator at the left, and the
-  board and status selectors and the Roster | Wall toggle at the right, where the
-  roster has them. It wraps when it runs out of width.
+  board selector and the Roster | Wall toggle at the right, where the roster has
+  them. It wraps when it runs out of width.
 
   The grid is the `:wall_tiles` stream: a tile is rendered when it is inserted,
   and `KanbanWeb.AgentsLive.WallState` inserts only the tiles a broadcast
@@ -20,6 +21,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   alias KanbanWeb.AgentsHeader
   alias KanbanWeb.AgentsLive.Components.LiveIndicator
   alias KanbanWeb.AgentsLive.Components.StatusFilter
+  alias KanbanWeb.AgentsLive.Components.StatusPills
   alias KanbanWeb.WallTile
 
   attr :tiles, :any, required: true, doc: "the `:wall_tiles` stream"
@@ -61,6 +63,9 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
       </div>
 
       <div class="flex-1 min-h-0 overflow-y-auto" style="padding: 16px 24px;">
+        <div style="margin-bottom: 16px;">
+          <StatusPills.status_pills board_id={@board_id} status={@status} />
+        </div>
         <p
           :if={@empty?}
           id="wall-empty"
