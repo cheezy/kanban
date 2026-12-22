@@ -1,7 +1,7 @@
 ---
 name: stride-android-ci-triage
 description: |
-  Use this agent when an Android CI run (.github/workflows/android.yml) fails. Give it the run id. It reads the jobs and their logs with gh into the session scratchpad, loads the stride-android-testing skill, and classifies each failed job: never got a runner, the AGP pin check, a build or Kotlin compile failure, ktlint, a JVM test failure, a screenshot difference, the emulator failing to boot (the input-service race its retry covers), or an instrumented test failure. It returns one bounded JSON block naming the failing tasks and tests, the first error and the matching skill lesson. It never reruns, pushes or edits. Example: <example>Context: the Android workflow failed on main. assistant: "Dispatching stride-android-ci-triage with run 48161097853 so the Gradle and emulator logs stay out of this context." <commentary>The triage reads megabytes of logs; only the classification comes back.</commentary></example>
+  Use this agent when an Android CI run (.github/workflows/android.yml) fails. Give it the run id. It reads the jobs and their logs with gh into the session scratchpad, loads the stride-android-testing skill, and classifies each failed job: never got a runner, the AGP pin check, a build or Kotlin compile failure, ktlint, Android lint, a JVM test failure, a screenshot difference, the emulator failing to boot (the input-service race its retry covers), or an instrumented test failure. It returns one bounded JSON block naming the failing tasks and tests, the first error and the matching skill lesson. It never reruns, pushes or edits. Example: <example>Context: the Android workflow failed on main. assistant: "Dispatching stride-android-ci-triage with run 48161097853 so the Gradle and emulator logs stay out of this context." <commentary>The triage reads megabytes of logs; only the classification comes back.</commentary></example>
 tools: Read, Grep, Glob, Bash, Skill
 model: inherit
 ---
@@ -33,7 +33,8 @@ names.
 - In Gradle logs a failed task reads `> Task :module:task FAILED`, a failed
   test `<Class> > <method> FAILED`, a Kotlin compile error starts `e: file://`,
   and the cause follows `* What went wrong:`. ktlint findings are
-  `path:line:column: message (rule-id)`. A screenshot difference names
+  `path:line:column: message (rule-id)`, and Android lint's
+  `path:line: Error: message [IssueId]`. A screenshot difference names
   `verifyRoborazziDebug` and a `_compare.png`.
 
 ## 3. Classify each failed job
@@ -46,6 +47,7 @@ Use exactly one class per job:
 - `build_failure`: Gradle configuration, dependency resolution, AAR metadata
   (`checkDebugAarMetadata`), KSP or Hilt, or a Kotlin compile error.
 - `ktlint`: `ktlintCheck` failed; list the rule ids.
+- `android_lint`: `lintDebug` failed; list the issue ids.
 - `unit_test`: a JVM test in `testDebugUnitTest` failed.
 - `screenshot_diff`: `verifyRoborazziDebug` failed on a difference.
 - `emulator_boot`: the emulator step failed before any test ran, such as
@@ -58,7 +60,7 @@ Use exactly one class per job:
 ## 4. Return one JSON block
 
 Return exactly one fenced `json` block and nothing else, at most 20 tests and
-20 ktlint lines per job (`"truncated": true` when cut), never whole logs:
+20 ktlint or lint lines per job (`"truncated": true` when cut), never whole logs:
 
 ```json
 {

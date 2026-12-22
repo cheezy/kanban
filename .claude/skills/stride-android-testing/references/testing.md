@@ -362,7 +362,7 @@ review until every changed test has a proven entry (`docs/claude-skill-gate.md`)
 
 - `project`: is there a Gradle project yet;
 - `build`: checks that the catalog's `agp` line is whole, then `assembleDebug`,
-  `ktlintCheck`, `testDebugUnitTest`, `verifyRoborazziDebug`; keeps the test
+  `ktlintCheck`, `lintDebug`, `testDebugUnitTest`, `verifyRoborazziDebug`; keeps the test
   results and screenshot diffs for a week when it fails;
 - `instrumented`: `connectedDebugAndroidTest` on API 37.0 `google_apis`
   x86_64 with the `pixel_7` profile and KVM, and the one retry step.

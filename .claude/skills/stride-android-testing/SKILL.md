@@ -87,7 +87,7 @@ commands in full. `android-skills:android-testing` has the general patterns.
 - Break a concurrency test by removing the atomicity it guards (read, then write outside one `updateData`), so it fails with two winners; a flipped comparison only proves what another test already does (W2827).
 
 **CI**
-- android.yml runs ktlint, the unit and screenshot tests, and `connectedDebugAndroidTest` on an API 37.0 `google_apis` x86_64 `pixel_7` emulator.
+- android.yml runs ktlint, Android lint, the unit and screenshot tests, and `connectedDebugAndroidTest` on an API 37.0 `google_apis` x86_64 `pixel_7` emulator.
 - The emulator step runs twice at most: the runner presses the menu key before Android's input service starts ("Can't find service: input") and does not retry, so a second identical step runs when the first failed. Keep the two steps the same; `android_project_test.exs` checks it. Drop the second once the runner waits for the input service (upstream pull request #495).
 - When a run fails, dispatch `stride-android-ci-triage` with the run id rather than reading its logs here.
 
