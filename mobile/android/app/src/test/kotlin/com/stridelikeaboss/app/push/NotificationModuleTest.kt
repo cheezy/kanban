@@ -32,7 +32,7 @@ class NotificationModuleTest {
 
     @Test
     fun `a push's tap opens the app's own activity with its keys`() {
-        val keys = RouteKeys("mentioned", taskId = 5, boardId = 7, commentId = 9, collapseId = "mentioned:9")
+        val keys = RouteKeys("mentioned", taskId = 5, boardId = 7, commentId = 9, collapseId = "mentioned:5")
 
         val intent = NotificationModule.tapIntents(app).intent(keys)
 
