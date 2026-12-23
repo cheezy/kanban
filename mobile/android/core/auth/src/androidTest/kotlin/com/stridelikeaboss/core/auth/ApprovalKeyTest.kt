@@ -4,6 +4,7 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.graphics.Rect
 import android.os.Build
+import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.WindowManager
@@ -34,8 +35,8 @@ import org.junit.runner.RunWith
 
 /**
  * The approval signer against the device's own Keystore and BiometricPrompt.
- * The key needs a screen lock, so a test that makes one sets a PIN and presses
- * it on the prompt's own pad; every test leaves no PIN and no key.
+ * The key needs a screen lock, so a test that makes one sets a PIN and enters
+ * it on the prompt itself; every test leaves no PIN and no key.
  */
 // camelCase names: D8 refuses spaces in method names below API 30, and min SDK is 28.
 @RunWith(AndroidJUnit4::class)
@@ -192,18 +193,27 @@ class ApprovalKeyTest {
         return focused
     }
 
-    /** The prompt's PIN pad, when the prompt is the active window. */
-    private fun pinPad(): AccessibilityNodeInfo? =
+    /** The prompt's node with the id [name], when the prompt is the active window. */
+    private fun promptNode(name: String): AccessibilityNodeInfo? =
         InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
-            ?.let { root -> nodes(root).firstOrNull { it.viewIdResourceName == ENTER_KEY } }
-            ?.parent
+            ?.let { root -> nodes(root).firstOrNull { it.viewIdResourceName == name } }
 
     /**
-     * Presses the PIN's keys and Enter on the prompt's own pad through accessibility: the pad
-     * takes no typed keys, and a wrong PIN counts against the device.
+     * Enters the PIN once through accessibility, since a wrong one counts against the device:
+     * Android 15's prompt takes it in a text field, and Android 17's on a pad of its own.
      */
-    private fun enterPin(): Boolean {
-        val pad = pinPad() ?: return false
+    private fun enterPin(): Boolean =
+        promptNode(PIN_FIELD)?.let(::typePin) ?: promptNode(ENTER_KEY)?.parent?.let(::pressPin) ?: false
+
+    private fun typePin(field: AccessibilityNodeInfo): Boolean {
+        val pin = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, PIN)
+        }
+        return field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, pin) &&
+            field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+    }
+
+    private fun pressPin(pad: AccessibilityNodeInfo): Boolean {
         val keys = nodes(pad).toList()
         val digits = PIN.mapNotNull { digit -> keys.firstOrNull { it.text?.toString() == digit.toString() } }
         val enter = keys.firstOrNull { it.viewIdResourceName == ENTER_KEY }
@@ -270,6 +280,9 @@ class ApprovalKeyTest {
 
         /** The Enter key of the PIN pad the prompt draws on API 37. */
         const val ENTER_KEY = "com.android.systemui:id/key_enter"
+
+        /** The text field the prompt takes the PIN in on API 35. */
+        const val PIN_FIELD = "com.android.systemui:id/lockPassword"
 
         /** The panel the prompt slides up. */
         const val PANEL = "com.android.systemui:id/panel"
