@@ -25,6 +25,11 @@ defmodule Kanban.Tasks.Broadcaster do
   task themselves, single label edits (`Kanban.Labels`) because labels are
   not in the payload, and goal repositioning because it can run inside the
   moving task's transaction.
+
+  The agents topic hears `event` too when it has a kind
+  (`broadcast_agent_event/3`). `opts[:agent_event]` names another event for
+  that topic alone: archiving, unarchiving, deleting or moving a task passes
+  `:claimed_task_changed`.
   """
   def broadcast_task_change(%Task{} = task, event, opts \\ []) do
     task_with_column = Repo.preload(task, [:column, :created_by, :completed_by, :reviewed_by])
@@ -42,7 +47,7 @@ defmodule Kanban.Tasks.Broadcaster do
         {Kanban.Tasks, event, task_with_column}
       )
 
-      broadcast_agent_event(task_with_column, event, board_id)
+      broadcast_agent_event(task_with_column, Keyword.get(opts, :agent_event, event), board_id)
       emit_webhook(task_with_column, event, board_id, opts)
 
       Kanban.Telemetry.emit(
@@ -88,7 +93,20 @@ defmodule Kanban.Tasks.Broadcaster do
   sends `:task_step_recorded` (kind `:step`) once for an activity report that
   stored a workflow step event, after it commits; never for a heartbeat. The
   apps' channel refreshes on it; `/agents` uses `broadcast_agent_activity/1`.
+
+  `:claimed_task_changed` (kind `:change`) says that a claimed task was
+  archived, unarchived, deleted or moved to another column by hand, which can
+  add it to or take it off what an agent is shown to hold. It is sent only for
+  a task with a claim recorded; an ordinary edit (`:task_updated`) sends
+  nothing here, or every edit would reload every open agent page.
   """
+  def broadcast_agent_event(
+        %Task{claimed_at: nil, claimed_by_agent: nil},
+        :claimed_task_changed,
+        _board_id
+      ),
+      do: :ok
+
   def broadcast_agent_event(%Task{} = task, event, board_id) do
     case agent_event_kind(event) do
       nil ->
@@ -151,12 +169,13 @@ defmodule Kanban.Tasks.Broadcaster do
   defp agent_event_kind(:task_unclaimed), do: :unclaim
   defp agent_event_kind(:task_released), do: :release
   defp agent_event_kind(:task_step_recorded), do: :step
+  defp agent_event_kind(:claimed_task_changed), do: :change
   defp agent_event_kind(_), do: nil
 
   # The agent that claimed the task. A claim made before claimed_by_agent was
   # recorded falls back to the agent that created the task. An unclaim or a
   # release passes the task as it was before the claim was cleared.
-  defp agent_actor(task, kind) when kind in [:claim, :unclaim, :release, :step],
+  defp agent_actor(task, kind) when kind in [:claim, :unclaim, :release, :step, :change],
     do: task.claimed_by_agent || task.created_by_agent
 
   defp agent_actor(task, :complete), do: task.completed_by_agent

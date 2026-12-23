@@ -34,11 +34,14 @@ defmodule Kanban.Tasks.BulkActions do
   The writes then run in one `Ecto.Multi`, so an action succeeds or fails as
   a whole. When it changed anything, exactly one `:task_updated` broadcast is
   sent on the board's topic after the transaction commits — never one per
-  task. Nothing is broadcast on failure, or when the action committed but
-  changed nothing (an all-goal selection, a no-op assign, a label every task
-  already had). A move whose work and defect tasks would push the target column
-  past its WIP limit changes nothing (`{:error, :wip_limit_reached}`), and a
-  failed write rolls the whole action back (`{:error, :update_failed}`).
+  task. A move or an archive also sends one `:change` agent event per claimed
+  task it changed (`Kanban.Tasks.Broadcaster.broadcast_agent_event/3`), which
+  open agent pages coalesce into one reload. Nothing is broadcast on failure,
+  or when the action committed but changed nothing (an all-goal selection, a
+  no-op assign, a label every task already had). A move whose work and defect
+  tasks would push the target column past its WIP limit changes nothing
+  (`{:error, :wip_limit_reached}`), and a failed write rolls the whole action
+  back (`{:error, :update_failed}`).
 
   Goals are skipped by move, assign and archive: a goal's position is derived
   from its children, and assigning or archiving one cascades to them, which a
@@ -298,6 +301,7 @@ defmodule Kanban.Tasks.BulkActions do
 
   defp after_move(summary, board) do
     emit_webhooks(summary, board, :task_moved)
+    emit_agent_events(summary, board)
     Enum.each(summary.completed, &Dependencies.unblock_after_move(&1, board.id))
   end
 
@@ -385,6 +389,7 @@ defmodule Kanban.Tasks.BulkActions do
   defp after_archive(summary, board) do
     emit_archive_telemetry(summary)
     emit_webhooks(summary, board, :task_updated)
+    emit_agent_events(summary, board)
   end
 
   # One webhook event per changed task; the single board broadcast below
@@ -392,6 +397,13 @@ defmodule Kanban.Tasks.BulkActions do
   # actions emit none: labels are not part of the webhook payload.
   defp emit_webhooks(summary, board, event),
     do: Enum.each(summary.changed, &Broadcaster.emit_webhook(&1, event, board.id))
+
+  defp emit_agent_events(summary, board) do
+    Enum.each(
+      summary.changed,
+      &Broadcaster.broadcast_agent_event(&1, :claimed_task_changed, board.id)
+    )
+  end
 
   defp emit_archive_telemetry(summary), do: Enum.each(summary.changed, &archive_event/1)
 

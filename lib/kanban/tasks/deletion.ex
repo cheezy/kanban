@@ -6,7 +6,8 @@ defmodule Kanban.Tasks.Deletion do
   transaction run by `Kanban.LegalHolds.Enforcement`, so a legal hold that
   refuses either one keeps both (`docs/plans/RETENTION-AND-LEGAL-HOLD-DESIGN.md`
   §6.3, §7.2). Reordering, broadcasts and telemetry run only after the
-  deletes commit.
+  deletes commit. Deleting a claimed task also sends a `:change` agent event, so
+  open agent pages stop showing it.
   """
 
   import Ecto.Query, only: [where: 3, select: 3]
@@ -78,7 +79,8 @@ defmodule Kanban.Tasks.Deletion do
 
   defp after_delete(deleted, goal) do
     Positioning.reorder_after_deletion(deleted)
-    Broadcaster.broadcast_task_change(deleted, :task_deleted)
+    # `deleted` still holds its claim, so the agent event names its agent.
+    Broadcaster.broadcast_task_change(deleted, :task_deleted, agent_event: :claimed_task_changed)
     TaskTelemetry.deleted(deleted)
 
     if goal do

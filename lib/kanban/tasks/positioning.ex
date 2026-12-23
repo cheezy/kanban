@@ -75,11 +75,16 @@ defmodule Kanban.Tasks.Positioning do
 
   # The steps that run once the move has committed, outside its column locks.
   defp after_commit(task, from_column_id, new_column, newly_completed?) do
-    Broadcaster.broadcast_task_change(task, :task_moved)
+    Broadcaster.broadcast_task_change(task, :task_moved, agent_event(from_column_id, new_column))
     TaskTelemetry.moved(task, from_column_id, new_column.board_id)
     maybe_enqueue_forecast(task, from_column_id, new_column)
     if newly_completed?, do: Dependencies.unblock_after_move(task, new_column.board_id)
   end
+
+  # The open agent pages follow a claimed task to another column. A reorder
+  # inside one column changes nothing they show.
+  defp agent_event(column_id, %Column{id: column_id}), do: []
+  defp agent_event(_from_column_id, _new_column), do: [agent_event: :claimed_task_changed]
 
   # A move into or out of Done changes the remaining count of the task's
   # target and program, so their stored forecasts are recomputed. A reorder

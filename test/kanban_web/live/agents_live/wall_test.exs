@@ -890,6 +890,106 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     end
   end
 
+  # Archived, deleted or moved from the board or the task page (D507).
+  describe "a held task changed by hand" do
+    # The page must have asked for the reload itself, which then runs now
+    # instead of after the debounce.
+    defp follow(view) do
+      assert assigns(view).refresh_scheduled?
+      send(view.pid, :refresh_agents_data)
+      render(view)
+    end
+
+    defp counts_of_a_new_page(conn) do
+      {:ok, wall, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, roster, _html} = live(conn, ~p"/agents")
+      assert counts(wall) == roster_counts(roster)
+      counts(wall)
+    end
+
+    test "an open wall drops the tile and lowers Working when its held task is archived",
+         %{conn: conn, task: task} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      assert has_element?(view, tile(task))
+      assert counts(view)["working"] == 1
+
+      {:ok, archived} = task |> fresh() |> Tasks.archive_task()
+      follow(view)
+      refute has_element?(view, tile(task))
+      assert counts(view)["working"] == 0
+      assert counts(view) == counts_of_a_new_page(conn)
+
+      {:ok, _} = Tasks.unarchive_task(archived)
+      follow(view)
+      assert has_element?(view, tile(task))
+      assert counts(view) == counts_of_a_new_page(conn)
+    end
+
+    test "the wall follows an archive made on the open board page, with its own timer",
+         %{conn: conn, team: team, task: task} do
+      {:ok, wall, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, board, _html} = live(conn, ~p"/boards/#{team.board}")
+      :erlang.trace(wall.pid, true, [:receive])
+
+      render_hook(board, "archive_task", %{"id" => to_string(task.id)})
+
+      pid = wall.pid
+      assert_receive {:trace, ^pid, :receive, :refresh_agents_data}, 1_000
+      refute has_element?(wall, tile(task))
+      assert counts(wall)["working"] == 0
+    end
+
+    test "an open wall and an open roster show the counts of a page opened later",
+         %{conn: conn, team: team} do
+      changes = [
+        &Tasks.delete_task(&1, team.owner),
+        &Tasks.move_task(&1, team.cols["Done"], 0),
+        &Tasks.move_task(&1, team.cols["Ready"], 0)
+      ]
+
+      for change <- changes do
+        held = claim(team, "Codex")
+        {:ok, wall, _html} = live(conn, ~p"/agents?view=wall")
+        {:ok, roster, _html} = live(conn, ~p"/agents")
+        assert has_element?(wall, tile(held))
+        assert roster_counts(roster)["working"] == 2
+
+        {:ok, _} = held |> fresh() |> change.()
+        follow(wall)
+        follow(roster)
+
+        refute has_element?(wall, tile(held))
+        assert roster_counts(roster)["working"] == 1
+        assert counts(wall) == roster_counts(roster)
+        assert counts(wall) == counts_of_a_new_page(conn)
+      end
+    end
+
+    test "many claimed tasks changed together cause one debounced reload",
+         %{conn: conn, team: team, task: task} do
+      others = for n <- 1..4, do: claim(team, "Agent #{n}")
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      :erlang.trace(view.pid, true, [:receive])
+      for held <- [task | others], do: {:ok, _} = held |> fresh() |> Tasks.archive_task()
+
+      pid = view.pid
+      assert_receive {:trace, ^pid, :receive, :refresh_agents_data}, 2_000
+      refute_receive {:trace, ^pid, :receive, :refresh_agents_data}, 600
+      assert tile_ids(view) == []
+    end
+
+    test "a viewer who can see another board but not this one hears nothing",
+         %{conn: conn} do
+      stranger = team(user_fixture())
+      hidden = claim(stranger, "Codex")
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      {:ok, _} = hidden |> fresh() |> Tasks.archive_task()
+      refute assigns(view).refresh_scheduled?
+    end
+  end
+
   describe "sessions between tasks" do
     @cards "#wall-grid [data-wall-session]"
 

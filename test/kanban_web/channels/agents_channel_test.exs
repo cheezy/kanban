@@ -266,6 +266,23 @@ defmodule KanbanWeb.AgentsChannelTest do
       assert Enum.all?(held, &match?(%{column: :doing, claimed_at: %DateTime{}}, &1))
     end
 
+    test "archiving a claimed task takes it off an open channel's roster", ctx do
+      ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude", ctx.user)
+      second = ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude", ctx.user)
+
+      join!(ctx.device)
+      assert_push "agents", %{data: %{agents: [%{current_tasks: [_, _]}]}}
+
+      {:ok, _} = Kanban.Tasks.archive_task(second)
+
+      payload =
+        assert_agents_until(fn %{data: %{agents: agents}} ->
+          match?([%{current_tasks: [_one]}], agents)
+        end)
+
+      assert payload == expected(ctx.scope)
+    end
+
     test "the roster is taken in the device's time zone", ctx do
       # A completion that falls on today in one of UTC and the device's zone
       # and on yesterday in the other, so the zone changes the "today" count.

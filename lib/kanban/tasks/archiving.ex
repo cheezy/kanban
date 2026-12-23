@@ -8,6 +8,11 @@ defmodule Kanban.Tasks.Archiving do
   events, the `[:kanban, :task, :bulk_archived]` event and the PubSub
   `:task_updated` broadcasts all live here, in the same order as before:
   persist, then telemetry, then broadcast.
+
+  Archiving or unarchiving a claimed task, a cascade-archived child included,
+  also sends one `:change` agent event
+  (`Kanban.Tasks.Broadcaster.broadcast_agent_event/3`), so open agent pages
+  stop or start showing it. The bulk archive of old completed tasks sends none.
   """
 
   import Ecto.Query, warn: false
@@ -77,17 +82,20 @@ defmodule Kanban.Tasks.Archiving do
 
   defp handle_archive_result({:ok, %{goal: updated_task, children: children}}) do
     emit_archive_telemetry(updated_task)
-    Broadcaster.broadcast_task_change(updated_task, :task_updated)
+    broadcast_change(updated_task)
 
     Enum.each(children, fn child ->
       emit_cascade_telemetry(child, updated_task.id)
-      Broadcaster.broadcast_task_change(child, :task_updated)
+      broadcast_change(child)
     end)
 
     {:ok, updated_task}
   end
 
   defp handle_archive_result({:error, _step, changeset, _changes}), do: {:error, changeset}
+
+  defp broadcast_change(task),
+    do: Broadcaster.broadcast_task_change(task, :task_updated, agent_event: :claimed_task_changed)
 
   defp emit_archive_telemetry(task), do: TaskTelemetry.archived(task)
 
@@ -174,7 +182,7 @@ defmodule Kanban.Tasks.Archiving do
       {:ok, updated_task} ->
         TaskTelemetry.unarchived(updated_task)
 
-        Broadcaster.broadcast_task_change(updated_task, :task_updated)
+        broadcast_change(updated_task)
 
         {:ok, updated_task}
 

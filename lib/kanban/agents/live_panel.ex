@@ -11,6 +11,7 @@ defmodule Kanban.Agents.LivePanel do
     * `apply_events/2` puts broadcast events on a panel already built, from
       what that panel holds and with no query.
     * `release/2` takes a released task's card off a panel, with no query.
+    * `not_working/1` takes every task off a panel, with no query.
     * `put_following/2` says whether the viewer follows the agent, with no query.
 
   ## Who may see what
@@ -97,7 +98,7 @@ defmodule Kanban.Agents.LivePanel do
 
   @typedoc """
   `following` is whether the viewer follows the agent (`Kanban.AgentFollows`).
-  `released` is set by `release/2` alone.
+  `released` is set by `release/2` and `not_working/1` alone.
   """
   @type t :: %{
           optional(:released) => true,
@@ -281,7 +282,13 @@ defmodule Kanban.Agents.LivePanel do
     end
   end
 
-  defp not_working(%{header: header, source: source} = panel) do
+  @doc """
+  `panel` for an agent that has left the roster, without a query: the agent is
+  not working and has no card, last completed task or earlier task. Marked
+  `released: true`, as `release/2` marks it.
+  """
+  @spec not_working(t()) :: t()
+  def not_working(%{header: header, source: source} = panel) do
     Map.merge(panel, %{
       header: idle(header),
       cards: [],

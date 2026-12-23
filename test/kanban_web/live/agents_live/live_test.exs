@@ -595,6 +595,84 @@ defmodule KanbanWeb.AgentsLive.LiveTest do
     end
   end
 
+  # D507. The agent only claimed these tasks, so without one it has no panel.
+  describe "a held task changed by hand while the page is open" do
+    setup ctx do
+      task = claim(ctx)
+      {:ok, lv, _html} = live(ctx.conn, page(ctx.key))
+      assert [_card] = texts(render(lv), "[data-live-panel-task]")
+      %{lv: lv, task: Task |> Repo.get!(task.id) |> Repo.preload(:column)}
+    end
+
+    # The page must have asked for the reading itself, which then runs now
+    # instead of after the debounce.
+    defp cards_after_reading(lv) do
+      assert :sys.get_state(lv.pid).socket.assigns.refresh_scheduled?
+      send(lv.pid, :refresh)
+      texts(render(lv), "[data-live-panel-task]")
+    end
+
+    test "its card goes when it is archived, and comes back when restored", ctx do
+      {:ok, archived} = Tasks.archive_task(ctx.task)
+      assert cards_after_reading(ctx.lv) == []
+      assert has_element?(ctx.lv, "#agent-live-view", @agent)
+
+      # The tick does not bring the card back from what the page read before.
+      send(ctx.lv.pid, :tick)
+      assert texts(render(ctx.lv), "[data-live-panel-task]") == []
+
+      {:ok, _} = Tasks.unarchive_task(archived)
+      assert [card] = cards_after_reading(ctx.lv)
+      assert card =~ ctx.task.identifier
+    end
+
+    test "its card goes when it is deleted", ctx do
+      {:ok, _} = Tasks.delete_task(ctx.task, ctx.user)
+      assert cards_after_reading(ctx.lv) == []
+    end
+
+    test "a finished task goes from the page of an agent with no other when it is deleted", ctx do
+      complete(ctx, ctx.task, [])
+      {:ok, lv, _html} = live(ctx.conn, page(ctx.key))
+      assert has_element?(lv, "[data-live-panel-last]")
+      assert has_element?(lv, "[data-live-panel-earlier-task]")
+
+      {:ok, _} = ctx.task |> Repo.reload!() |> Tasks.delete_task(ctx.user)
+      assert cards_after_reading(lv) == []
+      refute has_element?(lv, "[data-live-panel-last]")
+      refute has_element?(lv, "[data-live-panel-earlier-task]")
+    end
+
+    test "its card goes when it is moved to Done or Ready", ctx do
+      for column <- ["Done", "Ready"] do
+        {:ok, moved} = Tasks.move_task(ctx.task, ctx.cols[column], 0)
+        assert cards_after_reading(ctx.lv) == []
+
+        {:ok, _} = Tasks.move_task(moved, ctx.cols["Doing"], 0)
+        assert [_card] = cards_after_reading(ctx.lv)
+      end
+    end
+
+    test "the agent's other task stays", ctx do
+      other = claim(ctx, "Another task")
+      assert [_, _] = cards_after_reading(ctx.lv)
+
+      {:ok, _} = Tasks.archive_task(ctx.task)
+      assert [card] = cards_after_reading(ctx.lv)
+      assert card =~ other.identifier
+    end
+
+    test "the open apps section follows too", ctx do
+      ctx.lv |> element("[data-live-panel-section-toggle=apps]") |> render_click()
+      before = :sys.get_state(ctx.lv.pid).socket.assigns.apps_view
+      assert {:ok, _entry} = before
+
+      {:ok, _} = Tasks.archive_task(ctx.task)
+      cards_after_reading(ctx.lv)
+      assert :sys.get_state(ctx.lv.pid).socket.assigns.apps_view == :no_entry
+    end
+  end
+
   describe "the inline panel and the full page" do
     setup ctx do
       task = claim(ctx)

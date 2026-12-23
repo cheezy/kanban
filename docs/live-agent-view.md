@@ -103,7 +103,7 @@ Each entry has its time, the agent and the task, or the goal for `after_goal`, h
 
 ### How the wall updates
 
-The wall updates live. A step or hook event changes its tile without a reload, can move it, and joins the latest activity. A claim, a move to Review, a completion, and a session that starts or ends make the page read the data again. The tiles, the counts, the idle agents and the latest activity then follow together. The card of a session between tasks goes when the session claims a task, ends or sends no signal for as long as makes a claim **Silent**.
+The wall updates live. A step or hook event changes its tile without a reload, can move it, and joins the latest activity. A claim, a move to Review, a completion, a claimed task that someone archives, restores, deletes or moves to another column, and a session that starts or ends make the page read the data again. The tiles, the counts, the idle agents and the latest activity then follow together. The card of a session between tasks goes when the session claims a task, ends or sends no signal for as long as makes a claim **Silent**.
 
 Every 15 seconds the signal lights, the counts and every elapsed time on the tiles move on from what the page has already read, so a light can turn without a new event.
 
@@ -322,7 +322,7 @@ The panel does not tell you to update the plugin. The roster card on `/agents` d
 
 ## Live updates
 
-Both pages follow every board you can see. A step or hook event adds its row without a reload. A claim or a completion makes the page read the agent again after a quarter of a second. A change to your board access does the same. A replay follows nothing. Heartbeats do not move the panel. Every 15 seconds `/agents` and the agent's page move the light, the last signal and the elapsed times on, and `/agents` moves the header counts, without reading the data again. A replay does not tick. The [Wall view](#wall-view) follows the same events and the same 15-second timer.
+Both pages follow every board you can see. A step or hook event adds its row without a reload. A claim or a completion makes the page read the agent again after a quarter of a second. So does a claimed task that someone archives, restores, deletes or moves to another column. A change to your board access does the same. An agent whose only task is taken away by hand stays on its own page, without the task. A replay follows nothing. Heartbeats do not move the panel. Every 15 seconds `/agents` and the agent's page move the light, the last signal and the elapsed times on, and `/agents` moves the header counts, without reading the data again. A replay does not tick. The [Wall view](#wall-view) follows the same events and the same 15-second timer.
 
 ## How long it is kept
 

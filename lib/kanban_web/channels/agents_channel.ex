@@ -13,7 +13,8 @@ defmodule KanbanWeb.AgentsChannel do
   full roster and goal progress.
 
   An `{:agent_event, _}` on a board's agents topic (a task created, claimed,
-  completed or reviewed), a `{Kanban.Boards, :members_changed, board_id}`
+  completed or reviewed, or a claimed task archived, unarchived, deleted or
+  moved to another column), a `{Kanban.Boards, :members_changed, board_id}`
   broadcast on its board topic, a `board_access_changed` notification, or a
   `{Kanban.Boards, :access_gained, board_ids}` signal naming a board the
   channel does not cover yet (`Kanban.Boards.AccessSignal`, D466: every

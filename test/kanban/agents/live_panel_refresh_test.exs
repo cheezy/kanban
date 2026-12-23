@@ -132,6 +132,21 @@ defmodule Kanban.Agents.LivePanelRefreshTest do
     end
   end
 
+  describe "not_working/1" do
+    test "takes every task off the panel, also one that had no card", %{panel: panel} do
+      [card] = panel.cards
+      finished = %{panel | cards: [], last_completed: card.task, earlier_today: [card.task]}
+
+      for before <- [panel, finished] do
+        {gone, 0} = count_queries(fn -> LivePanel.not_working(before) end)
+
+        assert %{cards: [], last_completed: nil, earlier_today: [], released: true} = gone
+        assert %{status: :idle, signal: nil, name: @agent} = gone.header
+        assert LivePanel.refresh(gone) == gone
+      end
+    end
+  end
+
   describe "parse_task_id/1" do
     test "takes an id a bigint column can hold, as an integer or its digits" do
       assert LivePanel.parse_task_id(7) == {:ok, 7}

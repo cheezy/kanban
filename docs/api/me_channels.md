@@ -72,8 +72,9 @@ a request for changes, which leaves the task where it is), a membership
 change, a new notification or a notification marked read.
 
 `me:agents` listens to the agents feed of every board it covers (a task
-created, claimed, completed or reviewed, and a session between tasks that
-starts, ends on a claim or is swept), to each of those boards'
+created, claimed, completed or reviewed, a claimed task archived,
+unarchived, deleted or moved to another column by a person, and a session
+between tasks that starts, ends on a claim or is swept), to each of those boards'
 membership changes, and to `board_access_changed` notifications. The
 membership change is what drops a board the person lost when no
 notification is sent, for example when an Organization admin is removed
@@ -82,8 +83,8 @@ deletes the board; when the plan no
 longer includes the app after that change, the rebuild closes the channel
 instead. Other messages on the board's task topic, and other
 notifications, are ignored. A goal's counts can move without an agent
-event, for example when a person drags a task to Done; `me:agents` picks
-that up on its next rebuild, not at once.
+event, for example when a person drags a task nobody has claimed to Done;
+`me:agents` picks that up on its next rebuild, not at once.
 
 Both channels also listen to the person's own board-access topic. A board
 the person gains is the one board whose topics the channel is not

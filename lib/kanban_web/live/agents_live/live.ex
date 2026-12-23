@@ -28,8 +28,8 @@ defmodule KanbanWeb.AgentsLive.Live do
   A live view (`:show`) also follows the `"agents:ID"` topic of those boards,
   and stops following a board the viewer loses. A step or hook outcome
   (`{:agent_activity, payload}`) is applied to the panel without a query, as on
-  `/agents`; any other `{:agent_event, _}` (a claim, a completion) reads the
-  panel again, at most once per `@refresh_debounce_ms`. Every 15 seconds a
+  `/agents`; any other `{:agent_event, _}` (a claim, a completion, a held task
+  archived) reads the panel again, at most once per `@refresh_debounce_ms`. Every 15 seconds a
   `:tick` (`KanbanWeb.AgentsLive.Tick`) moves the panel's light on without a
   query. A replay shows a past claim, follows neither and has no timer.
 
@@ -139,8 +139,6 @@ defmodule KanbanWeb.AgentsLive.Live do
   def handle_info(:tick, %{assigns: %{content: %{} = panel}} = socket),
     do: {:noreply, socket |> assign(content: LivePanel.refresh(panel)) |> Tick.schedule()}
 
-  # An agent that went dormant has no panel any more; the page keeps what it
-  # last showed, since only a lost board ends it.
   def handle_info(:refresh, socket),
     do: {:noreply, socket |> assign(refresh_scheduled?: false) |> reload()}
 
@@ -245,12 +243,14 @@ defmodule KanbanWeb.AgentsLive.Live do
     end
   end
 
-  # Reads the page again, keeping what it shows when the agent has no panel any
-  # more or the database cannot answer.
+  # Reads the page again, keeping what it shows when the database cannot answer.
+  # An agent that has left the roster (its only task was archived, deleted or
+  # moved away, or it went dormant) has no panel to read: the page stays, since
+  # only a lost board ends it, and shows the agent without its tasks.
   defp reload(socket) do
     case load(socket) do
       {:ok, socket} -> socket
-      :not_found -> socket
+      :not_found -> socket |> update(:content, &LivePanel.not_working/1) |> load_apps_view()
     end
   rescue
     error in [DBConnection.ConnectionError, Postgrex.Error] ->
