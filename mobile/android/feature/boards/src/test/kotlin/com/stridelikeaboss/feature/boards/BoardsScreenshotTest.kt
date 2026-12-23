@@ -24,8 +24,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * The Boards screen as the Board and BoardPromote artboards draw it on
  * Android: its browse states, goal cards over their tasks, and a Backlog
- * with a pick and the promote bar, offline with picks, after a move and after
- * a refusal.
+ * with a pick and the promote bar, offline with picks, while it moves them,
+ * after a move and after a refusal.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -450,6 +450,166 @@ class BoardsScreenshotTest {
     @Config(qualifiers = GERMAN_TABLET)
     fun goalPickedTabletDarkLargestText() = capture(darkTheme = true, state = GOAL_PICKED, fontScale = LARGEST)
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun nothingSavedPhoneLight() = capture(darkTheme = false, state = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun nothingSavedPhoneDark() = capture(darkTheme = true, state = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun nothingSavedPhoneLightLargestText() = capture(darkTheme = false, state = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun nothingSavedPhoneDarkLargestText() = capture(darkTheme = true, state = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun nothingSavedTabletLight() = capture(darkTheme = false, state = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun nothingSavedTabletDark() = capture(darkTheme = true, state = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun nothingSavedTabletLightLargestText() = capture(darkTheme = false, state = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun nothingSavedTabletDarkLargestText() = capture(darkTheme = true, state = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun columnLoadingPhoneLight() = capture(darkTheme = false, state = COLUMN_LOADING)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun columnLoadingPhoneDark() = capture(darkTheme = true, state = COLUMN_LOADING)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun columnLoadingPhoneLightLargestText() = capture(darkTheme = false, state = COLUMN_LOADING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun columnLoadingPhoneDarkLargestText() = capture(darkTheme = true, state = COLUMN_LOADING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun columnLoadingTabletLight() = capture(darkTheme = false, state = COLUMN_LOADING)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun columnLoadingTabletDark() = capture(darkTheme = true, state = COLUMN_LOADING)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun columnLoadingTabletLightLargestText() = capture(darkTheme = false, state = COLUMN_LOADING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun columnLoadingTabletDarkLargestText() = capture(darkTheme = true, state = COLUMN_LOADING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun columnUnsavedPhoneLight() = capture(darkTheme = false, state = COLUMN_UNSAVED)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun columnUnsavedPhoneDark() = capture(darkTheme = true, state = COLUMN_UNSAVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun columnUnsavedPhoneLightLargestText() = capture(darkTheme = false, state = COLUMN_UNSAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun columnUnsavedPhoneDarkLargestText() = capture(darkTheme = true, state = COLUMN_UNSAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun columnUnsavedTabletLight() = capture(darkTheme = false, state = COLUMN_UNSAVED)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun columnUnsavedTabletDark() = capture(darkTheme = true, state = COLUMN_UNSAVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun columnUnsavedTabletLightLargestText() = capture(darkTheme = false, state = COLUMN_UNSAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun columnUnsavedTabletDarkLargestText() = capture(darkTheme = true, state = COLUMN_UNSAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun promotingPhoneLight() = capture(darkTheme = false, state = PROMOTING)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun promotingPhoneDark() = capture(darkTheme = true, state = PROMOTING)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun promotingPhoneLightLargestText() = capture(darkTheme = false, state = PROMOTING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun promotingPhoneDarkLargestText() = capture(darkTheme = true, state = PROMOTING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun promotingTabletLight() = capture(darkTheme = false, state = PROMOTING)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun promotingTabletDark() = capture(darkTheme = true, state = PROMOTING)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun promotingTabletLightLargestText() = capture(darkTheme = false, state = PROMOTING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun promotingTabletDarkLargestText() = capture(darkTheme = true, state = PROMOTING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun loadingMorePhoneLight() = capture(darkTheme = false, state = LOADING_MORE)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun loadingMorePhoneDark() = capture(darkTheme = true, state = LOADING_MORE)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun loadingMorePhoneLightLargestText() = capture(darkTheme = false, state = LOADING_MORE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun loadingMorePhoneDarkLargestText() = capture(darkTheme = true, state = LOADING_MORE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun loadingMoreTabletLight() = capture(darkTheme = false, state = LOADING_MORE)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun loadingMoreTabletDark() = capture(darkTheme = true, state = LOADING_MORE)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun loadingMoreTabletLightLargestText() = capture(darkTheme = false, state = LOADING_MORE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun loadingMoreTabletDarkLargestText() = capture(darkTheme = true, state = LOADING_MORE, fontScale = LARGEST)
+
     // The screen, not the root, so the picker's menu window is in the image.
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(darkTheme: Boolean, state: BoardsUiState, fontScale: Float = 1f) {
@@ -509,6 +669,17 @@ class BoardsScreenshotTest {
         val NO_BOARDS = Boards.state(page = null, boards = emptyList())
 
         val LOADING = BoardsUiState()
+        val NOTHING_SAVED = BoardsUiState(online = false)
+
+        // A column whose first page is on its way, and one never opened before the device went offline.
+        val COLUMN_LOADING = Boards.state(page = null)
+        val COLUMN_UNSAVED = Boards.state(page = null, online = false)
+
+        // The move on its way: the promote bar waits for its answer.
+        val PROMOTING = BOARD.copy(promoting = true)
+
+        // The next page on its way: Show more waits for it.
+        val LOADING_MORE = Boards.state(page = backlog).copy(loadingMore = true)
 
         val MENU = Boards.state(page = backlog).copy(menuOpen = true)
 

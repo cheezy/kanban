@@ -21,8 +21,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The read-only task as the Task board's states draw it on Android: the
- * task, opened at its comments, decided and archived, captured, gone and
- * offline.
+ * task, opened at its comments, decided and archived, captured, gone,
+ * offline, while it loads and with nothing saved.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -254,6 +254,70 @@ class TaskDetailScreenshotTest {
     @Config(qualifiers = GERMAN_TABLET)
     fun offlineTabletDarkLargestText() = capture(darkTheme = true, state = OFFLINE, fontScale = LARGEST)
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun loadingPhoneLight() = capture(darkTheme = false, state = LOADING)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun loadingPhoneDark() = capture(darkTheme = true, state = LOADING)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun loadingPhoneLightLargestText() = capture(darkTheme = false, state = LOADING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun loadingPhoneDarkLargestText() = capture(darkTheme = true, state = LOADING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun loadingTabletLight() = capture(darkTheme = false, state = LOADING)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun loadingTabletDark() = capture(darkTheme = true, state = LOADING)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun loadingTabletLightLargestText() = capture(darkTheme = false, state = LOADING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun loadingTabletDarkLargestText() = capture(darkTheme = true, state = LOADING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun nothingSavedPhoneLight() = capture(darkTheme = false, state = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun nothingSavedPhoneDark() = capture(darkTheme = true, state = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun nothingSavedPhoneLightLargestText() = capture(darkTheme = false, state = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun nothingSavedPhoneDarkLargestText() = capture(darkTheme = true, state = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun nothingSavedTabletLight() = capture(darkTheme = false, state = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun nothingSavedTabletDark() = capture(darkTheme = true, state = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun nothingSavedTabletLightLargestText() = capture(darkTheme = false, state = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun nothingSavedTabletDarkLargestText() = capture(darkTheme = true, state = NOTHING_SAVED, fontScale = LARGEST)
+
     private fun capture(darkTheme: Boolean, state: TaskDetailUiState, fontScale: Float = 1f) {
         RuntimeEnvironment.setFontScale(fontScale)
         compose.setContent {
@@ -294,5 +358,7 @@ class TaskDetailScreenshotTest {
         val GONE = TaskDetailUiState(target = TaskTarget(Tasks.TASK_ID, Tasks.BOARD_ID), gone = true)
 
         val OFFLINE = Tasks.state(online = false)
+        val LOADING = TaskDetailUiState(target = TaskTarget(Tasks.TASK_ID, Tasks.BOARD_ID))
+        val NOTHING_SAVED = LOADING.copy(online = false)
     }
 }

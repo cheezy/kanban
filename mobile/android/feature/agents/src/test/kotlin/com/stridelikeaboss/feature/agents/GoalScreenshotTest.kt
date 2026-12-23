@@ -21,7 +21,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The Goal screen as the AndroidGoal artboard draws it: the board's goal, one
- * with no task, offline, while it loads and gone.
+ * with no task, offline, while it loads, with nothing saved and gone.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -189,6 +189,38 @@ class GoalScreenshotTest {
     @Config(qualifiers = GERMAN_TABLET)
     fun goneTabletDarkLargestText() = capture(darkTheme = true, state = GONE, fontScale = LARGEST)
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun nothingSavedPhoneLight() = capture(darkTheme = false, state = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun nothingSavedPhoneDark() = capture(darkTheme = true, state = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun nothingSavedPhoneLightLargestText() = capture(darkTheme = false, state = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun nothingSavedPhoneDarkLargestText() = capture(darkTheme = true, state = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun nothingSavedTabletLight() = capture(darkTheme = false, state = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun nothingSavedTabletDark() = capture(darkTheme = true, state = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun nothingSavedTabletLightLargestText() = capture(darkTheme = false, state = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun nothingSavedTabletDarkLargestText() = capture(darkTheme = true, state = NOTHING_SAVED, fontScale = LARGEST)
+
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(darkTheme: Boolean, state: GoalUiState, fontScale: Float = 1f) {
         RuntimeEnvironment.setFontScale(fontScale)
@@ -220,5 +252,6 @@ class GoalScreenshotTest {
         val OFFLINE = GOAL.copy(online = false)
         val LOADING = GoalUiState(goalId = 512)
         val GONE = LOADING.copy(gone = true)
+        val NOTHING_SAVED = LOADING.copy(online = false, lastLoadFailed = true)
     }
 }

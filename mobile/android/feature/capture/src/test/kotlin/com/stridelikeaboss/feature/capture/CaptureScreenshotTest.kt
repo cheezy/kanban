@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.stridelikeaboss.core.data.CaptureKind
+import com.stridelikeaboss.core.data.CaptureResult
 import com.stridelikeaboss.core.designsystem.StrideTheme
 import com.stridelikeaboss.core.designsystem.testing.StrideRoborazzi
 import org.junit.Rule
@@ -314,6 +315,102 @@ class CaptureScreenshotTest {
     @Config(qualifiers = GERMAN_TABLET)
     fun nothingSavedDarkTabletLargestText() = capture(darkTheme = true, fontScale = LARGEST, state = NOTHING_SAVED)
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun loadingBoardsLight() = capture(darkTheme = false, state = LOADING_BOARDS)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun loadingBoardsDark() = capture(darkTheme = true, state = LOADING_BOARDS)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun loadingBoardsLightLargestText() = capture(darkTheme = false, fontScale = LARGEST, state = LOADING_BOARDS)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun loadingBoardsDarkLargestText() = capture(darkTheme = true, fontScale = LARGEST, state = LOADING_BOARDS)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun loadingBoardsLightTablet() = capture(darkTheme = false, state = LOADING_BOARDS)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun loadingBoardsDarkTablet() = capture(darkTheme = true, state = LOADING_BOARDS)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun loadingBoardsLightTabletLargestText() = capture(darkTheme = false, fontScale = LARGEST, state = LOADING_BOARDS)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun loadingBoardsDarkTabletLargestText() = capture(darkTheme = true, fontScale = LARGEST, state = LOADING_BOARDS)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun savingLight() = capture(darkTheme = false, state = SAVING)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun savingDark() = capture(darkTheme = true, state = SAVING)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun savingLightLargestText() = capture(darkTheme = false, fontScale = LARGEST, state = SAVING)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun savingDarkLargestText() = capture(darkTheme = true, fontScale = LARGEST, state = SAVING)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun savingLightTablet() = capture(darkTheme = false, state = SAVING)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun savingDarkTablet() = capture(darkTheme = true, state = SAVING)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun savingLightTabletLargestText() = capture(darkTheme = false, fontScale = LARGEST, state = SAVING)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun savingDarkTabletLargestText() = capture(darkTheme = true, fontScale = LARGEST, state = SAVING)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun failedLight() = capture(darkTheme = false, state = FAILED)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun failedDark() = capture(darkTheme = true, state = FAILED)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun failedLightLargestText() = capture(darkTheme = false, fontScale = LARGEST, state = FAILED)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun failedDarkLargestText() = capture(darkTheme = true, fontScale = LARGEST, state = FAILED)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun failedLightTablet() = capture(darkTheme = false, state = FAILED)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun failedDarkTablet() = capture(darkTheme = true, state = FAILED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun failedLightTabletLargestText() = capture(darkTheme = false, fontScale = LARGEST, state = FAILED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun failedDarkTabletLargestText() = capture(darkTheme = true, fontScale = LARGEST, state = FAILED)
+
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(darkTheme: Boolean, fontScale: Float = 1f, state: CaptureUiState) {
         RuntimeEnvironment.setFontScale(fontScale)
@@ -363,5 +460,8 @@ class CaptureScreenshotTest {
         val UNREACHABLE = CaptureUiState(open = true, loadFailed = true)
         val NOTHING_SAVED = CaptureUiState(open = true, loadFailed = true, online = false)
         val NO_BOARDS = Captures.state(boards = emptyList(), chosen = null)
+        val LOADING_BOARDS = CaptureUiState(open = true)
+        val SAVING = FILLED.copy(saving = true)
+        val FAILED = FILLED.copy(notice = CaptureNotice.of(CaptureResult.Failed))
     }
 }

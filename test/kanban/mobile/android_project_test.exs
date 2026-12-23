@@ -300,6 +300,19 @@ defmodule Kanban.Mobile.AndroidProjectTest do
       assert step_block(workflow, "Android lint") =~ ~r/^        run: \.\/gradlew lintDebug$/m
     end
 
+    test "CI's build job compares the screenshots" do
+      workflow = @root |> Path.join(".github/workflows/android.yml") |> File.read!()
+
+      assert step_block(workflow, "Screenshot tests") =~
+               ~r/^        run: \.\/gradlew verifyRoborazziDebug$/m
+    end
+
+    # CI's machine is in UTC already, so only this test sees the setting go there.
+    test "every module's screenshots are drawn in UTC" do
+      plugin = read("build-logic/convention/src/main/kotlin/RoborazziConventionPlugin.kt")
+      assert plugin =~ ~s|systemProperty("user.timezone", "UTC")|
+    end
+
     # The emulator runner can fail before the tests run, when Android's input
     # service starts after sys.boot_completed (run 48161097853), so CI tries a
     # failed first attempt once more, the same way.

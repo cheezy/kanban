@@ -22,7 +22,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The file screen as the AndroidDiff board draws it, with a lone binary file,
- * a capped file kept offline, and its loading, nothing-saved and gone states.
+ * a capped file kept offline, and the loading, nothing-saved and gone states
+ * of the review and of one of its files.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -222,6 +223,102 @@ class DiffScreenshotTest {
     @Config(qualifiers = GERMAN_TABLET)
     fun goneTabletDarkLargestText() = capture(darkTheme = true, state = GONE, fontScale = LARGEST)
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun filesLoadingPhoneLight() = capture(darkTheme = false, state = FILES_LOADING)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun filesLoadingPhoneDark() = capture(darkTheme = true, state = FILES_LOADING)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun filesLoadingPhoneLightLargestText() = capture(darkTheme = false, state = FILES_LOADING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun filesLoadingPhoneDarkLargestText() = capture(darkTheme = true, state = FILES_LOADING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun filesLoadingTabletLight() = capture(darkTheme = false, state = FILES_LOADING)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun filesLoadingTabletDark() = capture(darkTheme = true, state = FILES_LOADING)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun filesLoadingTabletLightLargestText() = capture(darkTheme = false, state = FILES_LOADING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun filesLoadingTabletDarkLargestText() = capture(darkTheme = true, state = FILES_LOADING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun pageUnsavedPhoneLight() = capture(darkTheme = false, state = PAGE_UNSAVED)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun pageUnsavedPhoneDark() = capture(darkTheme = true, state = PAGE_UNSAVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun pageUnsavedPhoneLightLargestText() = capture(darkTheme = false, state = PAGE_UNSAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun pageUnsavedPhoneDarkLargestText() = capture(darkTheme = true, state = PAGE_UNSAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun pageUnsavedTabletLight() = capture(darkTheme = false, state = PAGE_UNSAVED)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun pageUnsavedTabletDark() = capture(darkTheme = true, state = PAGE_UNSAVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun pageUnsavedTabletLightLargestText() = capture(darkTheme = false, state = PAGE_UNSAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun pageUnsavedTabletDarkLargestText() = capture(darkTheme = true, state = PAGE_UNSAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun pageGonePhoneLight() = capture(darkTheme = false, state = PAGE_GONE)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun pageGonePhoneDark() = capture(darkTheme = true, state = PAGE_GONE)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun pageGonePhoneLightLargestText() = capture(darkTheme = false, state = PAGE_GONE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun pageGonePhoneDarkLargestText() = capture(darkTheme = true, state = PAGE_GONE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun pageGoneTabletLight() = capture(darkTheme = false, state = PAGE_GONE)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun pageGoneTabletDark() = capture(darkTheme = true, state = PAGE_GONE)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun pageGoneTabletLightLargestText() = capture(darkTheme = false, state = PAGE_GONE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun pageGoneTabletDarkLargestText() = capture(darkTheme = true, state = PAGE_GONE, fontScale = LARGEST)
+
     private fun capture(darkTheme: Boolean, state: DiffUiState, fontScale: Float = 1f) {
         RuntimeEnvironment.setFontScale(fontScale)
         compose.setContent {
@@ -285,5 +382,15 @@ class DiffScreenshotTest {
         val LOADING = SHOWN
         val NOTHING_SAVED = DiffUiState(taskId = Reviews.TASK_ID, online = false, reviewFailed = true)
         val GONE = DiffUiState(taskId = Reviews.TASK_ID, reviewGone = true)
+
+        // No file is known yet, so Previous and Next are off.
+        val FILES_LOADING = DiffUiState(taskId = Reviews.TASK_ID)
+
+        // One file of a review that shows, so Next still leads to the others.
+        val PAGE_UNSAVED = SHOWN.copy(
+            online = false,
+            pages = mapOf(Diffs.heex.index to DiffPage(lastLoadFailed = true))
+        )
+        val PAGE_GONE = SHOWN.copy(pages = mapOf(Diffs.heex.index to DiffPage(gone = true)))
     }
 }

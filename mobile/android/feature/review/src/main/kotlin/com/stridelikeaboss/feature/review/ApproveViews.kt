@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -107,11 +108,15 @@ internal fun PlanNotice( // lesson-ok: names the board's StrideNotice, which dra
     )
 }
 
-/** The notice's `.link`: See the plans with its arrow, in the accent ink, in a 48 dp target. */
+/**
+ * The notice's `.link`: See the plans with its arrow, in the accent ink, in a
+ * 48 dp target. It is square: with no padding, a pill's corners cut large text.
+ */
 @Composable
 private fun PlansLink(onSeePlans: () -> Unit) {
     TextButton(
         onClick = onSeePlans,
+        shape = RectangleShape,
         contentPadding = PaddingValues(0.dp),
         modifier = Modifier.heightIn(min = 48.dp).testTag(ReviewTags.SEE_PLANS)
     ) {

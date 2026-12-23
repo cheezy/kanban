@@ -146,8 +146,9 @@ that may be approved first in its queue
 - `ReviewWorkspaceScreenTest` and `ReviewWorkspaceLocaleTest`: what shows, what
   a tap and a swipe send, and what TalkBack reads, in all seven locales.
 - `ReviewWorkspaceScreenshotTest`: a picked, a decided, a too-large and an
-  empty workspace in both themes, at 100% and 200%, on the tablet and at the
-  narrowest width.
+  empty workspace, one being approved, its notices and problems, offline and
+  what stands in for a review, in both themes, at 100% and 200%, on the tablet
+  and at the narrowest width.
 - `ReviewShortcutsStateTest`, `ReviewShortcutsTest` and
   `ReviewShortcutsRouteTest`: which keys are on in each state, what each one
   sends, and A through the view models with one prompt.

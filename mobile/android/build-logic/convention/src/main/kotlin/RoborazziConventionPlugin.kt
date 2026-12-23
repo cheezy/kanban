@@ -47,6 +47,8 @@ class RoborazziConventionPlugin : Plugin<Project> {
                 maxHeapSize = StrideAndroid.SCREENSHOT_TEST_HEAP
                 systemProperty(StrideAndroid.ROBORAZZI_THRESHOLD_PROPERTY, threshold.toString())
                 systemProperty(StrideAndroid.ROBORAZZI_COLOR_DISTANCE_PROPERTY, distance.toString())
+                // Robolectric sets the language from a test's qualifiers but keeps the machine's time zone.
+                systemProperty("user.timezone", "UTC")
             }
             dependencies {
                 add("testImplementation", libs.library("junit"))

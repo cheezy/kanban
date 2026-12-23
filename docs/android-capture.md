@@ -80,9 +80,9 @@ form, the boards and the remembered board go, and the cache's wipe removes
   a sign-out, and the restored form.
 - `CaptureSheetTest`: what each state shows, what TalkBack reads, the menu's
   radio rows, which action each control sends, and the board's sizes.
-- `CaptureScreenshotTest`: the filled form, saved, a refused title, the
-  longest title, the menu, offline, unreachable and no boards, in both themes
-  at 100% and 200% on a phone and a tablet.
+- `CaptureScreenshotTest`: each state of the sheet, from loading to saving,
+  saved and failed, and its menu, in both themes at 100% and 200% on a phone
+  and a tablet.
 - `CaptureAccessibilitySettingsTest`: the sheet whole in German and Japanese at
   the largest text, Cancel and Save in the window at the largest display size
   too, and a long board name beside its chevron

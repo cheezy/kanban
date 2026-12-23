@@ -25,8 +25,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * The review as the AndroidReview, AndroidDecided, AndroidResubmitted,
  * AndroidApprove, AndroidPlanRequired, AndroidLarge and AndroidLargestText
- * boards draw it, with its offline, unavailable, loading, nothing-saved and
- * approval-problem states.
+ * boards draw it, with its offline, unavailable, loading, nothing-saved,
+ * approving and approval-problem states.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -418,6 +418,38 @@ class ReviewScreenshotTest {
     @Config(qualifiers = GERMAN_TABLET)
     fun problemTabletDarkLargestText() = capture(darkTheme = true, state = PROBLEM, fontScale = LARGEST)
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun approvingPhoneLight() = capture(darkTheme = false, state = APPROVING)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun approvingPhoneDark() = capture(darkTheme = true, state = APPROVING)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun approvingPhoneLightLargestText() = capture(darkTheme = false, state = APPROVING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun approvingPhoneDarkLargestText() = capture(darkTheme = true, state = APPROVING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun approvingTabletLight() = capture(darkTheme = false, state = APPROVING)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun approvingTabletDark() = capture(darkTheme = true, state = APPROVING)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun approvingTabletLightLargestText() = capture(darkTheme = false, state = APPROVING, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun approvingTabletDarkLargestText() = capture(darkTheme = true, state = APPROVING, fontScale = LARGEST)
+
     private fun capture(darkTheme: Boolean, state: ReviewUiState, fontScale: Float = 1f) {
         RuntimeEnvironment.setFontScale(fontScale)
         compose.setContent {
@@ -477,5 +509,8 @@ class ReviewScreenshotTest {
         val PLAN_REQUIRED = REVIEW.copy(planRequired = true)
         val LARGE = REVIEW.copy(review = ReviewContent(Reviews.large))
         val PROBLEM = REVIEW.copy(problem = ApproveProblem.EXPIRED)
+
+        // The approval on its way: the decision buttons wait for its answer.
+        val APPROVING = REVIEW.copy(approving = true)
     }
 }

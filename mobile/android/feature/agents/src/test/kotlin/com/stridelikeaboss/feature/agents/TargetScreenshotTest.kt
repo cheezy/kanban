@@ -24,7 +24,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The Target screen as the AndroidTarget artboard draws it: at risk with its
- * reasons, archived, with no goal, offline, while it loads and not found.
+ * reasons, archived, with no goal, offline, while it loads, with nothing
+ * saved and not found.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -224,6 +225,38 @@ class TargetScreenshotTest {
     @Config(qualifiers = GERMAN_TABLET)
     fun notFoundTabletDarkLargestText() = capture(darkTheme = true, state = NOT_FOUND, fontScale = LARGEST)
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun nothingSavedPhoneLight() = capture(darkTheme = false, state = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun nothingSavedPhoneDark() = capture(darkTheme = true, state = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun nothingSavedPhoneLightLargestText() = capture(darkTheme = false, state = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun nothingSavedPhoneDarkLargestText() = capture(darkTheme = true, state = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun nothingSavedTabletLight() = capture(darkTheme = false, state = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun nothingSavedTabletDark() = capture(darkTheme = true, state = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun nothingSavedTabletLightLargestText() = capture(darkTheme = false, state = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun nothingSavedTabletDarkLargestText() = capture(darkTheme = true, state = NOTHING_SAVED, fontScale = LARGEST)
+
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(darkTheme: Boolean, state: TargetUiState, fontScale: Float = 1f) {
         RuntimeEnvironment.setFontScale(fontScale)
@@ -270,5 +303,6 @@ class TargetScreenshotTest {
         val OFFLINE = TargetDetails.state(TargetDetails.atRisk).copy(online = false)
         val LOADING = TargetUiState(targetId = 31)
         val NOT_FOUND = LOADING.copy(gone = true)
+        val NOTHING_SAVED = LOADING.copy(online = false, lastLoadFailed = true)
     }
 }

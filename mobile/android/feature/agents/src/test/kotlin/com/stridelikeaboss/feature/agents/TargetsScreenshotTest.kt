@@ -22,7 +22,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * The Targets side as the AndroidTargets artboard draws it: the list with its
  * status tiles, the saved list offline, and what stands in for the list while
- * it loads and when the person has no target.
+ * it loads, with nothing saved and when the person has no target.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -158,6 +158,38 @@ class TargetsScreenshotTest {
     @Config(qualifiers = GERMAN_TABLET)
     fun emptyTabletDarkLargestText() = capture(darkTheme = true, targets = EMPTY, fontScale = LARGEST)
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun nothingSavedPhoneLight() = capture(darkTheme = false, targets = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun nothingSavedPhoneDark() = capture(darkTheme = true, targets = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun nothingSavedPhoneLightLargestText() = capture(darkTheme = false, targets = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun nothingSavedPhoneDarkLargestText() = capture(darkTheme = true, targets = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun nothingSavedTabletLight() = capture(darkTheme = false, targets = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun nothingSavedTabletDark() = capture(darkTheme = true, targets = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun nothingSavedTabletLightLargestText() = capture(darkTheme = false, targets = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun nothingSavedTabletDarkLargestText() = capture(darkTheme = true, targets = NOTHING_SAVED, fontScale = LARGEST)
+
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(darkTheme: Boolean, targets: TargetsUiState, fontScale: Float = 1f) {
         RuntimeEnvironment.setFontScale(fontScale)
@@ -203,6 +235,7 @@ class TargetsScreenshotTest {
         val OFFLINE = LIST.copy(online = false)
 
         val LOADING = TargetsUiState()
+        val NOTHING_SAVED = TargetsUiState(online = false)
 
         val EMPTY = TargetsUiState(fetchedAt = Targets.fetchedAt, hasAnswer = true)
     }

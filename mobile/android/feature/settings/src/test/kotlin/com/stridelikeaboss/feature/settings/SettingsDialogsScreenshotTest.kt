@@ -2,6 +2,8 @@ package com.stridelikeaboss.feature.settings
 
 import android.view.View
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -16,7 +18,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 
-/** The question before a sign-out, a time's picker and the time zone list, over Settings. */
+/** The question before a sign-out, each time's picker and the time zone list, also when a search finds none, over Settings. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SettingsDialogsScreenshotTest {
@@ -119,14 +121,85 @@ class SettingsDialogsScreenshotTest {
     @Config(qualifiers = GERMAN_TABLET)
     fun zonesTabletDarkLargestText() = capture(darkTheme = true, state = ZONES, fontScale = LARGEST)
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun noZonesPhoneLight() = capture(darkTheme = false, state = NO_ZONES)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun noZonesPhoneDark() = capture(darkTheme = true, state = NO_ZONES)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun noZonesPhoneLightLargestText() = capture(darkTheme = false, state = NO_ZONES, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun noZonesPhoneDarkLargestText() = capture(darkTheme = true, state = NO_ZONES, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun noZonesTabletLight() = capture(darkTheme = false, state = NO_ZONES)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun noZonesTabletDark() = capture(darkTheme = true, state = NO_ZONES)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun noZonesTabletLightLargestText() = capture(darkTheme = false, state = NO_ZONES, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun noZonesTabletDarkLargestText() = capture(darkTheme = true, state = NO_ZONES, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun endsPhoneLight() = capture(darkTheme = false, state = ENDS)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun endsPhoneDark() = capture(darkTheme = true, state = ENDS)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun endsPhoneLightLargestText() = capture(darkTheme = false, state = ENDS, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun endsPhoneDarkLargestText() = capture(darkTheme = true, state = ENDS, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun endsTabletLight() = capture(darkTheme = false, state = ENDS)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun endsTabletDark() = capture(darkTheme = true, state = ENDS)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun endsTabletLightLargestText() = capture(darkTheme = false, state = ENDS, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun endsTabletDarkLargestText() = capture(darkTheme = true, state = ENDS, fontScale = LARGEST)
+
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(darkTheme: Boolean, state: SettingsUiState, fontScale: Float = 1f) {
         RuntimeEnvironment.setFontScale(fontScale)
         compose.setContent {
             StrideTheme(darkTheme = darkTheme) { SettingsScreen(state, SettingsActions(), CLOCK) }
         }
+        typeZoneSearch(state)
         clearDialogFocus()
         captureScreenRoboImage(roborazziOptions = StrideRoborazzi.options)
+    }
+
+    /** The search field keeps its own text, so a searched list needs the search typed. */
+    private fun typeZoneSearch(state: SettingsUiState) {
+        val query = state.zones?.query.orEmpty()
+        if (query.isNotEmpty()) compose.onNodeWithTag(SettingsTags.ZONE_SEARCH).performTextInput(query)
     }
 
     /** Robolectric focuses a dialog's first field, which a phone does not. */
@@ -151,6 +224,7 @@ class SettingsDialogsScreenshotTest {
             dialog = SettingsDialog.SIGN_OUT
         )
         val STARTS = SIGN_OUT.copy(dialog = SettingsDialog.STARTS)
+        val ENDS = SIGN_OUT.copy(dialog = SettingsDialog.ENDS)
         val ZONES = SIGN_OUT.copy(
             dialog = SettingsDialog.ZONE,
             zones = ZoneResults(
@@ -163,5 +237,6 @@ class SettingsDialogsScreenshotTest {
                 )
             )
         )
+        val NO_ZONES = ZONES.copy(zones = ZoneResults(query = "Atlantis", choices = emptyList()))
     }
 }

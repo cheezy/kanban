@@ -262,8 +262,9 @@ to through `CaptureSession`, as Now's is forgotten.
 - `WholeWordsTest`: a destination's name draws at its size while its words fit
   or take a hyphen, and smaller, never under 8 sp, where a word would split
   with none, as "Boards" would at the largest text and display size.
-- `AppShellScreenshotTest`: Now and a pushed board in both themes, Now at 200%
-  in German, and the tablet's rail. The sheet's own tests are in
+- `AppShellScreenshotTest`: Now and the bar over each kind of pushed screen, and
+  on the tablet the rail with the status columns, in both themes at 100% and at
+  200% in German. The sheet's own tests are in
   [Android New task](android-capture.md) and Settings' in
   [Android Settings](android-settings.md).
 - `AppShellPanesTest`: the rail's Settings row, the status columns' own bars

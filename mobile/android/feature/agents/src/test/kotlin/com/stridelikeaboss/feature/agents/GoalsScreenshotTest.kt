@@ -22,8 +22,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The Goals side as the AndroidGoals artboard draws it: the open goals with
- * another page to show, the saved Done goals offline, and what stands in for
- * the list while it loads and when no goal matches the filter.
+ * another page to show or on its way, the saved Done goals offline, and what
+ * stands in for the list while it loads, with nothing saved and when no goal
+ * matches the filter.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -159,6 +160,70 @@ class GoalsScreenshotTest {
     @Config(qualifiers = GERMAN_TABLET)
     fun emptyTabletDarkLargestText() = capture(darkTheme = true, goals = EMPTY, fontScale = LARGEST)
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun nothingSavedPhoneLight() = capture(darkTheme = false, goals = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun nothingSavedPhoneDark() = capture(darkTheme = true, goals = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun nothingSavedPhoneLightLargestText() = capture(darkTheme = false, goals = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun nothingSavedPhoneDarkLargestText() = capture(darkTheme = true, goals = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun nothingSavedTabletLight() = capture(darkTheme = false, goals = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun nothingSavedTabletDark() = capture(darkTheme = true, goals = NOTHING_SAVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun nothingSavedTabletLightLargestText() = capture(darkTheme = false, goals = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun nothingSavedTabletDarkLargestText() = capture(darkTheme = true, goals = NOTHING_SAVED, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun loadingMorePhoneLight() = capture(darkTheme = false, goals = LOADING_MORE)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun loadingMorePhoneDark() = capture(darkTheme = true, goals = LOADING_MORE)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun loadingMorePhoneLightLargestText() = capture(darkTheme = false, goals = LOADING_MORE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun loadingMorePhoneDarkLargestText() = capture(darkTheme = true, goals = LOADING_MORE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun loadingMoreTabletLight() = capture(darkTheme = false, goals = LOADING_MORE)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun loadingMoreTabletDark() = capture(darkTheme = true, goals = LOADING_MORE)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun loadingMoreTabletLightLargestText() = capture(darkTheme = false, goals = LOADING_MORE, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun loadingMoreTabletDarkLargestText() = capture(darkTheme = true, goals = LOADING_MORE, fontScale = LARGEST)
+
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(darkTheme: Boolean, goals: GoalsUiState, fontScale: Float = 1f) {
         RuntimeEnvironment.setFontScale(fontScale)
@@ -202,6 +267,9 @@ class GoalsScreenshotTest {
             nextPage = 2
         )
 
+        // The next page on its way: Show more waits for it.
+        val LOADING_MORE = LIST.copy(lists = LIST.lists + (LIST.filter to LIST.list.copy(loadingMore = true)))
+
         // The saved Done goals, shown under the banner while the device is offline.
         val OFFLINE = Goals.state(
             goals = listOf(Goals.invites, Goals.invites.copy(id = 431, identifier = "G431", target = null)),
@@ -209,6 +277,7 @@ class GoalsScreenshotTest {
         ).copy(online = false)
 
         val LOADING = GoalsUiState()
+        val NOTHING_SAVED = GoalsUiState(online = false)
 
         val EMPTY = Goals.state(goals = emptyList(), filter = GoalsFilter.NO_TARGET)
     }
