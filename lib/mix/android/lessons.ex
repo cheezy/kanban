@@ -22,6 +22,7 @@ defmodule Mix.Android.Lessons do
 
   alias Mix.Android.BehaviourMatrix
   alias Mix.Android.BorderPadding
+  alias Mix.Android.ContractRow
   alias Mix.Android.DocLength
   alias Mix.Android.LoopValues
   alias Mix.Android.SavedState
@@ -490,8 +491,9 @@ defmodule Mix.Android.Lessons do
   `all: true` every such file, and raises `Mix.Error` naming each broken
   lesson. Without git it says so and checks nothing. Then it checks what the
   app's sign-in stores do at a session's end, that Sign in clears what each
-  feature saved and, except with `all: true`, the behaviour matrix and the break-its of the branch's task, the public code
-  it leaves unused and what its documents still state.
+  feature saved and, except with `all: true`, the behaviour matrix, its waived
+  contract row and the break-its of the branch's task, the public code it
+  leaves unused and what its documents still state.
   `Mix.Lessons.check!/2` has the options.
   """
   @spec check!(keyword()) :: :ok
@@ -502,5 +504,5 @@ defmodule Mix.Android.Lessons do
     if opts[:all], do: :ok, else: Enum.each(task_checks(), & &1.check!(opts))
   end
 
-  defp task_checks, do: [BehaviourMatrix, LoopValues, UnusedPublic, StaleStatement]
+  defp task_checks, do: [BehaviourMatrix, ContractRow, LoopValues, UnusedPublic, StaleStatement]
 end

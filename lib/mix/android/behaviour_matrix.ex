@@ -104,8 +104,12 @@ defmodule Mix.Android.BehaviourMatrix do
 
   defp quiet(opts), do: Keyword.put(opts, :stderr, :discard)
 
-  # The file is the task itself, or the API's answer with the task under `data`.
-  defp rows(root, branch) do
+  @doc """
+  The matrix rows of the task saved for `branch`, or `:none`. The file is the
+  task itself, or the API's answer with the task under `data`.
+  """
+  @spec rows(String.t(), String.t()) :: {:ok, [map()]} | :none
+  def rows(root, branch) do
     with {:ok, json} <- root |> Path.join(".stride/.task-#{branch}.json") |> File.read(),
          {:ok, %{} = answer} <- JSON.decode(json),
          [_ | _] = rows <- matrix(answer) do

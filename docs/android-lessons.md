@@ -103,6 +103,11 @@ session would outlive it. React to signed out there, as
 `CacheWipingSignInStore` does. A class that keeps nothing says so with a
 `// lesson-ok: <reason>` on the line named or directly above it.
 
+It also names a feature's class that takes a `SavedStateHandle` and that Sign in
+never clears, since the handle outlives the process and what it holds could open
+for the next person. Give the class an `override fun forget()`, or clear it in
+the `forget()` of a class that takes it, as `ReviewSessions` does.
+
 ## The behaviour matrix
 
 Then it checks the behaviour test matrix of the branch's task, which it reads
@@ -117,6 +122,13 @@ matrix. It fails when:
 Only a test named as `feature:agents GoalViewModelTest: "an empty group"` is
 looked up. To fix a row, PATCH the task's `behaviour_test_matrix`, then copy the
 server's rows into that file. There is no `lesson-ok` for a row.
+
+A "Contract / serialization" row marked `not_applicable` fails too when the
+branch adds production code that stores or serializes data: a `@Serializable` or
+`@Entity` class, a JSON encode or decode, `updateData`, or a value set in a
+`SavedStateHandle`. Test that what is written reads back and name that test in
+the row, or leave the line out with a `// lesson-ok: <reason>` on it or directly
+above it.
 
 ## Values added to a loop around a test
 
