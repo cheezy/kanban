@@ -2,9 +2,11 @@ defmodule Kanban.Tasks.Creation do
   @moduledoc """
   Single-task creation with automatic positioning, identifier generation,
   WIP-limit checks and dependency handling: every dependency must name a task
-  on the column's board. A task created under an assigned
-  goal inherits the goal's assignee, unless that assignee is a disabled
-  account (D385): the task then starts unassigned.
+  on the column's board.
+
+  A task `create_task/3` adds under an assigned goal inherits the goal's
+  assignee, unless that assignee is a disabled account (D385): the task then
+  starts unassigned. A task `api_create_task/3` adds always starts unassigned.
 
   Goals created together with their child tasks go through
   `Kanban.Tasks.GoalCreation`; the helpers both share are in
@@ -21,6 +23,7 @@ defmodule Kanban.Tasks.Creation do
   alias Kanban.Tasks.GoalPlacement
   alias Kanban.Tasks.Goals
   alias Kanban.Tasks.Identifiers
+  alias Kanban.Tasks.ParentGoal
   alias Kanban.Tasks.Positioning
   alias Kanban.Tasks.Queries
   alias Kanban.Tasks.Task
@@ -61,8 +64,16 @@ defmodule Kanban.Tasks.Creation do
   `opts` takes `:before_broadcast`, a function called with the saved task
   before `:task_created` is broadcast. The API writes the task's labels there,
   so an open board never renders the new card without its label chips.
+
+  A `parent_id` here is one the server resolved from the request's
+  `parent_goal`. The goal is locked and checked again before the insert
+  (`Kanban.Tasks.ParentGoal.lock_open/2`), so a goal that stopped being open
+  meanwhile gives `{:error, changeset}` with a `:parent_goal` error and nothing
+  is created. The goal's assignee is never inherited on this path (D153):
+  `Task.api_create_changeset/2` does not cast `assigned_to_id`.
   """
   def api_create_task(column, attrs \\ %{}, opts \\ []) do
+    opts = Keyword.put(opts, :open_parent_goal, true)
     do_create_task(column, attrs, &Task.api_create_changeset/2, opts)
   end
 
@@ -77,7 +88,7 @@ defmodule Kanban.Tasks.Creation do
 
     if !should_check_wip || Positioning.can_add_task?(column) do
       column
-      |> insert_task_with_history(attrs, changeset_fn)
+      |> insert_task_with_history(attrs, changeset_fn, opts)
       |> emit_task_creation_telemetry(column, opts)
     else
       {:error, :wip_limit_reached}
@@ -133,7 +144,7 @@ defmodule Kanban.Tasks.Creation do
     end
   end
 
-  defp insert_task_with_history(column, attrs, changeset_fn) do
+  defp insert_task_with_history(column, attrs, changeset_fn, opts) do
     # As in Kanban.Tasks.GoalCreation: the whole pipe is wrapped so a 22001 on a
     # bounded column without a per-field validator becomes a clean {:error,
     # changeset} (the shape handle_task_creation_result/2 produces) instead of a
@@ -141,7 +152,7 @@ defmodule Kanban.Tasks.Creation do
     DbErrors.translate_value_too_long(
       fn ->
         column
-        |> build_task_creation_multi(attrs, changeset_fn)
+        |> build_task_creation_multi(attrs, changeset_fn, opts)
         |> Repo.transaction()
         |> handle_task_creation_result(attrs)
       end,
@@ -149,9 +160,10 @@ defmodule Kanban.Tasks.Creation do
     )
   end
 
-  defp build_task_creation_multi(column, attrs, changeset_fn) do
+  defp build_task_creation_multi(column, attrs, changeset_fn, opts) do
     Ecto.Multi.new()
     |> Ecto.Multi.run(:lock_and_prepare, task_lock_and_prepare_fun(column, attrs))
+    |> Ecto.Multi.run(:parent_goal, parent_goal_check_fun(column, attrs, opts))
     |> Ecto.Multi.insert(:task, task_insert_fun(column, attrs, changeset_fn))
     |> Ecto.Multi.insert(:history, fn %{task: task} ->
       TaskHistory.changeset(%TaskHistory{}, %{task_id: task.id, type: :creation})
@@ -177,6 +189,17 @@ defmodule Kanban.Tasks.Creation do
       task_type = Map.get(attrs, :type, Map.get(attrs, "type", :work))
       identifier = Identifiers.generate_identifier(column.board_id, task_type)
       {:ok, %{position: next_position, identifier: identifier, locked_columns: locked}}
+    end
+  end
+
+  # Only the API create asks for an open goal; the board UI may add a task to a
+  # Done goal, which is then pulled back out of Done. A parent_id that is not an
+  # integer id is left for the changeset to reject.
+  defp parent_goal_check_fun(column, attrs, opts) do
+    goal_id = if opts[:open_parent_goal], do: attrs |> fetch_parent_id() |> to_integer_id()
+
+    fn _repo, _changes ->
+      if goal_id, do: ParentGoal.lock_open(goal_id, column.board_id), else: {:ok, nil}
     end
   end
 
@@ -231,10 +254,7 @@ defmodule Kanban.Tasks.Creation do
         update_blocking_status_after_creation(task, attrs)
         {:ok, task}
 
-      {:error, :task, changeset, _} ->
-        {:error, changeset}
-
-      {:error, :history, changeset, _} ->
+      {:error, step, changeset, _} when step in [:parent_goal, :task, :history] ->
         {:error, changeset}
     end
   end

@@ -627,6 +627,26 @@ defmodule KanbanWeb.API.OpenApiContractTest do
     end
   end
 
+  describe "parent_goal on createTask (W3311)" do
+    test "the parentGoalNotOnBoard 422 example is what an unknown goal gets", %{spec: spec} do
+      example =
+        get_in(spec, ~w(paths /api/tasks post responses 422 content application/json examples
+          parentGoalNotOnBoard value))
+
+      {:error, changeset} = Kanban.Tasks.ParentGoal.resolve("G999", 0)
+
+      assert example ==
+               %{changeset: changeset} |> TaskJSON.error() |> Jason.encode!() |> Jason.decode!()
+    end
+
+    test "createTask describes parent_goal and no longer calls it ignored", %{spec: spec} do
+      description = get_in(spec, ["paths", "/api/tasks", "post", "description"])
+
+      assert description =~ "`task.parent_goal` adds a new `work` or `defect` task"
+      refute description =~ "cannot attach a task to an existing goal"
+    end
+  end
+
   describe "WIP limit 422 example (D356)" do
     test "createTask's WIP 422 example matches what TaskErrors renders", %{spec: spec} do
       example =

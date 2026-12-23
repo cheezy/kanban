@@ -31,9 +31,11 @@ defmodule KanbanWeb.API.TaskParamFilter do
   # `build_task_params_with_creator/4` overwrites them server-side after the
   # filter — they need to flow through the changeset's allow-list.
   #
-  # parent_id is forbidden here even though the changeset casts it: the ONLY
-  # legitimate parent link is the goal id the server injects into child attrs
-  # during batch goal creation (GoalCreation.prepare_child_task_attrs/5). A
+  # parent_id is forbidden here even though the changeset casts it: a parent
+  # link is only ever a goal id the server found itself, either the new goal's
+  # (GoalCreation.prepare_child_task_attrs/5) or the one it resolved on the
+  # token's board from parent_goal (Kanban.Tasks.ParentGoal, W3311). That is why
+  # parent_goal, an identifier and not an id, is allowed through here. A
   # client-supplied parent_id would otherwise link the new task under a goal on
   # another board (cross-board IDOR) and, via assignment inheritance, copy that
   # goal's assigned_to_id — an indirect write of the forbidden assigned_to_id
@@ -86,7 +88,9 @@ defmodule KanbanWeb.API.TaskParamFilter do
   # one — D227's own report is about a completion note that made a false claim
   # ABOUT `changed_files`, so it is the field a correcting agent reaches for
   # first. `task_controller_test.exs` derives the two sets from the schema and
-  # fails if any field falls into the gap again.
+  # fails if any field falls into the gap again. `parent_goal` is the one entry
+  # that is not a schema field: POST /api/tasks accepts it, so a PATCH naming it
+  # is an attempt to reparent the task and is refused rather than ignored.
   @forbidden_api_update_fields ~w(
     status
     identifier
@@ -131,6 +135,7 @@ defmodule KanbanWeb.API.TaskParamFilter do
     archived_by_id
     target_id
     duplicate_of_id
+    parent_goal
   )
 
   @doc """
@@ -233,6 +238,11 @@ defmodule KanbanWeb.API.TaskParamFilter do
   defp forbidden_update_reason(field)
        when is_map_key(@dedicated_endpoint_update_fields, field) do
     "it has its own endpoint: #{@dedicated_endpoint_update_fields[field]}"
+  end
+
+  defp forbidden_update_reason("parent_goal") do
+    "it is only accepted by POST /api/tasks, when a task is created; " <>
+      "a task cannot be moved to another goal through the API"
   end
 
   defp forbidden_update_reason(_field) do

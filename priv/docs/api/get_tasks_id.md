@@ -153,7 +153,7 @@ that names no task or a task on another board. See
 | `completion_notes` | string | Notes provided when completing the task |
 | `review_status` | string | Review decision: `pending`, `approved`, `changes_requested`, `rejected` (null if no review has been recorded; `pending` means the review is not finished) |
 | `review_report` | string | Structured review report from task-reviewer agent (null if not provided) |
-| `parent_id` | integer | ID of the parent goal (null if no parent). Read-only through the API: set by the server when a goal is created with nested tasks or via the batch endpoint; a human can change it in the board UI |
+| `parent_id` | integer | ID of the parent goal (null if no parent). Read-only through the API: set by the server when a goal is created with nested tasks or via the batch endpoint, or from `parent_goal` when a single task is created; a human can change it in the board UI |
 | `required_capabilities` | array | Required agent capabilities to work on this task |
 | `dependencies` | array | Identifiers of the tasks that must be completed before this task, as strings such as `"W15"` (not numeric IDs) |
 | `labels` | array | The task's labels as `{name, color}` objects, ordered by name ignoring case. Set them by name with [POST /api/tasks](post_tasks.md#labels) or [PATCH /api/tasks/:id](patch_tasks_id.md#labels) |

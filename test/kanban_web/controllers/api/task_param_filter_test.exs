@@ -130,15 +130,42 @@ defmodule KanbanWeb.API.TaskParamFilterTest do
       assert "parent_id" in rejected
     end
 
-    test "leaves an unrelated parent_goal key untouched while stripping parent_id" do
+    test "keeps parent_goal while stripping parent_id (W3311)" do
       params = %{"title" => "x", "parent_goal" => "G1", "parent_id" => 42}
       {safe, rejected} = TaskParamFilter.filter_forbidden_create_fields(params)
 
-      # parent_goal is not a forbidden field: the filter passes it through and
-      # the changeset's cast drops it later as an unknown key, so only
-      # parent_id is reported (and therefore logged) as rejected.
+      # TaskCreation resolves parent_goal on the token's board; a client's own
+      # parent_id is still stripped and reported.
       assert safe == %{"title" => "x", "parent_goal" => "G1"}
       assert rejected == ["parent_id"]
+    end
+  end
+
+  describe "parent_goal and parent_id (W3311)" do
+    test "parent_goal allowed on create, refused on update" do
+      params = %{"title" => "x", "parent_goal" => "G1"}
+
+      assert TaskParamFilter.filter_forbidden_create_fields(params) == {params, []}
+
+      assert TaskParamFilter.filter_forbidden_update_fields(params) ==
+               {%{"title" => "x"}, ["parent_goal"]}
+    end
+
+    test "a null parent_goal is refused on update too" do
+      assert TaskParamFilter.filter_forbidden_update_fields(%{"parent_goal" => nil}) ==
+               {%{}, ["parent_goal"]}
+    end
+
+    test "parent_id is refused on create and on update" do
+      params = %{"parent_id" => 42}
+
+      assert TaskParamFilter.filter_forbidden_create_fields(params) == {%{}, ["parent_id"]}
+      assert TaskParamFilter.filter_forbidden_update_fields(params) == {%{}, ["parent_id"]}
+    end
+
+    test "the update refusal names the endpoint that does take parent_goal" do
+      assert TaskParamFilter.forbidden_update_message("parent_goal") =~
+               "it is only accepted by POST /api/tasks, when a task is created"
     end
   end
 

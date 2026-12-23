@@ -323,6 +323,7 @@ defmodule KanbanWeb.API.ErrorDocs do
         "The request named a review verdict — review_status or review_notes — which is recorded by a human reviewing the task in the board UI; no API route sets it",
         "The request named review attribution — reviewed_at or reviewed_by_id — which the server stamps when a review is recorded",
         "The request named a server-managed field — identifier, parent_id, position, created_by_* or archived_at — which is set at creation or by a dedicated action",
+        "The request named parent_goal, which only POST /api/tasks accepts — a task cannot be moved to another goal through the API; ask a human to move it in the board UI",
         "Re-send the request with only the editable fields; the rejected request changed nothing"
       ]
     }
@@ -384,6 +385,11 @@ defmodule KanbanWeb.API.ErrorDocs do
         "#{@docs_base_url}/TASK-WRITING-GUIDE.md#acceptance_criteria---definition-of-done",
       "dependencies" =>
         "#{@docs_base_url}/TASK-WRITING-GUIDE.md#dependencies---tasks-that-must-complete-first",
+      # (W3311) An unusable parent_goal on POST /api/tasks: not a string, no
+      # such goal on the token's board, not a goal, archived, Done, waiting for
+      # its after_goal result, sent while creating a goal, sent for a task in the
+      # Done column, or a goal the task's own dependencies wait for.
+      "parent_goal" => "#{@docs_base_url}/TASK-WRITING-GUIDE.md#adding-tasks-to-existing-goals",
       "required_capabilities" => "#{@docs_base_url}/AGENT-CAPABILITIES.md",
       "complexity" => "#{@docs_base_url}/TASK-WRITING-GUIDE.md#complexity---size-estimate",
       "priority" => "#{@docs_base_url}/TASK-WRITING-GUIDE.md#priority---order-of-work",

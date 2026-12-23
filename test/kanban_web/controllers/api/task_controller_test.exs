@@ -859,32 +859,28 @@ defmodule KanbanWeb.API.TaskControllerTest do
       assert Tasks.list_tasks(column) == []
     end
 
-    # D365: the docs once advertised a task.parent_goal create parameter that
-    # the server never implemented. Neither parent_goal nor parent_id can attach
-    # a single create to an existing goal; both are ignored with a 201.
-    test "ignores parent_goal and parent_id on a single create", %{
+    # parent_id stays forbidden (D153, D365): parent_goal, below, is the only
+    # way a client can name an existing goal.
+    test "ignores parent_id on a single create, even for a goal on this board", %{
       conn: conn,
       column: column,
       user: user
     } do
       goal = same_board_goal!(column, user)
 
-      for parent_goal <- [goal.identifier, goal.id] do
-        response =
-          conn
-          |> post(~p"/api/tasks",
-            task: %{
-              "title" => "Wants to join #{goal.identifier}",
-              "type" => "work",
-              "parent_goal" => parent_goal,
-              "parent_id" => goal.id
-            }
-          )
-          |> json_response(201)
+      response =
+        conn
+        |> post(~p"/api/tasks",
+          task: %{
+            "title" => "Wants to join #{goal.identifier}",
+            "type" => "work",
+            "parent_id" => goal.id
+          }
+        )
+        |> json_response(201)
 
-        assert response["data"]["parent_id"] == nil
-        assert is_nil(Tasks.get_task!(response["data"]["id"]).parent_id)
-      end
+      assert response["data"]["parent_id"] == nil
+      assert is_nil(Tasks.get_task!(response["data"]["id"]).parent_id)
 
       # No attach side effect: the existing goal still has no children.
       tree = conn |> get(~p"/api/tasks/#{goal.id}/tree") |> json_response(200)
@@ -904,7 +900,7 @@ defmodule KanbanWeb.API.TaskControllerTest do
       assert is_nil(reloaded.parent_id)
     end
 
-    test "parent_goal on a goal and its nested child cannot redirect the parent link",
+    test "parent_goal on a nested child cannot redirect the parent link",
          %{conn: conn, column: column, user: user} do
       existing_goal = same_board_goal!(column, user)
 
@@ -914,7 +910,6 @@ defmodule KanbanWeb.API.TaskControllerTest do
           task: %{
             "title" => "New goal",
             "type" => "goal",
-            "parent_goal" => existing_goal.identifier,
             "tasks" => [
               %{
                 "title" => "Nested child",
@@ -1847,6 +1842,382 @@ defmodule KanbanWeb.API.TaskControllerTest do
 
       assert json_response(response, 404) == %{"error" => "Column not found"}
       assert d452_task_count(user) == 0
+    end
+  end
+
+  describe "POST /api/tasks parent_goal (W3311)" do
+    @parent_goal_not_found "does not match a goal on this board; use the goal's exact identifier, for example \"G344\""
+    @parent_goal_shape "must be a goal identifier given as a string, for example \"G344\""
+    @parent_goal_on_goal "cannot be set when creating a goal; a goal cannot be inside another goal"
+
+    setup %{column: column, user: user, board: board} do
+      columns = board |> Columns.list_columns() |> Map.new(&{&1.name, &1})
+      %{goal: same_board_goal!(column, user), columns: columns}
+    end
+
+    test "parent_goal links the new task under the goal", %{
+      conn: conn,
+      column: column,
+      goal: goal
+    } do
+      for type <- ["work", "defect"] do
+        data = conn |> create_under(goal.identifier, %{"type" => type}) |> created()
+
+        assert data["parent_id"] == goal.id
+        assert data["type"] == type
+        # The default column, as for any single create.
+        assert data["column_id"] == column.id
+        assert Tasks.get_task!(data["id"]).parent_id == goal.id
+        assert data["id"] in tree_child_ids(conn, goal)
+      end
+    end
+
+    test "parent_goal accepts an open goal in every column but Done", %{
+      conn: conn,
+      user: user,
+      columns: columns
+    } do
+      for name <- ["Backlog", "Ready", "Doing", "Review"] do
+        goal = same_board_goal!(columns[name], user)
+        data = conn |> create_under(goal.identifier) |> created()
+        assert data["parent_id"] == goal.id, name
+      end
+    end
+
+    test "parent_goal keeps an explicit column_id on the board", %{
+      conn: conn,
+      goal: goal,
+      columns: columns
+    } do
+      ready = columns["Ready"]
+      data = conn |> create_under(goal.identifier, %{"column_id" => ready.id}) |> created()
+
+      assert data["column_id"] == ready.id
+      assert data["parent_id"] == goal.id
+    end
+
+    test "parent_goal naming a goal on another board returns 422", %{conn: conn, user: user} do
+      other_user = user_fixture()
+
+      for owner <- [other_user, user] do
+        column = owner |> ai_optimized_board_fixture() |> Columns.list_columns() |> hd()
+        same_board_goal!(column, owner)
+        # The second goal's number is not used on the token's board.
+        elsewhere = same_board_goal!(column, owner)
+
+        assert_refused(conn, elsewhere.identifier, @parent_goal_not_found)
+
+        # The same answer as an unknown identifier, byte for byte.
+        assert conn |> create_under(elsewhere.identifier) |> response(422) ==
+                 conn |> create_under("G999") |> response(422)
+      end
+    end
+
+    test "parent_goal naming an unknown identifier returns 422", %{conn: conn} do
+      for unknown <- ["G999", "W999", "not an identifier"] do
+        assert_refused(conn, unknown, @parent_goal_not_found)
+      end
+    end
+
+    test "parent_goal in lower case or padded returns 422", %{conn: conn, goal: goal} do
+      for value <- [String.downcase(goal.identifier), " #{goal.identifier} "] do
+        assert_refused(conn, value, @parent_goal_not_found)
+      end
+    end
+
+    test "parent_goal naming a work task or a defect returns 422", %{conn: conn, column: column} do
+      for type <- ["work", "defect"] do
+        {:ok, task} = Tasks.create_task(column, %{"title" => "Not a goal", "type" => type})
+        assert_refused(conn, task.identifier, "names a task that is not a goal")
+      end
+    end
+
+    test "parent_goal naming an archived or Done goal returns 422", %{
+      conn: conn,
+      column: column,
+      user: user,
+      goal: goal,
+      columns: columns
+    } do
+      {:ok, _} = Tasks.archive_task(goal)
+      assert_refused(conn, goal.identifier, "names an archived goal; choose an open goal")
+
+      done = "names a goal that is already Done; choose an open goal"
+      completed = same_board_goal!(column, user)
+      completed |> Ecto.Changeset.change(status: :completed) |> Repo.update!()
+      assert_refused(conn, completed.identifier, done)
+
+      in_done = same_board_goal!(columns["Done"], user)
+      assert_refused(conn, in_done.identifier, done)
+      # Refused, not reopened.
+      assert Tasks.get_task!(in_done.id).column_id == columns["Done"].id
+    end
+
+    test "parent_goal naming a goal waiting for its after_goal result returns 422", %{
+      conn: conn,
+      goal: goal
+    } do
+      goal |> Ecto.Changeset.change(after_goal_status: :pending) |> Repo.update!()
+
+      assert_refused(
+        conn,
+        goal.identifier,
+        "names a goal that is waiting for its after_goal result and then moves to Done; choose another open goal"
+      )
+    end
+
+    test "parent_goal with the Done column returns 422 and leaves the goal open", %{
+      conn: conn,
+      goal: goal,
+      columns: columns
+    } do
+      assert_refused(
+        conn,
+        goal.identifier,
+        "cannot be used to create a task in the Done column; send the column_id of an earlier column",
+        %{"column_id" => columns["Done"].id}
+      )
+
+      reloaded = Tasks.get_task!(goal.id)
+      assert {reloaded.status, reloaded.column_id} == {goal.status, goal.column_id}
+    end
+
+    test "parent_goal with a dependency that waits for the goal returns 422", %{
+      conn: conn,
+      column: column,
+      goal: goal
+    } do
+      message =
+        "names a goal that this task's dependencies wait for, so neither could ever finish; remove that dependency"
+
+      {:ok, waiting} =
+        Tasks.create_task(column, %{"title" => "Waits", "dependencies" => [goal.identifier]})
+
+      for dependency <- [goal.identifier, waiting.identifier] do
+        assert_refused(conn, goal.identifier, message, %{"dependencies" => [dependency]})
+      end
+    end
+
+    test "parent_goal keeps a dependency on another task of the goal", %{
+      conn: conn,
+      column: column,
+      goal: goal
+    } do
+      {:ok, sibling} =
+        Tasks.create_task(column, %{"title" => "First", "parent_id" => goal.id})
+
+      data =
+        conn
+        |> create_under(goal.identifier, %{"dependencies" => [sibling.identifier]})
+        |> created()
+
+      assert {data["parent_id"], data["dependencies"]} == {goal.id, [sibling.identifier]}
+    end
+
+    test "parent_goal with malformed dependencies is refused by the task's own check", %{
+      conn: conn,
+      goal: goal
+    } do
+      for value <- ["G1", [1], [%{}]] do
+        errors =
+          conn
+          |> create_under(goal.identifier, %{"dependencies" => value})
+          |> json_response(422)
+          |> Map.fetch!("errors")
+
+        assert Map.keys(errors) == ["dependencies"], inspect(value)
+      end
+    end
+
+    test "parent_goal on a goal create returns 422", %{conn: conn, goal: goal} do
+      assert_refused(conn, goal.identifier, @parent_goal_on_goal, %{"type" => "goal"})
+      # Whatever parent_goal names.
+      assert_refused(conn, "G999", @parent_goal_on_goal, %{"type" => "goal"})
+    end
+
+    test "parent_goal with nested tasks returns 422, whatever the type", %{conn: conn, goal: goal} do
+      nested = %{"tasks" => [%{"title" => "Nested", "type" => "work"}]}
+
+      for type <- ["goal", "work", "defect"] do
+        assert_refused(
+          conn,
+          goal.identifier,
+          @parent_goal_on_goal,
+          Map.put(nested, "type", type)
+        )
+      end
+    end
+
+    test "parent_goal with nested tasks and no type returns 422", %{conn: conn, goal: goal} do
+      count = Repo.aggregate(Tasks.Task, :count)
+
+      conn =
+        post(conn, ~p"/api/tasks",
+          task: %{
+            "title" => "No type",
+            "parent_goal" => goal.identifier,
+            "tasks" => [%{"title" => "Nested"}]
+          }
+        )
+
+      assert json_response(conn, 422)["errors"] == %{"parent_goal" => [@parent_goal_on_goal]}
+      assert Repo.aggregate(Tasks.Task, :count) == count
+    end
+
+    test "parent_goal with an empty tasks list still links a work task", %{conn: conn, goal: goal} do
+      data = conn |> create_under(goal.identifier, %{"tasks" => []}) |> created()
+      assert data["parent_id"] == goal.id
+    end
+
+    test "parent_goal that is not a string returns 422", %{conn: conn, goal: goal} do
+      for value <- [goal.id, 1.5, true, %{"identifier" => goal.identifier}, [goal.identifier]] do
+        assert_refused(conn, value, @parent_goal_shape)
+      end
+    end
+
+    test "a blank parent_goal, or one PostgreSQL cannot hold, returns 422", %{
+      conn: conn,
+      goal: goal
+    } do
+      for value <- ["", "   ", goal.identifier <> <<0>>] do
+        assert_refused(conn, value, @parent_goal_shape)
+      end
+    end
+
+    test "the created task does not take the goal's assignee", %{
+      conn: conn,
+      goal: goal,
+      user: user
+    } do
+      goal |> Ecto.Changeset.change(assigned_to_id: user.id) |> Repo.update!()
+
+      data = conn |> create_under(goal.identifier) |> created()
+
+      assert data["parent_id"] == goal.id
+      assert is_nil(data["assigned_to_id"])
+      assert is_nil(Tasks.get_task!(data["id"]).assigned_to_id)
+    end
+
+    test "parent_goal wins over a client-sent parent_id and assigned_to_id", %{
+      conn: conn,
+      column: column,
+      user: user,
+      goal: goal
+    } do
+      other_goal = same_board_goal!(column, user)
+
+      data =
+        conn
+        |> create_under(goal.identifier, %{
+          "parent_id" => other_goal.id,
+          "assigned_to_id" => user.id
+        })
+        |> created()
+
+      assert data["parent_id"] == goal.id
+      assert is_nil(data["assigned_to_id"])
+      assert tree_child_ids(conn, other_goal) == []
+    end
+
+    test "a refused parent_goal links to the guide and never echoes the value", %{conn: conn} do
+      body = conn |> create_under("G999-secret") |> response(422)
+
+      assert Jason.decode!(body)["documentation"] =~
+               "TASK-WRITING-GUIDE.md#adding-tasks-to-existing-goals"
+
+      refute body =~ "secret"
+    end
+
+    test "labels are checked before parent_goal, and parent_goal before the WIP limit", %{
+      conn: conn,
+      column: column,
+      user: user,
+      goal: goal
+    } do
+      errors =
+        conn
+        |> create_under("G999", %{"labels" => ["No such label"]})
+        |> json_response(422)
+        |> Map.fetch!("errors")
+
+      assert Map.keys(errors) == ["labels"]
+
+      {:ok, _} = Tasks.create_task(column, %{"title" => "Fills the column"})
+      {:ok, _} = Columns.update_column(column, %{wip_limit: 1}, user)
+
+      assert_refused(conn, "G999", @parent_goal_not_found)
+
+      assert conn |> create_under(goal.identifier) |> json_response(422) |> Map.fetch!("error") =~
+               "WIP limit"
+    end
+
+    test "a goal archived between the lookup and the insert returns 422", %{
+      conn: conn,
+      column: column,
+      goal: goal
+    } do
+      # Runs in the create's own transaction, right after its column locks.
+      Kanban.ColumnLockHelpers.on_column_lock(column.id, fn ->
+        {:ok, _} = Tasks.archive_task(goal)
+      end)
+
+      assert_refused(conn, goal.identifier, "names an archived goal; choose an open goal")
+    end
+
+    test "the batch endpoint still ignores parent_goal on a goal and its children", %{
+      conn: conn,
+      goal: goal
+    } do
+      conn
+      |> post(~p"/api/tasks/batch",
+        goals: [
+          %{
+            "title" => "Batch goal",
+            "type" => "goal",
+            "parent_goal" => goal.identifier,
+            "tasks" => [
+              %{
+                "title" => "Batch child",
+                "type" => "work",
+                "parent_goal" => goal.identifier
+              }
+            ]
+          }
+        ]
+      )
+      |> json_response(201)
+
+      assert tree_child_ids(conn, goal) == []
+    end
+
+    defp create_under(conn, parent_goal, extra \\ %{}) do
+      task =
+        Map.merge(
+          %{"title" => "Joins a goal", "type" => "work", "parent_goal" => parent_goal},
+          extra
+        )
+
+      # Encoded here, so a number or a map reaches the server as JSON sends it.
+      conn
+      |> put_req_header("content-type", "application/json")
+      |> post(~p"/api/tasks", Jason.encode!(%{"task" => task}))
+    end
+
+    defp created(conn), do: json_response(conn, 201)["data"]
+
+    defp assert_refused(conn, parent_goal, message, extra \\ %{}) do
+      count = Repo.aggregate(Tasks.Task, :count)
+
+      errors =
+        conn |> create_under(parent_goal, extra) |> json_response(422) |> Map.fetch!("errors")
+
+      assert errors == %{"parent_goal" => [message]}, inspect(parent_goal)
+      assert Repo.aggregate(Tasks.Task, :count) == count
+    end
+
+    defp tree_child_ids(conn, goal) do
+      tree = conn |> get(~p"/api/tasks/#{goal.id}/tree") |> json_response(200)
+      Enum.map(tree["data"]["children"], & &1["id"])
     end
   end
 
@@ -3708,6 +4079,7 @@ defmodule KanbanWeb.API.TaskControllerTest do
       "after_goal_status" => {:dedicated, "PATCH /api/tasks/:id/after_goal"},
       "after_goal_result" => {:dedicated, "PATCH /api/tasks/:id/after_goal"},
       "after_goal_attempts" => {:dedicated, "PATCH /api/tasks/:id/after_goal"},
+      "parent_goal" => :create_only,
       # Not refused at all: it has its own upstream 403 gate, and an echo of
       # the current column is allowed through. Listed so the exhaustiveness
       # check below still covers the whole filter.
@@ -3721,8 +4093,44 @@ defmodule KanbanWeb.API.TaskControllerTest do
           "there is no API route that sets it",
       review_attribution:
         "it is review attribution, stamped by the server when a review is recorded",
+      create_only:
+        "it is only accepted by POST /api/tasks, when a task is created; " <>
+          "a task cannot be moved to another goal through the API",
       server_managed: "it is server-managed; it is set at creation or by a dedicated action"
     }
+
+    test "parent_goal is refused, whatever it names, and changes nothing (W3311)",
+         %{conn: conn, column: column, user: user, task: task} do
+      goal = same_board_goal!(column, user)
+
+      for value <- [goal.identifier, "G999", nil, 1] do
+        response =
+          conn
+          |> patch(~p"/api/tasks/#{task.id}",
+            task: %{"parent_goal" => value, "title" => "Slipped in"}
+          )
+          |> json_response(422)
+
+        assert [%{"errors" => [%{"field" => "parent_goal"}]}] = response["failures"]
+        reloaded = Tasks.get_task!(task.id)
+        assert {reloaded.parent_id, reloaded.title} == {task.parent_id, task.title}
+      end
+    end
+
+    test "parent_goal cannot take a child out of its goal (W3311)",
+         %{conn: conn, column: column, user: user} do
+      goal = same_board_goal!(column, user)
+      other_goal = same_board_goal!(column, user)
+      {:ok, child} = Tasks.create_task(column, %{"title" => "Child", "parent_id" => goal.id})
+
+      for value <- [other_goal.identifier, nil] do
+        assert conn
+               |> patch(~p"/api/tasks/#{child.id}", task: %{"parent_goal" => value})
+               |> json_response(422)
+
+        assert Tasks.get_task!(child.id).parent_id == goal.id
+      end
+    end
 
     # The refusal was added on top of the audit log and telemetry, not in place
     # of them — the module doc calls that log a monitored security control. Both

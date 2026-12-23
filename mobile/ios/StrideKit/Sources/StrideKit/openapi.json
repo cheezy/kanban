@@ -223,7 +223,7 @@
       "post": {
         "operationId": "createTask",
         "summary": "Create a task, or a goal with nested child tasks",
-        "description": "`type` must be exactly `work`, `defect` or `goal` (lowercase, no surrounding whitespace); an omitted `type` key defaults to `work`. Any other value, including `null`, an empty or whitespace-only string, a number, a case variant such as `Work`, or a mistaken name such as `bug` or `task`, is rejected with a 422 whose `errors.type` names the problem, and nothing is persisted. When `tasks` is non-empty the request always creates a goal and the top-level `type` is ignored, but every child's `type` is validated the same way: one invalid child type rejects the whole request, goal included. A child's `type` must be `work` or `defect`: a goal cannot contain another goal, so a child of type `goal` is rejected with a 422 before any identifier is assigned, and nothing is persisted. Tasks nest one level only, so a child with a non-empty `tasks` list of its own is rejected the same way, with `errors.tasks`. A `work` or `defect` task whose target column is already at its WIP limit is rejected with a 422 naming the WIP limit, and nothing is persisted; a column with a WIP limit of `0` is unlimited, and only non-archived `work` and `defect` tasks count toward a limit. Goals are exempt: a `goal`, including one created with nested child tasks, is never counted or blocked, and its children are not checked against the limit when they are created, though they count toward it once they exist. A `task.column_id` that is not an integer returns 400. A column that does not exist or is on another board returns 404, and so does a whole-number `column_id` outside the signed 64-bit range, whether sent as a JSON number or a string. A single create cannot attach a task to an existing goal: `parent_id` is read-only and a client-sent value is stripped (and logged as a mass-assignment attempt), and an unrecognised key such as `parent_goal` is ignored; either way the request still returns 201 and the task has no parent. Through the API, `parent_id` is set only by the server, on the children of a goal created with nested `tasks` here or through `POST /api/tasks/batch`, which are the only API ways to put work under a goal.",
+        "description": "`type` must be exactly `work`, `defect` or `goal` (lowercase, no surrounding whitespace); an omitted `type` key defaults to `work`. Any other value, including `null`, an empty or whitespace-only string, a number, a case variant such as `Work`, or a mistaken name such as `bug` or `task`, is rejected with a 422 whose `errors.type` names the problem, and nothing is persisted. When `tasks` is non-empty the request always creates a goal and the top-level `type` is ignored, but every child's `type` is validated the same way: one invalid child type rejects the whole request, goal included. A child's `type` must be `work` or `defect`: a goal cannot contain another goal, so a child of type `goal` is rejected with a 422 before any identifier is assigned, and nothing is persisted. Tasks nest one level only, so a child with a non-empty `tasks` list of its own is rejected the same way, with `errors.tasks`. A `work` or `defect` task whose target column is already at its WIP limit is rejected with a 422 naming the WIP limit, and nothing is persisted; a column with a WIP limit of `0` is unlimited, and only non-archived `work` and `defect` tasks count toward a limit. Goals are exempt: a `goal`, including one created with nested child tasks, is never counted or blocked, and its children are not checked against the limit when they are created, though they count toward it once they exist. A `task.column_id` that is not an integer returns 400. A column that does not exist or is on another board returns 404, and so does a whole-number `column_id` outside the signed 64-bit range, whether sent as a JSON number or a string. `task.parent_goal` adds a new `work` or `defect` task to an existing goal: send the identifier of an open goal on the token's board, such as `G344`, and the server sets `parent_id`. The identifier is matched exactly. A value that is not a string or is blank, an identifier that names no goal on this board (one on another board is reported the same way), a task that is not a goal, and a goal that is archived, Done or waiting for its after_goal result are each rejected with a 422 whose `errors.parent_goal` names the problem, and nothing is persisted; so is `parent_goal` sent while creating a goal, with or without nested `tasks`, sent with the Done column's `column_id`, or naming a goal that the task's own `dependencies` wait for. `null` counts as not sent, and a `parent_goal` on a nested child is ignored. The task starts unassigned, whoever the goal is assigned to. `parent_id` itself is read-only: a client-sent value is stripped (and logged as a mass-assignment attempt) and the request still returns 201.",
         "tags": [
           "Creation"
         ],
@@ -271,7 +271,7 @@
             "$ref": "#/components/responses/NotAcceptable"
           },
           "422": {
-            "description": "Validation failed. Nothing is persisted. An unrecognised `type` reports `errors.type: [\"is invalid\"]`; a `null`, empty or whitespace-only type reports `can't be blank`. A nested child task of type `goal` reports `errors.type` saying a goal cannot contain another goal. A nested child with its own non-empty `tasks` reports `errors.tasks`. A `work` or `defect` task targeting a column at its WIP limit reports `error` naming the WIP limit, with `documentation` and `common_causes`.",
+            "description": "Validation failed. Nothing is persisted. An unrecognised `type` reports `errors.type: [\"is invalid\"]`; a `null`, empty or whitespace-only type reports `can't be blank`. A nested child task of type `goal` reports `errors.type` saying a goal cannot contain another goal. A nested child with its own non-empty `tasks` reports `errors.tasks`. A `work` or `defect` task targeting a column at its WIP limit reports `error` naming the WIP limit, with `documentation` and `common_causes`. A `parent_goal` that cannot be used reports `errors.parent_goal`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -285,6 +285,17 @@
                   ]
                 },
                 "examples": {
+                  "parentGoalNotOnBoard": {
+                    "summary": "parent_goal names no goal on this board",
+                    "value": {
+                      "errors": {
+                        "parent_goal": [
+                          "does not match a goal on this board; use the goal's exact identifier, for example \"G344\""
+                        ]
+                      },
+                      "documentation": "https://raw.githubusercontent.com/cheezy/kanban/refs/heads/main/docs/TASK-WRITING-GUIDE.md#adding-tasks-to-existing-goals"
+                    }
+                  },
                   "invalidType": {
                     "summary": "Unrecognised task type",
                     "value": {
@@ -8453,7 +8464,7 @@
         "properties": {
           "task": {
             "type": "object",
-            "description": "Task fields. For a goal, set type to goal and nest child tasks under `tasks`; each child must be work or defect, because goals cannot be nested. On update, changing a goal's child to type goal is rejected with 422. See docs/api/post_tasks.md. `labels` is an array of label names resolved case-insensitively against the token's board; each child under `tasks` may carry its own. Labels are never created: an unknown name, including one that exists only on another board, returns 422 naming it, before anything is written. On update `labels` replaces the set, an empty array clears it, and omitting it leaves the labels unchanged.",
+            "description": "Task fields. For a goal, set type to goal and nest child tasks under `tasks`; each child must be work or defect, because goals cannot be nested. On update, changing a goal's child to type goal is rejected with 422. See docs/api/post_tasks.md. `labels` is an array of label names resolved case-insensitively against the token's board; each child under `tasks` may carry its own. Labels are never created: an unknown name, including one that exists only on another board, returns 422 naming it, before anything is written. `parent_goal` (create only, never on a goal) is the identifier of an open goal on the token's board to create the task under; an update naming it returns 422. On update `labels` replaces the set, an empty array clears it, and omitting it leaves the labels unchanged.",
             "additionalProperties": true
           },
           "agent_name": {

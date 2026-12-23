@@ -271,7 +271,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.WorkingWithTasks do
           %{
             title: "Adding Tasks to a Goal",
             content:
-              "A goal's tasks are ordinary work tasks and defects with the goal picked in **Parent Goal**. The list shows each goal on the board that isn't archived, by identifier and title, such as \"G1 - Saved payment methods\".\n\n- For a new task, click the + at the top of a column, pick the goal in **Parent Goal** and click **Save Task**\n- For an existing task, open it with **Edit task**, pick the goal and click **Save Task**\n- To take a task out of its goal, set **Parent Goal** back to **No parent goal**\n\nThe form doesn't copy the goal's assignee, so pick one in **Assigned To** if the task needs it.",
+              "A goal's tasks are ordinary work tasks and defects with the goal picked in **Parent Goal**. The list shows each goal on the board that isn't archived, by identifier and title, such as \"G1 - Saved payment methods\".\n\n- For a new task, click the + at the top of a column, pick the goal in **Parent Goal** and click **Save Task**\n- For an existing task, open it with **Edit task**, pick the goal and click **Save Task**\n- To take a task out of its goal, set **Parent Goal** back to **No parent goal**\n\nThe form doesn't copy the goal's assignee, so pick one in **Assigned To** if the task needs it.\n\nAn agent can add a new task to an open goal too, by sending the goal's identifier as `parent_goal` with `POST /api/tasks`. That task starts **Unassigned**. An agent can't move an existing task into or out of a goal.",
             image: nil
           },
           %{

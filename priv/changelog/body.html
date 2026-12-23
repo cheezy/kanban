@@ -19,6 +19,24 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>Add a task to an existing goal through the API.</strong>
+              <code>POST /api/tasks</code> accepts <code>parent_goal</code>, the
+              identifier of an open goal on the token's board such as
+              <code>"G344"</code>, and creates the <code>work</code> or
+              <code>defect</code> task under it, so an agent that finds more
+              work for a goal no longer has to ask a person to move the task. An
+              identifier that names no goal on the board, a task that is not a
+              goal, or a goal that is archived, Done or waiting for its
+              <code>after_goal</code> result is refused with a
+              <code>422</code> naming <code>parent_goal</code>, and nothing is
+              created. So is a task created straight in the Done column, or one
+              whose dependencies wait for the goal it would join. The task
+              starts unassigned, whoever the goal is assigned to. <code>parent_id</code> stays read-only, and
+              <code>PATCH /api/tasks/:id</code> now refuses
+              <code>parent_goal</code> with a <code>422</code> instead of
+              ignoring it.
+            </li>
+            <li>
               <strong>Release, comment on and follow from the live agent
                 panel.</strong>
               The live panel on <code>/agents</code> and

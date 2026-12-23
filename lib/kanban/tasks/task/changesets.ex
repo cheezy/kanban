@@ -291,9 +291,10 @@ defmodule Kanban.Tasks.Task.Changesets do
   # fields that the server injects during creation (identifier from the locked
   # Multi step, column_id/position from the column lookup + Positioning helpers,
   # created_by_id/created_by_agent from the API-token scope + agent_name header,
-  # parent_id when a goal seeds child tasks). Client-supplied values for those
-  # injected fields must be stripped at the controller layer — the changeset
-  # cannot distinguish "from Multi" vs "from JSON payload" once they land in attrs.
+  # parent_id when a goal seeds child tasks or parent_goal names an open goal).
+  # Client-supplied values for those injected fields must be stripped at the
+  # controller layer — the changeset cannot distinguish "from Multi" vs "from
+  # JSON payload" once they land in attrs.
   @api_create_fields @api_update_fields ++
                        [
                          :identifier,

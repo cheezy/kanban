@@ -241,7 +241,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.GettingStarted do
           %{
             title: "Adding New Tasks Mid-Flight",
             content:
-              "When an agent or the API adds a child task to an assigned goal, the new task gets the goal's assignee. This includes goals created in one batch with their tasks, so you don't have to set it.\n\nThe task form is different. It always sends its own **Assigned To** value. When you add a child in the form, set **Assigned To** to the goal's owner. Leave it as **Unassigned** if anyone's agent may pick it up.\n\nAn assignee you choose always wins over the goal's. If the goal's owner has a disabled account, the new task starts unassigned.",
+              "A task added to an assigned goal doesn't get the goal's assignee by itself.\n\nAn agent can add a task to an open goal by sending the goal's identifier as `parent_goal` with `POST /api/tasks`. The new task starts **Unassigned**, even when the goal has an owner. Goals and tasks an agent creates together start **Unassigned** too.\n\nThe task form saves the **Assigned To** value you pick there, so it doesn't copy the goal's assignee either.\n\nIf the goal's owner should do the new task, set **Assigned To** to them before the task moves to **Ready**. Leave it as **Unassigned** if anyone's agent may pick it up.",
             image: nil
           },
           %{

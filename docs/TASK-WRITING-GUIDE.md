@@ -69,7 +69,8 @@ Stride uses a **2-level hierarchy** to organize work effectively:
    - **Work tasks (W prefix)** - New functionality, enhancements
    - **Defects (D prefix)** - Bug fixes, corrections
    - Can belong to a goal (via `parent_id`, which the server sets when the goal
-     and its tasks are created together) or be standalone
+     and its tasks are created together, or when a task is created with
+     `parent_goal`) or be standalone
    - Moved manually through workflow columns
 
 ### When to Create a Goal
@@ -258,28 +259,51 @@ After both complete:
 
 ### Adding Tasks to Existing Goals
 
-**A single `POST /api/tasks` cannot attach a task to an existing goal.** There is
-no `parent_goal` parameter, and `parent_id` is read-only:
+When you find more work for a goal that is already on the board, create the task
+with the goal's identifier in `parent_goal`:
 
-- A `parent_goal` key is dropped like any other unrecognised key, with no log
-  line.
-- A client-sent `parent_id` is stripped and logged as a mass-assignment
-  attempt.
+```json
+{
+  "task": {
+    "title": "Handle an expired reset token",
+    "type": "defect",
+    "parent_goal": "G344"
+  }
+}
+```
 
-Either way the request still returns `201` and the task is created standalone,
-with `parent_id: null`, so the goal's progress count does not change.
+The server finds the goal on your token's board, creates the task under it and
+returns `201` with the task's `parent_id` set. The task goes to the board's
+default column and starts unassigned, even when the goal has an assignee.
 
-The only ways to put work under a goal through the API are:
+The goal must be open. The request returns `422` naming `parent_goal`, and
+creates nothing, when the identifier:
+
+- is not the exact identifier of a goal on your board (`"g344"` is not `"G344"`)
+- names a `work` or `defect` task
+- names a goal that is archived, Done, or waiting for its `after_goal` result
+- is sent while creating a goal: goals never contain goals
+- is sent with the Done column's `column_id`
+- names a goal that the task's `dependencies` wait for: list other tasks of the
+  goal there, never the goal itself
+
+The messages are listed under
+[Unprocessable Entity (422)](api/post_tasks.md#unprocessable-entity-422).
+
+`parent_id` stays read-only. A client-sent `parent_id` is stripped and logged as
+a mass-assignment attempt, and the request still returns `201`, so on its own it
+gives you a standalone task.
+
+To create a goal and its tasks together, use one of these instead:
 
 1. **Nested tasks on a goal create** — `POST /api/tasks` with `type: "goal"` and
    a `tasks` array (see [Goal Creation with Nested Tasks](api/post_tasks.md#goal-creation-with-nested-tasks)).
 2. **The batch endpoint** — `POST /api/tasks/batch` with a `goals` array, each
    goal carrying its own `tasks` (see [POST /api/tasks/batch](api/post_tasks_batch.md)).
 
-Both create the goal and its children together; the server sets each child's
-`parent_id`. Children must be `work` or `defect` tasks, never goals. A task
-cannot be reparented via the API, so to move an existing task under an existing
-goal, ask a human to change its parent goal in the board UI.
+Children must be `work` or `defect` tasks, never goals. A task cannot be
+reparented via the API, so to move an existing task under a goal, ask a human to
+change its parent goal in the board UI.
 
 ## Why Structured JSON Format Matters for Agents
 
@@ -389,8 +413,8 @@ Use structured fields for machine-readable data, plus optional markdown for nuan
 ```
 
 Put the free-form markdown in `description` (or `why`, `what` and
-`where_context`). There is no `notes` field: an unknown key such as `notes` or
-`parent_goal` is dropped without an error, so its text is silently lost.
+`where_context`). There is no `notes` field: an unknown key such as `notes` is
+dropped without an error, so its text is silently lost.
 
 This gives you:
 - Precision where it matters (files, tests, patterns)
@@ -907,9 +931,9 @@ all, such as `notes`, are dropped silently.
 ### Fields PATCH will not change
 
 `PATCH /api/tasks/:id` is stricter. If the body names a field the endpoint does
-not change, such as `status`, `parent_id` or `actual_files_changed`, the **whole
-request** is rejected with `422` and no field is changed, including the valid
-ones sent alongside it. Sending a different `column_id` returns `403`. The full
+not change, such as `status`, `parent_id`, `parent_goal` or
+`actual_files_changed`, the **whole request** is rejected with `422` and no
+field is changed, including the valid ones sent alongside it. Sending a different `column_id` returns `403`. The full
 list, and the endpoint that writes each field instead, is in
 [Fields this endpoint will not change](api/patch_tasks_id.md#fields-this-endpoint-will-not-change).
 

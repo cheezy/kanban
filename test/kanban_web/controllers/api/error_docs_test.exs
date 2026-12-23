@@ -419,6 +419,9 @@ defmodule KanbanWeb.API.ErrorDocsTest do
       assert ErrorDocs.get_docs(:validation_error, fields: [:dependencies]) ==
                prefix <> "TASK-WRITING-GUIDE.md#dependencies---tasks-that-must-complete-first"
 
+      assert ErrorDocs.get_docs(:validation_error, fields: [:parent_goal]) ==
+               prefix <> "TASK-WRITING-GUIDE.md#adding-tasks-to-existing-goals"
+
       assert ErrorDocs.get_docs(:validation_error, fields: [:complexity]) ==
                prefix <> "TASK-WRITING-GUIDE.md#complexity---size-estimate"
 

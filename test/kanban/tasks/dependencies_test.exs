@@ -212,6 +212,97 @@ defmodule Kanban.Tasks.DependenciesTest do
     end
   end
 
+  describe "waits_for?/3 (W3311)" do
+    setup %{column: column} do
+      %{awaited: task_fixture(column, %{type: :goal})}
+    end
+
+    test "is true for the task itself, alone or among others", ctx do
+      other = task_fixture(ctx.column)
+      assert waits_for?([ctx.awaited], ctx)
+      assert waits_for?([other, ctx.awaited], ctx)
+    end
+
+    test "is false for no dependencies, unknown ones and unrelated tasks", ctx do
+      refute waits_for?([], ctx)
+      refute Dependencies.waits_for?(["W999"], ctx.awaited.identifier, ctx.board.id)
+      refute waits_for?([task_fixture(ctx.column)], ctx)
+    end
+
+    test "follows dependencies over several hops", ctx do
+      near = set_deps(task_fixture(ctx.column), [ctx.awaited.identifier])
+      middle = set_deps(task_fixture(ctx.column), [near.identifier])
+      far = set_deps(task_fixture(ctx.column), [middle.identifier])
+
+      assert waits_for?([far], ctx)
+    end
+
+    test "follows a goal to its unfinished children", ctx do
+      goal = task_fixture(ctx.column, %{type: :goal})
+      child = task_fixture(ctx.column, %{parent_id: goal.id})
+      refute waits_for?([goal], ctx)
+
+      set_deps(child, [ctx.awaited.identifier])
+      assert waits_for?([goal], ctx)
+    end
+
+    test "ignores an archived child, which holds no goal up", ctx do
+      goal = task_fixture(ctx.column, %{type: :goal})
+
+      ctx.column
+      |> task_fixture(%{parent_id: goal.id})
+      |> Ecto.Changeset.change(archived_at: DateTime.utc_now(:second))
+      |> Repo.update!()
+      |> set_deps([ctx.awaited.identifier])
+
+      refute waits_for?([goal], ctx)
+    end
+
+    test "stops at a completed task and a completed goal", ctx do
+      task = set_deps(task_fixture(ctx.column), [ctx.awaited.identifier])
+      goal = task_fixture(ctx.column, %{type: :goal})
+      child = task_fixture(ctx.column, %{parent_id: goal.id})
+      set_deps(child, [ctx.awaited.identifier])
+
+      set_status(task, :completed)
+      set_status(goal, :completed)
+
+      refute waits_for?([task], ctx)
+      refute waits_for?([goal], ctx)
+    end
+
+    test "ends on a cycle that does not hold the task", ctx do
+      first = task_fixture(ctx.column)
+      second = set_deps(task_fixture(ctx.column), [first.identifier])
+      set_deps(first, [second.identifier])
+
+      refute waits_for?([first], ctx)
+    end
+
+    test "reads only the given board", ctx do
+      other_column = board_fixture(user_fixture()) |> column_fixture()
+      # The same identifier on another board waits for one of the same name.
+      twin = task_fixture(other_column)
+
+      twin
+      |> Ecto.Changeset.change(identifier: "W500", dependencies: [ctx.awaited.identifier])
+      |> Repo.update!()
+
+      ctx.column
+      |> task_fixture()
+      |> Ecto.Changeset.change(identifier: "W500")
+      |> Repo.update!()
+
+      refute Dependencies.waits_for?(["W500"], ctx.awaited.identifier, ctx.board.id)
+    end
+
+    defp waits_for?(tasks, ctx) do
+      tasks
+      |> Enum.map(& &1.identifier)
+      |> Dependencies.waits_for?(ctx.awaited.identifier, ctx.board.id)
+    end
+  end
+
   describe "get_dependency_tree/1 and get_dependent_tasks/1" do
     test "a task with no dependencies has an empty dependency tree", %{column: column} do
       task = task_fixture(column)

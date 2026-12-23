@@ -39,7 +39,8 @@ of type `goal` is rejected with HTTP 422.
 - needs_review (boolean) - Whether task requires human review
 
 **Dependencies & Relationships:**
-- parent_id (integer) - ID of the parent goal (null for a standalone task or a goal). Read-only through the API: the server sets it when a goal is created with nested tasks or via `POST /api/tasks/batch`; it cannot be set on a single create or changed via PATCH (a human can change it in the board UI)
+- parent_id (integer) - ID of the parent goal (null for a standalone task or a goal). Read-only through the API: the server sets it when a goal is created with nested tasks or via `POST /api/tasks/batch`, and when a single task is created with `parent_goal`; it cannot be changed via PATCH (a human can change it in the board UI)
+- parent_goal (string) - Only on `POST /api/tasks`, for a `work` or `defect` task: identifier of an open goal on the board (e.g., `"G344"`) to create the task under
 - required_capabilities (array) - Agent capabilities required (e.g., ["code_generation", "testing"])
 
 **Standard Fields:**

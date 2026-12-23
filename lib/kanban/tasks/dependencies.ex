@@ -202,6 +202,51 @@ defmodule Kanban.Tasks.Dependencies do
   end
 
   @doc """
+  Whether a task depending on `identifiers` would wait for the task or goal
+  `awaited` on board `board_id`.
+
+  Follows the unfinished tasks among them: each waits for its own dependencies,
+  and a goal also waits for its unfinished children, which finish it. A
+  completed task holds nothing up, so nothing behind it counts.
+  """
+  @spec waits_for?([String.t()], String.t(), integer()) :: boolean()
+  def waits_for?(identifiers, awaited, board_id),
+    do: waits_for?(identifiers, awaited, board_id, MapSet.new())
+
+  defp waits_for?([], _awaited, _board_id, _visited), do: false
+
+  defp waits_for?(identifiers, awaited, board_id, visited) do
+    if awaited in identifiers do
+      true
+    else
+      visited = MapSet.union(visited, MapSet.new(identifiers))
+
+      identifiers
+      |> held_up_by(board_id)
+      |> Enum.reject(&MapSet.member?(visited, &1))
+      |> waits_for?(awaited, board_id, visited)
+    end
+  end
+
+  # The unfinished tasks named, with the unfinished children of the goals among
+  # them, and what each of those depends on.
+  defp held_up_by(identifiers, board_id) do
+    from(t in Task,
+      join: c in assoc(t, :column),
+      left_join: p in assoc(t, :parent),
+      where: c.board_id == ^board_id,
+      where: t.status != :completed,
+      where:
+        t.identifier in ^identifiers or
+          (p.identifier in ^identifiers and p.status != :completed and is_nil(t.archived_at)),
+      select: {t.identifier, t.dependencies}
+    )
+    |> Repo.all()
+    |> Enum.flat_map(fn {identifier, dependencies} -> [identifier | dependencies || []] end)
+    |> Enum.uniq()
+  end
+
+  @doc """
   Gets the full dependency tree for a task.
 
   Returns a map with the task and all its recursive dependencies.

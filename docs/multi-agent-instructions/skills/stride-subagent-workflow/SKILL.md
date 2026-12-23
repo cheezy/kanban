@@ -104,7 +104,7 @@ The decomposer will return an ordered list of child tasks with:
 - Key files and testing strategies per task
 
 **After decomposition:**
-1. The API cannot add children to a task that already exists. `POST /api/tasks` strips a client-sent `parent_id` and still returns `201`, so a "child" created that way is a standalone task, and `POST /api/tasks/batch` creates new goals rather than filling this one. Create the decomposer's tasks as standalone tasks with `POST /api/tasks`, then ask a human to set each one's parent goal in the board UI — see [Adding Tasks to Existing Goals](https://raw.githubusercontent.com/cheezy/kanban/refs/heads/main/docs/TASK-WRITING-GUIDE.md#adding-tasks-to-existing-goals). Never recreate the goal as a new one to work around this
+1. Create the decomposer's tasks under the goal with `parent_goal`. Send each one to `POST /api/tasks` with the goal's identifier, e.g. `"parent_goal": "G344"`; `parent_id` is stripped, and `POST /api/tasks/batch` creates new goals rather than filling this one. A parent must be an open goal: when the task you are decomposing is a large `work` or `defect` task rather than a goal, create the subtasks as standalone tasks and ask a human to arrange them in the board UI — see [Adding Tasks to Existing Goals](https://raw.githubusercontent.com/cheezy/kanban/refs/heads/main/docs/TASK-WRITING-GUIDE.md#adding-tasks-to-existing-goals). Never recreate the goal as a new one
 2. Do NOT implement the goal directly — claim and implement the child tasks individually
 3. Each child task follows its own row in the Decision Matrix when claimed
 

@@ -555,6 +555,131 @@ defmodule Kanban.Tasks.CreationTest do
     end
   end
 
+  # The API resolves parent_goal before the create's transaction starts. The
+  # goal can stop being open in between, so the create locks it and looks again.
+  describe "api_create_task/3 under a goal that stopped being open (W3311)" do
+    setup %{column: column} do
+      {:ok, goal} = Tasks.create_task(column, %{"title" => "Goal", "type" => "goal"})
+      %{goal: goal}
+    end
+
+    test "creates the task under a goal that is still open", %{column: column, goal: goal} do
+      assert {:ok, task} = create_under(column, goal)
+      assert task.parent_id == goal.id
+    end
+
+    test "refuses a goal archived in between", %{column: column, goal: goal} do
+      {:ok, _} = Tasks.archive_task(goal)
+      assert_refused(column, goal, "names an archived goal; choose an open goal")
+    end
+
+    test "refuses a goal finished in between", %{column: column, goal: goal} do
+      set_goal!(goal, status: :completed)
+      assert_refused(column, goal, "names a goal that is already Done; choose an open goal")
+    end
+
+    test "refuses a goal whose last task finished in between", %{column: column, goal: goal} do
+      set_goal!(goal, after_goal_status: :pending)
+
+      assert_refused(
+        column,
+        goal,
+        "names a goal that is waiting for its after_goal result and then moves to Done; choose another open goal"
+      )
+    end
+
+    test "refuses a goal deleted in between, without raising", %{column: column, goal: goal} do
+      Repo.delete!(goal)
+
+      assert_refused(
+        column,
+        goal,
+        "does not match a goal on this board; use the goal's exact identifier, for example \"G344\""
+      )
+    end
+
+    test "refuses a goal archived after the create took its column locks",
+         %{column: column, goal: goal} do
+      ColumnLockHelpers.on_column_lock(column.id, fn -> {:ok, _} = Tasks.archive_task(goal) end)
+      assert_refused(column, goal, "names an archived goal; choose an open goal")
+    end
+
+    test "never runs :before_broadcast for a refused create", %{column: column, goal: goal} do
+      {:ok, _} = Tasks.archive_task(goal)
+      test_pid = self()
+
+      assert {:error, %Ecto.Changeset{}} =
+               Tasks.api_create_task(
+                 column,
+                 %{"title" => "Late", "type" => "work", "parent_id" => goal.id},
+                 before_broadcast: fn _ -> send(test_pid, :ran) end
+               )
+
+      refute_received :ran
+    end
+
+    test "locks the goal's row before it inserts the task", %{column: column, goal: goal} do
+      test_pid = self()
+      handler = "w3311-lock-#{System.unique_integer([:positive])}"
+
+      :telemetry.attach(
+        handler,
+        [:kanban, :repo, :query],
+        fn _event, _measurements, metadata, _config ->
+          if self() == test_pid, do: send(test_pid, {:query, metadata.query})
+        end,
+        nil
+      )
+
+      on_exit(fn -> :telemetry.detach(handler) end)
+      assert {:ok, _} = create_under(column, goal)
+
+      queries = received_queries()
+      locked_at = Enum.find_index(queries, &String.contains?(&1, "FOR NO KEY UPDATE"))
+      inserted_at = Enum.find_index(queries, &String.starts_with?(&1, ~s(INSERT INTO "tasks")))
+
+      assert is_integer(locked_at) and is_integer(inserted_at)
+      assert locked_at < inserted_at
+    end
+
+    test "leaves create_task/2, the board's path, able to add to a Done goal",
+         %{column: column, goal: goal} do
+      set_goal!(goal, status: :completed)
+
+      assert {:ok, task} =
+               Tasks.create_task(column, %{"title" => "From the board", "parent_id" => goal.id})
+
+      assert task.parent_id == goal.id
+    end
+
+    defp create_under(column, goal) do
+      Tasks.api_create_task(column, %{
+        "title" => "Late",
+        "type" => "work",
+        "parent_id" => goal.id
+      })
+    end
+
+    defp assert_refused(column, goal, message) do
+      assert {:error, %Ecto.Changeset{} = changeset} = create_under(column, goal)
+      assert errors_on(changeset) == %{parent_goal: [message]}
+      late_query = from(t in Task, where: t.title == "Late")
+      refute Repo.exists?(late_query)
+    end
+
+    defp set_goal!(goal, fields) do
+      {1, _} = Task |> where([t], t.id == ^goal.id) |> Repo.update_all(set: fields)
+    end
+
+    defp received_queries(acc \\ []) do
+      receive do
+        {:query, query} -> received_queries([query | acc])
+      after
+        0 -> Enum.reverse(acc)
+      end
+    end
+  end
+
   describe "creating a goal's child locks the goal's columns (D373)" do
     # The lock-order trap: the goal sits in a column with a LOWER id than the
     # new task's. A board drag locks ascending, so creation must take the

@@ -1238,6 +1238,25 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       end
     end
 
+    # W3311: an API create never takes the goal's assignee, with parent_goal or
+    # with nested tasks, because its changeset does not cast assigned_to_id.
+    test "both guides say a task an agent adds to a goal starts unassigned" do
+      {:ok, team} = HowToData.get_how_to("using-stride-with-a-team")
+      mid_flight = Enum.find(team.steps, &(&1.title == "Adding New Tasks Mid-Flight")).content
+
+      assert mid_flight =~ "The new task starts **Unassigned**, even when the goal has an owner."
+      assert mid_flight =~ "Goals and tasks an agent creates together start **Unassigned** too."
+      refute mid_flight =~ "gets the goal's assignee"
+
+      assert goals_content() =~
+               "sending the goal's identifier as `parent_goal` with `POST /api/tasks`. That task starts **Unassigned**."
+
+      attrs = %{"title" => "Added", "parent_id" => 1, "assigned_to_id" => 1}
+      changeset = Kanban.Tasks.Task.api_create_changeset(%Kanban.Tasks.Task{}, attrs)
+      assert changeset.changes.parent_id == 1
+      refute Map.has_key?(changeset.changes, :assigned_to_id)
+    end
+
     test "the working-with-goals facts match the code" do
       content = goals_content()
 

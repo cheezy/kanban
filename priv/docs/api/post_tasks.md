@@ -29,6 +29,7 @@ Authorization: Bearer <your_api_token>
 | `task.complexity` | string | **Strongly Recommended** | Complexity: `small`, `medium`, `large` (default: `small`) |
 | `task.needs_review` | boolean | No | Whether task requires human review (default: `false`) |
 | `task.labels` | array | No | Label **names** on this board to attach, e.g. `["Bug", "backend"]`, matched case-insensitively. Labels must already exist on the board; an unknown name returns 422 and nothing is created (see [Labels](#labels)). Each child under `task.tasks` may carry its own `labels` |
+| `task.parent_goal` | string | No | Identifier of an open goal on this board, e.g. `"G344"`, to create the task under. `work` and `defect` tasks only. An identifier that cannot be used returns 422 and nothing is created (see [the note below](#task-scheduling--dependencies)) |
 
 #### Task Scheduling & Dependencies
 
@@ -37,23 +38,37 @@ Authorization: Bearer <your_api_token>
 | `task.key_files` | array | **CRITICAL** | Files that will be modified - prevents conflicts (see format below) |
 | `task.dependencies` | array | **Strongly Recommended** | Array of task identifiers that must complete first (e.g., `["W1", "W2"]`), or use 0-based indices for tasks within the same goal (e.g., `[0, 1]` - see Dependency Handling below). Each identifier must name a task on this board (or a child of the same goal); otherwise the request is refused with 422 `dependencies: ["lists tasks that are not on this board: W900"]` and nothing is created |
 
-**A single create cannot attach a task to an existing goal.** There is no
-`parent_goal` parameter, and `parent_id` is read-only:
+**Add a task to an existing goal with `task.parent_goal`.** Send the goal's
+identifier, and the server finds the goal on your token's board and sets the new
+task's `parent_id`:
 
-- A client-sent `parent_id` is stripped before the task is created and logged as
-  a mass-assignment attempt. It is forbidden because it would let a client link
-  a task under any goal, including one on another board, and inherit that
-  goal's assignee.
-- A `parent_goal` key is dropped like any other unrecognised key, with no log
-  line.
+- The goal must be open: not archived, not Done, and not waiting for its
+  `after_goal` result. Any other value returns 422 and nothing is created (see
+  [Unprocessable Entity (422)](#unprocessable-entity-422)). A goal waiting for
+  its `after_goal` result is refused even when it has open work again, because
+  that result moves it to Done.
+- The identifier is matched exactly, as in `dependencies`: `"g344"` and
+  `" G344 "` name no goal. `null` counts as not sent.
+- The task is placed as any single create is: in the board's default column, or
+  in `task.column_id`. The goal then moves to the column of its leftmost
+  task, as it does when a task is added on the board, so a goal in Doing goes
+  back to Backlog when its new task starts there. `task.column_id` cannot be the
+  Done column, which would finish a goal over an open task.
+- `task.dependencies` cannot name the goal, or a task that is itself waiting for
+  the goal: the goal cannot finish before its own tasks do. It can name other
+  tasks of the goal.
+- The task starts unassigned, even when the goal has an assignee.
+- `parent_goal` cannot be sent when creating a goal, with or without nested
+  `tasks`. On a child inside `tasks` it is ignored: the child joins the goal it
+  is nested under.
 
-Either way the request still returns `201` and the new task has
-`parent_id: null`. The only ways to put work under a goal are nested `tasks` on
-a goal create (see [Goal Creation with Nested Tasks](#goal-creation-with-nested-tasks))
-or [`POST /api/tasks/batch`](post_tasks_batch.md); both create the goal and its
-children together. `parent_id` is set by the server during that goal creation and
-a task cannot be reparented via the API — ask a human to change the parent goal
-in the board UI.
+`parent_id` is read-only. A client-sent `parent_id` is stripped before the task
+is created and logged as a mass-assignment attempt; the request still returns
+`201`, and without a `parent_goal` the new task has `parent_id: null`. To create
+a goal and its tasks together, use nested `tasks` (see
+[Goal Creation with Nested Tasks](#goal-creation-with-nested-tasks)) or
+[`POST /api/tasks/batch`](post_tasks_batch.md). An existing task cannot be
+reparented via the API — ask a human to change the parent goal in the board UI.
 
 #### Planning & Context
 
@@ -823,6 +838,34 @@ A `labels` value that is not an array of 1 to 40 character names (for example
 label names, each 1 to 40 characters"]` the same way. Both responses also
 carry the usual `documentation` link.
 
+A `parent_goal` that cannot be used. Nothing is created, and the value you sent
+is not echoed back:
+
+```json
+{
+  "errors": {
+    "parent_goal": ["does not match a goal on this board; use the goal's exact identifier, for example \"G344\""]
+  },
+  "documentation": "https://raw.githubusercontent.com/cheezy/kanban/refs/heads/main/docs/TASK-WRITING-GUIDE.md#adding-tasks-to-existing-goals"
+}
+```
+
+| `parent_goal` | Message |
+|---------------|---------|
+| Not a string, or blank | `must be a goal identifier given as a string, for example "G344"` |
+| Names nothing on this board, a goal on another board included | `does not match a goal on this board; use the goal's exact identifier, for example "G344"` |
+| Names a `work` or `defect` task | `names a task that is not a goal` |
+| Names an archived goal | `names an archived goal; choose an open goal` |
+| Names a Done goal | `names a goal that is already Done; choose an open goal` |
+| Names a goal waiting for its `after_goal` result | `names a goal that is waiting for its after_goal result and then moves to Done; choose another open goal` |
+| Sent with the Done column's `column_id` | `cannot be used to create a task in the Done column; send the column_id of an earlier column` |
+| Names a goal the task's `dependencies` wait for | `names a goal that this task's dependencies wait for, so neither could ever finish; remove that dependency` |
+| Sent with `type: "goal"` or with nested `tasks` | `cannot be set when creating a goal; a goal cannot be inside another goal` |
+
+Labels are checked before `parent_goal`, and `parent_goal` before the column's
+WIP limit. The goal is checked again as the task is saved, so a goal archived or
+finished in that moment is refused too.
+
 WIP limit reached. A `work` or `defect` task whose target column (Backlog by
 default) already holds as many non-archived `work` and `defect` tasks as the
 column's WIP limit allows is rejected, and nothing is persisted. The message is
@@ -879,9 +922,8 @@ returns the same 422.
   so a full target column does not reject a goal-with-tasks request; once
   created, the children count toward the column's limit like any other task
 - Child tasks are automatically linked to the parent goal: the server sets each
-  child's `parent_id` to the new goal's id. Nested creation here, or the same
-  nesting in [`POST /api/tasks/batch`](post_tasks_batch.md), is the only way a
-  task gets a parent through the API (see the note under
+  child's `parent_id` to the new goal's id. To add a task to a goal that already
+  exists, send `task.parent_goal` on a single create instead (see the note under
   [Task Scheduling & Dependencies](#task-scheduling--dependencies))
 - Child tasks are always created in the goal's column, on the goal's board. A
   `column_id` on a child task is ignored, so a child can never be placed in

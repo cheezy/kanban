@@ -141,6 +141,63 @@ defmodule KanbanWeb.API.BoardWriteAccessTest do
     end
   end
 
+  # The goal is on the board and was open to the member when it was created, so
+  # only the live access check can stop the create (W3311).
+  describe "POST /api/tasks with parent_goal after the access changed" do
+    setup %{conn: conn, board: board, member: member} do
+      %{conn: authed(conn, board_token(member, board))}
+    end
+
+    test "a removed member gets the 403 and nothing is created", %{
+      conn: conn,
+      board: board,
+      member: member,
+      tasks: tasks
+    } do
+      set_access(board, member, nil)
+      assert_create_refused(conn, tasks.goal.identifier)
+    end
+
+    test "a member made read-only gets the 403 and nothing is created", %{
+      conn: conn,
+      board: board,
+      member: member,
+      tasks: tasks
+    } do
+      set_access(board, member, :read_only)
+      assert_create_refused(conn, tasks.goal.identifier)
+    end
+
+    test "the 403 does not tell a real goal from an unknown or malformed one", %{
+      conn: conn,
+      board: board,
+      member: member
+    } do
+      set_access(board, member, nil)
+      for parent_goal <- ["G999", "", 1], do: assert_create_refused(conn, parent_goal)
+    end
+
+    test "a member who keeps write access creates the task under the goal", %{
+      conn: conn,
+      tasks: tasks
+    } do
+      response = conn |> create_with_goal(tasks.goal.identifier) |> json_response(201)
+      assert response["data"]["parent_id"] == tasks.goal.id
+    end
+
+    defp create_with_goal(conn, parent_goal) do
+      post(conn, ~p"/api/tasks",
+        task: %{"title" => "Late", "type" => "work", "parent_goal" => parent_goal}
+      )
+    end
+
+    defp assert_create_refused(conn, parent_goal) do
+      assert conn |> create_with_goal(parent_goal) |> json_response(403)
+      late_query = from(t in Tasks.Task, where: t.title == "Late")
+      refute Repo.exists?(late_query)
+    end
+  end
+
   describe "TaskTransitions when the context refuses" do
     # The plug runs first, so these clauses only answer a request whose access
     # was lost between the plug and the context call. Called directly here.

@@ -6,9 +6,10 @@ defmodule KanbanWeb.API.TaskCreation do
 
   `create/3` runs after the controller's live board-write check (D109) has
   passed: it resolves the target column board-scoped (W399), filters
-  mass-assigned fields (`KanbanWeb.API.TaskParamFilter`), stamps the creator,
-  and creates either a plain task or a goal with nested child tasks, rendering
-  the 201 (with a `location` header) or the 422.
+  mass-assigned fields (`KanbanWeb.API.TaskParamFilter`), resolves a
+  `parent_goal` identifier to the open goal the task joins (W3311), stamps the
+  creator, and creates either a plain task or a goal with nested child tasks,
+  rendering the 201 (with a `location` header) or the 422.
 
   The creation helpers `build_task_params_with_creator/4`,
   `log_create_forbidden_fields/3`, `render_goal_with_children/1` and
@@ -26,6 +27,8 @@ defmodule KanbanWeb.API.TaskCreation do
   alias Kanban.ApiTokens
   alias Kanban.Columns
   alias Kanban.Tasks
+  alias Kanban.Tasks.ParentGoal
+  alias Kanban.Tasks.TaskType
   alias KanbanWeb.API.AgentAttribution
   alias KanbanWeb.API.LockedTaskFields
   alias KanbanWeb.API.TaskActions
@@ -112,8 +115,39 @@ defmodule KanbanWeb.API.TaskCreation do
     conn
     |> TaskLabels.scope()
     |> TaskLabels.prepare_create(conn.assigns.current_board, safe_task_params, safe_child_tasks)
+    |> put_parent_goal(column)
     |> create_with_labels(conn, column, creator)
   end
+
+  # W3311: parent_goal is the only client input that can set a parent. It runs
+  # after the forbidden-field filter, so the parent_id written here is always
+  # the server's own, from a goal on the board of `column`, which was resolved
+  # on the token's board. A null parent_goal counts as absent.
+  defp put_parent_goal({:ok, task_params, child_tasks, label_plan}, column) do
+    {parent_goal, task_params} = Map.pop(task_params, "parent_goal")
+
+    with {:ok, task_params} <- link_parent_goal(parent_goal, task_params, child_tasks, column) do
+      {:ok, task_params, child_tasks, label_plan}
+    end
+  end
+
+  defp put_parent_goal({:error, changeset}, _column), do: {:error, changeset}
+
+  defp link_parent_goal(nil, task_params, _child_tasks, _column), do: {:ok, task_params}
+
+  defp link_parent_goal(parent_goal, task_params, child_tasks, column) do
+    if goal_create?(task_params, child_tasks) do
+      {:error, ParentGoal.goal_create_error()}
+    else
+      with {:ok, goal} <- ParentGoal.resolve(parent_goal, column.board_id),
+           {:ok, goal} <- ParentGoal.check_placement(goal, column, task_params["dependencies"]),
+           do: {:ok, Map.put(task_params, "parent_id", goal.id)}
+    end
+  end
+
+  # A request with nested tasks always creates a goal, whatever its type.
+  defp goal_create?(task_params, child_tasks),
+    do: child_tasks != [] or TaskType.from_attrs(task_params) == :goal
 
   defp create_with_labels({:ok, task_params, child_tasks, label_plan}, conn, column, creator) do
     task_params_with_creator =
