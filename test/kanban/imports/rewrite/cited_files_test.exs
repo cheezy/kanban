@@ -99,7 +99,7 @@ defmodule Kanban.Imports.Rewrite.CitedFilesTest do
     end
   end
 
-  describe "refresh/4" do
+  describe "refresh/5" do
     @thin %{"type" => "thin_citation", "key" => "PAY-1", "task_indexes" => [0]}
     @old %{"type" => "file_not_cited", "file_id" => 9}
 
@@ -108,7 +108,7 @@ defmodule Kanban.Imports.Rewrite.CitedFilesTest do
       draft = %{"tasks" => [%{}], "download_results" => []}
       bundle = %{"files" => [%{"id" => 1}, %{"id" => 2}]}
 
-      assert CitedFiles.refresh(report, map([{0, [1]}, {1, [2]}]), draft, bundle) == [
+      assert CitedFiles.refresh(report, map([{0, [1]}, {1, [2]}]), draft, bundle, []) == [
                @thin,
                %{"type" => "file_not_downloaded", "file_id" => 1, "task_indexes" => [0]},
                %{"type" => "file_not_cited", "file_id" => 2}
@@ -117,9 +117,52 @@ defmodule Kanban.Imports.Rewrite.CitedFilesTest do
 
     test "gives the stored warnings as they are with no report or no bundle" do
       bundle = %{"files" => [%{"id" => 1}]}
-      assert CitedFiles.refresh(%{}, nil, %{}, bundle) == []
-      assert CitedFiles.refresh(%{"warnings" => [@old]}, nil, %{}, %{}) == [@old]
+      assert CitedFiles.refresh(%{}, nil, %{}, bundle, []) == []
+      assert CitedFiles.refresh(%{"warnings" => [@old]}, nil, %{}, %{}, []) == [@old]
     end
+
+    test "names a file only tasks left out cite, and no task left out beside a kept one" do
+      # 1: kept and left out. 2: both left out. 3: left out, not downloaded.
+      # 4: kept and left out, not downloaded. 5: left out, not listed.
+      map = map([{0, [1, 4]}, {1, [1, 2, 3, 4, 5]}, {2, [2]}])
+      results = results([{1, "downloaded"}, {2, "downloaded"}, {3, "failed"}, {4, "failed"}])
+      draft = %{"tasks" => [%{}, %{}, %{}], "download_results" => results}
+      bundle = %{"files" => for(id <- 1..4, do: %{"id" => id})}
+
+      assert CitedFiles.refresh(%{"warnings" => []}, map, draft, bundle, [1, 2]) == [
+               %{"type" => "file_not_downloaded", "file_id" => 4, "task_indexes" => [0]},
+               %{"type" => "file_left_out", "file_id" => 2, "task_indexes" => [1, 2]},
+               %{"type" => "file_left_out", "file_id" => 3, "task_indexes" => [1]}
+             ]
+    end
+
+    test "says nothing of a file marked not needed, and survives a malformed map" do
+      draft = %{"tasks" => [%{}]}
+      bundle = %{"files" => [%{"id" => 1}]}
+      not_needed = [%{"file_id" => 1, "reason" => "An earlier version"}]
+      map = [{0, [1]}] |> map() |> Map.put("files_not_needed", not_needed)
+
+      assert CitedFiles.refresh(%{"warnings" => []}, map, draft, bundle, [0]) == []
+
+      for map <- [nil, %{"tasks" => nil}, %{"tasks" => [nil]}],
+          do:
+            assert(
+              [%{"type" => "file_not_cited"}] =
+                CitedFiles.refresh(%{"warnings" => []}, map, draft, bundle, [0])
+            )
+    end
+  end
+
+  test "names/1 reads the bundle's file names, by id" do
+    files = [
+      %{"id" => 1, "filename" => "a.png"},
+      %{"id" => 2, "filename" => nil},
+      %{"filename" => "b.png"},
+      nil
+    ]
+
+    assert CitedFiles.names(%{"files" => files}) == %{1 => "a.png"}
+    for bundle <- [%{}, nil, %{"files" => nil}], do: assert(CitedFiles.names(bundle) == %{})
   end
 
   test "listed_ids/1 reads the bundle's file ids" do

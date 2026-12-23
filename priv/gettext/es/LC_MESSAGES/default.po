@@ -21845,3 +21845,8 @@ msgstr "Ninguna tarea cita el archivo %{file}, así que no se copiará."
 #, elixir-autogen, elixir-format
 msgid "Stride copies files onto their tasks shortly after the sign-off. A file that the board's plan, the storage quota or a task's file limit refuses stays here, and Stride tries it again every day."
 msgstr "Stride copia los archivos a sus tareas poco después de la aprobación. Un archivo que rechacen el plan del tablero, la cuota de almacenamiento o el límite de archivos de una tarea se queda aquí, y Stride lo intenta de nuevo cada día."
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "File %{file} is cited only by tasks left out (%{tasks}), so it will not be copied."
+msgstr "El archivo %{file} solo está citado por tareas dejadas fuera (%{tasks}), así que no se copiará."

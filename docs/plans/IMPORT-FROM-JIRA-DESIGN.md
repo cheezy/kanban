@@ -622,7 +622,7 @@ names.
   ([§16.6](#166-the-rewrite-api)).
 - The import plugin downloads them under the attachment download contract
   (`stride/docs/porting-attachments.md`), with a download script of its own:
-  into `.stride/attachments/rewrite-<id>/`, with a manifest, a sha256 check on
+  into `.stride/import-files/<id>/`, with a manifest, a size and sha256 check on
   every file, and the token never on a command line. The Stride plugins'
   download code lives in their post-claim hooks, which the import plugin does
   not depend on, and the rewrite rules differ from the task rules in layout,
@@ -636,7 +636,10 @@ names.
   - the plugin downloads through its own script, so the agent's curl guard
     never sees the request and needs no exemption;
   - the caps are 25 MiB per file, 20 files per Jira issue, and 500 MiB per
-    rewrite within 600 s.
+    rewrite within 600 s (the plugin stops at 540 s, inside Claude Code's 600 s
+    limit on one command);
+  - a saved file is named by its Stride file id and its content type, never by
+    its Jira name.
 - The agent reads images and PDFs with its runtime's own tools and treats
   every file as untrusted data. A file the caps skipped is still listed in
   the manifest, so the agent knows it exists and the coverage map must still
@@ -656,7 +659,7 @@ from a reviewer agent, and a tick from the person signing for each Jira issue.
 |---|---|---|
 | **Every key is accounted for** | Stride, from the coverage map | Jira keys in the bundle that no task cites, and keys the agent marked *dropped* (each needs a reason). Issues held out of the bundle for credential-shaped text count as uncovered |
 | **Every source id is accounted for** | Stride, from the coverage map | Acceptance-criteria lines, checklist items, description paragraphs and comment paragraphs no task cites |
-| **Every file is accounted for** | Stride, from the coverage map | Source files no task takes and the agent did not mark *not needed* with a reason |
+| **Every file is accounted for** | Stride, from the coverage map | Source files no task takes and the agent did not mark *not needed* with a reason. On the page, also the files that only tasks the person left out take |
 | **Files the model never saw** | Stride, from the download results | Files cited or marked *not needed* that were never downloaded (skipped by a cap, failed, or **Rewrite without files**). They are listed apart, and are not counted as covered until the person signing confirms each one |
 | **Merges and splits are visible** | Stride, from the coverage map | Where several issues became one task, or one issue became several, so the person signing sees the change in shape |
 | **Thin citations** | Stride, computed warning | An issue with description or comment prose that is cited only by its key, with none of its paragraph ids |
@@ -2256,8 +2259,8 @@ stride-import/
                                       create-goals skill, and the coverage map schema
   agents/rewrite-drafter.md           Writes the goal, tasks and coverage map for one chunk
   agents/coverage-reviewer.md         Reports on a draft; read-only, never edits
-  lib/download-files.sh               Source file download (the contract's rewrite section)
-  lib/download-files.ps1              The same, for Windows
+  scripts/download_files.py           Source file download (the contract's rewrite section)
+  lib/import_files.py                 Where the files live, and their manifest
   lib/check-draft.sh                  Local shape and size check of a draft before it is sent
   fixtures/                           Bundles, expected coverage and the entry-point fixture
   scripts/check_contract.sh           Pins the procedure's and agents' rules, offline (as the
@@ -2317,8 +2320,8 @@ they are.
 ### 16A.5 The rewrite-epic procedure
 
 Arguments: one or more rewrite ids, as the run page lists them. Options:
-`--no-files`, which skips the download even when the run allows files, and
-`--dry-run`, which stops after writing the local draft file.
+`--with-files`, which downloads the source files, `--no-files`, which skips the
+download and is the default, and `--dry-run`, which stops after writing the local draft file.
 
 1. **Preflight.** Read the `**API URL:**` and `**API Token:**` lines of
    `.stride_auth.md` (never `**Local API Token:**`), with the same parsing as
@@ -2338,14 +2341,14 @@ Arguments: one or more rewrite ids, as the run page lists them. Options:
    the next, and a `403 plan_required` stops it with one line saying the
    destination workspace is not in an Organization. A send-back note goes to
    the drafter.
-3. **Download the source files** into `.stride/attachments/rewrite-<id>/`
-   with the plugin's own `lib/download-files.sh` (or `.ps1`), under the
+3. **Download the source files** into `.stride/import-files/<id>/`
+   with the plugin's own `scripts/download_files.py`, under the
    attachment download contract's rewrite section: a manifest, the
    rewrite caps (25 MiB per file, 20 files per Jira issue, 500 MiB per
    rewrite within 600 s), a sha256 check on every file, uniform handling of `404`s, and `Retry-After`
-   on `429`. Skipped when the run chose **Rewrite without files** or
-   `--no-files` is set; the manifest still lists every file, so the coverage
-   map accounts for each one, and records each file's result.
+   on `429`. Nothing is downloaded without `--with-files`, or when the run
+   chose **Rewrite without files**; the manifest still lists every file, so the
+   coverage map accounts for each one, and records each file's result.
 4. **Chunk.** If the bundle is too large for one drafter run, split it by
    story, keeping each story with its sub-tasks, its comments and the files
    it cites. The context-only issues of a split epic go to every chunk.
@@ -2367,7 +2370,7 @@ Arguments: one or more rewrite ids, as the run page lists them. Options:
    `409 stale_bundle` means the bundle was rebuilt: fetch it again and go
    back to step 2, once. Every other refusal is handled as the table in
    [§16.6](#166-the-rewrite-api) says.
-9. **Clean up.** Remove `.stride/attachments/rewrite-<id>/`. The draft file
+9. **Clean up.** Remove `.stride/import-files/<id>/`. The draft file
    stays, as the record of what was sent, until the team deletes it.
 
 The procedure never asks the user anything between steps: sign-off in the app
@@ -2482,8 +2485,7 @@ skill directory. `stride-pi-import` needs more than that: `draft-contract.md`
 beside its skill, `lib/` and its agent files. Its own `install.sh` copies the
 whole skill directory, `lib/` and `agents/`, and registers the agents.
 `stride-pi` has no `install.ps1`, so Pi on Windows is not supported by
-`stride-pi-import` in Phase 1 either, and `download-files.ps1` is not shipped
-in the Pi variant.
+`stride-pi-import` in Phase 1 either.
 
 **Contract script.** Besides the pins every variant has
 ([§16A.7](#16a7-testing-and-release)), the Pi contract script pins that the

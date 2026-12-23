@@ -62,6 +62,11 @@ defmodule Kanban.Imports.Workers.TaskFileWorkerTest do
     do:
       stored_rewrite_file_fixture(ctx.rewrite, bytes, pending_task_ids: Enum.map(tasks, & &1.id))
 
+  defp task_fixture_gone(ctx) do
+    task = Kanban.Columns.Column |> Repo.get!(ctx.first.column_id) |> task_fixture()
+    Repo.delete!(task)
+  end
+
   defp undo(run), do: run |> Ecto.Changeset.change(status: :undone) |> Repo.update!()
 
   # What the daily cleanup enqueues, `seconds` after the sign-off.
@@ -119,6 +124,44 @@ defmodule Kanban.Imports.Workers.TaskFileWorkerTest do
 
       assert hashes(ctx.first) == [small.sha256]
       assert Repo.reload!(big).pending_task_ids == [ctx.first.id, ctx.second.id]
+    end
+  end
+
+  describe "room freed later in the same attempt" do
+    test "by a deleted task after the refused one lets the last copy through", ctx do
+      file = source(ctx, String.duplicate("x", 100), [ctx.first, ctx.second])
+      Application.put_env(:kanban, Limits, organization_quota_bytes: 100)
+      Repo.delete!(ctx.second)
+
+      assert capture_log(fn -> assert :ok = run_job(ctx.rewrite) end) == ""
+      assert hashes(ctx.first) == [file.sha256]
+      refute Repo.reload(file)
+    end
+
+    test "by a later file whose tasks are gone lets a refused copy through", ctx do
+      kept = source(ctx, String.duplicate("x", 100), [ctx.first, ctx.second])
+      gone = source(ctx, String.duplicate("y", 100), [task_fixture_gone(ctx)])
+      Application.put_env(:kanban, Limits, organization_quota_bytes: 200)
+
+      assert :ok = run_job(ctx.rewrite)
+      assert hashes(ctx.first) == [kept.sha256]
+      assert hashes(ctx.second) == [kept.sha256]
+      refute Repo.reload(gone)
+    end
+
+    test "is not looked for again when nothing changed", ctx do
+      source(ctx, String.duplicate("x", 100), [ctx.first, ctx.second])
+      Application.put_env(:kanban, Limits, organization_quota_bytes: 100)
+      test_pid = self()
+
+      Process.put(:on_stream, fn key ->
+        send(test_pid, :read)
+        Local.stream(key)
+      end)
+
+      capture_log(fn -> assert :ok = run_job(ctx.rewrite) end)
+      for _task <- 1..2, do: assert_received(:read)
+      refute_received :read
     end
   end
 

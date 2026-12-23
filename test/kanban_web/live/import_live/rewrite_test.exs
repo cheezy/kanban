@@ -156,6 +156,70 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
            )
   end
 
+  # Sign-off deletes a file only a task left out cites, so the page says so
+  # while that task is left out, and names the file as Jira does.
+  test "warns of a file cited only by a task left out", ctx do
+    %{bundle_json: bundle_json, coverage: coverage, draft: draft} = Repo.reload!(ctx.rewrite)
+    file = %{"id" => 42, "filename" => "<b>rates</b>.png"}
+    bundle = bundle_json |> Jason.decode!() |> Map.put("files", [file])
+
+    cites =
+      for %{"task_index" => index} = entry <- coverage["coverage_map"]["tasks"],
+          do: Map.put(entry, "files", if(index == 1, do: [42], else: []))
+
+    {1, _} =
+      from(r in Imports.Rewrite, where: r.id == ^ctx.rewrite.id)
+      |> Repo.update_all(
+        set: [
+          bundle_json: Jason.encode!(bundle),
+          coverage: put_in(coverage, ["coverage_map", "tasks"], cites),
+          draft:
+            Map.put(draft, "download_results", [%{"file_id" => 42, "result" => "downloaded"}])
+        ]
+      )
+
+    view = open_page(ctx)
+    warning = "#rewrite-warnings li[data-type=file_left_out]"
+    refute has_element?(view, warning)
+
+    view |> element("#leave-out-1") |> render_click()
+
+    assert has_element?(
+             view,
+             warning,
+             "File <b>rates</b>.png (42) is cited only by tasks left out (Task 2), so it will not be copied."
+           )
+
+    refute has_element?(view, "#rewrite-warnings b")
+
+    view |> element("#put-back-1") |> render_click()
+    refute has_element?(view, warning)
+  end
+
+  test "a file that was not downloaded is named as Jira names it", ctx do
+    %{bundle_json: bundle_json, draft: draft} = Repo.reload!(ctx.rewrite)
+    file = %{"id" => 42, "filename" => "rates.png"}
+
+    {1, _} =
+      from(r in Imports.Rewrite, where: r.id == ^ctx.rewrite.id)
+      |> Repo.update_all(
+        set: [
+          bundle_json:
+            bundle_json |> Jason.decode!() |> Map.put("files", [file]) |> Jason.encode!(),
+          draft: Map.put(draft, "download_results", [%{"file_id" => 42, "result" => "failed"}])
+        ]
+      )
+
+    view = open_page(ctx)
+    assert has_element?(view, "#rewrite-not-downloaded li", "File rates.png (42): failed")
+
+    assert has_element?(
+             view,
+             "#rewrite-warnings li[data-type=file_not_cited]",
+             "No task cites file rates.png (42), so it will not be copied."
+           )
+  end
+
   # One verb for one task or several, where the language changes it.
   test "the file warning reads right for several tasks in each language" do
     warning = %{"type" => "file_not_downloaded", "file_id" => 41, "task_indexes" => [0, 1]}
@@ -167,7 +231,7 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
         ] do
       text =
         Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
-          RewriteReport.warning_text(warning)
+          RewriteReport.warning_text(warning, %{})
         end)
 
       assert String.starts_with?(text, start)

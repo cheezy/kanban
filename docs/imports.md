@@ -161,7 +161,10 @@ In a project with a `.stride_auth.md` holding the Stride API address and a
 **workspace token** for the destination workspace (an org-admin creates one
 in the Tokens section of the workspace settings, `/workspace/settings`), run
 that command in Claude Code. Add `--dry-run`
-the first time to see a draft without sending it. For each rewrite the plugin
+the first time to see a draft without sending it. Add `--with-files` to have
+the plugin download the files copied for each rewrite, so the agent reads the
+screenshots and documents and names the tasks each one belongs to; without it,
+no file is copied onto the tasks at sign-off. For each rewrite the plugin
 fetches the epic's frozen bundle, drafts a goal and its tasks, has a second
 agent check the draft's coverage, and sends the draft to Stride. Nothing
 reaches a board until you sign it off.
@@ -194,9 +197,11 @@ did, and an open task shows them as they arrive. The board's plan and the
 storage quota are checked then, and a file on two tasks counts twice. A file
 they refuse is tried again every day while its rewrite holds it, and the
 rewrite's page lists it under **Files not on their tasks yet** until then.
-Two kinds of file are not copied, and the coverage report warns about each
-before you sign off: a file a task cites but the agent never downloaded, and
-a file no task cites that the agent did not mark as not needed.
+Three kinds of file are not copied, and the coverage report warns about each
+by its name in Jira before you sign off: a file a task cites but the agent
+never downloaded, a file no task cites that the agent did not mark as not
+needed, and a file cited only by tasks you left out. Signing off deletes
+Stride's copy of each; the file stays in Jira.
 
 ### 8. Read the report
 
@@ -271,8 +276,7 @@ does not yet:
 - offer a mapping page, custom field mapping or **Invite** for unmatched
   people;
 - copy the attachments of work imported directly (they stay as links to
-  Jira), or have the rewrite plugin download the files copied for a rewrite,
-  which [the API](api/get_import_rewrites_id_files_file_id.md) already serves;
+  Jira);
 - discard a draft, rebuild a bundle or download all the Jira data;
 - re-sync with Jira, finish a migration or mark issues moved to Stride.
 

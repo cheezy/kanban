@@ -157,6 +157,18 @@ defmodule Kanban.Attachments.RewriteFileCopyTest do
     refute queued(second)
   end
 
+  test "a second copy of the last task at a full quota says it is copied, and refuses nothing",
+       ctx do
+    # Both read the file while it was pending; the first one filled the quota.
+    attach_telemetry(@refused)
+    put_limits(organization_quota_bytes: byte_size(@bytes))
+    assert {:ok, copy} = Attachments.copy_rewrite_file(ctx.source, ctx.task.id)
+
+    assert {:error, :already_copied} = Attachments.copy_rewrite_file(ctx.source, ctx.task.id)
+    assert Repo.all(TaskAttachment) == [copy]
+    refute_received {:telemetry_event, @refused, _measurements, _metadata}
+  end
+
   test "a deleted task is taken out of the file", ctx do
     gone = -1
     file = source(ctx, [gone, ctx.task.id])

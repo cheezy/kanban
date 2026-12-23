@@ -10,7 +10,7 @@ defmodule Kanban.Imports.Review.View do
   each Jira issue of the bundle with its text, the tasks that cite it and
   whether it was ticked as reviewed, the coverage report with the person's
   own marks applied (`uncovered/2`), the computed warnings, those about files
-  worked out again (`Kanban.Imports.Rewrite.CitedFiles.refresh/4`), the
+  worked out again (`Kanban.Imports.Rewrite.CitedFiles.refresh/5`), the
   reviewer's findings as the agent reported them, and the Jira assignees.
 
   The person's marks live in the rewrite's `coverage` under `"review"`
@@ -154,7 +154,8 @@ defmodule Kanban.Imports.Review.View do
     %{
       bundle: bundle,
       draft: draft,
-      warnings: CitedFiles.refresh(report, coverage["coverage_map"], draft, bundle),
+      warnings:
+        CitedFiles.refresh(report, coverage["coverage_map"], draft, bundle, review["left_out"]),
       report: report,
       review: review,
       tasks: tasks,
@@ -429,7 +430,8 @@ defmodule Kanban.Imports.Review.View do
       warnings: inputs.warnings,
       dropped: drops(inputs),
       unknown: map_or_empty(report["unknown"]),
-      not_downloaded: not_downloaded(inputs.draft)
+      not_downloaded: not_downloaded(inputs.draft),
+      file_names: CitedFiles.names(inputs.bundle)
     })
   end
 

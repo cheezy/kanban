@@ -22,7 +22,9 @@ defmodule Kanban.Imports.Rewrite.TaskFiles do
   other copy was tried, and the job is retried. A copy the plan or a limit
   refuses is not: retrying at once would not help. Its file stays held and
   pending, counted against the quota, and `requeue_stranded/1` tries it again
-  every day.
+  every day. But when the attempt also made a copy or dropped a deleted task,
+  that may have freed the room a refused copy needed, so the attempt tries
+  those again until nothing more changes.
 
   File names and issue keys come from Jira: none is logged.
   """
@@ -138,12 +140,25 @@ defmodule Kanban.Imports.Rewrite.TaskFiles do
 
   defp copy_files(%Rewrite{id: rewrite_id}) do
     delete_finished(rewrite_id)
-    none = %{copied: 0, skipped: 0, refused: 0, failed: 0}
+    copy_passes(rewrite_id, %{copied: 0, skipped: 0, refused: 0, failed: 0})
+  end
 
+  # Each copy made or passed over takes a task off its file, so the passes
+  # end. After a failure the job's own retry is the next pass.
+  defp copy_passes(rewrite_id, before) do
+    counts = copy_pass(rewrite_id, %{before | refused: 0})
+    progress? = counts.copied + counts.skipped > before.copied + before.skipped
+
+    if progress? and counts.refused > 0 and counts.failed == 0,
+      do: copy_passes(rewrite_id, counts),
+      else: counts
+  end
+
+  defp copy_pass(rewrite_id, counts) do
     rewrite_id
     |> held_ids()
     |> Stream.flat_map(&copy_file/1)
-    |> Enum.reduce(none, fn outcome, counts -> Map.update!(counts, outcome, &(&1 + 1)) end)
+    |> Enum.reduce(counts, fn outcome, counts -> Map.update!(counts, outcome, &(&1 + 1)) end)
   end
 
   # Nothing is left to copy of a file with no pending task.

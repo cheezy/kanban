@@ -169,7 +169,10 @@ defmodule KanbanWeb.ImportLive.RewriteReport do
         <h3 style={subhead()}>{gettext("Not downloaded")}</h3>
         <ul id="rewrite-not-downloaded" style={list_style()}>
           <li :for={result <- @coverage.not_downloaded} style={item_style()}>
-            {gettext("File %{file}: %{result}", file: result["file_id"], result: result["result"])}
+            {gettext("File %{file}: %{result}",
+              file: file_name(result["file_id"], @coverage.file_names),
+              result: result["result"]
+            )}
           </li>
         </ul>
       </div>
@@ -182,7 +185,7 @@ defmodule KanbanWeb.ImportLive.RewriteReport do
           style={[item_style(), flag_style()]}
           data-type={warning["type"]}
         >
-          {warning_text(warning)}
+          {warning_text(warning, @coverage.file_names)}
         </li>
       </ul>
 
@@ -232,16 +235,23 @@ defmodule KanbanWeb.ImportLive.RewriteReport do
 
   defp dropped_by(%{"reason" => reason}), do: gettext("by the agent: %{reason}", reason: reason)
 
-  @doc "A computed warning as a sentence."
-  @spec warning_text(map()) :: String.t()
-  def warning_text(%{"type" => "thin_citation"} = warning),
+  # The file as the reviewer knows it from Jira, then the id the agent used.
+  defp file_name(id, names) when is_map_key(names, id), do: "#{names[id]} (#{id})"
+  defp file_name(id, _names), do: id
+
+  @doc """
+  A computed warning as a sentence. `file_names` gives the Jira name of each
+  file of the bundle by id.
+  """
+  @spec warning_text(map(), %{integer() => String.t()}) :: String.t()
+  def warning_text(%{"type" => "thin_citation"} = warning, _file_names),
     do:
       gettext("%{key} is cited only by its key, with none of its paragraphs, by %{tasks}.",
         key: warning["key"],
         tasks: warning["task_indexes"] |> List.wrap() |> Enum.map_join(", ", &task_name/1)
       )
 
-  def warning_text(%{"type" => "wide_task"} = warning),
+  def warning_text(%{"type" => "wide_task"} = warning, _file_names),
     do:
       gettext("%{task} cites %{count} Jira issues, more than %{limit}.",
         task: task_name(warning["task_index"]),
@@ -249,25 +259,36 @@ defmodule KanbanWeb.ImportLive.RewriteReport do
         limit: warning["limit"]
       )
 
-  def warning_text(%{"type" => "no_shared_terms"} = warning),
+  def warning_text(%{"type" => "no_shared_terms"} = warning, _file_names),
     do:
       gettext("%{task} shares no word with the issues it cites (%{keys}).",
         task: task_name(warning["task_index"]),
         keys: warning["keys"] |> List.wrap() |> Enum.join(", ")
       )
 
-  def warning_text(%{"type" => "file_not_downloaded"} = warning),
+  def warning_text(%{"type" => "file_not_downloaded"} = warning, file_names),
     do:
       gettext(
         "File %{file} is cited by %{tasks}, but the agent downloaded no such file from the bundle, so it will not be copied.",
-        file: warning["file_id"],
+        file: file_name(warning["file_id"], file_names),
         tasks: warning["task_indexes"] |> List.wrap() |> Enum.map_join(", ", &task_name/1)
       )
 
-  def warning_text(%{"type" => "file_not_cited"} = warning),
-    do: gettext("No task cites file %{file}, so it will not be copied.", file: warning["file_id"])
+  def warning_text(%{"type" => "file_not_cited"} = warning, file_names),
+    do:
+      gettext("No task cites file %{file}, so it will not be copied.",
+        file: file_name(warning["file_id"], file_names)
+      )
 
-  def warning_text(warning), do: Jason.encode!(warning)
+  def warning_text(%{"type" => "file_left_out"} = warning, file_names),
+    do:
+      gettext(
+        "File %{file} is cited only by tasks left out (%{tasks}), so it will not be copied.",
+        file: file_name(warning["file_id"], file_names),
+        tasks: warning["task_indexes"] |> List.wrap() |> Enum.map_join(", ", &task_name/1)
+      )
+
+  def warning_text(warning, _file_names), do: Jason.encode!(warning)
 
   # -- the reviewer's findings -----------------------------------------------------
 

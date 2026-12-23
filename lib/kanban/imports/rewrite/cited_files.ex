@@ -14,8 +14,8 @@ defmodule Kanban.Imports.Rewrite.CitedFiles do
   cites nothing.
   """
 
-  # The types of the warnings `warnings/4` makes.
-  @types ~w(file_not_downloaded file_not_cited)
+  # The types of the warnings `refresh/5` works out.
+  @types ~w(file_not_downloaded file_not_cited file_left_out)
 
   @type task_index :: non_neg_integer()
 
@@ -71,21 +71,50 @@ defmodule Kanban.Imports.Rewrite.CitedFiles do
   Stride made them has none, and sign-off drops its files all the same.
   `draft` and `bundle` are the stored maps; with no report or no bundle there
   is nothing to work from, and the stored warnings are given as they are.
+
+  The tasks at the indexes in `left_out`, the person's marks, cite nothing,
+  as at sign-off. A listed file that only they cite gets a `file_left_out`
+  warning with their indexes, since sign-off deletes it.
   """
-  @spec refresh(map(), term(), map(), map()) :: [map()]
-  def refresh(report, coverage_map, draft, bundle) do
+  @spec refresh(map(), term(), map(), map(), list()) :: [map()]
+  def refresh(report, coverage_map, draft, bundle, left_out) do
     stored = for %{} = warning <- List.wrap(report["warnings"]), do: warning
 
     if report == %{} or bundle == %{},
       do: stored,
-      else: Enum.reject(stored, &(&1["type"] in @types)) ++ again(coverage_map, draft, bundle)
+      else:
+        Enum.reject(stored, &(&1["type"] in @types)) ++
+          again(coverage_map, draft, bundle, left_out)
   end
 
-  defp again(coverage_map, draft, bundle) do
+  defp again(coverage_map, draft, bundle, left_out) do
+    count = task_count(draft)
+    cited = coverage_map |> cites() |> by_tasks(count) |> Map.new()
+
     for warning <-
-          warnings(coverage_map, draft["download_results"], listed_ids(bundle), task_count(draft)),
-        do: Map.new(warning, fn {name, value} -> {Atom.to_string(name), value} end)
+          coverage_map
+          |> kept(left_out)
+          |> warnings(draft["download_results"], listed_ids(bundle), count),
+        do: warning |> left_out_warning(cited) |> Map.new(&string_key/1)
   end
+
+  defp kept(%{"tasks" => entries} = coverage_map, left_out) when is_list(entries),
+    do: %{coverage_map | "tasks" => Enum.reject(entries, &left_out?(&1, left_out))}
+
+  defp kept(coverage_map, _left_out), do: coverage_map
+
+  defp left_out?(%{"task_index" => index}, left_out), do: index in left_out
+  defp left_out?(_entry, _left_out), do: false
+
+  # `cited` has the citations of every task, so one that no kept task cites
+  # but that is in it is cited by tasks left out.
+  defp left_out_warning(%{type: "file_not_cited", file_id: id} = warning, cited)
+       when is_map_key(cited, id),
+       do: Map.merge(warning, %{type: "file_left_out", task_indexes: cited[id]})
+
+  defp left_out_warning(warning, _cited), do: warning
+
+  defp string_key({name, value}), do: {Atom.to_string(name), value}
 
   defp task_count(%{"tasks" => tasks}) when is_list(tasks), do: length(tasks)
   defp task_count(_draft), do: 0
@@ -122,6 +151,16 @@ defmodule Kanban.Imports.Rewrite.CitedFiles do
     do: for(%{"id" => id} when is_integer(id) <- files, do: id)
 
   def listed_ids(_bundle), do: []
+
+  @doc "The Jira filename of each listed file of a decoded bundle, by id: untrusted text."
+  @spec names(term()) :: %{integer() => String.t()}
+  def names(%{"files" => files}) when is_list(files) do
+    for %{"id" => id, "filename" => name} when is_integer(id) and is_binary(name) <- files,
+        into: %{},
+        do: {id, name}
+  end
+
+  def names(_bundle), do: %{}
 
   defp downloaded_ids(results) when is_list(results) do
     for %{"file_id" => id, "result" => "downloaded"} when is_integer(id) <- results,

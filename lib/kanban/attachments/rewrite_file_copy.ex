@@ -112,17 +112,19 @@ defmodule Kanban.Attachments.RewriteFileCopy do
   # The last copy deletes the source, so it takes no more room than the source
   # gives back, where both count against the same quota. A file's pending
   # tasks are only ever taken out, so a file whose last one is `task_id` stays
-  # so until this copy, or another of the same task, commits.
+  # so until this copy, or another of the same task, commits. Once another one
+  # has, this copy takes no room either: `claim/2` undoes it.
   defp freed_bytes(scope, %RewriteFile{id: id, byte_size: byte_size}, task_id) do
     from(f in RewriteFile,
       join: r in assoc(f, :rewrite),
-      where: f.id == ^id and f.pending_task_ids == ^[task_id],
-      select: r.board_id
+      where: f.id == ^id and ^task_id in f.pending_task_ids,
+      select: {f.pending_task_ids, r.board_id}
     )
     |> Repo.one()
     |> case do
-      nil -> 0
-      board_id -> if Usage.quota_scope(board_id) == scope, do: byte_size, else: 0
+      nil -> byte_size
+      {[_last], board_id} -> if Usage.quota_scope(board_id) == scope, do: byte_size, else: 0
+      {_pending, _board_id} -> 0
     end
   end
 
