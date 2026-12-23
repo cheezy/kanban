@@ -41,10 +41,15 @@ closes with no match first and matches on the next press, as the launch asks
 interface as the real prompt and lives only in `app/src/debug`, so a release
 build has neither it nor a way round the prompt.
 
-`connectedDebugAndroidTest` passes a run that left a test out or skipped one.
-So after the gate's tests,
-[check_flows.sh](../mobile/android/check_flows.sh) reads the results and fails
-unless each flow above ran and nothing was skipped. The nightly run leaves
+`connectedDebugAndroidTest` passes a run that left a test out or skipped one,
+and even one whose app never installed. So CI runs both suites through
+[emulator_tests.sh](../mobile/android/emulator_tests.sh). After the gate's
+tests it runs [check_flows.sh](../mobile/android/check_flows.sh), which reads
+the results and fails unless each flow above ran and nothing was skipped.
+After the full suite it fails unless at least one test ran in each module that
+has emulator tests. The emulator jobs that passed before 23 December 2026 had
+no such check: their logs show failed installs, so do not read them as tested.
+The nightly run leaves
 `FlowSuite` out by name and still runs the same tests, once, under their own
 classes.
 
@@ -79,9 +84,14 @@ a newer release when the name is unknown, and fails by name when that does not
 help, rather than leave an emulator that never boots. A download that failed,
 or a list `avdmanager` could not give, fails with a message of its own.
 
-It then runs the tests in two identical steps, the second only when the first
-failed: the emulator runner can fail before any test when Android's input
-service starts late. A failure that repeats is real.
+It then builds the app and its tests before any emulator starts, since one
+that sat beside a five-minute build lost Android's package service. The
+emulator gets the storage and memory the `env` block names: with neither set,
+the tablet had no room to install the app.
+
+The tests run in two identical steps, the second only when the first failed:
+the emulator runner can fail before any test when Android's input service
+starts late. A failure that repeats is real.
 
 ## Jobs that never got a runner
 
@@ -100,8 +110,9 @@ condition.
    dispatch the `stride-android-ci-triage` agent with the run id. A job with no
    runner and no steps needs nothing: `android-rerun.yml` reruns it.
 2. Read the failed step's log with `gh run view <run id> --log-failed`. A step
-   that says `no device profile named` or `the gate flow … did not run` names
-   its own cause. `sdkmanager could not install` and `avdmanager could not list`
+   that says `no device profile named` names its own cause. `the gate flow …
+   did not run` and `no emulator test ran in …` mean a test was left out or the
+   app never installed: look above it for `Failed to install APK`. `sdkmanager could not install` and `avdmanager could not list`
    are the SDK tools or the network, so rerun the job once.
 3. Download the results, which a failed or cancelled job keeps for a week:
    `gh run download <run id> -n "<artifact name>"`.
@@ -117,8 +128,7 @@ condition.
 
    ```bash
    cd mobile/android
-   ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.stridelikeaboss.app.FlowSuite
-   ./check_flows.sh
+   ./emulator_tests.sh gate :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.stridelikeaboss.app.FlowSuite
    ```
 
 A failure in the gate is fixed before merging. A failure only in the nightly
@@ -130,7 +140,8 @@ suite is a report: reproduce it, then fix it as a defect of its own.
   flow can leave itself out, and holds `android-rerun.yml` to
   `ios-rerun.yml`.
 - `test/kanban/mobile/android_workflow_test.exs` runs the workflow's own shell
-  steps and `check_flows.sh` against made-up devices and results.
+  steps, `emulator_tests.sh` and `check_flows.sh` against made-up devices and
+  results.
 - `test/kanban/mobile/android_project_test.exs` checks that the two emulator
   steps are the same and that a release build has no stub.
 

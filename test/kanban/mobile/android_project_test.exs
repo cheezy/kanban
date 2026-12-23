@@ -331,7 +331,8 @@ defmodule Kanban.Mobile.AndroidProjectTest do
       assert action_and_inputs(first) == action_and_inputs(second)
 
       assert action_and_inputs(first) =~
-               "script: ./gradlew ${{ needs.project.outputs.tests }}\n"
+               "script: ./emulator_tests.sh ${{ needs.project.outputs.suite }} " <>
+                 "${{ needs.project.outputs.tests }}\n"
     end
 
     # The audit is a local gate, mobile/android/audit.sh (W2862).

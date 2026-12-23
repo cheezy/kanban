@@ -38,13 +38,16 @@ defmodule Kanban.Mobile.AndroidWorkflowTest do
       @asked asked
       @picked picked
       @tests if picked == "gate", do: @gate, else: @full
+      @build if picked == "gate",
+               do: "build=:app:assembleDebug :app:assembleDebugAndroidTest",
+               else: "build=assembleDebug assembleDebugAndroidTest"
 
       test "#{event} #{asked} runs the #{picked} suite", %{tmp_dir: dir} do
         output = Path.join(dir, "output")
         env = [{"EVENT", @event}, {"SUITE", @asked}, {"GITHUB_OUTPUT", output}]
 
         assert {_, 0} = "android.yml" |> script("Pick the suite") |> run(dir, env)
-        assert File.read!(output) == "suite=#{@picked}\n#{@tests}\n"
+        assert File.read!(output) == "suite=#{@picked}\n#{@tests}\n#{@build}\n"
       end
     end
 
@@ -73,12 +76,24 @@ defmodule Kanban.Mobile.AndroidWorkflowTest do
       assert length(Regex.scan(~r/continue-on-error/, emulator_job())) == 2
     end
 
-    test "a gate run ends in the check that every flow ran" do
-      step = step("android.yml", "Check every gate flow ran")
+    # The tablet's app did not fit the default storage (run 51312650604).
+    test "both attempts give the emulator the storage and memory the workflow names" do
+      assert workflow("android.yml") =~ ~r/^  EMULATOR_DISK: 10G\n  EMULATOR_RAM: 4096M$/m
 
-      assert step ==
-               "        if: needs.project.outputs.suite == 'gate'\n" <>
-                 "        run: mobile/android/check_flows.sh\n"
+      sizes =
+        ~r/^          disk-size: \$\{\{ env\.EMULATOR_DISK \}\}\n          ram-size: \$\{\{ env\.EMULATOR_RAM \}\}$/m
+
+      assert length(Regex.scan(sizes, emulator_job())) == 2
+    end
+
+    test "the app is built before the first emulator starts" do
+      build = "      - name: Build the app and its emulator tests\n"
+      [before, _] = String.split(emulator_job(), "      - name: Instrumented tests", parts: 2)
+
+      assert before =~ build
+
+      assert emulator_step("Build the app and its emulator tests") =~
+               "        run: ./gradlew ${{ needs.project.outputs.build }}\n"
     end
 
     test "each failed attempt keeps its results under a name of its own" do
@@ -172,6 +187,77 @@ defmodule Kanban.Mobile.AndroidWorkflowTest do
 
     test "nothing skips the check or its failure" do
       refute step("android.yml", "Check the emulator profile") =~ ~r/^        (if|continue-on)/m
+    end
+  end
+
+  describe "emulator_tests.sh" do
+    test "passes a gate run with every flow in it, and hands Gradle its arguments", %{
+      tmp_dir: dir
+    } do
+      android = project(dir, app: Enum.map(@flows, &testcase/1))
+
+      assert {output, 0} = emulator_tests(android, ["gate", ":app:run", "-Pa=b"])
+      assert output =~ "== every gate flow ran"
+      assert android |> Path.join("asked") |> File.read!() == ":app:run -Pa=b\n"
+    end
+
+    # Gradle passed run 51229555822 with "Failed to install APK" ten times.
+    test "fails a gate run whose app never installed", %{tmp_dir: dir} do
+      assert {output, 1} = dir |> project(app: []) |> emulator_tests(["gate"])
+      assert output =~ "SignInTest#allowSignsInAndShowsTheApp did not run"
+    end
+
+    test "an earlier run's results do not answer for this one", %{tmp_dir: dir} do
+      android = project(dir, app: Enum.map(@flows, &testcase/1))
+      assert {_, 0} = emulator_tests(android, ["gate"])
+      gradlew(android, app: [])
+
+      assert {_, 1} = emulator_tests(android, ["gate"])
+    end
+
+    test "passes a full run with a test from every module", %{tmp_dir: dir} do
+      one = [testcase({"SomeTest", "works"})]
+      android = project(dir, [{:app, one}, {"core/auth", one}])
+
+      assert {_, 0} = emulator_tests(android, ["full"])
+    end
+
+    test "fails a full run that left a module out, and names it", %{tmp_dir: dir} do
+      android = project(dir, [{:app, [testcase({"SomeTest", "works"})]}, {"core/auth", []}])
+
+      assert {output, 1} = emulator_tests(android, ["full"])
+      assert output =~ "== no emulator test ran in core/auth\n"
+      refute output =~ "ran in app"
+    end
+
+    test "fails a full run with an empty result file", %{tmp_dir: dir} do
+      android = project(dir, app: [~s(<testsuite tests="0" />)])
+      assert {_, 1} = emulator_tests(android, ["full"])
+    end
+
+    test "fails a full run that finds no module with tests", %{tmp_dir: dir} do
+      assert {output, 1} = dir |> project([]) |> emulator_tests(["full"])
+      assert output =~ "== no module has emulator tests"
+    end
+
+    for suite <- ["gate", "full"] do
+      @suite suite
+      test "a Gradle failure fails the #{suite} run whatever the results", %{tmp_dir: dir} do
+        android = project(dir, app: Enum.map(@flows, &testcase/1))
+        gradlew(android, [app: Enum.map(@flows, &testcase/1)], 1)
+
+        assert {_, 1} = emulator_tests(android, [@suite])
+      end
+    end
+
+    for args <- [[], ["nightly"]] do
+      @args args
+      test "refuses the suite #{inspect(args)} and runs nothing", %{tmp_dir: dir} do
+        android = project(dir, app: [])
+
+        assert {_, 64} = emulator_tests(android, @args)
+        refute android |> Path.join("asked") |> File.exists?()
+      end
     end
   end
 
@@ -331,6 +417,43 @@ defmodule Kanban.Mobile.AndroidWorkflowTest do
 
   defp check_flows(dir) do
     System.cmd("bash", [Path.join(dir, "mobile/android/check.sh")], stderr_to_stdout: true)
+  end
+
+  # A project whose modules each have an emulator test, with the two scripts
+  # and a gradlew that leaves each module's `results`.
+  defp project(dir, modules) do
+    android = Path.join(dir, "mobile/android")
+    File.mkdir_p!(android)
+
+    for script <- ["emulator_tests.sh", "check_flows.sh"],
+        do: @root |> Path.join("mobile/android/#{script}") |> File.cp!(Path.join(android, script))
+
+    for {module, _} <- modules do
+      tests = Path.join(android, "#{module}/src/androidTest/kotlin")
+      File.mkdir_p!(tests)
+      tests |> Path.join("SomeTest.kt") |> File.write!("")
+    end
+
+    gradlew(android, modules)
+    android
+  end
+
+  defp gradlew(android, modules, status \\ 0) do
+    results =
+      for {module, [_ | _] = lines} <- modules do
+        folder = "#{module}/build/outputs/androidTest-results/connected/debug"
+
+        "mkdir -p #{folder}\ncat > #{folder}/TEST-test.xml <<'XML'\n#{Enum.join(lines, "\n")}\nXML\n"
+      end
+
+    android
+    |> Path.join("gradlew")
+    |> executable(~s(echo "$*" > asked\n#{results}exit #{status}\n))
+  end
+
+  defp emulator_tests(android, args) do
+    script = Path.join(android, "emulator_tests.sh")
+    System.cmd("bash", [script | args], stderr_to_stdout: true)
   end
 
   # Runs the rerun step for run 77 with a fake gh, where `newest` is the

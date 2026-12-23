@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fails unless the last emulator run ran each gate flow below and skipped no
-# test: Gradle passes a run that left one out. android.yml runs it after the
-# gate; test/kanban/app_workflows_test.exs holds the list to FlowSuite.
+# test: Gradle passes a run that left one out. emulator_tests.sh runs it after
+# the gate; test/kanban/app_workflows_test.exs holds the list to FlowSuite.
 set -u
 
 cd "$(dirname "$0")" || exit 1

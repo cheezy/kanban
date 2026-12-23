@@ -74,6 +74,10 @@ env:
   EMULATOR_API_LEVEL: "37.0"
   EMULATOR_TARGET: google_apis
   EMULATOR_ARCH: x86_64
+  # Without a size of their own the tablet had no room for the app (run
+  # 51312650604). 10G is what Android Studio gives the emulators on a Mac.
+  EMULATOR_DISK: 10G
+  EMULATOR_RAM: 4096M
 
 jobs:
   project:
@@ -84,6 +88,7 @@ jobs:
       present: ${{ steps.check.outputs.present }}
       suite: ${{ steps.suite.outputs.suite }}
       tests: ${{ steps.suite.outputs.tests }}
+      build: ${{ steps.suite.outputs.build }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -114,10 +119,12 @@ jobs:
           if [ "$EVENT" = "schedule" ] || [ "$SUITE" = "full" ]; then
             echo "suite=full" >> "$GITHUB_OUTPUT"
             echo "tests=connectedDebugAndroidTest --continue $argument.notAnnotation=com.stridelikeaboss.app.LocalGate $argument.notClass=com.stridelikeaboss.app.FlowSuite" >> "$GITHUB_OUTPUT"
+            echo "build=assembleDebug assembleDebugAndroidTest" >> "$GITHUB_OUTPUT"
             echo "The full suite: every module's emulator tests."
           else
             echo "suite=gate" >> "$GITHUB_OUTPUT"
             echo "tests=:app:connectedDebugAndroidTest $argument.class=com.stridelikeaboss.app.FlowSuite" >> "$GITHUB_OUTPUT"
+            echo "build=:app:assembleDebug :app:assembleDebugAndroidTest" >> "$GITHUB_OUTPUT"
             echo "The gate: the flows of FlowSuite."
           fi
 
@@ -247,6 +254,15 @@ jobs:
           fi
           echo "Device profile $PROFILE found."
 
+      # Built before an emulator starts: Android's package service was gone
+      # after five minutes of compiling beside it (run 51312650604).
+      - name: Build the app and its emulator tests
+        working-directory: mobile/android
+        run: ./gradlew ${{ needs.project.outputs.build }}
+
+      # emulator_tests.sh fails an attempt whose app never installed, which
+      # Gradle passes, so that one gets the second attempt too.
+      #
       # The emulator runner presses the menu key (adb shell input keyevent 82)
       # right after sys.boot_completed reads 1, once and with no retry, and
       # fails the step when Android's input service has not started yet
@@ -264,8 +280,10 @@ jobs:
           target: ${{ env.EMULATOR_TARGET }}
           arch: ${{ env.EMULATOR_ARCH }}
           profile: ${{ matrix.profile }}
+          disk-size: ${{ env.EMULATOR_DISK }}
+          ram-size: ${{ env.EMULATOR_RAM }}
           working-directory: mobile/android
-          script: ./gradlew ${{ needs.project.outputs.tests }}
+          script: ./emulator_tests.sh ${{ needs.project.outputs.suite }} ${{ needs.project.outputs.tests }}
 
       # Kept before the second attempt writes over them, so a first failure
       # that the retry passes can still be read. An upload that fails must not
@@ -290,13 +308,10 @@ jobs:
           target: ${{ env.EMULATOR_TARGET }}
           arch: ${{ env.EMULATOR_ARCH }}
           profile: ${{ matrix.profile }}
+          disk-size: ${{ env.EMULATOR_DISK }}
+          ram-size: ${{ env.EMULATOR_RAM }}
           working-directory: mobile/android
-          script: ./gradlew ${{ needs.project.outputs.tests }}
-
-      # Gradle passes a run that left a test out, so the flows are counted.
-      - name: Check every gate flow ran
-        if: needs.project.outputs.suite == 'gate'
-        run: mobile/android/check_flows.sh
+          script: ./emulator_tests.sh ${{ needs.project.outputs.suite }} ${{ needs.project.outputs.tests }}
 
       - name: Keep the test results
         if: failure() || cancelled()
