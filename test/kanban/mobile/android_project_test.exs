@@ -289,9 +289,10 @@ defmodule Kanban.Mobile.AndroidProjectTest do
       assert distance >= 0 and distance <= 0.02
     end
 
-    test "the CI emulator runs API 37" do
+    # The API 37 image crashes on a runner with no graphics card (run 51319773606).
+    test "the CI emulator runs API 36" do
       workflow = @root |> Path.join(".github/workflows/android.yml") |> File.read!()
-      assert workflow =~ ~r/^  EMULATOR_API_LEVEL: "37\.0"$/m
+      assert workflow =~ ~r/^  EMULATOR_API_LEVEL: "36"$/m
     end
 
     # No hook or CI step ran lint until W2859 found errors two earlier tasks left.

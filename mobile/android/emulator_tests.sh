@@ -39,4 +39,19 @@ else
   done
 fi
 
+# What the emulator logged, kept with the results: an emulator whose Android
+# crashes under the tests fails them all, and only its own log says so.
+adb="${ANDROID_HOME:-}/platform-tools/adb"
+if [ "$failed" -ne 0 ] && [ -x "$adb" ]; then
+  logs=app/build/outputs/androidTest-results
+  mkdir -p "$logs"
+  for device in $("$adb" devices | awk '$2 == "device" { print $1 }'); do
+    "$adb" -s "$device" logcat -b main,system,crash -d >"$logs/logcat-$device.txt" 2>&1
+    starts=$("$adb" -s "$device" shell getprop sys.system_server.start_count | tr -d '\r')
+    if [ "${starts:-1}" -gt 1 ]; then
+      echo "== Android itself restarted on $device: its system server started $starts times"
+    fi
+  done
+fi
+
 exit "$failed"

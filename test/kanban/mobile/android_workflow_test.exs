@@ -259,6 +259,70 @@ defmodule Kanban.Mobile.AndroidWorkflowTest do
         refute android |> Path.join("asked") |> File.exists?()
       end
     end
+
+    # Run 51319773606 failed with no word of why Android's services were gone.
+    test "a failed run keeps each connected emulator's log, and no offline one's", ctx do
+      android = project(ctx.tmp_dir, app: [])
+      devices(android, [{"emulator-5554", "device"}, {"emulator-5556", "offline"}], 1)
+
+      assert {output, 1} = emulator_tests(android, ["gate"])
+      refute output =~ "Android itself restarted"
+
+      assert logs(android) == ["logcat-emulator-5554.txt"]
+
+      assert android |> kept_log("emulator-5554") |> File.read!() ==
+               "-s emulator-5554 logcat -b main,system,crash -d\n"
+    end
+
+    test "a failed run says when Android itself restarted", %{tmp_dir: dir} do
+      android = project(dir, app: [])
+      devices(android, [{"emulator-5554", "device"}], 3)
+
+      assert {output, 1} = emulator_tests(android, ["full"])
+
+      assert output =~
+               "== Android itself restarted on emulator-5554: its system server started 3 times\n"
+    end
+
+    test "a failed run whose emulator gives no start count says nothing of a restart", ctx do
+      android = project(ctx.tmp_dir, app: [])
+      devices(android, [{"emulator-5554", "device"}], "")
+
+      assert {output, 1} = emulator_tests(android, ["gate"])
+      refute output =~ "restarted"
+      refute output =~ "integer"
+    end
+
+    test "a failed run without the SDK's adb still fails for its own reason", %{tmp_dir: dir} do
+      assert {output, 1} = dir |> project(app: []) |> emulator_tests(["gate"])
+      assert output =~ "did not run"
+      refute output =~ "adb"
+    end
+
+    test "a run that passed keeps no log", %{tmp_dir: dir} do
+      android = project(dir, app: Enum.map(@flows, &testcase/1))
+      devices(android, [{"emulator-5554", "device"}], 3)
+
+      assert {output, 0} = emulator_tests(android, ["gate"])
+      refute output =~ "restarted"
+      assert logs(android) == []
+    end
+
+    test "an earlier failed run's log is gone after a run that passed", %{tmp_dir: dir} do
+      android = project(dir, app: [])
+      devices(android, [{"emulator-5554", "device"}], 1)
+      assert {_, 1} = emulator_tests(android, ["gate"])
+
+      gradlew(android, app: Enum.map(@flows, &testcase/1))
+      assert {_, 0} = emulator_tests(android, ["gate"])
+      assert logs(android) == []
+    end
+
+    test "the logs land in a folder both uploads take" do
+      assert "mobile/android/**/build/outputs/androidTest-results/**" in kept(
+               emulator_step("Keep the test results")
+             )
+    end
   end
 
   describe "check_flows.sh" do
@@ -453,7 +517,34 @@ defmodule Kanban.Mobile.AndroidWorkflowTest do
 
   defp emulator_tests(android, args) do
     script = Path.join(android, "emulator_tests.sh")
-    System.cmd("bash", [script | args], stderr_to_stdout: true)
+    # Never this Mac's own SDK, whose emulators may be running.
+    env = [{"ANDROID_HOME", Path.join(android, "sdk")}]
+    System.cmd("bash", [script | args], stderr_to_stdout: true, env: env)
+  end
+
+  # A made-up adb that lists `devices`, says what it was asked for a log and
+  # gives `starts` as the times Android's system server started.
+  defp devices(android, devices, starts) do
+    adb = Path.join(android, "sdk/platform-tools/adb")
+    listed = Enum.map_join(devices, "\n", fn {serial, state} -> "#{serial}\t#{state}" end)
+
+    adb |> Path.dirname() |> File.mkdir_p!()
+
+    executable(adb, """
+    case "$*" in
+      devices) printf 'List of devices attached\\n%s\\n\\n' '#{listed}' ;;
+      *logcat*) echo "$*" ;;
+      *start_count) printf '%s\\r\\n' '#{starts}' ;;
+    esac
+    """)
+  end
+
+  defp logs(android) do
+    android |> kept_log("*") |> Path.wildcard() |> Enum.map(&Path.basename/1)
+  end
+
+  defp kept_log(android, serial) do
+    Path.join(android, "app/build/outputs/androidTest-results/logcat-#{serial}.txt")
   end
 
   # Runs the rerun step for run 77 with a fake gh, where `newest` is the

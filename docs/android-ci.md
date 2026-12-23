@@ -84,14 +84,22 @@ a newer release when the name is unknown, and fails by name when that does not
 help, rather than leave an emulator that never boots. A download that failed,
 or a list `avdmanager` could not give, fails with a message of its own.
 
-It then builds the app and its tests before any emulator starts, since one
-that sat beside a five-minute build lost Android's package service. The
-emulator gets the storage and memory the `env` block names: with neither set,
+It then builds the app and its tests before any emulator starts, so the two do
+not compete for the runner's cores. The emulator gets the storage and memory the `env` block names: with neither set,
 the tablet had no room to install the app.
 
 The tests run in two identical steps, the second only when the first failed:
 the emulator runner can fail before any test when Android's input service
-starts late. A failure that repeats is real.
+starts late. A failure that repeats is real, unless the run says that Android
+itself restarted.
+
+CI's emulators run API 36, one below the app's target. A runner has no graphics
+card, and there the API 37 image's graphics process aborts within a minute and
+takes Android's package service with it, so no app installs. The same crash is
+described in [another project's report](https://github.com/rock3r/clockblock/issues/122).
+The API 37 emulators on a Mac do not have it, so a task still tests API 37
+there. Try `EMULATOR_API_LEVEL: "37.0"` again when a new emulator release or
+system image fixes the crash.
 
 ## Jobs that never got a runner
 
@@ -112,15 +120,18 @@ condition.
 2. Read the failed step's log with `gh run view <run id> --log-failed`. A step
    that says `no device profile named` names its own cause. `the gate flow …
    did not run` and `no emulator test ran in …` mean a test was left out or the
-   app never installed: look above it for `Failed to install APK`. `sdkmanager could not install` and `avdmanager could not list`
-   are the SDK tools or the network, so rerun the job once.
+   app never installed: look above it for `Failed to install APK`. `Android
+   itself restarted` means the emulator's system crashed under the tests: read
+   the emulator's log, in the results of step 3, for `Abort message`.
+   `sdkmanager could not install` and `avdmanager could not list` are the SDK
+   tools or the network, so rerun the job once.
 3. Download the results, which a failed or cancelled job keeps for a week:
    `gh run download <run id> -n "<artifact name>"`.
 
    | Artifact | Holds |
    |---|---|
    | `android-test-results` | the build job's screenshot differences, test results and reports |
-   | `android-emulator-<profile>-<suite>-results` | an emulator job's results and reports |
+   | `android-emulator-<profile>-<suite>-results` | an emulator job's results and reports, and the emulator's log, `logcat-<device>.txt` |
    | `android-emulator-<profile>-<suite>-attempt-1` | the first attempt's, kept even when the second passed |
 
 4. Reproduce it here on `Pixel_7_API_37` or `Pixel_Tablet_API_37`. This runs

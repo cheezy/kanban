@@ -65,13 +65,17 @@ concurrency:
 # mobile/android/gradle/libs.versions.toml, as `agp = "X.Y.Z"`; the build job
 # fails when that entry is missing or is not an exact version. The Gradle
 # version is pinned by the committed wrapper, which setup-gradle validates.
-# The emulator runs the app's target API, 37. The SDK names that platform and
-# its system images android-37.0, and the emulator runner builds the package
-# names from this value, so it is "37.0": a bare "37" names no package.
+# The emulator runs API 36, one below the app's target. On a runner, which has
+# no graphics card, the API 37 image's surfaceflinger aborts within a minute
+# ("Assertion failed: !rcEnc->featureInfo()->hasReadColorBufferDma") and takes
+# Android's services down with it, so no app installs (run 51319773606,
+# https://github.com/rock3r/clockblock/issues/122). A Mac's API 37 emulators
+# are not affected, and each task runs its tests there. To go back, use "37.0":
+# the SDK names that level's packages android-37.0.
 env:
   JAVA_DISTRIBUTION: temurin
   JAVA_VERSION: "17"
-  EMULATOR_API_LEVEL: "37.0"
+  EMULATOR_API_LEVEL: "36"
   EMULATOR_TARGET: google_apis
   EMULATOR_ARCH: x86_64
   # Without a size of their own the tablet had no room for the app (run
@@ -254,8 +258,8 @@ jobs:
           fi
           echo "Device profile $PROFILE found."
 
-      # Built before an emulator starts: Android's package service was gone
-      # after five minutes of compiling beside it (run 51312650604).
+      # Built before an emulator starts, so five minutes of compiling do not
+      # compete with it for the runner's two cores.
       - name: Build the app and its emulator tests
         working-directory: mobile/android
         run: ./gradlew ${{ needs.project.outputs.build }}
