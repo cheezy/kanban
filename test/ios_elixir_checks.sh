@@ -76,6 +76,7 @@ doc_guards=(
   test/kanban/hook_outcome_docs_test.exs
   test/kanban/legal_holds/export_readme_test.exs
   test/kanban/live_agent_view_docs_test.exs
+  test/kanban/live_agent_view_wall_docs_test.exs
   test/kanban/mcp_docs_test.exs
   test/kanban/programs_docs_test.exs
   test/kanban/push/android_message_docs_test.exs

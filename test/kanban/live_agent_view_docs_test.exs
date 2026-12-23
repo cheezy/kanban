@@ -8,6 +8,7 @@ defmodule Kanban.LiveAgentViewDocsTest do
   is a string the panel renders, they all give the retention period and the
   hook result file, all of them explain the panel's three actions (W3310), and
   the two workflow guides no longer say the plugin does not send step events.
+  What they say of the wall is in `Kanban.LiveAgentViewWallDocsTest`.
   """
   use ExUnit.Case, async: true
 
@@ -24,8 +25,8 @@ defmodule Kanban.LiveAgentViewDocsTest do
   @entry_lead "**The live agent view is explained.**"
 
   # Where each bold label of the page and the guide is rendered: the panel and
-  # its parts, the roster's filter chip, the wall and its toggle, and the
-  # sidebar.
+  # its parts, the roster's filter chip and card, the wall and its parts, the
+  # board menu, the toggle, and the sidebar.
   @label_sources [
     "lib/kanban_web/components/live_agent_panel.ex",
     "lib/kanban_web/components/live_agent_panel/actions.ex",
@@ -38,6 +39,15 @@ defmodule Kanban.LiveAgentViewDocsTest do
     "lib/kanban_web/live/agents_live/components/roster.ex",
     "lib/kanban_web/live/agents_live/components/view_toggle.ex",
     "lib/kanban_web/live/agents_live/components/wall.ex",
+    "lib/kanban_web/live/agents_live/components/wall_stats.ex",
+    "lib/kanban_web/live/agents_live/components/status_pills.ex",
+    "lib/kanban_web/live/agents_live/components/status_filter.ex",
+    "lib/kanban_web/live/agents_live/components/idle_strip.ex",
+    "lib/kanban_web/live/agents_live/components/latest_activity.ex",
+    "lib/kanban_web/components/wall_tile.ex",
+    "lib/kanban_web/components/agents_header.ex",
+    "lib/kanban_web/components/agent_roster_card.ex",
+    "lib/kanban_web/components/agent_step_chip.ex",
     "lib/kanban_web/components/side_nav.ex"
   ]
 

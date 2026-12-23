@@ -46,20 +46,30 @@
               <strong>Watch every claimed task on one wall.</strong>
               The Agents page now has a <strong>Roster</strong> and
               <strong>Wall</strong> toggle. The wall, at
-              <code>/agents?view=wall</code>, shows one tile for each task an
-              agent holds in Doing or Review, with the agent and its owner, its
-              signal light, its step and the time in it, one line with its
+              <code>/agents?view=wall</code>, is made for leaving open on a
+              second screen. At its top are the board menu, a card with the
+              <strong>Working</strong>, <strong>Waiting</strong>,
+              <strong>Idle</strong>, <strong>Silent</strong> and
+              <strong>Failed hook</strong> counts, a card with the tasks
+              created, claimed, completed and approved today, and a button for
+              each status, which changes the tiles and the idle agents but not
+              the counts or the activity. Below them is one tile for each task
+              an agent holds in Doing or Review, with the agent and its owner,
+              its signal light, its step and the time in it, one line with its
               goal, delivery target and subagent when they are known, a strip
-              of the steps and the last hook outcome with any failed command. A Doing task
-              without live reporting says so in place of its step and time.
-              Failed hooks come first, then silent or stuck tasks, then the other tasks in
-              Doing, then sessions between tasks, each with a card of its own
-              that names the agent, what it is running and its last signal,
-              then tasks in Review. Below them a strip counts the idle agents
-              and gives each one's name, owner and last activity. Tiles update
-              as agents report, the lights are worked out again every 15 seconds, and selecting a tile
-              opens the agent's live panel.
-              <code>docs/live-agent-view.md</code> describes it.
+              of the steps and the last hook outcome with any failed command.
+              A Doing task without live reporting says so in place of its step
+              and time. Each session between tasks has a card of its own that
+              names the agent, what it is running and its last signal. Failed
+              hooks come first, then silent or stuck tasks, then the other
+              tasks in Doing, then sessions between tasks, then tasks in
+              Review. A strip below the tiles counts the idle agents and gives
+              each one's name, owner and last activity, and the <strong>Latest
+              activity</strong> panel lists the last 10 claims, steps, hooks,
+              moves to Review and completions. The wall updates as agents
+              report, the lights are worked out again every 15 seconds, and
+              selecting a tile, a card or an idle agent opens the agent's live
+              panel. <code>docs/live-agent-view.md</code> describes it.
             </li>
             <li>
               <strong>The live agent view is explained.</strong>

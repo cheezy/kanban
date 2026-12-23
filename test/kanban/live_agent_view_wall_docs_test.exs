@@ -1,0 +1,218 @@
+defmodule Kanban.LiveAgentViewWallDocsTest do
+  @moduledoc """
+  Pins what the documentation says of the wall at `/agents?view=wall` (W3345) to
+  the wall itself: the labels are read from the rendered page, so one that is
+  renamed or added fails here until the user page, the Resources guide and the
+  CHANGELOG entry follow, and the modules and functions the moduledocs name must
+  exist.
+  """
+  use ExUnit.Case, async: true
+
+  import Phoenix.LiveViewTest, only: [render_component: 2]
+
+  alias Kanban.Agents
+  alias Kanban.Agents.Agent
+  alias Kanban.Agents.LatestActivity
+  alias KanbanWeb.AgentsLive
+  alias KanbanWeb.AgentsLive.Components.Wall
+  alias KanbanWeb.AgentsLive.WallState
+  alias KanbanWeb.ResourcesLive.HowToData
+
+  @entry_lead "Watch every claimed task on one wall."
+
+  # The wall with one of everything its title row, cards, buttons and strip show.
+  defp wall do
+    (&Wall.wall/1)
+    |> render_component(
+      tiles: [],
+      empty?: true,
+      idle_agents: [%Agent{name: "Agent One", owner_key: "1", status: :idle}],
+      boards: [],
+      connected_count: 2,
+      fleet_health: %{working: 3, waiting: 1, idle: 1, silent: 1, failed_hook: 1, stuck: 1},
+      between_tasks_count: 1,
+      stats: %{created_today: 4, claimed_today: 3, completed_today: 2, approved_today: 1},
+      latest_activity: []
+    )
+    |> LazyHTML.from_fragment()
+  end
+
+  defp labels(html, selector) do
+    found = for node <- LazyHTML.query(html, selector), do: node |> LazyHTML.text() |> squish()
+    assert found != [], "the wall renders nothing for #{selector}"
+    found
+  end
+
+  defp squish(text), do: text |> String.replace(~r/\s+/, " ") |> String.trim()
+
+  defp page_wall_section do
+    [_, rest] = "docs/live-agent-view.md" |> File.read!() |> String.split("\n## Wall view\n")
+    rest |> String.split("\n## ", parts: 2) |> hd()
+  end
+
+  defp guide_step(id, title) do
+    {:ok, guide} = HowToData.get_how_to(id)
+    Enum.find(guide.steps, &(&1.title == title)).content
+  end
+
+  defp changelog_entry do
+    [_, rest] = "CHANGELOG.md" |> File.read!() |> String.split("- **#{@entry_lead}**", parts: 2)
+    rest |> String.split("\n", parts: 2) |> hd() |> squish()
+  end
+
+  # The rendered copy of the entry, with its markup written as the CHANGELOG's.
+  defp changelog_html_entry do
+    [_, rest] =
+      "priv/changelog/body.html"
+      |> File.read!()
+      |> String.split("<strong>#{@entry_lead}</strong>", parts: 2)
+
+    rest
+    |> String.split("</li>", parts: 2)
+    |> hd()
+    |> String.replace(~r{</?strong>}, "**")
+    |> String.replace(~r{</?code>}, "`")
+    |> squish()
+  end
+
+  defp bold(text) do
+    ~r/\*\*([^*]+)\*\*/ |> Regex.scan(text, capture: :all_but_first) |> List.flatten()
+  end
+
+  defp moduledoc(module) do
+    {:docs_v1, _, _, _, %{"en" => doc}, _, _} = Code.fetch_docs(module)
+    doc
+  end
+
+  describe "the wall's own labels" do
+    test "the user page and the guide name every count, status and view the wall renders" do
+      html = wall()
+
+      rendered =
+        labels(html, "[data-wall-stat] > dt") ++
+          labels(html, "#agents-status-pills button") ++
+          labels(html, "#agents-view-toggle a") ++ labels(html, "#wall-latest-activity-title")
+
+      for {name, text} <- [
+            {"the user page", page_wall_section()},
+            {"the guide", guide_step("watching-your-agents", "Opening the Agents Page")}
+          ],
+          label <- rendered do
+        assert label in bold(text), "#{name} does not name #{inspect(label)}"
+      end
+    end
+
+    test "the user page names the heading, the board menu and the Today card" do
+      html = wall()
+      bold = bold(page_wall_section())
+
+      for selector <- ["h1", "#agents-filter-board option", "#wall-today-label"],
+          label <- labels(html, selector) do
+        assert label in bold, "the user page does not name #{inspect(label)}"
+      end
+    end
+
+    test "the CHANGELOG entry and its rendered copy bold only labels the wall renders" do
+      html = wall()
+
+      fleet = labels(html, "[data-wall-fleet] dt") -- ["Stuck"]
+      title = labels(html, "#wall-latest-activity-title")
+      views = labels(html, "#agents-view-toggle a")
+
+      assert changelog_entry() |> bold() |> Enum.sort() == Enum.sort(fleet ++ title ++ views)
+      assert changelog_html_entry() == changelog_entry()
+    end
+
+    test "the user page quotes the counts' captions and the empty lines as rendered" do
+      section = page_wall_section()
+      text = wall() |> LazyHTML.text() |> squish()
+
+      for quoted <- [
+            "of which 1 between tasks",
+            "2 connected",
+            "No task is claimed right now.",
+            "No activity yet."
+          ] do
+        assert section =~ "*#{quoted}*"
+        assert text =~ quoted
+      end
+
+      minutes = Agents.signal_thresholds().silent_minutes
+      assert text =~ "over #{minutes} min"
+      assert section =~ "#{minutes} minutes by default"
+    end
+
+    test "every text gives the length of the latest activity as the list caps it" do
+      for text <- [
+            page_wall_section(),
+            guide_step("watching-your-agents", "Opening the Agents Page"),
+            changelog_entry(),
+            changelog_html_entry()
+          ] do
+        assert text =~ "the last #{LatestActivity.limit()} "
+      end
+    end
+  end
+
+  describe "the moduledocs of Wall, WallState and AgentsLive" do
+    test "AgentsLive names every component of the page" do
+      doc = moduledoc(AgentsLive)
+
+      # The target page's dialogs live there too (W3183), but are not on this page.
+      files =
+        "lib/kanban_web/live/agents_live/components/*.ex"
+        |> Path.wildcard()
+        |> Enum.reject(&(Path.basename(&1) == "intervention_dialogs.ex"))
+
+      assert files != []
+
+      for file <- files do
+        component = file |> Path.basename(".ex") |> Macro.camelize()
+        assert doc =~ "`Components.#{component}`", "AgentsLive does not name #{component}"
+      end
+    end
+
+    test "Wall names the part behind each section it renders" do
+      html = wall()
+      doc = moduledoc(Wall)
+
+      for {selector, part} <- [
+            {"[data-wall-stats]", "KanbanWeb.AgentsLive.Components.WallStats"},
+            {"#agents-status-pills", "KanbanWeb.AgentsLive.Components.StatusPills"},
+            {"#wall-grid", "KanbanWeb.WallTile"},
+            {"[data-wall-idle]", "KanbanWeb.AgentsLive.Components.IdleStrip"},
+            {"[data-wall-latest-activity]", "KanbanWeb.AgentsLive.Components.LatestActivity"}
+          ] do
+        assert html |> LazyHTML.query(selector) |> Enum.count() == 1
+        assert doc =~ "`#{part}`", "Wall does not name #{part}"
+      end
+    end
+
+    test "every module and function the three name exists" do
+      for module <- [Wall, WallState, AgentsLive] do
+        references =
+          Regex.scan(
+            ~r/`(Kanban(?:Web)?(?:\.[A-Z]\w*)+)(?:\.([a-z]\w*[?!]?)\/(\d+))?`/,
+            moduledoc(module),
+            capture: :all_but_first
+          )
+
+        assert references != []
+        Enum.each(references, &assert_exists(module, &1))
+      end
+    end
+
+    defp assert_exists(module, [name | function]) do
+      # Found by name among the app's modules, so no atom is made from the text.
+      named = :kanban |> Application.spec(:modules) |> Enum.find(&(inspect(&1) == name))
+      assert named, "#{inspect(module)} names #{name}, which does not exist"
+
+      with [function, arity] <- function do
+        exported = for {fun, arity} <- named.__info__(:functions), do: "#{fun}/#{arity}"
+
+        assert "#{function}/#{arity}" in exported,
+               "#{inspect(module)} names #{name}.#{function}/#{arity}, which does not exist"
+      end
+    end
+  end
+end

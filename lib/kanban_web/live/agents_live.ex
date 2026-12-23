@@ -1,8 +1,9 @@
 defmodule KanbanWeb.AgentsLive do
   @moduledoc """
-  Workspace-level Agents view at `/agents`.
+  Workspace-level Agents view at `/agents`, as a roster or, with `?view=wall`, a
+  wall.
 
-  Composes `KanbanWeb.AgentsHeader`, `KanbanWeb.AgentRosterCard`, and
+  The roster composes `KanbanWeb.AgentsHeader`, `KanbanWeb.AgentRosterCard`, and
   `KanbanWeb.AgentActivityFeed` into a two-column page that surfaces
   every AI agent active across the user's workspace. Heavy logic lives
   in `Kanban.Agents`; this LiveView only binds the context output to the
@@ -49,7 +50,9 @@ defmodule KanbanWeb.AgentsLive do
   The board and status filters are in the URL (`board_id`, `status`), so a
   filtered page can be reloaded and shared. Both are client-supplied: a board the
   viewer cannot see and an unknown status are ignored. The status only narrows
-  the roster already loaded, after each load, event and tick, never the counts.
+  what is already loaded, after each load, event and tick: the roster, or the
+  wall's tiles and idle strip. It never changes the counts or the wall's latest
+  activity.
 
   The page also listens for access changes, as the `me:agents` channel does:
   `{Kanban.Boards, :members_changed, board_id}` on each board's
@@ -67,10 +70,15 @@ defmodule KanbanWeb.AgentsLive do
   load), `Tick` (the timer), `Filters` (payload parsing, the roster's status
   filter and the kind/agent event filter), `WallState` (the wall), and the components
   `Components.Roster`, `Components.StatusFilter`, `Components.StatusPills`,
-  `Components.ViewToggle`, `Components.Wall` and `Components.LiveIndicator`.
+  `Components.ViewToggle`, `Components.Wall`, `Components.WallStats`,
+  `Components.IdleStrip`, `Components.LatestActivity` and
+  `Components.LiveIndicator`.
 
   `?view=wall` shows the wall (`Components.Wall`) in place of the roster, feed and
-  panel, on the same route and with the same filters and counts.
+  panel, on the same route and with the same filters and counts: a title row, the
+  stat cards, the status pills in place of the status menu, a tile per held task
+  and a card per session between tasks, the idle strip and the Latest activity
+  panel.
 
   Each target's delivery status, its at-risk reasons and the Reassign,
   Reprioritize and Undo interventions live on the target page
