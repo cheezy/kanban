@@ -225,7 +225,7 @@ Each API token may send 120 reports a minute. Over the limit the response carrie
 - Only `POST` is routed. `GET`, `PUT` and `DELETE` on this path answer `404`.
 - Step events and hook outcomes are write-only for agents: no endpoint returns them, or a stored `failed_command`, to an API token.
 - Each accepted heartbeat extends the claim to 60 minutes after it was received, in Doing and in Review. A heartbeat after the claim has expired gets `409 claim_expired` and extends nothing, and so does one received in the claim's last second but written after it. A task a review sends back to Doing gets a fresh 60 minutes from the return, so a review longer than the claim's hour never leaves the holder's heartbeats refused.
-- Only this endpoint answers `claim_expired`. Other task endpoints, such as completing the task, do not check the claim's expiry.
+- Only this endpoint answers `claim_expired`. [Completing the task](patch_tasks_id_complete.md#naming-your-claim) checks the claim, its expiry included, only when the completion names it with `claim_id`, and then answers `409 not_claim_holder` for every cause.
 - Any token of the claim holder's user is accepted, not only the token that made the claim.
 
 ## See Also

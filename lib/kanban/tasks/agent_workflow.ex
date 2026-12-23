@@ -8,7 +8,7 @@ defmodule Kanban.Tasks.AgentWorkflow do
   ## Module organization (W2355)
 
   This module is the single public entry point for the agent task lifecycle.
-  The work lives in five focused siblings under `Kanban.Tasks.AgentWorkflow.*`,
+  The work lives in six focused siblings under `Kanban.Tasks.AgentWorkflow.*`,
   which it calls internally; callers outside the agent workflow keep calling
   this module, never a sibling.
 
@@ -39,9 +39,12 @@ defmodule Kanban.Tasks.AgentWorkflow do
       `Kanban.Reviews` reuses on the request-changes path, D138), with all
       their private helpers. `GoalCompletion.finalize_child/2` stays the only
       last-child check on the approved branch (W490/W491).
+    * `Kanban.Tasks.AgentWorkflow.NamedClaim` — `check/3`, the refusal of a
+      completion that names a claim that is over (D506), which `Completion` runs
+      before its other refusals and again under the task's row lock.
     * `Kanban.Tasks.AgentWorkflow.Completion` — the completion transition:
-      `complete_task/4` (the status, board-write and assignee refusals, the
-      detect-only credential audits, and the move to Review in one
+      `complete_task/4` (the named-claim, status, board-write and assignee
+      refusals, the detect-only credential audits, and the move to Review in one
       transaction; then either the needs_review stop at Review or the separate
       auto-Done transaction through `GoalCompletion.finalize_child/2`, then
       `Support.finalize_completion/5` after it commits) and
@@ -147,6 +150,13 @@ defmodule Kanban.Tasks.AgentWorkflow do
   Returns `{:ok, task, hooks}`, or `{:already_completed, task, hooks}` when the
   task is still in Review with this same completion: nothing is written or
   announced, so the caller must not record it a second time either.
+
+  `params` may name the claim the work was done under as `"claim_id"`, the id
+  the claim returned. A named claim that is over or not `user`'s (released,
+  claimed again, finished or expired) is refused with
+  `{:error, :not_claim_holder}`, whoever holds the task now, and nothing
+  changes (D506). Without it, or with `nil`, only the assignee and the status
+  are checked.
   """
   def complete_task(task, user, params, agent_name \\ "Unknown"),
     do: Completion.complete_task(task, user, params, agent_name)

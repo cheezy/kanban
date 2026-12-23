@@ -1,0 +1,64 @@
+defmodule Kanban.Tasks.ClaimHolder do
+  @moduledoc """
+  Whether a user still holds the claim a request names: the one check behind an
+  activity report (`Kanban.AgentActivity`) and a completion that names its
+  claim (`Kanban.Tasks.AgentWorkflow.NamedClaim`).
+
+  A claim is named by the `claim_id` its claim response returned
+  (`Kanban.Tasks.TaskClaim`). The user alone cannot tell two agents of one
+  member apart; the claim's id can.
+  """
+
+  alias Kanban.Columns
+  alias Kanban.Columns.Column
+  alias Kanban.Tasks.Task
+  alias Kanban.Tasks.TaskClaim
+
+  @claimed_columns ["doing", "review"]
+
+  @type refusal :: :not_claim_holder | :claim_released | :claim_expired
+
+  @doc """
+  The names, lowercase, of the columns a held claim's task can be in.
+  """
+  @spec claimed_columns() :: [String.t()]
+  def claimed_columns, do: @claimed_columns
+
+  @doc """
+  Checks that `user` holds the claim `claim_id` of `task` at `now`. Needs the
+  task's `:column` loaded. In this order:
+
+    * `:not_claim_holder` when `claim_id` is not the task's latest claim;
+    * `:claim_released` when the task is not held: unassigned, unclaimed,
+      completed, or out of Doing and Review;
+    * `:not_claim_holder` when another user holds it;
+    * `:claim_expired` when its `claim_expires_at` second has passed.
+  """
+  @spec check(Task.t(), %{id: integer()}, integer() | nil, DateTime.t()) ::
+          :ok | {:error, refusal()}
+  def check(%Task{} = task, user, claim_id, now) do
+    latest = TaskClaim.latest_id(task.id)
+
+    cond do
+      is_nil(claim_id) or claim_id != latest -> {:error, :not_claim_holder}
+      not held?(task) -> {:error, :claim_released}
+      task.assigned_to_id != user.id -> {:error, :not_claim_holder}
+      expired?(task, now) -> {:error, :claim_expired}
+      true -> :ok
+    end
+  end
+
+  # `claim_expires_at` is stored to the second, and the claim query frees a
+  # task only once `claim_expires_at < now`, so compare at that precision.
+  defp expired?(%Task{claim_expires_at: nil}, _now), do: false
+
+  defp expired?(%Task{claim_expires_at: %DateTime{} = expires_at}, now),
+    do: DateTime.before?(expires_at, DateTime.truncate(now, :second))
+
+  defp held?(%Task{assigned_to_id: nil}), do: false
+  defp held?(%Task{claimed_at: nil}), do: false
+  defp held?(%Task{status: :completed}), do: false
+
+  defp held?(%Task{column: %Column{name: name}}),
+    do: Columns.normalize_name(name) in @claimed_columns
+end

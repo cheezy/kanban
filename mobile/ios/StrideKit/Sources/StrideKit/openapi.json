@@ -1101,6 +1101,13 @@
                       "additionalProperties": true
                     }
                   },
+                  "claim_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "description": "The claim_id the claim response returned. When sent, the completion is accepted only while that claim is still held by the token's user: in Doing or Review, not released, claimed again, finished or expired. Otherwise it is answered 409 not_claim_holder and nothing changes. Missing or null, the claim is not checked, only the assignee and the status."
+                  },
                   "agent_name": {
                     "type": "string"
                   },
@@ -1162,6 +1169,16 @@
           },
           "406": {
             "$ref": "#/components/responses/NotAcceptable"
+          },
+          "409": {
+            "description": "not_claim_holder: the claim_id sent does not name a claim the token's user holds on the task now. The answer is the same whether or not someone else holds the task. Nothing changed. Stop work on the task.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "422": {
             "$ref": "#/components/responses/Unprocessable"

@@ -509,6 +509,35 @@ defmodule KanbanWeb.API.McpControllerTest do
       assert stored.status == :completed
       assert stored.completed_by_agent == "MCP Agent"
     end
+
+    test "a completion naming an ended claim is not_claim_holder, one naming the current is not",
+         %{conn: conn, user: user, ready_column: ready_column} do
+      task = ready_task(ready_column, user, "Claimed twice")
+
+      claim = fn ->
+        {false, claimed} =
+          call_tool(conn, "stride_claim_task", %{
+            "identifier" => task.identifier,
+            "before_doing_result" => hook_result("pulled")
+          })
+
+        claimed["claim_id"]
+      end
+
+      ended = claim.()
+      {:ok, _} = task.id |> Tasks.get_task!() |> Tasks.unclaim_task(user)
+      current = claim.()
+
+      args = completion_args(task.identifier)
+
+      assert {true, %{"error_code" => "not_claim_holder", "http_status" => 409}} =
+               call_tool(conn, "stride_complete_task", Map.put(args, "claim_id", ended))
+
+      assert Tasks.get_task!(task.id).status == :in_progress
+
+      assert {false, _completed} =
+               call_tool(conn, "stride_complete_task", Map.put(args, "claim_id", current))
+    end
   end
 
   describe "parity with the REST endpoints" do

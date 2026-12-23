@@ -89,6 +89,11 @@ defmodule KanbanWeb.MCP.ToolSchemas do
           "explorer_result" => %{"type" => "object"},
           "reviewer_result" => %{"type" => "object"},
           "workflow_steps" => %{"type" => "array"},
+          "claim_id" => %{
+            "type" => "integer",
+            "description" =>
+              "The claim_id stride_claim_task returned. Send it: a claim that is over is then refused (not_claim_holder) and nothing changes."
+          },
           "agent_name" => %{"type" => "string"},
           "skills_version" => %{"type" => "string"},
           "time_spent_minutes" => %{"type" => "integer"},

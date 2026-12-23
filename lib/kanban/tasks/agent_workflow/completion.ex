@@ -6,8 +6,12 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   completion fields and runs the W398 payload validators and the D239
   `workflow_steps` shape check.
 
-  The refusal checks run before any state change and in a fixed order: status,
-  then the live board-write check (W1430), then the assignee. The detect-only
+  The refusal checks run before any state change and in a fixed order: the claim
+  the completion names, when it names one
+  (`Kanban.Tasks.AgentWorkflow.NamedClaim`, D506), status, then the live
+  board-write check (W1430), then the assignee. The move to Review checks the
+  named claim again under the task's row lock, so a release and a reclaim
+  cannot land between the check and the write. The detect-only
   credential audits run next, then the move to Review in one transaction. The
   auto-Done move is a second, separate transaction. Each move records itself
   as a `task_history` move row inside its own transaction
@@ -46,6 +50,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   alias Kanban.Hooks.Metadata
   alias Kanban.Notifications.Events
   alias Kanban.Repo
+  alias Kanban.Tasks.AgentWorkflow.NamedClaim
   alias Kanban.Tasks.AgentWorkflow.Support
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.ChangedFilesAudit
@@ -69,6 +74,13 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
     task = Repo.preload(task, [:column, :assigned_to])
     board_id = task.column.board_id
     board = Repo.get!(Kanban.Boards.Board, board_id)
+
+    with :ok <- NamedClaim.check(task, user, params),
+         do: complete_claimed(task, user, params, board, agent_name)
+  end
+
+  defp complete_claimed(task, user, params, board, agent_name) do
+    board_id = board.id
 
     cond do
       task.status not in [:in_progress, :blocked] ->
@@ -292,25 +304,37 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
     Repo.transaction(fn ->
       next_position = Positioning.get_next_position_locked(review_column)
 
-      # Released or completed since it was read: see `claim_unchanged_under_lock?/1`.
-      if not Support.claim_unchanged_under_lock?(task), do: Repo.rollback(:invalid_status)
-
-      announced? = CompletionAnnouncement.announced_under_lock?(task)
-
-      changeset =
-        task
-        |> completion_changeset(user, params, review_column, next_position)
-        |> put_announcement(announced?)
-
-      case Repo.update(changeset) do
-        {:ok, updated_task} ->
-          History.record_move(updated_task, task.column, review_column)
-          {updated_task, if(not announced?, do: updated_task.completion_announced_at)}
-
-        {:error, changeset} ->
-          Repo.rollback(changeset)
+      with :ok <- check_under_lock(task, user, params),
+           changeset = completion_changeset(task, user, params, review_column, next_position),
+           {:ok, updated_task, announced_at} <- update_and_announce(task, changeset) do
+        History.record_move(updated_task, task.column, review_column)
+        {updated_task, announced_at}
+      else
+        {:error, reason} -> Repo.rollback(reason)
       end
     end)
+  end
+
+  # The time is set when the followers are to hear of this completion now.
+  defp update_and_announce(task, changeset) do
+    announced? = CompletionAnnouncement.announced_under_lock?(task)
+
+    with {:ok, updated_task} <- changeset |> put_announcement(announced?) |> Repo.update() do
+      announced_at = if not announced?, do: updated_task.completion_announced_at
+      {:ok, updated_task, announced_at}
+    end
+  end
+
+  # Released or completed since it was read: see `claim_unchanged_under_lock?/1`,
+  # which takes the row lock and so runs first. The named claim is then checked
+  # again, and answered first: a claim that ended meanwhile gets the refusal it
+  # gets when it ended earlier.
+  defp check_under_lock(task, user, params) do
+    unchanged? = Support.claim_unchanged_under_lock?(task)
+
+    with :ok <- NamedClaim.check(task, user, params) do
+      if unchanged?, do: :ok, else: {:error, :invalid_status}
+    end
   end
 
   # A completion for new work is announced here when it ends in Review. One that

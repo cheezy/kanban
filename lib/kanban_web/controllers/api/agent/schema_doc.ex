@@ -71,6 +71,10 @@ defmodule KanbanWeb.API.Agent.SchemaDoc do
               "reviewer_result_format (see below) — required; use dispatched shape or skip_form",
             workflow_steps:
               "workflow_steps_format (see below) — six-entry telemetry array, one entry per phase"
+          },
+          optional_body: %{
+            claim_id:
+              "integer — the claim_id your claim returned; send it so a claim that is over (released, claimed again, finished or expired) is refused with 409 not_claim_holder instead of completing another agent's task"
           }
         }
       },

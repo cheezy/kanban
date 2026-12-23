@@ -33,6 +33,7 @@ Authorization: Bearer <your_api_token>
 | `explorer_result` | object | **Yes** | Exploration outcome — dispatched-subagent shape or self-reported skip-form. A present but malformed value is rejected with `422` in every mode; an absent one is rejected in strict mode (the production default) and only warned in grace mode. See [Completion Validation Format (G65)](#completion-validation-format-g65) below. |
 | `reviewer_result` | object | **Yes** | Review outcome — same two shapes as `explorer_result`. The dispatched shape also requires `acceptance_criteria_checked`, `issues_found` and the **full structured block** (`schema_version`, `status` or `issue_counts`, `issues[]`, `acceptance_criteria[]`, `project_checks[]`, `testing_strategy`, `patterns`, `pitfalls`, `security_considerations`). A dispatched result without that block, or any present but malformed value, is rejected with `422` in every mode. Only an absent one, and the two consistency checks listed under **Validation modes** below, follow the strict-validation setting. See [Completion Validation Format (G65)](#completion-validation-format-g65) below and [completion-contract.md](../completion-contract.md). |
 | `workflow_steps` | array | Recommended (telemetry) | Six-entry telemetry array, one object per workflow phase. Cast onto the task struct for aggregation. See [Completion Validation Format (G65)](#completion-validation-format-g65) below. |
+| `claim_id` | integer | No, but send it | The `claim_id` your [claim](post_tasks_claim.md) returned. When present, the completion is accepted only while you still hold that claim; otherwise it is refused with `409 not_claim_holder` and nothing changes. See [Naming your claim](#naming-your-claim) below. |
 | `agent_name` | string | No | Name of the agent completing the task (e.g., "Claude Sonnet 4.5"). Defaults to "Unknown". |
 | `time_spent_minutes` | integer | **Yes** | Time spent on the task in minutes |
 | `completion_notes` | string | No | Long-form completion narrative, distinct from the one-line `completion_summary`. Persisted on the task, returned by this endpoint and by `GET /api/tasks/:id`, and rendered on the Review queue — this is the channel for findings a human must read. Omitting it leaves any previously stored value unchanged. Bounded at 65535 characters. Redact credentials before writing: the value is durable and shown to humans, and the server raises a security audit event (without logging the value) when it looks credential-bearing. |
@@ -42,6 +43,21 @@ Authorization: Bearer <your_api_token>
 | `review_report` | string | No | Structured review report from task-reviewer agent (persisted on the task for traceability) |
 
 **IMPORTANT:** You must execute BOTH the `after_doing` AND `before_review` hooks BEFORE calling this endpoint and include both execution results in your request.
+
+### Naming your claim
+
+Send the `claim_id` from the response of the claim you worked under. Without it, this endpoint checks only that the task is assigned to your user and is in progress or blocked. That cannot tell two agents of the same user apart: if a board owner releases your task and another of your agents claims it, a completion with no `claim_id` still completes the task, with your work instead of the other agent's.
+
+With a `claim_id`, the completion is accepted only while that claim is the task's latest one, is held by your user on a task in Doing or Review, and has not expired. This is the check a [heartbeat](post_tasks_id_activity.md) makes. The claim is over, and the completion refused with `409 not_claim_holder`, when:
+
+- the task was unclaimed or released, whether or not anyone claimed it since;
+- the task was claimed again, by any agent;
+- the task is already finished, by you or by someone else;
+- 60 minutes passed with no accepted heartbeat, so the claim expired, even if nobody else claimed the task. An agent that sends no heartbeats and works longer than that should leave `claim_id` out.
+
+A refused completion changes nothing on the task, and the agent that holds it now can still complete it. The check and the move to Review happen under one lock, so a release cannot slip in between them.
+
+A missing or `null` `claim_id` names no claim, and the completion is checked as it was before this field existed. Agents and plugins that do not send one keep working, without this protection.
 
 ### Hook Result Format
 
@@ -491,6 +507,19 @@ this same 404 and body. It is never a 500, and it cannot be told apart from an I
 that names no task or a task on another board. See
 [404 for out-of-range numeric IDs](README.md#404-for-out-of-range-numeric-ids).
 
+### Conflict (409)
+
+The `claim_id` you sent does not name a claim you still hold on the task (see [Naming your claim](#naming-your-claim)):
+
+```json
+{
+  "error": "not_claim_holder",
+  "message": "The claim_id does not name a claim this token holds on the task: that claim is over or was never yours. Nothing was changed. Stop work on this task."
+}
+```
+
+The answer is the same for every cause. It does not say whether someone else holds the task now, or who. Stop work on the task and call `GET /api/tasks/next` for the next one.
+
 ### Unprocessable Entity (422)
 
 Hook validation failed (missing or invalid `after_doing_result`):
@@ -534,6 +563,16 @@ Or task is not in a valid state to complete:
 ```json
 {
   "error": "Task must be in progress or blocked to complete"
+}
+```
+
+Or `claim_id` is present and is not an integer, for example a string:
+
+```json
+{
+  "errors": {
+    "claim_id": ["must be an integer"]
+  }
 }
 ```
 
@@ -725,6 +764,7 @@ fi
 - You MUST execute BOTH the `after_doing` AND `before_review` hooks BEFORE calling this endpoint
 - Both hooks must complete successfully (exit code 0) or the completion will be rejected
 - You can only complete tasks that are assigned to you
+- Send the `claim_id` your claim returned, so work done under a claim that has ended is never recorded over another agent's
 - Task must be in `in_progress` or `blocked` status
 - If `needs_review=true`, task moves to the Review column and its status stays `in_progress` (there is no `review` status)
 - If `needs_review=false`, task automatically moves to Done column with `completed` status

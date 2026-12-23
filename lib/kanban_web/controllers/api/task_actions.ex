@@ -231,6 +231,9 @@ defmodule KanbanWeb.API.TaskActions do
   defp complete_result({:error, :not_authorized}, _conn, _params),
     do: {:error, :not_authorized_to_complete}
 
+  defp complete_result({:error, :not_claim_holder}, _conn, _params),
+    do: {:error, :not_claim_holder}
+
   defp complete_result({:error, %Ecto.Changeset{} = changeset}, _conn, _params),
     do: {:error, changeset}
 

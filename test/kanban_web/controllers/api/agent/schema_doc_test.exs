@@ -216,4 +216,13 @@ defmodule KanbanWeb.API.Agent.SchemaDocTest do
       assert Map.has_key?(claim.optional_body, :agent_name)
     end
   end
+
+  describe "complete_task request format" do
+    test "names claim_id as optional, with the refusal it brings" do
+      complete = SchemaDoc.schema().request_formats.complete_task
+
+      refute Map.has_key?(complete.required_body, :claim_id)
+      assert complete.optional_body.claim_id =~ "409 not_claim_holder"
+    end
+  end
 end

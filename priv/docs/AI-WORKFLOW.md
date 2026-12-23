@@ -255,7 +255,7 @@ Stride stores nothing else for a heartbeat: no history entry, no change to the t
 | `claim_released` | The claim has ended: the task was unclaimed, released or finished | Stop work and reporting on the task, and move on to the next task |
 | `claim_expired` | No heartbeat arrived for 60 minutes, so the claim expired and was not extended | Stop work on the task; another agent may claim it. To carry on, the task must be back in Ready and claimed again, which gives a new `claim_id` |
 
-The server checks them in that order, so once another agent has claimed the task, an earlier `claim_id` gets `not_claim_holder`, never `claim_expired`. Only this endpoint answers `claim_expired`: completing a task does not check the claim's expiry. Each token may send 120 reports a minute; over that the answer is `429` with a `Retry-After` header.
+The server checks them in that order, so once another agent has claimed the task, an earlier `claim_id` gets `not_claim_holder`, never `claim_expired`. Only this endpoint answers `claim_expired`. Completing a task checks the claim only when you send its `claim_id`, and then every cause, expiry included, is `409 not_claim_holder`. Each token may send 120 reports a minute; over that the answer is `429` with a `Retry-After` header.
 
 **The Stride plugin for Claude Code sends heartbeats for you.** Once a claim response carries a `claim_id`, the plugin posts a heartbeat on any tool call when the last one is more than 60 seconds old, and between the commands of a `.stride.md` hook section. A single command that runs longer than a minute sends nothing until it ends. The post runs in the background with a 2-second limit and never slows, blocks or fails a tool call or a hook. After a `409` with one of the three codes above, it sends no more heartbeats for that claim and, after the next tool call that succeeds, tells the agent once: `this task is no longer yours - stop and run the next-task step`. Against a server that returns no `claim_id`, it sends nothing. [Agent Hook Execution Guide](AGENT-HOOK-EXECUTION-GUIDE.md#heartbeats-while-a-task-is-claimed) has the details.
 
@@ -598,6 +598,8 @@ PATCH /api/tasks/:id/complete
   }
 }
 ```
+
+Add the `claim_id` your claim returned as well. The completion is then refused with `409 not_claim_holder`, and changes nothing, when that claim is over: released, claimed again, finished or expired. Without it, an agent whose task was released can still complete it after another agent of the same user claimed it. An agent that sends no heartbeats should leave it out when it works longer than 60 minutes, as its claim has expired by then. See [Naming your claim](api/patch_tasks_id_complete.md#naming-your-claim).
 
 When a subagent did the exploring or reviewing, send the dispatched shape instead. A dispatched `reviewer_result` must carry the full review report in [completion-contract.md](completion-contract.md), or the request is rejected in every mode. The field-by-field schema is in [Completion Validation Format (G65)](api/patch_tasks_id_complete.md#completion-validation-format-g65); this guide does not repeat it.
 

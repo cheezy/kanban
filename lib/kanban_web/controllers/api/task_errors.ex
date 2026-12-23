@@ -246,6 +246,18 @@ defmodule KanbanWeb.API.TaskErrors do
     )
   end
 
+  # D506: a completion naming a claim that is over. The code and the shape of
+  # the activity endpoint's refusal. One fixed text for every cause, so it does
+  # not tell whether someone holds the task now, or who.
+  def error_body(:not_claim_holder) do
+    {:conflict, :not_claim_holder,
+     %{
+       error: "not_claim_holder",
+       message:
+         "The claim_id does not name a claim this token holds on the task: that claim is over or was never yours. Nothing was changed. Stop work on this task."
+     }}
+  end
+
   # W2517: a free board under plan enforcement, refused before any lookup.
   # `error` is a stable code so a client can tell it from the not_authorized
   # 403 without matching message text.

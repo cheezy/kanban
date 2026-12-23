@@ -106,7 +106,7 @@ names and types are the same as in the REST API's
 |---|---|---|
 | `stride_next_task` | [GET /api/tasks/next](api/get_tasks_next.md) | `skills_version`, `response_view` |
 | `stride_claim_task` | [POST /api/tasks/claim](api/post_tasks_claim.md) | `before_doing_result` (required), `identifier`, `agent_name`, `skills_version` |
-| `stride_complete_task` | [PATCH /api/tasks/:id/complete](api/patch_tasks_id_complete.md) | `id`, `after_doing_result`, `before_review_result`, `reviewer_result` (all four required), plus `explorer_result`, `workflow_steps`, `agent_name`, `skills_version`, `time_spent_minutes`, `completion_summary`, `completion_notes`, `actual_complexity`, `actual_files_changed`, `review_report`, `response_view` and every other completion field |
+| `stride_complete_task` | [PATCH /api/tasks/:id/complete](api/patch_tasks_id_complete.md) | `id`, `after_doing_result`, `before_review_result`, `reviewer_result` (all four required), plus `claim_id` (send the one `stride_claim_task` returned), `explorer_result`, `workflow_steps`, `agent_name`, `skills_version`, `time_spent_minutes`, `completion_summary`, `completion_notes`, `actual_complexity`, `actual_files_changed`, `review_report`, `response_view` and every other completion field |
 | `stride_get_task` | [GET /api/tasks/:id](api/get_tasks_id.md) | `id` (required), `response_view` |
 | `stride_list_tasks` | [GET /api/tasks](api/get_tasks.md) (paginated mode) | `limit`, `cursor`, `status`, `type`, `priority`, `assigned_to_id`, `parent`, `updated_since`, `column_id`, `label`, `response_view` |
 | `stride_add_comment` | [POST /api/tasks/:id/comments](api/post_tasks_id_comments.md) | `id`, `content` (both required), `agent_name` |
@@ -295,6 +295,7 @@ completion gate. The text is the REST error body, plus two fields:
 - `error_code`: the API error code, for example `task_not_claimable`,
   `not_authorized_write` (the token's user has no write access to the board,
   checked before the task is looked up), `not_authorized_to_complete`,
+  `not_claim_holder` (the completion names a claim that is over),
   `hook_validation_failed` or `completion_validation_failed`.
 - `http_status`: the status the REST endpoint would have returned.
 

@@ -133,7 +133,9 @@ Returns the claimed task, the id of this claim and the `before_doing` hook metad
 `claim_id` is an integer that names this claim, a row in the task's claim
 history. Every claim gets a new id, including a claim of the same task after an
 unclaim or a released claim, so keep the id from the response of the claim you
-are working under. It is only returned here, to the token that made the claim,
+are working under. Send it with your heartbeats and with the
+[completion](patch_tasks_id_complete.md#naming-your-claim), which then refuses
+work done under a claim that has ended. It is only returned here, to the token that made the claim,
 and it grants nothing: no endpoint accepts it as authorization. A refused claim
 returns no `claim_id`.
 

@@ -120,6 +120,9 @@ defmodule KanbanWeb.API.TaskErrorsTest do
       assert {:forbidden, :not_authorized_to_complete, _} =
                TaskErrors.error_body(:not_authorized_to_complete)
 
+      assert {:conflict, :not_claim_holder, %{error: "not_claim_holder", message: _}} =
+               TaskErrors.error_body(:not_claim_holder)
+
       assert {:forbidden, :not_authorized, %{error: "Not authorized — board membership required"}} =
                TaskErrors.error_body(:not_authorized)
 

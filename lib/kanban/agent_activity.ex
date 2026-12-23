@@ -83,11 +83,11 @@ defmodule Kanban.AgentActivity do
   alias Kanban.Repo
   alias Kanban.Tasks.AgentWorkflow
   alias Kanban.Tasks.Broadcaster
+  alias Kanban.Tasks.ClaimHolder
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskClaim
 
   @write_access [:owner, :modify]
-  @claimed_columns ["doing", "review"]
   # The columns of a held-claim row that describe the claim, not its event.
   @claim_keys [:task_id, :needs_review, :claim_at]
 
@@ -133,7 +133,7 @@ defmodule Kanban.AgentActivity do
   defp signal(task, user, report, opts), do: signal_at(task, user, report, receive_time(opts))
 
   defp signal_at(task, user, %{claim_id: claim_id} = report, now) do
-    with :ok <- holder(task, user, claim_id, now) do
+    with :ok <- ClaimHolder.check(task, user, claim_id, now) do
       case EventRows.build(task, user, report, now) do
         {[], _kinds} ->
           with :ok <- touch(task, user, claim_id, now), do: {:ok, []}
@@ -265,7 +265,7 @@ defmodule Kanban.AgentActivity do
       on: e.task_id == t.id and e.occurred_at >= coalesce(lc.claimed_at, t.claimed_at),
       where: t.id in ^ids and not is_nil(t.assigned_to_id) and not is_nil(t.claimed_at),
       where: t.status != :completed,
-      where: ^Columns.name_matches(:column, @claimed_columns),
+      where: ^Columns.name_matches(:column, ClaimHolder.claimed_columns()),
       order_by: [t.id, e.occurred_at, e.id],
       select: %{
         task_id: t.id,
@@ -361,32 +361,6 @@ defmodule Kanban.AgentActivity do
       else: {:error, :not_authorized_write}
   end
 
-  defp holder(%Task{} = task, user, claim_id, now) do
-    latest = TaskClaim.latest_id(task.id)
-
-    cond do
-      is_nil(claim_id) or claim_id != latest -> {:error, :not_claim_holder}
-      not held?(task) -> {:error, :claim_released}
-      task.assigned_to_id != user.id -> {:error, :not_claim_holder}
-      expired?(task, now) -> {:error, :claim_expired}
-      true -> :ok
-    end
-  end
-
-  # `claim_expires_at` is stored to the second, and the claim query frees a
-  # task only once `claim_expires_at < now`, so compare at that precision.
-  defp expired?(%Task{claim_expires_at: nil}, _now), do: false
-
-  defp expired?(%Task{claim_expires_at: %DateTime{} = expires_at}, now),
-    do: DateTime.before?(expires_at, DateTime.truncate(now, :second))
-
-  defp held?(%Task{assigned_to_id: nil}), do: false
-  defp held?(%Task{claimed_at: nil}), do: false
-  defp held?(%Task{status: :completed}), do: false
-
-  defp held?(%Task{column: %Column{name: name}}),
-    do: Columns.normalize_name(name) in @claimed_columns
-
   # The write repeats the holder and expiry checks in SQL, so a claim that
   # ends, changes hands or expires between the check and the write updates no
   # row. It extends the claim in the same statement that records the signal.
@@ -454,7 +428,7 @@ defmodule Kanban.AgentActivity do
     now = Enum.max([now, DateTime.utc_now()], DateTime)
 
     with %Task{} = task <- Repo.one(query),
-         :ok <- holder(task, user, claim_id, now) do
+         :ok <- ClaimHolder.check(task, user, claim_id, now) do
       {:error, :claim_released}
     else
       nil -> {:error, :claim_released}
