@@ -1,0 +1,227 @@
+defmodule Kanban.Agents.LatestActivity do
+  @moduledoc """
+  The wall's Latest activity list (Live Agent View design, section 8): what the
+  viewer's agents did last, newest first, at most `limit/0` entries.
+
+  Pure: `merge/2` builds the list from what the page has already read, and
+  `add/3` puts one broadcast event into it. Neither queries.
+
+  ## Two sources
+
+    * **Stored step and hook events**, the rows of
+      `Kanban.AgentActivity.list_latest/2`. A skipped step is not listed.
+    * **Task moments**, from the loaded tasks' own times: a claim
+      (`claimed_at`), a move to Review (`review_requested_at`) and a completion
+      (`completed_at`). An agent that does not report live has these, and the
+      hook outcomes stored from its `*_result` payloads.
+
+  A claim and a completion always come from the task, never from a step event
+  (`moment_steps/0`), so each appears once whether or not the agent also
+  reported it. For a task that needs review, submitting it is the move to
+  Review and its approval is the completion. A task that needs no review
+  passes through Review as it completes, and shows only the completion.
+
+  ## Who an entry names
+
+  The agent the work counts under, a subagent under its parent
+  (`Kanban.Agents.Rollup`). An event names the agent that sent it, else the
+  task's claimer, else "Unknown", as `Kanban.Tasks.AgentName` stores a missing
+  name. A move to Review names the agent whose task it is, even when a person
+  dragged the card: a drag records no one. A moment of a task no agent claimed
+  or completed is not listed.
+
+  ## Order
+
+  Newest first. At equal times a completion comes first, then a move to Review,
+  then an event, then a claim, and the higher id first within a kind, so the
+  order is the same on every refresh.
+  """
+
+  alias Kanban.AgentActivity.ActivityPayload
+  alias Kanban.AgentActivity.LatestEvents
+  alias Kanban.Agents
+  alias Kanban.Agents.Claims
+  alias Kanban.Agents.Rollup
+  alias Kanban.Tasks.AgentName
+
+  @limit 20
+  @moment_steps ~w(claim complete)
+  @outcome_states ~w(finished failed)
+  @ranks %{complete: 0, review: 1, event: 2, claim: 3}
+
+  @type kind :: :claim | :event | :review | :complete
+
+  @typedoc """
+  One entry. `id` is unique in the list: the kind with the event's or the
+  task's id. The task is the goal for an `after_goal` outcome. The last six
+  fields are the event's, nil for a task moment.
+  """
+  @type entry :: %{
+          id: {kind(), integer()},
+          kind: kind(),
+          at: DateTime.t(),
+          name: String.t(),
+          owner_key: String.t(),
+          task_id: integer(),
+          identifier: String.t(),
+          title: String.t(),
+          step: String.t() | nil,
+          state: String.t() | nil,
+          attempt: integer() | nil,
+          duration_ms: integer() | nil,
+          reason_code: String.t() | nil,
+          failed_command: String.t() | nil,
+          source: String.t() | nil
+        }
+
+  @doc "The most entries the list holds."
+  @spec limit() :: pos_integer()
+  def limit, do: @limit
+
+  @doc "The steps shown from the task's own times, so never from an event."
+  @spec moment_steps() :: [String.t()]
+  def moment_steps, do: @moment_steps
+
+  @doc """
+  The list for `rows`, from `Kanban.AgentActivity.list_latest/2`, and the
+  loaded `tasks` in the shape of `Kanban.Agents.fetch_tasks/1`
+  (`Kanban.Agents.LiveRoster`'s `roster_tasks`).
+  """
+  @spec merge([LatestEvents.row()], [map()]) :: [entry()]
+  def merge(rows, tasks) do
+    events = for row <- rows, listed?(row), do: event_entry(row)
+
+    newest(events ++ Enum.flat_map(tasks, &moments/1))
+  end
+
+  @doc """
+  `entries` with a broadcast event (`Kanban.AgentActivity.ActivityPayload`) in
+  its place, whatever order events arrive in. An event already listed, or one
+  `merge/2` would not list, changes nothing.
+
+  A hook run has one outcome, as the store keeps it
+  (`Kanban.AgentActivity.ResultOutcomes`): a live outcome replaces the one from
+  a `*_result` payload in the same claim, and such an outcome is not added
+  beside a live one. The store accepts an outcome only for the current claim, so
+  only the listed one's time is checked: the event's own is the agent's clock.
+  `tasks` are the loaded tasks, read for the start of the claim; for a task not
+  among them every listed outcome counts as the current claim's.
+  """
+  @spec add([entry()], ActivityPayload.t(), [map()]) :: [entry()]
+  def add(entries, payload, tasks) do
+    entry = event_entry(payload)
+
+    if listed?(payload) and not Enum.any?(entries, &(&1.id == entry.id)),
+      do: put(entries, entry, claim_start(tasks, entry.task_id)),
+      else: entries
+  end
+
+  defp put(entries, entry, since) do
+    {current, earlier} = Enum.split_with(entries, &in_claim?(&1, since))
+
+    if Enum.any?(current, &replaces?(&1, entry)),
+      do: entries,
+      else: newest([entry | earlier] ++ Enum.reject(current, &replaces?(entry, &1)))
+  end
+
+  defp listed?(%{state: "skipped"}), do: false
+  defp listed?(%{step: step}), do: step not in @moment_steps
+
+  # Whether `live` is the live outcome of the hook run that `result` reports
+  # from a payload.
+  defp replaces?(
+         %{source: "live", state: state, task_id: task_id, step: step},
+         %{source: "result_payload", task_id: task_id, step: step}
+       )
+       when state in @outcome_states,
+       do: true
+
+  defp replaces?(_live, _result), do: false
+
+  defp in_claim?(_entry, nil), do: true
+  defp in_claim?(%{at: at}, since), do: not DateTime.before?(at, since)
+
+  defp claim_start(tasks, task_id),
+    do: Enum.find_value(tasks, &(&1.id == task_id && &1.claimed_at))
+
+  defp newest(entries), do: entries |> Enum.sort_by(&position/1) |> Enum.take(@limit)
+
+  defp position(%{id: {kind, id}, at: at}),
+    do: {-DateTime.to_unix(at, :microsecond), Map.fetch!(@ranks, kind), -id}
+
+  defp event_entry(event) do
+    {name, owner_key} = sender(event)
+
+    %{
+      id: {:event, event.id},
+      kind: :event,
+      at: event.occurred_at,
+      name: name,
+      owner_key: owner_key,
+      task_id: event.task_id,
+      identifier: event.identifier,
+      title: event.title,
+      step: event.step,
+      state: event.state,
+      attempt: event.attempt,
+      duration_ms: event.duration_ms,
+      reason_code: event.reason_code,
+      failed_command: event.failed_command,
+      source: event.source
+    }
+  end
+
+  # The event's own name and owner come before the task's, so an old event is
+  # not credited to a later claimer. A payload's `name` is the task's claimer
+  # instead, so it is not read here.
+  defp sender(event) do
+    owner_id = event.owner_id || event.assigned_to_id
+
+    Rollup.rolled_identity({
+      AgentName.sanitize(event.agent_name || event.claimed_by_agent),
+      Agents.owner_key_for_owner(owner_id && %{id: owner_id})
+    })
+  end
+
+  defp moments(task) do
+    claimer = Claims.recorded_claimer(task)
+    completer = Claims.completer(task)
+
+    [
+      moment(:claim, task, task.claimed_at, claimer || completer),
+      moment(:review, task, review_at(task), completer || claimer),
+      moment(:complete, task, task.completed_at, completer || claimer)
+    ]
+    |> Enum.reject(&is_nil/1)
+  end
+
+  # Completing a task that needs no review stamps both times.
+  defp review_at(%{needs_review: true} = task), do: task.review_requested_at
+  defp review_at(%{completed_at: nil} = task), do: task.review_requested_at
+  defp review_at(_completed), do: nil
+
+  defp moment(_kind, _task, nil, _identity), do: nil
+  defp moment(_kind, _task, _at, nil), do: nil
+
+  defp moment(kind, task, at, identity) do
+    {name, owner_key} = Rollup.rolled_identity(identity)
+
+    %{
+      id: {kind, task.id},
+      kind: kind,
+      at: at,
+      name: name,
+      owner_key: owner_key,
+      task_id: task.id,
+      identifier: task.identifier,
+      title: task.title,
+      step: nil,
+      state: nil,
+      attempt: nil,
+      duration_ms: nil,
+      reason_code: nil,
+      failed_command: nil,
+      source: nil
+    }
+  end
+end

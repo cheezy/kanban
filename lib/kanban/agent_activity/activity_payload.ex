@@ -21,6 +21,8 @@ defmodule Kanban.AgentActivity.ActivityPayload do
     :id,
     :task_id,
     :board_id,
+    :agent_name,
+    :owner_id,
     :step,
     :state,
     :attempt,
@@ -41,8 +43,14 @@ defmodule Kanban.AgentActivity.ActivityPayload do
           id: integer(),
           task_id: integer(),
           board_id: integer(),
+          identifier: String.t(),
+          title: String.t(),
           name: String.t(),
           owner_key: String.t(),
+          agent_name: String.t() | nil,
+          owner_id: integer() | nil,
+          claimed_by_agent: String.t() | nil,
+          assigned_to_id: integer() | nil,
           step: String.t(),
           state: String.t(),
           attempt: integer() | nil,
@@ -61,7 +69,10 @@ defmodule Kanban.AgentActivity.ActivityPayload do
   The payload of `event`, stored for `task`. `name` and `owner_key` are the
   task's claimer as the roster shows it, a subagent under its parent
   (`Kanban.Agents.Rollup`); a task with no recorded claimer falls back to the
-  name and owner on the event.
+  name and owner on the event. `identifier` and `title` are the task's, which
+  for an `after_goal` outcome is the goal. The raw names and owners of the event
+  and the task are the ones a `Kanban.AgentActivity.list_latest/2` row carries,
+  so `Kanban.Agents.LatestActivity` names the sender of both alike.
   """
   @spec build(ActivityEvent.t(), Task.t(), signal()) :: t()
   def build(%ActivityEvent{} = event, %Task{} = task, signal \\ nil) do
@@ -69,7 +80,15 @@ defmodule Kanban.AgentActivity.ActivityPayload do
 
     event
     |> Map.take(@event_fields)
-    |> Map.merge(%{name: name, owner_key: owner_key, signal: signal})
+    |> Map.merge(%{
+      identifier: task.identifier,
+      title: task.title,
+      name: name,
+      owner_key: owner_key,
+      claimed_by_agent: task.claimed_by_agent,
+      assigned_to_id: task.assigned_to_id,
+      signal: signal
+    })
   end
 
   defp claimer(event, task) do

@@ -69,6 +69,7 @@ defmodule Kanban.AgentActivity do
   alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.AgentActivity.EventRows
   alias Kanban.AgentActivity.HeldClaim
+  alias Kanban.AgentActivity.LatestEvents
   alias Kanban.AgentActivity.Redactor
   alias Kanban.AgentActivity.Report
   alias Kanban.AgentActivity.ReportTelemetry
@@ -331,6 +332,23 @@ defmodule Kanban.AgentActivity do
     |> Repo.all()
     |> Enum.group_by(& &1.task_id)
   end
+
+  @doc """
+  The newest step and hook events of the tasks and goals on boards `scope`'s
+  user can read, newest first (then highest id), each with its task's
+  identifier and title; an `after_goal` outcome's are the goal's. One query
+  however many boards, and none for a scope with no user.
+
+  `opts[:board_id]` narrows it to one board, by the task's current board.
+  `opts[:limit]` (default and most 20) is applied in the database.
+
+  A skipped step and the `claim` and `complete` steps are left out: the list
+  this feeds, `Kanban.Agents.latest_activity/3`, takes claims and completions
+  from the tasks. No reason text leaves the query. For the apps' own views
+  only, as `list_for_task/2` is. See `Kanban.AgentActivity.LatestEvents`.
+  """
+  @spec list_latest(Scope.t(), keyword()) :: [LatestEvents.row()]
+  defdelegate list_latest(scope, opts \\ []), to: LatestEvents, as: :list
 
   defp readable?(%Task{column: %Column{board_id: board_id}}, user),
     do: Boards.get_user_access(board_id, user.id) != nil

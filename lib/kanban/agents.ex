@@ -24,6 +24,7 @@ defmodule Kanban.Agents do
       open goals its agents work on.
     * `Kanban.Agents.Wall` — one tile per claimed task for the wall view, in
       the wall's sort order;
+    * `Kanban.Agents.LatestActivity` — the wall's list of what agents did last;
     * `Kanban.Agents.BetweenTasks` — live sessions between tasks (called directly);
     * `Kanban.Agents.LiveRoster` — the reads and roster `/agents` and the live
       panel share (called directly);
@@ -46,7 +47,10 @@ defmodule Kanban.Agents do
       return. Defaults to `50`. Ignored by the other functions.
   """
 
+  alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
+  alias Kanban.AgentActivity
+  alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.AgentActivity.Liveness
   alias Kanban.Agents.Agent
   alias Kanban.Agents.AppAgents
@@ -54,6 +58,7 @@ defmodule Kanban.Agents do
   alias Kanban.Agents.Event
   alias Kanban.Agents.Events
   alias Kanban.Agents.HookOutcome
+  alias Kanban.Agents.LatestActivity
   alias Kanban.Agents.Metrics
   alias Kanban.Agents.Queries
   alias Kanban.Agents.Roster
@@ -142,6 +147,26 @@ defmodule Kanban.Agents do
   """
   @spec wall_tiles([Agent.t()], DateTime.t(), %{integer() => map()}) :: [Wall.tile()]
   defdelegate wall_tiles(agents, now, claims \\ %{}), to: Wall, as: :tiles
+
+  @doc """
+  What `scope`'s agents did last, newest first, at most 20: the newest stored
+  events, read in one query with `opts` (`:board_id`, `:limit`) by
+  `Kanban.AgentActivity.list_latest/2`, merged with the claims, moves to Review
+  and completions of the already loaded `tasks`. Pass the tasks of the same
+  scope and board (`Kanban.Agents.LiveRoster`'s `roster_tasks`). See
+  `Kanban.Agents.LatestActivity`.
+  """
+  @spec latest_activity(Scope.t(), [map()], keyword()) :: [LatestActivity.entry()]
+  def latest_activity(%Scope{} = scope, tasks, opts \\ []),
+    do: scope |> AgentActivity.list_latest(opts) |> LatestActivity.merge(tasks)
+
+  @doc """
+  `latest_activity/3`'s list with one `{:agent_activity, payload}` broadcast in
+  its place, without a read. See `Kanban.Agents.LatestActivity.add/3`.
+  """
+  @spec add_latest_activity([LatestActivity.entry()], ActivityPayload.t(), [map()]) ::
+          [LatestActivity.entry()]
+  defdelegate add_latest_activity(entries, payload, tasks), to: LatestActivity, as: :add
 
   @doc """
   The app's Agents tab: the roster and the open goals its agents work on, for

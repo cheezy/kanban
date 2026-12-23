@@ -15,14 +15,16 @@ defmodule Kanban.AgentActivityBroadcastTest do
   alias Kanban.AgentActivity
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.ActivityPayload
+  alias Kanban.Agents.LatestActivity
   alias Kanban.Columns
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
   alias Kanban.Telemetry.AfterCommit
 
   @agent "Claude Opus 5.5"
-  @payload_keys ~w(attempt board_id client_plugin client_version duration_ms failed_command id
-                   name occurred_at owner_key reason reason_code signal source state step task_id)a
+  @payload_keys ~w(agent_name assigned_to_id attempt board_id claimed_by_agent client_plugin
+                   client_version duration_ms failed_command id identifier name occurred_at owner_id
+                   owner_key reason reason_code signal source state step task_id title)a
 
   setup do
     owner = user_fixture()
@@ -180,6 +182,25 @@ defmodule Kanban.AgentActivityBroadcastTest do
     end
   end
 
+  describe "the task's name" do
+    test "a payload carries its task's identifier and title", ctx do
+      assert {:ok, _} = report(ctx, ctx.task, [step("planner", "started")])
+
+      assert [payload] = payloads()
+      assert {payload.identifier, payload.title} == {ctx.task.identifier, ctx.task.title}
+    end
+
+    test "an after_goal payload carries the goal's", ctx do
+      goal = task_fixture(ctx.cols["Doing"], %{type: :goal, title: "Ship it"})
+
+      assert {:ok, :recorded} =
+               AgentActivity.record_result_outcome(goal, "after_goal", %{"exit_code" => 0})
+
+      assert [%{step: "after_goal", title: "Ship it"} = payload] = payloads()
+      assert {payload.task_id, payload.identifier} == {goal.id, goal.identifier}
+    end
+  end
+
   describe "a hook outcome from a result payload" do
     test "broadcasts once, with no signal", ctx do
       result = %{"exit_code" => 0, "output" => "ok", "duration_ms" => 1200}
@@ -257,6 +278,20 @@ defmodule Kanban.AgentActivityBroadcastTest do
       payload = ActivityPayload.build(event, task)
       assert {payload.name, payload.owner_key} == {"Codex", to_string(ctx.owner.id)}
       assert payload.signal == nil
+    end
+
+    test "the latest activity names the event's sender, live as after a reload", ctx do
+      activity_event_fixture(ctx.task, %{agent_name: "Codex", state: "started"}, ctx.owner)
+      task = %{fresh(ctx.task) | claimed_by_agent: @agent}
+      payload = ActivityEvent |> Repo.one!() |> ActivityPayload.build(task)
+
+      assert payload.name == @agent
+      assert [%{name: "Codex"} = entry] = LatestActivity.add([], payload, [])
+
+      assert ctx.owner
+             |> Scope.for_user()
+             |> AgentActivity.list_latest()
+             |> LatestActivity.merge([]) == [entry]
     end
   end
 end
