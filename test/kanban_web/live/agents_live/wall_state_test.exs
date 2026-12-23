@@ -6,7 +6,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
   while a status is chosen (W3338), without a page. And the counts of its stat
   cards (W3339): the roster's own, for the viewer's boards and day. And the
   entries of its Latest activity panel (W3341). And the cards of sessions between
-  tasks (W3342).
+  tasks (W3342). And the agents of its idle strip (W3343).
   """
   use Kanban.DataCase, async: true
 
@@ -21,6 +21,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.AgentActivity.Sessions
+  alias Kanban.Agents.Agent
   alias Kanban.Agents.LiveRoster
   alias Kanban.Boards
   alias Kanban.Columns
@@ -30,6 +31,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
   alias KanbanWeb.AgentsLive.Activity
   alias KanbanWeb.AgentsLive.Components.LatestActivity
   alias KanbanWeb.AgentsLive.DataLoader
+  alias KanbanWeb.AgentsLive.Filters
   alias KanbanWeb.AgentsLive.WallState
   alias Phoenix.LiveView.Socket
 
@@ -382,6 +384,132 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       assert length(shown(wall)) == 3
       assert narrowed |> WallState.stream_tiles() |> shown_kinds() == [session: "Codex"]
       assert wall.assigns.between_tasks_count == 1
+    end
+  end
+
+  # The agents of the idle strip (W3343), as function-level tests on the sockets of
+  # "the counts".
+  describe "the idle agents" do
+    setup do
+      owner = user_fixture()
+      %{owner: owner, board: ai_optimized_board_fixture(owner)}
+    end
+
+    # `agent` finished a task `days` ago and holds none.
+    defp finished(owner, board, agent, days \\ 0) do
+      task = held(owner, board, agent)
+      done = board |> Columns.list_columns() |> Enum.find(&(&1.name == "Done"))
+      at = days |> Kernel.*(86_400) |> ago() |> DateTime.truncate(:second)
+
+      Task
+      |> where([t], t.id == ^task.id)
+      |> Repo.update_all(
+        set: [
+          column_id: done.id,
+          status: :completed,
+          claimed_at: at,
+          last_signal_at: at,
+          completed_at: at,
+          completed_by_agent: agent,
+          completed_by_id: owner.id,
+          # Unique in its column.
+          position: task.id
+        ]
+      )
+
+      task
+    end
+
+    defp idle(socket), do: socket.assigns.idle_agents |> Enum.map(& &1.name) |> Enum.sort()
+
+    test "a page holds no idle agent before its first load" do
+      socket = WallState.configure(%Socket{})
+      assert socket.assigns.idle_agents == []
+    end
+
+    test "are the ones the fleet card counts as Idle, with no working, waiting or dormant agent",
+         %{owner: owner, board: board} do
+      finished(owner, board, "Codex")
+      finished(owner, board, "Cursor", 3)
+      finished(owner, board, "Dormant", 20)
+      held(owner, board, "Runner")
+      token = session_token_fixture(owner, board)
+      finished(owner, board, "Between")
+      live_session_fixture(token, %{agent_name: "Between"})
+
+      wall = page(owner, :wall)
+      assert idle(wall) == ["Codex", "Cursor"]
+      assert wall.assigns.fleet_health.idle == 2
+    end
+
+    # A page's roster holds no dormant agent, but the flag is checked here too.
+    test "idle_agents/1 takes an agent with no task, no session and no dormant flag" do
+      session = %{activity: nil, last_signal_at: DateTime.utc_now()}
+
+      agents =
+        for {name, attrs} <- [
+              {"idle", []},
+              {"dormant", [dormant: true]},
+              {"between", [between_tasks: [session]]},
+              {"working", [status: :working]},
+              {"waiting", [status: :waiting]}
+            ],
+            do: struct!(Agent, [name: name, status: :idle] |> Keyword.merge(attrs))
+
+      assert agents |> WallState.idle_agents() |> Enum.map(& &1.name) == ["idle"]
+      assert WallState.idle_agents([]) == []
+    end
+
+    # Edge case: every surface.
+    test "are the agents the roster lists as Idle", %{owner: owner, board: board} do
+      for name <- ["Codex", "Cursor"], do: finished(owner, board, name)
+      held(owner, board, "Runner")
+      [roster, wall] = Enum.map([:roster, :wall], &page(owner, &1))
+
+      listed = Filters.filter_agents(roster.assigns.agents, :idle)
+      assert length(listed) == 2
+      assert wall.assigns.idle_agents == listed
+    end
+
+    # Edge case: change the rights.
+    test "of a board the viewer loses go at the reload", %{owner: owner} do
+      viewer = user_fixture()
+
+      [lost, _kept] =
+        for agent <- ["Codex", "Cursor"] do
+          board = ai_optimized_board_fixture(owner)
+          {:ok, _} = Boards.add_user_to_board(board, viewer, :read_only, owner)
+          finished(owner, board, agent)
+          board
+        end
+
+      wall = page(viewer, :wall)
+      assert idle(wall) == ["Codex", "Cursor"]
+
+      {:ok, _} = Boards.remove_user_from_board(lost, viewer, owner)
+      assert wall |> DataLoader.load_agents_data() |> idle() == ["Cursor"]
+    end
+
+    test "stay through a status, a broadcast and a tick", %{owner: owner, board: board} do
+      finished(owner, board, "Codex")
+      runner = held(owner, board, "Runner")
+      wall = page(owner, :wall)
+
+      silent = wall |> Phoenix.Component.assign(:status, :silent) |> WallState.stream_tiles()
+      assert idle(silent) == ["Codex"]
+      assert wall |> WallState.apply_payload(failed_hook(runner)) |> idle() == ["Codex"]
+      assert wall |> WallState.refresh() |> idle() == ["Codex"]
+    end
+
+    test "gain an agent whose session between tasks goes Silent on a tick",
+         %{owner: owner, board: board} do
+      finished(owner, board, "Codex")
+      token = session_token_fixture(owner, board)
+      live_session_fixture(token, %{agent_name: "Codex"})
+
+      wall = page(owner, :wall)
+      assert idle(wall) == []
+      assert wall |> silence_sessions() |> WallState.refresh() |> idle() == ["Codex"]
     end
   end
 

@@ -5,7 +5,8 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   (`KanbanWeb.AgentsLive.Components.WallStats`), the status pills
   (`KanbanWeb.AgentsLive.Components.StatusPills`), then a responsive grid of
   `KanbanWeb.WallTile`, one per claimed task and one per session between tasks,
-  in the order of `Kanban.Agents.Wall.tiles/3`, with the Latest activity panel
+  in the order of `Kanban.Agents.Wall.tiles/3`, with the idle agents below it
+  (`KanbanWeb.AgentsLive.Components.IdleStrip`) and the Latest activity panel
   (`KanbanWeb.AgentsLive.Components.LatestActivity`) at its right. It has neither
   the roster's feed nor a live agent panel.
 
@@ -21,11 +22,17 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   width, which the app's side menu takes a part of. The panel moves below the
   grid when there is no room for both, and the grid has as many columns of at
   least 270 pixels as fit, so a phone shows one tile per row and the panel last.
+  The idle strip belongs to the grid's side of that row, so it stays between the
+  grid and the panel when the panel moves below.
+
+  Only All and Idle show the strip. With Idle there is no tile to show, so the
+  line that no agent matches is left out while the strip names one.
   Pure, no DB access.
   """
   use KanbanWeb, :html
 
   alias KanbanWeb.AgentsHeader
+  alias KanbanWeb.AgentsLive.Components.IdleStrip
   alias KanbanWeb.AgentsLive.Components.LatestActivity
   alias KanbanWeb.AgentsLive.Components.LiveIndicator
   alias KanbanWeb.AgentsLive.Components.StatusFilter
@@ -35,6 +42,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
 
   attr :tiles, :any, required: true, doc: "the `:wall_tiles` stream"
   attr :empty?, :boolean, required: true, doc: "whether the wall holds no tile"
+  attr :idle_agents, :list, required: true, doc: "the page's idle agents, in any status"
   attr :boards, :list, required: true
   attr :board_id, :integer, default: nil
   attr :status, :atom, default: nil
@@ -90,7 +98,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
         >
           <div data-wall-cards style="flex: 999 1 720px; min-width: 0;">
             <p
-              :if={@empty?}
+              :if={@empty? and not (@status == :idle and @idle_agents != [])}
               id="wall-empty"
               data-wall-empty
               style={[
@@ -107,6 +115,13 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
               class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))] gap-3"
             >
               <WallTile.tile :for={{_dom_id, tile} <- @tiles} tile={tile} />
+            </div>
+            <%!-- The grid's own gap, or none below a grid with no tile. --%>
+            <div
+              :if={@status in [nil, :idle] and @idle_agents != []}
+              style={["margin-top:", if(@empty?, do: "0", else: "12px")]}
+            >
+              <IdleStrip.idle_strip agents={@idle_agents} />
             </div>
           </div>
           <div style="flex: 1 1 300px; min-width: 0;">

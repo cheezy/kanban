@@ -199,7 +199,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   defp empty_wall(assigns) do
     []
     |> DataLoader.count_assigns(%{task_sets: LiveRoster.empty(), timezone: "Etc/UTC"})
-    |> Map.merge(%{tiles: [], empty?: true, boards: [], latest_activity: []})
+    |> Map.merge(%{tiles: [], empty?: true, idle_agents: [], boards: [], latest_activity: []})
     |> Map.merge(Map.new(assigns))
   end
 
@@ -1052,6 +1052,148 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
       {:ok, view, _html} = live(conn, ~p"/agents?view=wall&status=between_tasks")
       assert tile_ids(view) == [card("Codex", team.owner)]
+    end
+  end
+
+  describe "the idle strip" do
+    @strip "[data-wall-idle]"
+
+    # `agent` finished its task `seconds` ago and holds none.
+    defp finish(team, agent, seconds \\ 0), do: team |> claim(agent) |> complete(team, seconds)
+
+    defp complete(task, team, seconds \\ 0) do
+      at = :second |> DateTime.utc_now() |> DateTime.add(-seconds)
+
+      set(task,
+        column_id: team.cols["Done"].id,
+        status: :completed,
+        claimed_at: at,
+        last_signal_at: at,
+        completed_at: at,
+        completed_by_agent: task.claimed_by_agent,
+        completed_by_id: team.owner.id,
+        # Unique in its column.
+        position: task.id
+      )
+
+      task
+    end
+
+    defp idle_names(view) do
+      for name <- all(view, "#{@strip} [data-wall-idle-name]"),
+          do: name |> LazyHTML.text() |> String.trim()
+    end
+
+    defp reload(view), do: send(view.pid, :refresh_agents_data)
+
+    test "the wall lists idle agents below the cards",
+         %{conn: conn, team: team, task: task, user: user} do
+      finish(team, "Cursor", 7200)
+      finish(team, "Codex", 60)
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      assert has_element?(view, "[data-wall-cards] > #wall-grid + div > #{@strip}")
+      assert idle_names(view) == ["Codex", "Cursor"]
+      assert has_element?(view, "#{@strip} h2", "Idle · 2")
+      assert has_element?(view, "#{@strip} [data-agent-owner]", user.name || user.email)
+      assert counts(view)["idle"] == 2
+      assert tile_ids(view) == ["wall-tile-#{task.id}"]
+    end
+
+    test "selecting an idle agent opens its live panel in the same tab",
+         %{conn: conn, team: team} do
+      finish(team, "Codex")
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      view |> element("#{@strip} a") |> render_click()
+      key = AgentKey.encode({"Codex", to_string(team.owner.id)})
+      assert_redirect(view, ~p"/agents/live/#{key}")
+    end
+
+    test "a dormant agent is not in the strip", %{conn: conn, team: team} do
+      finish(team, "Codex")
+      finish(team, "Dormant", 20 * 86_400)
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      assert idle_names(view) == ["Codex"]
+    end
+
+    test "the idle status shows the strip and no empty message", %{conn: conn, team: team} do
+      codex = finish(team, "Codex")
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall&status=idle")
+
+      assert idle_names(view) == ["Codex"]
+      assert tile_ids(view) == []
+      refute has_element?(view, "#wall-empty")
+
+      # With no idle agent the message is back and the strip is gone.
+      codex |> fresh() |> Repo.delete!()
+      reload(view)
+      assert has_element?(view, "#wall-empty", "No agent matches the status “Idle”.")
+      refute has_element?(view, @strip)
+    end
+
+    test "every pill but All and Idle hides the strip", %{conn: conn, team: team} do
+      finish(team, "Codex")
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      for status <- [:all | KanbanWeb.AgentsLive.Filters.statuses()] do
+        press(view, status)
+        assert {status, has_element?(view, @strip)} == {status, status in [:all, :idle]}
+      end
+    end
+
+    test "an agent that claims a task leaves the strip after the reload",
+         %{conn: conn, team: team} do
+      finish(team, "Codex")
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      assert idle_names(view) == ["Codex"]
+
+      codex = claim(team, "Codex")
+      reload(view)
+      assert idle_names(view) == []
+      assert "wall-tile-#{codex.id}" in tile_ids(view)
+
+      # And is back in it when the task is done.
+      complete(codex, team)
+      reload(view)
+      assert idle_names(view) == ["Codex"]
+      refute "wall-tile-#{codex.id}" in tile_ids(view)
+    end
+
+    test "a claim and an unclaim close together leave the agent in one place",
+         %{conn: conn, team: team} do
+      finish(team, "Codex")
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      # Both wait in the page's mailbox before it handles the first.
+      :sys.suspend(view.pid)
+      codex = claim(team, "Codex")
+      {:ok, _task} = codex |> fresh() |> Tasks.unclaim_task(team.owner)
+      reload(view)
+      :sys.resume(view.pid)
+
+      assert idle_names(view) == ["Codex"]
+      refute "wall-tile-#{codex.id}" in tile_ids(view)
+    end
+
+    test "an agent of a board the viewer cannot see is not in the strip",
+         %{conn: conn, team: team} do
+      finish(team, "Codex")
+      finish(team(user_fixture()), "Stranger")
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      assert idle_names(view) == ["Codex"]
+    end
+
+    test "the board filter narrows the strip", %{conn: conn, team: team, user: user} do
+      other = team(user)
+      finish(team, "Codex")
+      finish(other, "Cursor")
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall&board_id=#{other.board.id}")
+
+      assert idle_names(view) == ["Cursor"]
+      assert counts(view)["idle"] == 1
     end
   end
 

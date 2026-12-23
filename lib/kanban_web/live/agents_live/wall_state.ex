@@ -24,6 +24,10 @@ defmodule KanbanWeb.AgentsLive.WallState do
   to the counts or the latest activity: a tile is shown while its agent is in the
   chosen status, and Between tasks shows only the sessions between tasks.
 
+  The idle agents of the strip below the tiles (`idle_agents/1`) are chosen with the
+  counts and by the same rule, so the strip holds as many as the fleet card says.
+  They too are the page's, whatever the status.
+
   A broadcast's event also joins the latest activity when its board is shown,
   whether or not the wall holds its task. Otherwise only a load changes the
   entries, so a claim, a move to Review and a completion appear with the reload
@@ -37,24 +41,25 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   alias Kanban.Agents
   alias Kanban.Agents.LiveRoster
+  alias Kanban.Agents.Metrics
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
   alias KanbanWeb.WallTile
 
   @doc """
   Declares the wall's stream, where a tile's DOM id is the one `KanbanWeb.WallTile`
-  renders, and holds no activity until the first load.
+  renders, and holds no activity and no idle agent until the first load.
   """
   def configure(socket) do
     socket
-    |> assign(:latest_activity, [])
+    |> assign(latest_activity: [], idle_agents: [])
     |> stream_configure(:wall_tiles, dom_id: &WallTile.dom_id/1)
   end
 
   @doc """
   The socket with the wall of `task_sets`: the agents, the sets, the counts, the
-  latest activity and the tiles. The wall has no selected agent, panel or apps'
-  view.
+  idle agents, the latest activity and the tiles. The wall has no selected agent,
+  panel or apps' view.
   """
   def load(%{assigns: %{timezone: timezone} = assigns} = socket, task_sets) do
     %{current_scope: scope, board_id: board_id} = assigns
@@ -116,12 +121,19 @@ defmodule KanbanWeb.AgentsLive.WallState do
     socket |> assign_agents(agents) |> show(new, unchanged)
   end
 
-  # The agents and the counts of them, from the sets already on the socket.
+  # The agents, the idle ones and the counts, from the sets already on the socket.
   defp assign_agents(socket, agents) do
     socket
-    |> assign(:agents, agents)
+    |> assign(agents: agents, idle_agents: idle_agents(agents))
     |> assign(DataLoader.count_assigns(agents, socket.assigns))
   end
+
+  @doc """
+  The `agents` of the idle strip, in their order: the ones the fleet card counts as
+  Idle (`Kanban.Agents.Metrics.fleet_health_from/1`), so no dormant agent.
+  """
+  @spec idle_agents([Agents.Agent.t()]) :: [Agents.Agent.t()]
+  def idle_agents(agents), do: Enum.filter(agents, &(not &1.dormant and Metrics.idle?(&1)))
 
   defp tiles(%{agents: agents, status: status, task_sets: sets}),
     do:

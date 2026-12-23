@@ -140,6 +140,7 @@ defmodule KanbanWeb.AgentsLive.Components.StatusPillsTest do
       assigns = [
         tiles: [],
         empty?: true,
+        idle_agents: [],
         boards: [%{id: 7, name: "Team"}],
         board_id: Filters.parse_board_id(params["board_id"]),
         status: Filters.parse_status(params["status"]),

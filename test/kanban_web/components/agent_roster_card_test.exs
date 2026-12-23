@@ -225,6 +225,18 @@ defmodule KanbanWeb.AgentRosterCardTest do
       refute html =~ "data-agent-owner"
     end
 
+    test "owner_label/1 is the name, else the email, else nil" do
+      for {owner, label} <- [
+            {%{name: "Ana", email: "ana@example.com"}, "Ana"},
+            {%{name: "", email: "ana@example.com"}, "ana@example.com"},
+            {%{name: nil, email: "ana@example.com"}, "ana@example.com"},
+            {%{name: nil, email: nil}, nil},
+            {nil, nil}
+          ] do
+        assert {owner, AgentRosterCard.owner_label(owner)} == {owner, label}
+      end
+    end
+
     test "owner line uses the muted ink token, not a hardcoded color" do
       assigns = %{agent: agent(%{owner: %{id: 1, name: "Jeffrey", email: "j@x.io"}})}
 

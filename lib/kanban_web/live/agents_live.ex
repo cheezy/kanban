@@ -432,6 +432,7 @@ defmodule KanbanWeb.AgentsLive do
           <Wall.wall
             tiles={@streams.wall_tiles}
             empty?={@wall_tiles == []}
+            idle_agents={@idle_agents}
             boards={@boards}
             board_id={@board_id}
             status={@status}

@@ -466,12 +466,15 @@ defmodule KanbanWeb.AgentRosterCard do
   # Read with Map.get because the card also takes plain maps.
   defp held_tasks(agent), do: Map.get(agent, :current_tasks) || []
 
-  # Derives the display label for the human owner behind an agent. Prefers
-  # the owner's name, falls back to their email, and returns nil when no
-  # owner is present so the card renders the agent name alone.
-  defp owner_label(%{name: name}) when is_binary(name) and name != "", do: name
-  defp owner_label(%{email: email}) when is_binary(email) and email != "", do: email
-  defp owner_label(_), do: nil
+  @doc """
+  The label of the human owner behind an agent, which the card and the wall's
+  idle strip (`KanbanWeb.AgentsLive.Components.IdleStrip`) show: the owner's
+  name, else their email, else nil, so the agent's name stands alone.
+  """
+  @spec owner_label(map() | nil) :: String.t() | nil
+  def owner_label(%{name: name}) when is_binary(name) and name != "", do: name
+  def owner_label(%{email: email}) when is_binary(email) and email != "", do: email
+  def owner_label(_owner), do: nil
 
   # The subagents whose work the card counts (W3171), as "via a, b", or nil
   # when there are none. Read with Map.get because the card also takes plain

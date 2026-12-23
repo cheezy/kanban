@@ -4805,6 +4805,7 @@ msgstr "人工任务"
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#: lib/kanban_web/live/agents_live/components/idle_strip.ex
 #: lib/kanban_web/live/agents_live/components/status_filter.ex
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
@@ -6843,6 +6844,7 @@ msgstr "清除"
 #: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/wall_tile.ex
+#: lib/kanban_web/live/agents_live/components/idle_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Operator"
 msgstr "操作员"
@@ -18828,6 +18830,7 @@ msgid "Current tasks"
 msgstr "当前任务列表"
 
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#: lib/kanban_web/live/agents_live/components/idle_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Last active"
 msgstr "最近活动"
@@ -21356,6 +21359,7 @@ msgid "%{step}: %{state}"
 msgstr "%{step}: %{state}"
 
 #: lib/kanban_web/components/wall_tile.ex
+#: lib/kanban_web/live/agents_live/components/idle_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Open live view of %{agent}"
 msgstr "打开 %{agent} 的实时视图"
