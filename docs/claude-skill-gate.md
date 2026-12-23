@@ -358,10 +358,15 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   while a bug in `.stride/.exploratory-<task>-r<n>.json` is still open. Each bug
   needs one row in `.stride/.defects-<task>.md` that quotes its summary and
   names the test of the fix as `<file>:<line>`, in a test file the branch
-  changes. Only the user can leave a bug open: the row then quotes their word
-  with its date (`user, YYYY-MM-DD`). This holds for any task, not only Android
-  ones; the completion check needs a branch named for the task, and a report
-  that does not parse refuses nothing. W2864's sessions found five server bugs,
+  changes. A plugin task's test counts when the task changes it in a plugin
+  repository nested in this checkout, on that repository's branch named for the
+  task: a `test-*.sh` or `test-*.ps1` script, a `*.test.*` file or a script in
+  `test/`, named from the checkout's root
+  (`stride/hooks/test-stride-hook.sh:120`, W3346). Only the user can leave a
+  bug open: the row then quotes their word with its date (`user, YYYY-MM-DD`).
+  This holds for any task, not only Android ones; the completion check needs a
+  branch named for the task, and a report that does not parse refuses nothing.
+  W2864's sessions found five server bugs,
   and the task handed them back as older code.
 - **Generated Swift needs no iOS review.** `mobile/ios/Stride/DesignSystem/L10n.swift`,
   which `mix mobile.strings` writes and its staleness test checks, does not

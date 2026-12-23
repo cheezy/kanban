@@ -1730,10 +1730,26 @@ def edge_cases_untested(root, files, tool_input):
 #
 # W2864's exploratory sessions found five server defects. The runner called them older code,
 # drafted checks nobody ran and handed them back, though the user had said to fix what a task
-# finds in that task.
+# finds in that task. A plugin task's tests are in a repository nested in the checkout, which this
+# one ignores, so W3346's five fixed defects were refused until those tests counted too.
 
 
 TEST_PATH = re.compile(r"_test\.exs\Z|/src/(?:test|androidTest)[^/]*/|(?:\A|/)\w*Tests/")
+# A plugin's tests: test-*.sh and test-*.ps1 scripts, *.test.* files, and scripts in test/ or tests/.
+PLUGIN_TEST_PATH = re.compile(r"(?:\A|/)test-[^/]+\.(?:sh|ps1)\Z|\.test\.[a-z]+\Z|(?:\A|/)tests?/[^/]+\.(?:sh|ps1)\Z")
+PLUGIN_TEST_REF = re.compile(r"([\w./-]+\.(?:sh|ps1|ts|js|mjs)):\d+")
+
+
+def plugin_test_files(root, task):
+    """The test files the task changes in the plugin repositories nested in the checkout, each
+    as <repo>/<path>. Only a repository on the task's own branch counts."""
+    found = []
+    for path in sorted(glob.glob(os.path.join(root, "*", ".git"))):
+        repo = os.path.dirname(path)
+        if task and branch_task(repo) == task:
+            name = os.path.basename(repo)
+            found += [f"{name}/{f}" for f in changed_files(repo) if PLUGIN_TEST_PATH.search(f)]
+    return found
 
 
 def session_bugs(root, task):
@@ -1756,14 +1772,14 @@ def session_bugs(root, task):
     return found
 
 
-def defect_gap(bug, rows, files):
+def defect_gap(bug, rows, tests):
     """Why the record leaves one bug open, or None: no row quotes it, or its rows name neither
-    a test file the branch changes nor the user's dated word."""
+    one of the test files the task changes nor the user's dated word."""
     mine = [row for row in rows if squash(bug) in squash(row.replace("\\|", "|"))]
     if not mine:
         return "no row quotes it"
-    named = [m.group(1) for row in mine for m in EDGE_CASE_REF.finditer(row)]
-    if any(same_file(n, f) for n in named for f in files if TEST_PATH.search(f)):
+    named = [m.group(1) for row in mine for ref in (EDGE_CASE_REF, PLUGIN_TEST_REF) for m in ref.finditer(row)]
+    if any(same_file(n, f) for n in named for f in tests):
         return None
     if any(USER_WAIVER.search(row) for row in mine):
         return None
@@ -1780,7 +1796,8 @@ def open_defects(root, task, files):
         return None
     record = f".stride/.defects-{task}.md"
     rows = read_text(os.path.join(root, record)).splitlines()
-    gaps = [(bug, defect_gap(bug, rows, files)) for bug in bugs]
+    tests = [f for f in files if TEST_PATH.search(f)] + plugin_test_files(root, task)
+    gaps = [(bug, defect_gap(bug, rows, tests)) for bug in bugs]
     gaps = [f'"{bug}" ({why})' for bug, why in gaps if why]
     if not gaps:
         return None

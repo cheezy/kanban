@@ -1711,6 +1711,60 @@ EOF],
       assert complete(ctx) == nil
     end
 
+    for path <- [
+          "stride/hooks/test-stride-hook.sh",
+          "stride/hooks/test-stride-hook.ps1",
+          "stride-lite/test/smoke.sh",
+          "stride-pi/extensions/hook-bridge/capture.test.ts"
+        ] do
+      test "are closed by #{path}, a test the task changes in a plugin repository (W3346)", ctx do
+        plugin_change(ctx, unquote(path))
+        defects_record(ctx, "| #{@bug} | #{unquote(path)}:7 (89g3) |")
+        assert complete(ctx) == nil
+      end
+    end
+
+    test "are closed by a plugin test the task's branch has committed (W3346)", ctx do
+      repo = plugin_change(ctx, "stride/hooks/test-stride-hook.sh")
+      git!(repo, ["add", "-A"])
+      git!(repo, ["commit", "--quiet", "-m", "Fix"])
+
+      defects_record(ctx, "| #{@bug} | stride/hooks/test-stride-hook.sh:7 |")
+      assert complete(ctx) == nil
+    end
+
+    for {name, changed, named} <- [
+          {"a plugin test the task does not change", "stride/hooks/test-stride-hook.sh",
+           "stride/hooks/test-other.sh"},
+          {"another plugin's test of the same name", "stride/hooks/test-stride-hook.sh",
+           "stride-codex/hooks/test-stride-hook.sh"},
+          {"a plugin file that is no test", "stride/hooks/stride-hook.sh",
+           "stride/hooks/stride-hook.sh"},
+          {"a plugin document", "stride/CHANGELOG.md", "stride/CHANGELOG.md"},
+          {"a plugin's test fixture", "stride/test/fixtures/run.sh",
+           "stride/test/fixtures/run.sh"}
+        ] do
+      test "stay open on #{name} (W3346)", ctx do
+        plugin_change(ctx, unquote(changed))
+        defects_record(ctx, "| #{@bug} | #{unquote(named)}:7 |")
+        assert denied!(complete(ctx)) =~ "1 defect(s)"
+      end
+    end
+
+    test "stay open on a plugin test changed on another task's branch (W3346)", ctx do
+      repo = plugin_change(ctx, "stride/hooks/test-stride-hook.sh")
+      git!(repo, ["checkout", "--quiet", "-b", "W2"])
+
+      defects_record(ctx, "| #{@bug} | stride/hooks/test-stride-hook.sh:7 |")
+      assert denied!(complete(ctx)) =~ "1 defect(s)"
+    end
+
+    test "stay open on a plugin test named without its line (W3346)", ctx do
+      plugin_change(ctx, "stride/hooks/test-stride-hook.sh")
+      defects_record(ctx, "| #{@bug} | stride/hooks/test-stride-hook.sh |")
+      assert denied!(complete(ctx)) =~ "its row names no test as file:line"
+    end
+
     test "each need a row, from every report and from its findings", ctx do
       session_report(ctx, "W1", 2, %{
         "findings" => %{"bugs" => [%{"summary" => "A | B is lost"}, %{"severity" => "low"}]}
@@ -3097,6 +3151,17 @@ EOF],
     dir = Path.join(ctx.root, ".stride")
     File.mkdir_p!(dir)
     dir |> Path.join(".exploratory-#{task}-r#{round}.json") |> File.write!(Jason.encode!(report))
+  end
+
+  # Changes one file, named <repo>/<path>, in a plugin repository nested in the project, on the
+  # task's branch there; returns the repository.
+  defp plugin_change(ctx, path) do
+    repo = Path.join(ctx.root, path |> Path.split() |> hd())
+    file = Path.join(ctx.root, path)
+    file |> Path.dirname() |> File.mkdir_p!()
+    init_repo(repo)
+    File.write!(file, "changed\n")
+    repo
   end
 
   defp defects_record(ctx, text),
