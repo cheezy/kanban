@@ -149,7 +149,7 @@ defmodule Kanban.Agents do
   defdelegate wall_tiles(agents, now, claims \\ %{}), to: Wall, as: :tiles
 
   @doc """
-  What `scope`'s agents did last, newest first, at most 20: the newest stored
+  What `scope`'s agents did last, newest first, at most 10: the newest stored
   events, read in one query with `opts` (`:board_id`, `:limit`) by
   `Kanban.AgentActivity.list_latest/2`, merged with the claims, moves to Review
   and completions of the already loaded `tasks`. Pass the tasks of the same

@@ -6879,6 +6879,7 @@ msgid "Yesterday"
 msgstr "昨日"
 
 #: lib/kanban_web/components/activity_log.ex
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
 #, elixir-autogen, elixir-format
 msgid "No activity yet."
 msgstr "まだアクティビティがありません。"
@@ -21609,3 +21610,48 @@ msgstr "完了"
 msgctxt "wall today"
 msgid "Created"
 msgstr "作成"
+
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} failed on %{identifier}"
+msgstr "%{identifier}: %{hook} 失敗"
+
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} passed on %{identifier}"
+msgstr "%{identifier}: %{hook} 成功"
+
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} timed out on %{identifier}"
+msgstr "%{identifier}: %{hook} タイムアウト"
+
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
+#, elixir-autogen, elixir-format
+msgid "%{step} finished on %{identifier}"
+msgstr "%{identifier}: %{step} 完了"
+
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
+#, elixir-autogen, elixir-format
+msgid "%{step} started on %{identifier}"
+msgstr "%{identifier}: %{step} 開始"
+
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
+#, elixir-autogen, elixir-format
+msgid "Claimed %{identifier}"
+msgstr "%{identifier} をクレーム"
+
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
+#, elixir-autogen, elixir-format
+msgid "Completed %{identifier}"
+msgstr "%{identifier} を完了"
+
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
+#, elixir-autogen, elixir-format
+msgid "Latest activity"
+msgstr "最新のアクティビティ"
+
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
+#, elixir-autogen, elixir-format
+msgid "Moved %{identifier} to Review"
+msgstr "%{identifier} をレビューに移動"

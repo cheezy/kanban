@@ -3,9 +3,11 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   The wall of `/agents?view=wall` (Live Agent View design, section 23, Phase 12,
   item 34; section 8): a title row, the stat cards
   (`KanbanWeb.AgentsLive.Components.WallStats`), the status pills
-  (`KanbanWeb.AgentsLive.Components.StatusPills`) and a responsive grid of
+  (`KanbanWeb.AgentsLive.Components.StatusPills`), then a responsive grid of
   `KanbanWeb.WallTile`, one per claimed task, in the order of
-  `Kanban.Agents.Wall.tiles/3`. It shows no feed and no panel.
+  `Kanban.Agents.Wall.tiles/3`, with the Latest activity panel
+  (`KanbanWeb.AgentsLive.Components.LatestActivity`) at its right. It has neither
+  the roster's feed nor a live agent panel.
 
   The title row holds the heading and the live indicator at the left, and the
   board selector and the Roster | Wall toggle at the right, where the roster has
@@ -13,13 +15,18 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
 
   The grid is the `:wall_tiles` stream: a tile is rendered when it is inserted,
   and `KanbanWeb.AgentsLive.WallState` inserts only the tiles a broadcast
-  changes, and every tile on the 15-second tick, so its times move on. The grid is
-  one column below the `sm` breakpoint, so a phone shows one tile per row. Pure,
-  no DB access.
+  changes, and every tile on the 15-second tick, so its times move on.
+
+  The grid and the panel are laid out by the room they have, not by the window's
+  width, which the app's side menu takes a part of. The panel moves below the
+  grid when there is no room for both, and the grid has as many columns of at
+  least 270 pixels as fit, so a phone shows one tile per row and the panel last.
+  Pure, no DB access.
   """
   use KanbanWeb, :html
 
   alias KanbanWeb.AgentsHeader
+  alias KanbanWeb.AgentsLive.Components.LatestActivity
   alias KanbanWeb.AgentsLive.Components.LiveIndicator
   alias KanbanWeb.AgentsLive.Components.StatusFilter
   alias KanbanWeb.AgentsLive.Components.StatusPills
@@ -35,6 +42,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   attr :fleet_health, :map, required: true
   attr :between_tasks_count, :integer, required: true
   attr :stats, :map, required: true
+  attr :latest_activity, :list, required: true, doc: "`Kanban.Agents.latest_activity/3`"
 
   def wall(assigns) do
     ~H"""
@@ -76,24 +84,34 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
         <div style="margin: 16px 0;">
           <StatusPills.status_pills board_id={@board_id} status={@status} />
         </div>
-        <p
-          :if={@empty?}
-          id="wall-empty"
-          data-wall-empty
-          style={[
-            "margin: 0; padding: 16px; text-align: center;",
-            "font-size: 12px; font-style: italic; color: var(--ink-3);"
-          ]}
-        >
-          {empty_text(@status)}
-        </p>
         <div
-          id="wall-grid"
-          phx-update="stream"
-          aria-label={gettext("Live wall")}
-          class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3"
+          data-wall-main
+          style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px;"
         >
-          <WallTile.tile :for={{_dom_id, tile} <- @tiles} tile={tile} />
+          <div data-wall-cards style="flex: 999 1 720px; min-width: 0;">
+            <p
+              :if={@empty?}
+              id="wall-empty"
+              data-wall-empty
+              style={[
+                "margin: 0; padding: 16px; text-align: center;",
+                "font-size: 12px; font-style: italic; color: var(--ink-3);"
+              ]}
+            >
+              {empty_text(@status)}
+            </p>
+            <div
+              id="wall-grid"
+              phx-update="stream"
+              aria-label={gettext("Live wall")}
+              class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))] gap-3"
+            >
+              <WallTile.tile :for={{_dom_id, tile} <- @tiles} tile={tile} />
+            </div>
+          </div>
+          <div style="flex: 1 1 300px; min-width: 0;">
+            <LatestActivity.latest_activity entries={@latest_activity} />
+          </div>
         </div>
       </div>
     </div>

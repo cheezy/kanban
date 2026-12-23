@@ -4,13 +4,16 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
   changed, a moved tile at its new place, and the whole wall when the tiles that
   did not change moved too. And which tiles it holds when a tile's signal changes
   while a status is chosen (W3338), without a page. And the counts of its stat
-  cards (W3339): the roster's own, for the viewer's boards and day.
+  cards (W3339): the roster's own, for the viewer's boards and day. And the
+  entries of its Latest activity panel (W3341).
   """
   use Kanban.DataCase, async: true
 
   import Kanban.AccountsFixtures
+  import Kanban.AgentActivityFixtures
   import Kanban.BoardsFixtures
   import Kanban.TasksFixtures
+  import Phoenix.LiveViewTest, only: [render_component: 2]
 
   alias Kanban.Accounts.Scope
   alias Kanban.AgentActivity.ActivityEvent
@@ -22,6 +25,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
   alias Kanban.Tasks.Task
   alias Kanban.Timezone
   alias KanbanWeb.AgentsLive.Activity
+  alias KanbanWeb.AgentsLive.Components.LatestActivity
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.WallState
   alias Phoenix.LiveView.Socket
@@ -49,7 +53,12 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
     # A mounted socket carries a lifecycle, which a stream hooks into.
     defp wall(sets, status) do
       %Socket{private: %{live_temp: %{}, lifecycle: %Phoenix.LiveView.Lifecycle{}}}
-      |> Phoenix.Component.assign(timezone: "Etc/UTC", status: status)
+      |> Phoenix.Component.assign(
+        timezone: "Etc/UTC",
+        status: status,
+        current_scope: %Scope{},
+        board_id: nil
+      )
       |> WallState.configure()
       |> WallState.load(sets)
     end
@@ -295,6 +304,166 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
                  {zone,
                   %{created_today: 1, claimed_today: 1, completed_today: 1, approved_today: 1}}
       end
+    end
+  end
+
+  # The entries of the Latest activity panel (W3341), as function-level tests on
+  # the sockets of "the counts".
+  describe "the latest activity" do
+    setup do
+      owner = user_fixture()
+      board = ai_optimized_board_fixture(owner)
+      %{owner: owner, board: board, task: held(owner, board, "Runner")}
+    end
+
+    # The payload of a stored event of `task`, `seconds` ago.
+    defp payload(task, seconds, step, state) do
+      attrs = %{
+        step: step,
+        state: state,
+        occurred_at: ago(seconds),
+        reason: nil,
+        reason_code: nil
+      }
+
+      task
+      |> activity_event_fixture(attrs)
+      |> ActivityPayload.build(Task |> Repo.get!(task.id) |> Repo.preload(:column))
+    end
+
+    defp entries(socket), do: socket.assigns.latest_activity
+    # By id: the first task of every board is W1.
+    defp happened(socket),
+      do: socket |> entries() |> Enum.map(&{&1.task_id, &1.kind, &1.step})
+
+    test "a page holds no activity before its first load" do
+      socket = %Socket{private: %{live_temp: %{}, lifecycle: %Phoenix.LiveView.Lifecycle{}}}
+
+      assert socket |> WallState.configure() |> entries() == []
+    end
+
+    test "a load reads the stored events and the claims, and a broadcast joins them",
+         %{owner: owner, task: task} do
+      payload(task, 60, "explorer", "finished")
+      wall = page(owner, :wall)
+
+      assert happened(wall) ==
+               [{task.id, :event, "explorer"}, {task.id, :claim, nil}]
+
+      moved = WallState.apply_payload(wall, payload(task, 5, "planner", "started"))
+      assert hd(happened(moved)) == {task.id, :event, "planner"}
+      assert tl(entries(moved)) == entries(wall)
+    end
+
+    # A task claimed since the load, as one that has left the wall, has no tile.
+    test "a broadcast for a task the wall does not hold joins the entries and moves no tile",
+         %{owner: owner, board: board, task: task} do
+      wall = page(owner, :wall)
+      other = held(owner, board, "Codex")
+      moved = WallState.apply_payload(wall, payload(other, 5, "planner", "started"))
+
+      assert hd(happened(moved)) == {other.id, :event, "planner"}
+      assert shown(moved) == [task.id]
+      assert counts(moved) == counts(wall)
+    end
+
+    test "with a board chosen, an event of another board of the viewer adds no entry",
+         %{owner: owner, board: board, task: task} do
+      other = held(owner, ai_optimized_board_fixture(owner), "Codex")
+      event = payload(other, 5, "planner", "started")
+      all = page(owner, :wall)
+      one = all |> Phoenix.Component.assign(:board_id, board.id) |> DataLoader.load_agents_data()
+      assert length(entries(all)) == 3
+      assert happened(one) == [{task.id, :claim, nil}]
+
+      assert one |> Activity.apply_payload(event) |> entries() == entries(one)
+
+      mine = payload(task, 4, "planner", "started")
+      assert one |> Activity.apply_payload(mine) |> entries() |> length() == 2
+    end
+
+    test "a tick and a change of status leave the entries as they were",
+         %{owner: owner, task: task} do
+      payload(task, 60, "explorer", "finished")
+      wall = page(owner, :wall)
+      assert length(entries(wall)) == 2
+
+      ticked = wall |> silence(task) |> WallState.refresh()
+      hidden = wall |> Phoenix.Component.assign(:status, :silent) |> WallState.stream_tiles()
+
+      assert shown(hidden) == []
+      assert entries(ticked) == entries(wall)
+      assert entries(hidden) == entries(wall)
+    end
+
+    test "two walls given the same broadcasts in either order hold the same entries",
+         %{owner: owner, task: task} do
+      [one, two] = [page(owner, :wall), page(owner, :wall)]
+      assert entries(one) == entries(two)
+
+      payloads = [
+        payload(task, 30, "planner", "started"),
+        payload(task, 20, "planner", "finished"),
+        payload(task, 10, "after_doing", "failed")
+      ]
+
+      apply_all = fn wall, payloads ->
+        Enum.reduce(payloads, wall, &Activity.apply_payload(&2, &1))
+      end
+
+      one = apply_all.(one, payloads)
+      two = apply_all.(two, Enum.reverse(payloads))
+
+      assert length(entries(one)) == 4
+      assert entries(one) == entries(two)
+
+      # And the ones a tab opened now reads.
+      assert entries(page(owner, :wall)) == entries(one)
+    end
+
+    test "entries of a board the viewer loses go at the reload", %{owner: owner} do
+      viewer = user_fixture()
+
+      [{lost, gone}, {_kept, stays}] =
+        for agent <- ["Runner", "Codex"] do
+          board = ai_optimized_board_fixture(owner)
+          {:ok, _} = Boards.add_user_to_board(board, viewer, :read_only, owner)
+          task = held(owner, board, agent)
+          payload(task, 5, "planner", "started")
+          {board, task}
+        end
+
+      tasks = fn wall -> wall |> entries() |> Enum.map(& &1.task_id) |> Enum.uniq() end
+
+      wall = page(viewer, :wall)
+      assert wall |> tasks.() |> Enum.sort() == Enum.sort([gone.id, stays.id])
+
+      {:ok, _} = Boards.remove_user_from_board(lost, viewer, owner)
+      reloaded = DataLoader.load_agents_data(wall)
+      assert tasks.(reloaded) == [stays.id]
+
+      # Nor does a late broadcast of that board bring one back.
+      boards = Boards.list_boards(viewer)
+      late = payload(gone, 1, "planner", "finished")
+      after_loss = Phoenix.Component.assign(reloaded, :boards, boards)
+      assert after_loss |> Activity.apply_payload(late) |> tasks.() == [stays.id]
+    end
+
+    test "a deleted task's entries stay until the reload and then go",
+         %{owner: owner, board: board, task: task} do
+      kept = held(owner, board, "Codex")
+      payload(task, 5, "planner", "started")
+      wall = page(owner, :wall)
+      assert {task.id, :event, "planner"} in happened(wall)
+
+      {:ok, _} = Task |> Repo.get!(task.id) |> Tasks.delete_task(owner)
+
+      # What the panel holds needs no read of the task, so it still renders.
+      html = render_component(&LatestActivity.latest_activity/1, entries: entries(wall))
+      assert html =~ "Plan started on #{task.identifier}"
+
+      assert wall |> DataLoader.load_agents_data() |> happened() ==
+               [{kept.id, :claim, nil}]
     end
   end
 

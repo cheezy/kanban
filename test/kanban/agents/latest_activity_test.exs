@@ -97,14 +97,14 @@ defmodule Kanban.Agents.LatestActivityTest do
              ]
     end
 
-    test "merge caps the list at 20" do
-      rows = for n <- 1..15, do: row(n, n)
-      tasks = for n <- 16..30, do: task(id: n, claimed_at: at(n))
+    test "merge caps the list at 10" do
+      rows = for n <- 1..8, do: row(n, n)
+      tasks = for n <- 9..15, do: task(id: n, claimed_at: at(n))
 
       entries = LatestActivity.merge(rows, tasks)
 
-      assert LatestActivity.limit() == 20
-      assert ids(entries) == Enum.map(30..16//-1, &{:claim, &1}) ++ events(15..11//-1)
+      assert LatestActivity.limit() == 10
+      assert ids(entries) == Enum.map(15..9//-1, &{:claim, &1}) ++ events(8..6//-1)
     end
 
     test "merge shows a claim once when a claim event is stored too" do
@@ -283,10 +283,10 @@ defmodule Kanban.Agents.LatestActivityTest do
     end
 
     test "keeps the cap, dropping the oldest" do
-      full = LatestActivity.merge(for(n <- 1..20, do: row(n, n)), [])
+      full = LatestActivity.merge(for(n <- 1..10, do: row(n, n)), [])
 
-      assert full |> LatestActivity.add(payload(21, 21), []) |> ids() == events(21..2//-1)
-      assert LatestActivity.add(full, payload(22, 0), []) == full
+      assert full |> LatestActivity.add(payload(11, 11), []) |> ids() == events(11..2//-1)
+      assert LatestActivity.add(full, payload(12, 0), []) == full
     end
 
     test "ignores what merge/2 does not list" do

@@ -7,8 +7,10 @@ defmodule KanbanWeb.AgentsLive.WallState do
   sets they came from, the counts of the stat cards, and the tiles of
   `Kanban.Agents.wall_tiles/3`, in a `:wall_tiles` stream. The counts are the
   roster's own (`KanbanWeb.AgentsLive.DataLoader.count_assigns/2`), over every
-  agent of the page. It derives no event feed or goal target and builds no panel,
-  since the wall shows none of them.
+  agent of the page. It also reads the entries of the Latest activity panel
+  (`Kanban.Agents.latest_activity/3`), the one query a load of the wall adds to
+  that fetch. It derives none of the roster's feed or goal targets and builds no
+  agent panel, since the wall shows none of them.
 
   `apply_payload/2` and `refresh/1` move the wall on with no query: one
   `{:agent_activity, _}` broadcast, or the passing of time on the 15-second tick.
@@ -18,7 +20,13 @@ defmodule KanbanWeb.AgentsLive.WallState do
   each where it is: a tile renders its ages from the clock, so one that is not
   sent keeps the times it showed. A broadcast moves only the agent that reported,
   as on the roster, and the tick moves every agent. The status filter applies to the tiles and never
-  to the counts: a tile is shown while its agent is in the chosen status.
+  to the counts or the latest activity: a tile is shown while its agent is in the
+  chosen status.
+
+  A broadcast's event also joins the latest activity when its board is shown,
+  whether or not the wall holds its task. Otherwise only a load changes the
+  entries, so a claim, a move to Review and a completion appear with the reload
+  they cause.
   """
 
   import Phoenix.Component, only: [assign: 2, assign: 3]
@@ -31,16 +39,28 @@ defmodule KanbanWeb.AgentsLive.WallState do
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
 
-  @doc "Declares the wall's stream: a tile's DOM id is the one `KanbanWeb.WallTile` renders."
-  def configure(socket), do: stream_configure(socket, :wall_tiles, dom_id: &tile_dom_id/1)
+  @doc """
+  Declares the wall's stream, where a tile's DOM id is the one `KanbanWeb.WallTile`
+  renders, and holds no activity until the first load.
+  """
+  def configure(socket) do
+    socket
+    |> assign(:latest_activity, [])
+    |> stream_configure(:wall_tiles, dom_id: &tile_dom_id/1)
+  end
 
   @doc """
-  The socket with the wall of `task_sets`: the agents, the sets, the counts and
-  the tiles. The wall has no selected agent, panel or apps' view.
+  The socket with the wall of `task_sets`: the agents, the sets, the counts, the
+  latest activity and the tiles. The wall has no selected agent, panel or apps'
+  view.
   """
-  def load(%{assigns: %{timezone: timezone}} = socket, task_sets) do
+  def load(%{assigns: %{timezone: timezone} = assigns} = socket, task_sets) do
+    %{current_scope: scope, board_id: board_id} = assigns
+    entries = Agents.latest_activity(scope, task_sets.roster_tasks, board_id: board_id)
+
     socket
     |> assign(task_sets: task_sets, selected_agent: nil, agent_panel: nil, apps_view: nil)
+    |> assign(:latest_activity, entries)
     |> assign_agents(Filters.recompute_signals(task_sets, timezone))
     |> stream_tiles()
   end
@@ -51,8 +71,25 @@ defmodule KanbanWeb.AgentsLive.WallState do
     socket |> assign(:wall_tiles, tiles) |> stream(:wall_tiles, tiles, reset: true)
   end
 
-  @doc "The socket with one broadcast applied, unchanged when it names no task the wall holds."
-  def apply_payload(%{assigns: %{task_sets: sets} = assigns} = socket, payload) do
+  @doc """
+  The socket with one broadcast applied: its event joins the latest activity, and
+  the tiles and the counts move when the wall holds its task. The caller has
+  checked that the viewer can see its board
+  (`KanbanWeb.AgentsLive.Activity.apply_payload/2`).
+  """
+  def apply_payload(socket, payload),
+    do: socket |> add_activity(payload) |> move_tiles(payload)
+
+  # The page hears of every board the viewer can see, also while it shows one.
+  defp add_activity(%{assigns: %{board_id: shown} = assigns} = socket, %{board_id: id} = payload)
+       when shown in [nil, id] do
+    %{latest_activity: entries, task_sets: %{roster_tasks: tasks}} = assigns
+    assign(socket, :latest_activity, Agents.add_latest_activity(entries, payload, tasks))
+  end
+
+  defp add_activity(socket, _payload), do: socket
+
+  defp move_tiles(%{assigns: %{task_sets: sets} = assigns} = socket, payload) do
     case LiveRoster.apply_event(sets, payload) do
       ^sets ->
         socket

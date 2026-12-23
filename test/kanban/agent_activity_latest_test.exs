@@ -164,15 +164,15 @@ defmodule Kanban.AgentActivityLatestTest do
       assert_raise FunctionClauseError, fn -> latest(ctx.scope, board_id: "all") end
     end
 
-    test "are at most 20 and at least 1, whatever limit is asked for", ctx do
+    test "are at most 10 and at least 1, whatever limit is asked for", ctx do
       task = hold(ctx)
-      for seconds <- 1..22, do: event(task, ctx.now, seconds)
+      for seconds <- 1..12, do: event(task, ctx.now, seconds)
 
-      for {limit, count} <- [{nil, 20}, {1000, 20}, {21, 20}, {20, 20}, {1, 1}, {0, 1}, {-5, 1}] do
+      for {limit, count} <- [{nil, 10}, {1000, 10}, {11, 10}, {10, 10}, {1, 1}, {0, 1}, {-5, 1}] do
         assert length(latest(ctx.scope, limit: limit)) == count
       end
 
-      assert length(latest(ctx.scope)) == 20
+      assert length(latest(ctx.scope)) == 10
     end
 
     test "leave out skipped, claim and complete steps, which use up no limit", ctx do

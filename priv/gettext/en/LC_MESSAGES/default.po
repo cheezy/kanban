@@ -6845,6 +6845,7 @@ msgid "Yesterday"
 msgstr ""
 
 #: lib/kanban_web/components/activity_log.ex
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
 #, elixir-autogen, elixir-format
 msgid "No activity yet."
 msgstr ""
@@ -21666,4 +21667,49 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgctxt "wall today"
 msgid "Created"
+msgstr ""
+
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} failed on %{identifier}"
+msgstr ""
+
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} passed on %{identifier}"
+msgstr ""
+
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
+#, elixir-autogen, elixir-format
+msgid "%{hook} timed out on %{identifier}"
+msgstr ""
+
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
+#, elixir-autogen, elixir-format
+msgid "%{step} finished on %{identifier}"
+msgstr ""
+
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
+#, elixir-autogen, elixir-format
+msgid "%{step} started on %{identifier}"
+msgstr ""
+
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
+#, elixir-autogen, elixir-format
+msgid "Claimed %{identifier}"
+msgstr ""
+
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
+#, elixir-autogen, elixir-format
+msgid "Completed %{identifier}"
+msgstr ""
+
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
+#, elixir-autogen, elixir-format
+msgid "Latest activity"
+msgstr ""
+
+#: lib/kanban_web/live/agents_live/components/latest_activity.ex
+#, elixir-autogen, elixir-format
+msgid "Moved %{identifier} to Review"
 msgstr ""

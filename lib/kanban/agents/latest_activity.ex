@@ -44,7 +44,7 @@ defmodule Kanban.Agents.LatestActivity do
   alias Kanban.Agents.Rollup
   alias Kanban.Tasks.AgentName
 
-  @limit 20
+  @limit 10
   @moment_steps ~w(claim complete)
   @outcome_states ~w(finished failed)
   @ranks %{complete: 0, review: 1, event: 2, claim: 3}
@@ -53,7 +53,7 @@ defmodule Kanban.Agents.LatestActivity do
 
   @typedoc """
   One entry. `id` is unique in the list: the kind with the event's or the
-  task's id. The task is the goal for an `after_goal` outcome. The last six
+  task's id. The task is the goal for an `after_goal` outcome. The last seven
   fields are the event's, nil for a task moment.
   """
   @type entry :: %{

@@ -1,9 +1,10 @@
 defmodule KanbanWeb.AgentsLive.WallTest do
   @moduledoc """
   The wall at `/agents?view=wall` (W3301): a tile per claimed task in the wall's
-  order, the Roster | Wall toggle, and live tiles that follow a broadcast, the
-  tick and a claim with no more queries than the roster needs. And its stat cards
-  (W3339), which show the roster's numbers for the same boards.
+  order, the Roster | Wall toggle, and live tiles that follow a broadcast and the
+  tick with no query, and a claim with the reload the roster needs too. And its
+  stat cards (W3339), which show the roster's numbers for the same boards. And its
+  Latest activity panel (W3341), the one query a reload adds to the roster's.
   """
   # Not async: the query counter is a global telemetry handler.
   use KanbanWeb.ConnCase, async: false
@@ -194,7 +195,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   defp empty_wall(assigns) do
     []
     |> DataLoader.count_assigns(%{task_sets: LiveRoster.empty(), timezone: "Etc/UTC"})
-    |> Map.merge(%{tiles: [], empty?: true, boards: []})
+    |> Map.merge(%{tiles: [], empty?: true, boards: [], latest_activity: []})
     |> Map.merge(Map.new(assigns))
   end
 
@@ -384,7 +385,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   end
 
   describe "the wall" do
-    test "shows a tile per claimed task in the wall's order, with no roster header, feed or panel",
+    test "shows a tile per claimed task in the wall's order, and none of the roster's parts",
          %{conn: conn, team: team, task: task} do
       codex = claim(team, "Codex")
       report(team, codex, [step("after_doing", "failed", %{"attempt" => 1})], "Codex")
@@ -397,6 +398,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assert tile_ids(view) == Enum.map(assigns(view).wall_tiles, &"wall-tile-#{&1.id}")
       assert has_element?(view, "[data-agents-wall-toolbar] #agents-filter-board")
       assert has_element?(view, "[data-agents-wall-toolbar] #agents-view-toggle")
+      assert has_element?(view, "[data-wall-latest-activity]")
       refute has_element?(view, "[data-agents-header]")
       refute has_element?(view, "[data-agents-header-kv]")
       refute has_element?(view, "[data-activity-feed]")
@@ -416,9 +418,10 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
       [class] = LazyHTML.attribute(grid, "class")
 
-      assert class =~ "grid-cols-1"
-      assert class =~ "sm:grid-cols-2"
-      refute class =~ ~r/(^|\s)grid-cols-[2-9]/
+      # As many columns of 270 pixels as fit, which on a phone is one, and none
+      # wider than the grid itself.
+      assert class =~ "grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))]"
+      refute class =~ ~r/(^|\s|:)grid-cols-[1-9]/
     end
 
     test "shows the empty state when no task is claimed", %{conn: conn, team: team, task: task} do
@@ -1050,8 +1053,196 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     end
   end
 
+  describe "the Latest activity panel" do
+    @panel "[data-wall-latest-activity]"
+
+    # What each entry says, newest first.
+    defp activity(view) do
+      for entry <- all(view, "#{@panel} [data-entry-text]"),
+          do: entry |> LazyHTML.text() |> String.trim()
+    end
+
+    test "the wall shows the latest activity of the viewer's agents newest first",
+         %{conn: conn, team: team, task: task} do
+      codex = claim(team, "Codex")
+      stored(team, task, -60, "explorer", "finished")
+      stored(team, codex, -30, "planner", "started")
+
+      stranger = team(user_fixture())
+      stored(stranger, claim(stranger, "Stranger"), -10, "planner", "started")
+
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      assert ["Plan started on " <> first, "Explore finished on " <> second | claims] =
+               activity(view)
+
+      assert {first, second} == {codex.identifier, task.identifier}
+      assert Enum.sort(claims) == Enum.sort(for t <- [task, codex], do: "Claimed #{t.identifier}")
+
+      agents = view |> all("#{@panel} [data-entry-agent]") |> Enum.map(&LazyHTML.text/1)
+      assert agents |> Enum.map(&String.trim/1) |> Enum.take(2) == ["Codex", @agent]
+      assert view |> all("#{@panel} [data-entry-time] time") |> Enum.count() == 4
+    end
+
+    test "sits after the cards, in a row that wraps when there is no room for both",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      assert has_element?(view, "[data-wall-main] > [data-wall-cards] + div > #{@panel}")
+      assert has_element?(view, "[data-wall-cards] > #wall-grid")
+      assert has_element?(view, ~s([data-wall-main][style*="flex-wrap: wrap"]))
+
+      # Both may be narrower than their share, so a phone does not scroll sideways.
+      assert view |> all(~s([data-wall-main] > [style*="min-width: 0"])) |> Enum.count() == 2
+    end
+
+    test "a step broadcast adds an entry at the top with no query",
+         %{conn: conn, team: team, task: task} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      before = activity(view)
+
+      assert queries_of(view, fn -> report(team, task, [step("planner", "started")]) end) == []
+      assert activity(view) == ["Plan started on #{task.identifier}" | before]
+
+      failed = step("after_doing", "failed", %{"attempt" => 1, "failed_command" => "mix credo"})
+      assert queries_of(view, fn -> report(team, task, [failed]) end) == []
+      assert hd(activity(view)) == "after_doing #1 failed on #{task.identifier}"
+      assert has_element?(view, "#{@panel} li:first-child code", "mix credo")
+    end
+
+    test "two broadcasts arriving out of order end in occurred_at order",
+         %{conn: conn, team: team, task: task} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      for payload <- [
+            stored(team, task, 2, "planner", "finished"),
+            stored(team, task, 1, "planner", "started")
+          ],
+          do: Broadcaster.broadcast_agent_activity(payload)
+
+      assert ["Plan finished on " <> _, "Plan started on " <> _, "Claimed " <> _] = activity(view)
+    end
+
+    test "a broadcast for a board outside the filter adds no entry",
+         %{conn: conn, team: team, task: task, user: user} do
+      other = team(user)
+      theirs = claim(other, "Codex")
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall&board_id=#{team.board.id}")
+      before = activity(view)
+      assert before == ["Claimed #{task.identifier}"]
+
+      # A step of its own, as the first task of each board has the same identifier.
+      report(other, theirs, [step("reviewer", "started")], "Codex")
+      assert activity(view) == before
+
+      report(team, task, [step("planner", "started")])
+      assert activity(view) == ["Plan started on #{task.identifier}" | before]
+
+      # The other board's step was there to be shown.
+      view |> element("#agents-filter-form") |> render_change(%{"board_id" => ""})
+      assert "Review started on #{theirs.identifier}" in activity(view)
+    end
+
+    test "an eleventh entry drops the oldest", %{conn: conn, team: team, task: task} do
+      stored(team, task, -500, "explorer", "started")
+      for n <- 1..9, do: stored(team, task, -n, "planner", "started")
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      assert length(activity(view)) == 10
+      assert view |> activity() |> List.last() == "Explore started on #{task.identifier}"
+
+      report(team, task, [step("reviewer", "started")])
+
+      assert length(activity(view)) == 10
+      assert hd(activity(view)) == "Review started on #{task.identifier}"
+      refute "Explore started on #{task.identifier}" in activity(view)
+    end
+
+    test "a claim, a move to Review and a completion appear after the debounced reload",
+         %{conn: conn, team: team, task: task} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      codex = claim(team, "Codex")
+      refute "Claimed #{codex.identifier}" in activity(view)
+      assert assigns(view).refresh_scheduled?
+
+      send(view.pid, :refresh_agents_data)
+      assert "Claimed #{codex.identifier}" in activity(view)
+
+      set(task, needs_review: true)
+      send_to_review(team, task)
+      send(view.pid, :refresh_agents_data)
+      assert hd(activity(view)) == "Moved #{task.identifier} to Review"
+
+      set(codex,
+        column_id: team.cols["Done"].id,
+        status: :completed,
+        completed_at: :second |> DateTime.utc_now() |> DateTime.add(5),
+        completed_by_agent: "Codex"
+      )
+
+      send(view.pid, :refresh_agents_data)
+      assert hd(activity(view)) == "Completed #{codex.identifier}"
+    end
+
+    test "a failed reload keeps the last entries", %{conn: conn, team: team, task: task} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      report(team, task, [step("planner", "started")])
+      before = activity(view)
+      assert ["Plan started on " <> _, "Claimed " <> _] = before
+
+      # What a reload that worked would show: see the end.
+      stored(team, task, 1, "planner", "finished")
+
+      # Shadows the events alone, so the fetch of the tasks works and the panel's
+      # own read is the one that fails.
+      Repo.query!("CREATE TEMPORARY TABLE agent_activity_events (shadow integer)")
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          send(view.pid, :refresh_agents_data)
+          render(view)
+        end)
+
+      assert log =~ "load failed, keeping last-good data"
+      assert activity(view) == before
+
+      Repo.query!("DROP TABLE pg_temp.agent_activity_events")
+      send(view.pid, :refresh_agents_data)
+      assert activity(view) == ["Plan finished on #{task.identifier}" | before]
+    end
+
+    test "choosing a status leaves the panel as it was", %{conn: conn, team: team, task: task} do
+      stored(team, task, -60, "explorer", "finished")
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      before = activity(view)
+      assert length(before) == 2
+
+      for status <- [:silent, :idle, :all] do
+        press(view, status)
+        assert {status, activity(view)} == {status, before}
+
+        send(view.pid, :refresh_agents_data)
+        assert {status, activity(view)} == {status, before}
+      end
+
+      # Nor does the chosen status keep a new entry out.
+      press(view, :silent)
+      assert tile_ids(view) == []
+      report(team, task, [step("planner", "started")])
+      assert activity(view) == ["Plan started on #{task.identifier}" | before]
+    end
+
+    test "says so when there is nothing to show" do
+      conn = log_in_user(build_conn(), user_fixture())
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      assert has_element?(view, "#{@panel} [data-latest-activity-empty]", "No activity yet.")
+      assert activity(view) == []
+    end
+  end
+
   describe "what the wall loads" do
-    test "derives the counts, but no feed or goal targets",
+    test "derives the counts and the latest activity, but no roster feed or goal targets",
          %{conn: conn, team: team} do
       claim(team, "Codex")
       {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
@@ -1064,16 +1255,17 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assert assigns.stats.created_today == 2
       assert length(assigns.wall_tiles) == 2
       assert length(assigns.agents) == 2
+      assert Enum.map(assigns.latest_activity, & &1.kind) == [:claim, :claim]
     end
 
-    test "reads no more than the one fetch the roster reads", %{conn: conn} do
+    test "reads the one fetch the roster reads and the latest activity", %{conn: conn} do
       {:ok, wall, _html} = live(conn, ~p"/agents?view=wall")
       {:ok, roster, _html} = live(conn, ~p"/agents")
 
       reload = fn view -> fn -> send(view.pid, :refresh_agents_data) end end
 
-      assert length(queries_of(wall, reload.(wall))) <=
-               length(queries_of(roster, reload.(roster)))
+      assert length(queries_of(wall, reload.(wall))) ==
+               length(queries_of(roster, reload.(roster))) + 1
     end
 
     test "a roster page switched to the wall and back shows each in turn",

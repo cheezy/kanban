@@ -65,7 +65,7 @@ defmodule KanbanWeb.ActivityLog do
       <span style="display: flex; flex: 1 1 170px; align-items: center; gap: 8px; min-width: 0;">
         <.state_icon state={@state} />
         <span data-event-text style="color: var(--ink); min-width: 0;">
-          {event_text(@state, name(@event))}
+          {event_text(@state, event_name(@event))}
         </span>
         <span
           :if={StepTracker.duration(@event.duration_ms)}
@@ -100,8 +100,9 @@ defmodule KanbanWeb.ActivityLog do
   def event_state(%{state: "failed"}), do: :failed
   def event_state(%{state: "skipped"}), do: :skipped
 
-  # A hook is shown with its attempt, a step by its translated name.
-  defp name(%{step: step, attempt: attempt}) do
+  @doc "What an event is about: a hook with its attempt, a step by its translated name."
+  @spec event_name(map()) :: String.t()
+  def event_name(%{step: step, attempt: attempt}) do
     if StepTracker.hook_step?(step),
       do: AgentHookOutcome.hook_ref(%{hook: step, attempt: attempt}),
       else: StepTracker.step_label(step)

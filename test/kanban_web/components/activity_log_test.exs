@@ -118,6 +118,16 @@ defmodule KanbanWeb.ActivityLogTest do
     end
   end
 
+  describe "event_name/1" do
+    test "is a hook with its attempt, and a step's own word" do
+      assert "after_doing" |> event("failed", attempt: 2) |> ActivityLog.event_name() ==
+               "after_doing #2"
+
+      assert "explorer" |> event("started") |> ActivityLog.event_name() == "Explore"
+      assert "reviewer" |> event("finished", attempt: 2) |> ActivityLog.event_name() == "Review"
+    end
+  end
+
   describe "text an agent sent" do
     test "ActivityLog escapes a reason containing a script tag" do
       reason = "<script>alert('x')</script>"

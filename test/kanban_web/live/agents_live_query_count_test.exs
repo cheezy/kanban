@@ -479,7 +479,63 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
   @wall_load_baseline 13
   @wall_refresh_baseline 3
 
-  test "the wall load runs no more queries than before the cards", %{conn: conn, user: user} do
+  # Counts the reads of the stored events across the viewer's tasks
+  # (Kanban.AgentActivity.list_latest/2), the only ones with a lateral join.
+  defp count_latest_queries(fun) do
+    ref = :counters.new(1, [])
+    handler_id = "w3341-latest-#{System.unique_integer([:positive])}"
+
+    :telemetry.attach(
+      handler_id,
+      [:kanban, :repo, :query],
+      fn _event, _measurements, metadata, _config ->
+        if metadata.query =~ "LATERAL" and metadata.query =~ "agent_activity_events",
+          do: :counters.add(ref, 1, 1)
+      end,
+      nil
+    )
+
+    try do
+      fun.()
+    after
+      :telemetry.detach(handler_id)
+    end
+
+    :counters.get(ref, 1)
+  end
+
+  # W3341: the Latest activity panel adds its one read of the stored events.
+  test "the wall load runs one query more than before the panel, and the roster none",
+       %{conn: conn, user: user} do
+    seed_workspace(user)
+
+    for {path, latest} <- [{~p"/agents?view=wall", 1}, {~p"/agents", 0}] do
+      load = count_latest_queries(fn -> {:ok, _view, _html} = live(conn, path) end)
+      {:ok, view, _html} = live(conn, path)
+
+      refresh =
+        count_latest_queries(fn ->
+          send(view.pid, :refresh_agents_data)
+          _ = render(view)
+        end)
+
+      assert {path, load, refresh} == {path, latest, latest}
+    end
+
+    load = count_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents?view=wall") end)
+    {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+    refresh =
+      count_queries(fn ->
+        send(view.pid, :refresh_agents_data)
+        _ = render(view)
+      end)
+
+    assert load == @wall_load_baseline + 1
+    assert refresh == @wall_refresh_baseline + 1
+  end
+
+  test "the wall's cards add no query to a load", %{conn: conn, user: user} do
     seed_workspace(user)
 
     load = count_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents?view=wall") end)
@@ -491,10 +547,11 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
         _ = render(view)
       end)
 
-    assert load <= @wall_load_baseline,
+    # The one more is the Latest activity panel's (W3341).
+    assert load <= @wall_load_baseline + 1,
            "loading the wall issued #{load} queries vs #{@wall_load_baseline} before the cards"
 
-    assert refresh <= @wall_refresh_baseline,
+    assert refresh <= @wall_refresh_baseline + 1,
            "a live refresh issued #{refresh} queries vs #{@wall_refresh_baseline} before the cards"
 
     # The cards had tasks to count.

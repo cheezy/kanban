@@ -369,7 +369,7 @@ The **idle strip** is one row that gives the number of idle agents and each one'
 
 The **Latest activity** panel:
 
-- Lists the latest 20 entries, newest first, each with its time, the agent and what happened: a claim, a workflow step started or finished, a hook started, passed, failed or timed out (with the failing command), a move to Review, and a completion. An `after_goal` outcome names its goal.
+- Lists the latest 10 entries, newest first, each with its time, the agent and what happened: a claim, a workflow step started or finished, a hook started, passed, failed or timed out (with the failing command), a move to Review, and a completion. An `after_goal` outcome names its goal.
 - Never lists a heartbeat: heartbeats are not stored as events; only the task's last-signal time is kept ([§11.2](#112-activity-events)). A last signal shows on the card instead.
 - Shows no hook output, since none is sent ([§11.3](#113-hook-runs)).
 
@@ -855,7 +855,7 @@ No agent names, task titles or commands in metadata.
 - Release task by owner; refused for others.
 - Wall view layout and ordering; phone width shows one column, with Latest activity below the cards.
 - The wall's stat cards show the roster's numbers for the same boards. A status pill changes the cards and the idle strip and leaves the counts and Latest activity alone; the board filter changes them all.
-- Latest activity lists steps, hooks, claims, moves to Review and completions, newest first, at most 20, and never a heartbeat or a task on a board the viewer cannot see.
+- Latest activity lists steps, hooks, claims, moves to Review and completions, newest first, at most 10, and never a heartbeat or a task on a board the viewer cannot see.
 - A session between tasks has a card, and an idle agent that is not dormant is in the idle strip.
 - Legacy agent shows the "No live reporting" label and the old stuck rule.
 - Locale rendering and telemetry events.

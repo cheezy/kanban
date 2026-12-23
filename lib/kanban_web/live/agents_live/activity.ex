@@ -11,8 +11,9 @@ defmodule KanbanWeb.AgentsLive.Activity do
 
   A payload is applied only when its board is one the page is subscribed to.
   One for a task the sets do not hold, such as a task claimed since the last
-  load or one deleted since, changes nothing: the claim's own
-  `{:agent_event, _}` reloads the page.
+  load or one deleted since, moves no card, tile or count: the claim's own
+  `{:agent_event, _}` reloads the page. On the wall its event still joins the
+  latest activity.
 
   `recompute/1` derives the whole page again on each tick, the counts of today
   included, so they start again at the viewer's midnight. Both leave a card out

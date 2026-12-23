@@ -20,8 +20,9 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   `KanbanWeb.AgentsLive.Activity` can apply a broadcast event without a query.
 
   In wall mode (`KanbanWeb.AgentsLive.WallState`) a load derives only the tiles
-  and the counts. Both views take the counts from `count_assigns/2`, so for the
-  same boards they show the same numbers.
+  and the counts, and reads the latest activity in one more query. Both views take
+  the counts from `count_assigns/2`, so for the same boards they show the same
+  numbers.
 
   The LiveView keeps the mount/event/info callbacks that call into this module.
   """

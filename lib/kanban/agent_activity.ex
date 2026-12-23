@@ -340,7 +340,7 @@ defmodule Kanban.AgentActivity do
   however many boards, and none for a scope with no user.
 
   `opts[:board_id]` narrows it to one board, by the task's current board.
-  `opts[:limit]` (default and most 20) is applied in the database.
+  `opts[:limit]` (default and most 10) is applied in the database.
 
   A skipped step and the `claim` and `complete` steps are left out: the list
   this feeds, `Kanban.Agents.latest_activity/3`, takes claims and completions

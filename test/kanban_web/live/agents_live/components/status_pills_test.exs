@@ -143,7 +143,8 @@ defmodule KanbanWeb.AgentsLive.Components.StatusPillsTest do
         boards: [%{id: 7, name: "Team"}],
         board_id: Filters.parse_board_id(params["board_id"]),
         status: Filters.parse_status(params["status"]),
-        connected_count: 0
+        connected_count: 0,
+        latest_activity: []
       ]
 
       (&Wall.wall/1)

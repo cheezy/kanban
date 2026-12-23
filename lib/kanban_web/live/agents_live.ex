@@ -439,6 +439,7 @@ defmodule KanbanWeb.AgentsLive do
             fleet_health={@fleet_health}
             between_tasks_count={@between_tasks_count}
             stats={@stats}
+            latest_activity={@latest_activity}
           />
         <% else %>
           <AgentsHeader.header
