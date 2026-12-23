@@ -87,10 +87,11 @@ defmodule Kanban.AgentActivity.LatestEvents do
     |> Repo.all()
   end
 
-  # The list never holds more than LatestActivity.limit/0 entries, so neither
-  # does the read.
-  defp limit(nil), do: LatestActivity.limit()
-  defp limit(limit) when is_integer(limit), do: limit |> max(1) |> min(LatestActivity.limit())
+  # More than the list holds: it sorts some events below their stored time.
+  defp limit(nil), do: LatestActivity.read_limit()
+
+  defp limit(limit) when is_integer(limit),
+    do: limit |> max(1) |> min(LatestActivity.read_limit())
 
   # The readable tasks with the newest latest events. The board is the task's
   # current one, not the one stored on the event, so a moved task follows its

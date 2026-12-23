@@ -35,6 +35,26 @@ defmodule Kanban.Agents.LatestActivity do
   Newest first. At equal times a completion comes first, then a move to Review,
   then an event, then a claim, and the higher id first within a kind, so the
   order is the same on every refresh.
+
+  A task's own times hold whole seconds and an event's microseconds, and an
+  outcome in a completion's payload is stored after the completion. So an event
+  that ran before its task's completion or move to Review can have the later
+  time. It sorts as if at that moment, below it, and keeps its own time
+  (`position/2`). A claim sorts by the microsecond the claim history has for it,
+  and a move to Review never above the completion that ended it, as
+  `Kanban.Tasks.ReviewStamp` can stamp it a second ahead. Which events ran before:
+
+    * The steps up to `after_doing`, when their time is in the moment's second.
+    * `after_doing` and `before_review` from a payload, at any later time in the
+      same round of work: the request that completed the task reported them. A
+      live `before_review` keeps its time, as Claude Code runs it after the
+      completion.
+    * A live `after_doing`, at any later time in the same round, for a completion:
+      an agent's clock can be ahead. For a move to Review it has to be in the same
+      second. The next round's comes later too, and an open page does not know
+      that changes were requested until it reads the tasks again.
+
+  `after_review` and `after_goal` run after the completion and keep their times.
   """
 
   alias Kanban.AgentActivity.ActivityPayload
@@ -45,8 +65,12 @@ defmodule Kanban.Agents.LatestActivity do
   alias Kanban.Tasks.AgentName
 
   @limit 10
+  # Enough for a full list when up to @limit of the events read sort lower.
+  @read_limit 2 * @limit
   @moment_steps ~w(claim complete)
   @outcome_states ~w(finished failed)
+  @steps_before ~w(before_doing explorer planner implementation reviewer after_doing)
+  @reported_with_completion ~w(after_doing before_review)
   @ranks %{complete: 0, review: 1, event: 2, claim: 3}
 
   @type kind :: :claim | :event | :review | :complete
@@ -78,6 +102,13 @@ defmodule Kanban.Agents.LatestActivity do
   @spec limit() :: pos_integer()
   def limit, do: @limit
 
+  @doc """
+  The most events to read for the list. It is more than `limit/0`, as an event
+  can sort below its stored time and make room for an older one.
+  """
+  @spec read_limit() :: pos_integer()
+  def read_limit, do: @read_limit
+
   @doc "The steps shown from the task's own times, so never from an event."
   @spec moment_steps() :: [String.t()]
   def moment_steps, do: @moment_steps
@@ -91,7 +122,7 @@ defmodule Kanban.Agents.LatestActivity do
   def merge(rows, tasks) do
     events = for row <- rows, listed?(row), do: event_entry(row)
 
-    newest(events ++ Enum.flat_map(tasks, &moments/1))
+    newest(events ++ Enum.flat_map(tasks, &moments/1), tasks)
   end
 
   @doc """
@@ -104,24 +135,26 @@ defmodule Kanban.Agents.LatestActivity do
   a `*_result` payload in the same claim, and such an outcome is not added
   beside a live one. The store accepts an outcome only for the current claim, so
   only the listed one's time is checked: the event's own is the agent's clock.
-  `tasks` are the loaded tasks, read for the start of the claim; for a task not
-  among them every listed outcome counts as the current claim's.
+  `tasks` are the loaded tasks, read for the start of the claim and for the
+  order; for a task not among them every listed outcome counts as the current
+  claim's, and each event sorts by its own time.
   """
   @spec add([entry()], ActivityPayload.t(), [map()]) :: [entry()]
   def add(entries, payload, tasks) do
     entry = event_entry(payload)
 
     if listed?(payload) and not Enum.any?(entries, &(&1.id == entry.id)),
-      do: put(entries, entry, claim_start(tasks, entry.task_id)),
+      do: put(entries, entry, tasks),
       else: entries
   end
 
-  defp put(entries, entry, since) do
+  defp put(entries, entry, tasks) do
+    since = claim_start(tasks, entry.task_id)
     {current, earlier} = Enum.split_with(entries, &in_claim?(&1, since))
 
     if Enum.any?(current, &replaces?(&1, entry)),
       do: entries,
-      else: newest([entry | earlier] ++ Enum.reject(current, &replaces?(entry, &1)))
+      else: newest([entry | earlier] ++ Enum.reject(current, &replaces?(entry, &1)), tasks)
   end
 
   defp listed?(%{state: "skipped"}), do: false
@@ -144,10 +177,69 @@ defmodule Kanban.Agents.LatestActivity do
   defp claim_start(tasks, task_id),
     do: Enum.find_value(tasks, &(&1.id == task_id && &1.claimed_at))
 
-  defp newest(entries), do: entries |> Enum.sort_by(&position/1) |> Enum.take(@limit)
+  defp newest(entries, tasks) do
+    by_id = Map.new(tasks, &{&1.id, &1})
 
-  defp position(%{id: {kind, id}, at: at}),
-    do: {-DateTime.to_unix(at, :microsecond), Map.fetch!(@ranks, kind), -id}
+    entries |> Enum.sort_by(&position(&1, by_id[&1.task_id])) |> Enum.take(@limit)
+  end
+
+  # One key per entry, from the entry and its own task alone, so the order does
+  # not depend on what else is listed or on the order of arrival.
+  defp position(%{id: {kind, id}, at: at} = entry, task) do
+    {descending(sort_time(entry, task)), Map.fetch!(@ranks, kind), descending(at), -id}
+  end
+
+  defp descending(at), do: -DateTime.to_unix(at, :microsecond)
+
+  defp sort_time(%{at: at}, nil), do: at
+
+  defp sort_time(%{kind: :event} = entry, task),
+    do: Enum.min([entry.at | moments_after(entry, task)], DateTime)
+
+  # At its own second when the task was also finished in it: that moment has no
+  # finer time to come after.
+  defp sort_time(%{kind: :claim, at: at}, %{claim_recorded_at: %DateTime{} = recorded} = task) do
+    if same_second?(recorded, at) and
+         not Enum.any?([review_at(task), task.completed_at], &same_second?(&1, at)),
+       do: recorded,
+       else: at
+  end
+
+  defp sort_time(%{kind: :review, at: at}, %{completed_at: %DateTime{} = completed_at}),
+    do: Enum.min([at, completed_at], DateTime)
+
+  defp sort_time(%{at: at}, _task), do: at
+
+  defp same_second?(nil, _at), do: false
+  defp same_second?(time, at), do: DateTime.diff(time, at, :microsecond) in 0..999_999
+
+  defp moments_after(entry, task) do
+    for {_kind, at} = moment <- [review: review_at(task), complete: task.completed_at],
+        at != nil,
+        ran_before?(entry, moment, task),
+        do: at
+  end
+
+  defp ran_before?(%{source: "result_payload", step: step, at: at}, {_kind, moment}, task)
+       when step in @reported_with_completion,
+       do: not started_again?(task, moment, at)
+
+  defp ran_before?(%{step: "after_doing", at: at}, {:complete, moment}, task),
+    do: not started_again?(task, moment, at)
+
+  defp ran_before?(%{step: step, at: at}, {_kind, moment}, _task) when step in @steps_before,
+    do: DateTime.before?(at, DateTime.add(moment, 1, :second))
+
+  defp ran_before?(_entry, _moment, _task), do: false
+
+  # Whether a new round of work, by a later claim or a request for changes,
+  # started between `moment` and `at`, in a later second than `moment`'s.
+  defp started_again?(task, moment, at) do
+    Enum.any?([task.claimed_at, task.returned_to_doing_at], fn start ->
+      start != nil and DateTime.diff(start, moment, :microsecond) >= 1_000_000 and
+        not DateTime.before?(at, start)
+    end)
+  end
 
   defp event_entry(event) do
     {name, owner_key} = sender(event)

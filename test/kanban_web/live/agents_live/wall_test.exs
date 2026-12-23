@@ -33,6 +33,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   alias Kanban.Tasks
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.Task
+  alias Kanban.Tasks.TaskClaim
   alias KanbanWeb.AgentKey
   alias KanbanWeb.AgentsLive.Components.ViewToggle
   alias KanbanWeb.AgentsLive.Components.Wall
@@ -1599,6 +1600,68 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
       send(view.pid, :refresh_agents_data)
       assert hd(activity(view)) == "Completed #{codex.identifier}"
+    end
+
+    # Completes `task` as the API does: the completion, then its payload's outcome.
+    # The claim is put at the task's own time: an outcome of an earlier claim is
+    # not stored.
+    defp complete_by_api(team, task) do
+      claimed_at = DateTime.add(task.claimed_at, 0, :microsecond)
+
+      TaskClaim
+      |> where([c], c.task_id == ^task.id)
+      |> Repo.update_all(set: [claimed_at: claimed_at])
+
+      params = %{
+        "completion_summary" => "Done",
+        "actual_complexity" => "small",
+        "actual_files_changed" => "a.ex",
+        "time_spent_minutes" => 5
+      }
+
+      {:ok, completed, _hooks} =
+        task |> fresh() |> Tasks.complete_task(team.owner, params, @agent)
+
+      AgentActivity.record_result_outcome(completed, "after_doing", %{"exit_code" => 0})
+    end
+
+    test "the wall lists a completion above the after_doing payload outcome that ran before it",
+         %{conn: conn, team: team, task: task} do
+      set(task, needs_review: false)
+      assert {:ok, :recorded} = complete_by_api(team, task)
+
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      assert activity(view) == [
+               "Completed #{task.identifier}",
+               "after_doing passed on #{task.identifier}",
+               "Claimed #{task.identifier}"
+             ]
+    end
+
+    test "a live after_doing outcome and the completion keep that order after the debounced reload",
+         %{conn: conn, team: team, task: task} do
+      set(task, needs_review: false)
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      report(team, task, [step("after_doing", "finished", %{"attempt" => 1})])
+      passed = "after_doing #1 passed on #{task.identifier}"
+      assert activity(view) == [passed, "Claimed #{task.identifier}"]
+
+      # The live outcome is kept, so the payload's is not stored beside it.
+      assert {:ok, :skipped} = complete_by_api(team, task)
+
+      # In the second of the outcome, whichever second the completion fell in.
+      [%{at: at} | _] = assigns(view).latest_activity
+      set(task, completed_at: DateTime.truncate(at, :second))
+      send(view.pid, :refresh_agents_data)
+
+      expected = ["Completed #{task.identifier}", passed, "Claimed #{task.identifier}"]
+      assert activity(view) == expected
+
+      # A page opened later reads the same order.
+      {:ok, later, _html} = live(conn, ~p"/agents?view=wall")
+      assert activity(later) == expected
     end
 
     test "a failed reload keeps the last entries", %{conn: conn, team: team, task: task} do

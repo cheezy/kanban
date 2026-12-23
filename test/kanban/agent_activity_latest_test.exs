@@ -2,6 +2,7 @@ defmodule Kanban.AgentActivityLatestTest do
   @moduledoc "The scope, limit and query of AgentActivity.list_latest/2 (W3340)."
   use Kanban.DataCase, async: true
 
+  import Ecto.Query, only: [where: 3]
   import Kanban.AccountsFixtures
   import Kanban.AgentActivityFixtures
   import Kanban.BoardsFixtures
@@ -12,8 +13,11 @@ defmodule Kanban.AgentActivityLatestTest do
   alias Kanban.AgentActivity
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.Agents
+  alias Kanban.Agents.LatestActivity
   alias Kanban.Agents.LiveRoster
   alias Kanban.Columns
+  alias Kanban.Tasks.Task
+  alias Kanban.Tasks.TaskClaim
 
   @agent "Claude Opus 5.6"
 
@@ -164,15 +168,19 @@ defmodule Kanban.AgentActivityLatestTest do
       assert_raise FunctionClauseError, fn -> latest(ctx.scope, board_id: "all") end
     end
 
-    test "are at most 10 and at least 1, whatever limit is asked for", ctx do
+    test "are at most read_limit/0 and at least 1, whatever limit is asked for", ctx do
       task = hold(ctx)
-      for seconds <- 1..12, do: event(task, ctx.now, seconds)
+      most = LatestActivity.read_limit()
+      assert most == 2 * LatestActivity.limit()
+      for seconds <- 1..(most + 2), do: event(task, ctx.now, seconds)
 
-      for {limit, count} <- [{nil, 10}, {1000, 10}, {11, 10}, {10, 10}, {1, 1}, {0, 1}, {-5, 1}] do
+      for {limit, count} <-
+            [{nil, most}, {1000, most}, {most + 1, most}, {most, most}] ++
+              [{1, 1}, {0, 1}, {-5, 1}] do
         assert length(latest(ctx.scope, limit: limit)) == count
       end
 
-      assert length(latest(ctx.scope)) == 10
+      assert length(latest(ctx.scope)) == most
     end
 
     test "leave out skipped, claim and complete steps, which use up no limit", ctx do
@@ -244,6 +252,49 @@ defmodule Kanban.AgentActivityLatestTest do
                assert ctx.scope |> Agents.latest_activity(tasks) |> ids() ==
                         [{:event, event.id}, {:claim, silent.id}, {:claim, task.id}]
              end) == 1
+    end
+
+    test "at the cap, reads the older event that takes the place of a reordered one", ctx do
+      %{now: now} = ctx
+      base = now |> DateTime.add(-60) |> DateTime.truncate(:second)
+      at = fn seconds -> DateTime.add(base, round(seconds * 1000), :millisecond) end
+      [done, other] = [hold(ctx), hold(ctx)]
+
+      claimed_at = DateTime.add(base, -60)
+      Repo.update_all(Task, set: [needs_review: false, claimed_at: claimed_at])
+      Task |> where([t], t.id == ^done.id) |> Repo.update_all(set: [completed_at: base])
+
+      newer = for n <- 9..1//-1, do: event(other, now, 0, %{occurred_at: at.(10 + n)}).id
+      older = event(other, now, 0, %{occurred_at: at.(0.9)})
+
+      payload = %{step: "after_doing", state: "finished", source: "result_payload"}
+      event(done, now, 0, Map.put(payload, :occurred_at, at.(1.4)))
+
+      # The payload's outcome sorts below the completion, so the older event is
+      # the tenth entry, though ten events have a newer stored time.
+      tasks = LiveRoster.fetch(ctx.scope).roster_tasks
+
+      assert ctx.scope |> Agents.latest_activity(tasks) |> ids() |> Enum.take(-2) ==
+               [{:event, List.last(newer)}, {:event, older.id}]
+    end
+
+    test "lists a claim above another task's event from earlier in its second", ctx do
+      [busy, claimed] = [hold(ctx), hold(ctx)]
+      second = ctx.now |> DateTime.add(-60) |> DateTime.truncate(:second)
+      recorded = DateTime.add(second, 700, :millisecond)
+      event = event(busy, ctx.now, 0, %{occurred_at: DateTime.add(second, 100, :millisecond)})
+
+      Task |> where([t], t.id == ^claimed.id) |> Repo.update_all(set: [claimed_at: second])
+      Task |> where([t], t.id == ^busy.id) |> Repo.update_all(set: [claimed_at: nil])
+
+      {:ok, _id} = TaskClaim.record(claimed.id, recorded)
+
+      tasks = LiveRoster.fetch(ctx.scope).roster_tasks
+
+      assert [%{kind: :claim, at: ^second, task_id: id}, %{id: {:event, event_id}}] =
+               Agents.latest_activity(ctx.scope, tasks)
+
+      assert {id, event_id} == {claimed.id, event.id}
     end
 
     test "passes its options to the read", ctx do

@@ -99,7 +99,7 @@ Below the tiles, a strip gives the number of idle agents, the one the first card
 - A step that started, finished or failed.
 - A hook that started, passed, failed or timed out.
 
-Each entry has its time, the agent and the task, or the goal for `after_goal`, how long it took when that is known, and the command that failed. The `after_doing` that ran just before a completion or a move to Review can be listed above it. With nothing to list the panel says *No activity yet.*
+Each entry has its time, the agent and the task, or the goal for `after_goal`, how long it took when that is known, and the command that failed. With nothing to list the panel says *No activity yet.*
 
 ### How the wall updates
 

@@ -8,7 +8,7 @@ defmodule Kanban.Agents.LatestActivityTest do
   @base ~U[2026-12-22 12:00:00.000000Z]
   @agent "Claude Opus 5.6"
 
-  defp at(seconds), do: DateTime.add(@base, seconds, :second)
+  defp at(seconds), do: DateTime.add(@base, round(seconds * 1000), :millisecond)
 
   # A row of AgentActivity.list_latest/2.
   defp row(id, seconds, attrs \\ %{}) do
@@ -60,8 +60,10 @@ defmodule Kanban.Agents.LatestActivityTest do
         title: "Task 1",
         needs_review: false,
         claimed_at: nil,
+        claim_recorded_at: nil,
         review_requested_at: nil,
         completed_at: nil,
+        returned_to_doing_at: nil,
         claimed_by_agent: @agent,
         assigned_to: owner(7),
         completed_by_agent: nil,
@@ -76,6 +78,13 @@ defmodule Kanban.Agents.LatestActivityTest do
 
   defp ids(entries), do: Enum.map(entries, & &1.id)
   defp events(ids), do: Enum.map(ids, &{:event, &1})
+
+  # Every order the items can arrive in.
+  defp permutations([]), do: [[]]
+
+  defp permutations(items),
+    do: for(i <- items, rest <- permutations(items -- [i]), do: [i | rest])
+
   defp add_all(payloads, tasks), do: Enum.reduce(payloads, [], &LatestActivity.add(&2, &1, tasks))
 
   describe "merge/2" do
@@ -329,6 +338,262 @@ defmodule Kanban.Agents.LatestActivityTest do
 
       assert [row(10, 5)] |> LatestActivity.merge([done]) |> ids() ==
                [{:complete, 1}, {:review, 1}, {:event, 10}, {:claim, 1}]
+    end
+  end
+
+  # A task's own times hold whole seconds and an event's microseconds, and an
+  # outcome in a completion's payload is stored after the completion (D508).
+  describe "the order around a completion or a move to Review" do
+    defp done(attrs \\ []), do: task([claimed_at: at(0), completed_at: at(10)] ++ attrs)
+
+    defp in_review(attrs \\ []),
+      do: task([claimed_at: at(0), needs_review: true, review_requested_at: at(10)] ++ attrs)
+
+    defp merged(rows, tasks), do: rows |> LatestActivity.merge(tasks) |> ids()
+
+    test "merge/2 lists a completion above the after_doing outcome from its payload" do
+      # Stored in the completion's second, or after it.
+      for seconds <- [10.2, 11.4] do
+        assert merged([outcome(20, seconds, "result_payload")], [done()]) ==
+                 [{:complete, 1}, {:event, 20}, {:claim, 1}]
+      end
+    end
+
+    test "merge/2 lists a move to Review above the after_doing outcome from its payload" do
+      for seconds <- [10.2, 11.4] do
+        assert merged([outcome(20, seconds, "result_payload")], [in_review()]) ==
+                 [{:review, 1}, {:event, 20}, {:claim, 1}]
+      end
+
+      approved = in_review(completed_at: at(30))
+
+      assert merged([outcome(20, 11.4, "result_payload")], [approved]) ==
+               [{:complete, 1}, {:review, 1}, {:event, 20}, {:claim, 1}]
+    end
+
+    test "merge/2 lists a completion above a live after_doing outcome in the same second" do
+      assert merged([outcome(20, 10.8, "live")], [done()]) ==
+               [{:complete, 1}, {:event, 20}, {:claim, 1}]
+
+      assert merged([outcome(20, 10.8, "live")], [in_review()]) ==
+               [{:review, 1}, {:event, 20}, {:claim, 1}]
+    end
+
+    test "merge/2 lists a completion above a live after_doing outcome of a clock that is ahead" do
+      assert merged([outcome(20, 40, "live")], [done()]) ==
+               [{:complete, 1}, {:event, 20}, {:claim, 1}]
+
+      # A later claim's is not from this round.
+      assert merged([outcome(20, 40, "live")], [done(claimed_at: at(30))]) ==
+               [{:event, 20}, {:claim, 1}, {:complete, 1}]
+    end
+
+    test "merge/2 keeps a live after_doing outcome of a later second above a move to Review" do
+      assert merged([outcome(20, 12, "live")], [in_review()]) ==
+               [{:event, 20}, {:review, 1}, {:claim, 1}]
+    end
+
+    test "merge/2 lists a claim above what other tasks did earlier in its second" do
+      claimed = &task([id: 2, claimed_at: at(10), claim_recorded_at: at(10.7)] ++ &1)
+
+      rows = [
+        outcome(20, 10.2, "result_payload"),
+        outcome(21, 10.8, "result_payload", %{task_id: 2, step: "before_doing"}),
+        row(22, 10.6, %{task_id: 3}),
+        row(23, 10.75, %{task_id: 3})
+      ]
+
+      assert merged(rows, [done(), claimed.([])]) ==
+               [{:event, 21}, {:event, 23}, {:claim, 2}, {:event, 22}] ++
+                 [{:complete, 1}, {:event, 20}, {:claim, 1}]
+
+      # A claim older than the history's latest keeps its own second.
+      later = claimed.(claim_recorded_at: at(12.5))
+      assert merged([row(22, 10.6, %{task_id: 3})], [later]) == [{:event, 22}, {:claim, 2}]
+    end
+
+    test "merge/2 keeps a claim below the task's own completion in the same second" do
+      quick = &task([claimed_at: at(10), claim_recorded_at: at(10.3)] ++ &1)
+      rows = [outcome(20, 10.6, "result_payload")]
+
+      assert merged(rows, [quick.(completed_at: at(10))]) ==
+               [{:complete, 1}, {:event, 20}, {:claim, 1}]
+
+      assert merged(rows, [quick.(needs_review: true, review_requested_at: at(10))]) ==
+               [{:review, 1}, {:event, 20}, {:claim, 1}]
+    end
+
+    test "merge/2 lists a completion above a move to Review stamped a second ahead" do
+      # Two review rounds and the approval in one second.
+      twice =
+        in_review(
+          review_requested_at: at(11),
+          returned_to_doing_at: at(10.4),
+          completed_at: at(10)
+        )
+
+      rows = [
+        outcome(20, 10.2, "result_payload"),
+        outcome(21, 10.6, "result_payload"),
+        outcome(22, 10.7, "result_payload", %{step: "before_review"}),
+        outcome(23, 10.9, "result_payload", %{step: "after_review"})
+      ]
+
+      assert merged(rows, [twice]) ==
+               [{:event, 23}, {:complete, 1}, {:review, 1}] ++
+                 events([22, 21, 20]) ++ [{:claim, 1}]
+    end
+
+    test "merge/2 keeps the order of the steps that ran in the completion's second" do
+      rows = [
+        row(24, 10.1, %{step: "reviewer", state: "finished"}),
+        outcome(21, 10.2, "live", %{state: "started", attempt: 1}),
+        outcome(23, 10.4, "live", %{state: "failed", attempt: 1}),
+        outcome(22, 10.6, "live", %{attempt: 2})
+      ]
+
+      assert merged(rows, [done()]) ==
+               [{:complete, 1}] ++ events([22, 23, 21, 24]) ++ [{:claim, 1}]
+    end
+
+    test "merge/2 keeps an after_review or after_goal outcome above the completion it follows" do
+      for source <- ["live", "result_payload"], seconds <- [10.3, 11.4] do
+        review = outcome(20, seconds, source, %{step: "after_review"})
+        assert merged([review], [done()]) == [{:event, 20}, {:complete, 1}, {:claim, 1}]
+      end
+
+      # Stored on the goal, which is not a loaded task.
+      goal = outcome(20, 10.3, "result_payload", %{step: "after_goal", task_id: 9})
+      assert merged([goal], [done()]) == [{:event, 20}, {:complete, 1}, {:claim, 1}]
+    end
+
+    test "merge/2 lists before_review by its source: a payload's ran before, a live one after" do
+      before_review = &outcome(21, &1, &2, %{step: "before_review"})
+      after_doing = outcome(20, 10.2, "result_payload")
+
+      assert merged([after_doing, before_review.(10.3, "result_payload")], [done()]) ==
+               [{:complete, 1}, {:event, 21}, {:event, 20}, {:claim, 1}]
+
+      assert merged([after_doing, before_review.(10.3, "live")], [done()]) ==
+               [{:event, 21}, {:complete, 1}, {:event, 20}, {:claim, 1}]
+    end
+
+    test "merge/2 keeps a later claim's events above an earlier completion" do
+      again = done(claimed_at: at(20))
+
+      rows = [
+        outcome(20, 10.4, "result_payload"),
+        outcome(21, 20.5, "result_payload", %{step: "before_doing"}),
+        outcome(22, 30, "live"),
+        outcome(23, 31, "result_payload")
+      ]
+
+      assert merged(rows, [again]) ==
+               events([23, 22, 21]) ++ [{:claim, 1}, {:complete, 1}, {:event, 20}]
+    end
+
+    test "merge/2 keeps a later claim's events above an earlier move to Review" do
+      again = in_review(claimed_at: at(20))
+      rows = [outcome(20, 11.4, "result_payload"), outcome(21, 30, "result_payload")]
+
+      assert merged(rows, [again]) == [{:event, 21}, {:claim, 1}, {:review, 1}, {:event, 20}]
+    end
+
+    test "merge/2 keeps the events after a request for changes above the earlier move to Review" do
+      returned = in_review(returned_to_doing_at: at(20.5))
+
+      rows = [
+        outcome(20, 11.4, "result_payload"),
+        outcome(21, 30, "live"),
+        outcome(22, 31, "result_payload")
+      ]
+
+      assert merged(rows, [returned]) ==
+               events([22, 21]) ++ [{:review, 1}, {:event, 20}, {:claim, 1}]
+    end
+
+    test "merge/2 leaves the order of other tasks' entries as their times give it" do
+      other = &row(&1, &2, %{task_id: 2})
+
+      rows = [
+        other.(30, 10.1),
+        other.(31, 10.5),
+        other.(32, 12),
+        outcome(20, 11, "result_payload")
+      ]
+
+      tasks = [done(), task(id: 2, claimed_at: at(11)), task(id: 3, completed_at: at(9))]
+
+      assert rows |> merged(tasks) |> List.delete({:event, 20}) ==
+               [{:event, 32}, {:claim, 2}, {:event, 31}, {:event, 30}] ++
+                 [{:complete, 1}, {:complete, 3}, {:claim, 1}]
+    end
+
+    test "merge/2 keeps the order of a task with no completion and no move to Review" do
+      rows = [
+        outcome(20, 10.35, "result_payload"),
+        outcome(21, 10.4, "live", %{state: "started"}),
+        row(22, 10.3)
+      ]
+
+      assert merged(rows, [task(claimed_at: at(0))]) == events([21, 20, 22]) ++ [{:claim, 1}]
+    end
+
+    test "merge/2 does not raise for an after_doing outcome whose task is not loaded" do
+      gone = outcome(20, 10.2, "result_payload", %{task_id: 9})
+
+      assert merged([gone], []) == events([20])
+      assert merged([gone], [done()]) == [{:event, 20}, {:complete, 1}, {:claim, 1}]
+      assert [] |> LatestActivity.add(gone, [done()]) |> ids() == events([20])
+    end
+
+    test "at the cap, the completion is kept before the after_doing outcome it follows" do
+      newer = for n <- 1..9, do: row(n, 20 + n, %{task_id: 2})
+      rows = [outcome(20, 11.4, "result_payload") | newer]
+      expected = events(9..1//-1) ++ [{:complete, 1}]
+
+      assert merged(rows, [done()]) == expected
+
+      # The same with the outcome arriving last, on a list that holds the rest.
+      full = LatestActivity.merge(newer, [done()])
+      assert full |> LatestActivity.add(hd(rows), [done()]) |> ids() == expected
+    end
+
+    test "add/3 and merge/2 give the same order for the same events in any arrival order" do
+      sent = [
+        row(20, 10.1, %{step: "reviewer", state: "finished"}),
+        outcome(21, 10.2, "live"),
+        outcome(22, 10.3, "live", %{step: "before_review"}),
+        outcome(23, 11.4, "result_payload", %{step: "after_review"}),
+        outcome(24, 11.2, "result_payload", %{task_id: 2})
+      ]
+
+      tasks = [done(), in_review(id: 2), task(id: 3, claimed_at: at(10))]
+      expected = LatestActivity.merge(sent, tasks)
+
+      assert ids(expected) ==
+               [{:event, 23}, {:event, 22}, {:complete, 1}, {:review, 2}] ++
+                 events([24, 21, 20]) ++ [{:claim, 3}, {:claim, 2}, {:claim, 1}]
+
+      for order <- permutations(sent) do
+        assert LatestActivity.merge(order, tasks) == expected
+
+        assert Enum.reduce(
+                 order,
+                 LatestActivity.merge([], tasks),
+                 &LatestActivity.add(&2, &1, tasks)
+               ) ==
+                 expected
+      end
+    end
+
+    test "merge/2 keeps the time and the fields of a reordered entry" do
+      sent = outcome(20, 11.4, "result_payload", %{duration_ms: 48_000})
+
+      assert [%{kind: :complete}, moved, %{kind: :claim}] = LatestActivity.merge([sent], [done()])
+      assert [moved] == LatestActivity.merge([sent], [])
+      assert %{at: at, duration_ms: 48_000, source: "result_payload"} = moved
+      assert at == at(11.4)
     end
   end
 

@@ -13,6 +13,7 @@ defmodule Kanban.AgentsTest do
   alias Kanban.Agents.Agent
   alias Kanban.Agents.Event
   alias Kanban.Tasks
+  alias Kanban.Tasks.TaskClaim
 
   setup do
     user = user_fixture()
@@ -152,6 +153,7 @@ defmodule Kanban.AgentsTest do
                  :status,
                  :parent_id,
                  :claimed_at,
+                 :claim_recorded_at,
                  :claim_expires_at,
                  :completed_at,
                  :reviewed_at,
@@ -178,6 +180,17 @@ defmodule Kanban.AgentsTest do
       refute Map.has_key?(task, :description)
       refute Map.has_key?(task, :review_report)
       refute Map.has_key?(task, :changed_files)
+    end
+
+    test "gives the latest claim to the microsecond, nil for a task never claimed",
+         %{scope: scope, owned: owned} do
+      latest = ~U[2026-12-23 10:00:05.700000Z]
+      for at <- [~U[2026-12-23 09:00:00.100000Z], latest], do: TaskClaim.record(owned.id, at)
+
+      tasks = Agents.fetch_tasks(scope: scope)
+      recorded = Map.new(tasks, &{&1.created_by_agent, &1.claim_recorded_at})
+
+      assert recorded == %{"Claude" => latest, "Codex" => nil}
     end
 
     test "resolves the column name and owner maps via joins, nil for absent owners",

@@ -25,6 +25,7 @@ defmodule Kanban.Agents.Queries do
   alias Kanban.Queries.BoardScope
   alias Kanban.Repo
   alias Kanban.Tasks.Task
+  alias Kanban.Tasks.TaskClaim
 
   # Hard ceiling on the roster/events/header task fetch. The fetch has no time
   # filter, so it is bounded to this many most-recently-updated rows so the
@@ -120,7 +121,7 @@ defmodule Kanban.Agents.Queries do
   # association, so the column name and every owner resolve in a SINGLE query
   # — no Repo.preload and no per-association batch.
   defp scoped_task_query(opts) do
-    Task
+    from(t in Task, as: :task)
     |> where([t], t.type != ^:goal)
     |> join(:inner, [t], c in assoc(t, :column), as: :column)
     |> BoardScope.apply_board_scope(Keyword.get(opts, :scope))
@@ -133,7 +134,14 @@ defmodule Kanban.Agents.Queries do
   # with each owner as flat fields that reshape_fetched_task/1 turns back into
   # an owner map or nil. `claimed_by_agent` and `last_signal_at` (W3167) carry
   # the claimer and its last signal; `assigned_to` is the claimer's owner.
+  # `claim_recorded_at` is the latest claim to the microsecond, from the claim
+  # history, as `claimed_at` holds whole seconds: nil for a task never claimed.
+  # It outlives the claim, so read it only with a `claimed_at` of its second.
+  # In the select and not a join, so it is looked up only for the capped rows.
   defp select_projection(query) do
+    latest_claim =
+      from(c in TaskClaim, where: c.task_id == parent_as(:task).id, select: max(c.claimed_at))
+
     select(
       query,
       [t, column: c, created_by: cb, completed_by: cpb, assigned_to: at],
@@ -145,6 +153,7 @@ defmodule Kanban.Agents.Queries do
         status: t.status,
         parent_id: t.parent_id,
         claimed_at: t.claimed_at,
+        claim_recorded_at: subquery(latest_claim),
         claim_expires_at: t.claim_expires_at,
         completed_at: t.completed_at,
         reviewed_at: t.reviewed_at,
@@ -185,6 +194,7 @@ defmodule Kanban.Agents.Queries do
   defp reshape_fetched_task(row) do
     row
     |> Map.put(:column, %{name: row.column_name})
+    |> Map.update!(:claim_recorded_at, &utc_or_nil/1)
     |> Map.put(
       :created_by,
       owner_or_nil(row.created_by_id, row.created_by_name, row.created_by_email)
@@ -210,6 +220,10 @@ defmodule Kanban.Agents.Queries do
       :completed_by_email
     ])
   end
+
+  # A subquery in a select loses its field's type and comes back with no zone.
+  defp utc_or_nil(nil), do: nil
+  defp utc_or_nil(%NaiveDateTime{} = at), do: DateTime.from_naive!(at, "Etc/UTC")
 
   defp owner_or_nil(nil, _name, _email), do: nil
   defp owner_or_nil(id, name, email), do: %{id: id, name: name, email: email}
