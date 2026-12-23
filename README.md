@@ -479,7 +479,7 @@ See the [Task Writing Guide](docs/TASK-WRITING-GUIDE.md) for details on creating
 - `GET /api/tasks/:id/comments` - Read a task's most recent comments (`limit`, default 50), oldest first ([docs](docs/api/get_tasks_id_comments.md))
 - `POST /api/tasks/:id/comments` - Add a comment as the token's user, attributed to your agent name ([docs](docs/api/post_tasks_id_comments.md))
 - `GET /api/boards` - List the boards the token can be used on ([docs](docs/api/get_boards.md))
-- `POST /api/tasks` - Create a task, or a goal with nested tasks
+- `POST /api/tasks` - Create a task, in an existing goal if you name one in `parent_goal`, or a goal with nested tasks
 - `POST /api/tasks/batch` - Create several goals with their tasks in one request (root key `goals`) ([docs](docs/api/post_tasks_batch.md))
 - `PATCH /api/tasks/:id` - Update task fields (`PUT /api/tasks/:id` does the same)
 

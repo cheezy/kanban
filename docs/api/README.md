@@ -329,7 +329,7 @@ These routes are for the Stride mobile apps, not for agents. They take a device 
 
 ### Task Creation
 
-- [POST /api/tasks](post_tasks.md) — Create a task or goal with nested child tasks
+- [POST /api/tasks](post_tasks.md) — Create a task or goal with nested child tasks, or add a task to an existing goal with [`parent_goal`](post_tasks.md#task-scheduling--dependencies)
 - [POST /api/tasks/batch](post_tasks_batch.md) — Create multiple goals with nested tasks in one request
 
 ### Labels
@@ -1038,7 +1038,7 @@ done
 9. **Abort on hook failure** — if any blocking hook fails, don't call the API endpoint; fix the issue first
 10. **Check dependencies** — use `GET /api/tasks/:id/dependencies` to verify dependencies are complete
 11. **Unclaim when stuck** — if you can't complete a task, unclaim it with a reason
-12. **Create child tasks** — break down complex work into goals with child tasks; use `POST /api/tasks/batch` for several goals at once
+12. **Create child tasks** — break down complex work into goals with child tasks; use `POST /api/tasks/batch` for several goals at once, and send `task.parent_goal` on `POST /api/tasks` to add one task to a goal that already exists
 
 ## Troubleshooting
 

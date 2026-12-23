@@ -484,7 +484,7 @@ The server enforces these fields according to the `:strict_completion_validation
 
 ### Goal type tasks
 - Goals are decomposed, not implemented directly
-- The decomposer proposes child tasks; a human places them under the goal in the board UI (see Step 3 Branch A) -- then claim and work those individually
+- The decomposer proposes child tasks; create them under the goal with `parent_goal` (see Step 3 Branch A) -- then claim and work those individually
 - Each child task follows this full workflow independently
 
 ### Skills update required
@@ -512,7 +512,7 @@ STEP 2: Claim
   |
   v
 STEP 3: Explore (Decision Matrix)
-  Goal/large undecomposed? --> Decompose --> Human places children under goal --> Claim first child --> Step 1
+  Goal/large undecomposed? --> Decompose --> Create children with parent_goal --> Claim first child --> Step 1
   Small, 0-1 key_files?   --> Skip to Step 4
   Otherwise:
     [Claude Code] Dispatch task-explorer, optionally Plan agent
@@ -562,7 +562,7 @@ STEP 9: Post-Completion
 | Implementation planning | Dispatch Plan agent | Outline approach manually |
 | Code review | Dispatch `stride:task-reviewer` agent | Self-review against criteria |
 | Hook failure diagnosis | Dispatch `stride:hook-diagnostician` | Debug manually |
-| Goal decomposition | Dispatch `stride:task-decomposer` agent | Break down manually; a human places the children under the goal |
+| Goal decomposition | Dispatch `stride:task-decomposer` agent | Break down manually; create the children under the goal with `parent_goal` |
 
 **Both platforms follow the same step sequence.** The difference is HOW each step is executed (subagent dispatch vs manual work), not WHETHER it's executed.
 
@@ -589,7 +589,7 @@ CLAUDE CODE WORKFLOW:
 ├─ 1. Discovery: GET /api/tasks/next, review task, enrich if needed
 ├─ 2. Claim: POST /api/tasks/claim (hooks auto-fire via hooks.json)
 ├─ 3. Explore (check decision matrix):
-│     ├─ Goal/large undecomposed → Dispatch task-decomposer → Human places children → Claim first child
+│     ├─ Goal/large undecomposed → Dispatch task-decomposer → Create children with parent_goal → Claim first child
 │     ├─ Small, 0-1 key_files → Skip to Step 4
 │     └─ Otherwise → Dispatch task-explorer (+ Plan agent if medium+)
 ├─ 4. Implement: Write code using explorer/plan output
@@ -606,7 +606,7 @@ OTHER ENVIRONMENTS (Cursor, Windsurf, Continue, Kimi Code):
 ├─ 1. Discovery: GET /api/tasks/next, review task, enrich if needed
 ├─ 2. Claim: Execute before_doing manually, then POST /api/tasks/claim
 ├─ 3. Explore (check decision matrix):
-│     ├─ Goal/large undecomposed → Break down manually → Human places children → Claim first child
+│     ├─ Goal/large undecomposed → Break down manually → Create children with parent_goal → Claim first child
 │     ├─ Small, 0-1 key_files → Skip to Step 4
 │     └─ Otherwise → Read key_files, search patterns, outline approach
 ├─ 4. Implement: Write code using task metadata as guide

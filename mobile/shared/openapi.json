@@ -8349,6 +8349,16 @@
           "task": {
             "type": "object",
             "description": "Task fields. For a goal, set type to goal and nest child tasks under `tasks`; each child must be work or defect, because goals cannot be nested. On update, changing a goal's child to type goal is rejected with 422. See docs/api/post_tasks.md. `labels` is an array of label names resolved case-insensitively against the token's board; each child under `tasks` may carry its own. Labels are never created: an unknown name, including one that exists only on another board, returns 422 naming it, before anything is written. `parent_goal` (create only, never on a goal) is the identifier of an open goal on the token's board to create the task under; an update naming it returns 422. On update `labels` replaces the set, an empty array clears it, and omitting it leaves the labels unchanged.",
+            "properties": {
+              "parent_goal": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Create only, for a `work` or `defect` task: identifier of an open goal to create the task under. It is looked up only on the token's board, so it cannot link a task to a goal on another board. An identifier that cannot be used returns 422 and nothing is created; `null` counts as not sent. The new task starts unassigned, whoever the goal is assigned to. The server sets `parent_id` from it. An update that names `parent_goal` or `parent_id` returns 422, even when the value is `null`.",
+                "example": "G1"
+              }
+            },
             "additionalProperties": true
           },
           "agent_name": {

@@ -75,7 +75,7 @@ read Organizations and Workspaces, the first entry under Organization admins.
 - [PATCH /api/tasks/:id/mark_done](api/patch_tasks_id_mark_done.md) — Move a task from Review straight to Done.
 - [PATCH /api/tasks/:id/mark_reviewed](api/patch_tasks_id_mark_reviewed.md) — Record the outcome of a human review: approved, changes requested or rejected.
 - [PATCH /api/tasks/:id/after_goal](api/patch_tasks_id_after_goal.md) — Report the result of a goal's `after_goal` hook.
-- [POST /api/tasks](api/post_tasks.md) — Create a task, or a goal with nested tasks.
+- [POST /api/tasks](api/post_tasks.md) — Create a task, in an existing goal if you name one, or a goal with nested tasks.
 - [POST /api/tasks/batch](api/post_tasks_batch.md) — Create several goals in one request.
 - [POST /api/tasks/claim](api/post_tasks_claim.md) — Claim a task.
 - [POST /api/tasks/:id/comments](api/post_tasks_id_comments.md) — Add a comment to a task.

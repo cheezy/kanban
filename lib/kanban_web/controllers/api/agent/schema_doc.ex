@@ -26,6 +26,8 @@ defmodule KanbanWeb.API.Agent.SchemaDoc do
         create_task: %{
           endpoint: "POST /api/tasks",
           root_key: "task",
+          note:
+            "To add the task to a goal that already exists, send the goal's identifier in task.parent_goal (see task_fields)",
           example: %{task: %{title: "Add login endpoint", type: "work", priority: "medium"}}
         },
         batch_create: %{
@@ -121,6 +123,12 @@ defmodule KanbanWeb.API.Agent.SchemaDoc do
           required: false,
           description:
             "Task identifiers like [\"W45\", \"W46\"] for existing tasks, or array indices [0, 1] within a goal"
+        },
+        parent_goal: %{
+          type: "string",
+          required: false,
+          description:
+            "Only on POST /api/tasks, for a single work or defect task: identifier of an open goal on the token's board, like \"G1\", to create the task under. An identifier that cannot be used returns 422 and creates nothing. The task starts unassigned, whoever the goal is assigned to. The server sets parent_id from it: a parent_id sent on create is ignored, and PATCH /api/tasks/:id refuses both fields with 422, so a task cannot be moved to another goal through the API"
         },
         pitfalls: %{type: "array_of_strings", required: false},
         technology_requirements: %{type: "array_of_strings", required: false},

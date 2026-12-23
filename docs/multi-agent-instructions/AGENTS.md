@@ -21,7 +21,7 @@ WORKFLOW (Claim → Explore → Implement → Review → Complete):
 ├─ 1. Discovery: GET /api/tasks/next, review task details
 ├─ 2. Claim: Execute before_doing hook manually, then POST /api/tasks/claim
 ├─ 3. Explore (check decision matrix):
-│     ├─ Goal/large undecomposed → Break down; a human places the children under the goal
+│     ├─ Goal/large undecomposed → Break down; create the children under the goal with parent_goal
 │     ├─ Small, 0-1 key_files → Skip to Step 4
 │     └─ Otherwise → Read key_files, search patterns, outline approach
 ├─ 4. Implement: Write code following acceptance_criteria, patterns_to_follow, pitfalls

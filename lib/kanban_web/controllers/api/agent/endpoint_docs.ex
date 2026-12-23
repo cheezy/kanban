@@ -300,7 +300,7 @@ defmodule KanbanWeb.API.Agent.EndpointDocs do
           method: "POST",
           path: "/api/tasks",
           description:
-            "Create task, or goal with nested work and defect tasks (a goal cannot contain a goal). A work or defect task whose column is at its WIP limit returns 422; goals are never WIP-checked",
+            "Create task, or goal with nested work and defect tasks (a goal cannot contain a goal). To add a single work or defect task to an existing open goal, send the goal's identifier in task.parent_goal. A work or defect task whose column is at its WIP limit returns 422; goals are never WIP-checked",
           auth_required: true,
           documentation_url: "#{@docs_base_url}/docs/api/post_tasks.md"
         },

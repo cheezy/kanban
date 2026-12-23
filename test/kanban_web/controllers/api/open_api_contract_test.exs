@@ -645,6 +645,27 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       assert description =~ "`task.parent_goal` adds a new `work` or `defect` task"
       refute description =~ "cannot attach a task to an existing goal"
     end
+
+    test "the create request schema lists parent_goal as an optional string (W3312)", %{
+      spec: spec
+    } do
+      ref =
+        get_in(spec, ~w(paths /api/tasks post requestBody content application/json schema $ref))
+
+      assert "#/components/schemas/" <> name = ref
+      task = get_in(spec, ["components", "schemas", name, "properties", "task"])
+      parent_goal = get_in(task, ["properties", "parent_goal"])
+
+      assert parent_goal["type"] == ["string", "null"]
+      refute "parent_goal" in Map.get(task, "required", [])
+
+      # The schema is shared with PATCH and PUT, which refuse both fields.
+      assert parent_goal["description"] =~ "Create only"
+      assert parent_goal["description"] =~ "only on the token's board"
+
+      assert parent_goal["description"] =~
+               "An update that names `parent_goal` or `parent_id` returns 422"
+    end
   end
 
   describe "WIP limit 422 example (D356)" do

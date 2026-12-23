@@ -176,7 +176,7 @@ Is it a goal OR large+undecomposed OR 25+ hours?
     +--> YES --> Dispatch stride:task-decomposer
     |               |
     |               v
-    |           Human places children under goal
+    |           Create children with parent_goal
     |               |
     |               v
     |           Claim first child task --> (re-enter this flowchart)
@@ -247,7 +247,7 @@ SUBAGENT WORKFLOW:
 ├─ 0. Task claimed successfully
 ├─ 1. Is it a goal OR large+undecomposed OR 25+ hours?
 │     ├─ YES → Dispatch stride:task-decomposer
-│     ├─ Create as standalone tasks; a human places them under the goal
+│     ├─ Create the children under the goal with parent_goal
 │     └─ Claim first child task (re-enter workflow)
 ├─ 2. Check decision matrix (complexity + key_files count)
 ├─ 3. If medium+ OR 2+ key_files:

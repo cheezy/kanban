@@ -86,6 +86,35 @@ defmodule KanbanWeb.API.AgentJSONTest do
       assert create["description"] =~ "a goal cannot contain a goal"
     end
 
+    # W3312: agents learn from onboarding that a task can join an existing goal.
+    test "the POST /api/tasks creation entry names task.parent_goal", %{conn: conn} do
+      body = json_response(conn, 200)
+
+      create =
+        body
+        |> get_in(["api_reference", "endpoints", "creation"])
+        |> Enum.find(&(&1["method"] == "POST" and &1["path"] == "/api/tasks"))
+
+      assert create["description"] =~ "existing open goal"
+      assert create["description"] =~ "task.parent_goal"
+    end
+
+    test "api_schema documents parent_goal and that parent_id stays server-managed",
+         %{conn: conn} do
+      schema = json_response(conn, 200)["api_schema"]
+
+      assert schema["request_formats"]["create_task"]["note"] =~ "task.parent_goal"
+
+      field = schema["task_fields"]["parent_goal"]
+      assert field["type"] == "string"
+      assert field["required"] == false
+      assert field["description"] =~ "Only on POST /api/tasks"
+      assert field["description"] =~ "open goal on the token's board"
+      assert field["description"] =~ "returns 422 and creates nothing"
+      assert field["description"] =~ "starts unassigned"
+      assert field["description"] =~ "PATCH /api/tasks/:id refuses both fields with 422"
+    end
+
     # W2220: agents learn how a workspace token names its board.
     test "describes workspace tokens and the board selector", %{conn: conn} do
       section = conn |> json_response(200) |> get_in(["api_reference", "workspace_tokens"])

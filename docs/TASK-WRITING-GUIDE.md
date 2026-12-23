@@ -933,8 +933,9 @@ all, such as `notes`, are dropped silently.
 `PATCH /api/tasks/:id` is stricter. If the body names a field the endpoint does
 not change, such as `status`, `parent_id`, `parent_goal` or
 `actual_files_changed`, the **whole request** is rejected with `422` and no
-field is changed, including the valid ones sent alongside it. Sending a different `column_id` returns `403`. The full
-list, and the endpoint that writes each field instead, is in
+field is changed, including the valid ones sent alongside it. Sending a
+different `column_id` returns `403`. The full list, and the endpoint that writes
+each field instead, is in
 [Fields this endpoint will not change](api/patch_tasks_id.md#fields-this-endpoint-will-not-change).
 
 ## Essential Information for Easy Implementation

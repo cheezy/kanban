@@ -292,6 +292,10 @@ endpoints, split into `task_fields` (scalar/array fields) and
 `embedded_objects` (structured fields like `key_files`, `verification_steps`,
 and `testing_strategy`).
 
+`parent_goal`, among the `task_fields`, is accepted only by
+[POST /api/tasks](post_tasks.md#task-scheduling--dependencies). It names the open
+goal on your token's board that a new `work` or `defect` task joins.
+
 `response_objects` describes objects the API returns but never accepts. Today
 that is `attachment`: the eight keys of each entry in `data.attachments` on
 [GET /api/tasks/:id](get_tasks_id.md#success-200-ok) and
