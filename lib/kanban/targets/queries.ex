@@ -440,17 +440,17 @@ defmodule Kanban.Targets.Queries do
 
   @doc """
   The goals among `goal_ids` that are on a board `scope` can access and belong
-  to an unarchived delivery target, as `{goal_id, goal_title, target_id,
-  target_name}` rows, in one query. Ids that are not goals, goals with no
-  target and goals of an archived target are left out. An empty `goal_ids` list
-  returns `[]` without a query.
+  to an unarchived delivery target, as `{goal_id, goal_identifier,
+  goal_title, target_id, target_name}` rows, in one query. Ids that are not
+  goals, goals with no target and goals of an archived target are left out. An
+  empty `goal_ids` list returns `[]` without a query.
 
   The visibility rule is `member_target_ids_query/1`'s: a goal on an accessible
   board makes its target visible. `Kanban.Targets.goal_targets/2` shapes the
   rows and closes the `nil`-scope case.
   """
   @spec goal_target_rows(Scope.t() | nil, [integer()]) ::
-          [{integer(), String.t(), integer(), String.t()}]
+          [{integer(), String.t(), String.t(), integer(), String.t()}]
   def goal_target_rows(_scope, []), do: []
 
   def goal_target_rows(scope, goal_ids) when is_list(goal_ids) do
@@ -461,7 +461,7 @@ defmodule Kanban.Targets.Queries do
     |> BoardScope.apply_board_scope_with_column_join(scope)
     |> join(:inner, [t], dt in DeliveryTarget, as: :goal_target, on: dt.id == t.target_id)
     |> where([goal_target: dt], is_nil(dt.archived_at))
-    |> select([t, goal_target: dt], {t.id, t.title, dt.id, dt.name})
+    |> select([t, goal_target: dt], {t.id, t.identifier, t.title, dt.id, dt.name})
     |> Repo.all()
   end
 

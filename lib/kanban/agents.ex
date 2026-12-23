@@ -65,6 +65,7 @@ defmodule Kanban.Agents do
   alias Kanban.Agents.TaskStep
   alias Kanban.Agents.Wall
   alias Kanban.Columns
+  alias Kanban.Targets
   alias Kanban.Tasks.Task
 
   @default_event_limit 50
@@ -142,13 +143,19 @@ defmodule Kanban.Agents do
   @doc """
   The wall view's tiles: one per claimed task and one item per live session
   between tasks, in the wall's order. Pass the `Kanban.Agents.LiveRoster` claims
-  for the eight-step strips; the claims and the agents' sessions come from the
-  one read `/agents` already makes, so the tiles add no query. The wall's only
-  read beyond it is `latest_activity/3`. See `Kanban.Agents.Wall.tiles/3`.
+  for the eight-step strips, and the `Kanban.Targets.goal_targets/2` map for the
+  goal and target a tile names. It runs no query: the claims and the agents'
+  sessions come from the one read `/agents` already makes, and beyond that read
+  the wall runs only the target lookup and `latest_activity/3`. See
+  `Kanban.Agents.Wall.tiles/4`.
   """
-  @spec wall_tiles([Agent.t()], DateTime.t(), %{integer() => map()}) ::
-          [Wall.tile() | Wall.session_item()]
-  defdelegate wall_tiles(agents, now, claims \\ %{}), to: Wall, as: :tiles
+  @spec wall_tiles(
+          [Agent.t()],
+          DateTime.t(),
+          %{integer() => map()},
+          %{integer() => Targets.goal_target()}
+        ) :: [Wall.tile() | Wall.session_item()]
+  defdelegate wall_tiles(agents, now, claims \\ %{}, goal_targets \\ %{}), to: Wall, as: :tiles
 
   @doc """
   What `scope`'s agents did last, newest first, at most 10: the newest stored

@@ -4,12 +4,13 @@ defmodule KanbanWeb.WallTile do
   item 34; sections 5, 6, 8, 10, 15, 17 and 21), built from a tile of
   `Kanban.Agents.Wall`.
 
-  A tile shows the agent and its owner (with the agent that ran it, for a
-  subagent), the task's identifier and title, the step chip as the roster card
-  shows it (`KanbanWeb.AgentStepChip`), the eight-step strip
-  (`KanbanWeb.StepTracker`, strip variant), the last hook outcome with its
-  failing command (`KanbanWeb.AgentHookOutcome`) and the signal light
-  (`KanbanWeb.SignalLight`). Those pieces are rendered, never copied, so a tile
+  A tile shows the agent and its owner, the task's identifier and title, one line
+  that names the task's goal and delivery target and the subagent doing the work
+  (a part that is not known is left out, and with none there is no line), the
+  step chip as the roster card shows it (`KanbanWeb.AgentStepChip`), the
+  eight-step strip (`KanbanWeb.StepTracker`, strip variant), the last hook
+  outcome with its failing command (`KanbanWeb.AgentHookOutcome`) and the signal
+  light (`KanbanWeb.SignalLight`). Those pieces are rendered, never copied, so a tile
   agrees with the roster card and the live panel.
 
   A live session between tasks holds no task, so its card is shorter: the agent
@@ -22,9 +23,10 @@ defmodule KanbanWeb.WallTile do
   `KanbanWeb.AgentKey`, so selecting it opens the live agent panel in the same
   tab. The link carries only that URL-safe key, never a database id or a token.
   A long title is cut with an ellipsis by CSS only: the full title stays in the
-  link's text and in its tooltip. Every agent-sent or user-written text (the
-  names, the title, the failing command) is rendered through HEEx escaping,
-  never `raw/1`. The component runs no query; `KanbanWeb.AgentsLive.Components.Wall` puts the tiles
+  link's text and in its tooltip. A long target or subagent name is cut the same
+  way and stays whole in the text; the goal's identifier is never cut. Every
+  agent-sent or user-written text (the names, the title, the failing command) is
+  rendered through HEEx escaping, never `raw/1`. The component runs no query; `KanbanWeb.AgentsLive.Components.Wall` puts the tiles
   on `/agents?view=wall`.
   """
   use KanbanWeb, :html
@@ -110,12 +112,53 @@ defmodule KanbanWeb.WallTile do
         >
           {@tile.title}
         </p>
+        <.context_line goal_target={@tile.goal_target} via={@tile.via} />
       </div>
 
       <StepTracker.step_tracker variant={:strip} steps={@tile.steps} now={@now} />
 
       <AgentHookOutcome.line entry={@tile} />
     </.card>
+    """
+  end
+
+  attr :goal_target, :map, required: true, doc: "a `Kanban.Targets.goal_target/0`, or nil"
+  attr :via, :string, required: true
+
+  # What the task is for and who does the work. The line never wraps: beside a
+  # target the via takes at most half of it, and the target gives way first.
+  defp context_line(%{goal_target: nil, via: nil} = assigns), do: ~H""
+
+  defp context_line(assigns) do
+    ~H"""
+    <p
+      data-wall-tile-context
+      style={[
+        "display: flex; gap: 4px; min-width: 0; margin: 0;",
+        "font-size: 11px; font-weight: 500; color: var(--ink-3);"
+      ]}
+    >
+      <%= if @goal_target do %>
+        <span data-wall-tile-goal style="flex: none;">
+          {gettext("Goal %{identifier}", identifier: @goal_target.goal.identifier)}
+        </span>
+        <span aria-hidden="true">·</span>
+        <span data-wall-tile-target style={["min-width: 0;", cut_style()]}>
+          {gettext("Target %{name}", name: @goal_target.target.name)}
+        </span>
+      <% end %>
+      <span :if={@goal_target && @via} aria-hidden="true">·</span>
+      <span
+        :if={@via}
+        data-agent-via
+        style={[
+          if(@goal_target, do: "flex: none; max-width: 50%;", else: "min-width: 0;"),
+          cut_style()
+        ]}
+      >
+        {gettext("via %{name}", name: @via)}
+      </span>
+    </p>
     """
   end
 
@@ -148,13 +191,6 @@ defmodule KanbanWeb.WallTile do
             {@tile.name}
           </div>
           <div
-            :if={via = Map.get(@tile, :via)}
-            data-agent-via
-            style={[note_style(), "color: var(--ink-3);"]}
-          >
-            {gettext("via %{name}", name: via)}
-          </div>
-          <div
             :if={@tile.owner_name}
             data-agent-owner
             style={[note_style(), "color: var(--ink-3);"]}
@@ -179,12 +215,13 @@ defmodule KanbanWeb.WallTile do
   end
 
   defp name_style do
-    "font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; " <>
-      "text-overflow: ellipsis;"
+    "font-size: 13px; font-weight: 600; " <> cut_style()
   end
 
   defp note_style do
-    "font-size: 11px; font-weight: 500; white-space: nowrap; overflow: hidden; " <>
-      "text-overflow: ellipsis;"
+    "font-size: 11px; font-weight: 500; " <> cut_style()
   end
+
+  # One line, cut with an ellipsis; the text itself stays whole.
+  defp cut_style, do: "white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
 end

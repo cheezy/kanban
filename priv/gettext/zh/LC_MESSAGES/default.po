@@ -21663,3 +21663,13 @@ msgstr "最新活动"
 #, elixir-autogen, elixir-format
 msgid "Moved %{identifier} to Review"
 msgstr "已将 %{identifier} 移至审查"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Goal %{identifier}"
+msgstr "目标 %{identifier}"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Target %{name}"
+msgstr "交付目标 %{name}"

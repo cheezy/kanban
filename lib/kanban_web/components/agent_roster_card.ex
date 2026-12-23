@@ -63,8 +63,8 @@ defmodule KanbanWeb.AgentRosterCard do
       focus-visible outline); when `nil` the card is purely presentational.
     * `selected?` — whether this card is the currently-selected agent;
       drives the highlighted border/background and `aria-pressed`.
-    * `annotation` — optional `%{target: %{id, name}, goal: %{id, title}}` map
-      (a `Kanban.Targets.goal_target/0`) naming the delivery target and goal
+    * `annotation` — optional map
+      (a `t:Kanban.Targets.goal_target/0`) naming the delivery target and goal
       of the agent's current task. When present it renders a small
       target · goal line in a neutral colour, with no target status; `nil`
       (the default) renders no annotation.

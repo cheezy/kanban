@@ -21807,3 +21807,13 @@ msgstr "Letzte Aktivitäten"
 #, elixir-autogen, elixir-format
 msgid "Moved %{identifier} to Review"
 msgstr "%{identifier} zur Überprüfung verschoben"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Goal %{identifier}"
+msgstr "Ziel %{identifier}"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Target %{name}"
+msgstr "Zielvorgabe %{name}"

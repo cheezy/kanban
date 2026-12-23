@@ -16,7 +16,9 @@ defmodule Kanban.Agents.Wall do
   and, for the eight-step strip, the held claims `Kanban.Agents.LiveRoster`
   reads in one query for every task on the page. It never queries, holds no
   threshold and never reads hook output: the failing command on a tile is the
-  redacted one the entry already carries.
+  redacted one the entry already carries. A tile's goal and delivery target are
+  the ones `Kanban.Targets.goal_targets/2` found for the page's tasks, so a goal
+  with no target, an archived target or a goal the viewer cannot see is not named.
 
   ## Order
 
@@ -38,6 +40,7 @@ defmodule Kanban.Agents.Wall do
 
   alias Kanban.AgentActivity.Steps
   alias Kanban.Agents.Agent
+  alias Kanban.Targets
 
   @typedoc "One segment of a tile's strip."
   @type segment :: %{name: String.t(), status: :done | :current | :skipped | :failed | :pending}
@@ -55,6 +58,7 @@ defmodule Kanban.Agents.Wall do
           title: String.t(),
           column: :doing | :review,
           parent_id: integer() | nil,
+          goal_target: Targets.goal_target() | nil,
           claimed_at: DateTime.t() | nil,
           step: String.t() | nil,
           step_started_at: DateTime.t() | nil,
@@ -98,14 +102,21 @@ defmodule Kanban.Agents.Wall do
 
   `claims` is the `%{task_id => claim}` map of
   `Kanban.AgentActivity.held_claims/2`; without it every strip is pending.
+  `goal_targets` is the `%{goal_id => goal_target}` map of
+  `Kanban.Targets.goal_targets/2`; without it no tile names a goal or a target.
   `now` is a `DateTime`.
   """
-  @spec tiles([Agent.t()], DateTime.t(), %{optional(integer()) => map()}) ::
-          [tile() | session_item()]
-  def tiles(agents, %DateTime{} = now, claims \\ %{}) do
+  @spec tiles(
+          [Agent.t()],
+          DateTime.t(),
+          %{optional(integer()) => map()},
+          %{optional(integer()) => Targets.goal_target()}
+        ) :: [tile() | session_item()]
+  def tiles(agents, %DateTime{} = now, claims \\ %{}, goal_targets \\ %{}) do
     agents
     |> Enum.flat_map(fn agent ->
-      Enum.map(agent.current_tasks, &tile(agent, &1, claims, now)) ++ session_items(agent)
+      tiles = Enum.map(agent.current_tasks, &tile(agent, &1, claims, now))
+      Enum.map(tiles, &name_goal(&1, goal_targets)) ++ session_items(agent)
     end)
     |> Enum.sort_by(&sort_key(&1, now))
   end
@@ -154,6 +165,9 @@ defmodule Kanban.Agents.Wall do
       last_signal_at: Map.get(entry, :last_signal_at)
     }
   end
+
+  defp name_goal(%{parent_id: goal_id} = tile, goal_targets),
+    do: Map.put(tile, :goal_target, Map.get(goal_targets, goal_id))
 
   # The owner as the roster's card names them: the name, else the email, else nil.
   defp owner_name(%{name: name}) when is_binary(name) and name != "", do: name

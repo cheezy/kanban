@@ -21660,3 +21660,13 @@ msgstr "最新のアクティビティ"
 #, elixir-autogen, elixir-format
 msgid "Moved %{identifier} to Review"
 msgstr "%{identifier} をレビューに移動"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Goal %{identifier}"
+msgstr "ゴール %{identifier}"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Target %{name}"
+msgstr "ターゲット %{name}"

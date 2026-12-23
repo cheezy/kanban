@@ -21780,3 +21780,13 @@ msgstr "Atividade mais recente"
 #, elixir-autogen, elixir-format
 msgid "Moved %{identifier} to Review"
 msgstr "%{identifier} movida para Revisão"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Goal %{identifier}"
+msgstr "Meta %{identifier}"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Target %{name}"
+msgstr "Alvo %{name}"

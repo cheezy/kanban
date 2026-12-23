@@ -46,10 +46,11 @@ To the right of the tiles, or below them when there is no room, the Latest activ
 
 Each tile shows:
 
-- The agent's name, the subagent that did the work, as *via* and its name, and the owner.
+- The agent's name and the owner.
 - The [signal light](#the-signal-light) and how long ago the last signal came, when the task has one.
 - The task's identifier with the step the agent is in and the time in it, or how long it has waited for review. A task in Doing whose claim has sent no signal and no step, such as one from an older plugin, shows *No live reporting - update the Stride plugin* instead, with no step or time.
 - The task's title.
+- One line with the identifier of the task's goal, the name of its delivery target, and the subagent that does the work, as *via* and its name. A part Stride does not know is left out: a goal is named only when it has a target that is not archived. A target you rename or archive changes here the next time the page reads the data. A long target name is cut to fit.
 - A strip of eight steps: **Claim**, `before_doing`, **Explore**, **Plan**, **Implement**, **Review**, `after_doing` and **Complete**, each **Done**, **Running**, **Skipped**, **Failed** or **Not reached**.
 - The last hook outcome, with the command that failed. Hook output is never shown.
 

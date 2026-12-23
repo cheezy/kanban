@@ -34,8 +34,7 @@ defmodule KanbanWeb.AgentsLive.Components.Roster do
 
   attr :goal_targets, :map,
     required: true,
-    doc:
-      "goal id => %{goal: %{id, title}, target: %{id, name}}, from Kanban.Targets.goal_targets/2"
+    doc: "goal id => Kanban.Targets.goal_target(), from Kanban.Targets.goal_targets/2"
 
   def roster(assigns) do
     ~H"""

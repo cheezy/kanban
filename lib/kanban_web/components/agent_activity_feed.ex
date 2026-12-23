@@ -54,9 +54,9 @@ defmodule KanbanWeb.AgentActivityFeed do
       falls back to UTC display without error. An event with no `at` has no
       place on the timeline and is not rendered.
     * `goal_targets` — optional map from a goal id to the
-      `%{goal: %{id, title}, target: %{id, name}}` naming that goal's delivery
-      target (`Kanban.Targets.goal_targets/2`). A row resolves its tether by its
-      own task's parent goal id, so a multi-goal agent's rows each show the goal
+      `t:Kanban.Targets.goal_target/0` naming that goal's delivery target
+      (`Kanban.Targets.goal_targets/2`). A row resolves its tether by its own
+      task's parent goal id, so a multi-goal agent's rows each show the goal
       that row's task belongs to. When a row resolves a tether, it shows a small
       target · goal line in a neutral colour, with no target status, tying the
       activity to the delivery it serves. Defaults to `%{}`, so callers that

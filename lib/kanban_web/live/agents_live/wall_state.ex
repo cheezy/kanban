@@ -5,12 +5,14 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   `load/2` reads the wall from the one task fetch of a load: the agents and the
   sets they came from, the counts of the stat cards, and the tiles of
-  `Kanban.Agents.wall_tiles/3`, in a `:wall_tiles` stream. The counts are the
+  `Kanban.Agents.wall_tiles/4`, in a `:wall_tiles` stream. The counts are the
   roster's own (`KanbanWeb.AgentsLive.DataLoader.count_assigns/2`), over every
   agent of the page. It also reads the entries of the Latest activity panel
-  (`Kanban.Agents.latest_activity/3`), the one query a load of the wall adds to
-  that fetch. It derives none of the roster's feed or goal targets and builds no
-  agent panel, since the wall shows none of them.
+  (`Kanban.Agents.latest_activity/3`) and the goal and delivery target of every
+  tile's task (`Kanban.Targets.goal_targets/2`): one query each, the only ones a
+  load of the wall adds to that fetch, and no target lookup when no task has a
+  goal. It derives none of the roster's feed and builds no agent panel, since the
+  wall shows neither.
 
   `apply_payload/2` and `refresh/1` move the wall on with no query: one
   `{:agent_activity, _}` broadcast, or the passing of time on the 15-second tick.
@@ -23,6 +25,9 @@ defmodule KanbanWeb.AgentsLive.WallState do
   tasks that has gone Silent. The status filter applies to the tiles and never
   to the counts or the latest activity: a tile is shown while its agent is in the
   chosen status, and Between tasks shows only the sessions between tasks.
+
+  The tiles keep the goals and targets of the last load, so a renamed or archived
+  target shows as it was until the next one, as on the roster.
 
   The idle agents of the strip below the tiles (`idle_agents/1`) are chosen with the
   counts and by the same rule, so the strip holds as many as the fleet card says.
@@ -42,6 +47,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
   alias Kanban.Agents
   alias Kanban.Agents.LiveRoster
   alias Kanban.Agents.Metrics
+  alias Kanban.Targets
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
   alias KanbanWeb.WallTile
@@ -58,18 +64,31 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   @doc """
   The socket with the wall of `task_sets`: the agents, the sets, the counts, the
-  idle agents, the latest activity and the tiles. The wall has no selected agent,
-  panel or apps' view.
+  idle agents, the latest activity, the goals' targets and the tiles. The wall has
+  no selected agent, panel or apps' view.
   """
   def load(%{assigns: %{timezone: timezone} = assigns} = socket, task_sets) do
     %{current_scope: scope, board_id: board_id} = assigns
     entries = Agents.latest_activity(scope, task_sets.roster_tasks, board_id: board_id)
+    agents = Filters.recompute_signals(task_sets, timezone)
 
     socket
     |> assign(task_sets: task_sets, selected_agent: nil, agent_panel: nil, apps_view: nil)
-    |> assign(:latest_activity, entries)
-    |> assign_agents(Filters.recompute_signals(task_sets, timezone))
+    |> assign(latest_activity: entries, goal_targets: goal_targets(scope, agents))
+    |> assign_agents(agents)
     |> stream_tiles()
+  end
+
+  # The target of every task the page's agents hold, whatever the status, so a
+  # change of status needs no lookup.
+  defp goal_targets(scope, agents) do
+    goal_ids =
+      for agent <- agents,
+          %{parent_id: goal_id} when not is_nil(goal_id) <- agent.current_tasks,
+          uniq: true,
+          do: goal_id
+
+    Targets.goal_targets(scope, goal_ids)
   end
 
   @doc "Renders the wall again: the tiles of the page's agents in the chosen status."
@@ -135,11 +154,11 @@ defmodule KanbanWeb.AgentsLive.WallState do
   @spec idle_agents([Agents.Agent.t()]) :: [Agents.Agent.t()]
   def idle_agents(agents), do: Enum.filter(agents, &(not &1.dormant and Metrics.idle?(&1)))
 
-  defp tiles(%{agents: agents, status: status, task_sets: sets}),
+  defp tiles(%{agents: agents, status: status, task_sets: sets, goal_targets: goal_targets}),
     do:
       agents
       |> Filters.filter_agents(status)
-      |> Agents.wall_tiles(DateTime.utc_now(), sets.claims)
+      |> Agents.wall_tiles(DateTime.utc_now(), sets.claims, goal_targets)
       |> Filters.filter_tiles(status)
 
   # Shows `new` in place of the tiles shown now, sending only what differs and the

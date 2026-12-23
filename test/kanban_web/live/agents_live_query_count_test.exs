@@ -407,19 +407,12 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     assert refresh == 1
   end
 
-  # W3301: the wall shows no card's target, so a wall load and refresh run none
-  # of the goal-target lookup the roster runs, and a broadcast runs no query.
-  test "/agents?view=wall runs no target lookup on load or on a live refresh",
-       %{conn: conn, user: user} do
-    seed_targeted_agents(user, 2)
-
-    {:ok, view, html} = live(conn, ~p"/agents?view=wall")
-    assert html =~ "data-agents-wall"
-
+  # The target lookups of a load of the wall and of a live refresh of it.
+  defp wall_target_lookups(conn) do
     load =
       count_goal_target_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents?view=wall") end)
 
-    assert load == 0
+    {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
 
     refresh =
       count_goal_target_queries(fn ->
@@ -427,11 +420,32 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
         _ = render(view)
       end)
 
-    assert refresh == 0
-    assert render(view) =~ "data-wall-tile"
+    {load, refresh, view}
+  end
 
-    roster = count_goal_target_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents") end)
-    assert roster == 1
+  # W3301 showed no target on the wall and ran none of this lookup. Since W3344
+  # each tile names its task's goal and target, so a wall load and refresh run
+  # it once for all the tiles, as the roster does.
+  test "the wall runs one target lookup on a load", %{conn: conn, user: user} do
+    seed_targeted_agents(user, 2)
+    assert {1, 1, _view} = wall_target_lookups(conn)
+
+    # Three times the tiles still take one lookup.
+    seed_targeted_agents(user, 4)
+    assert {1, 1, view} = wall_target_lookups(conn)
+
+    tiles = view |> render() |> LazyHTML.from_document()
+    assert tiles |> LazyHTML.query("[data-wall-tile-target]") |> Enum.count() == 12
+    assert has_element?(view, "[data-wall-tile-target]", "Target 2-4")
+  end
+
+  test "the wall runs no target lookup when no task has a goal", %{conn: conn, user: user} do
+    doing = user |> board_fixture() |> column_fixture(%{name: "Doing"})
+    seed_agent_tasks(doing, column_fixture(Kanban.Repo.preload(doing, :board).board))
+
+    assert {0, 0, view} = wall_target_lookups(conn)
+    assert has_element?(view, "[data-wall-tile]")
+    refute has_element?(view, "[data-wall-tile-context]")
   end
 
   # W3180: the delivery trends band and the time-range menu left the page, and
@@ -505,7 +519,8 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
   end
 
   # W3341: the Latest activity panel adds its one read of the stored events.
-  test "the wall load runs one query more than before the panel, and the roster none",
+  # W3344: a tile names its goal and target, which adds the one target lookup.
+  test "the wall load runs the panel's query and the target lookup, and the roster no panel query",
        %{conn: conn, user: user} do
     seed_workspace(user)
 
@@ -531,8 +546,8 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
         _ = render(view)
       end)
 
-    assert load == @wall_load_baseline + 1
-    assert refresh == @wall_refresh_baseline + 1
+    assert load == @wall_load_baseline + 2
+    assert refresh == @wall_refresh_baseline + 2
   end
 
   test "the wall's cards add no query to a load", %{conn: conn, user: user} do
@@ -547,11 +562,12 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
         _ = render(view)
       end)
 
-    # The one more is the Latest activity panel's (W3341).
-    assert load <= @wall_load_baseline + 1,
+    # The two more are the Latest activity panel's (W3341) and the target lookup
+    # of the tiles (W3344).
+    assert load <= @wall_load_baseline + 2,
            "loading the wall issued #{load} queries vs #{@wall_load_baseline} before the cards"
 
-    assert refresh <= @wall_refresh_baseline + 1,
+    assert refresh <= @wall_refresh_baseline + 2,
            "a live refresh issued #{refresh} queries vs #{@wall_refresh_baseline} before the cards"
 
     # The cards had tasks to count.

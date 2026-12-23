@@ -5,7 +5,8 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   tick with no query, and a claim with the reload the roster needs too. And its
   stat cards (W3339), which show the roster's numbers for the same boards. And its
   Latest activity panel (W3341), the one query a reload adds to the roster's. And
-  a card per session between tasks (W3342).
+  a card per session between tasks (W3342). And the goal and target of each tile
+  (W3344).
   """
   # Not async: the query counter is a global telemetry handler.
   use KanbanWeb.ConnCase, async: false
@@ -15,6 +16,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   import Kanban.AgentActivityFixtures
   import Kanban.AgentSessionsFixtures
   import Kanban.BoardsFixtures
+  import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
   import Phoenix.LiveViewTest
 
@@ -27,6 +29,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   alias Kanban.Boards
   alias Kanban.Columns
   alias Kanban.Repo
+  alias Kanban.Targets
   alias Kanban.Tasks
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.Task
@@ -1555,8 +1558,60 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     end
   end
 
+  describe "the goal and target of a tile" do
+    # Puts `task` under a new goal of `team`, with a target of the team's owner.
+    defp under_goal(team, task, target_name) do
+      goal = task_fixture(team.cols["Backlog"], %{type: :goal})
+      target = delivery_target_fixture(team.owner, %{name: target_name})
+      {:ok, _} = team.owner |> Scope.for_user() |> Targets.assign_goal(goal, target)
+      Task |> where([t], t.id == ^task.id) |> Repo.update_all(set: [parent_id: goal.id])
+      goal
+    end
+
+    defp context(task), do: tile(task) <> " [data-wall-tile-context]"
+
+    test "a broadcast keeps the tile's goal and target with no query",
+         %{conn: conn, team: team, task: task} do
+      goal = under_goal(team, task, "Q4 Launch")
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      for part <- ["Goal #{goal.identifier}", "Target Q4 Launch"],
+          do: assert(has_element?(view, context(task), part))
+
+      report = fn -> report(team, task, [step("implementation", "started")]) end
+
+      assert queries_of(view, report) == []
+      assert has_element?(view, "#{tile(task)} [data-agent-step-chip][data-step=implementation]")
+
+      for part <- ["Goal #{goal.identifier}", "Target Q4 Launch"],
+          do: assert(has_element?(view, context(task), part))
+
+      assert queries_of(view, fn -> send(view.pid, :tick) end) == []
+      assert has_element?(view, context(task), "Target Q4 Launch")
+    end
+
+    test "a target on a board the viewer cannot see is not named", %{conn: conn, task: task} do
+      other = team(user_fixture())
+      hidden = under_goal(other, claim(other, "Codex"), "Hidden Launch")
+      # No page of the app makes this link: a goal's tasks are on its own board.
+      Task |> where([t], t.id == ^task.id) |> Repo.update_all(set: [parent_id: hidden.id])
+
+      {:ok, view, html} = live(conn, ~p"/agents?view=wall")
+
+      assert has_element?(view, tile(task))
+      refute has_element?(view, "[data-wall-tile-context]")
+      refute html =~ "Hidden Launch"
+
+      # Its own board's member does see it.
+      own = log_in_user(build_conn(), other.owner)
+      {:ok, view, _html} = live(own, ~p"/agents?view=wall")
+      assert has_element?(view, "[data-wall-tile-target]", "Hidden Launch")
+    end
+  end
+
   describe "what the wall loads" do
-    test "derives the counts and the latest activity, but no roster feed or goal targets",
+    # No task here has a goal, so the wall names no target either.
+    test "derives the counts and the latest activity, but no roster feed",
          %{conn: conn, team: team} do
       claim(team, "Codex")
       {:ok, view, _html} = live(conn, ~p"/agents?view=wall")

@@ -556,12 +556,47 @@ defmodule Kanban.Agents.WallTest do
     end
   end
 
-  describe "Kanban.Agents.wall_tiles/3" do
-    test "delegates to Wall.tiles/3, with claims optional" do
-      agents = [agent("Opus", [in_step(1, 100), in_step(2, 200)])]
+  describe "tiles/4 the goal and target" do
+    @launch %{
+      goal: %{id: 40, identifier: "G40", title: "Attachments"},
+      target: %{id: 9, name: "Q4 Launch"}
+    }
+
+    defp named(agents, goal_targets) do
+      agents |> Wall.tiles(@now, %{}, goal_targets) |> Map.new(&{&1.id, &1.goal_target})
+    end
+
+    test "a tile carries the goal and target of its own task's goal" do
+      held = [in_step(1, 10, %{parent_id: 40}), in_step(2, 20, %{parent_id: 41}), in_step(3, 30)]
+
+      assert named([agent("Opus", held)], %{40 => @launch}) == %{1 => @launch, 2 => nil, 3 => nil}
+    end
+
+    test "a goal that left the map is not named and its task keeps its tile (Pull the Rug)" do
+      agents = [agent("Opus", [in_step(1, 10, %{parent_id: 40})])]
+
+      assert named(agents, %{40 => @launch}) == %{1 => @launch}
+      assert named(agents, %{}) == %{1 => nil}
+      assert [%{task_id: 1, goal_target: nil}] = Wall.tiles(agents, @now)
+    end
+
+    test "a session between tasks holds no goal or target" do
+      assert [item] =
+               Wall.tiles([between("Codex", [session(5)])], @now, %{}, %{40 => @launch})
+
+      refute Map.has_key?(item, :goal_target)
+    end
+  end
+
+  describe "Kanban.Agents.wall_tiles/4" do
+    test "delegates to Wall.tiles/4, with claims and goal targets optional" do
+      agents = [agent("Opus", [in_step(1, 100, %{parent_id: 40}), in_step(2, 200)])]
+      named = Agents.wall_tiles(agents, @now, %{}, %{40 => @launch})
 
       assert Agents.wall_tiles(agents, @now) == Wall.tiles(agents, @now)
       assert Agents.wall_tiles(agents, @now, %{}) == Wall.tiles(agents, @now, %{})
+      assert named == Wall.tiles(agents, @now, %{}, %{40 => @launch})
+      assert Enum.map(named, & &1.goal_target) == [nil, @launch]
     end
   end
 end

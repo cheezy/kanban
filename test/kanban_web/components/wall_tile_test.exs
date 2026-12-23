@@ -8,6 +8,8 @@ defmodule KanbanWeb.WallTileTest do
 
   alias Kanban.AgentActivity.Steps.Step
   alias Kanban.Agents.Agent
+  alias Kanban.Agents.Event
+  alias KanbanWeb.AgentActivityFeed
   alias KanbanWeb.AgentKey
   alias KanbanWeb.AgentRosterCard
   alias KanbanWeb.WallTile
@@ -33,6 +35,7 @@ defmodule KanbanWeb.WallTileTest do
         title: "Add the wall tile",
         column: :doing,
         parent_id: nil,
+        goal_target: nil,
         claimed_at: DateTime.add(@now, -3_600),
         step: "implementation",
         step_started_at: DateTime.add(@now, -840),
@@ -126,6 +129,178 @@ defmodule KanbanWeb.WallTileTest do
 
     test "the tile id names the task" do
       assert attribute(render(%{id: 42}), "[data-wall-tile]", "id") == ["wall-tile-42"]
+    end
+  end
+
+  describe "tile/1 — the context line" do
+    # An entry of `Kanban.Targets.goal_targets/2`.
+    defp goal_target(name \\ "Q4 Launch") do
+      %{
+        goal: %{id: 3, identifier: "G490", title: "Attachments"},
+        target: %{id: 9, name: name}
+      }
+    end
+
+    # Each kind of the line's parts: its text, and whether only the eye reads it.
+    defp pieces(html) do
+      for piece <- LazyHTML.query(html, "[data-wall-tile-context] > span") do
+        {piece |> LazyHTML.text() |> String.trim(),
+         LazyHTML.attribute(piece, "aria-hidden") == ["true"]}
+      end
+    end
+
+    test "a tile names its goal and target and the via in one line" do
+      html = render(%{goal_target: goal_target(), via: "stride:task-runner"})
+
+      assert text(html, "[data-wall-tile-context]") ==
+               "Goal G490 · Target Q4 Launch · via stride:task-runner"
+
+      assert count(html, "[data-wall-tile-context]") == 1
+      # The line follows the title, and the via is no longer under the agent's name.
+      assert count(html, "[data-wall-tile-title] + [data-wall-tile-context]") == 1
+      assert count(html, "header [data-agent-via]") == 0
+      assert count(html, "[data-agent-via]") == 1
+    end
+
+    test "a tile with no goal target shows only the via" do
+      html = render(%{goal_target: nil, via: "stride:task-runner"})
+
+      assert pieces(html) == [{"via stride:task-runner", false}]
+      assert count(html, "header [data-agent-via]") == 0
+    end
+
+    test "a tile with neither has no context line" do
+      html = render(%{goal_target: nil, via: nil})
+
+      assert count(html, "[data-wall-tile-context]") == 0
+      assert count(html, "[data-wall-tile-title] + *") == 0
+    end
+
+    test "every mix of the parts has one separator between two parts and none at an end" do
+      goal = {"Goal G490", false}
+      target = {"Target Q4 Launch", false}
+      via = {"via Codex", false}
+      dot = {"·", true}
+
+      for {goal_target, name, expected} <- [
+            {goal_target(), "Codex", [goal, dot, target, dot, via]},
+            {goal_target(), nil, [goal, dot, target]},
+            {nil, "Codex", [via]},
+            {nil, nil, []}
+          ] do
+        assert pieces(render(%{goal_target: goal_target, via: name})) == expected
+      end
+    end
+
+    test "a long target name is cut by CSS and kept in full in the text" do
+      name = String.duplicate("A very long target ", 15) |> String.trim()
+      html = render(%{goal_target: goal_target(name), via: "stride:task-runner"})
+
+      assert text(html, "[data-wall-tile-target]") == "Target " <> name
+      assert [style] = attribute(html, "[data-wall-tile-target]", "style")
+      assert style =~ "min-width: 0"
+      assert style =~ "overflow: hidden"
+      assert style =~ "white-space: nowrap"
+      assert style =~ "text-overflow: ellipsis"
+
+      # Beside it the goal keeps its width and the via at most half the line.
+      assert attribute(html, "[data-wall-tile-goal]", "style") == ["flex: none;"]
+      assert [via] = attribute(html, "[data-agent-via]", "style")
+      assert via =~ "flex: none; max-width: 50%"
+      assert via =~ "text-overflow: ellipsis"
+    end
+
+    test "a via alone may take the whole line" do
+      assert [style] = attribute(render(%{via: "Codex"}), "[data-agent-via]", "style")
+      refute style =~ "max-width"
+      assert style =~ "min-width: 0"
+      assert style =~ "text-overflow: ellipsis"
+    end
+
+    test "a target name holding markup is escaped" do
+      name = "<b>Launch</b> <img src=x onerror=alert(1)>"
+      html = render(%{goal_target: goal_target(name)})
+
+      assert text(html, "[data-wall-tile-target]") == "Target " <> name
+      assert count(html, "[data-wall-tile-target] *") == 0
+    end
+
+    test "the quieter text uses a theme token" do
+      html = render(%{goal_target: goal_target(), via: "Codex"})
+
+      assert [style] = attribute(html, "[data-wall-tile-context]", "style")
+      assert style =~ "color: var(--ink-3);"
+      refute style =~ "opacity"
+    end
+
+    # Edge case: every surface. The roster card, the feed and the wall name the
+    # same goal and target from one `goal_targets/2` map.
+    test "the roster card, the feed and the wall read one goal_targets/2 entry" do
+      goal_targets = %{3 => goal_target()}
+
+      roster =
+        (&AgentRosterCard.card/1)
+        |> render_component(
+          agent: %Agent{name: "Claude Opus", status: :working},
+          annotation: goal_targets[3]
+        )
+        |> LazyHTML.from_fragment()
+
+      event = %Event{
+        kind: :claim,
+        actor: "Claude Opus",
+        identifier: "W3300",
+        title: "Add the wall tile",
+        parent_id: 3,
+        at: @now
+      }
+
+      feed =
+        (&AgentActivityFeed.feed/1)
+        |> render_component(
+          events: [event],
+          filter: :all,
+          on_filter_change: "filter",
+          goal_targets: goal_targets
+        )
+        |> LazyHTML.from_fragment()
+
+      wall = render(%{goal_target: goal_targets[3]})
+
+      assert text(roster, "[data-agent-target-annotation]") == "Q4 Launch · Attachments"
+      assert text(feed, "[data-agent-feed-tether]") == "Q4 Launch · Attachments"
+      assert text(wall, "[data-wall-tile-context]") == "Goal G490 · Target Q4 Launch"
+    end
+
+    # Edge case: every locale. How wide the words are at 375 pixels needs a
+    # browser; what keeps a long line inside the card is checked here and above.
+    test "the context line renders in all seven locales" do
+      expected = %{
+        "de" => "Ziel G490 · Zielvorgabe Q4 Launch · über Codex",
+        "en" => "Goal G490 · Target Q4 Launch · via Codex",
+        "es" => "Objetivo G490 · Meta Q4 Launch · vía Codex",
+        "fr" => "Objectif G490 · Cible Q4 Launch · via Codex",
+        "ja" => "ゴール G490 · ターゲット Q4 Launch · Codex 経由",
+        "pt" => "Meta G490 · Alvo Q4 Launch · via Codex",
+        "zh" => "目标 G490 · 交付目标 Q4 Launch · 通过 Codex"
+      }
+
+      assert expected |> Map.keys() |> Enum.sort() == @locales
+
+      for {locale, line} <- expected do
+        html =
+          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+            render(%{goal_target: goal_target(), via: "Codex"})
+          end)
+
+        assert text(html, "[data-wall-tile-context]") == line
+
+        for part <- ~w(data-wall-tile-target data-agent-via),
+            [style] = attribute(html, "[#{part}]", "style") do
+          assert style =~ "overflow: hidden"
+          assert style =~ "text-overflow: ellipsis"
+        end
+      end
     end
   end
 

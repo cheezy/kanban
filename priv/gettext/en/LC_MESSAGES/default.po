@@ -21718,3 +21718,13 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Moved %{identifier} to Review"
 msgstr ""
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Goal %{identifier}"
+msgstr ""
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Target %{name}"
+msgstr ""

@@ -208,13 +208,14 @@ defmodule Kanban.Targets do
 
   @typedoc "A goal and the delivery target it belongs to, as `goal_targets/2` names them."
   @type goal_target :: %{
-          goal: %{id: integer(), title: String.t()},
+          goal: %{id: integer(), identifier: String.t(), title: String.t()},
           target: %{id: integer(), name: String.t()}
         }
 
   @doc """
   The goals among `goal_ids` that belong to an unarchived delivery target, as a
-  map of goal id to `%{goal: %{id, title}, target: %{id, name}}`, in one query.
+  map of goal id to `%{goal: %{id, identifier, title}, target: %{id, name}}`, in
+  one query.
 
   Only goals on boards the scoped user can access are named, the same rule
   `list_targets/1` uses. Ids that are not goals, goals with no target and goals
@@ -233,10 +234,13 @@ defmodule Kanban.Targets do
       _user ->
         scope
         |> Queries.goal_target_rows(goal_ids)
-        |> Map.new(fn {goal_id, title, target_id, name} ->
-          {goal_id, %{goal: %{id: goal_id, title: title}, target: %{id: target_id, name: name}}}
-        end)
+        |> Map.new(&goal_target/1)
     end
+  end
+
+  defp goal_target({goal_id, identifier, title, target_id, name}) do
+    goal = %{id: goal_id, identifier: identifier, title: title}
+    {goal_id, %{goal: goal, target: %{id: target_id, name: name}}}
   end
 
   @doc """

@@ -1686,10 +1686,18 @@ defmodule Kanban.TargetsTest do
 
       assert Targets.goal_targets(scope, [goal.id]) == %{
                goal.id => %{
-                 goal: %{id: goal.id, title: "Ship the API"},
+                 goal: %{id: goal.id, identifier: goal.identifier, title: "Ship the API"},
                  target: %{id: target.id, name: "Launch"}
                }
              }
+    end
+
+    test "goal_targets/2 returns the goal's identifier",
+         %{scope: scope, user: user, column: column} do
+      goal = goal_with_identifier(column, "G490")
+      assert {:ok, _} = Targets.assign_goal(scope, goal, delivery_target_fixture(user))
+
+      assert %{identifier: "G490"} = Targets.goal_targets(scope, [goal.id])[goal.id].goal
     end
 
     test "Targets.goal_targets leaves out goals with no target and archived targets",

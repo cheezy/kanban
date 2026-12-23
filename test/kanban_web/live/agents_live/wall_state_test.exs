@@ -6,7 +6,8 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
   while a status is chosen (W3338), without a page. And the counts of its stat
   cards (W3339): the roster's own, for the viewer's boards and day. And the
   entries of its Latest activity panel (W3341). And the cards of sessions between
-  tasks (W3342). And the agents of its idle strip (W3343).
+  tasks (W3342). And the agents of its idle strip (W3343). And the goal and target
+  its tiles name (W3344).
   """
   use Kanban.DataCase, async: true
 
@@ -14,6 +15,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
   import Kanban.AgentActivityFixtures
   import Kanban.AgentSessionsFixtures
   import Kanban.BoardsFixtures
+  import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
   import Phoenix.LiveViewTest, only: [render_component: 2]
 
@@ -25,6 +27,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
   alias Kanban.Agents.LiveRoster
   alias Kanban.Boards
   alias Kanban.Columns
+  alias Kanban.Targets
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
   alias Kanban.Timezone
@@ -510,6 +513,168 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       wall = page(owner, :wall)
       assert idle(wall) == []
       assert wall |> silence_sessions() |> WallState.refresh() |> idle() == ["Codex"]
+    end
+  end
+
+  # The goal and target each tile names (W3344), as function-level tests on the
+  # sockets of "the counts".
+  describe "the goals and targets" do
+    setup do
+      owner = user_fixture()
+      board = ai_optimized_board_fixture(owner)
+      task = held(owner, board, "Runner")
+      {goal, target} = targeted(owner, board, task, "Q4 Launch")
+      %{owner: owner, board: board, task: task, goal: goal, target: target}
+    end
+
+    # Puts `task` under a new goal that belongs to a new target.
+    defp targeted(owner, board, task, name) do
+      backlog = board |> Columns.list_columns() |> Enum.find(&(&1.name == "Backlog"))
+      goal = task_fixture(backlog, %{type: :goal})
+      target = delivery_target_fixture(owner, %{name: name})
+      {:ok, _} = owner |> Scope.for_user() |> Targets.assign_goal(goal, target)
+      Task |> where([t], t.id == ^task.id) |> Repo.update_all(set: [parent_id: goal.id])
+      {goal, target}
+    end
+
+    # What the tiles name, by task: the goal's identifier and the target's name.
+    defp named(socket) do
+      Map.new(socket.assigns.wall_tiles, fn
+        %{goal_target: nil, id: id} ->
+          {id, nil}
+
+        %{goal_target: %{goal: goal, target: target}, id: id} ->
+          {id, {goal.identifier, target.name}}
+      end)
+    end
+
+    # The queries this process runs in `fun`.
+    defp queries(fun) do
+      test = self()
+      ref = make_ref()
+      id = "w3344-#{System.unique_integer([:positive])}"
+
+      :telemetry.attach(
+        id,
+        [:kanban, :repo, :query],
+        fn _event, _measurements, metadata, _config ->
+          if self() == test, do: send(test, {ref, metadata.query})
+        end,
+        nil
+      )
+
+      result = fun.()
+      :telemetry.detach(id)
+      {result, drain(ref, [])}
+    end
+
+    defp drain(ref, queries) do
+      receive do
+        {^ref, query} -> drain(ref, [query | queries])
+      after
+        0 -> queries
+      end
+    end
+
+    defp lookups(queries), do: Enum.count(queries, &(&1 =~ ~s(JOIN "delivery_targets")))
+
+    test "every task of an agent names its own, read in one lookup", ctx do
+      second = held(ctx.owner, ctx.board, "Runner")
+      {other, _target} = targeted(ctx.owner, ctx.board, second, "Q1 Retention")
+      plain = held(ctx.owner, ctx.board, "Codex")
+
+      {wall, queries} = queries(fn -> page(ctx.owner, :wall) end)
+
+      assert named(wall) == %{
+               ctx.task.id => {ctx.goal.identifier, "Q4 Launch"},
+               second.id => {other.identifier, "Q1 Retention"},
+               plain.id => nil
+             }
+
+      assert lookups(queries) == 1
+    end
+
+    test "a load with no task under a goal runs no lookup", %{owner: owner, task: task} do
+      Task |> where([t], t.id == ^task.id) |> Repo.update_all(set: [parent_id: nil])
+      {wall, queries} = queries(fn -> page(owner, :wall) end)
+
+      assert named(wall) == %{task.id => nil}
+      assert lookups(queries) == 0
+      # The counter does count.
+      refute queries == []
+    end
+
+    test "a broadcast, the tick and a change of status keep them with no query", ctx do
+      wall = page(ctx.owner, :wall)
+      expected = %{ctx.task.id => {ctx.goal.identifier, "Q4 Launch"}}
+
+      {moved, queries} =
+        queries(fn ->
+          failed = WallState.apply_payload(wall, failed_hook(ctx.task))
+          ticked = WallState.refresh(failed)
+
+          chosen =
+            ticked |> Phoenix.Component.assign(:status, :failed_hook) |> WallState.stream_tiles()
+
+          [failed, ticked, chosen]
+        end)
+
+      assert queries == []
+      assert Enum.map(moved, &named/1) == [expected, expected, expected]
+      # The broadcast did move the tile.
+      assert [%{failed: true}] = hd(moved).assigns.wall_tiles
+    end
+
+    # A status leaves tiles out at the load; choosing another shows them with no
+    # lookup of their own.
+    test "a load with a status chosen reads the targets of the tiles it leaves out", ctx do
+      wall =
+        ctx.owner
+        |> page(:wall)
+        |> Phoenix.Component.assign(:status, :silent)
+        |> DataLoader.load_agents_data()
+
+      assert named(wall) == %{}
+
+      assert wall |> Phoenix.Component.assign(:status, nil) |> WallState.stream_tiles() |> named() ==
+               %{ctx.task.id => {ctx.goal.identifier, "Q4 Launch"}}
+    end
+
+    # Edge case: pull the rug.
+    test "a target archived while the wall is open stays until the reload and then goes", ctx do
+      wall = page(ctx.owner, :wall)
+      # Set here, as a target can be archived only once its goals are complete.
+      ctx.target |> Ecto.Changeset.change(archived_at: DateTime.utc_now()) |> Repo.update!()
+
+      assert wall |> WallState.refresh() |> named() ==
+               %{ctx.task.id => {ctx.goal.identifier, "Q4 Launch"}}
+
+      assert wall |> DataLoader.load_agents_data() |> named() == %{ctx.task.id => nil}
+    end
+
+    # Edge case: pull the rug.
+    test "a goal deleted while the wall is open goes at the reload, and its task's tile stays",
+         ctx do
+      wall = page(ctx.owner, :wall)
+      {:ok, _} = Tasks.delete_task(ctx.goal, ctx.owner)
+
+      assert wall |> WallState.apply_payload(failed_hook(ctx.task)) |> named() ==
+               %{ctx.task.id => {ctx.goal.identifier, "Q4 Launch"}}
+
+      assert wall |> DataLoader.load_agents_data() |> named() == %{ctx.task.id => nil}
+    end
+
+    # Edge case: every surface.
+    test "are the roster's own, from the same goal_targets/2 map", ctx do
+      [roster, wall] = Enum.map([:roster, :wall], &page(ctx.owner, &1))
+
+      assert %{goal: %{identifier: identifier}, target: %{name: "Q4 Launch"}} =
+               wall.assigns.goal_targets[ctx.goal.id]
+
+      assert identifier == ctx.goal.identifier
+      assert wall.assigns.goal_targets == roster.assigns.goal_targets
+      assert [%{goal_target: goal_target}] = wall.assigns.wall_tiles
+      assert goal_target == roster.assigns.goal_targets[ctx.goal.id]
     end
   end
 
