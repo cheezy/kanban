@@ -474,6 +474,39 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
            "a live refresh issued #{refresh} queries vs #{@refresh_baseline} before the removal"
   end
 
+  # W3339: the wall's stat cards are worked out from the sets the wall already
+  # reads. Both counts were measured at a3fbe8af7, before the cards.
+  @wall_load_baseline 13
+  @wall_refresh_baseline 3
+
+  test "the wall load runs no more queries than before the cards", %{conn: conn, user: user} do
+    seed_workspace(user)
+
+    load = count_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents?view=wall") end)
+    {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+    refresh =
+      count_queries(fn ->
+        send(view.pid, :refresh_agents_data)
+        _ = render(view)
+      end)
+
+    assert load <= @wall_load_baseline,
+           "loading the wall issued #{load} queries vs #{@wall_load_baseline} before the cards"
+
+    assert refresh <= @wall_refresh_baseline,
+           "a live refresh issued #{refresh} queries vs #{@wall_refresh_baseline} before the cards"
+
+    # The cards had tasks to count.
+    refute has_element?(
+             view,
+             "[data-wall-stat=created_today] [data-wall-stat-value]",
+             ~r/^\s*0\s*$/
+           )
+
+    assert has_element?(view, "[data-wall-stat=created_today] [data-wall-stat-value]")
+  end
+
   # Counts the queries rooted at delivery_targets: the delivery rollup's target
   # reads (DeliveryRollup.build/2). The goal-target lookup is rooted at tasks,
   # so it does not count.

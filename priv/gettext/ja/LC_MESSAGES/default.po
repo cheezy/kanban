@@ -2606,6 +2606,7 @@ msgstr "完了後にレビューを待つ時間"
 #: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #: lib/kanban_web/live/metrics_live/components/filters.ex
 #: lib/kanban_web/live/metrics_live/helpers.ex
 #, elixir-autogen, elixir-format
@@ -4805,6 +4806,7 @@ msgstr "人間のタスク"
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/live/agents_live/components/status_filter.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Idle"
 msgstr "アイドル"
@@ -4861,6 +4863,7 @@ msgstr "ワークフロー手順"
 #: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Working"
 msgstr "作業中"
@@ -6846,12 +6849,14 @@ msgstr "オペレーター"
 #: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/components/target_risk_explainer.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Stuck"
 msgstr "停滞中"
 
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/live/agents_live/components/status_filter.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting"
@@ -21288,6 +21293,7 @@ msgstr "作業者: %{agent}"
 
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/live/agents_live/components/status_filter.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Failed hook"
 msgstr "フック失敗"
@@ -21549,3 +21555,57 @@ msgstr "このエージェントには現在表示できるアクティビティ
 #, elixir-autogen, elixir-format
 msgid "The task was claimed again in the meantime, so it was not released."
 msgstr "その間にタスクが再度クレームされたため、解放されませんでした。"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "Fleet"
+msgstr "エージェントの状況"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "needs you"
+msgstr "要対応"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "no task"
+msgstr "タスクなし"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "of which %{count} between tasks"
+msgstr "うち%{count}件はタスク間"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "on review"
+msgstr "レビュー中"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "over %{minutes} min"
+msgstr "%{minutes}分超"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgctxt "wall today"
+msgid "Approved"
+msgstr "承認"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgctxt "wall today"
+msgid "Claimed"
+msgstr "クレーム"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgctxt "wall today"
+msgid "Completed"
+msgstr "完了"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgctxt "wall today"
+msgid "Created"
+msgstr "作成"

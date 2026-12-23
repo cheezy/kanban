@@ -19,7 +19,9 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   well, for what needs the whole roster and so that
   `KanbanWeb.AgentsLive.Activity` can apply a broadcast event without a query.
 
-  In wall mode (`KanbanWeb.AgentsLive.WallState`) a load derives only the tiles.
+  In wall mode (`KanbanWeb.AgentsLive.WallState`) a load derives only the tiles
+  and the counts. Both views take the counts from `count_assigns/2`, so for the
+  same boards they show the same numbers.
 
   The LiveView keeps the mount/event/info callbacks that call into this module.
   """
@@ -75,7 +77,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     end
   end
 
-  # The wall shows only its tiles, so it derives nothing else from the fetch.
+  # The wall shows its counts and tiles, so it derives nothing else from the fetch.
   defp load_view(%{assigns: %{view: :wall}} = socket, task_sets),
     do: WallState.load(socket, task_sets)
 
@@ -120,13 +122,10 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
     events = Agents.recent_activity_from(tasks, @recent_activity_limit)
 
-    stats = Agents.header_stats_from(tasks, timezone)
-    metrics = agents |> fleet_assigns() |> Map.put(:stats, stats)
-
     assigns =
       socket
       |> base_assigns(agents, events)
-      |> Map.merge(metrics)
+      |> Map.merge(count_assigns(agents, %{task_sets: task_sets, timezone: timezone}))
       |> Map.put(:task_sets, task_sets)
       |> Map.put(:goal_targets, goal_targets_for(socket.assigns.current_scope, agents, events))
 
@@ -171,11 +170,22 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     }
   end
 
-  # The fleet-level aggregate rollups of the roster, derived again when a
-  # broadcast event changes an agent.
-  @doc false
-  def fleet_assigns(agents) do
+  @doc """
+  The counts of the roster's header and of the wall's stat cards: the fleet
+  health of `agents`, and the tasks created, claimed, completed and approved
+  today in the viewer's timezone.
+
+  Runs no query, so both views work the counts out again on a load, a broadcast
+  and a tick. Give it every agent of the page, not those of the chosen status.
+  """
+  @spec count_assigns([Agents.Agent.t()], %{
+          :task_sets => %{:tasks => [map()], optional(any()) => any()},
+          :timezone => String.t(),
+          optional(any()) => any()
+        }) :: %{fleet_health: map(), between_tasks_count: non_neg_integer(), stats: map()}
+  def count_assigns(agents, %{task_sets: %{tasks: tasks}, timezone: timezone}) do
     %{
+      stats: Agents.header_stats_from(tasks, timezone),
       # Its :working is Agents.working_count_from/1 over the selected boards'
       # displayed roster: the same count the app's surfaces use (W3172).
       fleet_health: Agents.fleet_health_from(agents),

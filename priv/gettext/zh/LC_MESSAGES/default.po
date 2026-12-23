@@ -2606,6 +2606,7 @@ msgstr "任务完成后等待人工审查的时间"
 #: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #: lib/kanban_web/live/metrics_live/components/filters.ex
 #: lib/kanban_web/live/metrics_live/helpers.ex
 #, elixir-autogen, elixir-format
@@ -4805,6 +4806,7 @@ msgstr "人工任务"
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/live/agents_live/components/status_filter.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Idle"
 msgstr "空闲"
@@ -4861,6 +4863,7 @@ msgstr "工作流步骤"
 #: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Working"
 msgstr "工作中"
@@ -6849,12 +6852,14 @@ msgstr "操作员"
 #: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/components/target_risk_explainer.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Stuck"
 msgstr "卡住"
 
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/live/agents_live/components/status_filter.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting"
@@ -21291,6 +21296,7 @@ msgstr "由 %{agent} 处理"
 
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/live/agents_live/components/status_filter.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Failed hook"
 msgstr "钩子失败"
@@ -21552,3 +21558,57 @@ msgstr "此代理目前没有你可以查看的活动,因此未关注。"
 #, elixir-autogen, elixir-format
 msgid "The task was claimed again in the meantime, so it was not released."
 msgstr "该任务在此期间已被重新认领，因此未执行释放。"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "Fleet"
+msgstr "代理概况"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "needs you"
+msgstr "需要处理"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "no task"
+msgstr "无任务"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "of which %{count} between tasks"
+msgstr "其中 %{count} 个在任务间隙"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "on review"
+msgstr "审核中"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "over %{minutes} min"
+msgstr "超过 %{minutes} 分钟"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgctxt "wall today"
+msgid "Approved"
+msgstr "批准"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgctxt "wall today"
+msgid "Claimed"
+msgstr "认领"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgctxt "wall today"
+msgid "Completed"
+msgstr "完成"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgctxt "wall today"
+msgid "Created"
+msgstr "创建"

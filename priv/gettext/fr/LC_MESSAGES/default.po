@@ -2608,6 +2608,7 @@ msgstr "Temps que les tâches passent en attente de révision après achèvement
 #: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #: lib/kanban_web/live/metrics_live/components/filters.ex
 #: lib/kanban_web/live/metrics_live/helpers.ex
 #, elixir-autogen, elixir-format
@@ -4813,6 +4814,7 @@ msgstr "Tâche humaine"
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/live/agents_live/components/status_filter.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Idle"
 msgstr "Inactif"
@@ -4869,6 +4871,7 @@ msgstr "Étapes du workflow"
 #: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Working"
 msgstr "Au travail"
@@ -6851,12 +6854,14 @@ msgstr "Opérateur"
 #: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/components/target_risk_explainer.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Stuck"
 msgstr "Bloqué"
 
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/live/agents_live/components/status_filter.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting"
@@ -21385,6 +21390,7 @@ msgstr "Traité par %{agent}"
 
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/live/agents_live/components/status_filter.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Failed hook"
 msgstr "Hook en échec"
@@ -21646,3 +21652,57 @@ msgstr "Cet agent n'a aucune activité que vous puissiez voir en ce moment, il n
 #, elixir-autogen, elixir-format
 msgid "The task was claimed again in the meantime, so it was not released."
 msgstr "La tâche a été réclamée à nouveau entre-temps, elle n’a donc pas été libérée."
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "Fleet"
+msgstr "Flotte d’agents"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "needs you"
+msgstr "a besoin de vous"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "no task"
+msgstr "aucune tâche"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "of which %{count} between tasks"
+msgstr "dont %{count} entre deux tâches"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "on review"
+msgstr "en relecture"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "over %{minutes} min"
+msgstr "plus de %{minutes} min"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgctxt "wall today"
+msgid "Approved"
+msgstr "Approuvées"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgctxt "wall today"
+msgid "Claimed"
+msgstr "Réservées"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgctxt "wall today"
+msgid "Completed"
+msgstr "Terminées"
+
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgctxt "wall today"
+msgid "Created"
+msgstr "Créées"

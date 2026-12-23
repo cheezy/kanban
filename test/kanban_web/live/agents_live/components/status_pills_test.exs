@@ -3,9 +3,11 @@ defmodule KanbanWeb.AgentsLive.Components.StatusPillsTest do
 
   import Phoenix.LiveViewTest
 
+  alias Kanban.Agents.LiveRoster
   alias KanbanWeb.AgentsLive.Components.StatusFilter
   alias KanbanWeb.AgentsLive.Components.StatusPills
   alias KanbanWeb.AgentsLive.Components.Wall
+  alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
 
   defp group(assigns \\ []) do
@@ -132,15 +134,20 @@ defmodule KanbanWeb.AgentsLive.Components.StatusPillsTest do
       params = url |> URI.parse() |> Map.fetch!(:query) |> Plug.Conn.Query.decode()
       assert Filters.parse_view(params["view"]) == :wall
 
-      (&Wall.wall/1)
-      |> render_component(
+      no_counts =
+        DataLoader.count_assigns([], %{task_sets: LiveRoster.empty(), timezone: "Etc/UTC"})
+
+      assigns = [
         tiles: [],
         empty?: true,
         boards: [%{id: 7, name: "Team"}],
         board_id: Filters.parse_board_id(params["board_id"]),
         status: Filters.parse_status(params["status"]),
         connected_count: 0
-      )
+      ]
+
+      (&Wall.wall/1)
+      |> render_component(Map.merge(no_counts, Map.new(assigns)))
       |> LazyHTML.from_fragment()
     end
 

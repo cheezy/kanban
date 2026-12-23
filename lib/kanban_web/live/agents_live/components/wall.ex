@@ -1,10 +1,11 @@
 defmodule KanbanWeb.AgentsLive.Components.Wall do
   @moduledoc """
   The wall of `/agents?view=wall` (Live Agent View design, section 23, Phase 12,
-  item 34; section 8): a title row, the status pills
+  item 34; section 8): a title row, the stat cards
+  (`KanbanWeb.AgentsLive.Components.WallStats`), the status pills
   (`KanbanWeb.AgentsLive.Components.StatusPills`) and a responsive grid of
   `KanbanWeb.WallTile`, one per claimed task, in the order of
-  `Kanban.Agents.Wall.tiles/3`. It shows no header cards, no feed and no panel.
+  `Kanban.Agents.Wall.tiles/3`. It shows no feed and no panel.
 
   The title row holds the heading and the live indicator at the left, and the
   board selector and the Roster | Wall toggle at the right, where the roster has
@@ -22,6 +23,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   alias KanbanWeb.AgentsLive.Components.LiveIndicator
   alias KanbanWeb.AgentsLive.Components.StatusFilter
   alias KanbanWeb.AgentsLive.Components.StatusPills
+  alias KanbanWeb.AgentsLive.Components.WallStats
   alias KanbanWeb.WallTile
 
   attr :tiles, :any, required: true, doc: "the `:wall_tiles` stream"
@@ -30,6 +32,9 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   attr :board_id, :integer, default: nil
   attr :status, :atom, default: nil
   attr :connected_count, :integer, required: true
+  attr :fleet_health, :map, required: true
+  attr :between_tasks_count, :integer, required: true
+  attr :stats, :map, required: true
 
   def wall(assigns) do
     ~H"""
@@ -63,7 +68,12 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
       </div>
 
       <div class="flex-1 min-h-0 overflow-y-auto" style="padding: 16px 24px;">
-        <div style="margin-bottom: 16px;">
+        <WallStats.wall_stats
+          fleet_health={@fleet_health}
+          between_tasks_count={@between_tasks_count}
+          stats={@stats}
+        />
+        <div style="margin: 16px 0;">
           <StatusPills.status_pills board_id={@board_id} status={@status} />
         </div>
         <p

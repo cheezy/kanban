@@ -14,17 +14,18 @@ defmodule KanbanWeb.AgentsLive.Activity do
   load or one deleted since, changes nothing: the claim's own
   `{:agent_event, _}` reloads the page.
 
-  `recompute/1` derives the whole page again on each tick. Both leave a card out
+  `recompute/1` derives the whole page again on each tick, the counts of today
+  included, so they start again at the viewer's midnight. Both leave a card out
   of the stream while the status filter hides its agent; the header counts every
   agent either way. On the wall (`/agents?view=wall`) both go to
-  `KanbanWeb.AgentsLive.WallState`, which moves the tiles on in the same way.
+  `KanbanWeb.AgentsLive.WallState`, which moves the tiles and the counts on in the
+  same way.
   """
 
   import Phoenix.Component, only: [assign: 2, assign: 3, update: 3]
   import Phoenix.LiveView, only: [stream_delete: 3, stream_insert: 3, stream_insert: 4]
 
   alias Kanban.AgentActivity.ActivityPayload
-  alias Kanban.Agents
   alias Kanban.Agents.LivePanel
   alias Kanban.Agents.LiveRoster
   alias KanbanWeb.AgentsLive.DataLoader
@@ -49,12 +50,12 @@ defmodule KanbanWeb.AgentsLive.Activity do
   @spec recompute(Socket.t()) :: Socket.t()
   def recompute(%{assigns: %{view: :wall}} = socket), do: WallState.refresh(socket)
 
-  def recompute(%{assigns: %{task_sets: sets, timezone: timezone}} = socket) do
+  def recompute(%{assigns: %{task_sets: sets, timezone: timezone} = assigns} = socket) do
     agents = Filters.recompute_signals(sets, timezone)
 
     socket
     |> assign(:agents, agents)
-    |> assign(DataLoader.fleet_assigns(agents))
+    |> assign(DataLoader.count_assigns(agents, assigns))
     |> DataLoader.stream_roster()
     |> update(:agent_panel, &(&1 && LivePanel.refresh(&1)))
   end
@@ -68,7 +69,7 @@ defmodule KanbanWeb.AgentsLive.Activity do
   def refresh_cards(socket, identities) do
     socket.assigns.agents
     |> Filters.filter_agents(socket.assigns.status)
-    |> Enum.filter(&(identity(&1) in identities))
+    |> Enum.filter(&(Filters.identity(&1) in identities))
     |> Enum.reduce(socket, &stream_insert(&2, :roster, &1))
   end
 
@@ -78,27 +79,24 @@ defmodule KanbanWeb.AgentsLive.Activity do
         socket
 
       updated ->
-        agents = LiveRoster.agents(updated, assigns.timezone)
         reporting = {payload.name, payload.owner_key}
+        agents = Filters.recompute_agent(assigns.agents, updated, reporting, assigns.timezone)
 
         socket
         |> assign(:task_sets, updated)
-        |> replace_agent(Enum.find(agents, &(identity(&1) == reporting)))
+        |> replace_agent(agents, Enum.find(agents, &(Filters.identity(&1) == reporting)))
     end
   end
 
   # The header counts the cards as they stand, so the two never disagree about
   # an agent whose card was not replaced. The card stays where it is unless the
   # event moves the agent in the live order, as a failed hook does.
-  defp replace_agent(socket, nil), do: socket
+  defp replace_agent(socket, _ordered, nil), do: socket
 
-  defp replace_agent(%{assigns: %{agents: agents, status: status}} = socket, agent) do
-    others = Enum.reject(agents, &(identity(&1) == identity(agent)))
-    ordered = Agents.live_order([agent | others], DateTime.utc_now())
-
+  defp replace_agent(%{assigns: %{agents: agents, status: status}} = socket, ordered, agent) do
     socket
     |> assign(:agents, ordered)
-    |> assign(DataLoader.fleet_assigns(ordered))
+    |> assign(DataLoader.count_assigns(ordered, socket.assigns))
     |> place_card(agent, position(agents, status, agent), position(ordered, status, agent))
   end
 
@@ -114,13 +112,11 @@ defmodule KanbanWeb.AgentsLive.Activity do
   defp position(agents, status, agent) do
     agents
     |> Filters.filter_agents(status)
-    |> Enum.find_index(&(identity(&1) == identity(agent)))
+    |> Enum.find_index(&(Filters.identity(&1) == Filters.identity(agent)))
   end
 
   defp apply_to_panel(%{assigns: %{agent_panel: nil}} = socket, _payload), do: socket
 
   defp apply_to_panel(%{assigns: %{agent_panel: panel}} = socket, payload),
     do: assign(socket, :agent_panel, LivePanel.apply_events(panel, [payload]))
-
-  defp identity(agent), do: {agent.name, agent.owner_key}
 end

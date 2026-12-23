@@ -291,5 +291,20 @@ defmodule KanbanWeb.AgentsLive.FiltersTest do
     test "gives no agents for the sets of a load that read nothing" do
       assert Filters.recompute_signals(LiveRoster.empty(), @zone) == []
     end
+
+    test "recompute_agent/4 moves only the agent of the identity, and nobody for one not there",
+         ctx do
+      claim(ctx, "One", 0)
+      claim(ctx, "Two", 0)
+      sets = sets(ctx)
+      agents = Filters.recompute_signals(sets, @zone)
+      identity = agents |> Enum.find(&(&1.name == "One")) |> Filters.identity()
+
+      moved = Filters.recompute_agent(agents, later(sets, 600), identity, @zone)
+      assert Map.new(moved, &{&1.name, &1.signal}) == %{"One" => :quiet, "Two" => :active}
+      assert moved == Agents.live_order(moved, DateTime.utc_now())
+
+      assert Filters.recompute_agent(agents, later(sets, 600), {"One", "nobody"}, @zone) == agents
+    end
   end
 end

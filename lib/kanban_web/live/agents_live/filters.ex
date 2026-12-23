@@ -6,7 +6,8 @@ defmodule KanbanWeb.AgentsLive.Filters do
   Holds the allow-list parsers for the board, status and view (roster or wall)
   selectors, the query a control patches to (`query/3`), and the
   activity-feed kind tabs, the status filter of the roster, the roster as it
-  stands now (`recompute_signals/2`), the kind + selected-agent event filter
+  stands now (`recompute_signals/2`) or with one agent moved on
+  (`recompute_agent/4`), the kind + selected-agent event filter
   shared by the event handlers and the data load
   (`KanbanWeb.AgentsLive.DataLoader`), and the two small toggles behind agent
   selection and detail-section collapse. Every function works in memory, with
@@ -109,6 +110,29 @@ defmodule KanbanWeb.AgentsLive.Filters do
   @spec recompute_signals(LiveRoster.sets(), String.t()) :: [Agent.t()]
   def recompute_signals(task_sets, timezone),
     do: task_sets |> LiveRoster.agents(timezone) |> Agents.live_order(DateTime.utc_now())
+
+  @doc """
+  `agents` with only the agent of `identity` (its name and owner key) worked out
+  again from the sets, in the live order; unchanged when the sets hold no such
+  agent. A broadcast moves only the agent that reported, in both views, and time
+  moves the others on the tick.
+  """
+  @spec recompute_agent([Agent.t()], LiveRoster.sets(), {String.t(), String.t()}, String.t()) ::
+          [Agent.t()]
+  def recompute_agent(agents, task_sets, identity, timezone) do
+    case task_sets |> LiveRoster.agents(timezone) |> Enum.find(&(identity(&1) == identity)) do
+      nil ->
+        agents
+
+      agent ->
+        others = Enum.reject(agents, &(identity(&1) == identity))
+        Agents.live_order([agent | others], DateTime.utc_now())
+    end
+  end
+
+  @doc "What names an agent on the page: its name and its owner key."
+  @spec identity(Agent.t()) :: {String.t(), String.t()}
+  def identity(agent), do: {agent.name, agent.owner_key}
 
   @doc false
   def parse_filter("all"), do: :all

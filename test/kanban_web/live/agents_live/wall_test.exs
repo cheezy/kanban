@@ -2,7 +2,8 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   @moduledoc """
   The wall at `/agents?view=wall` (W3301): a tile per claimed task in the wall's
   order, the Roster | Wall toggle, and live tiles that follow a broadcast, the
-  tick and a claim with no more queries than the roster needs.
+  tick and a claim with no more queries than the roster needs. And its stat cards
+  (W3339), which show the roster's numbers for the same boards.
   """
   # Not async: the query counter is a global telemetry handler.
   use KanbanWeb.ConnCase, async: false
@@ -10,6 +11,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   import Ecto.Query
   import Kanban.AccountsFixtures
   import Kanban.AgentActivityFixtures
+  import Kanban.AgentSessionsFixtures
   import Kanban.BoardsFixtures
   import Kanban.TasksFixtures
   import Phoenix.LiveViewTest
@@ -17,6 +19,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   alias Kanban.Accounts.Scope
   alias Kanban.AgentActivity
   alias Kanban.AgentActivity.ActivityPayload
+  alias Kanban.Agents.LiveRoster
   alias Kanban.Boards
   alias Kanban.Columns
   alias Kanban.Repo
@@ -25,6 +28,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   alias Kanban.Tasks.Task
   alias KanbanWeb.AgentsLive.Components.ViewToggle
   alias KanbanWeb.AgentsLive.Components.Wall
+  alias KanbanWeb.AgentsLive.DataLoader
 
   @agent "Claude Opus 5.5"
   @tiles "#wall-grid [data-wall-tile]"
@@ -186,6 +190,49 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     end
   end
 
+  # What the wall component takes for a viewer with no boards.
+  defp empty_wall(assigns) do
+    []
+    |> DataLoader.count_assigns(%{task_sets: LiveRoster.empty(), timezone: "Etc/UTC"})
+    |> Map.merge(%{tiles: [], empty?: true, boards: []})
+    |> Map.merge(Map.new(assigns))
+  end
+
+  # The numbers of the stat cards, by marker.
+  defp counts(view) do
+    for stat <- all(view, "[data-wall-stats] [data-wall-stat]"), into: %{} do
+      {marker(stat, "data-wall-stat"), number(stat, "[data-wall-stat-value]")}
+    end
+  end
+
+  # The same numbers as the roster's header shows them. Its Between tasks count
+  # is a caption on the wall, so it is left out here.
+  defp roster_counts(view) do
+    fleet =
+      for stat <- all(view, "[data-agents-fleet-health-stat]"),
+          do: {marker(stat, "data-agents-fleet-health-stat"), number(stat, "dd")}
+
+    today =
+      for stat <- all(view, "[data-agents-header-kv]"),
+          do:
+            {stat |> marker("data-agents-header-kv") |> String.replace("-", "_"),
+             number(stat, "dd")}
+
+    Map.new(fleet ++ today) |> Map.delete("between_tasks")
+  end
+
+  defp all(view, selector),
+    do: view |> render() |> LazyHTML.from_document() |> LazyHTML.query(selector)
+
+  defp marker(node, name), do: node |> LazyHTML.attribute(name) |> List.first()
+
+  defp number(node, selector),
+    do:
+      node |> LazyHTML.query(selector) |> LazyHTML.text() |> String.trim() |> String.to_integer()
+
+  defp set(task, changes),
+    do: Task |> where([t], t.id == ^task.id) |> Repo.update_all(set: changes)
+
   @indicator "[data-agents-wall-toolbar] [data-agents-live-indicator]"
 
   # Whether the title row comes to show `count` viewers. Presence tells the page
@@ -287,12 +334,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
           ] do
         html =
           Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
-            render_component(&Wall.wall/1,
-              tiles: [],
-              empty?: true,
-              boards: [],
-              connected_count: 2
-            )
+            render_component(&Wall.wall/1, empty_wall(connected_count: 2))
           end)
 
         row = html |> LazyHTML.from_fragment() |> LazyHTML.query("[data-agents-wall-toolbar]")
@@ -342,7 +384,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   end
 
   describe "the wall" do
-    test "shows a tile per claimed task in the wall's order, with no header cards, feed or panel",
+    test "shows a tile per claimed task in the wall's order, with no roster header, feed or panel",
          %{conn: conn, team: team, task: task} do
       codex = claim(team, "Codex")
       report(team, codex, [step("after_doing", "failed", %{"attempt" => 1})], "Codex")
@@ -658,12 +700,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
           ] do
         html =
           Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
-            render_component(&Wall.wall/1,
-              tiles: [],
-              empty?: true,
-              boards: [],
-              connected_count: 1
-            )
+            render_component(&Wall.wall/1, empty_wall(connected_count: 1))
           end)
 
         assert html =~ text
@@ -843,8 +880,178 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     end
   end
 
+  describe "the stat cards" do
+    # An agent of every kind the fleet card counts, over two boards.
+    defp seed_every_count(team, user) do
+      other = team(user)
+
+      # Idle: it finished and has nothing now. Its task was approved today.
+      done = claim(other, "Finisher")
+      now = DateTime.utc_now(:second)
+
+      set(done,
+        column_id: other.cols["Done"].id,
+        status: :completed,
+        completed_at: now,
+        completed_by_agent: "Finisher",
+        review_status: :approved,
+        reviewed_at: now
+      )
+
+      send_to_review(other, claim(other, "Reviewer"))
+      set(claim(team, "Sleeper"), last_signal_at: DateTime.add(now, -40, :minute))
+      set(claim(other, "Legacy"), last_signal_at: nil)
+      fail_hook(team, claim(team, "Breaker"), "Breaker")
+      user |> session_token_fixture(team.board) |> live_session_fixture(%{agent_name: "Between"})
+      set(claim(team, "Fresh"), claimed_at: now)
+
+      other
+    end
+
+    test "the wall's counts equal the roster's for the same boards",
+         %{conn: conn, team: team, user: user} do
+      other = seed_every_count(team, user)
+
+      [all, one, two] =
+        for query <- [[], [board_id: team.board.id], [board_id: other.board.id]] do
+          {:ok, wall, _html} = live(conn, ~p"/agents?#{[{:view, "wall"} | query]}")
+          {:ok, roster, _html} = live(conn, ~p"/agents?#{query}")
+
+          assert counts(wall) == roster_counts(roster)
+          assert assigns(wall).between_tasks_count == assigns(roster).between_tasks_count
+          counts(wall)
+        end
+
+      # Every count is above 0 on all boards, so none agrees by being empty.
+      assert map_size(all) == 10
+      assert Enum.all?(all, fn {_marker, number} -> number > 0 end)
+      assert one != two
+      assert one != all
+    end
+
+    test "sit between the title row and the status pills", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      assert has_element?(
+               view,
+               "[data-agents-wall-toolbar] + div > [data-wall-stats] + div > #agents-status-pills"
+             )
+    end
+
+    test "a failed hook broadcast raises Failed hook with no query",
+         %{conn: conn, team: team, task: task} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      before = counts(view)
+      assert before["failed_hook"] == 0
+
+      assert queries_of(view, fn -> fail_hook(team, task, @agent) end) == []
+
+      assert counts(view) == %{before | "failed_hook" => 1}
+    end
+
+    test "the tick raises Silent with no query", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      before = counts(view)
+
+      pass(view, 31)
+      assert counts(view) == before
+      assert before["silent"] == 0
+
+      assert queries_of(view, fn -> send(view.pid, :tick) end) == []
+
+      assert counts(view) == %{before | "silent" => 1}
+    end
+
+    test "two broadcasts together count each failed agent once",
+         %{conn: conn, team: team, task: task} do
+      codex = claim(team, "Codex")
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      payloads = [
+        stored(team, task, 1, "after_doing", "failed"),
+        stored(team, codex, 1, "after_doing", "failed"),
+        stored(team, task, 2, "before_review", "failed")
+      ]
+
+      # All three wait in the page's mailbox before it handles the first.
+      :sys.suspend(view.pid)
+      Enum.each(payloads, &Broadcaster.broadcast_agent_activity/1)
+      :sys.resume(view.pid)
+
+      assert %{"failed_hook" => 2, "working" => 2} = counts(view)
+    end
+
+    test "a failed reload keeps the last counts", %{conn: conn, task: task} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      before = counts(view)
+      assert %{"working" => 1, "silent" => 0, "created_today" => 1} = before
+
+      # What a reload that worked would show: see the end.
+      set(task, last_signal_at: DateTime.add(DateTime.utc_now(), -40, :minute))
+
+      # A temporary table shadows the real one, so the load's fetch fails, as in
+      # agents_live_test's "keeps the last good data when the load raises".
+      Repo.query!("CREATE TEMPORARY TABLE tasks (shadow integer)")
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          send(view.pid, :refresh_agents_data)
+          render(view)
+        end)
+
+      assert log =~ "load failed, keeping last-good data"
+      assert render(view) =~ "Agent data could not be refreshed just now."
+      assert counts(view) == before
+
+      Repo.query!("DROP TABLE pg_temp.tasks")
+      send(view.pid, :refresh_agents_data)
+      assert counts(view) == %{before | "silent" => 1}
+    end
+
+    # The agent of the setup is someone else's, on a board this viewer cannot see.
+    test "a viewer with no agents sees zeros" do
+      conn = log_in_user(build_conn(), user_fixture())
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      markers =
+        ~w(working waiting idle silent failed_hook) ++
+          ~w(created_today claimed_today completed_today approved_today)
+
+      assert counts(view) == Map.new(markers, &{&1, 0})
+      refute has_element?(view, "[data-wall-stat=working] [data-wall-stat-caption]")
+    end
+
+    test "choosing a status leaves the counts as they were, and the board filter changes them",
+         %{conn: conn, team: team, user: user} do
+      seed_every_count(team, user)
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      before = counts(view)
+
+      tiles =
+        for status <- [:all | KanbanWeb.AgentsLive.Filters.statuses()] do
+          press(view, status)
+          assert {status, counts(view)} == {status, before}
+
+          # Nor when the page works them out again with the status chosen.
+          for message <- [:tick, :refresh_agents_data] do
+            send(view.pid, message)
+            assert {status, message, counts(view)} == {status, message, before}
+          end
+
+          tile_ids(view)
+        end
+
+      # The pills did narrow the tiles.
+      assert tiles |> Enum.uniq() |> length() > 3
+
+      view |> element("#agents-filter-form") |> render_change(%{"board_id" => team.board.id})
+      assert counts(view)["working"] < before["working"]
+      assert counts(view)["created_today"] < before["created_today"]
+    end
+  end
+
   describe "what the wall loads" do
-    test "derives no feed, header stats, fleet health or goal targets",
+    test "derives the counts, but no feed or goal targets",
          %{conn: conn, team: team} do
       claim(team, "Codex")
       {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
@@ -852,7 +1059,9 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assigns = assigns(view)
       assert assigns.all_events == []
       assert assigns.goal_targets == %{}
-      assert assigns.fleet_health.working == 0
+      assert assigns.fleet_health.working == 2
+      assert assigns.between_tasks_count == 0
+      assert assigns.stats.created_today == 2
       assert length(assigns.wall_tiles) == 2
       assert length(assigns.agents) == 2
     end

@@ -4,18 +4,21 @@ defmodule KanbanWeb.AgentsLive.WallState do
   LiveView to stay under the module-size guideline.
 
   `load/2` reads the wall from the one task fetch of a load: the agents and the
-  sets they came from, and the tiles of `Kanban.Agents.wall_tiles/3`, in a
-  `:wall_tiles` stream. It derives no event feed, header stat, fleet health or
-  goal target and builds no panel, since the wall shows none of them.
+  sets they came from, the counts of the stat cards, and the tiles of
+  `Kanban.Agents.wall_tiles/3`, in a `:wall_tiles` stream. The counts are the
+  roster's own (`KanbanWeb.AgentsLive.DataLoader.count_assigns/2`), over every
+  agent of the page. It derives no event feed or goal target and builds no panel,
+  since the wall shows none of them.
 
   `apply_payload/2` and `refresh/1` move the wall on with no query: one
   `{:agent_activity, _}` broadcast, or the passing of time on the 15-second tick.
-  Both compare the tiles with the ones shown and send only the tiles that
-  changed; a tile whose sort position changed is deleted and inserted again at
-  its new place. The tick sends the unchanged tiles again too, each where it is: a
-  tile renders its ages from the clock, so one that is not sent keeps the times it
-  showed. The status filter applies to the tiles: a tile is shown while
-  its agent is in the chosen status.
+  Both work the counts out again, compare the tiles with the ones shown and send
+  only the tiles that changed; a tile whose sort position changed is deleted and
+  inserted again at its new place. The tick sends the unchanged tiles again too,
+  each where it is: a tile renders its ages from the clock, so one that is not
+  sent keeps the times it showed. A broadcast moves only the agent that reported,
+  as on the roster, and the tick moves every agent. The status filter applies to the tiles and never
+  to the counts: a tile is shown while its agent is in the chosen status.
   """
 
   import Phoenix.Component, only: [assign: 2, assign: 3]
@@ -25,24 +28,20 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   alias Kanban.Agents
   alias Kanban.Agents.LiveRoster
+  alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
 
   @doc "Declares the wall's stream: a tile's DOM id is the one `KanbanWeb.WallTile` renders."
   def configure(socket), do: stream_configure(socket, :wall_tiles, dom_id: &tile_dom_id/1)
 
   @doc """
-  The socket with the wall of `task_sets`: the agents, the sets and the tiles.
-  The wall has no selected agent, panel or apps' view.
+  The socket with the wall of `task_sets`: the agents, the sets, the counts and
+  the tiles. The wall has no selected agent, panel or apps' view.
   """
   def load(%{assigns: %{timezone: timezone}} = socket, task_sets) do
     socket
-    |> assign(
-      agents: Filters.recompute_signals(task_sets, timezone),
-      task_sets: task_sets,
-      selected_agent: nil,
-      agent_panel: nil,
-      apps_view: nil
-    )
+    |> assign(task_sets: task_sets, selected_agent: nil, agent_panel: nil, apps_view: nil)
+    |> assign_agents(Filters.recompute_signals(task_sets, timezone))
     |> stream_tiles()
   end
 
@@ -59,11 +58,13 @@ defmodule KanbanWeb.AgentsLive.WallState do
         socket
 
       updated ->
-        agents = Filters.recompute_signals(updated, assigns.timezone)
+        reporting = {payload.name, payload.owner_key}
+        agents = Filters.recompute_agent(assigns.agents, updated, reporting, assigns.timezone)
 
         socket
-        |> assign(task_sets: updated, agents: agents)
-        |> show(tiles(%{assigns | agents: agents}))
+        |> assign(:task_sets, updated)
+        |> assign_agents(agents)
+        |> show(tiles(%{assigns | agents: agents, task_sets: updated}))
     end
   end
 
@@ -73,7 +74,14 @@ defmodule KanbanWeb.AgentsLive.WallState do
     new = tiles(%{assigns | agents: agents})
     unchanged = Enum.filter(new, &(&1 in assigns.wall_tiles))
 
-    socket |> assign(:agents, agents) |> show(new, unchanged)
+    socket |> assign_agents(agents) |> show(new, unchanged)
+  end
+
+  # The agents and the counts of them, from the sets already on the socket.
+  defp assign_agents(socket, agents) do
+    socket
+    |> assign(:agents, agents)
+    |> assign(DataLoader.count_assigns(agents, socket.assigns))
   end
 
   defp tiles(%{agents: agents, status: status, task_sets: sets}),

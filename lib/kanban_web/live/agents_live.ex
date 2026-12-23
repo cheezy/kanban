@@ -49,8 +49,7 @@ defmodule KanbanWeb.AgentsLive do
   The board and status filters are in the URL (`board_id`, `status`), so a
   filtered page can be reloaded and shared. Both are client-supplied: a board the
   viewer cannot see and an unknown status are ignored. The status only narrows
-  the roster already loaded, after each load, event and tick; the header counts
-  every agent.
+  the roster already loaded, after each load, event and tick, never the counts.
 
   The page also listens for access changes, as the `me:agents` channel does:
   `{Kanban.Boards, :members_changed, board_id}` on each board's
@@ -70,10 +69,8 @@ defmodule KanbanWeb.AgentsLive do
   `Components.Roster`, `Components.StatusFilter`, `Components.StatusPills`,
   `Components.ViewToggle`, `Components.Wall` and `Components.LiveIndicator`.
 
-  `?view=wall` shows the wall (`Components.Wall`) in place of the roster, feed
-  and panel: one `KanbanWeb.WallTile` per claimed task, on the same route and
-  with the same board and status filters. Any other `view` shows the roster. A
-  wall load derives only the tiles.
+  `?view=wall` shows the wall (`Components.Wall`) in place of the roster, feed and
+  panel, on the same route and with the same filters and counts.
 
   Each target's delivery status, its at-risk reasons and the Reassign,
   Reprioritize and Undo interventions live on the target page
@@ -439,6 +436,9 @@ defmodule KanbanWeb.AgentsLive do
             board_id={@board_id}
             status={@status}
             connected_count={@connected_count}
+            fleet_health={@fleet_health}
+            between_tasks_count={@between_tasks_count}
+            stats={@stats}
           />
         <% else %>
           <AgentsHeader.header
