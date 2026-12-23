@@ -416,6 +416,56 @@ defmodule Kanban.Imports.Workers.FetchWorkerTest do
       refute Enum.any?(requests, fn {_m, path, _p} -> path =~ "/issue/10029/" end)
     end
 
+    for {name, total, plain, restricted, restricted?} <- [
+          {"every comment read, none restricted", 60, 60, [], false},
+          {"older comments left unread", 700, 500, [], true},
+          {"fewer comments than Jira's total", 60, 59, [], true},
+          {"a restricted comment on a later page", 60, 59,
+           [%{"id" => "1", "visibility" => %{"type" => "role"}, "body" => "a.png"}], true}
+        ] do
+      @tag total: total, plain: plain, restricted: restricted, restricted?: restricted?
+      test "marks a file by the comments it read: #{name}", %{run: run} = ctx do
+        recorded = JiraFixtures.load!("search_jql_media_and_cut_short")
+        file = %{"id" => "77", "filename" => "a.png", "size" => 3, "mimeType" => "image/png"}
+
+        issues =
+          for %{"key" => "STRA-29"} = issue <- recorded["issues"] do
+            issue
+            |> put_in(["fields", "attachment"], [file])
+            |> put_in(["fields", "comment", "total"], ctx.total)
+          end
+
+        plain = for n <- 1..ctx.plain, do: %{"id" => "#{100 + n}", "body" => "Fixed"}
+        answer = fn _payload -> %{"total" => 1, "comments" => plain ++ ctx.restricted} end
+
+        JiraStub.stub_pages(%{nil => %{recorded | "issues" => issues}}, %{
+          {"GET", "/rest/api/3/issue/10041/comment"} => answer
+        })
+
+        assert :ok = perform(run)
+
+        assert [%{data: %{"attachments" => [attachment]}}] = staged(run)
+        assert attachment["restricted?"] == ctx.restricted?
+      end
+    end
+
+    test "keeps the id of another issue's file a later restricted comment links to", %{run: run} do
+      recorded = JiraFixtures.load!("search_jql_media_and_cut_short")
+      issues = Enum.filter(recorded["issues"], &(&1["key"] == "STRA-29"))
+      url = "https://example-site.atlassian.net/secure/attachment/555/secret.png"
+      comment = %{"id" => "1", "visibility" => %{"type" => "role"}, "body" => url}
+
+      JiraStub.stub_pages(%{nil => %{recorded | "issues" => issues}}, %{
+        {"GET", "/rest/api/3/issue/10041/comment"} => fn _payload ->
+          %{"total" => 1, "comments" => [comment]}
+        end
+      })
+
+      assert :ok = perform(run)
+      assert [%{data: %{"hidden_file_ids" => ["555"]} = data}] = staged(run)
+      refute Jason.encode!(data) =~ "secret.png"
+    end
+
     test "keeps only the newest 500 comments", %{run: run} do
       recorded = JiraFixtures.load!("search_jql_media_and_cut_short")
 

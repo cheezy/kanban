@@ -343,6 +343,35 @@ defmodule Kanban.Imports.StagingTest do
     end
   end
 
+  describe "items_data/2" do
+    test "maps the named keys of the run to their whole data", ctx do
+      {:ok, _} = Staging.upsert_page(ctx.run, [item("1"), item("2")])
+      other = run_fixture(ctx.workspace, %{status: :fetching})
+      {:ok, _} = Staging.upsert_page(other, [item("9")])
+
+      assert Staging.items_data(ctx.run, ["PROJ-1", "PROJ-9", "PROJ-404"]) ==
+               %{"PROJ-1" => item("1").data}
+
+      assert Staging.items_data(ctx.run, []) == %{}
+    end
+  end
+
+  describe "hidden_file_ids/1" do
+    test "joins the ids of the run's issues, and reads none from older rows", ctx do
+      stage_full_items(ctx.run, [
+        jira_item("PAY-1", hidden_file_ids: ["7", "8"]),
+        jira_item("PAY-2", hidden_file_ids: ["8"]),
+        jira_item("PAY-3")
+      ])
+
+      {:ok, _} = Staging.upsert_page(ctx.run, [item("9")])
+      other = run_fixture(ctx.workspace, %{status: :fetching})
+      stage_full_items(other, [jira_item("PAY-1", hidden_file_ids: ["99"])])
+
+      assert Staging.hidden_file_ids(ctx.run) == MapSet.new(["7", "8"])
+    end
+  end
+
   describe "people_items/1" do
     test "decodes only the people each keyed item names", %{workspace: workspace, run: run} do
       at = ~U[2026-10-02 09:00:00Z]

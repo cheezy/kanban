@@ -19510,11 +19510,6 @@ msgid "Import started work, rewrite the rest"
 msgstr "着手済みの作業をインポートし、残りは書き直す"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
-#, elixir-autogen, elixir-format
-msgid "In this release every rewrite is made without files."
-msgstr "このリリースでは、書き直しはすべてファイルなしで行われます。"
-
-#: lib/kanban_web/live/import_live/paths.html.heex
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
@@ -21670,3 +21665,8 @@ msgstr "ゴール %{identifier}"
 #, elixir-autogen, elixir-format
 msgid "Target %{name}"
 msgstr "ターゲット %{name}"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "After Import, Stride copies the files of the issues to rewrite. A file it cannot store is listed as a link to Jira, and one that only a restricted comment mentions is left out."
+msgstr "インポート後、Stride は書き直す課題のファイルをコピーします。保存できないファイルは Jira へのリンクとして表示され、制限付きコメントだけが言及するファイルは除外されます。"

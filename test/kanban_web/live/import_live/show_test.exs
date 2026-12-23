@@ -15,6 +15,8 @@ defmodule KanbanWeb.ImportLive.ShowTest do
   alias Kanban.FeatureFlags
   alias Kanban.Imports
   alias Kanban.Imports.Fetch
+  alias Kanban.Imports.Queries
+  alias Kanban.Imports.Review
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
   alias Kanban.Imports.Workers.ImportWorker
@@ -380,6 +382,20 @@ defmodule KanbanWeb.ImportLive.ShowTest do
                "#rewrite-command-all",
                "/stride-import:rewrite-epic #{pending.id} #{other_pending.id}"
              )
+    end
+
+    test "a rewrite whose files are copied shows its command without a reload", ctx do
+      rewrite = rewrite(ctx, :preparing)
+      view = open_page(ctx)
+      refute has_element?(view, "#rewrite-command-#{rewrite.id}")
+
+      {:ok, pending} =
+        Queries.transition_rewrite(rewrite, :pending, bundle_json: ~s({"items":[]}))
+
+      Review.broadcast_updated(pending)
+
+      assert has_element?(view, "#import-rewrite-#{rewrite.id}[data-status=pending]")
+      assert has_element?(view, "#rewrite-command-#{rewrite.id}")
     end
 
     test "a run with no rewrite shows no list", ctx do

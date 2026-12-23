@@ -25,7 +25,9 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize do
       sub-task. A sub-task's epic is not on the sub-task: it is its
       parent's parent;
     * an issue with a security level set is `restricted?`, and so is a
-      comment with a visibility or a service-desk internal note;
+      comment with a visibility or a service-desk internal note, and a file
+      only such a comment points at
+      (`Kanban.Imports.Sources.JiraCloud.Normalize.Files`);
     * every time is converted to UTC with its offset applied
       (`Kanban.Imports.Sources.JiraCloud.Normalize.Values.utc/1`);
     * every field the mapping does not read is kept in `fields`, by id,
@@ -41,6 +43,7 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize do
   alias Kanban.Imports.Sources.JiraCloud
   alias Kanban.Imports.Sources.JiraCloud.Fields
   alias Kanban.Imports.Sources.JiraCloud.Normalize.Activity
+  alias Kanban.Imports.Sources.JiraCloud.Normalize.Files
   alias Kanban.Imports.Sources.JiraCloud.Normalize.Unmapped
   alias Kanban.Imports.Sources.JiraCloud.Normalize.Values
   alias Kanban.Imports.Text.Adf
@@ -323,15 +326,27 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize do
   # -- activity and other fields ----------------------------------------------
 
   defp activity(issue, fields, ctx) do
+    comments = comment_list(fields)
+    attachments = Activity.attachments(fields["attachment"], ctx.site_url)
+
     %{
-      comments: fields |> comment_list() |> Activity.comments(),
-      attachments: Activity.attachments(fields["attachment"], ctx.site_url),
+      comments: Activity.comments(comments),
+      attachments: Files.mark(attachments, comments, fields, all_comments?(fields["comment"])),
+      hidden_file_ids: Files.linked_elsewhere(attachments, comments, fields),
       transitions: issue |> changelog_histories() |> Activity.transitions()
     }
   end
 
   defp comment_list(%{"comment" => %{"comments" => comments}}), do: comments
   defp comment_list(_fields), do: []
+
+  # A search page cuts a long comment list short, and its total says so.
+  defp all_comments?(%{"comments" => comments, "total" => total})
+       when is_list(comments) and is_integer(total),
+       do: length(comments) >= total
+
+  defp all_comments?(%{"comments" => comments}), do: is_list(comments)
+  defp all_comments?(_comment), do: false
 
   defp changelog_histories(%{"changelog" => %{"histories" => histories}}), do: histories
   defp changelog_histories(_issue), do: []

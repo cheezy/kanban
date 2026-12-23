@@ -15,7 +15,10 @@ defmodule Kanban.Imports.Sources.JiraCloud.Issues do
   comments or changelog hold fewer entries than their `total` (past 20
   comments or 40 changelog entries) has them read from its own comment and
   changelog endpoints. Only the newest 500 comments are kept (section 6.3).
-  An issue with a security level is left out, as the JQL already asks.
+  Which attachments a restricted comment points at, or may, is decided again
+  once those comments are read; an older comment that was not read counts as
+  one that may point at any file. An issue with a security level is left out,
+  as the JQL already asks.
 
   Requests go through `Kanban.Imports.Sources.JiraCloud.Client`, so a `429`
   from any of them comes back as `{:error, {:retry_after, seconds}}` and no
@@ -29,6 +32,7 @@ defmodule Kanban.Imports.Sources.JiraCloud.Issues do
   alias Kanban.Imports.Sources.JiraCloud.Client
   alias Kanban.Imports.Sources.JiraCloud.Normalize
   alias Kanban.Imports.Sources.JiraCloud.Normalize.Activity
+  alias Kanban.Imports.Sources.JiraCloud.Normalize.Files
 
   @page_size 100
   @list_page_size 100
@@ -191,17 +195,30 @@ defmodule Kanban.Imports.Sources.JiraCloud.Issues do
 
   defp complete_comments(conn, issue, item) do
     case issue |> get_in(["fields", "comment"]) |> cut_short("comments") do
-      {:cut_short, total} -> read_comments(conn, item, max(total - @max_comments, 0))
+      {:cut_short, total} -> read_comments(conn, issue, item, total)
       :complete -> {:ok, item, 0}
     end
   end
 
-  defp read_comments(conn, item, start_at) do
+  # The newest comments. The pages may end short of the `total` the search
+  # gave; a restricted comment may then be missing, as when older ones are
+  # left out.
+  defp read_comments(conn, issue, item, total) do
     path = "/rest/api/3/issue/#{item.external_id}/comment"
+    start_at = max(total - @max_comments, 0)
 
     with {:ok, comments, calls} <- list_pages(conn, path, :comments, start_at, [], 0) do
-      {:ok, %{item | comments: Activity.comments(comments)}, calls}
+      {:ok, with_comments(item, comments, issue["fields"], length(comments) >= total), calls}
     end
+  end
+
+  defp with_comments(%Item{attachments: attachments} = item, comments, fields, complete?) do
+    %{
+      item
+      | comments: Activity.comments(comments),
+        attachments: Files.mark(attachments, comments, fields, complete?),
+        hidden_file_ids: Files.linked_elsewhere(attachments, comments, fields)
+    }
   end
 
   defp complete_changelog(conn, issue, item) do

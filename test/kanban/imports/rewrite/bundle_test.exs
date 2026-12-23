@@ -13,6 +13,7 @@ defmodule Kanban.Imports.Rewrite.BundleTest do
   alias Kanban.Imports.Rewrite.Bundle.Cap
   alias Kanban.Imports.Rewrite.Bundle.Entry
   alias Kanban.Imports.Rewrite.SourceIds
+  alias Kanban.Imports.RewriteFile
 
   doctest Bundle
 
@@ -62,7 +63,142 @@ defmodule Kanban.Imports.Rewrite.BundleTest do
 
     test "the top-level keys come in a fixed order" do
       assert Bundle.build([jira_item("PAY-1")], []).bytes =~
-               ~r/\A\{"version":1,"items":\[\{"key":"PAY-1",.*\],"context_items":\[\],"held_out":\[\],"context_held_out":\[\]\}\z/s
+               ~r/\A\{"version":1,"items":\[\{"key":"PAY-1",.*\],"context_items":\[\],"held_out":\[\],"context_held_out":\[\],"files":\[\],"files_not_copied":\[\]\}\z/s
+    end
+  end
+
+  describe "build/3: the source files" do
+    defp attachment(id, name, overrides \\ %{}) do
+      Map.merge(
+        %{
+          external_id: id,
+          filename: name,
+          url: "https://example-site.atlassian.net/rest/api/3/attachment/content/#{id}",
+          size: 3,
+          mime_type: "text/plain",
+          author: nil,
+          created_at: at(0),
+          restricted?: false,
+          comment_external_id: nil
+        },
+        Map.new(overrides)
+      )
+    end
+
+    defp stored(id, overrides \\ []) do
+      struct!(
+        %RewriteFile{
+          id: 900 + String.to_integer(id),
+          external_id: id,
+          external_key: "PAY-1",
+          filename: "stored-#{id}.txt",
+          content_type: "text/plain",
+          byte_size: 3,
+          sha256: String.duplicate("a", 64),
+          inserted_at: at(9)
+        },
+        overrides
+      )
+    end
+
+    defp build(items, context, stored, reasons) do
+      sources = %{
+        rewrite_id: 42,
+        stored: Map.new(stored, &{&1.external_id, &1}),
+        reasons: reasons
+      }
+
+      Bundle.build(items, context, sources)
+    end
+
+    test "lists a held file with the eight keys and its issue, in a fixed order" do
+      item = jira_item("PAY-1", attachments: [attachment("1", "a.txt")])
+      bundle = build([item], [], [stored("1")], %{})
+
+      sha = String.duplicate("a", 64)
+
+      assert bundle.bytes =~
+               ~s("files":[{"id":901,"filename":"stored-1.txt","content_type":"text/plain",) <>
+                 ~s("byte_size":3,"sha256":"#{sha}","comment_id":null,) <>
+                 ~s("uploaded_at":"2026-10-01T09:09:00Z",) <>
+                 ~s("download_url":"/api/import_rewrites/42/files/901","key":"PAY-1"}])
+
+      # The time it was attached in Jira, when it is known.
+      dated = build([item], [], [stored("1", uploaded_at: at(2))], %{})
+      assert [%{"uploaded_at" => "2026-10-01T09:02:00Z"}] = decoded(dated)["files"]
+    end
+
+    test "lists every other visible file as a link with its reason" do
+      item =
+        jira_item("PAY-1",
+          attachments: [
+            attachment("1", "a.txt"),
+            attachment("2", "b.txt"),
+            attachment("3", "c.zip", mime_type: "application/zip"),
+            attachment("4", "d.txt")
+          ]
+        )
+
+      # The second was held by an earlier attempt, whatever a later one says.
+      bundle = build([item], [], [stored("2")], %{"1" => :quota, "2" => :failed})
+
+      assert [%{"filename" => "stored-2.txt"}] = decoded(bundle)["files"]
+
+      expected =
+        for {id, name, reason} <- [
+              {"1", "a.txt", "quota"},
+              {"3", "c.zip", "type_not_stored"},
+              {"4", "d.txt", "failed"}
+            ] do
+          %{
+            "key" => "PAY-1",
+            "filename" => name,
+            "url" => "https://example-site.atlassian.net/rest/api/3/attachment/content/#{id}",
+            "reason" => reason
+          }
+        end
+
+      assert decoded(bundle)["files_not_copied"] == expected
+    end
+
+    test "a file only a restricted comment points at is nowhere in the bytes" do
+      change = %{field: "attachment", from: nil, from_id: nil, at: at(1), actor: nil}
+
+      item =
+        jira_item("PAY-1",
+          attachments: [
+            attachment("1", "secret.txt", restricted?: true),
+            attachment("2", "open.txt")
+          ],
+          transitions: [
+            Map.merge(change, %{to: "secret.txt", to_id: "1"}),
+            Map.merge(change, %{field: "Attachment ", to: "secret.txt", to_id: "1"}),
+            Map.merge(change, %{from: "secret.txt", from_id: "1", to: "open.txt", to_id: "2"}),
+            Map.merge(change, %{to: "secret.txt"}),
+            Map.merge(change, %{to: "open.txt", to_id: "2"})
+          ]
+        )
+
+      # Even one that is somehow held.
+      bundle = build([item], [item], [stored("1", filename: "secret.txt")], %{"1" => :failed})
+
+      refute bundle.bytes =~ "secret.txt"
+      assert [%{"filename" => "open.txt"}] = decoded(bundle)["files_not_copied"]
+      assert [%{"filename" => "open.txt"}] = only_item(bundle)["attachments"]
+      assert [%{"to" => "open.txt"}] = only_item(bundle)["transitions"]
+    end
+
+    test "a context or held-out issue's files are in neither list" do
+      context = jira_item("PAY-1", attachments: [attachment("1", "context.txt")])
+
+      held_out =
+        jira_item("PAY-2", body: github_token(), attachments: [attachment("2", "held.txt")])
+
+      item = jira_item("PAY-3")
+      bundle = build([held_out, item], [context], [stored("1"), stored("2")], %{})
+
+      assert %{"files" => [], "files_not_copied" => []} = decoded(bundle)
+      assert Bundle.sent_items([held_out, item]) == [item]
     end
   end
 
@@ -243,6 +379,20 @@ defmodule Kanban.Imports.Rewrite.BundleTest do
       refute bundle.bytes =~ "ATATT3x"
     end
 
+    test "a file whose cleaned name is a credential holds its issue out" do
+      file = %{external_id: "1", url: nil, size: 3, mime_type: "text/plain", restricted?: false}
+      "ghp_" <> rest = github_token()
+
+      # The invisible character is gone from the name the file is listed under.
+      item = fn name ->
+        jira_item("PAY-1", attachments: [Map.put(file, :filename, name)])
+      end
+
+      assert Bundle.build([item.("ghp_\u200B#{rest}")], []).held_out == ["PAY-1"]
+      assert Bundle.sent_items([item.("ghp_\u200B#{rest}")]) == []
+      assert Bundle.build([item.("notes\u200B.txt"), item.(nil)], []).held_out == []
+    end
+
     test "a credential in a part the cap would drop still holds the issue out" do
       transitions =
         for minute <- 1..1_500, do: jira_move(:todo, :in_progress, at(minute))
@@ -286,7 +436,9 @@ defmodule Kanban.Imports.Rewrite.BundleTest do
                "items" => [],
                "context_items" => [],
                "held_out" => ["PAY-1", "PAY-2"],
-               "context_held_out" => []
+               "context_held_out" => [],
+               "files" => [],
+               "files_not_copied" => []
              }
 
       assert bundle.sha256 == Rewrite.sha256_hex(bundle.bytes)

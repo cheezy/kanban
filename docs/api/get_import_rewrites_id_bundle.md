@@ -51,6 +51,69 @@ because its bundle is not frozen yet.
 The body is the bundle, byte for byte as stored. It is never decoded and
 encoded again, so its spacing and key order are whatever was hashed.
 
+The last two keys list the files attached to the issues in `items`:
+
+- `files` lists each file Stride copied and holds for the rewrite, with the
+  eight keys of a task attachment (`id`, `filename`, `content_type`,
+  `byte_size`, `sha256`, `comment_id`, `uploaded_at`, `download_url`) and
+  `key`, the Jira issue it is on. `comment_id` is always `null`: the file is
+  on no Stride comment yet. **The route in `download_url` is not available
+  yet** and answers `404`.
+- `files_not_copied` lists each other file as a link to Jira: `key`,
+  `filename`, `url` and a `reason`, one of `bad_name`, `empty`,
+  `type_not_stored`, `type_mismatch`, `too_large`, `plan`, `quota` or
+  `failed`.
+
+```json
+{
+  "files": [
+    {
+      "id": 7,
+      "filename": "export-settings.png",
+      "content_type": "image/png",
+      "byte_size": 48213,
+      "sha256": "6c1f0d1c3f5a0f0a3f7a1f1f6f8e0d3f2b9f4c5d6e7f8091a2b3c4d5e6f70819",
+      "comment_id": null,
+      "uploaded_at": "2026-10-01T09:00:00Z",
+      "download_url": "/api/import_rewrites/42/files/7",
+      "key": "PAY-12"
+    }
+  ],
+  "files_not_copied": [
+    {
+      "key": "PAY-12",
+      "filename": "recording.zip",
+      "url": "https://your-site.atlassian.net/rest/api/3/attachment/content/10020",
+      "reason": "type_not_stored"
+    }
+  ]
+}
+```
+
+The `filename` in `files` is the name Stride stored: control and invisible
+formatting characters are removed, except U+200C and U+200D, along with any
+folder and the spaces around the name, and it is cut to 255 characters. In
+`files_not_copied`, and in an item's `attachments`, it is Jira's own, and may
+be `null`. `files` has no Jira attachment id: match an entry to its issue by
+`key`, and to the attachment by name.
+
+A file that a restricted Jira comment or worklog points at is in neither list,
+and Stride leaves it out of the issue's `attachments` and `transitions` too.
+A comment points at a file when it embeds it, links to it, or has its name,
+with or without the extension, or its attachment number in its text. A name or
+number of fewer than four bytes counts only in full, with its extension or in
+a link, and a comment that only describes a file points at none. Names and
+numbers are looked for on the comment's own issue; a link counts for a file of
+any issue of the import, when Stride read the comment. The file is kept only when the restricted text does no
+more than embed it and visible text of the issue embeds the very same file; a
+visible file of the same name is not enough. When Stride cannot tell which file a restricted
+comment points at, or did not read all of the issue's comments or worklogs,
+it leaves out every file of the issue. The files of a held-out issue and of
+the `context_items` are in neither list too.
+
+An issue in the bundle can therefore have more files in Jira than the two
+lists name, and nothing in the bundle says so.
+
 | Header | Value |
 |--------|-------|
 | `content-type` | `application/json` |
@@ -106,7 +169,8 @@ See [406 Not Acceptable](README.md#406-not-acceptable).
 
 ### Conflict (409)
 
-The rewrite is `preparing`: its bundle is still being built. Run again later:
+The rewrite is `preparing`: its bundle is still being built, or its files are
+still being copied from Jira. Run again later:
 
 ```json
 {

@@ -18,6 +18,10 @@ defmodule Kanban.Imports.Workers.CleanupWorker do
   every board of an importing run whose job is gone, so the run settles
   instead of staying importing for good.
 
+  Last, through `Kanban.Imports.Rewrite.FileCopy.requeue_stranded/1`, it
+  enqueues again the file copy of every rewrite left `preparing` whose job is
+  gone, so its bundle is still frozen.
+
   Its one log line counts what each step did. Settings come from
   `config :kanban, Kanban.Imports.Workers.CleanupWorker`. A `"now"` ISO 8601
   job argument replaces the current time, for tests.
@@ -28,6 +32,7 @@ defmodule Kanban.Imports.Workers.CleanupWorker do
 
   alias Kanban.Imports.Importing
   alias Kanban.Imports.Retention
+  alias Kanban.Imports.Rewrite.FileCopy
 
   require Logger
 
@@ -52,10 +57,11 @@ defmodule Kanban.Imports.Workers.CleanupWorker do
       )
 
     stranded = Importing.give_up_stranded()
+    requeued = FileCopy.requeue_stranded(now)
 
     Logger.info(
       "Jira import cleanup: #{purged} staged items purged, #{expired} credentials expired, " <>
-        "#{stranded} stranded boards given up"
+        "#{stranded} stranded boards given up, #{requeued} file copies enqueued again"
     )
 
     :ok

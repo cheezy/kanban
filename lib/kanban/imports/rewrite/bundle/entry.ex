@@ -20,7 +20,8 @@ defmodule Kanban.Imports.Rewrite.Bundle.Entry do
 
   A comment is left out when it is restricted, has no text, or has no id:
   restricted comments never keep their text (section 20), and a source id
-  needs the comment's id.
+  needs the comment's id. A file marked `restricted?` is left out too, as is
+  every change of the changelog that names it.
 
   Every string here is untrusted Jira text. It is encoded and compared,
   never turned into an atom.
@@ -55,16 +56,27 @@ defmodule Kanban.Imports.Rewrite.Bundle.Entry do
   """
   @spec build(Item.t(), boolean()) :: t()
   def build(%Item{} = item, hints?) when is_boolean(hints?) do
+    files = visible_files(item)
+
     %{
       head: head(item, hints?),
       description: description(item.body),
       comments: comments(item.comments),
-      attachments: Enum.map(item.attachments, &attachment/1),
+      attachments: Enum.map(files, &attachment/1),
       fields: fields(item.fields),
-      transitions: transitions(item.transitions),
+      transitions: item.transitions |> visible_transitions(files) |> transitions(),
       dropped: %{transitions: 0, fields: [], comments: []}
     }
   end
+
+  @doc """
+  The attachments of `item` that may be sent: all but those marked
+  `restricted?`, which a restricted comment points at, or may
+  (`Kanban.Imports.Sources.JiraCloud.Normalize.Files`).
+  """
+  @spec visible_files(Item.t()) :: [Item.attachment()]
+  def visible_files(%Item{attachments: attachments}),
+    do: Enum.reject(attachments, &(&1[:restricted?] == true))
 
   @doc "Whether any part was dropped from `entry` to fit the cap."
   @spec truncated?(t()) :: boolean()
@@ -255,6 +267,24 @@ defmodule Kanban.Imports.Rewrite.Bundle.Entry do
     |> Enum.sort_by(&elem(&1, 0))
     |> Enum.map(&field/1)
   end
+
+  # Jira logs each file added or removed with its id and name, so a change to
+  # a file that is not among the visible ones (restricted, or deleted since)
+  # is left out.
+  defp visible_transitions(transitions, files) do
+    ids = MapSet.new(files, & &1[:external_id])
+    Enum.reject(transitions, &(file_change?(&1) and not only_of?(&1, ids)))
+  end
+
+  defp only_of?(transition, ids) do
+    named = Enum.reject([transition[:from_id], transition[:to_id]], &is_nil/1)
+    named != [] and Enum.all?(named, &(&1 in ids))
+  end
+
+  defp file_change?(%{field: field}) when is_binary(field),
+    do: field |> String.trim() |> String.downcase() == "attachment"
+
+  defp file_change?(_transition), do: false
 
   defp transitions(transitions) do
     transitions

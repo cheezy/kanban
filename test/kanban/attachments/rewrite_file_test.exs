@@ -252,17 +252,12 @@ defmodule Kanban.Attachments.RewriteFileTest do
   end
 
   describe "store_rewrite_file/3 and its rewrite" do
-    test "stores for every open status and refuses a final one", ctx do
-      for status <- [:preparing, :pending, :drafted] do
-        rewrite = rewrite_fixture(ctx.run, ctx.board, status: status)
+    test "stores while preparing and refuses once the bundle is frozen", ctx do
+      rewrite = rewrite_fixture(ctx.run, ctx.board, status: :preparing)
+      assert {:ok, _file} = Attachments.store_rewrite_file(rewrite, text(ctx, "hello"), source())
+      assert_received {:storage_put, _key}
 
-        assert {:ok, _file} =
-                 Attachments.store_rewrite_file(rewrite, text(ctx, "hello"), source())
-
-        assert_received {:storage_put, _key}
-      end
-
-      for status <- [:signed_off, :left_in_jira] do
+      for status <- Rewrite.statuses() -- [:preparing] do
         rewrite = rewrite_fixture(ctx.run, ctx.board, status: status)
 
         assert {:error, :rewrite_closed} =
@@ -366,15 +361,11 @@ defmodule Kanban.Attachments.RewriteFileTest do
       assert_discarded()
     end
 
-    test "refuses when the rewrite was left in Jira", ctx do
-      rewrite = rewrite_fixture(ctx.run, ctx.board, status: :pending)
+    test "refuses when the rewrite's bundle was frozen", ctx do
+      rewrite = rewrite_fixture(ctx.run, ctx.board, status: :preparing)
 
       after_put(fn _key ->
-        {:ok, _left} =
-          Queries.transition_rewrite(rewrite, :left_in_jira,
-            left_in_jira_reason: "Not this quarter",
-            by: ctx.owner
-          )
+        {:ok, _frozen} = Queries.transition_rewrite(rewrite, :pending, bundle_json: "{}")
       end)
 
       assert {:error, :rewrite_closed} =
@@ -416,6 +407,19 @@ defmodule Kanban.Attachments.RewriteFileTest do
       assert errors_on(changeset) == %{external_id: ["has already been taken"]}
       assert_discarded()
       assert file_count() == 1
+    end
+
+    test "names a held file, not the quota, when that other store filled the quota", ctx do
+      put_limits(organization_quota_bytes: 100)
+      source = source()
+
+      after_put(fn _key ->
+        rewrite_file_fixture(ctx.rewrite, %{external_id: source.external_id, byte_size: 96})
+      end)
+
+      assert {:error, %Ecto.Changeset{} = changeset} = store(ctx, text(ctx, "hello"), source)
+      assert errors_on(changeset) == %{external_id: ["has already been taken"]}
+      assert_discarded()
     end
 
     test "refuses when storage refuses the blob", ctx do

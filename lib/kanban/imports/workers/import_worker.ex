@@ -19,8 +19,10 @@ defmodule Kanban.Imports.Workers.ImportWorker do
        `[:kanban, :import, :write]` span around the attempt, with the counts
        it wrote and the outcome, never the key;
     3. builds and freezes the bundles of the board's rewrites, moving each
-       from `preparing` to `pending` (`Kanban.Imports.Rewrite.Freeze.after_write/3`;
-       a retry whose board is already written freezes what is left);
+       from `preparing` to `pending`, or, for one whose issues have files to
+       copy, enqueues `Kanban.Imports.Workers.RewriteFileWorker`, which
+       freezes it after the copy (`Kanban.Imports.Rewrite.Freeze.after_write/3`;
+       a retry whose board is already written does this for what is left);
     4. records what the write came to and, for the last board, settles the
        run (`Kanban.Imports.Importing.record/3`), whose broadcast tells the
        run page.

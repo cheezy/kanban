@@ -27,7 +27,9 @@ defmodule Kanban.Imports.Rewrite do
   `transition_changes/4` builds what each move writes. Leave in Jira clears
   the bundle, the draft and the coverage in the same update and keeps the
   keys, the reason, who and when; the database refuses a `left_in_jira` row
-  that still holds any of them.
+  that still holds any of them. The source files the rewrite holds are
+  deleted by its caller, `Kanban.Imports.Rewrites.leave_rewrite_in_jira/5`, in
+  the same transaction.
 
   `bundle_json` is the exact bytes that were hashed into `bundle_sha256`
   (computed here, never taken from the caller). `bundle_json`, `draft`,
@@ -127,6 +129,14 @@ defmodule Kanban.Imports.Rewrite do
   @doc "Whether `status` is final (`signed_off`, `left_in_jira`): no move leaves it."
   @spec final?(status()) :: boolean()
   def final?(status), do: status in @final
+
+  @doc """
+  Whether a rewrite in `status` may still be given source files: only while
+  it is `preparing`. Its bundle lists the files it holds and does not change
+  once frozen, so a file stored later would be held and listed nowhere.
+  """
+  @spec takes_files?(status()) :: boolean()
+  def takes_files?(status), do: status == :preparing
 
   @doc "The lowercase hex SHA-256 of `bytes`, as `bundle_sha256` stores it."
   @spec sha256_hex(binary()) :: String.t()

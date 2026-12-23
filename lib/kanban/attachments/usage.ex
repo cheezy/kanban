@@ -247,10 +247,10 @@ defmodule Kanban.Attachments.Usage do
   or `nil`.
 
   The uploader and the board are key-share locked first, for the reasons
-  `lock_for_upload/2` gives. The rewrite row is then locked `FOR SHARE`, so a
-  sign-off or a Leave in Jira either finished first, and the file is refused
-  with `{:error, :rewrite_closed}`, or waits for this insert to commit. The
-  quota scope's advisory lock is last.
+  `lock_for_upload/2` gives. The rewrite row is then locked `FOR SHARE`, so
+  the freeze of its bundle either finished first, and the file is refused
+  with `{:error, :rewrite_closed}`, or waits for this insert to commit and
+  lists the file. The quota scope's advisory lock is last.
 
   All three rows are locked with `SKIP LOCKED`, never waited for. Undo import
   locks a run's rewrites and then their boards, and a board deletion locks
@@ -374,7 +374,7 @@ defmodule Kanban.Attachments.Usage do
 
     case row |> lock("FOR SHARE SKIP LOCKED") |> select([r], r.status) |> Repo.one() do
       nil -> not_locked(row)
-      status -> if Rewrite.final?(status), do: {:error, :rewrite_closed}, else: :ok
+      status -> if Rewrite.takes_files?(status), do: :ok, else: {:error, :rewrite_closed}
     end
   end
 

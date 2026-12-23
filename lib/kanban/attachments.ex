@@ -23,10 +23,10 @@ defmodule Kanban.Attachments do
        the attachment up first and checks the right on it.
     5. Only then look up the attachment or apply the limits.
 
-  `store_rewrite_file/3` is the one exception. It is for a Jira import job,
-  not built yet, that will have no caller to resolve: it takes the board from
-  the rewrite, checks the plan and applies the limits, and leaves the rights
-  to the import.
+  `store_rewrite_file/3` is the one exception. It is for a Jira import job
+  (`Kanban.Imports.Workers.RewriteFileWorker`), which has no caller to
+  resolve: it takes the board from the rewrite, checks the plan and applies
+  the limits, and leaves the rights to the import.
 
   ## Rights
 
@@ -140,11 +140,12 @@ defmodule Kanban.Attachments do
   tombstone that protects the blob from being committed before the blob is.
 
   Errors are those of `create_attachment/4` without `:unauthorized` and
-  `:too_many_files`, and `:rewrite_closed` when the rewrite is signed off or
-  left in Jira. `:not_found` means the rewrite or the uploader is gone.
-  `:storage_unavailable`, also returned while another session has the
-  rewrite, its board or the uploader locked, may be retried. A file the rewrite already holds is a changeset
-  with an error on `:external_id`. A refused or failed store leaves no row.
+  `:too_many_files`, and `:rewrite_closed` once the rewrite's bundle is
+  frozen (any status but `preparing`). `:not_found` means the rewrite or the
+  uploader is gone. `:storage_unavailable`, also returned while another
+  session has the rewrite, its board or the uploader locked, may be retried.
+  A file the rewrite already holds is a changeset with an error on
+  `:external_id`. A refused or failed store leaves no row.
   """
   @spec store_rewrite_file(Rewrite.t(), upload(), RewriteFiles.source()) ::
           {:ok, RewriteFile.t()} | {:error, RewriteFiles.error()}

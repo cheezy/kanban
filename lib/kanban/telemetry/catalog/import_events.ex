@@ -21,9 +21,17 @@ defmodule Kanban.Telemetry.Catalog.ImportEvents do
   Jira key, a title or a refusal's changeset, has `source` and `outcome` as
   its tags, and is not persisted.
 
-  The design's `[:kanban, :import, :attachments]` span is not declared: the
-  MVP leaves every attachment as a link to Jira and copies none, so there
-  is nothing for it to measure until copied attachments arrive (Phase 1b).
+  `[:kanban, :import, :attachments]` is the span of one attempt of
+  `Kanban.Imports.Workers.RewriteFileWorker` at the files of one rewrite's
+  issues. Its stop event measures the files copied and their `bytes`, and,
+  when the attempt froze the bundle, the files left as links because a rule
+  refused them (`linked`), those that could not be copied (`failed`) and
+  those a restricted comment points at, or may (`restricted`). It carries the
+  `source`, the `run_id`, the `rewrite_id`, the `board_id` and the `outcome`:
+  `:frozen`, `:retry`, `:snoozed`, `:failed` (the staged issues could not be
+  read) or `:skipped`. It never carries a file name, an issue key, a URL or a
+  person, has `source` and `outcome` as its tags, and is not persisted.
+
   The Phase 3 `resync` and `run_finished` events wait for re-sync and
   Finish migration.
 
@@ -67,6 +75,19 @@ defmodule Kanban.Telemetry.Catalog.ImportEvents do
       metadata: [:source, :run_id, :board_id, :outcome],
       description:
         "One attempt of the Jira import job for one destination board. tasks counts the goals and tasks it wrote and comments the comments, warnings the comments it shortened or skipped (restricted or blank); outcome is :written, :already_written (an earlier attempt committed the board), :failed (the re-check or the writer refused it) or :skipped (the run was no longer importing or the board was already recorded), every count 0 but for :written; board_id is set only when this attempt wrote the board. No board name, Jira key or title is sent.",
+      legacy: false,
+      metrics: [summary: :duration],
+      persist: false,
+      tags: [:source, :outcome]
+    },
+    %{
+      name: [:kanban, :import, :attachments],
+      kind: :span,
+      domain: :import,
+      measurements: [:copied, :linked, :failed, :restricted, :bytes],
+      metadata: [:source, :run_id, :rewrite_id, :board_id, :outcome],
+      description:
+        "One attempt of the job that copies the source files of one Jira import rewrite. copied and bytes count the files this attempt stored; linked (a rule refused the file, so the bundle links to Jira), failed (it could not be copied) and restricted (a restricted comment points at it, or may) are 0 unless this attempt froze the bundle; outcome is :frozen, :retry, :snoozed (Jira's 429, or ten minutes of work), :failed (the staged issues could not be read) or :skipped (the rewrite had moved on). No file name, Jira key or URL is sent.",
       legacy: false,
       metrics: [summary: :duration],
       persist: false,

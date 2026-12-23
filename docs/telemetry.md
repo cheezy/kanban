@@ -1330,8 +1330,9 @@ The Jira import events are declared in
 `Kanban.Telemetry.Catalog.Families`
 ([the design](plans/IMPORT-FROM-JIRA-DESIGN.md), §21.1 and §21.2). W3093
 added the two rewrite events, emitted by `Kanban.Imports.RewriteEvents`,
-W3095 the undo event, emitted by `Kanban.Imports.Undo`, and W3096 the write
-span and the `import_run_imported` audit action.
+W3095 the undo event, emitted by `Kanban.Imports.Undo`, W3096 the write
+span and the `import_run_imported` audit action, and W3192 the attachments
+span.
 `test/kanban/imports/security_test.exs` checks every MVP event and action
 together, and that the Jira API token never reaches a log, an Oban job, an
 inspected struct or the report.
@@ -1340,6 +1341,7 @@ inspected struct or the report.
 |---|---|---|---|
 | `[:kanban, :import, :fetch]` | `items`, `comments`, `api_calls`, `rate_limited` | `source`, `run_id`, `outcome` | A span, for each attempt of `Kanban.Imports.Workers.FetchWorker`. Not persisted; its tags are `source` and `outcome` |
 | `[:kanban, :import, :write]` | `tasks`, `comments`, `warnings` | `source`, `run_id`, `board_id`, `outcome` | A span, for each attempt of `Kanban.Imports.Workers.ImportWorker` for one board: `:written`, `:already_written`, `:failed` or `:skipped`. Not persisted; its tags are `source` and `outcome`. The run reaching `imported` is the audit action `import_run_imported`, written by `Kanban.Imports.Importing` in the transaction that settles the run |
+| `[:kanban, :import, :attachments]` | `copied`, `linked`, `failed`, `restricted`, `bytes` | `source`, `run_id`, `rewrite_id`, `board_id`, `outcome` | A span, for each attempt of `Kanban.Imports.Workers.RewriteFileWorker` at the files of one rewrite: `:frozen`, `:retry`, `:snoozed`, `:failed` or `:skipped`. `copied` and `bytes` count what this attempt stored; the other three are counted when it froze the bundle. Not persisted; its tags are `source` and `outcome` |
 | `[:kanban, :import, :run_undone]` | `count`, `boards`, `tasks` | `source`, `run_id` | **Undo import** on the run page (`Kanban.Imports.Undo.undo/3`), once the undo commits: `boards` and `tasks` are the boards it deleted and the tasks on them. Its tag is `source`, and its audit action is `import_run_undone` |
 | `[:kanban, :import, :rewrite_drafted]` | `count`, `tasks`, `issues`, `uncovered`, `warnings` | `source`, `run_id`, `rewrite_id`, `outcome` | `Kanban.Imports.RewriteDrafts.submit/3`, for every draft an agent submits: `:accepted` once the move to drafted commits, `:refused` straight away |
 | `[:kanban, :import, :rewrite_decided]` | `count`, `tasks`, `dropped`, `left_out`, `hours_since_draft` | `source`, `run_id`, `rewrite_id`, `outcome` | Sign off (`Kanban.Imports.Rewrite.Writer`), Send back (`Kanban.Imports.Review`) and Leave in Jira on a rewrite (`Kanban.Imports.Rewrites`), once the decision commits |
@@ -1350,10 +1352,10 @@ inspected struct or the report.
 - **The decisions are persisted, the spans are not.** Only an org-admin's
   token can submit a draft and only an org-admin can decide, so both are
   rare; the spans are counted live.
-- **Not in the MVP.** The design's `attachments` span,
-  the `import_restricted_opted_in` audit action and the API family's
-  `import_rewrite_file_downloaded` wait for copied attachments, the
-  restricted-issue opt-ins and rewrite files (Phase 1b); `resync`,
+- **Not built yet.** The design's `import_restricted_opted_in` audit action
+  and the API family's `import_rewrite_file_downloaded` wait for the
+  restricted-issue opt-ins and the route that downloads a rewrite's files
+  (Phase 1b); `resync`,
   `run_finished`, `import_run_resynced` and `import_run_finished` wait for
   Phase 3.
 - **Two measurements differ from the design.** A draft carries no `attempt`:
@@ -2016,12 +2018,14 @@ the sections above explain which code emits each family and when.
 |---|---|---|---|---|
 | `[:kanban, :import, :fetch]` | span | `duration` on `:stop` and `:exception`; `items`, `comments`, `api_calls`, `rate_limited` on `:stop` | `source`, `run_id`, `outcome` | One attempt of the Jira import fetch job. items and comments count what it staged, api_calls the requests it sent and rate_limited the 429s it met; outcome is :fetched, :failed, :cancelled, :snoozed, :retry or :skipped. |
 | `[:kanban, :import, :write]` | span | `duration` on `:stop` and `:exception`; `tasks`, `comments`, `warnings` on `:stop` | `source`, `run_id`, `board_id`, `outcome` | One attempt of the Jira import job for one destination board. tasks counts the goals and tasks it wrote and comments the comments, warnings the comments it shortened or skipped (restricted or blank); outcome is :written, :already_written (an earlier attempt committed the board), :failed (the re-check or the writer refused it) or :skipped (the run was no longer importing or the board was already recorded), every count 0 but for :written; board_id is set only when this attempt wrote the board. No board name, Jira key or title is sent. |
+| `[:kanban, :import, :attachments]` | span | `duration` on `:stop` and `:exception`; `copied`, `linked`, `failed`, `restricted`, `bytes` on `:stop` | `source`, `run_id`, `rewrite_id`, `board_id`, `outcome` | One attempt of the job that copies the source files of one Jira import rewrite. copied and bytes count the files this attempt stored; linked (a rule refused the file, so the bundle links to Jira), failed (it could not be copied) and restricted (a restricted comment points at it, or may) are 0 unless this attempt froze the bundle; outcome is :frozen, :retry, :snoozed (Jira's 429, or ten minutes of work), :failed (the staged issues could not be read) or :skipped (the rewrite had moved on). No file name, Jira key or URL is sent. |
 | `[:kanban, :import, :rewrite_drafted]` | event | `count`, `tasks`, `issues`, `uncovered`, `warnings` | `source`, `run_id`, `rewrite_id`, `outcome` | An agent submitted a draft of a Jira import rewrite through POST /api/import_rewrites/:id/draft. outcome is :accepted (the rewrite moved to drafted) or :refused (every count but count is 0); tasks, issues, uncovered and warnings count the draft's tasks, the Jira issues its coverage report names, the uncovered keys and source ids, and the computed warnings. No Jira key, title or draft text is sent. |
 | `[:kanban, :import, :rewrite_decided]` | event | `count`, `tasks`, `dropped`, `left_out`, `hours_since_draft` | `source`, `run_id`, `rewrite_id`, `outcome` | An org-admin decided on a Jira import rewrite. outcome is :signed_off (its tasks were written to the board's Backlog), :sent_back (back to the agent with a note) or :left_in_jira; tasks counts the draft's tasks, dropped the keys and source ids marked dropped, left_out the tasks left out, and hours_since_draft the hours since the draft arrived (absent when there was none). No Jira key, title, note or reason is sent. |
 | `[:kanban, :import, :run_undone]` | event | `count`, `boards`, `tasks` | `source`, `run_id` | An org-admin undid an imported Jira run (Undo import on its run page): the boards it created were deleted with everything on them, and its import links went with them. boards counts the boards deleted and tasks the tasks on them. No board name, Jira key or title is sent. |
 
 - `[:kanban, :import, :fetch]` is a span: it emits `[:kanban, :import, :fetch, :start]`, `[:kanban, :import, :fetch, :stop]` and `[:kanban, :import, :fetch, :exception]`.
 - `[:kanban, :import, :write]` is a span: it emits `[:kanban, :import, :write, :start]`, `[:kanban, :import, :write, :stop]` and `[:kanban, :import, :write, :exception]`.
+- `[:kanban, :import, :attachments]` is a span: it emits `[:kanban, :import, :attachments, :start]`, `[:kanban, :import, :attachments, :stop]` and `[:kanban, :import, :attachments, :exception]`.
 
 ### Domain `legal_hold`
 

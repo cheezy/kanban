@@ -12,8 +12,10 @@ defmodule KanbanWeb.ImportLive.Paths do
   reason, after a confirmation that names the not-started issues staying in
   Jira. The choice, who made it and when are stored in the run's `options`
   (`Kanban.Imports.leave_in_jira/5`) and can be put back
-  (`Kanban.Imports.undo_leave/4`) until Import is pressed. In the MVP every
-  rewrite is made without files, so there is no files toggle.
+  (`Kanban.Imports.undo_leave/4`) until Import is pressed. The files of the
+  issues to rewrite are copied after Import
+  (`Kanban.Imports.Rewrite.FileCopy`), as a note on the page says; there is no
+  files toggle.
 
   Hidden behind the `:jira_import` flag like the other import pages. Anyone
   but an org-admin who may import into the destination workspace is

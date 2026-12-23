@@ -22,6 +22,7 @@ defmodule Kanban.Imports.UndoTest do
   alias Kanban.Columns
   alias Kanban.FeatureFlags
   alias Kanban.Imports
+  alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Run
   alias Kanban.Imports.RunBoard
   alias Kanban.Imports.SourceLink
@@ -30,6 +31,7 @@ defmodule Kanban.Imports.UndoTest do
   alias Kanban.Imports.Undo.Changes
   alias Kanban.Imports.Workers.FetchWorker
   alias Kanban.Imports.Workers.ImportWorker
+  alias Kanban.Imports.Workers.RewriteFileWorker
   alias Kanban.Organizations.OrganizationMember
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskComment
@@ -359,6 +361,7 @@ defmodule Kanban.Imports.UndoTest do
         %{run_id: ctx.run.id, container_key: "STRA"} |> ImportWorker.new() |> Oban.insert()
 
       {:ok, fetch} = %{run_id: ctx.run.id} |> FetchWorker.new() |> Oban.insert()
+      {:ok, copy} = RewriteFileWorker.enqueue(%Rewrite{run_id: ctx.run.id, id: 1})
 
       other = run_fixture(ctx.workspace, %{status: :imported, created_by_id: ctx.admin.id})
 
@@ -369,6 +372,7 @@ defmodule Kanban.Imports.UndoTest do
 
       assert Repo.reload!(job).state == "cancelled"
       assert Repo.reload!(fetch).state == "cancelled"
+      assert Repo.reload!(copy).state == "cancelled"
       assert Repo.reload!(kept).state == "available"
     end
 

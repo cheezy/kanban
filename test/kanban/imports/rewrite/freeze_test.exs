@@ -1,14 +1,17 @@
 defmodule Kanban.Imports.Rewrite.FreezeTest do
   use Kanban.DataCase, async: true
+  use Oban.Testing, repo: Kanban.Repo
 
   import ExUnit.CaptureLog
   import Kanban.AccountsFixtures
+  import Kanban.AttachmentsFixtures, only: [rewrite_file_fixture: 2]
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.WorkspacesFixtures
 
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Rewrite.Freeze
+  alias Kanban.Imports.Workers.RewriteFileWorker
   alias Kanban.Imports.Writer
 
   # A split epic (STRA-10 started, STRA-12 not started), a rewrite-only epic
@@ -93,6 +96,119 @@ defmodule Kanban.Imports.Rewrite.FreezeTest do
 
       assert %{frozen: 0, failed: 0} = Freeze.freeze_board(run, board.id)
       assert rewrite(run, "STRA-50").bundle_ready_at == first.bundle_ready_at
+    end
+  end
+
+  describe "freeze/3" do
+    # Runs `fun` in this process right after each query that locks a rewrite.
+    defp on_lock(fun) do
+      test_pid = self()
+      handler_id = "on-freeze-lock-#{System.unique_integer([:positive])}"
+
+      :telemetry.attach(
+        handler_id,
+        [:kanban, :repo, :query],
+        fn _event, _measurements, %{query: query}, _config ->
+          if self() == test_pid and query =~ ~r/"import_rewrites".*FOR NO KEY UPDATE/s, do: fun.()
+        end,
+        nil
+      )
+
+      on_exit(fn -> :telemetry.detach(handler_id) end)
+    end
+
+    test "locks the rewrite first, and lists a file stored before it had the lock", ctx do
+      {run, _board} = board_with_files(ctx, [file("1", "text/plain")])
+      rewrite = rewrite(run, "STRA-50")
+      {:ok, group} = Freeze.load(run, rewrite)
+      on_lock(fn -> rewrite_file_fixture(rewrite, %{external_id: "1"}) end)
+
+      assert :ok = Freeze.freeze(rewrite, group, %{"1" => :failed})
+
+      bundle = Jason.decode!(rewrite(run, "STRA-50").bundle_json)
+      assert [%{"key" => "STRA-51"}] = bundle["files"]
+      assert bundle["files_not_copied"] == []
+    end
+
+    test "a rewrite that has gone is :moved, and counts as nothing", ctx do
+      stale = rewrite(ctx.run, "STRA-50")
+      {:ok, group} = Freeze.load(ctx.run, stale)
+      on_lock(fn -> Repo.delete_all(Rewrite) end)
+
+      assert Freeze.freeze_board(ctx.run, ctx.board.id) == %{frozen: 0, copying: 0, failed: 0}
+      assert Freeze.freeze(stale, group) == :moved
+    end
+  end
+
+  describe "freeze_board/2: a rewrite with files" do
+    defp file(id, mime_type) do
+      %{
+        external_id: id,
+        filename: "file-#{id}.#{if mime_type == "text/plain", do: "txt", else: "zip"}",
+        url: "https://example-site.atlassian.net/rest/api/3/attachment/content/#{id}",
+        size: 3,
+        mime_type: mime_type,
+        author: nil,
+        created_at: ~U[2026-10-01 09:00:00Z],
+        restricted?: false,
+        comment_external_id: nil
+      }
+    end
+
+    # A second run on the same workspace, with `files` on STRA-51.
+    defp board_with_files(%{run: run, actor: actor}, files) do
+      run =
+        run_fixture(Repo.get!(Kanban.Workspaces.Workspace, run.workspace_id), %{
+          status: :importing,
+          connection_id: run.connection_id,
+          created_by_id: actor.id
+        })
+
+      with_files = jira_item("STRA-51", jira_under("STRA-50") ++ [attachments: files])
+      stage_full_items(run, Enum.reject(items(), &(&1.external_key == "STRA-51")) ++ [with_files])
+      {:ok, summary} = Writer.write_board(run, "STRA", actor)
+      {run, summary.board}
+    end
+
+    test "is left preparing and its copy enqueued, never frozen before it", ctx do
+      {run, board} =
+        board_with_files(ctx, [file("1", "text/plain"), file("2", "application/zip")])
+
+      assert %{frozen: 2, copying: 1, failed: 0} = Freeze.freeze_board(run, board.id)
+
+      copying = rewrite(run, "STRA-50")
+      assert copying.status == :preparing
+      assert is_nil(copying.bundle_json)
+
+      assert [job] = all_enqueued(worker: RewriteFileWorker)
+      assert job.args == %{"run_id" => run.id, "rewrite_id" => copying.id}
+    end
+
+    test "is frozen at once when no file can be copied, with the reasons", ctx do
+      {run, board} = board_with_files(ctx, [file("2", "application/zip")])
+
+      assert %{frozen: 3, copying: 0, failed: 0} = Freeze.freeze_board(run, board.id)
+      assert all_enqueued(worker: RewriteFileWorker) == []
+
+      bundle = Jason.decode!(rewrite(run, "STRA-50").bundle_json)
+      assert bundle["files"] == []
+
+      assert [%{"filename" => "file-2.zip", "reason" => "type_not_stored"}] =
+               bundle["files_not_copied"]
+    end
+  end
+
+  describe "freeze_board/2: a file a restricted comment of another issue links to" do
+    test "is not even listed as a link when no file can be copied", ctx do
+      {run, board} =
+        board_with_files(ctx, [file("2", "application/zip"), file("3", "application/zip")])
+
+      stage_full_items(run, [jira_item("STRA-90", hidden_file_ids: ["2"])])
+      assert %{frozen: 3, copying: 0} = Freeze.freeze_board(run, board.id)
+
+      json = rewrite(run, "STRA-50").bundle_json
+      assert [%{"filename" => "file-3.zip"}] = Jason.decode!(json)["files_not_copied"]
+      refute json =~ "file-2.zip"
     end
   end
 

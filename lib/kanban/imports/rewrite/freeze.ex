@@ -4,53 +4,77 @@ defmodule Kanban.Imports.Rewrite.Freeze do
   board's transaction has committed (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`,
   sections 4, 6A.5 and 16.3).
 
-  `Kanban.Imports.Writer` creates each rewrite in `preparing`. The MVP copies
-  no source files, so as soon as the board is written
-  `Kanban.Imports.Workers.ImportWorker` calls `after_write/3`, which, for
-  every rewrite of the run on that board still in `preparing`:
+  `Kanban.Imports.Writer` creates each rewrite in `preparing`. As soon as the
+  board is written `Kanban.Imports.Workers.ImportWorker` calls
+  `after_write/3`, which, for every rewrite of the run on that board still in
+  `preparing`:
 
     1. finds its group among the run's rows (`Kanban.Imports.Paths.split_rows/2`)
        by its `group_key`;
     2. decodes the group's staged items: the `rewrite` keys are the items
        to rewrite, and the `import` keys, the started and done work of a
        split epic (with the epic itself when it is imported), are context
-       only;
-    3. builds the bundle (`Kanban.Imports.Rewrite.Bundle.build/2`), which
-       leaves out restricted issues and holds out credential-shaped ones;
-    4. moves the rewrite to `pending` with the bundle's exact bytes, which
-       `Kanban.Imports.Queries.transition_rewrite/3` hashes and stamps.
+       only. A file that a restricted comment on any issue of the run links
+       to is marked `restricted?`
+       (`Kanban.Imports.Staging.hidden_file_ids/1`);
+    3. when any file of the items to rewrite is to be copied from Jira
+       (`Kanban.Imports.Rewrite.SourceFiles.plan/1`), enqueues
+       `Kanban.Imports.Workers.RewriteFileWorker` and leaves the rewrite in
+       `preparing`: that job copies the files and then calls `freeze/3`, so a
+       bundle is never frozen before its files are settled;
+    4. otherwise builds the bundle and freezes it at once with `freeze/3`,
+       which moves the rewrite to `pending` with the bundle's exact bytes,
+       hashed and stamped by `Kanban.Imports.Queries.transition_rewrite/3`.
 
   A job retried after its board committed (the writer answers
-  `:already_written`) freezes whatever its earlier attempt left in
+  `:already_written`) does the same for whatever its earlier attempt left in
   `preparing`. A rewrite whose group is gone from staging, or one of whose
   items cannot be decoded, stays `preparing` and is logged by its id and a
-  fixed code; nothing here raises for it or rolls the board back. One
-  another attempt already moved is left as it is.
+  fixed code, as is one whose copy could not be enqueued, which
+  `Kanban.Imports.Rewrite.FileCopy.requeue_stranded/1` picks up later;
+  nothing here raises for it or rolls the board back. One another attempt
+  already moved is left as it is.
 
   Every staged string is untrusted Jira text: none is logged.
   """
 
   import Ecto.Query, only: [from: 2]
 
+  alias Kanban.Imports.Item
   alias Kanban.Imports.Item.Decoder
   alias Kanban.Imports.Paths
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Rewrite.Bundle
+  alias Kanban.Imports.Rewrite.SourceFiles
+  alias Kanban.Imports.RewriteFile
   alias Kanban.Imports.Run
   alias Kanban.Imports.Staging
+  alias Kanban.Imports.Workers.RewriteFileWorker
   alias Kanban.Repo
 
   require Logger
 
-  @typedoc "How many rewrites were frozen, and how many stayed `preparing`."
-  @type counts :: %{frozen: non_neg_integer(), failed: non_neg_integer()}
+  @typedoc """
+  How many rewrites were frozen, how many wait for their files to be copied,
+  and how many stayed `preparing` for another reason.
+  """
+  @type counts :: %{
+          frozen: non_neg_integer(),
+          copying: non_neg_integer(),
+          failed: non_neg_integer()
+        }
+
+  @typedoc "The issues of one rewrite: those it rewrites, and its context."
+  @type group :: %{rewrite: [Item.t()], context: [Item.t()]}
+
+  @none %{frozen: 0, copying: 0, failed: 0}
 
   @doc """
   Freezes the rewrites of the board the import job for `container_key` of
-  `run` wrote, given the writer's `result`
-  (`Kanban.Imports.Writer.write_board/3`). Any result but a written board
-  freezes nothing. Returns `:ok`.
+  `run` wrote, or enqueues the copy of their files, given the writer's
+  `result` (`Kanban.Imports.Writer.write_board/3`). Any result but a written
+  board does nothing. Returns `:ok`.
   """
   @spec after_write(Run.t(), String.t(), term()) :: :ok
   def after_write(%Run{} = run, _container_key, {:ok, %{board: %{id: board_id}}}) do
@@ -70,8 +94,8 @@ defmodule Kanban.Imports.Rewrite.Freeze do
 
   @doc """
   Freezes every rewrite of `run` on the board `board_id` that is still in
-  `preparing`; see the moduledoc. Reads the run's staging only when there
-  is one to freeze. Returns the counts.
+  `preparing`, or enqueues the copy of its files; see the moduledoc. Reads
+  the run's staging only when there is one. Returns the counts.
   """
   @spec freeze_board(Run.t(), integer()) :: counts()
   def freeze_board(%Run{id: run_id} = run, board_id) when is_integer(board_id) do
@@ -83,41 +107,132 @@ defmodule Kanban.Imports.Rewrite.Freeze do
     |> freeze_all(run)
   end
 
-  defp freeze_all([], _run), do: %{frozen: 0, failed: 0}
+  defp freeze_all([], _run), do: @none
 
   defp freeze_all(rewrites, run) do
     staged = Staging.plan_items(run)
-    rows = run |> Paths.split_rows(staged) |> Map.new(&{&1.id, &1})
+    rows = rows(run, staged)
     data = Map.new(staged, &{&1.key, &1.data})
+    hidden = Staging.hidden_file_ids(run)
 
-    Enum.reduce(rewrites, %{frozen: 0, failed: 0}, &count(&1, freeze(&1, rows, data), &2))
+    Enum.reduce(rewrites, @none, &count(&1, prepare(&1, rows, data, hidden), &2))
   end
 
-  defp count(_rewrite, :ok, counts), do: Map.update!(counts, :frozen, &(&1 + 1))
-  defp count(rewrite, {:error, code}, counts), do: log_failure(rewrite, code, counts)
+  defp count(rewrite, {:error, code}, counts) do
+    log_failure(rewrite, code)
+    Map.update!(counts, :failed, &(&1 + 1))
+  end
 
-  defp freeze(rewrite, rows, data) do
+  defp count(_rewrite, :moved, counts), do: counts
+  defp count(_rewrite, outcome, counts), do: Map.update!(counts, outcome, &(&1 + 1))
+
+  defp prepare(rewrite, rows, data, hidden) do
     with {:ok, row} <- fetch_row(rows, rewrite.group_key),
-         {:ok, rewrite_items} <- decode(row.rewrite, data),
-         {:ok, context_items} <- decode(row.import, data) do
-      store(rewrite, Bundle.build(rewrite_items, context_items))
+         {:ok, group} <- decode_group(row, data, hidden) do
+      freeze_or_copy(rewrite, group)
     end
   end
 
-  defp store(rewrite, %{bytes: bytes}) do
-    case Queries.transition_rewrite(rewrite, :pending, bundle_json: bytes) do
+  defp freeze_or_copy(rewrite, group) do
+    case group.rewrite |> Bundle.sent_items() |> SourceFiles.plan() do
+      %{copy: []} -> with :ok <- freeze(rewrite, group), do: :frozen
+      %{copy: [_ | _]} -> enqueue_copy(rewrite)
+    end
+  end
+
+  defp enqueue_copy(rewrite) do
+    case RewriteFileWorker.enqueue(rewrite) do
+      {:ok, _job} -> :copying
+      {:error, _reason} -> {:error, :copy_not_enqueued}
+    end
+  end
+
+  @doc """
+  The issues of `rewrite`, read from the staging of its `run`: only its own
+  group is loaded in full. `{:error, :group_missing}` when staging no longer
+  has the group, `{:error, :undecodable}` when an item cannot be read back.
+  """
+  @spec load(Run.t(), Rewrite.t()) :: {:ok, group()} | {:error, :group_missing | :undecodable}
+  def load(%Run{} = run, %Rewrite{group_key: group_key}) do
+    with {:ok, row} <- run |> rows(Staging.split_items(run)) |> fetch_row(group_key) do
+      data = Staging.items_data(run, row.rewrite ++ row.import)
+      decode_group(row, data, Staging.hidden_file_ids(run))
+    end
+  end
+
+  @doc """
+  Builds the bundle of `rewrite` from `group`, with the files the rewrite
+  holds now, and moves it from `preparing` to `pending`. `reasons` says why
+  each file that was to be copied was not, by its Jira attachment id.
+
+  The held files are read and the rewrite is moved under its row's lock,
+  which storing a file for it needs too, so the bundle lists every file the
+  rewrite will ever hold.
+
+  Returns `:ok`, `:moved` when there was nothing left to freeze (another
+  attempt froze it, or it is gone), or `{:error, code}`.
+  """
+  @spec freeze(Rewrite.t(), group(), %{optional(String.t()) => SourceFiles.reason()}) ::
+          :ok | :moved | {:error, atom()}
+  def freeze(%Rewrite{} = rewrite, group, reasons \\ %{}) do
+    case Repo.transact(fn -> freeze_locked(rewrite, group, reasons) end) do
       {:ok, _pending} -> :ok
-      # Another attempt froze it, or it was left in Jira meanwhile.
-      {:error, :stale} -> :ok
+      {:error, :stale} -> :moved
       {:error, reason} -> {:error, reason}
     end
   end
+
+  defp freeze_locked(%Rewrite{id: id} = rewrite, group, reasons) do
+    from(r in Rewrite, where: r.id == ^id, lock: "FOR NO KEY UPDATE", select: r.id)
+    |> Repo.one()
+
+    sources = %{rewrite_id: id, stored: stored(rewrite), reasons: reasons}
+    %{bytes: bytes} = Bundle.build(group.rewrite, group.context, sources)
+    Queries.transition_rewrite(rewrite, :pending, bundle_json: bytes)
+  end
+
+  @doc "The files `rewrite` holds, by their Jira attachment id."
+  @spec stored(Rewrite.t()) :: %{optional(String.t()) => RewriteFile.t()}
+  def stored(%Rewrite{id: rewrite_id}) do
+    from(f in RewriteFile, where: f.rewrite_id == ^rewrite_id)
+    |> Repo.all()
+    |> Map.new(&{&1.external_id, &1})
+  end
+
+  @doc "Logs that `rewrite` stays `preparing`, by its ids and a fixed code."
+  @spec log_failure(Rewrite.t(), atom()) :: :ok
+  def log_failure(%Rewrite{} = rewrite, code) when is_atom(code) do
+    Logger.warning(
+      "Jira import run #{rewrite.run_id}: rewrite #{rewrite.id} left preparing: #{code}"
+    )
+  end
+
+  defp rows(run, items), do: run |> Paths.split_rows(items) |> Map.new(&{&1.id, &1})
 
   defp fetch_row(rows, group_key) do
     case Map.fetch(rows, group_key) do
       {:ok, row} -> {:ok, row}
       :error -> {:error, :group_missing}
     end
+  end
+
+  defp decode_group(row, data, hidden) do
+    with {:ok, rewrite_items} <- decode(row.rewrite, data),
+         {:ok, context_items} <- decode(row.import, data) do
+      {:ok, %{rewrite: hide(rewrite_items, hidden), context: hide(context_items, hidden)}}
+    end
+  end
+
+  # A restricted comment may link to a file of another issue, whose own marks
+  # say nothing of it.
+  defp hide(items, hidden) do
+    for item <- items do
+      %{item | attachments: Enum.map(item.attachments, &hide_file(&1, hidden))}
+    end
+  end
+
+  defp hide_file(%{external_id: id} = file, hidden) do
+    if id in hidden, do: %{file | restricted?: true, comment_external_id: nil}, else: file
   end
 
   defp decode(keys, data) do
@@ -127,13 +242,5 @@ defmodule Kanban.Imports.Rewrite.Freeze do
         :error -> {:halt, {:error, :undecodable}}
       end
     end)
-  end
-
-  defp log_failure(rewrite, code, counts) do
-    Logger.warning(
-      "Jira import run #{rewrite.run_id}: rewrite #{rewrite.id} left preparing: #{code}"
-    )
-
-    Map.update!(counts, :failed, &(&1 + 1))
   end
 end

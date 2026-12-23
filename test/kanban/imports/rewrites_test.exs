@@ -3,6 +3,7 @@ defmodule Kanban.Imports.RewritesTest do
   use Kanban.DataCase, async: false
 
   import Kanban.AccountsFixtures
+  import Kanban.AttachmentsFixtures, only: [rewrite_file_fixture: 1, rewrite_file_fixture: 2]
   import Kanban.BoardsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
@@ -10,6 +11,7 @@ defmodule Kanban.Imports.RewritesTest do
   import Kanban.WorkspacesFixtures
 
   alias Kanban.Accounts.Scope
+  alias Kanban.Attachments.BlobDeletion
   alias Kanban.AuditLog
   alias Kanban.FeatureFlags
   alias Kanban.Imports
@@ -64,6 +66,20 @@ defmodule Kanban.Imports.RewritesTest do
 
     workspace_member_fixture(ctx.workspace, ctx.admin, :member)
   end
+
+  # The SQL and the result of every query since the telemetry was attached, in
+  # order.
+  defp queries(found \\ []) do
+    receive do
+      {:telemetry_event, [:kanban, :repo, :query], _measurements, metadata} ->
+        queries([{metadata.query, metadata.result} | found])
+    after
+      0 -> Enum.reverse(found)
+    end
+  end
+
+  defp tombstoned_keys,
+    do: BlobDeletion |> Repo.all() |> Enum.map(& &1.storage_key) |> Enum.sort()
 
   describe "list_rewrites/2" do
     test "lists the run's rewrites with their epic and board", ctx do
@@ -201,6 +217,57 @@ defmodule Kanban.Imports.RewritesTest do
       stored = Repo.reload!(rewrite)
       assert stored.status == :left_in_jira
       assert is_nil(stored.draft) and is_nil(stored.draft_sha256) and is_nil(stored.coverage)
+    end
+
+    test "deletes the rewrite's files, leaving a tombstone for each blob", ctx do
+      rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: :drafted})
+      other = rewrite_fixture(ctx.run, ctx.board, %{status: :pending})
+      deleted = for _n <- 1..2, do: rewrite_file_fixture(rewrite)
+      kept = rewrite_file_fixture(other)
+
+      assert {:ok, _left} =
+               Imports.leave_rewrite_in_jira(ctx.admin_scope, ctx.run, rewrite.id, "Stale")
+
+      assert Enum.map(deleted, &Repo.reload/1) == [nil, nil]
+      assert Repo.reload(kept)
+
+      assert tombstoned_keys() == deleted |> Enum.map(& &1.storage_key) |> Enum.sort()
+    end
+
+    test "locks the files' uploaders before the rewrite and its files", ctx do
+      rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: :pending})
+      rewrite_file_fixture(rewrite, %{uploaded_by_id: ctx.member.id})
+      attach_telemetry([:kanban, :repo, :query])
+
+      assert {:ok, _left} =
+               Imports.leave_rewrite_in_jira(ctx.admin_scope, ctx.run, rewrite.id, "Stale")
+
+      queries = queries()
+      index = fn pattern -> Enum.find_index(queries, fn {sql, _result} -> sql =~ pattern end) end
+      lock = index.(~r/FROM "users".*FOR KEY SHARE/s)
+      move = index.(~s|UPDATE "import_rewrites"|)
+      delete = index.(~s|DELETE FROM "import_rewrite_files"|)
+
+      assert is_integer(lock) and is_integer(move) and is_integer(delete)
+      assert lock < move and move < delete
+
+      assert {_sql, {:ok, %{rows: [[uploader_id]]}}} = Enum.at(queries, lock)
+      assert uploader_id == ctx.member.id
+    end
+
+    test "a refused leave keeps the files", ctx do
+      signed_off = rewrite_fixture(ctx.run, ctx.board, %{status: :signed_off})
+      pending = rewrite_fixture(ctx.run, ctx.board, %{status: :pending})
+      files = Enum.map([signed_off, pending], &rewrite_file_fixture/1)
+
+      assert {:error, :invalid_transition} =
+               Imports.leave_rewrite_in_jira(ctx.admin_scope, ctx.run, signed_off.id, "No")
+
+      assert {:error, :forbidden} =
+               Imports.leave_rewrite_in_jira(ctx.member_scope, ctx.run, pending.id, "No")
+
+      assert Enum.all?(files, &Repo.reload/1)
+      assert tombstoned_keys() == []
     end
 
     test "refuses a preparing or final rewrite, and a second leave", ctx do

@@ -5,16 +5,18 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Activity do
   (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 8, 14.2 to 14.4 and 20).
 
   The functions are public because a search page cuts long comment lists and
-  changelogs short: the fetch step, still to be written, is meant to
-  normalise the remaining pages it reads from the comment and changelog
-  endpoints with these same functions.
+  changelogs short: `Kanban.Imports.Sources.JiraCloud.Issues` normalises the
+  remaining pages it reads from the comment and changelog endpoints with
+  these same functions.
 
   A comment is restricted when Jira gives it a `visibility` (a group or
   project role) or marks it a Jira Service Management internal note
   (`jsdPublic: false`). The MVP skips restricted comments (section 20), so
   their text is never kept: the body is `nil`. An attachment's URL is built
   from the site and the attachment's numeric id, never taken from Jira's own
-  `content` link.
+  `content` link. `attachments/2` does not say which files are restricted:
+  `Kanban.Imports.Sources.JiraCloud.Normalize.Files.mark/4` adds that, and an
+  attachment it never marked is read back as restricted.
   """
 
   alias Kanban.Imports.Item
@@ -36,7 +38,7 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Activity do
   already normalised `https://<site>.atlassian.net`). An attachment without a
   numeric id is left out.
   """
-  @spec attachments(term(), String.t()) :: [Item.attachment()]
+  @spec attachments(term(), String.t()) :: [map()]
   def attachments(attachments, site_url) when is_list(attachments) and is_binary(site_url) do
     for %{"id" => id} = attachment <- attachments,
         Values.numeric_id(id),
@@ -61,6 +63,15 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Activity do
 
   def transitions(_histories), do: []
 
+  @doc """
+  Whether only some people may read a raw Jira comment or worklog: it has a
+  `visibility`, or is a service-desk internal note.
+  """
+  @spec restricted?(map()) :: boolean()
+  def restricted?(%{"visibility" => %{}}), do: true
+  def restricted?(%{"jsdPublic" => false}), do: true
+  def restricted?(%{}), do: false
+
   # -- comments ---------------------------------------------------------------
 
   defp comment(comment) do
@@ -74,10 +85,6 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Activity do
       restricted?: restricted?
     }
   end
-
-  defp restricted?(%{"visibility" => %{}}), do: true
-  defp restricted?(%{"jsdPublic" => false}), do: true
-  defp restricted?(_comment), do: false
 
   defp body(_document, true), do: nil
   defp body(document, false), do: Adf.to_text(document)

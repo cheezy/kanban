@@ -227,6 +227,33 @@ defmodule Kanban.Imports.FetchTest do
     end
   end
 
+  describe "connection_for/2" do
+    test "returns whom and what a job acts for", ctx do
+      assert {:ok, access} = Fetch.connection_for(ctx.run, :import)
+      assert access.creator.id == ctx.admin.id
+      assert access.workspace.id == ctx.workspace.id
+      assert access.connection.id == ctx.run.connection_id
+    end
+
+    test "refuses a creator who is gone or lost the role", ctx do
+      assert Fetch.connection_for(%{ctx.run | created_by_id: nil}, :import) ==
+               {:error, "not_allowed"}
+
+      assert Fetch.connection_for(%{ctx.run | created_by_id: ctx.member.id}, :import) ==
+               {:error, "not_allowed"}
+    end
+
+    test "refuses a run with no connection, or one whose token is gone", ctx do
+      assert Fetch.connection_for(%{ctx.run | connection_id: nil}, :import) ==
+               {:error, "connection_missing"}
+
+      from(c in Kanban.Imports.Connection, where: c.id == ^ctx.run.connection_id)
+      |> Repo.update_all(set: [api_token: nil])
+
+      assert Fetch.connection_for(ctx.run, :import) == {:error, "token_missing"}
+    end
+  end
+
   describe "the Kanban.Imports delegates" do
     test "start, cancel and subscribe go through Kanban.Imports", ctx do
       :ok = Kanban.Imports.subscribe_run(ctx.admin_page_scope, ctx.run.id)

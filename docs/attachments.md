@@ -217,7 +217,8 @@ and their files with them).
 The source files that a Jira import's rewrites hold live in the
 `import_rewrite_files` table, and work the same way: a trigger of its own
 records the key of every deleted row in the same queue, whether the file,
-its rewrite, its import or its board was deleted.
+its rewrite, its import or its board was deleted. Choosing **Leave in Jira**
+on a rewrite deletes its files.
 
 The `Kanban.Attachments.BlobCleanupWorker` job drains that queue every 15
 minutes on the `:attachments` Oban queue, deleting each stored file and then

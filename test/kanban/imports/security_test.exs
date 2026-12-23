@@ -49,11 +49,12 @@ defmodule Kanban.Imports.SecurityTest do
   # because nothing was captured at all.
   @canary "W3096 log capture canary"
 
-  # Section 21.1, the MVP subset: the attachments span waits for copied
-  # attachments (Phase 1b), and resync and run_finished for Phase 3.
+  # Section 21.1, the MVP subset and Phase 1b's attachments span; resync and
+  # run_finished wait for Phase 3.
   # name => {kind, metrics, persist, tags}
   @mvp_events %{
     [:kanban, :import, :fetch] => {:span, [summary: :duration], false, [:source, :outcome]},
+    [:kanban, :import, :attachments] => {:span, [summary: :duration], false, [:source, :outcome]},
     [:kanban, :import, :write] => {:span, [summary: :duration], false, [:source, :outcome]},
     [:kanban, :import, :run_undone] => {:event, [counter: :count], true, [:source]},
     [:kanban, :import, :rewrite_drafted] => {:event, [counter: :count], true, [:outcome]},

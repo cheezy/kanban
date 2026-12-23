@@ -125,8 +125,17 @@ instead and say why. Its not-started work is then not imported, and the
 report lists it with your reason. **Put back** undoes the choice until you
 import.
 
-The rewrites in the pilot are made without the issues' attached files. The
-text to be rewritten goes to your team's agent and its model provider.
+After Import, Stride copies the attached files of the issues to rewrite, so
+they stay with the rewrite. A file it cannot store (its type is not one
+Stride stores, it is too large, the Organization's storage is full, or Jira
+refused it or kept failing to send it) is listed for the agent as a link to
+Jira instead. A file that a restricted Jira comment embeds, links to or names
+is left out altogether; a comment that only describes a file, without its name
+or its number, is not enough. When Stride cannot tell which file an embed or a
+link means, or could not read all of an issue's comments and worklogs, it
+leaves out every file of that issue. It can only know of restricted comments
+that the Jira account you connected with can read. The text to be rewritten
+goes to your team's agent and its model provider.
 
 ### 5. Preview and Import
 
@@ -139,8 +148,10 @@ all, and the run page updates as they finish.
 
 ### 6. Rewrite with Claude Code
 
-When the import has finished, the run page lists each rewrite and the
-command to run them, for example:
+When the import has finished, the run page lists each rewrite. One whose
+issues have files shows **Preparing** until they are copied, usually a few
+minutes; when Jira is slow or limits requests it can take longer. The page
+updates by itself, and then shows the command to run, for example:
 
 ```
 /stride-import:rewrite-epic 41 42
@@ -171,7 +182,7 @@ coverage report, and the agent's own findings. For each Jira issue:
 - or leave a task out.
 
 **Send back** returns the draft to the agent with a note. **Leave in Jira**
-closes the rewrite and writes nothing. **Sign off** is possible only once
+closes the rewrite, writes nothing and deletes the files copied for it. **Sign off** is possible only once
 every issue is covered or dropped and every issue is ticked; it writes the
 goal and tasks into Backlog, each task with a **Written from** panel linking
 to the Jira issues it cites. For a split epic, the tasks go under the goal
@@ -249,8 +260,8 @@ does not yet:
 - import done work, or scope a run by Jira board, filter or JQL;
 - offer a mapping page, custom field mapping or **Invite** for unmatched
   people;
-- copy attachments (they stay as links to Jira) or give the rewrite agent
-  the issues' files;
+- copy the attachments of work imported directly (they stay as links to
+  Jira), or let the rewrite agent download the files copied for a rewrite;
 - discard a draft, rebuild a bundle or download all the Jira data;
 - re-sync with Jira, finish a migration or mark issues moved to Stride.
 

@@ -165,9 +165,10 @@ config :error_tracker, filter: KanbanWeb.ErrorTrackerFilter
 # and per program a minute, and from the hourly status sweep, which fans one
 # out for every active target and program (docs/forecasting.md).
 # `:imports` fetches Jira import runs into staging (Kanban.Imports.Workers.
-# FetchWorker, W3067); its depth of 2 per node bounds the concurrent Jira
-# reads, and the run's compare-and-set status, not the queue, keeps two jobs
-# off one run.
+# FetchWorker, W3067), writes their boards (ImportWorker) and copies the files
+# of their rewrites (RewriteFileWorker, W3192); its depth of 2 per node bounds
+# the concurrent Jira reads, and the run's compare-and-set status, not the
+# queue, keeps two jobs off one run.
 # The Cron plugin runs the claim-expiry sweeper every five minutes (W2204),
 # the weekly digest fan-out on Mondays at 13:00 UTC (W2207), the
 # delivery-target status sweeper hourly at minute 17 (W2291), the

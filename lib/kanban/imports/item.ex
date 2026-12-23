@@ -10,11 +10,16 @@ defmodule Kanban.Imports.Item do
   (staging stores it as `jsonb`), so it holds no tuples, and every atom in it
   comes from a fixed list: a link type the model does not name stays a string.
 
-  Two fields go beyond section 8: `parent_external_key` and `parent_kind`,
+  Three fields go beyond section 8: `parent_external_key` and `parent_kind`,
   the parent's key and kind, which the fetch step (still to be written) is
-  meant to fill staging's `epic_key` and `parent_key` columns from. A
+  meant to fill staging's `epic_key` and `parent_key` columns from, and
+  `hidden_file_ids`, the attachment ids of other issues' files that a
+  restricted comment of this one links to. A
   restricted comment keeps its id, author and time
-  but never its text (section 20).
+  but never its text (section 20), and a file a restricted comment points
+  at, or may point at, is itself `restricted?`
+  (`Kanban.Imports.Sources.JiraCloud.Normalize.Files`): it is not copied,
+  and its name is not sent on.
 
   Every string in an item is untrusted source text: show it escaped, and
   never turn it into an atom, a fetched URL or a query fragment.
@@ -51,6 +56,7 @@ defmodule Kanban.Imports.Item do
           restricted?: boolean()
         }
 
+  @typedoc "`comment_external_id` is the one visible comment that shows the file, when one does."
   @type attachment :: %{
           external_id: String.t(),
           filename: String.t() | nil,
@@ -58,7 +64,9 @@ defmodule Kanban.Imports.Item do
           size: non_neg_integer() | nil,
           mime_type: String.t() | nil,
           author: person() | nil,
-          created_at: DateTime.t() | nil
+          created_at: DateTime.t() | nil,
+          restricted?: boolean(),
+          comment_external_id: String.t() | nil
         }
 
   @type transition :: %{
@@ -111,6 +119,7 @@ defmodule Kanban.Imports.Item do
           comments: [comment()],
           attachments: [attachment()],
           transitions: [transition()],
+          hidden_file_ids: [String.t()],
           restricted?: boolean(),
           fields: %{
             optional(String.t()) => %{
@@ -160,6 +169,7 @@ defmodule Kanban.Imports.Item do
     comments: [],
     attachments: [],
     transitions: [],
+    hidden_file_ids: [],
     restricted?: false,
     fields: %{}
   ]

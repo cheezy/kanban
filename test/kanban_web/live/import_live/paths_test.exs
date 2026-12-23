@@ -75,7 +75,7 @@ defmodule KanbanWeb.ImportLive.PathsTest do
 
       assert has_element?(view, "#paths-always-rewritten", "always rewritten")
       assert has_element?(view, "#paths-provider-note", "model provider")
-      assert has_element?(view, "#paths-files-note", "without files")
+      assert has_element?(view, "#paths-files-note", "After Import, Stride copies the files")
 
       # One row per epic and the no-epic group, with counts and the action.
       assert has_element?(view, "#path-STRA-1 .path-name", "STRA-1 Billing")

@@ -238,6 +238,9 @@ defmodule KanbanWeb.ImportLive.Show do
     {:noreply, socket |> assign(:run, run) |> keep_undoing() |> load_lists()}
   end
 
+  # A rewrite's bundle is ready once its files are copied, after the import.
+  def handle_info({:import_rewrite_updated, _update}, socket), do: {:noreply, load_lists(socket)}
+
   def handle_info(_message, socket), do: {:noreply, socket}
 
   defp cancelled({:ok, run}, socket) do

@@ -21,9 +21,9 @@ defmodule Kanban.Imports.Undo do
        finishes first or waits instead of deadlocking with the board
        deletes. Then it locks the run and refuses unless it is still
        `imported`;
-    2. cancels the run's queued and running jobs (`ImportWorker` and
-       `FetchWorker`, by the run id in their args), before anything is
-       deleted;
+    2. cancels the run's queued and running jobs (`ImportWorker`,
+       `FetchWorker` and `RewriteFileWorker`, by the run id in their args),
+       before anything is deleted;
     3. locks the run's rewrites, so a sign-off writing to one of its boards
        finishes first and its tasks are deleted with the board, and a later
        one finds its rewrite gone (`:stale`);
@@ -56,10 +56,10 @@ defmodule Kanban.Imports.Undo do
   alias Kanban.Boards.Board
   alias Kanban.Boards.BoardTelemetry
   alias Kanban.Imports
+  alias Kanban.Imports.AccountLocks
   alias Kanban.Imports.Fetch
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Rewrite
-  alias Kanban.Imports.RewriteFile
   alias Kanban.Imports.Run
   alias Kanban.Imports.SourceLink
   alias Kanban.Imports.Staging
@@ -67,15 +67,15 @@ defmodule Kanban.Imports.Undo do
   alias Kanban.Imports.Undo.Changes
   alias Kanban.Imports.Workers.FetchWorker
   alias Kanban.Imports.Workers.ImportWorker
+  alias Kanban.Imports.Workers.RewriteFileWorker
   alias Kanban.LegalHolds.Enforcement
-  alias Kanban.Organizations.Organization
   alias Kanban.Repo
   alias Kanban.Telemetry.AfterCommit
   alias Kanban.Workspaces.Workspace
 
   @source :jira_cloud
 
-  @workers [ImportWorker, FetchWorker]
+  @workers [ImportWorker, FetchWorker, RewriteFileWorker]
 
   @typedoc """
   What the confirmation shows: the boards the run created, what has changed
@@ -192,48 +192,8 @@ defmodule Kanban.Imports.Undo do
     end
   end
 
-  # The Organization before the users: a member's account deletion holds the
-  # Organization row while it waits for its user row, and the audit row
-  # written at the end needs a key-share lock on the Organization.
-  defp lock_accounts(run, workspace) do
-    lock_organization(workspace)
-    lock_uploaders(run)
-  end
-
-  defp lock_organization(%Workspace{organization_id: organization_id}) do
-    if organization_id do
-      from(o in Organization,
-        where: o.id == ^organization_id,
-        lock: "FOR KEY SHARE",
-        select: o.id
-      )
-      |> Repo.one()
-    end
-
-    :ok
-  end
-
-  # Before any row of the run: deleting one of these users sets
-  # `uploaded_by_id` to NULL on their files, in no order that matches the
-  # board deletes. In id order, so it does not deadlock with another undo.
-  defp lock_uploaders(%Run{id: run_id}) do
-    uploader_ids =
-      from(f in RewriteFile,
-        join: r in assoc(f, :rewrite),
-        where: r.run_id == ^run_id,
-        select: f.uploaded_by_id
-      )
-
-    from(u in User,
-      where: u.id in subquery(uploader_ids),
-      order_by: u.id,
-      lock: "FOR KEY SHARE",
-      select: u.id
-    )
-    |> Repo.all()
-
-    :ok
-  end
+  defp lock_accounts(%Run{id: run_id}, workspace),
+    do: AccountLocks.lock(workspace, from(r in Rewrite, where: r.run_id == ^run_id))
 
   defp lock_imported(run) do
     case Queries.lock_run(run.workspace_id, run.id) do

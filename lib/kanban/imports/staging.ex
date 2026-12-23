@@ -171,7 +171,8 @@ defmodule Kanban.Imports.Staging do
   `run`'s staged items with their whole `data`, for
   `Kanban.Imports.Planner`, ordered by id. Items with no key are left out,
   as in `split_items/1`. This loads every staged issue in full (up to the
-  staging limit); only the preview reads it. The data is untrusted Jira text.
+  staging limit); only the preview and the import job read it. The data is
+  untrusted Jira text.
   """
   @spec plan_items(Run.t()) :: [StagedItem.t()]
   def plan_items(%Run{id: run_id}) do
@@ -192,6 +193,35 @@ defmodule Kanban.Imports.Staging do
       ])
     )
     |> Repo.all()
+  end
+
+  @doc """
+  The whole `data` of `run`'s staged items named in `keys`, by key, for one
+  rewrite's bundle. A key with no staged item is missing from the map. The
+  data is untrusted Jira text.
+  """
+  @spec items_data(Run.t(), [String.t()]) :: %{optional(String.t()) => map()}
+  def items_data(%Run{id: run_id}, keys) when is_list(keys) do
+    from(s in StagedItem, where: s.run_id == ^run_id and s.key in ^keys, select: {s.key, s.data})
+    |> Repo.all()
+    |> Map.new()
+  end
+
+  @doc """
+  The attachment ids that a restricted comment on any of `run`'s staged
+  issues links to and that its own issue does not list
+  (`hidden_file_ids` of `Kanban.Imports.Item`).
+  """
+  @spec hidden_file_ids(Run.t()) :: MapSet.t(String.t())
+  def hidden_file_ids(%Run{id: run_id}) do
+    from(s in StagedItem,
+      where: s.run_id == ^run_id,
+      where: fragment("jsonb_path_exists(?, '$.hidden_file_ids[0]')", s.data),
+      select: fragment("jsonb_path_query_array(?, '$.hidden_file_ids[*]')", s.data)
+    )
+    |> Repo.all()
+    |> List.flatten()
+    |> MapSet.new()
   end
 
   @doc """

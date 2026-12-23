@@ -16,11 +16,14 @@ defmodule Kanban.Imports.Rewrites do
   so `created_by_id` on the run grants nothing and someone demoted since the
   page opened is refused with an `import_action_refused` audit row. The move
   is the compare-and-set of `Kanban.Imports.Queries.transition_rewrite/3`,
-  which clears the bundle, the draft and the coverage in the same update; in
-  the same transaction it writes the `import_rewrite_left_in_jira` audit row,
-  whose `left_in_jira_reason` stays in the row and never reaches telemetry
-  (`Kanban.AuditLog`), and emits `[:kanban, :import, :rewrite_decided]`
-  (`Kanban.Imports.RewriteEvents`) once it commits.
+  which clears the bundle, the draft and the coverage in the same update. The
+  same transaction locks the files' uploaders before the move
+  (`Kanban.Imports.AccountLocks`), writes the `import_rewrite_left_in_jira`
+  audit row, whose `left_in_jira_reason` stays in the row and never reaches
+  telemetry (`Kanban.AuditLog`), deletes the source files the rewrite holds,
+  whose blobs go with them (`Kanban.Attachments.BlobDeletion`), and emits
+  `[:kanban, :import, :rewrite_decided]` (`Kanban.Imports.RewriteEvents`)
+  once it commits.
 
   The epic keys and titles come from untrusted Jira text: they are shown,
   compared as strings and never turned into atoms.
@@ -32,10 +35,12 @@ defmodule Kanban.Imports.Rewrites do
   alias Kanban.AuditLog
   alias Kanban.Boards.Board
   alias Kanban.Imports
+  alias Kanban.Imports.AccountLocks
   alias Kanban.Imports.Paths
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.RewriteEvents
+  alias Kanban.Imports.RewriteFile
   alias Kanban.Imports.Run
   alias Kanban.Imports.Staging
   alias Kanban.Repo
@@ -164,15 +169,26 @@ defmodule Kanban.Imports.Rewrites do
 
   defp leave(run, workspace, rewrite_id, reason, actor) do
     with {:ok, rewrite} <- fetch_rewrite(run, workspace, rewrite_id),
+         :ok <- AccountLocks.lock(workspace, from(r in Rewrite, where: r.id == ^rewrite.id)),
          {:ok, left} <-
            Queries.transition_rewrite(rewrite, :left_in_jira,
              left_in_jira_reason: reason,
              by: actor
            ) do
       :ok = audit_left(left, run, workspace, actor)
+      :ok = delete_files(left)
       :ok = RewriteEvents.decided(rewrite, :left_in_jira)
       {:ok, left}
     end
+  end
+
+  # The rewrite takes no more files, because its bundle was frozen before it
+  # could be left. The trigger on the table queues each blob for removal
+  # (Kanban.Attachments.BlobDeletion), in this transaction, so a rolled-back
+  # move keeps the files.
+  defp delete_files(%Rewrite{id: rewrite_id}) do
+    from(f in RewriteFile, where: f.rewrite_id == ^rewrite_id) |> Repo.delete_all()
+    :ok
   end
 
   defp audit_left(left, run, workspace, actor) do

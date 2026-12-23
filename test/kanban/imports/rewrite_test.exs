@@ -74,6 +74,10 @@ defmodule Kanban.Imports.RewriteTest do
     test "open statuses are not final" do
       refute Enum.any?([:preparing, :pending, :drafted], &Rewrite.final?/1)
     end
+
+    test "only a rewrite that is still preparing takes files" do
+      assert Enum.filter(Rewrite.statuses(), &Rewrite.takes_files?/1) == [:preparing]
+    end
   end
 
   describe "Queries.transition_rewrite/3" do

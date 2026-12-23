@@ -323,6 +323,114 @@ defmodule Kanban.Imports.Sources.JiraCloud.ClientTest do
     end
   end
 
+  describe "download/4" do
+    @describetag :tmp_dir
+
+    setup %{tmp_dir: tmp_dir}, do: %{path: Path.join(tmp_dir, "file")}
+
+    test "writes the body, asked for with redirect=false on a pinned address", %{path: path} do
+      test_pid = self()
+
+      Req.Test.stub(Client, fn conn ->
+        send(test_pid, {:request, conn})
+        Plug.Conn.send_resp(conn, 200, "file bytes")
+      end)
+
+      assert Client.download(connection(), "10019", path, 10) == {:ok, 10}
+      assert File.read!(path) == "file bytes"
+
+      assert_received {:request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/rest/api/3/attachment/content/10019"
+      assert Plug.Conn.fetch_query_params(conn).query_params == %{"redirect" => "false"}
+      assert Plug.Conn.get_req_header(conn, "host") == ["example-site.atlassian.net"]
+      assert Plug.Conn.get_req_header(conn, "authorization") == [basic_auth()]
+      assert conn.host == "93.184.216.34"
+    end
+
+    test "a body past the limit is refused and never written past it", %{path: path} do
+      Req.Test.stub(Client, &Plug.Conn.send_resp(&1, 200, "file bytes"))
+
+      assert Client.download(connection(), "10019", path, 9) == {:error, :body_too_large}
+      assert File.stat!(path).size <= 9
+    end
+
+    test "an empty body is written as an empty file", %{path: path} do
+      Req.Test.stub(Client, &Plug.Conn.send_resp(&1, 200, ""))
+
+      assert Client.download(connection(), "10019", path, 9) == {:ok, 0}
+      assert File.read!(path) == ""
+    end
+
+    test "a redirect is an error and is not followed", %{path: path} do
+      test_pid = self()
+
+      Req.Test.stub(Client, fn conn ->
+        send(test_pid, {:requested, conn.request_path})
+
+        conn
+        |> Plug.Conn.put_resp_header("location", "https://api.media.atlassian.com/file/1/binary")
+        |> Plug.Conn.send_resp(303, "moved")
+      end)
+
+      assert Client.download(connection(), "10019", path, 100) == {:error, {:redirect, 303}}
+      assert_received {:requested, "/rest/api/3/attachment/content/10019"}
+      refute_received {:requested, _path}
+      assert File.read!(path) == ""
+    end
+
+    test "an error status maps as in get/3 and its body is not written", %{path: path} do
+      for {status, reason} <- [
+            {401, :unauthorized},
+            {403, :forbidden},
+            {404, :not_found},
+            {500, {:http_status, 500}},
+            {206, :invalid_response}
+          ] do
+        Req.Test.stub(Client, &Plug.Conn.send_resp(&1, status, "secret detail"))
+
+        assert Client.download(connection(), "10019", path, 100) == {:error, reason}
+        assert File.read!(path) == ""
+      end
+    end
+
+    test "a 429 gives {:retry_after, n}, and a transport error its reason", %{path: path} do
+      Req.Test.stub(Client, &rate_limited/1)
+      assert {:error, {:retry_after, _}} = Client.download(connection(), "10019", path, 100)
+
+      Req.Test.stub(Client, &Req.Test.transport_error(&1, :timeout))
+      assert Client.download(connection(), "10019", path, 100) == {:error, {:transport, :timeout}}
+    end
+
+    test "nothing is sent for an id that is not a number, an unsafe site or no token",
+         %{path: path} do
+      stub_requests()
+
+      for id <- ["", "1/../2", "10019?x=1", "abc", "10019\n"] do
+        assert Client.download(connection(), id, path, 100) == {:error, :not_found}
+      end
+
+      unsafe = connection(site_url: "https://internal-site.atlassian.net")
+      assert Client.download(unsafe, "10019", path, 100) == {:error, :unsafe_url}
+
+      no_token = connection(api_token: nil)
+
+      assert Client.download(no_token, "10019", path, 100) ==
+               {:error, :token_missing}
+
+      refute_received :requested
+    end
+
+    test "a file that cannot be opened sends nothing", %{tmp_dir: tmp_dir} do
+      stub_requests()
+
+      assert Client.download(connection(), "10019", Path.join(tmp_dir, "no/dir"), 100) ==
+               {:error, :unwritable}
+
+      refute_received :requested
+    end
+  end
+
   describe "retry_after/2" do
     @now ~U[2026-12-12 00:48:30Z]
 

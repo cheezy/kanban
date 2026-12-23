@@ -4,6 +4,7 @@ defmodule Kanban.Imports.Workers.CleanupWorkerTest do
 
   import Ecto.Query
   import Kanban.AccountsFixtures
+  import Kanban.BoardsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.WorkspacesFixtures
@@ -15,6 +16,7 @@ defmodule Kanban.Imports.Workers.CleanupWorkerTest do
   alias Kanban.Imports.StagedItem
   alias Kanban.Imports.Workers.CleanupWorker
   alias Kanban.Imports.Workers.ImportWorker
+  alias Kanban.Imports.Workers.RewriteFileWorker
   alias Kanban.Repo
 
   @now ~U[2026-12-13 04:31:00Z]
@@ -171,6 +173,25 @@ defmodule Kanban.Imports.Workers.CleanupWorkerTest do
              ] = run |> Repo.reload!() |> Importing.board_entries()
 
       assert %Run{status: :importing} = Repo.reload!(run)
+    end
+  end
+
+  describe "stranded file copies" do
+    test "enqueues the copy of a rewrite left preparing", %{workspace: ws, admin: admin} do
+      run = run_fixture(ws, %{status: :imported})
+      stage_full_items(run, [jira_item("STRA-1")])
+      board = board_fixture(admin)
+
+      stranded = rewrite_fixture(run, board, %{inserted_at: days_ago(1), updated_at: days_ago(1)})
+      recent = rewrite_fixture(run, board, %{inserted_at: @now, updated_at: @now})
+      frozen = rewrite_fixture(run, board, %{status: :pending, updated_at: days_ago(1)})
+
+      assert :ok = run_job()
+
+      assert_enqueued(worker: RewriteFileWorker, args: %{rewrite_id: stranded.id})
+
+      for rewrite <- [recent, frozen],
+          do: refute_enqueued(worker: RewriteFileWorker, args: %{rewrite_id: rewrite.id})
     end
   end
 end

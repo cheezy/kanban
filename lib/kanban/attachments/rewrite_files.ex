@@ -43,7 +43,9 @@ defmodule Kanban.Attachments.RewriteFiles do
     with {:ok, board_id} <- open_board_id(rewrite_id),
          :ok <- Plans.check_board(board_id, :attachments, surface: :context),
          {:ok, base} <- base(rewrite_id, source) do
-      Pipeline.create(base, board_id, upload, source: :rewrite)
+      base
+      |> Pipeline.create(board_id, upload, source: :rewrite)
+      |> held_or_full(rewrite_id, source)
     end
   end
 
@@ -60,9 +62,18 @@ defmodule Kanban.Attachments.RewriteFiles do
         {:error, :not_found}
 
       {board_id, status} ->
-        if Rewrite.final?(status), do: {:error, :rewrite_closed}, else: {:ok, board_id}
+        if Rewrite.takes_files?(status), do: {:ok, board_id}, else: {:error, :rewrite_closed}
     end
   end
+
+  # Another store of the same file may have finished first and taken the last
+  # of the quota: the file is held then, and the quota says nothing about the
+  # next one.
+  defp held_or_full({:error, :quota_exceeded} = full, rewrite_id, source) do
+    with {:ok, _still_new} <- base(rewrite_id, source), do: full
+  end
+
+  defp held_or_full(result, _rewrite_id, _source), do: result
 
   # A file the rewrite already holds is refused here, before the file is read:
   # left to the unique index at the insert, a retry would first be judged as a

@@ -60,7 +60,9 @@ defmodule Kanban.Imports.Item.DecoderTest do
           size: 120,
           mime_type: "text/plain",
           author: person("Ben"),
-          created_at: @at
+          created_at: @at,
+          restricted?: true,
+          comment_external_id: "c1"
         }
       ],
       transitions: [
@@ -74,6 +76,7 @@ defmodule Kanban.Imports.Item.DecoderTest do
           actor: person("Ana")
         }
       ],
+      hidden_file_ids: ["10555"],
       restricted?: true,
       fields: %{"environment" => %{name: "Environment", type: "string", value: "Safari 18"}}
     }
@@ -115,6 +118,21 @@ defmodule Kanban.Imports.Item.DecoderTest do
 
     assert {:ok, %Item{links: [%{type: "Follows", direction: :inward, external_id: "2"}]}} =
              Decoder.decode(data)
+  end
+
+  test "an attachment is restricted unless it is marked visible" do
+    file = %{"external_id" => "1", "url" => "https://acme.atlassian.net/x", "filename" => "a.txt"}
+    marked = for mark <- [false, true, nil, "false"], do: Map.put(file, "restricted?", mark)
+
+    {:ok, item} =
+      Decoder.decode(%{
+        "external_id" => "1",
+        "external_key" => "STRA-1",
+        "attachments" => [file | marked],
+        "comments" => [%{"restricted?" => false}]
+      })
+
+    assert Enum.map(item.attachments, & &1.restricted?) == [true, false, true, true, true]
   end
 
   test "values of the wrong shape become nil or empty" do

@@ -12,8 +12,11 @@ defmodule Kanban.Imports.Item.Decoder do
   kind, its status category, a link's type and direction) come from fixed
   maps. A value of the wrong shape becomes `nil` (or `[]` for a list), a
   link with no known direction is dropped, and a link type the model does
-  not name stays a string, as it was fetched. Only an item with no
-  `external_id` or `external_key` cannot be decoded.
+  not name stays a string, as it was fetched. An attachment that does not
+  say it is not restricted (one staged before that was recorded) is
+  restricted: the comments that would tell are no longer in hand, and a new
+  fetch marks it. Only an item with no `external_id` or `external_key`
+  cannot be decoded.
   """
 
   alias Kanban.Imports.Item
@@ -86,6 +89,7 @@ defmodule Kanban.Imports.Item.Decoder do
        comments: list_of(data["comments"], &comment/1),
        attachments: list_of(data["attachments"], &attachment/1),
        transitions: list_of(data["transitions"], &transition/1),
+       hidden_file_ids: data["hidden_file_ids"] |> list() |> Enum.filter(&is_binary/1),
        restricted?: data["restricted?"] === true,
        fields: fields(data["fields"])
      }}
@@ -178,7 +182,11 @@ defmodule Kanban.Imports.Item.Decoder do
 
   defp comment(_comment), do: nil
 
-  defp attachment(%{"external_id" => id, "url" => url} = attachment)
+  defp attachment(attachment) do
+    with %{} = file <- file(attachment), do: Map.merge(file, comment_mark(attachment))
+  end
+
+  defp file(%{"external_id" => id, "url" => url} = attachment)
        when is_binary(id) and is_binary(url) do
     %{
       external_id: id,
@@ -191,7 +199,15 @@ defmodule Kanban.Imports.Item.Decoder do
     }
   end
 
-  defp attachment(_attachment), do: nil
+  defp file(_attachment), do: nil
+
+  # Only a file marked visible is.
+  defp comment_mark(attachment) do
+    %{
+      restricted?: attachment["restricted?"] !== false,
+      comment_external_id: string(attachment["comment_external_id"])
+    }
+  end
 
   defp transition(%{} = transition) do
     strings =

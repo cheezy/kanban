@@ -53,6 +53,9 @@ defmodule Kanban.Imports.Sources.JiraCloud.Client do
   # A REST path on the site: no host, user info, query string or "..".
   @path ~r{\A/rest/[A-Za-z0-9/._-]*\z}
 
+  # An attachment's id, which comes from staged Jira data.
+  @attachment_id ~r/\A[0-9]{1,19}\z/
+
   @doc """
   Sends `GET path` to the connection's site and decodes the JSON body.
 
@@ -88,6 +91,90 @@ defmodule Kanban.Imports.Sources.JiraCloud.Client do
   def post(%Connection{} = conn, path, body) when is_binary(path) and is_map(body) do
     request(conn, path, method: :post, json: body)
   end
+
+  @doc """
+  Streams the attachment `attachment_id` to the file at `path`, replacing
+  what is there, and never holds it in memory.
+
+  Sends `GET /rest/api/3/attachment/content/{id}?redirect=false` to the
+  connection's own site, never to a URL Jira gave. Without `redirect=false`
+  Jira answers a `303` to its media host, which is refused like any other
+  redirect. The same guards as in `get/3` apply before anything is sent.
+
+  Reading stops as soon as the body passes `max_bytes`, and gives
+  `{:error, :body_too_large}`. Returns `{:ok, bytes}` with the size written
+  for a `200`, or the errors of `get/3`; `:not_found` also covers an id that
+  is not a number (nothing is sent), `:invalid_response` any other `2xx`,
+  and `:unwritable` means the file could not be written. On an error the
+  file may hold part of the body: the caller removes it either way.
+  """
+  @spec download(Connection.t(), String.t(), Path.t(), pos_integer()) ::
+          {:ok, non_neg_integer()} | {:error, error() | :body_too_large | :unwritable}
+  def download(%Connection{} = conn, attachment_id, path, max_bytes)
+      when is_binary(attachment_id) and is_binary(path) and is_integer(max_bytes) do
+    if Regex.match?(@attachment_id, attachment_id),
+      do: download_to(conn, attachment_id, path, max_bytes),
+      else: {:error, :not_found}
+  end
+
+  defp download_to(conn, attachment_id, path, max_bytes) do
+    case File.open(path, [:write, :binary, :raw]) do
+      {:ok, device} ->
+        try do
+          request(
+            conn,
+            "/rest/api/3/attachment/content/" <> attachment_id,
+            [
+              method: :get,
+              params: [redirect: false],
+              headers: [{"accept", "*/*"}],
+              compressed: false,
+              into: &write_chunk(&1, &2, device, max_bytes)
+            ],
+            &downloaded/1
+          )
+        after
+          File.close(device)
+        end
+
+      {:error, _reason} ->
+        {:error, :unwritable}
+    end
+  end
+
+  # Only a 200's body is the file; the reading of any other stops at once.
+  # The count and why the reading stopped are kept on the response, which is
+  # all Req hands from one chunk to the next.
+  defp write_chunk({:data, data}, {request, %Req.Response{status: 200} = response}, device, max) do
+    bytes = written_bytes(response) + byte_size(data)
+
+    case write(device, data, bytes, max) do
+      :ok -> {:cont, {request, Req.Response.put_private(response, :download_bytes, bytes)}}
+      reason -> {:halt, {request, Req.Response.put_private(response, :download_stop, reason)}}
+    end
+  end
+
+  defp write_chunk({:data, _data}, acc, _device, _max), do: {:halt, acc}
+
+  defp write(_device, _data, bytes, max) when bytes > max, do: :body_too_large
+  defp write(device, data, _bytes, _max), do: written(:file.write(device, data))
+
+  defp written(:ok), do: :ok
+  defp written({:error, _posix}), do: :unwritable
+
+  defp written_bytes(response), do: Req.Response.get_private(response, :download_bytes, 0)
+
+  defp downloaded({:ok, %Req.Response{status: 200} = response}) do
+    case Req.Response.get_private(response, :download_stop) do
+      nil -> {:ok, written_bytes(response)}
+      reason -> {:error, reason}
+    end
+  end
+
+  defp downloaded({:ok, %Req.Response{status: status}}) when status in 201..299,
+    do: {:error, :invalid_response}
+
+  defp downloaded(result), do: handle(result)
 
   @doc """
   The seconds to wait after a `429`, from its response headers (lower-case
@@ -129,7 +216,7 @@ defmodule Kanban.Imports.Sources.JiraCloud.Client do
 
   defp basic_auth(%Connection{}), do: {:error, :token_missing}
 
-  defp request(conn, path, forced) do
+  defp request(conn, path, forced, answer \\ &handle/1) do
     check_path!(path)
 
     with {:ok, site} <- site(conn),
@@ -137,7 +224,7 @@ defmodule Kanban.Imports.Sources.JiraCloud.Client do
       site
       |> Kernel.<>(path)
       |> PinnedHttp.request(request_options(auth, forced), resolver: resolver())
-      |> handle()
+      |> answer.()
     end
   end
 

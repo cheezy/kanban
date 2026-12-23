@@ -218,22 +218,40 @@ defmodule Kanban.Imports.Fetch do
   end
 
   defp check_rights(run) do
-    with {:ok, workspace} <- creator_workspace(run),
-         {:ok, connection} <- credential(workspace, run) do
-      {:ok, run, connection}
-    else
+    case connection_for(run, :fetch) do
+      {:ok, %{connection: connection}} -> {:ok, run, connection}
       {:error, code} -> {:fail, run, code}
     end
   end
 
-  defp creator_workspace(%Run{created_by_id: nil}), do: {:error, "not_allowed"}
+  @typedoc "Whom and what a job acts for: the run's creator, its workspace and its connection."
+  @type access :: %{creator: User.t(), workspace: Workspace.t(), connection: Connection.t()}
 
-  defp creator_workspace(%Run{} = run) do
+  @doc """
+  Re-checks that the run's creator may still perform `action` on its
+  workspace, and loads the connection with its credential, for a job about
+  to send a request to Jira.
+
+  Returns `{:ok, access}` or `{:error, code}`: `not_allowed`,
+  `connection_missing` or `token_missing`, as `check/1` does.
+  """
+  @spec connection_for(Run.t(), Imports.Policy.action()) ::
+          {:ok, access()} | {:error, error_code()}
+  def connection_for(%Run{} = run, action) do
+    with {:ok, creator, workspace} <- creator_workspace(run, action),
+         {:ok, connection} <- credential(workspace, run) do
+      {:ok, %{creator: creator, workspace: workspace, connection: connection}}
+    end
+  end
+
+  defp creator_workspace(%Run{created_by_id: nil}, _action), do: {:error, "not_allowed"}
+
+  defp creator_workspace(%Run{} = run, action) do
     creator = Scope.for_user(%User{id: run.created_by_id})
 
     with {:ok, scope, workspace} <- Imports.reload(creator, run.workspace_id),
-         :ok <- Imports.authorize(scope, workspace, :fetch, surface: :oban, run_id: run.id) do
-      {:ok, workspace}
+         :ok <- Imports.authorize(scope, workspace, action, surface: :oban, run_id: run.id) do
+      {:ok, scope.user, workspace}
     else
       _refused -> {:error, "not_allowed"}
     end
