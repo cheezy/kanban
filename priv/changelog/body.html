@@ -568,6 +568,20 @@
               numbers.
             </li>
             <li>
+              <strong>Changing a task's dependencies no longer leaves it
+              stuck.</strong> A blocked task whose dependencies are removed is
+              unblocked, a task an agent is working on stays in progress when
+              its dependencies are complete, and a task can no longer be made to
+              wait for the goal it belongs to, which neither could ever finish.
+              The API answers with the status the task ends up with.
+            </li>
+            <li>
+              <strong>A goal is not moved to Done over open work.</strong> A
+              goal that was given another task while it waited for its
+              <code>after_goal</code> hook stays where it is when the hook
+              succeeds, and moves to Done once that task is finished.
+            </li>
+            <li>
               <strong>An agent working on a long task is no longer shown as
               Stuck.</strong> The Stride plugin for Claude Code now sends a
               heartbeat about once a minute while it holds a claim, on any

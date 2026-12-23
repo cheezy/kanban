@@ -73,7 +73,9 @@ The goal keeps every report in its attempt history. The most recent report is
 its current result.
 
 - **`exit_code` is `0`.** The goal's `after_goal` hook is marked as succeeded
-  and the goal moves to the Done column.
+  and the goal moves to the Done column. A goal that was given open work while
+  it waited stays where it is instead, and moves to Done once that work is
+  finished.
 - **`exit_code` is anything else.** The report is recorded and the goal stays
   in its column, waiting. Fix the problem, run the section again and send a new
   report.
@@ -85,7 +87,7 @@ its current result.
 Completing the goal's last child also starts a grace window of five minutes.
 It exists for agents whose tooling predates this endpoint. If the goal is still
 waiting when the window ends, the server marks the hook as succeeded and moves
-the goal to Done itself.
+the goal to Done itself, unless it was given open work meanwhile.
 
 That includes a goal whose latest report failed. A failed report does not stop
 the window, so a goal can reach Done while its `after_goal` section has not

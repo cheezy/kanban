@@ -1165,7 +1165,8 @@ defmodule KanbanWeb.BoardLive.ShowTest do
         "new_position" => 0
       })
 
-      assert Kanban.Repo.get!(Kanban.Tasks.Task, dependent.id).status == :open
+      # Unblocked in Doing, it is in progress.
+      assert Kanban.Repo.get!(Kanban.Tasks.Task, dependent.id).status == :in_progress
       refute has_element?(show_live, blocked_icon)
     end
 

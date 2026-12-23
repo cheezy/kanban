@@ -10,6 +10,7 @@ defmodule Kanban.Tasks.Dependencies do
   import Ecto.Query, warn: false
 
   alias Kanban.Columns.Column
+  alias Kanban.Columns.Stage
   alias Kanban.Repo
   alias Kanban.Tasks.GoalTelemetry
   alias Kanban.Tasks.Task
@@ -17,46 +18,72 @@ defmodule Kanban.Tasks.Dependencies do
   @doc """
   Updates a task's blocked status based on its dependencies.
 
-  Sets status to :blocked if any dependencies are incomplete,
-  or to :open if all dependencies are complete.
+  Sets status to :blocked if any dependencies are incomplete. A blocked task
+  whose dependencies are all complete is unblocked: :in_progress in a column of
+  that stage (`Kanban.Columns.Stage`), where an agent may hold it, and :open
+  anywhere else. Any other status stands, as does that of a task with no
+  dependencies.
   """
   def update_task_blocking_status(task) do
     task = Repo.preload(task, [:column])
-    board_id = task.column.board_id
 
-    dependencies = task.dependencies || []
+    case task.dependencies || [] do
+      [] -> {:ok, task}
+      dependencies -> put_status(task, status_under(task, dependencies))
+    end
+  end
 
-    if Enum.empty?(dependencies) do
-      {:ok, task}
-    else
-      incomplete_deps = get_incomplete_dependencies(dependencies, board_id)
+  @doc """
+  The task as it stands once an edit of its dependencies has settled its
+  blocked status.
 
-      new_status =
-        if Enum.empty?(incomplete_deps) do
-          :open
-        else
-          :blocked
-        end
+  Unlike `update_task_blocking_status/1`, this unblocks a blocked task whose
+  dependencies the edit cleared: nothing it waits for can complete later and do
+  so. A status set in the same edit stands then.
+  """
+  @spec settle_after_edit(Task.t(), Ecto.Changeset.t()) :: Task.t()
+  def settle_after_edit(%Task{} = task, %Ecto.Changeset{changes: changes}) do
+    result =
+      if task.status == :blocked and task.dependencies in [nil, []] and
+           not Map.has_key?(changes, :status),
+         do: unblock(task),
+         else: update_task_blocking_status(task)
 
-      if task.status != new_status && task.status != :completed do
-        changeset = Ecto.Changeset.change(task, %{status: new_status})
+    case result do
+      {:ok, settled} -> settled
+      {:error, _changeset} -> task
+    end
+  end
 
-        case Repo.update(changeset) do
-          {:ok, updated_task} ->
-            Phoenix.PubSub.broadcast(
-              Kanban.PubSub,
-              "board:#{board_id}",
-              {:task_updated, updated_task}
-            )
+  defp unblock(task) do
+    task = Repo.preload(task, [:column])
+    put_status(task, unblocked_status(task))
+  end
 
-            {:ok, updated_task}
+  defp status_under(%Task{status: :completed}, _dependencies), do: :completed
 
-          {:error, changeset} ->
-            {:error, changeset}
-        end
-      else
-        {:ok, task}
-      end
+  defp status_under(task, dependencies) do
+    cond do
+      get_incomplete_dependencies(dependencies, task.column.board_id) != [] -> :blocked
+      task.status == :blocked -> unblocked_status(task)
+      true -> task.status
+    end
+  end
+
+  defp unblocked_status(task),
+    do: if(Stage.for_column(task.column) == :in_progress, do: :in_progress, else: :open)
+
+  defp put_status(%Task{status: status} = task, status), do: {:ok, task}
+
+  defp put_status(task, status) do
+    with {:ok, updated_task} <- task |> Ecto.Changeset.change(%{status: status}) |> Repo.update() do
+      Phoenix.PubSub.broadcast(
+        Kanban.PubSub,
+        "board:#{task.column.board_id}",
+        {:task_updated, updated_task}
+      )
+
+      {:ok, updated_task}
     end
   end
 
@@ -179,25 +206,68 @@ defmodule Kanban.Tasks.Dependencies do
   end
 
   @doc """
-  Validates that new dependencies don't create a circular dependency.
+  Validates that new dependencies, or a new parent goal, don't leave the task
+  waiting for itself.
 
-  Adds an error to the changeset if a cycle is detected.
+  Adds an error to the changeset if a cycle is detected, whether it runs
+  through dependencies alone or through a goal, which waits for its children:
+  a task that waits for its own goal could never finish, and neither could the
+  goal (see `waits_for?/3`).
   """
   def validate_circular_dependencies(changeset) do
-    import Ecto.Changeset, only: [add_error: 3]
-
     deps = Ecto.Changeset.get_field(changeset, :dependencies) || []
-    task_id = Ecto.Changeset.get_field(changeset, :id)
-    deps_changed? = Map.has_key?(changeset.changes, :dependencies)
 
-    if deps_changed? && task_id && deps != [] do
-      if has_circular_dependency?(task_id, deps) do
-        add_error(changeset, :dependencies, "creates a circular dependency")
-      else
-        changeset
-      end
-    else
-      changeset
+    if deps != [] and changeset.errors[:dependencies] == nil and circular?(changeset, deps),
+      do: Ecto.Changeset.add_error(changeset, :dependencies, "creates a circular dependency"),
+      else: changeset
+  end
+
+  defp circular?(%{changes: %{dependencies: _deps}, data: %{id: id}} = changeset, deps)
+       when not is_nil(id),
+       do: has_circular_dependency?(id, deps) or waits_for_own_goal?(changeset, deps)
+
+  defp circular?(%{changes: changes} = changeset, deps)
+       when is_map_key(changes, :dependencies) or is_map_key(changes, :parent_id),
+       do: waits_for_own_goal?(changeset, deps)
+
+  defp circular?(_changeset, _deps), do: false
+
+  # The task's own identifier finds the cycle through a goal one of its
+  # dependencies names; its parent's finds it for a task that is not yet in the
+  # goal, being created or moved there by this very change.
+  defp waits_for_own_goal?(changeset, deps) do
+    board_id = changeset |> Ecto.Changeset.get_field(:column_id) |> column_board_id()
+
+    board_id != nil and Ecto.Changeset.get_field(changeset, :status) != :completed and
+      changeset |> awaited(board_id) |> Enum.any?(&waits_for?(deps, &1, board_id))
+  end
+
+  defp column_board_id(nil), do: nil
+
+  defp column_board_id(column_id) do
+    from(c in Column, where: c.id == ^column_id, select: c.board_id)
+    |> Repo.one()
+  end
+
+  defp awaited(changeset, board_id) do
+    Enum.reject(
+      [changeset.data.identifier, parent_goal_identifier(changeset, board_id)],
+      &is_nil/1
+    )
+  end
+
+  defp parent_goal_identifier(changeset, board_id) do
+    case Ecto.Changeset.get_field(changeset, :parent_id) do
+      nil ->
+        nil
+
+      parent_id ->
+        from(t in Task,
+          join: c in assoc(t, :column),
+          where: t.id == ^parent_id and t.type == :goal and c.board_id == ^board_id,
+          select: t.identifier
+        )
+        |> Repo.one()
     end
   end
 

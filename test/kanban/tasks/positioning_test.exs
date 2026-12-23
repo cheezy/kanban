@@ -1078,6 +1078,7 @@ defmodule Kanban.Tasks.PositioningTest do
 
     defp status(task), do: Repo.reload!(task).status
 
+    # The dependents sit in Doing, so unblocking one puts it in progress.
     test "dragging a dependency to Done unblocks its dependent and tells the board",
          %{board: board, doing: doing, done: done} do
       dep = task_fixture(doing)
@@ -1087,9 +1088,9 @@ defmodule Kanban.Tasks.PositioningTest do
 
       assert {:ok, %{status: :completed}} = Kanban.Tasks.move_task(dep, done, 0)
 
-      assert status(dependent) == :open
+      assert status(dependent) == :in_progress
       dependent_id = dependent.id
-      assert_receive {:task_updated, %{id: ^dependent_id, status: :open}}
+      assert_receive {:task_updated, %{id: ^dependent_id, status: :in_progress}}
 
       assert_receive {:telemetry_event, [:kanban, :task, :unblocked], _,
                       %{task_id: ^dependent_id}}
@@ -1109,7 +1110,7 @@ defmodule Kanban.Tasks.PositioningTest do
     test "a reorder inside Done does not run the unblock again", %{doing: doing, done: done} do
       dep = done |> task_fixture() |> set!(%{status: :completed})
       _neighbour = done |> task_fixture() |> set!(%{status: :completed})
-      # Left blocked on purpose: a second unblock would open it.
+      # Left blocked on purpose: a second unblock would change it.
       dependent = blocked_on(doing, [dep.identifier])
       attach_telemetry([:kanban, :task, :unblocked])
 
@@ -1127,7 +1128,7 @@ defmodule Kanban.Tasks.PositioningTest do
       assert {:ok, %{status: :completed}} =
                goal |> Repo.reload!() |> Kanban.Tasks.move_task(done, 0)
 
-      assert status(on_goal) == :open
+      assert status(on_goal) == :in_progress
     end
 
     test "the last child dragged to Done completes its goal and unblocks the goal's dependents",
@@ -1139,7 +1140,7 @@ defmodule Kanban.Tasks.PositioningTest do
       assert {:ok, _} = child |> Repo.reload!() |> Kanban.Tasks.move_task(done, 0)
 
       assert status(goal) == :completed
-      assert status(on_goal) == :open
+      assert status(on_goal) == :in_progress
     end
 
     test "a Done column refusing the move on its WIP limit unblocks nothing",
@@ -1172,10 +1173,10 @@ defmodule Kanban.Tasks.PositioningTest do
       dependent = blocked_on(doing, [dep.identifier])
 
       assert {:ok, moved} = Kanban.Tasks.move_task(dep, done, 0)
-      assert status(dependent) == :open
+      assert status(dependent) == :in_progress
 
       assert {:ok, _} = Kanban.Tasks.move_task(moved, doing, 0)
-      assert status(dependent) == :open
+      assert status(dependent) == :in_progress
     end
   end
 end

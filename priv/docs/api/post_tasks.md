@@ -45,8 +45,7 @@ task's `parent_id`:
 - The goal must be open: not archived, not Done, and not waiting for its
   `after_goal` result. Any other value returns 422 and nothing is created (see
   [Unprocessable Entity (422)](#unprocessable-entity-422)). A goal waiting for
-  its `after_goal` result is refused even when it has open work again, because
-  that result moves it to Done.
+  its `after_goal` result is refused even when it has open work again.
 - The identifier is matched exactly, as in `dependencies`: `"g344"` and
   `" G344 "` name no goal. `null` counts as not sent.
 - The task is placed as any single create is: in the board's default column, or

@@ -291,9 +291,7 @@ defmodule Kanban.Tasks.Lifecycle do
       )
     end
 
-    if Map.has_key?(changeset.changes, :dependencies) do
-      Dependencies.update_task_blocking_status(updated_task)
-    end
+    updated_task = settle_blocked_status(updated_task, changeset)
 
     if Map.has_key?(changeset.changes, :parent_id) do
       recalculate_moved_task_parent_goals(task, updated_task)
@@ -312,6 +310,13 @@ defmodule Kanban.Tasks.Lifecycle do
       updated_task
     end
   end
+
+  # The callers broadcast and answer with the task this returns, so they show the
+  # status the row now holds.
+  defp settle_blocked_status(task, %{changes: %{dependencies: _deps}} = changeset),
+    do: Dependencies.settle_after_edit(task, changeset)
+
+  defp settle_blocked_status(task, _changeset), do: task
 
   # Recalculates the affected parent goals' column positions after a task's
   # `:parent_id` changes via the edit form (added to a goal, removed from a
@@ -348,8 +353,8 @@ defmodule Kanban.Tasks.Lifecycle do
     multi = build_cascade_multi(goal, changeset, new_assigned_to_id, children, actor)
 
     case Repo.transaction(multi) do
-      {:ok, changes} ->
-        updated_goal = Map.fetch!(changes, :goal)
+      {:ok, %{goal: saved_goal} = changes} ->
+        updated_goal = settle_blocked_status(saved_goal, changeset)
         fire_concurrent_goal_side_effects(goal, updated_goal, changeset)
 
         Broadcaster.broadcast_task_update(updated_goal, changeset)
@@ -406,10 +411,6 @@ defmodule Kanban.Tasks.Lifecycle do
         updated_goal.priority,
         updated_goal.id
       )
-    end
-
-    if Map.has_key?(changeset.changes, :dependencies) do
-      Dependencies.update_task_blocking_status(updated_goal)
     end
 
     if Map.has_key?(changeset.changes, :status) and updated_goal.status == :completed do

@@ -420,6 +420,50 @@ defmodule Kanban.Tasks.GoalsTest do
     end
   end
 
+  describe "mark_after_goal_succeeded_and_promote/2 — a goal with open work" do
+    setup %{board: board, column: column, goal: goal} do
+      done = column_fixture(board, %{name: "Done"})
+      goal = goal |> Ecto.Changeset.change(after_goal_status: :pending) |> Repo.update!()
+      finished = task_fixture(done, %{parent_id: goal.id})
+      finished |> Ecto.Changeset.change(status: :completed) |> Repo.update!()
+
+      %{done: done, goal: goal, open_child: task_fixture(column, %{parent_id: goal.id})}
+    end
+
+    test "records the report but leaves the goal where it is", ctx do
+      assert {:ok, updated} = Goals.mark_after_goal_succeeded_and_promote(ctx.goal, @attempt)
+
+      assert updated.after_goal_status == :succeeded
+      assert updated.after_goal_attempts == [@attempt]
+      goal = Tasks.get_task!(ctx.goal.id)
+      assert {goal.column_id, goal.status} == {ctx.column.id, ctx.goal.status}
+    end
+
+    test "moves the goal to Done once the open child is finished", ctx do
+      {:ok, _goal} = Goals.mark_after_goal_succeeded_and_promote(ctx.goal, @attempt)
+
+      assert {:ok, _child} = Tasks.move_task(ctx.open_child, ctx.done, 0)
+      goal = Tasks.get_task!(ctx.goal.id)
+      assert {goal.column_id, goal.status} == {ctx.done.id, :completed}
+    end
+
+    test "an archived child holds nothing up", ctx do
+      ctx.open_child
+      |> Ecto.Changeset.change(archived_at: DateTime.utc_now(:second))
+      |> Repo.update!()
+
+      assert {:ok, _goal} = Goals.mark_after_goal_succeeded_and_promote(ctx.goal, @attempt)
+      assert Tasks.get_task!(ctx.goal.id).column_id == ctx.done.id
+    end
+
+    test "a child completed outside the Done column holds nothing up", ctx do
+      ctx.open_child |> Ecto.Changeset.change(status: :completed) |> Repo.update!()
+
+      assert {:ok, _goal} = Goals.mark_after_goal_succeeded_and_promote(ctx.goal, @attempt)
+      assert Tasks.get_task!(ctx.goal.id).column_id == ctx.done.id
+    end
+  end
+
   describe "goal_completed notifications (W2204)" do
     @success %{"exit_code" => 0, "output" => "ok", "source" => "test"}
     @failure %{"exit_code" => 1, "output" => "boom", "duration_ms" => 50}

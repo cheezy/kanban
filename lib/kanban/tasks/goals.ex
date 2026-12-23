@@ -218,6 +218,10 @@ defmodule Kanban.Tasks.Goals do
       expires and the agent never reported (back-compat for older
       plugins that don't speak after_goal).
 
+  A goal that gained open work while it waited (a child added, or one
+  moved out of Done) records the success but stays where it is, and moves
+  to Done when that work is finished.
+
   Idempotent — calling against an already-`:succeeded` goal is a no-op
   with `{:ok, goal}` so duplicate reports and report-after-Done
   scenarios both succeed cleanly per W493's acceptance criteria.
@@ -270,9 +274,9 @@ defmodule Kanban.Tasks.Goals do
       |> Ecto.Changeset.change(attrs)
       |> Repo.update()
 
-    # Promote to Done. The goal's column is computed from its
-    # children's columns; with after_goal_status now :succeeded
-    # the gate in GoalTargetColumn.resolve/1 allows the Done move.
+    # Promote to Done, unless the goal gained open work while it waited.
+    # With after_goal_status now :succeeded, the gate in
+    # GoalTargetColumn.resolve/1 lets that work's last completion move it.
     promote_goal_to_done_column(updated_goal)
     updated_goal
   end
@@ -319,7 +323,9 @@ defmodule Kanban.Tasks.Goals do
         :ok
 
       done_column ->
-        move_task_to_column(goal, done_column, DateTime.utc_now(:second))
+        if not GoalTargetColumn.open_work?(goal.id, done_column),
+          do: move_task_to_column(goal, done_column, DateTime.utc_now(:second))
+
         :ok
     end
   end

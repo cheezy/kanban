@@ -683,7 +683,8 @@ defmodule Kanban.ColumnsTest do
     test "counts a child in another column that depends on its goal", ctx do
       goal = task_fixture(ctx.column, %{type: :goal, title: "Goal"})
       child = task_fixture(ctx.column, %{parent_id: goal.id})
-      {:ok, _} = Tasks.update_task(child, %{dependencies: [goal.identifier]})
+      # Written directly: an update refuses it now, but older rows may hold it.
+      child |> Ecto.Changeset.change(dependencies: [goal.identifier]) |> Kanban.Repo.update!()
       assert Columns.count_column_dependents(ctx.column) == 0
 
       ColumnLockHelpers.relocate!(child.id, ctx.other.id)

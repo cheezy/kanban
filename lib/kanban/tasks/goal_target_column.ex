@@ -52,16 +52,7 @@ defmodule Kanban.Tasks.GoalTargetColumn do
 
     column_map = Map.new(all_columns, fn col -> {col.id, col} end)
 
-    # Only children on the goal's own board count: a task on another board
-    # that names this goal as its parent must never move the goal (W3031).
-    children_data =
-      from(t in Task,
-        join: c in assoc(t, :column),
-        where: t.parent_id == ^parent_goal.id and is_nil(t.archived_at),
-        where: c.board_id == ^parent_column.board_id,
-        select: {t.id, t.column_id, t.status}
-      )
-      |> Repo.all()
+    children_data = live_children(parent_goal.id, parent_column.board_id)
 
     if children_data == [] do
       :error
@@ -74,6 +65,29 @@ defmodule Kanban.Tasks.GoalTargetColumn do
          child_ids: Enum.map(children_data, fn {id, _, _} -> id end)
        }}
     end
+  end
+
+  # Only children on the goal's own board count: a task on another board
+  # that names this goal as its parent must never move the goal (W3031).
+  defp live_children(goal_id, board_id) do
+    from(t in Task,
+      join: c in assoc(t, :column),
+      where: t.parent_id == ^goal_id and is_nil(t.archived_at),
+      where: c.board_id == ^board_id,
+      select: {t.id, t.column_id, t.status}
+    )
+    |> Repo.all()
+  end
+
+  @doc """
+  Whether the goal `goal_id` still has a live child that is not done, by the
+  rule that keeps `resolve/1` from choosing `done_column`. A goal with no live
+  children has none.
+  """
+  @spec open_work?(integer(), Column.t()) :: boolean()
+  def open_work?(goal_id, %Column{} = done_column) do
+    children_data = live_children(goal_id, done_column.board_id)
+    not all_children_in_done?(%{children_data: children_data}, done_column)
   end
 
   # Goal target column rules:

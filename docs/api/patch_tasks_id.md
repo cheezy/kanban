@@ -424,7 +424,12 @@ Note that **no task-history record is written for an API assignment.** The assig
 ### Dependency Updates
 When `dependencies` array is updated:
 - The task's blocking status is automatically recalculated
-- If all dependencies are completed, task status changes from `blocked` to `open`
+- If all dependencies are completed, or the list is cleared, a `blocked` task
+  becomes `in_progress` in an in-progress column such as Doing, and `open`
+  anywhere else. A task with any other status keeps it
+- A task cannot be made to wait for itself or for the goal it belongs to, directly
+  or through other tasks: that returns 422
+  `dependencies: ["creates a circular dependency"]`
 - If task has incomplete dependencies, status changes to `blocked`
 - Every identifier must name a task on the task's board. An identifier with no
   task there (including one that exists only on another board) is refused with
