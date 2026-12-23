@@ -4,20 +4,28 @@ import android.app.Application
 import android.content.Intent
 import android.provider.Settings
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.app.BuildConfig
 import com.stridelikeaboss.app.MainActivity
+import com.stridelikeaboss.app.StubApp.Companion.OUTER
+import com.stridelikeaboss.app.StubApp.Companion.OUTER_ON_ITS_SIDE
 import com.stridelikeaboss.app.auth.installBrowser
 import com.stridelikeaboss.app.signin.SignInViewModel
 import com.stridelikeaboss.core.designsystem.R as DesignR
@@ -26,6 +34,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -106,7 +115,30 @@ class SettingsActivityTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = OUTER)
+    fun `turning the outer display keeps the time picked`() {
+        openSettings().use { scenario ->
+            RuntimeEnvironment.setQualifiers(OUTER_ON_ITS_SIDE)
+            scenario.recreate()
+            press(app.getString(DesignR.string.settings_quiet_starts))
+            compose.waitUntil(WAIT_MILLIS) { typed.fetchSemanticsNodes().size == 2 }
+            typed[0].performTextReplacement("07")
+            typed[1].performTextReplacement("30")
+
+            RuntimeEnvironment.setQualifiers(OUTER)
+            scenario.recreate()
+
+            // Upright there is room for the clock face, whose hour and minutes are chosen and not typed.
+            compose.waitUntilExactlyOneExists(hasText("07") and chosen, WAIT_MILLIS)
+            compose.waitUntilExactlyOneExists(hasText("30") and chosen, WAIT_MILLIS)
+            typed.assertCountEquals(0)
+        }
+    }
+
     private val inDialog = hasAnyAncestor(isDialog())
+    private val chosen = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton) and inDialog
+    private val typed get() = compose.onAllNodes(hasSetTextAction() and inDialog)
 
     private fun press(row: String) {
         compose.onNodeWithText(row).performScrollTo().performClick()

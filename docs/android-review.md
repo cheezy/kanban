@@ -153,7 +153,8 @@ in [api/me_review_request_changes.md](api/me_review_request_changes.md).
 - A chip for each failed verdict with a note, and for the pitfalls, adds
   that note once, at the end, after a blank line.
 - The notes are kept in the view model's `SavedStateHandle`, so they survive
-  a rotation, and Cancel keeps them for the next open on the same review.
+  a rotation, and Cancel keeps them for the next open on the same review. A
+  sheet that was open when Android ended the process opens again with them.
 - Send sends the notes with a new `Idempotency-Key`. When the request does
   not reach Stride it is sent once more with the same key and body; a send
   after that takes a new key.

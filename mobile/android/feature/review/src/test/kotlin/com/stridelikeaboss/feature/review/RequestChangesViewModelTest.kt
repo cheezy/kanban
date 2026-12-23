@@ -431,6 +431,65 @@ class RequestChangesViewModelTest {
     }
 
     @Test
+    fun `the open sheet comes back with its notes after the process ended`() = runTest(main) {
+        opened()
+        viewModel.type("Cover the empty seat list.")
+
+        val restored = model()
+        restored.resume(target)
+
+        assertTrue(restored.uiState.value.open)
+        assertEquals("Cover the empty seat list.", restored.uiState.value.text)
+    }
+
+    @Test
+    fun `a dismissed sheet stays closed after the process ended`() = runTest(main) {
+        opened()
+        viewModel.dismiss()
+
+        val restored = model()
+        restored.resume(target)
+
+        assertFalse(restored.uiState.value.open)
+    }
+
+    @Test
+    fun `another review's sheet does not come back`() = runTest(main) {
+        opened()
+
+        val restored = model()
+        restored.resume(target.copy(taskId = Reviews.TASK_ID + 1))
+
+        assertFalse(restored.uiState.value.open)
+    }
+
+    @Test
+    fun `a sent request does not come back`() = runTest(main) {
+        opened()
+        viewModel.type("Cover the empty seat list.")
+        viewModel.send()
+        runCurrent()
+
+        viewModel.resume(target)
+
+        assertFalse(state.open)
+        assertEquals(emptySet<String>(), saved.keys())
+    }
+
+    @Test
+    fun `the open sheet keeps its problem while its review loads again`() = runTest(main) {
+        changes.sends = listOf(ChangesSend.Answered(ChangesAnswer.Refused(ChangesRefusal.NOT_ALLOWED)))
+        opened()
+        viewModel.type("Cover the empty seat list.")
+        viewModel.send()
+        runCurrent()
+
+        viewModel.resume(target)
+
+        assertEquals(RequestChangesProblem.NOT_ALLOWED, state.problem)
+    }
+
+    @Test
     fun `leaving for a new configuration keeps the sheet`() = runTest(main) {
         opened()
         viewModel.type("Cover the empty seat list.")

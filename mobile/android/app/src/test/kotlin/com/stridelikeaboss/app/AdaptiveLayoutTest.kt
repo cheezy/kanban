@@ -10,6 +10,10 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.app.StubApp.Companion.HALF_TABLET
 import com.stridelikeaboss.app.StubApp.Companion.HALF_UNFOLDED
+import com.stridelikeaboss.app.StubApp.Companion.INNER
+import com.stridelikeaboss.app.StubApp.Companion.INNER_UPRIGHT
+import com.stridelikeaboss.app.StubApp.Companion.OUTER
+import com.stridelikeaboss.app.StubApp.Companion.OUTER_ON_ITS_SIDE
 import com.stridelikeaboss.app.StubApp.Companion.PHONE
 import com.stridelikeaboss.app.StubApp.Companion.PHONE_ON_ITS_SIDE
 import com.stridelikeaboss.app.StubApp.Companion.REVIEW_TASK
@@ -289,6 +293,101 @@ class AdaptiveLayoutTest {
 
         app.shows(app.reviewRow and isSelected())
         app.shows(app.reviewSummary)
+    }
+
+    @Test
+    @Config(qualifiers = INNER)
+    fun `folding with a file picked shows that file, and unfolding shows it in the workspace again`() =
+        signedIn { scenario ->
+            app.pickReview()
+            app.pickFile(SECOND_FILE)
+
+            scenario.resize(OUTER)
+            app.shows(secondFileTitle)
+            app.shows(hasContentDescription(app.string(DesignR.string.shell_back_to_review)))
+
+            scenario.resize(INNER)
+            app.shows(app.reviewRow and isSelected())
+            app.marks(SECOND_FILE)
+        }
+
+    @Test
+    @Config(qualifiers = INNER)
+    fun `a fold and unfold keep the open draft, sheet and diff page`() = signedIn { scenario ->
+        app.pickReview()
+        app.pickFile(SECOND_FILE)
+        app.scrollReviewTo(app.requestChanges)
+        app.draftChanges(TYPED)
+
+        scenario.resize(OUTER)
+        app.keepsChanges(TYPED)
+        app.hides(app.reviewRow)
+
+        scenario.resize(INNER)
+        app.keepsChanges(TYPED)
+        app.marks(SECOND_FILE)
+    }
+
+    @Test
+    @Config(qualifiers = INNER)
+    fun `Request changes cancelled while folded keeps the picked file, through a resize too`() = signedIn { scenario ->
+        app.pickReview()
+        app.pickFile(SECOND_FILE)
+        app.scrollReviewTo(app.requestChanges)
+        app.draftChanges(TYPED)
+
+        scenario.resize(OUTER)
+        app.tap(hasText(app.string(DesignR.string.now_reply_cancel)) and hasClickAction())
+        app.hides(app.changesField)
+        scenario.resize(HALF_UNFOLDED)
+        app.shows(app.reviewSummary)
+
+        scenario.resize(INNER)
+        app.marks(SECOND_FILE)
+    }
+
+    @Test
+    @Config(qualifiers = INNER)
+    fun `folding with no file picked shows the review`() = signedIn { scenario ->
+        app.pickReview()
+
+        scenario.resize(OUTER)
+
+        app.shows(app.reviewSummary)
+        app.hides(hasContentDescription(app.string(DesignR.string.shell_back_to_review)))
+    }
+
+    @Test
+    @Config(qualifiers = INNER)
+    fun `the inner display keeps the rail turned either way`() = signedIn { scenario ->
+        app.shows(app.rail)
+
+        scenario.resize(INNER_UPRIGHT)
+
+        app.shows(app.rail)
+        app.shows(app.tab(Destination.REVIEW))
+    }
+
+    @Test
+    @Config(qualifiers = OUTER)
+    fun `the outer display has the bar upright and the rail on its side`() = signedIn { scenario ->
+        app.hides(app.rail)
+
+        scenario.resize(OUTER_ON_ITS_SIDE)
+
+        app.shows(app.rail)
+    }
+
+    @Test
+    @Config(qualifiers = OUTER)
+    fun `unfolding and folding keep an open reply and its draft`() = signedIn { scenario ->
+        app.draftReply(TYPED)
+
+        scenario.resize(INNER)
+        app.keepsReply(TYPED)
+
+        scenario.resize(OUTER)
+        app.keepsReply(TYPED)
     }
 
     private val secondFileTitle = isHeading() and hasText(SECOND_FILE)

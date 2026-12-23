@@ -9,6 +9,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.stridelikeaboss.app.StubApp.Companion.INNER
+import com.stridelikeaboss.app.StubApp.Companion.OUTER
 import com.stridelikeaboss.app.StubApp.Companion.PHONE
 import com.stridelikeaboss.app.StubApp.Companion.UNFOLDED
 import com.stridelikeaboss.app.agents.StubAgentSource
@@ -16,6 +18,7 @@ import com.stridelikeaboss.app.agents.StubGoalDetailSource
 import com.stridelikeaboss.app.agents.StubTargetDetailSource
 import com.stridelikeaboss.app.agents.StubTargetSource
 import com.stridelikeaboss.app.capture.StubCaptureSource
+import com.stridelikeaboss.app.now.StubDecisionSource
 import com.stridelikeaboss.app.push.StubNotifySource
 import com.stridelikeaboss.app.review.StubReviewFileSource
 import com.stridelikeaboss.app.review.StubReviewQueueSource
@@ -120,6 +123,66 @@ class ProcessDeathTest {
     }
 
     @Test
+    @Config(qualifiers = INNER)
+    fun `a file picked unfolded comes back on the outer display`() {
+        app.pickReview()
+        app.pickFile(FILE)
+
+        dieAndReturn(OUTER)
+
+        app.shows(app.fileTitle(FILE))
+    }
+
+    @Test
+    @Config(qualifiers = OUTER)
+    fun `a file picked folded comes back on the inner display`() {
+        app.pickReview()
+        app.openFile(FILE)
+
+        dieAndReturn(INNER)
+
+        app.shows(app.reviewRow and isSelected())
+        app.marks(FILE)
+    }
+
+    @Test
+    @Config(qualifiers = INNER)
+    fun `an open Request changes sheet comes back on the outer display with its notes`() {
+        app.pickReview()
+        app.draftChanges(TYPED)
+
+        dieAndReturn(OUTER)
+
+        app.keepsChanges(TYPED)
+    }
+
+    @Test
+    fun `the next person to sign in finds no notes of the last one's`() {
+        app.pickReview()
+        app.draftChanges(TYPED)
+
+        session = null
+        dieAndReturn()
+        app.signIn()
+        app.pickReview()
+
+        app.hides(app.changesField)
+        app.tap(app.requestChanges)
+        app.shows(app.changesField)
+        app.hides(app.changesField and hasText(TYPED))
+    }
+
+    @Test
+    @Config(qualifiers = INNER)
+    fun `an open reply comes back on the outer display with its draft`() {
+        app.draftReply(TYPED)
+
+        dieAndReturn(OUTER)
+
+        app.keepsReply(TYPED)
+    }
+
+    @Test
     fun `a task over a goal shows again with the goal behind it`() {
         app.openTaskOverGoal()
 
@@ -199,6 +262,9 @@ class ProcessDeathTest {
         fun shell(): StubShellSource = DebugSignInModule.stubShell()
 
         @Provides
+        fun decisions(server: ServerConfig): StubDecisionSource = DebugSignInModule.stubDecisions(server)
+
+        @Provides
         fun prompt(): StubNotifySource = DebugSignInModule.stubNotify()
 
         @Provides
@@ -228,6 +294,8 @@ class ProcessDeathTest {
 
     private companion object {
         const val FORGED = "Written by another app"
+        const val TYPED = "Rotate the keys"
+        const val FILE = "SignInViewModelTests.swift"
         var session: SignInServices? = null
     }
 }

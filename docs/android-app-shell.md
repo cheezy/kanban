@@ -136,7 +136,9 @@ to targets over a target and Back over a goal, and wider puts the list beside
 it. Android makes a new activity when the orientation changes or a size crosses
 one of the app's resource folders, and resizes the open one otherwise. Both keep
 an open review with a Request changes draft, an open file at its page and the
-New task sheet with its text.
+New task sheet with its text. A file picked in the review workspace opens over
+its review when the window narrows (`ShellViewModel.showReviewFile`);
+[Android Foldables](android-foldables.md) says what else a fold keeps.
 
 ### The summary
 

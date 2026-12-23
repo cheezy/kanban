@@ -54,7 +54,7 @@ internal fun ListedGoalRow(goal: ListedGoalContent, onOpen: (ListedGoalContent) 
 internal fun GoalHead(identifier: String, title: String, standing: GoalStanding) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text = identifier, color = StrideTheme.colors.ink3, style = StrideTextStyles.code)
-        StackingRow(Modifier.weight(1f)) {
+        StackingRow(Modifier.weight(1f), leastShare = TITLE_SHARE) {
             Text(
                 text = title,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -92,3 +92,6 @@ private fun BoardAndTarget(goal: ListedGoalContent) {
 
 /** The board's `aria-hidden` separator, the same in every language. */
 private const val MIDDOT = "·"
+
+/** Under half the row, a goal's title breaks short words with a hyphen to keep its pill beside it. */
+private const val TITLE_SHARE = 0.5f

@@ -358,6 +358,16 @@ class ReviewWorkspaceScreenTest {
         assertTrue(bounds(ReviewWorkspaceTags.WORKSPACE).left >= HINGE_RIGHT.dp)
     }
 
+    @Test
+    @Config(qualifiers = "w613dp-h841dp-420dpi")
+    fun `half open on a table the workspace keeps its queue beside the review`() {
+        showing({ Workspaces.picked }) { onTable() }
+
+        compose.onNodeWithTag(ReviewWorkspaceTags.STACKED).assertIsDisplayed()
+        assertTrue(bounds(ReviewQueueTags.LIST).right <= bounds(ReviewWorkspaceTags.WORKSPACE).left)
+        assertEquals(841f, bounds(ReviewWorkspaceTags.WORKSPACE).bottom.value, 1f)
+    }
+
     private fun bounds(tag: String) = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
 
     private fun show(state: ReviewWorkspaceUiState) = showing({ state })
@@ -393,6 +403,20 @@ class ReviewWorkspaceScreenTest {
             isOccluding = false
         )
         WindowAdaptiveInfo(currentWindowAdaptiveInfoV2().windowSizeClass, Posture(hingeList = listOf(hinge)))
+    }
+
+    /** The Pixel Fold's inner display upright, beside its rail, with the fold across it. */
+    @Composable
+    private fun onTable(): WindowAdaptiveInfo = with(LocalDensity.current) {
+        val hinge = HingeInfo(
+            bounds = Rect(0f, 420.dp.toPx(), 613.dp.toPx(), 420.dp.toPx()),
+            isFlat = false,
+            isVertical = false,
+            isSeparating = true,
+            isOccluding = false
+        )
+        val posture = Posture(isTabletop = true, hingeList = listOf(hinge))
+        WindowAdaptiveInfo(currentWindowAdaptiveInfoV2().windowSizeClass, posture)
     }
 
     private val actions = ReviewWorkspaceActions(

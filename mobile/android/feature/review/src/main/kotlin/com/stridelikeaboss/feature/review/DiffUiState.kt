@@ -21,6 +21,8 @@ internal data class DiffUiState(
     val filesVersion: String? = null,
     /** The page shown, a place in [openable]. */
     val page: Int = 0,
+    /** The person picked or turned to the file shown, against the first one the workspace opens on. */
+    val chosen: Boolean = false,
     val pages: Map<Int, DiffPage> = emptyMap(),
     val online: Boolean = true,
     /** The review could not be read, from the server or the cache. */

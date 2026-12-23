@@ -1,5 +1,6 @@
 package com.stridelikeaboss.feature.review
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.stridelikeaboss.core.data.Review
@@ -29,12 +30,14 @@ import kotlinx.coroutines.yield
  * Holds the files the file screen pages through: the review's file list from
  * the cache or the server, and each page's diff from the server, else the
  * copy the cache kept. Only a page's latest request shows, and none from
- * before the screen last closed.
+ * before the screen last closed. The file a person chose comes back after the
+ * app's process ended, through [saved].
  */
 @HiltViewModel
 public class DiffViewModel @Inject internal constructor(
     private val files: Lazy<ReviewFileSource>,
-    private val reviews: Lazy<ReviewSource>
+    private val reviews: Lazy<ReviewSource>,
+    private val saved: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
     private val state = MutableStateFlow(DiffUiState())
     internal val uiState: StateFlow<DiffUiState> = state.asStateFlow()
@@ -59,6 +62,9 @@ public class DiffViewModel @Inject internal constructor(
     /** The file the file screen opened on, shown once the review's files come; null while only the workspace asked. */
     private var opened: Int? = null
 
+    /** The file chosen before the app's process ended, until its review's files come. */
+    private var left: KeptFile? = KeptFile.read(saved)
+
     /** The version of the files [openBeside] last took, so a list that a 409 replaced never comes back. */
     private var handed: String? = null
 
@@ -70,17 +76,26 @@ public class DiffViewModel @Inject internal constructor(
         holds.enter(taskId)
     }
 
+    /** Whether the file shown is one the person picked in [taskId]'s review. */
+    internal fun hasPicked(taskId: Int): Boolean = state.value.taskId == taskId && state.value.chosen
+
     /** Shows file [index] of [taskId]'s review; the file already opened keeps the page it shows. */
     internal fun open(taskId: Int, index: Int) {
         if (follows(taskId)) {
             if (opened == index) return
-            opened = index
+            openOn(index)
             if (state.value.filesVersion != null) showOpened(index)
             return
         }
         val asked = begin(taskId)
-        opened = index
+        openOn(index)
         starting = viewModelScope.launch { start(asked, taskId) }
+    }
+
+    /** Another file than the one the app's process ended on is shown as asked. */
+    private fun openOn(index: Int) {
+        opened = index
+        left = left?.takeIf { file -> file.opened == index }
     }
 
     /**
@@ -104,15 +119,20 @@ public class DiffViewModel @Inject internal constructor(
             latest.clear()
             loading.clear()
             showFiles(review.files, review.filesVersion)
-            val place = state.value.placeOf(shown.shownFile?.path) ?: opened?.let(state.value::placeOf) ?: 0
-            state.update { current -> current.copy(page = place) }
+            val same = state.value.placeOf(shown.shownFile?.path)
+            val place = same ?: left?.shown?.let(state.value::placeOf) ?: opened?.let(state.value::placeOf)
+            left = null
+            // A file chosen before stays chosen; the first one stands in for a file that left the review.
+            state.update { current ->
+                current.copy(page = place ?: 0, chosen = if (same == null) place != null else shown.chosen)
+            }
         }
         showPage(state.value.page)
     }
 
     /** Shows the file at [path], as a tapped row of the spec's file list asks. */
     internal fun showFile(path: String) {
-        state.value.placeOf(path)?.let(::showPage)
+        state.value.placeOf(path)?.let(::choose)
     }
 
     /** [taskId]'s review was decided: the file shown stays, though the server no longer has it. */
@@ -159,7 +179,8 @@ public class DiffViewModel @Inject internal constructor(
     internal fun showPage(place: Int) {
         val shown = state.value
         if (place !in 0 until shown.pageCount) return
-        state.update { current -> current.copy(page = place) }
+        state.update { current -> current.copy(page = place, chosen = current.chosen || place != current.page) }
+        keep()
         val index = shown.openable[place].index ?: return
         val page = shown.pages[index]
         val wanted = page?.gone != true && (page?.content == null || (!settled && !page.isCurrent(shown.online)))
@@ -169,7 +190,27 @@ public class DiffViewModel @Inject internal constructor(
         }
     }
 
-    private fun forget() {
+    /** Shows page [place], which the person asked for by its file. */
+    private fun choose(place: Int) {
+        state.update { current -> current.copy(chosen = true) }
+        showPage(place)
+    }
+
+    /** Keeps the chosen file for after the app's process ended, or none while the first one stands in for it. */
+    private fun keep() {
+        val shown = state.value
+        val index = shown.shownFile?.index
+        if (shown.chosen && shown.taskId != null && index != null) {
+            KeptFile(shown.taskId, opened, index).keep(saved)
+        } else {
+            KeptFile.clear(saved)
+        }
+    }
+
+    /** Drops the files shown and the one kept, with any answer still on its way. */
+    internal fun forget() {
+        left = null
+        KeptFile.clear(saved)
         session += 1
         request += 1
         latest.clear()
@@ -188,7 +229,10 @@ public class DiffViewModel @Inject internal constructor(
 
     /** Follows the network for [taskId]'s files from an empty screen, and returns the session it began. */
     private fun begin(taskId: Int): Int {
+        val chosen = left?.takeIf { file -> file.taskId == taskId }
         forget()
+        left = chosen
+        chosen?.keep(saved)
         state.value = DiffUiState(taskId = taskId)
         val asked = session
         following = viewModelScope.launch { follow(asked) }
@@ -204,11 +248,16 @@ public class DiffViewModel @Inject internal constructor(
         opened?.let(::showOpened)
     }
 
-    /** Shows file [index], which the file screen opened on; one the review no longer has is gone. */
+    /**
+     * Shows file [index], which the file screen opened on, or the one turned
+     * to from it before the app's process ended; one the review no longer has
+     * is gone.
+     */
     private fun showOpened(index: Int) {
-        val place = state.value.placeOf(index)
+        val place = left?.shown?.let(state.value::placeOf) ?: state.value.placeOf(index)
+        left = null
         state.update { shown -> shown.copy(reviewGone = place == null) }
-        place?.let(::showPage)
+        place?.let(::choose)
     }
 
     private suspend fun fetchReview(asked: Int, taskId: Int): Review? {
@@ -296,6 +345,7 @@ public class DiffViewModel @Inject internal constructor(
         showFiles(moved.files, moved.target.filesVersion)
         val place = state.value.placeOf(moved.target.index) ?: return
         state.update { shown -> shown.copy(page = place) }
+        keep()
     }
 
     private fun showFiles(files: List<ReviewedFile>, filesVersion: String) {

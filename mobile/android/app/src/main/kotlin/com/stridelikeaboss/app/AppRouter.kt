@@ -139,9 +139,17 @@ internal class AppRouter(saved: SavedStateHandle = SavedStateHandle(), private v
         }
     }
 
-    /** Shows the review of [taskId], picked in the Review queue, in place of the one picked before it. */
+    /**
+     * Shows the review of [taskId], picked in the Review queue, in place of
+     * the one picked before it; the one already picked keeps its file.
+     */
     fun pickReview(taskId: Int) {
-        state.update { shell -> shell.withPickedReview(taskId) }
+        state.update { shell -> if (shell.pickedReview == taskId) shell else shell.withPickedReview(taskId) }
+    }
+
+    /** Lays file [index] over the picked review of [taskId], which the workspace shows beside it, or none. */
+    fun showReviewFile(taskId: Int, index: Int?) {
+        state.update { shell -> if (shell.pickedReview == taskId) shell.withPickedReview(taskId, index) else shell }
     }
 
     /** Shows the review of [next] in the workspace after [taskId]'s, or the queue alone, while that one is still picked. */

@@ -16,9 +16,9 @@ import kotlinx.coroutines.launch
 /**
  * What the review screen and the tablet's workspace share around the review
  * of [taskId]: it is opened and kept out of screenshots, its requests reach
- * these callbacks, and the Request changes sheet opens over it. A decided
- * review the person left goes to [onDecidedLeft]. Call it with no `key`, so
- * the window stays secure from one review to the next.
+ * these callbacks, and the Request changes sheet opens over it, again after
+ * the app's process ended. A decided review left goes to [onDecidedLeft].
+ * Call it with no `key`, so the window stays secure between reviews.
  */
 @Composable
 internal fun ReviewEffects(
@@ -51,6 +51,7 @@ internal fun ReviewEffects(
     LaunchedEffect(viewModel, changes, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             launch { changes.settled.collect(viewModel::settleChanges) }
+            launch { viewModel.uiState.collect { shown -> shown.changesTarget?.let(changes::resume) } }
             viewModel.requests.collect { request ->
                 when (request) {
                     is ReviewEffect.OpenFile -> opens(request.file)

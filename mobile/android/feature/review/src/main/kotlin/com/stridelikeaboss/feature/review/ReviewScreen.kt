@@ -24,11 +24,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -83,8 +88,7 @@ public fun ReviewRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val waiting by queue.uiState.collectAsStateWithLifecycle()
     val sheet by changes.uiState.collectAsStateWithLifecycle()
-    // Files the tablet's workspace left in [diff] go, since this screen shows none.
-    LaunchedEffect(diff, taskId) { diff.closeBeside() }
+    KeepFiles(diff, taskId, deciding = sheet.open || state.hasAnswer)
     ReviewEffects(viewModel, changes, taskId, onOpenFile, onNext, onSeePlans, onOpenOnWeb)
     ReviewScreen(
         state = state,
@@ -100,6 +104,27 @@ public fun ReviewRoute(
         shortcuts = state.shortcuts(taskId, waiting, blocked = covered || sheet.open),
         onShow = onShow
     )
+}
+
+/**
+ * The files the workspace left in [diff] when its window folded: they stay
+ * while the person is [deciding], for the workspace to come back to once it
+ * unfolds, and a picked file stays until the review is left, the sheet
+ * cancelled or not. They go otherwise, since the phone's review shows none.
+ */
+@Composable
+private fun KeepFiles(diff: DiffViewModel, taskId: Int, deciding: Boolean) {
+    val activity = LocalContext.current.activity()
+    var picked by rememberSaveable(taskId) { mutableStateOf(false) }
+    if (deciding || picked) {
+        DisposableEffect(diff, activity, taskId) {
+            diff.enter(taskId)
+            picked = picked || diff.hasPicked(taskId)
+            onDispose { diff.leave(taskId, activity?.isChangingConfigurations == true) }
+        }
+    } else {
+        LaunchedEffect(diff, taskId) { diff.closeBeside() }
+    }
 }
 
 /**

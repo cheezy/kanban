@@ -45,10 +45,13 @@ tasks.withType<Test>().configureEach {
 dependencies {
     implementation(libs.androidx.compose.material3.adaptive.layout)
 
-    // The test fixtures hold StrideRoborazzi, the shared screenshot options. The
-    // Compose compiler runs on them too, so they need the Compose runtime.
+    // The test fixtures hold StrideRoborazzi, the shared screenshot options, and
+    // clearSheetFocus. The Compose compiler runs on them too, so they need the
+    // Compose runtime.
     testFixturesImplementation(platform(libs.androidx.compose.bom))
     testFixturesImplementation(libs.androidx.compose.ui)
+    testFixturesImplementation(libs.androidx.compose.ui.test.junit4)
+    testFixturesImplementation(libs.robolectric)
     testFixturesImplementation(libs.roborazzi)
     // The shared components' tests run the Accessibility Test Framework checks.
     testImplementation(libs.androidx.compose.ui.test.junit4.accessibility)

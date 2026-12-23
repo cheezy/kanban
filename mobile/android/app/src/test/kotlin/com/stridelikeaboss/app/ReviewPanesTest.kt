@@ -131,6 +131,71 @@ class ReviewPanesTest {
         assertFalse(shell.coversReview)
     }
 
+    @Test
+    fun `a file picked in the workspace lies over its review`() {
+        picked()
+
+        router.showReviewFile(FIRST, 2)
+
+        assertEquals(listOf(QUEUE, ShellRoute.Review(FIRST), ShellRoute.ReviewFile(FIRST, 2)), shell.stack)
+    }
+
+    @Test
+    fun `another file picked takes its place`() {
+        picked()
+        router.showReviewFile(FIRST, 2)
+
+        router.showReviewFile(FIRST, 3)
+
+        assertEquals(listOf(QUEUE, ShellRoute.Review(FIRST), ShellRoute.ReviewFile(FIRST, 3)), shell.stack)
+    }
+
+    @Test
+    fun `no file leaves the review on top`() {
+        picked()
+        router.showReviewFile(FIRST, 2)
+
+        router.showReviewFile(FIRST, null)
+
+        assertEquals(listOf(QUEUE, ShellRoute.Review(FIRST)), shell.stack)
+    }
+
+    @Test
+    fun `a file of a review no longer picked changes nothing`() {
+        picked()
+        router.pickReview(SECOND)
+
+        router.showReviewFile(FIRST, 2)
+
+        assertEquals(listOf(QUEUE, ShellRoute.Review(SECOND)), shell.stack)
+    }
+
+    @Test
+    fun `picking the picked review again keeps its file`() {
+        picked()
+        router.showReviewFile(FIRST, 2)
+
+        router.pickReview(FIRST)
+
+        assertEquals(listOf(QUEUE, ShellRoute.Review(FIRST), ShellRoute.ReviewFile(FIRST, 2)), shell.stack)
+    }
+
+    @Test
+    fun `back from a folded file shows its review, then the queue`() {
+        picked()
+        router.showReviewFile(FIRST, 2)
+
+        router.back()
+        assertEquals(listOf(QUEUE, ShellRoute.Review(FIRST)), shell.stack)
+        router.back()
+        assertEquals(listOf(QUEUE), shell.stack)
+    }
+
+    private fun picked() {
+        router.select(Destination.REVIEW)
+        router.pickReview(FIRST)
+    }
+
     private companion object {
         const val FIRST = 2701
         const val SECOND = 2694

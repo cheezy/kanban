@@ -64,6 +64,7 @@ internal class KeyboardShortcutTest {
     @Test
     fun fMovesToTheNextFile() {
         if (!onATablet()) tap(hasContentDescription(FIRST_FILE, substring = true))
+        compose.scrollStackedReviewTo(hasText("1 of 3"))
         shows(hasText("1 of 3"))
 
         press(KeyEvent.KEYCODE_F)

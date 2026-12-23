@@ -63,6 +63,7 @@ import com.stridelikeaboss.feature.review.RequestChangesViewModel
 import com.stridelikeaboss.feature.review.ReviewQueueRoute
 import com.stridelikeaboss.feature.review.ReviewQueueViewModel
 import com.stridelikeaboss.feature.review.ReviewRoute
+import com.stridelikeaboss.feature.review.ReviewSessions
 import com.stridelikeaboss.feature.review.ReviewViewModel
 import com.stridelikeaboss.feature.review.ReviewWorkspaceNavigator
 import com.stridelikeaboss.feature.review.ReviewWorkspaceRoute
@@ -138,6 +139,8 @@ internal class MainActivity : FragmentActivity() {
 
         override fun ended(taskId: Int) = shell.endReview(taskId)
 
+        override fun showsFile(taskId: Int, index: Int?) = shell.showReviewFile(taskId, index)
+
         override fun seePlans() = openPricing()
 
         override fun openOnWeb(taskId: Int) = openReviewOnWeb(taskId)
@@ -179,7 +182,8 @@ internal class MainActivity : FragmentActivity() {
         unlocker.attach(this)
         enableEdgeToEdge()
         val agentsSessions = AgentsSessions(agents, targets, goals, target, goal)
-        shell.follow(app.uiState, signIn.uiState, now, review, boards, capture, agentsSessions, notify, settings)
+        val reviews = ReviewSessions(review, changes, diff)
+        shell.follow(app.uiState, signIn.uiState, now, reviews, boards, capture, agentsSessions, notify, settings)
         // An activity Android made again has its route already.
         if (savedInstanceState == null) openRoute(intent)
         val agentsScreens = ShellAgents(

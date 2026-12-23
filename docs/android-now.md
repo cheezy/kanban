@@ -108,7 +108,8 @@ may no longer act on the task; a move's 422 `wip_limit_reached` or
 fail the same way; any other failure says the action failed. All three keep
 the card. Every action is disabled
 offline and says "Needs a connection". The open sheet and its draft live in
-`NowUiState`, so a rotation keeps both.
+`NowUiState`, so a rotation or a fold keeps both, and `KeptReply` saves an open
+reply with its draft for a process that ends.
 
 What Now opens elsewhere (a review, a board's Backlog, a web page) goes out as
 a `NowEffect` through a buffered channel, which `NowRoute` collects only while

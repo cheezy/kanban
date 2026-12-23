@@ -31,6 +31,7 @@ import com.stridelikeaboss.core.designsystem.component.StrideProgressBar
 import com.stridelikeaboss.core.designsystem.component.TonePill
 import com.stridelikeaboss.core.designsystem.component.textScaled
 import com.stridelikeaboss.core.designsystem.component.wrapping
+import kotlin.math.roundToInt
 
 /**
  * The board's target `.li`, full bleed: the name with its pills, the progress
@@ -88,11 +89,12 @@ internal fun TargetRow(row: TargetRowContent, onOpen: (TargetRowContent) -> Unit
 
 /**
  * The leading text and the trailing part on one row, the text taking what the
- * trailing part leaves; or, when that is less than the text's longest word, as
- * the largest German text makes it, the trailing part under the text.
+ * trailing part leaves; or, when that is less than the text's longest word or
+ * than its [leastShare] of the row, as the largest German text makes it, the
+ * trailing part under the text.
  */
 @Composable
-internal fun StackingRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun StackingRow(modifier: Modifier = Modifier, leastShare: Float = 0f, content: @Composable () -> Unit) {
     Layout(content = content, modifier = modifier.fillMaxWidth()) { measurables, constraints ->
         val (leading, trailing) = measurables
         val gap = GAP.roundToPx()
@@ -100,7 +102,8 @@ internal fun StackingRow(modifier: Modifier = Modifier, content: @Composable () 
         val trailingPlaceable = trailing.measure(loose)
         val width = constraints.maxWidth
         val besideTrailing = width - trailingPlaceable.width - gap
-        val oneRow = besideTrailing >= leading.minIntrinsicWidth(constraints.maxHeight)
+        val leastWidth = maxOf((width * leastShare).roundToInt(), leading.minIntrinsicWidth(constraints.maxHeight))
+        val oneRow = besideTrailing >= leastWidth
         val leadingWidth = if (oneRow) besideTrailing else width
         val leadingPlaceable = leading.measure(loose.copy(minWidth = leadingWidth, maxWidth = leadingWidth))
         val height =

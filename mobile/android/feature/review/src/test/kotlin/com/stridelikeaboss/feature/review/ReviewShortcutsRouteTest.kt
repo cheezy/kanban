@@ -230,6 +230,8 @@ class ReviewShortcutsRouteTest {
 
         override fun ended(taskId: Int) = Unit
 
+        override fun showsFile(taskId: Int, index: Int?) = Unit
+
         override fun seePlans() = Unit
 
         override fun openOnWeb(taskId: Int) = Unit

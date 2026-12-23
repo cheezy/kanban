@@ -1,5 +1,7 @@
 package com.stridelikeaboss.feature.now
 
+import android.os.Bundle
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.stridelikeaboss.core.data.DecisionCounts
@@ -29,13 +31,15 @@ import kotlinx.coroutines.launch
  * Holds what the Now screen shows, from the decisions and their live list,
  * and the cards' actions and sheets. An answer that set out before a newer
  * list showed, or before a sign-out, is dropped, so a late answer never
- * replaces a newer one.
+ * replaces a newer one. An open reply comes back after the app's process
+ * ended, through the saved state.
  */
 @HiltViewModel
 public class NowViewModel @Inject internal constructor(
     private val source: Lazy<DecisionSource>,
     private val actions: Lazy<TaskActions>,
-    private val clock: Clock
+    private val clock: Clock,
+    saved: SavedStateHandle = SavedStateHandle()
 ) : ViewModel(),
     NowSession {
     private val state = MutableStateFlow(NowUiState())
@@ -56,6 +60,15 @@ public class NowViewModel @Inject internal constructor(
     /** Cards moved to Backlog here, kept off a pushed list until a load answers or a list without them comes. */
     private var movedAway = emptySet<String>()
 
+    /** The reply open when the app's process ended, until the first list shows its card again. */
+    private var kept: KeptReply? = KeptReply.read(saved[KeptReply.KEY])
+
+    init {
+        saved.setSavedStateProvider(KeptReply.KEY) {
+            (kept ?: KeptReply.of(state.value.sheet))?.bundle() ?: Bundle()
+        }
+    }
+
     override fun start() {
         if (following == null) following = viewModelScope.launch { follow(session) }
         viewModelScope.launch { load() }
@@ -67,12 +80,14 @@ public class NowViewModel @Inject internal constructor(
         following?.cancel()
         following = null
         movedAway = emptySet()
+        kept = null
         state.value = NowUiState()
     }
 
     /** A card the shown list lacks is asked for; before the first list, [start]'s own load brings it. */
     override fun focus(cardId: String?) {
         dismissSheet()
+        kept = null
         if (cardId == null) {
             focusShown()
             return
@@ -148,8 +163,7 @@ public class NowViewModel @Inject internal constructor(
     }
 
     private fun openReply(card: NowCard) {
-        val taskId = card.taskId ?: return
-        val reply = NowSheet.Reply(taskId, card.content.identifier, card.content.title)
+        val reply = card.reply() ?: return
         state.update { now -> now.copy(sheet = reply, notice = null) }
     }
 
@@ -280,13 +294,16 @@ public class NowViewModel @Inject internal constructor(
         val now = clock.instant()
         val cards = inbox.items.map { decision -> NowCard.of(decision, now) }
         movedAway = movedAway.filterTo(mutableSetOf()) { id -> cards.any { card -> card.id == id } }
+        val reopened = kept?.sheet(cards)
+        kept = null
         state.update { shown ->
             shown.copy(
                 cards = cards.filterNot { card -> card.id in movedAway },
                 counts = inbox.counts.withoutWaiting(movedAway.size),
                 fetchedAt = fetchedAt,
                 lastLoadFailed = false,
-                hasAnswer = true
+                hasAnswer = true,
+                sheet = shown.sheet ?: reopened
             )
         }
     }

@@ -61,6 +61,15 @@ class ListDetailPaneTest {
         assertEquals(listOf(0 to 585, 606 to 1192), listOf(LIST, DETAIL).map(::edges))
     }
 
+    @Test
+    @Config(qualifiers = "w701dp-h841dp-420dpi")
+    fun `half open on a table the list stays beside its detail`() {
+        show { Posture(isTabletop = true, hingeList = listOf(tableHinge())) }
+
+        assertEquals(listOf(0 to 300, 301 to 701), listOf(LIST, DETAIL).map(::edges))
+        assertEquals(841, compose.onNodeWithTag(DETAIL).getUnclippedBoundsInRoot().bottom.value.roundToInt())
+    }
+
     private fun show(extra: (@Composable () -> Unit)? = null, posture: @Composable () -> Posture = { Posture() }) {
         compose.setContent {
             StrideTheme {
@@ -81,6 +90,18 @@ class ListDetailPaneTest {
             bounds = Rect(586.dp.toPx(), 0f, 606.dp.toPx(), 800.dp.toPx()),
             isFlat = false,
             isVertical = true,
+            isSeparating = true,
+            isOccluding = false
+        )
+    }
+
+    /** The Pixel Fold's fold once its inner display stands upright: across the window, with no width. */
+    @Composable
+    private fun tableHinge(): HingeInfo = with(LocalDensity.current) {
+        HingeInfo(
+            bounds = Rect(0f, 420.dp.toPx(), 701.dp.toPx(), 420.dp.toPx()),
+            isFlat = false,
+            isVertical = false,
             isSeparating = true,
             isOccluding = false
         )

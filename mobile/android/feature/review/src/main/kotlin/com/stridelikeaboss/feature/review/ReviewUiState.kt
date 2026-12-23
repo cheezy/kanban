@@ -42,6 +42,9 @@ internal data class ReviewUiState(
     /** Decided, here or by someone else: the server drops the review and its files. */
     val over: Boolean get() = decided || notice?.conflict is ReviewConflict.AlreadyDecided
 
+    /** Whether a decision is on its way, or its answer shows: what was decided, a conflict, a problem or the plan notice. */
+    val hasAnswer: Boolean get() = approving || over || notice != null || problem != null || planRequired
+
     val decidable: Boolean
         get() = review != null && notice == null && !isOffline && !unavailable && !approving && !decided
 
@@ -61,6 +64,9 @@ internal data class ReviewUiState(
         get() = approvesElsewhere && notice == null && !decided
 
     val canRequestChanges: Boolean get() = decidable
+
+    /** What the Request changes sheet opens on, or null while its button is disabled. */
+    val changesTarget: ChangesTarget? get() = review?.takeIf { canRequestChanges }?.changesTarget()
 
     val problemText: ReviewText? get() = problem?.text
 

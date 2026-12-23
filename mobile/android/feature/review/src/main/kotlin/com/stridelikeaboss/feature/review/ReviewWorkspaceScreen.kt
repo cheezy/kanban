@@ -69,6 +69,9 @@ public interface ReviewWorkspaceNavigator {
     /** The decided review of [taskId] was left, so it is there to come back to no longer. */
     public fun ended(taskId: Int)
 
+    /** File [index] lies over the review of [taskId] once the window folds to one column, or none does. */
+    public fun showsFile(taskId: Int, index: Int?)
+
     public fun seePlans()
 
     public fun openOnWeb(taskId: Int)
@@ -119,6 +122,9 @@ public fun ReviewWorkspaceRoute(
             onOpenOnWeb = navigator::openOnWeb,
             onDecidedLeft = navigator::ended
         )
+        val file = shown.fileOver(deciding = sheet.open)
+        // Until the files come, the shell keeps the file the phone's screens or an ended process left.
+        if (shown.knowsFiles) LaunchedEffect(navigator, picked, file) { navigator.showsFile(picked, file) }
     }
     ReviewWorkspaceScreen(
         state = shown,

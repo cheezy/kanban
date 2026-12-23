@@ -46,6 +46,7 @@ class ReviewHandoverTest {
     private var showing by mutableStateOf(Showing.PHONE)
     private val ended = mutableListOf<Int>()
     private val nexts = mutableListOf<Int>()
+    private val shownFiles = mutableListOf<Pair<Int, Int?>>()
     private var window: Window? = null
 
     @Test
@@ -94,6 +95,113 @@ class ReviewHandoverTest {
         assertEquals(DRAFT, changes.uiState.value.text)
         turnTo(Showing.PHONE)
         assertEquals(DRAFT, changes.uiState.value.text)
+    }
+
+    @Test
+    fun `the workspace tells the shell the file chosen`() {
+        start(Showing.WORKSPACE)
+        assertEquals(listOf(Reviews.TASK_ID to null), shownFiles)
+
+        chooseTests()
+
+        assertEquals(Reviews.TASK_ID to TESTS_INDEX, shownFiles.last())
+    }
+
+    @Test
+    fun `an open sheet has the shell show its review, and a closed one the file again`() {
+        start(Showing.WORKSPACE)
+        chooseTests()
+
+        compose.runOnIdle { review.decide(ReviewDecision.REQUEST_CHANGES) }
+        compose.waitForIdle()
+        assertEquals(Reviews.TASK_ID to null, shownFiles.last())
+        compose.runOnIdle { changes.dismiss() }
+        compose.waitForIdle()
+
+        assertEquals(Reviews.TASK_ID to TESTS_INDEX, shownFiles.last())
+    }
+
+    @Test
+    fun `a sheet open through a fold and unfold keeps the file`() {
+        start(Showing.WORKSPACE)
+        chooseTests()
+        compose.runOnIdle { review.decide(ReviewDecision.REQUEST_CHANGES) }
+        compose.waitForIdle()
+        compose.runOnIdle { changes.type(DRAFT) }
+
+        turnTo(Showing.PHONE)
+        turnTo(Showing.WORKSPACE)
+
+        assertEquals(TESTS_INDEX, diff.uiState.value.shownFile?.index)
+        assertEquals(DRAFT, changes.uiState.value.text)
+        assertTrue(changes.uiState.value.open)
+    }
+
+    @Test
+    fun `a sheet cancelled while folded keeps the file for the workspace`() {
+        start(Showing.WORKSPACE)
+        chooseTests()
+        cancelWhileFolded()
+
+        turnTo(Showing.WORKSPACE)
+
+        assertEquals(TESTS_INDEX, diff.uiState.value.shownFile?.index)
+        assertEquals(Reviews.TASK_ID to TESTS_INDEX, shownFiles.last())
+    }
+
+    @Test
+    fun `a sheet cancelled while folded keeps nothing when no file was picked`() {
+        start(Showing.WORKSPACE)
+
+        cancelWhileFolded()
+
+        assertNull(diff.uiState.value.taskId)
+    }
+
+    @Test
+    fun `a review left after its sheet was cancelled leaves none of its files behind`() {
+        start(Showing.WORKSPACE)
+        chooseTests()
+        cancelWhileFolded()
+
+        turnTo(Showing.NONE)
+
+        assertNull(diff.uiState.value.taskId)
+    }
+
+    @Test
+    fun `a decided review keeps its file through a fold and unfold`() {
+        start(Showing.WORKSPACE)
+        chooseTests()
+        approve()
+
+        turnTo(Showing.PHONE)
+        turnTo(Showing.WORKSPACE)
+
+        assertEquals(TESTS_INDEX, diff.uiState.value.shownFile?.index)
+        assertEquals(Reviews.TASK_ID to null, shownFiles.last())
+    }
+
+    @Test
+    fun `the phone's review keeps no file when nothing is being decided`() {
+        start(Showing.WORKSPACE)
+        chooseTests()
+
+        turnTo(Showing.PHONE)
+
+        assertNull(diff.uiState.value.taskId)
+    }
+
+    @Test
+    fun `a decided review folded and left leaves none of its files behind`() {
+        start(Showing.WORKSPACE)
+        compose.runOnIdle { diff.open(Reviews.TASK_ID, TESTS_INDEX) }
+        approve()
+
+        turnTo(Showing.PHONE)
+        turnTo(Showing.NONE)
+
+        assertNull(diff.uiState.value.taskId)
     }
 
     @Test
@@ -151,6 +259,21 @@ class ReviewHandoverTest {
 
     private fun approve() {
         compose.onNodeWithTag(ReviewTags.APPROVE).performClick()
+        compose.waitForIdle()
+    }
+
+    /** Shows the review's tests in the workspace, as a tap on their row does. */
+    private fun chooseTests() {
+        compose.runOnIdle { diff.showFile(Reviews.seatCount.files[TESTS_INDEX].path) }
+        compose.waitForIdle()
+    }
+
+    /** Opens Request changes in the workspace, folds, and cancels it on the phone's review. */
+    private fun cancelWhileFolded() {
+        compose.runOnIdle { review.decide(ReviewDecision.REQUEST_CHANGES) }
+        compose.waitForIdle()
+        turnTo(Showing.PHONE)
+        compose.runOnIdle { changes.dismiss() }
         compose.waitForIdle()
     }
 
@@ -218,6 +341,10 @@ class ReviewHandoverTest {
             ended += taskId
         }
 
+        override fun showsFile(taskId: Int, index: Int?) {
+            shownFiles += taskId to index
+        }
+
         override fun seePlans() = Unit
 
         override fun openOnWeb(taskId: Int) = Unit
@@ -225,6 +352,7 @@ class ReviewHandoverTest {
 
     private companion object {
         const val OTHER = 2694
+        const val TESTS_INDEX = 3
         const val DRAFT = "Count the members in the context."
     }
 }

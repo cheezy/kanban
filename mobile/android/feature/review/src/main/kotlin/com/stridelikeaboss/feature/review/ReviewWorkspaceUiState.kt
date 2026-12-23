@@ -25,6 +25,19 @@ internal data class ReviewWorkspaceUiState(
     /** The path the spec's file list marks: rows and pages agree on it when an index has moved. */
     val shownPath: String? get() = diff.shownFile?.path.takeIf { showsFile }
 
+    /** Whether the review's files are known: they show, or the server stored none of them. */
+    val knowsFiles: Boolean
+        get() = showsFile || (showsReview && review.review?.review?.files.orEmpty().none { file -> file.index != null })
+
+    /**
+     * The file that lies over the review once the window has no room for both,
+     * as the phone shows it: the one the person chose. None does while
+     * [deciding] in the Request changes sheet, or where the review has a
+     * decision's answer to show.
+     */
+    fun fileOver(deciding: Boolean): Int? =
+        diff.shownFile?.index.takeIf { showsFile && diff.chosen && !deciding && !review.hasAnswer }
+
     /** Whether the footer says Approve asks for a fingerprint or face: until anyone decides, where this device may approve. */
     val showsApprovalNote: Boolean get() = review.showsActions && !review.over && !review.approvesElsewhere
 

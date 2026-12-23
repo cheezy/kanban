@@ -3,6 +3,7 @@ package com.stridelikeaboss.feature.review
 import com.stridelikeaboss.core.data.ReviewConflict
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -121,6 +122,74 @@ class ReviewWorkspaceLayoutTest {
         assertEquals(ReviewWorkspaceUiState(picked = 2694), next)
         assertEquals(picked, picked.forPick(Reviews.TASK_ID))
     }
+
+    @Test
+    fun `a chosen file lies over its review once the window folds`() {
+        assertEquals(Diffs.heex.index, chosen.fileOver(deciding = false))
+    }
+
+    @Test
+    fun `the first file, which nobody chose, does not`() {
+        assertNull(picked.fileOver(deciding = false))
+    }
+
+    @Test
+    fun `under the open Request changes sheet no file lies over the review`() {
+        assertNull(chosen.fileOver(deciding = true))
+    }
+
+    @Test
+    fun `an approval on its way keeps its review on top`() {
+        assertNull(chosen.answered { review -> review.copy(approving = true) }.fileOver(deciding = false))
+    }
+
+    @Test
+    fun `a decided review stays on top with its toast`() {
+        val approved = ApprovedNotice(emptyList())
+
+        assertNull(chosen.answered { review -> review.copy(approved = approved) }.fileOver(deciding = false))
+    }
+
+    @Test
+    fun `a conflict stays on top`() {
+        val notice = ReviewNotice(ReviewConflict.Resubmitted)
+
+        assertNull(chosen.answered { review -> review.copy(notice = notice) }.fileOver(deciding = false))
+    }
+
+    @Test
+    fun `a problem stays on top`() {
+        val problem = ApproveProblem.FAILED
+
+        assertNull(chosen.answered { review -> review.copy(problem = problem) }.fileOver(deciding = false))
+    }
+
+    @Test
+    fun `the plan notice stays on top`() {
+        assertNull(chosen.answered { review -> review.copy(planRequired = true) }.fileOver(deciding = false))
+    }
+
+    @Test
+    fun `the files are known once they show, or once the review has none stored`() {
+        val none = picked.copy(
+            review = picked.review.copy(review = ReviewContent(Reviews.noDiffs)),
+            diff = DiffUiState()
+        )
+
+        assertTrue(picked.knowsFiles)
+        assertTrue(none.knowsFiles)
+    }
+
+    @Test
+    fun `the files are not known while the review or its files are on their way`() {
+        assertFalse(ReviewWorkspaceUiState(picked = Reviews.TASK_ID).knowsFiles)
+        assertFalse(picked.copy(diff = DiffUiState()).knowsFiles)
+    }
+
+    private val chosen = picked.copy(diff = picked.diff.copy(chosen = true))
+
+    private fun ReviewWorkspaceUiState.answered(change: (ReviewUiState) -> ReviewUiState) =
+        copy(review = change(review))
 
     private companion object {
         val SPEC = listOf(

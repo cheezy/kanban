@@ -54,8 +54,15 @@ public class RequestChangesViewModel @Inject internal constructor(
         val kept = if (saved.get<Int>(TASK) == target.taskId) shown.text else ""
         saved[TASK] = target.taskId
         saved[TEXT] = kept
+        saved[OPEN] = true
         state.value = RequestChangesUiState(target = target, text = kept, online = shown.online)
         if (following == null) following = viewModelScope.launch { follow() }
+    }
+
+    /** The review of [target] shows: its sheet opens again where the app's process ended with it open. */
+    internal fun resume(target: ChangesTarget) {
+        val wasOpen = saved.get<Boolean>(OPEN) == true && saved.get<Int>(TASK) == target.taskId
+        if (wasOpen && !state.value.open) open(target)
     }
 
     internal fun type(text: String) {
@@ -76,6 +83,7 @@ public class RequestChangesViewModel @Inject internal constructor(
     internal fun dismiss() {
         if (state.value.sending) return
         stopFollowing()
+        saved.remove<Boolean>(OPEN)
         state.update { shown -> shown.copy(target = null, problem = null, planRequired = false) }
     }
 
@@ -106,6 +114,7 @@ public class RequestChangesViewModel @Inject internal constructor(
         stopFollowing()
         saved.remove<Int>(TASK)
         saved.remove<String>(TEXT)
+        saved.remove<Boolean>(OPEN)
         state.value = RequestChangesUiState(online = state.value.online)
     }
 
@@ -158,5 +167,6 @@ public class RequestChangesViewModel @Inject internal constructor(
     private companion object {
         const val TASK = "request_changes_task"
         const val TEXT = "request_changes_text"
+        const val OPEN = "request_changes_open"
     }
 }

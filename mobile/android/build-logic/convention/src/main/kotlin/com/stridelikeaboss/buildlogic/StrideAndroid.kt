@@ -56,6 +56,13 @@ object StrideAndroid {
 
     /** The system property the Roborazzi convention hands the colour distance to tests through. */
     const val ROBORAZZI_COLOR_DISTANCE_PROPERTY = "stride.roborazzi.colorDistance"
+
+    /**
+     * The heap of a module's screenshot tests, which share one test process.
+     * Drawing the difference of `:feature:review`'s tallest image takes more
+     * than 1.5 GB, and a failure without it says nothing of what changed.
+     */
+    const val SCREENSHOT_TEST_HEAP = "3g"
 }
 
 internal val Project.libs: VersionCatalog

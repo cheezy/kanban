@@ -290,6 +290,11 @@ internal class ShellViewModel(
         router.pickReview(taskId)
     }
 
+    /** Lays file [index], shown in the workspace, over the review of [taskId], for a window folded to one column. */
+    fun showReviewFile(taskId: Int, index: Int?) {
+        router.showReviewFile(taskId, index)
+    }
+
     /** The workspace's Next after [taskId]: the next review the queue holds, else the queue alone. */
     fun pickNextReview(taskId: Int) {
         router.pickNextReview(taskId, review?.nextAfter(taskId))

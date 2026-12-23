@@ -44,6 +44,7 @@ class RoborazziConventionPlugin : Plugin<Project> {
                 extensions.configure<LibraryExtension> { testOptions.unitTests.isIncludeAndroidResources = true }
             }
             tasks.withType<Test>().configureEach {
+                maxHeapSize = StrideAndroid.SCREENSHOT_TEST_HEAP
                 systemProperty(StrideAndroid.ROBORAZZI_THRESHOLD_PROPERTY, threshold.toString())
                 systemProperty(StrideAndroid.ROBORAZZI_COLOR_DISTANCE_PROPERTY, distance.toString())
             }

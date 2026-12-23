@@ -62,7 +62,9 @@ review to reload.
 The first file opens with the review. A row of the files list, a swipe across
 the diff or F shows another one; there is no Next file or Back button, and
 TalkBack has Next and Previous as actions of the file. The spec marks the
-file on show by its path.
+file on show by its path. A file the person showed this way is their pick, and
+the phone's layout opens it over the review; the first file, which nobody
+picked, does not.
 
 ## Keyboard shortcuts
 
@@ -117,8 +119,10 @@ The pick is the review on the Review destination's stack
 (`ShellState.pickedReview` in `:app`), the same one the phone opens over its
 queue ([Android App Shell](android-app-shell.md#wide-windows)). So a fold, a
 rotation or a resize keeps it, with an open Request changes draft and the
-file on show. A process that ended keeps the task's id and no text; a
-decided review picked before then says it no longer waits.
+file picked. A process that ended keeps the task's id, the picked file's number
+and the notes being typed, and none of the review's text; a decided review
+picked before then says it no longer waits
+([Android Foldables](android-foldables.md)).
 
 Another pick replaces the review at once. What the last one left in a view
 model never shows: `ReviewWorkspaceUiState.forPick` shows the skeleton until

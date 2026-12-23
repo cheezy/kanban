@@ -54,10 +54,12 @@ internal class ReviewWorkspaceTest {
         tap(row)
         shows(row and isSelected())
         shows(hasText(SUMMARY))
+        compose.scrollStackedReviewTo(hasText(FIRST_FILE, substring = true) and !hasClickAction())
         shows(hasText(FIRST_FILE, substring = true) and !hasClickAction())
         compose.onAllNodes(hasText(string(DesignR.string.review_large_hint))).assertCountEquals(0)
 
         val approve = hasText(string(DesignR.string.review_approve)) and hasClickAction()
+        compose.scrollStackedReviewTo(approve)
         shows(approve)
         compose.onNode(approve).assertIsEnabled().performClick()
 

@@ -18,8 +18,14 @@ internal val ShellState.backClosesReview: Boolean get() = showsReviewWorkspace &
 /** Whether the shell's own sheet or Settings is open over a review, whose keyboard shortcuts then wait. */
 internal val ShellState.coversReview: Boolean get() = settingsOpen || sheet != null
 
-/** This state with the review of [taskId] over the queue in place of what was there, or the queue alone. */
-internal fun ShellState.withPickedReview(taskId: Int?): ShellState {
+/**
+ * This state with the review of [taskId] over the queue in place of what was
+ * there, with its file [file] over it when there is one, or the queue alone.
+ */
+internal fun ShellState.withPickedReview(taskId: Int?, file: Int? = null): ShellState {
     val queue = ShellState.ROOTS.getValue(Destination.REVIEW)
-    return copy(stacks = stacks + (Destination.REVIEW to queue + listOfNotNull(taskId?.let(ShellRoute::Review))))
+    val review = taskId?.let { id ->
+        listOfNotNull(ShellRoute.Review(id), file?.let { index -> ShellRoute.ReviewFile(id, index) })
+    }
+    return copy(stacks = stacks + (Destination.REVIEW to queue + review.orEmpty()))
 }
