@@ -255,6 +255,9 @@ def loaded_name(entry):
 # which would hide every later line of the command (W2971 review).
 HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1[^\n]*\n.*?(?:\n[ \t]*\2[ \t]*(?=\n|\Z)|\Z)", re.S)
 CURL_CLAIM = re.compile(r"(?m)^[ \t]*(?:[A-Za-z_][A-Za-z0-9_]*=\S*[ \t]+)*curl\b[^\n]*/api/tasks/claim\b")
+CLAIM_URL = re.compile(r"/api/tasks/claim")
+COMPLETE_URL = re.compile(r"/api/tasks/[^/\s'\"]+/complete\b")
+CURL_COMPLETE = re.compile(r"(?m)^[ \t]*(?:[A-Za-z_][A-Za-z0-9_]*=\S*[ \t]+)*curl\b[^\n]*/api/tasks/[^/\s'\"]+/complete\b")
 SHELLS = {"bash", "sh", "zsh"}
 
 
@@ -296,14 +299,20 @@ def is_claim(entry):
 
 def runs_claim_curl(command):
     """True when a simple command in it is curl with the claim endpoint among its words."""
+    return runs_curl(command, CLAIM_URL, CURL_CLAIM)
+
+
+def runs_curl(command, url, whole):
+    """True when a simple command in it is curl with a word the url pattern matches; whole is
+    the pattern for a command that does not split into words."""
     try:
         segs = segments(command)
     except ValueError:
-        return bool(CURL_CLAIM.search(command))
+        return bool(whole.search(command))
     for tokens in segs:
         while tokens and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[0]):
             tokens = tokens[1:]
-        if tokens and os.path.basename(tokens[0]) == "curl" and any("/api/tasks/claim" in t for t in tokens):
+        if tokens and os.path.basename(tokens[0]) == "curl" and any(url.search(t) for t in tokens):
             return True
     return False
 
@@ -866,6 +875,10 @@ def pre_bash(root, data):
         problem = approve_size(root, cwd, command) or stale_key_files(root, cwd, command) or improvement_missing(root, data)
         if problem:
             return deny(problem)
+    if COMPLETE_URL.search(command) and runs_curl(strip_heredocs(command), COMPLETE_URL, CURL_COMPLETE):
+        problem = open_defects(root, branch_task(root), changed_files(root))
+        if problem:
+            return deny(f"Skill gate, before the completion: {problem}. {DOC} explains the gate.")
     if re.search(r"ios\.test\.|build", command):
         written, maybe, _, _ = bash_targets(command, cwd, root)
         if any(protected(rel_path(root, p, cwd)) for p in written) or any(protected(rel_path(root, p, cwd), exact=True) for p in maybe):
@@ -912,8 +925,9 @@ def git(root, *args):
 
 def changed_files(root):
     files = []
-    committed = git(root, "diff", "--name-only", "main...HEAD")
+    # The status first: a file the after_doing hook commits in between is then in both.
     status = git(root, "status", "--porcelain", "--untracked-files=all")
+    committed = git(root, "diff", "--name-only", "main...HEAD")
     for line in (committed or "").splitlines():
         files.append(line.strip())
     for line in (status or "").splitlines():
@@ -969,6 +983,9 @@ def pre_agent(root, data):
         problems.append(problem)
     problems.extend(p for p in (size_unreported(root, files, tool_input), boards_unread(root, files, data, tool_input)) if p)
     problem = api_status_test_missing(root, files)
+    if problem:
+        problems.append(problem)
+    problem = open_defects(root, task_id(root, tool_input), files)
     if problem:
         problems.append(problem)
     if not problems:
@@ -1709,14 +1726,87 @@ def edge_cases_untested(root, files, tool_input):
     )
 
 
+# ---------------------------------------------------------------- the defects a session found
+#
+# W2864's exploratory sessions found five server defects. The runner called them older code,
+# drafted checks nobody ran and handed them back, though the user had said to fix what a task
+# finds in that task.
+
+
+TEST_PATH = re.compile(r"_test\.exs\Z|/src/(?:test|androidTest)[^/]*/|(?:\A|/)\w*Tests/")
+
+
+def session_bugs(root, task):
+    """The summary of each bug in the task's exploratory session reports,
+    .stride/.exploratory-<task>-r<n>.json; a report that does not parse has none."""
+    found = []
+    for path in sorted(glob.glob(os.path.join(root, ".stride", f".exploratory-{task}-r*.json"))):
+        try:
+            with open(path, encoding="utf-8") as f:
+                report = json.load(f)
+        except (OSError, ValueError):
+            continue
+        for part in (report, report.get("findings")) if isinstance(report, dict) else ():
+            bugs = part.get("bugs") if isinstance(part, dict) else None
+            for bug in bugs if isinstance(bugs, list) else []:
+                summary = bug.get("summary") if isinstance(bug, dict) else bug
+                summary = str(summary or "").strip() or "a bug with no summary in " + os.path.basename(path)
+                if summary not in found:
+                    found.append(summary)
+    return found
+
+
+def defect_gap(bug, rows, files):
+    """Why the record leaves one bug open, or None: no row quotes it, or its rows name neither
+    a test file the branch changes nor the user's dated word."""
+    mine = [row for row in rows if squash(bug) in squash(row.replace("\\|", "|"))]
+    if not mine:
+        return "no row quotes it"
+    named = [m.group(1) for row in mine for m in EDGE_CASE_REF.finditer(row)]
+    if any(same_file(n, f) for n in named for f in files if TEST_PATH.search(f)):
+        return None
+    if any(USER_WAIVER.search(row) for row in mine):
+        return None
+    if named:
+        return "its row names no test file this branch changes"
+    return "its row names no test as file:line"
+
+
+def open_defects(root, task, files):
+    """Why the review or the completion of a task must wait, or None: an exploratory session of
+    the task found a bug that .stride/.defects-<task>.md does not show fixed or left by the user."""
+    bugs = session_bugs(root, task) if task else []
+    if not bugs:
+        return None
+    record = f".stride/.defects-{task}.md"
+    rows = read_text(os.path.join(root, record)).splitlines()
+    gaps = [(bug, defect_gap(bug, rows, files)) for bug in bugs]
+    gaps = [f'"{bug}" ({why})' for bug, why in gaps if why]
+    if not gaps:
+        return None
+    return (
+        f"{len(gaps)} defect(s) the exploratory sessions of {task} found are still open: "
+        + "; ".join(gaps[:BREAK_IT_LIST_LIMIT])
+        + f". Fix each in this task, older code included, then give it one row in {record} that quotes its "
+        "summary and names the test of the fix as <file>:<line>, in a test file this branch changes. "
+        "Only the user can leave one open: quote their word with its date, user, YYYY-MM-DD"
+    )
+
+
 def android_hook_set(root):
     return "android_checks.sh" in read_text(os.path.join(root, ".stride.md"))
 
 
+def branch_task(root):
+    """The task the branch is named for, or None."""
+    branch = (git(root, "rev-parse", "--abbrev-ref", "HEAD") or "").strip()
+    return branch if re.fullmatch(r"[WDG]\d+", branch) else None
+
+
 def task_id(root, tool_input):
     """The task the review is for: the branch when it is named for one, else the first id in the dispatch."""
-    branch = (git(root, "rev-parse", "--abbrev-ref", "HEAD") or "").strip()
-    if re.fullmatch(r"[WDG]\d+", branch):
+    branch = branch_task(root)
+    if branch:
         return branch
     m = TASK_ID.search(" ".join(str(tool_input.get(k) or "") for k in ("description", "prompt")))
     return m.group(1) if m else None
@@ -1739,9 +1829,15 @@ def read_break_its(root, record):
     return [e for e in data if isinstance(e, dict)], None
 
 
+BROKEN_BY_HAND = re.compile(r"\bby hand\b|\bwas broken\b|\bbroke (?:it|them|this)\b", re.I)
+
+
 def proven_entry(entry):
-    if isinstance(entry.get("not_broken_reason"), str) and entry["not_broken_reason"].strip():
-        return True
+    """Whether an entry proves its test: a break that failed and a restore that passed, or a
+    reason the test cannot be broken. A reason that tells of a break made by hand is neither."""
+    reason = entry.get("not_broken_reason")
+    if isinstance(reason, str) and reason.strip():
+        return not BROKEN_BY_HAND.search(reason)
     return bool(str(entry.get("break") or "").strip()) and entry.get("failed_when_broken") is True and entry.get("passes_when_restored") is True
 
 

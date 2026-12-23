@@ -1300,6 +1300,23 @@ EOF],
       assert review(ctx) == nil
     end
 
+    for reason <- [
+          "broken by hand and seen to fail",
+          "It was broken once in the scratch copy",
+          "I broke it, it failed, I restored it"
+        ] do
+      test "takes no reason that tells of an unrecorded break: #{reason} (W2864)", ctx do
+        add_test_file(ctx, @review_test, @kotlin_test)
+
+        break_it_record(ctx, "W1", [
+          proven("#{@review_test}:5"),
+          %{"test" => "#{@review_test}:10", "not_broken_reason" => unquote(reason)}
+        ])
+
+        assert denied!(review(ctx)) =~ "has no proven entry for 1 test(s)"
+      end
+    end
+
     test "lets the task review through after a test-only edit the record proves",
          ctx do
       add_test_file(ctx, @review_test, @kotlin_test)
@@ -1628,6 +1645,129 @@ EOF],
       |> File.write!("## after_doing\nbash test/android_checks.sh\n")
 
       assert review(ctx) == nil
+    end
+  end
+
+  describe "the defects a task's exploratory sessions found (W2864)" do
+    @bug "A resent completion erases the verdict"
+    @fix_test "test/kanban/resent_test.exs"
+    @complete ~S(curl -s -X PATCH "https://stride.test/api/tasks/41/complete" -d @.stride/done.json)
+
+    setup ctx do
+      init_repo(ctx.root)
+      write_transcript(ctx, [])
+      session_report(ctx, "W1", 1, %{"bugs" => [%{"summary" => @bug, "severity" => "high"}]})
+      add_test_file(ctx, @fix_test, "defmodule ResentTest do\nend\n")
+      :ok
+    end
+
+    test "refuse the completion while no row quotes the bug", ctx do
+      reason = denied!(complete(ctx))
+
+      assert reason =~ "1 defect(s) the exploratory sessions of W1 found are still open"
+      assert reason =~ ~s["#{@bug}" (no row quotes it)]
+      assert reason =~ "Fix each in this task, older code included"
+      assert reason =~ ".stride/.defects-W1.md"
+    end
+
+    test "refuse the task review too, on a branch without Android changes", ctx do
+      assert denied!(review(ctx)) =~ ~s["#{@bug}" (no row quotes it)]
+
+      defects_record(ctx, "| #{@bug} | #{@fix_test}:1 |")
+      out = review(ctx)
+      refute out && inspect(out) =~ "still open"
+    end
+
+    for {name, row} <- [
+          {"an excuse", "older code, handed back"},
+          {"a pre-existing label", "pre-existing, filed for later"},
+          {"a drafted check", ".exploratory/checks/resent_check.exs:4"},
+          {"a test the branch does not change", "test/kanban/other_test.exs:4"},
+          {"a product file", "lib/kanban/resent.ex:4"},
+          {"the user with no date", "the user said to leave it"}
+        ] do
+      test "stay open on #{name}", ctx do
+        ctx.root |> Path.join("lib/kanban") |> File.mkdir_p!()
+        ctx.root |> Path.join("lib/kanban/resent.ex") |> File.write!("defmodule Resent do\nend\n")
+        defects_record(ctx, "| #{@bug} | #{unquote(row)} |")
+
+        assert denied!(complete(ctx)) =~ "1 defect(s)"
+      end
+    end
+
+    test "are closed by a row naming the fix's test in a file the branch changes", ctx do
+      defects_record(ctx, "| a RESENT completion  erases the verdict. | #{@fix_test}:1 |")
+      assert complete(ctx) == nil
+    end
+
+    test "are closed by a test the branch has committed", ctx do
+      commit!(ctx.root, %{@fix_test => "defmodule ResentTest do\nend\n"}, "Fix")
+      defects_record(ctx, "| #{@bug} | #{@fix_test}:1 |")
+      assert complete(ctx) == nil
+    end
+
+    test "are closed by the user's dated word", ctx do
+      defects_record(ctx, ~s(| #{@bug} | "leave it", user, 2026-12-23 |))
+      assert complete(ctx) == nil
+    end
+
+    test "each need a row, from every report and from its findings", ctx do
+      session_report(ctx, "W1", 2, %{
+        "findings" => %{"bugs" => [%{"summary" => "A | B is lost"}, %{"severity" => "low"}]}
+      })
+
+      defects_record(ctx, "| #{@bug} | #{@fix_test}:1 |")
+      reason = denied!(complete(ctx))
+      assert reason =~ "2 defect(s)"
+      assert reason =~ ~s["A | B is lost" (no row quotes it)]
+      assert reason =~ "a bug with no summary in .exploratory-W1-r2.json"
+      refute reason =~ @bug
+
+      defects_record(ctx, """
+      | #{@bug} | #{@fix_test}:1 |
+      | A \\| B is lost | #{@fix_test}:1 |
+      | a bug with no summary in .exploratory-W1-r2.json | #{@fix_test}:1 |
+      """)
+
+      assert complete(ctx) == nil
+    end
+
+    test "refuse nothing without a report, without bugs or with one that does not parse", ctx do
+      report = Path.join(ctx.root, ".stride/.exploratory-W1-r1.json")
+
+      open =
+        for text <- [~s({"bugs": []}), ~s({"bugs": null}), "[]", "{not json"],
+            File.write!(report, text) == :ok and complete(ctx) != nil,
+            do: text
+
+      assert open == []
+
+      File.rm!(report)
+      assert complete(ctx) == nil
+    end
+
+    test "leave another task's report alone", ctx do
+      ctx.root |> Path.join(".stride/.exploratory-W1-r1.json") |> File.rm!()
+      session_report(ctx, "W12", 1, %{"bugs" => [%{"summary" => @bug}]})
+      assert complete(ctx) == nil
+    end
+
+    test "leave a branch that names no task alone", ctx do
+      git!(ctx.root, ["checkout", "--quiet", "-b", "spike"])
+      assert complete(ctx) == nil
+    end
+
+    test "leave a command that only mentions the endpoint alone", ctx do
+      refused =
+        for command <- [
+              "grep -rn /api/tasks/41/complete lib/",
+              "cat > notes.txt <<'EOF'\n#{@complete}\nEOF",
+              ~S(curl -s "https://stride.test/api/tasks/41")
+            ],
+            run(ctx, "pre-bash", "Bash", %{"command" => command}) != nil,
+            do: command
+
+      assert refused == []
     end
   end
 
@@ -2292,8 +2432,10 @@ EOF],
       end
     end
 
+    # The names are inspected: each names the test's tmp_dir, and a line break in a
+    # path crashes the dev server's file watcher.
     for command <- @file_printers do
-      test "refuses to print the auth file: #{command}", ctx do
+      test "refuses to print the auth file: #{inspect(command)}", ctx do
         reason = denied!(run(ctx, "pre-bash", "Bash", %{"command" => unquote(command)}))
         assert reason =~ "prints .stride_auth.md into the transcript"
         assert reason =~ "`U=$(bash url.sh); T=$(bash tok.sh)`"
@@ -2301,7 +2443,8 @@ EOF],
     end
 
     for command <- @file_readers do
-      test "lets a command that prints no line of the auth file through: #{command}", ctx do
+      test "lets a command that prints no line of the auth file through: #{inspect(command)}",
+           ctx do
         assert run(ctx, "pre-bash", "Bash", %{"command" => unquote(command)}) == nil
       end
     end
@@ -2946,6 +3089,18 @@ EOF],
 
     commit!(ctx.root, files, "Completed task W5: Build")
   end
+
+  defp complete(ctx), do: run(ctx, "pre-bash", "Bash", %{"command" => @complete})
+
+  # The report of an exploratory session of the task.
+  defp session_report(ctx, task, round, report) do
+    dir = Path.join(ctx.root, ".stride")
+    File.mkdir_p!(dir)
+    dir |> Path.join(".exploratory-#{task}-r#{round}.json") |> File.write!(Jason.encode!(report))
+  end
+
+  defp defects_record(ctx, text),
+    do: ctx.root |> Path.join(".stride/.defects-W1.md") |> File.write!(text)
 
   defp edge_cases_record(ctx, task, text) do
     dir = Path.join(ctx.root, ".stride")

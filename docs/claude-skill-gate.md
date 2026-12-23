@@ -258,7 +258,8 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   `break_it.py` writes) counts only when the digest matches the test's own
   lines, never by its line alone, which an edit can hand to another test
   (W2836). An entry for a test that cannot be broken
-  gives a `not_broken_reason` instead. The refusal names each test without a
+  gives a `not_broken_reason` instead; a reason that tells of a break made by
+  hand proves nothing (W2864). The refusal names each test without a
   proven entry, with its file and line, and the record's path. It began as a
   warning (W2827); W2828 dispatched past the warning twice, and those rounds
   went on the records it had listed (W2828). A branch of iOS or
@@ -352,6 +353,16 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   record and carries on, and never stops, asks or hands the task back for its
   size (the user, 2026-12-22). The record keeps the growth in view: the
   completion notes name it.
+- **A bug an exploratory session found is fixed in the task (W2864).** The task
+  review and the completion (`curl` to `/api/tasks/<id>/complete`) are refused
+  while a bug in `.stride/.exploratory-<task>-r<n>.json` is still open. Each bug
+  needs one row in `.stride/.defects-<task>.md` that quotes its summary and
+  names the test of the fix as `<file>:<line>`, in a test file the branch
+  changes. Only the user can leave a bug open: the row then quotes their word
+  with its date (`user, YYYY-MM-DD`). This holds for any task, not only Android
+  ones; the completion check needs a branch named for the task, and a report
+  that does not parse refuses nothing. W2864's sessions found five server bugs,
+  and the task handed them back as older code.
 - **Generated Swift needs no iOS review.** `mobile/ios/Stride/DesignSystem/L10n.swift`,
   which `mix mobile.strings` writes and its staleness test checks, does not
   count as a Swift change for the `stride-ios-reviewer` rule: W2842 lost 13
