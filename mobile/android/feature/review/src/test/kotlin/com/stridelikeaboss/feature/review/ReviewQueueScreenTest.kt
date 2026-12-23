@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.core.designsystem.testing.reloadWithTalkBack
 import java.time.Duration
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
@@ -176,6 +177,15 @@ class ReviewQueueScreenTest {
 
         compose.onNodeWithTag(ReviewQueueTags.LIST).performTouchInput { swipeDown() }
         compose.waitForIdle()
+
+        assertEquals(1, refreshes)
+    }
+
+    @Test
+    fun `TalkBack's Reload fetches the queue again with no pull`() {
+        show(ROWS)
+
+        compose.reloadWithTalkBack("Reload")
 
         assertEquals(1, refreshes)
     }

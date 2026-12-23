@@ -196,6 +196,10 @@ count as `segmentCount` (mono 11), and a problem card's buttons as
   failed and the Attempt sheet shown, loading, not reported and unavailable,
   on the phone and the tablet in light and
   dark and at 200% in German, each in a window tall enough to hold it.
+- `NowAccessibilitySettingsTest` covers Now whole in German and Japanese at the
+  largest text, with bold text and at the largest display size, and the two
+  sheets' buttons staying in the window
+  ([Android Accessibility](android-accessibility.md)).
 - `NowTest`, on an emulator, opens a review from a Review card over the shared
   fixtures, and opens the Reply sheet without focusing its field.
 - In core:data, `TaskActionRepositoryTest` covers how each refusal reads.

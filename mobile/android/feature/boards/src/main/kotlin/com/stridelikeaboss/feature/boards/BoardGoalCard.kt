@@ -102,14 +102,14 @@ private fun GoalTopRow(goal: BoardGoalContent, ink: Color) {
     if (GoalCardLayout.stacks(LocalDensity.current.fontScale)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(label, Modifier.alignByBaseline(), color = ink, style = StrideTextStyles.label)
+                Text(label, Modifier.alignByBaseline(), color = ink, style = StrideTextStyles.label.wrapping())
                 Text(goal.identifier, Modifier.alignByBaseline(), color = ink, style = StrideTextStyles.goalCode)
             }
             Text(fraction, color = ink, style = StrideTextStyles.goalCode)
         }
     } else {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(label, Modifier.alignByBaseline(), color = ink, style = StrideTextStyles.label)
+            Text(label, Modifier.alignByBaseline(), color = ink, style = StrideTextStyles.label.wrapping())
             Text(goal.identifier, Modifier.alignByBaseline(), color = ink, style = StrideTextStyles.goalCode)
             Spacer(Modifier.weight(1f))
             Text(fraction, Modifier.alignByBaseline(), color = ink, style = StrideTextStyles.goalCode)

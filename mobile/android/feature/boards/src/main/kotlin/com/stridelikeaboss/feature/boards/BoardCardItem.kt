@@ -65,10 +65,10 @@ private fun CardBody(card: BoardCardContent, modifier: Modifier) {
             Spacer(Modifier.weight(1f))
             card.labelName?.let { name -> LabelChip(name, card) }
         }
-        Text(card.title, color = colors.ink, style = StrideTextStyles.cardTitle)
+        Text(card.title, color = colors.ink, style = StrideTextStyles.cardTitle.wrapping())
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (count in card.counts) {
-                Text(boardsString(count), color = colors.ink3, style = StrideTextStyles.footnote)
+                Text(boardsString(count), color = colors.ink3, style = StrideTextStyles.footnote.wrapping())
             }
         }
     }

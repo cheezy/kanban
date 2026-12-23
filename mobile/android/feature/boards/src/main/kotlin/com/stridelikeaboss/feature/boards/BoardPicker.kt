@@ -41,6 +41,7 @@ import com.stridelikeaboss.core.designsystem.StrideTheme
 import com.stridelikeaboss.core.designsystem.component.StatusTone
 import com.stridelikeaboss.core.designsystem.component.TonePill
 import com.stridelikeaboss.core.designsystem.component.textScaled
+import com.stridelikeaboss.core.designsystem.component.wrapping
 
 /**
  * The board's picker: the initials badge, the board's name with its Read-only
@@ -105,7 +106,7 @@ private fun PickerHeader(picker: BoardPickerContent, onOpenMenu: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 itemVerticalAlignment = Alignment.CenterVertically
             ) {
-                Text(picker.name, color = colors.ink, style = StrideTextStyles.title)
+                Text(picker.name, color = colors.ink, style = StrideTextStyles.title.wrapping())
                 if (picker.readOnly) {
                     TonePill(
                         stringResource(DesignR.string.boards_read_only),
@@ -114,7 +115,7 @@ private fun PickerHeader(picker: BoardPickerContent, onOpenMenu: () -> Unit) {
                     )
                 }
             }
-            Text(boardsString(picker.status), color = colors.ink3, style = StrideTextStyles.footnote)
+            Text(boardsString(picker.status), color = colors.ink3, style = StrideTextStyles.footnote.wrapping())
         }
         Icon(
             painterResource(R.drawable.ic_boards_chevron),
@@ -131,14 +132,14 @@ private fun MenuGroup(group: BoardMenuGroup, onChoose: (Int) -> Unit) {
     Text(
         text = boardsString(group.heading),
         color = colors.ink3,
-        style = StrideTextStyles.menuHeading,
+        style = StrideTextStyles.menuHeading.wrapping(),
         modifier = Modifier
             .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 4.dp)
             .semantics { heading() }
     )
     for (row in group.rows) {
         DropdownMenuItem(
-            text = { Text(row.name, color = colors.ink, style = StrideTextStyles.menuRow) },
+            text = { Text(row.name, color = colors.ink, style = StrideTextStyles.menuRow.wrapping()) },
             onClick = { onChoose(row.boardId) },
             modifier = Modifier
                 .semantics {

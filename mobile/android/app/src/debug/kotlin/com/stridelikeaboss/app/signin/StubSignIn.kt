@@ -8,6 +8,7 @@ import com.stridelikeaboss.app.agents.StubGoalList
 import com.stridelikeaboss.app.agents.StubTargetDetail
 import com.stridelikeaboss.app.agents.StubTargets
 import com.stridelikeaboss.app.boards.StubBoards
+import com.stridelikeaboss.app.boards.StubTask
 import com.stridelikeaboss.app.capture.StubCapture
 import com.stridelikeaboss.app.now.StubDecisions
 import com.stridelikeaboss.app.push.NoPushRegistration
@@ -44,6 +45,7 @@ import com.stridelikeaboss.core.data.TargetDetailSource
 import com.stridelikeaboss.core.data.TargetSource
 import com.stridelikeaboss.core.data.TaskActionRepository
 import com.stridelikeaboss.core.data.TaskActions
+import com.stridelikeaboss.core.data.TaskSource
 import com.stridelikeaboss.core.network.ApiAppAccess
 import com.stridelikeaboss.core.network.ApiShellSummary
 import com.stridelikeaboss.core.network.ApiTokenExchange
@@ -126,6 +128,9 @@ internal enum class StubSignIn(val mode: String) {
 
     /** The boards and their columns, from the same fixtures as [services]. */
     fun boards(): BoardSource = StubBoards(FixtureStrideApi(), Clock.systemUTC())
+
+    /** One task, from the same fixtures as [services]. */
+    fun task(): TaskSource = StubTask(FixtureStrideApi(), Clock.systemUTC())
 
     /** The Agents tab's roster, from the same fixtures as [services]. */
     fun agents(): AgentSource = StubAgents(FixtureStrideApi(), Clock.systemUTC())

@@ -109,8 +109,8 @@ private class CriterionLook(@param:DrawableRes val icon: Int, val ink: Color)
 private fun VerdictState.criterionLook(): CriterionLook {
     val colors = StrideTheme.colors
     return when (this) {
-        VerdictState.Passed -> CriterionLook(R.drawable.ic_review_check, colors.stDone)
-        VerdictState.Failed -> CriterionLook(R.drawable.ic_review_cross, colors.stBlocked)
+        VerdictState.Passed -> CriterionLook(DesignR.drawable.ic_check, colors.stDone)
+        VerdictState.Failed -> CriterionLook(DesignR.drawable.ic_cross, colors.stBlocked)
         VerdictState.NotAssessed -> CriterionLook(R.drawable.ic_review_dash, colors.ink3)
     }
 }

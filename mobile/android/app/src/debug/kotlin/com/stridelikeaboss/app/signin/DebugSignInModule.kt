@@ -7,6 +7,7 @@ import com.stridelikeaboss.app.agents.StubGoalListSource
 import com.stridelikeaboss.app.agents.StubTargetDetailSource
 import com.stridelikeaboss.app.agents.StubTargetSource
 import com.stridelikeaboss.app.boards.StubBoardSource
+import com.stridelikeaboss.app.boards.StubTaskSource
 import com.stridelikeaboss.app.capture.StubCaptureSource
 import com.stridelikeaboss.app.network.IoDispatcher
 import com.stridelikeaboss.app.now.StubDecisionSource
@@ -68,6 +69,9 @@ internal object DebugSignInModule {
 
     @Provides
     fun stubBoards(): StubBoardSource = StubBoardSource { mode -> StubSignIn.named(mode)?.boards() }
+
+    @Provides
+    fun stubTask(): StubTaskSource = StubTaskSource { mode -> StubSignIn.named(mode)?.task() }
 
     @Provides
     fun stubAgents(): StubAgentSource = StubAgentSource { mode -> StubSignIn.named(mode)?.agents() }

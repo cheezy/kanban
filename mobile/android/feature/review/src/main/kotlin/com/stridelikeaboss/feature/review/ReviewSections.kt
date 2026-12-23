@@ -353,8 +353,8 @@ private class TileLook(val fill: Color, val ink: Color, @param:DrawableRes val i
 private fun VerdictState.look(): TileLook {
     val colors = StrideTheme.colors
     return when (this) {
-        VerdictState.Passed -> TileLook(colors.stDoneSoft, colors.stDone, R.drawable.ic_review_check)
-        VerdictState.Failed -> TileLook(colors.stBlockedSoft, colors.stBlocked, R.drawable.ic_review_cross)
+        VerdictState.Passed -> TileLook(colors.stDoneSoft, colors.stDone, DesignR.drawable.ic_check)
+        VerdictState.Failed -> TileLook(colors.stBlockedSoft, colors.stBlocked, DesignR.drawable.ic_cross)
         VerdictState.NotAssessed -> TileLook(colors.surface2, colors.ink3, null)
     }
 }
@@ -376,11 +376,8 @@ private val CHECKS_PADDING = PaddingValues(horizontal = 1.dp + 14.dp, vertical =
 private const val TILE_ICON = 14f
 private const val CHEVRON = 14f
 
-/**
- * The board's 44 high `.file` row grown by 2, so with the 2 dp gap each row's 48 dp touch area ends where the next
- * begins: at 44 the two overlapped, and the emulator's accessibility check measured the upper one as 46.
- */
-private val FILE_ROW_HEIGHT = 46.dp
+/** The board's `.file` row, whose `min-height` of 44 grows to a 48 dp touch target. */
+private val FILE_ROW_HEIGHT = 48.dp
 
 /** The board's `.row` gap of 8 between a heading and its note, split around the `Spacer` that pushes the note to the end. */
 private val HEADING_GAP = 8.dp

@@ -25,6 +25,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.core.designsystem.testing.reloadWithTalkBack
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -220,6 +221,14 @@ class TargetScreenTest {
         show(TargetUiState(targetId = 31, gone = true))
         compose.onNodeWithTag(TargetTags.LIST).performTouchInput { swipeDown() }
         compose.waitForIdle()
+
+        assertEquals(1, refreshes)
+    }
+
+    @Test
+    fun `TalkBack's Reload refreshes with no pull`() {
+        show(AT_RISK)
+        compose.reloadWithTalkBack("Reload")
 
         assertEquals(1, refreshes)
     }

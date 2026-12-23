@@ -24,6 +24,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.core.data.BoardColumn
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.core.designsystem.testing.reloadWithTalkBack
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -213,6 +214,14 @@ class GoalScreenTest {
         show(GoalUiState(goalId = 512, gone = true))
         compose.onNodeWithTag(GoalTags.LIST).performTouchInput { swipeDown() }
         compose.waitForIdle()
+
+        assertEquals(1, refreshes)
+    }
+
+    @Test
+    fun `TalkBack's Reload refreshes with no pull`() {
+        show(SEATS)
+        compose.reloadWithTalkBack("Reload")
 
         assertEquals(1, refreshes)
     }

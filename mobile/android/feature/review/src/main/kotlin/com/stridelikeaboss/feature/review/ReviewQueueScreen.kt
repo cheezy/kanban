@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -44,6 +43,7 @@ import com.stridelikeaboss.core.designsystem.StrideTextStyles
 import com.stridelikeaboss.core.designsystem.StrideTheme
 import com.stridelikeaboss.core.designsystem.component.OfflineBanner
 import com.stridelikeaboss.core.designsystem.component.OfflineNotice
+import com.stridelikeaboss.core.designsystem.component.RefreshBox
 import com.stridelikeaboss.core.designsystem.component.ReviewQueueCard
 import com.stridelikeaboss.core.designsystem.component.ReviewQueueRow
 import com.stridelikeaboss.core.designsystem.component.textScaled
@@ -147,7 +147,7 @@ private fun QueueList(
 ) {
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val inset = if (compactRows) Modifier.padding(horizontal = 16.dp) else Modifier
-    PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh, modifier = modifier) {
+    RefreshBox(refreshing = state.refreshing, onRefresh = onRefresh, modifier = modifier) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().testTag(ReviewQueueTags.LIST),
             contentPadding = if (compactRows) PaddingValues(bottom = 16.dp + bottomInset) else LIST_PADDING,

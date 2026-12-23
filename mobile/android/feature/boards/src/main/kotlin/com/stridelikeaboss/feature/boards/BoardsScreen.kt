@@ -47,6 +47,7 @@ import com.stridelikeaboss.core.designsystem.component.OfflineNotice
 import com.stridelikeaboss.core.designsystem.component.StatusTone
 import com.stridelikeaboss.core.designsystem.component.StrideNotice
 import com.stridelikeaboss.core.designsystem.component.currentLocale
+import com.stridelikeaboss.core.designsystem.component.wrapping
 import java.util.TimeZone
 
 /** The Boards tab over [viewModel]; a tapped card's task goes to [onOpenTask]. */
@@ -199,7 +200,10 @@ private fun BoardsPart(item: BoardsItem, state: BoardsUiState, actions: BoardsAc
             enabled = state.canShowMore,
             modifier = Modifier.fillMaxWidth().testTag(BoardsTags.SHOW_MORE)
         ) {
-            Text(stringResource(DesignR.string.boards_show_more), style = MaterialTheme.typography.labelLarge)
+            Text(
+                stringResource(DesignR.string.boards_show_more),
+                style = MaterialTheme.typography.labelLarge.wrapping()
+            )
         }
 
         BoardsItem.CARDS -> Unit
@@ -224,7 +228,12 @@ private fun ColumnRow(row: BoardColumnRow, actions: BoardsActions) {
 /** The design's `.meta` line in `ink-3`. */
 @Composable
 private fun Words(text: String, tag: String) {
-    Text(text, color = StrideTheme.colors.ink3, style = StrideTextStyles.footnote, modifier = Modifier.testTag(tag))
+    Text(
+        text,
+        color = StrideTheme.colors.ink3,
+        style = StrideTextStyles.footnote.wrapping(),
+        modifier = Modifier.testTag(tag)
+    )
 }
 
 /** The `.ucase` line over the cards a person may pick, a heading for TalkBack. */
@@ -233,7 +242,7 @@ private fun PromoteHeading() {
     Text(
         text = stringResource(DesignR.string.boards_promote_heading).uppercase(currentLocale()),
         color = StrideTheme.colors.ink3,
-        style = StrideTextStyles.label,
+        style = StrideTextStyles.label.wrapping(),
         modifier = Modifier
             .padding(start = 2.dp, top = 2.dp, end = 2.dp)
             .semantics { heading() }

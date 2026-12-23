@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.stridelikeaboss.core.designsystem.component.wrapping
 
 /**
  * One thing the app does: a dot in a status colour, which only draws the eye,
@@ -44,7 +45,7 @@ internal fun SignInPoint(@StringRes text: Int, dot: Color, modifier: Modifier = 
         )
         Text(
             text = markedText(stringResource(text), lead),
-            style = style,
+            style = style.wrapping(),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }

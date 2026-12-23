@@ -16,12 +16,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -54,6 +52,8 @@ import com.stridelikeaboss.core.designsystem.StrideButtonDefaults
 import com.stridelikeaboss.core.designsystem.StrideRadius
 import com.stridelikeaboss.core.designsystem.StrideTextStyles
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.core.designsystem.component.SheetBody
+import com.stridelikeaboss.core.designsystem.component.SheetButtons
 import com.stridelikeaboss.core.designsystem.component.SheetTextButton
 import com.stridelikeaboss.core.designsystem.component.StrideNotice
 import com.stridelikeaboss.core.designsystem.component.StrideSheet
@@ -95,10 +95,7 @@ internal fun CaptureSheet(state: CaptureUiState, actions: CaptureActions) {
 
 @Composable
 private fun ColumnScope.CaptureForm(state: CaptureUiState, actions: CaptureActions) {
-    Column(
-        modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    SheetBody {
         BoardRow(state, actions)
         KindSegments(state.kinds, state.canEdit, actions.chooseKind)
         CaptureField(
@@ -165,13 +162,15 @@ private fun BoardRow(state: CaptureUiState, actions: CaptureActions) {
                     Text(
                         text = captureString(state.boardValue),
                         color = colors.ink2,
-                        style = MaterialTheme.typography.bodyLarge.wrapping()
+                        style = MaterialTheme.typography.bodyLarge.wrapping(),
+                        // A long name wraps rather than squeeze the chevron out.
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Icon(
                         painter = painterResource(R.drawable.ic_capture_chevron),
                         contentDescription = null,
                         tint = colors.ink3,
-                        modifier = Modifier.size(textScaled(SMALL_ICON))
+                        modifier = Modifier.size(textScaled(SMALL_ICON)).testTag(CaptureTags.CHEVRON)
                     )
                 }
             }
@@ -196,14 +195,14 @@ private fun BoardMenu(state: CaptureUiState, actions: CaptureActions, modifier: 
             Text(
                 text = captureString(section.heading),
                 color = colors.ink3,
-                style = StrideTextStyles.menuHeading,
+                style = StrideTextStyles.menuHeading.wrapping(),
                 modifier = Modifier
                     .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 4.dp)
                     .semantics { heading() }
             )
             for (row in section.rows) {
                 DropdownMenuItem(
-                    text = { Text(row.name, color = colors.ink, style = StrideTextStyles.menuRow) },
+                    text = { Text(row.name, color = colors.ink, style = StrideTextStyles.menuRow.wrapping()) },
                     onClick = { actions.chooseBoard(row.boardId) },
                     modifier = Modifier
                         .semantics {
@@ -405,12 +404,7 @@ private fun MessageLine(text: Int, tag: String) {
 /** Cancel, or Close after a save, and Save at the row's end; Save is the main `.btn-primary`, dashed while it waits. */
 @Composable
 private fun CaptureButtons(state: CaptureUiState, actions: CaptureActions) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically
-    ) {
+    SheetButtons {
         SheetTextButton(
             text = stringResource(state.dismissLabel),
             onClick = actions.dismiss,

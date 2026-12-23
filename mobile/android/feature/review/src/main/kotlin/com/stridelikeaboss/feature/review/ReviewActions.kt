@@ -160,7 +160,7 @@ private fun NeedsConnection(modifier: Modifier = Modifier.fillMaxWidth()) {
     Text(
         text = stringResource(DesignR.string.now_needs_connection),
         color = StrideTheme.colors.ink3,
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodySmall.wrapping(),
         modifier = modifier.clearAndSetSemantics { testTag = ReviewTags.NEEDS_CONNECTION }
     )
 }
@@ -212,7 +212,7 @@ private fun RequestChangesButton(
             if (size.showsKeys) {
                 ButtonKey(
                     ReviewShortcut.REQUEST_CHANGES,
-                    if (enabled) KeyCapColors.onPage() else KeyCapColors.disabled()
+                    if (enabled) KeyCapColors.onPage() else KeyCapColors.onButton()
                 )
             }
         }
@@ -238,10 +238,7 @@ private fun ApproveButton(
         ) {
             ButtonLabel(size.approveIcon, stringResource(DesignR.string.review_approve))
             if (size.showsKeys) {
-                ButtonKey(
-                    ReviewShortcut.APPROVE,
-                    if (enabled) KeyCapColors.onMainButton() else KeyCapColors.disabled()
-                )
+                ButtonKey(ReviewShortcut.APPROVE, KeyCapColors.onButton())
             }
         }
     }

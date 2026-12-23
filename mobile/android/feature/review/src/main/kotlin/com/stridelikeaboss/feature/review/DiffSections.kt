@@ -83,7 +83,7 @@ private fun DiffHeader(content: DiffContent, page: DiffPageUi) {
             Count(added, content.addedReading, colors.stDone)
             Count(removed, content.removedReading, colors.stBlocked)
             content.language?.let { language ->
-                Text(text = stringResource(language), style = StrideTextStyles.footnote, color = colors.ink3)
+                Text(text = stringResource(language), style = StrideTextStyles.footnote.wrapping(), color = colors.ink3)
             }
             Text(text = reviewString(position), style = StrideTextStyles.code, color = colors.ink3)
         }

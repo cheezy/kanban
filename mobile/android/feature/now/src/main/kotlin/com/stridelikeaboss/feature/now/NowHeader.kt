@@ -25,6 +25,7 @@ import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideTextStyles
 import com.stridelikeaboss.core.designsystem.StrideTheme
 import com.stridelikeaboss.core.designsystem.component.textScaled
+import com.stridelikeaboss.core.designsystem.component.wrapping
 
 /**
  * The row under the top app bar on the AndroidMain board, the summary of
@@ -51,7 +52,7 @@ internal fun NowHeader(state: NowUiState, modifier: Modifier = Modifier) {
                 waiting
             },
             color = colors.ink2,
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium.wrapping()
         )
         if (state.showsAgentsWorking) {
             Row(
@@ -67,7 +68,7 @@ internal fun NowHeader(state: NowUiState, modifier: Modifier = Modifier) {
                         counts.agentsWorking
                     ),
                     color = colors.stDone,
-                    style = StrideTextStyles.live
+                    style = StrideTextStyles.live.wrapping()
                 )
             }
         }

@@ -381,6 +381,24 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `Close leaves the zone as it was, so no swipe is needed`() {
+        show(loaded.copy(dialog = SettingsDialog.ZONE, zones = ZoneResults("", listOf(LONDON, TOKYO))))
+        sent.clear()
+        compose.onNodeWithText("Close").performClick()
+
+        assertEquals(listOf<Any>("closeDialog"), sent)
+    }
+
+    @Test
+    fun `Close shows with no zone found too`() {
+        show(loaded.copy(dialog = SettingsDialog.ZONE, zones = ZoneResults("mars", emptyList())))
+        sent.clear()
+        compose.onNodeWithText("Close").performClick()
+
+        assertEquals(listOf<Any>("closeDialog"), sent)
+    }
+
+    @Test
     fun `a search with no zone says what was searched for`() {
         show(loaded.copy(dialog = SettingsDialog.ZONE, zones = ZoneResults("mars", emptyList())))
 

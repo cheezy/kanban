@@ -115,7 +115,9 @@ private fun Fraction(progress: ProgressCounts) {
                 StrideTheme.colors.ink3
             ),
         color = MaterialTheme.colorScheme.onSurface,
-        style = StrideTextStyles.body.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+        fontWeight = FontWeight.SemiBold,
+        // lesson-ok: digits of one width are a font feature, which no generated style carries
+        style = StrideTextStyles.body.copy(fontFeatureSettings = "tnum").wrapping(),
         modifier = Modifier.clearAndSetSemantics {}
     )
 }

@@ -93,4 +93,8 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4.accessibility)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
+    // The audit's text checks, without the fixtures' Robolectric and Roborazzi.
+    androidTestImplementation(testFixtures(project(":core:designsystem"))) {
+        (this as ModuleDependency).isTransitive = false
+    }
 }

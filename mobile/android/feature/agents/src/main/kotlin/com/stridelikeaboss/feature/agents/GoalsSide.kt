@@ -74,7 +74,7 @@ internal fun LazyListScope.goalsSide(state: GoalsUiState, actions: GoalsActions)
                     ) {
                         Text(
                             stringResource(DesignR.string.boards_show_more),
-                            style = MaterialTheme.typography.labelLarge
+                            style = MaterialTheme.typography.labelLarge.wrapping()
                         )
                     }
                 }

@@ -32,6 +32,7 @@ import com.stridelikeaboss.core.data.BoardColumn
 import com.stridelikeaboss.core.designsystem.StrideTextStyles
 import com.stridelikeaboss.core.designsystem.StrideTheme
 import com.stridelikeaboss.core.designsystem.component.currentLocale
+import com.stridelikeaboss.core.designsystem.component.wrapping
 
 /**
  * The board's `nav.seg`: a chip per column with its count, the chosen one in
@@ -74,7 +75,7 @@ private fun ColumnChip(chip: ColumnChipContent, onClick: () -> Unit) {
         border = if (chip.chosen) null else BorderStroke(1.dp, colors.lineInput)
     ) {
         val label: @Composable () -> Unit = {
-            Text(stringResource(chip.label), color = ink, style = StrideTextStyles.segment)
+            Text(stringResource(chip.label), color = ink, style = StrideTextStyles.segment.wrapping())
             chip.count?.let { count -> ChipCount(count, chip.chosen) }
         }
         val padded = Modifier.defaultMinSize(minHeight = CHIP_HEIGHT).padding(horizontal = 12.dp)

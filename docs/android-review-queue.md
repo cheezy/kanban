@@ -51,7 +51,8 @@ the view model. A debug build's stub sign-in reads the fixtures through
   above the cached rows, or the "nothing saved" notice when the cache holds
   none.
 
-Pull to refresh fetches again. A refresh that fails keeps the rows on screen.
+Pull to refresh fetches again, and so does TalkBack's **Reload** action, which
+needs no swipe. A refresh that fails keeps the rows on screen.
 
 Over the navigation bar the shell's top bar titles the screen. Beside the rail
 (a window of 600 dp and wider, a phone on its side too), as the

@@ -65,7 +65,7 @@ internal fun ApprovedToast(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_review_check),
+                painter = painterResource(DesignR.drawable.ic_check),
                 contentDescription = null,
                 tint = StrideTheme.colors.stDoneSoft,
                 modifier = Modifier.size(textScaled(ICON))

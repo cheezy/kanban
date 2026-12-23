@@ -44,6 +44,8 @@ import com.stridelikeaboss.core.designsystem.StrideButtonDefaults
 import com.stridelikeaboss.core.designsystem.StrideRadius
 import com.stridelikeaboss.core.designsystem.StrideTextStyles
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.core.designsystem.component.SheetBody
+import com.stridelikeaboss.core.designsystem.component.SheetButtons
 import com.stridelikeaboss.core.designsystem.component.SheetTextButton
 import com.stridelikeaboss.core.designsystem.component.StrideSheet
 import com.stridelikeaboss.core.designsystem.component.textScaled
@@ -74,18 +76,20 @@ internal fun RequestChangesSheet(state: RequestChangesUiState, actions: RequestC
         canDismiss = state.canDismiss,
         modifier = Modifier.testTag(ReviewTags.CHANGES_SHEET)
     ) {
-        ChangesTask(target)
-        ChangesField(
-            text = state.text,
-            readOnly = state.readOnly,
-            onType = actions.onType,
-            modifier = Modifier.fillMaxWidth().testTag(ReviewTags.CHANGES_FIELD)
-        )
-        ChangesChips(state.chips, actions.onAdd)
-        Dictate()
-        state.message?.let { line -> ChangesMessage(line) }
-        state.footnote?.let { footnote -> ChangesFootnote(footnote) }
-        if (state.planRequired) PlanNotice(actions.onSeePlans, actions.onDismissPlan)
+        SheetBody {
+            ChangesTask(target)
+            ChangesField(
+                text = state.text,
+                readOnly = state.readOnly,
+                onType = actions.onType,
+                modifier = Modifier.fillMaxWidth().testTag(ReviewTags.CHANGES_FIELD)
+            )
+            ChangesChips(state.chips, actions.onAdd)
+            Dictate()
+            state.message?.let { line -> ChangesMessage(line) }
+            state.footnote?.let { footnote -> ChangesFootnote(footnote) }
+            if (state.planRequired) PlanNotice(actions.onSeePlans, actions.onDismissPlan)
+        }
         ChangesButtons(state, actions)
     }
 }
@@ -243,11 +247,7 @@ private fun ChangesFootnote(footnote: ReviewText) {
 /** Cancel and Send at the row's end; Send is the main `.btn-primary`, dashed while it waits. */
 @Composable
 private fun ChangesButtons(state: RequestChangesUiState, actions: RequestChangesActions) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    SheetButtons {
         SheetTextButton(
             text = stringResource(DesignR.string.now_reply_cancel),
             onClick = actions.onDismiss,

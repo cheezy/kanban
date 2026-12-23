@@ -44,6 +44,23 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     block
   end
 
+  # The shared build settings of one kind of module, `ApplicationExtension` or `LibraryExtension`.
+  defp emulator_setup(extension) do
+    source =
+      read(
+        "build-logic/convention/src/main/kotlin/com/stridelikeaboss/buildlogic/StrideAndroid.kt"
+      )
+
+    [setup] =
+      Regex.run(
+        ~r/^internal fun #{extension}\.configureStrideAndroid\(\) \{\n(.*?)^\}/ms,
+        source,
+        capture: :all_but_first
+      )
+
+    setup
+  end
+
   # A step's `uses:` line and its `with:` inputs.
   defp action_and_inputs(block) do
     [uses] = Regex.run(~r/^        uses: .*$/m, block)
@@ -301,6 +318,33 @@ defmodule Kanban.Mobile.AndroidProjectTest do
       assert action_and_inputs(first) == action_and_inputs(second)
       assert action_and_inputs(first) =~ "script: ./gradlew connectedDebugAndroidTest"
     end
+
+    # The audit is a local gate, mobile/android/audit.sh (W2862).
+    test "the CI emulator tests leave the accessibility audit out by its annotation" do
+      workflow = @root |> Path.join(".github/workflows/android.yml") |> File.read!()
+      annotation = "com.stridelikeaboss.app.LocalGate"
+
+      assert step_block(workflow, "Instrumented tests on an emulator") =~
+               "-Pandroid.testInstrumentationRunnerArguments.notAnnotation=#{annotation}\n"
+
+      audit = read("app/src/androidTest/kotlin/com/stridelikeaboss/app/AccessibilityAuditTest.kt")
+      assert audit =~ ~r/^@LocalGate$/m
+    end
+
+    test "the app's emulator tests run with animations off" do
+      assert emulator_setup("ApplicationExtension") =~ "animationsDisabled = true"
+    end
+
+    test "each library's emulator tests run with animations off" do
+      assert emulator_setup("LibraryExtension") =~ "animationsDisabled = true"
+    end
+
+    test "the accessibility audit fails when animations are on" do
+      audit = read("app/src/androidTest/kotlin/com/stridelikeaboss/app/AccessibilityAuditTest.kt")
+
+      assert audit =~ "Settings.Global.ANIMATOR_DURATION_SCALE, 1f)"
+      assert audit =~ ~r/assertEquals\("animations are off[^"]*", 0f, scale\)/
+    end
   end
 
   describe "manifest and network security" do
@@ -449,7 +493,7 @@ defmodule Kanban.Mobile.AndroidProjectTest do
 
     # W2833 adds the shell's stub, which the same debug module binds; W2836
     # Now's decisions and W2837 its cards' actions; W2846 the boards; W2854 the
-    # notifications prompt; W2856 the check of a tapped page.
+    # notifications prompt; W2856 the check of a tapped page; W2862 a task.
     for source <- [
           "StubPageCheckSource",
           "StubSignInSource",
@@ -457,6 +501,7 @@ defmodule Kanban.Mobile.AndroidProjectTest do
           "StubDecisionSource",
           "StubTaskActionSource",
           "StubBoardSource",
+          "StubTaskSource",
           "StubNotifySource",
           "StubSettingsSource"
         ] do

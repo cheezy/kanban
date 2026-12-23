@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.stridelikeaboss.core.designsystem.StrideTextStyles
 import com.stridelikeaboss.core.designsystem.StrideTheme
 import com.stridelikeaboss.core.designsystem.component.currentLocale
+import com.stridelikeaboss.core.designsystem.component.wrapping
 
 /**
  * The board's `nav.seg` on Android: 32 dp filter chips with their counts,
@@ -79,7 +80,7 @@ private fun FilterChip(filter: NowFilter, count: Int, selected: Boolean, enabled
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = stringResource(filter.label), color = ink, style = StrideTextStyles.segment)
+            Text(text = stringResource(filter.label), color = ink, style = StrideTextStyles.segment.wrapping())
             Text(
                 text = countText,
                 color = if (selected) colors.strideOrangeInk else colors.ink3,

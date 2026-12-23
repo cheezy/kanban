@@ -63,7 +63,7 @@ internal fun PromoteBar(state: BoardsUiState, actions: BoardsActions, modifier: 
                 Text(
                     stringResource(DesignR.string.boards_promote_offline),
                     color = StrideTheme.colors.ink3,
-                    style = StrideTextStyles.footnote,
+                    style = StrideTextStyles.footnote.wrapping(),
                     modifier = Modifier.testTag(BoardsTags.PROMOTE_OFFLINE)
                 )
             }
@@ -87,12 +87,12 @@ private fun ReviewSwitch(checked: Boolean, enabled: Boolean, onChange: (Boolean)
             Text(
                 stringResource(DesignR.string.boards_promote_review),
                 color = StrideTheme.colors.ink,
-                style = StrideTextStyles.subheadline
+                style = StrideTextStyles.subheadline.wrapping()
             )
             Text(
                 stringResource(DesignR.string.boards_promote_review_detail),
                 color = StrideTheme.colors.ink3,
-                style = StrideTextStyles.menuHeading
+                style = StrideTextStyles.menuHeading.wrapping()
             )
         }
         Switch(

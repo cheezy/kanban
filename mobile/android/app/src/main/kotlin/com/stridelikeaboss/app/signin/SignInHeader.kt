@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.stridelikeaboss.app.R
 import com.stridelikeaboss.core.designsystem.R as DesignR
+import com.stridelikeaboss.core.designsystem.component.wrapping
 
 /** The logo, the brand name as the screen's heading, and what the app is for. */
 @Composable
@@ -38,7 +39,7 @@ internal fun SignInHeader(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.titleMedium.copy(
                 fontWeight = FontWeight.Normal,
                 lineHeight = MaterialTheme.typography.bodyLarge.lineHeight
-            ),
+            ).wrapping(),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }

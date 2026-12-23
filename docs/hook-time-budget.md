@@ -425,11 +425,16 @@ at the first failure, so a failing check leaves the task uncommitted:
    `sobelow --config`.
 
 The emulator tests are in no hook: an emulator start alone uses much of the
-budget. Before the completion, the task runs them by hand, naming each module
-that has a `src/androidTest` (`./gradlew :app:connectedDebugAndroidTest :core:auth:connectedDebugAndroidTest`),
-on the `Pixel_7_API_37` and `Pixel_Tablet_API_37` emulators, and CI runs the
-root `connectedDebugAndroidTest` on API 37 after the push.
-[`mobile/android/CLAUDE.md`](../mobile/android/CLAUDE.md) says so too.
+budget. Before the completion, the task runs them by hand with
+`mobile/android/audit.sh --all`, on the `Pixel_7_API_37` and
+`Pixel_Tablet_API_37` emulators: the accessibility audit first, then the other
+emulator tests of each module that has a `src/androidTest`. The hook only
+checks, in `android_audit_gate_test.exs`, that the audit passed on the screens
+as they are ([Android Accessibility](android-accessibility.md)); that costs a
+few seconds. CI runs the root `connectedDebugAndroidTest` on API 37 after the
+push, without the audit.
+[`mobile/android/CLAUDE.md`](../mobile/android/CLAUDE.md) names the emulator
+tests too.
 
 Times on one 8-core machine, measured for W3049 before the Gradle project
 existed: the skipped Gradle step costs nothing measurable, and the tests that

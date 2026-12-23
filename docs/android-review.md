@@ -60,11 +60,11 @@ At 200% font scale the action bar scrolls with the content instead of staying
 pinned, so the list keeps room to read (`LARGEST_SCALE`, 1.5).
 
 Two departures from the AndroidReview and AndroidLargestText boards were
-approved by the user after W2839. File rows are 46 dp tall, not the board's
-44: at 44, with the 2 dp gap, the rows' 48 dp touch areas overlapped and the
-accessibility check cut one short. Both Approve buttons draw the Android
-fingerprint glyph, as AndroidReview's bar does, where AndroidLargestText's
-inline Approve shows iOS's Face ID glyph.
+approved by the user after W2839. File rows are taller than the board's 44 dp:
+the user approved 46 dp, and W2862 raised them to 48, because each row is a
+target of its own, which must be at least 48 dp. Both Approve buttons draw the
+Android fingerprint glyph, as AndroidReview's bar does, where
+AndroidLargestText's inline Approve shows iOS's Face ID glyph.
 
 ## Deciding and a 409
 

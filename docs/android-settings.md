@@ -61,6 +61,7 @@ top (`SettingsUiState.settings`), so two quick taps never undo each other.
 - **The Time zone list** (`ZoneList`) holds one entry for each place Android
   knows, named in the reader's language and searched by city, name or IANA id,
   ignoring case, accents, width and, in Japanese, hiragana against katakana.
+  Its **Close** button leaves the zone as it was, so no swipe is needed.
 - **A change that was not saved goes back** by itself, and a notice under its
   own field says why: a 422 on the time zone or the hours names it, and
   anything else says the change was not saved.

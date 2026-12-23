@@ -259,6 +259,9 @@ to through `CaptureSession`, as Now's is forgotten.
   another destination, from Settings and under the New task sheet.
 - `AppShellTest`: what each state shows, what TalkBack reads, the 48 dp
   targets and which action each control sends.
+- `WholeWordsTest`: a destination's name draws at its size while its words fit
+  or take a hyphen, and smaller, never under 8 sp, where a word would split
+  with none, as "Boards" would at the largest text and display size.
 - `AppShellScreenshotTest`: Now and a pushed board in both themes, Now at 200%
   in German, and the tablet's rail. The sheet's own tests are in
   [Android New task](android-capture.md) and Settings' in

@@ -23,6 +23,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.core.designsystem.testing.hasCustomAction
+import com.stridelikeaboss.core.designsystem.testing.reloadWithTalkBack
 import java.util.Locale
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
@@ -188,6 +190,21 @@ class TargetsScreenTest {
         compose.waitForIdle()
 
         assertEquals(0, refreshes)
+    }
+
+    @Test
+    fun `TalkBack's Reload on Targets refreshes the targets with no pull`() {
+        show(LIST)
+        compose.reloadWithTalkBack("Reload")
+
+        assertEquals(1, refreshes)
+    }
+
+    @Test
+    fun `Agents, which is live, offers TalkBack no Reload`() {
+        show(LIST, side = AgentsSide.AGENTS)
+
+        compose.onAllNodes(hasCustomAction("Reload")).assertCountEquals(0)
     }
 
     @Test

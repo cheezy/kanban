@@ -118,8 +118,10 @@ forgets it with the roster through `AgentsSessions`:
   the person owns the target. Any other row is plain text with no tap.
 - **Loading, empty and offline**: a skeleton read as Loading targets, a line
   when the person has no target, and offline the saved list under the banner
-  with its fetch time, or that nothing is saved. A pull to refresh asks again
-  on this side alone; a failed refresh keeps the list and shows the banner.
+  with its fetch time, or that nothing is saved. A pull to refresh, or
+  TalkBack's **Reload** action, asks again on this side alone; a failed
+  refresh keeps the list and shows the banner. The Goals side and the Target
+  and Goal screens refresh the same two ways.
 
 A late answer, one after a newer answer showed or after a sign-out, is
 dropped and not cached, as on the roster.

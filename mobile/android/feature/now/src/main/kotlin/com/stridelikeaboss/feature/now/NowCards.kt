@@ -31,7 +31,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideRadius
 import com.stridelikeaboss.core.designsystem.StrideTextStyles
@@ -101,7 +101,7 @@ private fun NeedsConnection(modifier: Modifier = Modifier) {
     Text(
         text = stringResource(DesignR.string.now_needs_connection),
         color = StrideTheme.colors.ink3,
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodySmall.wrapping(),
         // Each button already says it, so TalkBack reads it once per button and not here.
         modifier = modifier.clearAndSetSemantics {}
     )
@@ -120,7 +120,12 @@ private fun ReleasedQuote(quote: NowText, agent: AgentAvatarContent?) {
     val inline = agent?.let { content ->
         mapOf(
             AVATAR to InlineTextContent(
-                Placeholder((AVATAR_SIDE + AVATAR_GAP).sp, AVATAR_SIDE.sp, PlaceholderVerticalAlign.TextCenter)
+                // In the quote's em, so it grows with the initials: Android scales 22 sp less than it does their 10.
+                Placeholder(
+                    width = ((AVATAR_SIDE + AVATAR_GAP) / StrideTextStyles.detail.fontSize.value).em,
+                    height = (AVATAR_SIDE / StrideTextStyles.detail.fontSize.value).em,
+                    placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
+                )
             ) {
                 // The quote is read as its words; the avatar is the agent the card already names.
                 Box(Modifier.clearAndSetSemantics {}) { AgentAvatar(content, size = AvatarSize.Small) }

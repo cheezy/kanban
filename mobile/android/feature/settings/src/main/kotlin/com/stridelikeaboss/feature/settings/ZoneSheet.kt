@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,11 +37,12 @@ import com.stridelikeaboss.core.data.SettingsChange
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideTextStyles
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.core.designsystem.component.SheetTextButton
 import com.stridelikeaboss.core.designsystem.component.StrideSheet
 import com.stridelikeaboss.core.designsystem.component.currentLocale
 import com.stridelikeaboss.core.designsystem.component.wrapping
 
-/** The time zones under a search field; choosing one saves it and closes the sheet. */
+/** The time zones under a search field; choosing one saves it and closes the sheet, and Close leaves it as it was. */
 @Composable
 internal fun ZoneSheet(state: SettingsUiState, actions: SettingsActions) {
     val locale = currentLocale()
@@ -56,7 +58,7 @@ internal fun ZoneSheet(state: SettingsUiState, actions: SettingsActions) {
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
-        LazyColumn(Modifier.weight(1f).imePadding().selectableGroup().testTag(SettingsTags.ZONE_LIST)) {
+        LazyColumn(Modifier.weight(1f).selectableGroup().testTag(SettingsTags.ZONE_LIST)) {
             items(state.zoneChoices, key = { zone -> zone.id }) { zone ->
                 val chosen = state.isChosen(zone)
                 ChoiceRow(
@@ -73,6 +75,9 @@ internal fun ZoneSheet(state: SettingsUiState, actions: SettingsActions) {
                     RowText(zone.city, zone.name, Modifier.weight(1f))
                 }
             }
+        }
+        Row(Modifier.fillMaxWidth().imePadding(), horizontalArrangement = Arrangement.End) {
+            SheetTextButton(stringResource(DesignR.string.shell_close), onClick = actions.closeDialog)
         }
     }
 }
@@ -114,7 +119,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit) {
                         Text(
                             text = stringResource(DesignR.string.settings_time_zone_search_prompt),
                             color = StrideTheme.colors.ink3,
-                            style = MaterialTheme.typography.bodyLarge
+                            style = MaterialTheme.typography.bodyLarge.wrapping()
                         )
                     },
                     colors = colors,

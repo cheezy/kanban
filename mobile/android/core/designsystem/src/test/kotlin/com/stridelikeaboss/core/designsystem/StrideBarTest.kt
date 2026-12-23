@@ -1,8 +1,11 @@
 package com.stridelikeaboss.core.designsystem
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -19,13 +22,19 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.core.designsystem.component.StrideBackButton
 import com.stridelikeaboss.core.designsystem.component.StrideBarTitle
 import com.stridelikeaboss.core.designsystem.component.strideBarColors
+import com.stridelikeaboss.core.designsystem.testing.brokenWords
+import com.stridelikeaboss.core.designsystem.testing.cutTexts
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The parts of a top bar that the shell and Settings share. */
 @RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class StrideBarTest {
     @get:Rule
     val compose = createComposeRule()
@@ -68,6 +77,24 @@ class StrideBarTest {
         )
     }
 
+    @Test
+    @Config(qualifiers = "de-w411dp-h914dp-xxhdpi")
+    fun `a German title wider than its bar breaks with a hyphen`() {
+        show { Box(Modifier.width(NARROW)) { StrideBarTitle("Benachrichtigungseinstellungen", afterBack = true) } }
+
+        assertEquals(emptyList<String>(), compose.cutTexts() + compose.brokenWords())
+    }
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h914dp-xxhdpi")
+    fun `a Japanese title wider than its bar takes another line, none cut off`() {
+        show { Box(Modifier.width(NARROW)) { StrideBarTitle("カスタム通知の設定を変更", afterBack = true) } }
+
+        val title = compose.onNode(isHeading()).getUnclippedBoundsInRoot()
+        assertTrue(title.bottom - title.top >= 48.dp)
+        assertEquals(emptyList<String>(), compose.cutTexts())
+    }
+
     @OptIn(ExperimentalMaterial3Api::class)
     @Test
     fun `a bar takes its container and draws its icons in ink-2`() {
@@ -84,5 +111,9 @@ class StrideBarTest {
 
     private fun show(content: @Composable () -> Unit) {
         compose.setContent { StrideTheme(darkTheme = false) { content() } }
+    }
+
+    private companion object {
+        val NARROW = 180.dp
     }
 }

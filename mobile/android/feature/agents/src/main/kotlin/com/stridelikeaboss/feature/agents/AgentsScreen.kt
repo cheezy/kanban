@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +44,7 @@ import com.stridelikeaboss.core.designsystem.component.GoalContent
 import com.stridelikeaboss.core.designsystem.component.GoalSection
 import com.stridelikeaboss.core.designsystem.component.OfflineBanner
 import com.stridelikeaboss.core.designsystem.component.OfflineNotice
+import com.stridelikeaboss.core.designsystem.component.RefreshBox
 import com.stridelikeaboss.core.designsystem.component.StrideCard
 import com.stridelikeaboss.core.designsystem.component.currentLocale
 import com.stridelikeaboss.core.designsystem.component.wrapping
@@ -148,8 +148,8 @@ internal fun AgentsScreen(
     timeZone: TimeZone = TimeZone.getDefault()
 ) {
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    PullToRefreshBox(
-        isRefreshing = state.isRefreshing(targets.refreshing, goals.refreshing),
+    RefreshBox(
+        refreshing = state.isRefreshing(targets.refreshing, goals.refreshing),
         onRefresh = { actions.refresh(state.side) },
         modifier = modifier.fillMaxSize(),
         enabled = state.pullsToRefresh,

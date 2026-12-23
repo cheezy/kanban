@@ -181,6 +181,10 @@ jobs:
       # on a fresh emulator; a real test failure fails both, and the job.
       # Drop the retry once a release has upstream pull request #495 ("fix:
       # wait for the input service before using it") and the pin is updated.
+      #
+      # The accessibility audit (@LocalGate) is left out: mobile/android/audit.sh
+      # runs it on both emulators before a task completes
+      # (docs/android-accessibility.md).
       - name: Instrumented tests on an emulator
         id: emulator
         continue-on-error: true
@@ -191,7 +195,7 @@ jobs:
           arch: ${{ env.EMULATOR_ARCH }}
           profile: ${{ env.EMULATOR_PROFILE }}
           working-directory: mobile/android
-          script: ./gradlew connectedDebugAndroidTest
+          script: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.stridelikeaboss.app.LocalGate
 
       - name: Instrumented tests on an emulator (second attempt)
         if: steps.emulator.outcome == 'failure'
@@ -202,4 +206,4 @@ jobs:
           arch: ${{ env.EMULATOR_ARCH }}
           profile: ${{ env.EMULATOR_PROFILE }}
           working-directory: mobile/android
-          script: ./gradlew connectedDebugAndroidTest
+          script: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.stridelikeaboss.app.LocalGate

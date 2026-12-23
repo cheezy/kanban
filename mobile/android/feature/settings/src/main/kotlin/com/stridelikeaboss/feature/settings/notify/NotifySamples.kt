@@ -86,7 +86,7 @@ private fun SampleCard(sample: NotifySample, modifier: Modifier = Modifier) {
                     Text(
                         text = stringResource(DesignR.string.notify_sample_now),
                         color = StrideTheme.colors.ink3,
-                        style = StrideTextStyles.rowNote
+                        style = StrideTextStyles.rowNote.wrapping()
                     )
                 }
             }

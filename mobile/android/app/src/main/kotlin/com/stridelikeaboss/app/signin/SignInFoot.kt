@@ -34,6 +34,7 @@ import com.stridelikeaboss.app.R
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideButtonDefaults
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.core.designsystem.component.wrapping
 
 /** The Sign in button, why the last attempt failed, what the button opens, and the way to an account. */
 @Composable
@@ -74,14 +75,14 @@ internal fun SignInFoot(
                 text = stringResource(
                     if (isSigningIn) DesignR.string.sign_in_working else DesignR.string.sign_in_action
                 ),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.wrapping(),
                 textAlign = TextAlign.Center
             )
         }
 
         Text(
             text = stringResource(DesignR.string.sign_in_note),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.wrapping(),
             color = StrideTheme.colors.ink3,
             textAlign = TextAlign.Center
         )
@@ -93,7 +94,8 @@ internal fun SignInFoot(
         ) {
             Text(
                 text = stringResource(DesignR.string.sign_in_create_account),
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.bodyLarge.wrapping(),
                 textDecoration = TextDecoration.Underline,
                 textAlign = TextAlign.Center
             )
@@ -120,6 +122,6 @@ internal fun SignInProblem(@StringRes text: Int, modifier: Modifier = Modifier) 
             tint = MaterialTheme.colorScheme.error,
             modifier = Modifier.size(20.dp)
         )
-        Text(text = stringResource(text), style = MaterialTheme.typography.titleSmall)
+        Text(text = stringResource(text), style = MaterialTheme.typography.titleSmall.wrapping())
     }
 }

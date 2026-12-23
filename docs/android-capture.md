@@ -83,5 +83,9 @@ form, the boards and the remembered board go, and the cache's wipe removes
 - `CaptureScreenshotTest`: the filled form, saved, a refused title, the
   longest title, the menu, offline, unreachable and no boards, in both themes
   at 100% and 200% on a phone and a tablet.
+- `CaptureAccessibilitySettingsTest`: the sheet whole in German and Japanese at
+  the largest text, Cancel and Save in the window at the largest display size
+  too, and a long board name beside its chevron
+  ([Android Accessibility](android-accessibility.md)).
 - `ShellViewModelTest` and `ShellActivityTest` (`:app`): a sign-out forgets the
   remembered board, and a new configuration keeps the sheet and what was typed.

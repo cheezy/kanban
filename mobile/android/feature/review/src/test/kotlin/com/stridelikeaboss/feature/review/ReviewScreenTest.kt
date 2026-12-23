@@ -88,12 +88,12 @@ class ReviewScreenTest {
     }
 
     @Test
-    fun `a file row is at least 46 dp high and 48 dp from the next one so their touch areas do not overlap`() {
+    fun `a file row is at least 48 dp high, so its touch area does not overlap the next one's`() {
         show(REVIEW)
 
         val rows = compose.onAllNodesWithTag(ReviewTags.FILE_ROW).fetchSemanticsNodes()
         val heights = rows.map { node -> with(compose.density) { node.size.height.toDp() } }
-        assertEquals(emptyList<Dp>(), heights.filter { height -> height < 46.dp })
+        assertEquals(emptyList<Dp>(), heights.filter { height -> height < 48.dp })
         val pitches = rows.zipWithNext().map { (upper, lower) ->
             with(compose.density) { (lower.boundsInRoot.top - upper.boundsInRoot.top).toDp() }
         }

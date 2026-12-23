@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideButtonDefaults
+import com.stridelikeaboss.core.designsystem.component.wrapping
 
 /**
  * Takes the Sign in button's place when the person is signed in but their
@@ -36,12 +37,12 @@ internal fun LockedPanel(onSeePlans: () -> Unit, modifier: Modifier = Modifier) 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(DesignR.string.sign_in_locked_title),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.wrapping(),
                 modifier = Modifier.semantics { heading() }
             )
             Text(
                 text = stringResource(DesignR.string.sign_in_locked_message),
-                style = MaterialTheme.typography.bodyLarge
+                style = MaterialTheme.typography.bodyLarge.wrapping()
             )
             Button(
                 onClick = onSeePlans,
@@ -53,7 +54,7 @@ internal fun LockedPanel(onSeePlans: () -> Unit, modifier: Modifier = Modifier) 
             ) {
                 Text(
                     text = stringResource(DesignR.string.sign_in_locked_action),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.wrapping(),
                     textAlign = TextAlign.Center
                 )
             }

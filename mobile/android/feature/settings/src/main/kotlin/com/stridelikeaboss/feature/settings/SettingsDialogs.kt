@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -87,7 +88,7 @@ private fun TimeDialog(
         // The picker's own dialog is as narrow as its digits, which squeezed large buttons to a letter a line.
         AlertDialog(
             onDismissRequest = actions.closeDialog,
-            title = { Text(title) },
+            title = { Text(title, style = LocalTextStyle.current.wrapping()) },
             text = { TimeInput(picked) },
             confirmButton = save,
             dismissButton = cancel,
@@ -100,7 +101,7 @@ private fun TimeDialog(
                 Text(
                     text = title,
                     color = StrideTheme.colors.ink2,
-                    style = StrideTextStyles.fieldLabel,
+                    style = StrideTextStyles.fieldLabel.wrapping(),
                     modifier = Modifier.padding(bottom = 20.dp)
                 )
             },
@@ -119,7 +120,9 @@ private fun TimeDialog(
 private fun SignOutDialog(actions: SettingsActions) {
     AlertDialog(
         onDismissRequest = actions.closeDialog,
-        title = { Text(stringResource(DesignR.string.settings_sign_out_title)) },
+        title = {
+            Text(stringResource(DesignR.string.settings_sign_out_title), style = LocalTextStyle.current.wrapping())
+        },
         text = {
             Text(
                 text = stringResource(DesignR.string.settings_sign_out_message),
@@ -131,12 +134,15 @@ private fun SignOutDialog(actions: SettingsActions) {
                 onClick = actions.signOut,
                 colors = ButtonDefaults.textButtonColors(contentColor = StrideTheme.colors.stBlocked)
             ) {
-                Text(stringResource(DesignR.string.settings_sign_out_confirm), style = StrideTextStyles.buttonText)
+                Text(
+                    stringResource(DesignR.string.settings_sign_out_confirm),
+                    style = StrideTextStyles.buttonText.wrapping()
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = actions.closeDialog) {
-                Text(stringResource(DesignR.string.settings_cancel), style = StrideTextStyles.buttonText)
+                Text(stringResource(DesignR.string.settings_cancel), style = StrideTextStyles.buttonText.wrapping())
             }
         }
     )

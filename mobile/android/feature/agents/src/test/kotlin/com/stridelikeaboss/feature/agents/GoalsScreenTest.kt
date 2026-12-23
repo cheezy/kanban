@@ -35,6 +35,7 @@ import com.stridelikeaboss.core.data.GoalsFilter
 import com.stridelikeaboss.core.data.ListedGoal
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.core.designsystem.testing.reloadWithTalkBack
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -295,6 +296,14 @@ class GoalsScreenTest {
         show(Goals.state())
         compose.onNodeWithTag(AgentsTags.LIST).performTouchInput { swipeDown() }
         compose.waitForIdle()
+
+        assertEquals(1, refreshes)
+    }
+
+    @Test
+    fun `TalkBack's Reload on Goals refreshes the goals with no pull`() {
+        show(Goals.state())
+        compose.reloadWithTalkBack("Reload")
 
         assertEquals(1, refreshes)
     }

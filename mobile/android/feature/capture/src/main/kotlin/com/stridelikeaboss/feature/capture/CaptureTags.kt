@@ -4,6 +4,7 @@ package com.stridelikeaboss.feature.capture
 internal object CaptureTags {
     const val SHEET = "capture-sheet"
     const val BOARD = "capture-board"
+    const val CHEVRON = "capture-chevron"
     const val MENU = "capture-menu"
     const val MENU_ROW = "capture-menu-row"
     const val KIND = "capture-kind"

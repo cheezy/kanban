@@ -28,7 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideTextStyles
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.core.designsystem.component.RefreshBox
 import com.stridelikeaboss.core.designsystem.component.progressFraction
 import com.stridelikeaboss.core.designsystem.component.textScaled
 import com.stridelikeaboss.core.designsystem.component.wrapping
@@ -57,8 +57,8 @@ internal fun DetailList(
     content: LazyListScope.() -> Unit
 ) {
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    PullToRefreshBox(
-        isRefreshing = refreshing,
+    RefreshBox(
+        refreshing = refreshing,
         onRefresh = onRefresh,
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
@@ -143,7 +143,7 @@ internal fun FractionText(fraction: AgentsText) {
     Text(
         text = progressFraction(agentsString(fraction), StrideTheme.colors.ink3),
         color = MaterialTheme.colorScheme.onSurface,
-        style = StrideTextStyles.targetName.copy(fontFeatureSettings = TABULAR),
+        style = StrideTextStyles.targetName.copy(fontFeatureSettings = TABULAR).wrapping(),
         modifier = Modifier.clearAndSetSemantics {}
     )
 }

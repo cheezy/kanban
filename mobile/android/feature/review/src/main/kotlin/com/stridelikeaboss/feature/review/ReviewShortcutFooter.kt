@@ -103,21 +103,12 @@ internal data class KeyCapColors(val text: Color, val edge: Color, val fill: Col
             fill = MaterialTheme.colorScheme.surfaceContainerLow
         )
 
-        /** The cap on Approve: the button's own colour at the board's 0.8, with no fill. */
+        /** The cap on Approve or on a disabled button: the label's own colour, never faded, with no fill. */
         @Composable
-        fun onMainButton(): KeyCapColors {
-            val ink = LocalContentColor.current.copy(alpha = MAIN_BUTTON_OPACITY)
-            return KeyCapColors(text = ink, edge = ink, fill = Color.Transparent)
-        }
-
-        /** The cap on a disabled button: the disabled colour as it is. */
-        @Composable
-        fun disabled(): KeyCapColors {
+        fun onButton(): KeyCapColors {
             val ink = LocalContentColor.current
             return KeyCapColors(text = ink, edge = ink, fill = Color.Transparent)
         }
-
-        private const val MAIN_BUTTON_OPACITY = 0.8f
     }
 }
 

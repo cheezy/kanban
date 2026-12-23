@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,6 +33,7 @@ import com.stridelikeaboss.app.R
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideButtonDefaults
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.core.designsystem.component.wrapping
 
 /**
  * Takes the place of the whole app once the server refuses this version of it,
@@ -61,13 +63,13 @@ internal fun UpdateRequiredScreen(onOpenStore: () -> Unit, modifier: Modifier = 
                 )
                 Text(
                     text = stringResource(DesignR.string.update_required_title),
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineSmall.wrapping(),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     text = stringResource(DesignR.string.update_required_message),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyLarge.wrapping(),
                     textAlign = TextAlign.Center
                 )
                 Button(
@@ -79,6 +81,7 @@ internal fun UpdateRequiredScreen(onOpenStore: () -> Unit, modifier: Modifier = 
                 ) {
                     Text(
                         text = stringResource(DesignR.string.update_required_action_play),
+                        style = LocalTextStyle.current.wrapping(),
                         textAlign = TextAlign.Center
                     )
                 }

@@ -93,6 +93,8 @@ internal fun ApplicationExtension.configureStrideAndroid() {
         targetCompatibility = StrideAndroid.JDK
     }
     lint { configureStrideLint() }
+    // Emulator tests run with animations off, so an accessibility check never measures a moving control.
+    testOptions { animationsDisabled = true }
 }
 
 internal fun LibraryExtension.configureStrideAndroid() {
@@ -112,6 +114,7 @@ internal fun LibraryExtension.configureStrideAndroid() {
     }
     testOptions {
         targetSdk = StrideAndroid.TARGET_SDK
+        animationsDisabled = true
     }
 }
 

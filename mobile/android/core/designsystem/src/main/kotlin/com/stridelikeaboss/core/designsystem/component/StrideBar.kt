@@ -25,7 +25,7 @@ import com.stridelikeaboss.core.designsystem.StrideTheme
 public fun StrideBarTitle(text: String, afterBack: Boolean) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleLarge,
+        style = MaterialTheme.typography.titleLarge.wrapping(),
         modifier = Modifier
             .padding(start = if (afterBack) TITLE_AFTER_BACK else 0.dp)
             .semantics { heading() }

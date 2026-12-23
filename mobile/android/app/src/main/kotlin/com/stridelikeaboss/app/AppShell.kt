@@ -48,8 +48,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.Hyphens
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
@@ -63,6 +61,7 @@ import com.stridelikeaboss.core.designsystem.component.CountBadge
 import com.stridelikeaboss.core.designsystem.component.StrideBackButton
 import com.stridelikeaboss.core.designsystem.component.StrideBarTitle
 import com.stridelikeaboss.core.designsystem.component.strideBarColors
+import com.stridelikeaboss.core.designsystem.component.wrapping
 import com.stridelikeaboss.feature.boards.TaskTarget
 
 /**
@@ -262,12 +261,14 @@ private fun ShellNavigationBar(state: ShellState, actions: ShellActions, reading
 /** The destination's name in labelMedium, the board's 12 sp, semibold when selected. */
 @Composable
 internal fun DestinationLabel(@StringRes label: Int, selected: Boolean) {
+    val style = LocalTextStyle.current.wrapping()
     Text(
         text = stringResource(label),
+        autoSize = WholeWords(style.fontSize),
         fontWeight = if (selected) FontWeight.SemiBold else null,
         textAlign = TextAlign.Center,
         // At 200% a German label is wider than its item: it breaks with a hyphen, not mid-word.
-        style = LocalTextStyle.current.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph)
+        style = style
     )
 }
 
@@ -359,7 +360,8 @@ private fun NewTaskButton(onClick: () -> Unit) {
             Icon(painterResource(R.drawable.ic_new_task), contentDescription = null)
             Text(
                 text = stringResource(DesignR.string.shell_new_task),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelLarge.wrapping()
             )
         }
     }

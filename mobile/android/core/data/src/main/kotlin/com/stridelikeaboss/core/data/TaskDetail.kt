@@ -39,7 +39,7 @@ public data class TaskComment(
 /** What the cache kept of a task, with when it was fetched. */
 public data class CachedTask(val task: TaskDetail, val fetchedAt: Instant)
 
-internal fun MeTaskDetailResponse.toTaskDetail(): TaskDetail = `data`.let { task ->
+public fun MeTaskDetailResponse.toTaskDetail(): TaskDetail = `data`.let { task ->
     TaskDetail(
         id = task.id,
         boardId = task.boardId,

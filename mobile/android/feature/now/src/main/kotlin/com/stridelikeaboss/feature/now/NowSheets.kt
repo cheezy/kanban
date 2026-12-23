@@ -32,6 +32,8 @@ import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideRadius
 import com.stridelikeaboss.core.designsystem.StrideTextStyles
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.core.designsystem.component.SheetBody
+import com.stridelikeaboss.core.designsystem.component.SheetButtons
 import com.stridelikeaboss.core.designsystem.component.SheetTextButton
 import com.stridelikeaboss.core.designsystem.component.StrideSheet
 import com.stridelikeaboss.core.designsystem.component.currentLocale
@@ -67,29 +69,27 @@ internal fun ReplySheet(
         canDismiss = sheet.canDismiss,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        SheetTask(sheet.identifier, sheet.title)
-        ReplyField(
-            label = stringResource(DesignR.string.now_reply_field),
-            draft = sheet.draft,
-            readOnly = sheet.sending,
-            onDraft = onDraft,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(NowSheetTags.REPLY_FIELD)
-        )
-        note?.let { line ->
-            Text(
-                text = nowString(line),
-                color = StrideTheme.colors.ink3,
-                style = MaterialTheme.typography.bodySmall.wrapping(),
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        SheetBody {
+            SheetTask(sheet.identifier, sheet.title)
+            ReplyField(
+                label = stringResource(DesignR.string.now_reply_field),
+                draft = sheet.draft,
+                readOnly = sheet.sending,
+                onDraft = onDraft,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(NowSheetTags.REPLY_FIELD)
             )
+            note?.let { line ->
+                Text(
+                    text = nowString(line),
+                    color = StrideTheme.colors.ink3,
+                    style = MaterialTheme.typography.bodySmall.wrapping(),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                )
+            }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        SheetButtons {
             SheetTextButton(
                 text = stringResource(DesignR.string.now_reply_cancel),
                 onClick = onDismiss,
@@ -177,20 +177,22 @@ internal fun AttemptSheet(sheet: NowSheet.Attempt, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        Text(text = sheet.identifier, color = StrideTheme.colors.ink3, style = StrideTextStyles.code)
-        when (val attempt = sheet.attempt) {
-            is AttemptState.Shown -> AttemptRows(attempt)
+        SheetBody {
+            Text(text = sheet.identifier, color = StrideTheme.colors.ink3, style = StrideTextStyles.code)
+            when (val attempt = sheet.attempt) {
+                is AttemptState.Shown -> AttemptRows(attempt)
 
-            AttemptState.Loading, AttemptState.Unavailable -> attempt.message?.let { message ->
-                AttemptMessage(message)
+                AttemptState.Loading, AttemptState.Unavailable -> attempt.message?.let { message ->
+                    AttemptMessage(message)
+                }
             }
+            Text(
+                text = stringResource(DesignR.string.now_attempt_no_output),
+                color = StrideTheme.colors.ink2,
+                style = MaterialTheme.typography.bodySmall.wrapping()
+            )
         }
-        Text(
-            text = stringResource(DesignR.string.now_attempt_no_output),
-            color = StrideTheme.colors.ink2,
-            style = MaterialTheme.typography.bodySmall.wrapping()
-        )
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        SheetButtons {
             SheetTextButton(text = stringResource(DesignR.string.shell_close), onClick = onDismiss)
         }
     }

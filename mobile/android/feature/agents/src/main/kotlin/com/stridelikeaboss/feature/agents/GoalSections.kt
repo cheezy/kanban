@@ -133,7 +133,7 @@ private fun GoalTaskRow(row: GoalRowContent, onOpen: (GoalRowContent) -> Unit) {
             Text(
                 text = agentsString(row.age),
                 color = ink,
-                style = StrideTextStyles.rowNote,
+                style = StrideTextStyles.rowNote.wrapping(),
                 modifier = Modifier.clearAndSetSemantics { contentDescription = reading }
             )
         }

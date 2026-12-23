@@ -1,5 +1,6 @@
 package com.stridelikeaboss.core.designsystem.component
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
@@ -42,10 +43,13 @@ public enum class VerdictSection(
  * or nothing; anything it does not send as passed or failed is not assessed,
  * so a new value never reads as a pass.
  */
-public enum class VerdictState(@param:StringRes internal val reading: Int) {
-    Passed(R.string.verdict_passed),
-    Failed(R.string.verdict_failed),
-    NotAssessed(R.string.verdict_not_assessed);
+public enum class VerdictState(
+    @param:StringRes internal val reading: Int,
+    @param:DrawableRes internal val symbol: Int
+) {
+    Passed(R.string.verdict_passed, R.drawable.ic_check),
+    Failed(R.string.verdict_failed, R.drawable.ic_cross),
+    NotAssessed(R.string.verdict_not_assessed, R.drawable.ic_minus);
 
     internal fun ink(colors: StrideColors): Color = when (this) {
         Passed -> colors.stDone
