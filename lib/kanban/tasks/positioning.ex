@@ -34,6 +34,7 @@ defmodule Kanban.Tasks.Positioning do
   alias Kanban.Tasks.ChangedFilesRetention
   alias Kanban.Tasks.ColumnLocks
   alias Kanban.Tasks.ColumnRenumbering
+  alias Kanban.Tasks.CompletionAnnouncement
   alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.GoalPlacement
   alias Kanban.Tasks.Goals
@@ -78,7 +79,11 @@ defmodule Kanban.Tasks.Positioning do
     Broadcaster.broadcast_task_change(task, :task_moved, agent_event(from_column_id, new_column))
     TaskTelemetry.moved(task, from_column_id, new_column.board_id)
     maybe_enqueue_forecast(task, from_column_id, new_column)
-    if newly_completed?, do: Dependencies.unblock_after_move(task, new_column.board_id)
+
+    if newly_completed? do
+      Dependencies.unblock_after_move(task, new_column.board_id)
+      CompletionAnnouncement.announce_finished(task)
+    end
   end
 
   # The open agent pages follow a claimed task to another column. A reorder

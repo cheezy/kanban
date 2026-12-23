@@ -399,6 +399,10 @@ defmodule Kanban.Tasks.Task do
     # completion sent again from one for new work by it.
     field :completion_reported_at, :utc_datetime_usec
 
+    # When that completion was announced to its agent's followers, nil if it was
+    # not. Server-set only (Kanban.Tasks.CompletionAnnouncement).
+    field :completion_announced_at, :utc_datetime_usec
+
     # After-Goal Tracking (W493 / G113)
     # Goal-only: set on goals when their last child completes, gating the
     # goal's transition to Done on an agent-reported `after_goal` exit

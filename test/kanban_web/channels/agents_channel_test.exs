@@ -697,8 +697,10 @@ defmodule KanbanWeb.AgentsChannelTest do
         access: :read_only
       })
 
-      send(socket.channel_pid, {Boards, :access_gained, [gained.id]})
+      # The loss first, so the rebuild sees both. A loss during the rebuild that
+      # a gain asks for is in its push, but keeps its topic until the next one.
       remove_org_admin!(organization, ctx.user)
+      send(socket.channel_pid, {Boards, :access_gained, [gained.id]})
 
       payload =
         assert_agents_until(fn payload ->

@@ -25,12 +25,15 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   transaction: on the move to Review when the task needs review, whose later
   approval does not tell them again, and on the move to Done when it does not.
   A second completion of a task still waiting for its review does not tell them
-  again.
+  again, wherever it ends. `Kanban.Tasks.CompletionAnnouncement` decides that
+  under the task's row lock, and the transaction that decides also records the
+  announcement, so a notification that then fails is not sent later.
 
   The same completion sent again while the task is still in Review changes
-  nothing and tells nobody: the review it asked for, and any verdict on it,
-  stand. A completion that reports something else, or that follows a return to
-  Doing or a new claim, opens a new review round.
+  nothing a caller sees and tells nobody, unless its followers never heard of
+  it: the review it asked for, and any verdict on it, stand. A completion that
+  reports something else, or that follows a return to Doing, a new claim or a
+  new assignee, opens a new review round.
 
   Not a public entry point. `Kanban.Tasks.AgentWorkflow` owns the public API,
   its defaults and its documentation, and delegates `complete_task/4` here with
@@ -46,6 +49,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   alias Kanban.Tasks.AgentWorkflow.Support
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.ChangedFilesAudit
+  alias Kanban.Tasks.CompletionAnnouncement
   alias Kanban.Tasks.CompletionNotesScan
   alias Kanban.Tasks.CompletionValidation
   alias Kanban.Tasks.GoalCompletion
@@ -93,7 +97,8 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   defp resent?(%{needs_review: true, completion_reported_at: %DateTime{}} = task, params) do
     changeset = reported_changeset(task, params)
 
-    Kanban.Columns.named?(task.column, "Review") and not taken_up_since_completion?(task) and
+    Kanban.Columns.named?(task.column, "Review") and
+      not CompletionAnnouncement.taken_up_since_completion?(task) and
       changeset.valid? and changeset.changes == %{}
   end
 
@@ -101,9 +106,11 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
 
   # Answers a resent completion with the task as it stands, verdict and all, and
   # the same hooks, since the first answer may never have arrived. The tag tells
-  # the caller that it has already recorded this completion.
+  # the caller that it has already recorded this completion. One that failed on
+  # its way to Done, before needs_review was switched on, is announced now.
   defp answer_again(task, board, agent_name) do
     task = task |> Repo.reload!() |> Repo.preload([:column, :assigned_to, :created_by])
+    CompletionAnnouncement.announce(task, CompletionAnnouncement.stamp(task))
 
     {:already_completed, task,
      Metadata.build_completion_hooks(task, board, agent_name, needs_review?: true)}
@@ -138,10 +145,11 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   defp do_complete_task(task, user, params, board, board_id, agent_name) do
     with {:ok, review_column} <- workflow_column(board_id, "Review"),
          {:ok, done_column} <- workflow_column(board_id, "Done"),
-         {:ok, updated_task} <- move_to_review(task, user, params, review_column) do
+         {:ok, {updated_task, announced_at}} <-
+           move_to_review(task, user, params, review_column) do
       handle_successful_completion(
-        task,
         updated_task,
+        announced_at,
         user,
         %{board: board, review: review_column, done: done_column},
         params,
@@ -157,7 +165,14 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
     end
   end
 
-  defp handle_successful_completion(task, updated_task, user, columns, params, agent_name) do
+  defp handle_successful_completion(
+         updated_task,
+         announced_at,
+         user,
+         columns,
+         params,
+         agent_name
+       ) do
     %{board: board} = columns
     board_id = board.id
     updated_task = Repo.preload(updated_task, [:column, :assigned_to, :created_by])
@@ -165,7 +180,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
     Goals.update_parent_goal_position_locked(updated_task)
 
     Logger.info(
-      "Task #{task.id} completed and moved to Review by user #{user.id}. Time spent: #{params["time_spent_minutes"]} minutes"
+      "Task #{updated_task.id} completed and moved to Review by user #{user.id}. Time spent: #{params["time_spent_minutes"]} minutes"
     )
 
     TaskTelemetry.moved_to_review(updated_task, user.id)
@@ -193,7 +208,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
       # gap is telemetry-visible instead of a silently blind review queue.
       ChangedFilesAudit.audit_review_bound_task(updated_task, board_id)
       Events.review_requested(updated_task)
-      if not awaiting_review?(task), do: Events.agent_task_completed(updated_task)
+      CompletionAnnouncement.announce(updated_task, announced_at)
 
       hooks =
         Metadata.build_completion_hooks(updated_task, board, agent_name, needs_review?: true)
@@ -204,42 +219,17 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
     end
   end
 
-  # A task its agent already completed that sits in Review with no verdict: a
-  # completion that corrects the first one, which stamps a new
-  # `review_requested_at` (an identical one is `resent?/2`). Not one taken up
-  # again since that completion: a card moved to Review by hand is completed for
-  # the first time under its new claim.
-  defp awaiting_review?(%{completed_by_id: nil}), do: false
-
-  defp awaiting_review?(task) do
-    task.review_status in [nil, :pending] and Kanban.Columns.named?(task.column, "Review") and
-      not taken_up_since_completion?(task)
-  end
-
-  # Claimed, returned to Doing, or moved into Review from another column after
-  # its agent last reported it complete. A task completed before that time was
-  # stored falls back to its last entry into Review.
-  defp taken_up_since_completion?(task),
-    do: taken_up_since?(task, task.completion_reported_at || task.review_requested_at)
-
-  defp taken_up_since?(_task, nil), do: false
-
-  defp taken_up_since?(task, reported_at) do
-    [task.claimed_at, task.returned_to_doing_at, task.review_requested_at]
-    |> Enum.reject(&is_nil/1)
-    |> Enum.any?(&DateTime.after?(&1, reported_at))
-  end
-
   defp auto_move_to_done(updated_task, user, board, columns, agent_name) do
     board_id = board.id
     done_column = columns.done
 
     case run_auto_done_transaction(updated_task, columns.review, done_column) do
-      {:ok, {last_child_tag, completed_goal_id}} ->
+      {:ok, {last_child_tag, completed_goal_id, announced_at}} ->
         Support.maybe_schedule_after_goal_grace(updated_task, last_child_tag)
         final_task = Support.finalize_completion(updated_task, user, board_id, done_column)
         GoalTelemetry.completed(completed_goal_id, board_id)
-        Events.agent_task_completed(final_task)
+        # As it was completed: a release since then clears the agent's name.
+        CompletionAnnouncement.announce(updated_task, announced_at)
 
         hooks =
           Metadata.build_completion_hooks(final_task, board, agent_name,
@@ -256,11 +246,13 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   # Auto-done transaction. Uses `GoalCompletion.finalize_child/2`
   # so the child Done write and the parent-goal "is-this-the-last-child"
   # check live in one transactionally-locked unit (W490) — the controller
-  # never duplicates that check. Returns `{:ok, {tag, completed_goal_id}}`:
+  # never duplicates that check. Returns
+  # `{:ok, {tag, completed_goal_id, announced_at}}`:
   # the tag decides whether to append the after_goal hook to the response
   # payload (W491), and the goal id (set only when this completion first
-  # completed the goal) is emitted as goal.completed after the commit. The
-  # move from Review is recorded in the same transaction.
+  # completed the goal) is emitted as goal.completed after the commit.
+  # `announced_at` is set when followers are still to hear of the completion.
+  # The move from Review is recorded in the same transaction.
   defp run_auto_done_transaction(updated_task, review_column, done_column) do
     Repo.transaction(fn ->
       next_position = Positioning.get_next_position_locked(done_column)
@@ -276,7 +268,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
       case GoalCompletion.finalize_child(updated_task, done_attrs) do
         {:ok, tag, completed_goal_id} ->
           History.record_move(updated_task, review_column, done_column)
-          {tag, completed_goal_id}
+          {tag, completed_goal_id, CompletionAnnouncement.stamp(updated_task)}
 
         {:error, _step, changeset, _changes} ->
           Repo.rollback(changeset)
@@ -286,12 +278,14 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
 
   # A re-completion after a changes-requested/rejected round must re-enter
   # the review queue, which only lists tasks without a review verdict — clear
-  # the previous round's verdict and reviewer metadata.
+  # the previous round's verdict and reviewer metadata. Forced, as the verdict
+  # may have been recorded after the struct was read: kept, it would make the
+  # next correction look like new work.
   defp reset_review_round(changeset) do
     changeset
-    |> Ecto.Changeset.put_change(:review_status, nil)
-    |> Ecto.Changeset.put_change(:reviewed_at, nil)
-    |> Ecto.Changeset.put_change(:reviewed_by_id, nil)
+    |> Ecto.Changeset.force_change(:review_status, nil)
+    |> Ecto.Changeset.force_change(:reviewed_at, nil)
+    |> Ecto.Changeset.force_change(:reviewed_by_id, nil)
   end
 
   defp move_to_review(task, user, params, review_column) do
@@ -301,17 +295,33 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
       # Released or completed since it was read: see `claim_unchanged_under_lock?/1`.
       if not Support.claim_unchanged_under_lock?(task), do: Repo.rollback(:invalid_status)
 
-      changeset = completion_changeset(task, user, params, review_column, next_position)
+      announced? = CompletionAnnouncement.announced_under_lock?(task)
+
+      changeset =
+        task
+        |> completion_changeset(user, params, review_column, next_position)
+        |> put_announcement(announced?)
 
       case Repo.update(changeset) do
         {:ok, updated_task} ->
           History.record_move(updated_task, task.column, review_column)
-          updated_task
+          {updated_task, if(not announced?, do: updated_task.completion_announced_at)}
 
         {:error, changeset} ->
           Repo.rollback(changeset)
       end
     end)
+  end
+
+  # A completion for new work is announced here when it ends in Review. One that
+  # goes on to Done is announced by that move, so its stamp is cleared: a failed
+  # move then leaves the announcement to its retry. Forced, as the struct may
+  # have been read before the stamp it holds was set.
+  defp put_announcement(changeset, true), do: changeset
+
+  defp put_announcement(%{data: %{needs_review: needs_review}} = changeset, false) do
+    announced_at = if needs_review, do: DateTime.utc_now()
+    Ecto.Changeset.force_change(changeset, :completion_announced_at, announced_at)
   end
 
   # What the agent reports, and what the server stamps with it.

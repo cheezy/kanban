@@ -180,6 +180,7 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
       |> claim_new_task("Claimer #{n}", user)
     end
 
+    await_own_refresh(view)
     with_claims = reload.()
 
     assert with_claims == before_claims,
@@ -191,6 +192,22 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
 
   defp claim_new_task(doing, name, user),
     do: doing |> task_fixture() |> claim_task_fixture(name, user)
+
+  # A claim makes the page schedule a refresh of its own, 250 ms later. Waits
+  # until it has run, so that it cannot land inside a count.
+  defp await_own_refresh(view, attempts \\ 100) do
+    cond do
+      not :sys.get_state(view.pid).socket.assigns.refresh_scheduled? ->
+        :ok
+
+      attempts == 0 ->
+        flunk("the page's own refresh never ran")
+
+      true ->
+        Process.sleep(20)
+        await_own_refresh(view, attempts - 1)
+    end
+  end
 
   # Counts only the held-events read (Kanban.AgentActivity.held_claims/2): the
   # one tasks-rooted query that joins agent_activity_events.
@@ -240,6 +257,7 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     assert reload.(&count_held_claim_queries/1) == 0
 
     user |> board_fixture() |> column_fixture(%{name: "Doing"}) |> claim_new_task("Solo", user)
+    await_own_refresh(view)
     assert reload.(&count_held_claim_queries/1) == 1
     assert reload.(&count_queries/1) == unheld_total + 1
 
@@ -249,6 +267,7 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
       claim_new_task(doing, "Agent #{n}", user)
     end
 
+    await_own_refresh(view)
     assert reload.(&count_held_claim_queries/1) == 1
     assert reload.(&count_queries/1) == unheld_total + 1
     assert has_element?(view, ~s([data-agent-name="Agent 4"] [data-agent-status="working"]))
@@ -279,6 +298,7 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
       doing |> claim_new_task("Agent #{n}", user) |> failed_hook_event()
     end
 
+    await_own_refresh(view)
     assert reload.(&count_held_claim_queries/1) == 1
     assert reload.(&count_queries/1) == before_events
     assert has_element?(view, ~s([data-agent-name="Agent 4"] [data-agent-status="working"]))

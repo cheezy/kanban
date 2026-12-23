@@ -728,7 +728,7 @@ fi
 - Task must be in `in_progress` or `blocked` status
 - If `needs_review=true`, task moves to the Review column and its status stays `in_progress` (there is no `review` status)
 - If `needs_review=false`, task automatically moves to Done column with `completed` status
-- Sending the same completion again is safe while the task is still in Review: when no field differs from what the task holds, the call answers `200` with the task and the same `hooks`, and changes nothing. A decision a reviewer has recorded stands, an approval in progress still goes through, and no reviewer is notified again. A completion that reports something else, or one sent after the task returned to Doing or was claimed again, asks for a new review and clears the last decision
+- Sending the same completion again is safe while the task is still in Review: when no field differs from what the task holds, the call answers `200` with the task and the same `hooks`, and changes nothing. A decision a reviewer has recorded stands, an approval in progress still goes through, and no reviewer is notified again. A completion that reports something else, or one sent after the task returned to Doing, was claimed again or was assigned to someone else, asks for a new review and clears the last decision
 - The task's history records each move: Doing to Review, then Review to Done when the task skips review. A refused or failed completion records nothing
 - Both `after_doing` and `before_review` hooks are **blocking** - non-zero exit codes will cause the API to reject your completion
 - The `after_review` hook is also **blocking** and must be executed after API call returns (only if `needs_review=false`)

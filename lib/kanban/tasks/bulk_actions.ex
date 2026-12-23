@@ -69,6 +69,7 @@ defmodule Kanban.Tasks.BulkActions do
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.ColumnLocks
   alias Kanban.Tasks.ColumnRenumbering
+  alias Kanban.Tasks.CompletionAnnouncement
   alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.Positioning
   alias Kanban.Tasks.Task
@@ -303,6 +304,7 @@ defmodule Kanban.Tasks.BulkActions do
     emit_webhooks(summary, board, :task_moved)
     emit_agent_events(summary, board)
     Enum.each(summary.completed, &Dependencies.unblock_after_move(&1, board.id))
+    Enum.each(summary.completed, &CompletionAnnouncement.announce_finished/1)
   end
 
   # Column position, then task position, then id.

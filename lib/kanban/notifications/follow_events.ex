@@ -23,9 +23,8 @@ defmodule Kanban.Notifications.FollowEvents do
       (`Kanban.AgentActivity.Liveness.last_signal/1`: its last signal, or a
       later return from Review), so a later silence of the same claim is a
       new notification;
-    * a completion uses the task id and `completed_at`, or
-      `review_requested_at` for a task its agent completed that is still
-      waiting for review.
+    * a completion uses the task id and `completion_announced_at`, in
+      microseconds, so two real completions in one second are both sent.
   """
 
   import Ecto.Query, only: [select: 3, where: 3]
@@ -112,18 +111,17 @@ defmodule Kanban.Notifications.FollowEvents do
   end
 
   @doc """
-  Notifies followers that `task`'s agent completed it. Call it once per
-  completion: when the task moves to Done, or to Review if it needs review.
-  Nothing is sent for a task with neither `completed_at` nor
-  `review_requested_at`.
+  Notifies followers that `task`'s agent completed it. Call it with the
+  `completion_announced_at` recorded for this completion, after its commit
+  (`Kanban.Tasks.CompletionAnnouncement`). Nothing is sent for a task without
+  one.
   """
   @spec agent_task_completed(Task.t()) :: :ok
-  def agent_task_completed(%Task{completed_at: nil, review_requested_at: nil}), do: :ok
+  def agent_task_completed(%Task{completion_announced_at: nil}), do: :ok
 
   def agent_task_completed(%Task{} = task) do
     safely(:agent_task_completed, task, fn ->
-      completed_at = task.completed_at || task.review_requested_at
-      key = "agent_task_completed:#{task.id}:#{unix(completed_at)}"
+      key = "agent_task_completed:#{task.id}:#{unix_us(task.completion_announced_at)}"
       notify_followers(:agent_task_completed, task, key, %{})
     end)
   end

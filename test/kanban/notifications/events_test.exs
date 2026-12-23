@@ -1010,10 +1010,10 @@ defmodule Kanban.Notifications.EventsTest do
       assert rows(:agent_silent) ++ rows(:agent_hook_failed) == []
     end
 
-    test "agent_task_completed notifies a follower of a Done task once", ctx do
+    test "agent_task_completed notifies a follower once per announcement", ctx do
       follow(ctx.reader, ctx.identity)
-      completed_at = ~U[2026-06-09 11:00:00Z]
-      task = %{ctx.task | status: :completed, completed_at: completed_at}
+      announced_at = ~U[2026-06-09 11:00:00.000001Z]
+      task = %{ctx.task | completion_announced_at: announced_at}
 
       assert :ok = Events.agent_task_completed(task)
       assert :ok = Events.agent_task_completed(task)
@@ -1022,28 +1022,29 @@ defmodule Kanban.Notifications.EventsTest do
       assert row.user_id == ctx.reader.id
 
       assert row.dedupe_key ==
-               "agent_task_completed:#{task.id}:#{DateTime.to_unix(completed_at)}"
+               "agent_task_completed:#{task.id}:#{DateTime.to_unix(announced_at, :microsecond)}"
 
       refute_enqueued(worker: EmailWorker, args: %{notification_id: row.id})
     end
 
-    test "agent_task_completed for a task waiting for review is keyed by its review request",
-         ctx do
+    test "agent_task_completed keeps two announcements in one second apart", ctx do
       follow(ctx.reader, ctx.identity)
-      requested_at = ~U[2026-06-09 11:00:00Z]
-      waiting = %{ctx.task | completed_at: nil, review_requested_at: requested_at}
 
-      assert :ok = Events.agent_task_completed(waiting)
-      assert :ok = Events.agent_task_completed(waiting)
+      for microsecond <- [1, 2] do
+        announced_at = %{~U[2026-06-09 11:00:00Z] | microsecond: {microsecond, 6}}
+        task = %{ctx.task | completion_announced_at: announced_at}
+        assert :ok = Events.agent_task_completed(task)
+      end
 
-      assert [row] = rows(:agent_task_completed)
+      assert length(rows(:agent_task_completed)) == 2
+    end
 
-      assert row.dedupe_key ==
-               "agent_task_completed:#{ctx.task.id}:#{DateTime.to_unix(requested_at)}"
+    test "agent_task_completed sends nothing for a completion not being announced", ctx do
+      follow(ctx.reader, ctx.identity)
+      completed = %{ctx.task | status: :completed, completed_at: ~U[2026-06-09 11:00:00Z]}
 
-      # A task with neither time was never completed.
-      assert :ok = Events.agent_task_completed(%{waiting | review_requested_at: nil})
-      assert length(rows(:agent_task_completed)) == 1
+      assert :ok = Events.agent_task_completed(completed)
+      assert rows(:agent_task_completed) == []
     end
 
     test "a hook failure with no attempt counts as the first attempt", ctx do
@@ -1058,11 +1059,14 @@ defmodule Kanban.Notifications.EventsTest do
     end
 
     test "Events agent_task_completed with no followers notifies no one", ctx do
-      assert :ok =
-               Events.agent_task_completed(%{ctx.task | completed_at: ~U[2026-06-09 11:00:00Z]})
-
-      assert :ok = Events.agent_task_completed(%{ctx.task | completed_at: nil})
+      task = %{ctx.task | completion_announced_at: ~U[2026-06-09 11:00:00.000001Z]}
+      assert :ok = Events.agent_task_completed(task)
       assert rows(:agent_task_completed) == []
+
+      # The same task, once someone follows its agent.
+      follow(ctx.reader, ctx.identity)
+      assert :ok = Events.agent_task_completed(task)
+      assert [_one] = rows(:agent_task_completed)
     end
 
     test "a follower who turned in-app and email off gets nothing", ctx do

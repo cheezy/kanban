@@ -305,7 +305,11 @@ defmodule Kanban.Tasks.AgentWorkflow.ResentCompletionTest do
 
     test "on a task nobody completed yet asks for its first review", ctx do
       ctx.task
-      |> Ecto.Changeset.change(completed_by_id: nil, completion_reported_at: nil)
+      |> Ecto.Changeset.change(
+        completed_by_id: nil,
+        completion_reported_at: nil,
+        completion_announced_at: nil
+      )
       |> Repo.update!()
 
       assert {:ok, first, _hooks} = complete_again(ctx)

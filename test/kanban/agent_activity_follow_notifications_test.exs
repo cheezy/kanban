@@ -4,7 +4,9 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
   (W3308). `Kanban.Notifications.EventsTest` covers what is sent and to whom;
   the Silent sweep is in `Kanban.Notifications.AgentSilentWorkerTest`.
   """
-  use KanbanWeb.ConnCase, async: true
+  # Not async: `fail_on_the_way_to_done/2` alters the tasks table, and its lock
+  # would hold up every other test that uses tasks.
+  use KanbanWeb.ConnCase, async: false
 
   import Ecto.Query
   import ExUnit.CaptureLog
@@ -20,7 +22,9 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
   alias Kanban.Notifications.Notification
   alias Kanban.Repo
   alias Kanban.Reviews
+  alias Kanban.Tasks
   alias Kanban.Tasks.AgentWorkflow
+  alias Kanban.Tasks.BulkActions
   alias Kanban.Tasks.Task
   alias Kanban.Telemetry.AfterCommit
 
@@ -70,6 +74,11 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
   defp complete(task, user),
     do: AgentWorkflow.complete_task(task, user, valid_complete_params(), @agent)
 
+  defp complete_with(task, user, summary) do
+    params = Map.put(valid_complete_params(), "completion_summary", summary)
+    AgentWorkflow.complete_task(task, user, params, @agent)
+  end
+
   defp complete_over_http(ctx, results) do
     params =
       valid_complete_params()
@@ -77,6 +86,45 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
       |> Map.merge(results)
 
     patch(ctx.conn, ~p"/api/tasks/#{ctx.task.id}/complete", params)
+  end
+
+  defp drag(task, columns),
+    do: for(column <- columns, do: {:ok, _} = task |> fresh() |> Tasks.move_task(column, 0))
+
+  defp set(task, fields), do: Task |> where(id: ^task.id) |> Repo.update_all(set: fields)
+
+  # Completes a task whose move to Done fails, which leaves it in Review.
+  defp fail_on_the_way_to_done(task, user) do
+    Repo.query!(
+      "ALTER TABLE tasks ADD CONSTRAINT d505_never_done CHECK (status <> 'completed') NOT VALID"
+    )
+
+    assert_raise Ecto.ConstraintError, ~r/d505_never_done/, fn -> complete(task, user) end
+    Repo.query!("ALTER TABLE tasks DROP CONSTRAINT d505_never_done")
+
+    assert %Task{status: :in_progress, column: %{name: "Review"}} = fresh(task)
+    assert rows(:agent_task_completed) == []
+  end
+
+  # Runs `fun` once, right after the next move to Review in this process has
+  # committed: before the move to Done, or before the followers are told.
+  defp once_in_review(fun) do
+    test_pid = self()
+    handler_id = "once-in-review-#{System.unique_integer([:positive])}"
+
+    :telemetry.attach(
+      handler_id,
+      [:kanban, :task, :moved_to_review],
+      fn _event, _measurements, _metadata, _config ->
+        if self() == test_pid do
+          :telemetry.detach(handler_id)
+          fun.()
+        end
+      end,
+      nil
+    )
+
+    on_exit(fn -> :telemetry.detach(handler_id) end)
   end
 
   defp rows(type), do: Notification |> where(event_type: ^type) |> order_by(:id) |> Repo.all()
@@ -266,7 +314,22 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
       assert {row.user_id, row.task_id} == {ctx.follower.id, task.id}
 
       assert row.dedupe_key ==
-               "agent_task_completed:#{task.id}:#{DateTime.to_unix(done.completed_at)}"
+               "agent_task_completed:#{task.id}:#{DateTime.to_unix(done.completion_announced_at, :microsecond)}"
+    end
+
+    test "Who Else Is Watching: two followers of the agent on the same board each hear once",
+         ctx do
+      second = user_fixture()
+      {:ok, _} = Boards.add_user_to_board(ctx.board, second, :read_only, ctx.user)
+      follow(second, ctx.user)
+      task = claimed_task(ctx, %{"needs_review" => true})
+
+      assert {:ok, _in_review, _hooks} = complete(task, ctx.user)
+      set(task, needs_review: false)
+      assert {:ok, _done, _hooks} = complete(fresh(task), ctx.user)
+
+      assert :agent_task_completed |> rows() |> Enum.map(& &1.user_id) |> Enum.sort() ==
+               Enum.sort([ctx.follower.id, second.id])
     end
 
     test "a task that needs review notifies when its agent completes it, not at the approval",
@@ -323,21 +386,307 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
       assert length(rows(:agent_task_completed)) == 2
     end
 
+    test "A completion after a hand move out of Review and back notifies followers again", ctx do
+      task = claimed_task(ctx, %{"needs_review" => true})
+      assert {:ok, in_review, _hooks} = complete(task, ctx.user)
+
+      drag(task, [ctx.doing, ctx.review])
+      assert fresh(task).completed_by_id == in_review.completed_by_id
+
+      assert {:ok, _again, _hooks} = complete(fresh(task), ctx.user)
+      assert length(rows(:agent_task_completed)) == 2
+    end
+
+    test "A retry after needs_review was switched off notifies followers once", ctx do
+      task = claimed_task(ctx, %{"needs_review" => true})
+      assert {:ok, _in_review, _hooks} = complete(task, ctx.user)
+      set(task, needs_review: false)
+
+      assert {:ok, %Task{status: :completed}, _hooks} = complete(fresh(task), ctx.user)
+      assert length(rows(:agent_task_completed)) == 1
+    end
+
+    test "new work completed after needs_review was switched off notifies again", ctx do
+      task = claimed_task(ctx, %{"needs_review" => true})
+      assert {:ok, in_review, _hooks} = complete(task, ctx.user)
+      set_review_status(in_review, :changes_requested, ctx.user)
+      set(task, needs_review: false)
+
+      assert {:ok, %Task{status: :completed}, _hooks} = complete(fresh(task), ctx.user)
+      assert length(rows(:agent_task_completed)) == 2
+    end
+
+    test "corrections sent while the task waits for its review send nothing more", ctx do
+      task = claimed_task(ctx, %{"needs_review" => true})
+      assert {:ok, _in_review, _hooks} = complete(task, ctx.user)
+
+      for summary <- ["Corrected", "Corrected again"] do
+        assert {:ok, _corrected, _hooks} = complete_with(fresh(task), ctx.user, summary)
+      end
+
+      assert length(rows(:agent_task_completed)) == 1
+    end
+
+    test "A retry after the move to Done failed still notifies followers", ctx do
+      task = claimed_task(ctx, %{"needs_review" => false})
+      fail_on_the_way_to_done(task, ctx.user)
+
+      assert {:ok, %Task{status: :completed}, _hooks} = complete(fresh(task), ctx.user)
+      assert length(rows(:agent_task_completed)) == 1
+    end
+
+    test "a second move to Done that failed after an announced completion notifies on its retry",
+         ctx do
+      task = claimed_task(ctx, %{"needs_review" => false})
+      assert {:ok, _done, _hooks} = complete(task, ctx.user)
+      Repo.delete_all(Notification)
+      drag(task, [ctx.doing])
+      fail_on_the_way_to_done(fresh(task), ctx.user)
+
+      assert {:ok, %Task{status: :completed}, _hooks} = complete(fresh(task), ctx.user)
+      assert length(rows(:agent_task_completed)) == 1
+    end
+
+    test "a completion that failed on its way to Done notifies once a person finishes the task",
+         ctx do
+      scope = Scope.for_user(ctx.user)
+
+      finishes = %{
+        drag: &Tasks.move_task(&1, ctx.done, 0),
+        bulk_move: &BulkActions.move(scope, ctx.board, [&1.id], ctx.done.id),
+        mark_done: &AgentWorkflow.mark_done(&1, ctx.user),
+        approval: fn task ->
+          set(task, needs_review: true)
+          in_review = fresh(task)
+          Reviews.approve_review(scope, in_review)
+        end
+      }
+
+      for {way, finish} <- finishes do
+        task = claimed_task(ctx, %{"needs_review" => false})
+        fail_on_the_way_to_done(task, ctx.user)
+
+        task |> fresh() |> finish.()
+        assert fresh(task).status == :completed
+
+        assert {way, [task.id]} ==
+                 {way, :agent_task_completed |> rows() |> Enum.map(& &1.task_id)}
+
+        # Finished again after a return, with no new completion.
+        drag(task, [ctx.doing, ctx.done])
+        assert length(rows(:agent_task_completed)) == 1
+        Repo.delete_all(Notification)
+      end
+    end
+
+    test "a task no agent completed, or one taken up again since, notifies nobody when a person finishes it",
+         ctx do
+      drag(ctx.task, [ctx.done])
+
+      task = claimed_task(ctx, %{"needs_review" => false})
+      fail_on_the_way_to_done(task, ctx.user)
+      drag(task, [ctx.doing, ctx.done])
+
+      assert rows(:agent_task_completed) == []
+    end
+
+    test "Shadow Decision: needs_review switched on after a completion failed on its way to Done notifies once",
+         ctx do
+      task = claimed_task(ctx, %{"needs_review" => false})
+      fail_on_the_way_to_done(task, ctx.user)
+      set(task, needs_review: true)
+
+      # The same completion, so the review it finds is left as it is.
+      for _ <- 1..2 do
+        assert {:already_completed, _task, _hooks} = complete(fresh(task), ctx.user)
+        assert length(rows(:agent_task_completed)) == 1
+      end
+    end
+
+    test "Shadow Decision: needs_review switched on after a completion reached Done notifies for the next one",
+         ctx do
+      task = claimed_task(ctx, %{"needs_review" => false})
+      assert {:ok, _done, _hooks} = complete(task, ctx.user)
+      set(task, needs_review: true)
+
+      # In the same second, and with no stamp of a return from Review.
+      drag(task, [ctx.doing])
+      assert {:ok, _in_review, _hooks} = complete(fresh(task), ctx.user)
+      assert length(rows(:agent_task_completed)) == 2
+
+      drag(task, [ctx.done, ctx.review])
+      assert {:ok, _in_review, _hooks} = complete(fresh(task), ctx.user)
+      assert length(rows(:agent_task_completed)) == 3
+    end
+
+    test "Two simultaneous completions notify followers once", ctx do
+      for needs_review <- [true, false] do
+        task = claimed_task(ctx, %{"needs_review" => needs_review})
+
+        results =
+          [task, task]
+          |> Elixir.Task.async_stream(&complete(&1, ctx.user))
+          |> Enum.map(fn {:ok, result} -> result end)
+
+        assert Enum.any?(results, &match?({:ok, _task, _hooks}, &1))
+        assert :agent_task_completed |> rows() |> Enum.count(&(&1.task_id == task.id)) == 1
+      end
+    end
+
+    test "two completions that both read the task in Review notify followers once", ctx do
+      task = claimed_task(ctx, %{"needs_review" => true})
+      drag(task, [ctx.review])
+      read_by_both = fresh(task)
+
+      assert {:ok, _first, _hooks} = complete(read_by_both, ctx.user)
+      assert {:ok, _second, _hooks} = complete(read_by_both, ctx.user)
+      assert length(rows(:agent_task_completed)) == 1
+    end
+
+    test "a completion that reaches Done while another is on its way there notifies once", ctx do
+      task = claimed_task(ctx, %{"needs_review" => false})
+
+      once_in_review(fn ->
+        assert {:ok, %Task{status: :completed}, _hooks} = complete(fresh(task), ctx.user)
+        assert length(rows(:agent_task_completed)) == 1
+      end)
+
+      assert {:ok, %Task{status: :completed}, _hooks} = complete(task, ctx.user)
+      assert length(rows(:agent_task_completed)) == 1
+    end
+
+    test "a completion by the person a task in Review was reassigned to notifies", ctx do
+      {:ok, _} = Boards.add_user_to_board(ctx.board, ctx.other, :modify, ctx.user)
+      follow(ctx.follower, ctx.other)
+      task = claimed_task(ctx, %{"needs_review" => true})
+      assert {:ok, _in_review, _hooks} = complete(task, ctx.user)
+      set(task, assigned_to_id: ctx.other.id)
+
+      # The same words, from someone else's agent.
+      assert {:ok, again, _hooks} = complete(fresh(task), ctx.other)
+      assert again.completed_by_id == ctx.other.id
+      assert length(rows(:agent_task_completed)) == 2
+
+      assert {:ok, _corrected, _hooks} = complete_with(fresh(task), ctx.other, "Corrected")
+      assert length(rows(:agent_task_completed)) == 2
+    end
+
+    test "a verdict recorded while a correction is on its way does not outlive it", ctx do
+      task = claimed_task(ctx, %{"needs_review" => true})
+      assert {:ok, _in_review, _hooks} = complete(task, ctx.user)
+      read_before = fresh(task)
+      set_review_status(fresh(task), :changes_requested, ctx.other)
+
+      assert {:ok, _new_round, _hooks} = complete_with(read_before, ctx.user, "Corrected")
+      assert %Task{review_status: nil, reviewed_at: nil, reviewed_by_id: nil} = fresh(task)
+      assert length(rows(:agent_task_completed)) == 2
+
+      assert {:ok, _corrected, _hooks} = complete_with(fresh(task), ctx.user, "And again")
+      assert length(rows(:agent_task_completed)) == 2
+    end
+
+    test "a task unclaimed on its way to Done still notifies the followers of its agent", ctx do
+      task = claimed_task(ctx, %{"needs_review" => false})
+
+      once_in_review(fn ->
+        in_review = fresh(task)
+        assert {:ok, _task, _hooks} = AgentWorkflow.unclaim_task(in_review, ctx.user, "Stuck")
+      end)
+
+      assert {:ok, %Task{status: :completed}, _hooks} = complete(task, ctx.user)
+      assert [%Notification{user_id: user_id}] = rows(:agent_task_completed)
+      assert user_id == ctx.follower.id
+    end
+
+    test "Pull the Rug: a task deleted between its completion and the notification sends nothing",
+         ctx do
+      task = claimed_task(ctx, %{"needs_review" => true})
+      once_in_review(fn -> Task |> where(id: ^task.id) |> Repo.delete_all() end)
+
+      log =
+        capture_log([level: :warning], fn ->
+          assert {:ok, _in_review, _hooks} = complete(task, ctx.user)
+        end)
+
+      assert rows(:agent_task_completed) == []
+      assert log =~ "notification agent_task_completed not emitted for task #{task.id}"
+      refute log =~ task.title
+    end
+
+    # No stamp counts as never announced: one more notice, then no more.
+    test "a task completed before the migration, with no stamp, completed again in Review notifies once more",
+         ctx do
+      for summary <- ["Did the work", "Corrected"] do
+        task = claimed_task(ctx, %{"needs_review" => true})
+        assert {:ok, _in_review, _hooks} = complete(task, ctx.user)
+        set(task, completion_announced_at: nil)
+        Repo.delete_all(Notification)
+
+        for _ <- 1..2 do
+          complete_with(fresh(task), ctx.user, summary)
+          assert length(rows(:agent_task_completed)) == 1
+        end
+      end
+    end
+
+    test "The stamp never appears in the task JSON and cannot be set through the API", ctx do
+      field = "completion_announced_at"
+      forged = "2026-01-01T00:00:00.000000Z"
+      task = claimed_task(ctx, %{"needs_review" => true})
+
+      completed = ctx |> Map.put(:task, task) |> complete_over_http(%{}) |> response(200)
+      assert %DateTime{} = announced_at = fresh(task).completion_announced_at
+      shown = ctx.conn |> get(~p"/api/tasks/#{task.id}") |> response(200)
+      listed = ctx.conn |> get(~p"/api/tasks") |> response(200)
+      slim = ctx.conn |> get(~p"/api/tasks?response_view=slim") |> response(200)
+
+      for body <- [completed, shown, listed, slim] do
+        assert body =~ task.identifier
+        refute body =~ field
+      end
+
+      assert ctx.conn |> get(~p"/api/tasks/#{task.id}?fields=#{field}") |> response(422)
+
+      assert ctx.conn
+             |> patch(~p"/api/tasks/#{task.id}", task: %{field => forged})
+             |> json_response(422)
+
+      assert fresh(task).completion_announced_at == announced_at
+
+      single = %{"title" => "Forged single", field => forged}
+      child = %{"title" => "Forged child", "type" => "work", field => forged}
+      goal = %{"title" => "Forged goal", "type" => "goal", field => forged, "tasks" => [child]}
+      assert ctx.conn |> post(~p"/api/tasks", task: single) |> json_response(201)
+      assert ctx.conn |> post(~p"/api/tasks/batch", goals: [goal]) |> json_response(201)
+
+      stamps =
+        Task |> where([t], like(t.title, "Forged%")) |> select([t], t.completion_announced_at)
+
+      assert Repo.all(stamps) == [nil, nil, nil]
+    end
+
     test "a refused completion sends nothing", ctx do
       assert {:error, :not_authorized} = complete(ctx.task, ctx.other)
       assert rows(:agent_task_completed) == []
     end
 
-    test "an Events failure does not fail the completion", ctx do
-      task = claimed_task(ctx, %{"needs_review" => false})
+    test "A failure while announcing does not fail the completion", ctx do
       break_notification_inserts()
 
-      log =
-        capture_log([level: :warning], fn ->
-          assert {:ok, %Task{status: :completed}, _hooks} = complete(task, ctx.user)
-        end)
+      for {needs_review, column} <- [{false, "Done"}, {true, "Review"}] do
+        task = claimed_task(ctx, %{"needs_review" => needs_review})
 
-      assert log =~ "notification agent_task_completed not emitted for task #{task.id}"
+        log =
+          capture_log([level: :warning], fn ->
+            assert {:ok, %Task{}, _hooks} = complete(task, ctx.user)
+          end)
+
+        assert fresh(task).column.name == column
+        assert log =~ "notification agent_task_completed not emitted for task #{task.id}"
+        refute log =~ task.title
+        refute log =~ @agent
+        refute log =~ ctx.follower.email
+      end
     end
   end
 end

@@ -3684,6 +3684,7 @@ defmodule KanbanWeb.API.TaskControllerTest do
       "reviewer_result" => :claim_and_completion,
       "review_requested_at" => :claim_and_completion,
       "completion_reported_at" => :claim_and_completion,
+      "completion_announced_at" => :claim_and_completion,
       "review_status" => :review_verdict,
       "review_notes" => :review_verdict,
       "reviewed_at" => :review_attribution,

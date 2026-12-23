@@ -22,6 +22,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Support do
   alias Kanban.Forecasts
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
+  alias Kanban.Tasks.CompletionAnnouncement
   alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.Goals
   alias Kanban.Tasks.Queries
@@ -95,6 +96,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Support do
     Broadcaster.emit_webhook(updated_task, :task_completed, board_id, opts)
 
     Dependencies.unblock_dependent_tasks(updated_task.identifier, board_id)
+    CompletionAnnouncement.announce_finished(updated_task)
 
     updated_task
   end
