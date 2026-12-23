@@ -12,6 +12,12 @@ defmodule KanbanWeb.WallTile do
   (`KanbanWeb.SignalLight`). Those pieces are rendered, never copied, so a tile
   agrees with the roster card and the live panel.
 
+  A live session between tasks holds no task, so its card is shorter: the agent
+  and its owner, *Between tasks* in the roster card's colours, what the session is
+  running when the plugin reported it (`KanbanWeb.AgentRosterCard.activity_label/1`)
+  and how long ago its last signal came. The page learns of a repeated signal only
+  when it reads the data again, so that age counts from the last read.
+
   The whole tile is one link to `/agents/live/:agent_key`, built with
   `KanbanWeb.AgentKey`, so selecting it opens the live agent panel in the same
   tab. The link carries only that URL-safe key, never a database id or a token.
@@ -25,12 +31,24 @@ defmodule KanbanWeb.WallTile do
 
   alias KanbanWeb.AgentHookOutcome
   alias KanbanWeb.AgentKey
+  alias KanbanWeb.AgentRosterCard
   alias KanbanWeb.AgentStepChip
   alias KanbanWeb.SignalLight
   alias KanbanWeb.StepTracker
 
   @doc """
-  Renders one wall tile.
+  The DOM id of a tile, which is also its id in the wall's stream: the task's id
+  for a task, and the agent's key with the session's place among the agent's
+  sessions for a session between tasks.
+  """
+  @spec dom_id(map()) :: String.t()
+  def dom_id(%{kind: :session, id: {name, owner_key, position}}),
+    do: "wall-session-#{AgentKey.encode({name, owner_key})}-#{position}"
+
+  def dom_id(%{id: id}), do: "wall-tile-#{id}"
+
+  @doc """
+  Renders one wall tile, or the card of a session between tasks.
 
   ## Attrs
 
@@ -41,44 +59,43 @@ defmodule KanbanWeb.WallTile do
   attr :tile, :map, required: true
   attr :now, :any, default: nil
 
+  def tile(%{tile: %{kind: :session}} = assigns) do
+    ~H"""
+    <.card tile={@tile} data-wall-session data-activity={@tile.activity || "none"}>
+      <:light>
+        <span data-wall-session-label style={session_pill_style()}>
+          <span aria-hidden="true">●</span>
+          {gettext("Between tasks")}
+        </span>
+      </:light>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 2px 8px; min-width: 0; font-size: 12px;">
+        <span
+          :if={AgentRosterCard.activity_label(@tile.activity)}
+          data-wall-session-activity
+          style="font-weight: 600; color: var(--ink-2);"
+        >
+          {AgentRosterCard.activity_label(@tile.activity)}
+        </span>
+        <span data-wall-session-signal style="font-weight: 500; color: var(--ink-3);">
+          {SignalLight.age_text(@tile.last_signal_at, @now)}
+        </span>
+      </div>
+    </.card>
+    """
+  end
+
   def tile(assigns) do
     ~H"""
-    <.link
-      navigate={~p"/agents/live/#{AgentKey.encode({@tile.name, @tile.owner_key})}"}
-      id={"wall-tile-#{@tile.id}"}
-      data-wall-tile
+    <.card
+      tile={@tile}
       data-signal={@tile.signal}
       data-column={@tile.column}
       title={@tile.title}
-      class="stride-screen focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-      style={[
-        "display: flex; flex-direction: column; gap: 8px;",
-        "min-width: 44px; min-height: 44px; padding: 14px;",
-        "border: 1px solid var(--line); border-radius: 10px;",
-        "background: var(--surface); color: var(--ink); text-decoration: none;"
-      ]}
     >
-      <span class="sr-only">{gettext("Open live view of %{agent}", agent: @tile.name)}</span>
-
-      <header style="display: flex; align-items: flex-start; gap: 10px;">
-        <div style="flex: 1; min-width: 0;">
-          <div data-wall-tile-name style={[name_style(), "color: var(--ink);"]}>
-            {@tile.name}
-          </div>
-          <div :if={@tile.via} data-agent-via style={[note_style(), "color: var(--ink-3);"]}>
-            {gettext("via %{name}", name: @tile.via)}
-          </div>
-          <div
-            :if={@tile.owner_name}
-            data-agent-owner
-            style={[note_style(), "color: var(--ink-3);"]}
-          >
-            <span class="sr-only">{gettext("Operator")}</span>
-            {@tile.owner_name}
-          </div>
-        </div>
+      <:light>
         <SignalLight.signal_light state={@tile.signal} at={@tile.last_signal_at} now={@now} />
-      </header>
+      </:light>
 
       <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
         <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0;">
@@ -98,8 +115,67 @@ defmodule KanbanWeb.WallTile do
       <StepTracker.step_tracker variant={:strip} steps={@tile.steps} now={@now} />
 
       <AgentHookOutcome.line entry={@tile} />
+    </.card>
+    """
+  end
+
+  attr :tile, :map, required: true
+  attr :rest, :global, include: ~w(title)
+  slot :light, required: true, doc: "the pill at the right of the names"
+  slot :inner_block, required: true
+
+  # The link, the agent and its owner, which a task's tile and a session's card share.
+  defp card(assigns) do
+    ~H"""
+    <.link
+      navigate={~p"/agents/live/#{AgentKey.encode({@tile.name, @tile.owner_key})}"}
+      id={dom_id(@tile)}
+      data-wall-tile
+      class="stride-screen focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+      style={[
+        "display: flex; flex-direction: column; gap: 8px;",
+        "min-width: 44px; min-height: 44px; padding: 14px;",
+        "border: 1px solid var(--line); border-radius: 10px;",
+        "background: var(--surface); color: var(--ink); text-decoration: none;"
+      ]}
+      {@rest}
+    >
+      <span class="sr-only">{gettext("Open live view of %{agent}", agent: @tile.name)}</span>
+
+      <header style="display: flex; align-items: flex-start; gap: 10px;">
+        <div style="flex: 1; min-width: 0;">
+          <div data-wall-tile-name style={[name_style(), "color: var(--ink);"]}>
+            {@tile.name}
+          </div>
+          <div
+            :if={via = Map.get(@tile, :via)}
+            data-agent-via
+            style={[note_style(), "color: var(--ink-3);"]}
+          >
+            {gettext("via %{name}", name: via)}
+          </div>
+          <div
+            :if={@tile.owner_name}
+            data-agent-owner
+            style={[note_style(), "color: var(--ink-3);"]}
+          >
+            <span class="sr-only">{gettext("Operator")}</span>
+            {@tile.owner_name}
+          </div>
+        </div>
+        {render_slot(@light)}
+      </header>
+
+      {render_slot(@inner_block)}
     </.link>
     """
+  end
+
+  # The signal light's shape in the colours of the roster card's Between tasks card.
+  defp session_pill_style do
+    "display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 5px; max-width: 100%; " <>
+      "padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; " <>
+      "background: var(--st-doing-soft); color: var(--st-doing);"
   end
 
   defp name_style do

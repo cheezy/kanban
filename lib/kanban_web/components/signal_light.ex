@@ -86,10 +86,15 @@ defmodule KanbanWeb.SignalLight do
   def state_label(:silent), do: pgettext("signal light", "Silent")
   def state_label(:failed), do: pgettext("agent status", "Failed")
 
-  # "last signal 8s ago", "last signal just now", or nil with no time.
-  defp age_text(nil, _now), do: nil
+  @doc """
+  How long ago the signal at `at` came, as in "last signal 8s ago" or "last
+  signal just now", or nil with no time. `now` is the time the age is measured
+  to; nil means `DateTime.utc_now/0`.
+  """
+  @spec age_text(DateTime.t() | nil, DateTime.t() | nil) :: String.t() | nil
+  def age_text(nil, _now), do: nil
 
-  defp age_text(%DateTime{} = at, now) do
+  def age_text(%DateTime{} = at, now) do
     pgettext("signal light", "last signal %{age}",
       age: TimeAgo.format_age(at, :fine, now || DateTime.utc_now())
     )

@@ -38,9 +38,9 @@ A dormant agent's past tasks can still be replayed. If you lose access to a boar
 
 ## Wall view
 
-The wall is the Agents page laid out for watching many tasks at once. It shows one tile for each task an agent holds in Doing or Review, so an agent with two tasks has two tiles. A session between tasks holds no task and has no tile, and neither does a dormant agent.
+The wall is the Agents page laid out for watching many tasks at once. It shows one tile for each task an agent holds in Doing or Review, so an agent with two tasks has two tiles. It also shows one card for each session between tasks, so an agent that has finished a task and goes on working stays on the wall. The card appears with the session's next signal, usually within a minute of the task reaching Done. An agent that holds a task and has another session between tasks has both. A dormant agent has neither.
 
-Open it with the toggle beside the board and status menus on `/agents`: **Roster** is the usual page and **Wall** is the wall, at `/agents?view=wall`. The toggle keeps the board and the status you chose. Two cards at its top show the same counts as the Agents page. The first counts the work going on, which is each task held in Doing and each session between tasks, and the agents that are waiting, idle, silent or need you because a hook failed. Agents that are stuck are counted there only when there are any. The second counts the tasks created, claimed, completed and approved today, in your timezone. The board menu changes the counts. In place of the status menu, the wall has a row of buttons, one for all agents and one for each status in the menu. Choosing one shows the tiles of the agents in that status, leaves the counts as they are and puts the status in the address, so you can reload or share the wall as you see it. When there is nothing to show it says *No task is claimed right now.*, or names the status you chose.
+Open it with the toggle beside the board and status menus on `/agents`: **Roster** is the usual page and **Wall** is the wall, at `/agents?view=wall`. The toggle keeps the board and the status you chose. Two cards at its top show the same counts as the Agents page. The first counts the work going on, which is each task held in Doing and each session between tasks, and the agents that are waiting, idle, silent or need you because a hook failed. Agents that are stuck are counted there only when there are any. The second counts the tasks created, claimed, completed and approved today, in your timezone. The board menu changes the counts. In place of the status menu, the wall has a row of buttons, one for all agents and one for each status in the menu. Choosing one shows the tiles of the agents in that status, except *Between tasks*, which shows only the cards of sessions between tasks. It leaves the counts as they are and puts the status in the address, so you can reload or share the wall as you see it. When there is nothing to show it says *No task is claimed right now.*, or names the status you chose.
 
 To the right of the tiles, or below them when there is no room, the Latest activity panel lists the last 10 things the agents did, newest first: a claim, a step or a hook that started, finished, failed or timed out, a move to Review and a completion. A task that is claimed or moved to Review again shows only its latest claim and its latest move. Each entry has its time, the agent and the task, or the goal for `after_goal`, how long it took when that is known, and the command that failed. The board menu narrows the panel; the status buttons do not. With nothing to list it says *No activity yet.*
 
@@ -53,16 +53,19 @@ Each tile shows:
 - A strip of eight steps: **Claim**, `before_doing`, **Explore**, **Plan**, **Implement**, **Review**, `after_doing` and **Complete**, each **Done**, **Running**, **Skipped**, **Failed** or **Not reached**.
 - The last hook outcome, with the command that failed. Hook output is never shown.
 
+The card of a session between tasks has no task, step or strip. It shows the agent's name and the owner, *Between tasks*, what the session is running, *After review* or *After goal*, when the plugin reported it, and how long ago its last signal came. That age counts from the last signal the page has read. A session's repeated signals do not make the page read again, so the age can be older than the session's newest signal.
+
 Tiles are in this order:
 
 1. Tasks whose latest hook failed.
 2. **Silent** tasks, and **Stuck** tasks of agents without live reporting.
 3. The other tasks in Doing, the longest in the current step first, counted from the claim when there is no step.
-4. Tasks in Review, the longest waiting first.
+4. Sessions between tasks, the newest signal first.
+5. Tasks in Review, the longest waiting first.
 
-The wall updates live. A step or hook event changes its tile without a reload and can move it, and joins the latest activity. A claim, a move to Review or a completion makes the page read the data again, and appears there then. Every 15 seconds the signal lights and every time on the tiles, such as how long a task has waited for review, move on from what the page has already read, so a light can turn without a new event.
+The wall updates live. A step or hook event changes its tile without a reload and can move it, and joins the latest activity. A claim, a move to Review or a completion makes the page read the data again, and appears there then. So does a session that starts or ends. The card of a session between tasks goes when the session claims a task, ends or sends no signal for as long as makes a claim **Silent**. Every 15 seconds the signal lights and every time on the tiles, such as how long a task has waited for review, move on from what the page has already read, so a light can turn without a new event.
 
-Selecting a tile opens the live agent panel on the agent's own page, `/agents/live/:agent_key`. The same people see the wall as see the rest of the Agents page. See [Who can see it](#who-can-see-it).
+Selecting a tile or a card opens the live agent panel on the agent's own page, `/agents/live/:agent_key`. The same people see the wall as see the rest of the Agents page. See [Who can see it](#who-can-see-it).
 
 ## The header
 

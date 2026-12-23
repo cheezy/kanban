@@ -22,8 +22,8 @@ defmodule Kanban.Agents do
     * `Kanban.Agents.Metrics` — fleet-level aggregate rollups.
     * `Kanban.Agents.AppAgents` — the app's Agents tab: the roster and the
       open goals its agents work on.
-    * `Kanban.Agents.Wall` — one tile per claimed task for the wall view, in
-      the wall's sort order;
+    * `Kanban.Agents.Wall` — one tile per claimed task and one item per session
+      between tasks for the wall view, in the wall's sort order;
     * `Kanban.Agents.LatestActivity` — the wall's list of what agents did last;
     * `Kanban.Agents.BetweenTasks` — live sessions between tasks (called directly);
     * `Kanban.Agents.LiveRoster` — the reads and roster `/agents` and the live
@@ -140,12 +140,14 @@ defmodule Kanban.Agents do
   defdelegate live_order(agents, now), to: Roster
 
   @doc """
-  The wall view's tiles: one per claimed task, in the wall's order. Pass the
-  `Kanban.Agents.LiveRoster` claims for the eight-step strips; they come from
-  the one read `/agents` already makes, so the wall adds no query. See
-  `Kanban.Agents.Wall.tiles/3`.
+  The wall view's tiles: one per claimed task and one item per live session
+  between tasks, in the wall's order. Pass the `Kanban.Agents.LiveRoster` claims
+  for the eight-step strips; the claims and the agents' sessions come from the
+  one read `/agents` already makes, so the tiles add no query. The wall's only
+  read beyond it is `latest_activity/3`. See `Kanban.Agents.Wall.tiles/3`.
   """
-  @spec wall_tiles([Agent.t()], DateTime.t(), %{integer() => map()}) :: [Wall.tile()]
+  @spec wall_tiles([Agent.t()], DateTime.t(), %{integer() => map()}) ::
+          [Wall.tile() | Wall.session_item()]
   defdelegate wall_tiles(agents, now, claims \\ %{}), to: Wall, as: :tiles
 
   @doc """

@@ -7,6 +7,7 @@ defmodule KanbanWeb.AgentsLive.FiltersTest do
   use Kanban.DataCase, async: false
 
   import Kanban.AccountsFixtures
+  import Kanban.AgentSessionsFixtures
   import Kanban.BoardsFixtures
   import Kanban.TasksFixtures
 
@@ -175,6 +176,23 @@ defmodule KanbanWeb.AgentsLive.FiltersTest do
     end
   end
 
+  describe "filter_tiles/2" do
+    test "Between tasks keeps the sessions only, in their order" do
+      tiles = [%{kind: :task, id: 1}, %{kind: :session, id: 2}, %{kind: :session, id: 3}]
+
+      assert Filters.filter_tiles(tiles, :between_tasks) == tl(tiles)
+      assert Filters.filter_tiles([hd(tiles)], :between_tasks) == []
+    end
+
+    test "every other status, and none, keeps every tile" do
+      tiles = [%{kind: :task, id: 1}, %{kind: :session, id: 2}]
+
+      for status <- [nil | Filters.statuses() -- [:between_tasks]] do
+        assert Filters.filter_tiles(tiles, status) == tiles
+      end
+    end
+  end
+
   describe "unmatched_status/2" do
     test "names the status when it hides every agent" do
       assert Filters.unmatched_status([agent("a", signal: :active)], :silent) == :silent
@@ -286,6 +304,29 @@ defmodule KanbanWeb.AgentsLive.FiltersTest do
 
       assert Filters.recompute_signals(sets, @zone) ==
                sets |> LiveRoster.agents(@zone) |> Agents.live_order(DateTime.utc_now())
+    end
+
+    test "drops a session between tasks once it is Silent, without a query", ctx do
+      claim(ctx, "Runner", 0)
+
+      ctx.owner
+      |> session_token_fixture(ctx.board)
+      |> live_session_fixture(%{agent_name: "Codex"})
+
+      sets = sets(ctx)
+      between = &(&1 |> Filters.recompute_signals(@zone) |> Filters.filter_agents(:between_tasks))
+      assert names(between.(sets)) == ["Codex"]
+
+      # As the sets look `seconds` later, for the sessions.
+      aged = fn seconds ->
+        update_in(sets.sessions, fn sessions ->
+          Enum.map(sessions, &%{&1 | last_signal_at: DateTime.add(&1.last_signal_at, -seconds)})
+        end)
+      end
+
+      [young, silent] = [aged.(silent_seconds() - 10), aged.(silent_seconds() + 1)]
+      assert names(between.(young)) == ["Codex"]
+      assert count_queries(fn -> between.(silent) end) == {[], 0}
     end
 
     test "gives no agents for the sets of a load that read nothing" do

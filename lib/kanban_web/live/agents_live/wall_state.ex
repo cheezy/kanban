@@ -19,9 +19,10 @@ defmodule KanbanWeb.AgentsLive.WallState do
   inserted again at its new place. The tick sends the unchanged tiles again too,
   each where it is: a tile renders its ages from the clock, so one that is not
   sent keeps the times it showed. A broadcast moves only the agent that reported,
-  as on the roster, and the tick moves every agent. The status filter applies to the tiles and never
+  as on the roster, and the tick moves every agent and drops a session between
+  tasks that has gone Silent. The status filter applies to the tiles and never
   to the counts or the latest activity: a tile is shown while its agent is in the
-  chosen status.
+  chosen status, and Between tasks shows only the sessions between tasks.
 
   A broadcast's event also joins the latest activity when its board is shown,
   whether or not the wall holds its task. Otherwise only a load changes the
@@ -38,6 +39,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
   alias Kanban.Agents.LiveRoster
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
+  alias KanbanWeb.WallTile
 
   @doc """
   Declares the wall's stream, where a tile's DOM id is the one `KanbanWeb.WallTile`
@@ -46,7 +48,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
   def configure(socket) do
     socket
     |> assign(:latest_activity, [])
-    |> stream_configure(:wall_tiles, dom_id: &tile_dom_id/1)
+    |> stream_configure(:wall_tiles, dom_id: &WallTile.dom_id/1)
   end
 
   @doc """
@@ -126,6 +128,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
       agents
       |> Filters.filter_agents(status)
       |> Agents.wall_tiles(DateTime.utc_now(), sets.claims)
+      |> Filters.filter_tiles(status)
 
   # Shows `new` in place of the tiles shown now, sending only what differs and the
   # `unchanged` tiles whose times have to move on.
@@ -183,6 +186,4 @@ defmodule KanbanWeb.AgentsLive.WallState do
   end
 
   defp ids(tiles), do: Enum.map(tiles, & &1.id)
-
-  defp tile_dom_id(tile), do: "wall-tile-#{tile.id}"
 end

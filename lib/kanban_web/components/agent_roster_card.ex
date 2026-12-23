@@ -419,9 +419,14 @@ defmodule KanbanWeb.AgentRosterCard do
   defp status_label(:waiting), do: gettext("Waiting for review")
   defp status_label(:idle), do: gettext("Idle")
 
-  defp activity_label("after_review"), do: gettext("After review")
-  defp activity_label("after_goal"), do: gettext("After goal")
-  defp activity_label(_activity), do: nil
+  @doc """
+  What a session between tasks is running, translated, or nil when the plugin
+  did not report it. The wall's card (`KanbanWeb.WallTile`) names it the same way.
+  """
+  @spec activity_label(String.t() | nil) :: String.t() | nil
+  def activity_label("after_review"), do: gettext("After review")
+  def activity_label("after_goal"), do: gettext("After goal")
+  def activity_label(_activity), do: nil
 
   defp format_percent(rate) when is_float(rate) or is_integer(rate) do
     "#{round(rate * 100)}%"

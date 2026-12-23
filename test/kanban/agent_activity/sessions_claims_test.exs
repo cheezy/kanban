@@ -233,4 +233,30 @@ defmodule Kanban.AgentActivity.SessionsClaimsTest do
       assert Sessions.next_silent_at(agents) == DateTime.add(early, silent + 1, :second)
     end
   end
+
+  describe "drop_silent/2" do
+    test "keeps a session until the time next_silent_at/1 gives for it, and drops it then" do
+      silent = Kanban.Agents.signal_thresholds().silent_minutes * 60
+      at = ~U[2026-12-17 10:00:00.000000Z]
+      session = %AgentSession{agent_name: "Codex", last_signal_at: at}
+      gone_at = Sessions.next_silent_at([%{between_tasks: [%{last_signal_at: at}]}])
+
+      for kept_at <- [at, DateTime.add(at, silent), DateTime.add(gone_at, -1, :microsecond)] do
+        assert Sessions.drop_silent([session], kept_at) == [session]
+      end
+
+      assert Sessions.drop_silent([session], gone_at) == []
+    end
+
+    test "drops only the silent ones and keeps the order" do
+      now = ~U[2026-12-17 10:00:00.000000Z]
+
+      [new, old, older] =
+        for minutes <- [0, 5, 600],
+            do: %AgentSession{last_signal_at: DateTime.add(now, -minutes, :minute)}
+
+      assert Sessions.drop_silent([old, older, new], now) == [old, new]
+      assert Sessions.drop_silent([], now) == []
+    end
+  end
 end

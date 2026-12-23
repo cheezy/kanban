@@ -4,8 +4,8 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   item 34; section 8): a title row, the stat cards
   (`KanbanWeb.AgentsLive.Components.WallStats`), the status pills
   (`KanbanWeb.AgentsLive.Components.StatusPills`), then a responsive grid of
-  `KanbanWeb.WallTile`, one per claimed task, in the order of
-  `Kanban.Agents.Wall.tiles/3`, with the Latest activity panel
+  `KanbanWeb.WallTile`, one per claimed task and one per session between tasks,
+  in the order of `Kanban.Agents.Wall.tiles/3`, with the Latest activity panel
   (`KanbanWeb.AgentsLive.Components.LatestActivity`) at its right. It has neither
   the roster's feed nor a live agent panel.
 

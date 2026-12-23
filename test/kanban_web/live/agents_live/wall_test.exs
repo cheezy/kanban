@@ -4,7 +4,8 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   order, the Roster | Wall toggle, and live tiles that follow a broadcast and the
   tick with no query, and a claim with the reload the roster needs too. And its
   stat cards (W3339), which show the roster's numbers for the same boards. And its
-  Latest activity panel (W3341), the one query a reload adds to the roster's.
+  Latest activity panel (W3341), the one query a reload adds to the roster's. And
+  a card per session between tasks (W3342).
   """
   # Not async: the query counter is a global telemetry handler.
   use KanbanWeb.ConnCase, async: false
@@ -18,8 +19,10 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   import Phoenix.LiveViewTest
 
   alias Kanban.Accounts.Scope
+  alias Kanban.Accounts.User
   alias Kanban.AgentActivity
   alias Kanban.AgentActivity.ActivityPayload
+  alias Kanban.AgentActivity.Sessions
   alias Kanban.Agents.LiveRoster
   alias Kanban.Boards
   alias Kanban.Columns
@@ -27,6 +30,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   alias Kanban.Tasks
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.Task
+  alias KanbanWeb.AgentKey
   alias KanbanWeb.AgentsLive.Components.ViewToggle
   alias KanbanWeb.AgentsLive.Components.Wall
   alias KanbanWeb.AgentsLive.DataLoader
@@ -880,6 +884,174 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       codex |> fresh() |> Tasks.unclaim_task(team.owner)
       send(view.pid, :refresh_agents_data)
       refute has_element?(view, tile(codex))
+    end
+  end
+
+  describe "sessions between tasks" do
+    @cards "#wall-grid [data-wall-session]"
+
+    setup %{team: team} do
+      token = session_token_fixture(team.owner, team.board)
+      %{token: token, session: signal_session(token)}
+    end
+
+    defp signal_session(token, agent \\ "Codex"),
+      do: live_session_fixture(token, %{agent_name: agent, activity: "after_goal"})
+
+    defp card(agent, owner, position \\ 0),
+      do: "wall-session-#{AgentKey.encode({agent, to_string(owner.id)})}-#{position}"
+
+    test "a session between tasks shows a card on the wall",
+         %{conn: conn, team: team, task: task, session: session} do
+      User |> where([u], u.id == ^team.owner.id) |> Repo.update_all(set: [name: "Dana"])
+      waiting = claim(team, "Reviewer")
+      send_to_review(team, waiting)
+      # The agent that holds the task has another session between tasks too, on
+      # another board: on the task's board its signal is ignored.
+      other = ai_optimized_board_fixture(team.owner)
+      team.owner |> session_token_fixture(other) |> signal_session(@agent)
+
+      {:ok, view, html} = live(conn, ~p"/agents?view=wall")
+
+      assert [first | rest] = tile_ids(view)
+      assert first == "wall-tile-#{task.id}"
+      assert List.last(rest) == "wall-tile-#{waiting.id}"
+
+      assert Enum.sort(rest -- [List.last(rest)]) ==
+               Enum.sort([card("Codex", team.owner), card(@agent, team.owner)])
+
+      card = "##{card("Codex", team.owner)}[data-wall-session]"
+      assert has_element?(view, "#{card} [data-wall-tile-name]", "Codex")
+      assert has_element?(view, "#{card} [data-agent-owner]", "Dana")
+      assert has_element?(view, "#{card} [data-wall-session-label]", "Between tasks")
+      assert has_element?(view, "#{card} [data-wall-session-activity]", "After goal")
+      assert has_element?(view, "#{card} [data-wall-session-signal]", "last signal")
+
+      refute html =~ session.session_key
+
+      # It opens the agent's live page in the same tab.
+      key = AgentKey.encode({"Codex", to_string(team.owner.id)})
+      view |> element(card) |> render_click()
+      assert_redirect(view, "/agents/live/#{key}")
+    end
+
+    test "the between_tasks status shows only the session cards",
+         %{conn: conn, team: team, task: task} do
+      claim(team, "Codex")
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      assert length(tile_ids(view)) == 3
+
+      press(view, "between_tasks")
+      assert tile_ids(view) == [card("Codex", team.owner)]
+      cards = all(view, @cards)
+      assert Enum.count(cards) == assigns(view).between_tasks_count
+
+      press(view, "active")
+      assert length(tile_ids(view)) == 3
+
+      press(view, "waiting")
+      assert tile_ids(view) == []
+      refute has_element?(view, tile(task))
+    end
+
+    test "a session that claims a task becomes a tile after the reload",
+         %{conn: conn, team: team, token: token} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      assert card("Codex", team.owner) in tile_ids(view)
+
+      codex = claim(team, "Codex")
+      {:ok, 1} = Sessions.end_for_token(token)
+      assert assigns(view).refresh_scheduled?
+      send(view.pid, :refresh_agents_data)
+
+      refute card("Codex", team.owner) in tile_ids(view)
+      assert "wall-tile-#{codex.id}" in tile_ids(view)
+    end
+
+    test "a session that ends leaves the wall after the reload",
+         %{conn: conn, task: task, token: token} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      assert has_element?(view, @cards)
+
+      {:ok, 1} = Sessions.end_for_token(token)
+      send(view.pid, :refresh_agents_data)
+      assert tile_ids(view) == ["wall-tile-#{task.id}"]
+    end
+
+    test "the tick removes a session past the Silent threshold with no query",
+         %{conn: conn, task: task} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      # The sessions the page holds are 31 minutes older; the database is not.
+      :sys.replace_state(view.pid, fn state ->
+        update_in(state.socket.assigns.task_sets.sessions, fn sessions ->
+          Enum.map(sessions, &age_task(&1, 31))
+        end)
+      end)
+
+      assert has_element?(view, @cards)
+      assert queries_of(view, fn -> send(view.pid, :tick) end) == []
+
+      assert tile_ids(view) == ["wall-tile-#{task.id}"]
+      assert has_element?(view, "[data-wall-stats]")
+      assert assigns(view).between_tasks_count == 0
+    end
+
+    test "the tick moves a card's last signal with no query", %{conn: conn, team: team} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      :sys.replace_state(view.pid, fn state ->
+        update_in(state.socket.assigns.task_sets.sessions, fn sessions ->
+          Enum.map(sessions, &age_task(&1, 4))
+        end)
+      end)
+
+      assert queries_of(view, fn -> send(view.pid, :tick) end) == []
+
+      assert has_element?(
+               view,
+               "##{card("Codex", team.owner)} [data-wall-session-signal]",
+               "last signal 4m ago"
+             )
+    end
+
+    test "a session signal and a claim arriving together leave one card for the agent",
+         %{conn: conn, team: team, token: token} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+      # The claim ends the session, and a signal that was on its way is ignored.
+      codex = claim(team, "Codex")
+      {:ok, 1} = Sessions.end_for_token(token)
+      late = %{session_key: session_key(), agent_name: "Codex", activity: "after_goal"}
+      assert {:ok, :ignored, nil} = Sessions.record_signal(token, late)
+
+      send(view.pid, :refresh_agents_data)
+
+      assert Enum.filter(assigns(view).wall_tiles, &(&1.name == "Codex")) |> length() == 1
+      assert "wall-tile-#{codex.id}" in tile_ids(view)
+      refute has_element?(view, @cards)
+    end
+
+    test "a card adds no query to a reload of the wall", %{conn: conn, token: token} do
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      reload = fn -> send(view.pid, :refresh_agents_data) end
+      with_card = queries_of(view, reload)
+      assert has_element?(view, @cards)
+
+      {:ok, 1} = Sessions.end_for_token(token)
+      without = queries_of(view, reload)
+      refute has_element?(view, @cards)
+
+      # The owners of the sessions are read with them, in the one query.
+      assert Enum.sort(with_card) == Enum.sort(without)
+    end
+
+    test "a viewer sees no session of a board that is not theirs", %{conn: conn, team: team} do
+      stranger = team(user_fixture())
+      stranger.owner |> session_token_fixture(stranger.board) |> signal_session("Stranger")
+
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall&status=between_tasks")
+      assert tile_ids(view) == [card("Codex", team.owner)]
     end
   end
 

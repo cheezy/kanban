@@ -5,7 +5,8 @@ defmodule KanbanWeb.AgentsLive.Filters do
 
   Holds the allow-list parsers for the board, status and view (roster or wall)
   selectors, the query a control patches to (`query/3`), and the
-  activity-feed kind tabs, the status filter of the roster, the roster as it
+  activity-feed kind tabs, the status filter of the roster and of the wall's
+  tiles (`filter_tiles/2`), the roster as it
   stands now (`recompute_signals/2`) or with one agent moved on
   (`recompute_agent/4`), the kind + selected-agent event filter
   shared by the event handlers and the data load
@@ -14,6 +15,7 @@ defmodule KanbanWeb.AgentsLive.Filters do
   no socket and no DB access.
   """
 
+  alias Kanban.AgentActivity.Sessions
   alias Kanban.Agents
   alias Kanban.Agents.Agent
   alias Kanban.Agents.LiveRoster
@@ -90,6 +92,15 @@ defmodule KanbanWeb.AgentsLive.Filters do
   defp in_status?(agent, signal), do: agent.signal == signal
 
   @doc """
+  The wall's `tiles` in `status`, of agents already narrowed by
+  `filter_agents/2`: Between tasks keeps only the sessions between tasks, not
+  the tasks the same agents hold, and any other status keeps every tile.
+  """
+  @spec filter_tiles([map()], status() | nil) :: [map()]
+  def filter_tiles(tiles, :between_tasks), do: Enum.filter(tiles, &(&1.kind == :session))
+  def filter_tiles(tiles, _status), do: tiles
+
+  @doc """
   The status to name in the empty roster's line: `status` when there are agents
   and none is in it, else nil.
   """
@@ -105,11 +116,19 @@ defmodule KanbanWeb.AgentsLive.Filters do
   Time alone turns an Active agent Quiet and then Silent. The sets hold each
   claim's last signal, so deriving the roster from them again
   (`Kanban.Agents.LiveRoster.agents/2`) moves every light, and what follows from
-  it, by the rule a load uses and without a query.
+  it, by the rule a load uses and without a query. A session between tasks that
+  time has made Silent leaves the roster (`Kanban.AgentActivity.Sessions.drop_silent/2`).
   """
   @spec recompute_signals(LiveRoster.sets(), String.t()) :: [Agent.t()]
   def recompute_signals(task_sets, timezone),
-    do: task_sets |> LiveRoster.agents(timezone) |> Agents.live_order(DateTime.utc_now())
+    do: task_sets |> roster(timezone) |> Agents.live_order(DateTime.utc_now())
+
+  # The roster of the sets without the sessions that have gone Silent since the
+  # sets were read, which a load would no longer read.
+  defp roster(task_sets, timezone) do
+    sessions = Sessions.drop_silent(task_sets.sessions, DateTime.utc_now())
+    LiveRoster.agents(%{task_sets | sessions: sessions}, timezone)
+  end
 
   @doc """
   `agents` with only the agent of `identity` (its name and owner key) worked out
@@ -120,7 +139,7 @@ defmodule KanbanWeb.AgentsLive.Filters do
   @spec recompute_agent([Agent.t()], LiveRoster.sets(), {String.t(), String.t()}, String.t()) ::
           [Agent.t()]
   def recompute_agent(agents, task_sets, identity, timezone) do
-    case task_sets |> LiveRoster.agents(timezone) |> Enum.find(&(identity(&1) == identity)) do
+    case task_sets |> roster(timezone) |> Enum.find(&(identity(&1) == identity)) do
       nil ->
         agents
 

@@ -1,8 +1,11 @@
 defmodule Kanban.Agents.WallTest do
   use ExUnit.Case, async: true
 
+  alias Kanban.Accounts.User
+  alias Kanban.AgentActivity.AgentSession
   alias Kanban.Agents
   alias Kanban.Agents.Agent
+  alias Kanban.Agents.BetweenTasks
   alias Kanban.Agents.Wall
 
   @now ~U[2026-06-01 12:00:00Z]
@@ -89,14 +92,111 @@ defmodule Kanban.Agents.WallTest do
       assert Wall.tiles([], @now) == []
     end
 
-    test "an idle agent and a session between tasks hold no task and get no tile" do
-      idle = agent("Idle", [], %{status: :idle})
+    test "an idle agent holds no task, has no session and gets no tile" do
+      assert Wall.tiles([agent("Idle", [], %{status: :idle})], @now) == []
+    end
+  end
 
-      between =
-        agent("Between", [], %{between_tasks: [%{activity: "thinking", last_signal_at: ago(5)}]})
+  describe "tiles/3 sessions between tasks" do
+    defp session(seconds, activity \\ nil),
+      do: %{activity: activity, last_signal_at: ago(seconds)}
 
-      assert Wall.tiles([idle, between], @now) == []
-      assert Wall.tiles([idle, agent("Busy", [in_step(1, 5)]), between], @now) |> length() == 1
+    defp between(name, sessions, entries \\ [], attrs \\ %{}),
+      do: agent(name, entries, Map.put(attrs, :between_tasks, sessions))
+
+    test "wall_tiles/2 gives one item per session between tasks" do
+      items =
+        Agents.wall_tiles([between("Codex", [session(5, "after_goal"), session(60)])], @now)
+
+      # The whole item: no session key, token, board or task id.
+      assert items == [
+               %{
+                 kind: :session,
+                 id: {"Codex", "1", 0},
+                 name: "Codex",
+                 owner_key: "1",
+                 owner_name: "Ada",
+                 activity: "after_goal",
+                 last_signal_at: ago(5)
+               },
+               %{
+                 kind: :session,
+                 id: {"Codex", "1", 1},
+                 name: "Codex",
+                 owner_key: "1",
+                 owner_name: "Ada",
+                 activity: nil,
+                 last_signal_at: ago(60)
+               }
+             ]
+    end
+
+    test "wall_tiles/2 places sessions after Active and Quiet and before waiting" do
+      agents = [
+        between("Older", [session(300)]),
+        between("Newer", [session(3)]),
+        agent("Waiting", [entry(1, %{column: :review, waiting_since: ago(9000), signal: nil})]),
+        agent("Quiet", [in_step(2, 1, %{signal: :quiet})]),
+        agent("Active", [in_step(3, 2)]),
+        agent("Silent", [in_step(4, 1, %{signal: :silent})]),
+        agent("Failed", [in_step(5, 1, %{failed: true})])
+      ]
+
+      assert agents |> Agents.wall_tiles(@now) |> Enum.map(& &1.name) ==
+               ~w(Failed Silent Active Quiet Newer Older Waiting)
+    end
+
+    test "wall_tiles/2 without sessions gives the tiles it gave before" do
+      busy = agent("Busy", [in_step(1, 100), in_step(2, 200, %{signal: :silent})])
+      waiting = agent("Waiting", [entry(3, %{column: :review, waiting_since: ago(9)})])
+      tiles = Agents.wall_tiles([waiting, busy], @now)
+
+      assert Enum.map(tiles, &{&1.kind, &1.id}) == [task: 2, task: 1, task: 3]
+      # A session of another agent adds its item and changes no tile.
+      assert [waiting, busy, between("Codex", [session(5)])]
+             |> Agents.wall_tiles(@now)
+             |> Enum.filter(&(&1.kind == :task)) == tiles
+    end
+
+    test "two sessions of one agent have different keys" do
+      # The same activity and the same moment: only the place tells them apart.
+      twins = between("Codex", [session(5), session(5)])
+      namesake = between("Codex", [session(5)], [], %{owner_key: "2"})
+      ids = [twins, namesake] |> Agents.wall_tiles(@now) |> Enum.map(& &1.id)
+
+      assert ids == [{"Codex", "1", 0}, {"Codex", "1", 1}, {"Codex", "2", 0}]
+    end
+
+    test "an agent that holds a task and has another session between tasks gets both" do
+      agents = [between("Opus", [session(5)], [in_step(1, 100)])]
+
+      assert [%{kind: :task, id: 1, name: "Opus"}, %{kind: :session, name: "Opus"}] =
+               Wall.tiles(agents, @now)
+    end
+
+    test "a session of an agent with no owner has no owner name" do
+      assert [%{owner_name: nil}] =
+               Wall.tiles([between("Opus", [session(5)], [], %{owner: nil})], @now)
+    end
+
+    # Edge case: a subagent's session is its parent's, as the roster rolls it up.
+    test "a subagent's session rolls up to its parent" do
+      session = %AgentSession{
+        agent_name: "Opus (stride:task-runner)",
+        activity: "after_review",
+        last_signal_at: ago(5),
+        session_key: String.duplicate("a", 64),
+        owner_id: 1,
+        owner: %User{id: 1, name: "Ada", email: "ada@example.com"}
+      }
+
+      agents = BetweenTasks.merge([agent("Opus", [in_step(1, 100)])], [session])
+
+      assert [%{kind: :task, name: "Opus"}, %{kind: :session, name: "Opus"} = item] =
+               Wall.tiles(agents, @now)
+
+      refute inspect(item) =~ "task-runner"
+      refute inspect(item) =~ session.session_key
     end
   end
 
@@ -143,6 +243,16 @@ defmodule Kanban.Agents.WallTest do
     test "the owner name is nil for an agent with no owner" do
       assert [%{owner_name: nil}] =
                Wall.tiles([agent("Opus", [in_step(1, 5)], %{owner: nil})], @now)
+    end
+
+    test "an owner with no name goes by their email, on a tile and on a session" do
+      for name <- [nil, ""] do
+        owner = %{owner: %{id: 1, name: name, email: "ada@example.com"}}
+        agents = [between("Opus", [session(5)], [in_step(1, 5)], owner)]
+
+        assert ["ada@example.com", "ada@example.com"] =
+                 agents |> Wall.tiles(@now) |> Enum.map(& &1.owner_name)
+      end
     end
 
     test "via stays on the tile of the task the subagent claimed, not on a sibling's" do

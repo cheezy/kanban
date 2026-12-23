@@ -7,7 +7,9 @@ defmodule KanbanWeb.WallTileTest do
   import Phoenix.LiveViewTest, only: [render_component: 2]
 
   alias Kanban.AgentActivity.Steps.Step
+  alias Kanban.Agents.Agent
   alias KanbanWeb.AgentKey
+  alias KanbanWeb.AgentRosterCard
   alias KanbanWeb.WallTile
 
   @now ~U[2026-12-18 12:00:00.000000Z]
@@ -253,6 +255,159 @@ defmodule KanbanWeb.WallTileTest do
 
     test "the link names the agent for a screen reader" do
       assert text(render(), "a[data-wall-tile] > .sr-only") == "Open live view of Claude Opus"
+    end
+  end
+
+  describe "tile/1 — a session between tasks" do
+    defp session(attrs \\ %{}) do
+      Map.merge(
+        %{
+          kind: :session,
+          id: {"Claude Opus", "15", 0},
+          name: "Claude Opus",
+          owner_key: "15",
+          owner_name: "Dana",
+          activity: "after_goal",
+          last_signal_at: DateTime.add(@now, -20)
+        },
+        attrs
+      )
+    end
+
+    defp render_session(attrs \\ %{}, locale \\ "en") do
+      Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+        (&WallTile.tile/1)
+        |> render_component(tile: session(attrs), now: @now)
+        |> LazyHTML.from_fragment()
+      end)
+    end
+
+    test "shows the agent, its owner, Between tasks, what it runs and its last signal" do
+      html = render_session()
+
+      assert text(html, "[data-wall-tile-name]") == "Claude Opus"
+      assert text(html, "[data-agent-owner]") =~ "Dana"
+      assert text(html, "[data-wall-session-label]") == "● Between tasks"
+      assert text(html, "[data-wall-session-activity]") == "After goal"
+      assert text(html, "[data-wall-session-signal]") == "last signal 20s ago"
+      assert attribute(html, "a[data-wall-session]", "data-activity") == ["after_goal"]
+    end
+
+    test "shows no part of a task" do
+      html = render_session()
+
+      for part <- ~w(data-agent-step-chip data-wall-tile-title data-step-tracker
+                     data-step-tracker-empty data-agent-hook-outcome data-signal-light) do
+        assert count(html, "[#{part}]") == 0, "shows #{part}"
+      end
+
+      assert attribute(html, "a[data-wall-session]", "title") == []
+    end
+
+    test "the between-tasks card renders without a reported activity" do
+      html = render_session(%{activity: nil})
+
+      assert count(html, "[data-wall-session-activity]") == 0
+      assert text(html, "[data-wall-session-label]") == "● Between tasks"
+      assert text(html, "[data-wall-session-signal]") == "last signal 20s ago"
+      assert attribute(html, "a[data-wall-session]", "data-activity") == ["none"]
+    end
+
+    test "links to the agent's live page in the same tab, with the agent key only" do
+      html = render_session()
+
+      assert attribute(html, "a[data-wall-session]", "href") ==
+               ["/agents/live/" <> AgentKey.encode({"Claude Opus", "15"})]
+
+      assert attribute(html, "a[data-wall-session]", "data-phx-link") == ["redirect"]
+      assert attribute(html, "a[data-wall-session]", "target") == []
+      assert text(html, "a[data-wall-session] > .sr-only") == "Open live view of Claude Opus"
+    end
+
+    # Edge case: the roster card and the wall name the same activity.
+    test "the roster card and the wall name the same activity in every locale" do
+      for activity <- ["after_review", "after_goal", nil], locale <- @locales do
+        entry = %{activity: activity, last_signal_at: @now}
+        agent = %Agent{name: "Claude Opus", status: :idle, between_tasks: [entry]}
+
+        roster =
+          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+            (&AgentRosterCard.card/1)
+            |> render_component(agent: agent)
+            |> LazyHTML.from_fragment()
+          end)
+
+        wall = render_session(%{activity: activity}, locale)
+
+        assert count(roster, "[data-agent-between-tasks]") == 1
+
+        assert text(wall, "[data-wall-session-activity]") ==
+                 text(roster, "[data-agent-between-tasks-activity]")
+
+        assert text(wall, "[data-wall-session-label]") ==
+                 "● " <> text(roster, "[data-agent-between-tasks] > span:first-child")
+      end
+    end
+
+    # Edge case: every locale. How wide the words are at 375 pixels needs a
+    # browser; what lets them wrap is checked here.
+    test "the between-tasks card renders in all seven locales" do
+      parts =
+        for locale <- @locales, into: %{} do
+          html = render_session(%{}, locale)
+          refute text(html, "a[data-wall-session]") =~ "%{"
+
+          for part <- ~w(data-wall-session-label data-wall-session-signal) do
+            [style] = attribute(html, "[#{part}]", "style")
+            refute style =~ "nowrap"
+          end
+
+          assert [label] = attribute(html, "[data-wall-session-label]", "style")
+          assert label =~ "flex-wrap: wrap"
+          assert label =~ "max-width: 100%"
+
+          {locale,
+           Enum.map(
+             ~w(data-wall-session-label data-wall-session-activity data-wall-session-signal),
+             &text(html, "[#{&1}]")
+           )}
+        end
+
+      assert parts["en"] == ["● Between tasks", "After goal", "last signal 20s ago"]
+
+      for locale <- @locales -- ["en"],
+          {words, english} <- Enum.zip(parts[locale], parts["en"]) do
+        assert words != ""
+        assert words != english, "#{locale} leaves #{english} in English"
+      end
+    end
+
+    test "names and activities holding markup are escaped" do
+      html = render_session(%{name: "<b>x</b>", activity: "<img src=x>"})
+
+      assert text(html, "[data-wall-tile-name]") == "<b>x</b>"
+      assert count(html, "[data-wall-tile] b") == 0
+      assert count(html, "[data-wall-tile] img") == 0
+      # An activity the plugin never sends is not named.
+      assert count(html, "[data-wall-session-activity]") == 0
+    end
+  end
+
+  describe "dom_id/1" do
+    test "names the task of a tile" do
+      assert %{id: 42} |> tile() |> WallTile.dom_id() == "wall-tile-42"
+    end
+
+    test "is made of the agent's key and the session's place, and is the card's id" do
+      key = AgentKey.encode({"Claude Opus", "15"})
+
+      assert WallTile.dom_id(session()) == "wall-session-#{key}-0"
+      second = session(%{id: {"Claude Opus", "15", 1}})
+      assert WallTile.dom_id(second) == "wall-session-#{key}-1"
+
+      assert attribute(render_session(), "a[data-wall-session]", "id") == [
+               "wall-session-#{key}-0"
+             ]
     end
   end
 

@@ -355,7 +355,7 @@ From top to bottom:
    - The **Today card** counts the tasks created, claimed, completed and approved in the viewer's own day.
 
    For the same boards, every number equals the one on the roster. As there, a Stuck count for agents on older plugins shows only when it is above 0.
-3. **Status pills**: All, Active, Quiet, Silent, Failed hook, Between tasks, Waiting and Idle, one chosen at a time. They replace the status menu on the wall; the roster keeps its menu. A pill selects agents, as that menu does, and shows every card of the agents it selects.
+3. **Status pills**: All, Active, Quiet, Silent, Failed hook, Between tasks, Waiting and Idle, one chosen at a time. They replace the status menu on the wall; the roster keeps its menu. A pill selects agents, as that menu does, and shows every card of the agents it selects, except Between tasks, which shows only the between-tasks cards.
 4. **Cards**, with the idle strip below them, and the **Latest activity** panel to their right.
 
 The cards:

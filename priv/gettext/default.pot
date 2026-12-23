@@ -20953,6 +20953,7 @@ msgstr ""
 
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agents_header.ex
+#: lib/kanban_web/components/wall_tile.ex
 #: lib/kanban_web/live/agents_live/components/status_filter.ex
 #, elixir-autogen, elixir-format
 msgid "Between tasks"

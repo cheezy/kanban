@@ -1,8 +1,14 @@
 defmodule Kanban.Agents.Wall do
   @moduledoc """
   The wall view's tiles (design section 8): one tile per claimed task, never
-  one per agent, so an agent holding a Doing and a Review task gets two. A
-  session between tasks holds no task and gets no tile.
+  one per agent, so an agent holding a Doing and a Review task gets two, and
+  one item per live session between tasks, which holds no task. An item's
+  `kind` is `:task` or `:session`.
+
+  A session's item comes from its agent's `between_tasks`
+  (`Kanban.Agents.BetweenTasks`), which holds no session key, token or board, so
+  the item holds none either. Its `id` is the agent's name and owner key with the
+  session's place among the agent's sessions, newest signal first.
 
   Pure: it reads the rolled-up roster (`Kanban.Agents.list_rolled_up_agents_from/4`,
   whose `current_tasks` entries already carry the step, the time it started,
@@ -16,9 +22,10 @@ defmodule Kanban.Agents.Wall do
 
   Failed, then Silent (a legacy agent's Stuck task counts as Silent, as
   `Kanban.Agents.Roster.live_order/2` does), then Active and Quiet, longest in
-  the current step first, then tasks waiting for review, longest waiting
-  first, then any other tile. Ties break by agent name, owner key and task id,
-  so the order is the same on every refresh.
+  the current step first, then sessions between tasks, newest signal first,
+  then tasks waiting for review, longest waiting first, then any other tile.
+  Ties break by agent name, owner key and the item's id, so the order is the
+  same on every refresh.
 
   ## The strip
 
@@ -37,6 +44,7 @@ defmodule Kanban.Agents.Wall do
 
   @typedoc "One wall tile; its `id` is the task's id and is stable across refreshes."
   @type tile :: %{
+          kind: :task,
           id: integer() | nil,
           task_id: integer() | nil,
           name: String.t(),
@@ -61,6 +69,17 @@ defmodule Kanban.Agents.Wall do
           last_signal_at: DateTime.t() | nil
         }
 
+  @typedoc "One live session between tasks; `activity` is what it runs, when the plugin said."
+  @type session_item :: %{
+          kind: :session,
+          id: {String.t(), String.t(), non_neg_integer()},
+          name: String.t(),
+          owner_key: String.t(),
+          owner_name: String.t() | nil,
+          activity: String.t() | nil,
+          last_signal_at: DateTime.t()
+        }
+
   # {strip segment, Steps.build step}, in strip order.
   @strip [
     {"claim", "claim"},
@@ -74,17 +93,35 @@ defmodule Kanban.Agents.Wall do
   ]
 
   @doc """
-  One tile per task the agents hold, in the wall's order.
+  One tile per task the agents hold and one item per session between tasks, in
+  the wall's order.
 
   `claims` is the `%{task_id => claim}` map of
   `Kanban.AgentActivity.held_claims/2`; without it every strip is pending.
   `now` is a `DateTime`.
   """
-  @spec tiles([Agent.t()], DateTime.t(), %{optional(integer()) => map()}) :: [tile()]
+  @spec tiles([Agent.t()], DateTime.t(), %{optional(integer()) => map()}) ::
+          [tile() | session_item()]
   def tiles(agents, %DateTime{} = now, claims \\ %{}) do
     agents
-    |> Enum.flat_map(fn agent -> Enum.map(agent.current_tasks, &tile(agent, &1, claims, now)) end)
+    |> Enum.flat_map(fn agent ->
+      Enum.map(agent.current_tasks, &tile(agent, &1, claims, now)) ++ session_items(agent)
+    end)
     |> Enum.sort_by(&sort_key(&1, now))
+  end
+
+  defp session_items(agent) do
+    for {session, position} <- Enum.with_index(agent.between_tasks) do
+      %{
+        kind: :session,
+        id: {agent.name, agent.owner_key, position},
+        name: agent.name,
+        owner_key: agent.owner_key,
+        owner_name: owner_name(agent.owner),
+        activity: session.activity,
+        last_signal_at: session.last_signal_at
+      }
+    end
   end
 
   defp tile(agent, entry, claims, now) do
@@ -92,6 +129,7 @@ defmodule Kanban.Agents.Wall do
     step_started_at = Map.get(entry, :step_started_at)
 
     %{
+      kind: :task,
       id: id,
       task_id: id,
       name: agent.name,
@@ -117,7 +155,9 @@ defmodule Kanban.Agents.Wall do
     }
   end
 
-  defp owner_name(%{name: name}), do: name
+  # The owner as the roster's card names them: the name, else the email, else nil.
+  defp owner_name(%{name: name}) when is_binary(name) and name != "", do: name
+  defp owner_name(%{email: email}) when is_binary(email) and email != "", do: email
   defp owner_name(_owner), do: nil
 
   defp time_in_step(%DateTime{} = started_at, now),
@@ -140,24 +180,29 @@ defmodule Kanban.Agents.Wall do
 
   defp pending(segment), do: %{name: segment, status: :pending}
 
-  # {group, time key, name, owner_key, task id}. A nil time key and a nil id
+  # {group, time key, name, owner_key, id}. A nil time key and a nil id
   # sort after every integer (Erlang term order), so a tile with no time goes
   # last in its group.
   defp sort_key(tile, now) do
-    {group(tile), time_key(tile, now), tile.name, tile.owner_key, tile.task_id}
+    {group(tile), time_key(tile, now), tile.name, tile.owner_key, tile.id}
   end
 
+  defp group(%{kind: :session}), do: 3
   defp group(%{failed: true}), do: 0
   defp group(%{signal: :failed}), do: 0
   defp group(%{signal: :silent}), do: 1
   defp group(%{stuck: true}), do: 1
   defp group(%{column: :doing}), do: 2
-  defp group(%{column: :review}), do: 3
-  defp group(_tile), do: 4
+  defp group(%{column: :review}), do: 4
+  defp group(_tile), do: 5
 
   # Minus the seconds since the tile's clock started, so the longest comes
   # first: the step's start (else the claim) for a working tile, the wait's
-  # start (else the claim) for a task waiting for review.
+  # start (else the claim) for a task waiting for review. A session has only its
+  # last signal, and the newest comes first.
+  defp time_key(%{kind: :session, last_signal_at: at}, _now),
+    do: -DateTime.to_unix(at, :microsecond)
+
   defp time_key(tile, now) do
     case since(tile) do
       %DateTime{} = since -> -DateTime.diff(now, since, :second)

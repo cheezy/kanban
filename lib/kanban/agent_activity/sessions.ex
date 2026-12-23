@@ -27,10 +27,11 @@ defmodule Kanban.AgentActivity.Sessions do
 
   A row is live while its `last_signal_at` is no older than the Silent
   threshold (`Kanban.Agents.signal_thresholds/0`): a row exactly at the
-  threshold is still live, as in the roster. Every query is keyed by the
-  token, and the token, board and owner of a row come from the authenticated
-  token, never from the signal, so one token can never create, update or end
-  another token's rows.
+  threshold is still live, as in the roster. `drop_silent/2` applies the rule
+  to rows already read, and `next_silent_at/1` says when it next will. Every
+  query is keyed by the token, and the token, board and owner of a row come from
+  the authenticated token, never from the signal, so one token can never create,
+  update or end another token's rows.
 
   A signal from an agent that holds a live claim in Doing is not between
   tasks, so `record_signal/3` ignores it: a late signal after the agent's own
@@ -225,16 +226,29 @@ defmodule Kanban.AgentActivity.Sessions do
   """
   @spec next_silent_at([map()]) :: DateTime.t() | nil
   def next_silent_at(agents) when is_list(agents) do
-    %{silent_minutes: minutes} = Agents.signal_thresholds()
-
     agents
     |> Enum.flat_map(&Map.get(&1, :between_tasks, []))
     |> Enum.map(& &1.last_signal_at)
     |> Enum.min(DateTime, fn -> nil end)
     |> case do
       nil -> nil
-      at -> DateTime.add(at, minutes * 60 + 1, :second)
+      at -> silent_at(at)
     end
+  end
+
+  @doc """
+  The `sessions` that are not yet silent at `now`, in their order, without a
+  query: an open view works its roster out again from the sessions it read, and
+  time alone makes one Silent. A session goes at the time `next_silent_at/1`
+  gives for it, so at most a second after `list_live/2` would leave it out.
+  """
+  @spec drop_silent([AgentSession.t()], DateTime.t()) :: [AgentSession.t()]
+  def drop_silent(sessions, %DateTime{} = now),
+    do: Enum.filter(sessions, &DateTime.before?(now, silent_at(&1.last_signal_at)))
+
+  defp silent_at(last_signal_at) do
+    %{silent_minutes: minutes} = Agents.signal_thresholds()
+    DateTime.add(last_signal_at, minutes * 60 + 1, :second)
   end
 
   @doc """

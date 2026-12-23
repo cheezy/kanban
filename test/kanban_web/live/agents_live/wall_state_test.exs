@@ -5,12 +5,14 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
   did not change moved too. And which tiles it holds when a tile's signal changes
   while a status is chosen (W3338), without a page. And the counts of its stat
   cards (W3339): the roster's own, for the viewer's boards and day. And the
-  entries of its Latest activity panel (W3341).
+  entries of its Latest activity panel (W3341). And the cards of sessions between
+  tasks (W3342).
   """
   use Kanban.DataCase, async: true
 
   import Kanban.AccountsFixtures
   import Kanban.AgentActivityFixtures
+  import Kanban.AgentSessionsFixtures
   import Kanban.BoardsFixtures
   import Kanban.TasksFixtures
   import Phoenix.LiveViewTest, only: [render_component: 2]
@@ -18,6 +20,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
   alias Kanban.Accounts.Scope
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.ActivityPayload
+  alias Kanban.AgentActivity.Sessions
   alias Kanban.Agents.LiveRoster
   alias Kanban.Boards
   alias Kanban.Columns
@@ -307,6 +310,81 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
     end
   end
 
+  # The cards of sessions between tasks (W3342), as function-level tests on the
+  # sockets of "the counts".
+  describe "the sessions between tasks" do
+    setup do
+      owner = user_fixture()
+      board = ai_optimized_board_fixture(owner)
+      token = session_token_fixture(owner, board)
+      live_session_fixture(token, %{agent_name: "Codex", activity: "after_goal"})
+      %{owner: owner, board: board, token: token}
+    end
+
+    defp shown_kinds(socket), do: Enum.map(socket.assigns.wall_tiles, &{&1.kind, &1.name})
+
+    # Every session's last signal is now past the Silent threshold.
+    defp silence_sessions(socket),
+      do: alter(socket, :sessions, &%{&1 | last_signal_at: ago(silent_seconds() + 5)})
+
+    # Edge case: who else is watching.
+    test "two walls during the change from session to task",
+         %{owner: owner, board: board, token: token} do
+      [reloaded, late] = [page(owner, :wall), page(owner, :wall)]
+      assert shown_kinds(reloaded) == [session: "Codex"]
+      assert reloaded.assigns.wall_tiles == late.assigns.wall_tiles
+
+      task = held(owner, board, "Codex")
+      {:ok, 1} = Sessions.end_for_token(token)
+      reloaded = DataLoader.load_agents_data(reloaded)
+
+      # The one that has not reloaded still shows the agent, once, and an event of
+      # the new task neither hides it nor adds a second card.
+      assert shown_kinds(reloaded) == [task: "Codex"]
+      late = WallState.apply_payload(late, failed_hook(task))
+      assert shown_kinds(late) == [session: "Codex"]
+
+      # Both show the same once both have read the change.
+      late = DataLoader.load_agents_data(late)
+      assert Enum.map(late.assigns.wall_tiles, & &1.id) == [task.id]
+      assert shown(late) == shown(reloaded)
+    end
+
+    test "a tick drops a session past the Silent threshold from the cards and the counts",
+         %{owner: owner} do
+      wall = page(owner, :wall)
+      assert wall.assigns.between_tasks_count == 1
+
+      ticked = wall |> silence_sessions() |> WallState.refresh()
+
+      assert shown(ticked) == []
+      assert ticked.assigns.between_tasks_count == 0
+      assert wall |> WallState.refresh() |> shown() == shown(wall)
+    end
+
+    test "a broadcast for a task of the same agent does not keep a silent session",
+         %{owner: owner, board: board} do
+      task = held(owner, board, "Codex")
+      wall = page(owner, :wall)
+      assert shown_kinds(wall) == [task: "Codex", session: "Codex"]
+
+      moved = wall |> silence_sessions() |> WallState.apply_payload(failed_hook(task))
+      assert shown_kinds(moved) == [task: "Codex"]
+    end
+
+    test "Between tasks shows the session cards alone, as many as the count beside Working says",
+         %{owner: owner, board: board} do
+      held(owner, board, "Codex")
+      held(owner, board, "Runner")
+      wall = page(owner, :wall)
+      narrowed = wall |> Phoenix.Component.assign(:status, :between_tasks)
+
+      assert length(shown(wall)) == 3
+      assert narrowed |> WallState.stream_tiles() |> shown_kinds() == [session: "Codex"]
+      assert wall.assigns.between_tasks_count == 1
+    end
+  end
+
   # The entries of the Latest activity panel (W3341), as function-level tests on
   # the sockets of "the counts".
   describe "the latest activity" do
@@ -519,6 +597,15 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
 
       assert WallState.diff(old, new) ==
                [{:delete, tile(2)}, {:delete, tile(3)}, {:insert, tile(3, "plan"), 0}]
+    end
+
+    test "sends both cards of one agent's sessions when they change places" do
+      # The place is the id, so the two cards stay where they are and change.
+      card = fn position, activity -> %{id: {"Codex", "1", position}, activity: activity} end
+      old = [card.(0, "after_goal"), card.(1, nil)]
+      new = [card.(0, nil), card.(1, "after_goal")]
+
+      assert WallState.diff(old, new) == Enum.map(new, &{:insert, &1})
     end
 
     test "sends the whole wall again when tiles that did not change changed places" do
