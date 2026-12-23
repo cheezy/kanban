@@ -7,8 +7,11 @@ defmodule Kanban.Telemetry.Catalog.AttachmentEvents do
   per run, with counts only. Metadata carries ids, sizes and the
   refusal reason only, never a filename, the file's contents or its hash.
   `uploaded` and `upload_refused` also carry `source`: `:upload` for a
-  person's upload. `:import` is reserved for the Jira import's
-  `import_attachment/4`, which is not built yet.
+  person's upload, or `:rewrite` for a source file a Jira import's rewrite
+  holds (`Kanban.Attachments.store_rewrite_file/3`), which carries the
+  rewrite's id in place of the task, comment, user and attachment ids.
+  `:import` is reserved for the Jira import's `import_attachment/4`, which is
+  not built yet.
   `downloaded` carries `via`: `:download`, `:preview` or `:head`.
   `reason`, `source` and `via` come from fixed atom sets, so all three
   are tags.
@@ -22,9 +25,17 @@ defmodule Kanban.Telemetry.Catalog.AttachmentEvents do
       kind: :event,
       domain: :attachment,
       measurements: [:count, :byte_size],
-      metadata: [:attachment_id, :task_id, :board_id, :comment_id, :user_id, :source],
+      metadata: [
+        :attachment_id,
+        :task_id,
+        :board_id,
+        :comment_id,
+        :user_id,
+        :rewrite_id,
+        :source
+      ],
       description:
-        "A file was attached to a task or comment. source is :upload or :import; comment_id is set for a comment-level file. The filename, contents and hash are never sent.",
+        "A file was attached to a task or comment, or stored as a source file of a Jira import's rewrite. source is :upload, :import or :rewrite; comment_id is set for a comment-level file. A :rewrite event carries only board_id, rewrite_id and source. The filename, contents and hash are never sent.",
       legacy: false,
       metrics: [counter: :count, sum: :byte_size],
       persist: false,
@@ -60,9 +71,9 @@ defmodule Kanban.Telemetry.Catalog.AttachmentEvents do
       kind: :event,
       domain: :attachment,
       measurements: [:count],
-      metadata: [:reason, :source, :task_id, :board_id, :user_id],
+      metadata: [:reason, :source, :task_id, :board_id, :user_id, :rewrite_id],
       description:
-        "An upload was refused. reason is :too_large, :type_not_allowed, :type_mismatch, :empty, :too_many_files, :quota_exceeded or :storage_unavailable, or :invalid_file for a file refused for anything else, such as an unusable name; source is :upload or :import. A plan refusal is plan.feature_refused instead.",
+        "An upload was refused. reason is :too_large, :type_not_allowed, :type_mismatch, :empty, :too_many_files, :quota_exceeded or :storage_unavailable, or :invalid_file for a file refused for anything else, such as an unusable name; source is :upload, :import or :rewrite, and a :rewrite event carries rewrite_id in place of task_id and user_id. A plan refusal is plan.feature_refused instead.",
       legacy: false,
       metrics: [counter: :count],
       persist: false,
@@ -75,7 +86,7 @@ defmodule Kanban.Telemetry.Catalog.AttachmentEvents do
       measurements: [:deleted, :in_use, :invalid, :failed, :skipped, :deferred, :left],
       metadata: [],
       description:
-        "A blob cleanup run finished. Each measurement counts tombstones: deleted (blob removed or already gone), in_use (a live attachment still names the key), invalid (key failed validation), failed (storage refused; retried later), skipped (handled by another run), deferred (left because the run's time budget ran out) and left (still due when the run ended). A left that grows from run to run means blobs are not being removed.",
+        "A blob cleanup run finished. Each measurement counts tombstones: deleted (blob removed or already gone), in_use (a live attachment or rewrite source file still names the key), invalid (key failed validation), failed (storage refused; retried later), skipped (handled by another run), deferred (left because the run's time budget ran out) and left (still due when the run ended). A left that grows from run to run means blobs are not being removed.",
       legacy: false,
       metrics: [sum: :left, sum: :deleted, sum: :failed, sum: :invalid],
       persist: true

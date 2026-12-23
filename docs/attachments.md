@@ -111,7 +111,7 @@ like an outage.
 |---|---|---|
 | `ATTACHMENTS_MAX_FILE_MB` | `25` | The largest single file, in mebibytes (25 means 26,214,400 bytes). |
 | `ATTACHMENTS_MAX_FILES_PER_TASK` | `20` | How many files one task can hold. |
-| `ATTACHMENTS_ORG_QUOTA_GB` | `10` | The total size of every file in one Organization, in gibibytes (10 means 10,737,418,240 bytes). A board outside any Organization, which can hold files only while plans are not enforced, has a quota of this size of its own. |
+| `ATTACHMENTS_ORG_QUOTA_GB` | `10` | The total size of every file in one Organization, in gibibytes (10 means 10,737,418,240 bytes), including the source files its Jira imports' rewrites hold. A board outside any Organization, which can hold files only while plans are not enforced, has a quota of this size of its own. |
 
 Each must be a whole number of digits from 1 up to a ceiling: 5120 for
 `ATTACHMENTS_MAX_FILE_MB` (5 GiB, the largest single upload S3 accepts), 1000
@@ -214,11 +214,16 @@ file: its row stays, without an uploader, unless its task or board is
 deleted too (account deletion also deletes boards that only that user uses,
 and their files with them).
 
+The source files that a Jira import's rewrites hold live in the
+`import_rewrite_files` table, and work the same way: a trigger of its own
+records the key of every deleted row in the same queue, whether the file,
+its rewrite, its import or its board was deleted.
+
 The `Kanban.Attachments.BlobCleanupWorker` job drains that queue every 15
 minutes on the `:attachments` Oban queue, deleting each stored file and then
-its queue entry. An entry whose key an attachment row still names is dropped
-without touching the file, so the job can never remove a file that a live
-attachment points to. A file the store cannot delete is retried with a
+its queue entry. An entry whose key a row in either table still names is
+dropped without touching the file, so the job can never remove a file that a
+live row points to. A file the store cannot delete is retried with a
 growing delay, up to one day apart, counted from the moment it was tried.
 
 Each run logs how many entries it handled and how many are still due, and
@@ -240,10 +245,11 @@ when `max_run_seconds` is not a positive integer below 1800 (the 30-minute
 timeout), and the error names the setting. The queue's `attempts` column
 has a check constraint that keeps it at 0 or above.
 
-The trigger fires for `DELETE` statements only. Three things a database
-operator can do skip it and leave stored files that nothing will remove:
+The triggers fire for `DELETE` statements only. Three things a database
+operator can do skip them and leave stored files that nothing will remove:
 
-- emptying `task_attachments` with `TRUNCATE`, which skips row triggers;
+- emptying `task_attachments` or `import_rewrite_files` with `TRUNCATE`,
+  which skips row triggers;
 - deleting rows in a session with `session_replication_role = replica`,
   which skips ordinary triggers;
 - rolling back the migration that creates the attachment tables
@@ -252,13 +258,13 @@ operator can do skip it and leave stored files that nothing will remove:
 
 None of these can happen through the app. If one has happened, reconcile the
 store: list the keys under `boards/` in the bucket or the local root, and
-for each key that no `task_attachments` row names, insert a row into
-`attachment_blob_deletions` with that `storage_key` (its `delete_after`
-defaults to now). The next cleanup run removes those files, and it skips any
-key an attachment row still names, so a key listed by mistake is safe. After
-a rollback the tables are gone, so every stored file is left over: run the
-migration again and queue every key, or empty the bucket or the root
-directly.
+for each key that no `task_attachments` or `import_rewrite_files` row names,
+insert a row into `attachment_blob_deletions` with that `storage_key` (its
+`delete_after` defaults to now). The next cleanup run removes those files,
+and it skips any key a row in either table still names, so a key listed by
+mistake is safe. After a rollback the tables are gone, so every stored file
+is left over: run the migration again and queue every key, or empty the
+bucket or the root directly.
 
 ## Fly with Tigris
 

@@ -181,6 +181,7 @@ defmodule Kanban.Accounts.AdminManagement do
       moment is refused too and the whole delete rolls back
     * `:owns_shared_board` - only for a disabled account an Organization
       manages: it still owns a board other people use
+    * `:not_found` - the target was deleted a moment ago
 
   A disabled account an Organization manages cannot sign in to delete itself,
   so it is deleted at the person's request with the self-deletion cascade
@@ -246,11 +247,15 @@ defmodule Kanban.Accounts.AdminManagement do
   # with the user, after which the workspace could no longer be found. The
   # webhook endpoints they created stop sending to a URL they chose. The
   # custodian event needs the memberships, so it is written first; its
-  # telemetry and log line wait for the commit.
+  # telemetry and log line wait for the commit. The user row is locked before
+  # anything of theirs is written, as in AccountDeletion: an undo of an
+  # import holds the row while it deletes boards, endpoints on them included,
+  # so waiting for it with those endpoints updated would deadlock.
   defp delete_user_and_tokens(user) do
     AfterCommit.after_commit(fn ->
       Repo.transact(fn ->
         with :ok <- Organizations.ensure_not_last_working_org_admin(user),
+             {:ok, _locked} <- lock_user(user.id),
              :ok <- LegalHolds.record_custodian_removed(user),
              {_count, _} <- Repo.delete_all(UserToken.by_user_and_contexts_query(user, :all)),
              _paused <- Webhooks.pause_creator_endpoints(user.id, :all),

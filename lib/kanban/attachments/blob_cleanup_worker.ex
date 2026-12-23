@@ -18,11 +18,12 @@ defmodule Kanban.Attachments.BlobCleanupWorker do
       minutes from the moment of that try, capped at one day, so a store
       outage is retried without being hammered.
 
-  A tombstone whose key a `task_attachments` row still names is deleted
-  without touching the blob, so a stale tombstone (a pending upload whose
-  grace period ran out before its row committed, say) can never remove a
-  file a live attachment points at; when that row is deleted, the trigger
-  queues the key again.
+  A tombstone whose key a `task_attachments` row or an `import_rewrite_files`
+  row (a Jira rewrite's source file) still names is deleted without touching
+  the blob, so a stale tombstone (a pending upload whose grace period ran
+  out before its row committed, say) can never remove a file a live row
+  points at; when that row is deleted, its table's trigger queues the key
+  again.
 
   A tombstone whose `delete_after` is still in the future belongs to an upload
   in flight and is left alone.
@@ -85,6 +86,7 @@ defmodule Kanban.Attachments.BlobCleanupWorker do
   alias Kanban.Attachments.BlobDeletion
   alias Kanban.Attachments.Storage
   alias Kanban.Attachments.TaskAttachment
+  alias Kanban.Imports.RewriteFile
   alias Kanban.Repo
 
   require Logger
@@ -234,9 +236,13 @@ defmodule Kanban.Attachments.BlobCleanupWorker do
   # the same row.
   defp next_attempt(highest), do: highest |> max(0) |> Kernel.+(1) |> min(@max_attempts)
 
+  # Every table whose rows name a blob must be asked here, or the worker
+  # deletes a live file.
   defp key_in_use?(key) do
-    from(a in TaskAttachment, where: a.storage_key == ^key)
-    |> Repo.exists?()
+    Enum.any?([TaskAttachment, RewriteFile], fn schema ->
+      from(row in schema, where: row.storage_key == ^key)
+      |> Repo.exists?()
+    end)
   end
 
   # The claim already recorded the try, so a failure only needs its reason.

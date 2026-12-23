@@ -15,7 +15,12 @@ defmodule Kanban.Imports.Undo do
   boards now: `Kanban.Boards.delete_board/2` refuses anyone but the owner, so
   undo deletes the boards itself. Then, in one transaction, it:
 
-    1. locks the run and refuses unless it is still `imported`;
+    1. key-share locks the workspace's Organization and then the users who
+       uploaded the run's source files, so an account deletion, which takes
+       those two in that order and then clears the user from the files,
+       finishes first or waits instead of deadlocking with the board
+       deletes. Then it locks the run and refuses unless it is still
+       `imported`;
     2. cancels the run's queued and running jobs (`ImportWorker` and
        `FetchWorker`, by the run id in their args), before anything is
        deleted;
@@ -54,6 +59,7 @@ defmodule Kanban.Imports.Undo do
   alias Kanban.Imports.Fetch
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.RewriteFile
   alias Kanban.Imports.Run
   alias Kanban.Imports.SourceLink
   alias Kanban.Imports.Staging
@@ -62,6 +68,7 @@ defmodule Kanban.Imports.Undo do
   alias Kanban.Imports.Workers.FetchWorker
   alias Kanban.Imports.Workers.ImportWorker
   alias Kanban.LegalHolds.Enforcement
+  alias Kanban.Organizations.Organization
   alias Kanban.Repo
   alias Kanban.Telemetry.AfterCommit
   alias Kanban.Workspaces.Workspace
@@ -164,7 +171,8 @@ defmodule Kanban.Imports.Undo do
   defp confirm_name([], _changes), do: nil
 
   defp undo_locked(run, actor, workspace, opts) do
-    with {:ok, locked} <- lock_imported(run),
+    with :ok <- lock_accounts(run, workspace),
+         {:ok, locked} <- lock_imported(run),
          :ok <- cancel_jobs(locked),
          :ok <- lock_rewrites(locked),
          preview = build_preview(locked),
@@ -182,6 +190,49 @@ defmodule Kanban.Imports.Undo do
       audit(undone, actor, workspace, boards)
       {:ok, undone}
     end
+  end
+
+  # The Organization before the users: a member's account deletion holds the
+  # Organization row while it waits for its user row, and the audit row
+  # written at the end needs a key-share lock on the Organization.
+  defp lock_accounts(run, workspace) do
+    lock_organization(workspace)
+    lock_uploaders(run)
+  end
+
+  defp lock_organization(%Workspace{organization_id: organization_id}) do
+    if organization_id do
+      from(o in Organization,
+        where: o.id == ^organization_id,
+        lock: "FOR KEY SHARE",
+        select: o.id
+      )
+      |> Repo.one()
+    end
+
+    :ok
+  end
+
+  # Before any row of the run: deleting one of these users sets
+  # `uploaded_by_id` to NULL on their files, in no order that matches the
+  # board deletes. In id order, so it does not deadlock with another undo.
+  defp lock_uploaders(%Run{id: run_id}) do
+    uploader_ids =
+      from(f in RewriteFile,
+        join: r in assoc(f, :rewrite),
+        where: r.run_id == ^run_id,
+        select: f.uploaded_by_id
+      )
+
+    from(u in User,
+      where: u.id in subquery(uploader_ids),
+      order_by: u.id,
+      lock: "FOR KEY SHARE",
+      select: u.id
+    )
+    |> Repo.all()
+
+    :ok
   end
 
   defp lock_imported(run) do

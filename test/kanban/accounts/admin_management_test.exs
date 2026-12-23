@@ -228,6 +228,14 @@ defmodule Kanban.Accounts.AdminManagementTest do
       assert Repo.get(User, user.id) == nil
     end
 
+    test "returns {:error, :not_found} when the user was deleted a moment ago" do
+      user = user_fixture()
+      admin = admin_fixture()
+      Repo.delete!(user)
+
+      assert {:error, :not_found} = Accounts.delete_user(user, admin)
+    end
+
     # The users_tokens FK is `on_delete: :delete_all`, so Postgres would cascade
     # these away regardless. This asserts the end state, not the explicit
     # Repo.delete_all — it passes with or without it.

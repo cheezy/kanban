@@ -1,14 +1,20 @@
 defmodule Kanban.Attachments.Pipeline do
   @moduledoc false
-  # The scope-free core of creating an attachment, shared by
-  # `Kanban.Attachments.create_attachment/4` and, later, the Jira import's
+  # The scope-free core of storing a file, shared by
+  # `Kanban.Attachments.create_attachment/4`,
+  # `Kanban.Attachments.store_rewrite_file/3` and, later, the Jira import's
   # `import_attachment/4`. It never authorizes and never broadcasts: the
-  # caller has already resolved the board through the task's column, checked
-  # access and the plan, and built the base struct with the server-set ids.
-  # The board id comes alongside, not on the struct: a row stores no board,
-  # and the board is used only for the storage key's prefix, the quota
-  # pre-check, the board row's key-share lock and telemetry. Inside the
-  # insert transaction the quota scope is derived again from the locked task.
+  # caller has already resolved the board (through the task's column, or from
+  # the rewrite), checked access and the plan, and built the base struct with
+  # the server-set ids. The board id comes alongside, not on the struct: a row
+  # stores no board, and the board is used only for the storage key's prefix,
+  # the quota pre-check, the board row's key-share lock and telemetry. Inside
+  # the insert transaction the quota scope is derived again under the locks.
+  #
+  # The base is a TaskAttachment, or a RewriteFile for a source file a Jira
+  # rewrite holds. `Kanban.Attachments.Pipeline.Destination` holds what
+  # differs: a source file has no per-task count, and locks its rewrite where
+  # an attachment locks its comment and task. Every other step is the same.
   #
   # The steps, in order:
   #
@@ -24,7 +30,8 @@ defmodule Kanban.Attachments.Pipeline do
   #   5. Park a pending tombstone for the new key, due one hour later, then
   #      put the snapshot.
   #   6. In one transaction: key-share lock the uploader, board and comment
-  #      rows, lock the task row, then the quota scope's advisory lock,
+  #      rows, lock the task row (or, for a source file, share-lock its
+  #      rewrite after the board), then the quota scope's advisory lock,
   #      re-check count and quota, insert, and remove the pending tombstone,
   #      refusing with :storage_unavailable if the cleanup worker has
   #      already claimed the key (its attempts are no longer 0).
@@ -43,8 +50,8 @@ defmodule Kanban.Attachments.Pipeline do
   alias Ecto.Changeset
   alias Kanban.Attachments.BlobDeletion
   alias Kanban.Attachments.Limits
+  alias Kanban.Attachments.Pipeline.Destination
   alias Kanban.Attachments.Storage
-  alias Kanban.Attachments.TaskAttachment
   alias Kanban.Attachments.Usage
   alias Kanban.Repo
 
@@ -53,7 +60,7 @@ defmodule Kanban.Attachments.Pipeline do
   @pending_grace_seconds 3_600
   @chunk_bytes 65_536
   @not_allowed "is not an allowed type"
-  @fk_fields [:task_id, :comment_id, :uploaded_by_id]
+  @fk_fields [:task_id, :comment_id, :rewrite_id, :uploaded_by_id]
 
   @refusal_reasons [
     :too_large,
@@ -66,16 +73,17 @@ defmodule Kanban.Attachments.Pipeline do
   ]
 
   @type upload :: %{path: Path.t(), filename: String.t(), content_type: String.t() | nil}
-  @type source :: :upload | :import
+  @type source :: :upload | :import | :rewrite
 
   @doc false
   @spec refusal_reasons() :: [atom()]
   def refusal_reasons, do: @refusal_reasons
 
   @doc false
-  @spec create(TaskAttachment.t(), integer(), term(), [{:source, source()}]) ::
-          {:ok, TaskAttachment.t()} | {:error, atom() | Changeset.t()}
-  def create(%TaskAttachment{} = base, board_id, upload, opts) when is_integer(board_id) do
+  @spec create(row, integer(), term(), [{:source, source()}]) ::
+          {:ok, row} | {:error, atom() | Changeset.t()}
+        when row: Destination.t()
+  def create(base, board_id, upload, opts) when is_integer(board_id) do
     source = Keyword.fetch!(opts, :source)
 
     base
@@ -84,7 +92,7 @@ defmodule Kanban.Attachments.Pipeline do
   end
 
   defp run(base, board_id, upload) do
-    with {:ok, file, attrs} <- read_upload(upload, base.task_id) do
+    with {:ok, file, attrs} <- read_upload(upload, base) do
       try do
         prepare_and_store(base, board_id, attrs, file)
       after
@@ -171,32 +179,26 @@ defmodule Kanban.Attachments.Pipeline do
 
   # Everything that can refuse the file before it is stored: the changeset,
   # then the quota.
-  defp prepare(%TaskAttachment{} = base, board_id, attrs, file) do
+  defp prepare(base, board_id, attrs, file) do
     key = storage_key(board_id)
 
     with {:ok, changeset} <- build_changeset(base, key, attrs, file),
-         :ok <- Usage.check_limits(base.task_id, Usage.quota_scope(board_id), file.size) do
+         :ok <- Destination.check_limits(base, Usage.quota_scope(board_id), file.size) do
       {:ok, changeset, key}
     end
   end
 
   # The upload's shape, then the per-task count, which needs no file IO, and
   # only then the file itself.
-  defp read_upload(%{path: path, filename: filename} = upload, task_id)
+  defp read_upload(%{path: path, filename: filename} = upload, base)
        when is_binary(path) and is_binary(filename) do
-    with :ok <- precheck_count(task_id),
+    with :ok <- Destination.precheck(base),
          {:ok, file} <- inspect_file(path) do
       {:ok, file, %{filename: filename, content_type: Map.get(upload, :content_type)}}
     end
   end
 
-  defp read_upload(_upload, _task_id), do: {:error, :unreadable}
-
-  defp precheck_count(task_id) do
-    if Usage.count_for_task(task_id) >= Limits.max_files_per_task(),
-      do: {:error, :too_many_files},
-      else: :ok
-  end
+  defp read_upload(_upload, _base), do: {:error, :unreadable}
 
   defp file_size(path) do
     case File.stat(path) do
@@ -236,7 +238,7 @@ defmodule Kanban.Attachments.Pipeline do
   # not prove is text.
   defp build_changeset(base, key, attrs, file) do
     changeset =
-      TaskAttachment.create_changeset(
+      Destination.changeset(
         %{base | storage_key: key},
         Map.merge(attrs, %{byte_size: file.size, sha256: file.sha256}),
         {:file, file.path}
@@ -304,15 +306,15 @@ defmodule Kanban.Attachments.Pipeline do
     |> Repo.insert!()
   end
 
-  defp insert(changeset, key, size, board_id) do
-    task_id = Changeset.get_field(changeset, :task_id)
-
+  # The row's ids are server-set, so they are on the changeset's struct, never
+  # among its changes.
+  defp insert(%Changeset{data: base} = changeset, key, size, board_id) do
     Repo.transact(fn ->
-      with {:ok, scope} <- Usage.lock_for_upload(task_id, upload_refs(changeset, board_id)),
-           :ok <- Usage.check_limits(task_id, scope, size),
-           {:ok, attachment} <- changeset |> Repo.insert() |> map_insert_error(),
+      with {:ok, scope} <- Destination.lock(base, board_id),
+           :ok <- Destination.check_limits(base, scope, size),
+           {:ok, row} <- changeset |> Repo.insert() |> map_insert_error(),
            :ok <- release_pending_tombstone(key) do
-        {:ok, attachment}
+        {:ok, row}
       end
     end)
   end
@@ -333,21 +335,8 @@ defmodule Kanban.Attachments.Pipeline do
     end
   end
 
-  # The rows the upload depends on besides the task, in the order
-  # Usage.lock_for_upload/2 key-share locks them. The board row is locked
-  # although the row does not reference it: a board deletion locks it before
-  # its cascade reaches the task, and a board move into an Organization locks
-  # it FOR UPDATE (Kanban.Workspaces.BoardMoves), so this serializes with both.
-  defp upload_refs(changeset, board_id) do
-    [
-      uploaded_by_id: Changeset.get_field(changeset, :uploaded_by_id),
-      board_id: board_id,
-      comment_id: Changeset.get_field(changeset, :comment_id)
-    ]
-  end
-
-  # A task, comment or uploader deleted between the checks and the insert
-  # fails a foreign key; to the caller the thing it named is gone.
+  # A task, comment, rewrite or uploader deleted between the checks and the
+  # insert fails a foreign key; to the caller the thing it named is gone.
   defp map_insert_error({:error, %Changeset{errors: errors} = changeset}) do
     if errors != [] and Enum.all?(errors, fn {field, _} -> field in @fk_fields end),
       do: {:error, :not_found},
@@ -380,18 +369,11 @@ defmodule Kanban.Attachments.Pipeline do
     Repo.delete_all(query)
   end
 
-  defp report({:ok, attachment} = result, _base, board_id, source) do
+  defp report({:ok, row} = result, _base, board_id, source) do
     Kanban.Telemetry.emit(
       [:kanban, :attachment, :uploaded],
-      %{count: 1, byte_size: attachment.byte_size},
-      %{
-        attachment_id: attachment.id,
-        task_id: attachment.task_id,
-        board_id: board_id,
-        comment_id: attachment.comment_id,
-        user_id: attachment.uploaded_by_id,
-        source: source
-      }
+      %{count: 1, byte_size: row.byte_size},
+      Map.merge(Destination.uploaded_metadata(row), %{board_id: board_id, source: source})
     )
 
     result
@@ -414,13 +396,11 @@ defmodule Kanban.Attachments.Pipeline do
     Kanban.Telemetry.emit(
       [:kanban, :attachment, :upload_refused],
       %{count: 1},
-      %{
+      Map.merge(Destination.refused_metadata(base), %{
         reason: reason,
         source: source,
-        task_id: base.task_id,
-        board_id: board_id,
-        user_id: base.uploaded_by_id
-      }
+        board_id: board_id
+      })
     )
   end
 end

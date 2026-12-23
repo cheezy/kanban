@@ -5,13 +5,36 @@ defmodule Kanban.AttachmentsFixtures do
   `attachment_fixture/2` inserts a `task_attachments` row directly, bypassing
   the changeset and writing no blob to storage, so a test can exercise the
   schema, associations and the blob-deletion trigger without a storage
-  adapter.
+  adapter. `rewrite_file_fixture/2` does the same for a Jira rewrite's source
+  file.
   """
 
   alias Kanban.Attachments.Storage
   alias Kanban.Attachments.TaskAttachment
   alias Kanban.Columns.Column
+  alias Kanban.Imports.RewriteFile
   alias Kanban.Repo
+
+  @doc """
+  Inserts a source file held by `rewrite`, with a storage key on the
+  rewrite's board. `attrs` may override any `RewriteFile` field.
+  """
+  def rewrite_file_fixture(rewrite, attrs \\ %{}) do
+    unique = System.unique_integer([:positive])
+
+    %RewriteFile{
+      rewrite_id: rewrite.id,
+      external_id: "#{unique}",
+      external_key: "PAY-#{unique}",
+      filename: "source-#{unique}.txt",
+      content_type: "text/plain",
+      byte_size: 12,
+      sha256: sha256_hex("source-#{unique}"),
+      storage_key: unique_storage_key(rewrite.board_id)
+    }
+    |> struct!(Map.new(attrs))
+    |> Repo.insert!()
+  end
 
   @doc """
   Inserts an attachment on `task`. The storage key's prefix is the task's
