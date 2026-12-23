@@ -140,6 +140,15 @@ that file, and with `--all`, it checks nothing. A list with anything but strings
 in it is read for its strings alone, and a list held in a module attribute is
 not read.
 
+## States no screenshot draws
+
+In each module where the branch changes a `*UiState.kt` or a
+`*ScreenshotTest.kt`, and not with `--all`, it looks for a constructor's
+`val …ing: Boolean = false`, such as `loadingMore`, that the rest of its
+`*UiState.kt` reads and that no `*ScreenshotTest.kt` of the module sets to
+`true`. Shoot the state, or say why it needs no screenshot with a
+`// lesson-ok: <reason>` on the flag's line or directly above it.
+
 ## Public code nothing uses
 
 Then, except with `--all`, it looks for a `public` Kotlin declaration that no

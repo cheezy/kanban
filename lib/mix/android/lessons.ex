@@ -29,6 +29,7 @@ defmodule Mix.Android.Lessons do
   alias Mix.Android.ScreenshotCoverage
   alias Mix.Android.SessionEnd
   alias Mix.Android.StaleStatement
+  alias Mix.Android.UnshotState
   alias Mix.Android.UnusedImport
   alias Mix.Android.UnusedPublic
 
@@ -492,8 +493,9 @@ defmodule Mix.Android.Lessons do
   lesson. Without git it says so and checks nothing. Then it checks what the
   app's sign-in stores do at a session's end, that Sign in clears what each
   feature saved and, except with `all: true`, the behaviour matrix, its waived
-  contract row and the break-its of the branch's task, the public code it
-  leaves unused and what its documents still state.
+  contract row and the break-its of the branch's task, the states no
+  screenshot draws, the public code it leaves unused and what its documents
+  still state.
   `Mix.Lessons.check!/2` has the options.
   """
   @spec check!(keyword()) :: :ok
@@ -504,5 +506,7 @@ defmodule Mix.Android.Lessons do
     if opts[:all], do: :ok, else: Enum.each(task_checks(), & &1.check!(opts))
   end
 
-  defp task_checks, do: [BehaviourMatrix, ContractRow, LoopValues, UnusedPublic, StaleStatement]
+  defp task_checks do
+    [BehaviourMatrix, ContractRow, LoopValues, UnshotState, UnusedPublic, StaleStatement]
+  end
 end
