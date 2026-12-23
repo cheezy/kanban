@@ -1,13 +1,15 @@
 defmodule KanbanWeb.Plugs.AttachmentDownloadAccept do
   @moduledoc """
-  Lets `GET /api/tasks/:id/attachments/:attachment_id` serve a client
-  whatever its `Accept` header says.
+  Lets the routes that send a file's own bytes,
+  `GET /api/tasks/:id/attachments/:attachment_id` and
+  `GET /api/import_rewrites/:id/files/:file_id`, serve a client whatever its
+  `Accept` header says.
 
   Every `/api` route sits behind `plug :accepts, ["json"]`, which answers
   `406` to an `Accept` header that names no JSON-compatible type. A
   download's body is the file's own bytes, never JSON, and HTTP clients
   fetching a file commonly send `Accept: application/octet-stream` or the
-  file's own type, so on this route the header is not negotiated: the JSON
+  file's own type, so on these routes the header is not negotiated: the JSON
   format is selected through the `_format` param, which
   `Phoenix.Controller.accepts/2` reads before the header. The bytes are
   sent with the stored content type and every error still renders as the

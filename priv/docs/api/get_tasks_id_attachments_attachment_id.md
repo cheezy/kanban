@@ -67,12 +67,13 @@ The body is the file's bytes, streamed in chunks. These headers come with it:
 
 | Header | Value |
 |--------|-------|
-| `Content-Type` | The stored type when it is on the attachments allow-list, otherwise `application/octet-stream` |
+| `Content-Type` | The stored type when it is on the attachments allow-list (`application/json` as `application/json; charset=utf-8`), otherwise `application/octet-stream` |
 | `Content-Length` | The attachment's `byte_size` |
 | `Content-Disposition` | `attachment`, with an ASCII `filename` and an RFC 5987 `filename*` built from the stored name |
 | `X-Content-Type-Options` | `nosniff` |
 | `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'; sandbox` |
 | `Cache-Control` | `private, no-store` |
+| `Cross-Origin-Resource-Policy` | `same-origin` |
 
 If the connection closes before `Content-Length` bytes have arrived, the
 download is incomplete: the server aborts a transfer that falls short rather

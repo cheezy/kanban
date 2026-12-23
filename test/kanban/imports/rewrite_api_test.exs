@@ -4,6 +4,7 @@ defmodule Kanban.Imports.RewriteApiTest do
 
   import Ecto.Query
   import Kanban.AccountsFixtures
+  import Kanban.AttachmentsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
@@ -210,6 +211,76 @@ defmodule Kanban.Imports.RewriteApiTest do
                "workspace_id" => ctx.workspace.id,
                "run_id" => ctx.run.id,
                "rewrite_id" => rewrite.id,
+               "token_id" => ctx.token.id
+             }
+    end
+  end
+
+  describe "get_file/2" do
+    setup ctx do
+      rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: :pending})
+      file = rewrite_file_fixture(rewrite)
+      %{rewrite: rewrite, source: file, access: access(rewrite, [file.id])}
+    end
+
+    # The access fetch/4 returns, as far as get_file/2 reads it, with a bundle
+    # that lists the files `ids`.
+    defp access(rewrite, ids) do
+      bundle = Jason.encode!(%{items: [], files: Enum.map(ids, &%{id: &1})})
+      %{rewrite: %{rewrite | bundle_json: bundle}}
+    end
+
+    test "returns a file of the rewrite that its bundle lists", ctx do
+      assert {:ok, found} = RewriteApi.get_file(ctx.access, ctx.source.id)
+      assert found.id == ctx.source.id
+      assert found.storage_key == ctx.source.storage_key
+    end
+
+    test "a held file the bundle does not list is :file_not_found", ctx do
+      left_out = rewrite_file_fixture(ctx.rewrite)
+
+      assert {:error, :file_not_found} = RewriteApi.get_file(ctx.access, left_out.id)
+    end
+
+    test "another rewrite's file is :file_not_found, even when listed", ctx do
+      other = rewrite_fixture(ctx.run, ctx.board, %{status: :pending})
+      theirs = rewrite_file_fixture(other)
+
+      access = access(ctx.rewrite, [theirs.id])
+
+      assert {:error, :file_not_found} = RewriteApi.get_file(access, theirs.id)
+    end
+
+    test "an unknown or unparsed id is :file_not_found", ctx do
+      missing = ctx.source.id + 1_000_000
+
+      access = access(ctx.rewrite, [missing])
+
+      assert {:error, :file_not_found} = RewriteApi.get_file(access, missing)
+      assert {:error, :file_not_found} = RewriteApi.get_file(ctx.access, nil)
+    end
+  end
+
+  describe "record_file_downloaded/2" do
+    test "writes the import_rewrite_file_downloaded row with the file's and token's ids", ctx do
+      rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: :pending})
+      file = rewrite_file_fixture(rewrite)
+      {:ok, access} = RewriteApi.fetch(ctx.token, rewrite.id, :bundle)
+
+      assert :ok = RewriteApi.record_file_downloaded(access, file)
+
+      assert [event] =
+               AuditLog.list_events([action: "import_rewrite_file_downloaded"], order: :asc)
+
+      assert event.organization_id == ctx.workspace.organization_id
+
+      assert event.metadata == %{
+               "user_id" => ctx.admin.id,
+               "organization_id" => ctx.workspace.organization_id,
+               "workspace_id" => ctx.workspace.id,
+               "run_id" => ctx.run.id,
+               "rewrite_id" => rewrite.id,
+               "file_id" => file.id,
                "token_id" => ctx.token.id
              }
     end

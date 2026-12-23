@@ -389,12 +389,13 @@ defmodule KanbanWeb.API.OpenApiContractTest do
     # W3087: the Jira import rewrite operations document every status their
     # refusals use, since the plugin acts on each refusal by its status and
     # reason; the draft adds the size cap and the invalid draft.
-    test "OpenAPI spec test covers the three operations", %{spec: spec} do
+    test "OpenAPI spec test covers the operation of every rewrite route", %{spec: spec} do
       read = ~w(200 401 403 404 406 409 429)
 
       for {method, path, codes} <- [
             {"get", "/api/import_rewrites/{id}", read},
             {"get", "/api/import_rewrites/{id}/bundle", read},
+            {"get", "/api/import_rewrites/{id}/files/{file_id}", read ++ ["503"]},
             {"post", "/api/import_rewrites/{id}/draft", read ++ ~w(413 422)}
           ] do
         responses = get_in(spec, ["paths", path, method, "responses"])
@@ -409,6 +410,26 @@ defmodule KanbanWeb.API.OpenApiContractTest do
 
       for reason <- ~w(rewrite_closed not_ready run_not_imported stale_bundle) do
         assert draft["responses"]["409"]["description"] =~ reason
+      end
+    end
+
+    # A token whose creator was removed as an org-admin, or whose workspace
+    # was archived, is revoked, so it never reaches the 404 its text names;
+    # import_rewrite_files_test.exs proves the 401.
+    test "every rewrite route's 404 text says a revoked token gets 401", %{spec: spec} do
+      described =
+        for {path, operations} <- spec["paths"],
+            String.starts_with?(path, "/api/import_rewrites/"),
+            {verb, %{"responses" => %{"404" => response}}} <- operations,
+            do: {verb, path, response["description"]}
+
+      assert length(described) == 4
+
+      for {verb, path, description} <- described do
+        assert description =~
+                 "Removing the creator as an org-admin or archiving the workspace revokes " <>
+                   "the token, which then gets 401 instead.",
+               "#{verb} #{path}"
       end
     end
 

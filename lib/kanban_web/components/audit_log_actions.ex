@@ -133,6 +133,9 @@ defmodule KanbanWeb.AuditLogActions do
   def action_label("import_bundle_fetched"),
     do: pgettext("audit action", "Jira rewrite bundle fetched")
 
+  def action_label("import_rewrite_file_downloaded"),
+    do: pgettext("audit action", "Jira rewrite file downloaded")
+
   def action_label("import_draft_submitted"),
     do: pgettext("audit action", "Jira rewrite draft submitted")
 

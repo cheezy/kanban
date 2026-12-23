@@ -240,7 +240,7 @@ page. The work already imported for that epic stays.
   that are open reload, and that is all.
 - Every step is recorded in the Organization audit log as an `import_` event:
   the connection saved or deleted, the run started, imported or undone, the
-  bundle fetched, the draft submitted, each rewrite signed off or left in
+  bundle fetched, a source file downloaded, the draft submitted, each rewrite signed off or left in
   Jira, and every action refused because the person is not an org-admin.
 - The Jira token is stored encrypted and never returned by any page or API.
 - Import only data you are allowed to move into Stride. The pilot is meant
@@ -261,7 +261,8 @@ does not yet:
 - offer a mapping page, custom field mapping or **Invite** for unmatched
   people;
 - copy the attachments of work imported directly (they stay as links to
-  Jira), or let the rewrite agent download the files copied for a rewrite;
+  Jira), or have the rewrite plugin download the files copied for a rewrite,
+  which [the API](api/get_import_rewrites_id_files_file_id.md) already serves;
 - discard a draft, rebuild a bundle or download all the Jira data;
 - re-sync with Jira, finish a migration or mark issues moved to Stride.
 
@@ -271,5 +272,5 @@ A run is limited to 500 MB of fetched data and 500 comments per issue.
 
 - [Import from Jira: Implementation Design](plans/IMPORT-FROM-JIRA-DESIGN.md) — the whole design, its phases and its decisions.
 - [Jira import test site](plans/jira-import-test-site.md) — the purpose-made Jira Cloud site the import and the pilot demo are tested against.
-- [GET /api/import_rewrites/:id](api/get_import_rewrites_id.md), [GET /api/import_rewrites/:id/bundle](api/get_import_rewrites_id_bundle.md) and [POST /api/import_rewrites/:id/draft](api/post_import_rewrites_id_draft.md) — the rewrite API the plugin calls.
+- [GET /api/import_rewrites/:id](api/get_import_rewrites_id.md), [GET /api/import_rewrites/:id/bundle](api/get_import_rewrites_id_bundle.md), [GET /api/import_rewrites/:id/files/:file_id](api/get_import_rewrites_id_files_file_id.md) and [POST /api/import_rewrites/:id/draft](api/post_import_rewrites_id_draft.md) — the rewrite API the plugin calls.
 - [Telemetry](telemetry.md) — the import events, `[:kanban, :import, ...]` in its event reference.

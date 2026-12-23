@@ -2115,7 +2115,7 @@ org-admin role, the plan, then the rewrite's status
 |---|---|
 | `GET /api/import_rewrites/:id` | Returns the rewrite's status, the bundle's SHA-256, the destination board, the goal of a split epic and any note from **Send back** |
 | `GET /api/import_rewrites/:id/bundle` | Returns the stored bundle bytes exactly as they were hashed, as `application/json`, with the SHA-256 in an `X-Stride-Bundle-SHA256` header. The client hashes the body it received |
-| `GET /api/import_rewrites/:id/files/:file_id` | Streams one source file, with the same headers, uniform 404s, plan check and per-token rate limit as the task attachment download (`GET /api/tasks/:id/attachments/:attachment_id`). The server side matches; the plugin still needs its own download script, because the rewrite download rules differ ([§6A.5](#6a5-how-a-rewrite-runs)) |
+| `GET /api/import_rewrites/:id/files/:file_id` | Streams one source file the bundle lists, with the same security headers and uniform 404s as the task attachment download (`GET /api/tasks/:id/attachments/:attachment_id`), but `Content-Disposition: inline` for raster images (the review's m5) and the rewrite API's own plan check and rate limit. The server side matches; the plugin still needs its own download script, because the rewrite download rules differ ([§6A.5](#6a5-how-a-rewrite-runs)) |
 | `POST /api/import_rewrites/:id/draft` | Takes the draft, the coverage map, the reviewer's findings, the bundle hash, the per-file download results, the agent name and the plugin variant and version that drafted it (`stride-copilot-import 0.1.0`). Validates without writing, returns the coverage report, and moves the rewrite to `drafted`. Every submission is audited with the token's id ([§21.2](#212-audit-log)) |
 
 **The draft's shape** is the goal-and-tasks shape of
@@ -2930,6 +2930,7 @@ acted, or no user for the automatic credential expiry.
 | `import_run_finished` (Phase 3) | `user_id`, `run_id` | **Finish migration** |
 | `import_run_undone` | `user_id`, `run_id`, `board_count`, `task_count` | **Undo import** |
 | `import_bundle_fetched` | `user_id`, `run_id`, `rewrite_id`, `token_id` | A bundle is served |
+| `import_rewrite_file_downloaded` | `user_id`, `run_id`, `rewrite_id`, `file_id`, `token_id` | A source file is served |
 | `import_draft_submitted` | `user_id`, `run_id`, `rewrite_id`, `token_id`, `task_count` | A draft is accepted |
 | `import_rewrite_signed_off`, `import_rewrite_sent_back`, `import_rewrite_left_in_jira` | `user_id`, `run_id`, `rewrite_id`, `dropped_count`, `dropped_issues` (and `left_in_jira_reason` for `import_rewrite_left_in_jira`) | The person's decision on a rewrite. An epic left in Jira on the **Rewrite or import** page writes its `import_rewrite_left_in_jira` row when **Import** creates the rewrite, with the user who chose it |
 | `import_action_refused` | `user_id`, `organization_id`, `workspace_id`, `run_id`, `action` | An import action refused because the person is not, or is no longer, an org-admin; `action` is the fixed name from `Kanban.Imports.Policy.actions/0` |
@@ -2947,7 +2948,7 @@ only. The key is not called `reason`, because other import actions use
 `secret`, `password`, `authorization`, `otp`), unless it ends in `_id`, from
 the stored row as well. Stored values are cut at 2,000 characters, so the list
 is complete in `import_rewrites.coverage`, which the row points to by
-`rewrite_id`. The bundle and draft events record the token's row id
+`rewrite_id`. The bundle, file and draft events record the token's row id
 (`token_id`), never the token.
 
 The rewrite API calls are also counted in the API family
@@ -2955,7 +2956,7 @@ The rewrite API calls are also counted in the API family
 `board_id`, `user_id`, `path` and `method` keys): `import_bundle_fetched`
 (`rewrite_id`, `api_token_id`), `import_draft_submitted` (`rewrite_id`,
 `api_token_id`) and `import_rewrite_file_downloaded` (`rewrite_id`,
-`file_id`), as `attachment_downloaded` is for task files.
+`file_id`, `api_token_id`), as `attachment_downloaded` is for task files.
 
 ### 21.3 The report
 

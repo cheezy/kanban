@@ -202,6 +202,23 @@ defmodule Kanban.Imports.Rewrite.BundleTest do
     end
   end
 
+  describe "lists_file?/2" do
+    test "is true only for the id of a file in files" do
+      item =
+        jira_item("PAY-1", attachments: [attachment("1", "a.txt"), attachment("2", "b.txt")])
+
+      %{bytes: bytes} = build([item], [], [stored("1")], %{"2" => :failed})
+
+      assert Bundle.lists_file?(bytes, 901)
+      refute Bundle.lists_file?(bytes, 902)
+    end
+
+    test "is false for a bundle with no files, or none listed" do
+      refute Bundle.lists_file?(~s({"items":[{"id":901}]}), 901)
+      refute Bundle.lists_file?(Bundle.build([], []).bytes, 901)
+    end
+  end
+
   describe "build/2: what an item carries" do
     test "source ids on the description and each comment's paragraphs" do
       comment = jira_comment("First\n\nSecond", at(5), external_id: "10231")

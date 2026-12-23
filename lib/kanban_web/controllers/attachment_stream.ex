@@ -1,8 +1,11 @@
 defmodule KanbanWeb.AttachmentStream do
   @moduledoc """
-  Streams an attachment's stored bytes into a response, shared by the browser
-  routes (`KanbanWeb.AttachmentController`) and the API download route
-  (`KanbanWeb.API.TaskAttachmentController`).
+  Streams a stored file's bytes into a response, shared by the browser
+  routes (`KanbanWeb.AttachmentController`), the API download route
+  (`KanbanWeb.API.TaskAttachmentController`) and the API route for a source
+  file of a Jira import's rewrite (`KanbanWeb.API.ImportRewriteController`).
+  The row is a `Kanban.Attachments.TaskAttachment` or a
+  `Kanban.Imports.RewriteFile`.
 
   Serving is split in two so the status is decided before any header is sent:
 
@@ -24,14 +27,16 @@ defmodule KanbanWeb.AttachmentStream do
   A client that goes away ends the stream quietly. A blob longer than its row
   is cut at the declared length and logged.
 
-  Storage failures are logged with the attachment id and a reason atom only:
-  never the storage key, the file name or the contents.
+  Storage failures are logged with the row's id (`attachment_id=`, or
+  `rewrite_file_id=` for a rewrite's file) and a reason atom only: never the
+  storage key, the file name or the contents.
   """
 
   import Plug.Conn
 
   alias Kanban.Attachments.Storage
   alias Kanban.Attachments.TaskAttachment
+  alias Kanban.Imports.RewriteFile
   alias KanbanWeb.AttachmentResponse
 
   require Logger
@@ -41,14 +46,18 @@ defmodule KanbanWeb.AttachmentStream do
     Raised after the headers of a 200 are sent when the body fell short of
     the declared `content-length`, so the server closes the connection
     instead of finishing a response that would pass for the whole file.
-    Carries the attachment id only, never the storage key or the file name.
+    Carries the row's kind and id only (`"attachment"` or `"rewrite file"`),
+    never the storage key or the file name.
     """
-    defexception [:attachment_id]
+    defexception [:kind, :id]
 
     @impl true
-    def message(%{attachment_id: id}),
-      do: "attachment #{id} ended before its recorded size; the response was aborted"
+    def message(%{kind: kind, id: id}),
+      do: "#{kind} #{id} ended before its recorded size; the response was aborted"
   end
+
+  @typedoc "A row whose stored bytes can be served."
+  @type file :: TaskAttachment.t() | RewriteFile.t()
 
   @typedoc "An opened body: the chunks to send, or `:head` for a body-less `HEAD`."
   @type body :: Enumerable.t() | :head
@@ -59,15 +68,15 @@ defmodule KanbanWeb.AttachmentStream do
   again), or `{:error, :not_found}` for a missing object or an unusable key,
   or `{:error, :storage_unavailable}` when storage fails. No header is sent.
   """
-  @spec open(TaskAttachment.t(), boolean()) ::
+  @spec open(file(), boolean()) ::
           {:ok, body()} | {:error, :not_found | :storage_unavailable}
-  def open(%TaskAttachment{} = attachment, head?) do
+  def open(%struct{} = attachment, head?) when struct in [TaskAttachment, RewriteFile] do
     case Storage.stream(attachment.storage_key) do
       {:ok, chunks} ->
         close_for_head(chunks, attachment, head?)
 
       {:error, reason} ->
-        log_failure(attachment.id, reason)
+        log_failure(attachment, reason)
         {:error, open_error(reason)}
     end
   end
@@ -77,9 +86,9 @@ defmodule KanbanWeb.AttachmentStream do
   recorded `byte_size` and the opened `body`. Raises
   `KanbanWeb.AttachmentStream.IncompleteTransfer` when the body falls short.
   """
-  @spec send_attachment(Plug.Conn.t(), TaskAttachment.t(), :attachment | :inline, body()) ::
-          Plug.Conn.t()
-  def send_attachment(conn, %TaskAttachment{} = attachment, disposition, body) do
+  @spec send_attachment(Plug.Conn.t(), file(), :attachment | :inline, body()) :: Plug.Conn.t()
+  def send_attachment(conn, %struct{} = attachment, disposition, body)
+      when struct in [TaskAttachment, RewriteFile] do
     conn
     |> put_headers(AttachmentResponse.response_headers(attachment, disposition))
     |> put_resp_header("content-length", Integer.to_string(attachment.byte_size))
@@ -104,7 +113,7 @@ defmodule KanbanWeb.AttachmentStream do
   end
 
   defp refuse_head(attachment, reason) do
-    log_failure(attachment.id, reason)
+    log_failure(attachment, reason)
     {:error, :storage_unavailable}
   end
 
@@ -118,7 +127,7 @@ defmodule KanbanWeb.AttachmentStream do
   defp stream_body(conn, _attachment, :head), do: conn
 
   defp stream_body(conn, attachment, chunks),
-    do: conn |> stream_chunks(attachment, chunks) |> finish(attachment.id)
+    do: conn |> stream_chunks(attachment, chunks) |> finish(attachment)
 
   # Enumerated here, in the process that called Storage.stream/1, as the S3
   # stream requires. At most the recorded byte_size is sent, the length the
@@ -159,29 +168,36 @@ defmodule KanbanWeb.AttachmentStream do
   # recorded size: logged, not aborted. A body that fell short cannot become
   # an error status any more, and a finished response would pass for the
   # whole file, so it is logged and the connection is aborted.
-  defp finish({:done, conn}, _attachment_id), do: conn
-  defp finish({:closed, conn}, _attachment_id), do: conn
+  defp finish({:done, conn}, _attachment), do: conn
+  defp finish({:closed, conn}, _attachment), do: conn
 
-  defp finish({:overlong, conn}, attachment_id) do
-    log_failure(attachment_id, :size_mismatch)
+  defp finish({:overlong, conn}, attachment) do
+    log_failure(attachment, :size_mismatch)
     conn
   end
 
-  defp finish({:short, reason}, attachment_id) do
-    log_failure(attachment_id, reason)
-    raise IncompleteTransfer, attachment_id: attachment_id
+  defp finish({:short, reason}, attachment) do
+    log_failure(attachment, reason)
+    raise IncompleteTransfer, kind: kind(attachment), id: attachment.id
   end
+
+  defp kind(%TaskAttachment{}), do: "attachment"
+  defp kind(%RewriteFile{}), do: "rewrite file"
 
   # File.Error's message holds the path, which is the storage key, so only
   # its reason atom is kept.
   defp stream_reason(%File.Error{reason: reason}) when is_atom(reason), do: reason
   defp stream_reason(_exception), do: :stream_failed
 
-  defp log_failure(attachment_id, reason) do
+  # Each kind of row has its own key: the ids of the two tables overlap.
+  defp log_failure(attachment, reason) do
     Logger.warning(
-      "attachment stream failed: attachment_id=#{attachment_id} reason=#{inspect(reason_code(reason))}"
+      "attachment stream failed: #{id_key(attachment)}=#{attachment.id} reason=#{inspect(reason_code(reason))}"
     )
   end
+
+  defp id_key(%TaskAttachment{}), do: "attachment_id"
+  defp id_key(%RewriteFile{}), do: "rewrite_file_id"
 
   defp reason_code(reason) when is_atom(reason), do: reason
   defp reason_code(_reason), do: :unknown

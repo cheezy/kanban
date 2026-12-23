@@ -21790,3 +21790,9 @@ msgstr "Alvo %{name}"
 #, elixir-autogen, elixir-format
 msgid "After Import, Stride copies the files of the issues to rewrite. A file it cannot store is listed as a link to Jira, and one that only a restricted comment mentions is left out."
 msgstr "Depois da importação, o Stride copia os arquivos dos itens a serem reescritos. Um arquivo que ele não consegue armazenar aparece como link para o Jira, e um que só um comentário restrito menciona fica de fora."
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira rewrite file downloaded"
+msgstr "Arquivo de reescrita do Jira baixado"

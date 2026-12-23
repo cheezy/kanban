@@ -101,6 +101,7 @@ doc_guards=(
   test/kanban_web/controllers/api/me/target_controller_test.exs
   test/kanban_web/controllers/api/task_controller_test.exs
   test/kanban_web/controllers/api/task_fields_projection_test.exs
+  test/kanban_web/controllers/attachment_response_test.exs
   test/kanban_web/controllers/docs_controller_test.exs
   test/kanban_web/controllers/org_audit_log_export_controller_test.exs
   test/kanban_web/controllers/page_controller_test.exs

@@ -42,9 +42,16 @@ defmodule Kanban.Imports.RewriteApi do
   `POST /api/import_rewrites/:id/draft` (W3087) runs these checks with
   `:draft`, then `Kanban.Imports.RewriteDrafts.submit/3`.
 
-  `record_bundle_fetched/1` and `record_draft_submitted/2` write the
-  `import_bundle_fetched` and `import_draft_submitted` audit rows with the
-  token's row id, never the token.
+  `GET /api/import_rewrites/:id/files/:file_id` (W3193) runs them with
+  `:bundle`, then `get_file/2`: a file of this rewrite that its frozen bundle
+  lists. The bundle leaves out a file a restricted comment points at and the
+  files of a held-out issue, so a stored file it does not list is
+  `:file_not_found`, exactly like another rewrite's file or none.
+
+  `record_bundle_fetched/1`, `record_file_downloaded/2` and
+  `record_draft_submitted/2` write the `import_bundle_fetched`,
+  `import_rewrite_file_downloaded` and `import_draft_submitted` audit rows
+  with the token's row id, never the token.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -56,6 +63,8 @@ defmodule Kanban.Imports.RewriteApi do
   alias Kanban.Boards.Board
   alias Kanban.FeatureFlags
   alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.Rewrite.Bundle
+  alias Kanban.Imports.RewriteFile
   alias Kanban.Imports.Run
   alias Kanban.Plans
   alias Kanban.RateLimit
@@ -63,8 +72,8 @@ defmodule Kanban.Imports.RewriteApi do
   alias Kanban.Workspaces.Workspace
 
   @typedoc """
-  What the request is for: the status (`show`), the bundle bytes, or a draft
-  submission.
+  What the request is for: the status (`show`), the bundle bytes or one of
+  the files the bundle lists, or a draft submission.
   """
   @type purpose :: :status | :bundle | :draft
 
@@ -117,6 +126,48 @@ defmodule Kanban.Imports.RewriteApi do
          :ok <- check_rights(api_token, rewrite, Keyword.get(opts, :surface, :rest)) do
       {:ok, access(api_token, rewrite)}
     end
+  end
+
+  @doc """
+  The source file `file_id` (`nil` for an id that did not parse) of the
+  rewrite in `access`, which `fetch/4` returned for `:bundle`. Only a file the
+  rewrite holds and its bundle lists is found: an unknown id, another
+  rewrite's file and a file the bundle leaves out are all
+  `{:error, :file_not_found}`.
+  """
+  @spec get_file(access(), pos_integer() | nil) ::
+          {:ok, RewriteFile.t()} | {:error, :file_not_found}
+  def get_file(%{rewrite: %Rewrite{id: rewrite_id, bundle_json: bundle}}, file_id)
+      when is_integer(file_id) and is_binary(bundle) do
+    # The row first, so an id that is not this rewrite's never costs a decode.
+    with %RewriteFile{} = file <- Repo.get_by(RewriteFile, id: file_id, rewrite_id: rewrite_id),
+         true <- Bundle.lists_file?(bundle, file_id) do
+      {:ok, file}
+    else
+      _missing_or_unlisted -> {:error, :file_not_found}
+    end
+  end
+
+  def get_file(_access, _file_id), do: {:error, :file_not_found}
+
+  @doc """
+  Writes the `import_rewrite_file_downloaded` audit row for a source file
+  that is being served. Records ids, never the file's name or contents.
+  """
+  @spec record_file_downloaded(access(), RewriteFile.t()) :: :ok
+  def record_file_downloaded(
+        %{rewrite: rewrite, run: run, workspace: workspace} = access,
+        %RewriteFile{id: file_id}
+      ) do
+    AuditLog.event(:import_rewrite_file_downloaded,
+      user_id: access.user.id,
+      organization_id: workspace.organization_id,
+      workspace_id: workspace.id,
+      run_id: run.id,
+      rewrite_id: rewrite.id,
+      file_id: file_id,
+      token_id: access.token_id
+    )
   end
 
   @doc """

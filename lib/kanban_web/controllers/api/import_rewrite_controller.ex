@@ -11,6 +11,16 @@ defmodule KanbanWeb.API.ImportRewriteController do
       an `x-stride-bundle-sha256` header. The bytes are sent as stored, never
       decoded and re-encoded, so the client can hash the body it received.
 
+    * `GET /api/import_rewrites/:id/files/:file_id` (W3193) streams one source
+      file the bundle lists, the path its `download_url` names: the bundle's
+      checks, then `Kanban.Imports.RewriteApi.get_file/2`. The stored object
+      is opened before any header is sent (`KanbanWeb.AttachmentStream`), so a
+      missing blob is a `404` and a storage failure a `503`. The headers are
+      `KanbanWeb.AttachmentResponse`'s: `nosniff`, a sandboxing CSP and
+      `Content-Disposition: inline` only for the raster image types it allows,
+      `attachment` for every other type. Any `Accept` header is served
+      (`KanbanWeb.Plugs.AttachmentDownloadAccept`).
+
     * `POST /api/import_rewrites/:id/draft` (W3087) takes a draft of the
       rewrite: the same checks, then that the run is `imported`, then the
       size cap (`KanbanWeb.Plugs.ImportDraftBody` flags a body over 2 MiB
@@ -30,7 +40,8 @@ defmodule KanbanWeb.API.ImportRewriteController do
   board token before the reach check.
 
   A served bundle writes the `import_bundle_fetched` audit row and emits
-  `[:kanban, :api, :import_bundle_fetched]`; a `HEAD` gets the same status
+  `[:kanban, :api, :import_bundle_fetched]`, and a served file
+  `import_rewrite_file_downloaded` in both; a `HEAD` gets the same status
   and headers and writes and emits nothing.
   """
 
@@ -40,12 +51,14 @@ defmodule KanbanWeb.API.ImportRewriteController do
   alias Kanban.Imports.RewriteDrafts
   alias KanbanWeb.API.ImportRewriteJSON
   alias KanbanWeb.API.TaskErrors
+  alias KanbanWeb.AttachmentResponse
+  alias KanbanWeb.AttachmentStream
   alias KanbanWeb.IdParams
   alias KanbanWeb.Plugs.HeadRequest
   alias KanbanWeb.Plugs.ImportDraftBody
 
   def show(conn, params) do
-    case RewriteApi.fetch(conn.assigns.api_token, rewrite_id(params), :status) do
+    case RewriteApi.fetch(conn.assigns.api_token, id_param(params, "id"), :status) do
       {:ok, access} ->
         conn
         |> put_resp_header("cache-control", "private, no-store")
@@ -57,7 +70,7 @@ defmodule KanbanWeb.API.ImportRewriteController do
   end
 
   def draft(conn, params) do
-    case accept_draft(conn, rewrite_id(params)) do
+    case accept_draft(conn, id_param(params, "id")) do
       {:ok, access, result} ->
         emit_draft_submitted(conn, access)
 
@@ -83,7 +96,7 @@ defmodule KanbanWeb.API.ImportRewriteController do
   end
 
   def bundle(conn, params) do
-    case RewriteApi.fetch(conn.assigns.api_token, rewrite_id(params), :bundle) do
+    case RewriteApi.fetch(conn.assigns.api_token, id_param(params, "id"), :bundle) do
       {:ok, access} ->
         record_fetch(conn, access)
         send_bundle(conn, access.rewrite)
@@ -93,8 +106,43 @@ defmodule KanbanWeb.API.ImportRewriteController do
     end
   end
 
-  defp rewrite_id(params) do
-    case IdParams.parse(params["id"]) do
+  def file(conn, params) do
+    case open_file(conn, params) do
+      {:ok, access, file, body} ->
+        record_download(conn, access, file, body)
+        AttachmentStream.send_attachment(conn, file, disposition(file), body)
+
+      {:error, reason} ->
+        render_refusal(conn, reason)
+    end
+  end
+
+  defp open_file(conn, params) do
+    with {:ok, access} <-
+           RewriteApi.fetch(conn.assigns.api_token, id_param(params, "id"), :bundle),
+         {:ok, file} <- RewriteApi.get_file(access, id_param(params, "file_id")),
+         {:ok, body} <- open_blob(file, conn) do
+      {:ok, access, file, body}
+    end
+  end
+
+  # A missing blob is the file's 404, not RewriteApi's :not_found, which is
+  # the rewrite's.
+  defp open_blob(file, conn) do
+    case AttachmentStream.open(file, HeadRequest.head?(conn)) do
+      {:ok, body} -> {:ok, body}
+      {:error, :not_found} -> {:error, :file_not_found}
+      {:error, :storage_unavailable} -> {:error, :attachment_storage_unavailable}
+    end
+  end
+
+  defp disposition(file) do
+    if AttachmentResponse.inline_image?(file.content_type), do: :inline, else: :attachment
+  end
+
+  # nil for an id that is not a positive bigint: it names nothing.
+  defp id_param(params, key) do
+    case IdParams.parse(params[key]) do
       {:ok, id} -> id
       :error -> nil
     end
@@ -126,6 +174,23 @@ defmodule KanbanWeb.API.ImportRewriteController do
     end
   end
 
+  # Once the stored file is open and its bytes are about to be sent.
+  defp record_download(_conn, _access, _file, :head), do: :ok
+
+  defp record_download(conn, access, file, _chunks) do
+    :ok = RewriteApi.record_file_downloaded(access, file)
+
+    Kanban.Telemetry.emit([:kanban, :api, :import_rewrite_file_downloaded], %{count: 1}, %{
+      rewrite_id: access.rewrite.id,
+      file_id: file.id,
+      api_token_id: access.token_id,
+      board_id: access.board.id,
+      user_id: access.user.id,
+      path: conn.request_path,
+      method: conn.method
+    })
+  end
+
   # The body parser flagged a body over the cap and did not read it
   # (KanbanWeb.Plugs.ImportDraftBody); it is refused only now, after the
   # token's checks.
@@ -150,6 +215,9 @@ defmodule KanbanWeb.API.ImportRewriteController do
   end
 
   defp render_refusal(conn, {:rate_limited, _retry_after_ms} = reason),
+    do: TaskErrors.render_error(conn, reason)
+
+  defp render_refusal(conn, :attachment_storage_unavailable = reason),
     do: TaskErrors.render_error(conn, reason)
 
   defp render_refusal(conn, reason) do

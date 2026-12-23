@@ -537,6 +537,15 @@ defmodule KanbanWeb.Router do
     post "/import_rewrites/:id/draft", ImportRewriteController, :draft
   end
 
+  # The rewrite's source files (W3193) are board-optional like the rest of the
+  # rewrite API, and serve the file's own bytes, so any Accept header is
+  # answered, as on the attachment download.
+  scope "/api", KanbanWeb.API, as: :api do
+    pipe_through [:api_json, :attachment_download_accept, :api_board_optional, :api]
+
+    get "/import_rewrites/:id/files/:file_id", ImportRewriteController, :file
+  end
+
   pipeline :mcp_event_stream_accept do
     plug KanbanWeb.Plugs.McpEventStreamAccept
   end

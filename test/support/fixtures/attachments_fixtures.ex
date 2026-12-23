@@ -37,6 +37,24 @@ defmodule Kanban.AttachmentsFixtures do
   end
 
   @doc """
+  Like `rewrite_file_fixture/2`, but first stores `bytes` under the row's key
+  through `Kanban.Attachments.Storage`, and gives the row their real size and
+  sha256.
+  """
+  def stored_rewrite_file_fixture(rewrite, bytes, attrs \\ %{}) when is_binary(bytes) do
+    key = unique_storage_key(rewrite.board_id)
+    :ok = Storage.put(key, {:binary, bytes})
+
+    rewrite_file_fixture(
+      rewrite,
+      Map.merge(
+        %{storage_key: key, byte_size: byte_size(bytes), sha256: sha256_hex(bytes)},
+        Map.new(attrs)
+      )
+    )
+  end
+
+  @doc """
   Inserts an attachment on `task`. The storage key's prefix is the task's
   board, taken from its column; the row itself stores no board.
 

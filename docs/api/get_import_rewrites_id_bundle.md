@@ -57,8 +57,9 @@ The last two keys list the files attached to the issues in `items`:
   eight keys of a task attachment (`id`, `filename`, `content_type`,
   `byte_size`, `sha256`, `comment_id`, `uploaded_at`, `download_url`) and
   `key`, the Jira issue it is on. `comment_id` is always `null`: the file is
-  on no Stride comment yet. **The route in `download_url` is not available
-  yet** and answers `404`.
+  on no Stride comment yet. `download_url` is the path of
+  [GET /api/import_rewrites/:id/files/:file_id](get_import_rewrites_id_files_file_id.md),
+  which serves these files and no others.
 - `files_not_copied` lists each other file as a link to Jira: `key`,
   `filename`, `url` and a `reason`, one of `bad_name`, `empty`,
   `type_not_stored`, `type_mismatch`, `too_large`, `plan`, `quota` or
@@ -190,7 +191,7 @@ The rewrite is signed off or left in Jira. Stop working on this id:
 
 ### Too Many Requests (429)
 
-The limit is shared with
+The limit is shared by every rewrite route, as for
 [GET /api/import_rewrites/:id](get_import_rewrites_id.md#too-many-requests-429):
 60 requests a minute per token. Wait the number of seconds in `retry-after`.
 
@@ -211,4 +212,5 @@ again.
 ## See Also
 
 - [GET /api/import_rewrites/:id](get_import_rewrites_id.md) - The rewrite's status and bundle hash
+- [GET /api/import_rewrites/:id/files/:file_id](get_import_rewrites_id_files_file_id.md) - The bytes of a file in `files`
 - [API reference](README.md) - Errors and rate limits shared by every route

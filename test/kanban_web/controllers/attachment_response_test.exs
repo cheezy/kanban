@@ -3,6 +3,7 @@ defmodule KanbanWeb.AttachmentResponseTest do
 
   alias Kanban.Attachments.ContentType
   alias Kanban.Attachments.TaskAttachment
+  alias Kanban.Imports.RewriteFile
   alias KanbanWeb.AttachmentResponse
 
   doctest KanbanWeb.AttachmentResponse
@@ -92,6 +93,19 @@ defmodule KanbanWeb.AttachmentResponseTest do
     test "a format character before the dot gives both names the same base" do
       assert AttachmentResponse.safe_filename("#{@rlo}.txt") == "attachment.txt"
       assert AttachmentResponse.filename_star("#{@rlo}.txt") == "attachment.txt"
+    end
+
+    test "a leading joiner gives both names the same base" do
+      for joiner <- [@zwj, @zwnj],
+          {name, expected} <- [
+            {"#{joiner}.txt", "attachment.txt"},
+            {".#{joiner}txt", "attachment.txt"},
+            {"#{joiner}notes.txt", "notes.txt"},
+            {joiner, "attachment"}
+          ] do
+        assert AttachmentResponse.safe_filename(name) == expected
+        assert AttachmentResponse.filename_star(name) == expected
+      end
     end
   end
 
@@ -191,6 +205,42 @@ defmodule KanbanWeb.AttachmentResponseTest do
                 "attachment; filename=\"page.html\"; filename*=UTF-8''page.html"}
                | AttachmentResponse.security_headers()
              ]
+    end
+
+    test "gives a rewrite's source file the same headers" do
+      fields = %{filename: "shot.png", content_type: "image/png"}
+
+      source = struct!(RewriteFile, fields)
+      attachment = struct!(TaskAttachment, fields)
+
+      assert AttachmentResponse.response_headers(source, :inline) ==
+               AttachmentResponse.response_headers(attachment, :inline)
+    end
+  end
+
+  describe "the API docs" do
+    @pages ~w(get_import_rewrites_id_files_file_id.md get_tasks_id_attachments_attachment_id.md)
+
+    # The value the header table of a docs page gives for each header, by its
+    # lower-case name.
+    defp documented_headers(page) do
+      text = "docs/api" |> Path.join(page) |> File.read!()
+
+      for [_, name, value] <- Regex.scan(~r/^\| `([A-Za-z-]+)` \| (.+) \|$/m, text),
+          into: %{},
+          do: {String.downcase(name), value}
+    end
+
+    test "name the charset a JSON file is sent with" do
+      sent = AttachmentResponse.served_content_type("application/json")
+
+      for page <- @pages, do: assert(documented_headers(page)["content-type"] =~ "`#{sent}`")
+    end
+
+    test "list every security header a file is sent with, and its value" do
+      for page <- @pages, {name, value} <- AttachmentResponse.security_headers() do
+        assert documented_headers(page)[name] == "`#{value}`", "#{page} misses #{name}"
+      end
     end
   end
 end

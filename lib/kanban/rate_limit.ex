@@ -127,7 +127,7 @@ defmodule Kanban.RateLimit do
   files, so the limit leaves room to fetch several whole tasks a minute.
 
   `:import_rewrite` counts requests to the Jira import rewrite API
-  (`GET /api/import_rewrites/:id`, its `/bundle` and
+  (`GET /api/import_rewrites/:id`, its `/bundle` and `/files/:file_id`, and
   `POST /api/import_rewrites/:id/draft`, through
   `Kanban.Imports.RewriteApi`) per API token (`identity: "token:<id>"`, no
   IP and no rewrite id), with `check/2` after the feature flag and before

@@ -5,12 +5,14 @@ defmodule KanbanWeb.AttachmentResponse do
   be shown inline, the `Content-Type` sent, and the security headers every
   served attachment carries. `KanbanWeb.AttachmentStream` builds every
   served response from it, for the browser routes
-  (`KanbanWeb.AttachmentController`) and the API download route
-  (`KanbanWeb.API.TaskAttachmentController`); the preview route and the task
-  attachment list also call `inline_image?/1`.
+  (`KanbanWeb.AttachmentController`), the API download route
+  (`KanbanWeb.API.TaskAttachmentController`) and the API route for a source
+  file of a Jira import's rewrite (`KanbanWeb.API.ImportRewriteController`);
+  the preview route, the rewrite file route and the task attachment list also
+  call `inline_image?/1`.
 
-  The rules exist because an attachment is a file a board member uploaded,
-  served from the Stride origin:
+  The rules exist because an attachment is a file a board member uploaded, or
+  one copied from Jira, served from the Stride origin:
 
     * Only `image/png`, `image/jpeg`, `image/gif` and `image/webp` are ever
       shown inline (`inline_image?/1`), judged by the type the server stored.
@@ -25,9 +27,9 @@ defmodule KanbanWeb.AttachmentResponse do
       `-` and spaces, and `filename_star/1` builds the RFC 5987 `filename*`
       value with control and bidi format characters removed, then
       percent-encoded. Neither can carry a quote, a CR or an LF. Like
-      `Kanban.Attachments.Filename`, `filename*` keeps U+200C and U+200D, so
-      an emoji sequence or a Persian name is saved under the name it was
-      stored with. A name that is only an extension (`.txt`) keeps it after
+      `Kanban.Attachments.Filename`, `filename*` keeps U+200C and U+200D
+      inside a name, so an emoji sequence or a Persian name is saved under
+      the name it was stored with. A name that is only an extension (`.txt`) keeps it after
       the base name `attachment`.
     * `security_headers/0` adds `nosniff`, a `default-src 'none';
       frame-ancestors 'none'; sandbox` policy that replaces the page CSP for
@@ -38,6 +40,7 @@ defmodule KanbanWeb.AttachmentResponse do
 
   alias Kanban.Attachments.ContentType
   alias Kanban.Attachments.TaskAttachment
+  alias Kanban.Imports.RewriteFile
 
   @inline_types ~w(image/png image/jpeg image/gif image/webp)
   @fallback "attachment"
@@ -109,8 +112,8 @@ defmodule KanbanWeb.AttachmentResponse do
   Control (`Cc`) and format (`Cf`, which includes the bidi overrides such as
   U+202E) characters are removed except the zero-width non-joiner and joiner
   (U+200C, U+200D), which `Kanban.Attachments.Filename` keeps too. `/` and
-  `\\` become `_`, leading dots and spaces are dropped (a name that was only
-  an extension gets the base `"#{@fallback}"`), and the name is cut to
+  `\\` become `_`, leading dots, spaces and joiners are dropped (a name that
+  was only an extension gets the base `"#{@fallback}"`), and the name is cut to
   #{@max_encoded_length} code points, keeping its extension, before every
   byte outside the URI unreserved set is percent-encoded. A name that is empty afterwards, is not
   valid UTF-8 or is not a string becomes `"#{@fallback}"`.
@@ -178,11 +181,14 @@ defmodule KanbanWeb.AttachmentResponse do
   def security_headers, do: @security_headers
 
   @doc """
-  Every response header for serving `attachment` with `disposition`: the
-  content type, the content disposition and `security_headers/0`.
+  Every response header for serving `attachment`, a task attachment or a
+  rewrite's source file, with `disposition`: the content type, the content
+  disposition and `security_headers/0`.
   """
-  @spec response_headers(TaskAttachment.t(), :attachment | :inline) :: [{String.t(), String.t()}]
-  def response_headers(%TaskAttachment{} = attachment, disposition) do
+  @spec response_headers(TaskAttachment.t() | RewriteFile.t(), :attachment | :inline) ::
+          [{String.t(), String.t()}]
+  def response_headers(%struct{} = attachment, disposition)
+      when struct in [TaskAttachment, RewriteFile] do
     [
       {"content-type", served_content_type(attachment.content_type)},
       {"content-disposition", content_disposition(disposition, attachment.filename)}
@@ -190,11 +196,12 @@ defmodule KanbanWeb.AttachmentResponse do
     ]
   end
 
-  # Drops leading dots and spaces (a hidden or blank-looking name) and
-  # trailing spaces. A name that was only an extension (".txt", "...png")
-  # would lose the type hint it consists of, so it gets a base name instead.
+  # Drops leading dots, spaces and joiners (a hidden or blank-looking name; a
+  # joiner with nothing before it joins nothing) and trailing spaces. A name
+  # that was only an extension (".txt", "...png") would lose the type hint it
+  # consists of, so it gets a base name instead.
   defp trim_name(name) do
-    rest = Regex.replace(~r/\A[ .]+/, name, "")
+    rest = Regex.replace(~r/\A[ .\x{200C}\x{200D}]+/u, name, "")
     leading = binary_part(name, 0, byte_size(name) - byte_size(rest))
     rest = String.trim_trailing(rest, " ")
 

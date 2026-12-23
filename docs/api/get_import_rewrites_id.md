@@ -95,7 +95,10 @@ The request could not be parsed. See
 ### Unauthorized (401)
 
 The `Authorization` header is missing or invalid, or the token is unknown,
-revoked or expired, or its user is disabled. See
+revoked or expired, or its user is disabled. Removing the token's creator as
+an org-admin revokes the token, and archiving the workspace revokes its
+[workspace tokens](../AUTHENTICATION.md#workspace-tokens), so these get this
+`401` rather than the `404` below. See
 [401 for a missing or invalid token](README.md#401-for-a-missing-or-invalid-token).
 
 ### Forbidden (403)
@@ -116,9 +119,10 @@ Organization, the body is:
 
 ### Not Found (404)
 
-The rewrite does not exist, the id is malformed, the token is not for the
-destination workspace or board, its creator is no longer an enabled org-admin,
-the destination workspace is archived, or the `jira_import` feature is off.
+The rewrite does not exist (undoing the import deletes it), the id is
+malformed, the token is not for the destination workspace or board, its
+creator is no longer an enabled org-admin, the destination workspace is
+archived, or the `jira_import` feature is off.
 The body is the same in every case:
 
 ```json
@@ -147,10 +151,11 @@ The rewrite is signed off or left in Jira, so there is nothing more to do:
 ### Too Many Requests (429)
 
 You have made 60 requests to the rewrite routes in the last minute with this
-token. This route and
-[GET /api/import_rewrites/:id/bundle](get_import_rewrites_id_bundle.md) share
-the limit, which counts every request that passes the feature check, one that
-ends in a `404` or `409` included. Wait the number of seconds in
+token. Every rewrite route shares the limit: this one, the
+[bundle](get_import_rewrites_id_bundle.md), its
+[source files](get_import_rewrites_id_files_file_id.md) and the
+[draft](post_import_rewrites_id_draft.md). It counts every request that passes
+the feature check, one that ends in a `404` or `409` included. Wait the number of seconds in
 `retry-after`:
 
 ```http

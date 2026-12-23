@@ -117,6 +117,19 @@ defmodule Kanban.Imports.Rewrite.Bundle do
     |> Enum.reject(&held_out?(&1, Entry.build(&1, true)))
   end
 
+  @doc """
+  Whether the `files` of a stored bundle list the source file `file_id`
+  (`Kanban.Imports.RewriteFile`). Decodes `bundle_json` to read it, and never
+  changes the bytes.
+  """
+  @spec lists_file?(String.t(), pos_integer()) :: boolean()
+  def lists_file?(bundle_json, file_id) when is_binary(bundle_json) and is_integer(file_id) do
+    bundle_json
+    |> Jason.decode!()
+    |> Map.get("files", [])
+    |> Enum.any?(&(&1["id"] == file_id))
+  end
+
   # Serialised once: these are the bytes that are stored and hashed.
   defp encode(items, context, {held_out, context_held_out}, {files, not_copied}) do
     [

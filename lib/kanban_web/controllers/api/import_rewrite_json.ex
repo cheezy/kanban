@@ -45,6 +45,11 @@ defmodule KanbanWeb.API.ImportRewriteJSON do
           {Plug.Conn.status(), map()}
   def error(:not_found), do: {:not_found, %{error: "Rewrite not found"}}
 
+  # An unknown or malformed file id, another rewrite's file, one the bundle
+  # does not list, or a stored object that is gone: one body, so ids reveal
+  # nothing.
+  def error(:file_not_found), do: {:not_found, %{error: "File not found"}}
+
   def error({:plan_required, :imports}) do
     {:forbidden,
      %{

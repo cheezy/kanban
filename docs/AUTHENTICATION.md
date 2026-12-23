@@ -350,7 +350,9 @@ use the board. Every request checks their access to the board again:
   `{"error": "Not authorized — board membership required", ...}` (`error_code`
   `not_authorized` over MCP). The Jira import rewrite routes are the
   exception: [GET /api/import_rewrites/:id](api/get_import_rewrites_id.md),
-  its `/bundle` and
+  its `/bundle`,
+  [GET /api/import_rewrites/:id/files/:file_id](api/get_import_rewrites_id_files_file_id.md)
+  and
   [POST /api/import_rewrites/:id/draft](api/post_import_rewrites_id_draft.md)
   check instead that the token is for the destination workspace or board and
   that its creator is still an enabled org-admin, and answer every other token
@@ -376,7 +378,7 @@ needs one token instead of one per board. The token acts as the org-admin who
 created it.
 
 With a workspace token, every request except `GET /api/boards`, the Jira
-import rewrite routes (`GET /api/import_rewrites/:id`, its `/bundle` and
+import rewrite routes (`GET /api/import_rewrites/:id`, its `/bundle` and `/files/:file_id`, and
 `POST /api/import_rewrites/:id/draft`, which find the board from the rewrite)
 and the
 [MCP endpoint's](MCP.md#authentication) discovery calls (`initialize`, `ping`,
