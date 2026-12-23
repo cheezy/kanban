@@ -23,10 +23,11 @@ defmodule Kanban.Attachments do
        the attachment up first and checks the right on it.
     5. Only then look up the attachment or apply the limits.
 
-  `store_rewrite_file/3` is the one exception. It is for a Jira import job
-  (`Kanban.Imports.Workers.RewriteFileWorker`), which has no caller to
-  resolve: it takes the board from the rewrite, checks the plan and applies
-  the limits, and leaves the rights to the import.
+  `store_rewrite_file/3` and `copy_rewrite_file/2` are the exceptions. They
+  are for a Jira import's jobs (`Kanban.Imports.Workers.RewriteFileWorker`
+  and `Kanban.Imports.Workers.TaskFileWorker`), which have no caller to
+  resolve: they take the board from the rewrite, or from the task, check the
+  plan and apply the limits, and leave the rights to the import.
 
   ## Rights
 
@@ -53,6 +54,7 @@ defmodule Kanban.Attachments do
 
   alias Kanban.Attachments.Pipeline
   alias Kanban.Attachments.Policy
+  alias Kanban.Attachments.RewriteFileCopy
   alias Kanban.Attachments.RewriteFiles
   alias Kanban.Attachments.TaskAttachment
   alias Kanban.Attachments.Usage
@@ -124,32 +126,26 @@ defmodule Kanban.Attachments do
   def create_attachment(_scope, _task, _upload, _opts), do: {:error, :not_found}
 
   @doc """
-  Stores a source file for `rewrite`: a copy of one of its issues' Jira
-  attachments, which the rewrite holds until its tasks exist
-  (`Kanban.Imports.RewriteFile`). `source` is what Jira says of it
-  (`t:Kanban.Attachments.RewriteFiles.source/0`).
-
-  `upload` is as for `create_attachment/4`, and the file passes the same
-  checks: the allow-list, the contents against the type (never the Jira name
-  or content type alone), the size limit and the quota it counts against
-  while it is held. There is no per-task count, because it is on no task yet.
-
-  It takes no scope and checks no rights: the caller must be an import job
-  whose import is already authorized (`Kanban.Imports.Policy`). Never call it
-  from a request, or inside a transaction, which would keep the pending
-  tombstone that protects the blob from being committed before the blob is.
-
-  Errors are those of `create_attachment/4` without `:unauthorized` and
-  `:too_many_files`, and `:rewrite_closed` once the rewrite's bundle is
-  frozen (any status but `preparing`). `:not_found` means the rewrite or the
-  uploader is gone. `:storage_unavailable`, also returned while another
-  session has the rewrite, its board or the uploader locked, may be retried.
-  A file the rewrite already holds is a changeset with an error on
-  `:external_id`. A refused or failed store leaves no row.
+  Stores a source file for `rewrite`, for an import job only: see
+  `Kanban.Attachments.RewriteFiles.store/3`.
   """
   @spec store_rewrite_file(Rewrite.t(), upload(), RewriteFiles.source()) ::
           {:ok, RewriteFile.t()} | {:error, RewriteFiles.error()}
   defdelegate store_rewrite_file(rewrite, upload, source), to: RewriteFiles, as: :store
+
+  @doc """
+  Copies a source file of a signed-off rewrite onto a task that cites it, for
+  an import job only: see `Kanban.Attachments.RewriteFileCopy.copy/2`. A copy
+  is broadcast as any other created attachment.
+  """
+  @spec copy_rewrite_file(RewriteFile.t(), integer()) ::
+          {:ok, TaskAttachment.t()} | {:error, RewriteFileCopy.error()}
+  def copy_rewrite_file(file, task_id) do
+    with {:ok, attachment, board_id} <- RewriteFileCopy.copy(file, task_id) do
+      broadcast(task_id, board_id)
+      {:ok, attachment}
+    end
+  end
 
   @doc """
   Lists every attachment on `task`, task-level and comment-level together,

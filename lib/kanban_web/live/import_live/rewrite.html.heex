@@ -69,6 +69,8 @@
         else: gettext("This rewrite is closed. Nothing more can be changed here.")}
     </p>
 
+    <KanbanWeb.ImportLive.RewriteReport.waiting_files files={@page.waiting_files} />
+
     <p
       :if={@page.issues != []}
       id="rewrite-progress"

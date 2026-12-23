@@ -556,6 +556,57 @@ defmodule Kanban.Imports.Rewrite.CoverageTest do
     end
   end
 
+  describe "compute/3: files" do
+    # The draft of the four files 1 to 4, listed in the bundle but for 4.
+    defp with_files(bundle, cited, results) do
+      draft = full_draft(bundle)
+
+      map =
+        Map.update!(draft.coverage_map, "tasks", fn entries ->
+          Enum.map(entries, &Map.put(&1, "files", Map.get(cited, &1["task_index"], [])))
+        end)
+
+      results = Enum.map(results, fn {id, result} -> %{"file_id" => id, "result" => result} end)
+      %{draft | coverage_map: map, download_results: results}
+    end
+
+    defp listing(bundle, ids) do
+      files = Enum.map(ids, &%{"id" => &1})
+      bytes = bundle.bytes |> Jason.decode!() |> Map.put("files", files) |> Jason.encode!()
+      %{bundle | bytes: bytes}
+    end
+
+    test "warns of each cited file no agent downloaded, by file id and citing tasks" do
+      bundle = listing(bundle(), [1, 2, 3])
+      results = [{1, "downloaded"}, {2, "failed"}, {4, "downloaded"}]
+      draft = with_files(bundle, %{0 => [2, 1, 4], 2 => [2, 3]}, results)
+
+      report = compute(bundle, draft)
+
+      assert report.warnings == [
+               %{type: "file_not_downloaded", file_id: 2, task_indexes: [0, 2]},
+               %{type: "file_not_downloaded", file_id: 3, task_indexes: [2]},
+               %{type: "file_not_downloaded", file_id: 4, task_indexes: [0]}
+             ]
+
+      # A warning asks for nothing more before sign-off.
+      assert Coverage.complete?(report)
+    end
+
+    test "names only tasks the draft holds" do
+      bundle = listing(bundle(), [1, 2])
+      draft = with_files(bundle, %{0 => [1]}, [{2, "downloaded"}])
+      extra = %{"task_index" => 9, "covers" => [], "files" => [1, 2, 3]}
+      draft = update_in(draft.coverage_map["tasks"], &(&1 ++ [extra]))
+
+      # Task 9 does not exist, so file 2 is cited by no task.
+      assert compute(bundle, draft).warnings == [
+               %{type: "file_not_downloaded", file_id: 1, task_indexes: [0]},
+               %{type: "file_not_cited", file_id: 2}
+             ]
+    end
+  end
+
   describe "compute/3: the report" do
     test "is JSON-encodable and never carries the bundle's Jira text" do
       bundle = held_out_bundle()

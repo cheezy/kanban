@@ -20,8 +20,11 @@ defmodule Kanban.Imports.Undo.Changes do
       where it was not strictly needed;
     * `comments`: comments with an author. The import writes comments with
       no author (`Kanban.Imports.Writer.Comments`);
-    * `files`: task files. The MVP copies no file from Jira, so each one was
-      uploaded in Stride;
+    * `files`: task files uploaded in Stride. A file copied from Jira at
+      sign-off carries its Jira upload time, which is before its task was
+      written, so a file older than its task is not counted. One whose Jira
+      time is later than that counts, which only asks for the typed name
+      where it was not strictly needed;
     * `agent_completions`: tasks an agent completed;
     * `api_tokens` and `webhook_endpoints`: those of the boards;
     * `members`: board members other than the owner, whom an import never
@@ -105,7 +108,7 @@ defmodule Kanban.Imports.Undo.Changes do
         count(from(t in tasks, where: is_nil(t.created_via) or t.created_via != :import)),
       tasks_edited: tasks_edited(tasks),
       comments: comments(tasks),
-      files: count(from(a in TaskAttachment, where: a.task_id in subquery(task_ids(tasks)))),
+      files: files(tasks),
       agent_completions: count(from(t in tasks, where: not is_nil(t.completed_by_agent))),
       api_tokens: count(from(k in ApiToken, where: k.board_id in ^board_ids)),
       webhook_endpoints: count(from(e in Endpoint, where: e.board_id in ^board_ids)),
@@ -145,6 +148,15 @@ defmodule Kanban.Imports.Undo.Changes do
       on: l.task_id == t.id,
       where: t.created_via == :import,
       where: t.updated_at > coalesce(l.inserted_at, t.inserted_at)
+    )
+    |> count()
+  end
+
+  defp files(tasks) do
+    from(t in tasks,
+      join: a in TaskAttachment,
+      on: a.task_id == t.id,
+      where: a.inserted_at >= t.inserted_at
     )
     |> count()
   end

@@ -1,8 +1,7 @@
 defmodule Kanban.Attachments.RewriteFiles do
   @moduledoc """
-  Stores the source files of a Jira import's rewrites, for
-  `Kanban.Attachments.store_rewrite_file/3`, whose documentation describes
-  the checks and the errors. Call it through `Kanban.Attachments` only.
+  Stores the source files of a Jira import's rewrites. Call it through
+  `Kanban.Attachments.store_rewrite_file/3` only.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -35,7 +34,31 @@ defmodule Kanban.Attachments.RewriteFiles do
           | Attachments.refusal()
           | Ecto.Changeset.t()
 
-  @doc "See `Kanban.Attachments.store_rewrite_file/3`."
+  @doc """
+  Stores a source file for `rewrite`: a copy of one of its issues' Jira
+  attachments, which the rewrite holds until its tasks exist
+  (`Kanban.Imports.RewriteFile`). `source` is what Jira says of it
+  (`t:source/0`).
+
+  `upload` is as for `Kanban.Attachments.create_attachment/4`, and the file
+  passes the same checks: the allow-list, the contents against the type
+  (never the Jira name or content type alone), the size limit and the quota
+  it counts against while it is held. There is no per-task count, because it
+  is on no task yet.
+
+  It takes no scope and checks no rights: the caller must be an import job
+  whose import is already authorized (`Kanban.Imports.Policy`). Never call it
+  from a request, or inside a transaction, which would keep the pending
+  tombstone that protects the blob from being committed before the blob is.
+
+  Errors are those of `Kanban.Attachments.create_attachment/4` without
+  `:unauthorized` and `:too_many_files`, and `:rewrite_closed` once the
+  rewrite's bundle is frozen (any status but `preparing`). `:not_found` means
+  the rewrite or the uploader is gone. `:storage_unavailable`, also returned
+  while another session has the rewrite, its board or the uploader locked,
+  may be retried. A file the rewrite already holds is a changeset with an
+  error on `:external_id`. A refused or failed store leaves no row.
+  """
   @spec store(Rewrite.t(), Attachments.upload(), source()) ::
           {:ok, RewriteFile.t()} | {:error, error()}
   def store(%Rewrite{id: rewrite_id}, upload, source)

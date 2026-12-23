@@ -5,6 +5,7 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
   import Phoenix.LiveViewTest
   import Ecto.Query, only: [from: 2]
   import Kanban.AccountsFixtures
+  import Kanban.AttachmentsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
@@ -15,6 +16,7 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Review.View
   alias Kanban.Repo
+  alias KanbanWeb.ImportLive.RewriteReport
 
   defp switch(conn, workspace) do
     conn
@@ -118,6 +120,93 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
     for key <- ~w(PAY-1 PAY-2 PAY-3), do: assert(has_element?(view, "#tick-#{key}"))
     refute has_element?(view, "#tick-all")
     assert has_element?(view, "#rewrite-progress", "0 of 3 Jira issues reviewed")
+  end
+
+  # The agent says it downloaded file 41, which the bundle does not list; no
+  # task cites file 42. The stored report has no warning of either, as one
+  # stored before Stride made them.
+  test "warns of a file sign-off will not copy, cited or not, whatever the draft's age", ctx do
+    %{bundle_json: bundle_json, coverage: coverage, draft: draft} = Repo.reload!(ctx.rewrite)
+    bundle = bundle_json |> Jason.decode!() |> Map.put("files", [%{"id" => 42}])
+    cites = Enum.map(coverage["coverage_map"]["tasks"], &Map.put(&1, "files", [41]))
+    results = for id <- [41, 42], do: %{"file_id" => id, "result" => "downloaded"}
+
+    {1, _} =
+      from(r in Imports.Rewrite, where: r.id == ^ctx.rewrite.id)
+      |> Repo.update_all(
+        set: [
+          bundle_json: Jason.encode!(bundle),
+          coverage: put_in(coverage, ["coverage_map", "tasks"], cites),
+          draft: Map.put(draft, "download_results", results)
+        ]
+      )
+
+    view = open_page(ctx)
+
+    assert has_element?(
+             view,
+             "#rewrite-warnings li[data-type=file_not_downloaded]",
+             "File 41 is cited by Task 1, Task 2, but the agent downloaded no such file from the bundle, so it will not be copied."
+           )
+
+    assert has_element?(
+             view,
+             "#rewrite-warnings li[data-type=file_not_cited]",
+             "No task cites file 42, so it will not be copied."
+           )
+  end
+
+  # One verb for one task or several, where the language changes it.
+  test "the file warning reads right for several tasks in each language" do
+    warning = %{"type" => "file_not_downloaded", "file_id" => 41, "task_indexes" => [0, 1]}
+
+    for {locale, start} <- [
+          {"es", "El archivo 41 está citado por Tarea 1, Tarea 2, pero el agente no descargó"},
+          {"fr", "Le fichier 41 est cité par Tâche 1, Tâche 2, mais l'agent n'a pas téléchargé"},
+          {"pt", "O arquivo 41 é citado por Tarefa 1, Tarefa 2, mas o agente não baixou"}
+        ] do
+      text =
+        Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+          RewriteReport.warning_text(warning)
+        end)
+
+      assert String.starts_with?(text, start)
+    end
+  end
+
+  describe "the files not on their tasks yet" do
+    defp set_status(ctx, status) do
+      from(r in Imports.Rewrite, where: r.id == ^ctx.rewrite.id)
+      |> Repo.update_all(set: [status: status])
+    end
+
+    test "are listed by name, escaped, with how many tasks wait", ctx do
+      name = "<b>rates</b>.txt"
+      set_status(ctx, :signed_off)
+      two = rewrite_file_fixture(ctx.rewrite, filename: name, pending_task_ids: [1, 2])
+      one = rewrite_file_fixture(ctx.rewrite, pending_task_ids: [1])
+      done = rewrite_file_fixture(ctx.rewrite, pending_task_ids: [])
+
+      view = open_page(ctx)
+      item = fn file -> "#rewrite-waiting-files li[data-file-id='#{file.id}']" end
+
+      assert has_element?(view, item.(two), "2 tasks wait for it")
+      assert has_element?(view, item.(two), name)
+      refute has_element?(view, "#rewrite-waiting-files b")
+      assert has_element?(view, item.(one), "1 task waits for it")
+      refute has_element?(view, item.(done))
+    end
+
+    test "are not shown before sign-off, nor once every copy is made", ctx do
+      file = rewrite_file_fixture(ctx.rewrite, pending_task_ids: [1])
+      refute has_element?(open_page(ctx), "#rewrite-waiting-files")
+
+      set_status(ctx, :signed_off)
+      assert has_element?(open_page(ctx), "#rewrite-waiting-files")
+
+      Repo.delete!(file)
+      refute has_element?(open_page(ctx), "#rewrite-waiting-files")
+    end
   end
 
   test "renders Jira and agent text escaped", ctx do

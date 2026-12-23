@@ -21823,3 +21823,30 @@ msgstr "Nach dem Import kopiert Stride die Dateien der neu zu schreibenden Vorg√
 msgctxt "audit action"
 msgid "Jira rewrite file downloaded"
 msgstr "Datei der Jira-Neufassung heruntergeladen"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} task waits for it"
+msgid_plural "%{count} tasks wait for it"
+msgstr[0] "%{count} Aufgabe wartet darauf"
+msgstr[1] "%{count} Aufgaben warten darauf"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "File %{file} is cited by %{tasks}, but the agent downloaded no such file from the bundle, so it will not be copied."
+msgstr "Datei %{file} wird von %{tasks} zitiert, der Agent hat aber keine solche Datei aus dem Paket heruntergeladen; sie wird daher nicht kopiert."
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Files not on their tasks yet"
+msgstr "Noch nicht bei ihren Aufgaben angekommene Dateien"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "No task cites file %{file}, so it will not be copied."
+msgstr "Keine Aufgabe zitiert Datei %{file}, sie wird daher nicht kopiert."
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Stride copies files onto their tasks shortly after the sign-off. A file that the board's plan, the storage quota or a task's file limit refuses stays here, and Stride tries it again every day."
+msgstr "Stride kopiert Dateien kurz nach der Freigabe zu ihren Aufgaben. Eine Datei, die der Tarif des Boards, das Speicherkontingent oder die Dateigrenze einer Aufgabe ablehnt, bleibt hier, und Stride versucht es jeden Tag erneut."

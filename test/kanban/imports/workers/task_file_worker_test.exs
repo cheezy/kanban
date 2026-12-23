@@ -1,0 +1,203 @@
+defmodule Kanban.Imports.Workers.TaskFileWorkerTest do
+  @moduledoc """
+  The job that copies a signed-off rewrite's files onto its tasks, and
+  `Kanban.Imports.Rewrite.TaskFiles` behind it: what a retry does, when it
+  does nothing, and the daily retry. Sign-off itself is in
+  `Kanban.Imports.Rewrite.WriterFilesTest`.
+  """
+  # Not async: tests swap the application-wide storage adapter and limits.
+  use Kanban.DataCase, async: false
+  use Oban.Testing, repo: Kanban.Repo
+
+  import Ecto.Query
+  import ExUnit.CaptureLog
+  import Kanban.AccountsFixtures
+  import Kanban.AttachmentHookStorage, only: [use_hook_storage: 0]
+  import Kanban.AttachmentsFixtures
+  import Kanban.BoardsFixtures
+  import Kanban.ColumnsFixtures
+  import Kanban.ImportsFixtures
+  import Kanban.TasksFixtures
+
+  alias Kanban.Attachments.Limits
+  alias Kanban.Attachments.Storage.Local
+  alias Kanban.Attachments.TaskAttachment
+  alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.Rewrite.TaskFiles
+  alias Kanban.Imports.Workers.TaskFileWorker
+  alias Kanban.Workspaces.Workspace
+
+  @signed_off_at ~U[2026-01-10 12:00:00Z]
+
+  setup do
+    use_hook_storage()
+    previous = Application.fetch_env(:kanban, Limits)
+    on_exit(fn -> restore_limits(previous) end)
+
+    board = board_fixture(user_fixture())
+    run = run_fixture(Repo.get!(Workspace, board.workspace_id), status: :imported)
+    column = column_fixture(board)
+
+    %{
+      board: board,
+      run: run,
+      first: task_fixture(column),
+      second: task_fixture(column),
+      rewrite: signed_off(run, board)
+    }
+  end
+
+  defp restore_limits({:ok, limits}), do: Application.put_env(:kanban, Limits, limits)
+  defp restore_limits(:error), do: Application.delete_env(:kanban, Limits)
+
+  defp signed_off(run, board, overrides \\ %{}) do
+    rewrite_fixture(
+      run,
+      board,
+      Map.merge(%{status: :signed_off, signed_off_at: @signed_off_at}, overrides)
+    )
+  end
+
+  defp source(ctx, bytes, tasks),
+    do:
+      stored_rewrite_file_fixture(ctx.rewrite, bytes, pending_task_ids: Enum.map(tasks, & &1.id))
+
+  defp undo(run), do: run |> Ecto.Changeset.change(status: :undone) |> Repo.update!()
+
+  # What the daily cleanup enqueues, `seconds` after the sign-off.
+  defp requeue(seconds),
+    do: @signed_off_at |> DateTime.add(seconds) |> TaskFiles.requeue_stranded()
+
+  defp run_job(rewrite),
+    do: perform_job(TaskFileWorker, %{run_id: rewrite.run_id, rewrite_id: rewrite.id})
+
+  defp hashes(task) do
+    from(a in TaskAttachment, where: a.task_id == ^task.id, select: a.sha256, order_by: a.id)
+    |> Repo.all()
+  end
+
+  # The store fails for `key` only.
+  defp fail_stream(key) do
+    Process.put(:on_stream, fn
+      ^key -> {:error, :unavailable}
+      other -> Local.stream(other)
+    end)
+  end
+
+  describe "a failed copy" do
+    test "fails the attempt after every other copy, and the retry makes only the missing one",
+         ctx do
+      failing = source(ctx, "First file.", [ctx.first, ctx.second])
+      fine = source(ctx, "Second file.", [ctx.first])
+      fail_stream(failing.storage_key)
+
+      log =
+        capture_log(fn ->
+          assert {:error, :files_unavailable} = run_job(ctx.rewrite)
+        end)
+
+      assert log =~ "1 files copied onto tasks, 0 refused by the board's plan or a limit"
+      assert log =~ "2 to retry"
+      refute log =~ failing.filename
+
+      assert hashes(ctx.first) == [fine.sha256]
+      assert hashes(ctx.second) == []
+
+      Process.delete(:on_stream)
+      assert :ok = run_job(ctx.rewrite)
+      assert ctx.first |> hashes() |> Enum.sort() == Enum.sort([fine.sha256, failing.sha256])
+      assert hashes(ctx.second) == [failing.sha256]
+    end
+
+    test "a refusal is not retried, and stops no other file", ctx do
+      big = source(ctx, String.duplicate("x", 100), [ctx.first, ctx.second])
+      small = source(ctx, "Small.", [ctx.first])
+      Application.put_env(:kanban, Limits, organization_quota_bytes: 150)
+
+      assert capture_log(fn -> assert :ok = run_job(ctx.rewrite) end) =~
+               "2 refused by the board's plan or a limit, 0 to retry"
+
+      assert hashes(ctx.first) == [small.sha256]
+      assert Repo.reload!(big).pending_task_ids == [ctx.first.id, ctx.second.id]
+    end
+  end
+
+  describe "tasks and files that went" do
+    test "a deleted task is passed over, and the source goes with it", ctx do
+      file = source(ctx, "First file.", [ctx.first, ctx.second])
+      Repo.delete!(ctx.first)
+
+      assert :ok = run_job(ctx.rewrite)
+      assert hashes(ctx.second) == [file.sha256]
+      refute Repo.reload(file)
+    end
+
+    test "a file with no task left is deleted", ctx do
+      file = source(ctx, "First file.", [])
+      assert :ok = run_job(ctx.rewrite)
+      refute Repo.reload(file)
+    end
+  end
+
+  describe "does nothing" do
+    test "for a rewrite that is not signed off, whatever its files say", ctx do
+      drafted = rewrite_fixture(ctx.run, ctx.board, status: :drafted)
+
+      file =
+        stored_rewrite_file_fixture(drafted, "First file.", pending_task_ids: [ctx.first.id])
+
+      assert :ok = run_job(drafted)
+      assert hashes(ctx.first) == []
+      assert Repo.reload!(file).pending_task_ids == [ctx.first.id]
+    end
+
+    test "for a run that was undone, and for a rewrite of another run", ctx do
+      source(ctx, "First file.", [ctx.first])
+      other = run_fixture(%{id: ctx.run.workspace_id}, status: :imported)
+
+      assert :ok = run_job(%Rewrite{id: ctx.rewrite.id, run_id: other.id})
+      undo(ctx.run)
+      assert :ok = run_job(ctx.rewrite)
+
+      assert hashes(ctx.first) == []
+    end
+
+    test "for args it does not know" do
+      assert :ok = perform_job(TaskFileWorker, %{rewrite_id: "7"})
+    end
+  end
+
+  test "enqueue/1 adds no second job while one waits", ctx do
+    assert {:ok, %Oban.Job{conflict?: false}} = TaskFileWorker.enqueue(ctx.rewrite)
+    assert {:ok, %Oban.Job{conflict?: true}} = TaskFileWorker.enqueue(ctx.rewrite)
+  end
+
+  test "the timeout stays under Lifeline's rescue_after" do
+    assert TaskFileWorker.timeout(%Oban.Job{}) < to_timeout(minute: 60)
+  end
+
+  describe "requeue_stranded/1" do
+    test "enqueues a rewrite that still holds files an hour after its sign-off", ctx do
+      source(ctx, "First file.", [ctx.first])
+      _copied = signed_off(ctx.run, ctx.board)
+
+      drafted = rewrite_fixture(ctx.run, ctx.board, status: :drafted)
+      rewrite_file_fixture(drafted)
+
+      assert requeue(3599) == 0
+      assert requeue(3600) == 1
+      assert_enqueued(worker: TaskFileWorker, args: %{rewrite_id: ctx.rewrite.id})
+
+      # Its job still waits.
+      assert requeue(3600) == 0
+      assert [_one] = all_enqueued(worker: TaskFileWorker)
+    end
+
+    test "leaves a run that was undone alone", ctx do
+      source(ctx, "First file.", [ctx.first])
+      undo(ctx.run)
+
+      assert requeue(86_400) == 0
+    end
+  end
+end

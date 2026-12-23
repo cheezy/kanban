@@ -36,6 +36,13 @@ defmodule Kanban.Imports.Rewrite.Writer.Plan do
       `%{external_id, external_key, covered_lines}`, one per issue, from the
       coverage map; a key that is not an issue of the bundle is skipped, and
       only source ids of that issue are kept;
+    * `files`: each source file the agent downloaded to the draft indexes,
+      a left-out one included, whose coverage entry cites it
+      (`Kanban.Imports.Rewrite.CitedFiles`). A cited file it never
+      downloaded is not here, so it is not copied; the coverage report flags
+      it. `Kanban.Imports.Rewrite.TaskFiles.assign/3` drops the left-out
+      indexes, and the ids, which are the agent's, that are not the
+      rewrite's files;
     * `dropped`: the person's drops, for the audit row.
 
   Every string is untrusted agent or Jira text: compared, never turned
@@ -46,6 +53,7 @@ defmodule Kanban.Imports.Rewrite.Writer.Plan do
   alias Kanban.Imports.Mapping
   alias Kanban.Imports.Review.View
   alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.Rewrite.CitedFiles
   alias Kanban.Imports.Rewrite.Coverage
   alias Kanban.Imports.Rewrite.Draft
   alias Kanban.Imports.Rewrite.Draft.Graph
@@ -68,6 +76,7 @@ defmodule Kanban.Imports.Rewrite.Writer.Plan do
               }
             ]
           },
+          files: %{integer() => [index()]},
           dropped: [map()]
         }
 
@@ -77,6 +86,7 @@ defmodule Kanban.Imports.Rewrite.Writer.Plan do
             labels: [],
             task_labels: %{},
             links: %{},
+            files: %{},
             dropped: []
 
   @type refusal ::
@@ -106,32 +116,40 @@ defmodule Kanban.Imports.Rewrite.Writer.Plan do
     draft = map(rewrite.draft)
     coverage = map(rewrite.coverage)
     tasks = list(draft["tasks"])
-    coverage_map = map(coverage["coverage_map"])
     review = View.review(coverage)
-    items = bundle_items(rewrite.bundle_json)
 
-    %{
+    rewrite.bundle_json
+    |> bundle()
+    |> bundle_inputs()
+    |> Map.merge(%{
       bundle_json: rewrite.bundle_json || "",
-      goal: if(is_nil(rewrite.goal_id), do: map_or_nil(draft["goal"])),
+      goal: new_goal(rewrite, draft),
       tasks: tasks,
-      coverage_map: coverage_map,
+      coverage_map: map(coverage["coverage_map"]),
+      download_results: draft["download_results"],
       review: review,
-      items: items,
       left_out: left_out(review, length(tasks))
-    }
+    })
   end
 
-  defp bundle_items(json) when is_binary(json) do
-    case Jason.decode(json) do
-      {:ok, %{"items" => items}} when is_list(items) ->
-        for %{"key" => key} = item <- items, is_binary(key), do: item
+  # Nil for a split epic, whose goal the import already wrote.
+  defp new_goal(%Rewrite{goal_id: nil}, draft), do: map_or_nil(draft["goal"])
+  defp new_goal(_rewrite, _draft), do: nil
 
-      _invalid ->
-        []
+  defp bundle_inputs(bundle),
+    do: %{items: bundle_items(bundle), listed_files: CitedFiles.listed_ids(bundle)}
+
+  defp bundle(json) when is_binary(json) do
+    case Jason.decode(json) do
+      {:ok, bundle} -> map(bundle)
+      _invalid -> %{}
     end
   end
 
-  defp bundle_items(_json), do: []
+  defp bundle(_json), do: %{}
+
+  defp bundle_items(bundle),
+    do: for(%{"key" => key} = item when is_binary(key) <- list(bundle["items"]), do: item)
 
   defp left_out(review, task_count) do
     for index <- review["left_out"],
@@ -240,6 +258,7 @@ defmodule Kanban.Imports.Rewrite.Writer.Plan do
       labels: labels(names),
       task_labels: label_keys(names),
       links: links(inputs, kept),
+      files: files(inputs),
       dropped: inputs.review["dropped"]
     }
   end
@@ -282,6 +301,14 @@ defmodule Kanban.Imports.Rewrite.Writer.Plan do
     items = Map.new(items, &{&1["key"], &1})
     covers = covers_by_task(map)
     Map.new(kept, &{&1, task_links(Map.get(covers, &1, []), items)})
+  end
+
+  # The downloaded files, each with every task citing it: `TaskFiles.assign/3`
+  # passes over the tasks left out, which it has no written id for.
+  defp files(inputs) do
+    inputs.coverage_map
+    |> CitedFiles.split(inputs.download_results, inputs.listed_files)
+    |> Map.fetch!(:downloaded)
   end
 
   # Each task index to the covers its entries cite, in map order.

@@ -9,8 +9,9 @@ defmodule Kanban.Imports.Review.View do
   the order `fields/0` gives (and any other key the agent sent, after them),
   each Jira issue of the bundle with its text, the tasks that cite it and
   whether it was ticked as reviewed, the coverage report with the person's
-  own marks applied (`uncovered/2`), the computed warnings, the reviewer's
-  findings as the agent reported them, and the Jira assignees.
+  own marks applied (`uncovered/2`), the computed warnings, those about files
+  worked out again (`Kanban.Imports.Rewrite.CitedFiles.refresh/4`), the
+  reviewer's findings as the agent reported them, and the Jira assignees.
 
   The person's marks live in the rewrite's `coverage` under `"review"`
   (`review/1`): the Jira keys ticked as reviewed (`"ticks"`), the keys and
@@ -23,6 +24,7 @@ defmodule Kanban.Imports.Review.View do
   """
 
   alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.Rewrite.CitedFiles
 
   # The agent-facing fields of a task, in the order the page shows them:
   # the Task API fields (`Kanban.Tasks.Task` api changesets) and its embeds.
@@ -43,7 +45,7 @@ defmodule Kanban.Imports.Review.View do
   @empty_review %{"ticks" => [], "dropped" => [], "left_out" => []}
 
   # The coverage report's lists of maps, shown as stored.
-  @report_lists [:covered, :dropped_without_reason, :merges, :splits, :warnings]
+  @report_lists [:covered, :dropped_without_reason, :merges, :splits]
 
   @command ~r/^\s*(\$ |mix |npm |npx |yarn |git |curl |wget |bash |sh |zsh |make |docker |cd |rm |sudo |psql |node |python3? |ruby |go |cargo |chmod |cat |echo |export |ssh |scp )/m
 
@@ -98,7 +100,8 @@ defmodule Kanban.Imports.Review.View do
           coverage: map(),
           findings: map() | nil,
           review: review(),
-          ticked: non_neg_integer()
+          ticked: non_neg_integer(),
+          waiting_files: [map()]
         }
 
   @doc "The agent-facing task fields, in the order the page shows them."
@@ -127,7 +130,8 @@ defmodule Kanban.Imports.Review.View do
   The view of `rewrite` (with its board loaded) of `run`; see the moduledoc.
   The view's `rewrite` is `rewrite` with the run set and the bundle, draft
   and coverage cleared: it is what the page acts on, and carries the
-  `draft_sha256` the person saw.
+  `draft_sha256` the person saw. `waiting_files` is empty here: the caller
+  reads it (`Kanban.Imports.Rewrite.TaskFiles.waiting/1`).
   """
   @spec build(Rewrite.t(), Kanban.Imports.Run.t()) :: t()
   def build(%Rewrite{} = rewrite, run) do
@@ -145,10 +149,12 @@ defmodule Kanban.Imports.Review.View do
     report = map_or_empty(coverage["report"])
     review = review(coverage)
     tasks = list(draft["tasks"])
+    bundle = decode_bundle(rewrite.bundle_json)
 
     %{
-      bundle: decode_bundle(rewrite.bundle_json),
+      bundle: bundle,
       draft: draft,
+      warnings: CitedFiles.refresh(report, coverage["coverage_map"], draft, bundle),
       report: report,
       review: review,
       tasks: tasks,
@@ -163,7 +169,8 @@ defmodule Kanban.Imports.Review.View do
     |> Map.merge(%{
       rewrite: %{rewrite | run: run, bundle_json: nil, draft: nil, coverage: nil},
       board: loaded(rewrite.board),
-      name: name(rewrite)
+      name: name(rewrite),
+      waiting_files: []
     })
   end
 
@@ -419,6 +426,7 @@ defmodule Kanban.Imports.Review.View do
     |> Map.new(&{&1, maps(report[Atom.to_string(&1)])})
     |> Map.merge(%{
       uncovered: inputs.uncovered,
+      warnings: inputs.warnings,
       dropped: drops(inputs),
       unknown: map_or_empty(report["unknown"]),
       not_downloaded: not_downloaded(inputs.draft)

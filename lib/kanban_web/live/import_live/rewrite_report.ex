@@ -4,7 +4,8 @@ defmodule KanbanWeb.ImportLive.RewriteReport do
   (`KanbanWeb.ImportLive.Rewrite`, `docs/plans/IMPORT-FROM-JIRA-DESIGN.md`,
   section 6A.6): covered, uncovered (with **Mark dropped**), dropped with a
   reason, drops without one, unknown citations, files the model never saw,
-  the computed warnings, merges and splits, and **Reported by the agent**.
+  the computed warnings, merges and splits, and **Reported by the agent**;
+  and, once signed off, the files still to be copied onto their tasks.
   Rendering only; the page handles the events. Every value is untrusted
   Jira or agent text and is rendered escaped.
   """
@@ -21,6 +22,43 @@ defmodule KanbanWeb.ImportLive.RewriteReport do
     ]
 
   alias KanbanWeb.ImportLive.Paths
+
+  # -- files still to copy -----------------------------------------------------------
+
+  @doc """
+  The files of a signed-off rewrite that are not on all their tasks yet, or
+  nothing when there is none.
+  """
+  attr :files, :list, required: true
+
+  def waiting_files(assigns) do
+    ~H"""
+    <section
+      :if={@files != []}
+      id="rewrite-waiting-files"
+      aria-labelledby="rewrite-waiting-files-title"
+      style={section_style() <> " max-width: 760px;"}
+    >
+      <h2
+        id="rewrite-waiting-files-title"
+        style="margin: 0; font-size: 15px; font-weight: 600; color: var(--ink);"
+      >
+        {gettext("Files not on their tasks yet")}
+      </h2>
+      <p style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;">
+        {gettext(
+          "Stride copies files onto their tasks shortly after the sign-off. A file that the board's plan, the storage quota or a task's file limit refuses stays here, and Stride tries it again every day."
+        )}
+      </p>
+      <ul style={list_style()}>
+        <li :for={file <- @files} :key={file.id} style={item_style()} data-file-id={file.id}>
+          <span style="font-weight: 600;">{file.filename}</span>
+          {ngettext("%{count} task waits for it", "%{count} tasks wait for it", file.task_count)}
+        </li>
+      </ul>
+    </section>
+    """
+  end
 
   # -- the coverage report ---------------------------------------------------------
 
@@ -217,6 +255,17 @@ defmodule KanbanWeb.ImportLive.RewriteReport do
         task: task_name(warning["task_index"]),
         keys: warning["keys"] |> List.wrap() |> Enum.join(", ")
       )
+
+  def warning_text(%{"type" => "file_not_downloaded"} = warning),
+    do:
+      gettext(
+        "File %{file} is cited by %{tasks}, but the agent downloaded no such file from the bundle, so it will not be copied.",
+        file: warning["file_id"],
+        tasks: warning["task_indexes"] |> List.wrap() |> Enum.map_join(", ", &task_name/1)
+      )
+
+  def warning_text(%{"type" => "file_not_cited"} = warning),
+    do: gettext("No task cites file %{file}, so it will not be copied.", file: warning["file_id"])
 
   def warning_text(warning), do: Jason.encode!(warning)
 

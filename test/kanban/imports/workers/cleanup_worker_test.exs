@@ -4,6 +4,7 @@ defmodule Kanban.Imports.Workers.CleanupWorkerTest do
 
   import Ecto.Query
   import Kanban.AccountsFixtures
+  import Kanban.AttachmentsFixtures, only: [rewrite_file_fixture: 1]
   import Kanban.BoardsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
@@ -17,6 +18,7 @@ defmodule Kanban.Imports.Workers.CleanupWorkerTest do
   alias Kanban.Imports.Workers.CleanupWorker
   alias Kanban.Imports.Workers.ImportWorker
   alias Kanban.Imports.Workers.RewriteFileWorker
+  alias Kanban.Imports.Workers.TaskFileWorker
   alias Kanban.Repo
 
   @now ~U[2026-12-13 04:31:00Z]
@@ -192,6 +194,20 @@ defmodule Kanban.Imports.Workers.CleanupWorkerTest do
 
       for rewrite <- [recent, frozen],
           do: refute_enqueued(worker: RewriteFileWorker, args: %{rewrite_id: rewrite.id})
+    end
+
+    test "enqueues the copy of a signed-off rewrite that still holds files", ctx do
+      run = run_fixture(ctx.workspace, %{status: :imported})
+      signed_off = %{status: :signed_off, signed_off_at: days_ago(1)}
+      board = board_fixture(ctx.admin)
+      holding = rewrite_fixture(run, board, signed_off)
+      rewrite_file_fixture(holding)
+      rewrite_fixture(run, board, signed_off)
+
+      assert :ok = run_job()
+
+      assert [%{args: %{"rewrite_id" => id}}] = all_enqueued(worker: TaskFileWorker)
+      assert id == holding.id
     end
   end
 end

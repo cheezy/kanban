@@ -49,6 +49,7 @@ defmodule Kanban.Imports.Review do
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Review.View
   alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.Rewrite.TaskFiles
   alias Kanban.Imports.RewriteEvents
   alias Kanban.Imports.Run
   alias Kanban.Repo
@@ -70,7 +71,9 @@ defmodule Kanban.Imports.Review do
 
   @doc """
   The view of the rewrite `rewrite_id` of the run `run_id`
-  (`Kanban.Imports.Review.View`). `{:error, :not_found}` for anyone who
+  (`Kanban.Imports.Review.View`), with the files a signed-off one has still
+  to put on its tasks (`Kanban.Imports.Rewrite.TaskFiles.waiting/1`).
+  `{:error, :not_found}` for anyone who
   cannot import into the scope's destination workspace
   (`Kanban.Imports.get_run/2`), or a rewrite that is not this run's. Writes
   nothing.
@@ -83,8 +86,11 @@ defmodule Kanban.Imports.Review do
       from(r in Rewrite, where: r.id == ^rewrite_id and r.run_id == ^run.id, preload: :board)
       |> Repo.one()
       |> case do
-        %Rewrite{} = rewrite -> {:ok, View.build(rewrite, run)}
-        nil -> {:error, :not_found}
+        %Rewrite{} = rewrite ->
+          {:ok, %{View.build(rewrite, run) | waiting_files: TaskFiles.waiting(rewrite.id)}}
+
+        nil ->
+          {:error, :not_found}
       end
     end
   end

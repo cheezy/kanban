@@ -13,6 +13,11 @@ defmodule Kanban.Imports.RewriteFile do
   exactly one. `uploaded_by_id` is the matched Jira author and `uploaded_at`
   the Jira upload time.
 
+  `pending_task_ids` names the tasks the file still has to be copied onto. It
+  is empty until sign-off, which fills it for a file its tasks cite and
+  deletes the others (`Kanban.Imports.Rewrite.TaskFiles`). Each copy takes its
+  task out, and the last one deletes the row. It is never cast.
+
   Rows are written only by `Kanban.Attachments.store_rewrite_file/3`, which
   stores the bytes. A row goes with its rewrite, and so with its run and its
   board; deleting it by any path queues its blob for removal through the
@@ -44,6 +49,7 @@ defmodule Kanban.Imports.RewriteFile do
     field :storage_key, :string
     belongs_to :uploaded_by, User
     field :uploaded_at, :utc_datetime
+    field :pending_task_ids, {:array, :integer}, default: []
 
     timestamps(type: :utc_datetime)
   end

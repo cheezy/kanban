@@ -188,6 +188,16 @@ goal and tasks into Backlog, each task with a **Written from** panel linking
 to the Jira issues it cites. For a split epic, the tasks go under the goal
 the import already wrote.
 
+The files a task cites are copied onto it shortly after the sign-off, one
+copy per task, with the person who uploaded each to Jira and the time they
+did, and an open task shows them as they arrive. The board's plan and the
+storage quota are checked then, and a file on two tasks counts twice. A file
+they refuse is tried again every day while its rewrite holds it, and the
+rewrite's page lists it under **Files not on their tasks yet** until then.
+Two kinds of file are not copied, and the coverage report warns about each
+before you sign off: a file a task cites but the agent never downloaded, and
+a file no task cites that the agent did not mark as not needed.
+
 ### 8. Read the report
 
 The run page's **Import report** counts every fetched issue once, under one

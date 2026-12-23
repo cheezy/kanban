@@ -2,7 +2,8 @@ defmodule Kanban.Attachments.Pipeline do
   @moduledoc false
   # The scope-free core of storing a file, shared by
   # `Kanban.Attachments.create_attachment/4`,
-  # `Kanban.Attachments.store_rewrite_file/3` and, later, the Jira import's
+  # `Kanban.Attachments.store_rewrite_file/3`,
+  # `Kanban.Attachments.copy_rewrite_file/2` and, later, the Jira import's
   # `import_attachment/4`. It never authorizes and never broadcasts: the
   # caller has already resolved the board (through the task's column, or from
   # the rewrite), checked access and the plan, and built the base struct with
@@ -26,15 +27,18 @@ defmodule Kanban.Attachments.Pipeline do
   #      removed when the call ends.
   #   3. Hash the snapshot for its sha256.
   #   4. Build the changeset, which sniffs the contents against the type, and
-  #      pre-check the quota, all before anything is stored.
+  #      pre-check the quota, all before anything is stored. Bytes the caller's
+  #      :frees says the insert will release from the scope do not count.
   #   5. Park a pending tombstone for the new key, due one hour later, then
   #      put the snapshot.
   #   6. In one transaction: key-share lock the uploader, board and comment
   #      rows, lock the task row (or, for a source file, share-lock its
   #      rewrite after the board), then the quota scope's advisory lock,
-  #      re-check count and quota, insert, and remove the pending tombstone,
-  #      refusing with :storage_unavailable if the cleanup worker has
-  #      already claimed the key (its attempts are no longer 0).
+  #      re-check count and quota, insert, run the caller's :after_insert, and
+  #      remove the pending tombstone, refusing with :storage_unavailable if
+  #      the cleanup worker has already claimed the key (its attempts are no
+  #      longer 0). An error from :after_insert undoes the insert and is
+  #      returned as it is.
   #   7. If the put or the transaction fails, delete the blob and, only when
   #      that succeeds, its tombstone; otherwise the tombstone stays for the
   #      cleanup worker.
@@ -43,7 +47,9 @@ defmodule Kanban.Attachments.Pipeline do
   # of the seven refusal reasons, and `upload_refused` with `:invalid_file`
   # for a file the changeset refuses for any other reason (an unusable name,
   # say), whose caller still gets the changeset. Metadata carries ids, sizes
-  # and the reason only, never the filename, the contents or the hash.
+  # and the reason only, never the filename, the contents or the hash. An
+  # :import event names no user: the row's uploader is the matched Jira author,
+  # who did not act here.
 
   import Ecto.Query, only: [from: 2]
 
@@ -80,30 +86,44 @@ defmodule Kanban.Attachments.Pipeline do
   def refusal_reasons, do: @refusal_reasons
 
   @doc false
-  @spec create(row, integer(), term(), [{:source, source()}]) ::
-          {:ok, row} | {:error, atom() | Changeset.t()}
+  # Options: `:source` (required); `:after_insert`, a function given the
+  # inserted row inside the insert transaction, returning `:ok` or
+  # `{:error, reason}`; and `:frees`, a function given the quota scope,
+  # returning how many of the bytes counted against it `:after_insert` deletes
+  # in that same transaction, at most the file's own size. It is asked before
+  # the store and again under the scope's lock.
+  @spec create(row, integer(), term(), [
+          {:source, source()}
+          | {:after_insert, (row -> :ok | {:error, atom()})}
+          | {:frees, (Usage.quota_scope() -> non_neg_integer())}
+        ]) :: {:ok, row} | {:error, atom() | Changeset.t()}
         when row: Destination.t()
   def create(base, board_id, upload, opts) when is_integer(board_id) do
     source = Keyword.fetch!(opts, :source)
 
+    hooks = %{
+      after_insert: Keyword.get(opts, :after_insert, fn _row -> :ok end),
+      frees: Keyword.get(opts, :frees, fn _scope -> 0 end)
+    }
+
     base
-    |> run(board_id, upload)
+    |> run(board_id, upload, hooks)
     |> report(base, board_id, source)
   end
 
-  defp run(base, board_id, upload) do
+  defp run(base, board_id, upload, hooks) do
     with {:ok, file, attrs} <- read_upload(upload, base) do
       try do
-        prepare_and_store(base, board_id, attrs, file)
+        prepare_and_store(base, board_id, attrs, file, hooks)
       after
         remove_snapshot(file.path)
       end
     end
   end
 
-  defp prepare_and_store(base, board_id, attrs, file) do
-    with {:ok, changeset, key} <- prepare(base, board_id, attrs, file) do
-      store(changeset, key, file, board_id)
+  defp prepare_and_store(base, board_id, attrs, file, hooks) do
+    with {:ok, changeset, key} <- prepare(base, board_id, attrs, file, hooks) do
+      store(changeset, key, file, board_id, hooks)
     end
   end
 
@@ -179,14 +199,17 @@ defmodule Kanban.Attachments.Pipeline do
 
   # Everything that can refuse the file before it is stored: the changeset,
   # then the quota.
-  defp prepare(base, board_id, attrs, file) do
+  defp prepare(base, board_id, attrs, file, hooks) do
     key = storage_key(board_id)
 
     with {:ok, changeset} <- build_changeset(base, key, attrs, file),
-         :ok <- Destination.check_limits(base, Usage.quota_scope(board_id), file.size) do
+         :ok <- check_limits(base, Usage.quota_scope(board_id), file.size, hooks) do
       {:ok, changeset, key}
     end
   end
+
+  defp check_limits(base, scope, size, hooks),
+    do: Destination.check_limits(base, scope, size - hooks.frees.(scope))
 
   # The upload's shape, then the per-task count, which needs no file IO, and
   # only then the file itself.
@@ -284,13 +307,13 @@ defmodule Kanban.Attachments.Pipeline do
     end
   end
 
-  defp store(changeset, key, file, board_id) do
+  defp store(changeset, key, file, board_id, hooks) do
     park_tombstone!(key)
     content_type = Changeset.get_field(changeset, :content_type)
 
     case Storage.put(key, {:file, file.path}, content_type: content_type) do
       :ok ->
-        changeset |> insert(key, file.size, board_id) |> discard_on_error(key)
+        changeset |> insert(key, file.size, board_id, hooks) |> discard_on_error(key)
 
       {:error, _reason} ->
         discard(key)
@@ -308,15 +331,21 @@ defmodule Kanban.Attachments.Pipeline do
 
   # The row's ids are server-set, so they are on the changeset's struct, never
   # among its changes.
-  defp insert(%Changeset{data: base} = changeset, key, size, board_id) do
+  defp insert(%Changeset{data: base} = changeset, key, size, board_id, hooks) do
     Repo.transact(fn ->
       with {:ok, scope} <- Destination.lock(base, board_id),
-           :ok <- Destination.check_limits(base, scope, size),
-           {:ok, row} <- changeset |> Repo.insert() |> map_insert_error(),
+           :ok <- check_limits(base, scope, size, hooks),
+           {:ok, row} <- insert_row(changeset, hooks.after_insert),
            :ok <- release_pending_tombstone(key) do
         {:ok, row}
       end
     end)
+  end
+
+  defp insert_row(changeset, after_insert) do
+    with {:ok, row} <- changeset |> Repo.insert() |> map_insert_error(),
+         :ok <- after_insert.(row),
+         do: {:ok, row}
   end
 
   # The row commits only if the upload's own pending tombstone is still
@@ -373,7 +402,10 @@ defmodule Kanban.Attachments.Pipeline do
     Kanban.Telemetry.emit(
       [:kanban, :attachment, :uploaded],
       %{count: 1, byte_size: row.byte_size},
-      Map.merge(Destination.uploaded_metadata(row), %{board_id: board_id, source: source})
+      row
+      |> Destination.uploaded_metadata()
+      |> actor(source)
+      |> Map.merge(%{board_id: board_id, source: source})
     )
 
     result
@@ -396,11 +428,13 @@ defmodule Kanban.Attachments.Pipeline do
     Kanban.Telemetry.emit(
       [:kanban, :attachment, :upload_refused],
       %{count: 1},
-      Map.merge(Destination.refused_metadata(base), %{
-        reason: reason,
-        source: source,
-        board_id: board_id
-      })
+      base
+      |> Destination.refused_metadata()
+      |> actor(source)
+      |> Map.merge(%{reason: reason, source: source, board_id: board_id})
     )
   end
+
+  defp actor(metadata, :import), do: Map.delete(metadata, :user_id)
+  defp actor(metadata, _source), do: metadata
 end

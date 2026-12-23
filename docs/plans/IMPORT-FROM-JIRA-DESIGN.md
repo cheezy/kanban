@@ -764,12 +764,12 @@ import writes.
 
 The sign-off page shows each source file with the tasks it will be attached
 to, so the person signing can move one. Files are copied from the rewrite's
-storage onto the tasks by `AttachmentWorker` after the transaction commits,
-through `Kanban.Attachments.import_attachment/4`, with the per-task limit and
-the quota checked again; a file attached to two tasks counts twice against the
-quota. The storage behaviour has no copy callback, so the worker streams each
-stored file to a temp file and stores that under the new key. A file that cannot be copied is listed on the rewrite page with
-**Retry**. Once every file is copied, the rewrite's source files are deleted
+storage onto the tasks by `TaskFileWorker` after the transaction commits,
+through `Kanban.Attachments.copy_rewrite_file/2`, with the board's plan, the
+per-task limit and the quota checked again; a file attached to two tasks counts
+twice against the quota. The storage behaviour has no copy callback, so the worker streams each
+stored file to a temp file and stores that under the new key. A file that cannot be copied is listed on the rewrite page and
+tried again every day; a **Retry** button there is not built yet. Once every file is copied, the rewrite's source files are deleted
 through the blob tombstones. The **Written from** panel still lists every
 source file with its Jira link.
 
@@ -2022,7 +2022,8 @@ file is offered at sign-off instead.
   → dependencies from Jira links ([§10.7](#107-dependencies-and-other-relations))
   → source links → goal placement, under the locks already held, with the same
   "no broadcast, no notification" rules as the import and one board reload
-  after commit; then `AttachmentWorker` copies the source files onto the tasks.
+  after commit; then `TaskFileWorker` copies the source files onto the tasks,
+  each copy broadcast as an upload is, so an open task shows its files.
 
 **Re-sync** (`ResyncWorker`, Phase 3) fetches into staging with an `updated >=`
 clause, then applies [§13.5](#135-re-sync-when-the-team-keeps-working-in-jira)
@@ -2058,8 +2059,11 @@ re-submitted draft replaces the previous one while the rewrite is `drafted`,
 and is refused once the rewrite is `signed_off` or `left_in_jira`. Files
 are idempotent through `import_attachment_links`, unique on
 `(board_id, source_site, external_id, task_id)` and written in the same
-transaction as the attachment: a retried `AttachmentWorker` job, a re-sync or
-a retried sign-off copy finds the row and skips the file.
+transaction as the attachment: a retried `AttachmentWorker` job or a re-sync
+finds the row and skips the file. The copy after a sign-off is idempotent
+through `import_rewrite_files.pending_task_ids`: the transaction that inserts
+an attachment takes its task out of the array, so a retried `TaskFileWorker`
+job makes only the copies still missing.
 
 ### 16.5 Long transactions
 
@@ -2694,6 +2698,7 @@ sign-off, when the rewrite is left in Jira, at finish, or with the run)
 | `storage_key` | string | Unique; `boards/<board_id>/<uuid>`, as attachment keys are |
 | `uploaded_by_id` | references `users`, on delete nilify | The matched Jira author |
 | `uploaded_at` | utc_datetime | The Jira upload time |
+| `pending_task_ids` | bigint array, not null, default empty | Set at sign-off to the tasks the file still has to be copied onto. Each copy takes its task out in the transaction that inserts the attachment, so a retried job copies nothing twice, and the last one deletes the row |
 
 An `AFTER DELETE` trigger queues each row's blob in `attachment_blob_deletions`,
 exactly as the `task_attachments` trigger does, so every path that removes a

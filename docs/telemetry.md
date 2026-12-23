@@ -925,8 +925,8 @@ and emits no `deleted` event. The first four measure `count: 1`;
 
 | Event | Metadata | Emitted by |
 |---|---|---|
-| `[:kanban, :attachment, :uploaded]` | `attachment_id`, `task_id`, `board_id`, `comment_id`, `user_id`, `rewrite_id`, `source` | `Kanban.Attachments.create_attachment/4` and `store_rewrite_file/3`, after the row is inserted |
-| `[:kanban, :attachment, :upload_refused]` | `reason`, `source`, `task_id`, `board_id`, `user_id`, `rewrite_id` | `Kanban.Attachments.create_attachment/4` and `store_rewrite_file/3`, when a limit, the file or storage refuses the upload |
+| `[:kanban, :attachment, :uploaded]` | `attachment_id`, `task_id`, `board_id`, `comment_id`, `user_id`, `rewrite_id`, `source` | `Kanban.Attachments.create_attachment/4`, `store_rewrite_file/3` and `copy_rewrite_file/2`, after the row is inserted |
+| `[:kanban, :attachment, :upload_refused]` | `reason`, `source`, `task_id`, `board_id`, `user_id`, `rewrite_id` | `Kanban.Attachments.create_attachment/4`, `store_rewrite_file/3` and `copy_rewrite_file/2`, when a limit, the file or storage refuses the upload |
 | `[:kanban, :attachment, :downloaded]` | `attachment_id`, `task_id`, `board_id`, `user_id`, `via` | `Kanban.Attachments.fetch_for_download/3`, once the download, preview or `HEAD` is authorized |
 | `[:kanban, :attachment, :deleted]` | `attachment_id`, `task_id`, `board_id`, `user_id` | `Kanban.Attachments.delete_attachment/2`, after the row is deleted |
 | `[:kanban, :attachment, :blob_cleanup_completed]` | none | `Kanban.Attachments.BlobCleanupWorker`, once per run |
@@ -948,9 +948,11 @@ and emits no `deleted` event. The first four measure `count: 1`;
 - **`source` says where the file came from.** It is `:upload` for a person's
   upload, and `:rewrite` for a source file that a Jira import's rewrite holds,
   whose events carry `rewrite_id` and `board_id` and no task, comment, user or
-  attachment id. `:import` is reserved for the Jira import's
-  `import_attachment/4`, which is not built yet and will emit the same two
-  events. It is a tag on `uploaded` and `upload_refused`.
+  attachment id. It is `:import` for a source file copied onto a task after its
+  rewrite is signed off (`copy_rewrite_file/2`), whose events carry no
+  `user_id`: the file's uploader is the matched Jira author, who did not act in
+  Stride. The Jira import's `import_attachment/4`, which is not built yet, will
+  use `:import` too. It is a tag on `uploaded` and `upload_refused`.
 - **`via` separates downloads from previews.** The download route
   sends `:download` and the preview route `:preview`, so every thumbnail and
   lightbox image a task shows is a `:preview`, not a download. A `HEAD` on
@@ -1818,10 +1820,10 @@ the sections above explain which code emits each family and when.
 
 | Event | Kind | Measurements | Metadata | Description |
 |---|---|---|---|---|
-| `[:kanban, :attachment, :uploaded]` | event | `count`, `byte_size` | `attachment_id`, `task_id`, `board_id`, `comment_id`, `user_id`, `rewrite_id`, `source` | A file was attached to a task or comment, or stored as a source file of a Jira import's rewrite. source is :upload, :import or :rewrite; comment_id is set for a comment-level file. A :rewrite event carries only board_id, rewrite_id and source. The filename, contents and hash are never sent. |
+| `[:kanban, :attachment, :uploaded]` | event | `count`, `byte_size` | `attachment_id`, `task_id`, `board_id`, `comment_id`, `user_id`, `rewrite_id`, `source` | A file was attached to a task or comment, or stored as a source file of a Jira import's rewrite. source is :upload, :import or :rewrite; comment_id is set for a comment-level file. A :rewrite event carries only board_id, rewrite_id and source, and an :import event no user_id. The filename, contents and hash are never sent. |
 | `[:kanban, :attachment, :downloaded]` | event | `count`, `byte_size` | `attachment_id`, `task_id`, `board_id`, `user_id`, `via` | A board member was authorized to fetch an attachment. via is :download when they download it, :preview when a thumbnail or the lightbox shows it, and :head for a HEAD request, which sends no body. The filename, contents and hash are never sent. |
 | `[:kanban, :attachment, :deleted]` | event | `count`, `byte_size` | `attachment_id`, `task_id`, `board_id`, `user_id` | An attachment was deleted through Kanban.Attachments; its blob is queued for removal. user_id is the person who deleted it. The filename is never sent. |
-| `[:kanban, :attachment, :upload_refused]` | event | `count` | `reason`, `source`, `task_id`, `board_id`, `user_id`, `rewrite_id` | An upload was refused. reason is :too_large, :type_not_allowed, :type_mismatch, :empty, :too_many_files, :quota_exceeded or :storage_unavailable, or :invalid_file for a file refused for anything else, such as an unusable name; source is :upload, :import or :rewrite, and a :rewrite event carries rewrite_id in place of task_id and user_id. A plan refusal is plan.feature_refused instead. |
+| `[:kanban, :attachment, :upload_refused]` | event | `count` | `reason`, `source`, `task_id`, `board_id`, `user_id`, `rewrite_id` | An upload was refused. reason is :too_large, :type_not_allowed, :type_mismatch, :empty, :too_many_files, :quota_exceeded or :storage_unavailable, or :invalid_file for a file refused for anything else, such as an unusable name; source is :upload, :import or :rewrite, and a :rewrite event carries rewrite_id in place of task_id and user_id, and an :import event no user_id. A plan refusal is plan.feature_refused instead. |
 | `[:kanban, :attachment, :blob_cleanup_completed]` | event | `deleted`, `in_use`, `invalid`, `failed`, `skipped`, `deferred`, `left` | none | A blob cleanup run finished. Each measurement counts tombstones: deleted (blob removed or already gone), in_use (a live attachment or rewrite source file still names the key), invalid (key failed validation), failed (storage refused; retried later), skipped (handled by another run), deferred (left because the run's time budget ran out) and left (still due when the run ended). A left that grows from run to run means blobs are not being removed. |
 
 ### Domain `audit`

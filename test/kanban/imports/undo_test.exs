@@ -32,6 +32,7 @@ defmodule Kanban.Imports.UndoTest do
   alias Kanban.Imports.Workers.FetchWorker
   alias Kanban.Imports.Workers.ImportWorker
   alias Kanban.Imports.Workers.RewriteFileWorker
+  alias Kanban.Imports.Workers.TaskFileWorker
   alias Kanban.Organizations.OrganizationMember
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskComment
@@ -362,6 +363,7 @@ defmodule Kanban.Imports.UndoTest do
 
       {:ok, fetch} = %{run_id: ctx.run.id} |> FetchWorker.new() |> Oban.insert()
       {:ok, copy} = RewriteFileWorker.enqueue(%Rewrite{run_id: ctx.run.id, id: 1})
+      {:ok, task_copy} = TaskFileWorker.enqueue(%Rewrite{run_id: ctx.run.id, id: 1})
 
       other = run_fixture(ctx.workspace, %{status: :imported, created_by_id: ctx.admin.id})
 
@@ -373,7 +375,32 @@ defmodule Kanban.Imports.UndoTest do
       assert Repo.reload!(job).state == "cancelled"
       assert Repo.reload!(fetch).state == "cancelled"
       assert Repo.reload!(copy).state == "cancelled"
+      assert Repo.reload!(task_copy).state == "cancelled"
       assert Repo.reload!(kept).state == "available"
+    end
+
+    # The sign-off held the rewrites as the undo cancelled the jobs, and
+    # enqueued its copy before it let them go: the job is there once the undo
+    # has the locks.
+    test "cancels the copy of a sign-off that commits while the undo waits for it", ctx do
+      run_id = ctx.run.id
+      test_pid = self()
+      handler = {__MODULE__, make_ref()}
+
+      enqueue = fn _event, _measurements, %{query: query}, _config ->
+        if query =~ ~s(FROM "import_rewrites") and query =~ "FOR UPDATE" do
+          :telemetry.detach(handler)
+          {:ok, job} = TaskFileWorker.enqueue(%Rewrite{run_id: run_id, id: 1})
+          send(test_pid, {:enqueued, job})
+        end
+      end
+
+      :ok = :telemetry.attach(handler, [:kanban, :repo, :query], enqueue, nil)
+      on_exit(fn -> :telemetry.detach(handler) end)
+
+      assert {:ok, _undone} = Imports.undo_run(ctx.admin_scope, ctx.run)
+      assert_received {:enqueued, job}
+      assert Repo.reload!(job).state == "cancelled"
     end
 
     test "asks for the board's name when something changed in Stride", ctx do

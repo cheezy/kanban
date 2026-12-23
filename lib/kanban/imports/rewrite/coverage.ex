@@ -4,9 +4,9 @@ defmodule Kanban.Imports.Rewrite.Coverage do
   (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 6A.6, 6A.7 and 16A.4,
   and decision 22): what Stride itself works out from the coverage map of a
   validated draft (`Kanban.Imports.Rewrite.Draft`) and the bundle the draft
-  is checked against. The design runs it when the draft is received and
-  again at sign-off, against the bundle current then; neither caller is
-  built yet, so nothing calls it so far.
+  is checked against. It runs when the draft is received
+  (`Kanban.Imports.RewriteDrafts`) and again at sign-off
+  (`Kanban.Imports.Rewrite.Writer.Plan`), against the bundle stored then.
 
   `compute/3` reports:
 
@@ -29,12 +29,17 @@ defmodule Kanban.Imports.Rewrite.Coverage do
       and covers nothing;
     * `merges` (one task citing several keys) and `splits` (one key cited
       by several tasks), so the person signing sees the change in shape;
-    * `warnings`, the three computed ones: `thin_citation` (an issue with
+    * `warnings`, the five computed ones: `thin_citation` (an issue with
       description or comment prose cited only by its key, none of its ids),
-      `wide_task` (a task citing more than `wide_task_keys/0` keys) and
+      `wide_task` (a task citing more than `wide_task_keys/0` keys),
       `no_shared_terms` (a task whose title, description and acceptance
       criteria share no word, after removing common words, with the text
-      of the issues it cites).
+      of the issues it cites), and two of
+      `Kanban.Imports.Rewrite.CitedFiles`, for files sign-off copies onto no
+      task: `file_not_downloaded` (cited, with the citing task indexes, but
+      never downloaded by the agent or not listed in the bundle) and
+      `file_not_cited` (listed, but neither cited nor marked not needed with
+      a reason).
 
   The check proves citation, not delivery: a task can cite a paragraph it
   ignores. The warnings point at the citations most likely to be empty, and
@@ -43,7 +48,8 @@ defmodule Kanban.Imports.Rewrite.Coverage do
   or covers anything.
 
   Only the bundle's `items` and `held_out` are checked: context-only items
-  are read but not covered. Source files are not checked yet.
+  are read but not covered. A source file is never uncovered: one left out
+  is a warning, and does not stop a sign-off.
 
   The report holds keys, ids, task indexes and the agent's drop reasons,
   never the bundle's Jira text, and every value is JSON-encodable, so it
@@ -57,6 +63,7 @@ defmodule Kanban.Imports.Rewrite.Coverage do
   string it reads is untrusted, and is compared, never turned into an atom.
   """
 
+  alias Kanban.Imports.Rewrite.CitedFiles
   alias Kanban.Imports.Rewrite.Draft
   alias Kanban.Imports.Rewrite.SourceIds
   alias Kanban.Imports.Rewrite.Split
@@ -125,11 +132,10 @@ defmodule Kanban.Imports.Rewrite.Coverage do
     bundle = read_bundle(bundle_json)
     {map, tasks} = draft_inputs(draft)
     cites = citations(map, length(tasks), bundle)
-    drops = drops(map, bundle)
 
     bundle
-    |> lists(cites, drops)
-    |> Map.put(:warnings, warnings(bundle, cites, tasks, opts[:wide_task_keys]))
+    |> lists(cites, drops(map, bundle))
+    |> Map.put(:warnings, warnings(bundle, cites, draft, opts[:wide_task_keys]))
   end
 
   defp draft_inputs(%Draft{coverage_map: map, tasks: tasks}),
@@ -175,7 +181,8 @@ defmodule Kanban.Imports.Rewrite.Coverage do
       items: MapSet.new(keys),
       ids: Map.new(items, &item_ids/1),
       text: Map.new(items, &item_text/1),
-      held_out: held_out_keys(decoded)
+      held_out: held_out_keys(decoded),
+      files: CitedFiles.listed_ids(decoded)
     }
   end
 
@@ -403,9 +410,16 @@ defmodule Kanban.Imports.Rewrite.Coverage do
 
   # -- warnings ------------------------------------------------------------------
 
-  defp warnings(bundle, cites, tasks, limit) do
+  defp warnings(bundle, cites, draft, limit) do
     thin_citations(bundle, cites) ++
-      wide_tasks(cites, limit) ++ no_shared_terms(bundle, cites, tasks)
+      wide_tasks(cites, limit) ++
+      no_shared_terms(bundle, cites, list(draft.tasks)) ++
+      CitedFiles.warnings(
+        draft.coverage_map,
+        draft.download_results,
+        bundle.files,
+        draft.tasks |> list() |> length()
+      )
   end
 
   # Cited, has prose, and none of its ids is cited. An id drop is not a

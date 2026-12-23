@@ -16,17 +16,19 @@ defmodule Kanban.Imports.Undo do
   undo deletes the boards itself. Then, in one transaction, it:
 
     1. key-share locks the workspace's Organization and then the users who
-       uploaded the run's source files, so an account deletion, which takes
+       uploaded the run's source files or the files on its rewrites' boards
+       (`Kanban.Imports.AccountLocks`), so an account deletion, which takes
        those two in that order and then clears the user from the files,
        finishes first or waits instead of deadlocking with the board
        deletes. Then it locks the run and refuses unless it is still
        `imported`;
     2. cancels the run's queued and running jobs (`ImportWorker`,
-       `FetchWorker` and `RewriteFileWorker`, by the run id in their args),
-       before anything is deleted;
+       `FetchWorker`, `RewriteFileWorker` and `TaskFileWorker`, by the run id
+       in their args), before anything is deleted;
     3. locks the run's rewrites, so a sign-off writing to one of its boards
        finishes first and its tasks are deleted with the board, and a later
-       one finds its rewrite gone (`:stale`);
+       one finds its rewrite gone (`:stale`). Then it cancels the jobs once
+       more, for the `TaskFileWorker` such a sign-off enqueued;
     4. counts the changes again under those locks, and refuses with
        `:confirmation_required` when there are some and `:confirm_name` is
        not the name the preview asked for;
@@ -38,7 +40,11 @@ defmodule Kanban.Imports.Undo do
        make a re-import of the same scope write nothing), then each board
        the run created and everything on it, through
        `Kanban.LegalHolds.Enforcement.guard/2`, so a board under a legal hold
-       refuses the whole undo with `:legal_hold`. No other board is touched;
+       refuses the whole undo with `:legal_hold`. No other board is touched.
+       The files copied onto the tasks and the source files the rewrites
+       still hold go with their board, and the `AFTER DELETE` trigger of each
+       table queues their blobs for removal
+       (`Kanban.Attachments.BlobDeletion`);
     7. purges what is left of the run's staging and writes the
        `import_run_undone` audit row.
 
@@ -68,6 +74,7 @@ defmodule Kanban.Imports.Undo do
   alias Kanban.Imports.Workers.FetchWorker
   alias Kanban.Imports.Workers.ImportWorker
   alias Kanban.Imports.Workers.RewriteFileWorker
+  alias Kanban.Imports.Workers.TaskFileWorker
   alias Kanban.LegalHolds.Enforcement
   alias Kanban.Repo
   alias Kanban.Telemetry.AfterCommit
@@ -75,7 +82,7 @@ defmodule Kanban.Imports.Undo do
 
   @source :jira_cloud
 
-  @workers [ImportWorker, FetchWorker, RewriteFileWorker]
+  @workers [ImportWorker, FetchWorker, RewriteFileWorker, TaskFileWorker]
 
   @typedoc """
   What the confirmation shows: the boards the run created, what has changed
@@ -173,8 +180,7 @@ defmodule Kanban.Imports.Undo do
   defp undo_locked(run, actor, workspace, opts) do
     with :ok <- lock_accounts(run, workspace),
          {:ok, locked} <- lock_imported(run),
-         :ok <- cancel_jobs(locked),
-         :ok <- lock_rewrites(locked),
+         :ok <- stop_work(locked),
          preview = build_preview(locked),
          :ok <- confirmed(preview, Keyword.get(opts, :confirm_name)) do
       remove(locked, preview.boards, actor, workspace)
@@ -201,6 +207,14 @@ defmodule Kanban.Imports.Undo do
       %Run{} -> {:error, :stale}
       nil -> {:error, :stale}
     end
+  end
+
+  # Steps 2 and 3 of the moduledoc: a sign-off the lock waited for enqueued a
+  # job after the first cancel.
+  defp stop_work(run) do
+    with :ok <- cancel_jobs(run),
+         :ok <- lock_rewrites(run),
+         do: cancel_jobs(run)
   end
 
   # Inside the transaction: a job cancelled here stays cancelled only if the

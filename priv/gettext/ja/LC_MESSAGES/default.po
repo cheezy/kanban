@@ -21676,3 +21676,29 @@ msgstr "インポート後、Stride は書き直す課題のファイルをコ�
 msgctxt "audit action"
 msgid "Jira rewrite file downloaded"
 msgstr "Jira の書き直しのファイルをダウンロード"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} task waits for it"
+msgid_plural "%{count} tasks wait for it"
+msgstr[0] "%{count} 件のタスクが待っています"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "File %{file} is cited by %{tasks}, but the agent downloaded no such file from the bundle, so it will not be copied."
+msgstr "ファイル %{file} は %{tasks} に引用されていますが、エージェントはバンドルからこのファイルをダウンロードしていないため、コピーされません。"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Files not on their tasks yet"
+msgstr "まだタスクに届いていないファイル"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "No task cites file %{file}, so it will not be copied."
+msgstr "ファイル %{file} を引用しているタスクがないため、コピーされません。"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Stride copies files onto their tasks shortly after the sign-off. A file that the board's plan, the storage quota or a task's file limit refuses stays here, and Stride tries it again every day."
+msgstr "Stride は承認のすぐ後に、ファイルをそれぞれのタスクへコピーします。ボードのプラン、ストレージの割り当て、またはタスクのファイル数の上限によって拒否されたファイルはここに残り、Stride が毎日もう一度試します。"

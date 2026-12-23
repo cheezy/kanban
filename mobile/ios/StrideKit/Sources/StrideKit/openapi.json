@@ -13574,7 +13574,7 @@
               "type": "object",
               "additionalProperties": true
             },
-            "description": "thin_citation, wide_task and no_shared_terms."
+            "description": "thin_citation, wide_task, no_shared_terms, file_not_downloaded and file_not_cited."
           }
         },
         "additionalProperties": false

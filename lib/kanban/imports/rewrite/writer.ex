@@ -9,8 +9,12 @@ defmodule Kanban.Imports.Rewrite.Writer do
   `Kanban.Imports.Review.rights/3`), then, in one transaction run with
   `timeout: :infinity`:
 
-    1. locks the rewrite row and refuses with `:stale` unless it is still
-       `drafted` with the draft the page loaded (`draft_sha256`;
+    1. key-share locks the Organization and the users who uploaded the
+       rewrite's source files (`Kanban.Imports.AccountLocks`), since step 7
+       writes to several of those files, which an account deletion clears in
+       an order of its own. Then it locks the rewrite row and refuses with
+       `:stale` unless it is still `drafted` with the draft the page loaded
+       (`draft_sha256`;
        `Kanban.Imports.Review.lock/2`). A rewrite already signed off, a
        redraft since the page loaded, and a board deleted since (the
        rewrite goes with it) are all `:stale`, so a double sign-off writes
@@ -38,7 +42,10 @@ defmodule Kanban.Imports.Rewrite.Writer do
        (`Kanban.Tasks.Goals.update_parent_goal_position_locked/2` with
        `announce: false`): a split epic's goal comes to Backlog with its new
        tasks;
-    7. moves the rewrite to `signed_off` (a compare-and-set,
+    7. writes down which tasks each source file goes to, deletes the files
+       that go to none, and enqueues the job that copies the rest
+       (`Kanban.Imports.Rewrite.TaskFiles.assign/3`);
+    8. moves the rewrite to `signed_off` (a compare-and-set,
        `Kanban.Imports.Queries.transition_rewrite/3`) and writes the
        `import_rewrite_signed_off` audit row.
 
@@ -52,7 +59,11 @@ defmodule Kanban.Imports.Rewrite.Writer do
   No broadcaster, notification, email, push, webhook or WIP-limit code runs:
   the tasks land in Backlog quietly and nothing is put in Ready.
 
-  Source files are copied onto the tasks by a later step.
+  No file is copied here. The job copies them once this has committed, and
+  retries: `Kanban.Imports.Workers.TaskFileWorker`. A source file is deleted,
+  and its blob queued for removal, when its last copy is made. A file a task
+  cites but the agent never downloaded is not copied; the coverage report
+  flags it.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -62,10 +73,12 @@ defmodule Kanban.Imports.Rewrite.Writer do
   alias Kanban.AuditLog
   alias Kanban.Columns
   alias Kanban.Imports
+  alias Kanban.Imports.AccountLocks
   alias Kanban.Imports.Connection
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Review
   alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.Rewrite.TaskFiles
   alias Kanban.Imports.Rewrite.Writer.Plan
   alias Kanban.Imports.Rewrite.Writer.Rows
   alias Kanban.Imports.RewriteEvents
@@ -128,6 +141,7 @@ defmodule Kanban.Imports.Rewrite.Writer do
 
   defp lock_and_plan(run, seen, workspace) do
     with :ok <- run_of(run, workspace),
+         :ok <- AccountLocks.lock(workspace, from(r in Rewrite, where: r.id == ^seen.id)),
          {:ok, locked} <- Review.lock(run, seen),
          {:ok, plan} <- Plan.build(locked),
          do: {:ok, locked, plan}
@@ -152,8 +166,12 @@ defmodule Kanban.Imports.Rewrite.Writer do
          {:ok, goal} <- existing_goal(locked),
          {:ok, written} <- write_rows(plan, goal, context(locked, run, backlog, actor)),
          :ok <- place_goal(written, columns) do
-      {:ok, written}
+      assign_files(locked, plan, written)
     end
+  end
+
+  defp assign_files(locked, plan, written) do
+    with :ok <- TaskFiles.assign(locked, plan.files, written.task_ids), do: {:ok, written}
   end
 
   defp context(rewrite, run, backlog, actor) do

@@ -151,7 +151,7 @@ count and the coverage report:
 | Field | Description |
 |-------|-------------|
 | `draft_sha256` | The lowercase hex SHA-256 of the request body as Stride received it. `sha256sum` of the file you sent gives the same value |
-| `coverage` | What Stride works out from the coverage map and the bundle: the keys and source ids covered, those left `uncovered`, the issues `held_out` of the bundle for credential-shaped text, the drops with and without a reason, the `unknown` keys and ids the bundle does not hold, `merges` and `splits`, and the `warnings` (`thin_citation`, `wide_task`, `no_shared_terms`). It proves citation, not delivery |
+| `coverage` | What Stride works out from the coverage map and the bundle: the keys and source ids covered, those left `uncovered`, the issues `held_out` of the bundle for credential-shaped text, the drops with and without a reason, the `unknown` keys and ids the bundle does not hold, `merges` and `splits`, and the `warnings` (`thin_citation`, `wide_task`, `no_shared_terms`, `file_not_downloaded` with its `file_id` and `task_indexes`: a file a task cites that `download_results` does not report as `downloaded`, or that the bundle's `files` do not list, so sign-off does not copy it onto the task; and `file_not_cited` with its `file_id`: a file of the bundle no task cites and `files_not_needed` does not name with a reason, which sign-off deletes). It proves citation, not delivery |
 | `coverage_complete` | `true` when every key and source id is cited by a task or dropped with a reason. A draft that leaves issues uncovered is still accepted: the person signing sees the report and decides |
 
 The response is `cache-control: private, no-store`. A rewrite that is already

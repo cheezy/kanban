@@ -10,8 +10,10 @@ defmodule Kanban.Telemetry.Catalog.AttachmentEvents do
   person's upload, or `:rewrite` for a source file a Jira import's rewrite
   holds (`Kanban.Attachments.store_rewrite_file/3`), which carries the
   rewrite's id in place of the task, comment, user and attachment ids.
-  `:import` is reserved for the Jira import's `import_attachment/4`, which is
-  not built yet.
+  `:import` is for a source file copied onto a task after its rewrite is
+  signed off (`Kanban.Attachments.copy_rewrite_file/2`), which carries no user
+  id, and later for the Jira import's `import_attachment/4`, which is not
+  built yet.
   `downloaded` carries `via`: `:download`, `:preview` or `:head`.
   `reason`, `source` and `via` come from fixed atom sets, so all three
   are tags.
@@ -35,7 +37,7 @@ defmodule Kanban.Telemetry.Catalog.AttachmentEvents do
         :source
       ],
       description:
-        "A file was attached to a task or comment, or stored as a source file of a Jira import's rewrite. source is :upload, :import or :rewrite; comment_id is set for a comment-level file. A :rewrite event carries only board_id, rewrite_id and source. The filename, contents and hash are never sent.",
+        "A file was attached to a task or comment, or stored as a source file of a Jira import's rewrite. source is :upload, :import or :rewrite; comment_id is set for a comment-level file. A :rewrite event carries only board_id, rewrite_id and source, and an :import event no user_id. The filename, contents and hash are never sent.",
       legacy: false,
       metrics: [counter: :count, sum: :byte_size],
       persist: false,
@@ -73,7 +75,7 @@ defmodule Kanban.Telemetry.Catalog.AttachmentEvents do
       measurements: [:count],
       metadata: [:reason, :source, :task_id, :board_id, :user_id, :rewrite_id],
       description:
-        "An upload was refused. reason is :too_large, :type_not_allowed, :type_mismatch, :empty, :too_many_files, :quota_exceeded or :storage_unavailable, or :invalid_file for a file refused for anything else, such as an unusable name; source is :upload, :import or :rewrite, and a :rewrite event carries rewrite_id in place of task_id and user_id. A plan refusal is plan.feature_refused instead.",
+        "An upload was refused. reason is :too_large, :type_not_allowed, :type_mismatch, :empty, :too_many_files, :quota_exceeded or :storage_unavailable, or :invalid_file for a file refused for anything else, such as an unusable name; source is :upload, :import or :rewrite, and a :rewrite event carries rewrite_id in place of task_id and user_id, and an :import event no user_id. A plan refusal is plan.feature_refused instead.",
       legacy: false,
       metrics: [counter: :count],
       persist: false,

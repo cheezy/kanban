@@ -8,7 +8,8 @@ defmodule KanbanWeb.ImportLive.Rewrite do
   tasks the reviewer reported as holding text aimed at an agent highlighted;
   the coverage report with its warnings; the reviewer's findings under
   **Reported by the agent**; each Jira issue with its text, the tasks citing
-  it and a **Reviewed** tick; and the Jira assignees.
+  it and a **Reviewed** tick; and the Jira assignees. A signed-off rewrite
+  also lists the files that are not on their tasks yet.
 
   While the rewrite is `drafted` the person can tick issues as reviewed,
   **Leave out** a task, **Mark dropped** an uncovered key or source id with a
