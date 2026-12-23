@@ -79,6 +79,7 @@ internal class AppRouter(saved: SavedStateHandle = SavedStateHandle(), private v
      * Loads the person's name and the decisions waiting on them; a failed half
      * keeps what showed. An answer that lands after a later request set out,
      * or after a clear, is dropped, so an older answer never replaces a newer one.
+     * The device's time zone follows the summary that showed.
      */
     suspend fun refresh() {
         val asked = session
@@ -89,6 +90,7 @@ internal class AppRouter(saved: SavedStateHandle = SavedStateHandle(), private v
         state.update { shell ->
             shell.copy(waiting = loaded.waiting ?: shell.waiting, person = loaded.name ?: shell.person)
         }
+        summary.tellZone()
     }
 
     /** Selecting the destination already selected takes it back to its first screen; the others keep their stacks. */

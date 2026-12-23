@@ -125,6 +125,13 @@ class LargeChangeTest {
     }
 
     @Test
+    fun `a change whose lines the server could not count shows its files only`() = runTest(main) {
+        opened(Reviews.large.copy(size = ReviewSize(files = 1, filesUnknown = false, changedLines = 0)))
+
+        assertEquals(ReviewText(DesignR.plurals.review_queue_files, listOf(1), 1), state.largeChangeText)
+    }
+
+    @Test
     fun `a resubmission is judged again`() = runTest(main) {
         approval.sends = listOf(ApproveSend.Answered(ApproveAnswer.TooLarge))
         opened(Reviews.seatCount)

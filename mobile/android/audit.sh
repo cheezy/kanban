@@ -81,7 +81,8 @@ other_tests_on() {
     fi
   done
   ANDROID_SERIAL="$2" ./gradlew "${tasks[@]}" \
-    -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.stridelikeaboss.app.LocalGate --console=plain ||
+    -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.stridelikeaboss.app.LocalGate \
+    -Pandroid.testInstrumentationRunnerArguments.notClass=com.stridelikeaboss.app.FlowSuite --console=plain ||
     { echo "== an emulator test failed on $1"; return 1; }
 }
 

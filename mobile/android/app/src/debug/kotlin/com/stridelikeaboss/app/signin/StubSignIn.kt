@@ -13,6 +13,8 @@ import com.stridelikeaboss.app.capture.StubCapture
 import com.stridelikeaboss.app.now.StubDecisions
 import com.stridelikeaboss.app.push.NoPushRegistration
 import com.stridelikeaboss.app.push.StubNotify
+import com.stridelikeaboss.app.review.StubApproval
+import com.stridelikeaboss.app.review.StubNoMatch
 import com.stridelikeaboss.app.review.StubReview
 import com.stridelikeaboss.app.review.StubReviewFile
 import com.stridelikeaboss.app.review.StubReviewQueue
@@ -21,6 +23,7 @@ import com.stridelikeaboss.app.settings.StubDeviceSession
 import com.stridelikeaboss.app.settings.StubSettings
 import com.stridelikeaboss.core.auth.ApprovalKey
 import com.stridelikeaboss.core.auth.ApprovalKeyMaker
+import com.stridelikeaboss.core.auth.ApprovalSigning
 import com.stridelikeaboss.core.auth.ApprovalUnlock
 import com.stridelikeaboss.core.auth.AuthorizeBrowser
 import com.stridelikeaboss.core.auth.DeviceClass
@@ -84,13 +87,16 @@ internal enum class StubSignIn(val mode: String) {
     /** The person is still on the authorize page, so the screen stays on Signing in. */
     WAITING("waiting"),
 
-    /** As [ALLOW], with a large change waiting for review that this device may approve. */
-    LARGE("large");
+    /** As [ALLOW], with a large change waiting for review, which a tablet may approve and a phone may not. */
+    LARGE("large"),
+
+    /** As [ALLOW], with a first approval whose prompt closes without a match. */
+    NO_MATCH("nomatch");
 
     /** The store of the last launch's sign-in, which Settings signs out of. */
     private var signedIn = MemorySignInStore()
 
-    fun services(server: ServerConfig): SignInServices {
+    fun services(server: ServerConfig, device: DeviceClass): SignInServices {
         val callbacks = SignInCallbacks(server)
         val api = FixtureStrideApi(
             replacing = if (this == LOCKED) mapOf("getMe" to FixtureBodies.lockedMe()) else emptyMap(),
@@ -105,7 +111,7 @@ internal enum class StubSignIn(val mode: String) {
             security = StubDeviceSecurity,
             browser = StubAuthorizeBrowser(callbacks, answer),
             web = StrideWeb(server),
-            device = { DeviceDetails.of(name = DEVICE, deviceClass = DeviceClass.PHONE) }
+            device = { DeviceDetails.of(name = DEVICE, deviceClass = device) }
         )
     }
 
@@ -117,11 +123,15 @@ internal enum class StubSignIn(val mode: String) {
         StubDecisions(FixtureStrideApi(), server.origin, Clock.systemUTC())
 
     /** The Review queue, from the same fixtures as [services]. */
-    fun reviewQueue(server: ServerConfig): ReviewQueueSource =
-        StubReviewQueue(FixtureStrideApi(replacing = reviews), server.origin, Clock.systemUTC())
+    fun reviewQueue(server: ServerConfig, device: DeviceClass): ReviewQueueSource =
+        StubReviewQueue(FixtureStrideApi(replacing = reviews(device)), server.origin, Clock.systemUTC())
 
     /** A review, from the same fixtures as [services]. */
-    fun review(): ReviewSource = StubReview(FixtureStrideApi(replacing = reviews), Clock.systemUTC())
+    fun review(device: DeviceClass): ReviewSource =
+        StubReview(FixtureStrideApi(replacing = reviews(device)), Clock.systemUTC())
+
+    /** The approval's signing, with no prompt and no key: one for each review opened. */
+    fun signing(): ApprovalSigning = if (this == NO_MATCH) StubNoMatch() else StubApproval
 
     /** A review's files, from the same fixtures as [services]. */
     fun reviewFile(): ReviewFileSource = StubReviewFile(FixtureStrideApi(), Clock.systemUTC())
@@ -167,9 +177,9 @@ internal enum class StubSignIn(val mode: String) {
     /** Now's moves, replies and attempts, answered from the same fixtures. */
     fun taskActions(): TaskActions = TaskActionRepository.create(FixtureStrideApi())
 
-    /** The review bodies this mode answers with in place of the shared fixtures. */
-    private val reviews: Map<String, String>
-        get() = if (this == LARGE) FixtureBodies.largeReview() else emptyMap()
+    /** The review bodies this mode answers [device] with in place of the shared fixtures. */
+    private fun reviews(device: DeviceClass): Map<String, String> =
+        if (this == LARGE) FixtureBodies.largeReview(approvable = device != DeviceClass.PHONE) else emptyMap()
 
     /** What the authorize page sends back, or null while the person is still on it. */
     private val answer: String?

@@ -1,0 +1,365 @@
+defmodule Kanban.Mobile.AndroidWorkflowTest do
+  @moduledoc """
+  Guards android.yml's emulator tests (W2864): the gate flows on every change
+  and every emulator test nightly, on a phone and a tablet, with the results of
+  a failed attempt kept. The shell steps are run here against fake tools, as
+  are mobile/android/check_flows.sh and android-rerun.yml's one step.
+  docs/android-ci.md describes the workflows.
+  """
+  use ExUnit.Case, async: true
+
+  @moduletag :tmp_dir
+
+  @root Path.expand("../../..", __DIR__)
+  @argument "-Pandroid.testInstrumentationRunnerArguments"
+  @gate "tests=:app:connectedDebugAndroidTest #{@argument}.class=com.stridelikeaboss.app.FlowSuite"
+  @full "tests=connectedDebugAndroidTest --continue " <>
+          "#{@argument}.notAnnotation=com.stridelikeaboss.app.LocalGate " <>
+          "#{@argument}.notClass=com.stridelikeaboss.app.FlowSuite"
+
+  @flows [
+    {"signin.SignInTest", "allowSignsInAndShowsTheApp"},
+    {"flow.ApproveFlowTest", "aMatchApprovesTheReviewAndNextOpensTheNextOne"},
+    {"flow.ApproveFlowTest", "aFingerThatDoesNotMatchLeavesTheReviewOpen"},
+    {"flow.RequestChangesFlowTest", "requestsChangesFromAReview"},
+    {"flow.LargeChangeFlowTest", "aLargeChangeIsGuardedOnAPhoneAndApprovedOnATablet"},
+    {"flow.PromoteFlowTest", "movesTwoTasksToReady"}
+  ]
+
+  describe "the suite a run picks" do
+    for {event, asked, picked} <- [
+          {"push", "", "gate"},
+          {"pull_request", "", "gate"},
+          {"workflow_dispatch", "gate", "gate"},
+          {"workflow_dispatch", "full", "full"},
+          {"schedule", "", "full"}
+        ] do
+      @event event
+      @asked asked
+      @picked picked
+      @tests if picked == "gate", do: @gate, else: @full
+
+      test "#{event} #{asked} runs the #{picked} suite", %{tmp_dir: dir} do
+        output = Path.join(dir, "output")
+        env = [{"EVENT", @event}, {"SUITE", @asked}, {"GITHUB_OUTPUT", output}]
+
+        assert {_, 0} = "android.yml" |> script("Pick the suite") |> run(dir, env)
+        assert File.read!(output) == "suite=#{@picked}\n#{@tests}\n"
+      end
+    end
+
+    test "a nightly schedule and a manual choice start the full suite" do
+      workflow = workflow("android.yml")
+
+      assert workflow =~ ~r/^  schedule:\n    - cron: "\d+ \d+ \* \* \*"$/m
+      assert workflow =~ ~s(        options: [ "gate", "full" ]\n        default: "gate"\n)
+    end
+  end
+
+  describe "the emulator tests" do
+    test "run on a phone and a tablet, and one failing leaves the other running" do
+      job = emulator_job()
+
+      assert job =~ ~s(      matrix:\n        profile: [ "pixel_7", "pixel_tablet" ]\n    steps:)
+      assert job =~ "      fail-fast: false\n"
+      assert length(Regex.scan(~r/^          profile: \$\{\{ matrix\.profile \}\}$/m, job)) == 2
+    end
+
+    test "only the first attempt and its upload may fail without failing the job" do
+      allowed = "        continue-on-error: true\n"
+
+      assert emulator_step("Instrumented tests on an emulator") =~ allowed
+      assert emulator_step("Keep the first attempt's results") =~ allowed
+      assert length(Regex.scan(~r/continue-on-error/, emulator_job())) == 2
+    end
+
+    test "a gate run ends in the check that every flow ran" do
+      step = step("android.yml", "Check every gate flow ran")
+
+      assert step ==
+               "        if: needs.project.outputs.suite == 'gate'\n" <>
+                 "        run: mobile/android/check_flows.sh\n"
+    end
+
+    test "each failed attempt keeps its results under a name of its own" do
+      first = step("android.yml", "Keep the first attempt's results")
+      last = emulator_step("Keep the test results")
+
+      assert first =~ "        if: steps.emulator.outcome == 'failure'\n"
+      assert last =~ "        if: failure() || cancelled()\n"
+
+      name = "android-emulator-${{ matrix.profile }}-${{ needs.project.outputs.suite }}"
+      assert first =~ "          name: #{name}-attempt-1\n"
+      assert last =~ "          name: #{name}-results\n"
+
+      assert kept(first) == kept(last)
+
+      assert kept(first) == [
+               "mobile/android/**/build/outputs/androidTest-results/**",
+               "mobile/android/**/build/reports/androidTests/**"
+             ]
+    end
+
+    # The second attempt writes over the first one's results.
+    test "the first attempt's results are kept before the second attempt" do
+      [before, _] = emulator_job() |> String.split("(second attempt)", parts: 2)
+      assert before =~ "- name: Keep the first attempt's results\n"
+    end
+  end
+
+  describe "the emulator's device profile" do
+    test "one the runner knows installs nothing", %{tmp_dir: dir} do
+      tools(dir, ["pixel_7", "pixel_tablet"], ["pixel_7"])
+
+      assert {output, 0} = check_profile(dir)
+      assert output =~ "Device profile pixel_tablet found."
+      refute dir |> Path.join("installed") |> File.exists?()
+    end
+
+    test "one only a newer release knows is found after installing it", %{tmp_dir: dir} do
+      tools(dir, ["pixel_7"], ["pixel_7", "pixel_tablet"])
+
+      assert {output, 0} = check_profile(dir)
+      assert output =~ "Device profile pixel_tablet found."
+    end
+
+    test "one no release knows fails the job by name", %{tmp_dir: dir} do
+      tools(dir, ["pixel_7"], ["pixel_7"])
+
+      assert {output, 1} = check_profile(dir)
+      assert output =~ "::error::avdmanager has no device profile named pixel_tablet"
+    end
+
+    test "one whose name only starts with another's is not that one", %{tmp_dir: dir} do
+      tools(dir, ["pixel_tablet_2"], ["pixel_tablet_2"])
+
+      assert {output, 1} = check_profile(dir)
+      assert output =~ "::error::avdmanager has no device profile named pixel_tablet"
+    end
+
+    test "a download that failed is named, not the profile", %{tmp_dir: dir} do
+      tools(dir, ["pixel_7"], [])
+
+      assert {output, 1} = check_profile(dir)
+      assert output =~ "::error::sdkmanager could not install"
+      refute output =~ "no device profile named"
+    end
+
+    test "a half-finished download keeps the tools it had", %{tmp_dir: dir} do
+      tools(dir, ["pixel_7"], [])
+      dir |> Path.join("cmdline-tools/20.0") |> File.mkdir_p!()
+
+      assert {_, 1} = check_profile(dir)
+      assert dir |> Path.join("cmdline-tools/latest/bin/avdmanager") |> File.exists?()
+    end
+
+    test "a list avdmanager could not give is named, not the profile", %{tmp_dir: dir} do
+      tools(dir, ["pixel_7"], ["pixel_tablet"])
+      dir |> Path.join("cmdline-tools/fresh/bin/avdmanager") |> executable("exit 1\n")
+
+      assert {output, 1} = check_profile(dir)
+      assert output =~ "::error::avdmanager could not list its device profiles"
+      refute output =~ "no device profile named"
+    end
+
+    test "a list that failed once is asked for again", %{tmp_dir: dir} do
+      tools(dir, [], ["pixel_7", "pixel_tablet"])
+      dir |> Path.join("cmdline-tools/latest/bin/avdmanager") |> executable("exit 1\n")
+
+      assert {output, 0} = check_profile(dir)
+      assert output =~ "Device profile pixel_tablet found."
+    end
+
+    test "nothing skips the check or its failure" do
+      refute step("android.yml", "Check the emulator profile") =~ ~r/^        (if|continue-on)/m
+    end
+  end
+
+  describe "check_flows.sh" do
+    test "passes a run with every flow in it", %{tmp_dir: dir} do
+      results(dir, Enum.map(@flows, &testcase/1))
+      assert {"== every gate flow ran\n", 0} = check_flows(dir)
+    end
+
+    test "fails a run that left a flow out, and names it", %{tmp_dir: dir} do
+      results(dir, @flows |> List.delete_at(4) |> Enum.map(&testcase/1))
+
+      assert {output, 1} = check_flows(dir)
+
+      assert output ==
+               "== the gate flow LargeChangeFlowTest#aLargeChangeIsGuardedOnAPhoneAndApprovedOnATablet did not run\n"
+    end
+
+    test "counts a flow only under its own class", %{tmp_dir: dir} do
+      moved = List.replace_at(@flows, 5, {"flow.OtherPromoteFlowTest", "movesTwoTasksToReady"})
+      results(dir, Enum.map(moved, &testcase/1))
+
+      assert {output, 1} = check_flows(dir)
+      assert output =~ "PromoteFlowTest#movesTwoTasksToReady did not run"
+    end
+
+    test "fails a run that skipped a test", %{tmp_dir: dir} do
+      skipped = ~s(<testcase name="other" classname="com.stridelikeaboss.app.signin.SignInTest">)
+      results(dir, Enum.map(@flows, &testcase/1) ++ [skipped, "<skipped />", "</testcase>"])
+
+      assert {output, 1} = check_flows(dir)
+      assert output =~ "a test was skipped"
+    end
+
+    test "fails when the run left no results", %{tmp_dir: dir} do
+      results(dir, [])
+      dir |> Path.join("mobile/android/app") |> File.rm_rf!()
+
+      assert {output, 1} = check_flows(dir)
+      assert output |> String.split("\n", trim: true) |> length() == length(@flows)
+    end
+  end
+
+  describe "android-rerun.yml" do
+    test "reruns a run whose emulator jobs never got a runner", %{tmp_dir: dir} do
+      output = rerun(dir, "77", "Emulator tests (pixel_7, gate)\tcancelled\t0\t0\n")
+
+      assert output =~ "rerunning them once"
+      assert gh_calls(dir) =~ "run rerun 77 --failed"
+    end
+
+    test "leaves a run alone when a job that started failed", %{tmp_dir: dir} do
+      jobs = "Emulator tests (pixel_7, gate)\tcancelled\t0\t0\nBuild\tfailure\t12\t9\n"
+
+      assert rerun(dir, "77", jobs) =~ "A job that started failed; not rerunning:"
+      refute gh_calls(dir) =~ "run rerun"
+    end
+
+    test "leaves a run alone when a newer one took its place", %{tmp_dir: dir} do
+      jobs = "Emulator tests (pixel_7, gate)\tcancelled\t0\t0\n"
+
+      assert rerun(dir, "78", jobs) =~ "is not the newest Android CI run"
+      refute gh_calls(dir) =~ "run rerun"
+    end
+  end
+
+  defp workflow(file), do: @root |> Path.join(".github/workflows/#{file}") |> File.read!()
+
+  defp emulator_job do
+    [_, job] = "android.yml" |> workflow() |> String.split("\n  instrumented:\n", parts: 2)
+    job
+  end
+
+  # The lines of the step named `name`, after its `- name:` line.
+  defp step(file, name), do: file |> workflow() |> step_in(name)
+
+  defp emulator_step(name), do: step_in(emulator_job(), name)
+
+  defp step_in(text, name) do
+    [step] =
+      Regex.run(
+        ~r/^      - name: #{Regex.escape(name)}\n((?:        .*\n|\n(?=        ))+)/m,
+        text,
+        capture: :all_but_first
+      )
+
+    step
+  end
+
+  # The shell a step runs, without its indentation.
+  defp script(file, name) do
+    [_, script] = file |> step(name) |> String.split("        run: |\n", parts: 2)
+    String.replace(script, ~r/^          /m, "")
+  end
+
+  # The paths an upload step keeps.
+  defp kept(step),
+    do: ~r/^            (mobile\S+)$/m |> Regex.scan(step) |> Enum.map(&List.last/1)
+
+  # Runs a step's shell as GitHub does, with the fake tools of `dir` first on PATH.
+  defp run(script, dir, env) do
+    path = {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+    System.cmd("bash", ["-e", "-c", script], env: [path | env], stderr_to_stdout: true)
+  end
+
+  defp check_profile(dir) do
+    env = [{"ANDROID_HOME", dir}, {"PROFILE", "pixel_tablet"}]
+    "android.yml" |> script("Check the emulator profile") |> run(dir, env)
+  end
+
+  # An SDK whose avdmanager knows `known`, and whose sdkmanager installs a
+  # release that knows `newer`, or nothing when that is empty.
+  defp tools(dir, known, newer) do
+    avdmanager(dir, "latest", known)
+    avdmanager(dir, "fresh", newer)
+
+    install =
+      if newer != [],
+        do: ~s(touch "#{dir}/installed"; cp -R "#{dir}/cmdline-tools/fresh" "$dest"),
+        else: "exit 1"
+
+    executable(Path.join(dir, "cmdline-tools/latest/bin/sdkmanager"), """
+    dest="#{dir}/cmdline-tools/20.0"
+    [ "$1" = "cmdline-tools;20.0" ] || exit 1
+    #{install}
+    """)
+  end
+
+  defp avdmanager(dir, release, profiles) do
+    dir
+    |> Path.join("cmdline-tools/#{release}/bin/avdmanager")
+    |> executable(
+      ~s([ "$*" = "list device -c" ] || exit 1\nprintf '%s\\n' #{Enum.join(profiles, " ")}\n)
+    )
+  end
+
+  defp executable(path, body) do
+    path |> Path.dirname() |> File.mkdir_p!()
+    File.write!(path, "#!/bin/bash\n" <> body)
+    File.chmod!(path, 0o755)
+  end
+
+  defp testcase({class, name}),
+    do: ~s(<testcase name="#{name}" classname="com.stridelikeaboss.app.#{class}" time="1.0" />)
+
+  # A copy of check_flows.sh beside one emulator's result file.
+  defp results(dir, lines) do
+    android = Path.join(dir, "mobile/android")
+    folder = Path.join(android, "app/build/outputs/androidTest-results/connected/debug")
+    File.mkdir_p!(folder)
+    folder |> Path.join("TEST-Pixel_7(AVD) - 17.xml") |> File.write!(Enum.join(lines, "\n"))
+
+    @root
+    |> Path.join("mobile/android/check_flows.sh")
+    |> File.cp!(Path.join(android, "check.sh"))
+  end
+
+  defp check_flows(dir) do
+    System.cmd("bash", [Path.join(dir, "mobile/android/check.sh")], stderr_to_stdout: true)
+  end
+
+  # Runs the rerun step for run 77 with a fake gh, where `newest` is the
+  # branch's newest run and `jobs` the unfinished ones.
+  defp rerun(dir, newest, jobs) do
+    dir |> Path.join("jobs") |> File.write!(jobs)
+
+    executable(Path.join(dir, "bin/gh"), """
+    echo "$*" >> "#{dir}/calls"
+    case "$1 $2" in
+      "run list") echo #{newest} ;;
+      "api "*) cat "#{dir}/jobs" ;;
+    esac
+    """)
+
+    env = [
+      {"RUN_ID", "77"},
+      {"BRANCH", "main"},
+      {"GH_REPO", "owner/repo"},
+      {"RUNNER_TEMP", dir}
+    ]
+
+    {output, 0} =
+      "android-rerun.yml"
+      |> script("Rerun when only never-started jobs failed")
+      |> run(dir, env)
+
+    output
+  end
+
+  defp gh_calls(dir), do: dir |> Path.join("calls") |> File.read!()
+end

@@ -18,6 +18,11 @@ name: Android CI
 # The last path, !mobile/**/*.md, keeps a change to Markdown alone (a README
 # or CLAUDE.md under mobile/) from starting a run. GitHub applies the patterns
 # in order, so the exclusion must stay after the patterns it narrows.
+#
+# A push and a pull request run the gate: the build job and the flows of
+# FlowSuite on a phone and a tablet emulator. The schedule runs the full
+# suite, every module's emulator tests, on both. A manual run picks one.
+# docs/android-ci.md says what each runs and what to do after a failed run.
 on:
   push:
     branches: [ "main", "release" ]
@@ -35,7 +40,15 @@ on:
       - "priv/openapi/**"
       - ".github/workflows/android.yml"
       - "!mobile/**/*.md"
+  schedule:
+    - cron: "47 6 * * *"
   workflow_dispatch:
+    inputs:
+      suite:
+        description: "gate: the flows a change must pass. full: every emulator test, as nightly."
+        type: choice
+        options: [ "gate", "full" ]
+        default: "gate"
 
 permissions:
   contents: read
@@ -61,7 +74,6 @@ env:
   EMULATOR_API_LEVEL: "37.0"
   EMULATOR_TARGET: google_apis
   EMULATOR_ARCH: x86_64
-  EMULATOR_PROFILE: pixel_7
 
 jobs:
   project:
@@ -70,6 +82,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       present: ${{ steps.check.outputs.present }}
+      suite: ${{ steps.suite.outputs.suite }}
+      tests: ${{ steps.suite.outputs.tests }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -83,6 +97,28 @@ jobs:
             echo "mobile/android/settings.gradle.kts found; building the app."
           else
             echo "mobile/android/settings.gradle.kts not found; the Android jobs are skipped until Phase 1c adds the project."
+          fi
+
+      # The full suite leaves out the accessibility audit (@LocalGate), which
+      # mobile/android/audit.sh runs on both emulators before a task completes
+      # (docs/android-accessibility.md), and FlowSuite, whose tests run under
+      # their own class names: with the suite in as well each would run twice.
+      # --continue runs the other modules' tests after one module's fail.
+      - name: Pick the suite
+        id: suite
+        env:
+          EVENT: ${{ github.event_name }}
+          SUITE: ${{ inputs.suite }}
+        run: |
+          argument="-Pandroid.testInstrumentationRunnerArguments"
+          if [ "$EVENT" = "schedule" ] || [ "$SUITE" = "full" ]; then
+            echo "suite=full" >> "$GITHUB_OUTPUT"
+            echo "tests=connectedDebugAndroidTest --continue $argument.notAnnotation=com.stridelikeaboss.app.LocalGate $argument.notClass=com.stridelikeaboss.app.FlowSuite" >> "$GITHUB_OUTPUT"
+            echo "The full suite: every module's emulator tests."
+          else
+            echo "suite=gate" >> "$GITHUB_OUTPUT"
+            echo "tests=:app:connectedDebugAndroidTest $argument.class=com.stridelikeaboss.app.FlowSuite" >> "$GITHUB_OUTPUT"
+            echo "The gate: the flows of FlowSuite."
           fi
 
   build:
@@ -148,11 +184,15 @@ jobs:
           if-no-files-found: ignore
 
   instrumented:
-    name: Instrumented UI tests
+    name: Emulator tests (${{ matrix.profile }}, ${{ needs.project.outputs.suite }})
     needs: project
     if: needs.project.outputs.present == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [ "pixel_7", "pixel_tablet" ]
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -173,6 +213,40 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # avdmanager knows the device profiles of its own release, and the
+      # runner's may be older than pixel_tablet. A newer one is installed then;
+      # a profile that is still unknown fails here, by name, rather than as an
+      # emulator that never boots. A download or a list that failed says so
+      # instead: a rerun may pass, and the profile's name is not at fault.
+      - name: Check the emulator profile
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          tools="$ANDROID_HOME/cmdline-tools"
+          known() {
+            devices="$("$tools/latest/bin/avdmanager" list device -c)" || devices=""
+            grep -qx "$PROFILE" <<< "$devices"
+          }
+          if ! known; then
+            if ! yes | "$tools/latest/bin/sdkmanager" "cmdline-tools;20.0" > /dev/null; then
+              echo "::error::sdkmanager could not install the command-line tools that may know $PROFILE"
+              exit 1
+            fi
+            if [ -d "$tools/20.0" ]; then
+              rm -rf "$tools/latest"
+              mv "$tools/20.0" "$tools/latest"
+            fi
+          fi
+          if ! known; then
+            if [ -z "$devices" ]; then
+              echo "::error::avdmanager could not list its device profiles"
+              exit 1
+            fi
+            echo "::error::avdmanager has no device profile named $PROFILE, so the emulator tests cannot run on it"
+            exit 1
+          fi
+          echo "Device profile $PROFILE found."
+
       # The emulator runner presses the menu key (adb shell input keyevent 82)
       # right after sys.boot_completed reads 1, once and with no retry, and
       # fails the step when Android's input service has not started yet
@@ -181,10 +255,6 @@ jobs:
       # on a fresh emulator; a real test failure fails both, and the job.
       # Drop the retry once a release has upstream pull request #495 ("fix:
       # wait for the input service before using it") and the pin is updated.
-      #
-      # The accessibility audit (@LocalGate) is left out: mobile/android/audit.sh
-      # runs it on both emulators before a task completes
-      # (docs/android-accessibility.md).
       - name: Instrumented tests on an emulator
         id: emulator
         continue-on-error: true
@@ -193,9 +263,24 @@ jobs:
           api-level: ${{ env.EMULATOR_API_LEVEL }}
           target: ${{ env.EMULATOR_TARGET }}
           arch: ${{ env.EMULATOR_ARCH }}
-          profile: ${{ env.EMULATOR_PROFILE }}
+          profile: ${{ matrix.profile }}
           working-directory: mobile/android
-          script: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.stridelikeaboss.app.LocalGate
+          script: ./gradlew ${{ needs.project.outputs.tests }}
+
+      # Kept before the second attempt writes over them, so a first failure
+      # that the retry passes can still be read. An upload that fails must not
+      # cost the run its second attempt.
+      - name: Keep the first attempt's results
+        if: steps.emulator.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-emulator-${{ matrix.profile }}-${{ needs.project.outputs.suite }}-attempt-1
+          path: |
+            mobile/android/**/build/outputs/androidTest-results/**
+            mobile/android/**/build/reports/androidTests/**
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Instrumented tests on an emulator (second attempt)
         if: steps.emulator.outcome == 'failure'
@@ -204,6 +289,22 @@ jobs:
           api-level: ${{ env.EMULATOR_API_LEVEL }}
           target: ${{ env.EMULATOR_TARGET }}
           arch: ${{ env.EMULATOR_ARCH }}
-          profile: ${{ env.EMULATOR_PROFILE }}
+          profile: ${{ matrix.profile }}
           working-directory: mobile/android
-          script: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.stridelikeaboss.app.LocalGate
+          script: ./gradlew ${{ needs.project.outputs.tests }}
+
+      # Gradle passes a run that left a test out, so the flows are counted.
+      - name: Check every gate flow ran
+        if: needs.project.outputs.suite == 'gate'
+        run: mobile/android/check_flows.sh
+
+      - name: Keep the test results
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-emulator-${{ matrix.profile }}-${{ needs.project.outputs.suite }}-results
+          path: |
+            mobile/android/**/build/outputs/androidTest-results/**
+            mobile/android/**/build/reports/androidTests/**
+          retention-days: 7
+          if-no-files-found: ignore

@@ -17,6 +17,7 @@ import com.stridelikeaboss.app.push.StubNotifySource
 import com.stridelikeaboss.app.signin.DebugSignInModule
 import com.stridelikeaboss.app.signin.SignInViewModel
 import com.stridelikeaboss.app.signin.StubSignInSource
+import com.stridelikeaboss.core.auth.DeviceClass
 import com.stridelikeaboss.core.auth.ServerConfig
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.network.ShellSummarySource
@@ -106,7 +107,7 @@ class ShellRefreshTest {
     @InstallIn(SingletonComponent::class)
     internal object CountingStubModule {
         @Provides
-        fun stubSignIn(server: ServerConfig): StubSignInSource = DebugSignInModule.stubSignIn(server)
+        fun stubSignIn(server: ServerConfig): StubSignInSource = DebugSignInModule.stubSignIn(server, DeviceClass.PHONE)
 
         /** Answered already, so the shell shows as soon as the stub signs in. */
         @Provides

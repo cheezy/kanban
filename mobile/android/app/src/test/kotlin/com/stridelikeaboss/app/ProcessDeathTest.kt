@@ -26,6 +26,7 @@ import com.stridelikeaboss.app.review.StubReviewSource
 import com.stridelikeaboss.app.signin.DebugSignInModule
 import com.stridelikeaboss.app.signin.SignInServices
 import com.stridelikeaboss.app.signin.StubSignInSource
+import com.stridelikeaboss.core.auth.DeviceClass
 import com.stridelikeaboss.core.auth.ServerConfig
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import dagger.Module
@@ -255,7 +256,7 @@ class ProcessDeathTest {
     internal object SignedInStubModule {
         @Provides
         fun signIn(server: ServerConfig): StubSignInSource = StubSignInSource { mode ->
-            session ?: DebugSignInModule.stubSignIn(server).services(mode).also { session = it }
+            session ?: DebugSignInModule.stubSignIn(server, DeviceClass.PHONE).services(mode).also { session = it }
         }
 
         @Provides
@@ -280,10 +281,11 @@ class ProcessDeathTest {
         fun goal(): StubGoalDetailSource = DebugSignInModule.stubGoal()
 
         @Provides
-        fun reviewQueue(server: ServerConfig): StubReviewQueueSource = DebugSignInModule.stubReviewQueue(server)
+        fun reviewQueue(server: ServerConfig): StubReviewQueueSource =
+            DebugSignInModule.stubReviewQueue(server, DeviceClass.PHONE)
 
         @Provides
-        fun review(): StubReviewSource = DebugSignInModule.stubReview()
+        fun review(): StubReviewSource = DebugSignInModule.stubReview(DeviceClass.PHONE)
 
         @Provides
         fun reviewFile(): StubReviewFileSource = DebugSignInModule.stubReviewFile()

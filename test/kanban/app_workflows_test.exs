@@ -1,12 +1,15 @@
 defmodule Kanban.AppWorkflowsTest do
   @moduledoc """
   Guards the app workflows from section 15.1 of
-  `docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md`: `ios.yml`, `ios-rerun.yml`
-  and `android.yml`, and the scripts `ios.yml` runs
-  (`mobile/ios/scripts/prepare_simulator.sh` and `ui_test_shard.sh`).
+  `docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md`: `ios.yml`,
+  `ios-rerun.yml`, `android.yml` and `android-rerun.yml`, the scripts `ios.yml`
+  runs (`mobile/ios/scripts/prepare_simulator.sh` and `ui_test_shard.sh`), and
+  the list of flows `android.yml`'s gate runs.
 
   Split out of `Kanban.RepositoryLayoutTest` in W3015, when the two together
-  passed 600 lines. `docs/ios-ci.md` describes what these tests pin.
+  passed 600 lines. `docs/ios-ci.md` and `docs/android-ci.md` describe what
+  these tests pin; `Kanban.Mobile.AndroidWorkflowTest` runs `android.yml`'s
+  shell steps.
   """
   use ExUnit.Case, async: true
 
@@ -19,7 +22,33 @@ defmodule Kanban.AppWorkflowsTest do
   # own, in the order that step names them.
   @drawing_suites ["SnapshotTests", "SharedViewSnapshotTests", "ScreenSnapshotTests"]
 
+  # One test for each section 19.3 flow, which mobile/android/check_flows.sh
+  # looks for after the gate, in its order.
+  @android_gate_flows [
+    "SignInTest#allowSignsInAndShowsTheApp",
+    "ApproveFlowTest#aMatchApprovesTheReviewAndNextOpensTheNextOne",
+    "ApproveFlowTest#aFingerThatDoesNotMatchLeavesTheReviewOpen",
+    "RequestChangesFlowTest#requestsChangesFromAReview",
+    "LargeChangeFlowTest#aLargeChangeIsGuardedOnAPhoneAndApprovedOnATablet",
+    "PromoteFlowTest#movesTwoTasksToReady"
+  ]
+  @android_tests "mobile/android/app/src/androidTest/kotlin/com/stridelikeaboss/app"
+
   defp read!(path), do: @root |> Path.join(path) |> File.read!()
+
+  defp flow_sources, do: @root |> Path.join("#{@android_tests}/flow/*.kt") |> Path.wildcard()
+
+  # The source of the gate's test class `class`.
+  defp android_test!(class) do
+    [path] = @root |> Path.join("#{@android_tests}/{flow,signin}/#{class}.kt") |> Path.wildcard()
+    File.read!(path)
+  end
+
+  # A workflow from its triggers on, without the comment above them.
+  defp triggers_and_jobs(workflow) do
+    [_, rest] = String.split(workflow, "\non:\n", parts: 2)
+    rest
+  end
 
   # The app workflows from section 15.1 of the design (W2775). Each one runs on
   # its own app, the shared files and the API contract, skips its jobs until
@@ -316,6 +345,54 @@ defmodule Kanban.AppWorkflowsTest do
       assert rerun =~ ~s(awk -F '\\t' '$3 != 0 || $4 != 0')
       assert rerun =~ ~s(gh run rerun "$RUN_ID" --failed)
       refute rerun =~ ~r/uses:|secrets\.|pull_request_target/
+    end
+
+    # android-rerun.yml is the same workflow for the Android run, so a fix to
+    # one that misses the other fails here.
+    test "android-rerun.yml is ios-rerun.yml for Android CI" do
+      android = read!(".github/workflows/android-rerun.yml")
+      [_, android_name] = Regex.run(~r/\Aname: (.+)$/m, read!(".github/workflows/android.yml"))
+      assert android =~ ~s(workflows: [ "#{android_name}" ])
+
+      expected =
+        ".github/workflows/ios-rerun.yml"
+        |> read!()
+        |> String.replace("iOS CI", "Android CI")
+        |> String.replace("--workflow ios.yml", "--workflow android.yml")
+
+      assert triggers_and_jobs(android) == triggers_and_jobs(expected)
+    end
+
+    # The gate runs FlowSuite, and check_flows.sh fails a run that left one of
+    # its flows out, so the three lists have to name the same tests (W2864).
+    test "the Android gate flows are pinned" do
+      [_, listed] = Regex.run(~r/^flows="(.*?)"$/ms, read!("mobile/android/check_flows.sh"))
+      assert String.split(listed) == @android_gate_flows
+
+      suite = Regex.scan(~r/^    (\w+)::class,?$/m, read!("#{@android_tests}/FlowSuite.kt"))
+      flows = Enum.map(@android_gate_flows, &String.split(&1, "#"))
+
+      assert Enum.map(suite, &List.last/1) == flows |> Enum.map(&hd/1) |> Enum.uniq()
+
+      missing =
+        for [class, method] <- flows,
+            not (class
+                 |> android_test!()
+                 |> String.contains?("    @Test\n    fun #{method}() {")),
+            do: "#{class}##{method}"
+
+      assert missing == []
+    end
+
+    # A flow that assumes, or is left out on a device, passes without running.
+    test "no Android gate flow can leave itself out" do
+      leaving =
+        for path <- [Path.join(@root, "#{@android_tests}/signin/SignInTest.kt") | flow_sources()],
+            line <- path |> File.read!() |> String.split("\n"),
+            line =~ ~r{\bassume\w*\(|@(Ignore|SdkSuppress|RequiresDevice|LocalGate)\b|/\*(?!\*)},
+            do: {Path.basename(path), line}
+
+      assert leaving == []
     end
 
     test "ui_test_shard.sh refuses a shard outside 1 to the count" do

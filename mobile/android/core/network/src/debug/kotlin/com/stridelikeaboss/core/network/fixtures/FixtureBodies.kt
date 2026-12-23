@@ -18,20 +18,25 @@ public object FixtureBodies {
         return JsonObject(me + ("data" to data)).toString()
     }
 
-    /** The review and its queue row as a large change this device may approve, as the server answers a tablet. */
-    public fun largeReview(): Map<String, String> = mapOf(
+    /**
+     * The review and its queue row as a large change: one this device may
+     * approve, as the server answers a tablet, or may not, as it answers a phone.
+     */
+    public fun largeReview(approvable: Boolean = true): Map<String, String> = mapOf(
         "getMyReview" to replaced("getMyReview") { data ->
-            JsonObject(data.jsonObject + ("files" to largeFiles()) + ("size" to LARGE_SIZE) + APPROVABLE)
+            val verdict = if (approvable) APPROVABLE else TOO_LARGE
+            JsonObject(data.jsonObject + ("files" to largeFiles()) + ("size" to LARGE_SIZE) + verdict)
         },
         "listMyReviews" to replaced("listMyReviews") { data ->
             val rows = data.jsonArray
-            JsonArray(listOf(largeRow(rows.first().jsonObject)) + rows.drop(1))
+            JsonArray(listOf(largeRow(rows.first().jsonObject, approvable)) + rows.drop(1))
         }
     )
 
-    private fun largeRow(row: JsonObject): JsonObject {
+    private fun largeRow(row: JsonObject, approvable: Boolean): JsonObject {
         val details = JsonObject(row.getValue("details").jsonObject + ("size" to LARGE_SIZE))
-        return JsonObject(row + ("details" to details))
+        val actions = row.getValue("actions").jsonArray.filter { action -> approvable || action != APPROVE }
+        return JsonObject(row + ("details" to details) + ("actions" to JsonArray(actions)))
     }
 
     private fun largeFiles(): JsonArray = JsonArray(
@@ -66,5 +71,10 @@ public object FixtureBodies {
             "large_change" to JsonPrimitive(true)
         )
     )
+    private val APPROVE = JsonPrimitive("approve")
     private val APPROVABLE = mapOf("approvable_here" to JsonPrimitive(true), "approvable_here_reason" to JsonNull)
+    private val TOO_LARGE = mapOf(
+        "approvable_here" to JsonPrimitive(false),
+        "approvable_here_reason" to JsonPrimitive("too_large_for_phone")
+    )
 }

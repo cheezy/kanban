@@ -4,7 +4,7 @@
 # (.android_dev.md) runs it through test/android_checks.sh.
 #
 # A task that changed only mobile/, the app workflows (ios.yml, ios-rerun.yml,
-# ios-release.yml and android.yml) and the
+# ios-release.yml, android.yml and android-rerun.yml) and the
 # stride-ios and stride-android skills (each core and its topic skills) runs the
 # ExUnit tests that read those files. Nothing in the Phoenix app reads the
 # skills, which every app task adds its lessons to. A task that also changed
@@ -147,7 +147,7 @@ ios_only() {
 
   while IFS= read -r path; do
     case "$path" in
-      '' | mobile/* | .github/workflows/ios.yml | .github/workflows/ios-rerun.yml | .github/workflows/ios-release.yml | .github/workflows/android.yml | .claude/skills/stride-ios/* | .claude/skills/stride-ios-*/* | .claude/skills/stride-android/* | .claude/skills/stride-android-*/*) ;;
+      '' | mobile/* | .github/workflows/ios.yml | .github/workflows/ios-rerun.yml | .github/workflows/ios-release.yml | .github/workflows/android.yml | .github/workflows/android-rerun.yml | .claude/skills/stride-ios/* | .claude/skills/stride-ios-*/* | .claude/skills/stride-android/* | .claude/skills/stride-android-*/*) ;;
       priv/gettext/mobile.pot | priv/gettext/*/LC_MESSAGES/mobile.po) ;;
       docs/*.md | README.md) docs_changed=1 ;;
       lib/kanban/mobile/strings/msgids.ex | lib/kanban/mobile/strings/*_msgids.ex) add_source "$path" ;;

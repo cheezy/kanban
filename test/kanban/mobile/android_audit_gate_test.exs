@@ -188,6 +188,15 @@ defmodule Kanban.Mobile.AndroidAuditGateTest do
                "gradlew[emulator-5556] :app:connectedDebugAndroidTest :core:auth:connectedDebugAndroidTest " <>
                  "-Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.stridelikeaboss.app.LocalGate"
     end
+
+    # The flows run under their own classes there, so the suite would run them twice (W2864).
+    test "--all leaves FlowSuite out of the other emulator tests", %{repo: repo} do
+      write!(repo, "mobile/android/app/src/androidTest/kotlin/LaunchTest.kt")
+      assert {output, 0} = audit(repo, ["--all"])
+
+      assert output =~
+               "-Pandroid.testInstrumentationRunnerArguments.notClass=com.stridelikeaboss.app.FlowSuite"
+    end
   end
 
   # A project with one screen on main, on a task's branch.

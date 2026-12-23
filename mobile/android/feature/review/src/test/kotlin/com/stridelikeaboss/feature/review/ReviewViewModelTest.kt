@@ -422,6 +422,106 @@ class ReviewViewModelTest {
     }
 
     @Test
+    fun `back online the copy read offline cannot be decided until the review loads again`() = runTest(main) {
+        opened()
+        source.network.value = false
+        runCurrent()
+        val fresh = source.holdNext()
+
+        source.network.value = true
+        runCurrent()
+
+        assertFalse(state.canApprove)
+        assertFalse(state.canRequestChanges)
+        assertEquals(NOW, state.offlineSince)
+
+        fresh.complete(shown(Reviews.seatCount))
+        runCurrent()
+
+        assertTrue(state.canApprove)
+        assertNull(state.offlineSince)
+    }
+
+    @Test
+    fun `back online a Reload that overtakes the first load keeps the old copy undecidable`() = runTest(main) {
+        opened()
+        viewModel.showConflict(ReviewConflict.Resubmitted)
+        source.network.value = false
+        runCurrent()
+        val overtaken = source.holdNext()
+        source.network.value = true
+        runCurrent()
+        val latest = source.holdNext()
+        viewModel.reload()
+        runCurrent()
+
+        overtaken.complete(shown(Reviews.seatCount))
+        runCurrent()
+
+        assertFalse(state.canApprove)
+        assertFalse(state.canRequestChanges)
+
+        latest.complete(shown(Reviews.seatCount))
+        runCurrent()
+
+        assertTrue(state.canApprove)
+    }
+
+    @Test
+    fun `changes sent while the review loads again after the outage show no offline banner`() = runTest(main) {
+        opened()
+        source.network.value = false
+        runCurrent()
+        val late = source.holdNext()
+        source.network.value = true
+        runCurrent()
+
+        viewModel.settleChanges(ChangesOutcome.Sent(Reviews.TASK_ID, ChangesRequestedNotice("W2701", "Claude")))
+        assertNull(state.offlineSince)
+
+        late.complete(shown(Reviews.seatCount))
+        runCurrent()
+
+        assertTrue(state.decided)
+        assertNull(state.offlineSince)
+    }
+
+    @Test
+    fun `an approval ending while the review loads again shows no offline banner`() = runTest(main) {
+        opened()
+        val sent = approval.holdNext()
+        viewModel.decide(ReviewDecision.APPROVE)
+        runCurrent()
+        source.network.value = false
+        runCurrent()
+        source.holdNext()
+        source.network.value = true
+        runCurrent()
+
+        sent.complete(ApproveSend.Answered(ApproveAnswer.Approved))
+        runCurrent()
+
+        assertTrue(state.decided)
+        assertNull(state.offlineSince)
+    }
+
+    @Test
+    fun `back online after an approval here shows no offline banner`() = runTest(main) {
+        opened()
+        viewModel.decide(ReviewDecision.APPROVE)
+        runCurrent()
+        source.network.value = false
+        runCurrent()
+        assertEquals(NOW, state.offlineSince)
+
+        source.network.value = true
+        runCurrent()
+
+        assertTrue(state.decided)
+        assertNull(state.offlineSince)
+    }
+
+    @Test
     fun `offline with nothing saved says so`() = runTest(main) {
         source.network.value = false
         source.answer = { FakeReviewSource.Answer.Fail(DecisionError.UNREACHABLE) }

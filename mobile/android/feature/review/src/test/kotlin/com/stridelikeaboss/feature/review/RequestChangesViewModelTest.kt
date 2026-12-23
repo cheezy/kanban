@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -431,6 +432,33 @@ class RequestChangesViewModelTest {
     }
 
     @Test
+    fun `the longest notes the server takes outlive the view model whole`() = runTest(main) {
+        val longest = "\uD83D\uDE00".repeat(ChangesNotes.MAX_CODEPOINTS)
+        opened()
+        viewModel.type(longest)
+
+        val restored = model()
+        restored.open(target)
+
+        assertEquals(longest, restored.uiState.value.text)
+        assertTrue(restored.uiState.value.canSend)
+    }
+
+    @Test
+    fun `a pasted log stays on the screen and is saved only in part`() = runTest(main) {
+        val log = "x".repeat(1_000_000)
+        opened()
+        viewModel.type(log)
+
+        val restored = model()
+        restored.open(target)
+
+        assertEquals(log, state.text)
+        assertEquals(20_001, restored.uiState.value.text.length)
+        assertFalse(restored.uiState.value.canSend)
+    }
+
+    @Test
     fun `the open sheet comes back with its notes after the process ended`() = runTest(main) {
         opened()
         viewModel.type("Cover the empty seat list.")
@@ -440,6 +468,20 @@ class RequestChangesViewModelTest {
 
         assertTrue(restored.uiState.value.open)
         assertEquals("Cover the empty seat list.", restored.uiState.value.text)
+    }
+
+    @Test
+    fun `notes from before the process ended are sent on the version they were written about`() = runTest(main) {
+        opened()
+        viewModel.type("Cover the empty seat list.")
+        val restored = model()
+
+        restored.resume(target.copy(reviewRequestedAt = target.reviewRequestedAt?.plusHours(1)))
+        restored.send()
+        runCurrent()
+
+        assertNotNull(target.reviewRequestedAt)
+        assertEquals(target.reviewRequestedAt, changes.sent.single().requestedAt)
     }
 
     @Test

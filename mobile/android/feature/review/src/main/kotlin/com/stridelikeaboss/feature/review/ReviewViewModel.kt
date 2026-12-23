@@ -132,7 +132,7 @@ public class ReviewViewModel @Inject internal constructor(
             is ChangesOutcome.Sent -> {
                 // Drops a load already on its way, whose answer would show the review again.
                 request += 1
-                state.update { current -> current.copy(changesRequested = outcome.notice) }
+                state.update { current -> current.copy(changesRequested = outcome.notice, reloading = false) }
             }
 
             is ChangesOutcome.Conflict -> showConflict(outcome.conflict)
@@ -185,7 +185,7 @@ public class ReviewViewModel @Inject internal constructor(
             ApproveResult.Approved -> {
                 // Drops a load already on its way, whose answer would show the review again.
                 request += 1
-                state.update { shown -> shown.copy(approved = ApprovedNotice(review.holdsUp)) }
+                state.update { shown -> shown.copy(approved = ApprovedNotice(review.holdsUp), reloading = false) }
             }
 
             ApproveResult.Cancelled -> Unit
@@ -244,6 +244,7 @@ public class ReviewViewModel @Inject internal constructor(
 
             is ReviewLoad.Failed -> fail(asked, started, taskId)
         }
+        if (asked == session && started == request) state.update { shown -> shown.copy(reloading = false) }
     }
 
     /** A failure keeps what shows; with nothing shown, the cache's copy shows, marked offline. */
@@ -256,11 +257,16 @@ public class ReviewViewModel @Inject internal constructor(
         state.update { shown -> shown.copy(lastLoadFailed = true) }
     }
 
+    /**
+     * Loads the review again when the connection comes back. Until the latest
+     * load answers, the copy shown stays marked offline and undecidable: the
+     * agent may have sent another version meanwhile.
+     */
     private suspend fun follow(asked: Int, taskId: Int) {
         source.get().online().collect { online ->
             if (asked != session) return@collect
             val cameBack = online && !state.value.online
-            state.update { shown -> shown.copy(online = online) }
+            state.update { shown -> shown.copy(online = online, reloading = cameBack && !shown.decided) }
             if (cameBack) load(asked, taskId)
         }
     }

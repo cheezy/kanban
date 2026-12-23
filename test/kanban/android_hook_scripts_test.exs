@@ -186,10 +186,11 @@ defmodule Kanban.AndroidHookScriptsTest do
       assert output =~ @gradle_checks
     end
 
-    test "runs only the tests that read mobile/ when only the Android app and android.yml changed",
+    test "runs only the tests that read mobile/ when only the Android app and its workflows changed",
          %{repo: repo} do
       write!(repo, "mobile/android/app/src/main/kotlin/Board.kt")
       write!(repo, ".github/workflows/android.yml")
+      write!(repo, ".github/workflows/android-rerun.yml")
       write!(repo, ".stride.md")
 
       assert {output, 0} = run_checks(repo)

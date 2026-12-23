@@ -283,7 +283,7 @@ defmodule Kanban.IosHookScriptsTest do
       missing =
         for path <- @root |> Path.join("test/**/*_test.exs") |> Path.wildcard(),
             File.read!(path) =~
-              ~r{mobile/(ios|android|shared)/|workflows/(ios(-rerun|-release)?|android)\.yml},
+              ~r{mobile/(ios|android|shared)/|workflows/(ios(-rerun|-release)?|android(-rerun)?)\.yml},
             relative = Path.relative_to(path, @root),
             not Enum.any?(guards, &String.starts_with?(relative, &1)),
             do: relative

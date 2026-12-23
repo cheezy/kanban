@@ -17,6 +17,9 @@ internal data class ReviewUiState(
     val fetchedAt: Instant? = null,
     val online: Boolean = true,
     val lastLoadFailed: Boolean = false,
+    // Whether the load a returned connection started is on its way: the copy shown is still the offline one.
+    // lesson-ok: it only keeps isOffline true, and the offline review has its screenshots
+    val reloading: Boolean = false,
     val unavailable: Boolean = false,
     val notice: ReviewNotice? = null,
     val now: Instant = Instant.EPOCH,
@@ -28,7 +31,7 @@ internal data class ReviewUiState(
     /** The review the server refused as too_large_for_phone; the guard stays on it, not on a resubmission. */
     val refused: RefusedReview? = null
 ) {
-    val isOffline: Boolean get() = !online || lastLoadFailed
+    val isOffline: Boolean get() = !online || lastLoadFailed || reloading
 
     /** The fetch time the offline banner names, or null while the review shown is current. */
     val offlineSince: Instant? get() = fetchedAt.takeIf { isOffline && review != null }

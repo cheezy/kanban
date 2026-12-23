@@ -10,6 +10,9 @@ public data class ShellSummary(val name: String?, val waiting: Int?)
 /** Loads the shell's summary. [ApiShellSummary] is the app's; tests pass a fake. */
 public fun interface ShellSummarySource {
     public suspend fun load(): ShellSummary
+
+    /** Tells the server the device's time zone, once the summary shows: a slow answer here must not hold it back. */
+    public suspend fun tellZone() {}
 }
 
 /**

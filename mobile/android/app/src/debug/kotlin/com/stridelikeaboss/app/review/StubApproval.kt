@@ -14,6 +14,7 @@ import com.stridelikeaboss.core.data.ChangesAnswer
 import com.stridelikeaboss.core.data.ChangesSend
 import com.stridelikeaboss.core.data.ChangesSource
 import java.time.OffsetDateTime
+import kotlinx.coroutines.yield
 
 /**
  * A debug build's decisions for a stub sign-in: the challenge is issued, the
@@ -63,4 +64,25 @@ internal object StubApproval : ApprovalSource, ApprovalSigning, ChangesSource {
     private const val DECISION = "approve"
     private const val SIGNING_VERSION = "1"
     private const val SIGNATURE = "stub-signature"
+}
+
+/**
+ * Signs as when a finger does not match and the person closes the prompt: the
+ * first signature ends as a cancel once the challenge is issued, and the next
+ * is [StubApproval]'s, so a test can see the second press go through.
+ */
+internal class StubNoMatch : ApprovalSigning {
+    private var hasRefused = false
+
+    override suspend fun sign(
+        prompt: ApprovalPrompt,
+        signIn: suspend () -> SignInResult,
+        challenge: suspend () -> ApprovalChallenge
+    ): ApprovalOutcome {
+        if (hasRefused) return StubApproval.sign(prompt, signIn, challenge)
+        val _ = challenge()
+        yield()
+        hasRefused = true
+        return ApprovalOutcome.Cancelled
+    }
 }

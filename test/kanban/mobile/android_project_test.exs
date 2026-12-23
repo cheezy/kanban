@@ -329,16 +329,17 @@ defmodule Kanban.Mobile.AndroidProjectTest do
       refute second =~ "continue-on-error"
 
       assert action_and_inputs(first) == action_and_inputs(second)
-      assert action_and_inputs(first) =~ "script: ./gradlew connectedDebugAndroidTest"
+
+      assert action_and_inputs(first) =~
+               "script: ./gradlew ${{ needs.project.outputs.tests }}\n"
     end
 
     # The audit is a local gate, mobile/android/audit.sh (W2862).
     test "the CI emulator tests leave the accessibility audit out by its annotation" do
       workflow = @root |> Path.join(".github/workflows/android.yml") |> File.read!()
-      annotation = "com.stridelikeaboss.app.LocalGate"
 
-      assert step_block(workflow, "Instrumented tests on an emulator") =~
-               "-Pandroid.testInstrumentationRunnerArguments.notAnnotation=#{annotation}\n"
+      assert step_block(workflow, "Pick the suite") =~
+               "$argument.notAnnotation=com.stridelikeaboss.app.LocalGate "
 
       audit = read("app/src/androidTest/kotlin/com/stridelikeaboss/app/AccessibilityAuditTest.kt")
       assert audit =~ ~r/^@LocalGate$/m
@@ -506,8 +507,11 @@ defmodule Kanban.Mobile.AndroidProjectTest do
 
     # W2833 adds the shell's stub, which the same debug module binds; W2836
     # Now's decisions and W2837 its cards' actions; W2846 the boards; W2854 the
-    # notifications prompt; W2856 the check of a tapped page; W2862 a task.
+    # notifications prompt; W2856 the check of a tapped page; W2862 a task;
+    # W2864 the approval's server and its prompt.
     for source <- [
+          "StubApprovalSource",
+          "StubApprovalSigning",
           "StubPageCheckSource",
           "StubSignInSource",
           "StubShellSource",

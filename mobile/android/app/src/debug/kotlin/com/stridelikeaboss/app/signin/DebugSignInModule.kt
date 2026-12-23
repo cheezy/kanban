@@ -1,5 +1,6 @@
 package com.stridelikeaboss.app.signin
 
+import android.content.Context
 import com.stridelikeaboss.app.StubShellSource
 import com.stridelikeaboss.app.agents.StubAgentSource
 import com.stridelikeaboss.app.agents.StubGoalDetailSource
@@ -22,10 +23,12 @@ import com.stridelikeaboss.app.review.StubReviewQueueSource
 import com.stridelikeaboss.app.review.StubReviewSource
 import com.stridelikeaboss.app.route.StubPageCheckSource
 import com.stridelikeaboss.app.settings.StubSettingsSource
+import com.stridelikeaboss.core.auth.DeviceClass
 import com.stridelikeaboss.core.auth.ServerConfig
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineDispatcher
 
@@ -36,9 +39,14 @@ import kotlinx.coroutines.CoroutineDispatcher
 @Module
 @InstallIn(SingletonComponent::class)
 internal object DebugSignInModule {
+    /** A phone or a tablet, as the app tells the server at sign-in. */
     @Provides
-    fun stubSignIn(server: ServerConfig): StubSignInSource =
-        StubSignInSource { mode -> StubSignIn.named(mode)?.services(server) }
+    fun deviceClass(@ApplicationContext context: Context): DeviceClass =
+        ThisDevice.deviceClass(context.resources.configuration.smallestScreenWidthDp)
+
+    @Provides
+    fun stubSignIn(server: ServerConfig, device: DeviceClass): StubSignInSource =
+        StubSignInSource { mode -> StubSignIn.named(mode)?.services(server, device) }
 
     @Provides
     fun stubShell(): StubShellSource = StubShellSource { mode -> StubSignIn.named(mode)?.summary() }
@@ -48,11 +56,12 @@ internal object DebugSignInModule {
         StubDecisionSource { mode -> StubSignIn.named(mode)?.decisions(server) }
 
     @Provides
-    fun stubReviewQueue(server: ServerConfig): StubReviewQueueSource =
-        StubReviewQueueSource { mode -> StubSignIn.named(mode)?.reviewQueue(server) }
+    fun stubReviewQueue(server: ServerConfig, device: DeviceClass): StubReviewQueueSource =
+        StubReviewQueueSource { mode -> StubSignIn.named(mode)?.reviewQueue(server, device) }
 
     @Provides
-    fun stubReview(): StubReviewSource = StubReviewSource { mode -> StubSignIn.named(mode)?.review() }
+    fun stubReview(device: DeviceClass): StubReviewSource =
+        StubReviewSource { mode -> StubSignIn.named(mode)?.review(device) }
 
     @Provides
     fun stubReviewFile(): StubReviewFileSource = StubReviewFileSource { mode -> StubSignIn.named(mode)?.reviewFile() }
@@ -64,8 +73,7 @@ internal object DebugSignInModule {
     fun stubChanges(): StubChangesSource = StubChangesSource { mode -> StubSignIn.named(mode)?.let { StubApproval } }
 
     @Provides
-    fun stubApprovalSigning(): StubApprovalSigning =
-        StubApprovalSigning { mode -> StubSignIn.named(mode)?.let { StubApproval } }
+    fun stubApprovalSigning(): StubApprovalSigning = StubApprovalSigning { mode -> StubSignIn.named(mode)?.signing() }
 
     @Provides
     fun stubBoards(): StubBoardSource = StubBoardSource { mode -> StubSignIn.named(mode)?.boards() }

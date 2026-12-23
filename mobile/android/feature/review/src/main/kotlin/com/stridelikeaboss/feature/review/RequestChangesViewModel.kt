@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.stridelikeaboss.core.data.ReviewSource
 import dagger.Lazy
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.OffsetDateTime
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -55,19 +56,25 @@ public class RequestChangesViewModel @Inject internal constructor(
         saved[TASK] = target.taskId
         saved[TEXT] = kept
         saved[OPEN] = true
+        saved[REQUESTED_AT] = target.reviewRequestedAt
         state.value = RequestChangesUiState(target = target, text = kept, online = shown.online)
         if (following == null) following = viewModelScope.launch { follow() }
     }
 
-    /** The review of [target] shows: its sheet opens again where the app's process ended with it open. */
+    /**
+     * The review of [target] shows: its sheet opens again where the app's
+     * process ended with it open, on the version the notes were written about,
+     * so the server refuses them once the agent has sent another.
+     */
     internal fun resume(target: ChangesTarget) {
         val wasOpen = saved.get<Boolean>(OPEN) == true && saved.get<Int>(TASK) == target.taskId
-        if (wasOpen && !state.value.open) open(target)
+        if (wasOpen && !state.value.open) open(target.copy(reviewRequestedAt = saved[REQUESTED_AT]))
     }
 
+    /** The saved state keeps no more than [KEPT] characters: a pasted log would be too large for Android to save. */
     internal fun type(text: String) {
         if (state.value.sending) return
-        saved[TEXT] = text
+        saved[TEXT] = text.take(KEPT)
         state.update { shown -> shown.copy(text = text) }
     }
 
@@ -115,6 +122,7 @@ public class RequestChangesViewModel @Inject internal constructor(
         saved.remove<Int>(TASK)
         saved.remove<String>(TEXT)
         saved.remove<Boolean>(OPEN)
+        saved.remove<OffsetDateTime>(REQUESTED_AT)
         state.value = RequestChangesUiState(online = state.value.online)
     }
 
@@ -168,5 +176,9 @@ public class RequestChangesViewModel @Inject internal constructor(
         const val TASK = "request_changes_task"
         const val TEXT = "request_changes_text"
         const val OPEN = "request_changes_open"
+        const val REQUESTED_AT = "request_changes_requested_at"
+
+        /** Past any notes the server takes, whose longest are [ChangesNotes.MAX_CODEPOINTS] pairs of characters. */
+        const val KEPT = 2 * ChangesNotes.MAX_CODEPOINTS + 1
     }
 }

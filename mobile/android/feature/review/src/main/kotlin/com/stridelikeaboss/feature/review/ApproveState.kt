@@ -31,10 +31,15 @@ internal data class ApprovedNotice(val canStart: List<String>) {
     }
 }
 
-/** The AndroidLarge guard's size line, "14 files and 652 changed lines", with the lines alone when files are uncounted. */
+/**
+ * The AndroidLarge guard's size line, "14 files and 652 changed lines", with
+ * the lines alone when files are uncounted and the files alone when no line
+ * was counted, as for a diff the server could not read.
+ */
 internal fun ReviewSize.text(): ReviewText {
     val lines = ReviewText(DesignR.plurals.review_large_lines, listOf(changedLines), changedLines)
     if (filesUnknown) return lines
     val counted = ReviewText(DesignR.plurals.review_queue_files, listOf(files), files)
+    if (changedLines == 0) return counted
     return ReviewText(DesignR.string.review_large_size, listOf(counted, lines))
 }
