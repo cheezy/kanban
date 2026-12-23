@@ -2,7 +2,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   @moduledoc """
   The completion transition of the agent workflow: completing a claimed task,
   moving it to Review, and either stopping there (`needs_review` true) or
-  auto-moving it to Done; plus `completion_changeset/5`, which casts the
+  auto-moving it to Done; plus `reported_changeset/2`, which casts the
   completion fields and runs the W398 payload validators and the D239
   `workflow_steps` shape check.
 
@@ -24,7 +24,13 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   (`Kanban.Notifications.Events.agent_task_completed/1`) once, after its last
   transaction: on the move to Review when the task needs review, whose later
   approval does not tell them again, and on the move to Done when it does not.
-  A retried request for a task still waiting for its review tells nobody.
+  A second completion of a task still waiting for its review does not tell them
+  again.
+
+  The same completion sent again while the task is still in Review changes
+  nothing and tells nobody: the review it asked for, and any verdict on it,
+  stand. A completion that reports something else, or that follows a return to
+  Doing or a new claim, opens a new review round.
 
   Not a public entry point. `Kanban.Tasks.AgentWorkflow` owns the public API,
   its defaults and its documentation, and delegates `complete_task/4` here with
@@ -72,10 +78,35 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
       task.assigned_to_id != user.id ->
         {:error, :not_authorized}
 
+      resent?(task, params) ->
+        answer_again(task, board, agent_name)
+
       true ->
         audit_credential_shapes(params, task.id, agent_name)
         do_complete_task(task, user, params, board, board_id, agent_name)
     end
+  end
+
+  # The completion the task already holds, sent again while the task is still in
+  # Review: nobody claimed it or returned it to Doing since, and no field
+  # differs. It stands for no new work, so it must leave the review as it is.
+  defp resent?(%{needs_review: true, completion_reported_at: %DateTime{}} = task, params) do
+    changeset = reported_changeset(task, params)
+
+    Kanban.Columns.named?(task.column, "Review") and not taken_up_since_completion?(task) and
+      changeset.valid? and changeset.changes == %{}
+  end
+
+  defp resent?(_task, _params), do: false
+
+  # Answers a resent completion with the task as it stands, verdict and all, and
+  # the same hooks, since the first answer may never have arrived. The tag tells
+  # the caller that it has already recorded this completion.
+  defp answer_again(task, board, agent_name) do
+    task = task |> Repo.reload!() |> Repo.preload([:column, :assigned_to, :created_by])
+
+    {:already_completed, task,
+     Metadata.build_completion_hooks(task, board, agent_name, needs_review?: true)}
   end
 
   # Detect-only scans: each emits a security audit event when agent-authored
@@ -174,23 +205,30 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   end
 
   # A task its agent already completed that sits in Review with no verdict: a
-  # retried request, which stamps a new `review_requested_at`. Not one claimed
+  # completion that corrects the first one, which stamps a new
+  # `review_requested_at` (an identical one is `resent?/2`). Not one taken up
   # again since that completion: a card moved to Review by hand is completed for
   # the first time under its new claim.
   defp awaiting_review?(%{completed_by_id: nil}), do: false
 
   defp awaiting_review?(task) do
     task.review_status in [nil, :pending] and Kanban.Columns.named?(task.column, "Review") and
-      not claimed_since_completion?(task)
+      not taken_up_since_completion?(task)
   end
 
-  defp claimed_since_completion?(%{
-         claimed_at: %DateTime{} = at,
-         review_requested_at: %DateTime{} = requested
-       }),
-       do: DateTime.after?(at, requested)
+  # Claimed, returned to Doing, or moved into Review from another column after
+  # its agent last reported it complete. A task completed before that time was
+  # stored falls back to its last entry into Review.
+  defp taken_up_since_completion?(task),
+    do: taken_up_since?(task, task.completion_reported_at || task.review_requested_at)
 
-  defp claimed_since_completion?(_task), do: false
+  defp taken_up_since?(_task, nil), do: false
+
+  defp taken_up_since?(task, reported_at) do
+    [task.claimed_at, task.returned_to_doing_at, task.review_requested_at]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.any?(&DateTime.after?(&1, reported_at))
+  end
 
   defp auto_move_to_done(updated_task, user, board, columns, agent_name) do
     board_id = board.id
@@ -276,6 +314,30 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
     end)
   end
 
+  # What the agent reports, and what the server stamps with it.
+  defp completion_changeset(task, user, params, review_column, next_position) do
+    asked_at = ReviewStamp.next(task.review_requested_at)
+
+    task
+    |> reported_changeset(params)
+    |> Ecto.Changeset.put_change(:column_id, review_column.id)
+    |> Ecto.Changeset.put_change(:position, next_position)
+    |> Ecto.Changeset.put_change(:completed_by_id, user.id)
+    |> Ecto.Changeset.put_change(:completion_reported_at, reported_at(asked_at))
+    |> Ecto.Changeset.put_change(:review_requested_at, asked_at)
+    |> reset_review_round()
+  end
+
+  # Now, or the review stamp when that runs a second ahead of the clock: the
+  # completion's own entry into Review must not look like a later one.
+  defp reported_at(asked_at) do
+    asked_at = DateTime.add(asked_at, 0, :microsecond)
+    Enum.max([DateTime.utc_now(), asked_at], DateTime)
+  end
+
+  # What the agent reports, cast and validated: the part of a completion that
+  # tells a new one from the same one sent again.
+  #
   # `:changed_files` is owned by `PUT /api/tasks/:id/changed_files`
   # (hook-uploaded); do not cast here, even if the legacy completion body
   # includes it. The PUT endpoint is the only writer.
@@ -285,7 +347,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   # was previously dropped silently because `cast/3` ignores unknown keys. It
   # stays out of `validate_required/2` below: omitting it must leave the stored
   # value untouched rather than fail or blank the field.
-  defp completion_changeset(task, user, params, review_column, next_position) do
+  defp reported_changeset(task, params) do
     task
     |> Ecto.Changeset.cast(params, [
       :completion_summary,
@@ -309,11 +371,6 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
       :explorer_result,
       :reviewer_result
     ])
-    |> Ecto.Changeset.put_change(:column_id, review_column.id)
-    |> Ecto.Changeset.put_change(:position, next_position)
-    |> Ecto.Changeset.put_change(:completed_by_id, user.id)
-    |> Ecto.Changeset.put_change(:review_requested_at, ReviewStamp.next(task.review_requested_at))
-    |> reset_review_round()
     |> Ecto.Changeset.validate_required([
       :completion_summary,
       :actual_complexity,

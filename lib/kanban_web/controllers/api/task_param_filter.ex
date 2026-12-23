@@ -61,6 +61,7 @@ defmodule KanbanWeb.API.TaskParamFilter do
     reviewed_at
     review_requested_at
     returned_to_doing_at
+    completion_reported_at
     workflow_steps
     explorer_result
     reviewer_result
@@ -111,6 +112,7 @@ defmodule KanbanWeb.API.TaskParamFilter do
     reviewed_at
     review_requested_at
     returned_to_doing_at
+    completion_reported_at
     workflow_steps
     explorer_result
     reviewer_result
@@ -157,9 +159,10 @@ defmodule KanbanWeb.API.TaskParamFilter do
   # `assigned_to_id` sits with the claim fields because the claim endpoint
   # writes it alongside `claimed_at`/`claim_expires_at`. `review_report` sits
   # with the completion fields because the COMPLETION changeset casts it
-  # (`AgentWorkflow.Completion.completion_changeset/5`) — despite the name, `mark_reviewed`
+  # (`AgentWorkflow.Completion.reported_changeset/2`) — despite the name, `mark_reviewed`
   # does not write it. `review_requested_at` is stamped by the completion
-  # changeset too (and by a board drag into Review), never by a caller.
+  # changeset too (and by a board drag into Review), as is
+  # `completion_reported_at`, never by a caller.
   # `claimed_by_agent` sits with the claim fields because the claim endpoint
   # writes it (W3168). `last_signal_at` is deliberately NOT here yet: the claim
   # sets it, but the signal workflow that keeps it current does not exist, so
@@ -171,6 +174,7 @@ defmodule KanbanWeb.API.TaskParamFilter do
     completed_by_id completed_by_agent completion_summary completion_notes
     actual_complexity actual_files_changed time_spent_minutes review_report
     workflow_steps explorer_result reviewer_result review_requested_at
+    completion_reported_at
   )
 
   # The verdict itself has NO API writer. `mark_reviewed/2` refuses with

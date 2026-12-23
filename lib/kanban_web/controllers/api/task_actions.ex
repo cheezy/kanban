@@ -218,10 +218,12 @@ defmodule KanbanWeb.API.TaskActions do
 
     emit_after_goal_delivered(conn, task, hooks)
     record_completion_outcomes(task, params)
-
-    template = if view_for(params) == :slim, do: :ack, else: :show
-    {:ok, template, [task: task, hooks: hooks, agent_skills_version: params["skills_version"]]}
+    completion_answer(task, hooks, params)
   end
+
+  # The same completion sent again: answered like the first, recorded once.
+  defp complete_result({:already_completed, task, hooks}, _conn, params),
+    do: completion_answer(task, hooks, params)
 
   defp complete_result({:error, :invalid_status}, _conn, _params),
     do: {:error, :invalid_status_for_complete}
@@ -234,6 +236,11 @@ defmodule KanbanWeb.API.TaskActions do
 
   defp complete_result({:error, :column_not_found}, _conn, _params),
     do: {:error, :column_not_found}
+
+  defp completion_answer(task, hooks, params) do
+    template = if view_for(params) == :slim, do: :ack, else: :show
+    {:ok, template, [task: task, hooks: hooks, agent_skills_version: params["skills_version"]]}
+  end
 
   # A task that needs no review runs after_review with its completion.
   defp record_completion_outcomes(task, params) do

@@ -116,6 +116,7 @@ These fields are not unwritable; they are written **somewhere else**. Use the en
 | `review_status`, `review_notes` | The review **verdict**, recorded by a human reviewing in the board UI. No API route sets it: [`mark_reviewed`](patch_tasks_id_mark_reviewed.md) *reads* `review_status` and errors when it has not been set |
 | `review_requested_at` | Stamped by the server each time the task enters the Review column — when it is created straight into Review, by a completion that sends it to Review, or by a move into Review on the board. No caller sets it |
 | `returned_to_doing_at` | Stamped by the server each time the task goes from Review back to Doing, by a review that asks for changes or by a move on the board. No caller sets it |
+| `completion_reported_at` | Stamped by the server each time [`PATCH /api/tasks/:id/complete`](patch_tasks_id_complete.md) reports the task complete, and not when the same completion is sent again. No caller sets it |
 | `reviewed_at`, `reviewed_by_id` | Review **attribution**, stamped by the server when a review is recorded — by [`mark_reviewed`](patch_tasks_id_mark_reviewed.md) and by the board UI review form |
 | `changed_files` | [`PUT /api/tasks/:id/changed_files`](put_tasks_id_changed_files.md), the only endpoint that stores it |
 | `after_goal_status`, `after_goal_result`, `after_goal_attempts` | [`PATCH /api/tasks/:id/after_goal`](patch_tasks_id_after_goal.md) |

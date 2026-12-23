@@ -173,7 +173,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
       done_attrs = %{
         status: :completed,
         completed_at: task.completed_at || now,
-        reviewed_by_id: user.id,
+        reviewed_by_id: reviewer_id(task, user),
         column_id: done_column.id,
         position: next_position
       }
@@ -188,6 +188,12 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
       end
     end)
   end
+
+  # The person who decided the review, whoever moves the task on: an agent calls
+  # `mark_reviewed` with its own user's token. The caller stands in only for a
+  # verdict stored without a reviewer.
+  defp reviewer_id(%{reviewed_by_id: nil}, user), do: user.id
+  defp reviewer_id(%{reviewed_by_id: reviewer_id}, _user), do: reviewer_id
 
   defp move_to_doing(task, user, board_id, opts) do
     with {:ok, doing_column} <- workflow_column(board_id, "Doing"),
@@ -220,7 +226,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
         task
         |> Ecto.Changeset.change(%{
           status: :in_progress,
-          reviewed_by_id: user.id,
+          reviewed_by_id: reviewer_id(task, user),
           column_id: doing_column.id,
           position: next_position,
           returned_to_doing_at: DateTime.utc_now()

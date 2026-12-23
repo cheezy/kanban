@@ -298,7 +298,7 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
     test "a retried completion of a task waiting for its review sends nothing more", ctx do
       task = claimed_task(ctx, %{"needs_review" => true})
       assert {:ok, _in_review, _hooks} = complete(task, ctx.user)
-      assert {:ok, _again, _hooks} = complete(fresh(task), ctx.user)
+      assert {:already_completed, _again, _hooks} = complete(fresh(task), ctx.user)
 
       assert length(rows(:agent_task_completed)) == 1
     end

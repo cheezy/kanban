@@ -74,7 +74,7 @@ defmodule Kanban.Tasks.AgentWorkflow.CompletionNotesTest do
       task = create_open_task(ctx.ready, ctx.user)
       claimed = claim_for(task, ctx.user, ctx.board)
 
-      # Every text-bearing field completion_changeset/5 checks, each with a NUL
+      # Every text-bearing field reported_changeset/2 checks, each with a NUL
       # byte and with invalid UTF-8; list and map fields carry it nested.
       wrap = %{
         "workflow_steps" => &[%{"name" => "explorer", "reason" => &1}],

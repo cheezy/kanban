@@ -403,6 +403,7 @@ fi
 - The result must have `exit_code` `0` or the mark_reviewed call will be rejected
 - The review status must be set by a human reviewer BEFORE calling this endpoint
 - You cannot set the review status via the API - it must be done through the web UI
+- The task keeps the reviewer who made the decision (`reviewed_by_id`), whoever calls this endpoint. The caller is recorded only when the decision was stored without a reviewer
 - Valid review statuses: `approved`, `changes_requested`, `rejected`
 - If approved, the task automatically moves to Done and unblocks dependent tasks
 - If changes requested/rejected, the task moves back to Doing for rework

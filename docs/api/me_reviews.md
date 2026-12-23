@@ -192,7 +192,9 @@ What the guard cannot read is never small:
   the same way, since the app could not list or open it.
 - A stored diff that is not a plain unified patch (a combined, context or
   word diff, a `--stat` summary, a patch indented by its sender, a hunk
-  header that does not parse) has lines the guard cannot count.
+  header that does not parse, a sentence) has lines the guard cannot count.
+  Neither can it count one that announces a change and shows none: a file's
+  `diff` line or a hunk header with nothing changed after it.
 - A diff whose last line is the truncation marker, with or without
   whitespace around it, was cut at the cap.
 

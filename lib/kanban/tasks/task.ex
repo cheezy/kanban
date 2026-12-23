@@ -394,6 +394,11 @@ defmodule Kanban.Tasks.Task do
     # Kanban.AgentActivity.Liveness counts its agent's silence from then.
     field :returned_to_doing_at, :utc_datetime_usec
 
+    # When an agent last reported the task complete. Server-set only: no
+    # changeset casts it. Kanban.Tasks.AgentWorkflow.Completion tells a
+    # completion sent again from one for new work by it.
+    field :completion_reported_at, :utc_datetime_usec
+
     # After-Goal Tracking (W493 / G113)
     # Goal-only: set on goals when their last child completes, gating the
     # goal's transition to Done on an agent-reported `after_goal` exit

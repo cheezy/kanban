@@ -109,30 +109,32 @@ part of it needs a device, a service or a second person, listed under
   upload may now fail alone, and the nightly run goes on to every module. Both
   were read in the workflow, not seen on GitHub.
 
-## Findings in the server, not fixed
+## Findings in the server, fixed after W2864
 
-These five are in server code older than W2864, which changed none of it. Each
-was seen in ExUnit probes. The first two are the serious ones, and what a
-completion sent twice should do is a product decision.
+These five were in server code older than W2864, which changed none of it. Each
+was seen in ExUnit probes, and each is fixed in the commit that follows the
+task, with its own tests.
 
-- **A completion sent again erases a request for changes** (high). A task with
-  changes requested takes the agent's same completion again, in Review or back
-  in Doing, and waits for review as if new. The second reviewer is not told of
-  the first one's refusal and can approve the work.
-- **`mark_reviewed` replaces the reviewer's name** (high). The call that moves a
-  decided task on stores its caller as the reviewer, so a second reviewer is
-  told that the agent's user, or they themselves, decided it. The audit event
-  keeps the right name.
-- **A completion sent again while the review waits** (moderate) refuses the
-  approval in hand as resubmitted, though nothing changed, and notifies every
-  reviewer twice when more than a second passed.
-- **Two kinds of stored diff text are counted wrongly** (moderate, both), so a
-  phone may approve a change that should wait for a larger screen. This
-  repository is public, so the exact text is in W2864's completion notes and
-  not here.
+- **A completion sent again erased a request for changes** (high), and a second
+  reviewer could then approve the work without hearing of the first one's
+  refusal. The same completion sent again while the task is in Review now
+  changes nothing.
+- **`mark_reviewed` replaced the reviewer's name** (high) with its caller's, so
+  a second reviewer was told that the agent's user, or they themselves, had
+  decided it. The task now keeps the person who decided.
+- **A completion sent again while the review waited** (moderate) refused the
+  approval in hand as resubmitted, though nothing had changed, and notified
+  every reviewer twice. The first fix covers it.
+- **A word diff of indented lines counted as no change** (moderate), so a phone
+  could approve a change of any size. It now counts as a large change.
+- **A sentence that started like one of git's header lines passed for a diff**
+  (moderate), with the same result. It now counts as a large change too, as
+  does a file or a hunk that shows no change.
 
-None of the five has a task yet. W2864's completion notes hand them to the
-owner to decide on.
+Two cases stay, because the server tells a repeat from new work by what the
+completion reports. A copy that arrives after the task went back to Doing asks
+for a new review. Rework done while the task stays in Review, reported in the
+same words, counts as a repeat.
 
 ## Left as it is
 

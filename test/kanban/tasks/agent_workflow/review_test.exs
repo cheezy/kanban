@@ -113,6 +113,43 @@ defmodule Kanban.Tasks.AgentWorkflow.ReviewTest do
       assert doing_task.reviewed_by_id == ctx.user.id
     end
 
+    for {verdict, name} <- [
+          approved: "an approval",
+          changes_requested: "a request for changes",
+          rejected: "a rejection"
+        ] do
+      test "#{name} keeps its reviewer when someone else moves the task on", ctx do
+        task = set_review_status(ctx.in_review_task, unquote(verdict), ctx.other)
+
+        assert AgentWorkflow.mark_reviewed(task, ctx.user) |> elem(0) == :ok
+
+        moved = Repo.reload!(task)
+        assert moved.column_id != ctx.review.id
+        assert moved.reviewed_by_id == ctx.other.id
+        assert moved.reviewed_at == task.reviewed_at
+      end
+    end
+
+    test "a verdict stored without a reviewer takes the caller", ctx do
+      for verdict <- [:approved, :changes_requested] do
+        completed =
+          ctx.ready
+          |> create_open_task(ctx.user, %{"needs_review" => true})
+          |> claim_for(ctx.user, ctx.board)
+          |> AgentWorkflow.complete_task(ctx.user, valid_complete_params(), "Claude")
+          |> elem(1)
+
+        task =
+          completed
+          |> set_review_status(verdict, ctx.other)
+          |> Ecto.Changeset.change(reviewed_by_id: nil)
+          |> Repo.update!()
+
+        assert AgentWorkflow.mark_reviewed(task, ctx.user) |> elem(0) == :ok
+        assert Repo.reload!(task).reviewed_by_id == ctx.user.id
+      end
+    end
+
     test "a return to Doing gives an expired claim a fresh hour", ctx do
       # The review outlasted the claim's hour; the holder's heartbeats would
       # otherwise be refused as claim_expired.

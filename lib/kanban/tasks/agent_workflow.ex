@@ -45,7 +45,7 @@ defmodule Kanban.Tasks.AgentWorkflow do
       transaction; then either the needs_review stop at Review or the separate
       auto-Done transaction through `GoalCompletion.finalize_child/2`, then
       `Support.finalize_completion/5` after it commits) and
-      `completion_changeset/5` (the cast
+      `reported_changeset/2` (the cast
       completion fields, the W398 payload validators and the D239
       `workflow_steps` shape check), with all their private helpers.
 
@@ -143,6 +143,10 @@ defmodule Kanban.Tasks.AgentWorkflow do
   Stores completion details (summary, actual complexity, files changed, time spent)
   and moves the task from Doing to Review. Status remains "in_progress" - final
   completion (moving to Done with status="completed") is handled by mark_done.
+
+  Returns `{:ok, task, hooks}`, or `{:already_completed, task, hooks}` when the
+  task is still in Review with this same completion: nothing is written or
+  announced, so the caller must not record it a second time either.
   """
   def complete_task(task, user, params, agent_name \\ "Unknown"),
     do: Completion.complete_task(task, user, params, agent_name)
