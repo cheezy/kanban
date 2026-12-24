@@ -462,7 +462,7 @@ defmodule KanbanWeb.ImportLive.Show do
   def error_message("staging_limit"),
     do:
       gettext(
-        "The issues chosen are more than one import can hold. Choose fewer projects or epics and start a new import."
+        "The issues chosen are more than one import can hold. Start a new import and choose less, by project, epic or date."
       )
 
   def error_message(code) when code in ["unauthorized", "token_missing"],
@@ -472,7 +472,13 @@ defmodule KanbanWeb.ImportLive.Show do
       )
 
   def error_message("forbidden"),
-    do: gettext("The Jira account cannot read some of the chosen projects.")
+    do: gettext("The Jira account cannot read some of the chosen work.")
+
+  def error_message("invalid_query"),
+    do:
+      gettext(
+        "Jira refused the query for the chosen work. Something chosen may have been deleted or hidden in Jira. Start a new import and check the choice."
+      )
 
   def error_message("connection_missing"),
     do: gettext("This import's Jira connection was deleted. Start a new import.")

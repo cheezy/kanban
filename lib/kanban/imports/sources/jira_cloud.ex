@@ -14,9 +14,11 @@ defmodule Kanban.Imports.Sources.JiraCloud do
   issues from Jira's approximate-count endpoint, and `restricted_count/2`.
   The other `Kanban.Imports.Source` callbacks come with later tasks.
 
-  JQL is only ever built from project and issue keys that match
+  JQL is only ever built here from project and issue keys that match
   `project_key?/1` or the issue-key pattern, quoted, and from filter ids that
-  are all digits, never from a name or other free text. Issues with a security
+  are all digits, never from a name or other free text. The JQL an importer
+  types is `Kanban.Imports.Scope`'s to wrap and
+  `Kanban.Imports.Sources.JiraCloud.JqlCheck`'s to ask Jira about. Issues with a security
   level set (restricted issues) are left out of every list and open count, and
   counted on their own by `restricted_count/2`: the MVP always skips them
   (section 20).
@@ -155,6 +157,15 @@ defmodule Kanban.Imports.Sources.JiraCloud do
           {:ok, %{boards: [Boards.board()], skipped: [Boards.skipped()]}}
           | {:error, list_error()}
   defdelegate list_boards(conn), to: Boards
+
+  @doc """
+  Whether `boards`, stored as `%{"id" => id, "filter_id" => filter_id}`, still
+  show those filters: `:ok`, `{:error, :boards_changed}` when one shows
+  another filter, none, or can no longer be opened, or an error as for
+  `list_boards/1`. One request per board, until the first that changed.
+  """
+  @spec check_boards(Connection.t(), [map()]) :: :ok | {:error, :boards_changed | list_error()}
+  defdelegate check_boards(conn, boards), to: Boards
 
   @doc """
   The saved filters the account can see, sorted by name: its own, its

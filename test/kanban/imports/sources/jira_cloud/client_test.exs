@@ -323,6 +323,29 @@ defmodule Kanban.Imports.Sources.JiraCloud.ClientTest do
     end
   end
 
+  describe "post/4" do
+    test "sends the params in the query and the headers besides accept" do
+      test_pid = self()
+
+      Req.Test.stub(Client, fn conn ->
+        send(test_pid, {:request, Plug.Conn.fetch_query_params(conn)})
+        Req.Test.json(conn, %{"queries" => []})
+      end)
+
+      assert {:ok, %{"queries" => []}} =
+               Client.post(connection(), "/rest/api/3/jql/parse", %{"queries" => ["a = b"]},
+                 params: [validation: "strict"],
+                 headers: [{"accept-language", "de"}]
+               )
+
+      assert_received {:request, conn}
+      assert conn.query_params == %{"validation" => "strict"}
+      assert Plug.Conn.get_req_header(conn, "accept-language") == ["de"]
+      assert Plug.Conn.get_req_header(conn, "accept") == ["application/json"]
+      assert Plug.Conn.get_req_header(conn, "authorization") == [basic_auth()]
+    end
+  end
+
   describe "download/4" do
     @describetag :tmp_dir
 

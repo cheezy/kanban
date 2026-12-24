@@ -98,7 +98,22 @@ defmodule Kanban.Imports.Sources.JiraCloud.Boards do
     end
   end
 
+  @doc "See `Kanban.Imports.Sources.JiraCloud.check_boards/2`."
+  @spec check_boards(Connection.t(), [map()]) ::
+          :ok | {:error, :boards_changed | JiraCloud.list_error()}
+  def check_boards(%Connection{} = conn, boards) when is_list(boards) do
+    with {:ok, _same} <- JiraCloud.map_all(boards, &same_filter(conn, &1)), do: :ok
+  end
+
   # -- boards ------------------------------------------------------------------
+
+  defp same_filter(conn, %{"id" => id, "filter_id" => filter_id}) do
+    case board_filter_id(conn, %{id: id}) do
+      {:ok, ^filter_id} -> {:ok, filter_id}
+      {:error, _reason} = error -> error
+      _another_or_none -> {:error, :boards_changed}
+    end
+  end
 
   defp normalize_board(board) do
     with {:ok, item} <- id_and_name(board) do

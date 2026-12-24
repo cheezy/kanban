@@ -367,6 +367,26 @@ the issues' statuses and text.
 | Filters | Issue types; status categories (To Do, In Progress, Done); **Updated since**; labels to include or exclude; components; fix versions; sprints | |
 | Advanced | A JQL box, combined with the choices above using `AND` | For teams who already have the query they want. Shown, but collapsed. The JQL is sent only to the Jira site the connection names. A JQL syntax error from Jira is shown under the box |
 
+**As built in 1b.** The Scope page has four tabs, **Projects** (with their
+epics), **Boards**, **Filters** and **JQL**, and a run uses one of them: the
+JQL box is a tab of its own, not collapsed and not combined with the others.
+**Filters** are the saved filters the Jira account can see, not the issue
+type, label or date choices of the table, which JQL covers. The query is always
+`(the choice) AND the done-work rule AND level is EMPTY`
+(`Kanban.Imports.Scope.to_jql/1`). A board or filter is named in it by its
+filter's id, `filter in (10002)`, so a filter edited before the fetch changes
+what is fetched. A board given another filter after it was listed is noticed when
+the choice is counted, which the page does before each fetch, and the boards are
+listed again. Which projects a board reaches into is not shown.
+
+Typed JQL has a trailing `ORDER BY` dropped. It is checked in three ways before it
+is saved: Jira parses it on its own, without the parentheses (`jql/parse`, in
+[Appendix A](#appendix-a-jira-api-reference)); its quotes and parentheses must
+close (`Kanban.Imports.Jql.closed?/1`), a check made again each time the stored
+scope becomes a query; and Jira counts the whole wrapped query. Together they
+refuse text such as `project = A) OR (project = B`, which would otherwise take
+`project = A` out of the run's rules.
+
 ### 6.2 Completed and cancelled work
 
 Teams rarely want years of closed work on a new board, but they often want the
@@ -422,6 +442,14 @@ from the import, which would be an empty one: it goes to the rewrite
 ([§6A.2](#6a2-the-choice-and-the-recommendation)).
 
 ### 6.3 Size limits
+
+**As built in 1b.** The issue limit is `max_issues`, checked by the Scope page
+against Jira's approximate count, the chosen done work included. Over it, the
+choice can be saved but **Save and fetch** is refused. Only the page checks it:
+the staged-data limit is what stops a fetch that turns out larger. The page
+counts the saved choice afresh before it starts the fetch, and passes the scope
+it counted (`Kanban.Imports.start_fetch/3`, `:expected_scope`), so a scope saved
+from another window in between is not fetched uncounted.
 
 | Limit | Value | When it is reached |
 |---|---|---|
@@ -3181,6 +3209,7 @@ starts.
 | Priorities, statuses, issue types, link types | `GET /rest/api/3/priority/search` (paged; `GET /rest/api/3/priority` is deprecated, see below), `GET /rest/api/3/status`, `GET /rest/api/3/issuetype`, `GET /rest/api/3/issueLinkType` |
 | Time tracking | `GET /rest/api/3/configuration/timetracking/options` (`workingHoursPerDay`, `workingDaysPerWeek`) |
 | Counts | `POST /rest/api/3/search/approximate-count` with body `{"jql": ...}`, returning `{"count": N}` (`GET` is `405`) |
+| Checking typed JQL | `POST /rest/api/3/jql/parse?validation=strict` with body `{"queries": [...]}`, returning `{"queries": [{"query", "structure": {"where", "orderBy"}, "errors", "warnings"}]}` in the order sent. A value that does not exist is a warning, not an error. `Accept-Language` is ignored unless `X-Force-Accept-Language: true` is sent too. From Atlassian's published API description; not yet checked on the test site |
 | Issues | `POST /rest/api/3/search/jql` with `nextPageToken` pagination, `fields=*all`, `expand=changelog` |
 | Comments (when the embedded list is cut short) | `GET /rest/api/3/issue/{id}/comment` (paged, at most 100 per page) |
 | Attachment files | Listed in each issue's `attachment` field; content from `GET /rest/api/3/attachment/content/{id}?redirect=false`, so the file comes from the site itself rather than a redirect to another host |

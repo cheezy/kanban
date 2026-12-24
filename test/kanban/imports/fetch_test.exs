@@ -121,6 +121,22 @@ defmodule Kanban.Imports.FetchTest do
       assert Repo.reload!(run).scope == run.scope
     end
 
+    test "fetches only the scope the caller expects, when it names one", ctx do
+      expected = Repo.reload!(ctx.run).scope
+      another = %{"projects" => ["STRB"], "epics" => [], "closed_work" => "all"}
+      ctx.run |> Ecto.Changeset.change(scope: another) |> Repo.update!()
+
+      assert Fetch.start_fetch(ctx.admin_scope, ctx.run, expected_scope: expected) ==
+               {:error, :scope_changed}
+
+      assert %Run{status: :draft, scope: ^another} = Repo.reload!(ctx.run)
+      refute_enqueued(worker: FetchWorker)
+      assert AuditLog.list_events([action: "import_run_started"], order: :asc) == []
+
+      assert {:ok, %Run{status: :fetching}} =
+               Fetch.start_fetch(ctx.admin_scope, ctx.run, expected_scope: another)
+    end
+
     test "refuses a member and queues nothing", ctx do
       assert Fetch.start_fetch(ctx.member_scope, ctx.run) == {:error, :forbidden}
 

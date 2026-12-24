@@ -119,6 +119,8 @@ config :error_tracker,
 # "matter_name", "reason" and "note" keep a legal hold's matter name, its
 # reason and a release request's note out of logged params and out of the
 # event params ErrorTracker stores when a legal hold page raises (W2882).
+# "jql" keeps the query an importer types on the Scope page, which is sent
+# only to Jira, out of both as well (W3204).
 config :phoenix, :filter_parameters, [
   "password",
   "token",
@@ -131,7 +133,8 @@ config :phoenix, :filter_parameters, [
   "changed_files",
   "matter_name",
   "reason",
-  "note"
+  "note",
+  "jql"
 ]
 
 # ErrorTracker stores raw query strings, params and headers, which

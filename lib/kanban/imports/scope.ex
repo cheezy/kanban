@@ -1,19 +1,30 @@
 defmodule Kanban.Imports.Scope do
   @moduledoc """
-  What a Jira import run fetches: the chosen projects, the epics chosen
-  inside them, and how much of their done work
-  (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 6 and 18).
+  What a Jira import run fetches: the chosen work, and how much of its done
+  part (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 6 and 18).
+
+  Work is chosen in one of four ways, `by`:
+
+    * `"projects"` - projects, and optionally epics inside them;
+    * `"boards"` - Jira boards, each meaning what its saved filter matches;
+    * `"filters"` - saved filters;
+    * `"jql"` - a query the importer typed.
 
   A run stores its scope in `Kanban.Imports.Run`'s `scope` map with string
   keys, as jsonb returns it: `%{"projects" => ["STRA"], "epics" => ["STRB-3"],
-  "closed_work" => "recent"}`. `new/1` validates a selection into that map,
-  and `to_jql/1` turns it into the one JQL query the fetch sends.
+  "closed_work" => "recent"}` for projects, which has no `by` because scopes
+  saved before the other ways existed have none, and for instance
+  `%{"by" => "jql", "jql" => "labels = api", "closed_work" => "recent"}` for
+  another way, with only that way's choice. `new/1` validates a selection into
+  that map, and `to_jql/1` turns it into the one JQL query the fetch sends.
 
   A chosen project with no chosen epic brings all of its work. A project
   with chosen epics brings only those epics and the issues directly under
-  them, so choosing an epic narrows its project. Whatever is chosen, the
-  query leaves out issues with a security level set (restricted issues, which
-  the MVP always skips).
+  them, so choosing an epic narrows its project.
+
+  Whatever is chosen, and however, the query is `(the choice) AND the run's
+  rules`: the done work below, and never an issue with a security level set
+  (restricted issues, which are always skipped).
 
   `closed_work` says which work in the Done status category comes too:
 
@@ -33,17 +44,32 @@ defmodule Kanban.Imports.Scope do
   Keys reach the JQL only after they match the Jira project-key or issue-key
   pattern (`Kanban.Imports.Sources.JiraCloud.project_key?/1` and
   `issue_key?/1`), and every key is quoted, so no key can change the query.
-  The date is always formatted from a `Date`, never copied from stored text.
+  A board or filter reaches it as its filter's id, digits only, never as the
+  filter's own query or a name. Typed JQL is the one free text in it. It is
+  put in parentheses, so the rules hold for all of it, and is refused unless
+  it closes every quote and parenthesis it opens and no other
+  (`Kanban.Imports.Jql.closed?/1`). The date is always formatted from a
+  `Date`, never copied from stored text.
   """
 
   use Ecto.Schema
 
   import Ecto.Changeset
 
+  alias Kanban.Imports.Jql
   alias Kanban.Imports.Sources.JiraCloud
 
   @typedoc "A validated scope, as a run stores it."
-  @type stored :: %{String.t() => [String.t()] | String.t()}
+  @type stored :: %{String.t() => [String.t()] | [ref()] | String.t()}
+
+  @typedoc """
+  A chosen board (`"id"`, `"name"` and its `"filter_id"`) or saved filter
+  (`"id"` and `"name"`). The name is only for showing the choice again.
+  """
+  @type ref :: %{String.t() => String.t()}
+
+  @ways ~w(projects boards filters jql)
+  @default_way "projects"
 
   @closed_work ~w(none recent all)
   @default_closed_work "recent"
@@ -51,55 +77,79 @@ defmodule Kanban.Imports.Scope do
   # The window of "recent", in days (the design's decision 9).
   @recent_days 90
 
+  # What is kept of a chosen board and of a chosen filter.
+  @ref_keys %{boards: [:id, :name, :filter_id], filters: [:id, :name]}
+
+  # A Jira filter's or board's id, as Kanban.Imports.Sources.JiraCloud.Boards
+  # reads it.
+  @id ~r/\A[1-9][0-9]{0,17}\z/
+  @max_name_length 255
+
   @primary_key false
   embedded_schema do
+    field :by, :string, default: @default_way
     field :projects, {:array, :string}, default: []
     field :epics, {:array, :string}, default: []
+    field :boards, {:array, :map}, default: []
+    field :filters, {:array, :map}, default: []
+    field :jql, :string
     field :closed_work, :string, default: @default_closed_work
   end
 
   @doc """
-  The changeset of a selection: `projects` (project keys) and `epics` (issue
-  keys), deduplicated and sorted, and `closed_work`, `"recent"` when not
-  given. At least one project must be chosen, every key must match its Jira
-  pattern, every epic must belong to a chosen project, and `closed_work` must
-  be one of `closed_work_choices/0`.
+  The changeset of a selection: `by` (`"projects"` when not given), the choice
+  of that way, and `closed_work`, `"recent"` when not given.
+
+  At least one project, board or filter must be chosen. Project and epic keys
+  are deduplicated and sorted, must match their Jira patterns, and every epic
+  must belong to a chosen project. Boards and filters are maps with an `id`
+  and a `name`, a board with a `filter_id` too, each id a number. `jql` is
+  prepared (`Kanban.Imports.Jql.prepare/1`) and must be closed. `by` and
+  `closed_work` must be one of `ways/0` and `closed_work_choices/0`. What
+  another way than `by` holds is not checked, and `new/1` leaves it out.
   """
   @spec changeset(map()) :: Ecto.Changeset.t()
   def changeset(attrs) when is_map(attrs) do
     %__MODULE__{}
-    |> cast(attrs, [:projects, :epics])
+    |> cast(attrs, [:projects, :epics, :boards, :filters, :jql])
     # A blank choice is refused like any other unknown one, not read as the
     # default.
-    |> cast(attrs, [:closed_work], empty_values: [])
-    |> update_change(:projects, &sort_projects/1)
-    |> update_change(:epics, &sort_epics/1)
-    |> validate_projects()
-    |> validate_epics()
-    |> validate_required([:closed_work])
+    |> cast(attrs, [:by, :closed_work], empty_values: [])
+    |> validate_required([:by, :closed_work])
+    |> validate_inclusion(:by, @ways)
     |> validate_inclusion(:closed_work, @closed_work)
+    |> validate_choice()
   end
+
+  @doc "The ways to choose work, in the order the Scope page shows them."
+  @spec ways() :: [String.t()]
+  def ways, do: @ways
 
   @doc "The choices of `closed_work`, in the order the Scope page shows them."
   @spec closed_work_choices() :: [String.t()]
   def closed_work_choices, do: @closed_work
 
   @doc """
-  Validates a selection (`changeset/1`) and returns it as a run stores it,
-  `{:ok, %{"projects" => [...], "epics" => [...], "closed_work" => "recent"}}`,
-  or `{:error, changeset}`.
+  Validates a selection (`changeset/1`) and returns it as a run stores it (see
+  the moduledoc), or `{:error, changeset}`.
   """
   @spec new(map()) :: {:ok, stored()} | {:error, Ecto.Changeset.t()}
   def new(attrs) when is_map(attrs) do
     with {:ok, scope} <- apply_action(changeset(attrs), :validate) do
-      {:ok,
-       %{
-         "projects" => scope.projects,
-         "epics" => scope.epics,
-         "closed_work" => scope.closed_work
-       }}
+      {:ok, scope |> chosen_as_stored() |> Map.put("closed_work", scope.closed_work)}
     end
   end
+
+  defp chosen_as_stored(%{by: "projects"} = scope),
+    do: %{"projects" => scope.projects, "epics" => scope.epics}
+
+  defp chosen_as_stored(%{by: "boards"} = scope),
+    do: %{"by" => "boards", "boards" => scope.boards}
+
+  defp chosen_as_stored(%{by: "filters"} = scope),
+    do: %{"by" => "filters", "filters" => scope.filters}
+
+  defp chosen_as_stored(%{by: "jql"} = scope), do: %{"by" => "jql", "jql" => scope.jql}
 
   @doc """
   The stored scope with the start of its `"recent"` window fixed as
@@ -122,10 +172,12 @@ defmodule Kanban.Imports.Scope do
   def freeze(scope, %DateTime{}) when is_map(scope), do: scope
 
   @doc """
-  The JQL for a stored scope: the projects without a chosen epic, then the
-  chosen epics and the issues under them, joined with `OR`, then the done
-  work `closed_work` lets in, and always `level is EMPTY`. No `ORDER BY`, so
-  the query can be combined with other clauses.
+  The JQL for a stored scope: the choice in parentheses, then the done work
+  `closed_work` lets in, and always `level is EMPTY`. The choice is the
+  projects without a chosen epic, then the chosen epics and the issues under
+  them, joined with `OR`; or the filters of the chosen boards or the chosen
+  filters, by id; or the typed JQL. No `ORDER BY`, so the query can be
+  combined with other clauses.
 
   A `"recent"` scope that `freeze/2` has not fixed yet gets the window it
   would have now. The scope is validated again (it may come back from the
@@ -133,47 +185,59 @@ defmodule Kanban.Imports.Scope do
   a date, gives `{:error, :invalid_scope}`.
   """
   @spec to_jql(term()) :: {:ok, String.t()} | {:error, :invalid_scope}
-  def to_jql(%{"projects" => projects, "epics" => epics} = stored) do
-    attrs = %{
-      projects: projects,
-      epics: epics,
-      closed_work: Map.get(stored, "closed_work", "none")
-    }
+  def to_jql(%{"by" => _way} = stored), do: stored_jql(stored)
+  def to_jql(%{"projects" => _projects, "epics" => _epics} = stored), do: stored_jql(stored)
+  def to_jql(_scope), do: {:error, :invalid_scope}
 
-    with {:ok, scope} <- new(attrs),
+  defp stored_jql(stored) do
+    with {:ok, scope} <- stored |> Map.put_new("closed_work", "none") |> new(),
          {:ok, since} <- closed_since(stored) do
-      {:ok, build_jql(scope, since)}
+      {:ok, "(#{choice_clause(scope)}) AND #{closed_work_clause(scope["closed_work"], since)}"}
     else
       {:error, _reason} -> {:error, :invalid_scope}
     end
   end
 
-  def to_jql(_scope), do: {:error, :invalid_scope}
-
   @doc """
-  The project and epic keys and the `closed_work` choice a stored scope
-  holds, for showing the choice again. Anything that is not a list of strings
-  reads as no keys. A scope nobody has saved yet reads as the default
+  The choice a stored scope holds, for showing it again: `by`, the project and
+  epic keys, the boards and filters (`t:ref/0`), the typed `jql` (`""` when
+  there is none) and `closed_work`. A key or a board that is not what this
+  module stores is left out. A scope nobody has saved yet reads as the default
   `closed_work`; a saved one without a known choice reads as `"none"`, as
   `to_jql/1` reads one saved before the choice existed.
   """
   @spec chosen(term()) :: %{
+          by: String.t(),
           projects: [String.t()],
           epics: [String.t()],
+          boards: [ref()],
+          filters: [ref()],
+          jql: String.t(),
           closed_work: String.t()
         }
   def chosen(scope) when is_map(scope) do
     %{
+      by: chosen_way(scope["by"]),
       projects: strings(scope["projects"]),
       epics: strings(scope["epics"]),
+      boards: refs(scope["boards"], :boards),
+      filters: refs(scope["filters"], :filters),
+      jql: chosen_jql(scope["jql"]),
       closed_work: chosen_closed_work(scope)
     }
   end
 
   def chosen(_scope), do: chosen(%{})
 
+  defp chosen_way(way) when way in @ways, do: way
+  defp chosen_way(_unknown), do: @default_way
+
+  defp chosen_jql(jql) when is_binary(jql), do: jql
+  defp chosen_jql(_none), do: ""
+
   defp chosen_closed_work(%{"closed_work" => choice}) when choice in @closed_work, do: choice
   defp chosen_closed_work(%{"projects" => _saved}), do: "none"
+  defp chosen_closed_work(%{"by" => _saved}), do: "none"
   defp chosen_closed_work(_unsaved), do: @default_closed_work
 
   @doc "The `epics` (issue keys) that belong to one of `projects`, in order."
@@ -203,6 +267,49 @@ defmodule Kanban.Imports.Scope do
   defp epic_total(%{open_count: count}), do: count + 1
 
   # -- validation --------------------------------------------------------------
+
+  defp validate_choice(changeset) do
+    case get_field(changeset, :by) do
+      "boards" -> validate_refs(changeset, :boards, "choose at least one board")
+      "filters" -> validate_refs(changeset, :filters, "choose at least one filter")
+      "jql" -> validate_jql(changeset)
+      _projects -> validate_projects_and_epics(changeset)
+    end
+  end
+
+  defp validate_refs(changeset, field, none_chosen) do
+    sent = get_field(changeset, field) || []
+    refs = refs(sent, field)
+
+    cond do
+      sent == [] -> add_error(changeset, field, none_chosen, validation: :required)
+      length(refs) != length(sent) -> add_error(changeset, field, "is invalid")
+      true -> put_change(changeset, field, refs |> Enum.uniq_by(& &1["id"]) |> sort_refs())
+    end
+  end
+
+  defp sort_refs(refs), do: Enum.sort_by(refs, &String.to_integer(&1["id"]))
+
+  defp validate_jql(changeset) do
+    with {:ok, jql} <- changeset |> get_field(:jql) |> Jql.prepare(),
+         true <- Jql.closed?(jql) do
+      put_change(changeset, :jql, jql)
+    else
+      {:error, nothing} when nothing in [:blank, :only_order] ->
+        add_error(changeset, :jql, "can't be blank", validation: :required)
+
+      _unusable ->
+        add_error(changeset, :jql, "is invalid")
+    end
+  end
+
+  defp validate_projects_and_epics(changeset) do
+    changeset
+    |> update_change(:projects, &sort_projects/1)
+    |> update_change(:epics, &sort_epics/1)
+    |> validate_projects()
+    |> validate_epics()
+  end
 
   # get_field, not a validator on the change: a selection with no projects
   # key at all has no change to validate.
@@ -239,17 +346,28 @@ defmodule Kanban.Imports.Scope do
 
   # -- JQL -----------------------------------------------------------------------
 
-  defp build_jql(%{"projects" => projects, "epics" => epics, "closed_work" => closed_work}, since) do
-    clauses =
-      [
-        in_clause("project", whole_projects(projects, epics)),
-        in_clause("key", epics),
-        in_clause("parent", epics)
-      ]
-      |> Enum.reject(&is_nil/1)
-      |> Enum.join(" OR ")
+  defp choice_clause(%{"by" => "boards", "boards" => boards}),
+    do: filter_clause(boards, "filter_id")
 
-    "(#{clauses}) AND #{closed_work_clause(closed_work, since)}"
+  defp choice_clause(%{"by" => "filters", "filters" => filters}), do: filter_clause(filters, "id")
+
+  defp choice_clause(%{"by" => "jql", "jql" => jql}), do: jql
+
+  defp choice_clause(%{"projects" => projects, "epics" => epics}) do
+    [
+      in_clause("project", whole_projects(projects, epics)),
+      in_clause("key", epics),
+      in_clause("parent", epics)
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(" OR ")
+  end
+
+  # Not quoted: Jira could read a quoted id as another filter's name. Two
+  # boards can show the same filter.
+  defp filter_clause(refs, id_key) do
+    ids = refs |> Enum.map(& &1[id_key]) |> Enum.uniq()
+    "filter in (#{Enum.join(ids, ", ")})"
   end
 
   defp closed_work_clause("none", _since), do: JiraCloud.open_and_unrestricted()
@@ -313,6 +431,32 @@ defmodule Kanban.Imports.Scope do
   end
 
   defp project_of(epic_key), do: epic_key |> String.split("-", parts: 2) |> hd()
+
+  # The boards or filters in `list` that are what is stored of one, with
+  # string keys; read from the page (atom keys) or from a stored scope.
+  defp refs(list, field) when is_list(list), do: Enum.flat_map(list, &ref(&1, field))
+  defp refs(_other, _field), do: []
+
+  defp ref(%{} = item, field) do
+    ref = Map.new(@ref_keys[field], &{Atom.to_string(&1), ref_value(item, &1)})
+    if Enum.all?(ref, &ref_value?/1), do: [ref], else: []
+  end
+
+  defp ref(_not_a_map, _field), do: []
+
+  defp ref_value(item, :name) do
+    case Map.get(item, :name, item["name"]) do
+      name when is_binary(name) -> name |> String.replace(~r/\p{Cc}/u, " ") |> cut_name()
+      _no_name -> nil
+    end
+  end
+
+  defp ref_value(item, key), do: Map.get(item, key, item[Atom.to_string(key)])
+
+  defp cut_name(name), do: String.slice(name, 0, @max_name_length)
+
+  defp ref_value?({"name", name}), do: is_binary(name)
+  defp ref_value?({_id_key, id}), do: is_binary(id) and Regex.match?(@id, id)
 
   defp strings(list) when is_list(list), do: Enum.filter(list, &is_binary/1)
   defp strings(_other), do: []

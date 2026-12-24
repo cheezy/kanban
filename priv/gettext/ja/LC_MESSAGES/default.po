@@ -2359,6 +2359,7 @@ msgstr "週末を除外"
 msgid "Export"
 msgstr "エクスポート"
 
+#: lib/kanban_web/live/import_live/scope_parts.ex
 #: lib/kanban_web/live/metrics_live/components/filters.ex
 #, elixir-autogen, elixir-format
 msgid "Filters"
@@ -4004,6 +4005,7 @@ msgstr[0] "%{count}件アクティブ"
 #: lib/kanban_web/live/goal_live/show.ex
 #: lib/kanban_web/live/import_live/report_section.ex
 #: lib/kanban_web/live/import_live/run_progress.ex
+#: lib/kanban_web/live/import_live/scope_parts.ex
 #: lib/kanban_web/live/org_live/legal_hold_form.ex
 #: lib/kanban_web/live/workspace_live/settings.ex
 #: lib/kanban_web/live/workspace_live/settings.html.heex
@@ -18810,7 +18812,7 @@ msgid "Runs"
 msgstr "実行"
 
 #: lib/kanban_web/live/import_live/index.html.heex
-#: lib/kanban_web/live/import_live/scope.html.heex
+#: lib/kanban_web/live/import_live/scope_parts.ex
 #, elixir-autogen, elixir-format
 msgid ", "
 msgstr "、"
@@ -19033,6 +19035,7 @@ msgid "Messages"
 msgstr "メッセージ"
 
 #: lib/kanban_web/live/import_live/scope.html.heex
+#: lib/kanban_web/live/import_live/scope_parts.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} open issue"
 msgid_plural "%{count} open issues"
@@ -19056,15 +19059,10 @@ msgstr[0] "選択した未完了の課題: 約 %{count} 件"
 msgid "About this choice"
 msgstr "この選択について"
 
-#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Choose at least one project to import."
 msgstr "インポートするプロジェクトを1つ以上選択してください。"
-
-#: lib/kanban_web/live/import_live/scope.html.heex
-#, elixir-autogen, elixir-format
-msgid "Choose the Jira projects to bring across, and, if you like, only some of their epics."
-msgstr "移行する Jira プロジェクトを選択します。必要に応じて、その一部のエピックだけを選択することもできます。"
 
 #: lib/kanban_web/live/import_live/scope.ex
 #: lib/kanban_web/live/import_live/scope.html.heex
@@ -19087,7 +19085,7 @@ msgstr "Jira からエピックを読み込んでいます…"
 msgid "Loading projects from Jira…"
 msgstr "Jira からプロジェクトを読み込んでいます…"
 
-#: lib/kanban_web/live/import_live/scope.html.heex
+#: lib/kanban_web/live/import_live/scope_parts.ex
 #, elixir-autogen, elixir-format
 msgid "No projects were chosen."
 msgstr "プロジェクトは選択されていません。"
@@ -19098,6 +19096,7 @@ msgid "Only an org-admin can choose what to import."
 msgstr "インポートする内容を選択できるのは組織管理者だけです。"
 
 #: lib/kanban_web/live/import_live/scope.html.heex
+#: lib/kanban_web/live/import_live/scope_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Projects"
 msgstr "プロジェクト"
@@ -19128,7 +19127,7 @@ msgstr "そのインポートはもう存在しません。"
 msgid "The chosen projects have no open epics."
 msgstr "選択したプロジェクトに未完了のエピックはありません。"
 
-#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The projects could not be loaded from Jira. Please try again."
 msgstr "Jira からプロジェクトを読み込めませんでした。もう一度お試しください。"
@@ -19138,17 +19137,18 @@ msgstr "Jira からプロジェクトを読み込めませんでした。もう�
 msgid "This Jira account cannot see any projects."
 msgstr "この Jira アカウントから参照できるプロジェクトはありません。"
 
-#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This import is past choosing its scope, so its scope can no longer change."
 msgstr "このインポートは対象の選択を終えているため、対象はもう変更できません。"
 
-#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This import's Jira connection no longer exists. Start a new import."
 msgstr "このインポートの Jira 接続はもう存在しません。新しいインポートを開始してください。"
 
 #: lib/kanban_web/live/import_live/scope.html.heex
+#: lib/kanban_web/live/import_live/scope_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Try again"
 msgstr "再試行"
@@ -19262,18 +19262,8 @@ msgstr "開始中…"
 
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
-msgid "The Jira account cannot read some of the chosen projects."
-msgstr "Jira アカウントは選択したプロジェクトの一部を読み取れません。"
-
-#: lib/kanban_web/live/import_live/show.ex
-#, elixir-autogen, elixir-format
 msgid "The fetch from Jira could not finish. Try again with a new import."
 msgstr "Jira からの取得を完了できませんでした。新しいインポートでもう一度お試しください。"
-
-#: lib/kanban_web/live/import_live/show.ex
-#, elixir-autogen, elixir-format
-msgid "The issues chosen are more than one import can hold. Choose fewer projects or epics and start a new import."
-msgstr "選択した課題は 1 回のインポートで扱える量を超えています。プロジェクトまたはエピックを減らして、新しいインポートを開始してください。"
 
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
@@ -21770,7 +21760,7 @@ msgstr[0] "完了したタスクをさらに %{count} 件表示"
 msgid "The Agents page shows the work on your boards as it happens: a tile for each task an agent holds, with its current step and signal light, the tasks that need you first, the idle agents, the tasks finished today and the latest activity."
 msgstr "エージェントページには、ボード上の作業がその場で表示されます。エージェントが担当する各タスクのタイルに現在のステップとシグナルランプが示され、対応が必要なタスクが先頭に並び、待機中のエージェント、今日完了したタスク、最新のアクティビティも確認できます。"
 
-#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
 msgid "All done work"
 msgstr "完了した作業すべて"
@@ -21790,7 +21780,7 @@ msgstr "エピックを選択しない場合、プロジェクトの作業がす
 msgid "Connect a Jira Cloud site to bring its work into this workspace."
 msgstr "Jira Cloud サイトに接続して、その作業をこのワークスペースに取り込みます。"
 
-#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Done in the last 90 days"
 msgstr "過去 90 日間に完了した作業"
@@ -21810,30 +21800,15 @@ msgstr "完了した作業はそのままインポートされ、書き直され
 msgid "Done work to import"
 msgstr "インポートする完了した作業"
 
-#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
 msgid "None: leave done work in Jira"
 msgstr "なし: 完了した作業は Jira に残す"
 
 #: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
-msgid "The counts on this page are of open issues only."
-msgstr "このページの件数は、未完了の課題だけを数えたものです。"
-
-#: lib/kanban_web/live/import_live/scope.html.heex
-#, elixir-autogen, elixir-format
-msgid "Work is chosen by project and epic. Choosing Jira boards and filters comes in a later release."
-msgstr "作業はプロジェクトとエピックで選択します。Jira のボードとフィルターの選択は今後のリリースで対応します。"
-
-#: lib/kanban_web/live/import_live/scope.html.heex
-#, elixir-autogen, elixir-format
 msgid "Chosen epics that Jira did not list"
 msgstr "選択済みで Jira の一覧にないエピック"
-
-#: lib/kanban_web/live/import_live/scope.html.heex
-#, elixir-autogen, elixir-format
-msgid "These epics stay chosen until you untick them. Their issues are not in the total below."
-msgstr "これらのエピックは、チェックを外すまで選択されたままです。配下の課題は下の合計に含まれません。"
 
 #: lib/kanban_web/components/archive_period.ex
 #, elixir-autogen, elixir-format
@@ -21844,3 +21819,257 @@ msgstr "%{date}以降に削除"
 #, elixir-autogen, elixir-format
 msgid "Kept while a task linked to it is kept"
 msgstr "リンクされているタスクが保持されている間は保持"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "A board brings every issue its saved filter matches, which can be more than the board shows. The board's columns are not copied."
+msgstr "ボードを選ぶと、その保存済みフィルターに一致するすべての課題が対象になります。ボードに表示される数より多いことがあります。ボードの列はコピーされません。"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Boards that cannot be used"
+msgstr "使用できないボード"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Checking the query with Jira…"
+msgstr "Jira でクエリを確認しています…"
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Choose at least one board to import."
+msgstr "インポートするボードを1つ以上選択してください。"
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Choose at least one filter to import."
+msgstr "インポートするフィルターを1つ以上選択してください。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose the Jira work to bring across: by project and epic, by board, by saved filter, or with a JQL query."
+msgstr "Jira から移行する作業を選択します。プロジェクトとエピック、ボード、保存済みフィルター、または JQL クエリで選べます。"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Choose work by"
+msgstr "作業の選択方法"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Count again"
+msgstr "もう一度数える"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Counting the chosen issues…"
+msgstr "選択した課題を数えています…"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Fetches about %{count} issue, the chosen done work included."
+msgid_plural "Fetches about %{count} issues, the chosen done work included."
+msgstr[0] "約 %{count} 件の課題を取得します (選択した完了済みの作業を含む)。"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Filters that cannot be used"
+msgstr "使用できないフィルター"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "JQL"
+msgstr "JQL"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Jira cannot run the saved filter's query."
+msgstr "Jira は保存済みフィルターのクエリを実行できません。"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Jira cannot run this query:"
+msgstr "Jira はこのクエリを実行できません:"
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Jira could not count the chosen issues. Untick anything that was deleted in Jira, or try again."
+msgstr "Jira は選択した課題を数えられませんでした。Jira で削除されたもののチェックを外すか、もう一度お試しください。"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Jira query"
+msgstr "Jira クエリ"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Loading boards from Jira…"
+msgstr "Jira からボードを読み込んでいます…"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Loading filters from Jira…"
+msgstr "Jira からフィルターを読み込んでいます…"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "One import can fetch at most %{count} issue. Choose less, by project, epic or date, and import the rest separately."
+msgid_plural "One import can fetch at most %{count} issues. Choose less, by project, epic or date, and import the rest separately."
+msgstr[0] "1 回のインポートで取得できる課題は最大 %{count} 件です。プロジェクト、エピック、日付で対象を減らし、残りは別にインポートしてください。"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The Jira account cannot read some of the chosen work."
+msgstr "Jira アカウントは選択した作業の一部を読み取れません。"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The board has no saved filter."
+msgstr "このボードには保存済みフィルターがありません。"
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The boards could not be loaded from Jira. Please try again."
+msgstr "Jira からボードを読み込めませんでした。もう一度お試しください。"
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The choice changed while it was being saved. Save it again."
+msgstr "保存中に選択内容が変更されました。もう一度保存してください。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "The counts beside each choice are of open issues only."
+msgstr "各選択肢の横の件数は、未完了の課題だけを数えたものです。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "The fetch starts when the issues are counted."
+msgstr "課題を数え終わると取得が始まります。"
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The filters could not be loaded from Jira. Please try again."
+msgstr "Jira からフィルターを読み込めませんでした。もう一度お試しください。"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The issues chosen are more than one import can hold. Start a new import and choose less, by project, epic or date."
+msgstr "選択した課題は 1 回のインポートで扱える量を超えています。新しいインポートを開始し、プロジェクト、エピック、日付で対象を減らしてください。"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The query holds characters that cannot be used. Type it again."
+msgstr "クエリに使用できない文字が含まれています。入力し直してください。"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The query is checked by Jira when you leave the box. The choice of done work below is added to it, and an ORDER BY is not used."
+msgstr "入力欄を離れると、Jira がクエリを確認します。下で選択した完了済みの作業の条件が追加されます。ORDER BY は使用されません。"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The query is too long. Keep it to %{count} character."
+msgid_plural "The query is too long. Keep it to %{count} characters."
+msgstr[0] "クエリが長すぎます。%{count} 文字以内にしてください。"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The saved filter has no query."
+msgstr "保存済みフィルターにクエリがありません。"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The saved filters this Jira account can see: its own, its favourites and those shared with it."
+msgstr "この Jira アカウントから参照できる保存済みフィルターです。自分のもの、お気に入り、共有されたものが表示されます。"
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The scope could not be saved. Please try again."
+msgstr "選択内容を保存できませんでした。もう一度お試しください。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "These epics stay chosen until you untick them. Their issues are not in the count of open issues below."
+msgstr "これらのエピックは、チェックを外すまで選択されたままです。配下の課題は下の未完了の課題の件数に含まれません。"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "This Jira account cannot open the board."
+msgstr "この Jira アカウントではボードを開けません。"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "This Jira account cannot see the saved filter."
+msgstr "この Jira アカウントからは保存済みフィルターを参照できません。"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "This Jira account has no boards that can be used."
+msgstr "この Jira アカウントには使用できるボードがありません。"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "This Jira account has no filters that can be used."
+msgstr "この Jira アカウントには使用できるフィルターがありません。"
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Type a query first."
+msgstr "先にクエリを入力してください。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Issues with a security level are never imported."
+msgstr "セキュリティレベルのある課題はインポートされません。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Only what is chosen in the open tab is imported."
+msgstr "開いているタブで選択したものだけがインポートされます。"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "An ORDER BY alone chooses no issues. Type a condition before it."
+msgstr "ORDER BY だけでは課題は選択されません。その前に条件を入力してください。"
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Another choice was saved for this import in the meantime, so nothing was fetched. Press Save and fetch again to use this one."
+msgstr "その間にこのインポートに別の選択内容が保存されたため、何も取得されませんでした。この選択内容を使うには、もう一度「保存して取得」を押してください。"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Jira cannot run this query. Check it in Jira."
+msgstr "Jira はこのクエリを実行できません。Jira で確認してください。"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Jira did not list these, so they are no longer chosen: %{names}. Saving takes them out of this import."
+msgstr "Jira の一覧に含まれていなかったため、次の項目は選択されていません: %{names}。保存すると、このインポートから外れます。"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Jira runs this query, with a warning:"
+msgstr "Jira はこのクエリを実行しますが、警告があります:"
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The choice changed, so nothing was fetched. Press Save and fetch again."
+msgstr "選択内容が変更されたため、何も取得されませんでした。もう一度「保存して取得」を押してください。"
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The epics could not be loaded from Jira. Please try again."
+msgstr "Jira からエピックを読み込めませんでした。もう一度お試しください。"
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "A chosen board has another filter in Jira now, so the boards are loaded again. Check the choice and save it again."
+msgstr "選択したボードのフィルターが Jira で変更されたため、ボードを読み込み直します。選択内容を確認して、もう一度保存してください。"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Jira refused the query for the chosen work. Something chosen may have been deleted or hidden in Jira. Start a new import and check the choice."
+msgstr "選択した作業のクエリが Jira に拒否されました。選択したものが Jira で削除されたか、非表示になっている可能性があります。新しいインポートを開始して、選択内容を確認してください。"

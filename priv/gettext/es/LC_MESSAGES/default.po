@@ -2361,6 +2361,7 @@ msgstr "Excluir fines de semana"
 msgid "Export"
 msgstr "Exportar"
 
+#: lib/kanban_web/live/import_live/scope_parts.ex
 #: lib/kanban_web/live/metrics_live/components/filters.ex
 #, elixir-autogen, elixir-format
 msgid "Filters"
@@ -4008,6 +4009,7 @@ msgstr[1] "%{count} activos"
 #: lib/kanban_web/live/goal_live/show.ex
 #: lib/kanban_web/live/import_live/report_section.ex
 #: lib/kanban_web/live/import_live/run_progress.ex
+#: lib/kanban_web/live/import_live/scope_parts.ex
 #: lib/kanban_web/live/org_live/legal_hold_form.ex
 #: lib/kanban_web/live/workspace_live/settings.ex
 #: lib/kanban_web/live/workspace_live/settings.html.heex
@@ -18921,7 +18923,7 @@ msgid "Runs"
 msgstr "Ejecuciones"
 
 #: lib/kanban_web/live/import_live/index.html.heex
-#: lib/kanban_web/live/import_live/scope.html.heex
+#: lib/kanban_web/live/import_live/scope_parts.ex
 #, elixir-autogen, elixir-format
 msgid ", "
 msgstr ", "
@@ -19145,6 +19147,7 @@ msgid "Messages"
 msgstr "Mensajes"
 
 #: lib/kanban_web/live/import_live/scope.html.heex
+#: lib/kanban_web/live/import_live/scope_parts.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} open issue"
 msgid_plural "%{count} open issues"
@@ -19171,15 +19174,10 @@ msgstr[1] "Aproximadamente %{count} incidencias abiertas elegidas"
 msgid "About this choice"
 msgstr "Sobre esta elección"
 
-#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Choose at least one project to import."
 msgstr "Elige al menos un proyecto para importar."
-
-#: lib/kanban_web/live/import_live/scope.html.heex
-#, elixir-autogen, elixir-format
-msgid "Choose the Jira projects to bring across, and, if you like, only some of their epics."
-msgstr "Elige los proyectos de Jira que quieres traer y, si lo deseas, solo algunas de sus épicas."
 
 #: lib/kanban_web/live/import_live/scope.ex
 #: lib/kanban_web/live/import_live/scope.html.heex
@@ -19202,7 +19200,7 @@ msgstr "Cargando épicas desde Jira…"
 msgid "Loading projects from Jira…"
 msgstr "Cargando proyectos desde Jira…"
 
-#: lib/kanban_web/live/import_live/scope.html.heex
+#: lib/kanban_web/live/import_live/scope_parts.ex
 #, elixir-autogen, elixir-format
 msgid "No projects were chosen."
 msgstr "No se eligió ningún proyecto."
@@ -19213,6 +19211,7 @@ msgid "Only an org-admin can choose what to import."
 msgstr "Solo un administrador de la organización puede elegir qué importar."
 
 #: lib/kanban_web/live/import_live/scope.html.heex
+#: lib/kanban_web/live/import_live/scope_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Projects"
 msgstr "Proyectos"
@@ -19243,7 +19242,7 @@ msgstr "Esa importación ya no existe."
 msgid "The chosen projects have no open epics."
 msgstr "Los proyectos elegidos no tienen épicas abiertas."
 
-#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The projects could not be loaded from Jira. Please try again."
 msgstr "No se pudieron cargar los proyectos desde Jira. Inténtalo de nuevo."
@@ -19253,17 +19252,18 @@ msgstr "No se pudieron cargar los proyectos desde Jira. Inténtalo de nuevo."
 msgid "This Jira account cannot see any projects."
 msgstr "Esta cuenta de Jira no puede ver ningún proyecto."
 
-#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This import is past choosing its scope, so its scope can no longer change."
 msgstr "Esta importación ya pasó la elección de su alcance, así que su alcance ya no puede cambiar."
 
-#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This import's Jira connection no longer exists. Start a new import."
 msgstr "La conexión de Jira de esta importación ya no existe. Inicia una nueva importación."
 
 #: lib/kanban_web/live/import_live/scope.html.heex
+#: lib/kanban_web/live/import_live/scope_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Try again"
 msgstr "Reintentar"
@@ -19378,18 +19378,8 @@ msgstr "Iniciando…"
 
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
-msgid "The Jira account cannot read some of the chosen projects."
-msgstr "La cuenta de Jira no puede leer algunos de los proyectos elegidos."
-
-#: lib/kanban_web/live/import_live/show.ex
-#, elixir-autogen, elixir-format
 msgid "The fetch from Jira could not finish. Try again with a new import."
 msgstr "No se pudo completar la obtención de Jira. Inténtalo de nuevo con una nueva importación."
-
-#: lib/kanban_web/live/import_live/show.ex
-#, elixir-autogen, elixir-format
-msgid "The issues chosen are more than one import can hold. Choose fewer projects or epics and start a new import."
-msgstr "Las incidencias elegidas superan lo que puede contener una importación. Elige menos proyectos o épicas e inicia una nueva importación."
 
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
@@ -21917,7 +21907,7 @@ msgstr[1] "Mostrar %{count} tareas completadas más"
 msgid "The Agents page shows the work on your boards as it happens: a tile for each task an agent holds, with its current step and signal light, the tasks that need you first, the idle agents, the tasks finished today and the latest activity."
 msgstr "La página de agentes muestra el trabajo de tus tableros mientras ocurre: una tarjeta por cada tarea que tiene un agente, con su paso actual y su luz de señal, primero las tareas que te necesitan, y además los agentes inactivos, las tareas completadas hoy y la última actividad."
 
-#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
 msgid "All done work"
 msgstr "Todo el trabajo terminado"
@@ -21937,7 +21927,7 @@ msgstr "No elijas ninguna épica para importar todo el trabajo de un proyecto. S
 msgid "Connect a Jira Cloud site to bring its work into this workspace."
 msgstr "Conecta un sitio de Jira Cloud para traer su trabajo a este espacio de trabajo."
 
-#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Done in the last 90 days"
 msgstr "Terminado en los últimos 90 días"
@@ -21957,30 +21947,15 @@ msgstr "El trabajo terminado se importa tal como está y nunca se reescribe."
 msgid "Done work to import"
 msgstr "Trabajo terminado que importar"
 
-#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
 msgid "None: leave done work in Jira"
 msgstr "Ninguno: dejar el trabajo terminado en Jira"
 
 #: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
-msgid "The counts on this page are of open issues only."
-msgstr "Los recuentos de esta página son solo de incidencias abiertas."
-
-#: lib/kanban_web/live/import_live/scope.html.heex
-#, elixir-autogen, elixir-format
-msgid "Work is chosen by project and epic. Choosing Jira boards and filters comes in a later release."
-msgstr "El trabajo se elige por proyecto y épica. Elegir tableros y filtros de Jira llegará en una versión posterior."
-
-#: lib/kanban_web/live/import_live/scope.html.heex
-#, elixir-autogen, elixir-format
 msgid "Chosen epics that Jira did not list"
 msgstr "Épicas elegidas que Jira no incluyó en la lista"
-
-#: lib/kanban_web/live/import_live/scope.html.heex
-#, elixir-autogen, elixir-format
-msgid "These epics stay chosen until you untick them. Their issues are not in the total below."
-msgstr "Estas épicas siguen elegidas hasta que quites la marca. Sus incidencias no están en el total de abajo."
 
 #: lib/kanban_web/components/archive_period.ex
 #, elixir-autogen, elixir-format
@@ -21991,3 +21966,260 @@ msgstr "Se elimina a partir del %{date}"
 #, elixir-autogen, elixir-format
 msgid "Kept while a task linked to it is kept"
 msgstr "Se conserva mientras se conserve una tarea vinculada a ella"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "A board brings every issue its saved filter matches, which can be more than the board shows. The board's columns are not copied."
+msgstr "Un tablero trae todas las incidencias que encuentra su filtro guardado, que pueden ser más de las que muestra. Las columnas del tablero no se copian."
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Boards that cannot be used"
+msgstr "Tableros que no se pueden usar"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Checking the query with Jira…"
+msgstr "Comprobando la consulta con Jira…"
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Choose at least one board to import."
+msgstr "Elige al menos un tablero para importar."
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Choose at least one filter to import."
+msgstr "Elige al menos un filtro para importar."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose the Jira work to bring across: by project and epic, by board, by saved filter, or with a JQL query."
+msgstr "Elige el trabajo de Jira que quieres traer: por proyecto y épica, por tablero, por filtro guardado o con una consulta JQL."
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Choose work by"
+msgstr "Elegir el trabajo por"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Count again"
+msgstr "Contar de nuevo"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Counting the chosen issues…"
+msgstr "Contando las incidencias elegidas…"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Fetches about %{count} issue, the chosen done work included."
+msgid_plural "Fetches about %{count} issues, the chosen done work included."
+msgstr[0] "Obtiene aproximadamente %{count} incidencia, incluido el trabajo terminado elegido."
+msgstr[1] "Obtiene aproximadamente %{count} incidencias, incluido el trabajo terminado elegido."
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Filters that cannot be used"
+msgstr "Filtros que no se pueden usar"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "JQL"
+msgstr "JQL"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Jira cannot run the saved filter's query."
+msgstr "Jira no puede ejecutar la consulta del filtro guardado."
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Jira cannot run this query:"
+msgstr "Jira no puede ejecutar esta consulta:"
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Jira could not count the chosen issues. Untick anything that was deleted in Jira, or try again."
+msgstr "Jira no pudo contar las incidencias elegidas. Quita la marca de lo que se haya eliminado en Jira o inténtalo de nuevo."
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Jira query"
+msgstr "Consulta de Jira"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Loading boards from Jira…"
+msgstr "Cargando tableros desde Jira…"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Loading filters from Jira…"
+msgstr "Cargando filtros desde Jira…"
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "One import can fetch at most %{count} issue. Choose less, by project, epic or date, and import the rest separately."
+msgid_plural "One import can fetch at most %{count} issues. Choose less, by project, epic or date, and import the rest separately."
+msgstr[0] "Una importación puede obtener como máximo %{count} incidencia. Elige menos, por proyecto, épica o fecha, e importa el resto por separado."
+msgstr[1] "Una importación puede obtener como máximo %{count} incidencias. Elige menos, por proyecto, épica o fecha, e importa el resto por separado."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The Jira account cannot read some of the chosen work."
+msgstr "La cuenta de Jira no puede leer parte del trabajo elegido."
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The board has no saved filter."
+msgstr "El tablero no tiene ningún filtro guardado."
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The boards could not be loaded from Jira. Please try again."
+msgstr "No se pudieron cargar los tableros desde Jira. Inténtalo de nuevo."
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The choice changed while it was being saved. Save it again."
+msgstr "La elección cambió mientras se guardaba. Guárdala de nuevo."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "The counts beside each choice are of open issues only."
+msgstr "Los recuentos junto a cada opción son solo de incidencias abiertas."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "The fetch starts when the issues are counted."
+msgstr "La obtención empieza cuando se hayan contado las incidencias."
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The filters could not be loaded from Jira. Please try again."
+msgstr "No se pudieron cargar los filtros desde Jira. Inténtalo de nuevo."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The issues chosen are more than one import can hold. Start a new import and choose less, by project, epic or date."
+msgstr "Las incidencias elegidas superan lo que puede contener una importación. Inicia una nueva importación y elige menos, por proyecto, épica o fecha."
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The query holds characters that cannot be used. Type it again."
+msgstr "La consulta contiene caracteres que no se pueden usar. Escríbela de nuevo."
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The query is checked by Jira when you leave the box. The choice of done work below is added to it, and an ORDER BY is not used."
+msgstr "Jira comprueba la consulta cuando sales del cuadro. Se le añade la elección de trabajo terminado de abajo, y un ORDER BY no se usa."
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The query is too long. Keep it to %{count} character."
+msgid_plural "The query is too long. Keep it to %{count} characters."
+msgstr[0] "La consulta es demasiado larga. Usa como máximo %{count} carácter."
+msgstr[1] "La consulta es demasiado larga. Usa como máximo %{count} caracteres."
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The saved filter has no query."
+msgstr "El filtro guardado no tiene ninguna consulta."
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The saved filters this Jira account can see: its own, its favourites and those shared with it."
+msgstr "Los filtros guardados que esta cuenta de Jira puede ver: los suyos, sus favoritos y los compartidos con ella."
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The scope could not be saved. Please try again."
+msgstr "No se pudo guardar la selección. Inténtalo de nuevo."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "These epics stay chosen until you untick them. Their issues are not in the count of open issues below."
+msgstr "Estas épicas siguen elegidas hasta que quites la marca. Sus incidencias no están en el recuento de incidencias abiertas de abajo."
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "This Jira account cannot open the board."
+msgstr "Esta cuenta de Jira no puede abrir el tablero."
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "This Jira account cannot see the saved filter."
+msgstr "Esta cuenta de Jira no puede ver el filtro guardado."
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "This Jira account has no boards that can be used."
+msgstr "Esta cuenta de Jira no tiene tableros que se puedan usar."
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "This Jira account has no filters that can be used."
+msgstr "Esta cuenta de Jira no tiene filtros que se puedan usar."
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Type a query first."
+msgstr "Escribe primero una consulta."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Issues with a security level are never imported."
+msgstr "Las incidencias con un nivel de seguridad nunca se importan."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Only what is chosen in the open tab is imported."
+msgstr "Solo se importa lo elegido en la pestaña abierta."
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "An ORDER BY alone chooses no issues. Type a condition before it."
+msgstr "Un ORDER BY por sí solo no elige ninguna incidencia. Escribe una condición delante."
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Another choice was saved for this import in the meantime, so nothing was fetched. Press Save and fetch again to use this one."
+msgstr "Mientras tanto se guardó otra elección para esta importación, así que no se obtuvo nada. Pulsa Guardar y obtener de nuevo para usar esta."
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Jira cannot run this query. Check it in Jira."
+msgstr "Jira no puede ejecutar esta consulta. Compruébala en Jira."
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Jira did not list these, so they are no longer chosen: %{names}. Saving takes them out of this import."
+msgstr "Jira no ha mostrado estos elementos, así que ya no están elegidos: %{names}. Al guardar se quitan de esta importación."
+
+#: lib/kanban_web/live/import_live/scope_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Jira runs this query, with a warning:"
+msgstr "Jira ejecuta esta consulta, con una advertencia:"
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The choice changed, so nothing was fetched. Press Save and fetch again."
+msgstr "La elección cambió, así que no se obtuvo nada. Pulsa Guardar y obtener de nuevo."
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The epics could not be loaded from Jira. Please try again."
+msgstr "No se pudieron cargar las épicas desde Jira. Inténtalo de nuevo."
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "A chosen board has another filter in Jira now, so the boards are loaded again. Check the choice and save it again."
+msgstr "Un tablero elegido tiene ahora otro filtro en Jira, así que los tableros se cargan de nuevo. Revisa la elección y guárdala de nuevo."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Jira refused the query for the chosen work. Something chosen may have been deleted or hidden in Jira. Start a new import and check the choice."
+msgstr "Jira rechazó la consulta del trabajo elegido. Puede que algo de lo elegido se haya eliminado u ocultado en Jira. Inicia una nueva importación y revisa la elección."

@@ -120,8 +120,47 @@ Keep it: in the pilot the run's pages are reached by their address only.
 
 ### 3. Choose the scope
 
-On **Choose what to import**, pick the Jira projects, and optionally narrow
-them to some of their epics. Each project shows its open issue count.
+On **Choose what to import**, choose the work in one of four tabs. Only the
+open tab's choice is saved and fetched.
+
+| Tab | What is imported |
+|---|---|
+| **Projects** | Everything in the chosen projects, or only some of their epics and the issues under them |
+| **Boards** | Everything the chosen Jira boards' saved filters match. That can be more than a board shows: a sub-filter a Kanban board may have is not used. The board's columns are not copied |
+| **Filters** | Everything the chosen saved filters match |
+| **JQL** | Everything a query you type matches |
+
+Projects, boards and filters show their open issue counts. A board or filter
+the import cannot use is listed apart with the reason, such as a filter the
+Jira account cannot see. Jira is asked about each board and filter in turn, so
+a site with many takes a while to list. A filter is read again when the fetch
+runs, so changing it in Jira before then changes what is imported. Which filter
+a board uses is read when the boards are listed, and checked each time the
+choice is counted. If the board has another filter in Jira by then, nothing is
+fetched, the page loads the boards again and asks you to save again.
+
+When you open the page again, a chosen project, board or filter that Jira no
+longer lists is unticked, and a message names it. It stays in the saved choice
+until you save.
+
+Jira checks a typed query when you leave the box, and again when you save it. If
+Jira cannot run it, its message appears under the box, in your language when Jira
+has it, and the query is not saved. A warning from Jira about a query it can
+still run, such as a value that does not exist, is shown there too. The query is
+put in parentheses and the done
+work choice below is added to it, so it cannot bring in work that choice leaves
+out. An `ORDER BY` is dropped, and a query may have up to 10,000 characters. The query is sent only to your Jira site and kept
+with the run.
+
+Issues with a security level are never imported, whichever tab is used.
+
+The page shows about how many issues the choice fetches, the done work
+included. One import can fetch at most 20,000. Above that the page warns you and
+does not start the fetch: choose less, by project, epic or date, and import the
+rest separately. Saving counts the choice again, and **Save and fetch** starts
+only after that new count. If you change the choice while it counts, or someone
+saves another choice for the same import, nothing is fetched and the page says
+so.
 
 A chosen epic that Jira does not list, because it was deleted or moved since
 or because the list did not load, stays chosen and is shown apart. Untick it to
@@ -136,7 +175,7 @@ fails.
 |---|---|
 | None: leave done work in Jira | Open work only |
 | Done in the last 90 days (the default) | Open work, and work resolved in the 90 days before the fetch starts. An issue your workflow closes without a resolution date counts from when it moved to a done status |
-| All done work | Everything in the chosen projects and epics, with the issues closed without being done archived |
+| All done work | Everything in the chosen work, with the issues closed without being done archived |
 
 The 90 days are fixed when the fetch starts. Jira reads the date in your Jira
 profile's time zone, so work done up to about two days earlier can come too.
@@ -391,14 +430,16 @@ does not yet:
 - rewrite with any agent runtime other than Claude Code;
 - connect to Jira Data Center or sign in with OAuth: Jira Cloud with a
   classic API token only;
-- scope a run by Jira board, filter or JQL;
 - offer a mapping page, custom field mapping or **Invite** for unmatched
   people;
 - discard a draft, rebuild a bundle or download all the Jira data;
 - re-sync with Jira, finish a migration or mark issues moved to Stride.
 
-A run is limited to 500 MB of fetched data and 500 comments per issue. Older
-comments are only checked for restricted ones that point at a file.
+A run is limited to 20,000 issues, by Jira's approximate count when the fetch
+is started from the Scope page, to 500 MB of fetched data, and to 500 comments
+per issue. Older comments are only checked for restricted ones that point at a
+file. An operator can change the issue limit with `config :kanban,
+Kanban.Imports, max_issues:`.
 
 ## For developers
 

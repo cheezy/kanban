@@ -118,21 +118,23 @@ defmodule Kanban.Imports.Fetch do
   :invalid_scope}` when its saved scope chooses no project, or a run error
   (`t:Kanban.Imports.run_error/0`): `:invalid_transition` for a run past its
   draft, `:stale` when another request started it first, or
-  `:workspace_archived`. Options: `:surface` (default `:context`).
+  `:workspace_archived`. Options: `:surface` (default `:context`), and
+  `:expected_scope`, the scope the caller saved and counted: when the run holds
+  another by then, saved by another request, nothing starts and the answer is
+  `{:error, :scope_changed}`.
   """
   @spec start_fetch(Scope.t() | nil, Run.t(), keyword()) ::
-          {:ok, Run.t()} | {:error, Imports.run_error() | :invalid_scope}
+          {:ok, Run.t()} | {:error, Imports.run_error() | :invalid_scope | :scope_changed}
   def start_fetch(scope, %Run{} = run, opts \\ []) do
     with {:ok, actor, workspace} <- rights(scope, run, :fetch, opts),
-         {:ok, moved} <- in_transaction(fn -> begin_fetch(actor, workspace, run) end) do
+         {:ok, moved} <- in_transaction(fn -> begin_fetch(actor, workspace, run, opts) end) do
       broadcast(moved)
       {:ok, moved}
     end
   end
 
-  defp begin_fetch(actor, workspace, run) do
-    with {:ok, moved} <- Queries.transition_run(run, :fetching),
-         {:ok, moved} <- freeze_scope(moved),
+  defp begin_fetch(actor, workspace, run, opts) do
+    with {:ok, moved} <- move_to_fetching(run, opts),
          {:ok, _jql} <- Imports.Scope.to_jql(moved.scope),
          {:ok, _job} <- %{run_id: moved.id} |> FetchWorker.new() |> Oban.insert() do
       :ok =
@@ -146,6 +148,16 @@ defmodule Kanban.Imports.Fetch do
       {:ok, moved}
     end
   end
+
+  defp move_to_fetching(run, opts) do
+    with {:ok, moved} <- Queries.transition_run(run, :fetching),
+         :ok <- expected_scope(moved, opts[:expected_scope]),
+         do: freeze_scope(moved)
+  end
+
+  defp expected_scope(_moved, nil), do: :ok
+  defp expected_scope(%Run{scope: scope}, scope), do: :ok
+  defp expected_scope(_moved, _another), do: {:error, :scope_changed}
 
   # The scope the move returned, not the caller's copy: another request may
   # have saved a new one since. The move holds the row's lock until commit.

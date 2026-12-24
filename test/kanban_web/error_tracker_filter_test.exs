@@ -184,6 +184,21 @@ defmodule KanbanWeb.ErrorTrackerFilterTest do
            }
   end
 
+  # W3204: the Scope page's form carries the query an importer typed.
+  test "filters typed JQL from a failing Scope page event's params" do
+    sanitized =
+      ErrorTrackerFilter.sanitize(%{
+        "live_view.view" => KanbanWeb.ImportLive.Scope,
+        "live_view.event_params" => %{
+          "scope" => %{"by" => "jql", "jql" => "summary ~ W3204-probe-query"}
+        }
+      })
+
+    assert sanitized["live_view.event_params"] == %{
+             "scope" => %{"by" => "jql", "jql" => "[FILTERED]"}
+           }
+  end
+
   # W2882: the legal hold form and release form events carry the matter
   # name, the hold's reason and a release request's note.
   test "filters a legal hold's matter name, reason and release note from a failing event's params" do

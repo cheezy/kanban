@@ -3,38 +3,51 @@ defmodule KanbanWeb.ImportLive.Scope do
   The Scope page (`/imports/:id/scope`) of a Jira import run
   (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 6 and 18).
 
-  An org-admin chooses the projects to import, each shown with its count of
-  open issues, and optionally epics inside them; a running total adds up
-  what is chosen, and the count of restricted issues in the chosen projects
-  says how many are skipped. A select says how much done work comes too:
-  none, the last 90 days (the default) or all. Notes say that boards and
-  filters come later and that choosing an epic narrows its project. **Save**
-  stores the choice on the run (`Kanban.Imports.save_scope/4`) while the run
-  is still a draft; `Kanban.Imports.Scope.to_jql/1` turns it into the fetch's
-  query.
-  **Save and fetch** saves it the same way, then starts the fetch
-  (`Kanban.Imports.start_fetch/3`) and opens the run page
-  (`KanbanWeb.ImportLive.Show`), which shows its progress.
+  An org-admin chooses the work to import in one of four tabs: projects, and
+  optionally epics inside them; Jira boards; saved filters; or JQL typed in a
+  box. Only the open tab's choice is saved; what the others hold is kept while
+  the page is open. Projects, epics, boards and filters are shown with their
+  count of open issues, and the count of restricted issues in the chosen
+  projects says how many are skipped. A select says how much done work comes
+  too: none, the last 90 days (the default) or all.
+
+  Each change is counted again by Jira, the done work included
+  (`Kanban.Imports.scope_total/4`). That is where typed JQL is checked first,
+  when the importer leaves the box, and Jira's message is shown under it. A
+  choice of more issues than one run may fetch shows a warning and cannot be
+  fetched.
+
+  **Save** stores the choice on the run (`Kanban.Imports.save_scope/4`) while
+  the run is still a draft; `Kanban.Imports.Scope.to_jql/1` turns it into the
+  fetch's query. Typed JQL is checked with Jira again there, so it saves in a
+  task. What was saved is then counted again, since Jira may have changed.
+  **Save and fetch** saves it the same way, waits for that count, then starts
+  the fetch (`Kanban.Imports.start_fetch/3`) and opens the run page
+  (`KanbanWeb.ImportLive.Show`), which shows its progress. Changing the choice
+  in the meantime calls the fetch off, and so does another window that saves
+  another choice on the run; the page says so.
 
   Hidden behind the `:jira_import` flag like the other import pages. Anyone
   but an org-admin who may import into the destination workspace is
   redirected on mount, the run is loaded through `Kanban.Imports.get_run/2`
   (scoped to that workspace), and every Jira read and the save go through
   `Kanban.Imports`, which re-reads the user and the role first. The lists
-  come from Jira one request per project and epic, so they load in tasks
-  (`start_async/3`); a result for a choice that has since changed is
-  dropped. Keys sent by the browser are kept only when the page offered
-  them; those of a form sent again after a reconnect, before the lists have
-  loaded, are kept until the lists arrive: a project Jira does not list is
-  then dropped, and an epic it does not list is shown as such. The form names the
-  checkboxes it showed, so a box that was not on the page is never read as
-  unticked. A chosen epic that Jira does not list stays chosen and is shown
-  apart, since dropping it would import its whole project.
+  come from Jira one request per project, epic, board or filter, so they load
+  in tasks (`KanbanWeb.ImportLive.ScopeLists`), each when its tab is first
+  opened; a result for a choice that has since changed is dropped. A chosen
+  project, board or filter that Jira does not list is dropped, and named; a
+  chosen epic it does not list stays chosen and is shown apart, since dropping
+  it would import its whole project. `KanbanWeb.ImportLive.ScopeSelection`
+  reads the choice from the form, and `KanbanWeb.ImportLive.ScopeParts` draws
+  the tabs.
   """
   use KanbanWeb, :live_view
 
   alias Kanban.Imports
-  alias KanbanWeb.ImportLive.ConnectionMessages
+  alias KanbanWeb.ImportLive.ScopeLists
+  alias KanbanWeb.ImportLive.ScopeMessages
+  alias KanbanWeb.ImportLive.ScopeParts
+  alias KanbanWeb.ImportLive.ScopeSelection
 
   @impl true
   def mount(params, _session, socket) do
@@ -51,7 +64,7 @@ defmodule KanbanWeb.ImportLive.Scope do
   defp mount_state(socket, :admin, params) do
     with {:ok, id} <- parse_id(params["id"]),
          {:ok, run} <- Imports.get_run(socket.assigns.current_scope, id) do
-      {:ok, socket |> assign_run(run) |> maybe_load_projects()}
+      {:ok, socket |> assign_run(run) |> load_when_connected()}
     else
       _missing ->
         {:ok,
@@ -69,90 +82,137 @@ defmodule KanbanWeb.ImportLive.Scope do
   end
 
   defp assign_run(socket, run) do
-    chosen = Imports.Scope.chosen(run.scope)
+    saved = Imports.Scope.chosen(run.scope)
 
     socket
     |> assign(:page_title, gettext("Choose what to import"))
     |> assign(run: run, draft?: run.status == :draft, form: to_form(%{}, as: :scope))
-    |> assign(projects: nil, projects_error: nil, epics: [], restricted_count: nil)
+    |> assign(saved: saved, chosen: ScopeSelection.from_stored(saved))
+    |> assign(projects: nil, projects_error: nil, projects_loading: false)
+    |> assign(epics: [], restricted_count: nil)
     |> assign(details_for: [], details_loading: false, details_error: nil)
-    |> assign_chosen(chosen)
+    |> assign(lists: %{boards: ScopeLists.empty(), filters: ScopeLists.empty()})
+    |> assign(total: nil, total_for: nil, jql_refusal: nil)
+    |> assign(saving: false, fetch_waiting: false, fetch_off: false)
+    |> assign(dropped: nothing_dropped())
   end
 
-  # `chosen` is what `Kanban.Imports.Scope.chosen/1` or selection/2 returns.
-  defp assign_chosen(socket, chosen) do
-    assign(socket,
-      chosen_projects: chosen.projects,
-      chosen_epics: chosen.epics,
-      closed_work: chosen.closed_work
-    )
-  end
+  defp nothing_dropped, do: %{projects: [], boards: [], filters: []}
 
   # A run past its draft keeps its scope, so the page asks Jira nothing.
-  defp maybe_load_projects(%{assigns: %{draft?: true}} = socket) do
-    if connected?(socket), do: load_projects(socket), else: socket
-  end
+  defp load_when_connected(%{assigns: %{draft?: true}} = socket),
+    do:
+      if(connected?(socket), do: socket |> ScopeLists.load_open() |> maybe_count(), else: socket)
 
-  defp maybe_load_projects(socket), do: socket
-
-  defp load_projects(socket) do
-    %{current_scope: scope, run: run} = socket.assigns
-
-    socket
-    |> assign(projects: nil, projects_error: nil)
-    |> start_async(:projects, fn ->
-      Imports.list_scope_projects(scope, run, surface: :live_view)
-    end)
-  end
+  defp load_when_connected(socket), do: socket
 
   @impl true
-  def handle_event("change", params, socket) do
-    chosen = selection(socket, params)
+  def handle_event("change", params, %{assigns: %{draft?: true}} = socket),
+    do: {:noreply, choose(socket, params)}
 
-    {:noreply,
-     socket
-     |> assign_chosen(chosen)
-     |> maybe_load_details(chosen.projects)}
-  end
+  def handle_event("save", params, %{assigns: %{draft?: true, saving: false}} = socket) do
+    chosen = ScopeSelection.from_params(socket.assigns, params)
 
-  # Save is disabled until the projects load; the choice is not checked
-  # against them yet.
-  def handle_event("save", _params, %{assigns: %{draft?: true, projects: nil}} = socket),
-    do: {:noreply, socket}
-
-  def handle_event("save", params, socket) do
-    chosen = selection(socket, params)
-    socket = assign_chosen(socket, chosen)
-
-    socket.assigns.current_scope
-    |> Imports.save_scope(socket.assigns.run, chosen, surface: :live_view)
-    |> then(&if(params["intent"] == "fetch", do: fetch(&1, socket), else: saved(&1, socket)))
+    # Save is disabled until the open tab's list loads; the choice is not
+    # checked against it yet.
+    if ScopeSelection.ready?(%{socket.assigns | chosen: chosen}),
+      do:
+        socket
+        |> choose(params)
+        |> assign(:fetch_off, false)
+        |> save(params["intent"] == "fetch"),
+      else: {:noreply, socket}
   end
 
   def handle_event("retry_projects", _params, %{assigns: %{draft?: true}} = socket),
-    do: {:noreply, load_projects(socket)}
+    do: {:noreply, ScopeLists.load_projects(socket)}
+
+  def handle_event("retry_epics", _params, %{assigns: %{draft?: true, chosen: chosen}} = socket),
+    do: {:noreply, ScopeLists.load_details(socket, chosen.projects)}
+
+  def handle_event("retry_list", _params, %{assigns: %{draft?: true, chosen: chosen}} = socket) do
+    case chosen.by do
+      "boards" -> {:noreply, ScopeLists.load_refs(socket, :boards)}
+      "filters" -> {:noreply, ScopeLists.load_refs(socket, :filters)}
+      _no_list -> {:noreply, socket}
+    end
+  end
+
+  def handle_event("retry_total", _params, %{assigns: %{draft?: true}} = socket),
+    do: {:noreply, socket |> assign(:total_for, nil) |> maybe_count()}
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   @impl true
   def handle_async(:projects, {:ok, {:ok, projects}}, socket) do
-    keys = Enum.map(projects, & &1.key)
-    chosen = Enum.filter(socket.assigns.chosen_projects, &(&1 in keys))
+    socket =
+      socket
+      |> assign(projects: projects, projects_loading: false)
+      |> keep_listed(:projects, projects)
 
-    {:noreply,
-     socket
-     |> assign(projects: projects, chosen_projects: chosen)
-     |> update(:chosen_epics, &Imports.Scope.epics_in(&1, chosen))
-     |> load_details(chosen)}
+    {:noreply, socket |> ScopeLists.load_details(socket.assigns.chosen.projects) |> maybe_count()}
   end
 
-  def handle_async(:projects, {:ok, {:error, reason}}, socket),
-    do: {:noreply, load_failed(socket, :projects_error, reason)}
+  def handle_async(:projects, {:ok, {:error, reason}}, socket) do
+    {:noreply,
+     socket |> assign(:projects_loading, false) |> load_failed(:projects_error, :projects, reason)}
+  end
 
   def handle_async(:projects, {:exit, {:shutdown, :cancel}}, socket), do: {:noreply, socket}
 
-  def handle_async(:projects, {:exit, _reason}, socket),
-    do: {:noreply, assign(socket, :projects_error, load_failed_message())}
+  def handle_async(:projects, {:exit, _reason}, socket) do
+    {:noreply,
+     assign(socket, projects_loading: false, projects_error: ScopeMessages.load_failed(:projects))}
+  end
+
+  def handle_async(field, {:ok, {:ok, items, skipped}}, socket)
+      when field in [:boards, :filters] do
+    {:noreply,
+     socket
+     |> ScopeLists.put(field, %{ScopeLists.empty() | items: items, skipped: skipped})
+     |> keep_listed(field, items)
+     |> maybe_count()}
+  end
+
+  def handle_async(field, {:ok, {:error, reason}}, socket) when field in [:boards, :filters] do
+    case ScopeMessages.failure(reason, ScopeMessages.load_failed(field)) do
+      nil -> {:noreply, refusal(socket, reason)}
+      message -> {:noreply, ScopeLists.put(socket, field, %{ScopeLists.empty() | error: message})}
+    end
+  end
+
+  def handle_async(field, {:exit, {:shutdown, :cancel}}, socket)
+      when field in [:boards, :filters],
+      do: {:noreply, socket}
+
+  def handle_async(field, {:exit, _reason}, socket) when field in [:boards, :filters],
+    do:
+      {:noreply,
+       ScopeLists.put(socket, field, %{
+         ScopeLists.empty()
+         | error: ScopeMessages.load_failed(field)
+       })}
+
+  def handle_async(:total, {:ok, {attrs, result}}, %{assigns: %{total_for: attrs}} = socket),
+    do: counted(socket, result)
+
+  # A count of a choice that has since changed.
+  def handle_async(:total, {:ok, _stale}, socket), do: {:noreply, socket}
+
+  def handle_async(:total, {:exit, {:shutdown, :cancel}}, socket), do: {:noreply, socket}
+
+  def handle_async(:total, {:exit, _reason}, socket),
+    do: {:noreply, not_counted(socket, ScopeMessages.count_failed())}
+
+  def handle_async(:save, {:ok, {attrs, fetch?, result}}, socket),
+    do: socket |> assign(:saving, false) |> saved(attrs, fetch?, result)
+
+  def handle_async(:save, {:exit, _reason}, socket) do
+    {:noreply,
+     socket
+     |> assign(:saving, false)
+     |> put_flash(:error, ScopeMessages.not_saved())}
+  end
 
   def handle_async(:details, {:ok, {keys, result}}, %{assigns: %{details_for: keys}} = socket),
     do: {:noreply, details_loaded(socket, result)}
@@ -163,7 +223,8 @@ defmodule KanbanWeb.ImportLive.Scope do
   def handle_async(:details, {:exit, {:shutdown, :cancel}}, socket), do: {:noreply, socket}
 
   def handle_async(:details, {:exit, _reason}, socket) do
-    {:noreply, assign(socket, details_loading: false, details_error: load_failed_message())}
+    {:noreply,
+     assign(socket, details_loading: false, details_error: ScopeMessages.load_failed(:epics))}
   end
 
   defp details_loaded(socket, {:ok, %{epics: epics, restricted_count: count}}) do
@@ -173,144 +234,218 @@ defmodule KanbanWeb.ImportLive.Scope do
   defp details_loaded(socket, {:error, reason}) do
     socket
     |> assign(:details_loading, false)
-    |> load_failed(:details_error, reason)
+    |> load_failed(:details_error, :epics, reason)
   end
 
-  defp load_failed(socket, field, {:source, reason}),
-    do: assign(socket, field, source_message(reason))
-
-  defp load_failed(socket, field, :connection_not_found) do
-    assign(
-      socket,
-      field,
-      gettext("This import's Jira connection no longer exists. Start a new import.")
-    )
-  end
-
-  defp load_failed(socket, _field, reason), do: refusal(socket, reason)
-
-  # Starts loading the epics and restricted count when the chosen projects
-  # changed. The projects' own load starts it for the ones chosen before.
-  defp maybe_load_details(%{assigns: %{projects: nil}} = socket, _projects), do: socket
-
-  defp maybe_load_details(%{assigns: %{details_for: projects}} = socket, projects), do: socket
-  defp maybe_load_details(socket, projects), do: load_details(socket, projects)
-
-  defp load_details(socket, []) do
-    socket
-    |> cancel_async(:details)
-    |> assign(details_for: [], details_loading: false, details_error: nil)
-    |> assign(epics: [], restricted_count: nil, chosen_epics: [])
-  end
-
-  defp load_details(socket, projects) do
-    %{current_scope: scope, run: run} = socket.assigns
+  # Takes what Jira did not list out of the choice, and says so.
+  defp keep_listed(%{assigns: %{chosen: chosen, saved: saved}} = socket, field, items) do
+    dropped = ScopeSelection.dropped(chosen, field, items, saved)
 
     socket
-    |> cancel_async(:details)
-    |> assign(details_for: projects, details_loading: true, details_error: nil)
-    |> start_async(:details, fn ->
-      {projects, Imports.scope_choices(scope, run, projects, surface: :live_view)}
-    end)
+    |> update(:dropped, &Map.put(&1, field, dropped))
+    |> assign(:chosen, ScopeSelection.keep_listed(chosen, field, items))
   end
 
-  # The projects and epics the browser sent, kept only when the page offered
-  # them, in the page's order; an epic only while its project is chosen. A
-  # done-work choice the page does not offer leaves the current one.
-  #
-  # The form is not always drawn from what this process holds now: the lists
-  # may have been loading or have failed, or may have arrived while the event
-  # was on its way. So it names the checkboxes it showed, and a chosen key
-  # stays unless its checkbox was shown unticked: losing the chosen epics
-  # would import the whole project.
-  defp selection(socket, params) do
-    %{projects: listed, chosen_projects: chosen_projects} = assigns = socket.assigns
-    sent = Map.get(params, "scope", %{})
-    projects = kept(listed, chosen_projects, sent["projects"], sent["projects_shown"])
-
-    %{
-      projects: projects,
-      epics:
-        assigns
-        |> listed_epics()
-        |> kept(assigns.chosen_epics, sent["epics"], sent["epics_shown"])
-        |> Imports.Scope.epics_in(projects),
-      closed_work: closed_work(sent["closed_work"], assigns.closed_work)
-    }
+  defp load_failed(socket, field, what, reason) do
+    case ScopeMessages.failure(reason, ScopeMessages.load_failed(what)) do
+      nil -> refusal(socket, reason)
+      message -> assign(socket, field, message)
+    end
   end
 
-  # Until the projects and then their epics have loaded, there is no list to
-  # check the epics against.
-  defp listed_epics(%{projects: nil}), do: nil
-  defp listed_epics(%{details_loading: true, epics: []}), do: nil
-  defp listed_epics(%{epics: epics}), do: epics
+  # -- the choice and its count ------------------------------------------------
 
-  # The keys chosen after an event: those ticked, and those already chosen
-  # whose checkbox the form did not show.
-  defp kept(listed, chosen, ticked, shown) do
-    ticked = keys(ticked)
-    staying = ticked ++ (chosen -- keys(shown))
+  defp choose(socket, params) do
+    chosen = ScopeSelection.from_params(socket.assigns, params)
 
-    listed |> known(chosen, ticked) |> Enum.filter(&(&1 in staying))
+    # An error shown so far is about an earlier choice.
+    socket
+    |> clear_flash(:error)
+    |> assign(:chosen, chosen)
+    |> ScopeLists.load_open()
+    |> ScopeLists.refresh_details(chosen.projects)
+    |> maybe_count()
   end
 
-  # The keys a checkbox can stand for. With no list yet (nil), the ticked
-  # ones are the form of an earlier connection, sent again.
-  defp known(nil, chosen, ticked), do: Enum.uniq(chosen ++ ticked)
+  # Counts the choice when it is another one than the last counted. Whatever
+  # was waiting for the old one's count is called off.
+  defp maybe_count(%{assigns: assigns} = socket) do
+    attrs = countable(assigns)
 
-  defp known(listed, chosen, _ticked) do
-    listed = Enum.map(listed, & &1.key)
-    listed ++ (chosen -- listed)
+    if attrs == assigns.total_for,
+      do: socket,
+      else: socket |> cancel_async(:total) |> call_off() |> count(attrs)
   end
 
-  # Without the empty value that keeps the key in every submit.
-  defp keys(sent) when is_list(sent), do: Enum.filter(sent, &(is_binary(&1) and &1 != ""))
-  defp keys(_sent), do: []
+  defp call_off(%{assigns: %{fetch_waiting: true}} = socket), do: assign(socket, :fetch_off, true)
+  defp call_off(socket), do: socket
 
-  defp closed_work(sent, current),
-    do: if(sent in Imports.Scope.closed_work_choices(), do: sent, else: current)
+  # Counts the saved choice again, unless its count is on its way: what Jira
+  # answered before may no longer hold.
+  defp recount(%{assigns: %{total: :loading}} = socket), do: socket
+  defp recount(socket), do: socket |> assign(:total_for, nil) |> maybe_count()
 
-  # Save and fetch: the scope is saved first, then the fetch starts from it
-  # and the run page shows its progress.
-  defp fetch({:ok, run}, socket) do
-    socket.assigns.current_scope
-    |> Imports.start_fetch(run, surface: :live_view)
-    |> started(assign(socket, :run, run))
+  defp count(socket, nil), do: reset_total(socket, nil, nil)
+
+  defp count(%{assigns: %{current_scope: scope, run: run}} = socket, attrs) do
+    opts = source_opts()
+
+    socket
+    |> reset_total(attrs, :loading)
+    |> start_async(:total, fn -> {attrs, Imports.scope_total(scope, run, attrs, opts)} end)
   end
 
-  defp fetch(result, socket), do: saved(result, socket)
+  defp countable(assigns) do
+    if ScopeSelection.ready?(assigns) and ScopeSelection.any?(assigns.chosen),
+      do: ScopeSelection.attrs(assigns)
+  end
+
+  defp reset_total(socket, attrs, total),
+    do: assign(socket, total_for: attrs, total: total, jql_refusal: nil, fetch_waiting: false)
+
+  # The locale is read here, not in the task, which is another process.
+  defp source_opts, do: [surface: :live_view, locale: Gettext.get_locale(KanbanWeb.Gettext)]
+
+  defp counted(socket, {:ok, total}) do
+    waiting? = socket.assigns.fetch_waiting
+    socket = assign(socket, total: {:ok, total}, fetch_waiting: false)
+    if waiting?, do: fetch(socket, total), else: {:noreply, socket}
+  end
+
+  defp counted(socket, {:error, {:jql, reason}}),
+    do: {:noreply, socket |> not_counted(nil) |> assign(:jql_refusal, reason)}
+
+  # A board was given another filter in Jira since the boards were listed.
+  defp counted(socket, {:error, :boards_changed}) do
+    {:noreply,
+     socket
+     |> not_counted(nil)
+     |> assign(:total_for, nil)
+     |> put_flash(:error, ScopeMessages.boards_changed())
+     |> ScopeLists.load_refs(:boards)}
+  end
+
+  # Counted only when something is chosen, so this is a choice Stride itself
+  # refuses.
+  defp counted(socket, {:error, %Ecto.Changeset{}}),
+    do: {:noreply, not_counted(socket, ScopeMessages.count_failed())}
+
+  defp counted(socket, {:error, reason}) do
+    case ScopeMessages.failure(reason, ScopeMessages.count_failed()) do
+      nil -> {:noreply, refusal(socket, reason)}
+      message -> {:noreply, not_counted(socket, message)}
+    end
+  end
+
+  defp not_counted(socket, message),
+    do: assign(socket, total: message && {:error, message}, fetch_waiting: false)
+
+  # -- saving and fetching -----------------------------------------------------
+
+  # Typed JQL is checked with Jira before it is saved, so it saves in a task.
+  defp save(%{assigns: %{chosen: %{by: "jql"}} = assigns} = socket, fetch?) do
+    %{current_scope: scope, run: run} = assigns
+    attrs = ScopeSelection.attrs(assigns)
+    opts = source_opts()
+
+    {:noreply,
+     socket
+     |> assign(:saving, true)
+     |> start_async(:save, fn ->
+       {attrs, fetch?, Imports.save_scope(scope, run, attrs, opts)}
+     end)}
+  end
+
+  defp save(%{assigns: %{current_scope: scope, run: run} = assigns} = socket, fetch?) do
+    attrs = ScopeSelection.attrs(assigns)
+    saved(socket, attrs, fetch?, Imports.save_scope(scope, run, attrs, source_opts()))
+  end
+
+  # The run holds what was saved. When the page has moved on since, neither the
+  # count nor an error of Jira's is about what it shows now, so nothing is
+  # fetched.
+  defp saved(socket, attrs, fetch?, result) do
+    if ScopeSelection.attrs(socket.assigns) == attrs,
+      do: saved_current(socket, fetch?, result),
+      else: saved_earlier(socket, result)
+  end
+
+  defp saved_current(socket, fetch?, {:ok, run}),
+    do: {:noreply, socket |> hold(run) |> recount() |> after_save(fetch?)}
+
+  defp saved_current(socket, _fetch?, error), do: not_saved(error, socket)
+
+  defp saved_earlier(socket, {:ok, run}),
+    do: {:noreply, socket |> hold(run) |> changed_meanwhile()}
+
+  defp saved_earlier(socket, {:error, {kind, _reason}}) when kind in [:jql, :source],
+    do: {:noreply, changed_meanwhile(socket)}
+
+  defp saved_earlier(socket, error), do: not_saved(error, socket)
+
+  defp hold(socket, run) do
+    assign(socket, run: run, saved: Imports.Scope.chosen(run.scope), dropped: nothing_dropped())
+  end
+
+  # The fetch starts once Jira has counted what was saved.
+  defp after_save(socket, true), do: assign(socket, :fetch_waiting, true)
+  defp after_save(socket, false), do: put_flash(socket, :info, gettext("Scope saved."))
+
+  defp changed_meanwhile(socket),
+    do: put_flash(socket, :error, ScopeMessages.changed_meanwhile())
+
+  # Starts the fetch of the saved scope, now that Jira has counted it, unless it
+  # is more than one run may fetch or the run no longer holds it.
+  defp fetch(%{assigns: %{current_scope: scope, run: run}} = socket, total) do
+    if ScopeParts.over_limit?({:ok, total}) do
+      {:noreply, put_flash(socket, :error, ScopeParts.limit_message(total.limit))}
+    else
+      scope
+      |> Imports.start_fetch(run, surface: :live_view, expected_scope: run.scope)
+      |> started(socket)
+    end
+  end
 
   defp started({:ok, fetching}, socket),
     do: {:noreply, push_navigate(socket, to: ~p"/imports/#{fetching.id}")}
 
   # Another request started or moved the run since the page opened.
   defp started({:error, reason}, socket) when reason in [:invalid_transition, :stale],
-    do: saved({:error, :not_draft}, socket)
+    do: not_saved({:error, :not_draft}, socket)
 
-  defp started(error, socket), do: saved(error, socket)
+  defp started({:error, :scope_changed}, socket),
+    do: {:noreply, put_flash(socket, :error, ScopeMessages.saved_elsewhere())}
 
-  defp saved({:ok, run}, socket) do
-    {:noreply, socket |> assign(:run, run) |> put_flash(:info, gettext("Scope saved."))}
-  end
+  defp started(error, socket), do: not_saved(error, socket)
 
-  defp saved({:error, reason}, socket)
-       when reason == :invalid_scope or is_struct(reason, Ecto.Changeset) do
-    {:noreply, put_flash(socket, :error, gettext("Choose at least one project to import."))}
-  end
+  # A count still on its way would show beside the refusal.
+  defp not_saved({:error, {:jql, reason}}, socket),
+    do: {:noreply, socket |> cancel_async(:total) |> assign(jql_refusal: reason, total: nil)}
+
+  defp not_saved({:error, reason}, socket)
+       when reason == :invalid_scope or is_struct(reason, Ecto.Changeset),
+       do:
+         {:noreply,
+          put_flash(socket, :error, ScopeMessages.nothing_chosen(socket.assigns.chosen.by))}
 
   # The run has moved on: show the scope it holds, not the refused choice.
-  defp saved({:error, :not_draft}, socket) do
+  defp not_saved({:error, :not_draft}, socket) do
     {:noreply,
      socket
      |> show_stored_scope()
-     |> put_flash(:error, not_draft_message())}
+     |> put_flash(:error, ScopeMessages.not_draft())}
   end
 
-  defp saved({:error, :workspace_archived}, socket) do
+  defp not_saved({:error, :workspace_archived}, socket) do
     {:noreply, put_flash(socket, :error, gettext("This workspace is archived."))}
   end
 
-  defp saved({:error, reason}, socket), do: {:noreply, refusal(socket, reason)}
+  defp not_saved({:error, reason}, socket) do
+    case ScopeMessages.failure(reason, ScopeMessages.not_saved()) do
+      nil -> {:noreply, refusal(socket, reason)}
+      message -> {:noreply, put_flash(socket, :error, message)}
+    end
+  end
 
   defp show_stored_scope(socket) do
     %{current_scope: scope, run: run} = socket.assigns
@@ -321,12 +456,12 @@ defmodule KanbanWeb.ImportLive.Scope do
         {:error, :not_found} -> %{run | scope: %{}}
       end
 
-    chosen = Imports.Scope.chosen(run.scope)
+    saved = Imports.Scope.chosen(run.scope)
 
-    socket
-    |> cancel_async(:details)
-    |> assign(run: run, draft?: false, details_loading: false)
-    |> assign_chosen(chosen)
+    [:projects, :details, :total, :boards, :filters]
+    |> Enum.reduce(socket, &cancel_async(&2, &1))
+    |> assign(run: run, draft?: false, details_loading: false, fetch_waiting: false)
+    |> assign(saved: saved, chosen: ScopeSelection.from_stored(saved))
   end
 
   defp refusal(socket, :forbidden) do
@@ -341,29 +476,15 @@ defmodule KanbanWeb.ImportLive.Scope do
   # of reach.
   defp refusal(socket, _hidden), do: refuse_hidden(socket)
 
-  # The Connect page's message for a client error, unless it is that page's
-  # "could not be tested" fallback (a refused query included).
-  defp source_message(reason) do
-    message = ConnectionMessages.source_error(reason)
-    if message == ConnectionMessages.test_failed(), do: load_failed_message(), else: message
-  end
-
-  defp load_failed_message,
-    do: gettext("The projects could not be loaded from Jira. Please try again.")
-
   @doc false
-  def not_draft_message,
-    do: gettext("This import is past choosing its scope, so its scope can no longer change.")
+  # Whether the choice can be saved now. The JQL box is sent when it is left,
+  # which clicking a button does, so a box that is still empty here does not
+  # hold the button back; saving it empty shows why not.
+  def savable?(%{saving: true}), do: false
+  def savable?(%{chosen: %{by: "jql"}}), do: true
 
-  @doc false
-  # The done-work select's options, as {label, value}.
-  def closed_work_options,
-    do: Enum.map(Imports.Scope.closed_work_choices(), &{closed_work_label(&1), &1})
-
-  @doc false
-  def closed_work_label("none"), do: gettext("None: leave done work in Jira")
-  def closed_work_label("recent"), do: gettext("Done in the last 90 days")
-  def closed_work_label("all"), do: gettext("All done work")
+  def savable?(assigns),
+    do: ScopeSelection.ready?(assigns) and ScopeSelection.any?(assigns.chosen)
 
   @doc false
   # The chosen epics' projects, in the page's order, each with its epics.

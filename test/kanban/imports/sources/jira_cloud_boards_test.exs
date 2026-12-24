@@ -301,6 +301,42 @@ defmodule Kanban.Imports.Sources.JiraCloudBoardsTest do
     end
   end
 
+  describe "check_boards/2" do
+    @stored [%{"id" => "3", "name" => "STRA board", "filter_id" => "10002"}]
+
+    test "is :ok while each board shows its stored filter, one request a board" do
+      stub_board(%{configuration_path(4) => configuration(%{"id" => "10004"})})
+      boards = @stored ++ [%{"id" => "4", "name" => "Four", "filter_id" => "10004"}]
+
+      assert JiraCloud.check_boards(connection(), boards) == :ok
+
+      assert Enum.map(requests(), fn {"GET", path, _params} -> path end) ==
+               [configuration_path(3), configuration_path(4)]
+
+      assert JiraCloud.check_boards(connection(), []) == :ok
+      assert requests() == []
+    end
+
+    test "a board with another filter, with none, or that cannot be opened has changed" do
+      for answer <- [
+            configuration(%{"id" => "10003"}),
+            configuration(nil),
+            {403, %{}},
+            {404, %{}}
+          ] do
+        stub_board(%{configuration_path(3) => answer})
+        assert JiraCloud.check_boards(connection(), @stored) == {:error, :boards_changed}
+      end
+    end
+
+    test "any other error is given as it is" do
+      for {answer, error} <- [{{401, %{}}, :unauthorized}, {:rate_limited, {:retry_after, 1}}] do
+        stub_board(%{configuration_path(3) => answer})
+        assert JiraCloud.check_boards(connection(), @stored) == {:error, error}
+      end
+    end
+  end
+
   describe "list_filters/1" do
     test "list_filters/1 returns JQL and count, following every page" do
       shared = filter(%{"id" => "10020", "name" => "all bugs", "jql" => ~s|type = "Bug"|})

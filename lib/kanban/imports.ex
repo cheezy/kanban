@@ -5,7 +5,7 @@ defmodule Kanban.Imports do
   Every public function takes the caller's `current_scope` first, and the
   import pages, workers and rewrite API call only this module, which
   delegates to the focused modules beside it (`Kanban.Imports.Page`,
-  `Kanban.Imports.Fetch`, `Kanban.Imports.Paths`,
+  `Kanban.Imports.Scoping`, `Kanban.Imports.Fetch`, `Kanban.Imports.Paths`,
   `Kanban.Imports.Importing`, `Kanban.Imports.Rewrites`,
   `Kanban.Imports.Review`, `Kanban.Imports.Attachments.Retry`,
   `Kanban.Imports.Undo`). Each action
@@ -38,6 +38,7 @@ defmodule Kanban.Imports do
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Rewrites
   alias Kanban.Imports.Run
+  alias Kanban.Imports.Scoping
   alias Kanban.Imports.SourceLink
   alias Kanban.Imports.Sources.JiraCloud
   alias Kanban.Imports.TaskLink
@@ -118,7 +119,7 @@ defmodule Kanban.Imports do
 
   @doc "See `Kanban.Imports.Fetch.start_fetch/3`."
   @spec start_fetch(Scope.t() | nil, Run.t(), keyword()) ::
-          {:ok, Run.t()} | {:error, run_error() | :invalid_scope}
+          {:ok, Run.t()} | {:error, run_error() | :invalid_scope | :scope_changed}
   defdelegate start_fetch(scope, run, opts \\ []), to: Fetch
 
   @doc "See `Kanban.Imports.Fetch.cancel_run/3`."
@@ -437,61 +438,23 @@ defmodule Kanban.Imports do
     end
   end
 
-  @doc """
-  Saves what a `draft` run will fetch (`attrs` with `projects`, `epics` and
-  `closed_work` keys, validated by `Kanban.Imports.Scope.new/1`).
+  @doc "See `Kanban.Imports.Scoping.save_scope/4`."
+  defdelegate save_scope(scope, run, attrs, opts \\ []), to: Scoping
 
-  The caller's role is read again for the run's workspace and checked as
-  `:start_run`, with the run's id on any refusal's audit row. The scope is
-  written only while the run is still `draft`. Returns `{:ok, run}`,
-  `{:error, changeset}` for an invalid selection, `{:error, :not_draft}`,
-  `{:error, :workspace_archived}`, or a refusal (`t:run_error/0`). Options:
-  `:surface` (default `:context`).
-  """
-  @spec save_scope(Scope.t() | nil, Run.t(), map(), keyword()) ::
-          {:ok, Run.t()} | {:error, Changeset.t() | run_error() | :not_draft}
-  def save_scope(scope, %Run{} = run, attrs, opts \\ []) when is_map(attrs) do
-    with_run_rights(scope, run, opts, fn _actor, _workspace ->
-      with {:ok, stored} <- Kanban.Imports.Scope.new(attrs) do
-        Queries.update_draft_scope(run, stored)
-      end
-    end)
-  end
+  @doc "See `Kanban.Imports.Scoping.list_projects/3`."
+  defdelegate list_scope_projects(scope, run, opts \\ []), to: Scoping, as: :list_projects
 
-  @doc """
-  The Jira projects the run's connection can read, each with its count of
-  open, unrestricted issues (`Kanban.Imports.Sources.JiraCloud.list_projects/1`),
-  for the Scope page.
+  @doc "See `Kanban.Imports.Scoping.list_boards/3`."
+  defdelegate list_scope_boards(scope, run, opts \\ []), to: Scoping, as: :list_boards
 
-  The role is checked as for `save_scope/4` before any request. Returns
-  `{:ok, projects}`, `{:error, :connection_not_found}` when the run has no
-  connection or its connection is gone, `{:error, {:source, reason}}` when
-  Jira or the client refuses (no usable token gives `{:source,
-  :token_missing}`), or a refusal.
-  """
-  @spec list_scope_projects(Scope.t() | nil, Run.t(), keyword()) ::
-          {:ok, [JiraCloud.project()]} | {:error, connection_error() | run_error()}
-  def list_scope_projects(scope, %Run{} = run, opts \\ []),
-    do: with_run_source(scope, run, opts, &JiraCloud.list_projects/1)
+  @doc "See `Kanban.Imports.Scoping.list_filters/3`."
+  defdelegate list_scope_filters(scope, run, opts \\ []), to: Scoping, as: :list_filters
 
-  @doc """
-  What the Scope page shows for the chosen projects: their epics with open
-  counts, and how many of their issues are restricted (skipped by the MVP).
-  Returns `{:ok, %{epics: epics, restricted_count: count}}`, or an error as
-  for `list_scope_projects/3` (a key that is not a project key gives
-  `{:source, :invalid_key}`, and nothing is sent).
-  """
-  @spec scope_choices(Scope.t() | nil, Run.t(), [String.t()], keyword()) ::
-          {:ok, %{epics: [JiraCloud.epic()], restricted_count: non_neg_integer()}}
-          | {:error, connection_error() | run_error()}
-  def scope_choices(scope, %Run{} = run, project_keys, opts \\ []) when is_list(project_keys) do
-    with_run_source(scope, run, opts, fn connection ->
-      with {:ok, epics} <- JiraCloud.list_epics(connection, project_keys),
-           {:ok, count} <- JiraCloud.restricted_count(connection, project_keys) do
-        {:ok, %{epics: epics, restricted_count: count}}
-      end
-    end)
-  end
+  @doc "See `Kanban.Imports.Scoping.choices/4`."
+  defdelegate scope_choices(scope, run, project_keys, opts \\ []), to: Scoping, as: :choices
+
+  @doc "See `Kanban.Imports.Scoping.total/4`."
+  defdelegate scope_total(scope, run, attrs, opts \\ []), to: Scoping, as: :total
 
   defp delete_and_audit(actor, workspace, connection_id) do
     case Queries.delete_connection(workspace, connection_id) do
@@ -529,27 +492,6 @@ defmodule Kanban.Imports do
       fun.(fresh_scope.user, workspace)
     end
   end
-
-  # Re-reads the actor and the run's workspace, then checks the role for
-  # :start_run (the run's draft is still being set up), with the run's id on
-  # a refusal's audit row.
-  defp with_run_rights(scope, %Run{} = run, opts, fun) do
-    with_rights(reload(scope, run.workspace_id), :start_run, [run_id: run.id] ++ opts, fun)
-  end
-
-  # Checks the role, loads the run's connection with its token, and calls
-  # `fun` with it; the token never leaves this call. Jira and client errors
-  # come back as {:source, reason}.
-  defp with_run_source(scope, run, opts, fun) do
-    with_run_rights(scope, run, opts, fn _actor, workspace ->
-      with {:ok, connection} <- run_connection(workspace, run) do
-        connection |> fun.() |> source_result()
-      end
-    end)
-  end
-
-  defp run_connection(_workspace, %Run{connection_id: nil}), do: {:error, :connection_not_found}
-  defp run_connection(workspace, %Run{connection_id: id}), do: connection_to_test(workspace, id)
 
   defp reload_destination(scope) do
     case destination_workspace(scope) do

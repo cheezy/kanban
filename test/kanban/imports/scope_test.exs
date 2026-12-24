@@ -125,15 +125,41 @@ defmodule Kanban.Imports.ScopeTest do
   end
 
   describe "chosen/1" do
+    @no_choice %{
+      by: "projects",
+      projects: [],
+      epics: [],
+      boards: [],
+      filters: [],
+      jql: "",
+      closed_work: "recent"
+    }
+
     test "reads a stored scope's keys, and anything else as no choice" do
       assert Scope.chosen(%{"projects" => ["STRA"], "epics" => ["STRA-1"]}) ==
-               %{projects: ["STRA"], epics: ["STRA-1"], closed_work: "none"}
+               %{@no_choice | projects: ["STRA"], epics: ["STRA-1"], closed_work: "none"}
 
       assert Scope.chosen(%{"projects" => ["STRA", 3], "epics" => "x"}) ==
-               %{projects: ["STRA"], epics: [], closed_work: "none"}
+               %{@no_choice | projects: ["STRA"], closed_work: "none"}
 
-      assert Scope.chosen(%{}) == %{projects: [], epics: [], closed_work: "recent"}
-      assert Scope.chosen(nil) == %{projects: [], epics: [], closed_work: "recent"}
+      assert Scope.chosen(%{}) == @no_choice
+      assert Scope.chosen(nil) == @no_choice
+    end
+
+    test "reads the boards, filters or JQL of a scope saved another way" do
+      board = %{"id" => "7", "name" => "Team A", "filter_id" => "10002"}
+      filter = %{"id" => "10003", "name" => "Bugs"}
+
+      assert Scope.chosen(%{"by" => "boards", "boards" => [board, "x"], "closed_work" => "all"}) ==
+               %{@no_choice | by: "boards", boards: [board], closed_work: "all"}
+
+      assert Scope.chosen(%{"by" => "filters", "filters" => [filter, %{"id" => "x"}]}) ==
+               %{@no_choice | by: "filters", filters: [filter], closed_work: "none"}
+
+      assert Scope.chosen(%{"by" => "jql", "jql" => "labels = api"}) ==
+               %{@no_choice | by: "jql", jql: "labels = api", closed_work: "none"}
+
+      assert Scope.chosen(%{"by" => "sprint", "jql" => 3}) == %{@no_choice | closed_work: "none"}
     end
   end
 

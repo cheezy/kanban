@@ -50,6 +50,8 @@ defmodule Kanban.Imports.Sources.JiraCloud.Client do
 
   @receive_timeout 15_000
 
+  @accept_json {"accept", "application/json"}
+
   # A REST path on the site: no host, user info, query string or "..".
   @path ~r{\A/rest/[A-Za-z0-9/._-]*\z}
 
@@ -80,16 +82,24 @@ defmodule Kanban.Imports.Sources.JiraCloud.Client do
   @doc """
   Sends `POST path` with `body` encoded as JSON, and decodes the JSON answer.
 
-  For the Jira calls that only accept a body, `/rest/api/3/search/jql` and
-  `/rest/api/3/search/approximate-count` (whose `GET` is `405`). `path` is
-  checked as in `get/3`, the same guards apply before anything is sent, and
-  the result and errors are those of `get/3`. A `400`, such as Jira refusing
-  a JQL query, is `{:http_status, 400}`: Jira's message is in the body,
-  which never comes back.
+  For the Jira calls that only accept a body, `/rest/api/3/search/jql`,
+  `/rest/api/3/search/approximate-count` (whose `GET` is `405`) and
+  `/rest/api/3/jql/parse`. Query values go in `opts[:params]`, and
+  `opts[:headers]` are sent besides `accept`. `path` is checked as in
+  `get/3`, the same guards apply before anything is sent, and the result and
+  errors are those of `get/3`. A `400`, such as Jira refusing a JQL query, is
+  `{:http_status, 400}`: Jira's message is in the body, which never comes
+  back.
   """
-  @spec post(Connection.t(), String.t(), map()) :: {:ok, map() | list()} | {:error, error()}
-  def post(%Connection{} = conn, path, body) when is_binary(path) and is_map(body) do
-    request(conn, path, method: :post, json: body)
+  @spec post(Connection.t(), String.t(), map(), keyword()) ::
+          {:ok, map() | list()} | {:error, error()}
+  def post(%Connection{} = conn, path, body, opts \\ []) when is_binary(path) and is_map(body) do
+    request(conn, path,
+      method: :post,
+      json: body,
+      params: Keyword.get(opts, :params, []),
+      headers: [@accept_json | Keyword.get(opts, :headers, [])]
+    )
   end
 
   @doc """
@@ -233,7 +243,7 @@ defmodule Kanban.Imports.Sources.JiraCloud.Client do
   # last.
   defp request_options(auth, forced) do
     [
-      headers: [{"accept", "application/json"}],
+      headers: [@accept_json],
       receive_timeout: @receive_timeout
     ]
     |> Keyword.merge(configured(:req_options, []))

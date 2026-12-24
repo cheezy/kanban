@@ -329,6 +329,12 @@ defmodule KanbanWeb.ImportLive.ShowTest do
       refute has_element?(view, "#cancel-import")
     end
 
+    test "a run whose query Jira refused says that something chosen may be gone", ctx do
+      view = open_page(ctx, update_run(ctx.run, status: :failed, error: "invalid_query"))
+
+      assert has_element?(view, "#import-run-error", "may have been deleted or hidden in Jira")
+    end
+
     test "an unknown error code gets the general message", ctx do
       view = open_page(ctx, update_run(ctx.run, status: :failed, error: "invalid_response"))
 

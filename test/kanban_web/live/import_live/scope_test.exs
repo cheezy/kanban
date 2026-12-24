@@ -79,6 +79,13 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
     render_async(view)
   end
 
+  # Sends the form as the page shows it, then waits for the count a save asks
+  # for: a change would otherwise stop that count in the middle of a query.
+  defp submit(view) do
+    view |> element("#scope-form") |> render_submit()
+    render_async(view)
+  end
+
   # Whether `choice` is the one selected option of the done-work select.
   defp selected(view, choice) do
     view |> element("#scope-closed-work-choice option[selected]") |> render() =~
@@ -177,7 +184,7 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
       assert has_element?(view, "#scope-project-STRA", "Project A")
       assert has_element?(view, "#scope-project-STRA", "7 open issues")
       assert has_element?(view, "#scope-project-STRB", "40 open issues")
-      assert has_element?(view, "#scope-later-note")
+      assert has_element?(view, "#scope-one-way-note")
       assert has_element?(view, "#scope-total", "About 0 open issues chosen")
 
       choose(view, ["STRB"])
@@ -191,7 +198,7 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
       # The epic's 5 open children and the open epic itself.
       assert has_element?(view, "#scope-total", "About 6 open issues chosen")
 
-      view |> element("#scope-form") |> render_submit()
+      submit(view)
 
       assert render(view) =~ "Scope saved."
 
@@ -222,7 +229,7 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
         assert selected(view, choice)
 
         # The submit sends what the page shows, as a browser does.
-        view |> element("#scope-form") |> render_submit()
+        submit(view)
 
         assert Repo.get!(Run, ctx.run.id).scope ==
                  %{"projects" => ["STRA"], "epics" => [], "closed_work" => choice}
@@ -236,6 +243,7 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
       for sent <- ["none", "everything", ["all"], %{"x" => "all"}] do
         params = %{"projects" => ["STRA"], "closed_work" => sent}
         render_hook(view, "save", %{"scope" => params})
+        render_async(view)
 
         assert Repo.get!(Run, ctx.run.id).scope["closed_work"] == "none"
       end
@@ -275,7 +283,7 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
         assert has_element?(view, "#scope-project-STRB input[checked]"), path
         assert has_element?(view, "#scope-epic-STRB-3 input[checked]"), path
 
-        view |> element("#scope-form") |> render_submit()
+        submit(view)
 
         assert Repo.get!(Run, run.id).scope ==
                  %{"projects" => ["STRB"], "epics" => ["STRB-3"], "closed_work" => "all"}
@@ -298,14 +306,14 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
       assert has_element?(view, "#scope-total", "About 0 open issues chosen")
 
       change_done_work(view, "none", ["STRB"])
-      view |> element("#scope-form") |> render_submit()
+      submit(view)
 
       assert Repo.get!(Run, run.id).scope ==
                %{"projects" => ["STRB"], "epics" => ["STRB-3"], "closed_work" => "none"}
 
       # Leaving the project still leaves its epics.
       choose(view, ["STRA"])
-      view |> element("#scope-form") |> render_submit()
+      submit(view)
 
       assert %{"projects" => ["STRA"], "epics" => []} = Repo.get!(Run, run.id).scope
     end
@@ -330,7 +338,7 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
         })
 
         assert has_element?(view, "#scope-epic-STRB-3 input[checked]")
-        view |> element("#scope-form") |> render_submit()
+        submit(view)
 
         assert Repo.get!(Run, run.id).scope ==
                  %{"projects" => ["STRB"], "epics" => ["STRB-3"], "closed_work" => "all"}
@@ -382,7 +390,7 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
       # Not the 40 of the whole project, which is not what is chosen.
       assert has_element?(view, "#scope-total", "About 0 open issues chosen")
 
-      view |> element("#scope-form") |> render_submit()
+      submit(view)
       assert Repo.get!(Run, run.id).scope == scope
 
       choose(view, ["STRB"], [""])
@@ -417,7 +425,7 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
       assert has_element?(view, "#scope-project-STRA input[checked]")
       refute has_element?(view, "#scope-project-STRB input[checked]")
       refute has_element?(view, "#scope-unlisted-epics")
-      view |> element("#scope-form") |> render_submit()
+      submit(view)
 
       assert Repo.get!(Run, run.id).scope ==
                %{"projects" => ["STRA"], "epics" => ["STRA-1"], "closed_work" => "all"}
@@ -564,6 +572,33 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
     end
   end
 
+  describe "the epics" do
+    test "that do not load are named, and load again on request", ctx do
+      stub_jira()
+      view = open_page(ctx)
+
+      Req.Test.stub(Client, fn conn ->
+        if conn.request_path == "/rest/api/3/search/jql",
+          do: conn |> Plug.Conn.put_status(404) |> Req.Test.json(%{}),
+          else: answer(conn, conn.request_path, %{"STRA" => "Project A", "STRB" => "Project B"})
+      end)
+
+      choose(view, ["STRA"])
+
+      assert has_element?(
+               view,
+               "#scope-epics-error [role=alert]",
+               "The epics could not be loaded"
+             )
+
+      stub_jira()
+      view |> element("#retry-epics") |> render_click()
+      render_async(view)
+      refute has_element?(view, "#scope-epics-error")
+      assert has_element?(view, "#scope-epic-STRA-1")
+    end
+  end
+
   describe "the draft state" do
     test "a run not in draft shows the note, asks Jira nothing and offers no save", ctx do
       stub_jira()
@@ -678,7 +713,7 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
         assert has_element?(view, "#import-scope-title", unquote(title))
         assert has_element?(view, "#scope-project-STRA", @long_name)
         refute has_element?(view, "#scope-project-STRA", "open issues")
-        refute has_element?(view, "#scope-later-note", "Work is chosen by project and epic")
+        refute has_element?(view, "#scope-one-way-note", "open tab")
         assert has_element?(view, "#scope-closed-work-choice option[selected]", unquote(recent))
       end
     end
