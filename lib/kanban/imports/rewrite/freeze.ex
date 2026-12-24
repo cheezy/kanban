@@ -18,7 +18,7 @@ defmodule Kanban.Imports.Rewrite.Freeze do
        at is marked `restricted?`
        (`Kanban.Imports.Staging.hidden_files/1`);
     3. when any file of the items to rewrite is to be copied from Jira
-       (`Kanban.Imports.Rewrite.SourceFiles.plan/1`), enqueues
+       (`Kanban.Imports.Rewrite.SourceFiles.plan/2`), enqueues
        `Kanban.Imports.Workers.RewriteFileWorker` and leaves the rewrite in
        `preparing`: that job copies the files and then calls `freeze/3`, so a
        bundle is never frozen before its files are settled;
@@ -115,7 +115,7 @@ defmodule Kanban.Imports.Rewrite.Freeze do
     data = Map.new(staged, &{&1.key, &1.data})
     hidden = Staging.hidden_files(run)
 
-    Enum.reduce(rewrites, @none, &count(&1, prepare(&1, rows, data, hidden), &2))
+    Enum.reduce(rewrites, @none, &count(&1, prepare(&1, run, rows, data, hidden), &2))
   end
 
   defp count(rewrite, {:error, code}, counts) do
@@ -126,17 +126,20 @@ defmodule Kanban.Imports.Rewrite.Freeze do
   defp count(_rewrite, :moved, counts), do: counts
   defp count(_rewrite, outcome, counts), do: Map.update!(counts, outcome, &(&1 + 1))
 
-  defp prepare(rewrite, rows, data, hidden) do
+  defp prepare(rewrite, run, rows, data, hidden) do
     with {:ok, row} <- fetch_row(rows, rewrite.group_key),
          {:ok, group} <- decode_group(row, data, hidden) do
-      freeze_or_copy(rewrite, group)
+      freeze_or_copy(rewrite, run, group)
     end
   end
 
-  defp freeze_or_copy(rewrite, group) do
-    case group.rewrite |> Bundle.sent_items() |> SourceFiles.plan() do
-      %{copy: []} -> with :ok <- freeze(rewrite, group), do: :frozen
-      %{copy: [_ | _]} -> enqueue_copy(rewrite)
+  defp freeze_or_copy(rewrite, run, group) do
+    case group.rewrite |> Bundle.sent_items() |> SourceFiles.plan(run) do
+      %{copy: [], refused: reasons} ->
+        with :ok <- freeze(rewrite, group, reasons), do: :frozen
+
+      %{copy: [_ | _]} ->
+        enqueue_copy(rewrite)
     end
   end
 

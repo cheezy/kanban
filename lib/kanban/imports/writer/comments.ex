@@ -39,12 +39,17 @@ defmodule Kanban.Imports.Writer.Comments do
   @unknown_author "a Jira user"
   @name_max_length 255
 
-  @typedoc "What a board's comments step wrote and skipped."
+  @typedoc """
+  What a board's comments step wrote and skipped. `ids` says which task
+  comment each written Jira comment became: by the issue's `external_id`,
+  the Jira comment id to the comment's id.
+  """
   @type counts :: %{
           written: non_neg_integer(),
           restricted: non_neg_integer(),
           empty: non_neg_integer(),
-          shortened: non_neg_integer()
+          shortened: non_neg_integer(),
+          ids: %{String.t() => %{String.t() => integer()}}
         }
 
   @doc """
@@ -127,7 +132,15 @@ defmodule Kanban.Imports.Writer.Comments do
     {kept, counts} = sort_out(entries, task_ids)
 
     with {:ok, rows} <- Rows.validate_each(kept, &comment_row(&1, now)) do
-      {:ok, Map.put(counts, :written, Rows.insert_counted(repo, TaskComment, rows))}
+      ids = Rows.insert_with_ids(repo, TaskComment, rows)
+      {:ok, Map.merge(counts, %{written: length(ids), ids: jira_ids(kept, ids)})}
+    end
+  end
+
+  defp jira_ids(kept, ids) do
+    for {%{comment_id: comment_id} = row, id} when is_binary(comment_id) <- Enum.zip(kept, ids),
+        reduce: %{} do
+      acc -> Map.update(acc, row.external_id, %{comment_id => id}, &Map.put(&1, comment_id, id))
     end
   end
 
@@ -151,7 +164,9 @@ defmodule Kanban.Imports.Writer.Comments do
 
       {:ok, content, shortened?} ->
         row = %{
+          external_id: entry.external_id,
           external_key: entry.external_key,
+          comment_id: comment[:external_id],
           task_id: Map.fetch!(task_ids, entry.external_id),
           content: content,
           at: comment.created_at

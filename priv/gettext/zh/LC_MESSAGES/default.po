@@ -21669,11 +21669,6 @@ msgstr "目标 %{identifier}"
 msgid "Target %{name}"
 msgstr "交付目标 %{name}"
 
-#: lib/kanban_web/live/import_live/paths.html.heex
-#, elixir-autogen, elixir-format
-msgid "After Import, Stride copies the files of the issues to rewrite. A file it cannot store is listed as a link to Jira, and one that only a restricted comment mentions is left out."
-msgstr "导入后，Stride 会复制待重写事项的文件。无法存储的文件会列为指向 Jira 的链接，只有受限评论提到的文件会被略去。"
-
 #: lib/kanban_web/components/audit_log_actions.ex
 #, elixir-autogen, elixir-format
 msgctxt "audit action"
@@ -21730,3 +21725,28 @@ msgstr "无法使用此文件名。"
 #, elixir-autogen, elixir-format
 msgid "This file is over the size limit, or larger than Jira reported."
 msgstr "此文件超出大小限制，或大于 Jira 报告的大小。"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "After Import, Stride copies the files of the issues to rewrite, unless you choose Link to Jira only in the preview. A file it cannot store is listed as a link to Jira, and one that only a restricted comment mentions is left out."
+msgstr "导入后，除非你在预览中选择“仅链接到 Jira”，否则 Stride 会复制待重写事项的文件。无法存储的文件会列为指向 Jira 的链接，只有受限评论提到的文件会被略去。"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Files"
+msgstr "文件"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Import copies the files attached in Jira. Tick this to copy none: they stay in Jira, each task lists its files as links, and the agent that rewrites work cannot open them."
+msgstr "导入会复制 Jira 中的附件。勾选此项则一个也不复制：文件保留在 Jira 中，每个任务以链接形式列出其文件，重写工作的代理无法打开它们。"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Link to Jira only"
+msgstr "仅链接到 Jira"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "This import was set to leave its files in Jira."
+msgstr "此次导入设置为将文件保留在 Jira 中。"

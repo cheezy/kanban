@@ -15,8 +15,15 @@ defmodule Kanban.Imports.Writer.Links do
         "status" => "<hex>", "complexity" => "<hex>", "labels" => "<hex>"}}
 
   A value is hashed as its text (`""` for none); the labels as their sorted
-  names, one per line. Jira account ids and email addresses are removed from
-  the unmapped data before it is stored (section 12).
+  names, one per line.
+
+  Beside the fields, `"comments"` says which task comment each of the issue's
+  Jira comments became, by id (`%{"10231" => 512}`), when it had any. The copy
+  of the issue's files puts a file on its comment by it
+  (`Kanban.Imports.Attachments.CommentMatch`).
+
+  Jira account ids and email addresses are removed from the unmapped data
+  before it is stored (section 12).
   """
 
   alias Ecto.Changeset
@@ -26,11 +33,12 @@ defmodule Kanban.Imports.Writer.Links do
   @snapshot_version 1
 
   @doc """
-  The field snapshot of a goal or task `entry`, written with the label
-  `names`. See the module documentation for its shape.
+  The snapshot of a goal or task `entry`, written with the label `names` and
+  the comments `comment_ids` (Jira comment id to task comment id). See the
+  module documentation for its shape.
   """
-  @spec snapshot(map(), [String.t()]) :: map()
-  def snapshot(entry, names) when is_list(names) do
+  @spec snapshot(map(), [String.t()], %{String.t() => integer()}) :: map()
+  def snapshot(entry, names, comment_ids \\ %{}) when is_list(names) and is_map(comment_ids) do
     attrs = entry.attrs
 
     fields = %{
@@ -44,8 +52,14 @@ defmodule Kanban.Imports.Writer.Links do
       "labels" => names |> Enum.sort() |> Enum.join("\n")
     }
 
-    %{"v" => @snapshot_version, "fields" => Map.new(fields, fn {k, v} -> {k, hash(v)} end)}
+    put_comments(
+      %{"v" => @snapshot_version, "fields" => Map.new(fields, fn {k, v} -> {k, hash(v)} end)},
+      comment_ids
+    )
   end
+
+  defp put_comments(snapshot, ids) when map_size(ids) == 0, do: snapshot
+  defp put_comments(snapshot, ids), do: Map.put(snapshot, "comments", ids)
 
   defp hash(value), do: :crypto.hash(:sha256, text(value)) |> Base.encode16(case: :lower)
 
@@ -60,7 +74,8 @@ defmodule Kanban.Imports.Writer.Links do
 
   `context` holds the `board_id`, `run_id`, `source` and `source_site`,
   `task_ids` (an entry's `external_id` to its task id), `label_names` (its
-  `external_id` to the label names it was written with) and `now`. Returns
+  `external_id` to the label names it was written with), `comment_ids` (its
+  `external_id` to its Jira comment ids and theirs) and `now`. Returns
   `{:ok, count}`, or `{:error, {:invalid_row, external_key, changeset}}`
   before any insert.
   """
@@ -82,6 +97,8 @@ defmodule Kanban.Imports.Writer.Links do
 
   defp link_row(entry, context) do
     now = DateTime.truncate(context.now, :second)
+    names = Map.get(context.label_names, entry.external_id, [])
+    comment_ids = Map.get(context.comment_ids, entry.external_id, %{})
 
     %TaskLink{
       board_id: context.board_id,
@@ -96,7 +113,7 @@ defmodule Kanban.Imports.Writer.Links do
       external_id: entry.external_id,
       key: entry.external_key,
       unmapped: TaskLink.strip_personal_ids(entry.unmapped),
-      snapshot: snapshot(entry, Map.get(context.label_names, entry.external_id, []))
+      snapshot: snapshot(entry, names, comment_ids)
     })
     |> Changeset.apply_action(:insert)
     |> case do

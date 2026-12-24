@@ -6,8 +6,9 @@ defmodule Kanban.Imports.Rewrite.SourceFiles do
   those of issues imported as tasks (`Kanban.Imports.Attachments`).
 
   `hide/2` marks the files a restricted comment on another issue points at.
-  `plan/1` sorts the attachments of some items into the files to copy and
-  the ones refused before anything is asked of Jira. `classify/1` turns what
+  `plan/2` sorts the attachments of some items into the files to copy and
+  the ones refused before anything is asked of Jira: all of them, for a run
+  set to leave its files in Jira. `classify/1` turns what
   the copy got for one file into what it does next.
 
   The reasons a file is not copied are fixed codes. `t:reason/0` lists them;
@@ -22,9 +23,11 @@ defmodule Kanban.Imports.Rewrite.SourceFiles do
   alias Kanban.Attachments.ContentType
   alias Kanban.Attachments.Filename
   alias Kanban.Attachments.Limits
+  alias Kanban.Imports.FileChoice
   alias Kanban.Imports.HiddenFiles
   alias Kanban.Imports.Item
   alias Kanban.Imports.Rewrite.Bundle.Entry
+  alias Kanban.Imports.Run
 
   @typedoc """
   Why a file is not copied:
@@ -37,6 +40,8 @@ defmodule Kanban.Imports.Rewrite.SourceFiles do
     * `:too_large` — it is over the size limit, or larger than Jira said;
     * `:too_many_files` — its task has as many files as a task may have; a
       rewrite's file, on no task yet, never gets it;
+    * `:link_only` — the import was set to leave its files in Jira
+      (`Kanban.Imports.FileChoice`);
     * `:plan` — the workspace's plan does not include attachments;
     * `:quota` — the organization's storage is full;
     * `:failed` — Jira refused it, or it could not be read or stored.
@@ -49,6 +54,7 @@ defmodule Kanban.Imports.Rewrite.SourceFiles do
           | :type_mismatch
           | :too_large
           | :too_many_files
+          | :link_only
           | :plan
           | :quota
           | :failed
@@ -112,6 +118,22 @@ defmodule Kanban.Imports.Rewrite.SourceFiles do
     sources = Enum.flat_map(items, &sources/1)
 
     %{copy: to_copy(sources), refused: refused(sources)}
+  end
+
+  @doc """
+  The plan for `items` as `run` was set to treat files: as `plan/1`, but with
+  nothing to copy when it leaves them in Jira. A file another rule refuses
+  keeps that rule's reason.
+  """
+  @spec plan([Item.t()], Run.t()) :: plan()
+  def plan(items, %Run{} = run) when is_list(items) do
+    plan = plan(items)
+    if FileChoice.link_only?(run), do: leave_in_jira(plan), else: plan
+  end
+
+  defp leave_in_jira(%{copy: copy, refused: refused}) do
+    left = Map.new(copy, &{&1.attachment.external_id, :link_only})
+    %{copy: [], refused: Map.merge(refused, left)}
   end
 
   defp to_copy(sources) do

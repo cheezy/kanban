@@ -11,6 +11,7 @@ defmodule KanbanWeb.ImportLive.PreviewTest do
   import Kanban.WorkspacesFixtures
 
   alias Kanban.FeatureFlags
+  alias Kanban.Imports
   alias Kanban.Imports.Fetch
   alias Kanban.Imports.Item
   alias Kanban.Imports.Workers.ImportWorker
@@ -346,6 +347,107 @@ defmodule KanbanWeb.ImportLive.PreviewTest do
 
       assert_redirect(view, ~p"/imports")
       assert %{status: :fetched} = Repo.reload!(ctx.run)
+    end
+  end
+
+  describe "Link to Jira only" do
+    defp tick(view, on?),
+      do: view |> element("#preview-files-form") |> render_change(%{"link_only" => "#{on?}"})
+
+    defp link_only?(run), do: run |> Repo.reload!() |> Imports.link_only?()
+
+    test "Preview toggles Link to Jira only", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+
+      assert has_element?(view, "#preview-files", "Link to Jira only")
+      assert has_element?(view, "#preview-link-only:not([checked])")
+      refute link_only?(ctx.run)
+
+      tick(view, true)
+      assert has_element?(view, "#preview-link-only[checked]")
+      assert link_only?(ctx.run)
+      # The choice made on the page before is still there.
+      assert %{"left_in_jira" => %{"OPS-1" => _}} = Repo.reload!(ctx.run).options
+
+      # Still ticked when the page is opened again.
+      again = open_page(ctx)
+      assert has_element?(again, "#preview-link-only[checked]")
+
+      tick(again, false)
+      assert has_element?(again, "#preview-link-only:not([checked])")
+      refute link_only?(ctx.run)
+    end
+
+    test "a page open in another tab shows the choice too", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+      other = open_page(ctx)
+
+      tick(view, true)
+      assert has_element?(other, "#preview-link-only[checked]")
+      tick(other, false)
+      assert has_element?(view, "#preview-link-only:not([checked])")
+      assert has_element?(view, "#import-button[data-importable=true]")
+
+      Repo.delete!(ctx.run)
+      Fetch.broadcast(ctx.run)
+      assert_redirect(view, ~p"/imports")
+    end
+
+    test "Import keeps the choice, and no plan is built again for it", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+
+      tick(view, true)
+      assert has_element?(view, "#import-button[data-importable=true]")
+      view |> element("#import-button") |> render_click()
+
+      assert_redirect(view, ~p"/imports/#{ctx.run.id}")
+      assert %{status: :importing} = run = Repo.reload!(ctx.run)
+      assert Imports.link_only?(run)
+    end
+
+    test "cannot be chosen once the fetch is over with", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+      ctx.run |> Ecto.Changeset.change(status: :importing) |> Repo.update!()
+
+      tick(view, true)
+      flash = assert_redirect(view, ~p"/imports/#{ctx.run.id}")
+      assert flash["info"] == "This import has already started."
+      refute link_only?(ctx.run)
+
+      # A page that is not fetched does not offer it.
+      refute ctx |> open_page() |> has_element?("#preview-files")
+    end
+
+    test "in an archived workspace opens the page again with the stored choice", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+
+      ctx.workspace
+      |> Ecto.Changeset.change(archived_at: DateTime.utc_now(:second))
+      |> Repo.update!()
+
+      tick(view, true)
+      flash = assert_redirect(view, ~p"/imports/#{ctx.run.id}/preview")
+      assert flash["error"] == "This workspace is archived."
+      refute link_only?(ctx.run)
+    end
+
+    test "is refused for someone who is no org-admin any more", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+      workspace_member_fixture(ctx.workspace, ctx.org_admin, :member)
+
+      from(m in OrganizationMember, where: m.user_id == ^ctx.org_admin.id)
+      |> Repo.update_all(set: [role: :member])
+
+      tick(view, true)
+      flash = assert_redirect(view, ~p"/imports")
+      assert flash["error"] == "Only an org-admin can import."
+      refute link_only?(ctx.run)
     end
   end
 

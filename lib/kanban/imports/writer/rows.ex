@@ -192,6 +192,20 @@ defmodule Kanban.Imports.Writer.Rows do
     end)
   end
 
+  @doc """
+  Inserts `rows` of `schema`, already validated, in chunks. Returns their
+  ids, in the order of `rows`.
+  """
+  @spec insert_with_ids(Ecto.Repo.t(), module(), [map()]) :: [integer()]
+  def insert_with_ids(repo, schema, rows) do
+    rows
+    |> Enum.chunk_every(@chunk_size)
+    |> Enum.flat_map(fn chunk ->
+      {_count, inserted} = repo.insert_all(schema, chunk, returning: [:id])
+      Enum.map(inserted, & &1.id)
+    end)
+  end
+
   defp task_label_row({task_id, label_id}, now) do
     %TaskLabel{inserted_at: now, updated_at: now}
     |> TaskLabel.changeset(%{task_id: task_id, label_id: label_id})

@@ -14,7 +14,7 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
        file is asked for, and the bundle is frozen with every file not yet
        copied listed as a link: a system move, like settling a run, so that a
        rewrite is not left `preparing` because its importer lost a role;
-    3. downloads each file `Kanban.Imports.Rewrite.SourceFiles.plan/1` names
+    3. downloads each file `Kanban.Imports.Rewrite.SourceFiles.plan/2` names
        and the rewrite does not hold yet, oldest first, to a temporary file
        (`Kanban.Imports.FileDownload`, over the pinned connection, any
        redirect an error), stores it
@@ -98,15 +98,19 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
     opts = Keyword.validate!(opts, [:last?, :may_snooze?, attempt: 1, pass_ms: @pass_ms])
 
     case check(run_id, rewrite_id) do
-      :stop -> {:ok, :skipped, @none}
-      {:ok, run, rewrite, access} -> run |> Freeze.load(rewrite) |> copy(rewrite, access, opts)
+      :stop ->
+        {:ok, :skipped, @none}
+
+      {:ok, run, rewrite, access} ->
+        run |> Freeze.load(rewrite) |> copy(run, rewrite, access, opts)
     end
   end
 
   @doc """
-  Freezes the rewrite with what it holds, every other file listed as failed:
-  for a job that crashed on its last attempt, so that its rewrite is not left
-  `preparing`. Nothing happens to one that has moved on.
+  Freezes the rewrite with what it holds, every other file listed with the
+  reason it was not to be copied, or as failed: for a job that crashed on its
+  last attempt, so that its rewrite is not left `preparing`. Nothing happens
+  to one that has moved on.
   """
   @spec give_up(integer(), integer()) :: result()
   def give_up(run_id, rewrite_id) do
@@ -118,7 +122,7 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
 
   defp freeze_held(run, rewrite) do
     with {:ok, group} <- Freeze.load(run, rewrite),
-         :ok <- Freeze.freeze(rewrite, group) do
+         :ok <- Freeze.freeze(rewrite, group, plan(group, run).refused) do
       Review.broadcast_updated(rewrite)
     else
       :moved -> :ok
@@ -180,13 +184,13 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
   # -- one pass over the files ------------------------------------------------------
 
   # Nothing another attempt could change: the rewrite stays preparing, logged.
-  defp copy({:error, code}, rewrite, _access, _opts) do
+  defp copy({:error, code}, _run, rewrite, _access, _opts) do
     Freeze.log_failure(rewrite, code)
     {:ok, :failed, %{@none | board_id: rewrite.board_id}}
   end
 
-  defp copy({:ok, group}, rewrite, access, opts) do
-    plan = group.rewrite |> Bundle.sent_items() |> SourceFiles.plan()
+  defp copy({:ok, group}, run, rewrite, access, opts) do
+    plan = plan(group, run)
     sources = plan.copy |> not_held(rewrite) |> SourceFiles.start_at(opts[:attempt])
 
     pass = %{
@@ -207,6 +211,8 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
     |> copy_all(access, pass)
     |> settle(group, sources, opts)
   end
+
+  defp plan(group, run), do: group.rewrite |> Bundle.sent_items() |> SourceFiles.plan(run)
 
   defp not_held(sources, rewrite) do
     held = Freeze.stored(rewrite)

@@ -122,7 +122,7 @@ defmodule Kanban.Imports.Paths do
   @spec leave_in_jira(Scope.t() | nil, Run.t(), String.t(), String.t() | nil, keyword()) ::
           {:ok, Run.t()} | {:error, error()}
   def leave_in_jira(scope, %Run{} = run, group, reason, opts \\ []) when is_binary(group) do
-    with {:ok, actor} <- rights(scope, run, opts),
+    with {:ok, actor} <- authorize_choice(scope, run, opts),
          {:ok, id, choice} <- build_choice(run, group, reason, actor) do
       store_choice(run, id, choice)
     end
@@ -156,7 +156,7 @@ defmodule Kanban.Imports.Paths do
   @spec undo_leave(Scope.t() | nil, Run.t(), String.t(), keyword()) ::
           {:ok, Run.t()} | {:error, Imports.run_error() | :not_fetched}
   def undo_leave(scope, %Run{} = run, group, opts \\ []) when is_binary(group) do
-    with {:ok, _actor} <- rights(scope, run, opts) do
+    with {:ok, _actor} <- authorize_choice(scope, run, opts) do
       Queries.update_fetched_options(run, &{:ok, delete_left(&1, group)})
     end
   end
@@ -285,7 +285,14 @@ defmodule Kanban.Imports.Paths do
 
   # -- writes -------------------------------------------------------------------
 
-  defp rights(scope, run, opts) do
+  @doc """
+  The caller, read again, when they may choose how the fetched `run` is
+  imported (`:choose_paths`): the check behind this module's choices and
+  `Kanban.Imports.FileChoice`. Options: `:surface` (default `:context`).
+  """
+  @spec authorize_choice(Scope.t() | nil, Run.t(), keyword()) ::
+          {:ok, User.t()} | {:error, Imports.run_error()}
+  def authorize_choice(scope, %Run{} = run, opts) do
     with {:ok, fresh, workspace} <- Imports.reload(scope, run.workspace_id),
          :ok <-
            Imports.authorize(fresh, workspace, :choose_paths,

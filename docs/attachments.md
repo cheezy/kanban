@@ -229,7 +229,9 @@ because it replaces the source, unless the Organization is already past its
 quota.
 
 A file that a Jira import copies straight onto an imported task
-(`Kanban.Imports.Workers.AttachmentWorker`) is an ordinary attachment. Its row
+(`Kanban.Imports.Workers.AttachmentWorker`) is an ordinary attachment, on the
+task or on the one comment that embeds it
+(`Kanban.Imports.Attachments.CommentMatch`). Its row
 in the `import_attachment_links` table only remembers which Jira file it was,
 also after the file is deleted, so that no later copy brings it back.
 

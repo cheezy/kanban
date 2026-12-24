@@ -23,6 +23,7 @@ defmodule Kanban.Attachments.ImportFileTest do
   alias Kanban.Attachments.TaskAttachment
   alias Kanban.Imports.AttachmentLink
   alias Kanban.Imports.Attachments.NotCopied
+  alias Kanban.Tasks.TaskComment
   alias Kanban.Workspaces.Workspace
 
   @uploaded [:kanban, :attachment, :uploaded]
@@ -95,6 +96,22 @@ defmodule Kanban.Attachments.ImportFileTest do
       # The author did not act in Stride, so no user id is sent.
       assert_received {:telemetry_event, @uploaded, _counts, %{source: :import} = metadata}
       refute Map.has_key?(metadata, :user_id)
+    end
+
+    test "puts the file and its link on the comment it is given", ctx do
+      comment = Repo.insert!(%TaskComment{task_id: ctx.task.id, content: "See the notes"})
+
+      assert {:ok, attachment} = import_file(ctx, "77", nil, %{comment_id: comment.id})
+      assert {attachment.task_id, attachment.comment_id} == {ctx.task.id, comment.id}
+      assert Repo.one!(AttachmentLink).comment_id == comment.id
+    end
+
+    test "a comment that is gone may be tried again, and nothing is kept", ctx do
+      comment = Repo.insert!(%TaskComment{task_id: ctx.task.id, content: "See the notes"})
+      Repo.delete!(comment)
+
+      assert {:error, :not_found} = import_file(ctx, "77", nil, %{comment_id: comment.id})
+      assert stored() == {0, 0}
     end
 
     test "without a Jira time the row has the time of the copy", ctx do

@@ -1598,7 +1598,9 @@ otherwise kept as a link on the import link, with the reason:
 The preview shows, per board, how many files and bytes will be copied, how
 many will stay links and why, and how much of the quota the import will use.
 The importer can choose **Copy attachments** (the default where the board
-allows it) or **Link to Jira only**.
+allows it) or **Link to Jira only**. The choice holds for the whole run, the
+files of the issues to rewrite included: nothing is downloaded, and each file
+that would have been copied stays a link, reason *link only*.
 
 **How files are copied.** Files are never staged and never held in memory:
 
@@ -2544,7 +2546,7 @@ The existing **code** that changes is listed in [§16.1](#161-modules).
 | `status` | string | [§4](#4-the-import-at-a-glance) states, moved only by compare-and-set |
 | `scope` | jsonb | Projects or boards, epics, filters, JQL, closed-work choice, with relative dates frozen to absolute ones at the first fetch |
 | `mapping` | jsonb | `Kanban.Imports.Mapping`, versioned |
-| `options` | jsonb | One-board-or-many, **Rewrite without files**, and the epics and groups left in Jira, each with its reason, the user who chose it and when ([§6A.2](#6a2-the-choice-and-the-recommendation)) |
+| `options` | jsonb | One-board-or-many, **Rewrite without files**, **Link to Jira only** (`"files": "link_only"`, [§14.3](#143-attachments)), and the epics and groups left in Jira, each with its reason, the user who chose it and when ([§6A.2](#6a2-the-choice-and-the-recommendation)) |
 | `cursor` | jsonb | Fetch resume point (`nextPageToken`) |
 | `progress` | jsonb | `%{phase, done, total}` |
 | `counts` | jsonb | Final counts by category |
@@ -2613,7 +2615,7 @@ from Jira, which needs the stored credential.
 | `external_id`, `external_key`, `external_url` | string | |
 | `source_updated_at` | utc_datetime | |
 | `synced_at` | utc_datetime | Last time Stride wrote the task from Jira |
-| `written` | jsonb | Per-field hashes of what Stride last wrote from Jira (title, description, column, priority, assignee, label set, each mapped field); re-sync compares against it ([§13.5](#135-re-sync-when-the-team-keeps-working-in-jira)) |
+| `written` | jsonb | Per-field hashes of what Stride last wrote from Jira (title, description, column, priority, assignee, label set, each mapped field); re-sync compares against it ([§13.5](#135-re-sync-when-the-team-keeps-working-in-jira)). Also the task comment each Jira comment became, by id, so that a file lands on the comment that embeds it ([§14.3](#143-attachments)) |
 | `unmapped` | jsonb | [§12](#12-data-that-does-not-map): valid JSON of at most 64 KB, cut by whole entries, with the changelog and its Jira actors |
 
 Index: unique `(board_id, source, source_site, external_id)`; index on

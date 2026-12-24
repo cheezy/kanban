@@ -62,8 +62,9 @@ The last two keys list the files attached to the issues in `items`:
   which serves these files and no others.
 - `files_not_copied` lists each other file as a link to Jira: `key`,
   `filename`, `url` and a `reason`, one of `bad_name`, `empty`,
-  `type_not_stored`, `type_mismatch`, `too_large`, `plan`, `quota` or
-  `failed`.
+  `type_not_stored`, `type_mismatch`, `too_large`, `link_only`, `plan`,
+  `quota` or `failed`. `link_only` means the import was set to leave its files
+  in Jira (**Link to Jira only**), so `files` is empty.
 
 ```json
 {

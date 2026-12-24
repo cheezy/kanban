@@ -25,6 +25,12 @@ defmodule KanbanWeb.ImportLive.Preview do
   `importing` and enqueuing one job per board, then opens the run page,
   which shows each board's progress. A second Import, from another tab,
   finds the run already moved and opens the run page too.
+
+  **Link to Jira only**, off unless ticked, leaves every file of the import in
+  Jira. Its `"choose_files"` event stores the choice on the run at once
+  (`Kanban.Imports.choose_files/4`), so Import reads it from there and it is
+  still ticked when the page is opened again. A page open in another tab shows
+  the new choice at once.
   """
   use KanbanWeb, :live_view
 
@@ -94,7 +100,26 @@ defmodule KanbanWeb.ImportLive.Preview do
     |> imported(socket)
   end
 
+  def handle_event("choose_files", params, socket) do
+    choice = if params["link_only"] == "true", do: :link_only, else: :copy
+
+    socket.assigns.current_scope
+    |> Imports.choose_files(socket.assigns.run, choice, surface: :live_view)
+    |> chosen(socket)
+  end
+
   def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  defp chosen({:ok, run}, socket), do: {:noreply, assign(socket, :run, run)}
+  defp chosen({:error, :not_fetched}, socket), do: imported({:error, :stale}, socket)
+
+  # Opened again, so that the box shows what is stored.
+  defp chosen({:error, :workspace_archived} = error, socket) do
+    {:noreply, socket} = imported(error, socket)
+    {:noreply, push_navigate(socket, to: ~p"/imports/#{socket.assigns.run.id}/preview")}
+  end
+
+  defp chosen(error, socket), do: imported(error, socket)
 
   defp imported({:ok, run}, socket),
     do: {:noreply, push_navigate(socket, to: ~p"/imports/#{run.id}")}
@@ -143,6 +168,18 @@ defmodule KanbanWeb.ImportLive.Preview do
       when status != current do
     case Imports.get_run(socket.assigns.current_scope, id) do
       {:ok, run} -> {:noreply, socket |> assign(:run, run) |> load_plan()}
+      {:error, :not_found} -> {:noreply, missing_navigate(socket)}
+    end
+  end
+
+  # The choice about the files was made on another page: the plan holds.
+  def handle_info(
+        {:import_run_updated, %{id: id}},
+        %{assigns: %{run: %{id: id, status: :fetched}}} = socket
+      ) do
+    case Imports.get_run(socket.assigns.current_scope, id) do
+      {:ok, %{status: :fetched} = run} -> {:noreply, assign(socket, :run, run)}
+      {:ok, _moved_on} -> {:noreply, socket}
       {:error, :not_found} -> {:noreply, missing_navigate(socket)}
     end
   end

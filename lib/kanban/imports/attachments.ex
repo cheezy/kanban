@@ -9,9 +9,12 @@ defmodule Kanban.Imports.Attachments do
   on it has a file. `run/3` is one attempt. It:
 
     1. does nothing unless the run is still `importing` or `imported`;
-    2. checks the plan of the board once, before anything is asked of Jira. On
-       a plan without attachments every file stays a link, with the reason
-       `plan`;
+    2. when the run was set to leave its files in Jira
+       (`Kanban.Imports.FileChoice`), records each one it would have copied
+       as `link_only`, asks nothing of Jira and stops. Otherwise checks the
+       plan of the board once, before anything is asked of Jira: on one
+       without attachments every file stays a link, with the reason `plan`.
+       Either way a file another rule refuses keeps that rule's reason;
     3. goes over the board's tasks whose issue has files, in the order they
        were imported, and over each task's files oldest first, so the
        per-task limit keeps the earliest ones. After a file the quota has no
@@ -22,8 +25,9 @@ defmodule Kanban.Imports.Attachments do
        creator (`Kanban.Imports.Fetch.connection_for/2`), downloads it
        (`Kanban.Imports.FileDownload`) and stores it
        (`Kanban.Attachments.import_attachment/4`), which checks its contents
-       against its type and writes the link with it. No transaction is open
-       during the download;
+       against its type and writes the link with it, on the comment that shows
+       it (`Kanban.Imports.Attachments.CommentMatch`) or else on the task. No
+       transaction is open during the download;
     5. records why each file that stays a link was not copied
        (`Kanban.Imports.Attachments.NotCopied`), task by task. A file a
        restricted comment points at, or may, is only counted;
@@ -45,8 +49,10 @@ defmodule Kanban.Imports.Attachments do
   import Ecto.Query, only: [from: 2]
 
   alias Kanban.Attachments
+  alias Kanban.Imports.Attachments.CommentMatch
   alias Kanban.Imports.Attachments.NotCopied
   alias Kanban.Imports.Fetch
+  alias Kanban.Imports.FileChoice
   alias Kanban.Imports.FileDownload
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Rewrite.SourceFiles
@@ -161,9 +167,9 @@ defmodule Kanban.Imports.Attachments do
   end
 
   @doc """
-  Records every file of the board that is not settled as failed: for a job
-  that crashed on its last attempt. Nothing happens to a run that has moved
-  on.
+  Records each file of the board that is not settled, with the reason it was
+  not to be copied or as failed: for a job that crashed on its last attempt.
+  Nothing happens to a run that has moved on.
   """
   @spec give_up(integer(), integer()) :: :ok
   def give_up(run_id, board_id) do
@@ -223,11 +229,13 @@ defmodule Kanban.Imports.Attachments do
 
   # What stops the whole pass before a request is sent.
   defp refusal(run, board_id) do
-    with :ok <- Plans.check_board(board_id, :attachments, surface: :context),
+    with false <- FileChoice.link_only?(run),
+         :ok <- Plans.check_board(board_id, :attachments, surface: :context),
          {:ok, access} <- Fetch.connection_for(run, :import) do
       Fetch.touch(access.connection)
       nil
     else
+      true -> {:stop, :link_only}
       {:error, {:plan_required, _feature}} -> {:stop, :plan}
       {:error, _code} -> {:stop, :failed}
     end
@@ -258,7 +266,7 @@ defmodule Kanban.Imports.Attachments do
     with %TaskLink{task_id: task_id} = link when is_integer(task_id) <-
            Repo.get(TaskLink, link_id),
          %{} = item <- Staging.files_item(run, link.external_id) do
-      item |> SourceFiles.hide(hidden) |> open_files(link)
+      item |> SourceFiles.hide(hidden) |> open_files(link, run)
     else
       _gone -> nil
     end
@@ -267,8 +275,8 @@ defmodule Kanban.Imports.Attachments do
   # The files with no import attachment link and no recorded reason: those to
   # copy, oldest first, and those refused without asking Jira. A restricted
   # one is never listed, not even by name, only counted.
-  defp open_files(item, link) do
-    %{copy: copy, refused: reasons} = SourceFiles.plan([item])
+  defp open_files(item, link, run) do
+    %{copy: copy, refused: reasons} = SourceFiles.plan([item], run)
     settled = settled_ids(link)
 
     %{
@@ -399,7 +407,8 @@ defmodule Kanban.Imports.Attachments do
       source = %{
         uploaded_by_id:
           access |> FileDownload.uploaders([file]) |> FileDownload.uploader_id(file),
-        uploaded_at: file[:created_at]
+        uploaded_at: file[:created_at],
+        comment_id: CommentMatch.comment_id(link, file)
       }
 
       with {:error, reason} <-

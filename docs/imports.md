@@ -126,7 +126,8 @@ report lists it with your reason. **Put back** undoes the choice until you
 import.
 
 After Import, Stride copies the attached files of the issues to rewrite, so
-they stay with the rewrite. A file it cannot store (its type is not one
+they stay with the rewrite, unless you choose
+[**Link to Jira only**](#5-preview-and-import) in the next step. A file it cannot store (its type is not one
 Stride stores, it is too large, the Organization's storage is full, or Jira
 refused it or kept failing to send it) is listed for the agent as a link to
 Jira instead. A file that a restricted Jira comment embeds, links to or names
@@ -136,8 +137,9 @@ the comment links to it, gives its number, or gives its full name with the
 extension. A name one of the comment's own issue's files has is taken to mean
 that file; any other name leaves out every file of that name in the import, so
 a file you expected can be missing. When Stride cannot tell which file an embed
-or a link means, or could not read all of an issue's comments and worklogs, it
-leaves out every file of that issue. It can only know of restricted comments
+or a link means (its name is no file's, or two different files are embedded
+under a name only one file has), or could not read all of an issue's comments
+and worklogs, it leaves out every file of that issue. It can only know of restricted comments
 that the Jira account you connected with can read. The text to be rewritten
 goes to your team's agent and its model provider.
 
@@ -150,11 +152,24 @@ work imported directly. Anything listed under **Fix these before Import**
 must be fixed first. Choose **Import**. Each board is written whole or not at
 all, and the run page updates as they finish.
 
+Import copies the files attached in Jira. To copy none, tick **Link to Jira
+only** before you choose **Import**. The choice is saved as you tick it, holds
+for the whole run and cannot be changed after Import. Every file then stays in
+Jira, and each task lists its own as links under **Jira data not mapped to
+Stride**. The files of the issues to rewrite stay in Jira too: the agent gets
+their names and links, but cannot open them. Such a link needs a Jira login and
+stops working when the team leaves Jira. A description or comment that shows
+an image still names it as attached.
+
 Once a board is written, Stride copies the files attached to its imported
 issues from Jira onto their tasks, with their Jira upload time and, where the
 uploader's email matches a member, their uploader. The board can be used
 meanwhile; the files appear when the copying is done, usually after a few
-minutes. A file follows the same rules as an upload: its type, its contents,
+minutes. A file whose name an image or file embedded in a comment carries goes
+on that comment, when no other file of the issue has the same name (capitals
+make no difference) and nothing else of the issue that the import shows embeds
+it. Every other file goes on the
+task itself. A file follows the same rules as an upload: its type, its contents,
 its size, the number of files a task can hold (the oldest are kept) and the
 Organization's storage. A file that breaks one, or that Jira refused or kept
 failing to send, is not copied: the task lists it under **Jira data not mapped
@@ -292,9 +307,7 @@ does not yet:
 - import done work, or scope a run by Jira board, filter or JQL;
 - offer a mapping page, custom field mapping or **Invite** for unmatched
   people;
-- attach a copied file to the comment it was embedded in (it goes on the
-  task), leave all files in Jira on request, or retry the files that could not
-  be copied;
+- retry the files that could not be copied;
 - discard a draft, rebuild a bundle or download all the Jira data;
 - re-sync with Jira, finish a migration or mark issues moved to Stride.
 

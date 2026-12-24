@@ -6,6 +6,7 @@ defmodule Kanban.Imports.Rewrite.SourceFilesTest do
   alias Kanban.Attachments.Limits
   alias Kanban.Imports.Rewrite.SourceFiles
   alias Kanban.Imports.RewriteFile
+  alias Kanban.Imports.Run
 
   defp attachment(id, overrides \\ []) do
     Map.merge(
@@ -79,6 +80,32 @@ defmodule Kanban.Imports.Rewrite.SourceFilesTest do
 
       assert %{copy: [_, _], refused: refused} = plan(attachments)
       assert refused == %{}
+    end
+  end
+
+  describe "plan/2" do
+    setup do
+      attachments = [
+        attachment("1"),
+        attachment("2", restricted?: true),
+        attachment("3", size: 0)
+      ]
+
+      %{items: [jira_item("PAY-1", attachments: attachments)]}
+    end
+
+    test "is plan/1 for a run that copies its files", %{items: items} do
+      assert %{copy: [_]} = SourceFiles.plan(items, %Run{})
+      assert SourceFiles.plan(items, %Run{}) == SourceFiles.plan(items)
+    end
+
+    test "copies nothing for a run that leaves them in Jira", %{items: items} do
+      run = %Run{options: %{"files" => "link_only"}}
+
+      assert SourceFiles.plan(items, run) == %{
+               copy: [],
+               refused: %{"1" => :link_only, "2" => :restricted, "3" => :empty}
+             }
     end
   end
 

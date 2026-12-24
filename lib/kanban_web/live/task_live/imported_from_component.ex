@@ -226,6 +226,7 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponent do
   defp reason("quota"), do: AttachmentUploads.error_message(:quota_exceeded)
   defp reason("plan"), do: AttachmentUploads.error_message({:plan_required, :attachments})
   defp reason("bad_name"), do: gettext("This file name can't be used.")
+  defp reason("link_only"), do: gettext("This import was set to leave its files in Jira.")
   defp reason(_failed), do: gettext("This file could not be copied from Jira.")
 
   attr :source, :map, required: true

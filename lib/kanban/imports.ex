@@ -24,6 +24,7 @@ defmodule Kanban.Imports do
   alias Kanban.FeatureFlags
   alias Kanban.Imports.Connection
   alias Kanban.Imports.Fetch
+  alias Kanban.Imports.FileChoice
   alias Kanban.Imports.Importing
   alias Kanban.Imports.Page
   alias Kanban.Imports.Paths
@@ -136,6 +137,15 @@ defmodule Kanban.Imports do
   @spec undo_leave(Scope.t() | nil, Run.t(), String.t(), keyword()) ::
           {:ok, Run.t()} | {:error, run_error() | :not_fetched}
   defdelegate undo_leave(scope, run, group, opts \\ []), to: Paths
+
+  @doc "See `Kanban.Imports.FileChoice.choose/4`."
+  @spec choose_files(Scope.t() | nil, Run.t(), FileChoice.choice(), keyword()) ::
+          {:ok, Run.t()} | {:error, run_error() | :not_fetched}
+  defdelegate choose_files(scope, run, choice, opts \\ []), to: FileChoice, as: :choose
+
+  @doc "See `Kanban.Imports.FileChoice.link_only?/1`."
+  @spec link_only?(Run.t()) :: boolean()
+  defdelegate link_only?(run), to: FileChoice
 
   @doc "See `Kanban.Imports.Planner.preview/2`."
   @spec preview(Scope.t() | nil, integer()) ::

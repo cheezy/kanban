@@ -25,6 +25,19 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.FilesTest do
   defp text(text),
     do: %{"type" => "paragraph", "content" => [%{"type" => "text", "text" => text}]}
 
+  # Texts parted by a line break and by the end of a paragraph, alone and with
+  # text on the lines around them.
+  defp split_over_lines(parts) do
+    for texts <- [parts, ["Look at"] ++ parts ++ ["Thanks"]],
+        nodes <- [[broken(texts)], Enum.map(texts, &text/1)],
+        do: nodes
+  end
+
+  defp broken(texts) do
+    nodes = Enum.map(texts, &%{"type" => "text", "text" => &1})
+    %{"type" => "paragraph", "content" => Enum.intersperse(nodes, %{"type" => "hardBreak"})}
+  end
+
   defp card(url), do: %{"type" => "inlineCard", "attrs" => %{"url" => url}}
 
   # A worklog list as an issue's fields hold it, of `total` in all.
@@ -67,6 +80,33 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.FilesTest do
           ] do
         assert mark in elsewhere_marks([], [hidden("9", nodes)])
         assert elsewhere_marks([], [comment("9", nodes)]) == []
+      end
+    end
+
+    test "marks a name that is partly formatted on any line" do
+      parts = [
+        %{"type" => "text", "text" => "Q3 "},
+        %{"type" => "text", "text" => "Pay.txt", "marks" => [%{"type" => "strong"}]}
+      ]
+
+      name = %{"type" => "paragraph", "content" => parts}
+      break = %{"type" => "text", "text" => "Look at"}
+      list = %{"type" => "listItem", "content" => [name]}
+
+      for nodes <- [
+            [name],
+            [text("Look at this"), name],
+            [%{"type" => "bulletList", "content" => [list, list]}],
+            %{"type" => "paragraph", "content" => [break, %{"type" => "hardBreak"} | parts]}
+          ] do
+        assert HiddenFiles.mark(:name, "q3 pay.txt") in elsewhere_marks([], [hidden("9", nodes)])
+      end
+    end
+
+    test "marks a name that is split over two lines" do
+      for parts <- [["See Q3 ", "Pay.txt"], ["See Q3", "Pay.txt"], ["Q3 Pa", "y.txt"]],
+          nodes <- split_over_lines(parts) do
+        assert HiddenFiles.mark(:name, "q3 pay.txt") in elsewhere_marks([], [hidden("9", nodes)])
       end
     end
 
@@ -226,6 +266,20 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.FilesTest do
       assert restricted([attachment("1", "secret.png")], [hidden]) == ["1"]
     end
 
+    test "a name is found when it is split over lines" do
+      files = [attachment("1", "salary-review 3.png")]
+
+      for parts <- [
+            ["salary-", "review 3.png"],
+            ["See salary-review", "3.png"],
+            ["See salary-review ", "3.png"],
+            ["salary", "-review", " 3.png"]
+          ],
+          nodes <- split_over_lines(parts) do
+        assert restricted(files, [hidden("9", nodes)]) == ["1"]
+      end
+    end
+
     test "a link is read by the id in it, or by its name with its escapes decoded" do
       files = [attachment("11", "my file.png"), attachment("12", "plain.png")]
 
@@ -309,6 +363,22 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.FilesTest do
       for hidden <- [unnamed, renamed, odd] do
         assert restricted(ctx.files, [ctx.visible, hidden]) == ["1", "2"]
       end
+    end
+
+    test "so is every file when more files are shown by a name than have it", ctx do
+      hidden = hidden("9", file("shown.png", "m2"))
+      other = comment("8", file("shown.png", "m1"))
+      assert restricted(ctx.files, [other, hidden]) == ["1", "2"]
+
+      both = hidden("9", [file("shown.png", "m1"), file("shown.png", "m2")])
+      assert restricted(ctx.files, [both]) == ["1", "2"]
+
+      # As many as have it, or the same one twice, can be told.
+      again = comment("7", file("shown.png", "m2"))
+      assert restricted(ctx.files, [hidden]) == ["2"]
+      assert restricted(ctx.files, [again, hidden]) == []
+      two = [attachment("3", "shown.png") | ctx.files]
+      assert restricted(two, [other, hidden]) == ["3", "2"]
     end
 
     test "a file with no name that a visible comment shows too does not", ctx do

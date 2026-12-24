@@ -154,6 +154,29 @@ defmodule Kanban.Imports.Writer.RowsTest do
     end
   end
 
+  describe "insert_with_ids/3" do
+    test "gives the ids in the order of the rows, over more than one chunk", %{board: board} do
+      now = NaiveDateTime.utc_now(:second)
+      names = for n <- 0..Rows.chunk_size(), do: "label-#{n}"
+
+      rows =
+        for name <- names,
+            do: %{
+              name: name,
+              color: :blue,
+              board_id: board.id,
+              inserted_at: now,
+              updated_at: now
+            }
+
+      ids = Rows.insert_with_ids(Repo, Label, rows)
+      by_id = Label |> Repo.all() |> Map.new(&{&1.id, &1.name})
+
+      assert Enum.map(ids, &by_id[&1]) == names
+      assert Rows.insert_with_ids(Repo, Label, []) == []
+    end
+  end
+
   describe "insert_task_labels/3" do
     setup %{user: user, board: board, column: column} do
       {:ok, %{"W1" => task_id}} =

@@ -21808,11 +21808,6 @@ msgstr "Objetivo %{identifier}"
 msgid "Target %{name}"
 msgstr "Meta %{name}"
 
-#: lib/kanban_web/live/import_live/paths.html.heex
-#, elixir-autogen, elixir-format
-msgid "After Import, Stride copies the files of the issues to rewrite. A file it cannot store is listed as a link to Jira, and one that only a restricted comment mentions is left out."
-msgstr "Después de importar, Stride copia los archivos de las incidencias que se reescriben. Un archivo que no puede guardar aparece como enlace a Jira, y uno que solo menciona un comentario restringido se omite."
-
 #: lib/kanban_web/components/audit_log_actions.ex
 #, elixir-autogen, elixir-format
 msgctxt "audit action"
@@ -21870,3 +21865,28 @@ msgstr "No se puede usar este nombre de archivo."
 #, elixir-autogen, elixir-format
 msgid "This file is over the size limit, or larger than Jira reported."
 msgstr "Este archivo supera el límite de tamaño o es más grande de lo que indicó Jira."
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "After Import, Stride copies the files of the issues to rewrite, unless you choose Link to Jira only in the preview. A file it cannot store is listed as a link to Jira, and one that only a restricted comment mentions is left out."
+msgstr "Después de importar, Stride copia los archivos de las incidencias que se reescriben, salvo que elijas Solo enlazar a Jira en la vista previa. Un archivo que no puede guardar aparece como enlace a Jira, y uno que solo menciona un comentario restringido se omite."
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Files"
+msgstr "Archivos"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Import copies the files attached in Jira. Tick this to copy none: they stay in Jira, each task lists its files as links, and the agent that rewrites work cannot open them."
+msgstr "La importación copia los archivos adjuntos en Jira. Marca esta opción para no copiar ninguno: se quedan en Jira, cada tarea muestra sus archivos como enlaces y el agente que reescribe el trabajo no puede abrirlos."
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Link to Jira only"
+msgstr "Solo enlazar a Jira"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "This import was set to leave its files in Jira."
+msgstr "Esta importación se configuró para dejar sus archivos en Jira."

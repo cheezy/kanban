@@ -21666,11 +21666,6 @@ msgstr "ゴール %{identifier}"
 msgid "Target %{name}"
 msgstr "ターゲット %{name}"
 
-#: lib/kanban_web/live/import_live/paths.html.heex
-#, elixir-autogen, elixir-format
-msgid "After Import, Stride copies the files of the issues to rewrite. A file it cannot store is listed as a link to Jira, and one that only a restricted comment mentions is left out."
-msgstr "インポート後、Stride は書き直す課題のファイルをコピーします。保存できないファイルは Jira へのリンクとして表示され、制限付きコメントだけが言及するファイルは除外されます。"
-
 #: lib/kanban_web/components/audit_log_actions.ex
 #, elixir-autogen, elixir-format
 msgctxt "audit action"
@@ -21727,3 +21722,28 @@ msgstr "このファイル名は使用できません。"
 #, elixir-autogen, elixir-format
 msgid "This file is over the size limit, or larger than Jira reported."
 msgstr "このファイルはサイズの上限を超えているか、Jira が示したサイズより大きくなっています。"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "After Import, Stride copies the files of the issues to rewrite, unless you choose Link to Jira only in the preview. A file it cannot store is listed as a link to Jira, and one that only a restricted comment mentions is left out."
+msgstr "インポート後、プレビューで「Jira へのリンクのみ」を選ばない限り、Stride は書き直す課題のファイルをコピーします。保存できないファイルは Jira へのリンクとして表示され、制限付きコメントだけが言及するファイルは除外されます。"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Files"
+msgstr "ファイル"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Import copies the files attached in Jira. Tick this to copy none: they stay in Jira, each task lists its files as links, and the agent that rewrites work cannot open them."
+msgstr "インポートでは、Jira に添付されたファイルをコピーします。オンにすると 1 つもコピーしません。ファイルは Jira に残り、各タスクにはリンクとして表示され、作業を書き直すエージェントはファイルを開けません。"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Link to Jira only"
+msgstr "Jira へのリンクのみ"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "This import was set to leave its files in Jira."
+msgstr "このインポートは、ファイルを Jira に残す設定です。"

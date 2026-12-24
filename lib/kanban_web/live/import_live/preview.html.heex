@@ -196,6 +196,43 @@
         </div>
       </section>
 
+      <section
+        id="preview-files"
+        aria-labelledby="preview-files-title"
+        style="background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; max-width: 720px;"
+      >
+        <h2
+          id="preview-files-title"
+          style="margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--ink);"
+        >
+          {gettext("Files")}
+        </h2>
+        <.form
+          for={%{}}
+          id="preview-files-form"
+          class="stride-import-files"
+          phx-change="choose_files"
+          phx-submit="choose_files"
+        >
+          <.input
+            id="preview-link-only"
+            type="checkbox"
+            name="link_only"
+            checked={Imports.link_only?(@run)}
+            label={gettext("Link to Jira only")}
+            aria-describedby="preview-files-hint"
+          />
+        </.form>
+        <p
+          id="preview-files-hint"
+          style="margin: 8px 0 0; font-size: 12.5px; color: var(--ink-2); line-height: 1.5; text-wrap: pretty;"
+        >
+          {gettext(
+            "Import copies the files attached in Jira. Tick this to copy none: they stay in Jira, each task lists its files as links, and the agent that rewrites work cannot open them."
+          )}
+        </p>
+      </section>
+
       <.button
         id="import-button"
         type="button"

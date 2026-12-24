@@ -303,7 +303,8 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponentTest do
 
     test "every reason has its own sentence", %{board: board, task: task} do
       reasons =
-        ~w(bad_name empty type_not_stored type_mismatch too_large too_many_files plan quota failed)
+        ~w(bad_name empty type_not_stored type_mismatch too_large too_many_files link_only plan) ++
+          ~w(quota failed)
 
       files = Enum.with_index(reasons, &not_copied("#{&2}", &1))
       task_link_fixture(board, task, unmapped: %{"files_not_copied" => files})
@@ -318,6 +319,7 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponentTest do
       assert length(sentences) == length(reasons)
       assert Enum.uniq(sentences) == sentences
       assert "This file could not be copied from Jira." in sentences
+      assert "This import was set to leave its files in Jira." in sentences
       # The code covers both, so no limit is named as the reason.
       assert "This file is over the size limit, or larger than Jira reported." in sentences
     end

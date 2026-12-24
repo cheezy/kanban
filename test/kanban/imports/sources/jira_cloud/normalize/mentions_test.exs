@@ -33,6 +33,24 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.MentionsTest do
       assert names?("résumé.pdf", "résumé.pdf")
     end
 
+    test "a name after a dash, dots or an underscore that is no part of it" do
+      for text <- [
+            "The numbers—zqother.txt—are wrong",
+            "The numbers –zqother.txt",
+            "The numbers--zqother.txt",
+            "See…zqother.txt",
+            "See...zqother.txt",
+            "-zqother.txt",
+            "See _zqother.txt_ first"
+          ] do
+        assert {text, true} == {text, names?(text, "zqother.txt")}
+      end
+
+      # Read as part of the name too.
+      assert names?("See Q3—pay.txt", "q3-pay.txt")
+      assert names?("See Q3...pay.txt", "q3...pay.txt")
+    end
+
     test "not a part of a longer name, nor a line without an extension" do
       refute names?("old_other.txt", "other.txt")
       refute names?("log-2026.txt", "2026.txt")

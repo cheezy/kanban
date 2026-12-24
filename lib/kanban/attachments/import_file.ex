@@ -49,10 +49,15 @@ defmodule Kanban.Attachments.ImportFile do
   alias Kanban.Repo
   alias Kanban.Tasks.Task
 
-  @typedoc "The matched Jira author's user id, and when the file was uploaded to Jira."
+  @typedoc """
+  The matched Jira author's user id, when the file was uploaded to Jira, and
+  the task's comment it belongs to. The caller has checked that the comment
+  is on the task; a file with none belongs to the task.
+  """
   @type source :: %{
           optional(:uploaded_by_id) => integer() | nil,
-          optional(:uploaded_at) => DateTime.t() | nil
+          optional(:uploaded_at) => DateTime.t() | nil,
+          optional(:comment_id) => integer() | nil
         }
 
   @type error ::
@@ -70,7 +75,7 @@ defmodule Kanban.Attachments.ImportFile do
 
   `:already_copied` means the task was given the file before.
   `:import_closed` means the run was undone or is gone. `:not_found` (the
-  task, its board or the uploader is gone), `:unreadable` and
+  task, its board, the comment or the uploader is gone), `:unreadable` and
   `:storage_unavailable` may be retried. A refused or failed store leaves
   neither an attachment nor a link.
   """
@@ -99,6 +104,7 @@ defmodule Kanban.Attachments.ImportFile do
   defp attachment(task_id, source) do
     %TaskAttachment{
       task_id: task_id,
+      comment_id: source[:comment_id],
       uploaded_by_id: source[:uploaded_by_id],
       inserted_at: naive(source[:uploaded_at])
     }
@@ -174,10 +180,11 @@ defmodule Kanban.Attachments.ImportFile do
 
   defp closed, do: {:error, :import_closed}
 
-  defp insert_link(%TaskAttachment{id: id}, link, external_id) do
+  defp insert_link(%TaskAttachment{id: id, comment_id: comment_id}, link, external_id) do
     %AttachmentLink{
       task_attachment_id: id,
       task_id: link.task_id,
+      comment_id: comment_id,
       board_id: link.board_id,
       run_id: link.run_id
     }

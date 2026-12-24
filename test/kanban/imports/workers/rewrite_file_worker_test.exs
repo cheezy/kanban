@@ -414,6 +414,29 @@ defmodule Kanban.Imports.Workers.RewriteFileWorkerTest do
     end
   end
 
+  # Freeze enqueues no copy for such a run; a job may still reach one.
+  describe "a run set to leave its files in Jira" do
+    setup ctx do
+      rewrite = written(ctx, [file("1", "a.txt", "one"), file("2", "b.zip", "two", size: 0)])
+      ctx.run |> Ecto.Changeset.change(options: %{"files" => "link_only"}) |> Repo.update!()
+      %{rewrite: rewrite}
+    end
+
+    test "asks for no file and freezes each as a link", %{rewrite: rewrite} do
+      stub_files(%{"1" => "one"})
+
+      assert :ok = perform(rewrite)
+      assert requested() == []
+      assert files(rewrite) == []
+      assert reasons(rewrite) == %{"a.txt" => "link_only", "b.zip" => "empty"}
+    end
+
+    test "gives the same reason when the job gave up", %{rewrite: rewrite} do
+      assert :ok = FileCopy.give_up(rewrite.run_id, rewrite.id)
+      assert reasons(rewrite) == %{"a.txt" => "link_only", "b.zip" => "empty"}
+    end
+  end
+
   describe "trying again" do
     test "a 429 snoozes for the time Jira asked, and past 20 snoozes freezes", ctx do
       rewrite = written(ctx, [file("1", "a.txt", "one")])

@@ -57,6 +57,14 @@ defmodule Kanban.Imports.Writer.LinksTest do
     test "is the same whatever order the labels come in" do
       assert Links.snapshot(entry(), ["a", "b"]) == Links.snapshot(entry(), ["b", "a"])
     end
+
+    test "holds the ids of the comments, beside the same fields, when there are any" do
+      without = Links.snapshot(entry(), [])
+      refute Map.has_key?(without, "comments")
+
+      assert Links.snapshot(entry(), [], %{"10231" => 512}) ==
+               Map.put(without, "comments", %{"10231" => 512})
+    end
   end
 
   describe "insert_links/3" do
@@ -75,6 +83,7 @@ defmodule Kanban.Imports.Writer.LinksTest do
         source_site: "https://acme.atlassian.net",
         task_ids: %{"10001" => task.id},
         label_names: %{"10001" => ["Backend"]},
+        comment_ids: %{"10001" => %{"10231" => 512}, "10002" => %{"10232" => 513}},
         now: DateTime.utc_now()
       }
 
@@ -91,6 +100,7 @@ defmodule Kanban.Imports.Writer.LinksTest do
       assert link.key == "ACME-1"
       assert link.unmapped == %{"reporter" => %{"displayName" => "Ana"}}
       assert link.snapshot["fields"]["labels"] == hash("Backend")
+      assert link.snapshot["comments"] == %{"10231" => 512}
     end
 
     test "inserts nothing when a link is refused", %{run: run, board: board, task: task} do

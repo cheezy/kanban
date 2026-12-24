@@ -323,6 +323,7 @@ defmodule Kanban.Imports.Writer do
       source_site: ctx.source.site_url,
       task_ids: task_ids(changes, ctx),
       label_names: label_names(entries, ctx.plan.labels),
+      comment_ids: changes.comments.ids,
       now: ctx.now
     })
   end

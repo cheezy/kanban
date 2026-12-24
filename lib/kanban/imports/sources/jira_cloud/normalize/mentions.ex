@@ -9,7 +9,8 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Mentions do
     * each run of characters that ends in a file extension, from every place
       before it on the line where a name may start. "See the Q3 report.xlsx"
       marks `report.xlsx`, `q3 report.xlsx`, `the q3 report.xlsx` and the
-      whole;
+      whole. A long dash or an ellipsis is read both as part of a name and as
+      the end of what comes before it;
     * each number of five digits or more that stands by itself, as Jira's
       attachment numbers do. Those in a link are left alone: a link's own
       attachment number is read as such, and its other numbers are ids of
@@ -44,6 +45,15 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Mentions do
   # apart, since a long name in such a script holds many.
   @word_start ~r/(?<![a-z0-9._-]|[^\x00-\x7F])\S/u
   @letter_start ~r/(?<=[^\x00-\x7F])\S/u
+
+  # A dash, dot or underscore can be inside a name, but not where a word
+  # starts: "-pay.txt" in a typed list, or "_pay.txt_". Counted apart too.
+  @marked_start ~r/(?<![a-z0-9._-]|[^\x00-\x7F])[._-]+\K(?=\S)/u
+
+  # What ends a clause and is typed with no space around it: a long dash, an
+  # ellipsis, and the two dashes or dots they are typed as. Folding a name
+  # makes a plain dash or dots of them, so it is looked for before that.
+  @break ~r/[\x{2012}-\x{2015}\x{2026}]|-{2,}|\.{2,}/u
 
   @number ~r/(?<![a-z0-9])[0-9]{5,}(?![a-z0-9])/u
   @link ~r{[a-z][a-z0-9+.-]*://\S+}u
@@ -90,15 +100,26 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Mentions do
     for line <- lines, match <- Regex.scan(pattern, line), do: List.last(match)
   end
 
-  # No file's name holds a line break.
+  # No file's name holds a line break. A line with a clause break is read as it
+  # is, since a name can hold one, and with a space in the place of each.
   defp lines(string) do
-    for line <- String.split(string, ["\n", "\r"]), folded = FileName.fold(line), do: folded
+    for line <- String.split(string, ["\n", "\r"]),
+        line = String.replace_invalid(line, ""),
+        reading <- Enum.uniq([line, String.replace(line, @break, " ")]),
+        folded = FileName.fold(reading),
+        do: folded
   end
 
   defp names(line) do
     case ends(line) do
-      [] -> []
-      ends -> Enum.flat_map([@word_start, @letter_start], &names(line, ends, starts(line, &1)))
+      [] ->
+        []
+
+      ends ->
+        Enum.flat_map(
+          [@word_start, @letter_start, @marked_start],
+          &names(line, ends, starts(line, &1))
+        )
     end
   end
 

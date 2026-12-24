@@ -25,9 +25,10 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Files do
 
   An attachment is restricted when a restricted document points at it, or
   may do so: some restricted document points at a file that cannot be told (a
-  media node with no name or a name no attachment has, a link to a file the
-  issue does not list, a body of an unknown shape), or the comments or
-  worklogs were not all read. What such a comment means may be another issue's
+  media node with no name, a name no attachment has or one under which the
+  documents show more files than have it, a link to a file the issue does not
+  list, a body of an unknown shape), or the comments or worklogs were not all
+  read. What such a comment means may be another issue's
   file: `elsewhere/3` gives what is needed to find it there.
 
   **What opens a file.** Only this: a media node of a restricted document is
@@ -125,13 +126,27 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Files do
     {restricted, visible} = Enum.split_with(documents, & &1.restricted?)
     names = Enum.frequencies_by(attachments, &FileName.fold(&1.filename))
     pointers = restricted_pointers(restricted, visible)
+    unknown? = any_unidentified?(pointers, sure_names(names, documents), attachments)
 
     %{
       names: names,
       pointers: pointers,
       shown: Enum.map(visible, &shown_in/1),
-      unidentified?: not all_read? or any_unidentified?(pointers, names, attachments)
+      unidentified?: not all_read? or unknown?
     }
+  end
+
+  # The attachments' names without those under which the documents show more
+  # files, by their media ids, than have the name. One of these files is
+  # attached under another name or gone, and nothing says which.
+  defp sure_names(names, documents) do
+    shown = documents |> files_shown() |> Enum.frequencies_by(fn {_id, name} -> name end)
+    Map.reject(names, fn {name, count} -> Map.get(shown, name, 0) > count end)
+  end
+
+  defp files_shown(documents) do
+    keys = for document <- documents, node <- file_nodes(document.body, []), do: media_key(node)
+    keys |> Enum.uniq() |> Enum.reject(&is_nil/1)
   end
 
   defp shown_in(document), do: {document.comment_id, shown(document.body)}
@@ -310,17 +325,39 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Files do
   # A document's text as Stride writes it, its text run together (a name partly
   # in bold is several nodes), and each string in it, links and attributes
   # included, with its escapes.
+  #
+  # A name can start after the end of a line or be split over it, so the lines
+  # are joined with a space and with nothing. Each two that follow one another
+  # are joined by themselves too: with all joined, the text around a split name
+  # runs into it.
   defp readings(body) do
     Enum.concat(
-      [Adf.to_text(body), run_together(body)],
+      [Adf.to_text(body), run_together(body, " "), run_together(body, ""), line_pairs(body)],
       body |> strings([]) |> Enum.flat_map(&spellings/1)
     )
   end
 
-  defp run_together(%{"text" => text}) when is_binary(text), do: text
-  defp run_together(%{"content" => nodes}), do: run_together(nodes)
-  defp run_together(nodes) when is_list(nodes), do: Enum.map_join(nodes, &run_together/1)
-  defp run_together(_node), do: ""
+  defp line_pairs(body) do
+    body
+    |> run_together("\n")
+    |> String.split("\n")
+    |> Enum.reject(&(String.trim(&1) == ""))
+    |> Enum.chunk_every(2, 1, :discard)
+    |> Enum.map_join("\n", &Enum.join/1)
+  end
+
+  # `break` stands for each line break, and around each paragraph, heading,
+  # list item or cell.
+  defp run_together(%{"text" => text}, _break) when is_binary(text), do: text
+  defp run_together(%{"type" => "hardBreak"}, break), do: break
+
+  defp run_together(%{"content" => nodes}, break),
+    do: break <> run_together(nodes, break) <> break
+
+  defp run_together(nodes, break) when is_list(nodes),
+    do: Enum.map_join(nodes, &run_together(&1, break))
+
+  defp run_together(_node, _break), do: ""
 
   defp strings(value, found) when is_binary(value), do: [value | found]
   defp strings(values, found) when is_list(values), do: Enum.reduce(values, found, &strings/2)
