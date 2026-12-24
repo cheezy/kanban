@@ -3176,6 +3176,7 @@ starts.
 | Projects | `GET /rest/api/3/project/search` |
 | Boards and their layout | `GET /rest/agile/1.0/board`, `GET /rest/agile/1.0/board/{id}/configuration` (columns → statuses, filter id) |
 | Board filter | `GET /rest/api/3/filter/{id}` (the board's JQL) |
+| Saved filters | `GET /rest/api/3/filter/search` with `expand=jql,favourite`: the account's own filters, its favourites and those shared with it (not yet checked on the test site, which has no saved filter) |
 | Field catalogue | `GET /rest/api/3/field` |
 | Priorities, statuses, issue types, link types | `GET /rest/api/3/priority/search` (paged; `GET /rest/api/3/priority` is deprecated, see below), `GET /rest/api/3/status`, `GET /rest/api/3/issuetype`, `GET /rest/api/3/issueLinkType` |
 | Time tracking | `GET /rest/api/3/configuration/timetracking/options` (`workingHoursPerDay`, `workingDaysPerWeek`) |

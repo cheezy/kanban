@@ -148,13 +148,18 @@ defmodule Kanban.Imports.Sources.JiraCloudTest do
       assert [{"GET", @projects_path, _params}, {"POST", _, _}, {"POST", _, _}] = requests()
     end
 
-    test "an empty page ends paging even when it is not marked last" do
-      stub_jira(fn "GET", @projects_path, _params ->
-        %{"startAt" => 0, "total" => 5, "isLast" => false, "values" => []}
-      end)
+    test "an empty page that says there is more is an error, not a short list" do
+      for more <- [%{"isLast" => false}, %{"total" => 5}] do
+        stub_jira(fn "GET", @projects_path, _params -> Map.put(more, "values", []) end)
 
+        assert JiraCloud.list_projects(connection()) == {:error, :invalid_response}
+        assert [{"GET", @projects_path, _params}] = requests()
+      end
+    end
+
+    test "an empty last page ends paging" do
+      stub_jira(fn "GET", @projects_path, _params -> %{"total" => 0, "values" => []} end)
       assert JiraCloud.list_projects(connection()) == {:ok, []}
-      assert [{"GET", @projects_path, _params}] = requests()
     end
 
     test "without isLast, paging stops at total" do
