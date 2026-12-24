@@ -153,6 +153,25 @@ defmodule Kanban.Imports.UndoTest do
     Repo.reload!(board)
   end
 
+  # A task of the boards `ids` other than those in `except`.
+  defp task_on(ids, except) do
+    from(t in Task,
+      join: c in assoc(t, :column),
+      where: c.board_id in ^ids and t.id not in ^except and t.type != :goal,
+      order_by: t.id,
+      limit: 1
+    )
+    |> Repo.one!()
+  end
+
+  # Puts `task` on a board the run did not create.
+  defp move_away(ctx, task) do
+    column = ctx |> other_board() |> Map.fetch!(:id) |> column("Backlog")
+
+    {1, _} =
+      from(t in Task, where: t.id == ^task.id) |> Repo.update_all(set: [column_id: column.id])
+  end
+
   # -- preview -----------------------------------------------------------------
 
   describe "preview/2" do
@@ -199,12 +218,51 @@ defmodule Kanban.Imports.UndoTest do
       board = Repo.get!(Board, first)
       {:ok, _token} = ApiTokens.create_api_token(ctx.admin, board, %{name: "CI"})
       webhook_endpoint_fixture(board)
+      move_away(ctx, task_on(ids, [added.id, imported.id]))
 
       assert {:ok, preview} = Imports.undo_preview(ctx.admin_scope, ctx.run)
 
       # One of each kind, so every count is 1.
       assert preview.changes == Map.new(Changes.kinds(), &{&1, 1})
       assert preview.confirm_name == hd(preview.boards).name
+    end
+
+    test "a task moved to another board is counted, asks for the name, and stays", ctx do
+      ids = run_board_ids(ctx.run)
+      imported = task_on(ids, [])
+      move_away(ctx, imported)
+      # It is this run's task, and no other's.
+      other_run = run_fixture(ctx.workspace, %{status: :imported})
+      assert %{tasks_moved_away: 0} = Changes.counts(other_run, ids)
+
+      assert {:ok, %{changes: %{tasks_moved_away: 1, tasks_edited: 0}, confirm_name: name}} =
+               Imports.undo_preview(ctx.admin_scope, ctx.run)
+
+      assert is_binary(name)
+      assert Imports.undo_run(ctx.admin_scope, ctx.run) == {:error, :confirmation_required}
+      assert {:ok, _undone} = Imports.undo_run(ctx.admin_scope, ctx.run, confirm_name: name)
+      assert Repo.reload(imported)
+    end
+
+    test "a goal and a task a sign-off wrote count as moved away too", ctx do
+      [board_id | _rest] = ids = run_board_ids(ctx.run)
+      column = column(board_id, "Backlog")
+      [goal, task] = for title <- ["Goal", "Task"], do: task_fixture(column, %{title: title})
+
+      rewrite =
+        rewrite_fixture(ctx.run, Repo.get!(Board, board_id), %{status: :signed_off})
+        |> Ecto.Changeset.change(goal_id: goal.id)
+        |> Repo.update!()
+
+      %SourceLink{task_id: task.id, rewrite_id: rewrite.id}
+      |> SourceLink.changeset(%{external_id: "10052", external_key: "STRA-52"})
+      |> Repo.insert!()
+
+      assert %{tasks_moved_away: 0} = Changes.counts(ctx.run, ids)
+      move_away(ctx, goal)
+      move_away(ctx, task)
+      assert %{tasks_moved_away: 2} = Changes.counts(ctx.run, ids)
+      assert %{tasks_moved_away: 0} = Changes.counts(ctx.run, [])
     end
 
     test "does not count a file copied from Jira, whatever its time", ctx do

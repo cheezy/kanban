@@ -127,6 +127,28 @@ defmodule Kanban.Imports.Workers.TaskFileWorkerTest do
     end
   end
 
+  describe "the run's page" do
+    test "is told when a file reached a task or its task is gone, and only then", ctx do
+      run_id = ctx.run.id
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "import_run:#{run_id}")
+      file = source(ctx, "First file.", [ctx.first])
+
+      fail_stream(file.storage_key)
+      capture_log(fn -> assert {:error, :files_unavailable} = run_job(ctx.rewrite) end)
+      refute_received {:import_run_updated, _update}
+
+      Process.delete(:on_stream)
+      assert :ok = run_job(ctx.rewrite)
+      assert_received {:import_run_updated, %{id: ^run_id, status: :imported}}
+      refute_received {:import_run_updated, _update}
+
+      source(ctx, "Second file.", [ctx.second])
+      Repo.delete!(ctx.second)
+      assert :ok = run_job(ctx.rewrite)
+      assert_received {:import_run_updated, %{id: ^run_id}}
+    end
+  end
+
   describe "room freed later in the same attempt" do
     test "by a deleted task after the refused one lets the last copy through", ctx do
       file = source(ctx, String.duplicate("x", 100), [ctx.first, ctx.second])

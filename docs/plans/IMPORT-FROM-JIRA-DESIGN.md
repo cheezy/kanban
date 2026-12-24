@@ -1517,7 +1517,8 @@ Deleting a board also deletes its API tokens, webhook endpoints, labels,
 memberships and every file on it. If anything has changed in Stride on those
 boards since the import, the confirmation lists it and asks the importer to
 type the board name: tasks added, tasks edited or moved (by the field
-snapshot), comments, files uploaded in Stride, agent completions, API tokens,
+snapshot), tasks moved to a board the run did not create (they stay there),
+comments, files uploaded in Stride, agent completions, API tokens,
 webhook endpoints and members added. After **Finish migration**, undo is no
 longer offered; the boards are ordinary boards.
 

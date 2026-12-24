@@ -254,6 +254,29 @@ defmodule Kanban.Imports.FetchTest do
     end
   end
 
+  describe "check_source/1" do
+    test "gives connection_for/2's answers, and records no refusal", ctx do
+      assert Fetch.check_source(ctx.run) == :ok
+
+      no_creator = %{ctx.run | created_by_id: nil}
+      member = %{ctx.run | created_by_id: ctx.member.id}
+      no_connection = %{ctx.run | connection_id: nil}
+
+      from(c in Kanban.Imports.Connection, where: c.id == ^ctx.run.connection_id)
+      |> Repo.update_all(set: [api_token: nil])
+
+      codes = for run <- [no_creator, member, no_connection, ctx.run], do: Fetch.check_source(run)
+
+      assert codes ==
+               for(
+                 code <- ~w(not_allowed not_allowed connection_missing token_missing),
+                 do: {:error, code}
+               )
+
+      assert Kanban.AuditLog.list_events([action: "import_action_refused"], order: :asc) == []
+    end
+  end
+
   describe "the Kanban.Imports delegates" do
     test "start, cancel and subscribe go through Kanban.Imports", ctx do
       :ok = Kanban.Imports.subscribe_run(ctx.admin_page_scope, ctx.run.id)

@@ -12,9 +12,13 @@ defmodule Kanban.Imports.Report do
   with the issues they held, the issues that were not written, and the
   people the issues name who match no Stride user.
 
+  It accounts for every staged Jira file the same way (`files`,
+  `Kanban.Imports.Report.Files`): each is in exactly one outcome, and those
+  that stay links to Jira or failed are listed with the reason.
+
   The report is built on read from the run's rows and writes nothing.
   Staging is purged after an import (and at once when every board failed),
-  so once it is gone the report has no issues to count, and says so through
+  so once it is gone the report has no issues or files to count, and says so through
   `staged?`; the boards, failures and work left in Jira still show.
 
   Restricted issues (with a Jira security level) are never fetched and no
@@ -31,6 +35,7 @@ defmodule Kanban.Imports.Report do
   alias Kanban.Accounts.Scope
   alias Kanban.Imports
   alias Kanban.Imports.Report.Classify
+  alias Kanban.Imports.Report.Files
   alias Kanban.Imports.Report.Sources
   alias Kanban.Imports.Run
 
@@ -63,6 +68,7 @@ defmodule Kanban.Imports.Report do
           dropped: [%{key: String.t(), group: String.t(), reason: String.t(), by: atom()}],
           failures: [%{board: String.t(), error: String.t() | nil, keys: [String.t()]}],
           not_written: [String.t()],
+          files: Files.t(),
           unmatched_people: [Sources.person()]
         }
 
@@ -98,14 +104,18 @@ defmodule Kanban.Imports.Report do
         status: run.status,
         staged?: issues != [],
         total: length(issues),
-        counts: Map.new(Classify.outcomes(), &{&1, length(outcome(by_outcome, &1))}),
+        counts: counts(by_outcome),
         issues: issues,
         boards: sources.boards,
+        files: Files.build(run, sources, issues),
         unmatched_people: sources.unmatched_people
       },
       lists(sources, by_outcome)
     )
   end
+
+  defp counts(by_outcome),
+    do: Map.new(Classify.outcomes(), &{&1, length(outcome(by_outcome, &1))})
 
   defp lists(sources, by_outcome) do
     %{

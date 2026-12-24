@@ -15,6 +15,12 @@ defmodule Kanban.Imports.Attachments.NotCopied do
   (`Kanban.Attachments.Filename`), or nil when nothing is left of it. The
   address Jira gave is not kept: `Kanban.Imports.TaskLink.Display.file_url/2` builds the file's page
   from the site and the id.
+
+  A `failed` file someone asked to try again
+  (`Kanban.Imports.Attachments.Retry`) has `"retry" => true` too. It is no
+  longer settled, so the copy asks for it, but it stays listed until it is
+  copied or refused: when the copy never comes to it, the task still says
+  the file is missing.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -26,12 +32,21 @@ defmodule Kanban.Imports.Attachments.NotCopied do
   alias Kanban.Repo
 
   @key "files_not_copied"
+  @failed "failed"
 
   @typedoc "A file that was not copied, as the copy notes it."
   @type entry :: %{id: String.t(), filename: String.t() | nil, reason: SourceFiles.reason()}
 
-  @typedoc "A file that was not copied, as the link lists it."
-  @type listed :: %{id: String.t(), filename: String.t() | nil, reason: String.t()}
+  @typedoc """
+  A file that was not copied, as the link lists it. `retry?` is whether it is
+  to be tried again.
+  """
+  @type listed :: %{
+          id: String.t(),
+          filename: String.t() | nil,
+          reason: String.t(),
+          retry?: boolean()
+        }
 
   @doc "The key of a link's unmapped data that lists the files."
   @spec key() :: String.t()
@@ -45,7 +60,12 @@ defmodule Kanban.Imports.Attachments.NotCopied do
   def list(%TaskLink{unmapped: %{@key => entries}}) when is_list(entries) do
     for %{"id" => id, "reason" => reason} = entry when is_binary(id) and is_binary(reason) <-
           entries,
-        do: %{id: id, filename: text(entry["filename"]), reason: reason}
+        do: %{
+          id: id,
+          filename: text(entry["filename"]),
+          reason: reason,
+          retry?: entry["retry"] == true
+        }
   end
 
   def list(%TaskLink{}), do: []
@@ -76,10 +96,13 @@ defmodule Kanban.Imports.Attachments.NotCopied do
   defp write(nil, _entries), do: {:ok, :gone}
 
   defp write(link, entries) do
-    unmapped = link |> listed_with(entries) |> put_in_unmapped(link.unmapped)
+    with {:ok, _link} <- replace(link, listed_with(link, entries)), do: {:ok, :ok}
+  end
 
-    with {:ok, _link} <- link |> TaskLink.changeset(%{unmapped: unmapped}) |> Repo.update(),
-         do: {:ok, :ok}
+  defp replace(link, listed) do
+    link
+    |> TaskLink.changeset(%{unmapped: put_in_unmapped(listed, link.unmapped)})
+    |> Repo.update()
   end
 
   defp listed_with(link, entries) do
@@ -93,6 +116,9 @@ defmodule Kanban.Imports.Attachments.NotCopied do
   defp put_in_unmapped([], unmapped), do: Map.delete(unmapped, @key)
   defp put_in_unmapped(listed, unmapped), do: Map.put(unmapped, @key, listed)
 
+  defp to_map(%{retry?: true} = entry),
+    do: entry |> Map.delete(:retry?) |> to_map() |> Map.put("retry", true)
+
   defp to_map(%{id: id, filename: filename, reason: reason}),
     do: %{"id" => id, "filename" => stored_name(filename), "reason" => to_string(reason)}
 
@@ -103,6 +129,37 @@ defmodule Kanban.Imports.Attachments.NotCopied do
       {:ok, name} -> name
       {:error, _reason} -> nil
     end
+  end
+
+  @doc """
+  Marks the files the link with id `link_id` lists as `failed` to be tried
+  again, and returns how many were not marked yet. Every other entry stays as
+  it is. The link's row is locked meanwhile, as in `record/2`.
+  """
+  @spec retry_failed(integer()) :: non_neg_integer()
+  def retry_failed(link_id) when is_integer(link_id) do
+    {:ok, count} =
+      Repo.transact(fn ->
+        from(l in TaskLink, where: l.id == ^link_id, lock: "FOR UPDATE")
+        |> Repo.one()
+        |> mark_failed()
+      end)
+
+    count
+  end
+
+  defp mark_failed(nil), do: {:ok, 0}
+
+  defp mark_failed(link) do
+    {marked, count} =
+      link
+      |> list()
+      |> Enum.map_reduce(0, fn
+        %{reason: @failed, retry?: false} = entry, count -> {%{entry | retry?: true}, count + 1}
+        entry, count -> {entry, count}
+      end)
+
+    with {:ok, _link} <- replace(link, Enum.map(marked, &to_map/1)), do: {:ok, count}
   end
 
   @doc """

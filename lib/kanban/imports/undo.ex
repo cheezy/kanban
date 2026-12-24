@@ -5,7 +5,8 @@ defmodule Kanban.Imports.Undo do
 
   `preview/2` is what the run page's confirmation shows: the boards the run
   created, with their task counts, and what has changed in Stride on them
-  since the import (`Kanban.Imports.Undo.Changes`). When anything has, the
+  since the import (`Kanban.Imports.Undo.Changes`), the tasks moved to another
+  board, which stay there, included. When anything has, the
   confirmation asks for the name of the first board listed (`confirm_name`).
 
   `undo/3` re-reads the person's account and role first
@@ -51,7 +52,8 @@ defmodule Kanban.Imports.Undo do
        The files copied onto the tasks and the source files the rewrites
        still hold go with their board, and the `AFTER DELETE` trigger of each
        table queues their blobs for removal
-       (`Kanban.Attachments.BlobDeletion`);
+       (`Kanban.Attachments.BlobDeletion`). Nothing is queued to copy them
+       again, and a retry of the failed ones finds the run undone;
     7. purges what is left of the run's staging and writes the
        `import_run_undone` audit row.
 
@@ -177,7 +179,7 @@ defmodule Kanban.Imports.Undo do
 
   defp build_preview(run) do
     boards = Changes.boards(run)
-    changes = boards |> Enum.map(& &1.id) |> Changes.counts()
+    changes = Changes.counts(run, Enum.map(boards, & &1.id))
     %{boards: boards, changes: changes, confirm_name: confirm_name(boards, changes)}
   end
 

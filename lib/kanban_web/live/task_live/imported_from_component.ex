@@ -32,6 +32,7 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponent do
   alias Kanban.Imports.Attachments.NotCopied
   alias Kanban.Imports.TaskLink.Display
   alias KanbanWeb.Duration
+  alias KanbanWeb.ImportLive.FileReasons
   alias KanbanWeb.TaskLive.AttachmentUploads
 
   @max_depth 4
@@ -205,29 +206,13 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponent do
           <span :if={!file.url} style="min-width: 0;">
             {AttachmentUploads.display_name(file.filename)}
           </span>
-          <span>{reason(file.reason)}</span>
+          <span>{FileReasons.message(file.reason)}</span>
         </li>
       </ul>
       <.more count={@hidden} />
     </section>
     """
   end
-
-  # The codes of Kanban.Imports.Rewrite.SourceFiles.reason/0, stored as text.
-  # A copy refused for the reason an upload is says the same thing. too_large
-  # is not quite that: a small file that is more than Jira said has it too.
-  defp reason("too_large"),
-    do: gettext("This file is over the size limit, or larger than Jira reported.")
-
-  defp reason("empty"), do: AttachmentUploads.error_message(:empty)
-  defp reason("type_not_stored"), do: AttachmentUploads.error_message(:type_not_allowed)
-  defp reason("type_mismatch"), do: AttachmentUploads.error_message(:type_mismatch)
-  defp reason("too_many_files"), do: AttachmentUploads.error_message(:too_many_files)
-  defp reason("quota"), do: AttachmentUploads.error_message(:quota_exceeded)
-  defp reason("plan"), do: AttachmentUploads.error_message({:plan_required, :attachments})
-  defp reason("bad_name"), do: gettext("This file name can't be used.")
-  defp reason("link_only"), do: gettext("This import was set to leave its files in Jira.")
-  defp reason(_failed), do: gettext("This file could not be copied from Jira.")
 
   attr :source, :map, required: true
 

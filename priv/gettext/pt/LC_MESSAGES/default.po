@@ -19748,6 +19748,7 @@ msgstr "Por que este trabalho fica no Jira?"
 msgid "Work that has not started is always rewritten, never imported field by field: a copy would arrive with the fields an agent needs left empty. You can leave it in Jira instead."
 msgstr "O trabalho não iniciado é sempre reescrito, nunca importado campo a campo: uma cópia chegaria com vazios os campos de que um agente precisa. Você pode deixá-lo no Jira em vez disso."
 
+#: lib/kanban_web/live/import_live/files_section.ex
 #: lib/kanban_web/live/import_live/paths.html.heex
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/show.html.heex
@@ -20844,11 +20845,6 @@ msgstr "Reescritos como tarefas"
 
 #: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
-msgid "The fetched issues are no longer kept, so they are not counted one by one. The boards and the work left in Jira are still listed."
-msgstr "Os itens obtidos não são mais mantidos, então não são contados um a um. Os quadros e o trabalho deixado no Jira continuam listados."
-
-#: lib/kanban_web/live/import_live/report_section.ex
-#, elixir-autogen, elixir-format
 msgid "These issues hold text that looks like a credential, so the agent never saw them. Each must be dropped with a reason before its epic is signed off."
 msgstr "Estes itens contêm texto que parece uma credencial, então o agente nunca os viu. Cada um deve ser descartado com um motivo antes de o épico ser aprovado."
 
@@ -20857,6 +20853,7 @@ msgstr "Estes itens contêm texto que parece uma credencial, então o agente nun
 msgid "These people are named on the issues but match no Stride user here, so nothing is assigned to them."
 msgstr "Estas pessoas são citadas nos itens, mas não correspondem a nenhum usuário do Stride aqui, então nada é atribuído a elas."
 
+#: lib/kanban_web/live/import_live/files_section.ex
 #: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting for a rewrite"
@@ -21829,17 +21826,17 @@ msgstr "O arquivo %{file} é citado apenas por tarefas deixadas de fora (%{tasks
 msgid "Files not copied from Jira"
 msgstr "Arquivos não copiados do Jira"
 
-#: lib/kanban_web/live/task_live/imported_from_component.ex
+#: lib/kanban_web/live/import_live/file_reasons.ex
 #, elixir-autogen, elixir-format
 msgid "This file could not be copied from Jira."
 msgstr "Não foi possível copiar este arquivo do Jira."
 
-#: lib/kanban_web/live/task_live/imported_from_component.ex
+#: lib/kanban_web/live/import_live/file_reasons.ex
 #, elixir-autogen, elixir-format
 msgid "This file name can't be used."
 msgstr "Este nome de arquivo não pode ser usado."
 
-#: lib/kanban_web/live/task_live/imported_from_component.ex
+#: lib/kanban_web/live/import_live/file_reasons.ex
 #, elixir-autogen, elixir-format
 msgid "This file is over the size limit, or larger than Jira reported."
 msgstr "Este arquivo excede o limite de tamanho ou é maior do que o Jira informou."
@@ -21849,6 +21846,7 @@ msgstr "Este arquivo excede o limite de tamanho ou é maior do que o Jira inform
 msgid "After Import, Stride copies the files of the issues to rewrite, unless you choose Link to Jira only in the preview. A file it cannot store is listed as a link to Jira, and one that only a restricted comment mentions is left out."
 msgstr "Depois da importação, o Stride copia os arquivos dos itens a serem reescritos, a menos que você escolha Apenas link para o Jira na prévia. Um arquivo que ele não consegue armazenar aparece como link para o Jira, e um que só um comentário restrito menciona fica de fora."
 
+#: lib/kanban_web/live/import_live/files_section.ex
 #: lib/kanban_web/live/import_live/preview.html.heex
 #, elixir-autogen, elixir-format
 msgid "Files"
@@ -21864,7 +21862,113 @@ msgstr "A importação copia os arquivos anexados no Jira. Marque esta opção p
 msgid "Link to Jira only"
 msgstr "Apenas link para o Jira"
 
-#: lib/kanban_web/live/task_live/imported_from_component.ex
+#: lib/kanban_web/live/import_live/file_reasons.ex
 #, elixir-autogen, elixir-format
 msgid "This import was set to leave its files in Jira."
 msgstr "Esta importação foi configurada para deixar os arquivos no Jira."
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} Jira file, each counted once below"
+msgid_plural "%{count} Jira files, each counted once below"
+msgstr[0] "%{count} arquivo do Jira, contado uma vez abaixo"
+msgstr[1] "%{count} arquivos do Jira, cada um contado uma vez abaixo"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Copied to Stride"
+msgstr "Copiados para o Stride"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Could not be copied"
+msgstr "Não puderam ser copiados"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Files by outcome"
+msgstr "Arquivos por resultado"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Files left as links to Jira"
+msgstr "Arquivos deixados como links para o Jira"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Files that failed"
+msgstr "Arquivos que falharam"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Left as links to Jira"
+msgstr "Deixados como links para o Jira"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "No failed file can be tried again."
+msgstr "Nenhum arquivo com falha pode ser tentado novamente."
+
+#: lib/kanban_web/live/import_live/file_reasons.ex
+#, elixir-autogen, elixir-format
+msgid "No task written from this issue uses this file."
+msgstr "Nenhuma tarefa escrita a partir deste item usa este arquivo."
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "On issues with no task in Stride"
+msgstr "Em itens sem tarefa no Stride"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "On restricted comments, never copied or listed"
+msgstr "Em comentários restritos, nunca copiados nem listados"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can retry the files of an import."
+msgstr "Somente um administrador da organização pode tentar novamente os arquivos de uma importação."
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Retry failed files"
+msgstr "Tentar novamente os arquivos com falha"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Retrying…"
+msgstr "Tentando novamente…"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "The fetched issues are no longer kept, so they and their files are not counted one by one. The boards and the work left in Jira are still listed."
+msgstr "Os itens buscados não são mais mantidos, portanto nem eles nem seus arquivos são contados um a um. Os quadros e o trabalho deixado no Jira continuam listados."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The files of this import can no longer be copied."
+msgstr "Os arquivos desta importação não podem mais ser copiados."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Trying %{count} file again."
+msgid_plural "Trying %{count} files again."
+msgstr[0] "Tentando novamente %{count} arquivo."
+msgstr[1] "Tentando novamente %{count} arquivos."
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting to be copied"
+msgstr "Aguardando a cópia"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} task moved to another board, where it stays"
+msgid_plural "%{count} tasks moved to another board, where they stay"
+msgstr[0] "%{count} tarefa movida para outro quadro, onde permanece"
+msgstr[1] "%{count} tarefas movidas para outro quadro, onde permanecem"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting files are copied in the background. A rewritten issue's file that the plan or a limit refuses waits too: its rewrite's page lists it, and it is tried again every day."
+msgstr "Os arquivos em espera são copiados em segundo plano. O arquivo de um item reescrito que o plano ou um limite recusa também espera: a página da sua reescrita o lista, e ele é tentado novamente todos os dias."

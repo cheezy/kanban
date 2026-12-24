@@ -5,8 +5,9 @@ defmodule KanbanWeb.ImportLive.ReportSection do
   outcome, the destination boards with links, the work left in Jira with
   the reason, who chose it and when, the issues held out of a rewrite or
   dropped with a reason, the boards that failed with their issues, the
-  issues not written, a note on restricted issues, and the people the
-  issues name who match no Stride user.
+  issues not written, where each Jira file ended
+  (`KanbanWeb.ImportLive.FilesSection`), a note on restricted issues, and the
+  people the issues name who match no Stride user.
 
   Rendering only: `KanbanWeb.ImportLive.Show` loads the report
   (`Kanban.Imports.run_report/2`, a `t:Kanban.Imports.Report.t/0`). Keys,
@@ -16,6 +17,7 @@ defmodule KanbanWeb.ImportLive.ReportSection do
   use KanbanWeb, :html
 
   alias Kanban.Imports.Report
+  alias KanbanWeb.ImportLive.FilesSection
   alias KanbanWeb.ImportLive.Paths
   alias KanbanWeb.ImportLive.RewriteList
   alias KanbanWeb.ImportLive.RunProgress
@@ -66,7 +68,7 @@ defmodule KanbanWeb.ImportLive.ReportSection do
       </p>
       <p :if={!@report.staged?} id="import-report-purged" style={@note_style}>
         {gettext(
-          "The fetched issues are no longer kept, so they are not counted one by one. The boards and the work left in Jira are still listed."
+          "The fetched issues are no longer kept, so they and their files are not counted one by one. The boards and the work left in Jira are still listed."
         )}
       </p>
 
@@ -209,6 +211,12 @@ defmodule KanbanWeb.ImportLive.ReportSection do
         </p>
         <.keys keys={@report.not_written} label={gettext("Issues not written")} />
       </div>
+
+      <FilesSection.files
+        :if={@report.files.total > 0}
+        files={@report.files}
+        retry?={@report.status in [:importing, :imported]}
+      />
 
       <div id="import-report-restricted">
         <h3 style={@h3_style}>{gettext("Restricted issues")}</h3>

@@ -26,7 +26,10 @@ defmodule KanbanWeb.ImportLive.Show do
   (`Kanban.Imports.run_report/2`, rendered by
   `KanbanWeb.ImportLive.ReportSection`), built again on each run broadcast:
   every fetched issue counted once by outcome, the boards, the work left in
-  Jira with why, who and when, and the people not matched.
+  Jira with why, who and when, every Jira file counted once by outcome, and
+  the people not matched. **Retry failed files** there copies the files that
+  failed again, through `Kanban.Imports.retry_failed_files/3`, which re-reads
+  the user and the role first.
 
   While the run is `imported`, **Undo import** opens a confirmation
   (`KanbanWeb.ImportLive.UndoDialog`, from `Kanban.Imports.undo_preview/2`)
@@ -227,6 +230,12 @@ defmodule KanbanWeb.ImportLive.Show do
     |> undone(socket, typed)
   end
 
+  def handle_event("retry_failed_files", _params, socket) do
+    socket.assigns.current_scope
+    |> Imports.retry_failed_files(socket.assigns.run, surface: :live_view)
+    |> retried(socket)
+  end
+
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   @impl true
@@ -250,24 +259,8 @@ defmodule KanbanWeb.ImportLive.Show do
      |> put_flash(:info, gettext("Import cancelled. The data it fetched was deleted."))}
   end
 
-  # The run has moved on, or is gone: show it as it is now.
-  defp cancelled({:error, reason}, socket) when reason in [:invalid_transition, :stale] do
-    %{current_scope: scope, run: run} = socket.assigns
-
-    case Imports.get_run(scope, run.id) do
-      {:ok, current} ->
-        {:noreply,
-         socket
-         |> assign(:run, current)
-         |> put_flash(:error, gettext("This import can no longer be cancelled."))}
-
-      {:error, :not_found} ->
-        {:noreply,
-         socket
-         |> put_flash(:error, gettext("That import no longer exists."))
-         |> push_navigate(to: ~p"/imports")}
-    end
-  end
+  defp cancelled({:error, reason}, socket) when reason in [:invalid_transition, :stale],
+    do: moved_on(socket, gettext("This import can no longer be cancelled."))
 
   defp cancelled({:error, :forbidden}, socket) do
     {:noreply,
@@ -364,26 +357,8 @@ defmodule KanbanWeb.ImportLive.Show do
      socket |> close_undo() |> put_flash(:error, gettext("This workspace is archived."))}
   end
 
-  # The run has moved on, or is gone: show it as it is now.
-  defp undone({:error, reason}, socket, _typed) when reason in [:invalid_transition, :stale] do
-    %{current_scope: scope, run: run} = socket.assigns
-
-    case Imports.get_run(scope, run.id) do
-      {:ok, current} ->
-        {:noreply,
-         socket
-         |> close_undo()
-         |> assign(:run, current)
-         |> put_flash(:error, gettext("This import can no longer be undone."))
-         |> load_lists()}
-
-      {:error, :not_found} ->
-        {:noreply,
-         socket
-         |> put_flash(:error, gettext("That import no longer exists."))
-         |> push_navigate(to: ~p"/imports")}
-    end
-  end
+  defp undone({:error, reason}, socket, _typed) when reason in [:invalid_transition, :stale],
+    do: moved_on(socket, gettext("This import can no longer be undone."))
 
   defp undone({:error, :forbidden}, socket, _typed) do
     {:noreply,
@@ -398,6 +373,60 @@ defmodule KanbanWeb.ImportLive.Show do
   # The flag is off, the user is gone or disabled, the workspace is out of
   # reach, or (from the preview) the role is gone.
   defp undone({:error, _hidden}, socket, _typed), do: {:noreply, refuse_hidden(socket)}
+
+  # The files tried again now wait to be copied, and the button goes.
+  defp retried({:ok, count}, socket) do
+    message =
+      if count > 0,
+        do: ngettext("Trying %{count} file again.", "Trying %{count} files again.", count),
+        else: gettext("No failed file can be tried again.")
+
+    {:noreply, socket |> put_flash(:info, message) |> load_lists()}
+  end
+
+  defp retried({:error, reason}, socket) when reason in [:invalid_transition, :stale],
+    do: moved_on(socket, gettext("The files of this import can no longer be copied."))
+
+  defp retried({:error, :forbidden}, socket) do
+    {:noreply,
+     socket
+     |> put_flash(:error, gettext("Only an org-admin can retry the files of an import."))
+     |> push_navigate(to: ~p"/imports")}
+  end
+
+  defp retried({:error, {:plan_required, :imports}}, socket),
+    do: {:noreply, push_navigate(socket, to: ~p"/imports")}
+
+  defp retried({:error, :workspace_archived}, socket),
+    do: retried({:error, {:copy_refused, "workspace_archived"}}, socket)
+
+  defp retried({:error, {:copy_refused, code}}, socket),
+    do: {:noreply, put_flash(socket, :error, error_message(code))}
+
+  # The flag is off, the user is gone or disabled, or the workspace is out
+  # of reach.
+  defp retried({:error, _hidden}, socket), do: {:noreply, refuse_hidden(socket)}
+
+  # The run has moved on, or is gone: show it as it is now, with `message`.
+  defp moved_on(socket, message) do
+    %{current_scope: scope, run: run} = socket.assigns
+
+    case Imports.get_run(scope, run.id) do
+      {:ok, current} ->
+        {:noreply,
+         socket
+         |> close_undo()
+         |> assign(:run, current)
+         |> put_flash(:error, message)
+         |> load_lists()}
+
+      {:error, :not_found} ->
+        {:noreply,
+         socket
+         |> put_flash(:error, gettext("That import no longer exists."))
+         |> push_navigate(to: ~p"/imports")}
+    end
+  end
 
   defp submitted_name(%{"undo" => %{"confirm_name" => name}}) when is_binary(name), do: name
   defp submitted_name(_params), do: nil

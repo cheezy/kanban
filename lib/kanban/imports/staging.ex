@@ -256,6 +256,31 @@ defmodule Kanban.Imports.Staging do
   end
 
   @doc """
+  Every staged issue of `run` that has a file, as `files_item/2` gives it, in
+  the order they were staged. The files' names are untrusted Jira text.
+  """
+  @spec files_items(Run.t()) :: [Item.t()]
+  def files_items(%Run{id: run_id}) do
+    from(s in StagedItem,
+      where: s.run_id == ^run_id,
+      where: fragment("jsonb_path_exists(?, '$.attachments[0]')", s.data),
+      order_by: [asc: s.id],
+      select: %{
+        "external_id" => s.external_id,
+        "external_key" => s.key,
+        "attachments" => fragment("?->'attachments'", s.data)
+      }
+    )
+    |> Repo.all()
+    |> Enum.flat_map(fn data ->
+      case Item.Decoder.decode(data) do
+        {:ok, item} -> [item]
+        :error -> []
+      end
+    end)
+  end
+
+  @doc """
   `run`'s staged items as `Kanban.Imports.Item`s holding only the people
   they name (assignee, reporter, comment authors and changelog actors),
   for `Kanban.Imports.People.collect/1`. Only those parts of `data` are

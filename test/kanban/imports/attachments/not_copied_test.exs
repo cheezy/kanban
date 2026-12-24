@@ -92,11 +92,15 @@ defmodule Kanban.Imports.Attachments.NotCopiedTest do
         %{"id" => "1", "filename" => 7, "reason" => "failed"},
         %{"id" => 2, "reason" => "failed"},
         %{"id" => "3"},
-        "text"
+        "text",
+        %{"id" => "4", "filename" => "d.txt", "reason" => "failed", "retry" => true}
       ]
 
       assert NotCopied.list(%TaskLink{unmapped: %{NotCopied.key() => entries}}) ==
-               [%{id: "1", filename: nil, reason: "failed"}]
+               [
+                 %{id: "1", filename: nil, reason: "failed", retry?: false},
+                 %{id: "4", filename: "d.txt", reason: "failed", retry?: true}
+               ]
 
       assert NotCopied.list(%TaskLink{unmapped: %{NotCopied.key() => "text"}}) == []
       assert NotCopied.list(%TaskLink{unmapped: %{}}) == []

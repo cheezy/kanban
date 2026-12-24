@@ -624,12 +624,17 @@ defmodule Kanban.Imports.Workers.AttachmentWorkerTest do
     test "a crash on the last attempt records what is left as failed", ctx do
       board_id = written(ctx, [file("1", "a.txt", "one")])
       stub_files(%{"1" => fn _conn -> raise "boom" end})
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "import_run:#{ctx.run.id}")
 
       assert_raise RuntimeError, fn -> perform(ctx, board_id, attempt: 1) end
       assert reasons(ctx) == %{}
+      refute_received {:import_run_updated, _update}
 
       assert_raise RuntimeError, fn -> perform(ctx, board_id, attempt: 10) end
       assert reasons(ctx) == %{"a.txt" => "failed"}
+      # An open run page counts it as failed.
+      run_id = ctx.run.id
+      assert_received {:import_run_updated, %{id: ^run_id}}
     end
   end
 

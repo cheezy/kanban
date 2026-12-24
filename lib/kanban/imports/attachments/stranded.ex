@@ -6,7 +6,8 @@ defmodule Kanban.Imports.Attachments.Stranded do
 
   `Kanban.Imports.Workers.AttachmentWorker` records what it cannot copy, but
   not when it is killed on its last attempt (its timeout, or a node that goes
-  away), and a job that was never enqueued records nothing at all.
+  away), and a job that was never enqueued records nothing at all. Nor does it
+  settle a file someone asked to try again that it did not come to.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -25,7 +26,8 @@ defmodule Kanban.Imports.Attachments.Stranded do
 
   @doc """
   Enqueues the copy again for every board written an hour or more before
-  `now` that still has a file neither copied nor listed with a reason. A
+  `now` that still has a file neither copied nor listed with a reason, or one
+  listed as failed that someone asked to try again. A
   board whose job still waits gets no second one, and a second one beside a
   running job copies nothing twice. A board is left alone once its run is
   undone or its staging purged. Returns how many it enqueued.
@@ -41,8 +43,9 @@ defmodule Kanban.Imports.Attachments.Stranded do
   end
 
   # The import links written by `cutoff` whose issue is staged with a file
-  # that has neither an import attachment link nor a recorded reason. A
-  # restricted file never gets either, so requeued?/1 looks again.
+  # that has neither an import attachment link nor a recorded reason, or that
+  # someone asked to try again. A restricted file never gets a link or a
+  # reason, so requeued?/1 looks again.
   defp open_links(cutoff) do
     from(l in TaskLink,
       join: r in Run,
@@ -60,14 +63,20 @@ defmodule Kanban.Imports.Attachments.Stranded do
               WHERE copied.task_id = ? AND copied.board_id = ? AND copied.source_site = ?
                 AND copied.external_id = file->>'external_id'
             )
-            AND NOT COALESCE(?->(?::text), '[]') @>
-              jsonb_build_array(jsonb_build_object('id', file->'external_id'))
+            AND (
+              NOT COALESCE(?->(?::text), '[]') @>
+                jsonb_build_array(jsonb_build_object('id', file->'external_id'))
+              OR ?->(?::text) @>
+                jsonb_build_array(jsonb_build_object('id', file->'external_id', 'retry', true))
+            )
           )
           """,
           s.data,
           l.task_id,
           l.board_id,
           l.source_site,
+          l.unmapped,
+          ^NotCopied.key(),
           l.unmapped,
           ^NotCopied.key()
         ),

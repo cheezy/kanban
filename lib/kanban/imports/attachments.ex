@@ -40,6 +40,12 @@ defmodule Kanban.Imports.Attachments do
   file is not given the last room its task has. On the last attempt it is
   recorded as `failed`.
 
+  A failed file someone asked to try again
+  (`Kanban.Imports.Attachments.Retry`) counts as not settled. When the job
+  gives up without having asked for it, it is not recorded as failed again:
+  it goes on waiting, for another job of the board or for
+  `Kanban.Imports.Attachments.Stranded` the next day.
+
   Staging is purged some time after the import; what was not settled by then
   is not asked for any more.
 
@@ -169,12 +175,13 @@ defmodule Kanban.Imports.Attachments do
   @doc """
   Records each file of the board that is not settled, with the reason it was
   not to be copied or as failed: for a job that crashed on its last attempt.
-  Nothing happens to a run that has moved on.
+  A file someone asked to try again goes on waiting. Nothing happens to a run
+  that has moved on.
   """
   @spec give_up(integer(), integer()) :: :ok
   def give_up(run_id, board_id) do
     with {:ok, run} <- live_run(run_id) do
-      _stats = settle_all(link_ids(run_id, board_id), run, :failed, @none)
+      _stats = settle_all(link_ids(run_id, board_id), run, :given_up, @none)
     end
 
     :ok
@@ -274,17 +281,25 @@ defmodule Kanban.Imports.Attachments do
 
   # The files with no import attachment link and no recorded reason: those to
   # copy, oldest first, and those refused without asking Jira. A restricted
-  # one is never listed, not even by name, only counted.
+  # one is never listed, not even by name, only counted. `asked` are the ids
+  # someone asked to try again.
   defp open_files(item, link, run) do
     %{copy: copy, refused: reasons} = SourceFiles.plan([item], run)
-    settled = settled_ids(link)
+    {settled, asked} = settled_and_asked(link)
 
     %{
       link: link,
+      asked: asked,
       copy: copy |> Enum.map(& &1.attachment) |> not_settled(settled),
       refused: item.attachments |> not_settled(settled) |> refused(reasons),
       restricted: reasons |> Map.values() |> Enum.count(&(&1 == :restricted))
     }
+  end
+
+  defp settled_and_asked(link) do
+    {asked, recorded} = link |> NotCopied.list() |> Enum.split_with(& &1.retry?)
+    recorded = MapSet.new(recorded, & &1.id)
+    {link |> NotCopied.copied_ids() |> MapSet.union(recorded), MapSet.new(asked, & &1.id)}
   end
 
   defp not_settled(files, settled), do: Enum.reject(files, &(&1.external_id in settled))
@@ -293,11 +308,6 @@ defmodule Kanban.Imports.Attachments do
     for %{external_id: id} = file <- files,
         reasons[id] not in [nil, :restricted],
         do: note(file, reasons[id])
-  end
-
-  defp settled_ids(link) do
-    recorded = link |> NotCopied.list() |> MapSet.new(& &1.id)
-    link |> NotCopied.copied_ids() |> MapSet.union(recorded)
   end
 
   defp note(file, reason), do: %{id: file.external_id, filename: file[:filename], reason: reason}
@@ -468,7 +478,7 @@ defmodule Kanban.Imports.Attachments do
         {:ok, :settled, pass.stats}
 
       pass.last? ->
-        {:ok, :settled, settle_all(link_ids, pass.run, :failed, pass.stats)}
+        {:ok, :settled, settle_all(link_ids, pass.run, :given_up, pass.stats)}
 
       true ->
         {{:error, :files_unavailable}, :retry, open(pass.stats)}
@@ -479,7 +489,8 @@ defmodule Kanban.Imports.Attachments do
   defp open(stats), do: %{stats | restricted: 0}
 
   # Records `reason` for every file that is left, and why a rule refuses it
-  # where one does. Nothing is asked of Jira.
+  # where one does. Nothing is asked of Jira. `:given_up`, for a job out of
+  # attempts, records them as failed but for those someone asked to try again.
   defp settle_all(link_ids, run, reason, stats) do
     hidden = Staging.hidden_files(run)
 
@@ -489,6 +500,10 @@ defmodule Kanban.Imports.Attachments do
         todo -> settle_task(todo, reason, stats)
       end
     end)
+  end
+
+  defp settle_task(todo, :given_up, stats) do
+    settle_task(%{todo | copy: not_settled(todo.copy, todo.asked)}, :failed, stats)
   end
 
   defp settle_task(todo, reason, stats) do

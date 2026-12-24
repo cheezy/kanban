@@ -99,6 +99,18 @@ defmodule Kanban.Imports.Fetch do
   end
 
   @doc """
+  Broadcasts the run with id `run_id` as it is now, for a job that changed
+  what its report counts. Does nothing when the run is gone.
+  """
+  @spec broadcast_by_id(integer()) :: :ok
+  def broadcast_by_id(run_id) when is_integer(run_id) do
+    case Queries.get_run_by_id(run_id) do
+      %Run{} = run -> broadcast(run)
+      nil -> :ok
+    end
+  end
+
+  @doc """
   Starts the fetch of a `draft` run: see the moduledoc.
 
   Returns `{:ok, run}` with the run now `fetching`, `{:error,
@@ -241,6 +253,32 @@ defmodule Kanban.Imports.Fetch do
     with {:ok, creator, workspace} <- creator_workspace(run, action),
          {:ok, connection} <- credential(workspace, run) do
       {:ok, %{creator: creator, workspace: workspace, connection: connection}}
+    end
+  end
+
+  @doc """
+  Whether `connection_for/2` would let a job import for `run` now, for a page
+  about to enqueue one: `:ok`, or the same `{:error, code}`. It writes
+  nothing. The run's creator is not the person asking, so a refusal here is
+  not one of theirs to audit.
+  """
+  @spec check_source(Run.t()) :: :ok | {:error, error_code()}
+  def check_source(%Run{} = run) do
+    with {:ok, workspace} <- importable_workspace(run),
+         {:ok, _connection} <- credential(workspace, run),
+         do: :ok
+  end
+
+  defp importable_workspace(%Run{created_by_id: nil}), do: {:error, "not_allowed"}
+
+  defp importable_workspace(%Run{created_by_id: id, workspace_id: workspace_id}) do
+    creator = Scope.for_user(%User{id: id})
+
+    with {:ok, scope, workspace} <- Imports.reload(creator, workspace_id),
+         true <- Imports.can_import?(scope, workspace) do
+      {:ok, workspace}
+    else
+      _refused -> {:error, "not_allowed"}
     end
   end
 

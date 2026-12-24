@@ -33,6 +33,12 @@ defmodule Kanban.Imports.Workers.AttachmentWorker do
   out so a job orphaned by a killed node never blocks the board. The job's
   timeout stays under Lifeline's 60-minute `rescue_after`.
 
+  An attempt that settled a file, or crashed as the last one, broadcasts the
+  run (`Kanban.Imports.Fetch.broadcast_by_id/1`), so an open run page builds
+  its report again. **Retry failed files** there enqueues the board once more
+  (`Kanban.Imports.Attachments.Retry`). A job that gives up leaves the files
+  asked for there that it did not come to as they are.
+
   Each attempt is one `[:kanban, :import, :attachments]` span, with counts,
   ids and an outcome, never a file name, an issue key or a URL.
   """
@@ -48,6 +54,7 @@ defmodule Kanban.Imports.Workers.AttachmentWorker do
     ]
 
   alias Kanban.Imports.Attachments
+  alias Kanban.Imports.Fetch
 
   @source :jira_cloud
   @max_snoozes 200
@@ -75,7 +82,11 @@ defmodule Kanban.Imports.Workers.AttachmentWorker do
     )
   rescue
     exception ->
-      if last?(job), do: Attachments.give_up(run_id, board_id)
+      if last?(job) do
+        Attachments.give_up(run_id, board_id)
+        Fetch.broadcast_by_id(run_id)
+      end
+
       reraise exception, __STACKTRACE__
   end
 
@@ -89,6 +100,8 @@ defmodule Kanban.Imports.Workers.AttachmentWorker do
         may_snooze?: may_snooze?(job)
       )
 
+    # The report on the run's page counts the files.
+    if stats.copied + stats.linked + stats.failed > 0, do: Fetch.broadcast_by_id(run_id)
     {result, stats, Map.put(ids, :outcome, outcome)}
   end
 

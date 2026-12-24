@@ -32,6 +32,7 @@ defmodule Kanban.Imports.Rewrite.TaskFiles do
   import Ecto.Query, only: [from: 2]
 
   alias Kanban.Attachments
+  alias Kanban.Imports.Fetch
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.RewriteFile
   alias Kanban.Imports.Run
@@ -116,7 +117,8 @@ defmodule Kanban.Imports.Rewrite.TaskFiles do
 
   Returns `:ok`, or `{:error, :files_unavailable}` when a copy may work on
   another attempt. Each copy is broadcast on its task's board, as an upload
-  is, so an open task shows it.
+  is, so an open task shows it, and an attempt that took a file off a task's
+  list broadcasts the run, so an open run page counts it.
   """
   @spec copy(integer(), integer()) :: :ok | {:error, :files_unavailable}
   def copy(run_id, rewrite_id) when is_integer(run_id) and is_integer(rewrite_id) do
@@ -183,7 +185,9 @@ defmodule Kanban.Imports.Rewrite.TaskFiles do
   defp outcome({:error, reason}) when reason in @transient, do: :failed
   defp outcome({:error, _refused}), do: :refused
 
+  # The report on the run's page counts the files too.
   defp settle(counts, rewrite) do
+    if counts.copied + counts.skipped > 0, do: Fetch.broadcast_by_id(rewrite.run_id)
     log(counts, rewrite)
     if counts.failed > 0, do: {:error, :files_unavailable}, else: :ok
   end

@@ -112,6 +112,14 @@ defmodule KanbanWeb.ImportLive.UndoDialog do
   def change_label(:tasks_edited, count),
     do: ngettext("%{count} task edited or moved", "%{count} tasks edited or moved", count)
 
+  def change_label(:tasks_moved_away, count),
+    do:
+      ngettext(
+        "%{count} task moved to another board, where it stays",
+        "%{count} tasks moved to another board, where they stay",
+        count
+      )
+
   def change_label(:comments, count),
     do: ngettext("%{count} comment", "%{count} comments", count)
 

@@ -19650,6 +19650,7 @@ msgstr "この作業を Jira に残す理由"
 msgid "Work that has not started is always rewritten, never imported field by field: a copy would arrive with the fields an agent needs left empty. You can leave it in Jira instead."
 msgstr "未着手の作業は常に書き直され、フィールドごとにインポートされることはありません。そのままコピーすると、エージェントが必要とするフィールドが空のまま届くためです。代わりに Jira に残すこともできます。"
 
+#: lib/kanban_web/live/import_live/files_section.ex
 #: lib/kanban_web/live/import_live/paths.html.heex
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/show.html.heex
@@ -20737,11 +20738,6 @@ msgstr "タスクに書き直し"
 
 #: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
-msgid "The fetched issues are no longer kept, so they are not counted one by one. The boards and the work left in Jira are still listed."
-msgstr "取得した課題はもう保持されていないため、1 件ずつは数えません。ボードと Jira に残した作業は引き続き表示されます。"
-
-#: lib/kanban_web/live/import_live/report_section.ex
-#, elixir-autogen, elixir-format
 msgid "These issues hold text that looks like a credential, so the agent never saw them. Each must be dropped with a reason before its epic is signed off."
 msgstr "これらの課題には認証情報のようなテキストが含まれるため、エージェントには渡していません。エピックを承認する前に、それぞれ理由を付けて除外する必要があります。"
 
@@ -20750,6 +20746,7 @@ msgstr "これらの課題には認証情報のようなテキストが含まれ
 msgid "These people are named on the issues but match no Stride user here, so nothing is assigned to them."
 msgstr "これらのユーザーは課題に登場しますが、ここの Stride ユーザーと一致しないため、何も割り当てられません。"
 
+#: lib/kanban_web/live/import_live/files_section.ex
 #: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting for a rewrite"
@@ -21708,17 +21705,17 @@ msgstr "ファイル %{file} は除外されたタスク（%{tasks}）にのみ�
 msgid "Files not copied from Jira"
 msgstr "Jira からコピーされなかったファイル"
 
-#: lib/kanban_web/live/task_live/imported_from_component.ex
+#: lib/kanban_web/live/import_live/file_reasons.ex
 #, elixir-autogen, elixir-format
 msgid "This file could not be copied from Jira."
 msgstr "このファイルを Jira からコピーできませんでした。"
 
-#: lib/kanban_web/live/task_live/imported_from_component.ex
+#: lib/kanban_web/live/import_live/file_reasons.ex
 #, elixir-autogen, elixir-format
 msgid "This file name can't be used."
 msgstr "このファイル名は使用できません。"
 
-#: lib/kanban_web/live/task_live/imported_from_component.ex
+#: lib/kanban_web/live/import_live/file_reasons.ex
 #, elixir-autogen, elixir-format
 msgid "This file is over the size limit, or larger than Jira reported."
 msgstr "このファイルはサイズの上限を超えているか、Jira が示したサイズより大きくなっています。"
@@ -21728,6 +21725,7 @@ msgstr "このファイルはサイズの上限を超えているか、Jira が�
 msgid "After Import, Stride copies the files of the issues to rewrite, unless you choose Link to Jira only in the preview. A file it cannot store is listed as a link to Jira, and one that only a restricted comment mentions is left out."
 msgstr "インポート後、プレビューで「Jira へのリンクのみ」を選ばない限り、Stride は書き直す課題のファイルをコピーします。保存できないファイルは Jira へのリンクとして表示され、制限付きコメントだけが言及するファイルは除外されます。"
 
+#: lib/kanban_web/live/import_live/files_section.ex
 #: lib/kanban_web/live/import_live/preview.html.heex
 #, elixir-autogen, elixir-format
 msgid "Files"
@@ -21743,7 +21741,110 @@ msgstr "インポートでは、Jira に添付されたファイルをコピー�
 msgid "Link to Jira only"
 msgstr "Jira へのリンクのみ"
 
-#: lib/kanban_web/live/task_live/imported_from_component.ex
+#: lib/kanban_web/live/import_live/file_reasons.ex
 #, elixir-autogen, elixir-format
 msgid "This import was set to leave its files in Jira."
 msgstr "このインポートは、ファイルを Jira に残す設定です。"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} Jira file, each counted once below"
+msgid_plural "%{count} Jira files, each counted once below"
+msgstr[0] "%{count} 件の Jira ファイル（以下でそれぞれ 1 回だけ数えます）"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Copied to Stride"
+msgstr "Stride にコピー済み"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Could not be copied"
+msgstr "コピーできませんでした"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Files by outcome"
+msgstr "結果別のファイル"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Files left as links to Jira"
+msgstr "Jira へのリンクとして残したファイル"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Files that failed"
+msgstr "失敗したファイル"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Left as links to Jira"
+msgstr "Jira へのリンクとして残したもの"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "No failed file can be tried again."
+msgstr "再試行できる失敗したファイルはありません。"
+
+#: lib/kanban_web/live/import_live/file_reasons.ex
+#, elixir-autogen, elixir-format
+msgid "No task written from this issue uses this file."
+msgstr "この課題から書かれたタスクは、このファイルを使っていません。"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "On issues with no task in Stride"
+msgstr "Stride にタスクがない課題のもの"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "On restricted comments, never copied or listed"
+msgstr "制限付きコメントのもの（コピーも一覧表示もしません）"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can retry the files of an import."
+msgstr "インポートのファイルを再試行できるのは組織管理者だけです。"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Retry failed files"
+msgstr "失敗したファイルを再試行"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Retrying…"
+msgstr "再試行中…"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "The fetched issues are no longer kept, so they and their files are not counted one by one. The boards and the work left in Jira are still listed."
+msgstr "取得した課題はもう保持されていないため、課題もそのファイルも個別には数えられません。ボードと Jira に残した作業は引き続き一覧に表示されます。"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The files of this import can no longer be copied."
+msgstr "このインポートのファイルはもうコピーできません。"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Trying %{count} file again."
+msgid_plural "Trying %{count} files again."
+msgstr[0] "%{count} 件のファイルを再試行しています。"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting to be copied"
+msgstr "コピー待ち"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} task moved to another board, where it stays"
+msgid_plural "%{count} tasks moved to another board, where they stay"
+msgstr[0] "別のボードに移動され、そこに残るタスク %{count} 件"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting files are copied in the background. A rewritten issue's file that the plan or a limit refuses waits too: its rewrite's page lists it, and it is tried again every day."
+msgstr "待機中のファイルはバックグラウンドでコピーされます。書き直した課題のファイルは、プランや上限で拒否された場合も待機します。書き直しのページに一覧表示され、毎日再試行されます。"

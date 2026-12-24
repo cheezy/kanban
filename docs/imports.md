@@ -177,6 +177,8 @@ to Stride** with the reason and a link to it in Jira. A file that a restricted
 Jira comment embeds, links to or names is left out, by the same rules as for
 the issues to rewrite, and is not listed. If the copying was cut off, by a
 restart for one, a daily job starts it again for the files still missing.
+The [report](#8-read-the-report) counts every file and can try the failed ones
+again.
 
 ### 6. Rewrite with Claude Code
 
@@ -258,17 +260,41 @@ issues name who match no Stride user, by display name only. Restricted
 issues are never fetched, so the report notes them rather than counting
 them.
 
+When the issues have files, **Files** counts each one once too:
+
+| Outcome | Meaning |
+|---|---|
+| Copied to Stride | Copied onto its task, even if it was removed there since |
+| Left as links to Jira | Not stored, for the reason listed with it, or on an issue whose rewritten tasks do not use it |
+| Could not be copied | Jira refused it, or kept failing to send it |
+| Waiting to be copied | The copying has not come to it yet, or the plan or a limit refused it onto a rewritten task, which is tried again every day |
+| Waiting for a rewrite | On an issue whose rewrite is not signed off yet |
+| On issues with no task in Stride | Its issue was left in Jira, dropped, held out or never written, or its tasks were deleted |
+| On restricted comments, never copied or listed | Only counted; its name is not shown |
+
+The files left as links and those that failed are listed with their issue, the
+reason and a link to Jira, the first 200 of each. **Retry failed files** starts
+the copying again for the failed ones only: they show as waiting, and the
+counts update by themselves. The copying asks Jira with the saved connection
+and the rights of the person who started the import, so when either is gone,
+or the workspace is archived, the button says so and changes nothing. Until a
+file is copied, its task still lists it as not copied. A failed file on an
+issue being rewritten, or on a task deleted since, cannot be tried again.
+
 The fetched data behind the counts is kept for 14 days after the import.
 After that, and after an undo, the report still shows the boards but no
-longer counts issues.
+longer counts issues or files, and failed files can no longer be retried.
 
 ### 9. Undo import
 
 **Undo import** on the run page deletes every board the run created and
-everything on them, and the run's links to Jira. Before it runs, the
+everything on them, the files copied from Jira included, and the run's links
+to Jira. Copying that is still going on stops. Before it runs, the
 confirmation lists the boards and anything that has changed on them since the
 import, such as added tasks, comments or tokens; if anything has, you type
-the first board's name to confirm. A board under a legal hold stops the whole
+the first board's name to confirm. An imported task you moved to another board
+is one of those changes: it stays on that board with the files it already has,
+but files still to be copied onto it stay in Jira. A board under a legal hold stops the whole
 undo. The saved connection is kept. An undone run cannot be imported again.
 
 ## Importing again
@@ -307,7 +333,6 @@ does not yet:
 - import done work, or scope a run by Jira board, filter or JQL;
 - offer a mapping page, custom field mapping or **Invite** for unmatched
   people;
-- retry the files that could not be copied;
 - discard a draft, rebuild a bundle or download all the Jira data;
 - re-sync with Jira, finish a migration or mark issues moved to Stride.
 

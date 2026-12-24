@@ -18,6 +18,9 @@ defmodule Kanban.Imports.Undo.Changes do
       signed-off task's is its `inserted_at`. A split epic's goal re-placed
       by a sign-off counts as edited, which only asks for the typed name
       where it was not strictly needed;
+    * `tasks_moved_away`: tasks the import or a sign-off wrote that are now on
+      a board the run did not create. They are not deleted: they stay there,
+      with their files;
     * `comments`: comments with an author. The import writes comments with
       no author (`Kanban.Imports.Writer.Comments`);
     * `files`: task files uploaded in Stride. A file copied from Jira onto an
@@ -40,8 +43,10 @@ defmodule Kanban.Imports.Undo.Changes do
   alias Kanban.Boards.BoardUser
   alias Kanban.Columns.Column
   alias Kanban.Imports.AttachmentLink
+  alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Run
   alias Kanban.Imports.RunBoard
+  alias Kanban.Imports.SourceLink
   alias Kanban.Imports.TaskLink
   alias Kanban.Repo
   alias Kanban.Tasks.Task
@@ -51,6 +56,7 @@ defmodule Kanban.Imports.Undo.Changes do
   @kinds [
     :tasks_added,
     :tasks_edited,
+    :tasks_moved_away,
     :comments,
     :files,
     :agent_completions,
@@ -66,6 +72,7 @@ defmodule Kanban.Imports.Undo.Changes do
   @type counts :: %{
           tasks_added: non_neg_integer(),
           tasks_edited: non_neg_integer(),
+          tasks_moved_away: non_neg_integer(),
           comments: non_neg_integer(),
           files: non_neg_integer(),
           agent_completions: non_neg_integer(),
@@ -98,17 +105,21 @@ defmodule Kanban.Imports.Undo.Changes do
     Enum.map(boards, &Map.put(&1, :task_count, Map.get(counts, &1.id, 0)))
   end
 
-  @doc "What has changed in Stride on `board_ids` since they were written."
-  @spec counts([integer()]) :: counts()
-  def counts([]), do: Map.new(@kinds, &{&1, 0})
+  @doc """
+  What has changed in Stride on `board_ids`, the boards of `run`, since they
+  were written.
+  """
+  @spec counts(Run.t(), [integer()]) :: counts()
+  def counts(%Run{}, []), do: Map.new(@kinds, &{&1, 0})
 
-  def counts(board_ids) when is_list(board_ids) do
+  def counts(%Run{} = run, board_ids) when is_list(board_ids) do
     tasks = board_tasks(board_ids)
 
     %{
       tasks_added:
         count(from(t in tasks, where: is_nil(t.created_via) or t.created_via != :import)),
       tasks_edited: tasks_edited(tasks),
+      tasks_moved_away: tasks_moved_away(run, board_ids),
       comments: comments(tasks),
       files: files(tasks),
       agent_completions: count(from(t in tasks, where: not is_nil(t.completed_by_agent))),
@@ -150,6 +161,33 @@ defmodule Kanban.Imports.Undo.Changes do
       on: l.task_id == t.id,
       where: t.created_via == :import,
       where: t.updated_at > coalesce(l.inserted_at, t.inserted_at)
+    )
+    |> count()
+  end
+
+  # A goal a sign-off wrote is named by its rewrite alone.
+  defp tasks_moved_away(%Run{id: run_id}, board_ids) do
+    goals = from(r in Rewrite, where: r.run_id == ^run_id, select: r.goal_id)
+
+    signed_off =
+      from(s in SourceLink,
+        join: r in assoc(s, :rewrite),
+        where: r.run_id == ^run_id,
+        select: s.task_id
+      )
+
+    written =
+      from(l in TaskLink,
+        where: l.run_id == ^run_id,
+        select: l.task_id,
+        union_all: ^signed_off,
+        union_all: ^goals
+      )
+
+    from(t in Task,
+      join: c in Column,
+      on: c.id == t.column_id,
+      where: t.id in subquery(written) and c.board_id not in ^board_ids
     )
     |> count()
   end

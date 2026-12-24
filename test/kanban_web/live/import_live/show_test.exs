@@ -19,8 +19,10 @@ defmodule KanbanWeb.ImportLive.ShowTest do
   alias Kanban.Imports.Review
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
+  alias Kanban.Imports.Undo.Changes
   alias Kanban.Imports.Workers.ImportWorker
   alias Kanban.Repo
+  alias KanbanWeb.ImportLive.UndoDialog
 
   defp switch(conn, workspace) do
     conn
@@ -579,6 +581,13 @@ defmodule KanbanWeb.ImportLive.ShowTest do
 
       assert has_element?(view, "#import-run-state[data-status=undone]")
       assert workspace_boards(ctx) == []
+    end
+
+    test "every kind of change is named, a task on another board as one that stays" do
+      labels = for kind <- Changes.kinds(), do: UndoDialog.change_label(kind, 2)
+
+      assert labels == Enum.uniq(labels)
+      assert "2 tasks moved to another board, where they stay" in labels
     end
 
     test "Change the Rights: a demoted org-admin pressing Undo is refused", ctx do

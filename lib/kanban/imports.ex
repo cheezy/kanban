@@ -7,7 +7,8 @@ defmodule Kanban.Imports do
   delegates to the focused modules beside it (`Kanban.Imports.Page`,
   `Kanban.Imports.Fetch`, `Kanban.Imports.Paths`,
   `Kanban.Imports.Importing`, `Kanban.Imports.Rewrites`,
-  `Kanban.Imports.Review`, `Kanban.Imports.Undo`). Each action
+  `Kanban.Imports.Review`, `Kanban.Imports.Attachments.Retry`,
+  `Kanban.Imports.Undo`). Each action
   that starts or advances an import checks `authorize/4` first: the
   `:jira_import` flag, then the plan gate on the destination workspace, then
   the caller's org-admin role, read at the moment of use
@@ -22,6 +23,7 @@ defmodule Kanban.Imports do
   alias Kanban.Accounts.User
   alias Kanban.AuditLog
   alias Kanban.FeatureFlags
+  alias Kanban.Imports.Attachments.Retry
   alias Kanban.Imports.Connection
   alias Kanban.Imports.Fetch
   alias Kanban.Imports.FileChoice
@@ -170,6 +172,11 @@ defmodule Kanban.Imports do
   @doc "See `Kanban.Imports.Report.run_report/2`."
   @spec run_report(Scope.t() | nil, integer()) :: {:ok, Report.t()} | {:error, :not_found}
   defdelegate run_report(scope, run_id), to: Report
+
+  @doc "See `Kanban.Imports.Attachments.Retry.retry_failed_files/3`."
+  @spec retry_failed_files(Scope.t() | nil, Run.t(), keyword()) ::
+          {:ok, non_neg_integer()} | {:error, Retry.error()}
+  defdelegate retry_failed_files(scope, run, opts \\ []), to: Retry
 
   @doc "See `Kanban.Imports.Rewrites.leave_rewrite_in_jira/5`."
   @spec leave_rewrite_in_jira(Scope.t() | nil, Run.t(), integer(), String.t() | nil, keyword()) ::
