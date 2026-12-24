@@ -295,6 +295,8 @@ defmodule Kanban.Metrics do
   Returns lead time statistics for a board.
 
   Lead time is measured from task creation (`inserted_at`) to completion (`completed_at`).
+  A task completed before it was created, which an import can write, has no
+  lead time and is skipped.
 
   ## Options
 
@@ -322,6 +324,7 @@ defmodule Kanban.Metrics do
       |> where([t, c], c.board_id == ^board_id)
       |> where([t], not is_nil(t.completed_at))
       |> where([t], t.completed_at >= ^start_date)
+      |> where([t], t.completed_at >= t.inserted_at)
       |> where([t], t.type != ^:goal)
       |> maybe_filter_by_agent(agent_name)
       |> select([t], %{

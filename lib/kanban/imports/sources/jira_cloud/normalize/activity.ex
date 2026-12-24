@@ -50,18 +50,21 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Activity do
   @doc """
   Flattens changelog histories into one transition per changed field,
   oldest first. `from` and `to` are Jira's display strings and `from_id` and
-  `to_id` its raw values (a status id, for a status change).
+  `to_id` its raw values (a status id, for a status change). `categories` maps
+  a status id to its category, which a status change gets for the status it
+  leaves and the one it enters; another field's change has none, since its raw
+  values are not status ids.
   """
-  @spec transitions(term()) :: [Item.transition()]
-  def transitions(histories) when is_list(histories) do
+  @spec transitions(term(), %{optional(String.t()) => Item.category()}) :: [Item.transition()]
+  def transitions(histories, categories) when is_list(histories) do
     histories
     |> Enum.filter(&is_map/1)
-    |> Enum.flat_map(&history/1)
+    |> Enum.flat_map(&history(&1, categories))
     |> Enum.sort_by(&elem(&1, 0))
     |> Enum.map(&elem(&1, 1))
   end
 
-  def transitions(_histories), do: []
+  def transitions(_histories, _categories), do: []
 
   @doc """
   Whether only some people may read a raw Jira comment or worklog: it has a
@@ -108,7 +111,7 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Activity do
   # Each transition is paired with its sort key: the change time, then the
   # history id, then the item's place in the history, so changes made in
   # the same second keep Jira's order.
-  defp history(history) do
+  defp history(history, categories) do
     at = Values.utc(history["created"])
     actor = Values.person(history["author"])
     history_id = history_number(history["id"])
@@ -116,7 +119,8 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Activity do
     history["items"]
     |> history_items()
     |> Enum.map(fn {item, index} ->
-      {{sort_time(at), history_id, index}, transition(item, at, actor)}
+      transition = item |> transition(at, actor) |> put_categories(categories)
+      {{sort_time(at), history_id, index}, transition}
     end)
   end
 
@@ -137,6 +141,16 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Activity do
       actor: actor
     }
   end
+
+  defp put_categories(%{field: "status"} = transition, categories) do
+    Map.merge(transition, %{
+      from_category: Map.get(categories, transition.from_id),
+      to_category: Map.get(categories, transition.to_id)
+    })
+  end
+
+  defp put_categories(transition, _categories),
+    do: Map.merge(transition, %{from_category: nil, to_category: nil})
 
   defp sort_time(nil), do: 0
   defp sort_time(%DateTime{} = at), do: DateTime.to_unix(at, :microsecond)

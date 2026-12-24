@@ -265,7 +265,8 @@ defmodule Kanban.Targets.Queries do
   work is simply absent from the map — callers default it to `[]`.
 
   Mirrors the filters of `Kanban.Metrics.get_lead_time_stats/2` (completed
-  only, goal-type excluded, creation-to-completion diffed in SQL), including
+  only, goal-type excluded, none completed before it was created,
+  creation-to-completion diffed in SQL), including
   its inclusive lower bound: only tasks completed on or after `since` are
   sampled. The caller (`Kanban.Targets.Progress.batched_lead_times/2`)
   derives `since` as a 90-day window back from its injected `now`, so the
@@ -291,6 +292,7 @@ defmodule Kanban.Targets.Queries do
     |> where([t, c], c.board_id in ^board_ids)
     |> where([t], not is_nil(t.completed_at))
     |> where([t], t.completed_at >= ^since)
+    |> where([t], t.completed_at >= t.inserted_at)
     |> where([t], t.type != ^:goal)
     |> select(
       [t, c],

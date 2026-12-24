@@ -74,12 +74,16 @@ defmodule Kanban.Metrics.Workspace.Durations do
 
   def cycle_minutes(_task, _exclude?), do: nil
 
-  @doc "One task's lead time in whole minutes, or nil when it is not complete."
+  @doc """
+  One task's lead time in whole minutes, or nil when it is not complete or its
+  completion precedes its creation (an import can write such dates, which are
+  left out rather than counted as zero).
+  """
   @spec lead_minutes(map(), boolean()) :: non_neg_integer() | nil
   # `BusinessTime.business_seconds/2` normalizes a NaiveDateTime to UTC itself,
   # so the raw `inserted_at` is handed straight to it.
   def lead_minutes(%{inserted_at: %NaiveDateTime{} = i, completed_at: %DateTime{} = d}, exclude?) do
-    elapsed_minutes(i, d, exclude?)
+    if DateTime.compare(d, to_utc(i)) == :lt, do: nil, else: elapsed_minutes(i, d, exclude?)
   end
 
   def lead_minutes(_task, _exclude?), do: nil

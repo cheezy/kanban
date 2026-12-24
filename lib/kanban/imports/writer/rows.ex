@@ -30,6 +30,7 @@ defmodule Kanban.Imports.Writer.Rows do
           parent_id: integer() | nil,
           dependencies: [String.t()],
           actor_id: integer(),
+          assignee_id: integer() | nil,
           now: DateTime.t()
         }
 
@@ -61,6 +62,16 @@ defmodule Kanban.Imports.Writer.Rows do
   A task in Review gets `review_requested_at` = `now`, the import time, so
   the review queue does not show it as overdue (section 13.1); no review
   decision is created.
+
+  It is assigned to the context's `assignee_id`, or to nobody. A task that was
+  done was completed by that person too (section 13.2); a goal, and an issue
+  closed without being done, was completed by nobody.
+
+  An entry whose `archive` (`t:Kanban.Imports.Mapping.Closed.archive/0`) is
+  won't do or cancelled is inserted archived, as of when it was completed
+  (section 10.3), by nobody, as the import's history names no actor either. A
+  `:duplicate` is inserted live: its original may have no id yet
+  (`Kanban.Imports.Writer.Duplicates`).
   """
   @spec task_row(Column.t(), map(), context()) :: {:ok, map()} | {:error, Changeset.t()}
   def task_row(%Column{} = column, entry, %{now: now} = context) do
@@ -86,15 +97,29 @@ defmodule Kanban.Imports.Writer.Rows do
   end
 
   defp task_attrs(entry, context) do
-    Map.merge(entry.attrs, %{
+    entry.attrs
+    |> Map.merge(%{
       position: entry.position,
       identifier: context.identifier,
       parent_id: context.parent_id,
       created_by_id: context.actor_id,
       created_via: :import,
-      dependencies: context.dependencies
+      dependencies: context.dependencies,
+      assigned_to_id: context.assignee_id,
+      completed_by_id: if(done?(entry), do: context.assignee_id)
     })
+    |> Map.merge(archive_attrs(entry))
   end
+
+  defp done?(%{attrs: %{type: :goal}}), do: false
+  defp done?(%{archive: %{}}), do: false
+  defp done?(%{attrs: %{status: status}}), do: status == :completed
+
+  defp archive_attrs(%{archive: %{reason: reason, note: note}, attrs: attrs})
+       when reason != :duplicate,
+       do: %{archived_at: attrs.completed_at, archive_reason: reason, archive_note: note}
+
+  defp archive_attrs(_entry), do: %{}
 
   @doc """
   Builds a row for each of `entries` with `fun`, which returns `{:ok, row}`

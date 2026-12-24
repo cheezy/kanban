@@ -69,6 +69,18 @@ defmodule Kanban.Metrics.Workspace.DurationsTest do
       assert Durations.lead_minutes(task, true) == 16 * 60
     end
 
+    test "is nil, and left out of the median, when it was completed before it was created" do
+      backwards = %{inserted_at: ~N[2026-02-03 00:00:00], completed_at: ~U[2026-02-02 00:00:00Z]}
+      hour = %{inserted_at: ~N[2026-02-03 00:00:00], completed_at: ~U[2026-02-03 01:00:00Z]}
+
+      for exclude_weekends? <- [true, false] do
+        assert Durations.lead_minutes(backwards, exclude_weekends?) == nil
+        assert Durations.median_lead_minutes([backwards, hour], exclude_weekends?) == 60
+      end
+
+      assert Durations.lead_minutes(%{hour | completed_at: ~U[2026-02-03 00:00:00Z]}, false) == 0
+    end
+
     test "returns nil when the task is not complete" do
       assert Durations.lead_minutes(
                %{inserted_at: ~N[2026-01-30 18:00:00], completed_at: nil},

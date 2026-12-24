@@ -133,6 +133,15 @@ defmodule Kanban.Targets.QueriesTest do
       assert sample == %{ctx.other_board.id => [2.0 * @day_seconds]}
     end
 
+    test "leaves out a task completed before it was created", ctx do
+      completed_with_lead(ctx.column, -1)
+      completed_with_lead(ctx.column, 0)
+      completed_with_lead(ctx.column, 2)
+
+      sample = Queries.list_completed_lead_times_by_board([ctx.board.id], @since)
+      assert Enum.sort(sample[ctx.board.id]) == [0.0, 2.0 * @day_seconds]
+    end
+
     test "ignores boards that were not asked for", ctx do
       completed_with_lead(ctx.column, 1)
       completed_with_lead(ctx.other_column, 3)

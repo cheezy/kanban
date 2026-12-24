@@ -31,8 +31,11 @@ defmodule Kanban.Imports.Undo.Changes do
       only asks for the typed name where it was not strictly needed;
     * `agent_completions`: tasks an agent completed;
     * `api_tokens` and `webhook_endpoints`: those of the boards;
-    * `members`: board members other than the owner, whom an import never
-      adds.
+    * `members`: board members other than the owner and the assignees of
+      imported or signed-off tasks. The import adds the assignees of the
+      issues it imports directly. A signed-off task is written unassigned, so
+      somebody in Stride gave it to its assignee, and that already counts as
+      an edit of the task.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -125,8 +128,24 @@ defmodule Kanban.Imports.Undo.Changes do
       agent_completions: count(from(t in tasks, where: not is_nil(t.completed_by_agent))),
       api_tokens: count(from(k in ApiToken, where: k.board_id in ^board_ids)),
       webhook_endpoints: count(from(e in Endpoint, where: e.board_id in ^board_ids)),
-      members: count(from(u in BoardUser, where: u.board_id in ^board_ids and u.access != :owner))
+      members: members(board_ids)
     }
+  end
+
+  defp members(board_ids) do
+    imported =
+      from(t in Task,
+        join: c in Column,
+        on: c.id == t.column_id,
+        where: c.board_id == parent_as(:member).board_id,
+        where: t.assigned_to_id == parent_as(:member).user_id and t.created_via == :import
+      )
+
+    from(u in BoardUser,
+      as: :member,
+      where: u.board_id in ^board_ids and u.access != :owner and not exists(imported)
+    )
+    |> count()
   end
 
   @doc "Whether any change was made in Stride."

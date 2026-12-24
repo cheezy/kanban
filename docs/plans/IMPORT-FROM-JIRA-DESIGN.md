@@ -408,9 +408,18 @@ starts, because Jira reads it in the account's time zone
 leaves out an issue resolved exactly 90 days ago. The query names no
 resolution, because Jira refuses a JQL query naming one the site does not
 have. So under **Recent** it also fetches won't-do, cancelled and duplicate
-issues, which the table above leaves out: leaving them out, or archiving them,
-is for the step that writes them. A closed epic outside the window is not
-fetched, even when it has open children.
+issues, which the table above leaves out. `Kanban.Imports.Mapping.Closed`
+leaves them out after the fetch, for the preview and the write alike, and the
+report counts them under **Not written**; under **All** it marks them to be
+archived. It reads the resolution by name, ignoring case: *Won't Do*, *Won't
+Fix*, *Declined*, *Cannot Reproduce*, *Cancelled* and *Duplicate*. An epic
+closed with one of these is archived, or left out, only when nothing alive is
+under it: no imported issue that is not itself closed this way, done ones
+included, and no not-started work to rewrite or leave in Jira. A closed epic
+outside the window is not fetched, even when it has open children. A
+not-started epic whose only finished issues are closed this way gets no goal
+from the import, which would be an empty one: it goes to the rewrite
+([§6A.2](#6a2-the-choice-and-the-recommendation)).
 
 ### 6.3 Size limits
 
@@ -462,7 +471,7 @@ path follows from the statuses; the importer does not choose it.
 
 | What the epic holds | What happens | What the importer can change |
 |---|---|---|
-| Only not-started issues | **Rewrite** | **Leave in Jira** |
+| Only not-started issues, or a not-started epic whose finished issues were all closed as won't do, cancelled or duplicate ([§6.2](#62-completed-and-cancelled-work)) | **Rewrite** | **Leave in Jira** |
 | Started or done issues, and not-started issues ([§6A.3](#6a3-epics-already-in-progress)) | **Import started work, rewrite the rest** | **Leave in Jira**: only the not-started work stays in Jira; the started and done work is still imported |
 | Only started or done issues | **Import**: there is nothing to rewrite | Nothing on this page. Unticking the epic on the scope page leaves it out ([§6.1](#61-containers-epics-and-filters)) |
 
@@ -950,7 +959,7 @@ whole pipeline.
 | `sprint` | `%{name, state, start_date, end_date}` or nil | The issue's current or latest sprint |
 | `comments` | `[%{external_id, author, body, created_at, restricted?}]` | |
 | `attachments` | `[%{external_id, filename, url, size, mime_type, author, created_at}]` | Metadata only; the files are fetched at import time, never staged ([§14.3](#143-attachments)) |
-| `transitions` | `[%{field, from, to, at, actor}]` | From the changelog. The actor is kept in the import link's unmapped changelog, not on Stride's history rows ([§14.4](#144-history)) |
+| `transitions` | `[%{field, from, to, from_category, to_category, at, actor}]` | From the changelog. A status change carries the category of both statuses, from the site's status list, because the changelog names statuses no fetched issue is in any more. The actor is kept in the import link's unmapped changelog, not on Stride's history rows ([§14.4](#144-history)) |
 | `restricted?` | boolean | Issue security level set |
 | `fields` | map | **Every other field**, keyed by field id, with its name and type. This is what custom field mapping reads ([§11](#11-mapping-additional-fields)) and what unmapped-data preservation stores ([§12](#12-data-that-does-not-map)) |
 
@@ -979,7 +988,7 @@ mapping page.
 | Resolution *Duplicate* on a resolved issue | archived `:duplicate` + `duplicate_of_id`, or `:wontdo` | One rule, in [§13.2](#132-what-happens-to-each-kind-of-item). A *duplicates* link on an open issue is a relation ([§10.7](#107-dependencies-and-other-relations)) |
 | `comment` | task comments | [§14.2](#142-comments) |
 | `created` | `inserted_at` | Kept, so ages stay true. No changeset casts `inserted_at`, so it is set on the struct before the changeset ([§14.6](#146-how-jira-times-are-written)) |
-| `resolutiondate` | `completed_at` | Required when status is completed (existing rule). When Jira has none, which can happen only in a custom workflow whose Done transition sets no resolution (the default workflows always set one, checked 2026-12-11), the time of the last changelog move into a *Done*-category status is used, then `updated`, and the task is listed under *repaired* |
+| `resolutiondate` | `completed_at` | Required when status is completed (existing rule). When Jira has none, which can happen only in a custom workflow whose Done transition sets no resolution (the default workflows always set one, checked 2026-12-11), the time of the last changelog move into a *Done*-category status is used, then `updated`, and the task is listed under *repaired*. A resolution date from before the issue was reopened and closed again is repaired the same way, to the last move into *Done*: otherwise the task would be completed before it was claimed |
 | Changelog: the first move into an *In Progress*-category status | `claimed_at` | On done, in-review and in-progress tasks, so imported work counts in the AI board's cycle and wait times. None when the issue never moved into *In Progress* ([§14.4](#144-history)) |
 | `updated` | stored on the import link | Used by re-sync; the task's own `updated_at` is the import time |
 | Browse URL | import link | Shown as **Imported from** |
@@ -1054,7 +1063,7 @@ is flattened:
 | Epic → story → sub-task | goal → work (story) and work (sub-task), side by side under the goal. The sub-task's description starts with *Part of W14: <story title>*, and the import link records the original parent |
 | Story → sub-task, with no epic | Default: story and sub-task are both top-level tasks, and the sub-task starts with *Part of W14*. Option **Stories with sub-tasks become goals**: the story becomes a goal holding its sub-tasks |
 | Initiative (Premium) → epics | Initiatives are not imported as tasks; each epic becomes its own goal with an `initiative:` label, and the initiative's data on its import link ([§10.1](#101-type)) |
-| Epic whose children land on different destination boards (one board per container, and an epic with children in several projects) | The goal is created on the board holding most of its children; children on other boards lose their parent link, and the report lists them |
+| Epic whose children land on different destination boards (one board per container, and an epic with children in several projects) | The goal is created on the board holding most of its children, those archived as won't do, cancelled or duplicate counted only when there are no others; children on other boards lose their parent link, and the report lists them |
 
 The table describes a direct import. A rewritten epic becomes one goal, and
 every task the rewrite writes sits directly under it, whatever shape the
@@ -1701,7 +1710,8 @@ reads the Jira changelog and writes:
 
 - a `:creation` entry at the Jira creation time,
 - a `:move` entry for each status change **that crosses a Stride column**,
-  using the mapped columns, at the Jira time,
+  using the mapped columns, at the Jira time (a status no imported issue is in
+  has no mapping of its own and uses the default column of its category),
 - `:priority_change` entries, with the mapped Stride priorities, for each
   change whose old and new values map to **different** Stride priorities
   (Low to Lowest is `low` to `low`, so it is not written),
@@ -1720,7 +1730,10 @@ status in the changelog ([§13.2](#132-what-happens-to-each-kind-of-item)).
 An issue that never moved into *In Progress* gets none and is left out of
 those two metrics, as a Stride task that was never claimed would be. Imported
 work therefore counts in the AI board's cycle and wait times, and the history
-rows keep the task's own history panel true.
+rows keep the task's own history panel true. Lead time leaves out a task
+completed before it was created, which Jira data can hold, and **Completed
+goals** lists an imported goal only when it has its own `completed_at`: an
+open epic whose children are all done sits in Done without one.
 
 Rewritten tasks are new work, so their history starts at sign-off with a
 `:creation` entry, with no actor, like every creation entry. A rewritten

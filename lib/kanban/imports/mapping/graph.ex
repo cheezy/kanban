@@ -40,7 +40,8 @@ defmodule Kanban.Imports.Mapping.Graph do
   `duplicates/2` decides the archive reason of each item resolved as
   *Duplicate*: `:duplicate` with its original when an outward *duplicates*
   link names an imported item on the same board, else `:wontdo`, naming the
-  original's key when the link carries one.
+  original's key when the link carries one. When an issue names several, an
+  imported original wins over one that is not, whatever their order.
 
   ## Goal columns (section 10.3)
 
@@ -52,9 +53,11 @@ defmodule Kanban.Imports.Mapping.Graph do
   holding most of its children, a tie going to the epic's own board, since
   children on other boards lose their parent link (section 10.2). Children
   whose result is skipped or invalid are not written, so they do not
-  count; an epic with no counted children is left out, and the caller
-  places it by its own status. `Mapping.Apply` does not mark archived
-  children, so a caller that archives some leaves their results out.
+  count. A child that is archived (`Kanban.Imports.Mapping.Closed`) never
+  counts for the column, as in Stride, and counts for the board only when
+  every child is archived: work nobody sees again must not take the goal
+  away from the work that is still on a board (section 6.2). An epic with no
+  child to place it is left out, and the caller places it by its own status.
 
   ## Blocked status (section 10.7)
 
@@ -140,7 +143,8 @@ defmodule Kanban.Imports.Mapping.Graph do
   Computes the column of each epic in `items` from its children's
   `Kanban.Imports.Mapping.Apply` results, keyed by the epic's
   `external_id`. `results` is a list of those results (or a map of them by
-  `external_id`). An epic with no counted children is absent.
+  `external_id`). An epic with no counted children, or only archived ones,
+  is absent.
 
   Only the children on the goal's board count: the board holding most of
   its children (section 10.2), a tie going to the epic's own board.
@@ -158,11 +162,10 @@ defmodule Kanban.Imports.Mapping.Graph do
     board_of = board_of(opts)
     by_id = index(items)
 
-    items
-    |> children_by_goal(by_id, index_results(results), opts)
-    |> Map.new(fn {goal_id, children} ->
-      {goal_id, place_goal(goal_id, children, by_id, board_of)}
-    end)
+    for {goal_id, children} <- children_by_goal(items, by_id, index_results(results), opts),
+        column = place_goal(goal_id, children, by_id, board_of),
+        into: %{},
+        do: {goal_id, column}
   end
 
   @doc """
@@ -409,7 +412,7 @@ defmodule Kanban.Imports.Mapping.Graph do
     links = original_links(item)
 
     case Enum.find(links, &same_board_original?(&1, item, by_id, board_of)) do
-      nil -> wontdo(links)
+      nil -> links |> Enum.find(List.first(links), &imported?(&1, by_id)) |> wontdo()
       link -> original(:duplicate, Map.fetch!(by_id, link.external_id))
     end
   end
@@ -430,16 +433,25 @@ defmodule Kanban.Imports.Mapping.Graph do
   defp original_link?(_link, _self), do: false
 
   defp same_board_original?(link, item, by_id, board_of) do
-    case Map.get(by_id, link.external_id) do
-      %Item{kind: :initiative} -> false
+    case original_item(link, by_id) do
       %Item{} = original -> board_of.(original) == board_of.(item)
       nil -> false
     end
   end
 
-  defp wontdo([]), do: %{archive: :wontdo, original_id: nil, original_key: nil}
+  defp imported?(link, by_id), do: original_item(link, by_id) != nil
 
-  defp wontdo([link | _links]),
+  # An initiative is never written.
+  defp original_item(link, by_id) do
+    case Map.get(by_id, link.external_id) do
+      %Item{kind: :initiative} -> nil
+      original -> original
+    end
+  end
+
+  defp wontdo(nil), do: %{archive: :wontdo, original_id: nil, original_key: nil}
+
+  defp wontdo(link),
     do: %{archive: :wontdo, original_id: link.external_id, original_key: link[:external_key]}
 
   defp original(archive, %Item{external_id: id, external_key: key}),
@@ -475,23 +487,37 @@ defmodule Kanban.Imports.Mapping.Graph do
 
   defp place_goal(goal_id, children, by_id, board_of) do
     {_board, results} = goal_board(children, own_board(goal_id, by_id, board_of))
-    goal_column(results)
+    results |> Enum.filter(&live?/1) |> goal_column()
   end
+
+  defp live?(%{archive: %{}}), do: false
+  defp live?(_result), do: true
 
   defp own_board(goal_id, by_id, board_of), do: by_id |> Map.fetch!(goal_id) |> board_of.()
 
   # Section 10.2: the goal goes on the board holding most of its children,
   # and children on other boards lose their parent link, so only that
   # board's children place it. A tie goes to the epic's own board, then to
-  # the smallest board by term order. Returns the board and its children.
+  # the smallest board by term order. Archived children have a say only when
+  # there are no others. Returns the board and the children that chose it.
   defp goal_board(children, own_board) do
     children
+    |> live_or_all()
     |> Enum.group_by(fn {board, _result} -> board end, fn {_board, result} -> result end)
     |> Enum.min_by(fn {board, results} -> {-length(results), board != own_board, board} end)
   end
 
+  defp live_or_all(children) do
+    case Enum.filter(children, fn {_board, result} -> live?(result) end) do
+      [] -> children
+      live -> live
+    end
+  end
+
   defp counted?(%{skip?: false, valid?: true, column: column}) when is_binary(column), do: true
   defp counted?(_result), do: false
+
+  defp goal_column([]), do: nil
 
   defp goal_column(children) do
     if Enum.all?(children, &done?/1),

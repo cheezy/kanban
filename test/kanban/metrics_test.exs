@@ -414,6 +414,22 @@ defmodule Kanban.MetricsTest do
   end
 
   describe "get_lead_time_stats/2" do
+    test "leaves out a task completed before it was created" do
+      column = user_fixture() |> board_fixture() |> column_fixture()
+      completed_at = DateTime.add(DateTime.utc_now(), -1, :day)
+
+      for hours <- [-6, 2] do
+        task = column |> task_fixture() |> created_before(completed_at, hours)
+        {:ok, _} = Tasks.update_task(task, %{completed_at: completed_at})
+      end
+
+      assert {:ok, %{count: 1, min_hours: min, average_hours: average}} =
+               Metrics.get_lead_time_stats(column.board_id)
+
+      assert_in_delta min, 2.0, 0.01
+      assert_in_delta average, 2.0, 0.01
+    end
+
     test "calculates lead time from inserted_at to completed_at" do
       user = user_fixture()
       board = board_fixture(user)
@@ -1151,9 +1167,8 @@ defmodule Kanban.MetricsTest do
       board = board_fixture(user)
       column = column_fixture(board)
 
-      task = task_fixture(column)
-
       completed_at = DateTime.add(DateTime.utc_now(), -365, :day)
+      task = column |> task_fixture() |> created_before(completed_at, 1)
       {:ok, _} = Tasks.update_task(task, %{completed_at: completed_at})
 
       {:ok, stats_30} = Metrics.get_lead_time_stats(board.id, time_range: :last_30_days)
@@ -1921,6 +1936,14 @@ defmodule Kanban.MetricsTest do
     task
     |> Ecto.Changeset.change(%{inserted_at: inserted_at})
     |> Kanban.Repo.update!()
+  end
+
+  # `task` created `hours` before `at` (after it, when negative).
+  defp created_before(task, at, hours) do
+    inserted_at =
+      at |> DateTime.add(-hours, :hour) |> DateTime.to_naive() |> NaiveDateTime.truncate(:second)
+
+    task |> Ecto.Changeset.change(inserted_at: inserted_at) |> Kanban.Repo.update!()
   end
 
   defp complete_task_with_timestamps(task, attrs \\ %{}) do

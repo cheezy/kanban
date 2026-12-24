@@ -262,6 +262,39 @@ defmodule Kanban.Imports.ScopeDoneTest do
       assert repaired(result) == nil
     end
 
+    test "an issue reopened after its resolution date and closed again uses the last close" do
+      result = mapped(done_item(resolved_at: @first_done))
+
+      assert result.attrs.completed_at == @last_done
+
+      assert repaired(result).message ==
+               "reopened after its resolution date, the last move to Done used"
+    end
+
+    test "a resolved issue moved on after its resolution date, but not reopened, keeps it" do
+      closed = %{jira_move(:done, :done, @last_done) | to: "Closed", to_id: "9"}
+      unknown = %{jira_move(:done, :todo, @reopened) | to_id: "404", to_category: nil}
+
+      for moves <- [
+            # Between two Done statuses.
+            [closed],
+            # Reopened with no later close in the changelog.
+            [jira_move(:done, :in_progress, @reopened)],
+            # Into a status nothing gives a category.
+            [unknown, jira_move(:in_progress, :done, @last_done)],
+            # Another field.
+            [
+              %{jira_move(:done, :in_progress, @reopened) | field: "resolution"},
+              jira_move(:in_progress, :done, @last_done)
+            ]
+          ] do
+        result = mapped(done_item(resolved_at: @first_done, transitions: moves))
+
+        assert result.attrs.completed_at == @first_done
+        assert repaired(result) == nil
+      end
+    end
+
     test "a later move into another Done-category status counts" do
       closed = %{id: "9", name: "Closed", category: :done}
       at = ~U[2026-10-09 10:00:00Z]

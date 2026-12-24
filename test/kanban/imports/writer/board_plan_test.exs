@@ -33,6 +33,22 @@ defmodule Kanban.Imports.Writer.BoardPlanTest do
       assert [%{external_key: "OPS-3"}] = plan(jira_board_items(), "OPS").tasks
     end
 
+    test "keeps the assignee of each goal and task" do
+      jane = jira_person("Jane")
+      doing = jira_status(:in_progress)
+
+      plan =
+        plan([
+          jira_epic("STRA-10", doing, assignee: jane),
+          jira_item("STRA-11", [status: doing, assignee: jane] ++ jira_under("STRA-10")),
+          jira_item("STRA-12", status: doing)
+        ])
+
+      assert entry(plan, "STRA-10").assignee.account_id == jane.account_id
+      assert entry(plan, "STRA-11").assignee.account_id == jane.account_id
+      assert entry(plan, "STRA-12").assignee == nil
+    end
+
     test "places goals by their children and keeps their own status" do
       plan = plan()
 
@@ -91,6 +107,30 @@ defmodule Kanban.Imports.Writer.BoardPlanTest do
       ops = entry(plan(items, "OPS"), "OPS-1")
       assert ops.goal_external_id == nil
       assert ops.unmapped["parent_key"] == "STRA-10"
+    end
+
+    test "numbers archived entries after the live ones, keeping the entries' order" do
+      done = [status: jira_status(:done), resolved_at: ~U[2026-11-02 10:00:00Z]]
+
+      items = [
+        jira_epic("STRA-1", jira_status(:done), [resolution: "Cancelled"] ++ tl(done)),
+        jira_item("STRA-2", [resolution: "Won't Do"] ++ done),
+        jira_epic("STRA-3", jira_status(:done), tl(done)),
+        jira_item("STRA-4", done)
+      ]
+
+      scope = %{"projects" => ["STRA"], "epics" => [], "closed_work" => "all"}
+      run = %Run{id: 1, status: :importing, options: %{}, scope: scope}
+      {:ok, plan} = run |> Planner.map_run(staged_items(run, items)) |> BoardPlan.build("STRA")
+
+      assert Enum.map(plan.goals, &{&1.external_key, &1.position}) ==
+               [{"STRA-1", 2}, {"STRA-3", 0}]
+
+      assert Enum.map(plan.tasks, &{&1.external_key, &1.position}) ==
+               [{"STRA-2", 3}, {"STRA-4", 1}]
+
+      assert entry(plan, "STRA-2").archive.reason == :wontdo
+      assert entry(plan, "STRA-4").archive == nil
     end
 
     test "numbers positions from 0 in each column, goals first" do

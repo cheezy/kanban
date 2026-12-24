@@ -1147,6 +1147,20 @@ defmodule KanbanWeb.MetricsLive.LeadTimeTest do
         attrs
       )
 
-    Tasks.update_task(task, attrs)
+    task |> created_by(attrs.completed_at) |> Tasks.update_task(attrs)
+  end
+
+  # A task completed before it was created has no lead time, so one completed
+  # in the past is created a day before that.
+  defp created_by(task, completed_at) do
+    completed_at = completed_at |> DateTime.to_naive() |> NaiveDateTime.truncate(:second)
+
+    if NaiveDateTime.before?(completed_at, task.inserted_at) do
+      task
+      |> Ecto.Changeset.change(inserted_at: NaiveDateTime.add(completed_at, -1, :day))
+      |> Repo.update!()
+    else
+      task
+    end
   end
 end

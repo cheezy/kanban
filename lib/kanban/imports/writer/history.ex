@@ -12,8 +12,10 @@ defmodule Kanban.Imports.Writer.History do
     * a `:move` for each status change **that crosses a Stride column**, the
       columns being the ones the run's mapping gives each status, as
       `Kanban.Imports.Mapping.Apply` maps an issue's current status; a status
-      the mapping does not name (no imported issue sits in it now) maps to
-      Backlog, the column Apply gives a status in no known category;
+      the mapping does not name (no imported issue sits in it now) maps to the
+      default column of its own category
+      (`Kanban.Imports.Mapping.Changelog`), and to Backlog, the column Apply
+      gives a status in no known category, when that is not known either;
     * a `:priority_change` for each priority change whose old and new values
       map to **different** Stride priorities.
 
@@ -40,6 +42,7 @@ defmodule Kanban.Imports.Writer.History do
   alias Ecto.Changeset
   alias Kanban.Imports.Item
   alias Kanban.Imports.Mapping
+  alias Kanban.Imports.Mapping.Changelog
   alias Kanban.Imports.Mapping.Defaults
   alias Kanban.Imports.Writer.Rows
   alias Kanban.Tasks.TaskHistory
@@ -71,8 +74,8 @@ defmodule Kanban.Imports.Writer.History do
   defp change_event(%{at: nil}, _mapping, _goal?), do: []
 
   defp change_event(%{field: "status"} = change, mapping, false) do
-    from = column(mapping, change.from_id, change.from)
-    to = column(mapping, change.to_id, change.to)
+    from = column(mapping, change, :from)
+    to = column(mapping, change, :to)
 
     if from == to,
       do: [],
@@ -91,28 +94,19 @@ defmodule Kanban.Imports.Writer.History do
   defp change_event(_change, _mapping, _goal?), do: []
 
   @doc """
-  The Stride column `mapping` gives the Jira status `id` (or, with no id,
-  `name`): the column the mapping names when an import may write to it,
-  else the default column of the status's category, else Backlog.
+  The Stride column `mapping` gives the status on `side` (`:from` or `:to`)
+  of a status `change`: the column the mapping names when an import may write
+  to it, else the default column of the status's category, else Backlog.
   """
-  @spec column(Mapping.t(), String.t() | nil, String.t() | nil) :: String.t()
-  def column(%Mapping{} = mapping, id, name) do
-    entry = status_entry(mapping, id, name)
+  @spec column(Mapping.t(), Item.transition() | map(), Changelog.side()) :: String.t()
+  def column(%Mapping{} = mapping, change, side) do
+    entry = Changelog.entry(mapping, change, side)
     column = entry["column"]
 
     if column in Mapping.columns(),
       do: column,
       else: entry |> category() |> Defaults.status_target() |> Map.fetch!("column")
   end
-
-  defp status_entry(%Mapping{statuses: statuses}, id, name) when is_map(statuses) do
-    case Map.get(statuses, Defaults.status_key(%{id: id, name: name})) do
-      %{} = entry -> entry
-      _none -> %{}
-    end
-  end
-
-  defp status_entry(_mapping, _id, _name), do: %{}
 
   # The category atom of a mapping entry, from a fixed list: Jira text never
   # becomes an atom.
@@ -134,8 +128,8 @@ defmodule Kanban.Imports.Writer.History do
 
   @doc """
   When `item` was first moved into an *In Progress*-category status, under
-  `mapping`, truncated to the second; nil when it never was. A status the
-  mapping does not name is not counted.
+  `mapping`, truncated to the second; nil when it never was. A status whose
+  category neither the mapping nor the change gives is not counted.
   """
   @spec claimed_at(Item.t(), Mapping.t()) :: DateTime.t() | nil
   def claimed_at(%Item{} = item, %Mapping{} = mapping) do
@@ -147,7 +141,7 @@ defmodule Kanban.Imports.Writer.History do
   end
 
   defp moved_into_progress?(%{field: "status", at: %DateTime{}} = change, mapping),
-    do: status_entry(mapping, change.to_id, change.to)["category"] in @in_progress_categories
+    do: Changelog.category(mapping, change, :to) in @in_progress_categories
 
   defp moved_into_progress?(_change, _mapping), do: false
 

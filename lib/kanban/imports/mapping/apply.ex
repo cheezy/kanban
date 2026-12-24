@@ -27,7 +27,9 @@ defmodule Kanban.Imports.Mapping.Apply do
   destination board; `attrs` are the validated task fields; `labels` are
   the label names and colours to set through `Kanban.Labels`, which the
   task changeset does not cast. Positions are the writer's: the `position`
-  given to the changeset here is a placeholder.
+  given to the changeset here is a placeholder. `archive` is always nil here:
+  whether an issue closed without being done is archived depends on the whole
+  run, so `Kanban.Imports.Mapping.Closed` sets it.
   """
 
   import Kernel, except: [apply: 2]
@@ -36,6 +38,8 @@ defmodule Kanban.Imports.Mapping.Apply do
   alias Kanban.ChangesetText
   alias Kanban.Imports.Item
   alias Kanban.Imports.Mapping
+  alias Kanban.Imports.Mapping.Closed
+  alias Kanban.Imports.Mapping.Completion
   alias Kanban.Imports.Mapping.Defaults
   alias Kanban.Imports.Text.Adf
   alias Kanban.Tasks.Task
@@ -71,6 +75,7 @@ defmodule Kanban.Imports.Mapping.Apply do
           column: String.t() | nil,
           attrs: %{atom() => term()},
           labels: [label()],
+          archive: Closed.archive() | nil,
           warnings: [warning()],
           unmapped: %{String.t() => term()}
         }
@@ -122,6 +127,7 @@ defmodule Kanban.Imports.Mapping.Apply do
       column: nil,
       attrs: %{},
       labels: [],
+      archive: nil,
       warnings: [],
       unmapped: %{}
     }
@@ -204,18 +210,17 @@ defmodule Kanban.Imports.Mapping.Apply do
 
   defp lookup(_table, _key), do: nil
 
-  # A completed task needs completed_at (section 9.1): the resolution date,
-  # else the last changelog move into a Done-category status, else the last
-  # update, else the creation time, and a fallback is reported.
+  # A completed task needs completed_at (section 9.1); a time that is not
+  # Jira's resolution date is reported.
   defp put_completed_at(%{attrs: %{status: "completed"}} = draft, %Item{} = item, mapping) do
-    case completed_at(item, mapping) do
+    case Completion.completed_at(item, mapping) do
       {:resolved, at} ->
         put_attr(draft, :completed_at, at)
 
-      {source, at} ->
+      {:repaired, at, message} ->
         draft
         |> put_attr(:completed_at, at)
-        |> warn(:completed_at_repaired, "completed_at", "no resolution date, the #{source} used")
+        |> warn(:completed_at_repaired, "completed_at", message)
 
       nil ->
         draft
@@ -223,35 +228,6 @@ defmodule Kanban.Imports.Mapping.Apply do
   end
 
   defp put_completed_at(draft, _item, _mapping), do: draft
-
-  defp completed_at(%Item{} = item, mapping) do
-    Enum.find(
-      [
-        {:resolved, item.resolved_at},
-        {"last move to Done", last_done_at(item, mapping)},
-        {"last update time", item.updated_at},
-        {"creation time", item.created_at}
-      ],
-      fn {_source, at} -> is_struct(at, DateTime) end
-    )
-  end
-
-  # Reads the changelog as `Kanban.Imports.Writer.History.claimed_at/2` does:
-  # a status the mapping does not name has no known category and is not
-  # counted. The default mapping always names an issue's current status.
-  defp last_done_at(%Item{transitions: transitions}, %Mapping{statuses: statuses}) do
-    (transitions || [])
-    |> Enum.filter(&moved_to_done?(&1, statuses))
-    |> Enum.map(& &1.at)
-    |> Enum.max(DateTime, fn -> nil end)
-  end
-
-  defp moved_to_done?(%{field: "status", at: %DateTime{}} = change, statuses) do
-    key = Defaults.status_key(%{id: change.to_id, name: change.to})
-    match?(%{"category" => "done"}, status_entry(statuses, key))
-  end
-
-  defp moved_to_done?(_change, _statuses), do: false
 
   # Section 9.2: a bug's environment becomes an Environment section of its
   # description; anyone else's is kept as unmapped data.

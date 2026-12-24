@@ -387,6 +387,26 @@ defmodule Kanban.Imports.Mapping.ApplyTest do
       assert run(item(initiative: initiative)).labels == []
     end
 
+    test "a status named Blocked or a Flagged issue gets the label blocked" do
+      blocked = %{name: "blocked", color: "gray"}
+      flag = %{name: "Flagged", type: "array", value: [%{"value" => "Impediment"}]}
+
+      named = item(status: status(" BLOCKED ", :in_progress))
+      assert blocked in run(named).labels
+
+      flagged = item(fields: %{"customfield_10021" => flag})
+      assert run(flagged).labels == [blocked]
+      assert run(flagged).attrs.status == run(item([])).attrs.status
+
+      # Once, in the issue's own spelling, when it has the label already.
+      assert run(%{flagged | labels: ["Blocked"]}).labels == [%{name: "Blocked", color: "gray"}]
+
+      # Another field, one with no name, and a switched-off rule add nothing.
+      others = %{"customfield_1" => %{flag | name: "Team"}, "x" => %{flag | name: nil}}
+      assert run(item(fields: others)).labels == []
+      assert run(flagged, %Mapping{label_rules: %{"blocked" => false}}).labels == []
+    end
+
     test "a closed sprint and a due date are kept as unmapped data" do
       it =
         item(

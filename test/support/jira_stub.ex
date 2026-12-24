@@ -10,7 +10,7 @@ defmodule Kanban.JiraStub do
   collects the requests seen so far, in order.
 
   `fetch_answer/2` answers everything a fetch asks: the field catalogue, the
-  priorities, the approximate count, the search pages by their
+  priorities, the statuses, the approximate count, the search pages by their
   `nextPageToken` (nil for the first), and the recorded comment and
   changelog pages of the cut-short issue.
   """
@@ -87,6 +87,9 @@ defmodule Kanban.JiraStub do
 
   defp default("GET", "/rest/api/3/priority/search", _payload, _pages, _count),
     do: JiraFixtures.load!("priority_search")
+
+  defp default("GET", "/rest/api/3/status", _payload, _pages, _count),
+    do: JiraFixtures.load!("status")
 
   defp default("POST", "/rest/api/3/search/approximate-count", _payload, _pages, count),
     do: %{"count" => count}

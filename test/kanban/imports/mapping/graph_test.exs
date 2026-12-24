@@ -248,6 +248,15 @@ defmodule Kanban.Imports.Mapping.GraphTest do
                Graph.duplicates([item("1"), dup])
     end
 
+    test "an original imported on another board wins over one that is not imported" do
+      links = [duplicates("50"), duplicates("60"), duplicates("70")]
+      dup = item("80", resolution: "Duplicate", links: links)
+      # An initiative is never written.
+      items = [item("60", kind: :initiative), item("70", container_ref: "OTHER"), dup]
+
+      assert %{"80" => %{archive: :wontdo, original_id: "70"}} = Graph.duplicates(items)
+    end
+
     test "an item with another resolution, or none, is absent" do
       fixed = item("2", resolution: "Fixed", links: [duplicates("1")])
       open = item("3", links: [duplicates("1")])
@@ -333,6 +342,44 @@ defmodule Kanban.Imports.Mapping.GraphTest do
       # With every item on one board, every child counts.
       assert Graph.goal_columns(items, results, board_of: fn _item -> "one" end) ==
                %{"1" => "Backlog"}
+    end
+
+    test "archived children count for nothing beside one that is not archived" do
+      epic = item("1", kind: :epic, container_ref: "PAY")
+      pay = item("2", parent_external_id: "1", container_ref: "PAY")
+      web_a = item("3", parent_external_id: "1", container_ref: "WEB")
+      web_b = item("4", parent_external_id: "1", container_ref: "WEB")
+      items = [epic, pay, web_a, web_b]
+      archive = %{reason: :wontdo, note: "Imported: Won't Do", original_id: nil}
+
+      results = [
+        result("2", "Doing", :in_progress, archive: nil),
+        result("3", "Done", :completed, archive: archive),
+        result("4", "Done", :completed, archive: archive)
+      ]
+
+      # WEB holds two of the three children, but both are archived.
+      assert Graph.goal_boards(items, results) == %{"1" => "PAY"}
+      assert Graph.goal_columns(items, results) == %{"1" => "Doing"}
+    end
+
+    test "with every child archived, they still choose the board" do
+      epic = item("1", kind: :epic, container_ref: "PAY")
+      web = item("2", parent_external_id: "1", container_ref: "WEB")
+      archive = %{reason: :wontdo, note: "Imported: Won't Do", original_id: nil}
+      results = [result("2", "Done", :completed, archive: archive)]
+
+      assert Graph.goal_boards([epic, web], results) == %{"1" => "WEB"}
+    end
+
+    test "an epic with only archived children is absent" do
+      epic = item("1", kind: :epic)
+      child = item("2", parent_external_id: "1")
+      archive = %{reason: :cancelled, note: "Imported: Cancelled", original_id: nil}
+
+      assert Graph.goal_columns([epic, child], [
+               result("2", "Done", :completed, archive: archive)
+             ]) == %{}
     end
 
     test "a parent loop in source data is not followed forever" do

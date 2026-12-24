@@ -168,6 +168,9 @@ defmodule Kanban.Imports.Mapping.Defaults do
       so a Jira workflow with more steps than the five columns keeps them
     * `initiative: <key> <name>` on an epic under an initiative
       (`initiative_label/2`)
+    * `blocked` on an issue in a status named *Blocked*, or with Jira's
+      *Flagged* field set (section 13.2). Stride's own `:blocked` status is
+      never taken from Jira
 
   A rule switched off in `label_rules` adds nothing.
   """
@@ -182,7 +185,8 @@ defmodule Kanban.Imports.Mapping.Defaults do
   defp workflow_labels(label_rules, %Item{} = item, column) do
     sprint_label(label_rules, item.sprint) ++
       jira_status_label(label_rules, item.status, column) ++
-      initiative_labels(label_rules, item)
+      initiative_labels(label_rules, item) ++
+      blocked_label(label_rules, item)
   end
 
   @doc """
@@ -345,6 +349,27 @@ defmodule Kanban.Imports.Mapping.Defaults do
   end
 
   defp initiative_labels(_rules, _item), do: []
+
+  defp blocked_label(rules, item) do
+    if rule_on?(rules, "blocked") and (blocked_status?(item.status) or flagged?(item.fields)),
+      do: ["blocked"],
+      else: []
+  end
+
+  defp blocked_status?(%{name: name}), do: named?(name, "blocked")
+  defp blocked_status?(_status), do: false
+
+  # Jira's Flagged is a custom field, so its id differs from site to site and
+  # only its name tells it. An issue without the flag does not carry the field.
+  defp flagged?(fields) when is_map(fields),
+    do: Enum.any?(fields, fn {_id, field} -> named?(field[:name], "flagged") end)
+
+  defp flagged?(_fields), do: false
+
+  defp named?(name, expected) when is_binary(name),
+    do: String.valid?(name) and name |> String.trim() |> String.downcase() == expected
+
+  defp named?(_name, _expected), do: false
 
   # Keeps `prefix` whole and cuts `name` so the result fits the label limit.
   defp fit(prefix, name) do

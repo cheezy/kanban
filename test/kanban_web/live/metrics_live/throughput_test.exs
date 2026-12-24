@@ -1016,7 +1016,13 @@ defmodule KanbanWeb.MetricsLive.ThroughputTest do
       column: column
     } do
       day = Date.add(Date.utc_today(), -3)
-      local_day_task(column, DateTime.new!(day, ~T[12:00:00]))
+
+      # Created before it was completed, or it would have no lead time.
+      column
+      |> local_day_task(DateTime.new!(day, ~T[12:00:00]))
+      |> Ecto.Changeset.change(inserted_at: NaiveDateTime.new!(day, ~T[09:00:00]))
+      |> Kanban.Repo.update!()
+
       conn = Plug.Test.init_test_session(conn, %{"locale" => "pt"})
 
       # Each static render runs the locale plug in this test process, so both

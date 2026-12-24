@@ -45,6 +45,7 @@ defmodule Kanban.Imports.Writer.RowsTest do
       parent_id: nil,
       dependencies: dependencies,
       actor_id: user.id,
+      assignee_id: nil,
       now: DateTime.utc_now()
     }
 
@@ -91,6 +92,51 @@ defmodule Kanban.Imports.Writer.RowsTest do
                Rows.task_row(column, entry("A-2"), context(user, "W2", ["W2"]))
 
       assert %{dependencies: ["cannot depend on itself"]} = errors_on(changeset)
+    end
+
+    test "archives a won't-do or cancelled row as of its completion, a duplicate not yet",
+         %{user: user, column: column} do
+      completed_at = ~U[2026-11-02 10:00:00Z]
+
+      done = fn archive ->
+        attrs = Map.merge(entry("A-1").attrs, %{status: :completed, completed_at: completed_at})
+        entry("A-1", %{attrs: attrs, archive: archive})
+      end
+
+      for reason <- [:wontdo, :cancelled] do
+        archive = %{reason: reason, note: "Imported: Why", original_id: nil}
+        assert {:ok, row} = Rows.task_row(column, done.(archive), context(user, "W1"))
+        assert {row.archived_at, row.archive_reason} == {completed_at, reason}
+        assert {row.archive_note, row.archived_by_id} == {"Imported: Why", nil}
+      end
+
+      for archive <- [nil, %{reason: :duplicate, note: nil, original_id: "id-A-2"}] do
+        assert {:ok, row} = Rows.task_row(column, done.(archive), context(user, "W1"))
+        assert {row.archived_at, row.archive_reason, row.archive_note} == {nil, nil, nil}
+      end
+    end
+
+    test "assigns the row, completed by its assignee only when it is a task that was done",
+         %{user: user, column: column} do
+      context = %{context(user, "W1") | assignee_id: user.id}
+
+      people = fn attrs, archive ->
+        attrs = Map.merge(entry("A-1").attrs, attrs)
+
+        {:ok, row} =
+          Rows.task_row(column, entry("A-1", %{attrs: attrs, archive: archive}), context)
+
+        {row.assigned_to_id, row.completed_by_id}
+      end
+
+      done = %{status: :completed, completed_at: ~U[2026-11-02 10:00:00Z]}
+      wontdo = %{reason: :wontdo, note: "Imported: Won't Do", original_id: nil}
+
+      assert people.(%{}, nil) == {user.id, nil}
+      assert people.(done, nil) == {user.id, user.id}
+      assert people.(done, wontdo) == {user.id, nil}
+      goal = Map.put(done, :type, :goal)
+      assert people.(goal, nil) == {user.id, nil}
     end
 
     test "returns the changeset for a row the task changeset refuses",

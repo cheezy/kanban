@@ -64,6 +64,7 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize do
           story_points_fields: [String.t()],
           sprint_field: String.t() | nil,
           priority_ranks: %{optional(String.t()) => pos_integer()},
+          status_categories: %{optional(String.t()) => Item.category()},
           field_index: Fields.index()
         }
 
@@ -79,6 +80,8 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize do
     * `:field_catalogue` — the decoded `GET /rest/api/3/field` response
     * `:priorities` — the `values` of `GET /rest/api/3/priority/search`, in
       the site's order
+    * `:statuses` — the decoded `GET /rest/api/3/status` response, which gives
+      each status in a changelog its category
 
   Raises `ArgumentError` for an unknown option or a site that is not an
   Atlassian Cloud site; the connection has already checked it, so either
@@ -87,7 +90,13 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize do
   @spec context(keyword()) :: context()
   def context(opts) do
     opts =
-      Keyword.validate!(opts, [:site_url, container_ref: nil, field_catalogue: [], priorities: []])
+      Keyword.validate!(opts, [
+        :site_url,
+        container_ref: nil,
+        field_catalogue: [],
+        priorities: [],
+        statuses: []
+      ])
 
     catalogue = opts[:field_catalogue]
 
@@ -97,6 +106,7 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize do
       story_points_fields: Fields.story_points_fields(catalogue),
       sprint_field: Fields.sprint_field(catalogue),
       priority_ranks: Fields.priority_ranks(opts[:priorities]),
+      status_categories: status_categories(opts[:statuses]),
       field_index: Fields.index(catalogue)
     }
   end
@@ -181,6 +191,15 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize do
   end
 
   defp status(_fields), do: %{status: nil}
+
+  # The category of each status the site has, by id, under the same rule as an
+  # issue's own status.
+  defp status_categories(statuses) do
+    for %{"id" => id} = status when is_binary(id) <- statuses,
+        category = category(status["statusCategory"], name(status)),
+        into: %{},
+        do: {id, category}
+  end
 
   defp category(%{"key" => key}, name) when is_binary(key) do
     case Map.get(@categories, key) do
@@ -334,7 +353,7 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize do
     |> Map.merge(%{
       comments: Activity.comments(comments),
       attachments: Files.mark(attachments, comments, fields, all_comments?(fields["comment"])),
-      transitions: issue |> changelog_histories() |> Activity.transitions()
+      transitions: issue |> changelog_histories() |> Activity.transitions(ctx.status_categories)
     })
   end
 

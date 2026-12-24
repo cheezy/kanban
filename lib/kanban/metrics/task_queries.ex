@@ -76,7 +76,9 @@ defmodule Kanban.Metrics.TaskQueries do
 
   Lead time always spans from task creation (`inserted_at`) to completion,
   regardless of board type. When `:agent_name` is present the rows are
-  restricted to that `completed_by_agent` on every board.
+  restricted to that `completed_by_agent` on every board. A task completed
+  before it was created, which an import can write, has no lead time and is
+  skipped.
 
   ## Examples
 
@@ -92,6 +94,7 @@ defmodule Kanban.Metrics.TaskQueries do
     |> where([t, c], c.board_id == ^board_id)
     |> where([t], not is_nil(t.completed_at))
     |> where([t], t.completed_at >= ^start_date)
+    |> where([t], t.completed_at >= t.inserted_at)
     |> where([t], t.type != ^:goal)
     |> order_by([t], desc: t.completed_at)
     |> select([t], %{
@@ -143,6 +146,10 @@ defmodule Kanban.Metrics.TaskQueries do
   whitespace ignored, as `Kanban.Columns.named?/2` matches); its effective completion
   timestamp is `coalesce(completed_at, updated_at)`, which is what the window
   bound and ordering use.
+
+  An imported goal counts only by its `completed_at`: an epic still open in
+  Jira whose children are all done is placed in Done with none, and it was
+  not completed when it was imported.
   """
   def get_completed_goals(board_id, opts \\ []) do
     {start_date, agent_name} = window(opts)
@@ -152,6 +159,10 @@ defmodule Kanban.Metrics.TaskQueries do
     |> where([t, c], c.board_id == ^board_id)
     |> where([t], t.type == ^:goal)
     |> where(^dynamic([t], not is_nil(t.completed_at) or ^Columns.name_matches(:column, "Done")))
+    |> where(
+      [t],
+      not is_nil(t.completed_at) or is_nil(t.created_via) or t.created_via != ^:import
+    )
     |> where([t], coalesce(t.completed_at, t.updated_at) >= ^start_date)
     |> order_by([t], desc: coalesce(t.completed_at, t.updated_at))
     |> select([t], %{

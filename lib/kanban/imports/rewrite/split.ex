@@ -19,8 +19,14 @@ defmodule Kanban.Imports.Rewrite.Split do
       known to have started.
 
   The epic's own row goes where its goal comes from: it is imported when it is
-  itself started or done, or when any issue of the epic is imported (the
-  import then creates the goal from the epic), and it is rewritten otherwise.
+  itself started or done, or when any **live** issue of the epic is imported
+  (the import then creates the goal from the epic), and it is rewritten
+  otherwise. A done issue whose resolution says it was closed without being
+  done (`Kanban.Imports.Mapping.Resolution`) is not live: the import leaves
+  it out or archives it, so a goal made only for it would be an open goal
+  with no work, and the epic would never be offered for the rewrite. An
+  entry whose directly imported issues are all like that has the path
+  `:rewrite`, though `import` still names them.
 
   An issue belongs to the epic it names in `epic_key`. A sub-task names no
   epic: it belongs to its story's epic, when its story is staged and has one.
@@ -30,11 +36,12 @@ defmodule Kanban.Imports.Rewrite.Split do
   the part of its key before the dash.
 
   Split is a pure function. It reads only `run_id`, `key`, `status_category`,
-  `epic_key`, `parent_key` and `data["kind"]` of each item, so a caller can
-  load just those. Staged text is untrusted Jira text: it is compared and
-  sorted, never turned into an atom.
+  `epic_key`, `parent_key`, `data["kind"]` and `data["resolution"]` of each
+  item, so a caller can load just those. Staged text is untrusted Jira text:
+  it is compared and sorted, never turned into an atom.
   """
 
+  alias Kanban.Imports.Mapping.Resolution
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
 
@@ -46,7 +53,8 @@ defmodule Kanban.Imports.Rewrite.Split do
 
   @typedoc """
   What happens to an epic or a no-epic group: only `:rewrite`, only
-  `:import`, or `:import_and_rewrite` when it holds both.
+  `:import`, or `:import_and_rewrite` when it holds both. Issues closed
+  without being done do not make a `:rewrite` an `:import_and_rewrite`.
   """
   @type path :: :rewrite | :import | :import_and_rewrite
 
@@ -177,7 +185,7 @@ defmodule Kanban.Imports.Rewrite.Split do
   defp story_in_progress?(nil), do: false
 
   defp place_epic(epic, {imported, rewritten}) do
-    if epic.status_category in @imported or imported != [] do
+    if epic.status_category in @imported or Enum.any?(imported, &live?/1) do
       {[epic | imported], rewritten}
     else
       {imported, [epic | rewritten]}
@@ -196,8 +204,19 @@ defmodule Kanban.Imports.Rewrite.Split do
   end
 
   defp path(_imported, []), do: :import
-  defp path([], _rewritten), do: :rewrite
-  defp path(_imported, _rewritten), do: :import_and_rewrite
+
+  defp path(imported, _rewritten),
+    do: if(Enum.any?(imported, &kept?/1), do: :import_and_rewrite, else: :rewrite)
+
+  # An imported epic is the entry's goal, whatever its own resolution: the
+  # import keeps it while the entry has work to rewrite.
+  defp kept?(item), do: kind(item) == "epic" or live?(item)
+
+  # Not closed without being done.
+  defp live?(%StagedItem{status_category: "done", data: %{"resolution" => resolution}}),
+    do: is_nil(Resolution.reason(resolution))
+
+  defp live?(%StagedItem{}), do: true
 
   defp counts(issues) do
     Map.merge(%{not_started: 0, in_progress: 0, done: 0}, Enum.frequencies_by(issues, &bucket/1))

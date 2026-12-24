@@ -331,6 +331,114 @@ defmodule Kanban.Imports.PlannerTest do
       assert {mapped.parents, mapped.undecodable, mapped.goal_boards} == {[], [], %{}}
     end
 
+    # STRA-1, a cancelled epic, over the won't-do story STRA-2, which blocks the
+    # started story STRA-3; and STRA-4, a done story with no epic.
+    defp closed_items do
+      done = [status: @done, resolved_at: @resolved]
+
+      [
+        epic("STRA-1", @done, resolution: "Cancelled", resolved_at: @resolved),
+        item(
+          "STRA-2",
+          [resolution: "Won't Do", links: [blocks("STRA-3")]] ++ done ++ under("STRA-1")
+        ),
+        item("STRA-3", status: @doing),
+        item("STRA-4", done)
+      ]
+    end
+
+    defp run_of(closed_work) do
+      run(
+        scope: %{"projects" => ["STRA"], "epics" => [], "closed_work" => closed_work},
+        options: %{}
+      )
+    end
+
+    test "a run of all done work archives what was closed without being done" do
+      run = run_of("all")
+      mapped = Planner.map_run(run, staged(run, closed_items()))
+
+      assert Enum.map(mapped.items, & &1.external_key) == ~w(STRA-1 STRA-2 STRA-3 STRA-4)
+
+      assert Enum.map(mapped.results, &(&1.archive && &1.archive.reason)) ==
+               [:cancelled, :wontdo, nil, nil]
+
+      assert mapped.dependencies.dependencies == %{"id-STRA-3" => ["id-STRA-2"]}
+      assert mapped.goal_boards == %{"id-STRA-1" => "STRA"}
+
+      # Archived tasks are written in Done, so the preview counts them there.
+      assert %{by_column: %{"Done" => 2}, goals: 1} = board(plan(run, closed_items()), "STRA")
+    end
+
+    test "archived children on another board do not take a goal from its live work" do
+      cancelled = [status: @done, resolution: "Cancelled", resolved_at: @resolved]
+
+      items = [
+        epic("STRA-1", @doing),
+        item("STRA-2", [status: @doing] ++ under("STRA-1")),
+        item("OPS-3", cancelled ++ under("STRA-1")),
+        item("OPS-4", cancelled ++ under("STRA-1")),
+        # An epic that duplicates it is on the goal's board, STRA, so it is
+        # archived as its duplicate.
+        epic("STRA-5", @done,
+          resolution: "Duplicate",
+          resolved_at: @resolved,
+          links: [%{blocks("STRA-1") | type: :duplicates}]
+        )
+      ]
+
+      run = run_of("all")
+      mapped = Planner.map_run(run, staged(run, items))
+
+      assert mapped.goal_boards == %{"id-STRA-1" => "STRA"}
+      assert %{archive: %{reason: :duplicate}} = List.last(mapped.results)
+    end
+
+    test "any other run leaves it out, and the preview does not count it" do
+      for closed_work <- ["recent", "none"] do
+        run = run_of(closed_work)
+        mapped = Planner.map_run(run, staged(run, closed_items()))
+
+        assert Enum.map(mapped.items, & &1.external_key) == ~w(STRA-3 STRA-4)
+        assert Enum.map(mapped.results, & &1.external_key) == ~w(STRA-3 STRA-4)
+        assert Enum.map(mapped.parents, & &1.external_key) == ~w(STRA-1 STRA-2)
+        assert Enum.all?(mapped.results, &is_nil(&1.archive))
+        assert mapped.dependencies.dependencies == %{}
+
+        assert %{by_column: %{"Done" => 1}, goals: 0} =
+                 board(plan(run, closed_items()), "STRA")
+      end
+    end
+
+    test "a To Do epic whose only child is cancelled is previewed as a rewrite, not a goal" do
+      cancelled = [status: @done, resolution: "Cancelled", resolved_at: @resolved]
+      items = [epic("STRA-1", @todo), item("STRA-2", cancelled ++ under("STRA-1"))]
+
+      for {closed_work, tasks} <- [{"recent", 0}, {"none", 0}, {"all", 1}] do
+        run = run_of(closed_work)
+
+        assert [%{id: "STRA-1", path: :rewrite, leavable?: true}] =
+                 Planner.map_run(run, staged(run, items)).rows
+
+        assert %{goals: 0, tasks: ^tasks, rewrite: [%{id: "STRA-1"}], empty?: false} =
+                 board(plan(run, items), "STRA")
+      end
+    end
+
+    test "a sub-task of a story left out still finds its epic" do
+      items = [
+        epic("STRA-1", @doing),
+        item("STRA-2", [status: @done, resolution: "Won't Do"] ++ under("STRA-1")),
+        item("STRA-3", [kind: :subtask, status: @doing] ++ under("STRA-2", :issue))
+      ]
+
+      run = run_of("recent")
+      mapped = Planner.map_run(run, staged(run, items))
+
+      assert Enum.map(mapped.items, & &1.external_key) == ~w(STRA-1 STRA-3)
+      assert mapped.goal_boards == %{"id-STRA-1" => "STRA"}
+    end
+
     test "reports an issue it cannot decode" do
       run = run()
       [bad | _] = staged = staged(run, started_items())

@@ -6,7 +6,7 @@ defmodule Kanban.Imports.Sources.JiraCloud.Issues do
   `plan/3` reads what every page needs once per job: the JQL from the run's
   stored scope (`Kanban.Imports.Scope.to_jql/1`, ordered by key so a resumed
   fetch sees the same order), the context `Normalize.issue/2` reads (the
-  site's field catalogue and priority order), and, when asked, the
+  site's field catalogue, priority order and statuses), and, when asked, the
   approximate total for the progress bar.
 
   `page/3` reads one page of `POST /rest/api/3/search/jql` with every field
@@ -43,8 +43,8 @@ defmodule Kanban.Imports.Sources.JiraCloud.Issues do
   @max_read_comments 5_000
   # A list that keeps saying "there is more" stops here.
   @max_list_pages 200
-  # The field catalogue and the priorities.
-  @plan_calls 2
+  # The field catalogue, the priorities and the statuses.
+  @plan_calls 3
 
   @typedoc "What every page of one fetch job needs, from `plan/3`."
   @type plan :: %{jql: String.t(), context: Normalize.context()}
@@ -96,12 +96,14 @@ defmodule Kanban.Imports.Sources.JiraCloud.Issues do
 
   defp context(conn) do
     with {:ok, catalogue} <- conn |> Client.get("/rest/api/3/field") |> list(),
-         {:ok, priorities} <- priorities(conn) do
+         {:ok, priorities} <- priorities(conn),
+         {:ok, statuses} <- conn |> Client.get("/rest/api/3/status") |> list() do
       {:ok,
        Normalize.context(
          site_url: conn.site_url,
          field_catalogue: catalogue,
-         priorities: priorities
+         priorities: priorities,
+         statuses: statuses
        )}
     end
   end
@@ -182,14 +184,14 @@ defmodule Kanban.Imports.Sources.JiraCloud.Issues do
   defp item(conn, issue, context) do
     case Normalize.issue(issue, context) do
       {:ok, %Item{restricted?: true}} -> {:ok, nil, 0}
-      {:ok, %Item{} = item} -> complete(conn, issue, item)
+      {:ok, %Item{} = item} -> complete(conn, issue, item, context)
       {:error, _reason} = error -> error
     end
   end
 
-  defp complete(conn, issue, item) do
+  defp complete(conn, issue, item, context) do
     with {:ok, item, comment_calls} <- complete_comments(conn, issue, item),
-         {:ok, item, changelog_calls} <- complete_changelog(conn, issue, item) do
+         {:ok, item, changelog_calls} <- complete_changelog(conn, issue, item, context) do
       {:ok, item, comment_calls + changelog_calls}
     end
   end
@@ -224,18 +226,19 @@ defmodule Kanban.Imports.Sources.JiraCloud.Issues do
     )
   end
 
-  defp complete_changelog(conn, issue, item) do
+  defp complete_changelog(conn, issue, item, context) do
     case cut_short(issue["changelog"], "histories") do
-      {:cut_short, _total} -> read_changelog(conn, item)
+      {:cut_short, _total} -> read_changelog(conn, item, context)
       :complete -> {:ok, item, 0}
     end
   end
 
-  defp read_changelog(conn, item) do
+  defp read_changelog(conn, item, context) do
     path = "/rest/api/3/issue/#{item.external_id}/changelog"
 
     with {:ok, histories, calls} <- list_pages(conn, path, :changelog, 0, [], 0) do
-      {:ok, %{item | transitions: Activity.transitions(histories)}, calls}
+      transitions = Activity.transitions(histories, context.status_categories)
+      {:ok, %{item | transitions: transitions}, calls}
     end
   end
 

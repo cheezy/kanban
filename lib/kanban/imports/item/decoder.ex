@@ -9,7 +9,7 @@ defmodule Kanban.Imports.Item.Decoder do
 
   The data is untrusted Jira text, so nothing here makes an atom from it:
   keys are read by literal strings, and the few atoms an item holds (its
-  kind, its status category, a link's type and direction) come from fixed
+  kind, its statuses' categories, a link's type and direction) come from fixed
   maps. A value of the wrong shape becomes `nil` (or `[]` for a list), a
   link with no known direction is dropped, and a link type the model does
   not name stays a string, as it was fetched. An attachment that does not
@@ -211,21 +211,28 @@ defmodule Kanban.Imports.Item.Decoder do
   end
 
   defp transition(%{} = transition) do
-    strings =
-      for name <- ~w(field from to from_id to_id), into: %{}, do: {name, string(transition[name])}
-
-    %{
-      field: strings["field"],
-      from: strings["from"],
-      to: strings["to"],
-      from_id: strings["from_id"],
-      to_id: strings["to_id"],
+    transition
+    |> transition_values()
+    |> Map.merge(%{
+      # Nil on an issue staged before the fetch wrote them.
+      from_category: Map.get(@categories, transition["from_category"]),
+      to_category: Map.get(@categories, transition["to_category"]),
       at: datetime(transition["at"]),
       actor: person(transition["actor"])
-    }
+    })
   end
 
   defp transition(_transition), do: nil
+
+  defp transition_values(transition) do
+    %{
+      field: string(transition["field"]),
+      from: string(transition["from"]),
+      to: string(transition["to"]),
+      from_id: string(transition["from_id"]),
+      to_id: string(transition["to_id"])
+    }
+  end
 
   # A custom field keeps its value as JSON gave it.
   defp fields(%{} = fields) do

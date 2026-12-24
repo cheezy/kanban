@@ -470,7 +470,27 @@ defmodule Kanban.Imports.Sources.JiraCloud.NormalizeTest do
   end
 
   describe "activity" do
-    test "transitions/1 sorts histories oldest first and skips malformed entries" do
+    test "transitions/2 gives a status change the categories of both statuses" do
+      histories = [
+        %{
+          "id" => "1",
+          "created" => "2026-01-01T10:00:00.000+0000",
+          "items" => [
+            %{"fieldId" => "status", "from" => "1", "to" => "4"},
+            %{"fieldId" => "status", "from" => "4", "to" => "99"},
+            # A priority's id is not a status id, even when it is the same number.
+            %{"fieldId" => "priority", "from" => "1", "to" => "4"}
+          ]
+        }
+      ]
+
+      assert histories
+             |> Activity.transitions(%{"1" => :todo, "4" => :review})
+             |> Enum.map(&{&1.from_category, &1.to_category}) ==
+               [{:todo, :review}, {:review, nil}, {nil, nil}]
+    end
+
+    test "transitions/2 sorts histories oldest first and skips malformed entries" do
       histories = [
         %{
           "id" => "2",
@@ -491,8 +511,8 @@ defmodule Kanban.Imports.Sources.JiraCloud.NormalizeTest do
         "junk"
       ]
 
-      assert histories |> Activity.transitions() |> Enum.map(& &1.field) == ["a", "b", "c"]
-      assert Activity.transitions(nil) == []
+      assert histories |> Activity.transitions(%{}) |> Enum.map(& &1.field) == ["a", "b", "c"]
+      assert Activity.transitions(nil, %{}) == []
     end
 
     test "attachments/2 builds URLs from the site and drops non-numeric ids" do

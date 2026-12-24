@@ -179,6 +179,66 @@ defmodule Kanban.Imports.Rewrite.SplitTest do
     end
   end
 
+  describe "split/2, issues closed without being done" do
+    defp closed(key, epic_key, resolution \\ "Cancelled") do
+      item(key, "done", "issue",
+        epic_key: epic_key,
+        parent_key: epic_key,
+        data: %{"kind" => "issue", "resolution" => resolution}
+      )
+    end
+
+    test "a not-started epic whose issues were all closed that way is rewritten" do
+      for resolution <- ["Cancelled", "Won't Do", "Duplicate"] do
+        assert [entry] = split([epic("A-1", "todo"), closed("A-2", "A-1", resolution)])
+
+        assert %{path: :rewrite, import: ["A-2"], rewrite: ["A-1"]} = entry
+        assert entry.counts == %{not_started: 0, in_progress: 0, done: 1}
+      end
+
+      # Its not-started issues are rewritten with it.
+      assert [%{path: :rewrite, import: ["A-2"], rewrite: ["A-1", "A-3"]}] =
+               split([epic("A-1", "todo"), closed("A-2", "A-1"), issue("A-3", "todo", "A-1")])
+    end
+
+    test "any live issue still imports the epic" do
+      for live <- [closed("A-3", "A-1", "Fixed"), closed("A-3", "A-1", nil)] do
+        assert [%{path: :import, import: ["A-1", "A-2", "A-3"], rewrite: []}] =
+                 split([epic("A-1", "todo"), closed("A-2", "A-1"), live])
+      end
+
+      # A resolution left on a reopened issue does not close it.
+      reopened = %{closed("A-3", "A-1") | status_category: "in_progress"}
+
+      assert [%{path: :import, import: ["A-1", "A-2", "A-3"]}] =
+               split([epic("A-1", "todo"), closed("A-2", "A-1"), reopened])
+    end
+
+    test "an epic that is itself started or done is imported as before" do
+      cancelled = %{"kind" => "epic", "resolution" => "Cancelled"}
+
+      # The last one is itself cancelled: with work to rewrite it stays the goal.
+      for epic <- [
+            epic("A-1", "in_progress"),
+            epic("A-1", "done"),
+            %{epic("A-1", "done") | data: cancelled}
+          ] do
+        assert [%{path: :import, import: ["A-1", "A-2"], rewrite: []}] =
+                 split([epic, closed("A-2", "A-1")])
+
+        assert [%{path: :import_and_rewrite, import: ["A-1", "A-2"], rewrite: ["A-3"]}] =
+                 split([epic, closed("A-2", "A-1"), issue("A-3", "todo", "A-1")])
+      end
+    end
+
+    test "a project's issues with no epic follow the same path rule" do
+      assert [%{path: :rewrite, import: ["A-1"], rewrite: ["A-2"]}] =
+               split([closed("A-1", nil), issue("A-2", "todo")])
+
+      assert [%{path: :import, import: ["A-1"], rewrite: []}] = split([closed("A-1", nil)])
+    end
+  end
+
   describe "split/2, section 6A.4 and grouping" do
     test "Issues with no epic form the no-epic group" do
       entries =

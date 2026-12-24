@@ -21,9 +21,13 @@ defmodule Kanban.Imports.Writer.BoardPlan do
       `claim_expires_at`
     * `column` - the column name, resolved on the new board by the writer
     * `position` - 0-based within its column, goals first, then tasks, each
-      in staging order
+      in staging order, and the archived ones after all of those
     * `goal_external_id` - the epic above a task, when that goal is on this
       board; a child on another board loses its parent (section 10.2)
+    * `archive` - how an issue closed without being done is archived
+      (`t:Kanban.Imports.Mapping.Closed.archive/0`), or nil
+    * `assignee` - the issue's Jira assignee, or nil, whom
+      `Kanban.Imports.Writer.Assignees` matches to a Stride user
     * `label_keys` - the merge keys (`Kanban.Imports.Mapping.label_key/1`)
       of its labels, which `labels` holds once each
     * `unmapped` - the issue's data with no Stride field (section 12), with
@@ -51,6 +55,7 @@ defmodule Kanban.Imports.Writer.BoardPlan do
 
   alias Kanban.Imports.Item
   alias Kanban.Imports.Mapping
+  alias Kanban.Imports.Mapping.Closed
   alias Kanban.Imports.Mapping.Graph
   alias Kanban.Imports.Mapping.Hierarchy
   alias Kanban.Imports.Paths
@@ -72,6 +77,8 @@ defmodule Kanban.Imports.Writer.BoardPlan do
           column: String.t(),
           position: non_neg_integer(),
           goal_external_id: String.t() | nil,
+          archive: Closed.archive() | nil,
+          assignee: Item.person() | nil,
           label_keys: [String.t()],
           created_at: DateTime.t() | nil,
           unmapped: map(),
@@ -253,13 +260,18 @@ defmodule Kanban.Imports.Writer.BoardPlan do
       column: result.column,
       position: 0,
       goal_external_id: goal_id,
-      label_keys: result.labels |> Enum.map(&Mapping.label_key(&1.name)) |> Enum.uniq(),
+      archive: result.archive,
+      assignee: item.assignee,
+      label_keys: label_keys(result.labels),
       created_at: item.created_at,
       unmapped: result.unmapped,
       comments: item.comments || [],
       history: History.events(item, mapping, goal?)
     }
   end
+
+  defp label_keys(labels),
+    do: labels |> Enum.map(&Mapping.label_key(&1.name)) |> Enum.uniq()
 
   # Only set when there is one, so the task changeset casts and checks it.
   defp put_claimed_at(%{status: status} = attrs, item, mapping)
@@ -280,19 +292,25 @@ defmodule Kanban.Imports.Writer.BoardPlan do
   defp put_original_parent(unmapped, %Item{parent_external_key: key}, _goal_id),
     do: Map.put(unmapped, "parent_key", key)
 
-  # Positions run from 0 in each column, goals first, so no two live tasks
-  # in a column share one (the (column_id, position) unique index).
+  # Positions run from 0 in each column, goals first, so no two tasks in a
+  # column share one (the (column_id, position) unique index holds for live
+  # tasks, as a duplicate is until its original is written). The archived ones
+  # come last, so the live cards run on without a gap. The entries keep their
+  # order, which their identifiers follow.
   defp position({goals, tasks}) do
-    {goals, next} = number(goals, %{})
-    {tasks, _next} = number(tasks, next)
-    {goals, tasks}
+    {live, archived} = Enum.split_with(goals ++ tasks, &is_nil(&1.archive))
+    {positions, _next} = Enum.map_reduce(live ++ archived, %{}, &number/2)
+    positions = Map.new(positions)
+
+    {put_positions(goals, positions), put_positions(tasks, positions)}
   end
 
-  defp number(entries, next) do
-    Enum.map_reduce(entries, next, fn entry, next ->
-      position = Map.get(next, entry.column, 0)
-      {%{entry | position: position}, Map.put(next, entry.column, position + 1)}
-    end)
+  defp put_positions(entries, positions),
+    do: Enum.map(entries, &%{&1 | position: Map.fetch!(positions, &1.external_id)})
+
+  defp number(entry, next) do
+    position = Map.get(next, entry.column, 0)
+    {{entry.external_id, position}, Map.put(next, entry.column, position + 1)}
   end
 
   # Each label once, by its merge key; the first name and colour seen win.

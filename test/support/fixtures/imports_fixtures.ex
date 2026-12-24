@@ -194,7 +194,7 @@ defmodule Kanban.ImportsFixtures do
 
   @doc """
   A changelog entry moving an item from the `jira_status/1` `from` to `to`
-  at `at`, made by Sam Actor.
+  at `at`, made by Sam Actor, with the categories the fetch gives both.
   """
   def jira_move(from, to, at) do
     from = jira_status(from)
@@ -206,6 +206,8 @@ defmodule Kanban.ImportsFixtures do
       to: to.name,
       from_id: from.id,
       to_id: to.id,
+      from_category: from.category,
+      to_category: to.category,
       at: at,
       actor: jira_person("Sam Actor")
     }
@@ -219,6 +221,8 @@ defmodule Kanban.ImportsFixtures do
       to: to,
       from_id: nil,
       to_id: nil,
+      from_category: nil,
+      to_category: nil,
       at: at,
       actor: jira_person("Sam Actor")
     }

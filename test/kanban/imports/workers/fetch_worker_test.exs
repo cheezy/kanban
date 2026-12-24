@@ -135,6 +135,32 @@ defmodule Kanban.Imports.Workers.FetchWorkerTest do
       assert row.byte_size > 0
     end
 
+    test "stages each status change with the categories of the site's statuses", %{run: run} do
+      JiraStub.stub_fetch()
+      assert :ok = perform(run)
+
+      rows = run |> staged() |> Map.new(&{&1.key, &1})
+
+      assert status_categories(rows["STRA-2"]) == [{"todo", "in_progress"}]
+      assert status_categories(rows["STRA-4"]) == [{"todo", "done"}]
+      # In Review is an In Progress status in Jira, named for review.
+      assert status_categories(rows["STRB-5"]) == [{"todo", "review"}]
+    end
+
+    defp status_categories(row) do
+      for %{"field" => "status"} = move <- row.data["transitions"],
+          do: {move["from_category"], move["to_category"]}
+    end
+
+    test "a status list that is not a list fails the fetch like the other lists", %{run: run} do
+      JiraStub.stub_fetch(%{{"GET", "/rest/api/3/status"} => %{"values" => []}})
+
+      perform(run)
+
+      assert staged(run) == []
+      refute Repo.reload!(run).status == :fetched
+    end
+
     test "records the connection's use for the credential's idle expiry", ctx do
       JiraStub.stub_fetch()
       assert Repo.get!(Connection, ctx.connection.id).last_used_at == nil
@@ -152,7 +178,8 @@ defmodule Kanban.Imports.Workers.FetchWorkerTest do
 
       assert_receive {:telemetry_event, [:kanban, :import, :fetch, :stop], measurements, metadata}
       assert measurements.items == 12
-      assert measurements.api_calls == 5
+      # Fields, priorities, statuses, the count and two pages.
+      assert measurements.api_calls == 6
       assert measurements.rate_limited == 0
       assert metadata.outcome == :fetched
       assert metadata.source == :jira_cloud
@@ -426,6 +453,23 @@ defmodule Kanban.Imports.Workers.FetchWorkerTest do
 
       # STRA-17 holds all of its comments and history, so nothing more is read.
       refute Enum.any?(requests, fn {_m, path, _p} -> path =~ "/issue/10029/" end)
+    end
+
+    test "a changelog read on its own gives its status changes categories too", %{run: run} do
+      history = %{
+        "id" => "1",
+        "created" => "2026-12-01T10:00:00.000+0000",
+        "items" => [%{"fieldId" => "status", "from" => "10000", "to" => "3"}]
+      }
+
+      changelog = %{"startAt" => 0, "isLast" => true, "values" => [history]}
+      pages = %{nil => JiraFixtures.load!("search_jql_media_and_cut_short")}
+      JiraStub.stub_pages(pages, %{{"GET", "/rest/api/3/issue/10041/changelog"} => changelog})
+
+      assert :ok = perform(run)
+
+      cut_short = run |> staged() |> Enum.find(&(&1.key == "STRA-29"))
+      assert status_categories(cut_short) == [{"todo", "in_progress"}]
     end
 
     for {name, total, plain, restricted, restricted?} <- [

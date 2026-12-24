@@ -109,12 +109,12 @@ defmodule Kanban.Imports.PathsTest do
   end
 
   describe "Staging.split_items/1" do
-    test "loads only what Split reads, keeping kind and title", ctx do
+    test "loads only what Split reads, keeping kind, resolution and title", ctx do
       items = Staging.split_items(ctx.run)
 
       assert length(items) == length(@specs)
       epic = Enum.find(items, &(&1.key == "STRA-1"))
-      assert epic.data == %{"kind" => "epic", "title" => "Billing"}
+      assert epic.data == %{"kind" => "epic", "resolution" => nil, "title" => "Billing"}
       assert epic.run_id == ctx.run.id
       assert Enum.find(items, &(&1.key == "STRA-11")).status_category == "in_progress"
     end

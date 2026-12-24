@@ -150,6 +150,19 @@ defmodule Kanban.Metrics.TaskQueriesTest do
       assert [_row] = TaskQueries.get_lead_time_tasks(board_id, time_range: :all_time)
     end
 
+    test "leaves out a task completed before it was created", %{column: column} do
+      created = ~N[2026-06-02 12:00:00]
+      board_id = board_id(column)
+
+      for {completed_at, rows} <- [{~U[2026-06-02 11:59:59Z], 0}, {~U[2026-06-02 12:00:00Z], 1}] do
+        task = task_fixture(column)
+        {:ok, task} = complete_task(task, %{completed_at: completed_at})
+        task |> Ecto.Changeset.change(inserted_at: created) |> Repo.update!()
+
+        assert length(TaskQueries.get_lead_time_tasks(board_id, time_range: :all_time)) == rows
+      end
+    end
+
     test "excludes goal-type tasks", %{column: column} do
       goal = task_fixture(column, %{type: :goal})
       {:ok, _} = complete_task(goal)
@@ -270,6 +283,26 @@ defmodule Kanban.Metrics.TaskQueriesTest do
       assert row.identifier == goal.identifier
       # completed_at falls back to updated_at via coalesce, so it is never nil.
       refute is_nil(row.completed_at)
+    end
+
+    test "an imported goal in a Done column counts only with its own completed_at", %{
+      board: board
+    } do
+      done_column = column_fixture(board, %{name: "Done"})
+      # An epic still open in Jira whose children are all done.
+      open = imported_goal(done_column, nil)
+      closed = imported_goal(done_column, ~U[2026-06-01 12:00:00Z])
+
+      assert [row] = TaskQueries.get_completed_goals(board.id, time_range: :all_time)
+      assert row.identifier == closed.identifier
+      refute row.identifier == open.identifier
+    end
+
+    defp imported_goal(column, completed_at) do
+      column
+      |> task_fixture(%{type: :goal})
+      |> Ecto.Changeset.change(created_via: :import, completed_at: completed_at)
+      |> Repo.update!()
     end
 
     test "returns goals sitting in a Done column that is padded", %{board: board} do
@@ -503,8 +536,14 @@ defmodule Kanban.Metrics.TaskQueriesTest do
     end
 
     test "the default window excludes completions older than 30 days", %{column: column} do
-      task = task_fixture(column)
       old = DateTime.add(DateTime.utc_now(), -40 * 86_400, :second)
+      created = old |> DateTime.to_naive() |> NaiveDateTime.add(-1, :day)
+
+      task =
+        column
+        |> task_fixture()
+        |> Ecto.Changeset.change(inserted_at: NaiveDateTime.truncate(created, :second))
+        |> Repo.update!()
 
       {:ok, _} =
         complete_task(task, %{

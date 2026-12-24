@@ -20,16 +20,21 @@ defmodule Kanban.Imports.Writer do
        concurrent one) fails here, rolls back and also returns
        `{:ok, :already_written}` (`board_id` is required, so the row cannot
        come before the board);
-    4. the column locks, then the board's identifier lock, the order
+    4. each matched assignee as a member of the board, checked again
+       (`Kanban.Imports.Writer.Assignees`), then the column locks, then the board's identifier lock, the order
        `Kanban.Tasks.GoalCreation` takes them in;
     5. labels; then every goal and task's identifier, pre-generated (`G`,
        `W`, `D`) before any is inserted, so each task's dependencies are
        known as identifiers once the run's cycles are broken as the preview
        said; goals in the column their children place them in, with their
-       own status; tasks under their goal, with those dependencies,
+       own status; tasks under their goal, with those dependencies; each
+       assigned to its Jira assignee when that person was added in step 4;
        `:blocked` where an open task waits on unfinished work; every row
        validated by the task changeset, dependencies included, then
-       inserted in chunks of 500 (`Kanban.Imports.Writer.Rows`);
+       inserted in chunks of 500 (`Kanban.Imports.Writer.Rows`), an issue
+       closed as won't do or cancelled already archived; then each duplicate
+       of another task on this board archived as one, now that both have an
+       id (`Kanban.Imports.Writer.Duplicates`);
     6. the task labels, each validated by `Kanban.Labels.TaskLabel.changeset/2`;
     7. the comments, oldest first, restricted ones skipped and counted
        (`Kanban.Imports.Writer.Comments`);
@@ -49,7 +54,8 @@ defmodule Kanban.Imports.Writer do
 
   Every goal and task is created by the importing user with
   `created_via: :import`. Tasks, comments and history rows keep their Jira
-  times as `inserted_at` (section 14.6). A task in progress or done gets
+  times as `inserted_at` (section 14.6), and a done goal or task its Jira
+  completion time as `completed_at`. A task in progress or done gets
   `claimed_at` from the issue's first move into an *In Progress* status, and
   none when it never moved into one; no task gets a `claim_expires_at`
   (decision 23). A task in Review gets `review_requested_at` at the import
@@ -61,8 +67,7 @@ defmodule Kanban.Imports.Writer do
   out (`Kanban.Telemetry.AfterCommit`). A rollback announces nothing.
 
   Attachments are copied after commit, by
-  `Kanban.Imports.Workers.AttachmentWorker`. Board members and archived
-  duplicates are written by later steps of the import.
+  `Kanban.Imports.Workers.AttachmentWorker`.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -78,8 +83,10 @@ defmodule Kanban.Imports.Writer do
   alias Kanban.Imports.Run
   alias Kanban.Imports.RunBoard
   alias Kanban.Imports.Staging
+  alias Kanban.Imports.Writer.Assignees
   alias Kanban.Imports.Writer.BoardPlan
   alias Kanban.Imports.Writer.Comments
+  alias Kanban.Imports.Writer.Duplicates
   alias Kanban.Imports.Writer.History
   alias Kanban.Imports.Writer.Links
   alias Kanban.Imports.Writer.Rows
@@ -153,7 +160,9 @@ defmodule Kanban.Imports.Writer do
   @spec write_plan(Run.t(), BoardPlan.t(), source(), User.t()) ::
           {:ok, summary()} | {:ok, :already_written} | {:error, reason()}
   def write_plan(%Run{} = run, %BoardPlan{} = plan, source, %User{} = actor) do
-    multi = multi(run, plan, source, actor)
+    # Matched before the transaction, checked again inside it.
+    matches = Assignees.match(plan, run, actor)
+    multi = multi(run, Duplicates.name_originals(plan, run), source, {actor, matches})
 
     # The audit rows' telemetry waits for the commit.
     fn -> Repo.transact(multi, timeout: :infinity) end
@@ -209,13 +218,14 @@ defmodule Kanban.Imports.Writer do
   # -- the transaction -------------------------------------------------------
 
   # The steps after the board, in the order they run.
-  @steps [:run_board, :locks, :labels, :identifiers, :goals, :tasks] ++
-           [:task_labels, :comments, :history, :links, :rewrites]
+  @steps [:run_board, :assignees, :locks, :labels, :identifiers, :goals, :tasks] ++
+           [:duplicates, :task_labels, :comments, :history, :links, :rewrites]
 
   # The steps share `ctx`: the run, the plan, the connection source, the
-  # actor and the time of the write.
-  defp multi(run, plan, source, actor) do
-    ctx = %{run: run, plan: plan, source: source, actor: actor, now: DateTime.utc_now(:second)}
+  # actor, the matched assignees and the time of the write.
+  defp multi(run, plan, source, {actor, matches}) do
+    now = DateTime.utc_now(:second)
+    ctx = %{run: run, plan: plan, source: source, actor: actor, matches: matches, now: now}
     board = Boards.build_ai_optimized_silently(actor, run.workspace_id, %{name: plan.board_name})
 
     Enum.reduce(@steps, board, fn step, multi ->
@@ -224,6 +234,10 @@ defmodule Kanban.Imports.Writer do
   end
 
   defp run_step(:run_board, repo, changes, ctx), do: insert_run_board(repo, changes, ctx)
+
+  defp run_step(:assignees, repo, %{board: board}, ctx),
+    do: Assignees.add_to_board(repo, board.id, ctx.matches, ctx.actor.id)
+
   defp run_step(:locks, _repo, changes, _ctx), do: lock_columns(changes)
   defp run_step(:labels, repo, changes, ctx), do: insert_labels(repo, changes, ctx)
   defp run_step(:identifiers, _repo, changes, ctx), do: identifiers(changes, ctx)
@@ -233,6 +247,9 @@ defmodule Kanban.Imports.Writer do
 
   defp run_step(:tasks, repo, changes, ctx),
     do: insert_entries(repo, changes, ctx.plan.tasks, ctx)
+
+  defp run_step(:duplicates, repo, changes, ctx),
+    do: Duplicates.archive_duplicates(repo, entries(ctx.plan), task_ids(changes, ctx))
 
   defp run_step(:task_labels, repo, changes, ctx), do: insert_task_labels(repo, changes, ctx)
 
@@ -285,6 +302,7 @@ defmodule Kanban.Imports.Writer do
       parent_id: parent_id(entry, changes.identifiers, Map.get(changes, :goals, %{})),
       dependencies: dependencies(entry, changes.identifiers, ctx.plan),
       actor_id: ctx.actor.id,
+      assignee_id: Assignees.user_id(entry, changes.assignees),
       now: ctx.now
     }
   end

@@ -58,11 +58,18 @@ Jira:
 | A not-started epic, or the not-started part of a started epic | Rewritten by an agent into a goal and tasks, which land in Backlog once you sign them off. Or left in Jira, if you choose |
 | Issues with no epic | Grouped per project: the started ones imported directly, the rest rewritten or left in Jira |
 | Done work the scope includes | Imported directly into Done, with the date it was resolved in Jira. Never rewritten |
+| Work closed as won't do, cancelled or duplicate | Imported into Done and archived there with the reason, when you import **all** done work. Otherwise it stays in Jira |
+| Work in a status named Blocked, or flagged in Jira | Imported like other work in its state, with the label `blocked` |
 | Done work the scope leaves out | Stays in Jira |
 | Issues with a Jira security level | Never fetched |
 
 Nothing the import writes goes into Ready. Moving work to Ready stays a
 person's decision.
+
+An issue or epic imported directly keeps its assignee when Jira gives an email
+address that belongs to a member of the Organization whose account is not
+disabled, in any capitals. The import adds that person to the new board with
+modify access, without telling them. Everybody else's work comes unassigned.
 
 An epic with both started and not-started work is **split**: its started
 work is imported as a goal now, and its not-started work is rewritten later
@@ -129,12 +136,25 @@ fails.
 |---|---|
 | None: leave done work in Jira | Open work only |
 | Done in the last 90 days (the default) | Open work, and work resolved in the 90 days before the fetch starts. An issue your workflow closes without a resolution date counts from when it moved to a done status |
-| All done work | Everything in the chosen projects and epics |
+| All done work | Everything in the chosen projects and epics, with the issues closed without being done archived |
 
 The 90 days are fixed when the fetch starts. Jira reads the date in your Jira
 profile's time zone, so work done up to about two days earlier can come too.
 When Jira has no resolution date for a done issue, its task takes the date of
-its last move to a done status.
+its last move to a done status. So does an issue that was reopened after its
+resolution date and then closed again.
+
+An issue counts as closed without being done when its Jira resolution is
+Won't Do, Won't Fix, Declined, Cannot Reproduce, Cancelled or Duplicate; any
+other resolution, or none, is work that was done. Only **All done work**
+imports such issues. Each is archived as of the day Jira closed it, with the
+resolution as its note, or, for a duplicate, the issue it duplicates. An epic
+closed this way that still holds other imported work, or work that has not
+started, stays on the board when the fetch brings it: always under **All done
+work**, and under the default when it was closed in those 90 days. Otherwise
+the epic is not fetched, and its open issues come without a goal. A
+not-started epic whose finished issues were all closed this way does not
+become an empty goal: it is rewritten, or left in Jira.
 
 Choose **Save and fetch**. The run page shows the fetch as it goes; when it
 ends, everything chosen has been fetched and the run is ready for the next
@@ -284,7 +304,7 @@ of these outcomes:
 | On a board that failed | On a board that could not be written |
 | On a board deleted since | Its board was deleted after the import. A task moved to another board before then is still there |
 | Being written | On a board that is still being written |
-| Not written | Neither written nor accounted for otherwise, such as an issue a signed-off rewrite neither cites nor drops |
+| Not written | Neither written nor accounted for otherwise, such as an issue a signed-off rewrite neither cites nor drops, or one closed as won't do, cancelled or duplicate when the run did not import all done work |
 
 The report also lists the work
 left in Jira with the reason, who chose it and when, and the people the

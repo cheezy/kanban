@@ -349,11 +349,37 @@ defmodule Kanban.Imports.WriterHistoryTest do
     end
 
     test "column/3 uses the mapping, then the category, then Backlog", %{mapping: mapping} do
-      assert History.column(mapping, "4", "In Review") == "Review"
-      assert History.column(mapping, "99", "Unknown") == "Backlog"
+      move = jira_move(:in_progress, :review, ~U[2026-10-02 09:00:00Z])
+
+      assert History.column(mapping, move, :to) == "Review"
+      # No issue is in In Progress, so only the move gives its category.
+      assert History.column(mapping, move, :from) == "Doing"
+      assert History.column(mapping, %{move | from_category: nil}, :from) == "Backlog"
 
       refused = put_in(mapping.statuses["4"]["column"], "Ready")
-      assert History.column(refused, "4", "In Review") == "Review"
+      assert History.column(refused, move, :to) == "Review"
+
+      # The mapping's own column wins over the status's category.
+      moved = put_in(mapping.statuses["4"]["column"], "Doing")
+      assert History.column(moved, move, :to) == "Doing"
+    end
+
+    test "claimed_at/2 is the first move into a status in progress, mapped or not",
+         %{mapping: mapping} do
+      first = ~U[2026-10-02 09:00:00.500Z]
+      later = ~U[2026-10-03 09:00:00Z]
+      moves = [jira_move(:todo, :in_progress, first), jira_move(:in_progress, :review, later)]
+
+      claimed_at = fn moves ->
+        "X-1" |> jira_item(transitions: moves) |> History.claimed_at(mapping)
+      end
+
+      assert claimed_at.(moves) == ~U[2026-10-02 09:00:00Z]
+
+      # A run fetched before the changelog named categories.
+      unnamed = Enum.map(moves, &%{&1 | to_category: nil})
+      assert claimed_at.(unnamed) == later
+      assert claimed_at.([jira_move(:todo, :done, first)]) == nil
     end
 
     test "events/3 skips changes with no time and fields it does not write",

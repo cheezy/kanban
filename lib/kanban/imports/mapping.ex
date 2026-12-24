@@ -20,7 +20,7 @@ defmodule Kanban.Imports.Mapping do
       "merged"}`, where `merged` lists the other spellings folded into the
       kept one
     * `label_rules` - which rule labels (`component:`, `release:`,
-      `sprint:`, `jira-status:`, `initiative:`) are added
+      `sprint:`, `jira-status:`, `initiative:`, `blocked`) are added
 
   `Kanban.Imports.Mapping.Defaults.from_items/1` builds the default mapping
   and `Kanban.Imports.Mapping.Apply.apply/2` applies one to an item.
@@ -54,7 +54,8 @@ defmodule Kanban.Imports.Mapping do
     "release" => true,
     "sprint" => true,
     "jira-status" => true,
-    "initiative" => true
+    "initiative" => true,
+    "blocked" => true
   }
 
   @fields [:version, :statuses, :types, :priorities, :complexity, :labels, :label_rules]

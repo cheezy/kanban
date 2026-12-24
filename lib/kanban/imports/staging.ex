@@ -136,10 +136,10 @@ defmodule Kanban.Imports.Staging do
 
   @doc """
   `run`'s staged items with only what `Kanban.Imports.Rewrite.Split` reads:
-  `key`, `status_category`, `epic_key`, `parent_key`, and `kind` and `title`
-  from `data`, which is never loaded whole (staging can hold 500 MB). Items
-  with no key are left out, since Split has nothing to place them by. The
-  title is untrusted Jira text.
+  `key`, `status_category`, `epic_key`, `parent_key`, and `kind`,
+  `resolution` and `title` from `data`, which is never loaded whole (staging
+  can hold 500 MB). Items with no key are left out, since Split has nothing to
+  place them by. The title and the resolution are untrusted Jira text.
   """
   @spec split_items(Run.t()) :: [StagedItem.t()]
   def split_items(%Run{id: run_id}) do
@@ -151,6 +151,7 @@ defmodule Kanban.Imports.Staging do
       epic_key: s.epic_key,
       parent_key: s.parent_key,
       kind: fragment("?->>'kind'", s.data),
+      resolution: fragment("?->>'resolution'", s.data),
       title: fragment("?->>'title'", s.data)
     })
     |> Repo.all()
@@ -164,7 +165,7 @@ defmodule Kanban.Imports.Staging do
       status_category: row.status_category,
       epic_key: row.epic_key,
       parent_key: row.parent_key,
-      data: %{"kind" => row.kind, "title" => row.title}
+      data: %{"kind" => row.kind, "resolution" => row.resolution, "title" => row.title}
     }
   end
 

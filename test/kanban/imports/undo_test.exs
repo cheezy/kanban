@@ -265,6 +265,23 @@ defmodule Kanban.Imports.UndoTest do
       assert %{tasks_moved_away: 0} = Changes.counts(ctx.run, [])
     end
 
+    test "does not count a member who is the assignee of an imported task", ctx do
+      [first | _rest] = ids = run_board_ids(ctx.run)
+      %BoardUser{board_id: first, user_id: ctx.member.id, access: :modify} |> Repo.insert!()
+      %BoardUser{board_id: first, user_id: ctx.other_admin.id, access: :modify} |> Repo.insert!()
+      assert %{members: 2} = Changes.counts(ctx.run, ids)
+
+      # Set as the import does, with the task's updated_at left alone.
+      imported = task_on([first], [])
+      assign = &(from(t in Task, where: t.id == ^imported.id) |> Repo.update_all(set: &1))
+      assign.(assigned_to_id: ctx.member.id)
+      assert %{members: 1, tasks_edited: 0} = Changes.counts(ctx.run, ids)
+
+      # A task made in Stride says nothing about who added its assignee.
+      assign.(created_via: nil)
+      assert %{members: 2} = Changes.counts(ctx.run, ids)
+    end
+
     test "does not count a file copied from Jira, whatever its time", ctx do
       [first | _rest] = run_board_ids(ctx.run)
 

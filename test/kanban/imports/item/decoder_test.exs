@@ -72,6 +72,8 @@ defmodule Kanban.Imports.Item.DecoderTest do
           to: "In Progress",
           from_id: "1",
           to_id: "3",
+          from_category: :todo,
+          to_category: :in_progress,
           at: @at,
           actor: person("Ana")
         }
@@ -104,6 +106,21 @@ defmodule Kanban.Imports.Item.DecoderTest do
     }
 
     assert {:ok, %Item{kind: nil, status: %{category: nil, name: "Odd"}}} = Decoder.decode(data)
+  end
+
+  test "a change staged with no status categories, or an unknown one, has none" do
+    data = %{
+      "external_id" => "1",
+      "external_key" => "STRA-1",
+      "transitions" => [
+        %{"field" => "status", "to_id" => "3"},
+        %{"field" => "status", "from_category" => "elsewhere", "to_category" => "done"}
+      ]
+    }
+
+    assert {:ok, %Item{transitions: [old, odd]}} = Decoder.decode(data)
+    assert {old.from_category, old.to_category} == {nil, nil}
+    assert {odd.from_category, odd.to_category} == {nil, :done}
   end
 
   test "an unknown link type stays a string and a link with no known direction is dropped" do

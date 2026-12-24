@@ -69,12 +69,19 @@ defmodule Kanban.Imports.Item do
           comment_external_id: String.t() | nil
         }
 
+  @typedoc """
+  One changed field. `from_category` and `to_category` are the categories of a
+  status change's two statuses, nil for another field and for a status the
+  source no longer lists.
+  """
   @type transition :: %{
           field: String.t() | nil,
           from: String.t() | nil,
           to: String.t() | nil,
           from_id: String.t() | nil,
           to_id: String.t() | nil,
+          from_category: category() | nil,
+          to_category: category() | nil,
           at: DateTime.t() | nil,
           actor: person() | nil
         }

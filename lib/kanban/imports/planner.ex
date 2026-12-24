@@ -14,13 +14,16 @@ defmodule Kanban.Imports.Planner do
     2. decodes those items (`Kanban.Imports.Item.Decoder`), proposes the
        default mapping from them (`Kanban.Imports.Mapping.Defaults`; a run
        has no saved mapping yet, so the writer must build it the same way)
-       and runs each through `Kanban.Imports.Mapping.Apply`;
+       and runs each through `Kanban.Imports.Mapping.Apply`. An issue closed
+       as won't do, cancelled or duplicate is marked to be archived when the
+       run imports **all** done work, and taken out otherwise
+       (`Kanban.Imports.Mapping.Closed`);
     3. finds the *blocks* links that will be dropped with
        `Kanban.Imports.Mapping.Graph.dependencies/2`, and the board each
        goal goes on with `Kanban.Imports.Mapping.Graph.goal_boards/3`;
     4. totals, per destination board (one per Jira project, `board_of/1`;
-       a goal is counted on the board holding most of its children, as the
-       write places it, section 10.2), the tasks by column and by type, the
+       a goal is counted on the board holding most of its live children, as
+       the write places it, section 10.2), the tasks by column and by type, the
        goals, the dropped links, the
        epics to rewrite and those left in Jira, the credential-shaped text
        found by `Kanban.Imports.Planner.CredentialScan`, and the blocking
@@ -34,6 +37,8 @@ defmodule Kanban.Imports.Planner do
       error per refused field
     * `:nothing_to_import` - no board gets a task, a goal or a rewrite,
       for instance when every epic is left in Jira
+
+  An archived task counts in the Done column, where it is written.
 
   Everything else is shown but does not block: dropped links, values the
   mapping replaced with a default, and credential-shaped text, which the
@@ -52,6 +57,7 @@ defmodule Kanban.Imports.Planner do
   alias Kanban.Imports.Item.Decoder
   alias Kanban.Imports.Mapping
   alias Kanban.Imports.Mapping.Apply
+  alias Kanban.Imports.Mapping.Closed
   alias Kanban.Imports.Mapping.Defaults
   alias Kanban.Imports.Mapping.Graph
   alias Kanban.Imports.Paths
@@ -151,8 +157,9 @@ defmodule Kanban.Imports.Planner do
 
   Returns the Rewrite or import page's `rows`, the decoded `items` to
   import and their `Kanban.Imports.Mapping.Apply` `results` (in the same
-  order), the `parents` that are rewritten and not imported but lead from
-  an imported sub-task to its epic, so its goal is found through them, the
+  order), the `parents` that are not imported (rewritten, or closed without
+  being done and taken out) but can lead from an imported sub-task to its
+  epic, so its goal is found through them, the
   `undecodable` blocking errors, the `dependencies` of
   `Kanban.Imports.Mapping.Graph.dependencies/2` (cycles already broken) and
   the `goal_boards` of `Kanban.Imports.Mapping.Graph.goal_boards/3`, and
@@ -169,25 +176,52 @@ defmodule Kanban.Imports.Planner do
     # A parent that cannot be decoded blocks nothing: it is not written here.
     {parents, _undecodable} = decode(staged_items, parent_keys(staged_items, import_keys))
 
-    items
-    |> map_items(parents)
+    run
+    |> map_items(items, parents, rows)
     |> Map.merge(%{rows: rows, undecodable: undecodable})
   end
 
-  # Each item through the default mapping, then the graph over them all.
-  defp map_items(items, parents) do
+  # Each item through the default mapping, then the issues closed without
+  # being done, then the graph over what is left.
+  defp map_items(run, items, parents, rows) do
     mapping = Defaults.from_items(items)
     results = Enum.map(items, &Apply.apply(&1, mapping))
+    closed = Closed.closed_ids(items, results, rows, parents)
 
+    Imports.Scope.chosen(run.scope).closed_work
+    |> place_closed({items, results, parents}, closed)
+    |> with_graph()
+    |> Map.put(:mapping, mapping)
+  end
+
+  # Section 6.2: only a run that imports all done work archives the issues
+  # `closed` without being done; any other leaves them out. Which children are
+  # archived decides the goals' boards, and those decide how a duplicate epic
+  # is archived, so they are marked once by project and then by board.
+  defp place_closed("all", {items, results, parents}, closed) do
+    put_archive = &Closed.put_archive(items, results, closed, board_of: &1)
+    goal_boards = goal_boards(items, put_archive.(&board_of/1), parents)
+
+    {items, put_archive.(&placed_board(&1, goal_boards)), parents}
+  end
+
+  defp place_closed(_recent_or_none, {items, results, parents}, closed) do
+    {items, results, left_out} = Closed.leave_out(items, results, closed)
+    {items, results, parents ++ left_out}
+  end
+
+  defp with_graph({items, results, parents}) do
     %{
       items: items,
       parents: parents,
       results: results,
       dependencies: Graph.dependencies(items, results: results, board_of: &board_of/1),
-      goal_boards: Graph.goal_boards(items, results, board_of: &board_of/1, parents: parents),
-      mapping: mapping
+      goal_boards: goal_boards(items, results, parents)
     }
   end
+
+  defp goal_boards(items, results, parents),
+    do: Graph.goal_boards(items, results, board_of: &board_of/1, parents: parents)
 
   @doc """
   The board `item` is written to, given the `goal_boards` of `map_run/2`:
