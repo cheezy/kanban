@@ -1,6 +1,6 @@
 defmodule Kanban.LiveAgentViewWallDocsTest do
   @moduledoc """
-  Pins what the documentation says of the wall at `/agents?view=wall` (W3345) to
+  Pins what the documentation says of the wall at `/agents` (W3345) to
   the wall itself: the labels are read from the rendered page, so one that is
   renamed or added fails here until the user page, the Resources guide and the
   CHANGELOG entry follow, and the modules and functions the moduledocs name must
@@ -25,6 +25,7 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
   @panel_lead "Open an agent's live panel beside the wall."
   @groups_lead "What needs you comes first on the wall."
 
+  @one_layout_lead "The Agents page has one layout."
   @finished_lead "See what was finished today on the wall."
 
   # Eleven tasks finished today, with one of each ending and one by nobody known.
@@ -116,13 +117,13 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
   end
 
   describe "the wall's own labels" do
-    test "the user page and the guide name every count, status and view the wall renders" do
+    test "the user page and the guide name every count and status the wall renders" do
       html = wall()
 
       rendered =
         labels(html, "[data-wall-stat] > dt") ++
           labels(html, "#agents-status-pills button") ++
-          labels(html, "#agents-view-toggle a") ++ labels(html, "#wall-latest-activity-title")
+          labels(html, "#wall-latest-activity-title")
 
       for {name, text} <- [
             {"the user page", page_wall_section()},
@@ -201,9 +202,8 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
 
       fleet = labels(html, "[data-wall-fleet] dt") -- ["Stuck"]
       title = labels(html, "#wall-latest-activity-title")
-      views = labels(html, "#agents-view-toggle a")
 
-      assert changelog_entry() |> bold() |> Enum.sort() == Enum.sort(fleet ++ title ++ views)
+      assert changelog_entry() |> bold() |> Enum.sort() == Enum.sort(fleet ++ title)
       assert changelog_html_entry() == changelog_entry()
     end
 
@@ -292,6 +292,22 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
       end
 
       assert changelog_html_entry(@panel_lead) == changelog_entry(@panel_lead)
+    end
+
+    # The page has one view since W3362, so no text may offer another.
+    test "the user page describes no roster, feed or toggle" do
+      page = File.read!("docs/live-agent-view.md")
+
+      refute page =~ ~r/roster|toggle|\bthe feed\b|\*\*Clear\*\*|view=/i
+      assert page_wall_section() =~ "`?board_id=…&status=…`"
+    end
+
+    test "the CHANGELOG says the page has one layout, as its rendered copy does" do
+      entry = changelog_entry(@one_layout_lead)
+
+      assert entry =~ "`/agents` always opens the wall"
+      assert entry =~ "`GET /api/me/agents`"
+      assert changelog_html_entry(@one_layout_lead) == entry
     end
 
     test "every text gives the length of the latest activity as the list caps it" do

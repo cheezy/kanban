@@ -80,9 +80,10 @@ are enforced, a person whose plan does not include the Stride app gets the
 
 ### agents
 
-The roster `/agents` shows with its default time range, built the same way
+The agents the web page `/agents` is built from, worked out the same way
 (`Kanban.Agents.Roster`) from the same tasks: every work and defect task on a
-board the person can see. An agent is every name that created or completed
+board the person can see. The page shows them as tiles, one for each task an
+agent holds, and a strip of idle agents; this list has one entry for each agent. An agent is every name that created or completed
 one of those tasks, kept apart by the person who runs it, so an agent that
 works on two boards is one agent. Agents are ordered by their latest
 activity, newest first.

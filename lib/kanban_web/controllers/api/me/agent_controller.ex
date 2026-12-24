@@ -3,8 +3,8 @@ defmodule KanbanWeb.API.Me.AgentController do
   The app's Agents tab (W2761, docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md
   §6.10, §7.10):
 
-    * `GET /api/me/agents` returns the roster `/agents` shows and the open
-      goals its agents work on now, with each goal's task counts, which never
+    * `GET /api/me/agents` returns the agents `/agents` is built from and
+      the open goals they work on now, with each goal's task counts, which never
       count the goal itself (`Kanban.Agents.list_agents_for_app/2`);
     * `GET /api/me/goals/:id/after_goal` returns a goal's last `after_goal`
       attempt: its exit code, duration and report time, never its output

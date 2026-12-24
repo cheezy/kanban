@@ -1,12 +1,11 @@
 defmodule KanbanWeb.AgentsLive.WallTest do
   @moduledoc """
-  The wall at `/agents?view=wall` (W3301): a tile per claimed task in the wall's
-  order, the Roster | Wall toggle, and live tiles that follow a broadcast and the
-  tick with no query, and a claim with the reload the roster needs too. And its
-  stat cards (W3339), which show the roster's numbers for the same boards. And its
-  Latest activity panel (W3341), the one query a reload adds to the roster's. And
-  a card per session between tasks (W3342). And the goal and target of each tile
-  (W3344).
+  The wall, which is the page at `/agents` (W3301): a tile per claimed task in the
+  wall's order, and live tiles that follow a broadcast and the tick with no query,
+  and a claim with a reload. And its stat cards (W3339). And its Latest activity
+  panel (W3341). And a card per session between tasks (W3342). And the goal and
+  target of each tile (W3344). An old address with a `view`, and an event of the
+  removed Roster, are in `KanbanWeb.AgentsLiveTest`.
   """
   # Not async: the query counter is a global telemetry handler.
   use KanbanWeb.ConnCase, async: false
@@ -35,7 +34,6 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskClaim
   alias KanbanWeb.AgentKey
-  alias KanbanWeb.AgentsLive.Components.ViewToggle
   alias KanbanWeb.AgentsLive.Components.Wall
   alias KanbanWeb.AgentsLive.DataLoader
 
@@ -220,25 +218,6 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     end
   end
 
-  # Those the roster's header shows too, which has no Needs you.
-  defp fleet_and_today(view), do: view |> counts() |> Map.delete("needs_you")
-
-  # The same numbers as the roster's header shows them. Its Between tasks count
-  # is a caption on the wall, so it is left out here.
-  defp roster_counts(view) do
-    fleet =
-      for stat <- all(view, "[data-agents-fleet-health-stat]"),
-          do: {marker(stat, "data-agents-fleet-health-stat"), number(stat, "dd")}
-
-    today =
-      for stat <- all(view, "[data-agents-header-kv]"),
-          do:
-            {stat |> marker("data-agents-header-kv") |> String.replace("-", "_"),
-             number(stat, "dd")}
-
-    Map.new(fleet ++ today) |> Map.delete("between_tasks")
-  end
-
   defp all(view, selector),
     do: view |> render() |> LazyHTML.from_document() |> LazyHTML.query(selector)
 
@@ -274,16 +253,15 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "the wall's title row holds the heading and the live indicator before the filters",
          %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       assert has_element?(view, "[data-agents-wall-toolbar] > h1", "Agents")
       assert has_element?(view, "#{@row} #agents-filter-form #agents-filter-board")
-      assert has_element?(view, "#{@row} #agents-view-toggle")
       assert has_element?(view, ~s(#{@row}[style*="margin-left: auto"]))
     end
 
     test "the wall shows the live indicator once", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       indicators =
         view
@@ -297,7 +275,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "an unknown board_id still renders the title row with All boards", %{conn: conn} do
       for board_id <- ["0", "999999999", "nonsense", ""] do
-        {:ok, view, _html} = live(conn, ~p"/agents?#{[view: "wall", board_id: board_id]}")
+        {:ok, view, _html} = live(conn, ~p"/agents?#{[board_id: board_id]}")
 
         assert has_element?(view, "#{@row} #agents-filter-board option[selected]", "All boards")
         assert assigns(view).board_id == nil
@@ -306,7 +284,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "never lists a board the viewer cannot see", %{conn: conn, team: team} do
       other = team(user_fixture())
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall&board_id=#{other.board.id}")
+      {:ok, view, _html} = live(conn, ~p"/agents?board_id=#{other.board.id}")
 
       assert has_element?(view, "#{@row} #agents-filter-board option[value='#{team.board.id}']")
       refute has_element?(view, "#agents-filter-board option[value='#{other.board.id}']")
@@ -315,29 +293,26 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "a wall for a viewer with no boards still shows the title row" do
       conn = log_in_user(build_conn(), user_fixture())
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       assert assigns(view).boards == []
       assert has_element?(view, "[data-agents-wall-toolbar] > h1", "Agents")
       assert has_element?(view, @indicator)
       assert has_element?(view, "#{@row} #agents-filter-board option", "All boards")
-      assert has_element?(view, "#{@row} #agents-view-toggle")
     end
 
     test "a long board name cannot make the board filter wider than the page",
          %{conn: conn, user: user} do
       board = board_fixture(user, %{name: String.duplicate("W", 50)})
 
-      for path <- [~p"/agents?view=wall", ~p"/agents"] do
-        {:ok, view, _html} = live(conn, path)
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
-        assert has_element?(view, "#agents-filter-board option[value='#{board.id}']")
+      assert has_element?(view, "#agents-filter-board option[value='#{board.id}']")
 
-        # Each level needs it: a level without one grows to the longest option.
-        capped = ~s([style*="max-width: 100%"])
-        form = "div#{capped} > #agents-filter-form#{capped}"
-        assert has_element?(view, "#{form} > #agents-filter-board#{capped}")
-      end
+      # Each level needs it: a level without one grows to the longest option.
+      capped = ~s([style*="max-width: 100%"])
+      form = "div#{capped} > #agents-filter-form#{capped}"
+      assert has_element?(view, "#{form} > #agents-filter-board#{capped}")
     end
 
     test "the title row speaks every locale and wraps when the words are longer" do
@@ -368,63 +343,36 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     end
 
     test "the wall's viewer count follows a second viewer joining", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       assert counts?(view, 1)
 
-      {:ok, second, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, second, _html} = live(conn, ~p"/agents")
       assert counts?(view, 2)
 
       GenServer.stop(second.pid)
       assert counts?(view, 1)
     end
-
-    test "switching from the wall to the roster and back keeps the controls and the URL",
-         %{conn: conn, team: team} do
-      query = "board_id=#{team.board.id}&status=active"
-      {:ok, view, _html} = live(conn, "/agents?#{query}&view=wall")
-      assert has_element?(view, "#{@row} #agents-filter-form")
-
-      view |> element("#agents-view-roster") |> render_click()
-      assert_patch(view, "/agents?#{query}")
-      assert has_element?(view, "[data-agents-header] #agents-filter-form")
-      assert has_element?(view, "[data-agents-header] #agents-view-toggle")
-      assert has_element?(view, "[data-agents-second-tier] > [data-agents-live-indicator]")
-      refute has_element?(view, "[data-agents-wall-toolbar]")
-
-      view |> element("#agents-view-wall") |> render_click()
-      assert_patch(view, "/agents?#{query}&view=wall")
-
-      board = "#agents-filter-board option[selected][value='#{team.board.id}']"
-      assert has_element?(view, "#{@row} #{board}")
-      assert pressed(view) == ["agents-status-active"]
-      assert has_element?(view, "#{@row} #agents-view-wall[aria-current=page]")
-    end
   end
 
   describe "the wall" do
-    test "shows a tile per claimed task in the wall's order, and none of the roster's parts",
+    test "shows a tile per claimed task in the wall's order",
          %{conn: conn, team: team, task: task} do
       codex = claim(team, "Codex")
       report(team, codex, [step("after_doing", "failed", %{"attempt" => 1})], "Codex")
 
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       assert tile_ids(view) ==
                [tile(codex), tile(task)] |> Enum.map(&String.trim_leading(&1, "#"))
 
       assert tile_ids(view) == Enum.map(assigns(view).wall_tiles, &"wall-tile-#{&1.id}")
       assert has_element?(view, "[data-agents-wall-toolbar] #agents-filter-board")
-      assert has_element?(view, "[data-agents-wall-toolbar] #agents-view-toggle")
       assert has_element?(view, "[data-wall-latest-activity]")
-      refute has_element?(view, "[data-agents-header]")
-      refute has_element?(view, "[data-agents-header-kv]")
-      refute has_element?(view, "[data-activity-feed]")
       refute has_element?(view, "[data-live-agent-panel]")
-      refute has_element?(view, "[data-agents-roster]")
     end
 
     test "is one column at phone width", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       for id <- ["wall-needs-you-tiles", "wall-working-tiles"] do
         [grid] = view |> all("#wall-grid ##{id}") |> Enum.to_list()
@@ -439,14 +387,14 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "shows the empty state when no task is claimed", %{conn: conn, team: team, task: task} do
       task |> fresh() |> Tasks.unclaim_task(team.owner)
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       assert has_element?(view, "#wall-empty", "No task is claimed right now.")
       assert tile_ids(view) == []
     end
 
     test "names the status when it hides every tile", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall&status=silent")
+      {:ok, view, _html} = live(conn, ~p"/agents?status=silent")
 
       assert has_element?(view, "#wall-empty", "No agent matches the status")
       assert tile_ids(view) == []
@@ -454,14 +402,14 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "narrows the tiles to the chosen status", %{conn: conn, team: team, task: task} do
       codex = claim(team, "Codex")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       pass(view, 5)
       send(view.pid, :tick)
       render(view)
       assert length(tile_ids(view)) == 2
 
       view |> element("#agents-status-active") |> render_click()
-      assert_patch(view, ~p"/agents?status=active&view=wall")
+      assert_patch(view, ~p"/agents?status=active")
       assert tile_ids(view) == []
 
       assert has_element?(view, "#wall-empty")
@@ -469,19 +417,9 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       refute has_element?(view, tile(codex))
     end
 
-    test "renders the roster for a view that is not the wall", %{conn: conn} do
-      for view_param <- ["nonsense", "", "WALL", "roster", "%00"] do
-        {:ok, view, _html} = live(conn, ~p"/agents?#{[view: view_param]}")
-
-        assert has_element?(view, "[data-agents-roster]")
-        assert has_element?(view, "[data-agents-header]")
-        refute has_element?(view, "[data-agents-wall]")
-      end
-    end
-
     test "ignores a board the viewer cannot see", %{conn: conn, task: task} do
       other = team(user_fixture())
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall&board_id=#{other.board.id}")
+      {:ok, view, _html} = live(conn, ~p"/agents?board_id=#{other.board.id}")
 
       assert assigns(view).board_id == nil
       assert has_element?(view, tile(task))
@@ -492,7 +430,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       {:ok, _} = Boards.add_user_to_board(other.board, user, :read_only, other.owner)
       gemini = claim(other, "Gemini")
 
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       assert has_element?(view, tile(gemini))
     end
@@ -502,7 +440,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       other = team(user_fixture())
       {:ok, _} = Boards.add_user_to_board(other.board, user, :read_only, other.owner)
       gemini = claim(other, "Gemini")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       assert has_element?(view, tile(gemini))
 
       {:ok, _} = Boards.remove_user_from_board(other.board, user, other.owner)
@@ -513,51 +451,29 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assert has_element?(view, "[data-agents-wall]")
     end
 
-    test "ignores the events of the roster's feed and of the apps section", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
-
-      for {event, params} <- [
-            {"toggle_detail_section", %{"section" => "apps"}},
-            {"filter_events", %{"filter" => "claims"}}
-          ] do
-        assert render_hook(view, event, params) =~ "data-agents-wall"
-      end
-
-      assigns = assigns(view)
-      assert assigns.filter == :all
-      assert MapSet.size(assigns.expanded_detail_sections) == 0
-    end
-
-    test "shows the tile, the roster card and the panel one signal and step",
+    test "shows a step reported before the page opened on its tile",
          %{conn: conn, team: team, task: task} do
       report(team, task, [step("implementation", "started")])
 
-      {:ok, wall, _html} = live(conn, ~p"/agents?view=wall")
-      {:ok, roster, _html} = live(conn, ~p"/agents")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
-      assert has_element?(wall, "#{tile(task)}[data-signal=active]")
-      assert has_element?(wall, "#{tile(task)} [data-agent-step-chip][data-step=implementation]")
-      assert has_element?(roster, "[data-agent-roster-card] [data-signal=active]")
-
-      assert has_element?(
-               roster,
-               "[data-agent-roster-card] [data-agent-step-chip][data-step=implementation]"
-             )
+      assert has_element?(view, "#{tile(task)}[data-signal=active]")
+      assert has_element?(view, "#{tile(task)} [data-agent-step-chip][data-step=implementation]")
     end
   end
 
   describe "the status pills" do
-    test "choosing a pill narrows the tiles and patches the URL with board and view",
+    test "choosing a pill narrows the tiles and patches the URL with the board",
          %{conn: conn, team: team, task: task} do
       codex = claim(team, "Codex")
       fail_hook(team, codex, "Codex")
       board = team.board.id
 
-      {:ok, view, _html} = live(conn, ~p"/agents?board_id=#{board}&view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents?board_id=#{board}")
       assert length(tile_ids(view)) == 2
 
       press(view, :failed_hook)
-      url = ~p"/agents?board_id=#{board}&status=failed_hook&view=wall"
+      url = ~p"/agents?board_id=#{board}&status=failed_hook"
       assert_patch(view, url)
       assert tile_ids(view) == ["wall-tile-#{codex.id}"]
       assert pressed(view) == ["agents-status-failed_hook"]
@@ -567,7 +483,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assert pressed(reloaded) == ["agents-status-failed_hook"]
 
       press(view, :all)
-      assert_patch(view, ~p"/agents?board_id=#{board}&view=wall")
+      assert_patch(view, ~p"/agents?board_id=#{board}")
       assert has_element?(view, tile(task))
       assert has_element?(view, tile(codex))
       assert pressed(view) == ["agents-status-all"]
@@ -575,31 +491,31 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "changing the board on the wall keeps the chosen status", %{conn: conn, user: user} do
       other = team(user)
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       press(view, :active)
 
       # Only the board is given, so the status comes from the form itself.
       view |> form("#agents-filter-form", %{board_id: other.board.id}) |> render_change()
 
-      assert_patch(view, ~p"/agents?board_id=#{other.board.id}&status=active&view=wall")
+      assert_patch(view, ~p"/agents?board_id=#{other.board.id}&status=active")
       assert pressed(view) == ["agents-status-active"]
     end
 
     test "an unknown status on the wall selects All", %{conn: conn, team: team, task: task} do
       for status <- ["stuck", "ACTIVE", "zz-unknown-zz", "", ["active"]] do
-        {:ok, view, html} = live(conn, ~p"/agents?#{[status: status, view: "wall"]}")
+        {:ok, view, html} = live(conn, ~p"/agents?#{[status: status]}")
 
         assert pressed(view) == ["agents-status-all"]
         assert has_element?(view, tile(task))
         refute html =~ "zz-unknown-zz"
 
         view |> form("#agents-filter-form", %{board_id: team.board.id}) |> render_change()
-        assert_patch(view, ~p"/agents?board_id=#{team.board.id}&view=wall")
+        assert_patch(view, ~p"/agents?board_id=#{team.board.id}")
       end
     end
 
     test "a wall opened without a status has All pressed", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       assert pressed(view) == ["agents-status-all"]
       refute has_element?(view, "#agents-filter-status")
@@ -607,10 +523,10 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     end
 
     test "choosing a pill runs no query", %{conn: conn, team: team} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       assert queries_of(view, fn -> press(view, :quiet) end) == []
-      assert_patch(view, ~p"/agents?status=quiet&view=wall")
+      assert_patch(view, ~p"/agents?status=quiet")
       assert pressed(view) == ["agents-status-quiet"]
       assert tile_ids(view) == []
 
@@ -625,7 +541,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     test "a tile that leaves the chosen status on a broadcast leaves the wall",
          %{conn: conn, team: team, task: task} do
       codex = claim(team, "Codex")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       press(view, :active)
       assert length(tile_ids(view)) == 2
 
@@ -634,72 +550,9 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assert tile_ids(view) == ["wall-tile-#{task.id}"]
       assert pressed(view) == ["agents-status-active"]
     end
-
-    test "the roster still has the status menu", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/agents?status=active")
-
-      assert has_element?(
-               view,
-               "#agents-filter-form select[name=status] option[selected][value=active]"
-             )
-
-      refute has_element?(view, "#agents-status-pills")
-      refute has_element?(view, "#agents-filter-form input[name=status]")
-    end
   end
 
-  describe "the toggle" do
-    test "patches to the other view and keeps the board and the status",
-         %{conn: conn, team: team} do
-      {:ok, view, _html} = live(conn, ~p"/agents?board_id=#{team.board.id}&status=active")
-
-      assert has_element?(view, "#agents-view-roster[aria-current=page]")
-      refute has_element?(view, "#agents-view-wall[aria-current]")
-
-      view |> element("#agents-view-wall") |> render_click()
-      assert_patch(view, ~p"/agents?board_id=#{team.board.id}&status=active&view=wall")
-      assert has_element?(view, "#agents-view-wall[aria-current=page]")
-      refute has_element?(view, "#agents-view-roster[aria-current]")
-      assert has_element?(view, "[data-agents-wall]")
-
-      view |> element("#agents-view-roster") |> render_click()
-      assert_patch(view, ~p"/agents?board_id=#{team.board.id}&status=active")
-      assert has_element?(view, "[data-agents-roster]")
-      refute has_element?(view, "[data-agents-wall]")
-    end
-
-    test "a change of board or status keeps the view", %{conn: conn, team: team} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
-
-      assert has_element?(view, ~s(#agents-filter-form input[name=view][value=wall]))
-
-      view |> element("#agents-filter-form") |> render_change(%{board_id: "#{team.board.id}"})
-      assert_patch(view, ~p"/agents?board_id=#{team.board.id}&view=wall")
-
-      view |> element("#agents-filter-form") |> render_change(%{board_id: "", view: "bogus"})
-      assert_patch(view, ~p"/agents")
-    end
-
-    test "labels both views in every locale" do
-      for {locale, roster, wall} <- [
-            {"en", "Roster", "Wall"},
-            {"de", "Liste", "Wand"},
-            {"es", "Lista", "Panel"},
-            {"fr", "Liste", "Mur"},
-            {"ja", "一覧", "ウォール"},
-            {"pt", "Lista", "Painel"},
-            {"zh", "列表", "墙"}
-          ] do
-        html =
-          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
-            render_component(&ViewToggle.view_toggle/1, view: :wall)
-          end)
-
-        assert html =~ ">#{roster}<" or html =~ ~r/>\s*#{roster}\s*</
-        assert html =~ ~r/>\s*#{wall}\s*</
-      end
-    end
-
+  describe "the empty wall" do
     test "says the wall is empty in every locale" do
       for {locale, text} <- [
             {"en", "No task is claimed right now."},
@@ -724,7 +577,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     test "an agent_activity broadcast updates one tile with no query",
          %{conn: conn, team: team, task: task} do
       codex = claim(team, "Codex")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       before = view |> element(tile(codex)) |> render()
 
       sources =
@@ -737,7 +590,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "moves a tile ahead when its hook fails", %{conn: conn, team: team, task: task} do
       codex = claim(team, "Codex")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       assert tile_ids(view) |> Enum.count() == 2
 
       failed = step("after_doing", "failed", %{"attempt" => 1, "failed_command" => "mix test"})
@@ -749,7 +602,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "two broadcasts for the same task arriving together end in occurred_at order",
          %{conn: conn, team: team, task: task} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       for payload <- [
             stored(team, task, 2, "planner", "finished"),
@@ -762,7 +615,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     end
 
     test "a payload for another board changes nothing", %{conn: conn, team: team, task: task} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       payload = stored(team, task, 1, "planner", "started")
       before = render(view)
 
@@ -771,24 +624,20 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assert render(view) == before
     end
 
-    test "two tabs, a roster and a wall, both follow one broadcast",
-         %{conn: conn, team: team, task: task} do
-      {:ok, wall, _html} = live(conn, ~p"/agents?view=wall")
-      {:ok, roster, _html} = live(conn, ~p"/agents")
+    test "two tabs both follow one broadcast", %{conn: conn, team: team, task: task} do
+      {:ok, first, _html} = live(conn, ~p"/agents")
+      {:ok, second, _html} = live(conn, ~p"/agents")
 
       report(team, task, [step("planner", "started")])
 
-      assert has_element?(wall, "#{tile(task)} [data-agent-step-chip][data-step=planner]")
-
-      assert has_element?(
-               roster,
-               "[data-agent-roster-card] [data-agent-step-chip][data-step=planner]"
-             )
+      for view <- [first, second],
+          do:
+            assert(has_element?(view, "#{tile(task)} [data-agent-step-chip][data-step=planner]"))
     end
 
     test "the tick moves a tile's light from Active to Quiet with no query",
          %{conn: conn, task: task} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       assert has_element?(view, "#{tile(task)}[data-signal=active]")
 
       pass(view, 2)
@@ -800,7 +649,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     test "the tick moves the last signal of a Doing tile with no running step",
          %{conn: conn, team: team, task: task} do
       codex = claim(team, "Codex")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       assert Enum.all?(assigns(view).wall_tiles, &(&1.step_started_at == nil))
       order = tile_ids(view)
       age = "#{tile(task)} [data-signal-light-age]"
@@ -818,7 +667,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     test "the tick moves the wait and the last signal of a Review tile",
          %{conn: conn, team: team, task: task} do
       send_to_review(team, task)
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       time = "#{tile(task)}[data-column=review] [data-agent-step-time]"
       assert has_element?(view, time)
       refute has_element?(view, time, "1m")
@@ -833,7 +682,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     test "the tick moves the times of the tiles that stay when another tile moves",
          %{conn: conn, team: team, task: task} do
       codex = claim(team, "Codex")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       # Codex's signal is long gone at the next tick, so its tile goes first.
       pass_a_minute(view)
@@ -857,7 +706,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "a tick and a broadcast in either order leave the broadcast's step and the clock's light",
          %{conn: conn, team: team, task: task} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       step_chip = "#{tile(task)} [data-agent-step-chip][data-step=implementation]"
 
       # The tick first: the light is Quiet until the broadcast, which is a signal.
@@ -878,7 +727,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "a claim adds a tile and an unclaim removes it after the debounced reload",
          %{conn: conn, team: team} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       codex = claim(team, "Codex")
       refute has_element?(view, tile(codex))
       assert assigns(view).refresh_scheduled?
@@ -903,15 +752,13 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     end
 
     defp counts_of_a_new_page(conn) do
-      {:ok, wall, _html} = live(conn, ~p"/agents?view=wall")
-      {:ok, roster, _html} = live(conn, ~p"/agents")
-      assert fleet_and_today(wall) == roster_counts(roster)
+      {:ok, wall, _html} = live(conn, ~p"/agents")
       counts(wall)
     end
 
     test "an open wall drops the tile and lowers Working when its held task is archived",
          %{conn: conn, task: task} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       assert has_element?(view, tile(task))
       assert counts(view)["working"] == 1
 
@@ -929,7 +776,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "the wall follows an archive made on the open board page, with its own timer",
          %{conn: conn, team: team, task: task} do
-      {:ok, wall, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, wall, _html} = live(conn, ~p"/agents")
       {:ok, board, _html} = live(conn, ~p"/boards/#{team.board}")
       :erlang.trace(wall.pid, true, [:receive])
 
@@ -941,7 +788,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assert counts(wall)["working"] == 0
     end
 
-    test "an open wall and an open roster show the counts of a page opened later",
+    test "an open wall shows the counts of a page opened later",
          %{conn: conn, team: team} do
       changes = [
         &Tasks.delete_task(&1, team.owner),
@@ -951,18 +798,15 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
       for change <- changes do
         held = claim(team, "Codex")
-        {:ok, wall, _html} = live(conn, ~p"/agents?view=wall")
-        {:ok, roster, _html} = live(conn, ~p"/agents")
+        {:ok, wall, _html} = live(conn, ~p"/agents")
         assert has_element?(wall, tile(held))
-        assert roster_counts(roster)["working"] == 2
+        assert counts(wall)["working"] == 2
 
         {:ok, _} = held |> fresh() |> change.()
         follow(wall)
-        follow(roster)
 
         refute has_element?(wall, tile(held))
-        assert roster_counts(roster)["working"] == 1
-        assert fleet_and_today(wall) == roster_counts(roster)
+        assert counts(wall)["working"] == 1
         assert counts(wall) == counts_of_a_new_page(conn)
       end
     end
@@ -970,7 +814,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     test "many claimed tasks changed together cause one debounced reload",
          %{conn: conn, team: team, task: task} do
       others = for n <- 1..4, do: claim(team, "Agent #{n}")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       :erlang.trace(view.pid, true, [:receive])
       for held <- [task | others], do: {:ok, _} = held |> fresh() |> Tasks.archive_task()
@@ -985,7 +829,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
          %{conn: conn} do
       stranger = team(user_fixture())
       hidden = claim(stranger, "Codex")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       {:ok, _} = hidden |> fresh() |> Tasks.archive_task()
       refute assigns(view).refresh_scheduled?
@@ -1016,7 +860,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       other = ai_optimized_board_fixture(team.owner)
       team.owner |> session_token_fixture(other) |> signal_session(@agent)
 
-      {:ok, view, html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, html} = live(conn, ~p"/agents")
 
       assert [first, second | cards] = tile_ids(view)
       assert first == "wall-tile-#{waiting.id}"
@@ -1043,7 +887,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     test "the between_tasks status shows only the session cards",
          %{conn: conn, team: team, task: task} do
       claim(team, "Codex")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       assert length(tile_ids(view)) == 3
 
       press(view, "between_tasks")
@@ -1061,7 +905,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "a session that claims a task becomes a tile after the reload",
          %{conn: conn, team: team, token: token} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       assert card("Codex", team.owner) in tile_ids(view)
 
       codex = claim(team, "Codex")
@@ -1075,7 +919,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "a session that ends leaves the wall after the reload",
          %{conn: conn, task: task, token: token} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       assert has_element?(view, @cards)
 
       {:ok, 1} = Sessions.end_for_token(token)
@@ -1085,7 +929,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "the tick removes a session past the Silent threshold with no query",
          %{conn: conn, task: task} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       # The sessions the page holds are 31 minutes older; the database is not.
       :sys.replace_state(view.pid, fn state ->
@@ -1103,7 +947,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     end
 
     test "the tick moves a card's last signal with no query", %{conn: conn, team: team} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       :sys.replace_state(view.pid, fn state ->
         update_in(state.socket.assigns.task_sets.sessions, fn sessions ->
@@ -1122,7 +966,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "a session signal and a claim arriving together leave one card for the agent",
          %{conn: conn, team: team, token: token} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       # The claim ends the session, and a signal that was on its way is ignored.
       codex = claim(team, "Codex")
@@ -1138,7 +982,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     end
 
     test "a card adds no query to a reload of the wall", %{conn: conn, token: token} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       reload = fn -> send(view.pid, :refresh_agents_data) end
       with_card = queries_of(view, reload)
       assert has_element?(view, @cards)
@@ -1155,7 +999,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       stranger = team(user_fixture())
       stranger.owner |> session_token_fixture(stranger.board) |> signal_session("Stranger")
 
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall&status=between_tasks")
+      {:ok, view, _html} = live(conn, ~p"/agents?status=between_tasks")
       assert tile_ids(view) == [card("Codex", team.owner)]
     end
   end
@@ -1195,7 +1039,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
          %{conn: conn, team: team, task: task, user: user} do
       finish(team, "Cursor", 7200)
       finish(team, "Codex", 60)
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       assert has_element?(view, "[data-wall-cards] > #wall-grid + div > #{@strip}")
       assert idle_names(view) == ["Codex", "Cursor"]
@@ -1231,7 +1075,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     test "An agent that passes the limit folds on the tick and returns when it reports again",
          %{conn: conn, team: team} do
       finish(team, "Codex", 86_000)
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       assert idle_names(view) == ["Codex"]
       refute has_element?(view, @folded)
 
@@ -1258,7 +1102,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
          %{conn: conn, team: team, task: task, user: user} do
       finish(team, "Codex")
       finish(team, "Cursor", 3 * 86_400)
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       assert idle_names(view) == ["Codex"]
 
       view |> element(@folded) |> render_click()
@@ -1284,7 +1128,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     test "a folded agent's entry opens its own page, which still shows it",
          %{conn: conn, team: team} do
       finish(team, "Cursor", 3 * 86_400)
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       view |> element(@folded) |> render_click()
 
       view |> element("#wall-idle-older-list a") |> render_click()
@@ -1298,7 +1142,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     test "an idle agent's link opens its own page in the same tab",
          %{conn: conn, team: team} do
       finish(team, "Codex")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       view |> element("#{@strip} a") |> render_click()
       key = AgentKey.encode({"Codex", to_string(team.owner.id)})
@@ -1308,14 +1152,14 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     test "a dormant agent is not in the strip", %{conn: conn, team: team} do
       finish(team, "Codex")
       finish(team, "Dormant", 20 * 86_400)
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       assert idle_names(view) == ["Codex"]
     end
 
     test "the idle status shows the strip and no empty message", %{conn: conn, team: team} do
       codex = finish(team, "Codex")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall&status=idle")
+      {:ok, view, _html} = live(conn, ~p"/agents?status=idle")
 
       assert idle_names(view) == ["Codex"]
       assert tile_ids(view) == []
@@ -1330,7 +1174,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "every pill but All and Idle hides the strip", %{conn: conn, team: team} do
       finish(team, "Codex")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       for status <- [:all | KanbanWeb.AgentsLive.Filters.statuses()] do
         press(view, status)
@@ -1341,7 +1185,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     test "an agent that claims a task leaves the strip after the reload",
          %{conn: conn, team: team} do
       finish(team, "Codex")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       assert idle_names(view) == ["Codex"]
 
       codex = claim(team, "Codex")
@@ -1359,7 +1203,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     test "a claim and an unclaim close together leave the agent in one place",
          %{conn: conn, team: team} do
       finish(team, "Codex")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       # Both wait in the page's mailbox before it handles the first.
       :sys.suspend(view.pid)
@@ -1376,7 +1220,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
          %{conn: conn, team: team} do
       finish(team, "Codex")
       finish(team(user_fixture()), "Stranger")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       assert idle_names(view) == ["Codex"]
     end
@@ -1385,7 +1229,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       other = team(user)
       finish(team, "Codex")
       finish(other, "Cursor")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall&board_id=#{other.board.id}")
+      {:ok, view, _html} = live(conn, ~p"/agents?board_id=#{other.board.id}")
 
       assert idle_names(view) == ["Cursor"]
       assert counts(view)["idle"] == 1
@@ -1420,29 +1264,34 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       other
     end
 
-    test "the wall's counts equal the roster's for the same boards",
+    test "the counts are of the chosen board, or of all of them",
          %{conn: conn, team: team, user: user} do
       other = seed_every_count(team, user)
 
       [all, one, two] =
         for query <- [[], [board_id: team.board.id], [board_id: other.board.id]] do
-          {:ok, wall, _html} = live(conn, ~p"/agents?#{[{:view, "wall"} | query]}")
-          {:ok, roster, _html} = live(conn, ~p"/agents?#{query}")
-
-          assert fleet_and_today(wall) == roster_counts(roster)
-          assert assigns(wall).between_tasks_count == assigns(roster).between_tasks_count
-          counts(wall)
+          {:ok, wall, _html} = live(conn, ~p"/agents?#{query}")
+          wall |> counts() |> Map.put("between_tasks", assigns(wall).between_tasks_count)
         end
 
+      # Four hold a task, and the one between tasks works too.
+      assert %{"working" => 5, "silent" => 1, "failed_hook" => 1, "waiting" => 0} = one
+      assert %{"idle" => 0, "needs_you" => 2, "between_tasks" => 1, "created_today" => 4} = one
+      assert %{"working" => 1, "silent" => 0, "failed_hook" => 0, "waiting" => 1} = two
+      # Legacy reports nothing and is stuck, so it needs someone, as the review does.
+      assert %{"idle" => 1, "needs_you" => 2, "between_tasks" => 0, "stuck" => 1} = two
+      assert %{"completed_today" => 1, "approved_today" => 1} = two
+
+      # No agent is on both boards here, so together they are the page's own counts.
+      assert all == Map.merge(one, two, fn _stat, a, b -> a + b end)
+
       # Every count is above 0 on all boards, so none agrees by being empty.
-      assert map_size(all) == 11
+      assert map_size(all) == 12
       assert Enum.all?(all, fn {_marker, number} -> number > 0 end)
-      assert one != two
-      assert one != all
     end
 
     test "sit between the title row and the status pills", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       assert has_element?(
                view,
@@ -1452,7 +1301,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "a failed hook broadcast raises Failed hook with no query",
          %{conn: conn, team: team, task: task} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       before = counts(view)
       assert before["failed_hook"] == 0
 
@@ -1462,7 +1311,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     end
 
     test "the tick raises Silent with no query", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       before = counts(view)
 
       pass(view, 31)
@@ -1477,7 +1326,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     test "two broadcasts together count each failed agent once",
          %{conn: conn, team: team, task: task} do
       codex = claim(team, "Codex")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       payloads = [
         stored(team, task, 1, "after_doing", "failed"),
@@ -1494,7 +1343,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     end
 
     test "a failed reload keeps the last counts", %{conn: conn, task: task} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       before = counts(view)
       assert %{"working" => 1, "silent" => 0, "created_today" => 1} = before
 
@@ -1523,7 +1372,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     # The agent of the setup is someone else's, on a board this viewer cannot see.
     test "a viewer with no agents sees zeros" do
       conn = log_in_user(build_conn(), user_fixture())
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       markers =
         ~w(needs_you working waiting idle silent failed_hook) ++
@@ -1536,7 +1385,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     test "choosing a status leaves the counts as they were, and the board filter changes them",
          %{conn: conn, team: team, user: user} do
       seed_every_count(team, user)
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       before = counts(view)
 
       tiles =
@@ -1580,7 +1429,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       stranger = team(user_fixture())
       stored(stranger, claim(stranger, "Stranger"), -10, "planner", "started")
 
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       assert ["Plan started on " <> first, "Explore finished on " <> second | claims] =
                activity(view)
@@ -1595,7 +1444,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "sits after the cards, in a row that wraps when there is no room for both",
          %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       assert has_element?(view, "[data-wall-main] > [data-wall-cards] + div > #{@panel}")
       assert has_element?(view, "[data-wall-cards] > #wall-grid")
@@ -1608,7 +1457,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "a step broadcast adds an entry at the top with no query",
          %{conn: conn, team: team, task: task} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       before = activity(view)
 
       assert queries_of(view, fn -> report(team, task, [step("planner", "started")]) end) == []
@@ -1622,7 +1471,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "two broadcasts arriving out of order end in occurred_at order",
          %{conn: conn, team: team, task: task} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       for payload <- [
             stored(team, task, 2, "planner", "finished"),
@@ -1637,7 +1486,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
          %{conn: conn, team: team, task: task, user: user} do
       other = team(user)
       theirs = claim(other, "Codex")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall&board_id=#{team.board.id}")
+      {:ok, view, _html} = live(conn, ~p"/agents?board_id=#{team.board.id}")
       before = activity(view)
       assert before == ["Claimed #{task.identifier}"]
 
@@ -1656,7 +1505,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     test "an eleventh entry drops the oldest", %{conn: conn, team: team, task: task} do
       stored(team, task, -500, "explorer", "started")
       for n <- 1..9, do: stored(team, task, -n, "planner", "started")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       assert length(activity(view)) == 10
       assert view |> activity() |> List.last() == "Explore started on #{task.identifier}"
@@ -1670,7 +1519,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "a claim, a move to Review and a completion appear after the debounced reload",
          %{conn: conn, team: team, task: task} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       codex = claim(team, "Codex")
       refute "Claimed #{codex.identifier}" in activity(view)
       assert assigns(view).refresh_scheduled?
@@ -1722,7 +1571,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       set(task, needs_review: false)
       assert {:ok, :recorded} = complete_by_api(team, task)
 
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       assert activity(view) == [
                "Completed #{task.identifier}",
@@ -1734,7 +1583,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     test "a live after_doing outcome and the completion keep that order after the debounced reload",
          %{conn: conn, team: team, task: task} do
       set(task, needs_review: false)
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       report(team, task, [step("after_doing", "finished", %{"attempt" => 1})])
       passed = "after_doing #1 passed on #{task.identifier}"
@@ -1752,12 +1601,12 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assert activity(view) == expected
 
       # A page opened later reads the same order.
-      {:ok, later, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, later, _html} = live(conn, ~p"/agents")
       assert activity(later) == expected
     end
 
     test "a failed reload keeps the last entries", %{conn: conn, team: team, task: task} do
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       report(team, task, [step("planner", "started")])
       before = activity(view)
       assert ["Plan started on " <> _, "Claimed " <> _] = before
@@ -1785,7 +1634,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "choosing a status leaves the panel as it was", %{conn: conn, team: team, task: task} do
       stored(team, task, -60, "explorer", "finished")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
       before = activity(view)
       assert length(before) == 2
 
@@ -1806,7 +1655,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
     test "says so when there is nothing to show" do
       conn = log_in_user(build_conn(), user_fixture())
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       assert has_element?(view, "#{@panel} [data-latest-activity-empty]", "No activity yet.")
       assert activity(view) == []
@@ -1828,7 +1677,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     test "a broadcast keeps the tile's goal and target with no query",
          %{conn: conn, team: team, task: task} do
       goal = under_goal(team, task, "Q4 Launch")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       for part <- ["Goal #{goal.identifier}", "Target Q4 Launch"],
           do: assert(has_element?(view, context(task), part))
@@ -1851,7 +1700,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       # No page of the app makes this link: a goal's tasks are on its own board.
       Task |> where([t], t.id == ^task.id) |> Repo.update_all(set: [parent_id: hidden.id])
 
-      {:ok, view, html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, html} = live(conn, ~p"/agents")
 
       assert has_element?(view, tile(task))
       refute has_element?(view, "[data-wall-tile-context]")
@@ -1859,20 +1708,19 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
       # Its own board's member does see it.
       own = log_in_user(build_conn(), other.owner)
-      {:ok, view, _html} = live(own, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(own, ~p"/agents")
       assert has_element?(view, "[data-wall-tile-target]", "Hidden Launch")
     end
   end
 
   describe "what the wall loads" do
     # No task here has a goal, so the wall names no target either.
-    test "derives the counts and the latest activity, but no roster feed",
+    test "derives the counts, the agents and the latest activity",
          %{conn: conn, team: team} do
       claim(team, "Codex")
-      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      {:ok, view, _html} = live(conn, ~p"/agents")
 
       assigns = assigns(view)
-      assert assigns.all_events == []
       assert assigns.goal_targets == %{}
       assert assigns.fleet_health.working == 2
       assert assigns.between_tasks_count == 0
@@ -1882,27 +1730,29 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assert Enum.map(assigns.latest_activity, & &1.kind) == [:claim, :claim]
     end
 
-    test "reads the one fetch the roster reads and the latest activity", %{conn: conn} do
-      {:ok, wall, _html} = live(conn, ~p"/agents?view=wall")
-      {:ok, roster, _html} = live(conn, ~p"/agents")
+    test "reads the shared fetch and the latest activity once each", %{conn: conn, user: user} do
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      scope = Scope.for_user(user)
 
-      reload = fn view -> fn -> send(view.pid, :refresh_agents_data) end end
+      sources = queries_of(view, fn -> send(view.pid, :refresh_agents_data) end)
 
-      assert length(queries_of(wall, reload.(wall))) ==
-               length(queries_of(roster, reload.(roster))) + 1
+      # The fetch of the page and of the apps' API, run here, and the panel's query.
+      fetch = queries_here(fn -> LiveRoster.fetch(scope) end)
+      assert length(sources) == length(fetch) + 1
     end
 
-    test "a roster page switched to the wall and back shows each in turn",
-         %{conn: conn, task: task} do
-      {:ok, view, _html} = live(conn, ~p"/agents")
+    defp queries_here(fun) do
+      ref = make_ref()
+      test = self()
 
-      view |> element("#agents-view-wall") |> render_click()
-      assert has_element?(view, tile(task))
-      assert assigns(view).selected_agent == nil
+      count = fn _event, _measurements, metadata, _config ->
+        send(test, {ref, metadata.source})
+      end
 
-      view |> element("#agents-view-roster") |> render_click()
-      assert has_element?(view, "[data-agent-roster-card]")
-      refute has_element?(view, tile(task))
+      :telemetry.attach("wall-fetch", [:kanban, :repo, :query], count, nil)
+      fun.()
+      :telemetry.detach("wall-fetch")
+      drain(ref, [])
     end
   end
 end

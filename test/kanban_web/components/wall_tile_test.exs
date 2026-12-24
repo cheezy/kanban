@@ -7,11 +7,7 @@ defmodule KanbanWeb.WallTileTest do
   import Phoenix.LiveViewTest, only: [render_component: 2]
 
   alias Kanban.AgentActivity.Steps.Step
-  alias Kanban.Agents.Agent
-  alias Kanban.Agents.Event
-  alias KanbanWeb.AgentActivityFeed
   alias KanbanWeb.AgentKey
-  alias KanbanWeb.AgentRosterCard
   alias KanbanWeb.WallTile
 
   @now ~U[2026-12-18 12:00:00.000000Z]
@@ -235,45 +231,6 @@ defmodule KanbanWeb.WallTileTest do
       assert [style] = attribute(html, "[data-wall-tile-context]", "style")
       assert style =~ "color: var(--ink-3);"
       refute style =~ "opacity"
-    end
-
-    # Edge case: every surface. The roster card, the feed and the wall name the
-    # same goal and target from one `goal_targets/2` map.
-    test "the roster card, the feed and the wall read one goal_targets/2 entry" do
-      goal_targets = %{3 => goal_target()}
-
-      roster =
-        (&AgentRosterCard.card/1)
-        |> render_component(
-          agent: %Agent{name: "Claude Opus", status: :working},
-          annotation: goal_targets[3]
-        )
-        |> LazyHTML.from_fragment()
-
-      event = %Event{
-        kind: :claim,
-        actor: "Claude Opus",
-        identifier: "W3300",
-        title: "Add the wall tile",
-        parent_id: 3,
-        at: @now
-      }
-
-      feed =
-        (&AgentActivityFeed.feed/1)
-        |> render_component(
-          events: [event],
-          filter: :all,
-          on_filter_change: "filter",
-          goal_targets: goal_targets
-        )
-        |> LazyHTML.from_fragment()
-
-      wall = render(%{goal_target: goal_targets[3]})
-
-      assert text(roster, "[data-agent-target-annotation]") == "Q4 Launch · Attachments"
-      assert text(feed, "[data-agent-feed-tether]") == "Q4 Launch · Attachments"
-      assert text(wall, "[data-wall-tile-context]") == "Goal G490 · Target Q4 Launch"
     end
 
     # Edge case: every locale. How wide the words are at 375 pixels needs a
@@ -550,29 +507,28 @@ defmodule KanbanWeb.WallTileTest do
       assert text(html, "#{@page} > .sr-only") == "Open details of Claude Opus"
     end
 
-    # Edge case: the roster card and the wall name the same activity.
-    test "the roster card and the wall name the same activity in every locale" do
-      for activity <- ["after_review", "after_goal", nil], locale <- @locales do
-        entry = %{activity: activity, last_signal_at: @now}
-        agent = %Agent{name: "Claude Opus", status: :idle, between_tasks: [entry]}
+    test "activity_label/1 names what a session is running in every locale" do
+      expected = %{
+        "de" => {"Nach dem Review", "Nach dem Ziel"},
+        "en" => {"After review", "After goal"},
+        "es" => {"Tras la revisión", "Tras el objetivo"},
+        "fr" => {"Après la relecture", "Après l'objectif"},
+        "ja" => {"レビュー後", "ゴール後"},
+        "pt" => {"Após a revisão", "Após a meta"},
+        "zh" => {"审核后", "目标后"}
+      }
 
-        roster =
+      for locale <- @locales do
+        labels =
           Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
-            (&AgentRosterCard.card/1)
-            |> render_component(agent: agent)
-            |> LazyHTML.from_fragment()
+            {WallTile.activity_label("after_review"), WallTile.activity_label("after_goal")}
           end)
 
-        wall = render_session(%{activity: activity}, locale)
-
-        assert count(roster, "[data-agent-between-tasks]") == 1
-
-        assert text(wall, "[data-wall-session-activity]") ==
-                 text(roster, "[data-agent-between-tasks-activity]")
-
-        assert text(wall, "[data-wall-session-label]") ==
-                 "● " <> text(roster, "[data-agent-between-tasks] > span:first-child")
+        assert {locale, labels} == {locale, expected[locale]}
       end
+
+      assert WallTile.activity_label(nil) == nil
+      assert WallTile.activity_label("anything else") == nil
     end
 
     # Edge case: every locale. How wide the words are at 375 pixels needs a

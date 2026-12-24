@@ -1,6 +1,6 @@
 defmodule KanbanWeb.AgentStepChip do
   @moduledoc """
-  The step chip on a live roster card (Live Agent View design, section 23,
+  The step chip on a wall tile (Live Agent View design, section 23,
   Phase 7, item 22; sections 6, 19 and 21).
 
   One chip per task an agent holds, read from a `current_tasks` entry that
@@ -12,8 +12,8 @@ defmodule KanbanWeb.AgentStepChip do
   plugin" instead (section 19). An entry built without the step fields (a
   plain map, or a roster built without step states) shows nothing.
 
-  The elapsed time is computed at render from `now` and moves on each roster
-  refresh. It is a relative duration, so it never goes through
+  The elapsed time is computed at render from `now` and moves on each refresh
+  and tick. It is a relative duration, so it never goes through
   `KanbanWeb.LocalTime`. Every label carries text, so colour is never the only
   signal, and the parts are separated by weight, never opacity (D214). Only
   step names and durations are rendered, always through HEEx escaping.
@@ -35,13 +35,9 @@ defmodule KanbanWeb.AgentStepChip do
       `:live_reporting` and `:waiting_since`.
     * `now` — the time the elapsed time is measured to; `nil` (the default)
       means `DateTime.utc_now/0` at render.
-    * `nested?` — `true` inside the current-task pill, which already shows
-      the identifier and its colours: the chip then shows neither, and keeps
-      the identifier in its accessible name only.
   """
   attr :entry, :map, required: true
   attr :now, :any, default: nil
-  attr :nested?, :boolean, default: false
 
   def chip(assigns) do
     entry = assigns.entry
@@ -61,23 +57,15 @@ defmodule KanbanWeb.AgentStepChip do
       data-column={@entry.column}
       role="group"
       aria-label={accessible_name(@entry.identifier, @label, @seconds)}
-      style={chip_style(@nested?, @entry.column)}
+      style={[pill_style(), column_colours(@entry.column)]}
     >
-      <span :if={!@nested?} style="font-weight: 600; letter-spacing: 0.02em;">
-        {@entry.identifier}
-      </span>
+      <span style="font-weight: 600; letter-spacing: 0.02em;">{@entry.identifier}</span>
       <span style="font-weight: 600;">{@label}</span>
       <span :if={@seconds} aria-hidden="true">·</span>
       <span :if={@seconds} data-agent-step-time aria-hidden="true">{short_duration(@seconds)}</span>
     </span>
-    <span
-      :if={@state == :legacy}
-      data-agent-no-live-reporting
-      style={legacy_style(@nested?)}
-    >
-      <span :if={!@nested?} style="font-weight: 600; letter-spacing: 0.02em;">
-        {@entry.identifier}
-      </span>
+    <span :if={@state == :legacy} data-agent-no-live-reporting style={legacy_style()}>
+      <span style="font-weight: 600; letter-spacing: 0.02em;">{@entry.identifier}</span>
       <span>{gettext("No live reporting - update the Stride plugin")}</span>
     </span>
     """
@@ -184,24 +172,18 @@ defmodule KanbanWeb.AgentStepChip do
     )
   end
 
-  # Inside the current-task pill the chip takes the pill's colours; on its own
-  # it is a pill in its column's status colours.
-  defp chip_style(true, _column), do: base_style() <> "white-space: nowrap;"
+  # The chip is a pill in its column's status colours.
+  defp column_colours(:review),
+    do: "background: var(--st-review-soft); color: var(--st-review);"
 
-  defp chip_style(false, :review),
-    do: pill_style() <> "background: var(--st-review-soft); color: var(--st-review);"
-
-  defp chip_style(false, _doing),
-    do: pill_style() <> "background: var(--st-doing-soft); color: var(--st-doing);"
+  defp column_colours(_doing), do: "background: var(--st-doing-soft); color: var(--st-doing);"
 
   defp pill_style do
     base_style() <>
       "padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 500;"
   end
 
-  defp legacy_style(true), do: base_style()
-
-  defp legacy_style(false) do
+  defp legacy_style do
     base_style() <>
       "padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 500;" <>
       "background: var(--surface-2); color: var(--ink-2);"

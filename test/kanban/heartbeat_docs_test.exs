@@ -126,7 +126,7 @@ defmodule Kanban.HeartbeatDocsTest do
       end
     end
 
-    test "the guides give the roster labels the step chip renders" do
+    test "the guides give the labels the step chip renders" do
       chip = File.read!("lib/kanban_web/components/agent_step_chip.ex")
       no_live = "No live reporting - update the Stride plugin"
 
@@ -180,13 +180,13 @@ defmodule Kanban.HeartbeatDocsTest do
             "`reason_code: \"timed_out\"`",
             "Hook output is never accepted.",
             "with the hook, its status and its source, never the command",
-            # W3279: the hook outcome line and the Failed state on the card.
-            "**See a failed hook on the agent's card.**",
+            # W3279: the hook outcome line on the tile.
+            "**See a failed hook on the agent's tile.**",
             "**after_doing #2 running**",
             "**after_doing #2 passed · 48s**",
             "**after_doing #1 failed:** `mix credo --strict`",
             "**after_doing #1 timed out:** `mix test`",
-            "shows **Failed** with a warning icon",
+            "the tile moves to the top of **Needs you** until a newer attempt starts",
             "The agent's live panel lists each hook run under its task.",
             "Hook output is never shown",
             "read-only members included"

@@ -1,7 +1,7 @@
 defmodule KanbanWeb.AgentHookOutcome do
   @moduledoc """
-  The last hook outcome and the Failed marker on a live roster card (Live
-  Agent View design, section 23, Phase 8; sections 6, 11.3, 16 and 21).
+  The last hook outcome of a wall tile and the Failed marker of the live agent
+  panel (Live Agent View design, section 23, Phase 8; sections 6, 11.3, 16 and 21).
 
   `line/1` renders one held task's newest hook event, read from the
   `last_hook_outcome` of a `current_tasks` entry (`Kanban.AgentActivity.Steps`):

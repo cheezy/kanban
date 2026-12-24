@@ -187,10 +187,9 @@ defmodule Kanban.Agents.Queries do
   # Reshapes a projected row back into the struct-like shape the derivation
   # modules and shared helpers already consume: a nested `column` map (matched by
   # in_column?/2) and `created_by`/`completed_by` as an owner map or genuine nil,
-  # so to_owner_map/1 and the `completed_by || created_by` fallback in Events keep
-  # working. Reconstructing nil for an absent owner is why the projection selects
-  # flat owner fields rather than a nested map — a left-joined nested map yields
-  # an all-nil map, not nil, which would defeat that `||` fallback.
+  # so to_owner_map/1 keeps working. Reconstructing nil for an absent owner is why
+  # the projection selects flat owner fields rather than a nested map — a
+  # left-joined nested map yields an all-nil map, not nil.
   defp reshape_fetched_task(row) do
     row
     |> Map.put(:column, %{name: row.column_name})
@@ -298,7 +297,7 @@ defmodule Kanban.Agents.Queries do
   # so the most-recent activity is always
   # retained, so the roster fetch can never scan the entire board history. Ordering by `updated_at` keeps the cap
   # activity-relevant (dropping only the oldest dormant tail) and is served by
-  # the `tasks(updated_at)` index. Consumers (`Roster`, `Events`, `Metrics`)
+  # the `tasks(updated_at)` index. Consumers (`Roster`, `Metrics`)
   # re-sort in Elixir, so the DB ordering does not constrain their output shape.
   defp apply_cap(query, opts) do
     cap = Keyword.get(opts, :max_tasks, @default_task_cap)

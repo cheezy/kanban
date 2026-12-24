@@ -70,14 +70,6 @@ defmodule Kanban.Agents.Rollup do
   def rolled_identity({name, owner_key}), do: {parent_name(name), owner_key}
 
   @doc """
-  Whether an actor's work is counted under the roster entry `name`: the actor
-  is that agent, or one of its subagents.
-  """
-  @spec rolls_up_to?(String.t() | nil, String.t()) :: boolean()
-  def rolls_up_to?(actor, name) when is_binary(actor), do: parent_name(actor) == name
-  def rolls_up_to?(_actor, _name), do: false
-
-  @doc """
   The subagent names an entry worked through: the subagent part of every
   member identity that splits, sorted and without duplicates, so the order is
   stable from one render to the next.

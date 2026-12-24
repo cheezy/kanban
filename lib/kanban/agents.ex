@@ -3,7 +3,7 @@ defmodule Kanban.Agents do
   Derives AI agent state from existing Task records.
 
   This is a read-only context. It performs no writes and persists no Agent
-  or Event records. All derived data comes from existing fields on
+  records. All derived data comes from existing fields on
   `Kanban.Tasks.Task` — `created_by_agent`, `completed_by_agent`,
   `claimed_at`, `completed_at`, `reviewed_at`, `inserted_at`,
   `review_status`, `status`, and `time_spent_minutes`.
@@ -18,7 +18,6 @@ defmodule Kanban.Agents do
       query helpers, re-exported through the delegates below.
     * `Kanban.Agents.Roster` — the agent roster (status, stuck/dormant flags,
       per-agent throughput), incl. the stuck/dormant classification rules.
-    * `Kanban.Agents.Events` — the activity-event stream synthesis.
     * `Kanban.Agents.Metrics` — fleet-level aggregate rollups.
     * `Kanban.Agents.AppAgents` — the app's Agents tab: the roster and the
       open goals its agents work on.
@@ -44,8 +43,6 @@ defmodule Kanban.Agents do
       to — a `Kanban.Boards.BoardUser` row, or derived org-admin access
       through `Kanban.Workspaces.Policy`. When `nil` (the default), all
       tasks are considered.
-    * `:limit` — for `recent_activity/1`, maximum number of events to
-      return. Defaults to `50`. Ignored by the other functions.
   """
 
   alias Kanban.Accounts.Scope
@@ -56,8 +53,6 @@ defmodule Kanban.Agents do
   alias Kanban.Agents.Agent
   alias Kanban.Agents.AppAgents
   alias Kanban.Agents.Claims
-  alias Kanban.Agents.Event
-  alias Kanban.Agents.Events
   alias Kanban.Agents.FinishedToday
   alias Kanban.Agents.HookOutcome
   alias Kanban.Agents.LatestActivity
@@ -69,8 +64,6 @@ defmodule Kanban.Agents do
   alias Kanban.Columns
   alias Kanban.Targets
   alias Kanban.Tasks.Task
-
-  @default_event_limit 50
 
   # Board column names that drive an agent's derived status. A task's
   # `:in_progress` status spans both Doing and Review, so status is inferred
@@ -209,26 +202,6 @@ defmodule Kanban.Agents do
   defdelegate working_count_from(agents), to: Metrics
 
   @doc """
-  Returns a chronological list of derived activity events.
-
-  Events are synthesized from Task timestamps and returned in descending
-  order, capped at the `:limit` option (default `#{@default_event_limit}`).
-  """
-  @spec recent_activity(keyword()) :: [Event.t()]
-  def recent_activity(opts \\ []) do
-    recent_activity_from(fetch_tasks(opts), Keyword.get(opts, :limit, @default_event_limit))
-  end
-
-  @doc """
-  Synthesizes the descending activity-event list from an already-fetched task
-  list, capped at `limit`. The cap is applied in Elixir (after sorting), never
-  pushed into the DB, so the shared task fetch feeds this without a new query.
-  """
-  @spec recent_activity_from([Task.t()], non_neg_integer()) :: [Event.t()]
-  def recent_activity_from(tasks, limit \\ @default_event_limit),
-    do: Events.recent_activity_from(tasks, limit)
-
-  @doc """
   Returns aggregate header counters for the Agents view.
 
   Delegates to `Kanban.Agents.Metrics.header_stats/1`; see there for the
@@ -304,21 +277,30 @@ defmodule Kanban.Agents do
   defdelegate fetch_target_bridged_tasks(opts), to: Queries
 
   # --- Shared identity primitives --------------------------------------------
-  # Owner/identity resolution reused by the Roster and Events modules,
-  # exposed as @doc false so they share one definition of the rules.
+  # Owner/identity resolution reused by the modules of this context, exposed
+  # here so they share one definition of the rules.
 
   @doc false
   # The stable, non-sensitive identity key for an owner map (or nil): the
-  # owning user's id as a string, or the `"none"` sentinel. Also used by the
-  # Agents LiveView to key event filtering without leaking the owner's email
-  # into the DOM. Keep this the single source of the key rule.
+  # owning user's id as a string, or the `"none"` sentinel, so a page can name an
+  # agent without leaking the owner's email into the DOM. Keep this the single
+  # source of the key rule.
   def owner_key_for_owner(%{id: id}), do: Integer.to_string(id)
   def owner_key_for_owner(_), do: "none"
 
+  @doc """
+  The label of the human owner behind an agent, which the wall's tiles, idle strip
+  and Finished today list show: the owner's name, else their email, else nil, so
+  the agent's name stands alone.
+  """
+  @spec owner_label(map() | nil) :: String.t() | nil
+  def owner_label(%{name: name}) when is_binary(name) and name != "", do: name
+  def owner_label(%{email: email}) when is_binary(email) and email != "", do: email
+  def owner_label(_owner), do: nil
+
   @doc false
   # The non-sensitive owner map (id/name/email) for a preloaded user association,
-  # or nil when unloaded/absent. Shared by Roster (identity resolution) and
-  # Events (event owner).
+  # or nil when unloaded/absent. Shared by Roster, Claims and BetweenTasks.
   def to_owner_map(%User{} = user), do: %{id: user.id, name: user.name, email: user.email}
 
   # The projected fetch (fetch_tasks/1) already carries the owner as a plain
@@ -418,14 +400,12 @@ defmodule Kanban.Agents do
     end
   end
 
-  # The task's goal (`parent_id`) and claim time travel with it so /agents can
-  # name the goal's delivery target (W3181). Map.get tolerates a projection
-  # without either key.
+  # The claim time travels with it for the live order. Map.get tolerates a
+  # projection without the key.
   defp current_task_ref(task) do
     %{
       identifier: task.identifier,
       title: task.title,
-      parent_id: Map.get(task, :parent_id),
       claimed_at: Map.get(task, :claimed_at)
     }
   end

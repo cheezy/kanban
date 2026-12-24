@@ -774,7 +774,6 @@ msgstr "Kein Verlauf verfügbar"
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/components/task_metadata_grid.ex
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
-#: lib/kanban_web/live/agents_live/components/status_filter.ex
 #: lib/kanban_web/live/agents_live/components/status_pills.ex
 #: lib/kanban_web/live/board_live/webhook_views.ex
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
@@ -2608,8 +2607,6 @@ msgstr "Zeit, die Aufgaben in der Warteschlange verbringen, bevor die Arbeit beg
 msgid "Time tasks spend waiting for human review after completion"
 msgstr "Zeit, die Aufgaben nach dem Abschluss auf eine Überprüfung warten"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
-#: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #: lib/kanban_web/live/metrics_live/components/filters.ex
@@ -3590,8 +3587,6 @@ msgstr "Zugriff auf die personenbezogenen Daten, die wir über Sie speichern."
 msgid "Account information"
 msgstr "Kontoinformationen"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
-#: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #: lib/kanban_web/live/demo_board_live.ex
 #, elixir-autogen, elixir-format
@@ -4181,10 +4176,10 @@ msgstr "Agenten ziehen aus dieser Spalte. Eine Aufgabe hier sollte vollständig 
 msgid "Archive"
 msgstr "Archivieren"
 
-#: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/board_tabs.ex
 #: lib/kanban_web/components/task_metadata_grid.ex
 #: lib/kanban_web/emails/digest_email.ex
+#: lib/kanban_web/live/agents_live/components/board_menu.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #: lib/kanban_web/live/workspace_live/settings.html.heex
 #, elixir-autogen, elixir-format
@@ -4768,11 +4763,6 @@ msgstr "Verifizierungsschritte"
 msgid "today"
 msgstr "heute"
 
-#: lib/kanban_web/components/agent_roster_card.ex
-#, elixir-autogen, elixir-format
-msgid "7d"
-msgstr "7 Tg."
-
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Actual vs estimated"
@@ -4796,12 +4786,6 @@ msgstr "Unterelemente"
 msgid "Claimed"
 msgstr "Übernommen"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
-#: lib/kanban_web/components/agent_roster_card.ex
-#, elixir-autogen, elixir-format
-msgid "Claims"
-msgstr "Übernahmen"
-
 #: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #, elixir-autogen, elixir-format
@@ -4814,11 +4798,9 @@ msgstr "Geschätzte Dateien"
 msgid "Human task"
 msgstr "Menschliche Aufgabe"
 
-#: lib/kanban_web/components/agent_roster_card.ex
-#: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/live/agents_live/components/idle_strip.ex
-#: lib/kanban_web/live/agents_live/components/status_filter.ex
+#: lib/kanban_web/live/agents_live/components/status_pills.ex
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Idle"
@@ -4835,7 +4817,6 @@ msgstr "Integrationspunkte"
 msgid "Review status"
 msgstr "Prüfungsstatus"
 
-#: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html/report.html.heex
 #: lib/kanban_web/export/workspace_metrics_excel.ex
 #, elixir-autogen, elixir-format
@@ -4851,7 +4832,6 @@ msgstr "Erfolg"
 msgid "Testing strategy"
 msgstr "Teststrategie"
 
-#: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
@@ -4873,9 +4853,7 @@ msgstr "Wo"
 msgid "Workflow steps"
 msgstr "Workflow-Schritte"
 
-#: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agent_step_chip.ex
-#: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/live/agents_live/components/wall.ex
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
@@ -4892,19 +4870,16 @@ msgstr "Aktiv"
 msgid "Yes"
 msgstr "Ja"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/components/live_agent_panel.ex
 #, elixir-autogen, elixir-format
 msgid "%{h}h %{m}m"
 msgstr "%{h}h %{m}m"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/components/live_agent_panel.ex
 #, elixir-autogen, elixir-format
 msgid "%{m}m"
 msgstr "%{m}m"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/components/archive_filter_chips.ex
 #: lib/kanban_web/live/agents_live/components/status_pills.ex
 #: lib/kanban_web/live/notification_live/index.html.heex
@@ -4912,42 +4887,10 @@ msgstr "%{m}m"
 msgid "All"
 msgstr "Alle"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
-#, elixir-autogen, elixir-format
-msgid "Completions"
-msgstr "Abschlüsse"
-
-#: lib/kanban_web/components/agent_activity_feed.ex
-#, elixir-autogen, elixir-format
-msgid "No recent activity."
-msgstr "Keine aktuelle Aktivität."
-
 #: lib/kanban_web/review_report_helpers.ex
 #, elixir-autogen, elixir-format
 msgid "reviewed"
 msgstr "geprüft"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Approved today"
-msgstr "Heute genehmigt"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Claimed today"
-msgstr "Heute übernommen"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Completed today"
-msgstr "Heute abgeschlossen"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "last 24h · %{count} event"
-msgid_plural "last 24h · %{count} events"
-msgstr[0] "letzte 24 Std. · %{count} Ereignis"
-msgstr[1] "letzte 24 Std. · %{count} Ereignisse"
 
 #: lib/kanban_web/live/agents_live/components/live_indicator.ex
 #, elixir-autogen, elixir-format
@@ -4955,11 +4898,6 @@ msgid "%{count} connected"
 msgid_plural "%{count} connected"
 msgstr[0] "%{count} verbunden"
 msgstr[1] "%{count} verbunden"
-
-#: lib/kanban_web/live/agents_live/components/roster.ex
-#, elixir-autogen, elixir-format
-msgid "No agents to show right now."
-msgstr "Derzeit keine Agenten anzuzeigen."
 
 #: lib/kanban_web/live/agents_live/components/live_indicator.ex
 #, elixir-autogen, elixir-format
@@ -5005,7 +4943,6 @@ msgstr "Genehmigen"
 msgid "Request changes"
 msgstr "Änderungen anfordern"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/components/review_detail_header.ex
 #, elixir-autogen, elixir-format
 msgid "Unknown agent"
@@ -5274,8 +5211,8 @@ msgstr "Kumulatives Flussdiagramm"
 msgid "work in each column over time"
 msgstr "Arbeit in jeder Spalte im Zeitverlauf"
 
-#: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
+#: lib/kanban_web/live/agents_live/components/board_menu.ex
 #: lib/kanban_web/live/metrics_live/workspace.ex
 #, elixir-autogen, elixir-format
 msgid "All boards"
@@ -6863,7 +6800,6 @@ msgstr "ist nicht mit der Aufgabe konsistent: die Prüfung listet %{supplied} Ak
 msgid "is inconsistent with the task: the review reports %{checked} acceptance criteria checked but the task defines %{expected}; the counts must match"
 msgstr "ist nicht mit der Aufgabe konsistent: die Prüfung meldet %{checked} geprüfte Akzeptanzkriterien, aber die Aufgabe definiert %{expected}; die Anzahlen müssen übereinstimmen"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/export/metrics_excel.ex
 #: lib/kanban_web/live/import_live/rewrite_parts.ex
 #, elixir-autogen, elixir-format
@@ -6888,27 +6824,17 @@ msgstr "Technische Details"
 msgid "Technical Details (JSON object)"
 msgstr "Technische Details (JSON-Objekt)"
 
-#: lib/kanban_web/live/agents_live/components/roster.ex
-#, elixir-autogen, elixir-format
-msgid "Filtering by %{agent}"
-msgstr "Gefiltert nach %{agent}"
-
 #: lib/kanban_web/components/archive_filter_chips.ex
-#: lib/kanban_web/live/agents_live/components/roster.ex
 #, elixir-autogen, elixir-format
 msgid "Clear"
 msgstr "Zurücksetzen"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
-#: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/wall_tile.ex
 #: lib/kanban_web/live/agents_live/components/idle_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Operator"
 msgstr "Operator"
 
-#: lib/kanban_web/components/agent_roster_card.ex
-#: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/components/target_risk_explainer.ex
@@ -6917,29 +6843,18 @@ msgstr "Operator"
 msgid "Stuck"
 msgstr "Festgefahren"
 
-#: lib/kanban_web/components/agents_header.ex
-#: lib/kanban_web/live/agents_live/components/status_filter.ex
+#: lib/kanban_web/live/agents_live/components/status_pills.ex
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting"
 msgstr "Wartend"
 
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "of which"
-msgstr "davon"
-
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
 #, elixir-autogen, elixir-format
 msgid "None"
 msgstr "Keine"
-
-#: lib/kanban_web/components/agent_activity_feed.ex
-#, elixir-autogen, elixir-format
-msgid "Yesterday"
-msgstr "Gestern"
 
 #: lib/kanban_web/components/activity_log.ex
 #: lib/kanban_web/live/agents_live/components/latest_activity.ex
@@ -7075,11 +6990,6 @@ msgstr "Archivierte Aufgaben durchsuchen…"
 #, elixir-autogen, elixir-format
 msgid "No archived tasks match \"%{query}\"."
 msgstr "Keine archivierten Aufgaben stimmen mit \"%{query}\" überein."
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Created today"
-msgstr "Heute erstellt"
 
 #: lib/kanban_web/live/user_live/confirmation_pending.ex
 #, elixir-autogen, elixir-format
@@ -7271,12 +7181,6 @@ msgstr "Inaktiv"
 #, elixir-autogen, elixir-format
 msgid "Why targets are at risk"
 msgstr "Warum Zielvorgaben gefährdet sind"
-
-#: lib/kanban_web/components/agent_activity_feed.ex
-#: lib/kanban_web/components/agent_roster_card.ex
-#, elixir-autogen, elixir-format
-msgid "Advancing delivery target and goal"
-msgstr "Zielvorgabe und Ziel, die vorangetrieben werden"
 
 #: lib/kanban_web/live/target_live/form.html.heex
 #, elixir-autogen, elixir-format
@@ -9083,7 +8987,6 @@ msgstr "Sie dürfen diesen Kommentar nicht ändern"
 msgid "edited"
 msgstr "bearbeitet"
 
-#: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/wall_tile.ex
 #: lib/kanban_web/live/task_live/components/comment_row.ex
@@ -9131,36 +9034,11 @@ msgstr "Niedrige Priorität"
 msgid "Medium priority"
 msgstr "Mittlere Priorität"
 
-#: lib/kanban_web/task_tokens.ex
-#, elixir-autogen, elixir-format
-msgctxt "agent action"
-msgid "claimed"
-msgstr "übernommen"
-
 #: lib/kanban_web/components/review_detail_header.ex
-#: lib/kanban_web/task_tokens.ex
 #, elixir-autogen, elixir-format
 msgctxt "agent action"
 msgid "completed"
 msgstr "abgeschlossen"
-
-#: lib/kanban_web/task_tokens.ex
-#, elixir-autogen, elixir-format
-msgctxt "agent action"
-msgid "created"
-msgstr "erstellt"
-
-#: lib/kanban_web/task_tokens.ex
-#, elixir-autogen, elixir-format
-msgctxt "agent action"
-msgid "reviewed"
-msgstr "geprüft"
-
-#: lib/kanban_web/task_tokens.ex
-#, elixir-autogen, elixir-format
-msgctxt "agent action"
-msgid "unclaimed"
-msgstr "freigegeben"
 
 #: lib/kanban_web/live/admin/audit_log_live/index.ex
 #: lib/kanban_web/live/org_live/audit_log.ex
@@ -12623,11 +12501,6 @@ msgstr "Stride-Workspace-Metriken mit Zykluszeit, Durchlaufzeit, Durchsatz, Prü
 #, elixir-autogen, elixir-format
 msgid "Tests, security and pitfalls, spelled out"
 msgstr "Tests, Sicherheit und Fallstricke, klar benannt"
-
-#: lib/kanban_web/controllers/page_html/product.html.heex
-#, elixir-autogen, elixir-format
-msgid "The Agents page shows each agent on your boards as working, waiting for review or idle, with its completions today and over seven days, its success rate and claims, next to a live feed of claims, completions and reviews."
-msgstr "Die Agenten-Seite zeigt jeden Agenten auf Ihren Boards als arbeitend, auf Prüfung wartend oder untätig, mit seinen Abschlüssen heute und in sieben Tagen, seiner Erfolgsquote und seinen Übernahmen – neben einem Live-Feed aus Übernahmen, Abschlüssen und Prüfungen."
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -21031,25 +20904,22 @@ msgctxt "audit action"
 msgid "Jira import written"
 msgstr "Jira-Import geschrieben"
 
-#: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/wall_tile.ex
 #, elixir-autogen, elixir-format
 msgid "After goal"
 msgstr "Nach dem Ziel"
 
-#: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/wall_tile.ex
 #, elixir-autogen, elixir-format
 msgid "After review"
 msgstr "Nach dem Review"
 
-#: lib/kanban_web/components/agent_roster_card.ex
-#: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/wall_tile.ex
-#: lib/kanban_web/live/agents_live/components/status_filter.ex
+#: lib/kanban_web/live/agents_live/components/status_pills.ex
 #, elixir-autogen, elixir-format
 msgid "Between tasks"
 msgstr "Zwischen Aufgaben"
 
-#: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/live_agent_panel.ex
 #, elixir-autogen, elixir-format
 msgid "Last signal"
@@ -21436,8 +21306,7 @@ msgstr "Aktivität des Agenten wird geladen…"
 msgid "Worked on by %{agent}"
 msgstr "Bearbeitet von %{agent}"
 
-#: lib/kanban_web/components/agents_header.ex
-#: lib/kanban_web/live/agents_live/components/status_filter.ex
+#: lib/kanban_web/live/agents_live/components/status_pills.ex
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Failed hook"
@@ -21448,12 +21317,6 @@ msgstr "Fehlgeschlagener Hook"
 msgctxt "signal light"
 msgid "%{state}, %{age}"
 msgstr "%{state}, %{age}"
-
-#: lib/kanban_web/components/signal_light.ex
-#, elixir-autogen, elixir-format
-msgctxt "signal light"
-msgid "%{task}: %{state}"
-msgstr "%{task}: %{state}"
 
 #: lib/kanban_web/components/signal_light.ex
 #, elixir-autogen, elixir-format
@@ -21479,12 +21342,6 @@ msgctxt "signal light"
 msgid "last signal %{age}"
 msgstr "letztes Signal %{age}"
 
-#: lib/kanban_web/live/agents_live/components/status_filter.ex
-#, elixir-autogen, elixir-format
-msgid "All statuses"
-msgstr "Alle Status"
-
-#: lib/kanban_web/live/agents_live/components/roster.ex
 #: lib/kanban_web/live/agents_live/components/wall.ex
 #, elixir-autogen, elixir-format
 msgid "No agent matches the status “%{status}”."
@@ -21500,25 +21357,10 @@ msgstr "%{step}: %{state}"
 msgid "Workflow steps: %{steps}"
 msgstr "Workflow-Schritte: %{steps}"
 
-#: lib/kanban_web/live/agents_live/components/view_toggle.ex
-#, elixir-autogen, elixir-format
-msgid "Agents view"
-msgstr "Agentenansicht"
-
 #: lib/kanban_web/live/agents_live/components/wall.ex
 #, elixir-autogen, elixir-format
 msgid "No task is claimed right now."
 msgstr "Gerade ist keine Aufgabe übernommen."
-
-#: lib/kanban_web/live/agents_live/components/view_toggle.ex
-#, elixir-autogen, elixir-format
-msgid "Roster"
-msgstr "Liste"
-
-#: lib/kanban_web/live/agents_live/components/view_toggle.ex
-#, elixir-autogen, elixir-format
-msgid "Wall"
-msgstr "Wand"
 
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
@@ -22099,3 +21941,8 @@ msgid "Show %{count} more finished task"
 msgid_plural "Show %{count} more finished tasks"
 msgstr[0] "%{count} weitere abgeschlossene Aufgabe anzeigen"
 msgstr[1] "%{count} weitere abgeschlossene Aufgaben anzeigen"
+
+#: lib/kanban_web/controllers/page_html/product.html.heex
+#, elixir-autogen, elixir-format
+msgid "The Agents page shows the work on your boards as it happens: a tile for each task an agent holds, with its current step and signal light, the tasks that need you first, the idle agents, the tasks finished today and the latest activity."
+msgstr "Die Agenten-Seite zeigt die Arbeit auf Ihren Boards, während sie geschieht: eine Kachel für jede Aufgabe, die ein Agent hält, mit ihrem aktuellen Schritt und ihrer Signalleuchte, zuerst die Aufgaben, die Sie brauchen, dazu die untätigen Agenten, die heute abgeschlossenen Aufgaben und die letzten Aktivitäten."

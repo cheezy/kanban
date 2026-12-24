@@ -515,6 +515,67 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       refute Map.has_key?(entry, "last_hook_outcome")
     end
 
+    # W3362: the Agents page lost its Roster; the apps' list is built apart from it.
+    test "GET /api/me/agents returns the same body as before", ctx do
+      goal = task_fixture(ctx.cols["Backlog"], %{type: :goal, title: "Ship it"})
+
+      doing =
+        ctx.cols["Doing"]
+        |> task_fixture(%{title: "Build it", parent_id: goal.id})
+        |> claim_task_fixture("Claude (stride:task-runner)", ctx.user)
+
+      entry = %{
+        "identifier" => doing.identifier,
+        "title" => "Build it",
+        "column" => "doing",
+        "claimed_at" => DateTime.to_iso8601(doing.claimed_at)
+      }
+
+      # What the clock and the goal's own status decide is read back, not pinned.
+      assert %{"data" => %{"agents" => [agent], "goals" => [%{"status" => status}]}} =
+               body = ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+      assert {:ok, _at, 0} = DateTime.from_iso8601(agent["last_active_at"])
+
+      assert body == %{
+               "data" => %{
+                 "agents" => [
+                   %{
+                     "name" => "Claude",
+                     "owner" => %{"id" => ctx.user.id, "name" => ctx.user.name},
+                     "status" => "working",
+                     "stuck" => false,
+                     "dormant" => false,
+                     "today" => 0,
+                     "last_7d" => 0,
+                     "via" => ["stride:task-runner"],
+                     "last_active_at" => agent["last_active_at"],
+                     "current_task" => Map.take(entry, ~w(identifier title)),
+                     "current_tasks" => [entry],
+                     "between_tasks" => []
+                   }
+                 ],
+                 "goals" => [
+                   %{
+                     "id" => goal.id,
+                     "identifier" => goal.identifier,
+                     "title" => "Ship it",
+                     "status" => status,
+                     "board_id" => ctx.board.id,
+                     "counts" => %{
+                       "total" => 1,
+                       "completed" => 0,
+                       "doing" => 1,
+                       "review" => 0,
+                       "blocked" => 0
+                     },
+                     "hook_failed" => false
+                   }
+                 ]
+               }
+             }
+    end
+
     test "is sent private, no-store", ctx do
       conn = api_get(ctx.phone, "/api/me/agents")
 

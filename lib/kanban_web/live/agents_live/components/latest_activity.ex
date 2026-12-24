@@ -1,6 +1,6 @@
 defmodule KanbanWeb.AgentsLive.Components.LatestActivity do
   @moduledoc """
-  The Latest activity panel of the wall at `/agents?view=wall` (Live Agent View
+  The Latest activity panel of the wall at `/agents` (Live Agent View
   design, section 8): what the viewer's agents did last, newest first, from
   `Kanban.Agents.latest_activity/3`, which orders and caps the list.
 

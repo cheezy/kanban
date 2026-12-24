@@ -1,6 +1,6 @@
 defmodule KanbanWeb.AgentsLive.FiltersTest do
   @moduledoc """
-  The status filter of `/agents` and the roster worked out again on each tick
+  The status filter of `/agents` and the agents worked out again on each tick
   (W3297), without a page.
   """
   # Not async: the query counter is a global telemetry handler.
@@ -71,57 +71,12 @@ defmodule KanbanWeb.AgentsLive.FiltersTest do
     end
   end
 
-  describe "parse_view/1" do
-    test "Filters.parse_view maps wall to :wall and anything else to :roster" do
-      assert Filters.parse_view("wall") == :wall
-      assert Filters.parse_view("roster") == :roster
-    end
-
-    test "gives the roster for any other value, a non-string and a near miss included" do
-      for value <- [
-            "",
-            "WALL",
-            "Wall",
-            " wall",
-            "wall ",
-            "walls",
-            "nonsense",
-            nil,
-            :wall,
-            1,
-            ["wall"],
-            %{}
-          ] do
-        assert Filters.parse_view(value) == :roster, "accepted #{inspect(value)}"
-      end
-    end
-
-    test "creates no atom for an unknown value" do
-      value = "view_#{System.unique_integer([:positive])}_unknown"
-
-      assert Filters.parse_view(value) == :roster
-      assert_raise ArgumentError, fn -> String.to_existing_atom(value) end
-    end
-  end
-
-  describe "query/3" do
-    test "names only what is chosen" do
-      assert Filters.query(nil, nil, :roster) == []
-      assert Filters.query(7, nil, :roster) == [board_id: 7]
-      assert Filters.query(nil, :quiet, :roster) == [status: :quiet]
-      assert Filters.query(nil, nil, :wall) == [view: :wall]
-    end
-
-    test "keeps the board and the status with the wall, in one order" do
-      assert Filters.query(7, :failed_hook, :wall) == [
-               board_id: 7,
-               status: :failed_hook,
-               view: :wall
-             ]
-    end
-
-    test "gives the roster for a view that is not the wall" do
-      assert Filters.query(7, :idle, :bogus) == [board_id: 7, status: :idle]
+  describe "query/2" do
+    test "names only what is chosen, the board first" do
+      assert Filters.query(nil, nil) == []
+      assert Filters.query(7, nil) == [board_id: 7]
+      assert Filters.query(nil, :quiet) == [status: :quiet]
+      assert Filters.query(7, :failed_hook) == [board_id: 7, status: :failed_hook]
     end
   end
 
@@ -251,24 +206,6 @@ defmodule KanbanWeb.AgentsLive.FiltersTest do
       for status <- [nil | Filters.statuses() -- [:between_tasks]] do
         assert Filters.filter_tiles(tiles, status) == tiles
       end
-    end
-  end
-
-  describe "unmatched_status/2" do
-    test "names the status when it hides every agent" do
-      assert Filters.unmatched_status([agent("a", signal: :active)], :silent) == :silent
-    end
-
-    test "is nil when an agent is in the status" do
-      assert Filters.unmatched_status([agent("a", signal: :active)], :active) == nil
-    end
-
-    test "is nil without a status" do
-      assert Filters.unmatched_status(agents(), nil) == nil
-    end
-
-    test "is nil for an empty roster, which has a line of its own" do
-      assert Filters.unmatched_status([], :active) == nil
     end
   end
 

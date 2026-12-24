@@ -582,7 +582,7 @@
   }
 }
 
-/* Status-dot pulse used by the Agents roster card. Kept subtle so the
+/* Status-dot pulse of the Agents page's live indicator. Kept subtle so the
    dot reads as "live" without grabbing focus. */
 @keyframes sp-pulse {
   0%, 100% {
@@ -975,8 +975,8 @@
 
   /* Status foreground — calm. W902 darkened from ~60% L (failed WCAG AA at
      2.74-3.69:1 on white) and W907 darkened further from 50% L to 45% L so
-     pills using fg-on-soft-bg pairs (e.g. agent_roster_card "current task"
-     chip: --st-doing on --st-doing-soft) cross WCAG AA. Hue/chroma preserved. */
+     pills using fg-on-soft-bg pairs (e.g. the agent_step_chip of a task in
+     Doing: --st-doing on --st-doing-soft) cross WCAG AA. Hue/chroma preserved. */
   --st-backlog: oklch(45% 0.005 270);
   --st-ready:   oklch(45% 0.13 240);
   --st-doing:   oklch(45% 0.15 70);
@@ -1827,39 +1827,14 @@
    falls back to auto height and the layout's overflow-auto <main>
    scrolls the whole page, exactly as it already does under md.
 
-   The 700px threshold was derived from the /agents chrome, which
-   occupied ~520px above the roster/feed panes (win_top 37 +
-   header ~191 + delivery tier ~85 + live indicator ~27 + the
-   delivery trends band ~179, removed in W3180). Without that band
-   the chrome is ~340px, and without the delivery tier (removed in
-   W3183) ~255px, so at 700px the panes get more workable room; the
-   threshold is kept so the pin never engages on a window shorter
-   than it did before.
-
-   The floor below dates from the delivery tier: its risk explainer
-   listed every at-risk milestone and could not shrink, so a
-   target with ten milestones (~470px) left the roster/feed panes
-   0-30px tall with nothing to scroll to. The panes therefore keep a
-   280px floor (what they get at 1440x750 with no explainer, so
-   ordinary short windows are unchanged) and the page scrolls to
-   reach them when the chrome above is taller. The second tier must
-   be allowed to grow past its flex share for that (min-height:
-   auto), and `contain: size` keeps the panes' own content out of
-   that minimum: without it the tier sizes to every roster card and
-   feed row and the whole page unpins.
+   The 700px threshold was derived from the chrome /agents once had
+   above its content (~520px). Only the title row is left above what
+   scrolls; the threshold is kept so the pin never engages on a
+   window shorter than it did before.
    ============================================================ */
 @media (min-width: 768px) and (min-height: 700px) {
   .stride-screen.stride-pin-when-tall {
     height: 100%;
-  }
-
-  .stride-screen.stride-pin-when-tall [data-agents-second-tier] {
-    min-height: auto;
-  }
-
-  .stride-screen.stride-pin-when-tall [data-agents-panes] {
-    min-height: 280px;
-    contain: size;
   }
 }
 
@@ -1870,12 +1845,12 @@
    below 700px; this tier engages first, at 800px, so the header
    chrome sheds density BEFORE the layout drops to full-page
    scrolling. Compression must always trigger at a TALLER viewport
-   than unpinning — 800 > 700 by design. If the panes still feel
+   than unpinning — 800 > 700 by design. If the wall still feels
    cramped, raise 800; never lower 700.
 
-   Recovers ~12px of header band padding (14->8); the risk band,
-   now on the target page only, gives up 12->6 as well. Every stat
-   card, fleet-health count and risk-explainer entry stays rendered.
+   Recovers ~12px of title row padding (14->8); the risk band,
+   now on the target page only, gives up 12->6 as well. Every
+   risk-explainer entry stays rendered.
    This tier reduces density, not information. (Before W3180 it also
    hid the delivery trends bar strip, and before W3183 it compressed
    the delivery-health band; both have since left /agents.)

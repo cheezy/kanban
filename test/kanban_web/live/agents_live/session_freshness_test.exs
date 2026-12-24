@@ -15,7 +15,7 @@ defmodule KanbanWeb.AgentsLive.SessionFreshnessTest do
   alias Kanban.ApiTokens
   alias Kanban.Boards
 
-  @between_card "[data-agent-between-tasks]"
+  @between_card "[data-wall-session]"
 
   setup [:register_and_log_in_user]
 

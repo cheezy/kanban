@@ -1,7 +1,7 @@
 defmodule Kanban.Agents.Claims do
   @moduledoc """
-  Who holds a task right now (W3170): the claimer-attribution rules shared by
-  `Kanban.Agents.Roster` and `Kanban.Agents.Events`.
+  Who holds a task right now (W3170): the claimer-attribution rules of
+  `Kanban.Agents.Roster` and the modules beside it.
 
   A task in Doing or Review belongs to the agent that claimed it,
   `claimed_by_agent`, under the human it was claimed for, `assigned_to`. Only
@@ -128,29 +128,6 @@ defmodule Kanban.Agents.Claims do
     Enum.find_value(actors, fn actor ->
       if actor && Rollup.rolled_identity(actor) == identity, do: elem(actor, 0)
     end)
-  end
-
-  @doc """
-  The agent named on a task's claim event: the live claimer, else the agent
-  that completed the task, else the one that created it.
-  """
-  @spec claim_actor(map()) :: String.t() | nil
-  def claim_actor(task) do
-    if active_claim?(task),
-      do: task.claimed_by_agent,
-      else: task.completed_by_agent || task.created_by_agent
-  end
-
-  @doc """
-  The owner behind a task's claim event, with `claim_actor/1`'s precedence:
-  the claim's `assigned_to` for a live claim, else the completer's, else the
-  creator's.
-  """
-  @spec claim_owner(map()) :: map() | nil
-  def claim_owner(task) do
-    if active_claim?(task),
-      do: claim_owner_map(task),
-      else: Agents.to_owner_map(task.completed_by) || Agents.to_owner_map(task.created_by)
   end
 
   @typedoc "One `current_tasks` entry of an agent, as `held_refs/3` builds it."

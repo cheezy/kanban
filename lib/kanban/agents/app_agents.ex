@@ -111,7 +111,7 @@ defmodule Kanban.Agents.AppAgents do
   @doc """
   The plan check for the app's Agents tab: the person's plan must hold
   `:mobile_app` (design §10). `GET /api/me/agents` answers with it, and the
-  `/agents` panel's view of what the apps receive (`KanbanWeb.AgentsLive.AppsView`)
+  live agent panel's view of what the apps receive (`KanbanWeb.AgentsLive.AppsView`)
   asks it too, so the panel never shows what the API would refuse. `opts`
   carries the `:surface` the refusal telemetry is tagged with.
   """

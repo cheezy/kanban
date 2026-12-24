@@ -27,8 +27,7 @@ defmodule KanbanWeb.TargetRiskExplainer do
   (`var(--surface)`, `var(--ink)`, `var(--ink-2)`, `var(--ink-3)`,
   `var(--line)`, `var(--st-*)`) — no daisyUI classes and no hardcoded colors —
   so it stays legible in both light and dark mode, and every string flows
-  through `gettext/1`. Agent identity (avatar + name) mirrors
-  `KanbanWeb.AgentRosterCard`.
+  through `gettext/1`.
   """
   use KanbanWeb, :html
 

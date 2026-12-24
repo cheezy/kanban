@@ -1,12 +1,12 @@
 defmodule KanbanWeb.AgentsLive.WallState do
   @moduledoc """
-  The wall mode of `KanbanWeb.AgentsLive` (`/agents?view=wall`), kept out of the
-  LiveView to stay under the module-size guideline.
+  The wall `KanbanWeb.AgentsLive` shows, kept out of the LiveView to stay under the
+  module-size guideline.
 
   `load/2` reads the wall from the one task fetch of a load: the agents and the
   sets they came from, the counts of the stat cards, and the tiles of
   `Kanban.Agents.wall_tiles/4`, in one stream for each of their two groups. The
-  counts are the roster's own (`KanbanWeb.AgentsLive.DataLoader.count_assigns/2`)
+  counts are `KanbanWeb.AgentsLive.DataLoader.count_assigns/3`
   and `Kanban.Agents.needs_you_count/1`, over every agent of the page. It also reads
   the entries of the Latest activity panel
   (`Kanban.Agents.latest_activity/3`) and the goal and delivery target of every
@@ -14,8 +14,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
   the viewer may decide (`Kanban.Reviews.reviewable_task_ids/2`): one query each, the
   only ones a load of the wall adds to that fetch while no agent's panel is open. There
   is no target lookup when no task has a goal, and no review one when no task waits
-  for review. It derives none of the roster's feed, which the
-  wall does not show.
+  for review.
 
   `apply_payload/2` and `refresh/1` move the wall on with no query: one
   `{:agent_activity, _}` broadcast, or the passing of time on the 15-second tick.
@@ -26,13 +25,13 @@ defmodule KanbanWeb.AgentsLive.WallState do
   again too,
   each where it is: a tile renders its ages from the clock, so one that is not
   sent keeps the times it showed. A broadcast moves only the agent that reported,
-  as on the roster, and the tick moves every agent and drops a session between
+  and the tick moves every agent and drops a session between
   tasks that has gone Silent. The status filter applies to the tiles and never
   to the counts or the latest activity: a tile is shown while its agent is in the
   chosen status, and Between tasks shows only the sessions between tasks.
 
   The tiles keep the goals and targets of the last load, so a renamed or archived
-  target shows as it was until the next one, as on the roster. So do the viewer's
+  target shows as it was until the next one. So do the viewer's
   review rights: a change of a board's members causes a load, but a new org-admin's
   rights on the boards the page already shows appear with the next one.
 
@@ -96,8 +95,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
   @doc """
   The socket with the wall of `task_sets`: the agents, the sets, the counts, the
   idle agents, the latest activity, the goals' targets, the open panel
-  (`KanbanWeb.AgentsLive.PanelSelection.load/2`) and the tiles. The wall has no
-  apps' view.
+  (`KanbanWeb.AgentsLive.PanelSelection.load/2`) and the tiles.
   """
   def load(%{assigns: %{timezone: timezone} = assigns} = socket, task_sets) do
     %{current_scope: scope, board_id: board_id} = assigns
@@ -105,8 +103,8 @@ defmodule KanbanWeb.AgentsLive.WallState do
     agents = Filters.recompute_signals(task_sets, timezone)
 
     socket
-    |> assign(task_sets: task_sets, apps_view: nil)
-    |> assign(latest_activity: entries, goal_targets: goal_targets(scope, agents))
+    |> assign(task_sets: task_sets, latest_activity: entries)
+    |> assign(:goal_targets, goal_targets(scope, agents))
     |> assign(:reviewable_task_ids, Reviews.reviewable_task_ids(scope, task_sets.roster_tasks))
     |> assign_agents(agents)
     |> PanelSelection.load(task_sets)

@@ -7,15 +7,15 @@ defmodule KanbanWeb.WallTile do
   A tile shows the agent and its owner, the task's identifier and title, one line
   that names the task's goal and delivery target and the subagent doing the work
   (a part that is not known is left out, and with none there is no line), the
-  step chip as the roster card shows it (`KanbanWeb.AgentStepChip`), the
+  step chip (`KanbanWeb.AgentStepChip`), the
   eight-step strip (`KanbanWeb.StepTracker`, strip variant), the last hook
   outcome with its failing command (`KanbanWeb.AgentHookOutcome`) and the signal
   light (`KanbanWeb.SignalLight`). Those pieces are rendered, never copied, so a tile
-  agrees with the roster card and the live panel.
+  agrees with the live panel.
 
   A live session between tasks holds no task, so its card is shorter: the agent
-  and its owner, *Between tasks* in the roster card's colours, what the session is
-  running when the plugin reported it (`KanbanWeb.AgentRosterCard.activity_label/1`)
+  and its owner, *Between tasks* in the colours of a task in Doing, what the session is
+  running when the plugin reported it (`activity_label/1`)
   and how long ago its last signal came. The page learns of a repeated signal only
   when it reads the data again, so that age counts from the last read.
 
@@ -33,13 +33,12 @@ defmodule KanbanWeb.WallTile do
   way and stays whole in the text; the goal's identifier is never cut. Every
   agent-sent or user-written text (the names, the title, the failing command) is
   rendered through HEEx escaping, never `raw/1`. The component runs no query; `KanbanWeb.AgentsLive.Components.Wall` puts the tiles
-  on `/agents?view=wall`.
+  on `/agents`.
   """
   use KanbanWeb, :html
 
   alias KanbanWeb.AgentHookOutcome
   alias KanbanWeb.AgentKey
-  alias KanbanWeb.AgentRosterCard
   alias KanbanWeb.AgentStepChip
   alias KanbanWeb.LiveAgentPanel.Actions
   alias KanbanWeb.SignalLight
@@ -90,11 +89,11 @@ defmodule KanbanWeb.WallTile do
 
       <div style="display: flex; flex-wrap: wrap; gap: 2px 8px; min-width: 0; font-size: 12px;">
         <span
-          :if={AgentRosterCard.activity_label(@tile.activity)}
+          :if={activity_label(@tile.activity)}
           data-wall-session-activity
           style="font-weight: 600; color: var(--ink-2);"
         >
-          {AgentRosterCard.activity_label(@tile.activity)}
+          {activity_label(@tile.activity)}
         </span>
         <span data-wall-session-signal style="font-weight: 500; color: var(--ink-3);">
           {SignalLight.age_text(@tile.last_signal_at, @now)}
@@ -165,6 +164,15 @@ defmodule KanbanWeb.WallTile do
     </.card>
     """
   end
+
+  @doc """
+  What a session between tasks is running, translated, or nil when the plugin
+  did not report it.
+  """
+  @spec activity_label(String.t() | nil) :: String.t() | nil
+  def activity_label("after_review"), do: gettext("After review")
+  def activity_label("after_goal"), do: gettext("After goal")
+  def activity_label(_activity), do: nil
 
   defp action_label(:failure), do: gettext("See the failure")
   defp action_label(:silence), do: gettext("Check on it")
@@ -278,7 +286,7 @@ defmodule KanbanWeb.WallTile do
     """
   end
 
-  # The signal light's shape in the colours of the roster card's Between tasks card.
+  # The signal light's shape in the colours of a task in Doing.
   defp session_pill_style do
     "display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 5px; max-width: 100%; " <>
       "padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; " <>

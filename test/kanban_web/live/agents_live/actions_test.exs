@@ -32,7 +32,7 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
   @cancel "[data-release-cancel]"
   @no_task "#{@panel} [data-live-panel-no-task]"
   @taken [:kanban, :agents_live, :action_taken]
-  @hosts [:inline, :wall, :page]
+  @hosts [:wall, :page]
 
   setup %{user: user} do
     %{team: team(user)}
@@ -74,10 +74,10 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
     )
   end
 
-  # The panel of the team's agent, beside the wall, on the roster or on its own page.
+  # The panel of the team's agent, beside the wall or on its own page.
   defp open(conn, :wall, team) do
     key = AgentKey.encode({@agent, to_string(team.owner.id)})
-    {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+    {:ok, view, _html} = live(conn, ~p"/agents")
     open_panel = ~s([data-wall-tile] > [data-wall-open-panel][data-wall-opener="#{key}"])
 
     # An agent with two tasks has two tiles, and either opens it.
@@ -89,18 +89,6 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
       |> LazyHTML.attribute("id")
 
     view |> element("##{id}") |> render_click()
-    view
-  end
-
-  defp open(conn, :inline, team) do
-    {:ok, view, _html} = live(conn, ~p"/agents")
-
-    view
-    |> element(
-      ~s([data-agent-roster-card][data-agent-name="#{@agent}"][phx-value-owner="#{team.owner.id}"])
-    )
-    |> render_click()
-
     view
   end
 
@@ -171,7 +159,7 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
         assert has_element?(view, @no_task, "Not working on a task")
         refute has_element?(view, @release)
 
-        # The agent has left the roster, and the reload does not undo the page.
+        # The agent holds no task now, and the reload does not undo the page.
         settle(view, @host)
         assert has_element?(view, @no_task, "Not working on a task")
         refute has_element?(view, "#{@panel} [data-live-panel-task]")
@@ -373,7 +361,7 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
     task = claim(team)
     watcher = user_fixture()
     {:ok, _} = Boards.add_user_to_board(team.board, watcher, :modify, team.owner)
-    theirs = open(log_in_user(build_conn(), watcher), :inline, team)
+    theirs = open(log_in_user(build_conn(), watcher), :wall, team)
     {:ok, board_view, _html} = live(conn, ~p"/boards/#{team.board.id}")
     ready = ~s([data-column-id="#{team.cols["Ready"].id}"])
 
@@ -402,7 +390,7 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
 
   test "the wall with no panel open offers no release", %{conn: conn, team: team} do
     task = claim(team)
-    {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+    {:ok, view, _html} = live(conn, ~p"/agents")
 
     refute has_element?(view, @release)
     render_click(view, "open_release", %{"id" => task.id})
@@ -415,7 +403,7 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
        %{conn: conn, user: user} do
     theirs = shared_team(user, :modify)
     task = claim(theirs)
-    {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+    {:ok, view, _html} = live(conn, ~p"/agents")
 
     assert render_click(view, "release_task", %{"id" => task.id}) =~
              "Only a board owner can release this task."
@@ -425,7 +413,7 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
 
   test "a change of filter drops the panel a release left", %{conn: conn, team: team} do
     task = claim(team)
-    view = conn |> open(:inline, team) |> ask(task) |> confirm()
+    view = conn |> open(:wall, team) |> ask(task) |> confirm()
 
     render_patch(view, ~p"/agents?board_id=#{team.board.id}")
 

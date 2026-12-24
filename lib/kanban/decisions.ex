@@ -369,7 +369,7 @@ defmodule Kanban.Decisions do
   The summary's `agents_working` for a person: the Working count of the app's
   roster, one for each task an agent holds in Doing
   (`Kanban.Agents.working_count_for_app/1`). A scope with no
-  person counts 0. The `/agents` panel's view of what the apps receive
+  person counts 0. The live agent panel's view of what the apps receive
   (`KanbanWeb.AgentsLive.AppsView`) reads its count here, so the two never
   differ.
   """

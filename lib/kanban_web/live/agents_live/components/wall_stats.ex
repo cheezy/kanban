@@ -1,19 +1,19 @@
 defmodule KanbanWeb.AgentsLive.Components.WallStats do
   @moduledoc """
-  The two stat cards of the wall at `/agents?view=wall` (Live Agent View design,
+  The two stat cards of the wall at `/agents` (Live Agent View design,
   section 8), between the title row and the status pills.
 
   The fleet card counts first what Needs you, the number of tiles in that group for
   all statuses (`Kanban.Agents.needs_you_count/1`), then Working, Waiting, Idle,
-  Silent and Failed hook, and Stuck when it is above 0, as the roster's header does.
+  Silent and Failed hook, and Stuck when it is above 0.
   The first four of those have a caption that says what the number means. The
   caption of Working says how many of them are between
   tasks and is left out at 0; the one of Silent takes its minutes from
   `Kanban.Agents.signal_thresholds/0`. The Today card counts the tasks created,
   claimed, completed and approved in the viewer's own day.
 
-  The other numbers are the ones of the roster's header
-  (`KanbanWeb.AgentsLive.DataLoader.count_assigns/2`). Every count has its label,
+  The other numbers come from
+  `KanbanWeb.AgentsLive.DataLoader.count_assigns/3`. Every count has its label,
   so none is told by colour alone. The cards sit side by side and stack when there
   is no room for both, and the Today card has two columns on a phone. Pure, no DB
   access.

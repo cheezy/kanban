@@ -1,6 +1,6 @@
 defmodule KanbanWeb.WallOpener do
   @moduledoc """
-  What selecting an agent on the wall (`/agents?view=wall`) does: the two controls
+  What selecting an agent on the wall (`/agents`) does: the two controls
   that cover a tile (`KanbanWeb.WallTile`) or an idle agent
   (`KanbanWeb.AgentsLive.Components.IdleStrip`), of which one shows at a time.
 

@@ -1,7 +1,7 @@
 defmodule KanbanWeb.AgentsLive.ActivityTest do
   @moduledoc """
   What `/agents` and `/agents/live/:agent_key` do with a broadcast activity
-  event (W3292): the roster card, the open panel and the full page follow it
+  event (W3292): the tile, the open panel and the full page follow it
   without a query.
   """
   # Not async: the query counter is a global telemetry handler.
@@ -25,7 +25,6 @@ defmodule KanbanWeb.AgentsLive.ActivityTest do
   alias KanbanWeb.AgentKey
 
   @agent "Claude Opus 5.5"
-  @card ~s([data-agent-roster-card][data-agent-name="#{@agent}"])
   @panel "[data-live-agent-panel]"
   @log_row "[data-activity-log] [data-activity-event]"
 
@@ -77,9 +76,11 @@ defmodule KanbanWeb.AgentsLive.ActivityTest do
   # `/agents` with the agent's panel open, and the agent's own page.
   defp open_panel(conn) do
     {:ok, view, _html} = live(conn, ~p"/agents")
-    view |> element(@card) |> render_click()
+    view |> element("[data-wall-tile] > [data-wall-open-panel]", @agent) |> render_click()
     view
   end
+
+  defp tile(task), do: "#wall-tile-#{task.id}"
 
   defp open_page(conn, owner) do
     key = AgentKey.encode({@agent, to_string(owner.id)})
@@ -145,65 +146,42 @@ defmodule KanbanWeb.AgentsLive.ActivityTest do
     |> LazyHTML.attribute("data-state")
   end
 
-  describe "the roster card" do
-    test "An agent_activity broadcast updates one roster card with no Repo query",
+  describe "the tile" do
+    test "An agent_activity broadcast updates one tile with no Repo query",
          %{conn: conn, team: team, task: task} do
-      claim(team, "Codex")
+      other = team |> claim("Codex") |> tile()
       {:ok, view, _html} = live(conn, ~p"/agents")
-      other = ~s([data-agent-roster-card][data-agent-name="Codex"])
       before = view |> element(other) |> render()
 
       sources =
         queries_of(view, fn -> report(team, task, [step("implementation", "started")]) end)
 
       assert sources == []
-      assert has_element?(view, "#{@card} [data-agent-step-chip][data-step=implementation]")
+      assert has_element?(view, "#{tile(task)} [data-agent-step-chip][data-step=implementation]")
       assert view |> element(other) |> render() == before
     end
 
-    test "shows a failed hook and moves ahead of the working agents, with no query",
-         %{conn: conn, team: team, task: task} do
-      claim(team, "Codex")
-      report(team, task, [step("implementation", "started")])
-      {:ok, view, _html} = live(conn, ~p"/agents")
-
-      failed =
-        step("after_doing", "failed", %{"attempt" => 1, "failed_command" => "mix test"})
-
-      assert queries_of(view, fn -> report(team, task, [failed]) end) == []
-
-      assert has_element?(view, "#{@card} [data-hook=after_doing][data-state=failed]")
-      assert has_element?(view, "#agents-roster > :first-child#{@card}")
-
-      assert view
-             |> render()
-             |> LazyHTML.from_document()
-             |> LazyHTML.query("[data-agent-roster-card]")
-             |> Enum.count() == 2
-    end
-
-    test "keeps the open panel's card selected",
+    test "keeps the open panel's tile selected",
          %{conn: conn, team: team, task: task} do
       view = open_panel(conn)
       report(team, task, [step("planner", "started")])
 
-      assert has_element?(view, "#{@card}[data-agent-selected=true]")
+      assert has_element?(view, "#{tile(task)}[data-selected=true]")
     end
 
     test "An agent_event broadcast still schedules the debounced reload",
          %{conn: conn, team: team} do
       {:ok, view, _html} = live(conn, ~p"/agents")
-      refute has_element?(view, ~s([data-agent-name="Codex"]))
 
-      claim(team, "Codex")
-      refute has_element?(view, ~s([data-agent-name="Codex"]))
+      added = claim(team, "Codex")
+      refute has_element?(view, tile(added))
       assert :sys.get_state(view.pid).socket.assigns.refresh_scheduled?
 
       send(view.pid, :refresh_agents_data)
-      assert has_element?(view, ~s([data-agent-name="Codex"]))
+      assert has_element?(view, tile(added))
     end
 
-    test "the header counts the cards as shown, also one not replaced since it went quiet",
+    test "the counts are of the tiles as shown, also one not replaced since it went quiet",
          %{conn: conn, team: team, task: task} do
       quiet = claim(team, "Codex")
       {:ok, view, _html} = live(conn, ~p"/agents")
@@ -383,7 +361,7 @@ defmodule KanbanWeb.AgentsLive.ActivityTest do
     test "sees nothing of later reports on /agents", %{conn: conn, user: user, other: other} do
       task = claim(other, "Gemini")
       {:ok, view, _html} = live(conn, ~p"/agents")
-      gemini = ~s([data-agent-roster-card][data-agent-name="Gemini"])
+      gemini = tile(task)
       assert has_element?(view, gemini)
 
       {:ok, _} = Boards.remove_user_from_board(other.board, user, other.owner)
@@ -434,16 +412,21 @@ defmodule KanbanWeb.AgentsLive.ActivityTest do
       for view <- views, do: assert(log(view) == [{"planner", "running"}])
     end
 
-    test "an event arriving after the page reloaded without the task changes nothing",
+    test "an event arriving after the page reloaded without the task moves no tile or count",
          %{conn: conn, team: team, task: task} do
       {:ok, view, _html} = live(conn, ~p"/agents")
       payload = stored(team, task, 1, "planner", "started")
       task |> fresh() |> Repo.delete!()
       send(view.pid, :refresh_agents_data)
-      before = render(view)
+
+      shown = fn ->
+        for id <- ["#wall-grid", "[data-wall-stats]"], do: view |> element(id) |> render()
+      end
+
+      before = shown.()
 
       broadcast([payload])
-      assert render(view) == before
+      assert shown.() == before
     end
 
     test "an event for a task the page never loaded waits for the claim's reload",
@@ -451,10 +434,10 @@ defmodule KanbanWeb.AgentsLive.ActivityTest do
       {:ok, view, _html} = live(conn, ~p"/agents")
       task = claim(team, "Codex")
       report(team, task, [step("planner", "started")])
-      refute has_element?(view, ~s([data-agent-name="Codex"]))
+      refute has_element?(view, tile(task))
 
       send(view.pid, :refresh_agents_data)
-      assert has_element?(view, ~s([data-agent-name="Codex"] [data-step=planner]))
+      assert has_element?(view, "#{tile(task)} [data-step=planner]")
     end
   end
 

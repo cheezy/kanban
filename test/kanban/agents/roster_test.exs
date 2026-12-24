@@ -81,7 +81,6 @@ defmodule Kanban.Agents.RosterTest do
       assert runner.current_task == %{
                identifier: task.identifier,
                title: task.title,
-               parent_id: nil,
                claimed_at: task.claimed_at
              }
 
@@ -242,7 +241,7 @@ defmodule Kanban.Agents.RosterTest do
              ]
     end
 
-    test "current_task and current_tasks carry the task's goal (W3181)", ctx do
+    test "current_tasks carry the task's goal (W3181)", ctx do
       goal = task_fixture(ctx.doing, %{type: :goal, title: "Ship it"})
 
       task =
@@ -252,9 +251,10 @@ defmodule Kanban.Agents.RosterTest do
 
       runner = ctx.scope |> roster() |> agent("Runner")
 
-      assert %{identifier: identifier, parent_id: goal_id} = runner.current_task
+      assert [%{identifier: identifier, parent_id: goal_id, claimed_at: %DateTime{}}] =
+               runner.current_tasks
+
       assert {identifier, goal_id} == {task.identifier, goal.id}
-      assert [%{parent_id: ^goal_id, claimed_at: %DateTime{}}] = runner.current_tasks
     end
 
     test "a task in Done that kept claimed_by_agent is history, not current work", ctx do
@@ -656,7 +656,6 @@ defmodule Kanban.Agents.RosterTest do
 
       # A task P created and its subagent completed counts once, not twice.
       assert parent.today == 1
-      assert parent.claim_count == 1
     end
 
     test "Roll-up lists via names in a stable order", ctx do
@@ -714,7 +713,6 @@ defmodule Kanban.Agents.RosterTest do
 
       assert [%Agent{name: "P", status: :working, via: ["a", "b"]} = parent] = agents
       assert length(parent.current_tasks) == 2
-      assert parent.claim_count == 2
       # One entry for the parent, but Working counts each task it holds.
       assert Agents.fleet_health_from(agents).working == 2
     end

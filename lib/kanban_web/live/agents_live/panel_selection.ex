@@ -1,22 +1,19 @@
 defmodule KanbanWeb.AgentsLive.PanelSelection do
   @moduledoc """
-  Which agent's live panel is open on `KanbanWeb.AgentsLive`, for the roster and
-  the wall alike.
+  Which agent's live panel is open on `KanbanWeb.AgentsLive`.
 
   The agent of a click is client-supplied, so `select/2` takes only one the page
-  lists. The wall also lists the older idle agents it folds away, which the roster
-  leaves out. Selecting the open agent again closes its panel, unless the event asks
+  lists, the older idle agents it folds away included. Selecting the open agent again closes its panel, unless the event asks
   to `open` it, as the button of a tile that needs the user does.
 
   The selection is an assign, so a tick, a broadcast and a change of status leave
-  it. `load/2` moves the wall's panel on with a load.
+  it. `load/2` moves the panel on with a load.
   """
 
   import Phoenix.Component, only: [assign: 2, assign: 3]
 
   alias Kanban.Agents.LivePanel
   alias Kanban.Agents.LiveRoster
-  alias KanbanWeb.AgentsLive.Activity
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
   alias KanbanWeb.AgentsLive.WallState
@@ -47,12 +44,12 @@ defmodule KanbanWeb.AgentsLive.PanelSelection do
   def close(socket), do: show(socket, nil)
 
   @doc """
-  The wall's panel read again from the `task_sets` of a load, which costs no query
+  The open panel read again from the `task_sets` of a load, which costs no query
   while none is open.
 
   An agent that has left the page, because its last task was taken away or its
   session ended, keeps its panel, without the task, as on its own page. One whose
-  tasks are on a board the wall no longer shows, lost or filtered out, has its panel
+  tasks are on a board the page no longer shows, lost or filtered out, has its panel
   closed. A panel with no task names no board, so
   `DataLoader.drop_released_panel/1` takes it off before this runs.
   """
@@ -80,34 +77,22 @@ defmodule KanbanWeb.AgentsLive.PanelSelection do
   defp shown_board?(id, %{board_id: nil, boards: boards}), do: Enum.any?(boards, &(&1.id == id))
   defp shown_board?(id, %{board_id: board_id}), do: id == board_id
 
-  defp on_page?(assigns, identity),
-    do: assigns |> listed() |> Enum.any?(&(Filters.identity(&1) == identity))
-
-  defp listed(%{view: :wall, agents: agents, older_idle_agents: older}), do: agents ++ older
-  defp listed(%{agents: agents}), do: agents
+  defp on_page?(%{agents: agents, older_idle_agents: older}, identity),
+    do: Enum.any?(agents ++ older, &(Filters.identity(&1) == identity))
 
   defp show(%{assigns: %{selected_agent: previous}} = socket, selected) do
     socket
     |> assign(:selected_agent, selected)
     |> DataLoader.assign_agent_panel()
-    |> show_selection([previous, selected])
+    |> drop_missing()
+    |> WallState.refresh_tiles([previous, selected])
   end
 
   # An agent that left between the last load and the click has no panel to open.
-  defp show_selection(%{assigns: %{view: :wall, agent_panel: nil}} = socket, changed),
-    do: socket |> assign(:selected_agent, nil) |> WallState.refresh_tiles(changed)
+  defp drop_missing(%{assigns: %{agent_panel: nil}} = socket),
+    do: assign(socket, :selected_agent, nil)
 
-  defp show_selection(%{assigns: %{view: :wall}} = socket, changed),
-    do: WallState.refresh_tiles(socket, changed)
-
-  defp show_selection(%{assigns: assigns} = socket, changed) do
-    events = Filters.apply_filters(assigns.all_events, assigns.filter, assigns.selected_agent)
-
-    socket
-    |> Activity.refresh_cards(changed)
-    |> assign(:events, events)
-    |> DataLoader.assign_apps_view()
-  end
+  defp drop_missing(socket), do: socket
 
   # Counts a panel the viewer opened beside the agents; closing one, or a refresh
   # of the open one, is not counted. The full page (AgentsLive.Live) emits the same

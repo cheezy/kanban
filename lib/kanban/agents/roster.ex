@@ -70,7 +70,7 @@ defmodule Kanban.Agents.Roster do
 
   An archived task, completed work archived later included, is still work
   the agent did, so everything else counts it: the `today` and `last_7d` completed counts, `success_rate`,
-  `claim_count`, `last_active_at` (and so the roster order and the `dormant`
+  `last_active_at` (and so the roster order and the `dormant`
   flag), and the owner the agent is shown under. An agent whose only tasks
   are archived stays on the roster, `:idle` and not stuck.
   """
@@ -234,7 +234,6 @@ defmodule Kanban.Agents.Roster do
       owner: resolve_owner_for_key(own_tasks, owner_key),
       last_active_at: last_active_at,
       dormant: dormant?(last_active_at, now),
-      capabilities: [],
       via: via(members, identity)
     }
     |> Map.merge(current_work_fields(own_tasks, members, now, task_fields))
@@ -318,8 +317,7 @@ defmodule Kanban.Agents.Roster do
     %{
       today: Agents.count_completed_on_day(own_tasks, today, timezone),
       last_7d: Agents.count_completed_within(own_tasks, today, 7, timezone),
-      success_rate: Agents.success_rate(own_tasks),
-      claim_count: Enum.count(own_tasks, &(not is_nil(&1.claimed_at)))
+      success_rate: Agents.success_rate(own_tasks)
     }
   end
 

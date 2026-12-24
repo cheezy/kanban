@@ -28,9 +28,9 @@ defmodule KanbanWeb.ResourcesLive.ShowTest do
       assert conn.status == 200
     end
 
-    # The guides are not translated, so the roster text, the subagent roll-up
+    # The guides are not translated, so the text on the tiles, the subagent roll-up
     # included, must reach a reader in every supported locale.
-    test "Watching Your Agents shows the roster rules in every locale", %{conn: conn} do
+    test "Watching Your Agents shows the rules of the tiles in every locale", %{conn: conn} do
       locales = Enum.map(KanbanWeb.NavComponents.supported_locales(), & &1.code)
       assert length(locales) == 7
 
@@ -40,16 +40,16 @@ defmodule KanbanWeb.ResourcesLive.ShowTest do
           |> Plug.Test.init_test_session(%{"locale" => locale})
           |> live(~p"/resources/watching-your-agents")
 
-        assert html =~ "its work is rolled up into its parent&#39;s card", locale
+        assert html =~ "its work is rolled up into its parent&#39;s", locale
         assert html =~ "via stride:task-runner", locale
         assert html =~ "is the work of the agent that claimed it", locale
         assert html =~ "A task waiting in Review is never Silent or Stuck", locale
-        assert html =~ "its card names the target and the goal", locale
-        assert html =~ "Each task an agent holds gets a step chip on its card", locale
+        assert html =~ "its tile names the goal and the target", locale
+        assert html =~ "Each task an agent holds has a tile of its own", locale
         assert html =~ "No live reporting - update the Stride plugin", locale
-        assert html =~ "each task shows its last hook outcome", locale
-        assert html =~ "The card stays <strong>Failed</strong> until a newer attempt", locale
-        assert html =~ "come first: agents with a failed hook", locale
+        assert html =~ "each tile shows the task&#39;s last hook outcome", locale
+        assert html =~ "the top of <strong>Needs you</strong> until a newer attempt", locale
+        assert html =~ "comes first: tasks with a failed hook", locale
         refute html =~ "Why Targets Are at Risk", locale
       end
     end
@@ -655,9 +655,9 @@ defmodule KanbanWeb.ResourcesLive.ShowTest do
 
     test "renders each agents-and-planning guide with its links and screenshots", %{conn: conn} do
       images = %{
-        # Step 3's screenshot (Delivery health) left with the band in W3183,
-        # and step 5's (the old detail panel) with the panel in W3291.
-        "watching-your-agents" => [2, 4],
+        # Its screenshots left with the screens they showed, the last two with
+        # the roster (W3362).
+        "watching-your-agents" => [],
         "your-work-across-boards" => [2],
         "planning-with-targets" => [1, 2, 3, 5, 9],
         "planning-with-programs" => [1, 2, 3, 6, 9]

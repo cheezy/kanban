@@ -23,6 +23,7 @@ defmodule KanbanWeb.AgentsLive.WallPanelTest do
   alias Kanban.Repo
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
+  alias Kanban.Tasks.TaskClaim
   alias Kanban.TelemetryHelpers
   alias KanbanWeb.AgentKey
 
@@ -33,7 +34,9 @@ defmodule KanbanWeb.AgentsLive.WallPanelTest do
   @close "#{@panel} > [data-wall-panel-close]"
   @no_task "#{@panel} [data-live-panel-no-task]"
   @release "#{@panel} [data-live-panel-release]"
-  @wall "/agents?view=wall"
+  @wall "/agents"
+  @link "#{@panel} [data-live-panel-link]"
+  @opened [:kanban, :agents_live, :panel_opened]
 
   setup :register_and_log_in_user
 
@@ -303,7 +306,7 @@ defmodule KanbanWeb.AgentsLive.WallPanelTest do
 
     test "an agent in the address opens nothing", ctx do
       claim(ctx.team)
-      view = wall(ctx.conn, "#{@wall}&agent=#{key(ctx.team)}")
+      view = wall(ctx.conn, "#{@wall}?agent=#{key(ctx.team)}")
 
       refute has_element?(view, @panel)
     end
@@ -488,7 +491,7 @@ defmodule KanbanWeb.AgentsLive.WallPanelTest do
     end
 
     test "loses its panel when another board is chosen", %{view: view, user: user} do
-      render_patch(view, ~p"/agents?view=wall&board_id=#{team(user).board.id}")
+      render_patch(view, ~p"/agents?board_id=#{team(user).board.id}")
 
       refute has_element?(view, @panel)
       assert has_element?(view, @latest)
@@ -583,11 +586,11 @@ defmodule KanbanWeb.AgentsLive.WallPanelTest do
       view = ctx.conn |> wall() |> open(task)
 
       # The agent is on this board, so its panel stays.
-      render_patch(view, "#{@wall}&board_id=#{ctx.team.board.id}")
+      render_patch(view, "#{@wall}?board_id=#{ctx.team.board.id}")
       assert has_element?(view, panel_task(task))
       assert selected(view) == ["wall-tile-#{task.id}"]
 
-      render_patch(view, "#{@wall}&board_id=#{other.board.id}")
+      render_patch(view, "#{@wall}?board_id=#{other.board.id}")
       refute has_element?(view, @panel)
       assert has_element?(view, @latest)
 
@@ -597,19 +600,184 @@ defmodule KanbanWeb.AgentsLive.WallPanelTest do
       assert selected(view) == []
     end
 
-    test "a change of view closes the panel, both ways", ctx do
-      task = claim(ctx.team)
+    test "an agent on two boards shows only the chosen board's task", ctx do
+      first = claim(ctx.team)
+      other = team(ctx.user)
+      second = claim(other)
+      view = ctx.conn |> wall() |> open(first)
+      assert has_element?(view, panel_task(first))
+      assert has_element?(view, panel_task(second))
+
+      render_patch(view, "#{@wall}?board_id=#{other.board.id}")
+
+      for _ <- 1..2 do
+        assert has_element?(view, panel_task(second))
+        refute has_element?(view, panel_task(first))
+
+        # Opened under the filter, it reads that board alone too.
+        press(view, @close)
+        open(view, second)
+      end
+    end
+  end
+
+  describe "the Open details link" do
+    test "leads to the agent's own page, which shows the same tasks and no such link", ctx do
+      [first, second] = [claim(ctx.team), claim(ctx.team)]
+      view = ctx.conn |> wall() |> open(first)
+      [href] = view |> all(@link) |> LazyHTML.attribute("href")
+      assert href == "/agents/live/#{key(ctx.team)}"
+
+      {:ok, page, _html} = live(ctx.conn, href)
+
+      shown = panel_tasks(page)
+
+      assert panel_tasks(view) == shown
+      assert Enum.sort(shown) == Enum.sort([first.identifier, second.identifier])
+      refute has_element?(page, "[data-live-panel-link]")
+    end
+
+    test "carries a name with a space and a slash", ctx do
+      name = "Claude Opus 5.5/beta"
+      task = claim(ctx.team, name)
       view = ctx.conn |> wall() |> open(task)
 
-      render_patch(view, ~p"/agents")
-      refute has_element?(view, "[data-live-agent-panel]")
+      assert has_element?(view, ~s(#{@link}[href="/agents/live/#{key(ctx.team, name)}"]))
+    end
+  end
 
-      view |> element("[data-agent-roster-card]") |> render_click()
-      assert has_element?(view, "[data-live-agent-panel]")
+  # The identifiers of a page's panel, in order.
+  defp panel_tasks(view),
+    do: view |> all("[data-live-panel-task]") |> LazyHTML.attribute("data-live-panel-task")
 
-      render_patch(view, @wall)
-      refute has_element?(view, "[data-live-agent-panel]")
-      assert selected(view) == []
+  test "two people's agents of one name each open their own panel", ctx do
+    mine = claim(ctx.team)
+    theirs = shared_team(ctx.user)
+    their_task = claim(theirs)
+    view = wall(ctx.conn)
+
+    for {task, other, team} <- [{mine, their_task, ctx.team}, {their_task, mine, theirs}] do
+      open(view, task)
+      assert has_element?(view, panel_task(task))
+      refute has_element?(view, panel_task(other))
+      assert has_element?(view, ~s(#{@link}[href="/agents/live/#{key(team)}"]))
+    end
+  end
+
+  test "a subagent's task is on its parent's panel, here and on the agent's own page", ctx do
+    task = claim(ctx.team, "#{@agent} (stride:task-runner)")
+    view = ctx.conn |> wall() |> open(task)
+    {:ok, page, _html} = live(ctx.conn, ~p"/agents/live/#{key(ctx.team)}")
+
+    for shown <- [view, page] do
+      assert panel_tasks(shown) == [task.identifier]
+      assert has_element?(shown, "[data-live-panel-via]", "stride:task-runner")
+    end
+  end
+
+  describe "a second viewer of the same agent" do
+    setup ctx do
+      second = user_fixture()
+      {:ok, _} = Boards.add_user_to_board(ctx.team.board, second, :read_only, ctx.user)
+      task = claim(ctx.team)
+      first = ctx.conn |> wall() |> open(task)
+      theirs = build_conn() |> log_in_user(second) |> wall()
+      %{task: task, first: first, theirs: theirs}
+    end
+
+    test "opens and closes a panel of their own", %{first: first, theirs: theirs, task: task} do
+      refute has_element?(theirs, @panel)
+      open(theirs, task)
+      assert has_element?(theirs, panel_task(task))
+
+      press(first, @close)
+      refute has_element?(first, @panel)
+      assert has_element?(theirs, panel_task(task))
+    end
+
+    test "sees a new claim in the panel too", ctx do
+      open(ctx.theirs, ctx.task)
+      added = claim(ctx.team)
+
+      for view <- [ctx.first, ctx.theirs] do
+        reload(view)
+        assert has_element?(view, panel_task(added))
+      end
+    end
+  end
+
+  test "a viewer who cannot see the board opens no panel with a forged selection", ctx do
+    claim(ctx.team)
+    stranger = build_conn() |> log_in_user(user_fixture()) |> wall()
+    params = %{"agent" => @agent, "owner" => to_string(ctx.user.id)}
+
+    render_click(stranger, "select_agent", params)
+
+    refute has_element?(stranger, @panel)
+    assert :sys.get_state(stranger.pid).socket.assigns.selected_agent == nil
+  end
+
+  test "a claim's own broadcast keeps the panel open and refreshes it", ctx do
+    first = claim(ctx.team)
+    view = ctx.conn |> wall() |> open(first)
+
+    # The page reloads once its debounce has passed, with nothing sent to it here.
+    second = claim(ctx.team)
+
+    assert eventually?(fn -> has_element?(view, panel_task(second)) end)
+    assert has_element?(view, panel_task(first))
+  end
+
+  # Polls until `fun` is true, for a reload the page debounces.
+  defp eventually?(fun, attempts \\ 40)
+  defp eventually?(fun, 0), do: fun.()
+
+  defp eventually?(fun, attempts) do
+    fun.() ||
+      (
+        Process.sleep(50)
+        eventually?(fun, attempts - 1)
+      )
+  end
+
+  describe "an agent with no sign of work for 30 days" do
+    # Every sign of the task's work moves back, so the next load finds the agent
+    # dormant.
+    defp go_dormant(task) do
+      old = :second |> DateTime.utc_now() |> DateTime.add(-30, :day)
+      naive = DateTime.to_naive(old)
+      set(task, claimed_at: old, last_signal_at: nil, updated_at: naive, inserted_at: naive)
+      Repo.update_all(TaskClaim, set: [claimed_at: DateTime.add(old, 0, :microsecond)])
+    end
+
+    test "opens no panel, though the last load still listed it", ctx do
+      task = claim(ctx.team)
+      view = wall(ctx.conn)
+      TelemetryHelpers.attach_telemetry(@opened)
+      go_dormant(task)
+
+      open(view, task)
+
+      refute has_element?(view, @panel)
+      refute_received {:telemetry_event, @opened, _measurements, _metadata}
+    end
+
+    test "keeps an open panel with no task, and once closed cannot be opened again", ctx do
+      task = claim(ctx.team)
+      view = ctx.conn |> wall() |> open(task)
+      go_dormant(task)
+
+      reload(view)
+      assert has_element?(view, @no_task)
+
+      press(view, @close)
+
+      render_click(view, "select_agent", %{
+        "agent" => @agent,
+        "owner" => to_string(ctx.user.id)
+      })
+
+      refute has_element?(view, @panel)
     end
   end
 

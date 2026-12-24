@@ -12,16 +12,16 @@ defmodule Kanban.Agents.Agent do
   claims in Doing and Review, falling back to the tasks it created or
   completed only when a task has no claimer (`Kanban.Agents.Claims`).
   `current_tasks` lists every held Doing and Review task, Doing first, each
-  with its `claimed_at` (nil when its creator holds it without a claim);
-  `current_task` is the first Doing one, or nil. Both carry the task's
-  `parent_id`, the goal /agents names a delivery target from (W3181). On the
+  with its `claimed_at` (nil when its creator holds it without a claim) and its
+  `parent_id`, the goal /agents names a delivery target from (W3181);
+  `current_task` is the first Doing one, or nil. On the
   `/agents` roster each `current_tasks` entry also carries its current step:
   `step`, `step_started_at`, `live_reporting` and, in Review,
   `waiting_since` and `awaiting_review` (`Kanban.Agents.TaskStep`), and its
   latest hook outcome:
   `last_hook_outcome` and `failed` (`Kanban.Agents.HookOutcome`). The agent's
   own `failed` is true when any of its current tasks is failed; it is a state
-  on the card, not a status, so a failed agent in Doing still counts as
+  beside the status, not a status, so a failed agent in Doing still counts as
   working. GET /api/me/agents does not return any of them until Phase 11.
 
   `signal` is the light of the agent's live claims
@@ -112,7 +112,6 @@ defmodule Kanban.Agents.Agent do
             %{
               identifier: String.t(),
               title: String.t(),
-              parent_id: integer() | nil,
               claimed_at: DateTime.t() | nil
             }
             | nil,
@@ -137,11 +136,9 @@ defmodule Kanban.Agents.Agent do
               optional(:last_signal_at) => DateTime.t() | nil
             }
           ],
-          capabilities: [String.t()],
           today: non_neg_integer(),
           last_7d: non_neg_integer(),
           success_rate: float() | nil,
-          claim_count: non_neg_integer(),
           via: [String.t()],
           between_tasks: [%{activity: String.t() | nil, last_signal_at: DateTime.t()}]
         }
@@ -158,11 +155,9 @@ defmodule Kanban.Agents.Agent do
     failed: false,
     dormant: false,
     current_tasks: [],
-    capabilities: [],
     today: 0,
     last_7d: 0,
     success_rate: nil,
-    claim_count: 0,
     via: [],
     between_tasks: []
   ]

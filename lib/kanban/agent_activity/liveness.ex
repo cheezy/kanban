@@ -3,7 +3,7 @@ defmodule Kanban.AgentActivity.Liveness do
   The signal light of one held task: Active, Quiet, Silent or Failed (Live
   Agent View design, section 10.1; section 13.1).
 
-  Every reader of the light computes it here, so the roster card, the header
+  Every reader of the light computes it here, so the wall's tiles, the
   counts, the status filter and the live panel cannot disagree. It is pure:
   it reads the task map it is given, the thresholds and `now`, and never
   reads configuration or the clock. `Kanban.Agents.signal_thresholds/0` is

@@ -29,11 +29,11 @@ defmodule KanbanWeb.AgentStepChipTest do
     )
   end
 
-  defp render_chip(entry, nested? \\ false) do
-    assigns = %{entry: entry, now: @now, nested?: nested?}
+  defp render_chip(entry) do
+    assigns = %{entry: entry, now: @now}
 
     rendered_to_string(~H"""
-    <AgentStepChip.chip entry={@entry} now={@now} nested?={@nested?} />
+    <AgentStepChip.chip entry={@entry} now={@now} />
     """)
   end
 
@@ -118,7 +118,7 @@ defmodule KanbanWeb.AgentStepChipTest do
   end
 
   describe "short_duration/1 and duration_words/1" do
-    test "AgentRosterCard formats 59 seconds, 59 minutes and 2 hours" do
+    test "a short duration is in seconds, minutes, hours or days" do
       assert AgentStepChip.short_duration(0) == "0s"
       assert AgentStepChip.short_duration(59) == "59s"
       assert AgentStepChip.short_duration(60) == "1m"
@@ -190,15 +190,6 @@ defmodule KanbanWeb.AgentStepChipTest do
 
       assert html =~ ~s(aria-label="W12: Waiting for review")
       refute html =~ "data-agent-step-time"
-    end
-
-    test "nested in the pill, it shows neither the identifier nor its own colours" do
-      html = render_chip(entry(%{}), true)
-
-      assert html =~ ~s(aria-label="W12: Implementing, 14 minutes")
-      refute html =~ ">\n    W12"
-      refute html =~ "W12\n"
-      refute html =~ "background"
     end
 
     test "renders the legacy label for a Doing task with no live reporting" do

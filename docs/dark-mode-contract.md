@@ -469,7 +469,7 @@ affordances, progress fills, icons, SVG chart fills) is unaffected by this rule.
 #### What D214 measured, and where the line was drawn
 
 D214 measured the custom-token opacity-on-text sites named in its own scope and
-removed the opacity from all five components that had one: `agent_roster_card.ex`,
+removed the opacity from all five components that had one: `agent_roster_card.ex` (removed since),
 `task_card.ex`, `integration_points_section.ex`, `explorer_result_section.ex`,
 and `technical_details_section.ex`. Three were
 genuinely under floor in **light** mode — `task_card` at 3.99:1, the four

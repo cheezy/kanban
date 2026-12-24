@@ -32,7 +32,7 @@ defmodule KanbanWeb.AgentsLive.FollowActionTest do
   @off ~s(#{@button}[aria-pressed="false"])
   @back "[data-agent-live-back]"
   @taken [:kanban, :agents_live, :action_taken]
-  @hosts [:inline, :wall, :page]
+  @hosts [:wall, :page]
 
   setup %{user: user} do
     team = team(user)
@@ -66,22 +66,10 @@ defmodule KanbanWeb.AgentsLive.FollowActionTest do
 
   defp key(team), do: AgentKey.encode({@agent, to_string(team.owner.id)})
 
-  # The panel of the team's agent, beside the wall, on the roster or on its own page.
+  # The panel of the team's agent, beside the wall or on its own page.
   defp open(conn, :wall, team) do
-    {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
-    view |> element(~s([data-wall-open-panel][data-wall-opener="#{key(team)}"])) |> render_click()
-    view
-  end
-
-  defp open(conn, :inline, team) do
     {:ok, view, _html} = live(conn, ~p"/agents")
-
-    view
-    |> element(
-      ~s([data-agent-roster-card][data-agent-name="#{@agent}"][phx-value-owner="#{team.owner.id}"])
-    )
-    |> render_click()
-
+    view |> element(~s([data-wall-open-panel][data-wall-opener="#{key(team)}"])) |> render_click()
     view
   end
 
@@ -257,14 +245,14 @@ defmodule KanbanWeb.AgentsLive.FollowActionTest do
   end
 
   test "the panel and the full page show the same state", %{conn: conn, team: team} do
-    conn |> open(:inline, team) |> click()
+    conn |> open(:wall, team) |> click()
 
     assert conn |> open(:page, team) |> has_element?(@on, "Following")
-    assert conn |> open(:inline, team) |> has_element?(@on, "Following")
+    assert conn |> open(:wall, team) |> has_element?(@on, "Following")
   end
 
   test "a click on a second panel that shows the old state does what it said", ctx do
-    first = open(ctx.conn, :inline, ctx.team)
+    first = open(ctx.conn, :wall, ctx.team)
     second = open(ctx.conn, :page, ctx.team)
 
     click(first)
@@ -316,20 +304,20 @@ defmodule KanbanWeb.AgentsLive.FollowActionTest do
     assert follows(ctx.user) == []
   end
 
-  test "the wall and the roster with no panel open ignore a follow", ctx do
-    {:ok, roster, _html} = live(ctx.conn, ~p"/agents")
-    render_click(roster, "toggle_follow", %{"follow" => "true"})
+  test "the wall with no panel open ignores a follow", ctx do
+    {:ok, view, _html} = live(ctx.conn, ~p"/agents")
+    render_click(view, "toggle_follow", %{"follow" => "true"})
     assert follows(ctx.user) == []
 
-    # A change of view closes the panel, so a click from before it follows nobody.
-    wall = open(ctx.conn, :inline, ctx.team)
-    render_patch(wall, ~p"/agents?view=wall")
-    render_click(wall, "toggle_follow", %{"follow" => "true"})
+    # A click from before the panel closed follows nobody either.
+    view = open(ctx.conn, :wall, ctx.team)
+    view |> element("[data-wall-panel-close]") |> render_click()
+    render_click(view, "toggle_follow", %{"follow" => "true"})
     assert follows(ctx.user) == []
   end
 
-  test "the inline panel on /agents has no back link", %{conn: conn, team: team} do
-    view = open(conn, :inline, team)
+  test "the panel on /agents has no back link", %{conn: conn, team: team} do
+    view = open(conn, :wall, team)
 
     assert has_element?(view, @button)
     refute has_element?(view, @back)

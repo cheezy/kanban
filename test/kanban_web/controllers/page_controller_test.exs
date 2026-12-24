@@ -1178,6 +1178,15 @@ defmodule KanbanWeb.PageControllerTest do
     {"Let agents work through MCP", nil, "connecting-an-mcp-client"}
   ]
 
+  test "GET /product describes the Agents page's tiles, not its removed roster", %{conn: conn} do
+    body = conn |> get(~p"/product") |> html_response(200)
+    text = body |> LazyHTML.from_document() |> LazyHTML.query("#operate p") |> LazyHTML.text()
+
+    assert text =~ "a tile for each task an agent holds"
+    refute text =~ "success rate"
+    refute text =~ "live feed"
+  end
+
   test "GET /product shows the operate sections and links to their guides", %{conn: conn} do
     body = conn |> get(~p"/product") |> html_response(200)
 

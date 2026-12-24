@@ -29,7 +29,7 @@ defmodule KanbanWeb.AgentsLive.WallGroupsTest do
   alias KanbanWeb.AgentsLive.Filters
 
   @agent "Claude Opus 5.6"
-  @wall "/agents?view=wall"
+  @wall "/agents"
   @needs_you "#wall-needs-you"
   @working "#wall-working"
   @panel "[data-wall-panel]"
@@ -281,7 +281,7 @@ defmodule KanbanWeb.AgentsLive.WallGroupsTest do
       waiting(other, "There")
 
       assert ctx.conn |> wall() |> needs_you() == 2
-      assert ctx.conn |> wall("#{@wall}&board_id=#{other.board.id}") |> needs_you() == 1
+      assert ctx.conn |> wall("#{@wall}?board_id=#{other.board.id}") |> needs_you() == 1
     end
   end
 

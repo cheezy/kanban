@@ -206,23 +206,6 @@ defmodule Kanban.Agents.ClaimsTest do
     end
   end
 
-  describe "claim_actor/1 and claim_owner/1" do
-    test "Events claim actor is the claimer" do
-      assert %{completed_by_agent: "Other"} |> task() |> Claims.claim_actor() == "Runner"
-      assert %{} |> task() |> Claims.claim_owner() == @owner
-    end
-
-    test "outside a live claim the completer, then the creator, is the actor" do
-      done =
-        task(%{column: %{name: "Done"}, completed_by_agent: "Finisher", completed_by: @owner})
-
-      assert Claims.claim_actor(done) == "Finisher"
-      assert Claims.claim_owner(done) == @owner
-      assert %{claimed_by_agent: nil} |> task() |> Claims.claim_actor() == "Writer"
-      assert %{claimed_by_agent: nil} |> task() |> Claims.claim_owner() == @creator
-    end
-  end
-
   describe "held_refs/3 entries" do
     test "lists Doing then Review tasks, newest first, and skips other columns and archived" do
       older = task(%{identifier: "W1", claimed_at: ~U[2026-01-01 10:00:00Z]})

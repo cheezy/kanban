@@ -478,7 +478,7 @@ defmodule KanbanWeb.API.TaskControllerTest do
       assert %{"created_by_agent" => nil} = json_response(second, 201)["data"]
     end
 
-    test "create with agent_name surfaces the agent on the created activity event (D137)",
+    test "create with agent_name stores the agent that created the task (D137)",
          %{conn: _conn, user: user, board: board} do
       {:ok, {_token_struct, plain_token}} =
         ApiTokens.create_api_token(user, board, %{"name" => "Regular Token"})
@@ -489,12 +489,8 @@ defmodule KanbanWeb.API.TaskControllerTest do
         |> put_req_header("authorization", "Bearer #{plain_token}")
         |> post(~p"/api/tasks", task: %{"title" => "Feed Task"}, agent_name: "Feed Agent")
 
-      assert json_response(conn, 201)
-
-      assert Enum.any?(
-               Kanban.Agents.recent_activity(),
-               &(&1.kind == :create and &1.actor == "Feed Agent")
-             )
+      assert %{"id" => id} = json_response(conn, 201)["data"]
+      assert Repo.get!(Kanban.Tasks.Task, id).created_by_agent == "Feed Agent"
     end
 
     test "creates goal with nested child tasks", %{conn: conn, column: _column} do

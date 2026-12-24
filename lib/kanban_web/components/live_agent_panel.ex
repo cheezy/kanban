@@ -7,9 +7,9 @@ defmodule KanbanWeb.LiveAgentPanel do
 
   It renders the map `Kanban.Agents.LivePanel.build/3` returned for the
   viewer's scope and reads nothing itself, so it shows nothing that read left
-  out. The same component serves `/agents` inline, on the roster and beside the
-  wall, and the full page; only the inline uses pass `show_live_link`, and the
-  wall leaves the apps section out with `show_apps`.
+  out. The same component serves `/agents`, beside the wall, and the full page;
+  only the wall passes `show_live_link`, and it leaves the apps section out with
+  `show_apps`.
 
   The header shows how many tasks the agent completed today and in the last 7 days
   and its success rate, once any of its tasks has been reviewed. It shows the agent's signal light (`KanbanWeb.SignalLight`, without
@@ -486,7 +486,7 @@ defmodule KanbanWeb.LiveAgentPanel do
     |> Enum.join(" · ")
   end
 
-  # The numbers of the agent's roster card. An agent none of whose tasks has been
+  # The agent's own numbers. An agent none of whose tasks has been
   # reviewed has no success rate, which is not a rate of 0%.
   defp totals(%{today: today, last_7d: last_7d, success_rate: rate}) do
     [

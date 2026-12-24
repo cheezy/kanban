@@ -22,10 +22,10 @@ defmodule KanbanWeb.ResponsivePrimitivesTest do
       controls hit the 44px touch target below 768px (W1387).
     * `[data-review-stats-strip]` — review stats strip drops its right-column
       divider in the 2-up mobile layout (W1395).
-    * `.agents-header-band` / `.agents-risk-band` — the /agents header
-      chrome and the target page's risk band (the delivery-health band and
+    * `.agents-header-band` / `.agents-risk-band` — the /agents title row
+      and the target page's risk band (the delivery-health band and
       its `.agents-health-band` left with W3183)
-      compresses on short viewports so the pinned two-pane layout stays usable
+      compress on short viewports so the pinned layout stays usable
       (W1716). These are height-tier primitives, not width ones.
 
   This is a deliberately simple, stable, substring-level guard (mirroring the
@@ -89,22 +89,5 @@ defmodule KanbanWeb.ResponsivePrimitivesTest do
 
     assert String.contains?(css, "min-height: 700px"),
            "Missing the /agents height-aware pinning media query."
-  end
-
-  test "the pinned /agents panes keep a floor so a tall risk explainer cannot hide them" do
-    css = File.read!(@app_css)
-
-    [_, pin_block] =
-      Regex.run(~r/@media \(min-width: 768px\) and \(min-height: 700px\) \{(.*?)\n\}/s, css)
-
-    # The second tier must be allowed to grow past its flex share, and the
-    # panes need a floor plus contain: size — without contain the tier sizes
-    # to every roster card and feed row and the whole page unpins.
-    assert pin_block =~ ~r/\[data-agents-second-tier\] \{\s*min-height: auto;\s*\}/,
-           "The pinned /agents second tier lost its min-height: auto."
-
-    assert pin_block =~
-             ~r/\[data-agents-panes\] \{\s*min-height: 280px;\s*contain: size;\s*\}/,
-           "The pinned /agents roster/feed panes lost their 280px floor or contain: size."
   end
 end

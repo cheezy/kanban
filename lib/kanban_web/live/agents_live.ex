@@ -1,13 +1,16 @@
 defmodule KanbanWeb.AgentsLive do
   @moduledoc """
-  Workspace-level Agents view at `/agents`, as a roster or, with `?view=wall`, a
-  wall.
+  Workspace-level Agents view at `/agents`: the wall (`Components.Wall`) of every AI
+  agent active across the user's workspace.
 
-  The roster composes `KanbanWeb.AgentsHeader`, `KanbanWeb.AgentRosterCard`, and
-  `KanbanWeb.AgentActivityFeed` into a two-column page that surfaces
-  every AI agent active across the user's workspace. Heavy logic lives
-  in `Kanban.Agents`; this LiveView only binds the context output to the
-  presentational components, handles filter-tab clicks, and reacts to
+  From top to bottom it has a title row, the stat cards, the status pills, a tile per
+  held task and a card per session between tasks, under Needs you or Working, the
+  idle strip, the Finished today card and, at their right, the Latest activity panel,
+  whose place the live panel of a selected agent takes. The selection is not in the
+  URL.
+
+  Heavy logic lives in `Kanban.Agents`; this LiveView only binds the context output
+  to the presentational components, handles their events, and reacts to
   real-time `{:agent_event, _}` broadcasts on the board-scoped
   `"agents:\#{board_id}"` PubSub topics.
 
@@ -18,10 +21,10 @@ defmodule KanbanWeb.AgentsLive do
   connected" indicator.
 
   A step or a hook outcome an agent reports arrives as `{:agent_activity,
-  payload}` on the same topics and is applied to the reporting agent's card and
+  payload}` on the same topics and is applied to the reporting agent's tile and
   the open live panel without a query (`KanbanWeb.AgentsLive.Activity`). The
-  `{:agent_event, %{kind: :step}}` sent beside it is for the apps, so it
-  reloads only while the panel's section with the apps' view is open.
+  `{:agent_event, %{kind: :step}}` sent beside it is for the apps, so it is
+  ignored here.
 
   The panel's two task actions live in `ReleaseActions` (Release task) and
   `CommentActions` (Comment on task, whose thread is also read again on a
@@ -36,23 +39,25 @@ defmodule KanbanWeb.AgentsLive do
   Session broadcasts (`Kanban.Tasks.Broadcaster.broadcast_session_event/3`: a
   session between tasks started, ended by a claim, or swept) arrive as the same
   `{:agent_event, _}` message on the same topics, so they redrive this same
-  debounced load and the between-tasks cards and header count follow within a
+  debounced load and the between-tasks cards and count follow within a
   second (W3259). A repeated signal that only refreshes a row does not
   broadcast. After each load a timer fires when the first session between
   tasks passes the Silent threshold, so a session that goes quiet leaves the
   page then, without waiting for the sweep.
 
-  Every 15 seconds a `:tick` (`KanbanWeb.AgentsLive.Tick`) derives each card,
-  the header counts and the open panel again from the sets already read, without
+  Every 15 seconds a `:tick` (`KanbanWeb.AgentsLive.Tick`) derives each tile,
+  the counts and the open panel again from the sets already read, without
   a query, so a light turns from Active to Quiet to Silent on time when no
   message arrives.
 
   The board and status filters are in the URL (`board_id`, `status`), so a
   filtered page can be reloaded and shared. Both are client-supplied: a board the
   viewer cannot see and an unknown status are ignored. The status only narrows
-  what is already loaded, after each load, event and tick: the roster, or the
-  wall's tiles and idle strip. It never changes the counts, or the wall's tasks
-  finished today and latest activity.
+  what is already loaded, after each load, event and tick: the tiles and the idle
+  strip. It never changes the counts, the tasks finished today or the latest
+  activity. A `view` in the URL, as links from before the wall was the only view
+  have (`wall` or `roster`), is not read, so they open this page with their board
+  and status.
 
   The page also listens for access changes, as the `me:agents` channel does:
   `{Kanban.Boards, :members_changed, board_id}` on each board's
@@ -65,22 +70,14 @@ defmodule KanbanWeb.AgentsLive do
 
   To stay under the module-size guideline the LiveView keeps only its
   callbacks and the page shell; the rest lives in focused modules under
-  `KanbanWeb.AgentsLive.*`: `DataLoader` (the board-scoped load and every
-  derived assign), `Activity` (a broadcast event or a tick applied without a
-  load), `Tick` (the timer), `Filters` (payload parsing, the roster's status
-  filter and the kind/agent event filter), `PanelSelection` (the agent whose panel
-  is open), `WallState` (the wall), and the components
-  `Components.Roster`, `Components.StatusFilter`, `Components.StatusPills`,
-  `Components.ViewToggle`, `Components.Wall`, `Components.WallStats`,
-  `Components.IdleStrip`, `Components.FinishedToday`, `Components.LatestActivity`
-  and `Components.LiveIndicator`.
-
-  `?view=wall` shows the wall (`Components.Wall`) in place of the roster and feed,
-  on the same route and with the same filters and counts: a title row, the stat
-  cards, the status pills in place of the status menu, a tile per held task and a
-  card per session between tasks, under Needs you or Working, the idle strip, the
-  Finished today card and the Latest activity panel, whose place the live panel of a
-  selected agent takes. The selection is not in the URL, and a change of view ends it.
+  `KanbanWeb.AgentsLive.*`: `DataLoader` (the board-scoped load, the counts and the
+  panel's read), `Activity` (a broadcast event or a tick applied without a
+  load), `Tick` (the timer), `Filters` (payload parsing and the status filter),
+  `PanelSelection` (the agent whose panel is open), `WallState` (what the wall
+  shows), and the components `Components.Wall`, `Components.BoardMenu`,
+  `Components.StatusPills`, `Components.WallStats`, `Components.IdleStrip`,
+  `Components.FinishedToday`, `Components.LatestActivity` and
+  `Components.LiveIndicator`.
 
   Each target's delivery status, its at-risk reasons and the Reassign,
   Reprioritize and Undo interventions live on the target page
@@ -91,12 +88,8 @@ defmodule KanbanWeb.AgentsLive do
   alias Kanban.AgentActivity.Sessions
   alias Kanban.Boards
   alias Kanban.Boards.AccessSignal
-  alias KanbanWeb.AgentActivityFeed
-  alias KanbanWeb.AgentsHeader
   alias KanbanWeb.AgentsLive.Activity
   alias KanbanWeb.AgentsLive.CommentActions
-  alias KanbanWeb.AgentsLive.Components.LiveIndicator
-  alias KanbanWeb.AgentsLive.Components.Roster
   alias KanbanWeb.AgentsLive.Components.Wall
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
@@ -106,27 +99,19 @@ defmodule KanbanWeb.AgentsLive do
   alias KanbanWeb.AgentsLive.Tick
   alias KanbanWeb.AgentsLive.WallState
   alias KanbanWeb.AgentsPresence
-  alias KanbanWeb.LiveAgentPanel
   alias KanbanWeb.LiveAgentPanel.Actions
 
-  @default_filter :all
   @refresh_debounce_ms 250
   @min_silent_delay_ms 1_000
   @presence_topic "agents"
   @board_topics ["agents", "board"]
 
-  # The live panel's sections that can be collapsed/expanded, to validate an
-  # incoming toggle payload: the event can only flip a known section, never an
-  # arbitrary key. "apps" (the apps' view of the agent, W3175) starts collapsed
-  # and is loaded only while expanded, so a selection alone costs it no query.
-  @detail_sections ~w(apps)
-
   @release_events ~w(open_release cancel_release release_task)
   @comment_events ~w(open_comment keep_comment discard_comment)
   @comment_sources CommentActions.message_sources()
-  # The events of the roster's feed and of the panel's section with the apps' view,
-  # which the wall has neither of.
-  @roster_events ~w(toggle_detail_section filter_events)
+  # The events of the Roster, the page's other view until W3362, which a tab opened
+  # before then can still send.
+  @removed_events ~w(filter_events toggle_detail_section)
 
   @impl true
   def mount(params, _session, socket) do
@@ -167,39 +152,27 @@ defmodule KanbanWeb.AgentsLive do
     do: {:noreply, show_filters(socket, filters(params, socket.assigns.boards))}
 
   defp show_filters(
-         %{assigns: %{board_id: board_id, status: status, view: view}} = socket,
-         {board_id, status, view}
+         %{assigns: %{board_id: board_id, status: status}} = socket,
+         {board_id, status}
        ),
        do: socket
 
-  defp show_filters(
-         %{assigns: %{board_id: board_id, view: view}} = socket,
-         {board_id, status, view}
-       ),
-       do: socket |> assign(:status, status) |> DataLoader.restream()
+  defp show_filters(%{assigns: %{board_id: board_id}} = socket, {board_id, status}),
+    do: socket |> assign(:status, status) |> WallState.stream_tiles()
 
-  defp show_filters(%{assigns: %{view: view}} = socket, {board_id, status, view}) do
+  defp show_filters(socket, {board_id, status}) do
     socket
     |> assign(board_id: board_id, status: status, release: nil)
     |> DataLoader.drop_released_panel()
     |> load_agents_data()
   end
 
-  # The other view opens with no agent selected.
-  defp show_filters(socket, {board_id, status, view}) do
-    socket
-    |> assign(board_id: board_id, status: status, view: view, release: nil)
-    |> assign(selected_agent: nil, agent_panel: nil)
-    |> load_agents_data()
-  end
-
-  # The board, the status and the view of a URL or a form: nil for a board the
-  # viewer cannot see or a status that is not known, the roster for any other view.
+  # The board and the status of a URL or a form: nil for a board the viewer cannot
+  # see or a status that is not known.
   defp filters(params, boards) do
     board_id = Filters.parse_board_id(params["board_id"])
 
-    {kept_board_id(board_id, MapSet.new(boards, & &1.id)), Filters.parse_status(params["status"]),
-     Filters.parse_view(params["view"])}
+    {kept_board_id(board_id, MapSet.new(boards, & &1.id)), Filters.parse_status(params["status"])}
   end
 
   # Subscribe to (or unsubscribe from) the per-board topics of `boards`. A task
@@ -258,49 +231,30 @@ defmodule KanbanWeb.AgentsLive do
   # selector assign it needs before (or without) the data load.
   defp initial_assigns(socket, params) do
     boards = Boards.list_boards(socket.assigns.current_scope.user)
-    {board_id, status, view} = filters(params, boards)
+    {board_id, status} = filters(params, boards)
 
     %{
-      filter: @default_filter,
       selected_agent: nil,
       refresh_scheduled?: false,
       silent_timer: nil,
-      expanded_detail_sections: MapSet.new(),
-      apps_view: nil,
       release: nil,
       comment: nil,
       connected_count: connected_count(socket),
       board_id: board_id,
       status: status,
-      view: view,
       boards: boards
     }
   end
 
-  # A stale event for what the wall does not have is ignored.
   @impl true
-  def handle_event(event, _params, %{assigns: %{view: :wall}} = socket)
-      when event in @roster_events,
-      do: {:noreply, socket}
-
-  @impl true
-  def handle_event("filter_events", %{"filter" => raw_filter}, socket) do
-    filter = Filters.parse_filter(raw_filter)
-
-    {:noreply,
-     socket
-     |> assign(:filter, filter)
-     |> assign(
-       :events,
-       Filters.apply_filters(socket.assigns.all_events, filter, socket.assigns.selected_agent)
-     )}
-  end
+  def handle_event(event, _params, socket) when event in @removed_events,
+    do: {:noreply, socket}
 
   @impl true
   def handle_event("filter_change", params, socket) do
-    {board_id, status, view} = filters(params, socket.assigns.boards)
+    {board_id, status} = filters(params, socket.assigns.boards)
 
-    {:noreply, push_patch(socket, to: ~p"/agents?#{Filters.query(board_id, status, view)}")}
+    {:noreply, push_patch(socket, to: ~p"/agents?#{Filters.query(board_id, status)}")}
   end
 
   @impl true
@@ -310,25 +264,6 @@ defmodule KanbanWeb.AgentsLive do
   @impl true
   def handle_event("clear_agent_filter", _params, socket),
     do: {:noreply, PanelSelection.close(socket)}
-
-  @impl true
-  def handle_event("toggle_detail_section", %{"section" => section}, socket)
-      when section in @detail_sections do
-    socket =
-      assign(
-        socket,
-        :expanded_detail_sections,
-        Filters.toggle_member(socket.assigns.expanded_detail_sections, section)
-      )
-
-    {:noreply, DataLoader.assign_apps_view(socket)}
-  end
-
-  # Ignore toggles for any key that is not a known live-panel section: the
-  # payload is client-supplied, so an unrecognized section must not mutate
-  # state (security).
-  @impl true
-  def handle_event("toggle_detail_section", _params, socket), do: {:noreply, socket}
 
   @impl true
   def handle_event(event, params, socket) when event in @release_events do
@@ -365,10 +300,9 @@ defmodule KanbanWeb.AgentsLive do
   def handle_info({:agent_activity, payload}, socket),
     do: {:noreply, Activity.apply_payload(socket, payload)}
 
-  # The step itself arrives as `{:agent_activity, _}`; what the apps are shown
-  # of it can only be read again.
-  def handle_info({:agent_event, %{kind: :step}}, %{assigns: %{apps_view: nil}} = socket),
-    do: {:noreply, socket}
+  # The step itself arrives as `{:agent_activity, _}`, so this one, which is for the
+  # apps, causes no reload.
+  def handle_info({:agent_event, %{kind: :step}}, socket), do: {:noreply, socket}
 
   @impl true
   def handle_info({:agent_event, _payload}, socket) do
@@ -424,84 +358,33 @@ defmodule KanbanWeb.AgentsLive do
         class="stride-screen stride-pin-when-tall"
         style="display: flex; flex-direction: column; min-height: 0;"
       >
-        <%= if @view == :wall do %>
-          <Wall.wall
-            needs_you_tiles={@streams.needs_you_tiles}
-            working_tiles={@streams.working_tiles}
-            groups={WallState.groups(@wall_tiles)}
-            reviewable_task_ids={@reviewable_task_ids}
-            idle_agents={@idle_agents}
-            older_idle_agents={@older_idle_agents}
-            older_idle_open?={@older_idle_open?}
-            finished_today={@finished_today}
-            finished_today_open?={@finished_today_open?}
-            boards={@boards}
-            board_id={@board_id}
-            status={@status}
-            connected_count={@connected_count}
-            fleet_health={@fleet_health}
-            needs_you_count={@needs_you_count}
-            between_tasks_count={@between_tasks_count}
-            stats={@stats}
-            latest_activity={@latest_activity}
-            panel={@agent_panel}
-            selected_agent={@selected_agent}
-            owner_board_ids={ReleaseActions.owner_board_ids(@boards)}
-          />
-        <% else %>
-          <AgentsHeader.header
-            stats={@stats}
-            fleet_health={@fleet_health}
-            between_tasks={@between_tasks_count}
-            event_count_24h={@event_count_24h}
-            boards={@boards}
-            board_id={@board_id}
-            status={@status}
-            view={@view}
-          />
-
-          <div data-agents-second-tier class="flex-1 min-h-0 flex flex-col">
-            <LiveIndicator.live_indicator connected_count={@connected_count} />
-
-            <div data-agents-panes class="flex-1 min-h-0 flex flex-col md:flex-row">
-              <Roster.roster
-                agents={@streams.roster}
-                empty?={@agents == []}
-                unmatched_status={Filters.unmatched_status(@agents, @status)}
-                selected_agent={@selected_agent}
-                goal_targets={@goal_targets}
-              />
-
-              <div class="flex-1 min-w-0 min-h-0 flex flex-col" style="padding: 16px;">
-                <Roster.selected_agent_filter selected_agent={@selected_agent} />
-
-                <div :if={@agent_panel} style="margin-bottom: 16px;">
-                  <LiveAgentPanel.live_agent_panel
-                    panel={@agent_panel}
-                    show_live_link
-                    expanded_sections={@expanded_detail_sections}
-                    on_toggle="toggle_detail_section"
-                    apps_view={@apps_view}
-                    owner_board_ids={ReleaseActions.owner_board_ids(@boards)}
-                  />
-                </div>
-
-                <AgentActivityFeed.feed
-                  events={@events}
-                  filter={@filter}
-                  timezone={@timezone}
-                  goal_targets={@goal_targets}
-                  on_filter_change="filter_events"
-                />
-              </div>
-            </div>
-          </div>
-        <% end %>
+        <Wall.wall
+          needs_you_tiles={@streams.needs_you_tiles}
+          working_tiles={@streams.working_tiles}
+          groups={WallState.groups(@wall_tiles)}
+          reviewable_task_ids={@reviewable_task_ids}
+          idle_agents={@idle_agents}
+          older_idle_agents={@older_idle_agents}
+          older_idle_open?={@older_idle_open?}
+          finished_today={@finished_today}
+          finished_today_open?={@finished_today_open?}
+          boards={@boards}
+          board_id={@board_id}
+          status={@status}
+          connected_count={@connected_count}
+          fleet_health={@fleet_health}
+          needs_you_count={@needs_you_count}
+          between_tasks_count={@between_tasks_count}
+          stats={@stats}
+          latest_activity={@latest_activity}
+          panel={@agent_panel}
+          selected_agent={@selected_agent}
+          owner_board_ids={ReleaseActions.owner_board_ids(@boards)}
+        />
       </div>
 
       <:modals>
         <Actions.release_dialog :if={@release} release={@release} />
-        <%!-- Kept across a change of view, so browser back drops no draft unasked. --%>
         <Actions.comment_dialog :if={@comment} comment={@comment} current_scope={@current_scope} />
       </:modals>
     </Layouts.app>

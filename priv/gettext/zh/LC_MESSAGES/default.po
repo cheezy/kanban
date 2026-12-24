@@ -774,7 +774,6 @@ msgstr "无可用历史"
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/components/task_metadata_grid.ex
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
-#: lib/kanban_web/live/agents_live/components/status_filter.ex
 #: lib/kanban_web/live/agents_live/components/status_pills.ex
 #: lib/kanban_web/live/board_live/webhook_views.ex
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
@@ -2606,8 +2605,6 @@ msgstr "任务在队列中等待开始的时间"
 msgid "Time tasks spend waiting for human review after completion"
 msgstr "任务完成后等待人工审查的时间"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
-#: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #: lib/kanban_web/live/metrics_live/components/filters.ex
@@ -3587,8 +3584,6 @@ msgstr "访问我们持有的关于您的个人数据。"
 msgid "Account information"
 msgstr "账户信息"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
-#: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #: lib/kanban_web/live/demo_board_live.ex
 #, elixir-autogen, elixir-format
@@ -4177,10 +4172,10 @@ msgstr "代理从此列拉取。此处的任务应当被完整描述 — 提供�
 msgid "Archive"
 msgstr "归档"
 
-#: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/board_tabs.ex
 #: lib/kanban_web/components/task_metadata_grid.ex
 #: lib/kanban_web/emails/digest_email.ex
+#: lib/kanban_web/live/agents_live/components/board_menu.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #: lib/kanban_web/live/workspace_live/settings.html.heex
 #, elixir-autogen, elixir-format
@@ -4760,11 +4755,6 @@ msgstr "验证步骤"
 msgid "today"
 msgstr "今天"
 
-#: lib/kanban_web/components/agent_roster_card.ex
-#, elixir-autogen, elixir-format
-msgid "7d"
-msgstr "7 天"
-
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Actual vs estimated"
@@ -4788,12 +4778,6 @@ msgstr "子项"
 msgid "Claimed"
 msgstr "已认领"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
-#: lib/kanban_web/components/agent_roster_card.ex
-#, elixir-autogen, elixir-format
-msgid "Claims"
-msgstr "认领"
-
 #: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #, elixir-autogen, elixir-format
@@ -4806,11 +4790,9 @@ msgstr "预估文件"
 msgid "Human task"
 msgstr "人工任务"
 
-#: lib/kanban_web/components/agent_roster_card.ex
-#: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/live/agents_live/components/idle_strip.ex
-#: lib/kanban_web/live/agents_live/components/status_filter.ex
+#: lib/kanban_web/live/agents_live/components/status_pills.ex
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Idle"
@@ -4827,7 +4809,6 @@ msgstr "集成点"
 msgid "Review status"
 msgstr "审核状态"
 
-#: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html/report.html.heex
 #: lib/kanban_web/export/workspace_metrics_excel.ex
 #, elixir-autogen, elixir-format
@@ -4843,7 +4824,6 @@ msgstr "成功"
 msgid "Testing strategy"
 msgstr "测试策略"
 
-#: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
@@ -4865,9 +4845,7 @@ msgstr "在哪里"
 msgid "Workflow steps"
 msgstr "工作流步骤"
 
-#: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agent_step_chip.ex
-#: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/live/agents_live/components/wall.ex
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
@@ -4884,19 +4862,16 @@ msgstr "工作中"
 msgid "Yes"
 msgstr "是"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/components/live_agent_panel.ex
 #, elixir-autogen, elixir-format
 msgid "%{h}h %{m}m"
 msgstr "%{h}小时 %{m}分"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/components/live_agent_panel.ex
 #, elixir-autogen, elixir-format
 msgid "%{m}m"
 msgstr "%{m}分"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/components/archive_filter_chips.ex
 #: lib/kanban_web/live/agents_live/components/status_pills.ex
 #: lib/kanban_web/live/notification_live/index.html.heex
@@ -4904,52 +4879,16 @@ msgstr "%{m}分"
 msgid "All"
 msgstr "全部"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
-#, elixir-autogen, elixir-format
-msgid "Completions"
-msgstr "完成数"
-
-#: lib/kanban_web/components/agent_activity_feed.ex
-#, elixir-autogen, elixir-format
-msgid "No recent activity."
-msgstr "暂无近期活动。"
-
 #: lib/kanban_web/review_report_helpers.ex
 #, elixir-autogen, elixir-format
 msgid "reviewed"
 msgstr "已审阅"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Approved today"
-msgstr "今日批准"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Claimed today"
-msgstr "今日已认领"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Completed today"
-msgstr "今日完成"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "last 24h · %{count} event"
-msgid_plural "last 24h · %{count} events"
-msgstr[0] "最近 24 小时 · %{count} 个事件"
 
 #: lib/kanban_web/live/agents_live/components/live_indicator.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} connected"
 msgid_plural "%{count} connected"
 msgstr[0] "%{count} 个已连接"
-
-#: lib/kanban_web/live/agents_live/components/roster.ex
-#, elixir-autogen, elixir-format
-msgid "No agents to show right now."
-msgstr "目前没有可显示的代理。"
 
 #: lib/kanban_web/live/agents_live/components/live_indicator.ex
 #, elixir-autogen, elixir-format
@@ -4995,7 +4934,6 @@ msgstr "批准"
 msgid "Request changes"
 msgstr "请求更改"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/components/review_detail_header.ex
 #, elixir-autogen, elixir-format
 msgid "Unknown agent"
@@ -5262,8 +5200,8 @@ msgstr "累积流图"
 msgid "work in each column over time"
 msgstr "每列在时间维度上的工作量"
 
-#: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
+#: lib/kanban_web/live/agents_live/components/board_menu.ex
 #: lib/kanban_web/live/metrics_live/workspace.ex
 #, elixir-autogen, elixir-format
 msgid "All boards"
@@ -6811,7 +6749,6 @@ msgstr "与任务不一致：审查列出了 %{supplied} 个验收标准条目�
 msgid "is inconsistent with the task: the review reports %{checked} acceptance criteria checked but the task defines %{expected}; the counts must match"
 msgstr "与任务不一致：审查报告已检查 %{checked} 个验收标准，但任务定义了 %{expected} 个；数量必须匹配"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/export/metrics_excel.ex
 #: lib/kanban_web/live/import_live/rewrite_parts.ex
 #, elixir-autogen, elixir-format
@@ -6836,27 +6773,17 @@ msgstr "技术细节"
 msgid "Technical Details (JSON object)"
 msgstr "技术细节（JSON 对象）"
 
-#: lib/kanban_web/live/agents_live/components/roster.ex
-#, elixir-autogen, elixir-format
-msgid "Filtering by %{agent}"
-msgstr "按 %{agent} 筛选"
-
 #: lib/kanban_web/components/archive_filter_chips.ex
-#: lib/kanban_web/live/agents_live/components/roster.ex
 #, elixir-autogen, elixir-format
 msgid "Clear"
 msgstr "清除"
 
-#: lib/kanban_web/components/agent_activity_feed.ex
-#: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/wall_tile.ex
 #: lib/kanban_web/live/agents_live/components/idle_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Operator"
 msgstr "操作员"
 
-#: lib/kanban_web/components/agent_roster_card.ex
-#: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/components/target_risk_explainer.ex
@@ -6865,29 +6792,18 @@ msgstr "操作员"
 msgid "Stuck"
 msgstr "卡住"
 
-#: lib/kanban_web/components/agents_header.ex
-#: lib/kanban_web/live/agents_live/components/status_filter.ex
+#: lib/kanban_web/live/agents_live/components/status_pills.ex
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting"
 msgstr "等待中"
 
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "of which"
-msgstr "其中"
-
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
 #, elixir-autogen, elixir-format
 msgid "None"
 msgstr "无"
-
-#: lib/kanban_web/components/agent_activity_feed.ex
-#, elixir-autogen, elixir-format
-msgid "Yesterday"
-msgstr "昨天"
 
 #: lib/kanban_web/components/activity_log.ex
 #: lib/kanban_web/live/agents_live/components/latest_activity.ex
@@ -7023,11 +6939,6 @@ msgstr "搜索已归档的任务…"
 #, elixir-autogen, elixir-format
 msgid "No archived tasks match \"%{query}\"."
 msgstr "没有已归档的任务匹配“%{query}”。"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Created today"
-msgstr "今日创建"
 
 #: lib/kanban_web/live/user_live/confirmation_pending.ex
 #, elixir-autogen, elixir-format
@@ -7219,12 +7130,6 @@ msgstr "休眠"
 #, elixir-autogen, elixir-format
 msgid "Why targets are at risk"
 msgstr "目标存在风险的原因"
-
-#: lib/kanban_web/components/agent_activity_feed.ex
-#: lib/kanban_web/components/agent_roster_card.ex
-#, elixir-autogen, elixir-format
-msgid "Advancing delivery target and goal"
-msgstr "正在推进的交付目标和目标"
 
 #: lib/kanban_web/live/target_live/form.html.heex
 #, elixir-autogen, elixir-format
@@ -9020,7 +8925,6 @@ msgstr "您无权更改此评论"
 msgid "edited"
 msgstr "已编辑"
 
-#: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/wall_tile.ex
 #: lib/kanban_web/live/task_live/components/comment_row.ex
@@ -9068,36 +8972,11 @@ msgstr "低优先级"
 msgid "Medium priority"
 msgstr "中优先级"
 
-#: lib/kanban_web/task_tokens.ex
-#, elixir-autogen, elixir-format
-msgctxt "agent action"
-msgid "claimed"
-msgstr "已认领"
-
 #: lib/kanban_web/components/review_detail_header.ex
-#: lib/kanban_web/task_tokens.ex
 #, elixir-autogen, elixir-format
 msgctxt "agent action"
 msgid "completed"
 msgstr "已完成"
-
-#: lib/kanban_web/task_tokens.ex
-#, elixir-autogen, elixir-format
-msgctxt "agent action"
-msgid "created"
-msgstr "已创建"
-
-#: lib/kanban_web/task_tokens.ex
-#, elixir-autogen, elixir-format
-msgctxt "agent action"
-msgid "reviewed"
-msgstr "已审阅"
-
-#: lib/kanban_web/task_tokens.ex
-#, elixir-autogen, elixir-format
-msgctxt "agent action"
-msgid "unclaimed"
-msgstr "已取消认领"
 
 #: lib/kanban_web/live/admin/audit_log_live/index.ex
 #: lib/kanban_web/live/org_live/audit_log.ex
@@ -12554,11 +12433,6 @@ msgstr "显示周期时间、前置时间、吞吐量、审核等待时间以及
 #, elixir-autogen, elixir-format
 msgid "Tests, security and pitfalls, spelled out"
 msgstr "测试、安全和陷阱，一一写明"
-
-#: lib/kanban_web/controllers/page_html/product.html.heex
-#, elixir-autogen, elixir-format
-msgid "The Agents page shows each agent on your boards as working, waiting for review or idle, with its completions today and over seven days, its success rate and claims, next to a live feed of claims, completions and reviews."
-msgstr "代理页面将你看板上的每个代理显示为工作中、等待审核或空闲，并列出其今日和七天内的完成数、成功率和认领数，旁边是认领、完成和审核的实时动态。"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -20892,25 +20766,22 @@ msgctxt "audit action"
 msgid "Jira import written"
 msgstr "已写入 Jira 导入"
 
-#: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/wall_tile.ex
 #, elixir-autogen, elixir-format
 msgid "After goal"
 msgstr "目标后"
 
-#: lib/kanban_web/components/agent_roster_card.ex
+#: lib/kanban_web/components/wall_tile.ex
 #, elixir-autogen, elixir-format
 msgid "After review"
 msgstr "审核后"
 
-#: lib/kanban_web/components/agent_roster_card.ex
-#: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/wall_tile.ex
-#: lib/kanban_web/live/agents_live/components/status_filter.ex
+#: lib/kanban_web/live/agents_live/components/status_pills.ex
 #, elixir-autogen, elixir-format
 msgid "Between tasks"
 msgstr "任务间隙"
 
-#: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/live_agent_panel.ex
 #, elixir-autogen, elixir-format
 msgid "Last signal"
@@ -21292,8 +21163,7 @@ msgstr "正在加载代理活动…"
 msgid "Worked on by %{agent}"
 msgstr "由 %{agent} 处理"
 
-#: lib/kanban_web/components/agents_header.ex
-#: lib/kanban_web/live/agents_live/components/status_filter.ex
+#: lib/kanban_web/live/agents_live/components/status_pills.ex
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Failed hook"
@@ -21304,12 +21174,6 @@ msgstr "钩子失败"
 msgctxt "signal light"
 msgid "%{state}, %{age}"
 msgstr "%{state}，%{age}"
-
-#: lib/kanban_web/components/signal_light.ex
-#, elixir-autogen, elixir-format
-msgctxt "signal light"
-msgid "%{task}: %{state}"
-msgstr "%{task}：%{state}"
 
 #: lib/kanban_web/components/signal_light.ex
 #, elixir-autogen, elixir-format
@@ -21335,12 +21199,6 @@ msgctxt "signal light"
 msgid "last signal %{age}"
 msgstr "最后信号 %{age}"
 
-#: lib/kanban_web/live/agents_live/components/status_filter.ex
-#, elixir-autogen, elixir-format
-msgid "All statuses"
-msgstr "所有状态"
-
-#: lib/kanban_web/live/agents_live/components/roster.ex
 #: lib/kanban_web/live/agents_live/components/wall.ex
 #, elixir-autogen, elixir-format
 msgid "No agent matches the status “%{status}”."
@@ -21356,25 +21214,10 @@ msgstr "%{step}: %{state}"
 msgid "Workflow steps: %{steps}"
 msgstr "工作流步骤：%{steps}"
 
-#: lib/kanban_web/live/agents_live/components/view_toggle.ex
-#, elixir-autogen, elixir-format
-msgid "Agents view"
-msgstr "代理视图"
-
 #: lib/kanban_web/live/agents_live/components/wall.ex
 #, elixir-autogen, elixir-format
 msgid "No task is claimed right now."
 msgstr "目前没有已认领的任务。"
-
-#: lib/kanban_web/live/agents_live/components/view_toggle.ex
-#, elixir-autogen, elixir-format
-msgid "Roster"
-msgstr "列表"
-
-#: lib/kanban_web/live/agents_live/components/view_toggle.ex
-#, elixir-autogen, elixir-format
-msgid "Wall"
-msgstr "墙"
 
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
@@ -21949,3 +21792,8 @@ msgstr "今天还没有完成任何任务。"
 msgid "Show %{count} more finished task"
 msgid_plural "Show %{count} more finished tasks"
 msgstr[0] "再显示 %{count} 个已完成的任务"
+
+#: lib/kanban_web/controllers/page_html/product.html.heex
+#, elixir-autogen, elixir-format
+msgid "The Agents page shows the work on your boards as it happens: a tile for each task an agent holds, with its current step and signal light, the tasks that need you first, the idle agents, the tasks finished today and the latest activity."
+msgstr "代理页面实时显示你看板上的工作：代理持有的每个任务都有一个卡片，显示当前步骤和信号灯，需要你处理的任务排在最前，另有空闲的代理、今日完成的任务和最新活动。"

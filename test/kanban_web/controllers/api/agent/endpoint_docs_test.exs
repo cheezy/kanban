@@ -152,7 +152,7 @@ defmodule KanbanWeb.API.Agent.EndpointDocsTest do
       content = Enum.map_join(guide.steps, "\n", & &1.content)
 
       assert content =~ "is the work of the agent that claimed it, not the one that wrote it"
-      assert content =~ "its work is rolled up into its parent's card"
+      assert content =~ "its work is rolled up into its parent's"
     end
   end
 end

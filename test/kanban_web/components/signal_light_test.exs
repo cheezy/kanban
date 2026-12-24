@@ -1,8 +1,8 @@
 defmodule KanbanWeb.SignalLightTest do
   @moduledoc """
   Tests for `KanbanWeb.SignalLight` (W3296): each state's icon, word and
-  accessible name, the age of the last signal, the optional task identifier,
-  escaping, and every locale rendering without raising.
+  accessible name, the age of the last signal, and every locale rendering without
+  raising.
   """
   use ExUnit.Case, async: true
 
@@ -15,10 +15,10 @@ defmodule KanbanWeb.SignalLightTest do
   @locales ~w(de en es fr ja pt zh)
 
   defp render_light(attrs) do
-    assigns = Map.merge(%{state: :active, at: nil, now: @now, identifier: nil}, Map.new(attrs))
+    assigns = Map.merge(%{state: :active, at: nil, now: @now}, Map.new(attrs))
 
     rendered_to_string(~H"""
-    <SignalLight.signal_light state={@state} at={@at} now={@now} identifier={@identifier} />
+    <SignalLight.signal_light state={@state} at={@at} now={@now} />
     """)
   end
 
@@ -80,11 +80,8 @@ defmodule KanbanWeb.SignalLightTest do
       assert render_light(state: nil) |> String.trim() == ""
     end
 
-    test "renders nothing even with an age and an identifier" do
-      html = render_light(state: nil, at: ago(8), identifier: "W12")
-
-      assert String.trim(html) == ""
-      refute html =~ "W12"
+    test "renders nothing even with an age" do
+      assert render_light(state: nil, at: ago(8)) |> String.trim() == ""
     end
 
     test "renders nothing when the state is left out" do
@@ -167,41 +164,6 @@ defmodule KanbanWeb.SignalLightTest do
     end
   end
 
-  describe "the task identifier" do
-    test "is shown before the word and named in the accessible name" do
-      html = render_light(state: :quiet, at: ago(8), identifier: "W12")
-
-      assert html =~ "data-signal-light-task"
-      assert aria_label(html) == "W12: Quiet, last signal 8s ago"
-
-      {task_at, _} = :binary.match(html, "W12")
-      {word_at, _} = :binary.match(html, "data-signal-light-label")
-      assert task_at < word_at
-    end
-
-    test "is named in the accessible name without an age too" do
-      assert aria_label(render_light(state: :failed, identifier: "D7")) == "D7: Failed"
-    end
-
-    test "is hidden when nil" do
-      html = render_light(state: :quiet, at: ago(8), identifier: nil)
-
-      refute html =~ "data-signal-light-task"
-      refute aria_label(html) =~ ":"
-    end
-
-    test "a hostile identifier is escaped in the text and in the attributes" do
-      hostile = "<script>alert(\"x\")</script>\"><img src=x onerror=alert(1)>"
-      html = render_light(state: :quiet, at: ago(8), identifier: hostile)
-
-      refute html =~ "<script>"
-      refute html =~ "<img"
-      assert html =~ "&lt;script&gt;"
-      assert aria_label(html) =~ "&lt;script&gt;"
-      assert aria_label(html) =~ "&quot;"
-    end
-  end
-
   describe "state_label/1" do
     test "is the word of each state" do
       assert SignalLight.state_label(:active) == "Active"
@@ -217,9 +179,8 @@ defmodule KanbanWeb.SignalLightTest do
         Gettext.put_locale(KanbanWeb.Gettext, unquote(locale))
 
         for state <- [:active, :quiet, :silent, :failed],
-            at <- [nil, ago(8), ago(7200)],
-            identifier <- [nil, "W12"] do
-          html = render_light(state: state, at: at, identifier: identifier)
+            at <- [nil, ago(8), ago(7200)] do
+          html = render_light(state: state, at: at)
 
           assert html =~ ~s(data-signal="#{state}")
           assert aria_label(html) != ""

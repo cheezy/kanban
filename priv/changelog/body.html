@@ -62,8 +62,7 @@
             </li>
             <li>
               <strong>Watch every claimed task on one wall.</strong> The Agents
-              page now has a <strong>Roster</strong> and <strong>Wall</strong>
-              toggle. The wall, at <code>/agents?view=wall</code>, is made for
+              page (<code>/agents</code>) is now a wall of tiles, made for
               leaving open on a second screen. At its top are the board menu, a
               card with the <strong>Needs you</strong>,
               <strong>Working</strong>, <strong>Waiting</strong>,
@@ -144,22 +143,21 @@
             </li>
             <li>
               <strong>The live agent view is explained.</strong>
-              <code>docs/live-agent-view.md</code> describes the live panel
-              that opens from an agent's card on <code>/agents</code>, on a
-              page of its own and in the replay of an earlier task: the
-              header, each task's <strong>Steps</strong> and
-              <strong>Hooks</strong>, what <strong>Done</strong>,
-              <strong>Running</strong>, <strong>Failed</strong> and
-              <strong>Timed out</strong> mean, the command that failed, when
-              an agent is <strong>Failed</strong>, <strong>Silent</strong> or
-              <strong>Stuck</strong>
-              and what clears it, why a hook's output is never shown and that
-              it stays on the agent's machine, in
-              <code>.stride/.hook-result-&lt;hook&gt;.json</code>, how an
-              agent on an older plugin looks, and that its events are kept for
-              30 days. The new Resources guide
-              <em>Watch Your Agents Work</em> walks through it, and
-              <em>Watching Your Agents</em> now describes the live panel.
+              <code>docs/live-agent-view.md</code> describes the live panel that
+              opens from an agent's tile on <code>/agents</code>, on a page of
+              its own and in the replay of an earlier task: the header, each
+              task's <strong>Steps</strong> and <strong>Hooks</strong>, what
+              <strong>Done</strong>, <strong>Running</strong>,
+              <strong>Failed</strong> and <strong>Timed out</strong> mean, the
+              command that failed, when an agent is <strong>Failed</strong>,
+              <strong>Silent</strong> or <strong>Stuck</strong> and what clears
+              it, why a hook's output is never shown and that it stays on the
+              agent's machine, in
+              <code>.stride/.hook-result-&lt;hook&gt;.json</code>, how an agent
+              on an older plugin looks, and that its events are kept for 30
+              days. The new Resources guide <em>Watch Your Agents Work</em>
+              walks through it, and <em>Watching Your Agents</em> now describes
+              the live panel.
             </li>
             <li>
               <strong>Watch one agent on a page of its own.</strong>
@@ -175,24 +173,22 @@
               not exist, it goes to the Agents page with the same message.
             </li>
             <li>
-              <strong>See a failed hook on the agent's card.</strong> On the
-              Agents page, each task an agent holds now shows its last hook
-              outcome under its step chip: the hook, its attempt and its
-              state, such as <strong>after_doing #2 running</strong> or
+              <strong>See a failed hook on the agent's tile.</strong> On the
+              Agents page (<code>/agents</code>), the tile of each task an agent
+              holds now shows its last hook outcome: the hook, its attempt and
+              its state, such as <strong>after_doing #2 running</strong> or
               <strong>after_doing #2 passed · 48s</strong>. A hook that failed
               or timed out shows the command that failed in monospace, such as
-              <strong>after_doing #1 failed:</strong>
-              <code>mix credo --strict</code> or
-              <strong>after_doing #1 timed out:</strong> <code>mix test</code>,
-              and its agent's card shows <strong>Failed</strong> with a warning
-              icon and moves to the top of the roster until a newer attempt
-              starts. The agent's live panel lists each hook run under its
-              task. Hook output is never shown, a task with no hook outcome
-              shows no line, and every member who can see the board sees it,
-              read-only members included. The labels are translated in all
-              seven languages; the hook names and commands are not. The
-              Resources guide <em>Watching Your Agents</em> explains the line
-              and the Failed state.
+              <strong>after_doing #1 failed:</strong> <code>mix credo
+              --strict</code> or <strong>after_doing #1 timed out:</strong>
+              <code>mix test</code>, and the tile moves to the top of
+              <strong>Needs you</strong> until a newer attempt starts. The
+              agent's live panel lists each hook run under its task. Hook output
+              is never shown, a task with no hook outcome shows no line, and
+              every member who can see the board sees it, read-only members
+              included. The labels are translated in all seven languages; the
+              hook names and commands are not. The Resources guide <em>Watching
+              Your Agents</em> explains the line.
             </li>
             <li>
               <strong>Hook outcomes on the activity endpoint.</strong> For
@@ -230,43 +226,45 @@
               and a refused request records nothing.
             </li>
             <li>
-              <strong>See which step each agent is in.</strong> Each live card
-              on the Agents page now shows a step chip for every task its
-              agent holds, with the task's identifier, the step and the time
-              in it, such as <strong>Implementing · 14m</strong>, or
-              <strong>Waiting for review · 2h</strong> for a task in Review,
-              so an agent holding two tasks shows two chips. A Doing task
-              whose agent sends heartbeats but no steps shows
-              <strong>Working</strong>, and one whose claim has sent no signal
-              at all shows
-              <strong>No live reporting - update the Stride plugin</strong>
-              instead. The labels are translated in all seven languages and
-              the time moves on with each roster refresh. For agent authors,
-              <code>POST /api/tasks/:id/activity</code> now also takes
+              <strong>See which step each agent is in.</strong> Each tile on the
+              Agents page (<code>/agents</code>) now shows the step its agent is
+              in, with the task's identifier, the step and the time in it, such
+              as <strong>Implementing · 14m</strong>, or <strong>Waiting for
+              review · 2h</strong> for a task in Review, so an agent holding two
+              tasks shows two steps. A Doing task whose agent sends heartbeats
+              but no steps shows <strong>Working</strong>, and one whose claim
+              has sent no signal at all shows <strong>No live reporting - update
+              the Stride plugin</strong> instead. The labels are translated in
+              all seven languages and the time moves on by itself. For agent
+              authors, <code>POST /api/tasks/:id/activity</code> now also takes
               workflow step events for <code>claim</code>,
               <code>explorer</code>, <code>planner</code>,
               <code>implementation</code>, <code>reviewer</code>,
               <code>complete</code> and <code>review_gate</code>, each
-              <code>started</code>, <code>finished</code>,
-              <code>failed</code> or <code>skipped</code>, and stores them for
-              30 days, and a failed report is never fatal. The Stride plugin for Claude Code
-              sends step events from version 1.97.0. The Resources guide
-              <em>Watching Your Agents</em> explains the chip.
+              <code>started</code>, <code>finished</code>, <code>failed</code>
+              or <code>skipped</code>, and stores them for 30 days, and a failed
+              report is never fatal. The Stride plugin for Claude Code sends
+              step events from version 1.97.0. See
+              <code>docs/AI-WORKFLOW.md</code>,
+              <code>docs/AGENT-HOOK-EXECUTION-GUIDE.md</code> and
+              <code>docs/api/post_tasks_id_activity.md</code>; the Resources
+              guide <em>Watching Your Agents</em> explains the steps.
             </li>
             <li>
-              <strong>See an agent as the Stride apps see it.</strong> The
-              agent details on the Agents page have a new
-              <strong>As the apps see it</strong> section at their foot,
-              closed until you open it. Open, it shows the agent exactly as
-              the iPhone and Android apps get it, as labelled values rather
-              than JSON: its name, owner, status, whether it is stuck or
-              dormant, its current task and every task it holds in Doing or
-              Review, the subagents it works through, its tasks today and in
-              the last 7 days, when it was last active, and how many agents
-              are working. Every time shows in your own time zone with its
-              UTC value beside it. When your plan has no app access, or the
-              apps don't list the agent, the section says so in one line. It
-              refreshes by itself while open.
+              <strong>See an agent as the Stride apps see it.</strong> An
+              agent's own page has a new <strong>As the apps see it</strong>
+              section at its foot, closed until you open it. Open, it shows the
+              agent's entry exactly as the iPhone and Android apps get it from
+              <code>GET /api/me/agents</code>, as labelled values rather than
+              JSON: its name, owner, status, whether it is stuck or dormant, its
+              current task and every task it holds in Doing or Review, the
+              subagents it works through, its tasks today and in the last 7
+              days, when it was last active, and how many agents are working.
+              Every time shows in your own time zone with its UTC value beside
+              it. When your plan has no app access, or the apps don't list the
+              agent, the section says so in one line. It refreshes by itself
+              while open, so when the web and an app disagree you can see
+              exactly what the app was sent.
             </li>
             <li>
               <strong>See why a target is at risk on its own page.</strong>
@@ -431,17 +429,32 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>The Agents page has one layout.</strong> The roster of
+              agent cards, the activity feed beside it and the toggle that chose
+              between them and the wall are gone: <code>/agents</code> always
+              opens the wall. The feed's filters went with it, and
+              <strong>Latest activity</strong> lists the last 10 events in its
+              place. An old link such as <code>/agents?view=roster</code> opens
+              the wall and keeps its board and status. <strong>As the apps see
+              it</strong> is now only on an agent's own page, which <strong>Open
+              details</strong> opens. <code>GET /api/me/agents</code>, the live
+              updates of the Stride apps and the apps themselves are unchanged.
+              The Resources guides <em>Watching Your Agents</em> and <em>Watch
+              Your Agents Work</em> and <code>docs/live-agent-view.md</code>
+              describe the one page.
+            </li>
+            <li>
               <strong>Idle agents leave the Agents page after 24 hours.</strong>
               An idle agent stays on <code>/agents</code> for 24 hours after its
               last activity, where it used to stay for 14 days. After that the
-              roster leaves it out, the Idle count no longer includes it, and
-              the wall folds it into a last line, as in <em>Show 4 not seen in
-              24 hours</em>, that opens a list with each one's name, owner and
-              last activity. An agent that holds a task or has a session between
-              tasks always stays, and one that starts work again is back at
-              once. An agent's own page, following an agent, stalled delivery
-              targets, <code>GET /api/me/agents</code> and the Stride apps are
-              unchanged. Whoever runs the Stride server can change the limit:
+              Idle count no longer includes it, and the page folds it into a
+              last line, as in <em>Show 4 not seen in 24 hours</em>, that opens
+              a list with each one's name, owner and last activity. An agent
+              that holds a task or has a session between tasks always stays, and
+              one that starts work again is back at once. An agent's own page,
+              following an agent, stalled delivery targets, <code>GET
+              /api/me/agents</code> and the Stride apps are unchanged. Whoever
+              runs the Stride server can change the limit:
               <code>idle_hours</code> (24) under <code>config :kanban,
               Kanban.Agents</code>.
             </li>
@@ -515,21 +528,19 @@
               count agents.
             </li>
             <li>
-              <strong>An agent's card opens its live panel.</strong> Selecting
-              an agent on the Agents page now opens the live agent panel in
-              place of the old details: who the agent is and its last signal,
-              each task it holds with its steps, hooks and activity, what it
-              last completed when it holds none, and the tasks it completed
-              today. <strong>As the apps see it</strong> is at the panel's
-              foot, closed until you open it. <strong>Open details</strong>
-              opens the same panel on a page of its own. The panel and the
-              agent's card follow each step and hook the agent reports as it
-              happens, without reloading the roster. The panel follows the
-              board filter, and selecting the card again or
-              <strong>Clear</strong> closes it. The old details' throughput
-              chart, success rate, claims, failures and recent activity lists
-              are gone; the feed beside the roster still shows the agent's
-              events.
+              <strong>An agent's tile opens its live panel.</strong> Selecting
+              an agent on the Agents page (<code>/agents</code>) now opens the
+              live agent panel in place of the old details: who the agent is and
+              its last signal, each task it holds with its steps, hooks and
+              activity, what it last completed when it holds none, and the tasks
+              it completed today. <strong>Open details</strong> opens the agent
+              on a page of its own at <code>/agents/live/:agent_key</code>, with
+              <strong>As the apps see it</strong> at its foot, closed until you
+              open it. The panel and the agent's tiles follow each step and hook
+              the agent reports as it happens, without reloading the page. The
+              panel follows the board filter, and selecting the agent again or
+              <strong>Close</strong> closes it. The old details' throughput
+              chart, claims, failures and recent activity lists are gone.
             </li>
             <li>
               <strong>The app's controls show for everyone.</strong> Now that
@@ -557,17 +568,15 @@
               over an hour is.
             </li>
             <li>
-              <strong>Subagents roll up under their agent.</strong> A
-              subagent, named after the agent that started it with its own
-              name in brackets, such as
-              <code>Claude Opus 5.5 (stride:task-runner)</code>, is no longer
-              hidden: its work counts on its parent's card, which names it
-              under the agent's name as
-              <strong>via stride:task-runner</strong>. Agents run by
-              different people are never rolled together. The web header and
-              the Stride apps count working agents the same way. The
-              Resources guide <em>Watching Your Agents</em> describes the
-              roster.
+              <strong>Subagents roll up under their agent.</strong> A subagent,
+              named after the agent that started it with its own name in
+              brackets, such as <code>Claude Opus 5.5
+              (stride:task-runner)</code>, is no longer hidden: its work counts
+              as its parent's, and the task's tile names it as <strong>via
+              stride:task-runner</strong>. Agents run by different people are
+              never rolled together. The web page and the Stride apps count
+              working agents the same way. The Resources guide <em>Watching Your
+              Agents</em> describes it.
             </li>
             <li>
               <strong>For agent authors.</strong> <code>POST
@@ -579,28 +588,21 @@
               <code>docs/api/me_agents.md</code>.
             </li>
             <li>
-              <strong>The Agents page is about agents.</strong> The Agents
-              page (<code>/agents</code>) no longer shows delivery. The
-              delivery trends, the header's average cycle time and its
-              time-range menu are gone: completions over time and cycle time
-              are on the Metrics page (<code>/metrics</code>), and the
-              success rate is dropped, not moved. The delivery health counts
-              are gone too, since each target shows its own status on its
-              page and in the <strong>Targets</strong> strip.
-              <strong>Why targets are at risk</strong>, with
-              <strong>Reassign</strong>, <strong>Reprioritize</strong> and
-              their <strong>Undo</strong>, is on each at-risk target's page
-              (<code>/targets/:id</code>) as
-              <strong>Why this target is at risk</strong>. A roster card still
-              names the delivery target and goal its agent's task is
-              advancing, and the roster now puts agents with a failed hook
-              first, then silent or stuck agents, then working agents, the one
-              longest in its current step first, then agents between tasks,
-              then agents waiting for review, then idle agents, then dormant
-              ones. The
-              Resources guides <em>Watching Your Agents</em> and
-              <em>Planning With Targets</em> describe the pages as they are
-              now.
+              <strong>The Agents page is about agents.</strong> The Agents page
+              (<code>/agents</code>) no longer shows delivery. The delivery
+              trends, the header's average cycle time and its time-range menu
+              are gone: completions over time and cycle time are on the Metrics
+              page (<code>/metrics</code>), and the success rate is dropped, not
+              moved. The delivery health counts are gone too, since each target
+              shows its own status on its page and in the
+              <strong>Targets</strong> strip. <strong>Why targets are at
+              risk</strong>, with <strong>Reassign</strong>,
+              <strong>Reprioritize</strong> and their <strong>Undo</strong>, is
+              on each at-risk target's page (<code>/targets/:id</code>) as
+              <strong>Why this target is at risk</strong>. A tile still names
+              the delivery goal and target its task is advancing. The Resources
+              guides <em>Watching Your Agents</em> and <em>Planning With
+              Targets</em> describe the pages as they are now.
             </li>
           </ul>
         </div>

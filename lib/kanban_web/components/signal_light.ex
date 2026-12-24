@@ -20,8 +20,7 @@ defmodule KanbanWeb.SignalLight do
   The age is computed at render from `now` and moves on each roster refresh and tick.
   It is a relative duration, so it never goes through `KanbanWeb.LocalTime`;
   it comes from `KanbanWeb.TimeAgo.format_age/3`, which already says "ago" (or
-  "just now"), and the translated sentence is built around that text. The
-  identifier is data, rendered only through HEEx escaping.
+  "just now"), and the translated sentence is built around that text.
   """
   use KanbanWeb, :html
 
@@ -37,14 +36,10 @@ defmodule KanbanWeb.SignalLight do
       age. A time later than `now` reads "just now".
     * `now` — the time the age is measured to; `nil` (the default) means
       `DateTime.utc_now/0` at render. Tests pass a fixed time.
-    * `identifier` — the task the light belongs to, shown before the state
-      and in the accessible name; `nil` (the default) shows none. Pass it
-      only when a card shows several lights.
   """
   attr :state, :atom, default: nil
   attr :at, :any, default: nil
   attr :now, :any, default: nil
-  attr :identifier, :string, default: nil
 
   def signal_light(%{state: nil} = assigns), do: ~H""
 
@@ -55,7 +50,7 @@ defmodule KanbanWeb.SignalLight do
       assign(assigns,
         label: state_label(assigns.state),
         age: age,
-        name: accessible_name(assigns.state, age, assigns.identifier)
+        name: accessible_name(assigns.state, age)
       )
 
     ~H"""
@@ -67,9 +62,6 @@ defmodule KanbanWeb.SignalLight do
       title={@name}
       style={light_style(@state)}
     >
-      <span :if={@identifier} data-signal-light-task style="font-weight: 600;">
-        {@identifier}
-      </span>
       <span aria-hidden="true" data-signal-light-icon>{glyph(@state)}</span>
       <span data-signal-light-label style="font-weight: 600;">{@label}</span>
       <span :if={@age} data-signal-light-age aria-hidden="true">{@age}</span>
@@ -100,17 +92,11 @@ defmodule KanbanWeb.SignalLight do
     )
   end
 
-  # "Quiet", "Quiet, last signal 8s ago", "W12: Quiet, last signal 8s ago".
-  defp accessible_name(state, age, identifier) do
-    name = state_label(state)
+  # "Quiet", or "Quiet, last signal 8s ago".
+  defp accessible_name(state, nil), do: state_label(state)
 
-    name =
-      if age, do: pgettext("signal light", "%{state}, %{age}", state: name, age: age), else: name
-
-    if identifier,
-      do: pgettext("signal light", "%{task}: %{state}", task: identifier, state: name),
-      else: name
-  end
+  defp accessible_name(state, age),
+    do: pgettext("signal light", "%{state}, %{age}", state: state_label(state), age: age)
 
   defp glyph(:active), do: "●"
   defp glyph(:quiet), do: "◐"

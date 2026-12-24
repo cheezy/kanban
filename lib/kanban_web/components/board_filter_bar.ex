@@ -183,7 +183,7 @@ defmodule KanbanWeb.BoardFilterBar do
   end
 
   # Theme-aware tokens only, matching the compact workspace filter selects
-  # (`KanbanWeb.AgentsHeader` scope filters).
+  # (`KanbanWeb.AgentsLive.Components.BoardMenu`).
   defp control_style do
     [
       "padding: 4px 10px; border-radius: 5px; width: 100%;",

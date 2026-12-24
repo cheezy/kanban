@@ -23,7 +23,7 @@ defmodule KanbanWeb.AgentsLive.TickTest do
   alias Phoenix.LiveView.Socket
 
   @agent "Claude Opus 5.5"
-  @card ~s([data-agent-roster-card][data-agent-name="#{@agent}"])
+  @tile "[data-wall-tile]"
   @panel "[data-live-agent-panel]"
 
   describe "Tick.schedule/1" do
@@ -114,11 +114,16 @@ defmodule KanbanWeb.AgentsLive.TickTest do
 
     defp age_task(task, _minutes), do: task
 
-    defp silent_count(view),
-      do: view |> element(~s([data-agents-fleet-health-stat="silent"])) |> render()
+    defp silent_count(view), do: view |> element("[data-wall-stat=silent]") |> render()
+
+    defp open_panel(view),
+      do: view |> element("#{@tile} > [data-wall-open-panel]", @agent) |> render_click()
 
     defp panel_light?(view, state), do: has_element?(view, "#{@panel} [data-signal=#{state}]")
-    defp card_light?(view, state), do: has_element?(view, "#{@card} [data-signal=#{state}]")
+    defp tile?(view), do: has_element?(view, @tile, @agent)
+
+    defp tile_light?(view, state, agent \\ @agent),
+      do: has_element?(view, "#{@tile}[data-signal=#{state}]", agent)
 
     # The queries `view` itself runs while `fun` does, up to its next render.
     defp queries_of(view, fun) do
@@ -150,22 +155,22 @@ defmodule KanbanWeb.AgentsLive.TickTest do
       end
     end
 
-    test "AgentsLive tick turns an Active card Quiet after 2 minutes with no new message",
+    test "AgentsLive tick turns an Active tile Quiet after 2 minutes with no new message",
          %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/agents")
 
       pass(view, 1)
       tick(view)
-      assert card_light?(view, "active")
+      assert tile_light?(view, "active")
 
       pass(view, 1)
       tick(view)
-      assert card_light?(view, "quiet")
-      assert has_element?(view, @card, "last signal 2m ago")
+      assert tile_light?(view, "quiet")
+      assert has_element?(view, @tile, "last signal 2m ago")
 
       pass(view, 28)
       tick(view)
-      assert card_light?(view, "silent")
+      assert tile_light?(view, "silent")
     end
 
     test "AgentsLive tick runs no database query", %{conn: conn, user: user, team: team} do
@@ -174,7 +179,7 @@ defmodule KanbanWeb.AgentsLive.TickTest do
       pass(view, 5)
       assert queries_of(view, fn -> send(view.pid, :tick) end) == []
 
-      view |> element(@card) |> render_click()
+      open_panel(view)
       pass(view, 40)
       assert queries_of(view, fn -> send(view.pid, :tick) end) == []
 
@@ -183,17 +188,16 @@ defmodule KanbanWeb.AgentsLive.TickTest do
       assert queries_of(page, fn -> send(page.pid, :tick) end) == []
     end
 
-    test "the card, the header counts, the filtered roster and the open panel move on one tick",
-         %{conn: conn} do
+    test "the tile, the counts and the open panel move on one tick", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(@card) |> render_click()
+      open_panel(view)
       assert panel_light?(view, "active")
       before = silent_count(view)
       pass(view, 45)
 
       tick(view)
 
-      assert card_light?(view, "silent")
+      assert tile_light?(view, "silent")
       assert panel_light?(view, "silent")
       refute silent_count(view) == before
       assert assigns(view).fleet_health.silent == 1
@@ -227,91 +231,38 @@ defmodule KanbanWeb.AgentsLive.TickTest do
     test "the status filter follows the tick, and its line names the status left empty",
          %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/agents?status=active")
-      assert has_element?(view, @card)
+      assert tile?(view)
 
       pass(view, 3)
       tick(view)
 
-      refute has_element?(view, @card)
-      assert has_element?(view, "[data-agents-roster-no-match=active]", "Active")
+      refute tile?(view)
+      assert has_element?(view, "#wall-empty", "Active")
       assert assigns(view).status == :active
     end
 
-    test "a card of an idle agent goes when it passes 24 hours, with no query",
-         %{conn: conn, team: team, task: task} do
-      done = team.board |> Columns.list_columns() |> Enum.find(&(&1.name == "Done"))
-      at = :second |> DateTime.utc_now() |> DateTime.add(-86_000)
-      times = [claimed_at: at, last_signal_at: at, completed_at: at]
-
-      Task
-      |> where([t], t.id == ^task.id)
-      |> Repo.update_all(
-        set:
-          [
-            column_id: done.id,
-            status: :completed,
-            completed_by_agent: @agent,
-            completed_by_id: team.owner.id
-          ] ++ times
-      )
-
-      {:ok, view, _html} = live(conn, ~p"/agents?status=idle")
-      assert has_element?(view, @card)
-      assert assigns(view).fleet_health.idle == 1
-
-      # More than the limit has now passed since anything the agent did.
-      :sys.replace_state(view.pid, fn state ->
-        update_in(state.socket.assigns.task_sets.roster_tasks, fn tasks ->
-          for task <- tasks,
-              do:
-                Map.merge(
-                  task,
-                  Map.new(times, fn {key, at} -> {key, DateTime.add(at, -1000)} end)
-                )
-        end)
-      end)
-
-      assert queries_of(view, fn -> send(view.pid, :tick) end) == []
-      refute has_element?(view, @card)
-      assert has_element?(view, "[data-agents-roster-empty]")
-      assert assigns(view).fleet_health.idle == 0
-    end
-
-    test "a card comes in when its agent reaches the status", %{conn: conn} do
+    test "a tile comes in when its agent reaches the status", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/agents?status=silent")
-      refute has_element?(view, @card)
+      refute tile?(view)
 
       pass(view, 31)
       tick(view)
 
-      assert card_light?(view, "silent")
-      refute has_element?(view, "[data-agents-roster-no-match]")
+      assert tile_light?(view, "silent")
+      refute has_element?(view, "#wall-empty")
     end
 
-    test "the selected agent and its open section stay when it leaves the status",
-         %{conn: conn} do
+    test "the selected agent stays when it leaves the status", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/agents?status=active")
-      view |> element(@card) |> render_click()
-      render_click(view, "toggle_detail_section", %{"section" => "apps"})
+      open_panel(view)
       before = assigns(view)
 
       pass(view, 3)
       tick(view)
 
-      refute has_element?(view, @card)
+      refute tile?(view)
       assert panel_light?(view, "quiet")
       assert assigns(view).selected_agent == before.selected_agent
-      assert assigns(view).expanded_detail_sections == before.expanded_detail_sections
-      assert assigns(view).apps_view == before.apps_view
-    end
-
-    test "the selected card stays selected across a tick", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(@card) |> render_click()
-
-      tick(view)
-
-      assert has_element?(view, "#{@card}[data-agent-selected=true]")
     end
 
     test "A tick racing an agent_event refresh leaves the newer data on the page",
@@ -326,8 +277,8 @@ defmodule KanbanWeb.AgentsLive.TickTest do
       send(view.pid, :refresh_agents_data)
       tick(view)
 
-      assert card_light?(view, "active")
-      assert has_element?(view, ~s([data-agent-name="Codex"] [data-signal=active]))
+      assert tile_light?(view, "active")
+      assert tile_light?(view, "active", "Codex")
     end
 
     test "a tick keeps a refresh that is still waiting", %{conn: conn, team: team} do
@@ -393,7 +344,7 @@ defmodule KanbanWeb.AgentsLive.TickTest do
 
       tick(view)
 
-      assert has_element?(view, "[data-agents-roster-empty]")
+      assert has_element?(view, "#wall-empty")
       assert is_reference(assigns(view).tick_timer)
     end
 

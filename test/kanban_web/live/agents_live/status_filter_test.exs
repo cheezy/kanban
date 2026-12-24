@@ -1,7 +1,8 @@
 defmodule KanbanWeb.AgentsLive.StatusFilterTest do
   @moduledoc """
-  The status filter of `/agents` (W3297): the selector, the URL that keeps it
-  beside the board, and the cards it leaves out as loads and events arrive.
+  The status filter of `/agents` (W3297): the URL that keeps it beside the board,
+  and the agents it leaves out as loads and events arrive. The buttons themselves
+  are in `StatusPillsTest`.
   """
   # Not async: the query counter is a global telemetry handler.
   use KanbanWeb.ConnCase, async: false
@@ -17,12 +18,12 @@ defmodule KanbanWeb.AgentsLive.StatusFilterTest do
   alias Kanban.Repo
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
-  alias KanbanWeb.AgentsLive.Components.StatusFilter
+  alias KanbanWeb.AgentsLive.Components.StatusPills
   alias KanbanWeb.AgentsLive.Filters
 
-  @select "#agents-filter-form select#agents-filter-status[name=status]"
-  @no_match "[data-agents-roster-no-match]"
-  @no_agents "[data-agents-roster-empty]"
+  @empty "#wall-empty"
+  @no_match "No agent matches the status"
+  @no_agents "No task is claimed right now."
 
   setup :register_and_log_in_user
 
@@ -69,23 +70,29 @@ defmodule KanbanWeb.AgentsLive.StatusFilterTest do
     }
   end
 
-  defp choose(view, params),
-    do: view |> form("#agents-filter-form", params) |> render_change()
+  defp choose_board(view, board),
+    do: view |> form("#agents-filter-form", %{"board_id" => board.id}) |> render_change()
 
-  # The names on the cards, in order.
-  defp cards(view) do
+  defp choose_status(view, status),
+    do: view |> element("#agents-status-#{status}") |> render_click()
+
+  defp chosen?(view, status),
+    do: has_element?(view, ~s(#agents-status-#{status}[aria-pressed="true"]))
+
+  # The names on the tiles and in the idle strip, sorted.
+  defp names(view) do
     view
     |> render()
     |> LazyHTML.from_document()
-    |> LazyHTML.query("[data-agent-roster-card]")
-    |> LazyHTML.attribute("data-agent-name")
+    |> LazyHTML.query("[data-wall-tile-name], [data-wall-idle-name]")
+    |> Enum.map(&(&1 |> LazyHTML.text() |> String.trim()))
+    |> Enum.sort()
   end
 
-  defp header(view) do
-    for tile <- ~w(silent failed_hook) do
-      view |> element(~s([data-agents-fleet-health-stat="#{tile}"])) |> render()
-    end
-  end
+  defp open_panel(view, name),
+    do: view |> element("[data-wall-tile] > [data-wall-open-panel]", name) |> render_click()
+
+  defp counts(view), do: view |> element("[data-wall-stats]") |> render()
 
   defp assigns(view), do: :sys.get_state(view.pid).socket.assigns
 
@@ -119,49 +126,6 @@ defmodule KanbanWeb.AgentsLive.StatusFilterTest do
     end
   end
 
-  describe "the selector" do
-    test "sits beside the board selector with a label, and offers every status",
-         %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/agents")
-
-      assert has_element?(
-               view,
-               "#agents-filter-board + #{@select |> String.split() |> List.last()}"
-             )
-
-      assert has_element?(view, ~s(#{@select}[aria-label="Status"]))
-
-      options =
-        view |> render() |> LazyHTML.from_document() |> LazyHTML.query("#{@select} option")
-
-      assert Enum.map(options, &(&1 |> LazyHTML.text() |> String.trim())) ==
-               ["All statuses", "Active", "Quiet", "Silent", "Failed hook"] ++
-                 ["Between tasks", "Waiting", "Idle"]
-
-      assert LazyHTML.attribute(options, "value") ==
-               ["" | Enum.map(Filters.statuses(), &Atom.to_string/1)]
-    end
-
-    test "names every status in every language" do
-      for locale <- Gettext.known_locales(KanbanWeb.Gettext) do
-        Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
-          labels = Enum.map(Filters.statuses(), &StatusFilter.label/1)
-
-          assert Enum.all?(labels, &(&1 != ""))
-          assert labels == Enum.uniq(labels)
-        end)
-      end
-    end
-
-    test "has a translated label in the viewer's language", %{conn: conn} do
-      {:ok, view, _html} =
-        conn |> Plug.Conn.put_session(:locale, "fr") |> live(~p"/agents?status=idle")
-
-      refute has_element?(view, "#{@select} option", "All statuses")
-      assert has_element?(view, "#{@select}[aria-label]")
-    end
-  end
-
   describe "choosing a status" do
     setup %{team: team} do
       claim(team, "Busy", 0)
@@ -173,43 +137,43 @@ defmodule KanbanWeb.AgentsLive.StatusFilterTest do
     test "AgentsLive status filter shows only Silent agents and survives a refresh",
          %{conn: conn, team: team} do
       {:ok, view, _html} = live(conn, ~p"/agents")
-      assert view |> cards() |> Enum.sort() == ~w(Busy Gone Slow)
+      assert names(view) == ~w(Busy Gone Slow)
 
-      choose(view, %{"status" => "silent"})
+      choose_status(view, :silent)
       assert_patch(view, ~p"/agents?status=silent")
-      assert cards(view) == ["Gone"]
+      assert names(view) == ["Gone"]
 
       claim(team, "Lost", 50)
       claim(team, "Fresh", 0)
       send(view.pid, :refresh_agents_data)
-      assert view |> cards() |> Enum.sort() == ~w(Gone Lost)
-      assert has_element?(view, "#{@select} option[value=silent][selected]")
+      assert names(view) == ~w(Gone Lost)
+      assert chosen?(view, :silent)
     end
 
     test "is read from the URL", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/agents?status=quiet")
 
-      assert cards(view) == ["Slow"]
-      assert has_element?(view, "#{@select} option[value=quiet][selected]")
+      assert names(view) == ["Slow"]
+      assert chosen?(view, :quiet)
     end
 
     test "every status again shows every agent and leaves the URL", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/agents?status=quiet")
 
-      choose(view, %{"status" => ""})
+      choose_status(view, :all)
 
       assert_patch(view, ~p"/agents")
-      assert view |> cards() |> Enum.sort() == ~w(Busy Gone Slow)
+      assert names(view) == ~w(Busy Gone Slow)
     end
 
-    test "leaves the header counts as they were", %{conn: conn} do
+    test "leaves the counts as they were", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/agents")
-      before = header(view)
+      before = counts(view)
       stats = assigns(view).stats
 
       for status <- Filters.statuses() do
-        choose(view, %{"status" => Atom.to_string(status)})
-        assert header(view) == before
+        choose_status(view, status)
+        assert counts(view) == before
         assert assigns(view).stats == stats
       end
     end
@@ -217,9 +181,9 @@ defmodule KanbanWeb.AgentsLive.StatusFilterTest do
     test "runs no query, and one load only for a board", %{conn: conn, team: team} do
       {:ok, view, _html} = live(conn, ~p"/agents")
 
-      assert queries_of(view, fn -> choose(view, %{"status" => "active"}) end) == []
-      assert queries_of(view, fn -> choose(view, %{"status" => "active"}) end) == []
-      refute queries_of(view, fn -> choose(view, %{"board_id" => team.board.id}) end) == []
+      assert queries_of(view, fn -> choose_status(view, :active) end) == []
+      assert queries_of(view, fn -> choose_status(view, :active) end) == []
+      refute queries_of(view, fn -> choose_board(view, team.board) end) == []
     end
 
     test "a URL with filters loads the page once", %{conn: conn, team: team} do
@@ -252,15 +216,15 @@ defmodule KanbanWeb.AgentsLive.StatusFilterTest do
         {:ok, view, _html} = live(conn, ~p"/agents?#{%{status: value}}")
 
         assert assigns(view).status == nil
-        assert view |> cards() |> Enum.sort() == ~w(Busy Slow)
-        refute has_element?(view, @no_match)
+        assert names(view) == ~w(Busy Slow)
+        refute has_element?(view, @empty)
       end
     end
 
     test "a status that is not a string is ignored", %{conn: conn} do
       for url <- ["/agents?status[]=active", "/agents?status[a]=active"] do
         {:ok, view, _html} = live(conn, url)
-        assert view |> cards() |> Enum.sort() == ~w(Busy Slow)
+        assert names(view) == ~w(Busy Slow)
       end
     end
 
@@ -270,7 +234,7 @@ defmodule KanbanWeb.AgentsLive.StatusFilterTest do
       render_change(view, "filter_change", %{"board_id" => "", "status" => "<script>"})
 
       assert_patch(view, ~p"/agents")
-      assert view |> cards() |> Enum.sort() == ~w(Busy Slow)
+      assert names(view) == ~w(Busy Slow)
     end
   end
 
@@ -287,21 +251,23 @@ defmodule KanbanWeb.AgentsLive.StatusFilterTest do
          %{conn: conn, team: team, other: other} do
       {:ok, view, _html} = live(conn, ~p"/agents")
 
-      choose(view, %{"status" => "quiet"})
-      assert view |> cards() |> Enum.sort() == ~w(Away Slow)
+      choose_status(view, :quiet)
+      assert names(view) == ~w(Away Slow)
 
-      choose(view, %{"board_id" => other.board.id})
+      choose_board(view, other.board)
       assert_patch(view, ~p"/agents?#{[board_id: other.board.id, status: "quiet"]}")
-      assert cards(view) == ["Away"]
+      assert names(view) == ["Away"]
 
-      choose(view, %{"board_id" => team.board.id, "status" => "active"})
-      assert cards(view) == ["Busy"]
+      choose_board(view, team.board)
+      choose_status(view, :active)
+      assert_patch(view, ~p"/agents?#{[board_id: team.board.id, status: "active"]}")
+      assert names(view) == ["Busy"]
     end
 
     test "both are read from the URL", %{conn: conn, other: other} do
       {:ok, view, _html} = live(conn, ~p"/agents?#{[board_id: other.board.id, status: "quiet"]}")
 
-      assert cards(view) == ["Away"]
+      assert names(view) == ["Away"]
 
       assert has_element?(
                view,
@@ -317,10 +283,10 @@ defmodule KanbanWeb.AgentsLive.StatusFilterTest do
         live(conn, ~p"/agents?#{[board_id: stranger.board.id, status: "quiet"]}")
 
       assert assigns(view).board_id == nil
-      assert view |> cards() |> Enum.sort() == ~w(Away Slow)
+      assert names(view) == ~w(Away Slow)
 
       render_patch(view, ~p"/agents?#{[board_id: stranger.board.id]}")
-      assert view |> cards() |> Enum.sort() == ~w(Away Busy Slow)
+      assert names(view) == ~w(Away Busy Slow)
     end
   end
 
@@ -330,34 +296,26 @@ defmodule KanbanWeb.AgentsLive.StatusFilterTest do
       {:ok, view, _html} = live(conn, ~p"/agents")
 
       for status <- Filters.statuses() do
-        choose(view, %{"status" => Atom.to_string(status)})
-        assert cards(view) == []
-        assert has_element?(view, "[data-agents-roster-no-match=#{status}]")
-        assert has_element?(view, @no_match, StatusFilter.label(status))
-        refute has_element?(view, @no_agents)
+        choose_status(view, status)
+        assert names(view) == []
+        assert has_element?(view, @empty, "#{@no_match} “#{StatusPills.label(status)}”.")
+        refute has_element?(view, @empty, @no_agents)
       end
 
-      choose(view, %{"status" => ""})
-      refute has_element?(view, @no_match)
-      assert cards(view) == ["Plain"]
-    end
-
-    test "an empty page keeps its own line", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/agents?status=silent")
-
-      assert has_element?(view, @no_agents, "No agents to show right now.")
-      refute has_element?(view, @no_match)
+      choose_status(view, :all)
+      refute has_element?(view, @empty)
+      assert names(view) == ["Plain"]
     end
 
     test "the line goes once an agent is in it", %{conn: conn, team: team} do
       task = claim(team, "Busy", 0)
       {:ok, view, _html} = live(conn, ~p"/agents?status=failed_hook")
-      assert has_element?(view, @no_match, "Failed hook")
+      assert has_element?(view, @empty, "Failed hook")
 
       report(team, task, "Busy", [failed_hook()])
 
-      assert cards(view) == ["Busy"]
-      refute has_element?(view, @no_match)
+      assert names(view) == ["Busy"]
+      refute has_element?(view, @empty)
     end
   end
 
@@ -368,11 +326,11 @@ defmodule KanbanWeb.AgentsLive.StatusFilterTest do
 
     test "takes a card out of the status its agent leaves", %{conn: conn, team: team, busy: busy} do
       {:ok, view, _html} = live(conn, ~p"/agents?status=active")
-      assert view |> cards() |> Enum.sort() == ~w(Busy Other)
+      assert names(view) == ~w(Busy Other)
 
       report(team, busy, "Busy", [failed_hook()])
 
-      assert cards(view) == ["Other"]
+      assert names(view) == ["Other"]
     end
 
     test "of a hidden agent brings no card", %{conn: conn, team: team, busy: busy} do
@@ -381,7 +339,7 @@ defmodule KanbanWeb.AgentsLive.StatusFilterTest do
 
       report(team, busy, "Busy", [%{"step" => "planner", "state" => "started"}])
 
-      assert cards(view) == ["Slow"]
+      assert names(view) == ["Slow"]
     end
 
     test "of a shown agent updates its card in place", %{conn: conn, team: team, busy: busy} do
@@ -390,37 +348,23 @@ defmodule KanbanWeb.AgentsLive.StatusFilterTest do
 
       report(team, busy, "Busy", [%{"step" => "planner", "state" => "started"}])
 
-      assert view |> cards() |> Enum.sort() == ~w(Busy Other)
-      assert has_element?(view, ~s([data-agent-name="Busy"] [data-agent-step-chip]))
+      assert names(view) == ~w(Busy Other)
+      assert has_element?(view, "#wall-tile-#{busy.id} [data-agent-step-chip]")
     end
   end
 
+  # That its panel stays while its tile is hidden is in `WallPanelTest`.
   describe "the selected agent" do
-    test "keeps its panel when the status hides its card, and gets its card back selected",
-         %{conn: conn, team: team} do
+    test "choosing another does not bring back the hidden tile", %{conn: conn, team: team} do
       claim(team, "Busy", 0)
       claim(team, "Slow", 10)
       {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-agent-name="Busy"])) |> render_click()
+      open_panel(view, "Busy")
+      choose_status(view, :quiet)
 
-      choose(view, %{"status" => "quiet"})
-      assert cards(view) == ["Slow"]
-      assert has_element?(view, "[data-live-agent-panel]", "Busy")
+      open_panel(view, "Slow")
 
-      choose(view, %{"status" => ""})
-      assert has_element?(view, ~s([data-agent-name="Busy"][data-agent-selected=true]))
-    end
-
-    test "choosing another does not bring back the hidden card", %{conn: conn, team: team} do
-      claim(team, "Busy", 0)
-      claim(team, "Slow", 10)
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-agent-name="Busy"])) |> render_click()
-      choose(view, %{"status" => "quiet"})
-
-      view |> element(~s([data-agent-name="Slow"])) |> render_click()
-
-      assert cards(view) == ["Slow"]
+      assert names(view) == ["Slow"]
       assert has_element?(view, "[data-live-agent-panel]", "Slow")
     end
   end

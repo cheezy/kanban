@@ -1,12 +1,12 @@
 defmodule KanbanWeb.AgentsLive.Components.IdleStrip do
   @moduledoc """
-  The strip of idle agents below the cards of the wall at `/agents?view=wall`
+  The strip of idle agents below the cards of the wall at `/agents`
   (Live Agent View design, section 8): how many there are, then each one's name,
   owner and last activity, the most recently active first.
 
   `KanbanWeb.AgentsLive.WallState` chooses the agents and
   `KanbanWeb.AgentsLive.Components.Wall` the statuses that show the strip. The
-  order is the roster's (`Kanban.Agents.live_order/2`), where an agent with no
+  order is the one of `Kanban.Agents.live_order/2`, where an agent with no
   activity time comes last. With no agent there is no strip.
 
   Its last line folds the older idle agents, the ones past
@@ -24,7 +24,6 @@ defmodule KanbanWeb.AgentsLive.Components.IdleStrip do
 
   alias Kanban.Agents
   alias KanbanWeb.AgentKey
-  alias KanbanWeb.AgentRosterCard
   alias KanbanWeb.AgentsLive.Filters
   alias KanbanWeb.WallOpener
 
@@ -162,7 +161,7 @@ defmodule KanbanWeb.AgentsLive.Components.IdleStrip do
           {@agent.name}
         </span>
         <span
-          :if={owner = AgentRosterCard.owner_label(@agent.owner)}
+          :if={owner = Agents.owner_label(@agent.owner)}
           data-agent-owner
           style="min-width: 0; color: var(--ink-3);"
         >

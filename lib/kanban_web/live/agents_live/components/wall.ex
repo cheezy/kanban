@@ -1,6 +1,6 @@
 defmodule KanbanWeb.AgentsLive.Components.Wall do
   @moduledoc """
-  The wall of `/agents?view=wall` (Live Agent View design, section 23, Phase 12,
+  The wall, which `/agents` shows (Live Agent View design, section 23, Phase 12,
   item 34; section 8): a title row, the stat cards
   (`KanbanWeb.AgentsLive.Components.WallStats`), the status pills
   (`KanbanWeb.AgentsLive.Components.StatusPills`), then the tiles,
@@ -13,7 +13,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   Latest activity panel (`KanbanWeb.AgentsLive.Components.LatestActivity`) is at
   their right. While an agent is selected, its live panel
   (`KanbanWeb.LiveAgentPanel`, without the apps' view) takes the place of the latest
-  activity. It has none of the roster's feed.
+  activity.
 
   A tile, a card and an idle agent open that panel while the right column fits
   beside the tiles, and the agent's own page where it does not
@@ -21,8 +21,8 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   stays, below the tiles.
 
   The title row holds the heading and the live indicator at the left, and the
-  board selector and the Roster | Wall toggle at the right, where the roster has
-  them. It wraps when it runs out of width.
+  board menu (`KanbanWeb.AgentsLive.Components.BoardMenu`) at the right. It wraps
+  when it runs out of width.
 
   Each grid is a stream: a tile is rendered when it is inserted,
   and `KanbanWeb.AgentsLive.WallState` inserts only the tiles a broadcast
@@ -44,12 +44,11 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   use KanbanWeb, :html
 
   alias KanbanWeb.AgentKey
-  alias KanbanWeb.AgentsHeader
+  alias KanbanWeb.AgentsLive.Components.BoardMenu
   alias KanbanWeb.AgentsLive.Components.FinishedToday
   alias KanbanWeb.AgentsLive.Components.IdleStrip
   alias KanbanWeb.AgentsLive.Components.LatestActivity
   alias KanbanWeb.AgentsLive.Components.LiveIndicator
-  alias KanbanWeb.AgentsLive.Components.StatusFilter
   alias KanbanWeb.AgentsLive.Components.StatusPills
   alias KanbanWeb.AgentsLive.Components.WallStats
   alias KanbanWeb.AgentsLive.Filters
@@ -89,8 +88,6 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
 
     ~H"""
     <div data-agents-wall class="flex-1 min-h-0 flex flex-col">
-      <%!-- The same band class, side padding and type as the roster's header, so
-            the controls keep their place when the view changes. --%>
       <div
         data-agents-wall-toolbar
         class="stride-screen agents-header-band"
@@ -106,14 +103,9 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
         ]}>
           {gettext("Agents")}
         </h1>
-        <LiveIndicator.live_indicator connected_count={@connected_count} variant={:inline} />
+        <LiveIndicator.live_indicator connected_count={@connected_count} />
         <div style="margin-left: auto; min-width: 0;">
-          <AgentsHeader.scope_filters
-            boards={@boards}
-            board_id={@board_id}
-            status={@status}
-            view={:wall}
-          />
+          <BoardMenu.board_menu boards={@boards} board_id={@board_id} status={@status} />
         </div>
       </div>
 
@@ -294,5 +286,5 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   defp empty_text(nil), do: gettext("No task is claimed right now.")
 
   defp empty_text(status),
-    do: gettext("No agent matches the status “%{status}”.", status: StatusFilter.label(status))
+    do: gettext("No agent matches the status “%{status}”.", status: StatusPills.label(status))
 end

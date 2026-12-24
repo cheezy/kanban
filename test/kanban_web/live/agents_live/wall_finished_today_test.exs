@@ -22,7 +22,7 @@ defmodule KanbanWeb.AgentsLive.WallFinishedTodayTest do
   alias KanbanWeb.AgentsLive.Filters
 
   @agent "Claude Opus 5.6"
-  @wall "/agents?view=wall"
+  @wall "/agents"
   @card "[data-wall-finished-today]"
   @toggle "#wall-finished-today-toggle"
 
@@ -167,7 +167,7 @@ defmodule KanbanWeb.AgentsLive.WallFinishedTodayTest do
     task = complete(team)
 
     for status <- Filters.statuses() do
-      view = wall(conn, "#{@wall}&status=#{status}")
+      view = wall(conn, "#{@wall}?status=#{status}")
       assert {status, finished(view)} == {status, {[task.identifier], true}}
     end
   end
@@ -182,7 +182,7 @@ defmodule KanbanWeb.AgentsLive.WallFinishedTodayTest do
     assert conn |> wall() |> finished() ==
              {Enum.sort([mine.identifier, other.identifier]), true}
 
-    assert conn |> wall("#{@wall}&board_id=#{other_board.board.id}") |> finished() ==
+    assert conn |> wall("#{@wall}?board_id=#{other_board.board.id}") |> finished() ==
              {[other.identifier], true}
   end
 

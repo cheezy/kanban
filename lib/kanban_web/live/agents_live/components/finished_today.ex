@@ -1,6 +1,6 @@
 defmodule KanbanWeb.AgentsLive.Components.FinishedToday do
   @moduledoc """
-  The Finished today card of the wall at `/agents?view=wall`, below the idle strip:
+  The Finished today card of the wall at `/agents`, below the idle strip:
   the tasks its Completed count counts, newest first, from
   `Kanban.Agents.finished_today/3`, which orders them.
 
@@ -20,9 +20,9 @@ defmodule KanbanWeb.AgentsLive.Components.FinishedToday do
   """
   use KanbanWeb, :html
 
+  alias Kanban.Agents
   alias Kanban.Agents.FinishedToday
   alias KanbanWeb.AgentKey
-  alias KanbanWeb.AgentRosterCard
   alias KanbanWeb.LiveAgentPanel.Actions
   alias KanbanWeb.StepTracker
 
@@ -159,7 +159,7 @@ defmodule KanbanWeb.AgentsLive.Components.FinishedToday do
   defp completer(%{agent: {name, _owner_key}}), do: name
 
   defp completer(%{person: person}),
-    do: AgentRosterCard.owner_label(person) || gettext("A person")
+    do: Agents.owner_label(person) || gettext("A person")
 
   defp ending(:approved), do: gettext("Approved")
   defp ending(:no_review), do: gettext("No review needed")

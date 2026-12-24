@@ -4,7 +4,6 @@ defmodule KanbanWeb.AgentsLive.Components.StatusPillsTest do
   import Phoenix.LiveViewTest
 
   alias Kanban.Agents.LiveRoster
-  alias KanbanWeb.AgentsLive.Components.StatusFilter
   alias KanbanWeb.AgentsLive.Components.StatusPills
   alias KanbanWeb.AgentsLive.Components.Wall
   alias KanbanWeb.AgentsLive.DataLoader
@@ -21,7 +20,6 @@ defmodule KanbanWeb.AgentsLive.Components.StatusPillsTest do
 
   defp attr(pill, name), do: pill |> LazyHTML.attribute(name) |> List.first()
   defp text(pill), do: pill |> LazyHTML.text() |> String.trim()
-  defp status_of("agents-status-" <> status), do: status
 
   describe "status_pills/1" do
     test "renders All and every status of Filters.statuses/0 in order" do
@@ -57,8 +55,8 @@ defmodule KanbanWeb.AgentsLive.Components.StatusPillsTest do
         end
 
       assert hrefs == [
-               "/agents?board_id=7&view=wall"
-               | Enum.map(Filters.statuses(), &"/agents?board_id=7&status=#{&1}&view=wall")
+               "/agents?board_id=7"
+               | Enum.map(Filters.statuses(), &"/agents?board_id=7&status=#{&1}")
              ]
     end
 
@@ -88,20 +86,13 @@ defmodule KanbanWeb.AgentsLive.Components.StatusPillsTest do
       end
     end
 
-    test "a pill and the roster's menu give a status the same name in every locale" do
+    test "label/1 gives a pill its text, and no status All, in every locale" do
       for locale <- ~w(en de es fr ja pt zh) do
         Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
-          options =
-            (&StatusFilter.status_filter/1)
-            |> render_component(style: "")
-            |> LazyHTML.from_fragment()
-            |> LazyHTML.query("option")
-            |> Enum.map(&{attr(&1, "value"), text(&1)})
+          labels = Enum.map([nil | Filters.statuses()], &StatusPills.label/1)
 
-          pills = Enum.map(pills(), &{&1 |> attr("id") |> status_of(), text(&1)})
-
-          # All aside: the menu says "All statuses", with an empty value.
-          assert tl(pills) == tl(options)
+          assert labels == Enum.map(pills(), &text/1)
+          assert labels == Enum.uniq(labels)
         end)
       end
     end
@@ -131,8 +122,7 @@ defmodule KanbanWeb.AgentsLive.Components.StatusPillsTest do
   describe "the pills on the wall, from the status of a URL" do
     # The wall as the page renders it for the filters parsed from `url`.
     defp wall(url) do
-      params = url |> URI.parse() |> Map.fetch!(:query) |> Plug.Conn.Query.decode()
-      assert Filters.parse_view(params["view"]) == :wall
+      params = Plug.Conn.Query.decode(URI.parse(url).query || "")
 
       no_counts =
         DataLoader.count_assigns([], %{task_sets: LiveRoster.empty(), timezone: "Etc/UTC"})
@@ -167,13 +157,13 @@ defmodule KanbanWeb.AgentsLive.Components.StatusPillsTest do
 
     test "the pressed pill and the status the board form carries are the same one" do
       for status <- Filters.statuses() do
-        wall = wall("/agents?status=#{status}&view=wall")
+        wall = wall("/agents?status=#{status}")
 
         assert pressed(wall) == ["agents-status-#{status}"]
         assert carried(wall) == to_string(status)
       end
 
-      for url <- ["/agents?view=wall", "/agents?status=bogus&view=wall"] do
+      for url <- ["/agents", "/agents?status=bogus"] do
         wall = wall(url)
 
         assert pressed(wall) == ["agents-status-all"]
@@ -191,7 +181,7 @@ defmodule KanbanWeb.AgentsLive.Components.StatusPillsTest do
         assert pressed(wall) == ["agents-status-silent"]
 
         # The pill of the same status leads back to the page's own address.
-        assert [["patch", %{"href" => "/agents?board_id=7&status=silent&view=wall"}]] =
+        assert [["patch", %{"href" => "/agents?board_id=7&status=silent"}]] =
                  wall
                  |> LazyHTML.query("#agents-status-silent")
                  |> attr("phx-click")

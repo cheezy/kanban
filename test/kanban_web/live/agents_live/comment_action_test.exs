@@ -32,7 +32,7 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
   @dialog "[data-comment-dialog]"
   @prompt "[data-comment-discard-prompt]"
   @taken [:kanban, :agents_live, :action_taken]
-  @hosts [:inline, :wall, :page]
+  @hosts [:wall, :page]
 
   setup %{user: user} do
     %{team: team(user)}
@@ -60,23 +60,11 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
     claimed
   end
 
-  # The panel of the team's agent, beside the wall, on the roster or on its own page.
+  # The panel of the team's agent, beside the wall or on its own page.
   defp open(conn, :wall, team) do
     key = AgentKey.encode({@agent, to_string(team.owner.id)})
-    {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
-    view |> element(~s([data-wall-open-panel][data-wall-opener="#{key}"])) |> render_click()
-    view
-  end
-
-  defp open(conn, :inline, team) do
     {:ok, view, _html} = live(conn, ~p"/agents")
-
-    view
-    |> element(
-      ~s([data-agent-roster-card][data-agent-name="#{@agent}"][phx-value-owner="#{team.owner.id}"])
-    )
-    |> render_click()
-
+    view |> element(~s([data-wall-open-panel][data-wall-opener="#{key}"])) |> render_click()
     view
   end
 
@@ -441,7 +429,7 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
     watcher = user_fixture()
     {:ok, _} = Boards.add_user_to_board(team.board, watcher, :read_only, team.owner)
     task = claim(team)
-    mine = conn |> open(:inline, team) |> ask(task)
+    mine = conn |> open(:wall, team) |> ask(task)
     theirs = build_conn() |> log_in_user(watcher) |> open(:page, team) |> ask(task)
 
     submit(mine, task, "First viewer")
@@ -467,10 +455,10 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
 
   test "the wall with no panel open opens no comment dialog", %{conn: conn, team: team} do
     task = claim(team)
-    view = open(conn, :inline, team)
+    view = open(conn, :wall, team)
 
-    # The change of view closed the panel the button was in.
-    render_patch(view, ~p"/agents?view=wall")
+    # The click comes from the panel that has closed.
+    view |> element("[data-wall-panel-close]") |> render_click()
     render_click(view, "open_comment", %{"id" => task.id})
 
     refute has_element?(view, @dialog)
@@ -483,15 +471,6 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
     view |> element("[data-wall-panel-close]") |> render_click()
 
     refute has_element?(view, "[data-wall-panel]")
-    assert has_element?(view, composer(task) <> " textarea", "Still here")
-  end
-
-  test "a change of view keeps the open draft", %{conn: conn, team: team} do
-    task = claim(team)
-    view = conn |> open(:inline, team) |> ask(task) |> type(task, "Still here")
-
-    render_patch(view, ~p"/agents?view=wall")
-
     assert has_element?(view, composer(task) <> " textarea", "Still here")
   end
 end

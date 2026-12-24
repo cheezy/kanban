@@ -1,6 +1,6 @@
 # The Live Agent View
 
-The live agent view shows one AI agent's work as it happens: the tasks it holds, the step each is in, the hooks it has run and what it has just done. From it you can also comment on a task, follow the agent and, on a board you own, release a task. See [Actions](#actions). To see every held task at once instead, use the [Wall view](#wall-view).
+The live agent view shows one AI agent's work as it happens: the tasks it holds, the step each is in, the hooks it has run and what it has just done. From it you can also comment on a task, follow the agent and, on a board you own, release a task. See [Actions](#actions). The Agents page itself shows every held task at once: see [Wall view](#wall-view).
 
 This page is for people who run agents. For what an agent sends to feed it, read:
 
@@ -12,16 +12,15 @@ The Resources guide *Watch Your Agents Work* walks through the same screen with 
 
 ## What it shows
 
-For each task the agent holds, the view shows a task card, its **Steps**, its **Hooks** and its **Activity**. Above them is a header with the agent's name and its last signal. Below them are the tasks the agent finished earlier today and, except beside the wall, a closed section called **As the apps see it**.
+For each task the agent holds, the view shows a task card, its **Steps**, its **Hooks** and its **Activity**. Above them is a header with the agent's name and its last signal. Below them are the tasks the agent finished earlier today and, on the agent's own page, a closed section called **As the apps see it**.
 
 ## Where it opens
 
-There are four ways to open it.
+There are three ways to open it.
 
-- On the Agents page. Click an agent's card on `/agents`. The panel opens above the feed and the feed shows only that agent, under a violet chip that says *Filtering by* and the agent's name. Click the card again, or the chip's **Clear** button, to close it. The choice is not in the page address, so reloading the page closes it. Only an agent on the roster can be opened this way. An idle agent that has left the roster, or the name of a subagent, is ignored: an idle agent is on it for 24 hours after its last activity, and its own page still opens after that, until it is dormant.
+- On the Agents page. Select a tile, a card or an idle agent on `/agents`. The panel opens at the right of the tiles, in place of the latest activity. Where the page has no room for that, such as on a phone, it opens the agent's own page, `/agents/live/:agent_key`, in the same tab. Only an agent on the page can be opened this way: a subagent has no tile of its own, and a dormant agent is not on the page. See [An agent's panel](#an-agents-panel).
 - On a page of its own. **Open details** in the panel's header opens `/agents/live/:agent_key`. The page is called *Live agent view*, and its breadcrumbs read Workspace / Agents / Live agent view. ← **Agents** at the top goes back to the Agents page, and it is there while the page loads. While it loads it says *Loading the agent's activity…*. The agent key is the agent's owner and name, encoded for use in a web address. It is neither a secret nor a permission: whoever opens the address needs access of their own.
-- As a replay. Each task under **Earlier today**, and each one an agent completed under [Finished today](#finished-today) on the wall, opens `/agents/live/:agent_key/tasks/:task_id`. The page is called *Earlier task* and says *Worked on by* and the agent's name. It has the same ← **Agents** link at the top. It shows that one task's card, **Steps**, **Hooks** and **Activity**. It is read-only and follows nothing live.
-- From the wall. Selecting a tile, a card or an idle agent on the [Wall view](#wall-view) opens the panel at the right of the tiles, in place of the latest activity. Where the wall has no room for that, such as on a phone, it opens the agent's own page, `/agents/live/:agent_key`, in the same tab. See [An agent's panel](#an-agents-panel).
+- As a replay. Each task under **Earlier today**, and each one an agent completed under [Finished today](#finished-today) on the Agents page, opens `/agents/live/:agent_key/tasks/:task_id`. The page is called *Earlier task* and says *Worked on by* and the agent's name. It has the same ← **Agents** link at the top. It shows that one task's card, **Steps**, **Hooks** and **Activity**. It is read-only and follows nothing live.
 
 ## Who can see it
 
@@ -38,17 +37,17 @@ A dormant agent's past tasks can still be replayed. If you lose access to a boar
 
 ## Wall view
 
-The wall is the Agents page laid out for watching many tasks at once, for example on a second screen. From top to bottom it has a title row, two cards of counts, a row of status buttons, and then a card for each piece of work with the idle agents and the tasks finished today below them and the latest activity at their right. On a phone everything is in one column, in the same order, with the latest activity last.
+The Agents page, `/agents`, is laid out for watching many tasks at once, for example on a second screen. This page calls that layout the wall. From top to bottom it has a title row, two cards of counts, a row of status buttons, and then a card for each piece of work with the idle agents and the tasks finished today below them and the latest activity at their right. On a phone everything is in one column, in the same order, with the latest activity last.
 
-Open it with the toggle on `/agents`: **Roster** is the usual page and **Wall** is the wall, at `/agents?view=wall`. The toggle keeps the board and the status you chose. The same people see the wall as see the rest of the Agents page. See [Who can see it](#who-can-see-it).
+The board and the status you choose are kept in the page address, as `?board_id=…&status=…`, so you can reload or share a filtered page. A status the page does not know, or a board you cannot see, is ignored. The page once had a second layout, and a link saved then, with a `view` in its address, opens the wall with the same board and status. For who sees what, read [Who can see it](#who-can-see-it).
 
 ### The title row
 
-At the left are the heading **Agents** and *live*, with how many viewers have the Agents page open, as in *2 connected*. Two tabs of yours count as two. At the right are the board menu, which starts on **All boards**, and the toggle. The board menu changes the whole wall.
+At the left are the heading **Agents** and *live*, with how many viewers have the Agents page open, as in *2 connected*. Two tabs of yours count as two. At the right is the board menu, which starts on **All boards** and changes the whole wall.
 
 ### The counts
 
-The first card counts the work going on. Apart from **Needs you**, its numbers are the ones of the roster:
+The first card counts the work going on:
 
 - **Needs you**: the tasks [under that heading](#the-tiles-and-cards) on the boards the wall shows, whatever status you choose. The number is red while it is above 0.
 - **Working**: each task held in Doing and each session between tasks. When there are such sessions, a line says how many, as in *of which 1 between tasks*.
@@ -62,7 +61,7 @@ The second card, **Today**, counts the tasks **Created**, **Claimed**, **Complet
 
 ### The status buttons
 
-In place of the roster's status menu, the wall has one button for each status: **All**, **Active**, **Quiet**, **Silent**, **Failed hook**, **Between tasks**, **Waiting** and **Idle**. One is chosen at a time, and it has a check mark. A status shows every tile and card of the agents in it, except for two: **Between tasks** shows only the cards of sessions between tasks, and **Idle** shows only the idle agents.
+The wall has one button for each status: **All**, **Active**, **Quiet**, **Silent**, **Failed hook**, **Between tasks**, **Waiting** and **Idle**. One is chosen at a time, and it has a check mark. A status shows every tile and card of the agents in it, except for two: **Between tasks** shows only the cards of sessions between tasks, and **Idle** shows only the idle agents.
 
 The buttons change the cards and the idle agents, never the counts, the tasks finished today or the latest activity. The status is kept in the page address, so you can reload or share the wall as you see it. When there is nothing to show, the wall says *No task is claimed right now.*, or names the status you chose.
 
@@ -102,7 +101,7 @@ Below the tiles, a strip gives the number of idle agents, the one the first card
 
 An idle agent stays in the strip and in the count for 24 hours after its last activity. After that it moves, within 15 seconds and without a reload, behind the strip's last line, as in *Show 4 not seen in 24 hours*. Select that line, or press Enter or Space on it, to open a list of those agents with the same details, and again to close it. It stays open while the page updates. An agent that holds a task or has a session between tasks never moves there, however old its last activity is, and one that is dormant leaves the list. With no older agent there is no such line, and with only older ones the strip is that line alone.
 
-The roster leaves the same older agents out of its cards and its **Idle** count. Such an agent's own page still opens, and the Stride apps still list it, until it is dormant. Whoever runs the Stride server can change the 24 hours: `idle_hours` under `config :kanban, Kanban.Agents`.
+An older agent's own page still opens, and the Stride apps still list it, until it is dormant. Whoever runs the Stride server can change the 24 hours: `idle_hours` under `config :kanban, Kanban.Agents`.
 
 ### Finished today
 
@@ -135,11 +134,11 @@ Every 15 seconds the signal lights, the counts, the idle agents, the tasks finis
 
 ### An agent's panel
 
-Select a tile, a card or an idle agent, one of the older ones included, to open that agent's live panel at the right of the tiles, in place of the latest activity. Every tile and card of that agent is marked, so an agent with two tasks has two marked tiles and one panel. The panel has the same header, tasks and [actions](#actions) as everywhere else, and follows each step and hook together with the tile. **As the apps see it** is not in it: **Open details** in its header opens the agent's own page, which has it.
+Select a tile, a card or an idle agent, one of the older ones included, to open that agent's live panel at the right of the tiles, in place of the latest activity. Every tile and card of that agent is marked, so an agent with two tasks has two marked tiles and one panel. The panel has the same header, tasks and [actions](#actions) as the agent's own page, and follows each step and hook together with the tile. **As the apps see it** is not in it: **Open details** in its header opens the agent's own page, which has it.
 
 **Close** shows the latest activity again and puts the keyboard focus back on what opened the panel. Selecting the same agent again also closes it, and selecting another one shows that agent instead.
 
-The panel stays open while the page updates and when you choose another status, even one that hides the agent's tiles. When the agent's last task is released, or its session between tasks ends, the panel stays and says **Not working on a task**. It closes when you switch to the roster, when you choose a board the agent has no work on, and when you lose access to the agent's boards. The choice is not in the page address, so reloading the page closes it too.
+The panel stays open while the page updates and when you choose another status, even one that hides the agent's tiles. When the agent's last task is released, or its session between tasks ends, the panel stays and says **Not working on a task**. It closes when you choose a board the agent has no work on, and when you lose access to the agent's boards. The choice is not in the page address, so reloading the page closes it too.
 
 What decides is the room the wall has, not the size of the window. Where the tiles and the right column do not fit beside each other, selecting a tile, a card or an idle agent opens the agent's own page instead, and so do **See the failure** and **Check on it**. A panel that is already open when the window gets narrower moves below the tiles.
 
@@ -153,9 +152,9 @@ Beside the name there can be three markers:
 - **Stuck**, only for an agent that does not report live. See [Failed and Stuck](#failed-and-stuck).
 - **Failed**, when a hook failed. See [Failed and Stuck](#failed-and-stuck).
 
-The header also has the **Follow** button, with a link to your notification preferences under it. See [Follow](#follow). On `/agents` there is also the **Open details** button.
+The header also has the **Follow** button, with a link to your notification preferences under it. See [Follow](#follow). In the panel on `/agents` there is also the **Open details** button.
 
-A line under that gives how many tasks the agent completed today, how many in the last 7 days and its success rate, as in `Completed today: 3 · Last 7 days: 14 · Success rate: 88%`. They are the numbers of the agent's card on the roster, and count only tasks on the boards you can see, or on the one you chose in the board menu. The success rate is the share of its reviewed tasks that were approved, and shows once one of them has been reviewed.
+A line under that gives how many tasks the agent completed today, how many in the last 7 days and its success rate, as in `Completed today: 3 · Last 7 days: 14 · Success rate: 88%`. They count only tasks on the boards you can see, or on the one you chose in the board menu. The success rate is the share of its reviewed tasks that were approved, and shows once one of them has been reviewed.
 
 Heartbeats do not update the page. Every 15 seconds the page moves **Last signal**, the signal light and every elapsed time on from what it has already read. It does not read the data again, so the new age is counted from the last signal the page knows. An **Active** agent that stops reporting turns **Quiet** after 2 minutes and **Silent** after 30 (by default), without a reload. A new signal shows at the next event the agent reports or a reload. The replay of a past task does not tick.
 
@@ -183,7 +182,7 @@ An agent that holds no task shows **Not working on a task**, and under it the la
 
 ## Actions
 
-You can do three things from the live panel, on `/agents` and on the agent's own page. On `/agents` that is the panel above the feed and the one beside the wall. The replay of a past task, the wall's tiles and the agents' cards have none of them.
+You can do three things from the live panel, on `/agents` and on the agent's own page. The replay of a past task and the wall's tiles have none of them.
 
 | Action | Who can use it | Where it is |
 | --- | --- | --- |
@@ -270,36 +269,36 @@ mix credo --strict
 
 The command is shown as plain text. It was redacted when Stride stored it: anything shaped like a credential is replaced, and the text is at most 200 characters long. Keep secrets out of your hook commands anyway.
 
-The agent's card on `/agents` shows the same command on one line, such as `after_doing #1 failed: mix credo --strict`.
+The task's tile on `/agents` shows the same command on one line, such as `after_doing #1 failed: mix credo --strict`.
 
 ## The signal light
 
-On `/agents`, each live card shows a signal light under the agent's name for each task the agent holds, with *last signal* and how long ago it was. The panel's header shows the light beside its last signal. A card that holds more than one task names the task on each light.
+On `/agents`, each tile shows the signal light of its task beside the agent's name, with how long ago the last signal came. The panel's header shows the light beside its last signal.
 
 - **Active**: the last signal came less than 2 minutes ago.
 - **Quiet**: the last signal came 2 to 30 minutes ago.
 - **Silent**: the last signal came more than 30 minutes ago. It shows only while the task is in Doing.
 - **Failed**: the task's latest hook failed or timed out and no newer attempt has started. Only an agent that reports live has this light.
 
-A task in Review is never **Silent**. When a task goes back from Review to Doing, by a review that asks for changes or by a move on the board, its agent gets the same 30 minutes from that move before it is **Silent**, however long the task waited for review. An agent whose plugin sends no signals has no light, so it is never **Silent** or **Failed** here. A failed hook on such an agent still shows **Failed** on its card, without a light. See [Failed and Stuck](#failed-and-stuck).
+A task in Review is never **Silent**. When a task goes back from Review to Doing, by a review that asks for changes or by a move on the board, its agent gets the same 30 minutes from that move before it is **Silent**, however long the task waited for review. An agent whose plugin sends no signals has no light, so it is never **Silent** or **Failed** here. A failed hook on such an agent still shows on its tile and as **Failed** in the panel's header, without a light. See [Failed and Stuck](#failed-and-stuck).
 
 The 2 and 30 minutes are the defaults of `active_minutes` and `silent_minutes`, and the 60 minutes of **Stuck** is the default of `stuck_minutes`, under `config :kanban, Kanban.Agents` in `config/config.exs`. They can be changed there.
 
 The light turns by itself when signals stop. Every 15 seconds `/agents` and the agent's page work out each light again, so an agent that goes quiet moves from **Active** to **Quiet** and then to **Silent** without a reload.
 
-The header of `/agents` counts each agent that reports live once, under its worst light, as Silent and Failed hook. An agent without live reporting has no light, so it is in neither count. The header adds **Stuck** when at least one agent without live reporting is stuck, and Between tasks when a session is between tasks. A target page names a stalled agent **Silent** when it reports live, and **Stuck** when it does not.
+The [first card](#the-counts) of `/agents` counts each agent that reports live once, under its worst light, as Silent and Failed hook. An agent without live reporting has no light, so it is in neither count, and the card adds **Stuck** when at least one such agent is stuck. A target page names a stalled agent **Silent** when it reports live, and **Stuck** when it does not.
 
-Beside the board menu on `/agents` is a status menu. It narrows the list to one status: Active, Quiet, Silent, Failed hook, Between tasks, Waiting or Idle. Active, Quiet, Silent and Failed hook list only agents that report live. *All statuses* shows every agent on the page, which leaves out an idle agent 24 hours after its last activity. The counts in the header do not change with the status. When no agent has the status you chose, a line says so and names the status. An open panel stays open when the status hides its card. The board and the status are kept in the page address, as `?board_id=…&status=…`, so you can reload or share a filtered page. A status the page does not know, or a board you cannot see, is ignored.
+The [status buttons](#the-status-buttons) narrow `/agents` to one status. Active, Quiet, Silent and Failed hook show only agents that report live.
 
 ## Failed and Stuck
 
-**Failed** shows when the newest hook run of the agent's current claim failed or timed out and no newer run has started. It is a mark, not a status: an agent that is **Failed** and holds a task in Doing still counts as Working. It goes away when any newer run of any hook starts, or when the claim ends because the task is completed, released or claimed again. On `/agents`, a **Failed** agent moves to the top of the roster.
+**Failed** shows when the newest hook run of the agent's current claim failed or timed out and no newer run has started. It is a mark, not a status: an agent that is **Failed** and holds a task in Doing still counts as Working. It goes away when any newer run of any hook starts, or when the claim ends because the task is completed, released or claimed again. On `/agents`, the task's tile moves to the top of **Needs you**.
 
-The signal light and the header's Failed hook count and status need an agent that reports live. A hook that failed on an agent without live reporting still shows **Failed** on its card and in the panel's header, and the agent still moves to the top, but it has no light and is not in the Failed hook count or status.
+The signal light and the Failed hook count and status of `/agents` need an agent that reports live. A hook that failed on an agent without live reporting still shows on its tile and as **Failed** in the panel's header, and the tile still moves to the top, but the agent has no light and is not in the Failed hook count or status.
 
 An agent that reports live and has gone quiet for over 30 minutes (by default) is **Silent**, not **Stuck**. See [The signal light](#the-signal-light).
 
-**Stuck** shows for an agent without live reporting that holds a task in Doing, after 60 minutes (by default) with no activity on the task. A move from Review back to Doing counts as activity. That is an agent on an older plugin, or one that has turned live reporting off before its claim. Its card says *No live reporting - update the Stride plugin*.
+**Stuck** shows for an agent without live reporting that holds a task in Doing, after 60 minutes (by default) with no activity on the task. A move from Review back to Doing counts as activity. That is an agent on an older plugin, or one that has turned live reporting off before its claim. Its tile says *No live reporting - update the Stride plugin*.
 
 A task in Review is never **Stuck**. The mark goes away with the next signal, or when the task moves.
 
@@ -313,7 +312,7 @@ A failed row also shows its reason and the failing command under it. Heartbeats 
 
 **Earlier today** lists the tasks the agent completed today, in your time zone, newest first. Each row has the task's identifier, *done*, the time and how long the agent spent, such as `done 9:58 AM, 47m`. A task the agent still holds is never in it. Each row opens the replay of that task.
 
-The list is read from the roster's most recent tasks, so a very old task can be missing from it.
+The list is read from the most recent tasks on your boards, so a very old task can be missing from it.
 
 ## As the apps see it
 
@@ -354,11 +353,11 @@ An agent on an older plugin, or one that has turned live reporting off, shows le
 - **Activity** shows *No activity yet.*
 - Once the task is completed, **Steps** is filled in from the task's own workflow steps.
 
-The panel does not tell you to update the plugin. The roster card on `/agents` does.
+The panel does not tell you to update the plugin. The tile on `/agents` does.
 
 ## Live updates
 
-Both pages follow every board you can see. A step or hook event adds its row without a reload. A claim or a completion makes the page read the agent again after a quarter of a second. So does a claimed task that someone archives, restores, deletes or moves to another column. A change to your board access does the same. An agent whose only task is taken away by hand stays on its own page, and in the panel beside the wall, without the task. A replay follows nothing. Heartbeats do not move the panel. Every 15 seconds `/agents` and the agent's page move the light, the last signal and the elapsed times on, and `/agents` moves the header counts, without reading the data again. A replay does not tick. The [Wall view](#wall-view) follows the same events and the same 15-second timer.
+Both pages follow every board you can see. A step or hook event adds its row without a reload. A claim or a completion makes the page read the agent again after a quarter of a second. So does a claimed task that someone archives, restores, deletes or moves to another column. A change to your board access does the same. An agent whose only task is taken away by hand stays on its own page, and in the panel beside the wall, without the task. A replay follows nothing. Heartbeats do not move the panel. Every 15 seconds `/agents` and the agent's page move the light, the last signal and the elapsed times on, and `/agents` moves its counts, without reading the data again. A replay does not tick. The [Wall view](#wall-view) follows the same events and the same 15-second timer.
 
 ## How long it is kept
 

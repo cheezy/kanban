@@ -53,7 +53,7 @@ only ever apply inside the desktop layout. Keep them ordered — compression
 | `max-width: 768px` | — | max-width | custom `@media` | `.stride-screen` board header/tabs density |
 | `max-width: 1023px` | — | max-width | custom `@media` | `.stride-screen` task-detail and goal-detail layout stacking (below `lg`) |
 | `min-height: 700px` | — | min-height | custom `@media` | `/agents` height-aware pin — below this the pinned layout falls back to page scroll |
-| `max-height: 800px` | — | max-height | custom `@media` | `/agents` header-band compression — engages above the pin threshold so density sheds first |
+| `max-height: 800px` | — | max-height | custom `@media` | `/agents` title-row compression — engages above the pin threshold so density sheds first |
 
 > **768px is the master pivot.** It is where the authenticated app transforms
 > from a single-column mobile shell (off-canvas drawer, one snap-scrolled column
@@ -107,7 +107,7 @@ that is already tested in production.
 |---|---|---|
 | **Sidebar drawer** | `assets/js/hooks/sidebar.js` (hook `Sidebar` on `#app-shell` in `lib/kanban_web/components/layouts.ex`) | Below 768px the sidebar is an off-canvas drawer (`-translate-x-full` → `translate-x-0`), opened by the `[data-sidebar-toggle]` hamburger, with backdrop, focus trap, Escape/backdrop/link-click close, and auto-close on resize past 768px. Static `md:` sidebar above. |
 | **Snap-scroll columns** | `lib/kanban_web/live/board_live/show.html.heex` (`#columns`) + `assets/js/hooks/snap_indicator.js` | Mobile: `flex overflow-x-auto snap-x snap-mandatory` container with each column `snap-start w-[calc(100vw-2rem)]` so exactly one column is in view; an `IntersectionObserver`-driven dot strip (`#snap-indicator`, `md:hidden`) shows position. Desktop: `md:snap-none`, columns become `md:flex-1 md:min-w-[288px]`. |
-| **Mobile-first master-detail** | `lib/kanban_web/live/review_live.html.heex`; for `/agents`, the list pane in `lib/kanban_web/live/agents_live/components/roster.ex` and the detail pane in `lib/kanban_web/live/agents_live.ex` | List pane `w-full md:w-[380px] md:flex-shrink-0`, detail pane `flex-1 min-w-0`. On the review queue the unselected pane is `hidden` on mobile, with a `md:hidden` back button; `/agents` stacks the list above the detail below `md` (`flex flex-col md:flex-row`). Use this for any list-plus-detail screen. |
+| **Mobile-first master-detail** | `lib/kanban_web/live/review_live.html.heex` | List pane `w-full md:w-[380px] md:flex-shrink-0`, detail pane `flex-1 min-w-0`. On the review queue the unselected pane is `hidden` on mobile, with a `md:hidden` back button. Use this for any list-plus-detail screen. |
 | **Responsive container padding ladder** | `assets/css/app.css` (`.nav-container`, `.hero-container`, `.features-container`) | The shared 3-step padding scale: `1rem` mobile → `1.5rem` at `sm` → `2rem` at `lg`. The marketing-scope container convention. |
 | **Mismatched overflow escape hatch** | `assets/css/app.css` (`.stride-screen #columns`: `overflow-x: auto; overflow-y: visible`) | Lets tooltip bubbles escape the horizontally-scrolling board vertically. Pair with `overflow: visible` on the card `<article>`. Reuse when a scroll container must still let overlays bleed out one axis. |
 | **Tailwind responsive grid/flex utilities** | App-wide (e.g. `grid-cols-1 md:grid-cols-2 lg:grid-cols-3`, `grid-cols-2 md:grid-cols-4`, `flex flex-col md:flex-row`, `flex flex-col sm:flex-row`) | The default mechanism for column counts and axis flips. Prefer these prefix utilities over custom CSS for any new responsive layout. |
@@ -176,7 +176,6 @@ When adding or changing the layout of a page:
 - `assets/js/hooks/snap_indicator.js` — the snap-scroll column indicator
 - `lib/kanban_web/live/board_live/show.html.heex` — the snap-scroll board columns
 - `lib/kanban_web/live/review_live.html.heex` — the mobile-first master-detail pattern
-- `lib/kanban_web/live/agents_live.ex` and `lib/kanban_web/live/agents_live/components/roster.ex` — the master-detail pattern (Agents view)
 - `lib/kanban_web/components/layouts.ex` — the `#app-shell` sidebar mount point
 - `test/kanban_web/responsive_primitives_test.exs` — a lightweight guard that
   fails when one of 14 class and `[data-*]` selectors (the task-detail,

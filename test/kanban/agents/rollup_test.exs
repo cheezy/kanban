@@ -74,19 +74,6 @@ defmodule Kanban.Agents.RollupTest do
     end
   end
 
-  describe "rolls_up_to?/2" do
-    test "is true for the agent itself and its subagents" do
-      assert Rollup.rolls_up_to?("P", "P")
-      assert Rollup.rolls_up_to?("P (runner)", "P")
-    end
-
-    test "is false for another agent, another agent's subagent or nil" do
-      refute Rollup.rolls_up_to?("Q (runner)", "P")
-      refute Rollup.rolls_up_to?("PP", "P")
-      refute Rollup.rolls_up_to?(nil, "P")
-    end
-  end
-
   describe "via/1" do
     test "lists the subagent names sorted, without duplicates, skipping plain names" do
       members = [{"P (z)", "1"}, {"P", "1"}, {"P (a)", "1"}, {"P (m)", "1"}, {"P (a)", "2"}]

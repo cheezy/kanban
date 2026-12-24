@@ -245,9 +245,8 @@ defmodule KanbanWeb.StepTracker do
   def empty_style, do: "margin: 0; font-size: 12px; color: var(--ink-2);"
 
   @doc """
-  The translated name of a step. A hook keeps its own name, as on the roster
-  card's step chip (`KanbanWeb.AgentStepChip`), and so does a name this version
-  does not know.
+  The translated name of a step. A hook keeps its own name, as on the step chip
+  (`KanbanWeb.AgentStepChip`), and so does a name this version does not know.
   """
   @spec step_label(String.t()) :: String.t()
   def step_label("claim"), do: pgettext("workflow step", "Claim")

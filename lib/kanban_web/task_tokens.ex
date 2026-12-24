@@ -126,57 +126,6 @@ defmodule KanbanWeb.TaskTokens do
   def archive_reason_ink(:none), do: "var(--ink-3)"
   def archive_reason_ink(_), do: "var(--st-done)"
 
-  # --- Agent activity event kinds ----------------------------------------
-
-  @doc "Hero icon name for an `Kanban.Agents.Event` kind atom."
-  def kind_icon(:claim), do: "hero-arrow-right"
-  def kind_icon(:complete), do: "hero-check"
-  def kind_icon(:review), do: "hero-check"
-  def kind_icon(:create), do: "hero-plus"
-  def kind_icon(:unclaim), do: "hero-arrow-uturn-left"
-  def kind_icon(_), do: "hero-bolt"
-
-  @doc """
-  Foreground/ink CSS var for the icon and label of an event kind.
-
-  Delegates to `status_ink/1` so the kind palette stays in sync with the
-  task-status palette: a claim shares the doing tone, a complete shares
-  the review tone, a review shares the done tone. Unmapped kinds fall
-  back to a neutral ink.
-  """
-  def kind_tone(:claim), do: status_ink(:in_progress)
-  def kind_tone(:complete), do: status_ink(:review)
-  def kind_tone(:review), do: status_ink(:completed)
-  def kind_tone(_), do: "var(--ink-3)"
-
-  @doc """
-  Soft background CSS var for an event-kind row tint.
-
-  Mirrors `kind_tone/1` by delegating to `status_soft/1`, so a row's tint
-  stays in sync with the kind palette: a claim shares the doing tint, a
-  complete shares the review tint, a review shares the done tint. The
-  `:create`/`:unclaim` baseline kinds (and any unmapped kind) return
-  `"transparent"` so those rows keep the plain surface and the feed reads
-  as a restrained, color-coded scan rather than a fully striped fill.
-  """
-  def kind_soft(:claim), do: status_soft(:in_progress)
-  def kind_soft(:complete), do: status_soft(:review)
-  def kind_soft(:review), do: status_soft(:completed)
-  def kind_soft(_), do: "transparent"
-
-  @doc """
-  Gettext verb for an event kind, as it reads after the agent's name ("Ada
-  claimed W12"). The "agent action" context keeps these verbs apart from the
-  same English words used as adjectives elsewhere, such as the review
-  report's "reviewed" verdict, so each language can conjugate them.
-  """
-  def kind_label(:claim), do: pgettext("agent action", "claimed")
-  def kind_label(:complete), do: pgettext("agent action", "completed")
-  def kind_label(:review), do: pgettext("agent action", "reviewed")
-  def kind_label(:create), do: pgettext("agent action", "created")
-  def kind_label(:unclaim), do: pgettext("agent action", "unclaimed")
-  def kind_label(_), do: ""
-
   # --- Task type ---------------------------------------------------------
 
   @doc "Gettext word for a task type atom (returns empty string for unknowns)."

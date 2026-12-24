@@ -4,7 +4,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
   changed, a moved tile at its new place, and the whole wall when the tiles that
   did not change moved too. And which tiles it holds when a tile's signal changes
   while a status is chosen (W3338), without a page. And the counts of its stat
-  cards (W3339): the roster's own, for the viewer's boards and day. And the
+  cards (W3339), for the viewer's boards and day. And the
   entries of its Latest activity panel (W3341). And the cards of sessions between
   tasks (W3342). And the agents of its idle strip (W3343). And the goal and target
   its tiles name (W3344).
@@ -158,19 +158,16 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       task
     end
 
-    # The page of `viewer` in `view`, loaded as its LiveView loads it.
-    defp page(viewer, view) do
+    # The page of `viewer`, loaded as its LiveView loads it.
+    defp page(viewer) do
       %Socket{private: %{live_temp: %{}, lifecycle: %Phoenix.LiveView.Lifecycle{}}}
       |> Phoenix.Component.assign(
-        view: view,
         current_scope: Scope.for_user(viewer),
         boards: Boards.list_boards(viewer),
         board_id: nil,
         timezone: "Etc/UTC",
         status: nil,
-        filter: :all,
-        selected_agent: nil,
-        expanded_detail_sections: MapSet.new()
+        selected_agent: nil
       )
       |> DataLoader.assign_placeholder_data()
       |> DataLoader.load_agents_data()
@@ -209,50 +206,42 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       )
     end
 
-    test "the roster and the wall count the same boards the same, also after a broadcast and a tick",
+    test "a broadcast and a tick count again, also what was created today",
          %{owner: owner, board: board} do
       runner = held(owner, board, "Runner")
       held(owner, board, "Codex")
-      pages = [roster, wall] = Enum.map([:roster, :wall], &page(owner, &1))
+      wall = page(owner)
 
       assert wall.assigns.fleet_health.working == 2
       assert wall.assigns.stats.created_today == 2
-      assert counts(wall) == counts(roster)
 
-      # The day turns while the pages are open: what was created today is not now.
+      # The day turns while the page is open: what was created today is not now.
       yesterday = fn task -> %{task | inserted_at: ago(2 * 86_400)} end
 
       for step <- [
             &Activity.apply_payload(&1, %{failed_hook(runner) | board_id: board.id}),
             &(&1 |> silence(runner) |> Activity.recompute())
           ] do
-        [roster, wall] = Enum.map(pages, &(&1 |> alter(:tasks, yesterday) |> then(step)))
+        moved = wall |> alter(:tasks, yesterday) |> then(step)
 
-        assert wall.assigns.stats.created_today == 0
-        assert wall.assigns.fleet_health.failed_hook + wall.assigns.fleet_health.silent == 1
-        assert counts(wall) == counts(roster)
+        assert moved.assigns.stats.created_today == 0
+        assert moved.assigns.fleet_health.failed_hook + moved.assigns.fleet_health.silent == 1
       end
     end
 
     # Codex went past the Silent threshold since the last tick. A broadcast moves
-    # only the agent that reported, so the two views count Codex at the same moment.
-    test "another agent's broadcast leaves an agent that just went Silent to the tick, on both",
+    # only the agent that reported.
+    test "another agent's broadcast leaves an agent that just went Silent to the tick",
          %{owner: owner, board: board} do
       runner = held(owner, board, "Runner")
       codex = held(owner, board, "Codex")
       payload = %{failed_hook(runner) | board_id: board.id}
 
-      [roster, wall] =
-        for view <- [:roster, :wall] do
-          owner |> page(view) |> silence(codex) |> Activity.apply_payload(payload)
-        end
-
+      wall = owner |> page() |> silence(codex) |> Activity.apply_payload(payload)
       assert %{failed_hook: 1, silent: 0} = wall.assigns.fleet_health
-      assert counts(wall) == counts(roster)
 
-      [roster, wall] = Enum.map([roster, wall], &Activity.recompute/1)
+      wall = Activity.recompute(wall)
       assert %{failed_hook: 1, silent: 1} = wall.assigns.fleet_health
-      assert counts(wall) == counts(roster)
     end
 
     test "a broadcast moves the tile's eight-step strip at once, not at the next tick",
@@ -260,7 +249,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       task = held(owner, board, "Runner")
       strips = &Enum.map(&1.assigns.wall_tiles, fn tile -> tile.steps end)
 
-      wall = page(owner, :wall)
+      wall = page(owner)
       moved = WallState.apply_payload(wall, failed_hook(task))
 
       assert strips.(moved) != strips.(wall)
@@ -278,7 +267,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
           board
         end
 
-      wall = page(viewer, :wall)
+      wall = page(viewer)
       assert wall.assigns.fleet_health.working == 2
       assert wall.assigns.stats.created_today == 2
 
@@ -292,7 +281,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
     test "a tick and a failed hook that change the same agent's signal count it once, in either order",
          %{owner: owner, board: board} do
       task = held(owner, board, "Runner")
-      wall = page(owner, :wall)
+      wall = page(owner)
       signals = &Map.take(&1.assigns.fleet_health, [:working, :silent, :failed_hook])
       assert signals.(wall) == %{working: 1, silent: 0, failed_hook: 0}
 
@@ -355,7 +344,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
     # Edge case: who else is watching.
     test "two walls during the change from session to task",
          %{owner: owner, board: board, token: token} do
-      [reloaded, late] = [page(owner, :wall), page(owner, :wall)]
+      [reloaded, late] = [page(owner), page(owner)]
       assert shown_kinds(reloaded) == [session: "Codex"]
       assert reloaded.assigns.wall_tiles == late.assigns.wall_tiles
 
@@ -377,7 +366,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
 
     test "a tick drops a session past the Silent threshold from the cards and the counts",
          %{owner: owner} do
-      wall = page(owner, :wall)
+      wall = page(owner)
       assert wall.assigns.between_tasks_count == 1
 
       ticked = wall |> silence_sessions() |> WallState.refresh()
@@ -390,7 +379,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
     test "a broadcast for a task of the same agent does not keep a silent session",
          %{owner: owner, board: board} do
       task = held(owner, board, "Codex")
-      wall = page(owner, :wall)
+      wall = page(owner)
       assert shown_kinds(wall) == [task: "Codex", session: "Codex"]
 
       moved = wall |> silence_sessions() |> WallState.apply_payload(failed_hook(task))
@@ -401,7 +390,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
          %{owner: owner, board: board} do
       held(owner, board, "Codex")
       held(owner, board, "Runner")
-      wall = page(owner, :wall)
+      wall = page(owner)
       narrowed = wall |> Phoenix.Component.assign(:status, :between_tasks)
 
       assert length(shown(wall)) == 3
@@ -459,22 +448,21 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       # An hour ago.
       finished(owner, board, "Codex", 1 / 24)
 
-      wall = page(owner, :wall)
+      wall = page(owner)
       assert wall.assigns.agents |> WallState.idle_agents() |> Enum.map(& &1.name) == ["Codex"]
       assert {idle(wall), older(wall), wall.assigns.fleet_health.idle} == {["Codex"], [], 1}
     end
 
     # Edge case: only older agents and no recent one.
-    test "With only older agents Idle is 0, on the roster too, which is then empty",
+    test "With only older agents Idle is 0, and the page lists none",
          %{owner: owner, board: board} do
       for name <- ["Codex", "Cursor"], do: finished(owner, board, name, 3)
-      [roster, wall] = Enum.map([:roster, :wall], &page(owner, &1))
+      wall = page(owner)
 
       assert idle(wall) == []
       assert wall |> older() |> Enum.sort() == ["Codex", "Cursor"]
       assert wall.assigns.fleet_health.idle == 0
-      assert roster.assigns.fleet_health.idle == 0
-      assert roster.assigns.agents == []
+      assert wall.assigns.agents == []
     end
 
     # Edge case: a task waiting for review for days.
@@ -490,31 +478,24 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
         set: [column_id: review.id, claimed_at: at, last_signal_at: at, review_requested_at: at]
       )
 
-      for view <- [:roster, :wall] do
-        page = page(owner, view)
-        assert [%Agent{name: "Reviewer", status: :waiting}] = page.assigns.agents
-        assert page.assigns.fleet_health.waiting == 1
-      end
-
-      wall = page(owner, :wall)
+      wall = page(owner)
+      assert [%Agent{name: "Reviewer", status: :waiting}] = wall.assigns.agents
+      assert wall.assigns.fleet_health.waiting == 1
       assert {shown(wall), older(wall)} == {[task.id], []}
       assert wall |> WallState.refresh() |> shown() == [task.id]
     end
 
-    test "The Roster leaves out the same older idle agents as the Wall",
+    test "The page's agents leave out the older idle ones, also after a tick",
          %{owner: owner, board: board} do
       finished(owner, board, "Codex")
       finished(owner, board, "Cursor", 3)
       held(owner, board, "Runner")
-      [roster, wall] = Enum.map([:roster, :wall], &page(owner, &1))
+      wall = page(owner)
 
-      for {page, tick} <- [{roster, &Activity.recompute/1}, {wall, &WallState.refresh/1}],
-          page <- [page, tick.(page)] do
+      for page <- [wall, Activity.recompute(wall)] do
         assert page.assigns.agents |> Enum.map(& &1.name) |> Enum.sort() == ["Codex", "Runner"]
+        assert older(page) == ["Cursor"]
       end
-
-      assert older(wall) == ["Cursor"]
-      assert counts(roster) == counts(wall)
     end
 
     # The page still holds the task under the agent that had it at the load.
@@ -522,24 +503,23 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
          %{owner: owner, board: board} do
       finished(owner, board, "Cursor", 3)
       runner = held(owner, board, "Runner")
-      [roster, wall] = Enum.map([:roster, :wall], &page(owner, &1))
+      wall = page(owner)
       report = failed_hook(%{runner | claimed_by_agent: "Cursor"})
       payload = %{report | board_id: board.id}
       assert payload.name == "Cursor"
 
-      roster = Activity.apply_payload(roster, payload)
       wall = Activity.apply_payload(wall, payload)
 
-      assert Enum.map(roster.assigns.agents, & &1.name) == ["Runner"]
+      assert Enum.map(wall.assigns.agents, & &1.name) == ["Runner"]
       assert {idle(wall), older(wall)} == {[], ["Cursor"]}
-      assert counts(roster).fleet_health.idle == 0
+      assert wall.assigns.fleet_health.idle == 0
     end
 
     test "toggle_older_idle/1 opens and closes the list, which a load, a broadcast and a tick leave as it is",
          %{owner: owner, board: board} do
       finished(owner, board, "Cursor", 3)
       runner = held(owner, board, "Runner")
-      open = owner |> page(:wall) |> WallState.toggle_older_idle()
+      open = owner |> page() |> WallState.toggle_older_idle()
       assert open.assigns.older_idle_open?
 
       for move <- [
@@ -560,7 +540,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       stranger = user_fixture()
       finished(stranger, ai_optimized_board_fixture(stranger), "Stranger", 3)
 
-      assert owner |> page(:wall) |> older() == ["Cursor"]
+      assert owner |> page() |> older() == ["Cursor"]
     end
 
     test "are the ones the fleet card counts as Idle, with no working, waiting or dormant agent",
@@ -573,13 +553,13 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       finished(owner, board, "Between")
       live_session_fixture(token, %{agent_name: "Between"})
 
-      wall = page(owner, :wall)
+      wall = page(owner)
       assert idle(wall) == ["Codex"]
       assert older(wall) == ["Cursor"]
       assert wall.assigns.fleet_health.idle == 1
     end
 
-    # A page's roster holds no dormant agent, but the flag is checked here too.
+    # A page holds no dormant agent, but the flag is checked here too.
     test "idle_agents/1 takes an agent with no task, no session and no dormant flag" do
       session = %{activity: nil, last_signal_at: DateTime.utc_now()}
 
@@ -597,13 +577,12 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       assert WallState.idle_agents([]) == []
     end
 
-    # Edge case: every surface.
-    test "are the agents the roster lists as Idle", %{owner: owner, board: board} do
+    test "are the agents the Idle filter keeps", %{owner: owner, board: board} do
       for name <- ["Codex", "Cursor"], do: finished(owner, board, name)
       held(owner, board, "Runner")
-      [roster, wall] = Enum.map([:roster, :wall], &page(owner, &1))
+      wall = page(owner)
 
-      listed = Filters.filter_agents(roster.assigns.agents, :idle)
+      listed = Filters.filter_agents(wall.assigns.agents, :idle)
       assert length(listed) == 2
       assert wall.assigns.idle_agents == listed
     end
@@ -620,7 +599,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
           board
         end
 
-      wall = page(viewer, :wall)
+      wall = page(viewer)
       assert idle(wall) == ["Codex", "Cursor"]
 
       {:ok, _} = Boards.remove_user_from_board(lost, viewer, owner)
@@ -630,7 +609,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
     test "stay through a status, a broadcast and a tick", %{owner: owner, board: board} do
       finished(owner, board, "Codex")
       runner = held(owner, board, "Runner")
-      wall = page(owner, :wall)
+      wall = page(owner)
 
       silent = wall |> Phoenix.Component.assign(:status, :silent) |> WallState.stream_tiles()
       assert idle(silent) == ["Codex"]
@@ -644,7 +623,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       token = session_token_fixture(owner, board)
       live_session_fixture(token, %{agent_name: "Codex"})
 
-      wall = page(owner, :wall)
+      wall = page(owner)
       assert idle(wall) == []
       assert wall |> silence_sessions() |> WallState.refresh() |> idle() == ["Codex"]
     end
@@ -717,7 +696,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       {other, _target} = targeted(ctx.owner, ctx.board, second, "Q1 Retention")
       plain = held(ctx.owner, ctx.board, "Codex")
 
-      {wall, queries} = queries(fn -> page(ctx.owner, :wall) end)
+      {wall, queries} = queries(fn -> page(ctx.owner) end)
 
       assert named(wall) == %{
                ctx.task.id => {ctx.goal.identifier, "Q4 Launch"},
@@ -730,7 +709,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
 
     test "a load with no task under a goal runs no lookup", %{owner: owner, task: task} do
       Task |> where([t], t.id == ^task.id) |> Repo.update_all(set: [parent_id: nil])
-      {wall, queries} = queries(fn -> page(owner, :wall) end)
+      {wall, queries} = queries(fn -> page(owner) end)
 
       assert named(wall) == %{task.id => nil}
       assert lookups(queries) == 0
@@ -739,7 +718,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
     end
 
     test "a broadcast, the tick and a change of status keep them with no query", ctx do
-      wall = page(ctx.owner, :wall)
+      wall = page(ctx.owner)
       expected = %{ctx.task.id => {ctx.goal.identifier, "Q4 Launch"}}
 
       {moved, queries} =
@@ -764,7 +743,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
     test "a load with a status chosen reads the targets of the tiles it leaves out", ctx do
       wall =
         ctx.owner
-        |> page(:wall)
+        |> page()
         |> Phoenix.Component.assign(:status, :silent)
         |> DataLoader.load_agents_data()
 
@@ -776,7 +755,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
 
     # Edge case: pull the rug.
     test "a target archived while the wall is open stays until the reload and then goes", ctx do
-      wall = page(ctx.owner, :wall)
+      wall = page(ctx.owner)
       # Set here, as a target can be archived only once its goals are complete.
       ctx.target |> Ecto.Changeset.change(archived_at: DateTime.utc_now()) |> Repo.update!()
 
@@ -789,7 +768,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
     # Edge case: pull the rug.
     test "a goal deleted while the wall is open goes at the reload, and its task's tile stays",
          ctx do
-      wall = page(ctx.owner, :wall)
+      wall = page(ctx.owner)
       {:ok, _} = Tasks.delete_task(ctx.goal, ctx.owner)
 
       assert wall |> WallState.apply_payload(failed_hook(ctx.task)) |> named() ==
@@ -798,17 +777,15 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       assert wall |> DataLoader.load_agents_data() |> named() == %{ctx.task.id => nil}
     end
 
-    # Edge case: every surface.
-    test "are the roster's own, from the same goal_targets/2 map", ctx do
-      [roster, wall] = Enum.map([:roster, :wall], &page(ctx.owner, &1))
+    test "come from the page's one goal_targets/2 map", ctx do
+      wall = page(ctx.owner)
 
       assert %{goal: %{identifier: identifier}, target: %{name: "Q4 Launch"}} =
                wall.assigns.goal_targets[ctx.goal.id]
 
       assert identifier == ctx.goal.identifier
-      assert wall.assigns.goal_targets == roster.assigns.goal_targets
       assert [%{goal_target: goal_target}] = wall.assigns.wall_tiles
-      assert goal_target == roster.assigns.goal_targets[ctx.goal.id]
+      assert goal_target == wall.assigns.goal_targets[ctx.goal.id]
     end
   end
 
@@ -850,7 +827,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
     test "a load reads the stored events and the claims, and a broadcast joins them",
          %{owner: owner, task: task} do
       payload(task, 60, "explorer", "finished")
-      wall = page(owner, :wall)
+      wall = page(owner)
 
       assert happened(wall) ==
                [{task.id, :event, "explorer"}, {task.id, :claim, nil}]
@@ -863,7 +840,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
     # A task claimed since the load, as one that has left the wall, has no tile.
     test "a broadcast for a task the wall does not hold joins the entries and moves no tile",
          %{owner: owner, board: board, task: task} do
-      wall = page(owner, :wall)
+      wall = page(owner)
       other = held(owner, board, "Codex")
       moved = WallState.apply_payload(wall, payload(other, 5, "planner", "started"))
 
@@ -876,7 +853,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
          %{owner: owner, board: board, task: task} do
       other = held(owner, ai_optimized_board_fixture(owner), "Codex")
       event = payload(other, 5, "planner", "started")
-      all = page(owner, :wall)
+      all = page(owner)
       one = all |> Phoenix.Component.assign(:board_id, board.id) |> DataLoader.load_agents_data()
       assert length(entries(all)) == 3
       assert happened(one) == [{task.id, :claim, nil}]
@@ -890,7 +867,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
     test "a tick and a change of status leave the entries as they were",
          %{owner: owner, task: task} do
       payload(task, 60, "explorer", "finished")
-      wall = page(owner, :wall)
+      wall = page(owner)
       assert length(entries(wall)) == 2
 
       ticked = wall |> silence(task) |> WallState.refresh()
@@ -903,7 +880,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
 
     test "two walls given the same broadcasts in either order hold the same entries",
          %{owner: owner, task: task} do
-      [one, two] = [page(owner, :wall), page(owner, :wall)]
+      [one, two] = [page(owner), page(owner)]
       assert entries(one) == entries(two)
 
       payloads = [
@@ -923,7 +900,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       assert entries(one) == entries(two)
 
       # And the ones a tab opened now reads.
-      assert entries(page(owner, :wall)) == entries(one)
+      assert entries(page(owner)) == entries(one)
     end
 
     test "entries of a board the viewer loses go at the reload", %{owner: owner} do
@@ -940,7 +917,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
 
       tasks = fn wall -> wall |> entries() |> Enum.map(& &1.task_id) |> Enum.uniq() end
 
-      wall = page(viewer, :wall)
+      wall = page(viewer)
       assert wall |> tasks.() |> Enum.sort() == Enum.sort([gone.id, stays.id])
 
       {:ok, _} = Boards.remove_user_from_board(lost, viewer, owner)
@@ -958,7 +935,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
          %{owner: owner, board: board, task: task} do
       kept = held(owner, board, "Codex")
       payload(task, 5, "planner", "started")
-      wall = page(owner, :wall)
+      wall = page(owner)
       assert {task.id, :event, "planner"} in happened(wall)
 
       {:ok, _} = Task |> Repo.get!(task.id) |> Tasks.delete_task(owner)

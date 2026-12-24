@@ -11,7 +11,6 @@ defmodule Kanban.AgentsTest do
   alias Kanban.Accounts.Scope
   alias Kanban.Agents
   alias Kanban.Agents.Agent
-  alias Kanban.Agents.Event
   alias Kanban.Tasks
   alias Kanban.Tasks.TaskClaim
 
@@ -346,17 +345,6 @@ defmodule Kanban.AgentsTest do
       assert count_projection_queries(fn -> Agents.fetch_current_claims(scope: ctx.scope) end) ==
                1
     end
-
-    test "Events claim actor is the claimer", ctx do
-      ctx.doing
-      |> task_fixture(%{created_by_agent: "Writer"})
-      |> claim_task_fixture("Runner", ctx.user)
-
-      claim = [scope: ctx.scope] |> Agents.recent_activity() |> Enum.find(&(&1.kind == :claim))
-
-      assert claim.actor == "Runner"
-      assert claim.owner == %{id: ctx.user.id, name: ctx.user.name, email: ctx.user.email}
-    end
   end
 
   describe "fetch_target_bridged_tasks/1 (D122)" do
@@ -551,7 +539,6 @@ defmodule Kanban.AgentsTest do
       assert current == %{
                identifier: task.identifier,
                title: task.title,
-               parent_id: nil,
                claimed_at: nil
              }
     end
@@ -597,7 +584,6 @@ defmodule Kanban.AgentsTest do
       assert current == %{
                identifier: doing_task.identifier,
                title: doing_task.title,
-               parent_id: nil,
                claimed_at: nil
              }
     end
@@ -689,179 +675,6 @@ defmodule Kanban.AgentsTest do
       Enum.each(agents, fn agent ->
         assert agent.today == 1
       end)
-    end
-  end
-
-  describe "recent_activity/1" do
-    test "returns an empty list when no tasks exist" do
-      assert Agents.recent_activity() == []
-    end
-
-    test "emits :create, :claim, :complete, and :review events from task timestamps",
-         %{column: column, user: user} do
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          completed_by_agent: "Claude",
-          claimed_at: now,
-          completed_at: now,
-          reviewed_at: now,
-          reviewed_by_id: user.id,
-          review_status: :approved
-        })
-
-      kinds = Agents.recent_activity() |> Enum.map(& &1.kind) |> Enum.sort()
-      assert kinds == [:claim, :complete, :create, :review]
-    end
-
-    test "each event carries its task's parent goal id so the feed can resolve per-row goals (D121)",
-         %{column: column} do
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-      goal = task_fixture(column, %{type: :goal, title: "Ship it"})
-
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          parent_id: goal.id,
-          claimed_at: now
-        })
-
-      for event <- Agents.recent_activity(), event.identifier != goal.identifier do
-        assert event.parent_id == goal.id
-      end
-    end
-
-    test "the :claim event actor is the completing agent, falling back to the creator (D82)",
-         %{column: column} do
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-      # Completed task: the claim actor is the agent that worked/completed it.
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Creator",
-          completed_by_agent: "Worker",
-          claimed_at: now,
-          completed_at: now
-        })
-
-      claim = Agents.recent_activity() |> Enum.find(&(&1.kind == :claim))
-      assert claim.actor == "Worker"
-    end
-
-    test "the :claim event actor falls back to the creating agent when not yet completed (D82)",
-         %{column: column} do
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{created_by_agent: "Creator", claimed_at: now})
-
-      claim = Agents.recent_activity() |> Enum.find(&(&1.kind == :claim))
-      assert claim.actor == "Creator"
-    end
-
-    test "derives the event owner from the same Task->User associations", %{column: column} do
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-      owner_user = user_fixture(%{name: "Jeffrey"})
-
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          completed_by_agent: "Claude",
-          created_by_id: owner_user.id,
-          completed_by_id: owner_user.id,
-          claimed_at: now,
-          completed_at: now
-        })
-
-      for event <- Agents.recent_activity() do
-        assert event.owner.id == owner_user.id
-        assert event.owner.name == "Jeffrey"
-      end
-    end
-
-    test "event owner is nil when no user association can be derived", %{column: column} do
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          completed_by_agent: "Claude",
-          claimed_at: now,
-          completed_at: now
-        })
-
-      for event <- Agents.recent_activity() do
-        assert event.owner == nil
-      end
-    end
-
-    test "respects the :limit option", %{column: column} do
-      Enum.each(1..10, fn _ -> task_fixture(column) end)
-
-      assert Agents.recent_activity(limit: 3) |> length() == 3
-    end
-
-    test "events are sorted by :at descending", %{column: column} do
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-      earlier = DateTime.add(now, -3600, :second)
-
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{claimed_at: earlier, completed_at: now})
-
-      [first | rest] = Agents.recent_activity()
-
-      Enum.each(rest, fn event ->
-        assert DateTime.compare(first.at, event.at) in [:gt, :eq]
-      end)
-    end
-
-    test "attaches cycle_time_minutes only to :complete events", %{column: column} do
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          completed_by_agent: "Claude",
-          claimed_at: now,
-          completed_at: now,
-          time_spent_minutes: 42
-        })
-
-      events = Agents.recent_activity()
-      complete = Enum.find(events, &(&1.kind == :complete))
-      claim = Enum.find(events, &(&1.kind == :claim))
-
-      assert complete.cycle_time_minutes == 42
-      assert claim.cycle_time_minutes == nil
-    end
-
-    test "returns %Event{} structs", %{column: column} do
-      task_fixture(column)
-      assert [%Event{} | _] = Agents.recent_activity()
-    end
-
-    test "scope filters events to boards the user can access", %{column: column} do
-      task_fixture(column)
-      other_scope = Scope.for_user(user_fixture())
-
-      assert Agents.recent_activity(scope: other_scope) == []
     end
   end
 
@@ -1564,22 +1377,21 @@ defmodule Kanban.AgentsTest do
       assert Agents.current_task([archived]) == nil
 
       assert Agents.current_task([archived, live]) ==
-               %{identifier: "W2", title: "Live", parent_id: nil, claimed_at: nil}
+               %{identifier: "W2", title: "Live", claimed_at: nil}
     end
 
-    test "current_task carries the task's goal and claim time" do
+    test "current_task carries the task's claim time" do
       claimed_at = ~U[2026-01-02 03:04:05Z]
 
       doing = %{
         identifier: "W3",
-        title: "Under a goal",
+        title: "Claimed",
         archived_at: nil,
-        parent_id: 42,
         claimed_at: claimed_at,
         column: %{name: "Doing"}
       }
 
-      assert %{parent_id: 42, claimed_at: ^claimed_at} = Agents.current_task([doing])
+      assert %{identifier: "W3", claimed_at: ^claimed_at} = Agents.current_task([doing])
     end
 
     test "an archived completed task still counts toward the roster's completed counts",
@@ -1600,7 +1412,7 @@ defmodule Kanban.AgentsTest do
 
       task |> Ecto.Changeset.change(archived_at: DateTime.utc_now(:second)) |> Repo.update!()
 
-      assert [%Agent{status: :idle, today: 1, last_7d: 1, claim_count: 1} = agent] =
+      assert [%Agent{status: :idle, today: 1, last_7d: 1} = agent] =
                Agents.list_agents()
 
       assert agent.last_active_at == DateTime.to_naive(now)
@@ -1823,9 +1635,6 @@ defmodule Kanban.AgentsTest do
 
       agents = Agents.list_agents_from(tasks)
       assert Agents.fleet_health_from(agents) == Agents.fleet_health(scope: scope)
-
-      assert Agents.recent_activity_from(tasks, 200) ==
-               Agents.recent_activity(scope: scope, limit: 200)
     end
 
     test "the _from variants operate only on the scoped task list they are given" do
@@ -1836,7 +1645,21 @@ defmodule Kanban.AgentsTest do
 
       assert tasks == []
       assert Agents.list_agents_from(tasks) == []
-      assert Agents.recent_activity_from(tasks, 200) == []
+    end
+  end
+
+  describe "owner_label/1" do
+    test "is the owner's name, else the email, else nil" do
+      for {owner, label} <- [
+            {%{name: "Ana", email: "ana@example.com"}, "Ana"},
+            {%{name: "", email: "ana@example.com"}, "ana@example.com"},
+            {%{name: nil, email: "ana@example.com"}, "ana@example.com"},
+            {%{name: nil, email: nil}, nil},
+            {%{name: nil, email: ""}, nil},
+            {nil, nil}
+          ] do
+        assert {owner, Agents.owner_label(owner)} == {owner, label}
+      end
     end
   end
 

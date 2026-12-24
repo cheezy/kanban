@@ -25,8 +25,7 @@ defmodule Kanban.LiveAgentViewDocsTest do
   @entry_lead "**The live agent view is explained.**"
 
   # Where each bold label of the page and the guide is rendered: the panel and
-  # its parts, the roster's filter chip and card, the wall and its parts, the
-  # board menu, the toggle, and the sidebar.
+  # its parts, the wall and its parts, the board menu and the sidebar.
   @label_sources [
     "lib/kanban_web/components/live_agent_panel.ex",
     "lib/kanban_web/components/live_agent_panel/actions.ex",
@@ -36,18 +35,14 @@ defmodule Kanban.LiveAgentViewDocsTest do
     "lib/kanban_web/components/hooks_list.ex",
     "lib/kanban_web/components/signal_light.ex",
     "lib/kanban_web/components/activity_log.ex",
-    "lib/kanban_web/live/agents_live/components/roster.ex",
-    "lib/kanban_web/live/agents_live/components/view_toggle.ex",
+    "lib/kanban_web/live/agents_live/components/board_menu.ex",
     "lib/kanban_web/live/agents_live/components/wall.ex",
     "lib/kanban_web/live/agents_live/components/wall_stats.ex",
     "lib/kanban_web/live/agents_live/components/status_pills.ex",
-    "lib/kanban_web/live/agents_live/components/status_filter.ex",
     "lib/kanban_web/live/agents_live/components/idle_strip.ex",
     "lib/kanban_web/live/agents_live/components/finished_today.ex",
     "lib/kanban_web/live/agents_live/components/latest_activity.ex",
     "lib/kanban_web/components/wall_tile.ex",
-    "lib/kanban_web/components/agents_header.ex",
-    "lib/kanban_web/components/agent_roster_card.ex",
     "lib/kanban_web/components/agent_step_chip.ex",
     "lib/kanban_web/components/side_nav.ex"
   ]
@@ -56,7 +51,6 @@ defmodule Kanban.LiveAgentViewDocsTest do
   @quoted_messages [
     {"Agent activity not found", "Agent activity not found"},
     {"Loading the agent's activity…", "Loading the agent's activity…"},
-    {"Filtering by", "Filtering by %{agent}"},
     {"No steps recorded yet.", "No steps recorded yet."},
     {"No hooks have run yet.", "No hooks have run yet."},
     {"No activity yet.", "No activity yet."},
@@ -240,7 +234,7 @@ defmodule Kanban.LiveAgentViewDocsTest do
         end
       end
 
-      for label <- ["Open details", "Earlier today", "As the apps see it", "Clear"] do
+      for label <- ["Open details", "Earlier today", "As the apps see it", "Close"] do
         assert label in bold_labels(page())
         assert label in bold_labels(guide_text())
       end

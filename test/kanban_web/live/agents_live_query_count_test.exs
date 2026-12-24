@@ -11,7 +11,7 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
   alone issued the two fetch sets and the rollup reads. This test seeds a
   dataset large enough that the old path's query volume is unmistakable, then
   asserts the static render stays below a low ceiling while the connected mount
-  still renders the full roster (content preserved).
+  still renders the full wall (content preserved).
 
   Not async — it attaches a global telemetry handler to the Repo query event.
   """
@@ -106,14 +106,14 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
              "should be deferred to the connected mount (expected <= 6)"
   end
 
-  test "the connected mount still renders the full roster", %{conn: conn, user: user} do
+  test "the connected mount still renders the full wall", %{conn: conn, user: user} do
     seed_workspace(user)
 
     {:ok, view, html} = live(conn, ~p"/agents")
 
     # Content is preserved: the connected mount loads the real data, so every
     # agent still appears. The delivery band left the page in W3183.
-    assert has_element?(view, "[data-agent-roster-card]")
+    assert has_element?(view, "[data-wall-tile]")
     assert html =~ "Ada"
     assert html =~ "Claude"
     refute html =~ "data-delivery-health-band"
@@ -187,7 +187,7 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
            "a reload issued #{with_claims} queries with claims on five more boards vs " <>
              "#{before_claims} before — the claims read must not grow per board or agent"
 
-    assert has_element?(view, ~s([data-agent-name="Claimer 5"] [data-agent-status="working"]))
+    assert has_element?(view, "[data-wall-tile-name]", "Claimer 5")
   end
 
   defp claim_new_task(doing, name, user),
@@ -270,7 +270,7 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     await_own_refresh(view)
     assert reload.(&count_held_claim_queries/1) == 1
     assert reload.(&count_queries/1) == unheld_total + 1
-    assert has_element?(view, ~s([data-agent-name="Agent 4"] [data-agent-status="working"]))
+    assert has_element?(view, "[data-wall-tile-name]", "Agent 4")
   end
 
   # W3278: stored hook outcomes on many held tasks and boards are still read in
@@ -301,7 +301,7 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     await_own_refresh(view)
     assert reload.(&count_held_claim_queries/1) == 1
     assert reload.(&count_queries/1) == before_events
-    assert has_element?(view, ~s([data-agent-name="Agent 4"] [data-agent-status="working"]))
+    assert has_element?(view, "[data-wall-tile-name]", "Agent 4")
   end
 
   defp failed_hook_event(task) do
@@ -315,43 +315,6 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
       failed_command: "mix test",
       occurred_at: DateTime.add(task.claimed_at, 5, :second)
     })
-  end
-
-  # W3291: a selection adds only the live panel's own queries to a reload, which
-  # reads the roster's sets once. W3175: the apps' view is read only while its
-  # section is expanded, so the collapsed section (its default) adds none.
-  test "/agents reload with an agent selected adds only its live panel's queries",
-       %{conn: conn, user: user} do
-    seed_workspace(user)
-    {:ok, view, _html} = live(conn, ~p"/agents")
-
-    reload = fn ->
-      count_queries(fn ->
-        send(view.pid, :refresh_agents_data)
-        _ = render(view)
-      end)
-    end
-
-    unselected = reload.()
-
-    view |> element(~s([data-agent-roster-card][data-agent-name="Claude"])) |> render_click()
-    collapsed = reload.()
-
-    scope = Kanban.Accounts.Scope.for_user(user)
-    sets = LiveRoster.fetch(scope)
-    identity = :sys.get_state(view.pid).socket.assigns.selected_agent
-    panel = count_queries(fn -> {:ok, _} = LivePanel.build(scope, identity, sets: sets) end)
-
-    assert panel > 0
-
-    assert collapsed == unselected + panel,
-           "a reload with an agent selected and the apps section collapsed issued " <>
-             "#{collapsed} queries vs #{unselected} with no selection and #{panel} for the panel"
-
-    render_click(view, "toggle_detail_section", %{"section" => "apps"})
-    expanded = reload.()
-
-    assert expanded > collapsed
   end
 
   # Counts only the goal-target lookup (Kanban.Targets.goal_targets/2): the one
@@ -407,32 +370,10 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     end
   end
 
-  test "/agents load runs one target lookup query", %{conn: conn, user: user} do
-    seed_targeted_agents(user, 2)
-
-    load = count_goal_target_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents") end)
-    assert load == 1
-
-    # Three times the agents, goals and events still take one lookup per load.
-    seed_targeted_agents(user, 4)
-    {:ok, view, html} = live(conn, ~p"/agents")
-    assert html =~ "Target 2-4"
-
-    refresh =
-      count_goal_target_queries(fn ->
-        send(view.pid, :refresh_agents_data)
-        _ = render(view)
-      end)
-
-    assert refresh == 1
-  end
-
   # The target lookups of a load of the wall and of a live refresh of it.
   defp wall_target_lookups(conn) do
-    load =
-      count_goal_target_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents?view=wall") end)
-
-    {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+    load = count_goal_target_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents") end)
+    {:ok, view, _html} = live(conn, ~p"/agents")
 
     refresh =
       count_goal_target_queries(fn ->
@@ -445,7 +386,7 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
 
   # W3301 showed no target on the wall and ran none of this lookup. Since W3344
   # each tile names its task's goal and target, so a wall load and refresh run
-  # it once for all the tiles, as the roster does.
+  # it once for all the tiles.
   test "the wall runs one target lookup on a load", %{conn: conn, user: user} do
     seed_targeted_agents(user, 2)
     assert {1, 1, _view} = wall_target_lookups(conn)
@@ -468,48 +409,16 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     refute has_element?(view, "[data-wall-tile-context]")
   end
 
-  # W3180: the delivery trends band and the time-range menu left the page, and
-  # the page still fetches its tasks in one query (W1734), so a load and a live
-  # refresh must issue no more queries than they did before the removal. The baselines were measured
-  # at bc777ea2, before the change. W3181 added one query to each, the
-  # goal-target lookup that names the card's and the feed's targets.
-  # W3183 removed the delivery rollup, the :target_dependencies flag lookup and
-  # the reassignable-goal reads: the baselines were 20 and 12 before it, and
-  # these are the counts measured after it.
-  # W3056 added the SideNav's Imports entry, which checks the :jira_import flag
-  # on each render: one query on the disconnected and one on the connected
-  # render here, because config/test.exs turns the FunWithFlags cache off (in
-  # production the check reads the ETS cache). A live refresh does not re-render
-  # the SideNav, so the refresh count is unchanged.
-  # W3257 added the live sessions between tasks, one query on each connected
-  # load and refresh, read through Kanban.Agents.BetweenTasks.fetch/1.
+  # The counts before W3183 removed the delivery rollup, the :target_dependencies
+  # flag lookup and the reassignable-goal reads.
   @pre_w3183_load 20
   @pre_w3183_refresh 12
-  @load_baseline 14
-  @refresh_baseline 4
-
-  test "/agents query count is no higher than before on load and on a live refresh",
-       %{conn: conn, user: user} do
-    seed_workspace(user)
-
-    load = count_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents") end)
-    {:ok, view, _html} = live(conn, ~p"/agents")
-
-    refresh =
-      count_queries(fn ->
-        send(view.pid, :refresh_agents_data)
-        _ = render(view)
-      end)
-
-    assert load <= @load_baseline,
-           "loading /agents issued #{load} queries vs #{@load_baseline} before the removal"
-
-    assert refresh <= @refresh_baseline,
-           "a live refresh issued #{refresh} queries vs #{@refresh_baseline} before the removal"
-  end
 
   # W3339: the wall's stat cards are worked out from the sets the wall already
-  # reads. Both counts were measured at a3fbe8af7, before the cards.
+  # reads. Both counts were measured at a3fbe8af7, before the cards. A load holds
+  # the SideNav's :jira_import flag check on the disconnected and on the connected
+  # render (W3056), because config/test.exs turns the FunWithFlags cache off, and
+  # both hold the read of the live sessions between tasks (W3257).
   @wall_load_baseline 13
   @wall_refresh_baseline 3
 
@@ -540,59 +449,42 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
 
   # W3341: the Latest activity panel adds its one read of the stored events.
   # W3344: a tile names its goal and target, which adds the one target lookup.
-  test "the wall load runs the panel's query and the target lookup, and the roster no panel query",
+  test "the wall load runs the panel's query and the target lookup",
        %{conn: conn, user: user} do
     seed_workspace(user)
 
-    for {path, latest} <- [{~p"/agents?view=wall", 1}, {~p"/agents", 0}] do
-      load = count_latest_queries(fn -> {:ok, _view, _html} = live(conn, path) end)
-      {:ok, view, _html} = live(conn, path)
+    assert count_latest_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents") end) == 1
+    {:ok, view, _html} = live(conn, ~p"/agents")
+    assert count_latest_queries(fn -> reload(view) end) == 1
 
-      refresh =
-        count_latest_queries(fn ->
-          send(view.pid, :refresh_agents_data)
-          _ = render(view)
-        end)
-
-      assert {path, load, refresh} == {path, latest, latest}
-    end
-
-    load = count_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents?view=wall") end)
-    {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
-
-    refresh =
-      count_queries(fn ->
-        send(view.pid, :refresh_agents_data)
-        _ = render(view)
-      end)
-
+    load = count_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents") end)
     assert load == @wall_load_baseline + 2
-    assert refresh == @wall_refresh_baseline + 2
+    assert count_queries(fn -> reload(view) end) == @wall_refresh_baseline + 2
   end
 
   # W3359: a load with no panel open is held to the numbers above. An open one
-  # costs its own reads, which the roster's panel costs too, and none per tile.
+  # costs its own reads, and none per tile.
   test "a wall reload with a panel open adds only the panel's own queries",
        %{conn: conn, user: user} do
     seed_workspace(user)
+    {:ok, view, _html} = live(conn, ~p"/agents")
+    count_reload = fn -> count_queries(fn -> reload(view) end) end
+    closed = count_reload.()
 
-    [wall, roster] =
-      for path <- [~p"/agents?view=wall", ~p"/agents"] do
-        {:ok, view, _html} = live(conn, path)
-        reload = fn -> count_queries(fn -> reload(view) end) end
-        closed = reload.()
+    render_click(view, "select_agent", %{"agent" => "Ada", "owner" => "none"})
+    assert has_element?(view, "[data-live-agent-panel]", "Ada")
+    opened = count_reload.()
 
-        render_click(view, "select_agent", %{"agent" => "Ada", "owner" => "none"})
-        assert has_element?(view, "[data-live-agent-panel]", "Ada")
-        opened = reload.()
+    scope = Kanban.Accounts.Scope.for_user(user)
+    sets = LiveRoster.fetch(scope)
+    identity = :sys.get_state(view.pid).socket.assigns.selected_agent
+    panel = count_queries(fn -> {:ok, _} = LivePanel.build(scope, identity, sets: sets) end)
 
-        render_click(view, "clear_agent_filter", %{})
-        assert reload.() == closed
-        opened - closed
-      end
+    assert panel > 0
+    assert opened == closed + panel
 
-    assert wall > 0
-    assert wall == roster
+    render_click(view, "clear_agent_filter", %{})
+    assert count_reload.() == closed
   end
 
   defp reload(view) do
@@ -603,8 +495,8 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
   test "the wall's cards add no query to a load", %{conn: conn, user: user} do
     seed_workspace(user)
 
-    load = count_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents?view=wall") end)
-    {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+    load = count_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents") end)
+    {:ok, view, _html} = live(conn, ~p"/agents")
 
     refresh =
       count_queries(fn ->
@@ -638,7 +530,7 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     seed_workspace(user)
 
     load = fn ->
-      count_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents?view=wall") end)
+      count_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents") end)
     end
 
     none = load.()
@@ -648,7 +540,7 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
       assert {boards, load.()} == {boards, none + 1}
     end
 
-    {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+    {:ok, view, _html} = live(conn, ~p"/agents")
 
     links =
       view |> render() |> LazyHTML.from_document() |> LazyHTML.query("[data-wall-action=review]")

@@ -81,10 +81,11 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
   @agents_and_planning_sources [
                                  "lib/kanban_web/components/side_nav.ex",
                                  "lib/kanban_web/live/agents_live.ex",
-                                 "lib/kanban_web/components/agents_header.ex",
-                                 "lib/kanban_web/components/agent_activity_feed.ex",
+                                 "lib/kanban_web/components/wall_tile.ex",
+                                 "lib/kanban_web/components/agent_step_chip.ex",
+                                 "lib/kanban_web/components/signal_light.ex",
                                  "lib/kanban_web/components/live_agent_panel.ex",
-                                 "lib/kanban_web/components/agent_roster_card.ex",
+                                 "lib/kanban_web/components/live_agent_panel/apps_section.ex",
                                  "lib/kanban_web/components/target_risk_explainer.ex",
                                  "lib/kanban_web/live/my_work_live.ex",
                                  "lib/kanban_web/live/board_live/index.html.heex",
@@ -3068,7 +3069,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert agents =~ "after you make another change, or after you reload or leave the page"
     end
 
-    test "the roster and feed facts match the code" do
+    test "the counts and tiles facts match the code" do
       agents = agents_and_planning_content(["watching-your-agents"])
       roster = File.read!("lib/kanban/agents/roster.ex")
 
@@ -3107,19 +3108,18 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
 
       # Sessions between tasks (W3260): part of Working, counted under "of
       # which" only when above 0, and shown with a card of their own (W3259).
-      header = File.read!("lib/kanban_web/components/agents_header.ex")
-      card = File.read!("lib/kanban_web/components/agent_roster_card.ex")
-      assert header =~ ":if={@between_tasks > 0}"
-      assert header =~ ~s|label={gettext("Between tasks")}|
-      assert card =~ ~s|gettext("Last signal")|
+      stats = File.read!("lib/kanban_web/live/agents_live/components/wall_stats.ex")
+      tile = File.read!("lib/kanban_web/components/wall_tile.ex")
+      assert stats =~ ~s|gettext("of which %{count} between tasks", count: count)|
+      assert tile =~ ~s|gettext("Between tasks")|
       assert agents =~ "**Working**: each task an agent holds in Doing, and each agent session"
       assert agents =~ "working between tasks. An agent holding two tasks in Doing counts two"
       assert agents =~ "so Working can be higher than the number of agents"
       assert agents =~ "It counts toward Working, never Idle."
-      assert agents =~ "under **of which**, as **Between tasks**"
+      assert agents =~ "as in *of which 1 between tasks*"
       assert agents =~ "until it claims a task or 30 minutes pass without a signal"
       assert agents =~ "In the Stride apps only the working count changes."
-      assert agents =~ "and the time of its **Last signal**"
+      assert agents =~ "and how long ago its last signal came"
 
       # The step chip and the No live reporting label (W3272) name the labels
       # the chip renders.
@@ -3142,19 +3142,18 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       end
 
       assert chip =~ "def chip_state(%{live_reporting: false, column: :doing}), do: :legacy"
-      assert agents =~ "an agent holding two tasks shows two chips"
+      assert agents =~ "an agent holding two tasks has two tiles"
       assert agents =~ "as in *Implementing · 14m*"
 
-      # Subagents roll up under their parent's card (W3171).
+      # Subagents roll up under their parent (W3171).
       rollup = File.read!("lib/kanban/agents/rollup.ex")
       assert rollup =~ "def split("
       assert rollup =~ "\"Claude Opus 5.5 (stride:task-runner)\""
-      assert agents =~ "its work is rolled up into its parent's card"
+      assert agents =~ "its work is rolled up into its parent's"
       assert agents =~ "*Claude Opus 5.5 (stride:task-runner)*"
       assert agents =~ "as in *via stride:task-runner*"
 
-      assert File.read!("lib/kanban_web/components/agent_roster_card.ex") =~
-               ~s|gettext("via %{name}"|
+      assert tile =~ ~s|gettext("via %{name}"|
 
       assert agents =~ "Agents run by different people are never rolled together"
 
@@ -3178,10 +3177,19 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert roster =~ "@dormant_threshold_days 14"
       assert agents =~ "no activity for 14 days"
 
-      assert File.read!("lib/kanban_web/live/agents_live/data_loader.ex") =~
-               "@recent_activity_limit 200"
+      assert agents =~
+               "An idle agent leaves the strip below the tiles #{Kanban.Agents.idle_hours()} hours after its last activity"
 
-      assert agents =~ "the latest 200 events"
+      # The tile's goal and target, with no status, only for a target the
+      # viewer can see.
+      assert tile =~ ~s|gettext("Goal %{identifier}"|
+      assert tile =~ ~s|gettext("Target %{name}"|
+
+      assert agents =~
+               "When the task is under a goal in a delivery target you can see, its tile names the goal and the target"
+
+      assert agents =~ "The name carries no status"
+      assert agents =~ "[Planning With Targets](/resources/planning-with-targets)"
     end
 
     test "Watch Your Agents Work names Silent and calls the minutes defaults" do
@@ -3244,10 +3252,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert notifies.content =~ "When a board owner releases a task you hold, you are told."
     end
 
-    test "both agent guides say how to open the wall and what a tile shows" do
-      toggle = File.read!("lib/kanban_web/live/agents_live/components/view_toggle.ex")
-      assert toggle =~ ~s|roster: gettext("Roster"), wall: gettext("Wall")|
-
+    test "both agent guides say what a tile shows and name no other view" do
       for {id, title} <- [
             {"watching-your-agents", "Opening the Agents Page"},
             {"watch-your-agents-work", "Opening an Agent's Live Panel"}
@@ -3256,9 +3261,6 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
         content = Enum.find(guide.steps, &(&1.title == title)).content
 
         for phrase <- [
-              "`/agents?view=wall`",
-              "**Wall**",
-              "**Roster**",
               "signal light",
               "step and the time in it",
               "the task's title",
@@ -3270,6 +3272,11 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
         end
 
         refute content =~ ~r/\b(Pause|Stop)\b/
+
+        # The page has one view since W3362.
+        for step <- guide.steps do
+          refute step.content =~ ~r/roster|toggle|\bfeed\b|view=|\*\*Clear\*\*/i, step.title
+        end
       end
     end
 
@@ -3305,8 +3312,8 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
 
       assert Enum.map(watching.steps, & &1.title) == [
                "Opening the Agents Page",
-               "The Header",
-               "The Roster and the Feed",
+               "The Counts",
+               "The Tiles",
                "Looking at One Agent"
              ]
 
@@ -3329,46 +3336,10 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       refute watching.description =~ "Reassign"
       refute watching.description =~ "at-risk"
 
-      # The header keeps the board menu, the counts and today's tiles.
+      # The page keeps the board menu, the counts and the Today card.
       assert agents =~ "one board or **All boards**"
-      assert agents =~ "count what was created, claimed, completed and approved today"
+      assert agents =~ "counts what was created, claimed, completed and approved today"
       assert agents =~ "Completions over time and cycle time are on **Metrics**"
-    end
-
-    test "how_to_data pins the live order text in The Roster and the Feed" do
-      agents = agents_and_planning_content(["watching-your-agents"])
-      roster = File.read!("lib/kanban/agents/roster.ex")
-      card = File.read!("lib/kanban_web/components/agent_roster_card.ex")
-      live_roster = File.read!("lib/kanban_web/live/agents_live/components/roster.ex")
-
-      # Failed hook (W3278), Stuck, Working longest in its current step,
-      # Between tasks (W3257), Waiting, Idle, then Dormant.
-      assert roster =~ "1. **Failed hook** agents: any current task's latest hook outcome failed"
-      assert roster =~ "longest in their current step"
-      assert roster =~ "4. **Between tasks**: agents with a live session between tasks"
-      assert roster =~ "7. **Dormant** agents, most recently active first."
-
-      assert agents =~
-               "stuck agents, then working agents, the one longest in its current step first, then agents between tasks, the most recent signal first, then agents waiting for review, then idle agents, the most recently active first"
-
-      assert agents =~
-               "An idle agent leaves the roster #{Kanban.Agents.idle_hours()} hours after its last activity"
-
-      # The card's target line: target and goal, with no status, only for a
-      # target the viewer can see.
-      assert card =~ ~s|aria-label={gettext("Advancing delivery target and goal")}|
-      assert card =~ "{@annotation.target.name}"
-      assert card =~ "{@annotation.goal.title}"
-
-      assert live_roster =~
-               "defp annotation(goal_targets, %{current_task: %{parent_id: goal_id}})"
-
-      assert agents =~
-               "When an agent's current task is under a goal in a delivery target you can see, its card names the target and the goal"
-
-      assert agents =~ "The name carries no status"
-      assert agents =~ "[Planning With Targets](/resources/planning-with-targets)"
-      refute agents =~ ~r/at-risk agents? (first|move)/i
     end
 
     test "how_to_data pins Planning With Targets without the Agents page status sentence" do

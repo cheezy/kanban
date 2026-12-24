@@ -49,6 +49,7 @@ defmodule Kanban.Agents.Wall do
   """
 
   alias Kanban.AgentActivity.Steps
+  alias Kanban.Agents
   alias Kanban.Agents.Agent
   alias Kanban.Targets
 
@@ -163,7 +164,7 @@ defmodule Kanban.Agents.Wall do
         id: {agent.name, agent.owner_key, position},
         name: agent.name,
         owner_key: agent.owner_key,
-        owner_name: owner_name(agent.owner),
+        owner_name: Agents.owner_label(agent.owner),
         activity: session.activity,
         last_signal_at: session.last_signal_at
       }
@@ -183,7 +184,7 @@ defmodule Kanban.Agents.Wall do
       task_id: id,
       name: agent.name,
       owner_key: agent.owner_key,
-      owner_name: owner_name(agent.owner),
+      owner_name: Agents.owner_label(agent.owner),
       via: Map.get(entry, :via),
       identifier: entry.identifier,
       title: entry.title,
@@ -206,11 +207,6 @@ defmodule Kanban.Agents.Wall do
 
   defp name_goal(%{parent_id: goal_id} = tile, goal_targets),
     do: Map.put(tile, :goal_target, Map.get(goal_targets, goal_id))
-
-  # The owner as the roster's card names them: the name, else the email, else nil.
-  defp owner_name(%{name: name}) when is_binary(name) and name != "", do: name
-  defp owner_name(%{email: email}) when is_binary(email) and email != "", do: email
-  defp owner_name(_owner), do: nil
 
   defp time_in_step(%DateTime{} = started_at, now),
     do: max(DateTime.diff(now, started_at, :second), 0)
