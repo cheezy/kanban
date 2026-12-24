@@ -28,6 +28,7 @@ defmodule Kanban.Attachments.ImportFileTest do
 
   @uploaded [:kanban, :attachment, :uploaded]
   @refused [:kanban, :attachment, :upload_refused]
+  @feature_refused [:kanban, :plan, :feature_refused]
 
   setup do
     use_hook_storage()
@@ -152,11 +153,45 @@ defmodule Kanban.Attachments.ImportFileTest do
     end
 
     test "a limit reached by the same file is no refusal of it", ctx do
+      attach_telemetry(@refused)
       put_limits(max_files_per_task: 1)
       meanwhile(fn -> assert {:ok, _attachment} = import_file(ctx) end)
 
       assert import_file(ctx) == {:error, :already_copied}
+      refute_received {:telemetry_event, @refused, _counts, _metadata}
+
       assert import_file(ctx, "78") == {:error, :too_many_files}
+      assert_received {:telemetry_event, @refused, _counts, %{reason: :too_many_files}}
+    end
+
+    test "a store that fails for a file another job stored is no refusal of it", ctx do
+      attach_telemetry(@refused)
+
+      Process.put(:on_put, fn _key, _source, _opts ->
+        Process.delete(:on_put)
+        assert {:ok, _attachment} = import_file(ctx)
+        {:error, :unavailable}
+      end)
+
+      assert import_file(ctx) == {:error, :already_copied}
+      assert stored() == {1, 1}
+      refute_received {:telemetry_event, @refused, _counts, _metadata}
+
+      Process.put(:on_put, fn _key, _source, _opts -> {:error, :unavailable} end)
+      assert import_file(ctx, "78") == {:error, :storage_unavailable}
+      assert_received {:telemetry_event, @refused, _counts, %{reason: :storage_unavailable}}
+    end
+
+    test "a file copied before is no refusal by the plan the board has lost", ctx do
+      assert {:ok, _attachment} = import_file(ctx)
+      attach_telemetry(@feature_refused)
+      enforce_plans()
+
+      assert import_file(ctx) == {:error, :already_copied}
+      refute_received {:telemetry_event, @feature_refused, _counts, _metadata}
+
+      assert import_file(ctx, "78") == {:error, {:plan_required, :attachments}}
+      assert_received {:telemetry_event, @feature_refused, _counts, _metadata}
     end
 
     test "refuses a disguised file, and keeps no link to it", ctx do

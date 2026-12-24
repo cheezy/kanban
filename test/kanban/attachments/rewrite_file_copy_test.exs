@@ -22,12 +22,14 @@ defmodule Kanban.Attachments.RewriteFileCopyTest do
   alias Kanban.Attachments.BlobDeletion
   alias Kanban.Attachments.Limits
   alias Kanban.Attachments.Storage
+  alias Kanban.Attachments.Storage.Local
   alias Kanban.Attachments.TaskAttachment
   alias Kanban.Imports.RewriteFile
   alias Kanban.Workspaces.Workspace
 
   @uploaded [:kanban, :attachment, :uploaded]
   @refused [:kanban, :attachment, :upload_refused]
+  @feature_refused [:kanban, :plan, :feature_refused]
   @bytes "The rate table."
 
   setup do
@@ -76,6 +78,38 @@ defmodule Kanban.Attachments.RewriteFileCopyTest do
 
   defp stream(chunks), do: Process.put(:on_stream, fn _key -> {:ok, chunks} end)
   defp queued(key), do: Repo.get_by(BlobDeletion, storage_key: key)
+
+  # Runs `fun` once, when the next file has been put in storage and its row is
+  # not written yet: what another job does meanwhile.
+  defp meanwhile(fun) do
+    Process.put(:on_put, fn key, bytes, opts ->
+      Process.delete(:on_put)
+      result = Local.put(key, bytes, opts)
+      fun.()
+      result
+    end)
+  end
+
+  defp copied_meanwhile(file, task) do
+    meanwhile(fn -> assert {:ok, _copy} = Attachments.copy_rewrite_file(file, task.id) end)
+  end
+
+  # From now on, `Process.put(:after_query, {n, fun})` runs `fun` once, right
+  # after the test's `n`th query.
+  defp count_queries do
+    id = "rewrite-file-copy-queries-#{System.unique_integer([:positive])}"
+    :ok = :telemetry.attach(id, [:kanban, :repo, :query], &__MODULE__.count_query/4, self())
+    on_exit(fn -> :telemetry.detach(id) end)
+  end
+
+  @doc false
+  def count_query(_event, _measurements, _metadata, test_pid) do
+    if self() == test_pid, do: run_after_query(Process.delete(:after_query))
+  end
+
+  defp run_after_query(nil), do: :ok
+  defp run_after_query({1, fun}), do: fun.()
+  defp run_after_query({n, fun}), do: Process.put(:after_query, {n - 1, fun})
 
   defp set_pending(file, task_ids) do
     from(f in RewriteFile, where: f.id == ^file.id)
@@ -145,16 +179,14 @@ defmodule Kanban.Attachments.RewriteFileCopyTest do
     # The same job run twice at once: both read the file while it was pending.
     # Another task still waits for it, so the file is there both times.
     file = source(ctx, [ctx.task.id, -1])
-    assert_received {:storage_put, _source}
-    assert {:ok, copy} = Attachments.copy_rewrite_file(file, ctx.task.id)
-    assert_received {:storage_put, _copy}
+    copied_meanwhile(file, ctx.task)
 
     assert {:error, :already_copied} = Attachments.copy_rewrite_file(file, ctx.task.id)
-    assert Repo.all(TaskAttachment) == [copy]
+    assert [%TaskAttachment{storage_key: kept}] = Repo.all(TaskAttachment)
     assert Repo.reload!(file).pending_task_ids == [-1]
-    assert_received {:storage_put, second}
-    assert_received {:storage_deleted, ^second}
-    refute queued(second)
+    assert_received {:storage_deleted, discarded}
+    assert discarded != kept
+    refute queued(discarded)
   end
 
   test "a second copy of the last task at a full quota says it is copied, and refuses nothing",
@@ -167,6 +199,144 @@ defmodule Kanban.Attachments.RewriteFileCopyTest do
     assert {:error, :already_copied} = Attachments.copy_rewrite_file(ctx.source, ctx.task.id)
     assert Repo.all(TaskAttachment) == [copy]
     refute_received {:telemetry_event, @refused, _measurements, _metadata}
+  end
+
+  describe "a second copy of a file already on its task" do
+    # Both copies read the file while it was pending: `file` is stale after the
+    # first one.
+    setup do
+      attach_telemetry(@refused)
+      :ok
+    end
+
+    test "is copied, not refused, when the first one filled the task", ctx do
+      # Another task still waits for the file, so it is there both times.
+      file = source(ctx, [ctx.task.id, -1])
+      put_limits(max_files_per_task: 1)
+      assert {:ok, copy} = Attachments.copy_rewrite_file(file, ctx.task.id)
+
+      assert {:error, :already_copied} = Attachments.copy_rewrite_file(file, ctx.task.id)
+      assert Repo.all(TaskAttachment) == [copy]
+      assert Repo.reload!(file).pending_task_ids == [-1]
+      refute_received {:telemetry_event, @refused, _measurements, _metadata}
+    end
+
+    test "is copied when the first one filled the task and deleted the source", ctx do
+      put_limits(max_files_per_task: 1)
+      assert {:ok, copy} = Attachments.copy_rewrite_file(ctx.source, ctx.task.id)
+      refute Repo.reload(ctx.source)
+
+      assert {:error, :already_copied} = Attachments.copy_rewrite_file(ctx.source, ctx.task.id)
+      assert Repo.all(TaskAttachment) == [copy]
+      refute_received {:telemetry_event, @refused, _measurements, _metadata}
+    end
+
+    test "is copied when the first one fills the task while this one is stored", ctx do
+      put_limits(max_files_per_task: 1)
+
+      # The first copy commits after this one's checks before the store, so
+      # only the count inside the insert transaction finds the task full.
+      copied_meanwhile(ctx.source, ctx.task)
+
+      assert {:error, :already_copied} = Attachments.copy_rewrite_file(ctx.source, ctx.task.id)
+      assert [%TaskAttachment{storage_key: kept}] = Repo.all(TaskAttachment)
+      assert_received {:storage_deleted, discarded}
+      assert discarded != kept
+      refute queued(discarded)
+      refute_received {:telemetry_event, @refused, _measurements, _metadata}
+    end
+
+    test "is copied also when the Organization is past its quota by now", ctx do
+      file = source(ctx, [ctx.task.id, -1])
+      assert {:ok, copy} = Attachments.copy_rewrite_file(file, ctx.task.id)
+      put_limits(organization_quota_bytes: 1)
+
+      assert {:error, :already_copied} = Attachments.copy_rewrite_file(file, ctx.task.id)
+      assert Repo.all(TaskAttachment) == [copy]
+      refute_received {:telemetry_event, @refused, _measurements, _metadata}
+    end
+
+    test "is copied when the source's stored file is cleaned up by now", ctx do
+      assert {:ok, copy} = Attachments.copy_rewrite_file(ctx.source, ctx.task.id)
+      :ok = Storage.delete(ctx.source.storage_key)
+
+      assert {:error, :already_copied} = Attachments.copy_rewrite_file(ctx.source, ctx.task.id)
+      assert Repo.all(TaskAttachment) == [copy]
+    end
+
+    test "is copied when the source's stored file goes just before it is read", ctx do
+      Process.put(:on_stream, fn _key ->
+        Process.delete(:on_stream)
+        assert {:ok, _copy} = Attachments.copy_rewrite_file(ctx.source, ctx.task.id)
+        {:error, :not_found}
+      end)
+
+      assert {:error, :already_copied} = Attachments.copy_rewrite_file(ctx.source, ctx.task.id)
+      assert Repo.aggregate(TaskAttachment, :count) == 1
+    end
+
+    test "is copied, and no plan refusal, when the board lost its plan by now", ctx do
+      assert {:ok, copy} = Attachments.copy_rewrite_file(ctx.source, ctx.task.id)
+      attach_telemetry(@feature_refused)
+      enforce_plans()
+
+      assert {:error, :already_copied} = Attachments.copy_rewrite_file(ctx.source, ctx.task.id)
+      assert Repo.all(TaskAttachment) == [copy]
+      refute_received {:telemetry_event, @feature_refused, _measurements, _metadata}
+    end
+
+    test "is copied, and no refusal, when the store fails while the first one commits", ctx do
+      Process.put(:on_put, fn _key, _bytes, _opts ->
+        Process.delete(:on_put)
+        assert {:ok, _copy} = Attachments.copy_rewrite_file(ctx.source, ctx.task.id)
+        {:error, :unavailable}
+      end)
+
+      assert {:error, :already_copied} = Attachments.copy_rewrite_file(ctx.source, ctx.task.id)
+      assert Repo.aggregate(TaskAttachment, :count) == 1
+      refute_received {:telemetry_event, @refused, _measurements, _metadata}
+    end
+  end
+
+  test "a copy with room is not refused, whenever the file's other copy commits", ctx do
+    attach_telemetry(@refused)
+    other = task_fixture(Repo.get!(Kanban.Columns.Column, ctx.task.column_id))
+    Repo.delete!(ctx.source)
+    # Room for the source and one copy of it. The last copy takes the source's.
+    put_limits(organization_quota_bytes: byte_size(@bytes) * 2)
+
+    count_queries()
+
+    # The other copy commits after any query this one makes before the store,
+    # or else while it is stored.
+    for n <- 1..12 do
+      file = source(ctx, [ctx.task.id, other.id])
+
+      copy_other = fn ->
+        Process.delete(:on_put)
+        send(self(), {:other_copy, Attachments.copy_rewrite_file(file, other.id)})
+      end
+
+      meanwhile(fn -> if Process.delete(:after_query), do: copy_other.() end)
+      Process.put(:after_query, {n, copy_other})
+
+      result = Attachments.copy_rewrite_file(file, ctx.task.id)
+      assert match?({:ok, _copy}, result), "after query #{n}: #{inspect(result)}"
+      assert_received {:other_copy, {:ok, _copy}}
+      refute Repo.reload(file)
+      Repo.delete_all(TaskAttachment)
+    end
+
+    refute_received {:telemetry_event, @refused, _measurements, _metadata}
+  end
+
+  test "a store that fails for a file still pending is refused, and retried", ctx do
+    attach_telemetry(@refused)
+    Process.put(:on_put, fn _key, _bytes, _opts -> {:error, :unavailable} end)
+
+    assert {:error, :storage_unavailable} = Attachments.copy_rewrite_file(ctx.source, ctx.task.id)
+    nothing_copied(ctx)
+    assert_received {:telemetry_event, @refused, %{count: 1}, %{reason: :storage_unavailable}}
   end
 
   test "a deleted task is taken out of the file", ctx do
@@ -269,10 +439,25 @@ defmodule Kanban.Attachments.RewriteFileCopyTest do
     end
 
     test "is not made on a task that holds its share of files", ctx do
+      attach_telemetry(@refused)
       attachment_fixture(ctx.task)
       put_limits(max_files_per_task: 1)
 
       assert {:error, :too_many_files} = Attachments.copy_rewrite_file(ctx.source, ctx.task.id)
+      assert Repo.reload!(ctx.source).pending_task_ids == [ctx.task.id]
+      assert_received {:telemetry_event, @refused, %{count: 1}, %{reason: :too_many_files}}
+    end
+
+    test "is not made on a task another file fills while this one is stored", ctx do
+      put_limits(max_files_per_task: 1)
+      other = source(ctx, [ctx.task.id])
+
+      meanwhile(fn ->
+        assert {:ok, _copy} = Attachments.copy_rewrite_file(other, ctx.task.id)
+      end)
+
+      assert {:error, :too_many_files} = Attachments.copy_rewrite_file(ctx.source, ctx.task.id)
+      assert Repo.aggregate(TaskAttachment, :count) == 1
       assert Repo.reload!(ctx.source).pending_task_ids == [ctx.task.id]
     end
   end

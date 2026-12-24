@@ -42,6 +42,8 @@ defmodule Kanban.Attachments.Pipeline do
   #   7. If the put or the transaction fails, delete the blob and, only when
   #      that succeeds, its tombstone; otherwise the tombstone stays for the
   #      cleanup worker.
+  #   8. If the file was not stored, whichever step stopped it, ask the
+  #      caller's :if_not_stored whether that says anything about it.
   #
   # Telemetry: `uploaded` after the insert commits, `upload_refused` for each
   # of the seven refusal reasons, and `upload_refused` with `:invalid_file`
@@ -91,30 +93,50 @@ defmodule Kanban.Attachments.Pipeline do
   # before the pipeline's own, returning `:ok` or `{:error, reason}`, which
   # stores nothing; `:after_insert`, a function given the
   # inserted row inside the insert transaction, returning `:ok` or
-  # `{:error, reason}`; and `:frees`, a function given the quota scope,
+  # `{:error, reason}`; `:frees`, a function given the quota scope,
   # returning how many of the bytes counted against it `:after_insert` deletes
-  # in that same transaction, at most the file's own size. It is asked before
-  # the store and again under the scope's lock.
+  # in that same transaction, at most the file's own size, which is asked when
+  # the file does not fit without them, before the store and again under the
+  # scope's lock; and `:if_not_stored`, a function of no arguments asked once
+  # the file was refused or failed, after the insert transaction if it got that
+  # far. It returns `:ok` to let that stand, or `{:error, reason}` to return
+  # instead when another job stored this very file meanwhile. Return a reason
+  # that is no refusal, and no event is emitted.
   @spec create(row, integer(), term(), [
           {:source, source()}
           | {:before_lock, (-> :ok | {:error, atom()})}
           | {:after_insert, (row -> :ok | {:error, atom()})}
           | {:frees, (Usage.quota_scope() -> non_neg_integer())}
+          | {:if_not_stored, (-> :ok | {:error, atom()})}
         ]) :: {:ok, row} | {:error, atom() | Changeset.t()}
         when row: Destination.t()
   def create(base, board_id, upload, opts) when is_integer(board_id) do
     source = Keyword.fetch!(opts, :source)
-
-    hooks = %{
-      before_lock: Keyword.get(opts, :before_lock, fn -> :ok end),
-      after_insert: Keyword.get(opts, :after_insert, fn _row -> :ok end),
-      frees: Keyword.get(opts, :frees, fn _scope -> 0 end)
-    }
+    hooks = hooks(opts)
 
     base
     |> run(board_id, upload, hooks)
+    |> check_not_stored(hooks)
     |> report(base, board_id, source)
   end
+
+  defp hooks(opts) do
+    %{
+      before_lock: Keyword.get(opts, :before_lock, fn -> :ok end),
+      after_insert: Keyword.get(opts, :after_insert, fn _row -> :ok end),
+      frees: Keyword.get(opts, :frees, fn _scope -> 0 end),
+      if_not_stored: Keyword.get(opts, :if_not_stored, fn -> :ok end)
+    }
+  end
+
+  # Asked after a limit was, never only before it: another job can commit in
+  # between. What it stored to fill the limit, it committed together with what
+  # :if_not_stored reads.
+  defp check_not_stored({:error, _reason} = error, hooks) do
+    with :ok <- hooks.if_not_stored.(), do: error
+  end
+
+  defp check_not_stored(stored, _hooks), do: stored
 
   defp run(base, board_id, upload, hooks) do
     with {:ok, file, attrs} <- read_upload(upload, base) do
@@ -213,8 +235,18 @@ defmodule Kanban.Attachments.Pipeline do
     end
   end
 
-  defp check_limits(base, scope, size, hooks),
-    do: Destination.check_limits(base, scope, size - hooks.frees.(scope))
+  # The bytes the insert frees are asked after the bytes in use were read, and
+  # those are then read again. Asked first, without the lock, they miss what
+  # another job that commits in between lets this file free, though its bytes
+  # are counted: a file that fits would be refused.
+  defp check_limits(base, scope, size, hooks) do
+    with {:error, :quota_exceeded} = full <- Destination.check_limits(base, scope, size) do
+      case hooks.frees.(scope) do
+        0 -> full
+        freed -> Destination.check_limits(base, scope, size - freed)
+      end
+    end
+  end
 
   # The upload's shape, then the per-task count, which needs no file IO, and
   # only then the file itself.

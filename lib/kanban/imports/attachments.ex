@@ -22,7 +22,8 @@ defmodule Kanban.Imports.Attachments do
        asked for. A file with an import attachment link or a recorded reason
        is settled and not looked at again;
     4. for each file, re-reads the run, the task and the rights of the run's
-       creator (`Kanban.Imports.Fetch.connection_for/2`), downloads it
+       creator (`Kanban.Imports.Fetch.connection_for/2`), passes over a file
+       another job has copied by now, downloads it
        (`Kanban.Imports.FileDownload`) and stores it
        (`Kanban.Attachments.import_attachment/4`), which checks its contents
        against its type and writes the link with it, on the comment that shows
@@ -317,16 +318,25 @@ defmodule Kanban.Imports.Attachments do
     # again, each of which keeps a place on the task.
     task = %{link: todo.link, notes: todo.refused, waiting: 0}
     {task, pass} = copy_files(todo.copy, task, pass)
-
-    %{pass | stats: Map.update!(pass.stats, :restricted, &(&1 + todo.restricted))}
-    |> record(task)
+    %{pass | stats: record(pass.stats, todo, task.notes)}
   end
 
-  defp record(pass, %{notes: []}), do: pass
+  defp record(stats, %{link: link, restricted: restricted}, notes),
+    do: stats |> count(list(link, notes)) |> Map.update!(:restricted, &(&1 + restricted))
 
-  defp record(pass, %{link: link, notes: notes}) do
-    _ = NotCopied.record(link.id, notes)
-    %{pass | stats: count(pass.stats, notes)}
+  # Lists `notes` on the task's import link and returns those it lists: not a
+  # file another job has copied meanwhile, and none on a link that is gone.
+  defp list(_link, []), do: []
+
+  defp list(link, notes) do
+    case NotCopied.record(link.id, notes) do
+      :ok ->
+        copied = NotCopied.copied_ids(link)
+        Enum.reject(notes, &(&1.id in copied))
+
+      :gone ->
+        []
+    end
   end
 
   defp count(stats, notes) do
@@ -337,10 +347,13 @@ defmodule Kanban.Imports.Attachments do
   defp copy_files([], task, pass), do: {task, pass}
 
   defp copy_files([file | rest] = files, task, pass) do
-    case check(task, pass) do
+    case check(file, task, pass) do
       {:ok, access} ->
         {task, pass} = file |> copy_one(access, task.link) |> verdict(file, task, pass)
         if pass.ended, do: {task, pass}, else: copy_files(rest, task, pass)
+
+      :copied ->
+        copy_files(rest, task, pass)
 
       stop ->
         leave_files(stop, files, task, pass)
@@ -361,12 +374,13 @@ defmodule Kanban.Imports.Attachments do
 
   # -- one file ----------------------------------------------------------------------
 
-  # The clock, the run, the task and its room, and the rights are looked at
-  # again before every file.
-  defp check(task, pass) do
+  # The clock, the run, the task and its room, whether another job has copied
+  # the file by now, and the rights are looked at again before every file.
+  defp check(file, task, pass) do
     with :ok <- in_time(pass),
          {:ok, run} <- live_run(pass.run.id),
          :ok <- task_there(task.link),
+         :ok <- not_copied(file, task.link),
          :ok <- quota(task.link, pass),
          :ok <- room(task, pass) do
       access(run)
@@ -386,6 +400,9 @@ defmodule Kanban.Imports.Attachments do
     there? = from(l in TaskLink, where: l.id == ^id and l.task_id == ^task_id) |> Repo.exists?()
     if there?, do: :ok, else: :gone
   end
+
+  defp not_copied(file, link),
+    do: if(file.external_id in NotCopied.copied_ids(link), do: :copied, else: :ok)
 
   # The tasks before the one whose file the quota refused come round again at
   # the end of the pass, or in the next attempt; they come first in the order
@@ -507,9 +524,6 @@ defmodule Kanban.Imports.Attachments do
   end
 
   defp settle_task(todo, reason, stats) do
-    notes = todo.refused ++ Enum.map(todo.copy, &note(&1, reason))
-    if notes != [], do: NotCopied.record(todo.link.id, notes)
-
-    stats |> count(notes) |> Map.update!(:restricted, &(&1 + todo.restricted))
+    record(stats, todo, todo.refused ++ Enum.map(todo.copy, &note(&1, reason)))
   end
 end

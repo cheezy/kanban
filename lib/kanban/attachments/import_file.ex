@@ -14,9 +14,10 @@ defmodule Kanban.Attachments.ImportFile do
   `store/4`, in this order:
 
     1. finds the board through the task's column now, as every attachment's
-       board is found, and checks that board's plan;
+       board is found;
     2. refuses a file whose `Kanban.Imports.AttachmentLink` exists, also when
-       the attachment itself was since removed in Stride;
+       the attachment itself was since removed in Stride, and only then checks
+       that board's plan;
     3. stores the file as any upload is stored
        (`Kanban.Attachments.Pipeline`): the per-task count, the quota and the
        contents against the type. The uploader is the matched Jira author and
@@ -73,7 +74,8 @@ defmodule Kanban.Attachments.ImportFile do
   Stores the Jira attachment `external_id`, downloaded to `upload`, on the
   task of `link`, the import link of its issue.
 
-  `:already_copied` means the task was given the file before.
+  `:already_copied` means the task was given the file before, or by another
+  job while this one failed or was refused.
   `:import_closed` means the run was undone or is gone. `:not_found` (the
   task, its board, the comment or the uploader is gone), `:unreadable` and
   `:storage_unavailable` may be retried. A refused or failed store leaves
@@ -87,7 +89,6 @@ defmodule Kanban.Attachments.ImportFile do
       task_id
       |> attachment(source)
       |> Pipeline.create(board_id, upload, hooks(link, external_id))
-      |> copied_or_full(link, external_id)
     end
   end
 
@@ -97,7 +98,10 @@ defmodule Kanban.Attachments.ImportFile do
     [
       source: :import,
       before_lock: fn -> lock_run(link.run_id) end,
-      after_insert: &insert_link(&1, link, external_id)
+      after_insert: &insert_link(&1, link, external_id),
+      # Another job may have stored this very file meanwhile, and taken the last
+      # of the room: what stopped this copy then says nothing about it.
+      if_not_stored: fn -> not_copied(link, external_id) end
     ]
   end
 
@@ -115,12 +119,12 @@ defmodule Kanban.Attachments.ImportFile do
   def room(task_id) when is_integer(task_id),
     do: max(Limits.max_files_per_task() - Usage.count_for_task(task_id), 0)
 
-  # The board of the task, if its plan includes attachments and the task was
-  # never given the file.
+  # The board of the task, if the task was never given the file and the board's
+  # plan includes attachments.
   defp open_board(link, external_id) do
     with {:ok, board_id} <- board_id(link.task_id),
-         :ok <- Plans.check_board(board_id, :attachments, surface: :context),
          :ok <- not_copied(link, external_id),
+         :ok <- Plans.check_board(board_id, :attachments, surface: :context),
          do: {:ok, board_id}
   end
 
@@ -152,15 +156,6 @@ defmodule Kanban.Attachments.ImportFile do
 
     if copied?, do: {:error, :already_copied}, else: :ok
   end
-
-  # Another job may have stored this very file meanwhile and taken the last
-  # of the room: the limit then says nothing about it.
-  defp copied_or_full({:error, reason} = full, link, external_id)
-       when reason in [:too_many_files, :quota_exceeded] do
-    with :ok <- not_copied(link, external_id), do: full
-  end
-
-  defp copied_or_full(result, _link, _external_id), do: result
 
   # -- inside the insert transaction --------------------------------------------------
 

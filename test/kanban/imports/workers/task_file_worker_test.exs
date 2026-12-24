@@ -125,6 +125,22 @@ defmodule Kanban.Imports.Workers.TaskFileWorkerTest do
       assert hashes(ctx.first) == [small.sha256]
       assert Repo.reload!(big).pending_task_ids == [ctx.first.id, ctx.second.id]
     end
+
+    test "a file another attempt put on its task meanwhile, filling it, counts as no refusal",
+         ctx do
+      file = source(ctx, "Only file.", [ctx.first])
+      Application.put_env(:kanban, Limits, max_files_per_task: 1)
+
+      # The other attempt runs whole while this one reads the stored file.
+      Process.put(:on_stream, fn key ->
+        Process.delete(:on_stream)
+        assert :ok = run_job(ctx.rewrite)
+        Local.stream(key)
+      end)
+
+      refute capture_log(fn -> assert :ok = run_job(ctx.rewrite) end) =~ "refused"
+      assert hashes(ctx.first) == [file.sha256]
+    end
   end
 
   describe "the run's page" do

@@ -939,7 +939,9 @@ and emits no `deleted` event. The first four measure `count: 1`;
   refused for anything else, such as a name that is blank or only dots and
   slashes (the caller gets the changeset). It is a tag. An upload refused
   because the caller is not a member or lacks the right, or because the temp
-  file cannot be read, emits nothing.
+  file cannot be read, emits nothing. So does an import job's copy of a file
+  that another attempt has put on the same task by then, whatever stopped this
+  one: a full task, a used-up quota or a failing store, for example.
 - **Plan refusals are not upload refusals.** While plans are enforced, every
   `Kanban.Attachments` function refuses a free board through
   `Kanban.Plans.check_board/3`, which emits `[:kanban, :plan, :feature_refused]`

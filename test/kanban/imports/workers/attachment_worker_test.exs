@@ -700,6 +700,40 @@ defmodule Kanban.Imports.Workers.AttachmentWorkerTest do
       assert reasons(ctx) == %{"c.txt" => "too_many_files"}
     end
 
+    test "a file another job has just stored is not asked for", ctx do
+      board_id = written(ctx, for(id <- ["1", "2", "3"], do: file(id, "f#{id}.txt", "x")))
+      # Jira would fail for it, which says nothing about a file the task has.
+      stub_files(%{"1" => "x", "2" => 503, "3" => "x"})
+      meanwhile(fn -> stored_by_another_job(ctx, "2") end)
+
+      assert {:ok, :settled, %{copied: 2, failed: 0, linked: 0}} =
+               Imports.Attachments.run(ctx.run.id, board_id, [])
+
+      assert requested() == ["1", "3"]
+      assert reasons(ctx) == %{}
+    end
+
+    test "a file that failed here and was stored by another job is not counted", ctx do
+      board_id = written(ctx, for(id <- ["1", "2", "3"], do: file(id, "f#{id}.txt", "x")))
+      stub_files(%{"1" => 404, "2" => "x", "3" => 404})
+      meanwhile(fn -> stored_by_another_job(ctx, "1") end)
+
+      assert {:ok, :settled, %{copied: 1, failed: 1, linked: 0}} =
+               Imports.Attachments.run(ctx.run.id, board_id, [])
+
+      assert reasons(ctx) == %{"f3.txt" => "failed"}
+    end
+
+    test "a file whose task's import link is gone by then is not counted", ctx do
+      board_id = written(ctx, [file("1", "a.txt", "one"), file("2", "b.zip", "zip")])
+      stub_files(%{"1" => "one"})
+      link = link(ctx)
+      meanwhile(fn -> Repo.delete!(link) end)
+
+      assert {:ok, :settled, %{linked: 0, failed: 0}} =
+               Imports.Attachments.run(ctx.run.id, board_id, [])
+    end
+
     test "a file another job gave up on is not listed once it is stored", ctx do
       board_id = written(ctx, [file("1", "a.txt", "one"), file("2", "b.txt", "two")])
       stub_files(%{"1" => "one", "2" => fn _conn -> raise "boom" end})

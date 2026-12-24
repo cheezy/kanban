@@ -16,7 +16,8 @@ defmodule Kanban.Attachments.RewriteFileCopy do
 
     1. finds the board through the task's column now, as every attachment's
        board is found, rather than taking the rewrite's;
-    2. checks that board's plan, before a byte is read;
+    2. checks that the task is still pending, and that board's plan, before a
+       byte is read;
     3. streams the stored file to a temporary file, never past its recorded
        size, and checks that size;
     4. stores that file as any upload is stored
@@ -28,6 +29,12 @@ defmodule Kanban.Attachments.RewriteFileCopy do
        left. So one file is never put on a task twice, however many jobs run,
        and the source's blob is queued for removal exactly when its last copy
        commits.
+
+  When a copy fails or is refused, whichever step stopped it, it looks again
+  whether the task is still pending. If it is not, an overlapping copy has put
+  the file there, and may have taken the last of the room or deleted the
+  source itself, so the answer is `:already_copied` and no refusal of the file
+  is reported.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -63,8 +70,9 @@ defmodule Kanban.Attachments.RewriteFileCopy do
   and `:not_found` (the task, its board or the uploader went while the file
   was copied) may be retried. `:task_deleted` means the task is gone, and it
   is no longer pending. `:already_copied` means the task is not pending any
-  more. Everything else is a refusal by the board's plan or by a limit, and
-  the task stays pending.
+  more, whatever else stands in the way of a copy by now: a full task, a
+  used-up quota, a lost plan or a deleted source. Everything else is a refusal
+  by the board's plan or by a limit, and the task stays pending.
   """
   @spec copy(RewriteFile.t(), integer()) ::
           {:ok, TaskAttachment.t(), integer()} | {:error, error()}
@@ -75,10 +83,21 @@ defmodule Kanban.Attachments.RewriteFileCopy do
         {:error, :task_deleted}
 
       board_id ->
-        with :ok <- Plans.check_board(board_id, :attachments, surface: :context),
-             {:ok, attachment} <-
-               with_temporary_file(&copy_through(&1, file, task_id, board_id)),
-             do: {:ok, attachment, board_id}
+        copy_onto(file, task_id, board_id)
+    end
+  end
+
+  # Asked first, so a copy already made is no refusal by the plan, and again
+  # after whatever stopped this one: another copy of the same file onto the
+  # same task can commit in between, take the last of the room and delete the
+  # source, and the error then says nothing about this one.
+  defp copy_onto(file, task_id, board_id) do
+    with :ok <- still_pending(file, task_id),
+         :ok <- Plans.check_board(board_id, :attachments, surface: :context),
+         {:ok, attachment} <- with_temporary_file(&copy_through(&1, file, task_id, board_id)) do
+      {:ok, attachment, board_id}
+    else
+      {:error, _reason} = error -> with :ok <- still_pending(file, task_id), do: error
     end
   end
 
@@ -104,7 +123,9 @@ defmodule Kanban.Attachments.RewriteFileCopy do
         %{path: path, filename: file.filename, content_type: file.content_type},
         source: :import,
         after_insert: &claim(&1, file),
-        frees: &freed_bytes(&1, file, task_id)
+        frees: &freed_bytes(&1, file, task_id),
+        # Here too, or the pipeline reports a refusal first.
+        if_not_stored: fn -> still_pending(file, task_id) end
       )
     end
   end
@@ -114,10 +135,9 @@ defmodule Kanban.Attachments.RewriteFileCopy do
   # tasks are only ever taken out, so a file whose last one is `task_id` stays
   # so until this copy, or another of the same task, commits. Once another one
   # has, this copy takes no room either: `claim/2` undoes it.
-  defp freed_bytes(scope, %RewriteFile{id: id, byte_size: byte_size}, task_id) do
-    from(f in RewriteFile,
+  defp freed_bytes(scope, %RewriteFile{byte_size: byte_size} = file, task_id) do
+    from(f in pending(file, task_id),
       join: r in assoc(f, :rewrite),
-      where: f.id == ^id and ^task_id in f.pending_task_ids,
       select: {f.pending_task_ids, r.board_id}
     )
     |> Repo.one()
@@ -127,6 +147,14 @@ defmodule Kanban.Attachments.RewriteFileCopy do
       {_pending, _board_id} -> 0
     end
   end
+
+  defp still_pending(file, task_id) do
+    if file |> pending(task_id) |> Repo.exists?(), do: :ok, else: {:error, :already_copied}
+  end
+
+  # The source's row, while `task_id` still waits for a copy of it.
+  defp pending(%RewriteFile{id: id}, task_id),
+    do: from(f in RewriteFile, where: f.id == ^id and ^task_id in f.pending_task_ids)
 
   # -- the claim, inside the insert transaction -------------------------------------
 
@@ -138,11 +166,8 @@ defmodule Kanban.Attachments.RewriteFileCopy do
 
   # One statement, so of two jobs copying the same file onto the same task the
   # second waits for the first and then finds nothing to take out.
-  defp take_out(%RewriteFile{id: id}, task_id) do
-    from(f in RewriteFile,
-      where: f.id == ^id and ^task_id in f.pending_task_ids,
-      select: f.pending_task_ids
-    )
+  defp take_out(%RewriteFile{id: id} = file, task_id) do
+    from(f in pending(file, task_id), select: f.pending_task_ids)
     |> Repo.update_all(pull: [pending_task_ids: task_id])
     |> case do
       {0, _none} -> {:error, :already_copied}
