@@ -570,6 +570,36 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     assert refresh == @wall_refresh_baseline + 2
   end
 
+  # W3359: a load with no panel open is held to the numbers above. An open one
+  # costs its own reads, which the roster's panel costs too, and none per tile.
+  test "a wall reload with a panel open adds only the panel's own queries",
+       %{conn: conn, user: user} do
+    seed_workspace(user)
+
+    [wall, roster] =
+      for path <- [~p"/agents?view=wall", ~p"/agents"] do
+        {:ok, view, _html} = live(conn, path)
+        reload = fn -> count_queries(fn -> reload(view) end) end
+        closed = reload.()
+
+        render_click(view, "select_agent", %{"agent" => "Ada", "owner" => "none"})
+        assert has_element?(view, "[data-live-agent-panel]", "Ada")
+        opened = reload.()
+
+        render_click(view, "clear_agent_filter", %{})
+        assert reload.() == closed
+        opened - closed
+      end
+
+    assert wall > 0
+    assert wall == roster
+  end
+
+  defp reload(view) do
+    send(view.pid, :refresh_agents_data)
+    render(view)
+  end
+
   test "the wall's cards add no query to a load", %{conn: conn, user: user} do
     seed_workspace(user)
 

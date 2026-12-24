@@ -698,7 +698,7 @@ defmodule KanbanWeb.ResourcesLive.ShowTest do
 
       assert page_title(view) =~ "Watch Your Agents Work"
       assert html =~ "Following the Steps"
-      assert html =~ "<strong>Open live view</strong>"
+      assert html =~ "<strong>Open details</strong>"
       assert html =~ ~s(href="/resources/watching-your-agents")
       refute html =~ "**", "renders a literal **"
 

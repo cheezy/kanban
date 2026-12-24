@@ -32,7 +32,7 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
   @cancel "[data-release-cancel]"
   @no_task "#{@panel} [data-live-panel-no-task]"
   @taken [:kanban, :agents_live, :action_taken]
-  @hosts [:inline, :page]
+  @hosts [:inline, :wall, :page]
 
   setup %{user: user} do
     %{team: team(user)}
@@ -74,7 +74,24 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
     )
   end
 
-  # The panel of the team's agent, on either page.
+  # The panel of the team's agent, beside the wall, on the roster or on its own page.
+  defp open(conn, :wall, team) do
+    key = AgentKey.encode({@agent, to_string(team.owner.id)})
+    {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+    open_panel = ~s([data-wall-tile] > [data-wall-open-panel][data-wall-opener="#{key}"])
+
+    # An agent with two tasks has two tiles, and either opens it.
+    [id | _] =
+      view
+      |> render()
+      |> LazyHTML.from_document()
+      |> LazyHTML.query(open_panel)
+      |> LazyHTML.attribute("id")
+
+    view |> element("##{id}") |> render_click()
+    view
+  end
+
   defp open(conn, :inline, team) do
     {:ok, view, _html} = live(conn, ~p"/agents")
 
@@ -104,15 +121,8 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
   end
 
   # The reloads the page runs after a broadcast, and on its timer.
-  defp settle(view, :inline) do
-    send(view.pid, :refresh_agents_data)
-    send(view.pid, :tick)
-    render(view)
-    view
-  end
-
-  defp settle(view, :page) do
-    send(view.pid, :refresh)
+  defp settle(view, host) do
+    send(view.pid, if(host == :page, do: :refresh, else: :refresh_agents_data))
     send(view.pid, :tick)
     render(view)
     view
@@ -390,11 +400,25 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
     assert status(task) == :in_progress
   end
 
-  test "the wall ignores a release", %{conn: conn, team: team} do
+  test "the wall with no panel open offers no release", %{conn: conn, team: team} do
     task = claim(team)
     {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
 
-    render_click(view, "release_task", %{"id" => task.id})
+    refute has_element?(view, @release)
+    render_click(view, "open_release", %{"id" => task.id})
+
+    refute has_element?(view, @dialog)
+    assert status(task) == :in_progress
+  end
+
+  test "the wall refuses a forged release of a task on another owner's board",
+       %{conn: conn, user: user} do
+    theirs = shared_team(user, :modify)
+    task = claim(theirs)
+    {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+    assert render_click(view, "release_task", %{"id" => task.id}) =~
+             "Only a board owner can release this task."
 
     assert status(task) == :in_progress
   end

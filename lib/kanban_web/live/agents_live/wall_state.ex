@@ -10,9 +10,9 @@ defmodule KanbanWeb.AgentsLive.WallState do
   agent of the page. It also reads the entries of the Latest activity panel
   (`Kanban.Agents.latest_activity/3`) and the goal and delivery target of every
   tile's task (`Kanban.Targets.goal_targets/2`): one query each, the only ones a
-  load of the wall adds to that fetch, and no target lookup when no task has a
-  goal. It derives none of the roster's feed and builds no agent panel, since the
-  wall shows neither.
+  load of the wall adds to that fetch while no agent's panel is open, and no target
+  lookup when no task has a goal. It derives none of the roster's feed, which the
+  wall does not show.
 
   `apply_payload/2` and `refresh/1` move the wall on with no query: one
   `{:agent_activity, _}` broadcast, or the passing of time on the 15-second tick.
@@ -54,6 +54,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
   alias Kanban.Targets
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
+  alias KanbanWeb.AgentsLive.PanelSelection
   alias KanbanWeb.WallTile
 
   @doc """
@@ -70,8 +71,9 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   @doc """
   The socket with the wall of `task_sets`: the agents, the sets, the counts, the
-  idle agents, the latest activity, the goals' targets and the tiles. The wall has
-  no selected agent, panel or apps' view.
+  idle agents, the latest activity, the goals' targets, the open panel
+  (`KanbanWeb.AgentsLive.PanelSelection.load/2`) and the tiles. The wall has no
+  apps' view.
   """
   def load(%{assigns: %{timezone: timezone} = assigns} = socket, task_sets) do
     %{current_scope: scope, board_id: board_id} = assigns
@@ -79,9 +81,10 @@ defmodule KanbanWeb.AgentsLive.WallState do
     agents = Filters.recompute_signals(task_sets, timezone)
 
     socket
-    |> assign(task_sets: task_sets, selected_agent: nil, agent_panel: nil, apps_view: nil)
+    |> assign(task_sets: task_sets, apps_view: nil)
     |> assign(latest_activity: entries, goal_targets: goal_targets(scope, agents))
     |> assign_agents(agents)
+    |> PanelSelection.load(task_sets)
     |> stream_tiles()
   end
 
@@ -101,6 +104,16 @@ defmodule KanbanWeb.AgentsLive.WallState do
   def stream_tiles(socket) do
     tiles = tiles(socket.assigns)
     socket |> assign(:wall_tiles, tiles) |> stream(:wall_tiles, tiles, reset: true)
+  end
+
+  @doc """
+  Sends the tiles of the agents in `identities` again, each where it is. A tile is
+  rendered only when it is sent, so one whose selection changed needs this.
+  """
+  def refresh_tiles(%{assigns: %{wall_tiles: tiles}} = socket, identities) do
+    tiles
+    |> Enum.filter(&(Filters.identity(&1) in identities))
+    |> Enum.reduce(socket, &stream_insert(&2, :wall_tiles, &1))
   end
 
   @doc """

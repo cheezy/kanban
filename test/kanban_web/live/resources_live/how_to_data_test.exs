@@ -3273,7 +3273,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       end
     end
 
-    test "the Looking at One Agent step names the live panel and the Open live view link" do
+    test "the Looking at One Agent step names the live panel and the Open details link" do
       {:ok, watching} = HowToData.get_how_to("watching-your-agents")
       step = Enum.find(watching.steps, &(&1.title == "Looking at One Agent"))
       panel = File.read!("lib/kanban_web/components/live_agent_panel.ex")
@@ -3287,7 +3287,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
             "Not working on a task",
             "Earlier today",
             "As the apps see it",
-            "Open live view"
+            "Open details"
           ] do
         assert step.content =~ "**#{label}**"
         assert panel =~ ~s|gettext("#{label}")|

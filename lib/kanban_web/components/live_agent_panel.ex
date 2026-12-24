@@ -7,10 +7,12 @@ defmodule KanbanWeb.LiveAgentPanel do
 
   It renders the map `Kanban.Agents.LivePanel.build/3` returned for the
   viewer's scope and reads nothing itself, so it shows nothing that read left
-  out. The same component serves `/agents` inline and the full page; only the
-  inline use passes `show_live_link`.
+  out. The same component serves `/agents` inline, on the roster and beside the
+  wall, and the full page; only the inline uses pass `show_live_link`, and the
+  wall leaves the apps section out with `show_apps`.
 
-  The header shows the agent's signal light (`KanbanWeb.SignalLight`, without
+  The header shows how many tasks the agent completed today and in the last 7 days
+  and its success rate, once any of its tasks has been reviewed. It shows the agent's signal light (`KanbanWeb.SignalLight`, without
   an age: the "Last signal" pill beside it carries the time), and a "Stuck"
   pill only for an agent stuck with no signal (`Kanban.Agents.Agent.legacy_stuck?/1`,
   an older plugin): a stuck agent with a signal reads as its light. The Failed
@@ -50,6 +52,7 @@ defmodule KanbanWeb.LiveAgentPanel do
   attr :panel, :map, required: true, doc: "the map of `Kanban.Agents.LivePanel.build/3`"
   attr :now, :any, default: nil, doc: "the moment ages are counted to; the current time if nil"
   attr :show_live_link, :boolean, default: false, doc: "whether to link to the full page"
+  attr :show_apps, :boolean, default: true, doc: "whether it has the apps section"
   attr :expanded_sections, :any, default: nil, doc: "a MapSet of expanded sections, or nil"
   attr :on_toggle, :string, default: nil, doc: "the event the apps section's heading sends"
   attr :apps_view, :any, default: nil, doc: "the result of `KanbanWeb.AgentsLive.AppsView.load/3`"
@@ -97,7 +100,11 @@ defmodule KanbanWeb.LiveAgentPanel do
         header={@panel.header}
       />
 
-      <div data-live-panel-apps style={[box(), "display: flex; flex-direction: column; gap: 10px;"]}>
+      <div
+        :if={@show_apps}
+        data-live-panel-apps
+        style={[box(), "display: flex; flex-direction: column; gap: 10px;"]}
+      >
         <.apps_heading expanded={@apps_expanded} on_toggle={@on_toggle} />
         <AppsSection.body :if={@apps_expanded} apps_view={@apps_view} />
       </div>
@@ -132,6 +139,12 @@ defmodule KanbanWeb.LiveAgentPanel do
         >
           {about(@header, @held)}
         </p>
+        <p
+          data-live-panel-totals
+          style="margin: 0; font-size: 11.5px; color: var(--ink-3); overflow-wrap: anywhere;"
+        >
+          {totals(@header)}
+        </p>
       </div>
       <span
         :if={@header.last_signal_at}
@@ -158,7 +171,7 @@ defmodule KanbanWeb.LiveAgentPanel do
           class={focus_class()}
           style={button_style()}
         >
-          {gettext("Open live view")}
+          {gettext("Open details")}
         </.link>
       </div>
     </header>
@@ -469,6 +482,18 @@ defmodule KanbanWeb.LiveAgentPanel do
 
   defp about(header, held) do
     [owner(header.owner), plugin(header), held(held)]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(" · ")
+  end
+
+  # The numbers of the agent's roster card. An agent none of whose tasks has been
+  # reviewed has no success rate, which is not a rate of 0%.
+  defp totals(%{today: today, last_7d: last_7d, success_rate: rate}) do
+    [
+      gettext("Completed today: %{count}", count: today),
+      gettext("Last 7 days: %{count}", count: last_7d),
+      rate && gettext("Success rate: %{percent}%", percent: round(rate * 100))
+    ]
     |> Enum.reject(&is_nil/1)
     |> Enum.join(" · ")
   end

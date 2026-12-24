@@ -65,7 +65,9 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
         timezone: "Etc/UTC",
         status: status,
         current_scope: %Scope{},
-        board_id: nil
+        board_id: nil,
+        selected_agent: nil,
+        agent_panel: nil
       )
       |> WallState.configure()
       |> WallState.load(sets)
@@ -89,6 +91,22 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
         %{last_signal_at: now, claim_expires_at: DateTime.add(now, 3600)}
       )
     end
+
+    test "refresh_tiles/2 sends the tiles of the named agents again, and no other",
+         %{task: task, sets: sets} do
+      wall = sets |> wall(nil) |> settled()
+      [tile] = wall.assigns.wall_tiles
+
+      sent = WallState.refresh_tiles(wall, [nil, {tile.name, tile.owner_key}])
+      assert [{"wall-tile-" <> id, _at, ^tile, _limit, _update}] = inserts(sent)
+      assert id == to_string(task.id)
+
+      assert wall |> WallState.refresh_tiles([nil, {"Nobody", tile.owner_key}]) |> inserts() == []
+    end
+
+    # As after a render, which empties what a stream has to send.
+    defp settled(socket), do: update_in(socket.assigns.streams.wall_tiles.inserts, fn _ -> [] end)
+    defp inserts(socket), do: socket.assigns.streams.wall_tiles.inserts
 
     test "a broadcast takes the tile out of the status it leaves", %{task: task, sets: sets} do
       wall = wall(sets, :quiet)

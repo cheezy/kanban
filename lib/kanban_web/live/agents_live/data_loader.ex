@@ -205,8 +205,9 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
   # The selected agent's live panel (W3291), nil when no agent is selected or
   # the agent is not on the roster: it went dormant, or the board filter hides
-  # it. The selection itself stays, so the feed stays filtered, Clear stays in
-  # reach, and the panel returns when the agent does. A load passes the sets it
+  # it. On the roster the selection itself stays, so the feed stays filtered, Clear
+  # stays in reach, and the panel returns when the agent does; the wall ends it
+  # (PanelSelection.load/2). A load passes the sets it
   # read, so the panel refreshes with the roster card and from the same read; a
   # selection reads them again.
   @doc false
@@ -233,11 +234,14 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
   defp released_panel(_panel, _identity), do: nil
 
-  # A change of boards, of the board filter or of the view ends what a release
-  # left on the page, so the next load reads the panel through the viewer's
-  # scope alone.
+  # The loss of a board, or a change of the board filter, ends what a release left
+  # on the page, so the next load reads the panel through the viewer's scope alone.
+  # So does a panel with no task: nothing in it says which boards it was read from.
   @doc false
   def drop_released_panel(%{assigns: %{agent_panel: %{released: true}}} = socket),
+    do: assign(socket, agent_panel: nil)
+
+  def drop_released_panel(%{assigns: %{agent_panel: %{cards: []}}} = socket),
     do: assign(socket, agent_panel: nil)
 
   def drop_released_panel(socket), do: socket

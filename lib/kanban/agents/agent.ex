@@ -138,7 +138,7 @@ defmodule Kanban.Agents.Agent do
           capabilities: [String.t()],
           today: non_neg_integer(),
           last_7d: non_neg_integer(),
-          success_rate: float(),
+          success_rate: float() | nil,
           claim_count: non_neg_integer(),
           via: [String.t()],
           between_tasks: [%{activity: String.t() | nil, last_signal_at: DateTime.t()}]
@@ -159,7 +159,7 @@ defmodule Kanban.Agents.Agent do
     capabilities: [],
     today: 0,
     last_7d: 0,
-    success_rate: 0.0,
+    success_rate: nil,
     claim_count: 0,
     via: [],
     between_tasks: []

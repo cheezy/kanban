@@ -16,6 +16,7 @@ defmodule KanbanWeb.WallTileTest do
 
   @now ~U[2026-12-18 12:00:00.000000Z]
   @locales ~w(de en es fr ja pt zh)
+  @page "a[data-wall-open-page]"
 
   @strip_names ~w(claim before_doing explore plan implement review after_doing complete)
 
@@ -378,8 +379,8 @@ defmodule KanbanWeb.WallTileTest do
       assert style =~ "text-overflow: ellipsis"
       assert style =~ "white-space: nowrap"
       assert text(html, "[data-wall-tile-title]") == title
-      assert attribute(html, "[data-wall-tile]", "title") == [title]
-      assert text(html, "[data-wall-tile]") =~ title
+      assert html |> attribute(@page, "title") |> hd() |> String.starts_with?(title)
+      assert text(html, "#wall-tile-7-text") =~ title
     end
 
     test "a very long agent name is cut by CSS and kept in full in the text" do
@@ -406,13 +407,13 @@ defmodule KanbanWeb.WallTileTest do
       html = render()
       key = AgentKey.encode({"Claude Opus", "15"})
 
-      assert attribute(html, "a[data-wall-tile]", "href") == ["/agents/live/#{key}"]
-      assert attribute(html, "a[data-wall-tile]", "data-phx-link") == ["redirect"]
-      assert attribute(html, "a[data-wall-tile]", "target") == []
+      assert attribute(html, @page, "href") == ["/agents/live/#{key}"]
+      assert attribute(html, @page, "data-phx-link") == ["redirect"]
+      assert attribute(html, @page, "target") == []
     end
 
     test "the link carries the agent key only, never the task id or a token" do
-      [href] = attribute(render(%{id: 987_654}), "a[data-wall-tile]", "href")
+      [href] = attribute(render(%{id: 987_654}), @page, "href")
 
       refute href =~ "987654"
       assert href == "/agents/live/" <> AgentKey.encode({"Claude Opus", "15"})
@@ -421,15 +422,62 @@ defmodule KanbanWeb.WallTileTest do
     test "the link has a focus ring and a 44-pixel touch target" do
       html = render()
 
-      assert [class] = attribute(html, "a[data-wall-tile]", "class")
+      assert [class] = attribute(html, @page, "class")
       assert class =~ "focus-visible:outline"
-      assert [style] = attribute(html, "a[data-wall-tile]", "style")
+      assert class =~ "absolute inset-0"
+      assert [style] = attribute(html, "[data-wall-tile]", "style")
+      assert style =~ "position: relative"
       assert style =~ "min-height: 44px"
       assert style =~ "min-width: 44px"
     end
 
-    test "the link names the agent for a screen reader" do
-      assert text(render(), "a[data-wall-tile] > .sr-only") == "Open live view of Claude Opus"
+    test "the link names the agent for a screen reader, and the text of the tile describes it" do
+      html = render()
+
+      assert text(html, "#{@page} > .sr-only") == "Open details of Claude Opus"
+      assert ["wall-tile-7-text"] = attribute(html, @page, "aria-describedby")
+      assert text(html, "#wall-tile-7-text") =~ "Add the wall tile"
+    end
+
+    test "its text is once in the tile, and neither control holds it or the other one" do
+      html = render()
+
+      assert count(html, "[data-wall-tile-title]") == 1
+      assert count(html, "a [data-wall-tile-title], button [data-wall-tile-title]") == 0
+      assert count(html, "a button, button a") == 0
+      assert count(html, "[data-wall-tile] > [data-wall-opener]") == 2
+    end
+
+    test "only the tile of the agent whose panel is open is marked, also as its state" do
+      closed = render()
+      assert attribute(closed, "[data-wall-tile]", "data-selected") == ["false"]
+      assert attribute(closed, "[data-wall-open-panel]", "aria-expanded") == ["false"]
+      refute closed |> attribute("[data-wall-tile]", "style") |> hd() =~ "--stride-violet"
+
+      for tile <- [tile(%{}), session()] do
+        open =
+          (&WallTile.tile/1)
+          |> render_component(tile: tile, now: @now, selected?: true)
+          |> LazyHTML.from_fragment()
+
+        assert attribute(open, "[data-wall-tile]", "data-selected") == ["true"]
+        assert attribute(open, "[data-wall-open-panel]", "aria-expanded") == ["true"]
+        assert open |> attribute("[data-wall-tile]", "style") |> hd() =~ "--stride-violet"
+      end
+    end
+
+    test "the tooltip of both controls holds the title and the steps, and the title alone without steps" do
+      with_steps = render(%{steps: steps(%{"claim" => :done})})
+      [label] = attribute(with_steps, "[data-step-tracker]", "aria-label")
+
+      for title <- attribute(with_steps, "[data-wall-opener]", "title") do
+        assert ["Add the wall tile", strip] = String.split(title, "\n")
+        assert strip =~ "Done"
+        assert label =~ strip
+      end
+
+      assert attribute(render(%{steps: []}), "[data-wall-opener]", "title") ==
+               List.duplicate("Add the wall tile", 2)
     end
   end
 
@@ -465,7 +513,7 @@ defmodule KanbanWeb.WallTileTest do
       assert text(html, "[data-wall-session-label]") == "● Between tasks"
       assert text(html, "[data-wall-session-activity]") == "After goal"
       assert text(html, "[data-wall-session-signal]") == "last signal 20s ago"
-      assert attribute(html, "a[data-wall-session]", "data-activity") == ["after_goal"]
+      assert attribute(html, "[data-wall-session]", "data-activity") == ["after_goal"]
     end
 
     test "shows no part of a task" do
@@ -476,7 +524,7 @@ defmodule KanbanWeb.WallTileTest do
         assert count(html, "[#{part}]") == 0, "shows #{part}"
       end
 
-      assert attribute(html, "a[data-wall-session]", "title") == []
+      assert attribute(html, "[data-wall-session], [data-wall-opener]", "title") == []
     end
 
     test "the between-tasks card renders without a reported activity" do
@@ -485,18 +533,18 @@ defmodule KanbanWeb.WallTileTest do
       assert count(html, "[data-wall-session-activity]") == 0
       assert text(html, "[data-wall-session-label]") == "● Between tasks"
       assert text(html, "[data-wall-session-signal]") == "last signal 20s ago"
-      assert attribute(html, "a[data-wall-session]", "data-activity") == ["none"]
+      assert attribute(html, "[data-wall-session]", "data-activity") == ["none"]
     end
 
     test "links to the agent's live page in the same tab, with the agent key only" do
       html = render_session()
 
-      assert attribute(html, "a[data-wall-session]", "href") ==
+      assert attribute(html, @page, "href") ==
                ["/agents/live/" <> AgentKey.encode({"Claude Opus", "15"})]
 
-      assert attribute(html, "a[data-wall-session]", "data-phx-link") == ["redirect"]
-      assert attribute(html, "a[data-wall-session]", "target") == []
-      assert text(html, "a[data-wall-session] > .sr-only") == "Open live view of Claude Opus"
+      assert attribute(html, @page, "data-phx-link") == ["redirect"]
+      assert attribute(html, @page, "target") == []
+      assert text(html, "#{@page} > .sr-only") == "Open details of Claude Opus"
     end
 
     # Edge case: the roster card and the wall name the same activity.
@@ -530,7 +578,7 @@ defmodule KanbanWeb.WallTileTest do
       parts =
         for locale <- @locales, into: %{} do
           html = render_session(%{}, locale)
-          refute text(html, "a[data-wall-session]") =~ "%{"
+          refute text(html, "[data-wall-session]") =~ "%{"
 
           for part <- ~w(data-wall-session-label data-wall-session-signal) do
             [style] = attribute(html, "[#{part}]", "style")
@@ -580,7 +628,7 @@ defmodule KanbanWeb.WallTileTest do
       second = session(%{id: {"Claude Opus", "15", 1}})
       assert WallTile.dom_id(second) == "wall-session-#{key}-1"
 
-      assert attribute(render_session(), "a[data-wall-session]", "id") == [
+      assert attribute(render_session(), "[data-wall-session]", "id") == [
                "wall-session-#{key}-0"
              ]
     end
@@ -629,14 +677,14 @@ defmodule KanbanWeb.WallTileTest do
 
           {locale,
            %{
-             open: text(html, "a[data-wall-tile] > .sr-only"),
+             open: text(html, "#{@page} > .sr-only"),
              via: text(html, "[data-agent-via]"),
              strip: aria
            }}
         end
 
       english = parts["en"]
-      assert english.open == "Open live view of Claude Opus"
+      assert english.open == "Open details of Claude Opus"
 
       # The link name and the strip's label differ from English in every other
       # locale, so neither is left untranslated. The via line is not compared:
@@ -652,8 +700,8 @@ defmodule KanbanWeb.WallTileTest do
 
     test "German and Japanese translate the via line, the link name and the strip" do
       for {locale, via, open} <- [
-            {"de", "über Claude Explorer", "Live-Ansicht von Claude Opus öffnen"},
-            {"ja", "Claude Explorer 経由", "Claude Opus のライブビューを開く"}
+            {"de", "über Claude Explorer", "Details von Claude Opus öffnen"},
+            {"ja", "Claude Explorer 経由", "Claude Opus の詳細を開く"}
           ] do
         html =
           Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
@@ -661,7 +709,7 @@ defmodule KanbanWeb.WallTileTest do
           end)
 
         assert text(html, "[data-agent-via]") == via
-        assert text(html, "a[data-wall-tile] > .sr-only") == open
+        assert text(html, "#{@page} > .sr-only") == open
         assert [label] = attribute(html, "[data-step-tracker]", "aria-label")
         refute label =~ "Workflow steps"
       end

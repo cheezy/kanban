@@ -69,7 +69,8 @@ defmodule Kanban.Agents.LivePanel do
   tasks the panel shows, nil when none named them. `last_signal_at` is the
   newest signal of those tasks and of the agent's sessions between tasks;
   `signal` is the agent's light (`Kanban.Agents.Agent`, nil when no claim has
-  sent a heartbeat); the other fields are the roster's.
+  sent a heartbeat); the other fields are the roster's. `success_rate` is nil
+  for an agent none of whose tasks has been reviewed.
   """
   @type header :: %{
           name: String.t(),
@@ -84,7 +85,10 @@ defmodule Kanban.Agents.LivePanel do
           failed: boolean(),
           signal: Kanban.AgentActivity.Liveness.state() | nil,
           via: [String.t()],
-          between_tasks: [map()]
+          between_tasks: [map()],
+          today: non_neg_integer(),
+          last_7d: non_neg_integer(),
+          success_rate: float() | nil
         }
 
   @type past_task :: %{
@@ -453,7 +457,10 @@ defmodule Kanban.Agents.LivePanel do
       :failed,
       :signal,
       :via,
-      :between_tasks
+      :between_tasks,
+      :today,
+      :last_7d,
+      :success_rate
     ])
     |> Map.merge(%{
       plugin: client && client.client_plugin,

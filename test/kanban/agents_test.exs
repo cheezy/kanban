@@ -1317,6 +1317,19 @@ defmodule Kanban.AgentsTest do
     end
   end
 
+  describe "success_rate/1" do
+    test "is the approved share of the reviewed tasks" do
+      tasks = for status <- [:approved, :approved, :rejected, nil], do: %{review_status: status}
+      assert_in_delta Agents.success_rate(tasks), 2 / 3, 0.0001
+      assert Agents.success_rate([%{review_status: :rejected}]) == 0.0
+    end
+
+    test "is nil when no task was reviewed, which is not a rate of zero" do
+      assert Agents.success_rate([]) == nil
+      assert Agents.success_rate([%{review_status: nil}]) == nil
+    end
+  end
+
   describe "list_agents/1 stuck classification" do
     defp ago(minutes) do
       DateTime.utc_now() |> DateTime.add(-minutes * 60, :second) |> DateTime.truncate(:second)

@@ -19,11 +19,11 @@ defmodule KanbanWeb.WallTile do
   and how long ago its last signal came. The page learns of a repeated signal only
   when it reads the data again, so that age counts from the last read.
 
-  The whole tile is one link to `/agents/live/:agent_key`, built with
-  `KanbanWeb.AgentKey`, so selecting it opens the live agent panel in the same
-  tab. The link carries only that URL-safe key, never a database id or a token.
+  The controls of `KanbanWeb.WallOpener` cover the whole tile: selecting it opens
+  the agent's live panel beside the tiles or, without room for that, the agent's
+  own page. The tile of the agent whose panel is open is marked.
   A long title is cut with an ellipsis by CSS only: the full title stays in the
-  link's text and in its tooltip. A long target or subagent name is cut the same
+  tile's text and in its tooltip. A long target or subagent name is cut the same
   way and stays whole in the text; the goal's identifier is never cut. Every
   agent-sent or user-written text (the names, the title, the failing command) is
   rendered through HEEx escaping, never `raw/1`. The component runs no query; `KanbanWeb.AgentsLive.Components.Wall` puts the tiles
@@ -37,6 +37,7 @@ defmodule KanbanWeb.WallTile do
   alias KanbanWeb.AgentStepChip
   alias KanbanWeb.SignalLight
   alias KanbanWeb.StepTracker
+  alias KanbanWeb.WallOpener
 
   @doc """
   The DOM id of a tile, which is also its id in the wall's stream: the task's id
@@ -57,13 +58,20 @@ defmodule KanbanWeb.WallTile do
     * `tile` - a tile of `Kanban.Agents.Wall`.
     * `now` - the time elapsed times are measured to; `nil` means
       `DateTime.utc_now/0` at render.
+    * `selected?` - whether the agent's panel is open beside the tiles.
   """
   attr :tile, :map, required: true
   attr :now, :any, default: nil
+  attr :selected?, :boolean, default: false
 
   def tile(%{tile: %{kind: :session}} = assigns) do
     ~H"""
-    <.card tile={@tile} data-wall-session data-activity={@tile.activity || "none"}>
+    <.card
+      tile={@tile}
+      selected?={@selected?}
+      data-wall-session
+      data-activity={@tile.activity || "none"}
+    >
       <:light>
         <span data-wall-session-label style={session_pill_style()}>
           <span aria-hidden="true">●</span>
@@ -91,9 +99,10 @@ defmodule KanbanWeb.WallTile do
     ~H"""
     <.card
       tile={@tile}
+      selected?={@selected?}
+      tooltip={tooltip(@tile)}
       data-signal={@tile.signal}
       data-column={@tile.column}
-      title={@tile.title}
     >
       <:light>
         <SignalLight.signal_light state={@tile.signal} at={@tile.last_signal_at} now={@now} />
@@ -162,48 +171,68 @@ defmodule KanbanWeb.WallTile do
     """
   end
 
+  # The controls cover the strip, so its steps are named beside the full title.
+  defp tooltip(%{title: title, steps: []}), do: title
+
+  defp tooltip(%{title: title, steps: steps}),
+    do: title <> "\n" <> StepTracker.strip_summary(steps)
+
   attr :tile, :map, required: true
-  attr :rest, :global, include: ~w(title)
+  attr :selected?, :boolean, required: true
+  attr :tooltip, :string, default: nil
+  attr :rest, :global
   slot :light, required: true, doc: "the pill at the right of the names"
   slot :inner_block, required: true
 
-  # The link, the agent and its owner, which a task's tile and a session's card share.
+  # The box, the agent and its owner, and the controls over them, which a task's
+  # tile and a session's card share.
   defp card(assigns) do
+    assigns = assign(assigns, :id, dom_id(assigns.tile))
+
     ~H"""
-    <.link
-      navigate={~p"/agents/live/#{AgentKey.encode({@tile.name, @tile.owner_key})}"}
-      id={dom_id(@tile)}
+    <div
+      id={@id}
       data-wall-tile
-      class="stride-screen focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+      data-selected={to_string(@selected?)}
+      class="stride-screen"
       style={[
-        "display: flex; flex-direction: column; gap: 8px;",
-        "min-width: 44px; min-height: 44px; padding: 14px;",
+        "position: relative; min-width: 44px; min-height: 44px; padding: 14px;",
         "border: 1px solid var(--line); border-radius: 10px;",
-        "background: var(--surface); color: var(--ink); text-decoration: none;"
+        "background: var(--surface); color: var(--ink);",
+        WallOpener.selected_style(@selected?)
       ]}
       {@rest}
     >
-      <span class="sr-only">{gettext("Open live view of %{agent}", agent: @tile.name)}</span>
-
-      <header style="display: flex; align-items: flex-start; gap: 10px;">
-        <div style="flex: 1; min-width: 0;">
-          <div data-wall-tile-name style={[name_style(), "color: var(--ink);"]}>
-            {@tile.name}
+      <div id={"#{@id}-text"} style="display: flex; flex-direction: column; gap: 8px;">
+        <header style="display: flex; align-items: flex-start; gap: 10px;">
+          <div style="flex: 1; min-width: 0;">
+            <div data-wall-tile-name style={[name_style(), "color: var(--ink);"]}>
+              {@tile.name}
+            </div>
+            <div
+              :if={@tile.owner_name}
+              data-agent-owner
+              style={[note_style(), "color: var(--ink-3);"]}
+            >
+              <span class="sr-only">{gettext("Operator")}</span>
+              {@tile.owner_name}
+            </div>
           </div>
-          <div
-            :if={@tile.owner_name}
-            data-agent-owner
-            style={[note_style(), "color: var(--ink-3);"]}
-          >
-            <span class="sr-only">{gettext("Operator")}</span>
-            {@tile.owner_name}
-          </div>
-        </div>
-        {render_slot(@light)}
-      </header>
+          {render_slot(@light)}
+        </header>
 
-      {render_slot(@inner_block)}
-    </.link>
+        {render_slot(@inner_block)}
+      </div>
+
+      <WallOpener.opener
+        id={@id}
+        name={@tile.name}
+        owner_key={@tile.owner_key}
+        selected?={@selected?}
+        describedby={"#{@id}-text"}
+        title={@tooltip}
+      />
+    </div>
     """
   end
 

@@ -508,12 +508,10 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assert has_element?(view, "[data-agents-wall]")
     end
 
-    test "ignores the roster's events", %{conn: conn, user: user} do
+    test "ignores the events of the roster's feed and of the apps section", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
 
       for {event, params} <- [
-            {"select_agent", %{"agent" => @agent, "owner" => to_string(user.id)}},
-            {"clear_agent_filter", %{}},
             {"toggle_detail_section", %{"section" => "apps"}},
             {"filter_events", %{"filter" => "claims"}}
           ] do
@@ -521,8 +519,6 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       end
 
       assigns = assigns(view)
-      assert assigns.selected_agent == nil
-      assert assigns.agent_panel == nil
       assert assigns.filter == :all
       assert MapSet.size(assigns.expanded_detail_sections) == 0
     end
@@ -1033,9 +1029,9 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
       refute html =~ session.session_key
 
-      # It opens the agent's live page in the same tab.
+      # Without room beside the tiles, it opens the agent's live page in the same tab.
       key = AgentKey.encode({"Codex", to_string(team.owner.id)})
-      view |> element(card) |> render_click()
+      view |> element("#{card} > [data-wall-open-page]") |> render_click()
       assert_redirect(view, "/agents/live/#{key}")
     end
 
@@ -1294,7 +1290,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assert has_element?(page, "[data-live-agent-panel]", "Cursor")
     end
 
-    test "selecting an idle agent opens its live panel in the same tab",
+    test "an idle agent's link opens its own page in the same tab",
          %{conn: conn, team: team} do
       finish(team, "Codex")
       {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
@@ -1601,7 +1597,8 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assert has_element?(view, ~s([data-wall-main][style*="flex-wrap: wrap"]))
 
       # Both may be narrower than their share, so a phone does not scroll sideways.
-      assert view |> all(~s([data-wall-main] > [style*="min-width: 0"])) |> Enum.count() == 2
+      assert has_element?(view, ~s([data-wall-main] > [data-wall-cards][style*="min-width: 0"]))
+      assert has_element?(view, "[data-wall-main] > #wall-side.min-w-0")
     end
 
     test "a step broadcast adds an entry at the top with no query",

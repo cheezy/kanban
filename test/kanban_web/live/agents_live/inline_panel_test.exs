@@ -109,13 +109,13 @@ defmodule KanbanWeb.AgentsLive.InlinePanelTest do
     |> LazyHTML.attribute("data-live-panel-task")
   end
 
-  describe "the Open live view link" do
+  describe "the Open details link" do
     test "leads to the agent's own page", %{conn: conn, user: user, team: team} do
       task = claim(team)
       view = conn |> open_agents() |> select()
 
       path = ~p"/agents/live/#{key(@agent, user)}"
-      assert has_element?(view, ~s(#{@link}[href="#{path}"]), "Open live view")
+      assert has_element?(view, ~s(#{@link}[href="#{path}"]), "Open details")
 
       {:ok, page, _html} = live(conn, path)
       assert has_element?(page, @panel, task.identifier)

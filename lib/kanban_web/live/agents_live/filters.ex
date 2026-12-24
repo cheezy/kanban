@@ -171,8 +171,12 @@ defmodule KanbanWeb.AgentsLive.Filters do
   defp active_since?(%{last_active_at: at}, oldest),
     do: NaiveDateTime.diff(at, oldest, :second) >= 0
 
-  @doc "What names an agent on the page: its name and its owner key."
-  @spec identity(Agent.t()) :: {String.t(), String.t()}
+  @doc "What names an agent on the page, or the agent of a wall tile: its name and its owner key."
+  @spec identity(%{
+          :name => String.t(),
+          :owner_key => String.t(),
+          optional(atom()) => term()
+        }) :: {String.t(), String.t()}
   def identity(agent), do: {agent.name, agent.owner_key}
 
   @doc false

@@ -32,7 +32,7 @@ defmodule KanbanWeb.AgentsLive.FollowActionTest do
   @off ~s(#{@button}[aria-pressed="false"])
   @back "[data-agent-live-back]"
   @taken [:kanban, :agents_live, :action_taken]
-  @hosts [:inline, :page]
+  @hosts [:inline, :wall, :page]
 
   setup %{user: user} do
     team = team(user)
@@ -66,7 +66,13 @@ defmodule KanbanWeb.AgentsLive.FollowActionTest do
 
   defp key(team), do: AgentKey.encode({@agent, to_string(team.owner.id)})
 
-  # The panel of the team's agent, on either page.
+  # The panel of the team's agent, beside the wall, on the roster or on its own page.
+  defp open(conn, :wall, team) do
+    {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+    view |> element(~s([data-wall-open-panel][data-wall-opener="#{key(team)}"])) |> render_click()
+    view
+  end
+
   defp open(conn, :inline, team) do
     {:ok, view, _html} = live(conn, ~p"/agents")
 
@@ -88,7 +94,7 @@ defmodule KanbanWeb.AgentsLive.FollowActionTest do
 
   # The reloads the page runs after a broadcast, and on its timer.
   defp settle(view, host) do
-    send(view.pid, if(host == :inline, do: :refresh_agents_data, else: :refresh))
+    send(view.pid, if(host == :page, do: :refresh, else: :refresh_agents_data))
     send(view.pid, :tick)
     render(view)
   end
@@ -310,12 +316,12 @@ defmodule KanbanWeb.AgentsLive.FollowActionTest do
     assert follows(ctx.user) == []
   end
 
-  test "the wall ignores a follow, and so does the roster with no panel open", ctx do
+  test "the wall and the roster with no panel open ignore a follow", ctx do
     {:ok, roster, _html} = live(ctx.conn, ~p"/agents")
     render_click(roster, "toggle_follow", %{"follow" => "true"})
     assert follows(ctx.user) == []
 
-    # The wall holds no panel, so a click from before the switch follows nobody.
+    # A change of view closes the panel, so a click from before it follows nobody.
     wall = open(ctx.conn, :inline, ctx.team)
     render_patch(wall, ~p"/agents?view=wall")
     render_click(wall, "toggle_follow", %{"follow" => "true"})

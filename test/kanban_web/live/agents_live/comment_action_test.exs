@@ -32,7 +32,7 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
   @dialog "[data-comment-dialog]"
   @prompt "[data-comment-discard-prompt]"
   @taken [:kanban, :agents_live, :action_taken]
-  @hosts [:inline, :page]
+  @hosts [:inline, :wall, :page]
 
   setup %{user: user} do
     %{team: team(user)}
@@ -60,7 +60,14 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
     claimed
   end
 
-  # The panel of the team's agent, on either page.
+  # The panel of the team's agent, beside the wall, on the roster or on its own page.
+  defp open(conn, :wall, team) do
+    key = AgentKey.encode({@agent, to_string(team.owner.id)})
+    {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+    view |> element(~s([data-wall-open-panel][data-wall-opener="#{key}"])) |> render_click()
+    view
+  end
+
   defp open(conn, :inline, team) do
     {:ok, view, _html} = live(conn, ~p"/agents")
 
@@ -334,7 +341,7 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
 
         {:ok, released} = Tasks.release_task_as_owner(scope, task)
         {:ok, _archived} = Tasks.archive_task(released)
-        send(view.pid, if(@host == :inline, do: :refresh_agents_data, else: :refresh))
+        send(view.pid, if(@host == :page, do: :refresh, else: :refresh_agents_data))
         render(view)
 
         assert has_element?(view, @dialog, task.identifier)
@@ -458,15 +465,25 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
     refute has_element?(view, @dialog)
   end
 
-  test "the wall opens no comment dialog", %{conn: conn, team: team} do
+  test "the wall with no panel open opens no comment dialog", %{conn: conn, team: team} do
     task = claim(team)
     view = open(conn, :inline, team)
 
-    # The selected panel is still held behind the wall.
+    # The change of view closed the panel the button was in.
     render_patch(view, ~p"/agents?view=wall")
     render_click(view, "open_comment", %{"id" => task.id})
 
     refute has_element?(view, @dialog)
+  end
+
+  test "closing the wall's panel keeps the open draft", %{conn: conn, team: team} do
+    task = claim(team)
+    view = conn |> open(:wall, team) |> ask(task) |> type(task, "Still here")
+
+    view |> element("[data-wall-panel-close]") |> render_click()
+
+    refute has_element?(view, "[data-wall-panel]")
+    assert has_element?(view, composer(task) <> " textarea", "Still here")
   end
 
   test "a change of view keeps the open draft", %{conn: conn, team: team} do

@@ -238,7 +238,7 @@ defmodule Kanban.LiveAgentViewDocsTest do
         end
       end
 
-      for label <- ["Open live view", "Earlier today", "As the apps see it", "Clear"] do
+      for label <- ["Open details", "Earlier today", "As the apps see it", "Clear"] do
         assert label in bold_labels(page())
         assert label in bold_labels(guide_text())
       end

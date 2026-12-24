@@ -22,7 +22,7 @@ defmodule KanbanWeb.AgentsLive.Activity do
   of the stream while the status filter hides its agent; the header counts every
   agent either way. On the wall (`/agents?view=wall`) both go to
   `KanbanWeb.AgentsLive.WallState`, which moves the tiles and the counts on in the
-  same way.
+  same way, and the open panel follows as on the roster.
   """
 
   import Phoenix.Component, only: [assign: 2, assign: 3, update: 3]
@@ -39,21 +39,27 @@ defmodule KanbanWeb.AgentsLive.Activity do
   @doc "The socket with `payload` applied, or unchanged when it is not for this page."
   @spec apply_payload(Socket.t(), ActivityPayload.t()) :: Socket.t()
   def apply_payload(%{assigns: assigns} = socket, payload) do
-    cond do
-      not Enum.any?(assigns.boards, &(&1.id == payload.board_id)) -> socket
-      assigns.view == :wall -> WallState.apply_payload(socket, payload)
-      true -> socket |> apply_to_roster(payload) |> apply_to_panel(payload)
-    end
+    if Enum.any?(assigns.boards, &(&1.id == payload.board_id)),
+      do: socket |> apply_to_view(payload) |> apply_to_panel(payload),
+      else: socket
   end
+
+  defp apply_to_view(%{assigns: %{view: :wall}} = socket, payload),
+    do: WallState.apply_payload(socket, payload)
+
+  defp apply_to_view(socket, payload), do: apply_to_roster(socket, payload)
 
   @doc """
   The socket with every card, the header counts and the open panel as they
   stand now. The selection stays, also when its card leaves the filter.
   """
   @spec recompute(Socket.t()) :: Socket.t()
-  def recompute(%{assigns: %{view: :wall}} = socket), do: WallState.refresh(socket)
+  def recompute(socket),
+    do: socket |> recompute_view() |> update(:agent_panel, &(&1 && LivePanel.refresh(&1)))
 
-  def recompute(%{assigns: %{task_sets: sets, timezone: timezone} = assigns} = socket) do
+  defp recompute_view(%{assigns: %{view: :wall}} = socket), do: WallState.refresh(socket)
+
+  defp recompute_view(%{assigns: %{task_sets: sets, timezone: timezone} = assigns} = socket) do
     {agents, _older} =
       sets |> Filters.recompute_signals(timezone) |> Filters.fold_idle(DateTime.utc_now())
 
@@ -61,7 +67,6 @@ defmodule KanbanWeb.AgentsLive.Activity do
     |> assign(:agents, agents)
     |> assign(DataLoader.count_assigns(agents, assigns))
     |> DataLoader.stream_roster()
-    |> update(:agent_panel, &(&1 && LivePanel.refresh(&1)))
   end
 
   @doc """

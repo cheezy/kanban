@@ -4466,6 +4466,7 @@ msgid "Open goal %{id}"
 msgstr "ゴール %{id} を開く"
 
 #: lib/kanban_web/components/live_agent_panel/actions.ex
+#: lib/kanban_web/live/agents_live/components/wall.ex
 #: lib/kanban_web/live/board_live/members_form_component.ex
 #: lib/kanban_web/live/task_live/components/attachment_items.ex
 #, elixir-autogen, elixir-format
@@ -21212,11 +21213,6 @@ msgstr "作業中のタスクはありません"
 msgid "Open goal"
 msgstr "ゴールを開く"
 
-#: lib/kanban_web/components/live_agent_panel.ex
-#, elixir-autogen, elixir-format
-msgid "Open live view"
-msgstr "ライブビューを開く"
-
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
 msgid "Open task"
@@ -21346,12 +21342,6 @@ msgstr "ステータス「%{status}」のエージェントはいません。"
 #, elixir-autogen, elixir-format
 msgid "%{step}: %{state}"
 msgstr "%{step}: %{state}"
-
-#: lib/kanban_web/components/wall_tile.ex
-#: lib/kanban_web/live/agents_live/components/idle_strip.ex
-#, elixir-autogen, elixir-format
-msgid "Open live view of %{agent}"
-msgstr "%{agent} のライブビューを開く"
 
 #: lib/kanban_web/components/step_tracker.ex
 #, elixir-autogen, elixir-format
@@ -21877,3 +21867,38 @@ msgstr "その後削除されたボードの課題のもの"
 msgid "Show %{count} not seen in %{hours} hours"
 msgid_plural "Show %{count} not seen in %{hours} hours"
 msgstr[0] "%{hours} 時間見られていない %{count} 件を表示"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Completed today: %{count}"
+msgstr "今日の完了: %{count}"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Last 7 days: %{count}"
+msgstr "過去7日間: %{count}"
+
+#: lib/kanban_web/live/agents_live/components/wall.ex
+#, elixir-autogen, elixir-format
+msgid "Live panel of %{agent}"
+msgstr "%{agent} のライブパネル"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Open details"
+msgstr "詳細を開く"
+
+#: lib/kanban_web/components/wall_opener.ex
+#, elixir-autogen, elixir-format
+msgid "Open details of %{agent}"
+msgstr "%{agent} の詳細を開く"
+
+#: lib/kanban_web/components/wall_opener.ex
+#, elixir-autogen, elixir-format
+msgid "Show live panel of %{agent}"
+msgstr "%{agent} のライブパネルを表示"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Success rate: %{percent}%"
+msgstr "成功率: %{percent}%"

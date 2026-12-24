@@ -20,6 +20,7 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
 
   @entry_lead "Watch every claimed task on one wall."
   @idle_lead "Idle agents leave the Agents page after 24 hours."
+  @panel_lead "Open an agent's live panel beside the wall."
 
   # The wall with one of everything its title row, cards, buttons and strip show.
   defp wall do
@@ -163,6 +164,21 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
 
       assert guide_step("watch-your-agents-work", "Opening an Agent's Live Panel") =~
                "the idle agents of the last #{Agents.idle_hours()} hours"
+    end
+
+    test "every text says where selecting an agent opens its panel and how it closes" do
+      for text <- [
+            page_wall_section(),
+            guide_step("watching-your-agents", "Opening the Agents Page"),
+            guide_step("watch-your-agents-work", "Opening an Agent's Live Panel"),
+            changelog_entry(@panel_lead)
+          ] do
+        assert text =~ "at the right of the tiles, in place of"
+        assert text =~ "opens the agent's own page"
+        assert "Close" in bold(text)
+      end
+
+      assert changelog_html_entry(@panel_lead) == changelog_entry(@panel_lead)
     end
 
     test "every text gives the length of the latest activity as the list caps it" do

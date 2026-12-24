@@ -12,16 +12,16 @@ The Resources guide *Watch Your Agents Work* walks through the same screen with 
 
 ## What it shows
 
-For each task the agent holds, the view shows a task card, its **Steps**, its **Hooks** and its **Activity**. Above them is a header with the agent's name and its last signal. Below them are the tasks the agent finished earlier today and a closed section called **As the apps see it**.
+For each task the agent holds, the view shows a task card, its **Steps**, its **Hooks** and its **Activity**. Above them is a header with the agent's name and its last signal. Below them are the tasks the agent finished earlier today and, except beside the wall, a closed section called **As the apps see it**.
 
 ## Where it opens
 
 There are four ways to open it.
 
 - On the Agents page. Click an agent's card on `/agents`. The panel opens above the feed and the feed shows only that agent, under a violet chip that says *Filtering by* and the agent's name. Click the card again, or the chip's **Clear** button, to close it. The choice is not in the page address, so reloading the page closes it. Only an agent on the roster can be opened this way. An idle agent that has left the roster, or the name of a subagent, is ignored: an idle agent is on it for 24 hours after its last activity, and its own page still opens after that, until it is dormant.
-- On a page of its own. **Open live view** in the panel's header opens `/agents/live/:agent_key`. The page is called *Live agent view*, and its breadcrumbs read Workspace / Agents / Live agent view. ← **Agents** at the top goes back to the Agents page, and it is there while the page loads. While it loads it says *Loading the agent's activity…*. The agent key is the agent's owner and name, encoded for use in a web address. It is neither a secret nor a permission: whoever opens the address needs access of their own.
+- On a page of its own. **Open details** in the panel's header opens `/agents/live/:agent_key`. The page is called *Live agent view*, and its breadcrumbs read Workspace / Agents / Live agent view. ← **Agents** at the top goes back to the Agents page, and it is there while the page loads. While it loads it says *Loading the agent's activity…*. The agent key is the agent's owner and name, encoded for use in a web address. It is neither a secret nor a permission: whoever opens the address needs access of their own.
 - As a replay. Each task under **Earlier today** opens `/agents/live/:agent_key/tasks/:task_id`. The page is called *Earlier task* and says *Worked on by* and the agent's name. It has the same ← **Agents** link at the top. It shows that one task's card, **Steps**, **Hooks** and **Activity**. It is read-only and follows nothing live.
-- From the wall. Selecting a tile, a card or an idle agent on the [Wall view](#wall-view) opens the agent's own page, `/agents/live/:agent_key`, in the same tab.
+- From the wall. Selecting a tile, a card or an idle agent on the [Wall view](#wall-view) opens the panel at the right of the tiles, in place of the latest activity. Where the wall has no room for that, such as on a phone, it opens the agent's own page, `/agents/live/:agent_key`, in the same tab. See [An agent's panel](#an-agents-panel).
 
 ## Who can see it
 
@@ -111,7 +111,15 @@ The wall updates live. A step or hook event changes its tile without a reload, c
 
 Every 15 seconds the signal lights, the counts, the idle agents and every elapsed time on the tiles move on from what the page has already read, so a light can turn without a new event.
 
-Selecting a tile, a card or an idle agent opens the live agent panel on the agent's own page, `/agents/live/:agent_key`, in the same tab. The wall has no panel or actions of its own.
+### An agent's panel
+
+Select a tile, a card or an idle agent, one of the older ones included, to open that agent's live panel at the right of the tiles, in place of the latest activity. Every tile and card of that agent is marked, so an agent with two tasks has two marked tiles and one panel. The panel has the same header, tasks and [actions](#actions) as everywhere else, and follows each step and hook together with the tile. **As the apps see it** is not in it: **Open details** in its header opens the agent's own page, which has it.
+
+**Close** shows the latest activity again and puts the keyboard focus back on what opened the panel. Selecting the same agent again also closes it, and selecting another one shows that agent instead.
+
+The panel stays open while the page updates and when you choose another status, even one that hides the agent's tiles. When the agent's last task is released, or its session between tasks ends, the panel stays and says **Not working on a task**. It closes when you switch to the roster, when you choose a board the agent has no work on, and when you lose access to the agent's boards. The choice is not in the page address, so reloading the page closes it too.
+
+What decides is the room the wall has, not the size of the window. Where the tiles and the right column do not fit beside each other, selecting a tile, a card or an idle agent opens the agent's own page instead. A panel that is already open when the window gets narrower moves below the tiles.
 
 ## The header
 
@@ -123,7 +131,9 @@ Beside the name there can be three markers:
 - **Stuck**, only for an agent that does not report live. See [Failed and Stuck](#failed-and-stuck).
 - **Failed**, when a hook failed. See [Failed and Stuck](#failed-and-stuck).
 
-The header also has the **Follow** button, with a link to your notification preferences under it. See [Follow](#follow). On `/agents` there is also the **Open live view** button.
+The header also has the **Follow** button, with a link to your notification preferences under it. See [Follow](#follow). On `/agents` there is also the **Open details** button.
+
+A line under that gives how many tasks the agent completed today, how many in the last 7 days and its success rate, as in `Completed today: 3 · Last 7 days: 14 · Success rate: 88%`. They are the numbers of the agent's card on the roster, and count only tasks on the boards you can see, or on the one you chose in the board menu. The success rate is the share of its reviewed tasks that were approved, and shows once one of them has been reviewed.
 
 Heartbeats do not update the page. Every 15 seconds the page moves **Last signal**, the signal light and every elapsed time on from what it has already read. It does not read the data again, so the new age is counted from the last signal the page knows. An **Active** agent that stops reporting turns **Quiet** after 2 minutes and **Silent** after 30 (by default), without a reload. A new signal shows at the next event the agent reports or a reload. The replay of a past task does not tick.
 
@@ -151,7 +161,7 @@ An agent that holds no task shows **Not working on a task**, and under it the la
 
 ## Actions
 
-You can do three things from the live panel, on `/agents` and on the agent's own page. The replay of a past task, the wall and the agents' cards on `/agents` have none of them.
+You can do three things from the live panel, on `/agents` and on the agent's own page. On `/agents` that is the panel above the feed and the one beside the wall. The replay of a past task, the wall's tiles and the agents' cards have none of them.
 
 | Action | Who can use it | Where it is |
 | --- | --- | --- |
@@ -326,7 +336,7 @@ The panel does not tell you to update the plugin. The roster card on `/agents` d
 
 ## Live updates
 
-Both pages follow every board you can see. A step or hook event adds its row without a reload. A claim or a completion makes the page read the agent again after a quarter of a second. So does a claimed task that someone archives, restores, deletes or moves to another column. A change to your board access does the same. An agent whose only task is taken away by hand stays on its own page, without the task. A replay follows nothing. Heartbeats do not move the panel. Every 15 seconds `/agents` and the agent's page move the light, the last signal and the elapsed times on, and `/agents` moves the header counts, without reading the data again. A replay does not tick. The [Wall view](#wall-view) follows the same events and the same 15-second timer.
+Both pages follow every board you can see. A step or hook event adds its row without a reload. A claim or a completion makes the page read the agent again after a quarter of a second. So does a claimed task that someone archives, restores, deletes or moves to another column. A change to your board access does the same. An agent whose only task is taken away by hand stays on its own page, and in the panel beside the wall, without the task. A replay follows nothing. Heartbeats do not move the panel. Every 15 seconds `/agents` and the agent's page move the light, the last signal and the elapsed times on, and `/agents` moves the header counts, without reading the data again. A replay does not tick. The [Wall view](#wall-view) follows the same events and the same 15-second timer.
 
 ## How long it is kept
 

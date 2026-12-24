@@ -4474,6 +4474,7 @@ msgid "Open goal %{id}"
 msgstr "Ziel %{id} öffnen"
 
 #: lib/kanban_web/components/live_agent_panel/actions.ex
+#: lib/kanban_web/live/agents_live/components/wall.ex
 #: lib/kanban_web/live/board_live/members_form_component.ex
 #: lib/kanban_web/live/task_live/components/attachment_items.ex
 #, elixir-autogen, elixir-format
@@ -21359,11 +21360,6 @@ msgstr "Arbeitet an keiner Aufgabe"
 msgid "Open goal"
 msgstr "Ziel öffnen"
 
-#: lib/kanban_web/components/live_agent_panel.ex
-#, elixir-autogen, elixir-format
-msgid "Open live view"
-msgstr "Live-Ansicht öffnen"
-
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
 msgid "Open task"
@@ -21493,12 +21489,6 @@ msgstr "Kein Agent hat den Status \"%{status}\"."
 #, elixir-autogen, elixir-format
 msgid "%{step}: %{state}"
 msgstr "%{step}: %{state}"
-
-#: lib/kanban_web/components/wall_tile.ex
-#: lib/kanban_web/live/agents_live/components/idle_strip.ex
-#, elixir-autogen, elixir-format
-msgid "Open live view of %{agent}"
-msgstr "Live-Ansicht von %{agent} öffnen"
 
 #: lib/kanban_web/components/step_tracker.ex
 #, elixir-autogen, elixir-format
@@ -22029,3 +22019,38 @@ msgid "Show %{count} not seen in %{hours} hours"
 msgid_plural "Show %{count} not seen in %{hours} hours"
 msgstr[0] "%{count} anzeigen, seit %{hours} Stunden nicht gesehen"
 msgstr[1] "%{count} anzeigen, seit %{hours} Stunden nicht gesehen"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Completed today: %{count}"
+msgstr "Heute abgeschlossen: %{count}"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Last 7 days: %{count}"
+msgstr "Letzte 7 Tage: %{count}"
+
+#: lib/kanban_web/live/agents_live/components/wall.ex
+#, elixir-autogen, elixir-format
+msgid "Live panel of %{agent}"
+msgstr "Live-Panel von %{agent}"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Open details"
+msgstr "Details öffnen"
+
+#: lib/kanban_web/components/wall_opener.ex
+#, elixir-autogen, elixir-format
+msgid "Open details of %{agent}"
+msgstr "Details von %{agent} öffnen"
+
+#: lib/kanban_web/components/wall_opener.ex
+#, elixir-autogen, elixir-format
+msgid "Show live panel of %{agent}"
+msgstr "Live-Panel von %{agent} anzeigen"
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Success rate: %{percent}%"
+msgstr "Erfolgsquote: %{percent} %"

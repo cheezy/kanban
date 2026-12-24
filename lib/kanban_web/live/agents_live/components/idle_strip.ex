@@ -15,9 +15,8 @@ defmodule KanbanWeb.AgentsLive.Components.IdleStrip do
   them out. With no older agent there is no such line, and with only older ones the
   strip is that line alone, without a heading.
 
-  An entry is one link to `/agents/live/:agent_key`, which opens the live agent
-  panel in the same tab and carries only the key of `KanbanWeb.AgentKey`. The
-  entries share rows as they fit, and a name or an owner too long for its row
+  The controls of `KanbanWeb.WallOpener` cover an entry, as they do a tile, and the
+  entry of the agent whose panel is open is marked. The entries share rows as they fit, and a name or an owner too long for its row
   wraps, so nothing is cut off on a phone. Both are text people or agents wrote,
   rendered through HEEx escaping only. Pure, no DB access.
   """
@@ -26,10 +25,13 @@ defmodule KanbanWeb.AgentsLive.Components.IdleStrip do
   alias Kanban.Agents
   alias KanbanWeb.AgentKey
   alias KanbanWeb.AgentRosterCard
+  alias KanbanWeb.AgentsLive.Filters
+  alias KanbanWeb.WallOpener
 
   attr :agents, :list, required: true, doc: "the idle agents, as `Kanban.Agents.Agent`"
   attr :older, :list, default: [], doc: "the idle agents past the page's limit"
   attr :open?, :boolean, default: false, doc: "whether the list of the older ones is open"
+  attr :selected_agent, :any, default: nil, doc: "the `{name, owner_key}` of the open panel"
 
   def idle_strip(assigns) do
     now = DateTime.utc_now()
@@ -64,7 +66,12 @@ defmodule KanbanWeb.AgentsLive.Components.IdleStrip do
       >
         {gettext("Idle")} · {length(@agents)}
       </h2>
-      <.entries :if={@agents != []} data-wall-idle-recent agents={@agents} />
+      <.entries
+        :if={@agents != []}
+        data-wall-idle-recent
+        agents={@agents}
+        selected_agent={@selected_agent}
+      />
       <div :if={@older != []} data-wall-idle-older style="flex: 1 1 100%; min-width: 0;">
         <button
           id="wall-idle-older-toggle"
@@ -90,45 +97,67 @@ defmodule KanbanWeb.AgentsLive.Components.IdleStrip do
             hours: Agents.idle_hours()
           )}
         </button>
-        <.entries :if={@open?} id="wall-idle-older-list" agents={@older} />
+        <.entries
+          :if={@open?}
+          id="wall-idle-older-list"
+          agents={@older}
+          selected_agent={@selected_agent}
+        />
       </div>
     </section>
     """
   end
 
   attr :agents, :list, required: true
+  attr :selected_agent, :any, required: true
   attr :rest, :global
 
   defp entries(assigns) do
     ~H"""
     <ul
       style={[
-        "display: flex; flex: 1 1 200px; flex-wrap: wrap; gap: 0 18px; min-width: 0;",
+        "display: flex; flex: 1 1 200px; flex-wrap: wrap; gap: 0; min-width: 0;",
         "list-style: none; margin: 0; padding: 0;"
       ]}
       {@rest}
     >
-      <.entry :for={agent <- @agents} :key={{agent.name, agent.owner_key}} agent={agent} />
+      <.entry
+        :for={agent <- @agents}
+        :key={Filters.identity(agent)}
+        agent={agent}
+        selected?={Filters.identity(agent) == @selected_agent}
+      />
     </ul>
     """
   end
 
   attr :agent, :map, required: true
+  attr :selected?, :boolean, required: true
 
+  # The border is always there, so an entry keeps its place when it is selected.
   defp entry(assigns) do
+    key = AgentKey.encode({assigns.agent.name, assigns.agent.owner_key})
+    assigns = assign(assigns, :id, "wall-idle-#{key}")
+
     ~H"""
-    <li data-wall-idle-agent style="min-width: 0; max-width: 100%;">
-      <.link
-        navigate={~p"/agents/live/#{AgentKey.encode({@agent.name, @agent.owner_key})}"}
-        id={"wall-idle-#{AgentKey.encode({@agent.name, @agent.owner_key})}"}
-        class="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+    <li
+      id={@id}
+      data-wall-idle-agent
+      data-selected={to_string(@selected?)}
+      style={[
+        "position: relative; min-width: 0; max-width: 100%;",
+        "padding: 0 8px; border: 1px solid transparent; border-radius: 10px;",
+        WallOpener.selected_style(@selected?)
+      ]}
+    >
+      <div
+        id={"#{@id}-text"}
         style={[
           "display: flex; flex-wrap: wrap; align-items: center; align-content: center;",
           "gap: 0 5px; min-width: 44px; min-height: 44px; padding: 4px 0;",
-          "overflow-wrap: anywhere; text-decoration: none; color: var(--ink);"
+          "overflow-wrap: anywhere; color: var(--ink);"
         ]}
       >
-        <span class="sr-only">{gettext("Open live view of %{agent}", agent: @agent.name)}</span>
         <span data-wall-idle-name style="min-width: 0; font-weight: 500; color: var(--ink);">
           {@agent.name}
         </span>
@@ -150,7 +179,14 @@ defmodule KanbanWeb.AgentsLive.Components.IdleStrip do
           {gettext("Last active")}
           <.local_time value={@agent.last_active_at} style={:short_datetime} />
         </span>
-      </.link>
+      </div>
+      <WallOpener.opener
+        id={@id}
+        name={@agent.name}
+        owner_key={@agent.owner_key}
+        selected?={@selected?}
+        describedby={"#{@id}-text"}
+      />
     </li>
     """
   end

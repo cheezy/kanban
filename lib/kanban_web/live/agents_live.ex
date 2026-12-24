@@ -68,17 +68,19 @@ defmodule KanbanWeb.AgentsLive do
   `KanbanWeb.AgentsLive.*`: `DataLoader` (the board-scoped load and every
   derived assign), `Activity` (a broadcast event or a tick applied without a
   load), `Tick` (the timer), `Filters` (payload parsing, the roster's status
-  filter and the kind/agent event filter), `WallState` (the wall), and the components
+  filter and the kind/agent event filter), `PanelSelection` (the agent whose panel
+  is open), `WallState` (the wall), and the components
   `Components.Roster`, `Components.StatusFilter`, `Components.StatusPills`,
   `Components.ViewToggle`, `Components.Wall`, `Components.WallStats`,
   `Components.IdleStrip`, `Components.LatestActivity` and
   `Components.LiveIndicator`.
 
-  `?view=wall` shows the wall (`Components.Wall`) in place of the roster, feed and
-  panel, on the same route and with the same filters and counts: a title row, the
-  stat cards, the status pills in place of the status menu, a tile per held task
-  and a card per session between tasks, the idle strip and the Latest activity
-  panel.
+  `?view=wall` shows the wall (`Components.Wall`) in place of the roster and feed,
+  on the same route and with the same filters and counts: a title row, the stat
+  cards, the status pills in place of the status menu, a tile per held task and a
+  card per session between tasks, the idle strip and the Latest activity panel,
+  whose place the live panel of a selected agent takes. The selection is not in the
+  URL, and a change of view ends it.
 
   Each target's delivery status, its at-risk reasons and the Reassign,
   Reprioritize and Undo interventions live on the target page
@@ -99,6 +101,7 @@ defmodule KanbanWeb.AgentsLive do
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
   alias KanbanWeb.AgentsLive.FollowActions
+  alias KanbanWeb.AgentsLive.PanelSelection
   alias KanbanWeb.AgentsLive.ReleaseActions
   alias KanbanWeb.AgentsLive.Tick
   alias KanbanWeb.AgentsLive.WallState
@@ -118,13 +121,12 @@ defmodule KanbanWeb.AgentsLive do
   # and is loaded only while expanded, so a selection alone costs it no query.
   @detail_sections ~w(apps)
 
-  # The events of the roster's panel and feed, which the wall has none of.
   @release_events ~w(open_release cancel_release release_task)
-  # The wall opens no comment dialog, but one already open can still be closed.
   @comment_events ~w(open_comment keep_comment discard_comment)
   @comment_sources CommentActions.message_sources()
-  @roster_events ~w(select_agent clear_agent_filter toggle_detail_section filter_events
-                    open_comment toggle_follow) ++ @release_events
+  # The events of the roster's feed and of the panel's section with the apps' view,
+  # which the wall has neither of.
+  @roster_events ~w(toggle_detail_section filter_events)
 
   @impl true
   def mount(params, _session, socket) do
@@ -176,10 +178,18 @@ defmodule KanbanWeb.AgentsLive do
        ),
        do: socket |> assign(:status, status) |> DataLoader.restream()
 
+  defp show_filters(%{assigns: %{view: view}} = socket, {board_id, status, view}) do
+    socket
+    |> assign(board_id: board_id, status: status, release: nil)
+    |> DataLoader.drop_released_panel()
+    |> load_agents_data()
+  end
+
+  # The other view opens with no agent selected.
   defp show_filters(socket, {board_id, status, view}) do
     socket
     |> assign(board_id: board_id, status: status, view: view, release: nil)
-    |> DataLoader.drop_released_panel()
+    |> assign(selected_agent: nil, agent_panel: nil)
     |> load_agents_data()
   end
 
@@ -212,11 +222,12 @@ defmodule KanbanWeb.AgentsLive do
   defp sync_boards(socket) do
     wanted = Boards.list_boards(socket.assigns.current_scope.user)
     wanted_ids = move_board_topics(socket.assigns.boards, wanted)
+    lost = boards_missing_from(socket.assigns.boards, wanted_ids)
 
     socket
     |> assign(:boards, wanted)
     |> assign(:board_id, kept_board_id(socket.assigns.board_id, wanted_ids))
-    |> DataLoader.drop_released_panel()
+    |> then(&if(lost == [], do: &1, else: DataLoader.drop_released_panel(&1)))
     |> ReleaseActions.sync(ReleaseActions.owner_board_ids(wanted))
     |> CommentActions.sync()
     |> maybe_schedule_refresh()
@@ -266,7 +277,7 @@ defmodule KanbanWeb.AgentsLive do
     }
   end
 
-  # The wall has no panel, feed or selection, so a stale event for one is ignored.
+  # A stale event for what the wall does not have is ignored.
   @impl true
   def handle_event(event, _params, %{assigns: %{view: :wall}} = socket)
       when event in @roster_events,
@@ -293,44 +304,12 @@ defmodule KanbanWeb.AgentsLive do
   end
 
   @impl true
-  def handle_event("select_agent", %{"agent" => name, "owner" => owner_key}, socket) do
-    identity = {name, owner_key}
-
-    # Validate the click payload against the currently-rendered roster before
-    # using it — never trust a raw phx-value as an identity (security).
-    if known_agent_identity?(socket, identity) do
-      previous = socket.assigns.selected_agent
-      selected = Filters.toggle_agent(previous, identity)
-
-      {:noreply,
-       socket
-       |> assign(:selected_agent, selected)
-       |> Activity.refresh_cards([previous, identity])
-       |> DataLoader.assign_agent_panel()
-       |> tap(&emit_panel_opened/1)
-       |> assign(
-         :events,
-         Filters.apply_filters(socket.assigns.all_events, socket.assigns.filter, selected)
-       )
-       |> DataLoader.assign_apps_view()}
-    else
-      {:noreply, socket}
-    end
-  end
+  def handle_event("select_agent", params, socket),
+    do: {:noreply, PanelSelection.select(socket, params)}
 
   @impl true
-  def handle_event("clear_agent_filter", _params, socket) do
-    {:noreply,
-     socket
-     |> assign(:selected_agent, nil)
-     |> Activity.refresh_cards([socket.assigns.selected_agent])
-     |> assign(:agent_panel, nil)
-     |> assign(:apps_view, nil)
-     |> assign(
-       :events,
-       Filters.apply_filters(socket.assigns.all_events, socket.assigns.filter, nil)
-     )}
-  end
+  def handle_event("clear_agent_filter", _params, socket),
+    do: {:noreply, PanelSelection.close(socket)}
 
   @impl true
   def handle_event("toggle_detail_section", %{"section" => section}, socket)
@@ -456,6 +435,9 @@ defmodule KanbanWeb.AgentsLive do
             between_tasks_count={@between_tasks_count}
             stats={@stats}
             latest_activity={@latest_activity}
+            panel={@agent_panel}
+            selected_agent={@selected_agent}
+            owner_board_ids={ReleaseActions.owner_board_ids(@boards)}
           />
         <% else %>
           <AgentsHeader.header
@@ -509,32 +491,12 @@ defmodule KanbanWeb.AgentsLive do
       </div>
 
       <:modals>
-        <Actions.release_dialog :if={@release && @view != :wall} release={@release} />
+        <Actions.release_dialog :if={@release} release={@release} />
         <%!-- Kept across a change of view, so browser back drops no draft unasked. --%>
         <Actions.comment_dialog :if={@comment} comment={@comment} current_scope={@current_scope} />
       </:modals>
     </Layouts.app>
     """
-  end
-
-  # Counts an inline panel the viewer opened; closing one, or a refresh of the
-  # open one, is not counted. The full page (AgentsLive.Live) emits the same
-  # event with its own :view.
-  defp emit_panel_opened(%{assigns: %{agent_panel: nil}}), do: :ok
-
-  defp emit_panel_opened(_socket) do
-    Kanban.Telemetry.emit([:kanban, :agents_live, :panel_opened], %{count: 1}, %{view: :inline})
-  end
-
-  # Whether the {name, owner_key} identity is one of the agents currently in the
-  # rendered roster. Dormant agents are not in it, and a subagent is rolled up
-  # under its parent (W3171), so a select_agent for either is ignored. Guards select_agent against a forged or
-  # stale phx-value before it becomes a selection/filter key.
-  defp known_agent_identity?(socket, {name, owner_key}) do
-    Enum.any?(
-      socket.assigns.agents,
-      &(&1.name == name and &1.owner_key == owner_key)
-    )
   end
 
   # Loads the data, then sets a timer for the moment the first session between

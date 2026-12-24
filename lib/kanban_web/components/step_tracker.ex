@@ -98,8 +98,8 @@ defmodule KanbanWeb.StepTracker do
   # `Kanban.Agents.Wall` (`%{name, status}` maps, claim to complete). Every
   # segment has a bar, an icon and text, so no state reads by colour alone. The
   # step that is running or has failed names itself; the others name themselves
-  # to a screen reader and in a tooltip, and the list's own label spells out
-  # all of them.
+  # to a screen reader, and the list's own label spells out all of them, as the
+  # tile's tooltip does (`strip_summary/1`).
   attr :steps, :list, required: true
 
   defp strip(assigns) do
@@ -121,7 +121,6 @@ defmodule KanbanWeb.StepTracker do
         data-step={step.name}
         data-status={step.status}
         aria-current={step.status == :current && "step"}
-        title={strip_text(step)}
         style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;"
       >
         <span aria-hidden="true" data-step-bar style={bar_style(step.status)}></span>
@@ -149,7 +148,9 @@ defmodule KanbanWeb.StepTracker do
     do:
       gettext("%{step}: %{state}", step: strip_label(step.name), state: status_label(step.status))
 
-  defp strip_summary(steps), do: steps |> Enum.map_join(", ", &strip_text/1)
+  @doc "Every step of a strip with its state, in one line of text."
+  @spec strip_summary([%{name: String.t(), status: atom()}]) :: String.t()
+  def strip_summary(steps), do: steps |> Enum.map_join(", ", &strip_text/1)
 
   # A filled bar for a step that ran, a dashed outline for one that did not.
   defp bar_style(state) do

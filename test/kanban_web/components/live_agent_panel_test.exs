@@ -49,7 +49,10 @@ defmodule KanbanWeb.LiveAgentPanelTest do
         failed: false,
         signal: nil,
         via: [],
-        between_tasks: []
+        between_tasks: [],
+        today: 3,
+        last_7d: 14,
+        success_rate: 0.875
       },
       Map.new(attrs)
     )
@@ -88,6 +91,44 @@ defmodule KanbanWeb.LiveAgentPanelTest do
       },
       Map.new(attrs)
     )
+  end
+
+  describe "totals" do
+    @totals "[data-live-panel-totals]"
+
+    test "The panel header shows the agent's today, last_7d and success_rate" do
+      assert text(render(panel()), @totals) ==
+               "Completed today: 3 · Last 7 days: 14 · Success rate: 88%"
+    end
+
+    test "shows no success rate until a task was reviewed, which is not a rate of 0%" do
+      none = render(panel(header: header(today: 0, last_7d: 0, success_rate: nil)))
+      assert text(none, @totals) == "Completed today: 0 · Last 7 days: 0"
+
+      all_rejected = render(panel(header: header(success_rate: 0.0)))
+      assert text(all_rejected, @totals) =~ "Success rate: 0%"
+    end
+
+    test "are translated, with their numbers, in every locale" do
+      texts =
+        for locale <- @locales do
+          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+            text(render(panel()), @totals)
+          end)
+        end
+
+      assert texts |> Enum.uniq() |> length() == length(@locales)
+
+      for text <- texts, number <- ~w(3 14 88) do
+        assert text =~ number
+        refute text =~ "%{"
+      end
+    end
+  end
+
+  test "show_apps leaves the apps section out, and it is there by default" do
+    assert count(render(panel()), "[data-live-panel-apps]") == 1
+    assert count(render(panel(), show_apps: false), "[data-live-panel-apps]") == 0
   end
 
   defp expiring(at, attrs \\ []), do: panel(cards: [card([claim_expires_at: at], attrs)])
@@ -415,7 +456,7 @@ defmodule KanbanWeb.LiveAgentPanelTest do
       assert controls == [
                "Follow",
                "Choose how you hear about agents you follow",
-               "Open live view",
+               "Open details",
                "W2519 Add the roster card",
                "G490",
                "Q4 Launch",
@@ -690,7 +731,7 @@ defmodule KanbanWeb.LiveAgentPanelTest do
       inline = render(panel(), show_live_link: true)
       key = AgentKey.encode({"Claude Code", "7"})
 
-      assert text(inline, "[data-live-panel-link]") == "Open live view"
+      assert text(inline, "[data-live-panel-link]") == "Open details"
       assert attribute(inline, "[data-live-panel-link]", "href") == ["/agents/live/#{key}"]
       assert panel() |> render() |> count("[data-live-panel-link]") == 0
     end
@@ -730,7 +771,7 @@ defmodule KanbanWeb.LiveAgentPanelTest do
 
   test "its own strings are translated in every locale" do
     strings =
-      ["Steps", "Activity", "Last signal", "Open task", "Open goal", "Open live view"] ++
+      ["Steps", "Activity", "Last signal", "Open task", "Open goal", "Open details"] ++
         ["Not working on a task", "Last completed:", "Earlier today"]
 
     for locale <- @locales -- ["en"], string <- strings do

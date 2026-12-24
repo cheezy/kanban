@@ -106,10 +106,27 @@ defmodule KanbanWeb.AgentsLive.Components.IdleStripTest do
 
       keys = for %{name: name, owner_key: key} <- agents, do: AgentKey.encode({name, key})
       assert attr(html, "#{@entry} > a", "href") == Enum.map(keys, &"/agents/live/#{&1}")
-      assert attr(html, "#{@entry} > a", "id") == Enum.map(keys, &"wall-idle-#{&1}")
+      assert attr(html, @entry, "id") == Enum.map(keys, &"wall-idle-#{&1}")
       assert attr(html, "#{@entry} > a", "data-phx-link") == ~w(redirect redirect)
       assert attr(html, "a", "target") == []
-      assert html |> all("a .sr-only") |> hd() == "Open live view of codex"
+      assert html |> all("a .sr-only") |> hd() == "Open details of codex"
+    end
+
+    test "marks only the entry of the agent whose panel is open, recent or folded away" do
+      agents = [agent("codex"), agent("codex", owner_key: "8")]
+
+      for listed <- [
+            [agents: agents, selected_agent: {"codex", "8"}],
+            [agents: [], older: agents, open?: true, selected_agent: {"codex", "8"}]
+          ] do
+        html = fragment(&IdleStrip.idle_strip/1, listed)
+
+        assert attr(html, @entry, "data-selected") == ~w(false true)
+        assert attr(html, "[data-wall-open-panel]", "aria-expanded") == ~w(false true)
+        assert [plain, marked] = attr(html, @entry, "style")
+        refute plain =~ "--stride-violet"
+        assert marked =~ "--stride-violet"
+      end
     end
 
     test "shows the time in the viewer's own zone, through local_time" do
@@ -148,9 +165,9 @@ defmodule KanbanWeb.AgentsLive.Components.IdleStripTest do
       one = render([agent(long, owner: %{name: long})])
       assert style(one, "ul") =~ "flex-wrap: wrap"
       assert style(one, @entry) =~ "max-width: 100%"
-      assert style(one, "a") =~ "flex-wrap: wrap"
-      assert style(one, "a") =~ "overflow-wrap: anywhere"
-      assert style(one, "a") =~ "min-height: 44px"
+      assert style(one, "#{@entry} > div") =~ "flex-wrap: wrap"
+      assert style(one, "#{@entry} > div") =~ "overflow-wrap: anywhere"
+      assert style(one, "#{@entry} > div") =~ "min-height: 44px"
 
       for part <- [@entry, @name, @owner, @last_active] do
         assert {part, true} == {part, style(one, part) =~ "min-width: 0"}
@@ -160,13 +177,13 @@ defmodule KanbanWeb.AgentsLive.Components.IdleStripTest do
     end
 
     @words %{
-      "de" => {"Untätig", "Zuletzt aktiv", "Live-Ansicht von codex öffnen"},
-      "en" => {"Idle", "Last active", "Open live view of codex"},
-      "es" => {"Inactivo", "Última actividad", "Abrir la vista en vivo de codex"},
-      "fr" => {"Inactif", "Dernière activité", "Ouvrir la vue en direct de codex"},
-      "ja" => {"アイドル", "最終アクティブ", "codex のライブビューを開く"},
-      "pt" => {"Ocioso", "Última atividade", "Abrir a visualização ao vivo de codex"},
-      "zh" => {"空闲", "最近活动", "打开 codex 的实时视图"}
+      "de" => {"Untätig", "Zuletzt aktiv", "Details von codex öffnen"},
+      "en" => {"Idle", "Last active", "Open details of codex"},
+      "es" => {"Inactivo", "Última actividad", "Abrir los detalles de codex"},
+      "fr" => {"Inactif", "Dernière activité", "Ouvrir les détails de codex"},
+      "ja" => {"アイドル", "最終アクティブ", "codex の詳細を開く"},
+      "pt" => {"Ocioso", "Última atividade", "Abrir os detalhes de codex"},
+      "zh" => {"空闲", "最近活动", "打开 codex 的详情"}
     }
 
     test "idle_strip/1 renders in all seven locales" do
@@ -197,7 +214,7 @@ defmodule KanbanWeb.AgentsLive.Components.IdleStripTest do
 
     test "With no older agent there is no folded line" do
       html = fold([agent("codex")], [], true)
-      assert count(html, "button, [data-wall-idle-older]") == 0
+      assert count(html, "#{@line}, [data-wall-idle-older]") == 0
       assert all(html, @name) == ["codex"]
     end
 

@@ -190,6 +190,42 @@ defmodule Kanban.Agents.LivePanelTest do
     assert is_nil(card.target) or (card.goal != nil and is_atom(card.target.status))
   end
 
+  describe "the header's totals" do
+    defp totals(panel), do: Map.take(panel.header, [:today, :last_7d, :success_rate])
+
+    test "An idle agent with no completed task opens a panel with zero totals and no success rate",
+         ctx do
+      {:ok, _} =
+        ctx.cols["Ready"] |> task_fixture() |> Tasks.update_task(%{created_by_agent: "Writer"})
+
+      sets = LiveRoster.fetch(ctx.scope)
+      [writer] = sets |> LiveRoster.agents("Etc/UTC") |> Enum.filter(&(&1.name == "Writer"))
+
+      assert {:ok, panel} =
+               LivePanel.build(ctx.scope, {"Writer", writer.owner_key}, sets: sets)
+
+      assert panel.header.status == :idle
+      assert panel.cards == []
+      assert totals(panel) == %{today: 0, last_7d: 0, success_rate: nil}
+    end
+
+    test "are the ones of the agent's roster card", ctx do
+      now = DateTime.utc_now(:second)
+
+      for {status, days} <- [approved: 0, approved: 3, rejected: 3, approved: 20] do
+        complete(ctx, claim(ctx),
+          completed_at: DateTime.add(now, -days, :day),
+          review_status: status
+        )
+      end
+
+      claim(ctx)
+      panel = build!(ctx, timezone: "Etc/UTC")
+
+      assert totals(panel) == %{today: 1, last_7d: 3, success_rate: 0.75}
+    end
+  end
+
   describe "build/3" do
     test "LivePanel.build returns header, cards and earlier tasks for a visible agent", ctx do
       goal = goal(ctx, %{title: "The goal"})

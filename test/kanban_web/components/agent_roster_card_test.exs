@@ -439,6 +439,17 @@ defmodule KanbanWeb.AgentRosterCardTest do
   end
 
   describe "card/1 — stats grid" do
+    test "an agent with no reviewed task still shows 0% on its card" do
+      assigns = %{agent: agent(%{success_rate: nil})}
+
+      html =
+        rendered_to_string(~H"""
+        <AgentRosterCard.card agent={@agent} />
+        """)
+
+      assert html =~ ~r{<dd[^>]*>\s*0%\s*</dd>}
+    end
+
     test "renders the four-cell grid with tabular-nums" do
       assigns = %{
         agent: agent(%{today: 5, last_7d: 21, success_rate: 0.875, claim_count: 30})

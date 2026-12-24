@@ -465,14 +465,14 @@ defmodule Kanban.Agents do
   end
 
   @doc false
-  # Approved over (approved + rejected) across the given tasks, or `0.0` when
-  # none have been reviewed. Used by the roster's per-agent success rate.
+  # Approved over (approved + rejected) across the given tasks, or nil when none
+  # have been reviewed. Used by the roster's per-agent success rate.
   def success_rate(tasks) do
     approved = Enum.count(tasks, &(&1.review_status == :approved))
     rejected = Enum.count(tasks, &(&1.review_status == :rejected))
 
     case approved + rejected do
-      0 -> 0.0
+      0 -> nil
       total -> approved / total
     end
   end

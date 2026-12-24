@@ -4474,6 +4474,7 @@ msgid "Open goal %{id}"
 msgstr ""
 
 #: lib/kanban_web/components/live_agent_panel/actions.ex
+#: lib/kanban_web/live/agents_live/components/wall.ex
 #: lib/kanban_web/live/board_live/members_form_component.ex
 #: lib/kanban_web/live/task_live/components/attachment_items.ex
 #, elixir-autogen, elixir-format
@@ -21270,11 +21271,6 @@ msgstr ""
 msgid "Open goal"
 msgstr ""
 
-#: lib/kanban_web/components/live_agent_panel.ex
-#, elixir-autogen, elixir-format
-msgid "Open live view"
-msgstr ""
-
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
 msgid "Open task"
@@ -21404,12 +21400,6 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "%{step}: %{state}"
 msgstr "%{step}: %{state}"
-
-#: lib/kanban_web/components/wall_tile.ex
-#: lib/kanban_web/live/agents_live/components/idle_strip.ex
-#, elixir-autogen, elixir-format
-msgid "Open live view of %{agent}"
-msgstr "Open live view of %{agent}"
 
 #: lib/kanban_web/components/step_tracker.ex
 #, elixir-autogen, elixir-format
@@ -21940,3 +21930,38 @@ msgid "Show %{count} not seen in %{hours} hours"
 msgid_plural "Show %{count} not seen in %{hours} hours"
 msgstr[0] ""
 msgstr[1] ""
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Completed today: %{count}"
+msgstr ""
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Last 7 days: %{count}"
+msgstr ""
+
+#: lib/kanban_web/live/agents_live/components/wall.ex
+#, elixir-autogen, elixir-format
+msgid "Live panel of %{agent}"
+msgstr ""
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Open details"
+msgstr ""
+
+#: lib/kanban_web/components/wall_opener.ex
+#, elixir-autogen, elixir-format
+msgid "Open details of %{agent}"
+msgstr ""
+
+#: lib/kanban_web/components/wall_opener.ex
+#, elixir-autogen, elixir-format
+msgid "Show live panel of %{agent}"
+msgstr ""
+
+#: lib/kanban_web/components/live_agent_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Success rate: %{percent}%"
+msgstr ""
