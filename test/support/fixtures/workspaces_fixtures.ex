@@ -17,6 +17,7 @@ defmodule Kanban.WorkspacesFixtures do
   alias Kanban.OrganizationsFixtures
   alias Kanban.Repo
   alias Kanban.Workspaces
+  alias Kanban.Workspaces.Invitation
   alias Kanban.Workspaces.Workspace
   alias Kanban.Workspaces.WorkspaceMember
 
@@ -100,6 +101,24 @@ defmodule Kanban.WorkspacesFixtures do
   def workspace_member_fixture(workspace, user, role \\ :member) do
     workspace.id
     |> WorkspaceMember.changeset(user.id, role)
+    |> Repo.insert!()
+  end
+
+  @doc """
+  Inserts an open guest invitation into `workspace`, straight through `Repo`,
+  so no email goes out.
+  """
+  def invitation_fixture(workspace, attrs \\ []) do
+    now = DateTime.utc_now(:second)
+
+    %Invitation{
+      workspace_id: workspace.id,
+      role: :guest,
+      email: "invited#{System.unique_integer([:positive])}@example.com",
+      token_hash: :crypto.strong_rand_bytes(32),
+      expires_at: DateTime.add(now, 7, :day)
+    }
+    |> struct!(attrs)
     |> Repo.insert!()
   end
 end

@@ -34,10 +34,13 @@ defmodule Kanban.Workspaces.PersonalCleanup do
   board other people use, which is why rule 1 only ever finds another user's
   owner row.
 
-  Run it inside the transaction that deletes the user. The workspace's boards
-  are locked `FOR UPDATE` in id order, so a concurrent membership change or
-  move waits for that transaction. After it commits, pass the result's
-  `:given_to_admin` grants to `report_admin_grants/2`.
+  Run it inside the transaction that deletes the user, once that transaction
+  has taken the locks of `Kanban.Accounts.AccountDeletionLocks`, and the user
+  row, `lock_personal_board_users/1` and everything on the boards through
+  `Kanban.Boards.ContentLocks.at_once/1`: deprovisioning one of the users it
+  touches, or working on one of the boards, then waits instead of deadlocking.
+  After it commits, pass the result's `:given_to_admin` grants to
+  `report_admin_grants/2`.
   """
 
   import Ecto.Query, warn: false
@@ -47,9 +50,11 @@ defmodule Kanban.Workspaces.PersonalCleanup do
   alias Kanban.Boards.Board
   alias Kanban.Boards.BoardTelemetry
   alias Kanban.Boards.BoardUser
+  alias Kanban.Boards.DeletionLocks
   alias Kanban.Notifications.Events
   alias Kanban.Repo
   alias Kanban.Workspaces
+  alias Kanban.Workspaces.Invitation
   alias Kanban.Workspaces.Workspace
 
   @type grant :: %{board: Board.t(), owner_row: BoardUser.t(), demoted_row: BoardUser.t() | nil}
@@ -61,6 +66,57 @@ defmodule Kanban.Workspaces.PersonalCleanup do
         }
 
   @empty %{deleted: [], rehomed: [], given_to_admin: []}
+
+  @doc """
+  Key-share locks the users `clear_personal_boards/1` touches, in id order:
+  everyone named on a board in `user`'s personal workspace
+  (`Kanban.Boards.DeletionLocks`), and every other enabled site admin, since
+  rule 3 may give one of them a board. Locks nothing when the workspace has no
+  board. Call it in the transaction that deletes the user, right after it locks
+  their row.
+  """
+  @spec lock_personal_board_users(User.t()) :: :ok
+  def lock_personal_board_users(%User{} = user),
+    do: user |> personal_board_ids() |> lock_touched_users(user)
+
+  defp lock_touched_users([], _user), do: :ok
+
+  defp lock_touched_users(board_ids, user) do
+    admins = user |> other_admins() |> select([u], u.id)
+    DeletionLocks.key_share(nil, union_all(DeletionLocks.user_ids(board_ids), ^admins))
+  end
+
+  @doc "Lists the ids of the boards in `user`'s personal workspace."
+  @spec personal_board_ids(User.t()) :: [integer()]
+  def personal_board_ids(%User{id: user_id}) do
+    from(b in Board,
+      where: b.workspace_id in subquery(personal_workspace_ids(user_id)),
+      select: b.id
+    )
+    |> Repo.all()
+  end
+
+  @doc """
+  A query of the invitations that emptying and deleting `user`'s personal
+  workspace changes: the ones into the workspace, and the ones to its boards.
+  """
+  @spec personal_invitations(User.t()) :: Ecto.Query.t()
+  def personal_invitations(%User{id: user_id}) do
+    workspace_ids = personal_workspace_ids(user_id)
+    board_ids = from(b in Board, where: b.workspace_id in subquery(workspace_ids), select: b.id)
+
+    from(i in Invitation,
+      where: i.workspace_id in subquery(workspace_ids) or i.board_id in subquery(board_ids)
+    )
+  end
+
+  defp personal_workspace_ids(user_id) do
+    from(w in Workspace,
+      join: m in assoc(w, :members),
+      where: w.personal == true and m.user_id == ^user_id and m.role == ^:owner,
+      select: w.id
+    )
+  end
 
   @doc """
   Deletes or re-homes every board in `user`'s personal workspace. Returns
@@ -148,13 +204,16 @@ defmodule Kanban.Workspaces.PersonalCleanup do
   defp enabled_user(%BoardUser{user: %User{disabled_at: nil} = user}), do: user
   defp enabled_user(%BoardUser{}), do: nil
 
-  defp earliest_other_admin(%User{id: user_id}) do
-    from(u in User,
-      where: u.type == ^:admin and is_nil(u.disabled_at) and u.id != ^user_id,
-      order_by: [asc: u.inserted_at, asc: u.id],
-      limit: 1
-    )
+  defp earliest_other_admin(user) do
+    user
+    |> other_admins()
+    |> order_by([u], asc: u.inserted_at, asc: u.id)
+    |> limit(1)
     |> Repo.one()
+  end
+
+  defp other_admins(%User{id: user_id}) do
+    from(u in User, where: u.type == ^:admin and is_nil(u.disabled_at) and u.id != ^user_id)
   end
 
   defp delete_board(board) do

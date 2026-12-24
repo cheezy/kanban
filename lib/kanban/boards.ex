@@ -28,8 +28,10 @@ defmodule Kanban.Boards do
   alias Kanban.Boards.Board
   alias Kanban.Boards.BoardTelemetry
   alias Kanban.Boards.BoardUser
+  alias Kanban.Boards.ContentLocks
   alias Kanban.Boards.Creation
   alias Kanban.Boards.Dashboard
+  alias Kanban.Boards.DeletionLocks
   alias Kanban.Boards.MemberSearch
   alias Kanban.Boards.Membership
   alias Kanban.Boards.MembershipChanges
@@ -290,20 +292,44 @@ defmodule Kanban.Boards do
   even on a held board. An owner deleting a board under an active legal hold
   gets `{:error, :legal_hold}` and the refusal is recorded.
 
+  The invitations to the board and the users its rows name are locked before
+  the delete (`Kanban.Boards.DeletionLocks`), so one of them deleting their
+  account at the same moment waits, or this does, instead of deadlocking. The
+  board is locked after them and its owner checked again, so someone who lost
+  the board while this waited gets `{:error, :unauthorized}`, and a board that
+  was deleted meanwhile gives `{:error, :not_found}`. A refusal changes
+  nothing.
+
   ## Examples
 
       iex> delete_board(board, user)
       {:ok, %Board{}}
 
   """
+  @spec delete_board(Board.t(), User.t()) ::
+          {:ok, Board.t()} | {:error, :unauthorized | :legal_hold | :not_found}
   def delete_board(%Board{} = board, user) do
     if owner?(board, user) do
       %{user_id: user.id, entity_type: :board, entity_id: board.id, board_id: board.id}
-      |> Enforcement.guard(fn -> Repo.delete(board) end)
+      |> Enforcement.guard(fn -> delete_locked(board, user) end)
       |> BoardTelemetry.deleted(user)
       |> broadcast_deleted()
     else
       {:error, :unauthorized}
+    end
+  end
+
+  # An ownership transfer locks the board row too, so the owner read under it
+  # is the one the board has when it is deleted.
+  defp delete_locked(%Board{id: board_id} = board, user) do
+    :ok = DeletionLocks.lock(board)
+    :ok = ContentLocks.lock([board_id])
+    locked = Repo.get(Board, board_id)
+
+    cond do
+      is_nil(locked) -> {:error, :not_found}
+      owner?(locked, user) -> Repo.delete(board)
+      true -> {:error, :unauthorized}
     end
   end
 

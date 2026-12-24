@@ -22,10 +22,15 @@ defmodule Kanban.Accounts.AccountDeletion do
   `delete_own_account/3` checks the confirmation phrase and the password
   before taking any lock, then re-checks every blocker inside the deleting
   transaction, under row locks, so a change made at the same moment cannot
-  slip past them. It locks the user's Organization row before their user row,
-  the order every other path that takes both locks follows, so a token being
-  minted for them at the same moment waits or is refused instead of
-  deadlocking. In that one transaction it:
+  slip past them. Account deletions run one at a time, and before their user
+  row each locks the invitations it changes and their Organization row, the
+  order the other paths that take those locks follow
+  (`Kanban.Accounts.AccountDeletionLocks`), so a token being minted for them at
+  the same moment waits or is refused instead of deadlocking. With their user
+  row it locks everyone named on the boards in their personal workspace, which
+  it may delete, the site admins who may receive one, and everything on those
+  boards, all at once or not at all (`Kanban.Boards.ContentLocks`). In that one
+  transaction it:
 
     1. revokes the open invitations the user sent, archives the delivery
        targets they own (nobody else could ever edit or archive them),
@@ -65,6 +70,7 @@ defmodule Kanban.Accounts.AccountDeletion do
 
   import Ecto.Query, warn: false
 
+  alias Kanban.Accounts.AccountDeletionLocks
   alias Kanban.Accounts.AdminManagement
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
@@ -73,9 +79,9 @@ defmodule Kanban.Accounts.AccountDeletion do
   alias Kanban.Boards.Board
   alias Kanban.Boards.BoardTelemetry
   alias Kanban.Boards.BoardUser
+  alias Kanban.Boards.ContentLocks
   alias Kanban.LegalHolds
   alias Kanban.Organizations
-  alias Kanban.Organizations.MembershipWrites
   alias Kanban.Organizations.Organization
   alias Kanban.Organizations.OrganizationMember
   alias Kanban.Programs.Program
@@ -243,34 +249,23 @@ defmodule Kanban.Accounts.AccountDeletion do
   defp delete_locked(user, expected) do
     AfterCommit.after_commit(fn ->
       Repo.transact(fn ->
-        with :ok <- lock_organization(user),
-             {:ok, user} <- lock_user(user, expected),
-             :ok <- ensure_no_blockers(user) do
+        with :ok <- AccountDeletionLocks.lock(user),
+             {:ok, user} <- lock_and_check(user, expected) do
           delete_rows(user)
         end
       end)
     end)
   end
 
-  # The user's Organization row is locked before their user row, the order
-  # every other path that takes both follows: the org-admin checks of
-  # AdminManagement's disable and delete, and the token mints, which lock the
-  # Organization and then take FOR KEY SHARE on the user row through the
-  # token's foreign key. The other way round, a mint waiting for this user row
-  # while holding the Organization lock deadlocks against this transaction's
-  # last-org-admin check. The membership is re-read under the lock by
-  # ensure_no_blockers/1.
-  defp lock_organization(%User{id: user_id}) do
-    from(m in OrganizationMember, where: m.user_id == ^user_id, select: m.organization_id)
-    |> Repo.one()
-    |> case do
-      nil ->
-        :ok
-
-      organization_id ->
-        # Organizations are never deleted, so the row is there to lock.
-        :ok = MembershipWrites.lock_organization(organization_id)
-    end
+  defp lock_and_check(user, expected) do
+    ContentLocks.at_once(fn ->
+      with {:ok, user} <- lock_user(user, expected),
+           :ok <- Workspaces.lock_personal_board_users(user),
+           :ok <- ensure_no_blockers(user),
+           :ok <- user |> Workspaces.personal_board_ids() |> ContentLocks.take() do
+        {:ok, user}
+      end
+    end)
   end
 
   # The board ids are read first, for the broadcasts: the memberships go with

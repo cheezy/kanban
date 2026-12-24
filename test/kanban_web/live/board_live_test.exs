@@ -14,6 +14,21 @@ defmodule KanbanWeb.BoardLiveTest do
   @update_attrs %{name: "some updated name", description: "some updated description"}
   @invalid_attrs %{name: nil, description: nil}
 
+  # Deletes `board` between the page's locks and its delete, as another session
+  # could while the page waits for them.
+  defp delete_when_locking(board, pid) do
+    handler = {__MODULE__, make_ref()}
+    on_query = &__MODULE__.delete_after_lock/4
+    :ok = :telemetry.attach(handler, [:kanban, :repo, :query], on_query, {pid, board})
+    on_exit(fn -> :telemetry.detach(handler) end)
+  end
+
+  @doc false
+  def delete_after_lock(_event, _measurements, %{query: query}, {pid, board}) do
+    if self() == pid and query =~ ~r/FROM "users".*FOR KEY SHARE$/s,
+      do: Kanban.Repo.delete!(board)
+  end
+
   describe "Index" do
     setup [:register_and_log_in_user]
 
@@ -118,6 +133,18 @@ defmodule KanbanWeb.BoardLiveTest do
       {:ok, index_live, _html} = live(conn, ~p"/boards")
 
       render_hook(index_live, "delete", %{"id" => "999999999"})
+      flash = assert_redirect(index_live, ~p"/boards")
+
+      assert flash["error"] =~ "Board not found"
+    end
+
+    test "delete event for a board someone else deletes meanwhile returns :not_found flash",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      {:ok, index_live, _html} = live(conn, ~p"/boards")
+      delete_when_locking(board, index_live.pid)
+
+      render_hook(index_live, "delete", %{"id" => to_string(board.id)})
       flash = assert_redirect(index_live, ~p"/boards")
 
       assert flash["error"] =~ "Board not found"

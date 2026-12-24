@@ -5,8 +5,12 @@ defmodule Kanban.Tasks.ColumnLocks do
   `Kanban.Tasks.BulkActions` (a bulk move), `Kanban.Tasks.Promote` (the
   app's promote to Ready), `Kanban.Tasks.MoveToBacklog` (the app's move to
   Backlog), `Kanban.Tasks.Creation` (a task created under a goal),
-  `Kanban.Tasks.LockedGoalPlacement` (a goal re-placement, D373) and
-  `Kanban.Columns.delete_column/2` (a column delete, D456). A writer that
+  `Kanban.Tasks.LockedGoalPlacement` (a goal re-placement, D373),
+  `Kanban.Columns.delete_column/2` (a column delete, D456),
+  `Kanban.Tasks.ClaimRelease` (a user's claims on every board),
+  `Kanban.Imports.Writer` and `Kanban.Imports.Rewrite.Writer` (an import's
+  boards and its signed-off tasks) and `Kanban.Boards.ContentLocks` (the
+  boards a board, account or import deletion deletes). A writer that
   needs a single column still locks it directly, as
   `Kanban.Tasks.Positioning.get_next_position_locked/1` does.
 

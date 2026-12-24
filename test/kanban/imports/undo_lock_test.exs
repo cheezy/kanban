@@ -71,6 +71,7 @@ defmodule Kanban.Imports.UndoLockTest do
 
     importer = committed_user("importer", uniq)
     uploader = committed_user("uploader", uniq)
+    member = committed_user("member", uniq)
     organization = organization_fixture(name: name(uniq))
     organization_member_fixture(organization, importer, :org_admin)
     workspace = org_workspace_fixture(organization, name: name(uniq))
@@ -93,6 +94,7 @@ defmodule Kanban.Imports.UndoLockTest do
     %{
       importer: importer,
       uploader: uploader,
+      member: member,
       organization: organization,
       run: run,
       first: first,
@@ -114,11 +116,7 @@ defmodule Kanban.Imports.UndoLockTest do
     organization_member_fixture(ctx.organization, ctx.uploader)
 
     assert {:ok, %{user: %User{}}} =
-             delete_during_undo(ctx, fn ->
-               ctx.uploader
-               |> Scope.for_user()
-               |> Accounts.delete_own_account(@password, "delete my account")
-             end)
+             delete_during_undo(ctx, fn -> delete_own_account(ctx.uploader) end)
   end
 
   describe "someone working on the run's boards during an undo" do
@@ -157,6 +155,22 @@ defmodule Kanban.Imports.UndoLockTest do
       assert {:error, {:rolled_back, {:ok, %Board{}}}} = Task.await(delete)
     end
 
+    # The undo holds the tasks, and the board's cascade then needs the
+    # membership the account deletion has already deleted.
+    test "a member with no files on the boards deleting their account waits for an undo", ctx do
+      Repo.insert!(%BoardUser{board_id: ctx.first.id, user_id: ctx.member.id, access: :modify})
+      ctx.child |> Ecto.Changeset.change(assigned_to_id: ctx.member.id) |> Repo.update!()
+
+      undo = start_undo(ctx, ~r/FROM "tasks".*FOR UPDATE$/s)
+      undo_pid = await_paused()
+      deletion = start_rolled_back(fn -> delete_own_account(ctx.member) end)
+      await_lock_waiters(1)
+
+      send(undo_pid, :resume)
+      finish_undo(undo)
+      assert {:error, {:rolled_back, {:ok, %{user: %User{}}}}} = Task.await(deletion)
+    end
+
     # The delete of a goal's last task goes on to the goal, which comes first
     # by id.
     test "an undo holds no other task while it waits for one", ctx do
@@ -167,7 +181,7 @@ defmodule Kanban.Imports.UndoLockTest do
         end)
 
       delete_pid = await_paused()
-      undo = start_undo(ctx, ~r/FROM "tasks".*FOR UPDATE NOWAIT/s)
+      undo = start_undo(ctx, ~r/FROM "tasks".*FOR UPDATE$/s)
       undo_pid = await_paused()
 
       send(delete_pid, :resume)
@@ -266,6 +280,10 @@ defmodule Kanban.Imports.UndoLockTest do
 
   defp delete_as_admin(ctx),
     do: Accounts.delete_user(ctx.uploader, %{ctx.importer | type: :admin})
+
+  defp delete_own_account(user) do
+    user |> Scope.for_user() |> Accounts.delete_own_account(@password, "delete my account")
+  end
 
   # Runs `delete_fun` while the undo is between its two boards, asserts the
   # undo completes with its audit row, and returns what the deletion then did.
@@ -405,7 +423,7 @@ defmodule Kanban.Imports.UndoLockTest do
 
     Repo.delete_all(organizations)
 
-    from(u in User, where: u.email in ^[email("importer", uniq), email("uploader", uniq)])
-    |> Repo.delete_all()
+    emails = Enum.map(["importer", "uploader", "member"], &email(&1, uniq))
+    from(u in User, where: u.email in ^emails) |> Repo.delete_all()
   end
 end

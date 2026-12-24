@@ -34,6 +34,7 @@ defmodule Kanban.Accounts.AdminManagement do
 
   alias Kanban.Accounts
   alias Kanban.Accounts.AccountDeletion
+  alias Kanban.Accounts.AccountDeletionLocks
   alias Kanban.Accounts.DeviceSignOut
   alias Kanban.Accounts.User
   alias Kanban.Accounts.UserTelemetry
@@ -243,27 +244,36 @@ defmodule Kanban.Accounts.AdminManagement do
   defp authorized_admin?(%User{disabled_at: nil} = user), do: Accounts.admin?(user)
   defp authorized_admin?(%User{}), do: false
 
+  # The user row is locked before anything of theirs is written, as in
+  # AccountDeletion: an undo of an import holds the row while it deletes
+  # boards, endpoints on them included, so waiting for it with those endpoints
+  # updated would deadlock. Their invitations and Organization come before that
+  # row, as there too.
+  defp delete_user_and_tokens(user) do
+    AfterCommit.after_commit(fn ->
+      Repo.transact(fn ->
+        with :ok <- AccountDeletionLocks.lock(user),
+             :ok <- Organizations.ensure_not_last_working_org_admin(user),
+             {:ok, _locked} <- lock_user(user.id) do
+          delete_locked_user(user)
+        end
+      end)
+    end)
+  end
+
   # The personal workspace goes before the user row: its owner row is deleted
   # with the user, after which the workspace could no longer be found. The
   # webhook endpoints they created stop sending to a URL they chose. The
   # custodian event needs the memberships, so it is written first; its
-  # telemetry and log line wait for the commit. The user row is locked before
-  # anything of theirs is written, as in AccountDeletion: an undo of an
-  # import holds the row while it deletes boards, endpoints on them included,
-  # so waiting for it with those endpoints updated would deadlock.
-  defp delete_user_and_tokens(user) do
-    AfterCommit.after_commit(fn ->
-      Repo.transact(fn ->
-        with :ok <- Organizations.ensure_not_last_working_org_admin(user),
-             {:ok, _locked} <- lock_user(user.id),
-             :ok <- LegalHolds.record_custodian_removed(user),
-             {_count, _} <- Repo.delete_all(UserToken.by_user_and_contexts_query(user, :all)),
-             _paused <- Webhooks.pause_creator_endpoints(user.id, :all),
-             {:ok, _workspace} <- Workspaces.delete_personal_workspace(user) do
-          Repo.delete(user)
-        end
-      end)
-    end)
+  # telemetry and log line wait for the commit.
+  defp delete_locked_user(user) do
+    :ok = LegalHolds.record_custodian_removed(user)
+    user |> UserToken.by_user_and_contexts_query(:all) |> Repo.delete_all()
+    Webhooks.pause_creator_endpoints(user.id, :all)
+
+    with {:ok, _workspace} <- Workspaces.delete_personal_workspace(user) do
+      Repo.delete(user)
+    end
   end
 
   @typedoc "What `deprovision_from_organization/2` changed, for the caller to report."

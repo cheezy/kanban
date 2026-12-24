@@ -53,6 +53,16 @@ defmodule Kanban.Tasks.ClaimReleaseTest do
     assert is_nil(released.assigned_to_id)
   end
 
+  test "releases tasks on several boards, each to its own board's Ready column", ctx do
+    later = ai_optimized_board_fixture(ctx.owner)
+    boards = [later, ctx.board, later]
+    ids = for board <- boards, do: claimed_task(board, ctx.agent).id
+
+    released = ClaimRelease.release(ctx.agent.id, :all)
+    assert Enum.map(released, & &1.id) == ids
+    assert Enum.map(released, & &1.column_id) == Enum.map(boards, &column(&1, "Ready").id)
+  end
+
   test "records each release's move to Ready in the task history", ctx do
     task = claimed_task(ctx.board, ctx.agent)
     assert move_rows(task) == []

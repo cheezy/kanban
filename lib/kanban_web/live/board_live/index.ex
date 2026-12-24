@@ -252,6 +252,10 @@ defmodule KanbanWeb.BoardLive.Index do
          |> put_flash(:error, gettext("Only the board owner can delete this board"))
          |> push_navigate(to: ~p"/boards")}
 
+      # Someone else deleted the board while this waited for it.
+      {:error, :not_found} ->
+        board_not_found_response(socket)
+
       # The card was hidden on click; reloading the page brings it back.
       {:error, :legal_hold} ->
         {:noreply,

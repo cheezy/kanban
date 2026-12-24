@@ -16,13 +16,13 @@ defmodule Kanban.Imports.Undo do
   boards now: `Kanban.Boards.delete_board/2` refuses anyone but the owner, so
   undo deletes the boards itself. Then, in one transaction, it:
 
-    1. key-share locks the workspace's Organization and then the users who
-       uploaded the run's source files or the files on its boards
+    1. locks the invitations to the run's boards, then key-share locks the
+       workspace's Organization and then the users who uploaded the run's
+       source files or are named on its boards
        (`Kanban.Imports.AccountLocks`), so an account deletion, which takes
-       those two in that order and then clears the user from the files,
-       finishes first or waits instead of deadlocking with the board
-       deletes. Then it locks the run and refuses unless it is still
-       `imported`;
+       those in that order and then clears the user from the boards' rows,
+       finishes first or waits instead of deadlocking with the board deletes.
+       Then it locks the run and refuses unless it is still `imported`;
     2. cancels the run's queued and running jobs (`ImportWorker`,
        `FetchWorker`, `AttachmentWorker`, `RewriteFileWorker` and
        `TaskFileWorker`, by the run id in their args), before anything is

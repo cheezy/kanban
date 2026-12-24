@@ -346,6 +346,15 @@ defmodule Kanban.Workspaces do
   @doc "Empties a user's personal workspace before deletion. See `Kanban.Workspaces.PersonalCleanup`."
   defdelegate clear_personal_boards(user), to: PersonalCleanup
 
+  @doc "Queries the invitations into a user's personal workspace. See `Kanban.Workspaces.PersonalCleanup`."
+  defdelegate personal_invitations(user), to: PersonalCleanup
+
+  @doc "Lists the ids of a user's personal boards. See `Kanban.Workspaces.PersonalCleanup`."
+  defdelegate personal_board_ids(user), to: PersonalCleanup
+
+  @doc "Locks everyone named on a user's personal boards. See `Kanban.Workspaces.PersonalCleanup`."
+  defdelegate lock_personal_board_users(user), to: PersonalCleanup
+
   @doc "Reports the boards a deletion gave to a site admin. See `Kanban.Workspaces.PersonalCleanup`."
   defdelegate report_admin_grants(grants, deleted_user), to: PersonalCleanup
 

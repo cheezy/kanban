@@ -7,6 +7,7 @@ defmodule Kanban.Imports.AccountLocksTest do
   import Kanban.ColumnsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
+  import Kanban.RowLockHelpers
   import Kanban.TasksFixtures
   import Kanban.TelemetryHelpers
   import Kanban.WorkspacesFixtures
@@ -86,9 +87,26 @@ defmodule Kanban.Imports.AccountLocksTest do
              ]
     end
 
-    test "locks the uploaders of the files on the given boards in the same query", ctx do
+    test "locks the invitations to the given boards before the Organization", ctx do
+      owner = user_fixture()
+      imported = board_fixture(owner)
+      grant = [board_id: imported.id, board_access: :modify]
+      invitation = invitation_fixture(ctx.workspace, grant)
+      lock = fn -> AccountLocks.lock(ctx.workspace, Rewrite, [imported.id]) end
+
+      assert row_locks(lock) ==
+               {:ok,
+                [
+                  {"workspace_invitations", "FOR UPDATE", [invitation.id]},
+                  {"organizations", "FOR KEY SHARE", [ctx.organization.id]},
+                  {"users", "FOR KEY SHARE", [owner.id]}
+                ]}
+    end
+
+    test "locks everyone named on the given boards in the same query", ctx do
       [first, second] = ctx.users
-      imported = board_fixture(user_fixture())
+      member = user_fixture()
+      imported = board_fixture(member)
       other = board_fixture(user_fixture())
 
       imported |> column_fixture() |> task_fixture() |> attach(second)
@@ -97,7 +115,7 @@ defmodule Kanban.Imports.AccountLocksTest do
 
       assert locked(fn -> AccountLocks.lock(ctx.workspace, Rewrite, [imported.id]) end) == [
                {"organizations", [ctx.organization.id]},
-               {"users", [first, second]}
+               {"users", [first, second, member.id]}
              ]
     end
 

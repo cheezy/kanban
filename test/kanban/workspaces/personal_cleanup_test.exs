@@ -3,6 +3,10 @@ defmodule Kanban.Workspaces.PersonalCleanupTest do
 
   import Ecto.Query
   import Kanban.AccountsFixtures
+  import Kanban.AttachmentsFixtures
+  import Kanban.ColumnsFixtures
+  import Kanban.RowLockHelpers
+  import Kanban.TasksFixtures
   import Kanban.TelemetryHelpers
   import Kanban.WorkspacesFixtures
 
@@ -55,6 +59,54 @@ defmodule Kanban.Workspaces.PersonalCleanupTest do
       where: n.user_id == ^user.id and n.event_type == :board_access_changed
     )
     |> Repo.all()
+  end
+
+  describe "lock_personal_board_users/1" do
+    test "locks everyone named on the user's personal boards, in id order", ctx do
+      [uploader, member] = [user_fixture(), user_fixture()]
+      add_member(ctx.board, member)
+      add_member(ctx.board, ctx.user, :owner)
+
+      ctx.board
+      |> column_fixture()
+      |> task_fixture()
+      |> attachment_fixture(uploaded_by_id: uploader.id)
+
+      assert row_locks(fn -> Workspaces.lock_personal_board_users(ctx.user) end) ==
+               {:ok, [{"users", "FOR KEY SHARE", [ctx.user.id, uploader.id, member.id]}]}
+    end
+
+    test "adds the site admins a board may be given to", %{board: board} do
+      user = admin_fixture()
+      workspace_id = personal_workspace_id(user)
+      board |> Ecto.Changeset.change(workspace_id: workspace_id) |> Repo.update!()
+      admins = [admin_fixture(), admin_fixture()]
+      admin_fixture() |> disable()
+
+      assert row_locks(fn -> Workspaces.lock_personal_board_users(user) end) ==
+               {:ok, [{"users", "FOR KEY SHARE", Enum.map(admins, & &1.id)}]}
+    end
+
+    test "locks nothing with no board, and with no personal workspace", %{user: user} do
+      admin_fixture()
+      other = user_fixture()
+      assert row_locks(fn -> Workspaces.lock_personal_board_users(other) end) == {:ok, []}
+
+      Repo.delete_all(Board)
+      remove_personal_workspace(user)
+      assert row_locks(fn -> Workspaces.lock_personal_board_users(user) end) == {:ok, []}
+    end
+  end
+
+  test "personal_invitations/1 finds the ones into the workspace or to its boards", ctx do
+    workspace = Workspaces.get_personal_workspace(ctx.user)
+    other = personal_workspace_fixture(user_fixture())
+    into = invitation_fixture(workspace)
+    to_board = invitation_fixture(other, board_id: ctx.board.id, board_access: :modify)
+    invitation_fixture(other)
+
+    query = from(i in Workspaces.personal_invitations(ctx.user), order_by: i.id, select: i.id)
+    assert Repo.all(query) == [into.id, to_board.id]
   end
 
   test "gives the board to another enabled owner before an earlier member", %{

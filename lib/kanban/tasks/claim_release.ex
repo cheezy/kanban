@@ -36,6 +36,7 @@ defmodule Kanban.Tasks.ClaimRelease do
   alias Kanban.Columns
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
+  alias Kanban.Tasks.ColumnLocks
   alias Kanban.Tasks.History
   alias Kanban.Tasks.Positioning
   alias Kanban.Tasks.Task
@@ -57,11 +58,23 @@ defmodule Kanban.Tasks.ClaimRelease do
   def release(_user_id, []), do: []
 
   def release(user_id, boards) when is_integer(user_id) do
-    user_id
-    |> claimed_query()
-    |> on_boards(boards)
-    |> Repo.all()
-    |> Enum.flat_map(&release_task/1)
+    claimed = user_id |> claimed_query() |> on_boards(boards) |> Repo.all()
+    ready_columns = lock_ready_columns(claimed)
+
+    Enum.flat_map(claimed, &release_task(&1, ready_columns))
+  end
+
+  # All of them up front, in id order: two people with claimed tasks on the
+  # same boards could otherwise each hold the column the other needs next.
+  defp lock_ready_columns(claimed) do
+    ready_columns =
+      claimed
+      |> Enum.map(fn {_task, column} -> column.board_id end)
+      |> Enum.uniq()
+      |> Map.new(&{&1, ready_column(&1)})
+
+    ColumnLocks.lock(for %{id: id} <- Map.values(ready_columns), do: id)
+    ready_columns
   end
 
   defp claimed_query(user_id) do
@@ -83,8 +96,8 @@ defmodule Kanban.Tasks.ClaimRelease do
   defp on_boards(query, %Ecto.Query{} = board_ids),
     do: where(query, [column: c], c.board_id in subquery(board_ids))
 
-  defp release_task({task, column}) do
-    case ready_column(column.board_id) do
+  defp release_task({task, column}, ready_columns) do
+    case ready_columns[column.board_id] do
       nil -> []
       ready -> [move_to_ready(task, column, ready)]
     end
