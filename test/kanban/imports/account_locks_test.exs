@@ -86,6 +86,21 @@ defmodule Kanban.Imports.AccountLocksTest do
              ]
     end
 
+    test "locks the uploaders of the files on the given boards in the same query", ctx do
+      [first, second] = ctx.users
+      imported = board_fixture(user_fixture())
+      other = board_fixture(user_fixture())
+
+      imported |> column_fixture() |> task_fixture() |> attach(second)
+      other |> column_fixture() |> task_fixture() |> attach(user_fixture().id)
+      rewrite_file_fixture(ctx.rewrite, %{uploaded_by_id: first})
+
+      assert locked(fn -> AccountLocks.lock(ctx.workspace, Rewrite, [imported.id]) end) == [
+               {"organizations", [ctx.organization.id]},
+               {"users", [first, second]}
+             ]
+    end
+
     test "a workspace with no Organization, and rewrites with no files, lock nothing", ctx do
       workspace = %{ctx.workspace | organization_id: nil}
       assert locked(fn -> AccountLocks.lock(workspace, Rewrite) end) == [{"users", []}]

@@ -77,6 +77,7 @@ defmodule Kanban.Imports.Item.DecoderTest do
         }
       ],
       hidden_file_ids: ["10555"],
+      hidden_file_marks: [":mark"],
       restricted?: true,
       fields: %{"environment" => %{name: "Environment", type: "string", value: "Safari 18"}}
     }

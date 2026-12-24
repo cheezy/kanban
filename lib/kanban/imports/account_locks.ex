@@ -6,7 +6,7 @@ defmodule Kanban.Imports.AccountLocks do
   (`Kanban.Imports.Rewrite.Writer`).
 
   Deleting a user sets `uploaded_by_id` to NULL on their source files, and on
-  the copies of them that sign-off put on tasks, in an order that matches no
+  the files an import or a sign-off put on tasks, in an order that matches no
   delete of those files, so the two would deadlock. Holding the uploaders
   first makes one wait for the other.
   """
@@ -26,17 +26,19 @@ defmodule Kanban.Imports.AccountLocks do
   Inside a transaction, before any other lock: key-share locks the
   Organization of `workspace`, if it has one, then every user who uploaded a
   file held by one of `rewrites`, a query of `Kanban.Imports.Rewrite` rows, or
-  a file on a task of one of their boards.
+  a file on a task of one of their boards or of the boards `board_ids`: an
+  import copies files onto boards that have no rewrite too.
 
   The Organization comes first because a member's account deletion holds the
   Organization row while it waits for its user row, and the audit row written
   at the end needs a key-share lock on the Organization. The users are locked
   in id order, so two callers do not deadlock with each other.
   """
-  @spec lock(Workspace.t(), Ecto.Queryable.t()) :: :ok
-  def lock(%Workspace{organization_id: organization_id}, rewrites) do
+  @spec lock(Workspace.t(), Ecto.Queryable.t(), [integer()]) :: :ok
+  def lock(%Workspace{organization_id: organization_id}, rewrites, board_ids \\ [])
+      when is_list(board_ids) do
     if organization_id, do: lock_organization(organization_id)
-    lock_uploaders(rewrites)
+    lock_uploaders(rewrites, board_ids)
   end
 
   defp lock_organization(organization_id) do
@@ -48,7 +50,7 @@ defmodule Kanban.Imports.AccountLocks do
     |> Repo.one()
   end
 
-  defp lock_uploaders(rewrites) do
+  defp lock_uploaders(rewrites, board_ids) do
     source_uploader_ids =
       from(f in RewriteFile,
         where: f.rewrite_id in subquery(from(r in rewrites, select: r.id)),
@@ -61,7 +63,9 @@ defmodule Kanban.Imports.AccountLocks do
         on: t.id == a.task_id,
         join: c in Column,
         on: c.id == t.column_id,
-        where: c.board_id in subquery(from(r in rewrites, select: r.board_id)),
+        where:
+          c.board_id in ^board_ids or
+            c.board_id in subquery(from(r in rewrites, select: r.board_id)),
         select: a.uploaded_by_id
       )
 

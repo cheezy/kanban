@@ -397,7 +397,7 @@ is first fetched, so a later re-sync uses the same window.
 |---|---|---|
 | Issues per run | 20,000 | The scope page refuses to continue and suggests splitting by project, epic or date |
 | Issues per destination board | 20,000 until Phase 1 measures the write ([§16.5](#165-long-transactions)) | **One board for everything** can put a whole run on one board, so the measurement is made at that size |
-| Comments per issue | 500 (newest kept) | Older comments are counted in the report and stay in Jira |
+| Comments per issue | 500 (newest kept) | Older comments are counted in the report and stay in Jira. They are read only to find the files a restricted one points at |
 | Text per comment | 10,000 characters (the existing comment cap), counting the *Originally by* prefix and the shortening note ([§14.2](#142-comments)) | Shortened, with a note, and listed under *repaired* |
 | Staged data per run | 500 MB, measured as the sum of `import_staged_items.byte_size`, the length of each encoded item, set on every upsert so a retried page is not counted twice | Checked in the same transaction as each page's upsert. The fetch stops and fails with a clear message. Attachment files are not staged and do not count |
 | Attachment files | The configured attachment limits (`Kanban.Attachments.Limits`: `max_file_bytes/0`, `max_files_per_task/0`, `organization_quota_bytes/0`; 25 MiB, 20 and 10 GiB by default) | Files over a limit stay links to Jira ([§14.3](#143-attachments)) |
@@ -1602,8 +1602,8 @@ allows it) or **Link to Jira only**.
 
 **How files are copied.** Files are never staged and never held in memory:
 
-- After a board's transaction commits, `AttachmentWorker` jobs (queue
-  `imports`, one per batch of 50 files) download each file from the
+- After a board's transaction commits, one `AttachmentWorker` job (queue
+  `imports`) downloads each file from the
   connection's own Jira site with
   `GET /rest/api/3/attachment/content/{id}?redirect=false`. Each request runs
   `UrlGuard.check/2` again and connects through the pinned request
@@ -1624,7 +1624,9 @@ allows it) or **Link to Jira only**.
 - In the same transaction as the attachment row, `import_attachment/4` writes
   the file's `import_attachment_links` row, unique on the board, the site, the
   Jira attachment id and the task, so a retried job, a re-sync or a retried
-  sign-off copy can never store a file twice on one task.
+  sign-off copy can never store a file twice on one task. (One job copies a
+  board's files, so that a task over its limit keeps the oldest; after ten
+  minutes it gives its place in the queue to another job and goes on later.)
 - A file that fails (Jira error, storage error) is retried by the job, then
   left as a link and listed in the report with **Retry failed files**.
 
@@ -1861,7 +1863,7 @@ lib/kanban/imports/
   sources/jira_cloud/normalize.ex          Jira issue JSON → Kanban.Imports.Item
   workers/fetch_worker.ex                  Oban: fetch into staging
   workers/import_worker.ex                 Oban: write boards
-  workers/attachment_worker.ex             Oban: copy files from Jira or from rewrite storage (§14.3)
+  workers/attachment_worker.ex             Oban: copy an imported board's files from Jira onto its tasks (§14.3)
   workers/resync_worker.ex                 Oban: re-sync
   workers/cleanup_worker.ex                Oban cron: staging purge, credential expiry (§5.3)
 
@@ -1991,8 +1993,7 @@ returns epics, and `fetch_page` returns already-normalised items.
 - no `Broadcaster`, notification, webhook or WIP-limit code runs; one board
   reload broadcast per board after commit, and the board and column
   telemetry after commit,
-- after commit, one `AttachmentWorker` job per batch of 50 files copies the
-  board's attachments ([§14.3](#143-attachments)). Files are outside the
+- after commit, one `AttachmentWorker` job copies the board's attachments ([§14.3](#143-attachments)). Files are outside the
   transaction because they are network and storage calls; a file that fails
   never rolls back the board,
 - a board that fails rolls back alone. The run ends `imported` with the failed
@@ -2004,7 +2005,7 @@ The import writes only the directly imported issues, including the started
 work and goals of split epics. In the same transaction it creates one
 `import_rewrites` row per epic or no-epic group with not-started work: in
 `preparing`, or in `left_in_jira` for one the importer left in Jira. After
-commit, `AttachmentWorker` copies the rewritten issues' files into
+commit, `RewriteFileWorker` copies the rewritten issues' files into
 `import_rewrite_files`. Once every file is copied or has failed, the bundle is
 serialised, frozen and hashed, so the hash covers the file list too, and the
 rewrite becomes `pending`. A rewrite can be started only after that. A later
@@ -2684,8 +2685,9 @@ file is copied once per task it belongs to. (An index that includes
 `task_attachment_id`, itself unique, would prevent nothing.) The row is
 written in the same transaction as the `task_attachments` row, inside
 `import_attachment/4`, and is checked before each download. A Jira file left
-as a link has no row here; it is in the import link's unmapped data, or in the
-rewrite's bundle, with its reason.
+as a link has no row here; it is in the import link's unmapped data
+(`files_not_copied`: its id, name and reason), or in the rewrite's bundle, with
+its reason.
 
 **`import_rewrite_files`** (deleted once its rewrite's files are copied after
 sign-off, when the rewrite is left in Jira, at finish, or with the run)
@@ -2864,7 +2866,7 @@ copied where their own limits allow ([§14.3](#143-attachments)).
 | **The token leaks** | `Kanban.Encryption.EncryptedBinary` at rest, with `redact: true` so it never shows in an inspected struct; never logged, never in telemetry metadata, the report, an error message, an export or an Oban job argument (jobs carry the run id and load the credential inside the worker); deleted when the last run using the connection finishes, or after 30 idle days ([§5.3](#53-where-credentials-live-and-for-how-long)) |
 | **SSRF through the Jira site URL** | In Phase 1 the host must be a single-label `*.atlassian.net` name. Every Jira request, each page and each file, runs `Kanban.Webhooks.UrlGuard.check(url, allow_http: false)`, so private, loopback and link-local addresses are refused, a host resolving to both public and private addresses is refused, and `http` is refused in every environment (by default `UrlGuard` allows it wherever the endpoint does not set `force_ssl`, as in dev and test). The request then connects to the address `UrlGuard` approved, not to the host name again, through the pinning in `Kanban.SSO.pinned_request/1`, moved into a shared helper. Without the pinning a host could resolve to a public address for the check and to an internal one for the request. `Webhooks.Transport` pins too, but only for small POST bodies, so it cannot carry paged GETs or 25 MiB downloads. Req runs with `redirect: false`, and any redirect is an error. For Jira Data Center (Phase 4) a self-hosted operator can allow private addresses with `config :kanban, Kanban.Imports, allow_private_hosts: true`, like `Kanban.SSO`'s `allow_private_issuers`; it is new `UrlGuard` work, and `config/prod.exs` must never set it on the hosted service |
 | **Restricted issues become visible to the whole board** | Issues with a security level are **skipped by default**. The scope page shows how many there are and an opt-in, with the warning that everyone on the destination board will be able to read them |
-| **Restricted comments become visible** | Comments with `visibility` set and Jira Service Management internal notes are always skipped and counted. No opt-in in Phase 1. A file referenced only from skipped comments is skipped too, reason *restricted*, for direct imports and bundles alike, so a screenshot pasted into an internal note never reaches the board or a model |
+| **Restricted comments become visible** | Comments with `visibility` set and Jira Service Management internal notes are always skipped and counted. No opt-in in Phase 1. A file referenced only from skipped comments is skipped too, reason *restricted*, for direct imports and bundles alike, so a screenshot pasted into an internal note never reaches the board or a model. Another issue's file is left out as well when the skipped comment links to it, gives its number, or gives its full name and no file of its own issue has that name. Staging keeps only the ids and digests that comparison needs (`Kanban.Imports.HiddenFiles`) |
 | **Imported text carries secrets** | Descriptions, comments and mapped custom fields are scanned with `Kanban.Tasks.CredentialShapes`. It has no pattern for Atlassian API tokens, the secret Jira text most often leaks, so the import adds Atlassian token shapes to it; that changes what its existing callers detect too, and their tests are updated with it. Matches are listed in the preview as warnings (issue and field, never the value), so the importer can fix them in Jira first. Text is not altered automatically. A credential-shaped value mapped to `security_considerations` is a blocking preview error instead, because that field's changeset refuses it ([§11.4](#114-validation)) |
 | **Jira emails are used to find people** | In a personal workspace only the importer is matched automatically, and nobody outside the destination's members is ever given a row ([§15.1](#151-matching)), so a crafted site cannot enumerate accounts, add people to a board or forge authorship |
 | **Imported files are untrusted** | Every file goes through `Kanban.Attachments`: the type allow-list (no SVG, HTML or archives), the magic-byte check, the size limit, and filename sanitising. They are served only by the attachment routes, with `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox`, `nosniff` and `Content-Disposition: attachment` (`KanbanWeb.AttachmentResponse`). Text files with credential-shaped content are stored, as text is, and listed in the report |
@@ -2903,7 +2905,7 @@ is not on that list, so the rewrite decision is carried as `outcome`.
 |---|---|---|---|---|
 | `[:kanban, :import, :fetch]` | span | `items`, `comments`, `api_calls`, `rate_limited` | `source`, `run_id`, `outcome` | `summary: :duration`; not persisted; `source`, `outcome` |
 | `[:kanban, :import, :write]` | span | `tasks`, `comments`, `warnings` | `source`, `run_id`, `board_id`, `outcome` | `summary: :duration`; not persisted; `source`, `outcome` |
-| `[:kanban, :import, :attachments]` | span | `copied`, `linked`, `failed`, `bytes` | `source`, `run_id`, `board_id`, `outcome` | `summary: :duration`; not persisted; `source`, `outcome` |
+| `[:kanban, :import, :attachments]` | span | `copied`, `linked`, `failed`, `restricted`, `bytes` | `source`, `run_id`, `rewrite_id`, `board_id`, `outcome` | `summary: :duration`; not persisted; `source`, `outcome` |
 | `[:kanban, :import, :resync]` (Phase 3) | span | `created`, `updated`, `conflicts` | `source`, `run_id`, `outcome` | `summary: :duration`; not persisted; `source`, `outcome` |
 | `[:kanban, :import, :run_finished]` (Phase 3) | event | `count`, `days_open`, `resyncs` | `source`, `run_id` | `counter: :count`; persisted; `source` |
 | `[:kanban, :import, :run_undone]` | event | `count`, `boards`, `tasks` | `source`, `run_id` | `counter: :count`; persisted; `source` |

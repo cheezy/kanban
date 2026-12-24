@@ -23,11 +23,12 @@ defmodule Kanban.Attachments do
        the attachment up first and checks the right on it.
     5. Only then look up the attachment or apply the limits.
 
-  `store_rewrite_file/3` and `copy_rewrite_file/2` are the exceptions. They
-  are for a Jira import's jobs (`Kanban.Imports.Workers.RewriteFileWorker`
-  and `Kanban.Imports.Workers.TaskFileWorker`), which have no caller to
-  resolve: they take the board from the rewrite, or from the task, check the
-  plan and apply the limits, and leave the rights to the import.
+  `store_rewrite_file/3`, `copy_rewrite_file/2`, `import_attachment/4` and
+  `import_room/1` are the exceptions. They are for a Jira import's jobs
+  (`RewriteFileWorker`, `TaskFileWorker` and `AttachmentWorker` in
+  `Kanban.Imports.Workers`), which have no caller to resolve: they take the
+  board from the rewrite, or from the task, check the plan and apply the
+  limits, and leave the rights to the import.
 
   ## Rights
 
@@ -52,6 +53,7 @@ defmodule Kanban.Attachments do
 
   import Ecto.Query, warn: false
 
+  alias Kanban.Attachments.ImportFile
   alias Kanban.Attachments.Pipeline
   alias Kanban.Attachments.Policy
   alias Kanban.Attachments.RewriteFileCopy
@@ -61,6 +63,7 @@ defmodule Kanban.Attachments do
   alias Kanban.AuditLog
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.RewriteFile
+  alias Kanban.Imports.TaskLink
   alias Kanban.LegalHolds.Enforcement
   alias Kanban.Plans
   alias Kanban.Repo
@@ -146,6 +149,15 @@ defmodule Kanban.Attachments do
       {:ok, attachment}
     end
   end
+
+  @doc "For an import job only: see `Kanban.Attachments.ImportFile.store/4`."
+  @spec import_attachment(TaskLink.t(), String.t(), upload(), ImportFile.source()) ::
+          {:ok, TaskAttachment.t()} | {:error, ImportFile.error()}
+  defdelegate import_attachment(link, external_id, upload, source), to: ImportFile, as: :store
+
+  @doc "How many more files an import job may put on the task `task_id`."
+  @spec import_room(integer()) :: non_neg_integer()
+  defdelegate import_room(task_id), to: ImportFile, as: :room
 
   @doc """
   Lists every attachment on `task`, task-level and comment-level together,

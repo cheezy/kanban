@@ -21850,3 +21850,23 @@ msgstr "Stride copia los archivos a sus tareas poco después de la aprobación. 
 #, elixir-autogen, elixir-format
 msgid "File %{file} is cited only by tasks left out (%{tasks}), so it will not be copied."
 msgstr "El archivo %{file} solo está citado por tareas dejadas fuera (%{tasks}), así que no se copiará."
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Files not copied from Jira"
+msgstr "Archivos no copiados de Jira"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "This file could not be copied from Jira."
+msgstr "No se pudo copiar este archivo de Jira."
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "This file name can't be used."
+msgstr "No se puede usar este nombre de archivo."
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "This file is over the size limit, or larger than Jira reported."
+msgstr "Este archivo supera el límite de tamaño o es más grande de lo que indicó Jira."

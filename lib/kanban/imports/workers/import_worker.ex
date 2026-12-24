@@ -23,9 +23,13 @@ defmodule Kanban.Imports.Workers.ImportWorker do
        copy, enqueues `Kanban.Imports.Workers.RewriteFileWorker`, which
        freezes it after the copy (`Kanban.Imports.Rewrite.Freeze.after_write/3`;
        a retry whose board is already written does this for what is left);
-    4. records what the write came to and, for the last board, settles the
+    4. enqueues `Kanban.Imports.Workers.AttachmentWorker` when an imported
+       issue on the board has files, which copies them onto the tasks
+       (`Kanban.Imports.Attachments.after_write/3`; a retry whose board is
+       already written does the same);
+    5. records what the write came to and, for the last board, settles the
        run (`Kanban.Imports.Importing.record/3`), whose broadcast tells the
-       run page.
+       run page. The run does not wait for the files.
 
   A refused re-check or a write the writer refuses records the board as
   failed at once: retrying would not help. A write that raises is retried,
@@ -58,6 +62,7 @@ defmodule Kanban.Imports.Workers.ImportWorker do
       states: [:available, :scheduled, :retryable]
     ]
 
+  alias Kanban.Imports.Attachments
   alias Kanban.Imports.Importing
   alias Kanban.Imports.Rewrite.Freeze
   alias Kanban.Imports.Writer
@@ -97,6 +102,7 @@ defmodule Kanban.Imports.Workers.ImportWorker do
   defp write({:ok, run, actor}, key) do
     result = Writer.write_board(run, key, actor)
     :ok = Freeze.after_write(run, key, result)
+    :ok = Attachments.after_write(run, key, result)
     Importing.record(run, key, result)
     written(result)
   end

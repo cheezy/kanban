@@ -329,12 +329,13 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize do
     comments = comment_list(fields)
     attachments = Activity.attachments(fields["attachment"], ctx.site_url)
 
-    %{
+    attachments
+    |> Files.elsewhere(comments, fields)
+    |> Map.merge(%{
       comments: Activity.comments(comments),
       attachments: Files.mark(attachments, comments, fields, all_comments?(fields["comment"])),
-      hidden_file_ids: Files.linked_elsewhere(attachments, comments, fields),
       transitions: issue |> changelog_histories() |> Activity.transitions()
-    }
+    })
   end
 
   defp comment_list(%{"comment" => %{"comments" => comments}}), do: comments

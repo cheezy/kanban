@@ -16,8 +16,8 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
        rewrite is not left `preparing` because its importer lost a role;
     3. downloads each file `Kanban.Imports.Rewrite.SourceFiles.plan/1` names
        and the rewrite does not hold yet, oldest first, to a temporary file
-       (`Kanban.Imports.Sources.JiraCloud.Client.download/4`, over the pinned
-       connection, any redirect an error), stores it
+       (`Kanban.Imports.FileDownload`, over the pinned connection, any
+       redirect an error), stores it
        (`Kanban.Attachments.store_rewrite_file/3`) and deletes the temporary
        file. Steps 1 and 2 are repeated before every file. Reading stops past
        the size Jira gave for the file, or the size limit, and a body shorter
@@ -38,9 +38,8 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
   import Ecto.Query, only: [from: 2]
 
   alias Kanban.Attachments
-  alias Kanban.Attachments.Limits
   alias Kanban.Imports.Fetch
-  alias Kanban.Imports.People
+  alias Kanban.Imports.FileDownload
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Review
   alias Kanban.Imports.Rewrite
@@ -48,7 +47,6 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
   alias Kanban.Imports.Rewrite.Freeze
   alias Kanban.Imports.Rewrite.SourceFiles
   alias Kanban.Imports.Run
-  alias Kanban.Imports.Sources.JiraCloud.Client
   alias Kanban.Imports.StagedItem
   alias Kanban.Imports.Workers.RewriteFileWorker
   alias Kanban.Repo
@@ -189,7 +187,7 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
 
   defp copy({:ok, group}, rewrite, access, opts) do
     plan = group.rewrite |> Bundle.sent_items() |> SourceFiles.plan()
-    sources = plan.copy |> not_held(rewrite) |> start_at(opts[:attempt])
+    sources = plan.copy |> not_held(rewrite) |> SourceFiles.start_at(opts[:attempt])
 
     pass = %{
       rewrite: rewrite,
@@ -213,16 +211,6 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
   defp not_held(sources, rewrite) do
     held = Freeze.stored(rewrite)
     Enum.reject(sources, &is_map_key(held, &1.attachment.external_id))
-  end
-
-  # Each attempt starts one file further on and comes back to the ones it
-  # passed at the end, so files that keep failing, or one that raises, do not
-  # stop every later file from being tried.
-  defp start_at([], _attempt), do: []
-
-  defp start_at(sources, attempt) do
-    {first, rest} = Enum.split(sources, rem(attempt - 1, length(sources)))
-    rest ++ first
   end
 
   defp copy_all([], _access, pass), do: pass
@@ -256,28 +244,15 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
   end
 
   defp copy_one(%{key: key, attachment: attachment}, access, pass) do
-    with_temporary_file(fn path ->
-      with {:ok, _bytes} <- download(access.connection, attachment, path) do
-        store(pass.rewrite, path, attachment, %{
-          external_id: attachment.external_id,
-          external_key: key,
-          comment_external_id: attachment[:comment_external_id],
-          uploaded_by_id: Map.get(pass.uploaders, email(attachment)),
-          uploaded_at: attachment[:created_at]
-        })
-      end
+    FileDownload.with_file(access.connection, attachment, fn path ->
+      store(pass.rewrite, path, attachment, %{
+        external_id: attachment.external_id,
+        external_key: key,
+        comment_external_id: attachment[:comment_external_id],
+        uploaded_by_id: FileDownload.uploader_id(pass.uploaders, attachment),
+        uploaded_at: attachment[:created_at]
+      })
     end)
-  end
-
-  defp download(connection, attachment, path) do
-    size = attachment[:size]
-    limit = min(size || Limits.max_file_bytes(), Limits.max_file_bytes())
-
-    case Client.download(connection, attachment.external_id, path, limit) do
-      {:ok, bytes} when is_integer(size) and bytes < size -> {:error, {:jira, :incomplete}}
-      {:ok, bytes} -> {:ok, bytes}
-      {:error, reason} -> {:error, {:jira, reason}}
-    end
   end
 
   defp store(rewrite, path, attachment, source) do
@@ -289,21 +264,6 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
 
     with {:error, reason} <- Attachments.store_rewrite_file(rewrite, upload, source),
          do: {:error, {:store, reason}}
-  end
-
-  # Plug removes the file too when the job's process ends without getting here.
-  defp with_temporary_file(fun) do
-    case Plug.Upload.random_file("stride-jira") do
-      {:ok, path} ->
-        try do
-          fun.(path)
-        after
-          Plug.Upload.delete(path)
-        end
-
-      _no_file ->
-        {:error, {:jira, :unwritable}}
-    end
   end
 
   # -- what one file came to ----------------------------------------------------------
@@ -393,23 +353,9 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
     }
   end
 
-  # -- who uploaded it --------------------------------------------------------------------
-
-  # The Stride user of each uploader, by the same email matching as assignees
-  # (`Kanban.Imports.People.match/3`), read once for the pass.
+  # The Stride user of each uploader, read once for the pass.
   defp uploaders(:refused, _sources), do: %{}
 
-  defp uploaders(%{workspace: workspace, creator: creator}, sources) do
-    people =
-      for %{attachment: %{author: %{email: email} = author}} <- sources,
-          is_binary(email),
-          uniq: true,
-          do: Map.merge(author, %{roles: [], issues: 0})
-
-    %{matched: matched} = People.match(workspace, people, creator)
-    Map.new(matched, &{&1.person.email, &1.user_id})
-  end
-
-  defp email(%{author: %{email: email}}), do: email
-  defp email(_attachment), do: nil
+  defp uploaders(access, sources),
+    do: FileDownload.uploaders(access, Enum.map(sources, & &1.attachment))
 end

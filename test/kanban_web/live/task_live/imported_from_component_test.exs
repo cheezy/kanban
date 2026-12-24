@@ -264,6 +264,111 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponentTest do
     end
   end
 
+  describe "files not copied" do
+    defp not_copied(id, reason, filename \\ "shot.png"),
+      do: %{"id" => id, "filename" => filename, "reason" => reason}
+
+    test "lists each file with its reason and a link to Jira", %{board: board, task: task} do
+      files = [not_copied("10019", "too_many_files"), not_copied("x/../y", "quota", "b.txt")]
+
+      task_link_fixture(board, task,
+        unmapped: %{"files_not_copied" => files, "resolution" => "Fixed"}
+      )
+
+      document = task |> render_link() |> LazyHTML.from_fragment()
+      panel = LazyHTML.query(document, "[data-imported-from-panel]")
+
+      assert panel |> LazyHTML.query("[data-files-not-copied]") |> LazyHTML.text() =~
+               "Files not copied from Jira"
+
+      items = panel |> LazyHTML.query("[data-file-not-copied]") |> Enum.map(&LazyHTML.text/1)
+      assert [first, second] = items
+      assert first =~ "shot.png"
+      assert first =~ "A task can hold at most"
+      assert second =~ "b.txt"
+      assert second =~ "There is not enough attachment storage left for this file."
+
+      # Only an id that is Jira's becomes a link, to the link's own site.
+      links = LazyHTML.query(panel, "[data-file-not-copied] a")
+
+      assert LazyHTML.attribute(links, "href") ==
+               ["https://acme.atlassian.net/rest/api/3/attachment/content/10019"]
+
+      assert LazyHTML.attribute(links, "rel") == ["noopener noreferrer"]
+
+      # The list replaces the raw entry.
+      refute LazyHTML.text(panel) =~ "files_not_copied"
+      assert LazyHTML.text(panel) =~ "Fixed"
+    end
+
+    test "every reason has its own sentence", %{board: board, task: task} do
+      reasons =
+        ~w(bad_name empty type_not_stored type_mismatch too_large too_many_files plan quota failed)
+
+      files = Enum.with_index(reasons, &not_copied("#{&2}", &1))
+      task_link_fixture(board, task, unmapped: %{"files_not_copied" => files})
+
+      sentences =
+        task
+        |> render_link()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("[data-file-not-copied] > span")
+        |> Enum.map(&(&1 |> LazyHTML.text() |> String.trim()))
+
+      assert length(sentences) == length(reasons)
+      assert Enum.uniq(sentences) == sentences
+      assert "This file could not be copied from Jira." in sentences
+      # The code covers both, so no limit is named as the reason.
+      assert "This file is over the size limit, or larger than Jira reported." in sentences
+    end
+
+    test "a name is escaped, cleaned, hides an email, and may be missing",
+         %{board: board, task: task} do
+      files = [
+        not_copied("1", "failed", "<b>x</b>.png"),
+        not_copied("2", "failed", "from ana@acme.test.txt"),
+        not_copied("3", "bad_name", nil)
+      ]
+
+      task_link_fixture(board, task, unmapped: %{"files_not_copied" => files})
+      html = render_link(task)
+
+      refute html =~ "<b>x"
+      refute html =~ "ana@acme"
+      assert html =~ "unnamed file"
+    end
+
+    test "a long list is cut", %{board: board, task: task} do
+      files = for n <- 1..55, do: not_copied("#{n}", "failed", "f#{n}.txt")
+      task_link_fixture(board, task, unmapped: %{"files_not_copied" => files})
+      html = render_link(task)
+
+      assert html =~ "f50.txt"
+      refute html =~ "f51.txt"
+      assert html =~ "and 5 more"
+    end
+
+    test "is translated", %{board: board, task: task} do
+      files = [not_copied("1", "failed"), not_copied("2", "bad_name")]
+      task_link_fixture(board, task, unmapped: %{"files_not_copied" => files})
+      english = render_link(task)
+
+      for locale <- ~w(de es fr ja pt zh) do
+        Gettext.put_locale(KanbanWeb.Gettext, locale)
+        html = render_link(task)
+
+        for text <- [
+              "Files not copied from Jira",
+              "This file could not be copied",
+              "This file name"
+            ] do
+          assert english =~ text
+          refute html =~ text, "#{locale}: #{text}"
+        end
+      end
+    end
+  end
+
   describe "Written from" do
     defp signed_off_rewrite(board) do
       workspace = org_workspace_fixture(organization_fixture())

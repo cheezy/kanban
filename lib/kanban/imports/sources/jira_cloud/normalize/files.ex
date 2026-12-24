@@ -8,7 +8,8 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Files do
   restricted comments included. `mark/4` compares the two while the raw
   comments are in hand, and keeps only the outcome on each attachment:
   `restricted?`, and `comment_external_id` for a file shown by one visible
-  comment. Nothing a restricted comment says is kept.
+  comment. Nothing a restricted comment says is kept, apart from the ids and
+  marks `elsewhere/3` takes from it.
 
   The description, the environment, the comments and the worklogs are read
   as documents; one with a visibility, or marked an internal note, is
@@ -16,17 +17,18 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Files do
   node, whose `alt` is the file's name. A restricted one also **points at** it
   with the name anywhere in its text or its links, the name without its
   extension or the attachment's number as a word of its own (from four bytes
-  on), or a link holding the attachment's id. Names are compared folded:
-  Unicode composition, any kind of space, dash or quote, invisible characters
-  and case do not matter. A text that only describes a file ("the sheet Ann
+  on), or a link holding the attachment's id. Names are compared folded
+  (`Kanban.Imports.FileName`): Unicode composition, any kind of space, dash or
+  quote, invisible characters and case do not matter. A text that only
+  describes a file ("the sheet Ann
   sent") points at none: nothing in it says which file it means.
 
   An attachment is restricted when a restricted document points at it, or
   may do so: some restricted document points at a file that cannot be told (a
   media node with no name or a name no attachment has, a link to a file the
   issue does not list, a body of an unknown shape), or the comments or
-  worklogs were not all read. The file such a link points at may be another
-  issue's: `linked_elsewhere/3` gives its id.
+  worklogs were not all read. What such a comment means may be another issue's
+  file: `elsewhere/3` gives what is needed to find it there.
 
   **What opens a file.** Only this: a media node of a restricted document is
   passed over when a visible document has one with the same media id and the
@@ -40,8 +42,10 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Files do
   document, is logged or becomes an atom.
   """
 
+  alias Kanban.Imports.FileName
   alias Kanban.Imports.Item
   alias Kanban.Imports.Sources.JiraCloud.Normalize.Activity
+  alias Kanban.Imports.Sources.JiraCloud.Normalize.Mentions
   alias Kanban.Imports.Sources.JiraCloud.Normalize.Values
   alias Kanban.Imports.Text.Adf
 
@@ -80,27 +84,46 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Files do
   end
 
   @doc """
-  The attachment ids the restricted documents of an issue link to that are
-  not among its own `attachments`: files of other issues, which `mark/4` on
-  those issues cannot know of. Only the ids are kept, for
-  `Kanban.Imports.Rewrite.Freeze` to leave those files out too. `comments`
-  and `fields` are as for `mark/4`.
+  What the restricted documents of an issue may point at that is not among
+  its own `attachments`: files of other issues, which `mark/4` on those issues
+  cannot know of. `comments` and `fields` are as for `mark/4`.
+
+  `hidden_file_ids` are the attachment ids they link to, and
+  `hidden_file_marks` the marks of the file names, numbers and archives they
+  hold (`Kanban.Imports.Sources.JiraCloud.Normalize.Mentions`). Nothing else
+  of them is kept. `Kanban.Imports.HiddenFiles` compares the files of the
+  run's other issues with both.
   """
-  @spec linked_elsewhere([Item.attachment()], term(), map()) :: [String.t()]
-  def linked_elsewhere(attachments, comments, %{} = fields) when is_list(attachments) do
+  @spec elsewhere([Item.attachment()], term(), map()) :: %{
+          hidden_file_ids: [String.t()],
+          hidden_file_marks: [String.t()]
+        }
+  def elsewhere(attachments, comments, %{} = fields) when is_list(attachments) do
+    {restricted, visible} = comments |> documents(fields) |> Enum.split_with(& &1.restricted?)
+    public = public_files(visible)
+    bodies = Enum.map(restricted, &without_public(&1.body, public))
+
+    %{
+      hidden_file_ids: linked_elsewhere(bodies, attachments),
+      hidden_file_marks: named_elsewhere(bodies, attachments)
+    }
+  end
+
+  defp linked_elsewhere(bodies, attachments) do
     own = Enum.map(attachments, & &1.external_id)
-
-    linked =
-      for %{restricted?: true, body: body} <- documents(comments, fields),
-          id <- body |> text() |> linked_ids(),
-          do: id
-
+    linked = Enum.flat_map(bodies, &(&1 |> text() |> linked_ids()))
     Enum.uniq(linked) -- [nil | own]
+  end
+
+  defp named_elsewhere(bodies, attachments) do
+    own = Enum.map(attachments, &FileName.fold(&1.filename))
+    shown = Enum.flat_map(bodies, &shown/1)
+    bodies |> Enum.flat_map(&readings/1) |> Mentions.marks(shown, own)
   end
 
   defp seen(documents, attachments, all_read?) do
     {restricted, visible} = Enum.split_with(documents, & &1.restricted?)
-    names = Enum.frequencies_by(attachments, &fold(&1.filename))
+    names = Enum.frequencies_by(attachments, &FileName.fold(&1.filename))
     pointers = restricted_pointers(restricted, visible)
 
     %{
@@ -114,9 +137,12 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Files do
   defp shown_in(document), do: {document.comment_id, shown(document.body)}
 
   defp restricted_pointers(restricted, visible) do
-    public = visible |> Enum.flat_map(&file_nodes(&1.body, [])) |> MapSet.new(&media_key/1)
+    public = public_files(visible)
     Enum.map(restricted, &pointers(&1.body, public))
   end
+
+  defp public_files(visible),
+    do: visible |> Enum.flat_map(&file_nodes(&1.body, [])) |> MapSet.new(&media_key/1)
 
   defp any_unidentified?(pointers, names, attachments) do
     ids = MapSet.new(attachments, & &1.external_id)
@@ -124,7 +150,7 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Files do
   end
 
   defp mark_one(attachment, seen) do
-    name = fold(attachment.filename)
+    name = FileName.fold(attachment.filename)
 
     restricted? =
       seen.unidentified? or
@@ -185,7 +211,7 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Files do
 
   # The folded names of the files a document shows, nil for one with none.
   defp shown(body),
-    do: body |> file_nodes([]) |> Enum.map(&(&1 |> alt() |> fold())) |> Enum.uniq()
+    do: body |> file_nodes([]) |> Enum.map(&(&1 |> alt() |> FileName.fold())) |> Enum.uniq()
 
   defp file_nodes(%{} = node, found) do
     found = if file_node?(node), do: [node | found], else: found
@@ -208,7 +234,7 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Files do
 
   # Jira gives a file one media id, the same wherever the file is shown.
   defp media_key(%{"attrs" => %{"id" => id}} = node) when is_binary(id) and id != "",
-    do: {id, node |> alt() |> fold()}
+    do: {id, node |> alt() |> FileName.fold()}
 
   defp media_key(_node), do: nil
 
@@ -278,13 +304,17 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Files do
     |> Enum.uniq()
   end
 
-  # Every way a document may spell a file, folded: its text as Stride writes
-  # it, its text run together (a name partly in bold is several nodes), and
-  # each string in it, links and attributes included, with its escapes.
-  defp text(body) do
-    [Adf.to_text(body), run_together(body)]
-    |> Enum.concat(body |> strings([]) |> Enum.flat_map(&spellings/1))
-    |> Enum.map_join("\n", &fold/1)
+  # Every way a document may spell a file, folded.
+  defp text(body), do: body |> readings() |> Enum.map_join("\n", &FileName.fold/1)
+
+  # A document's text as Stride writes it, its text run together (a name partly
+  # in bold is several nodes), and each string in it, links and attributes
+  # included, with its escapes.
+  defp readings(body) do
+    Enum.concat(
+      [Adf.to_text(body), run_together(body)],
+      body |> strings([]) |> Enum.flat_map(&spellings/1)
+    )
   end
 
   defp run_together(%{"text" => text}) when is_binary(text), do: text
@@ -323,34 +353,5 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Files do
     Regex.replace(~r/%([0-9a-f]{2})/i, string, fn _escape, hex ->
       <<String.to_integer(hex, 16)>>
     end)
-  end
-
-  # One spelling for every way of writing a name, or nil for none. \p{Cf} are
-  # the invisible characters, such as a zero-width space, and U+FE00 to U+FE0F
-  # choose how the one before is drawn. They go first: one inside a letter and
-  # its accent would keep the two from being composed.
-  defp fold(name) when is_binary(name) do
-    folded =
-      name
-      |> String.replace_invalid("")
-      |> String.replace(<<0>>, "")
-      |> String.replace(~r/[\p{Cf}\x{FE00}-\x{FE0F}]+/u, "")
-      |> String.normalize(:nfkc)
-      |> plain_marks()
-      |> String.replace(~r/[\s\p{Z}]+/u, " ")
-      |> String.trim()
-      |> String.downcase()
-
-    if folded == "", do: nil, else: folded
-  end
-
-  defp fold(_name), do: nil
-
-  # An editor turns typed quotes into curly ones, and two dashes into one.
-  defp plain_marks(name) do
-    name
-    |> String.replace(~r/[\x{2018}-\x{201B}]/u, "'")
-    |> String.replace(~r/[\x{201C}-\x{201F}]/u, "\"")
-    |> String.replace(~r/[\p{Pd}\x{2212}]+/u, "-")
   end
 end

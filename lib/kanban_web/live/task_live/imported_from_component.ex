@@ -8,7 +8,10 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponent do
   The link is loaded through `Kanban.Imports.task_link_for/2`, which has
   already removed Jira email addresses and account ids. Everything else is
   untrusted Jira text: it is rendered escaped, keys stay strings, and the only
-  link is the issue's own page (`Kanban.Imports.TaskLink.Display.browse_url/1`).
+  links are the issue's own page (`Kanban.Imports.TaskLink.Display.browse_url/1`)
+  and its files that were not copied, each listed first in the panel with the
+  reason (`Kanban.Imports.Attachments.NotCopied`,
+  `Kanban.Imports.TaskLink.Display.file_url/2`).
   Nesting is cut at four levels, each map or list at 50 entries, and each
   string value and Jira field name at 2,000 characters.
 
@@ -26,8 +29,10 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponent do
   use KanbanWeb, :live_component
 
   alias Kanban.Imports
+  alias Kanban.Imports.Attachments.NotCopied
   alias Kanban.Imports.TaskLink.Display
   alias KanbanWeb.Duration
+  alias KanbanWeb.TaskLive.AttachmentUploads
 
   @max_depth 4
   @max_items 50
@@ -50,8 +55,9 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponent do
     {:ok, load_link(socket, task)}
   end
 
-  # A re-render for the same task keeps the link it loaded; the link does not
-  # change while the task is open.
+  # A re-render for the same task keeps the link it loaded. The files that were
+  # not copied are listed on it a little after the import; a task open then
+  # shows them when it is opened again.
   defp load_link(%{assigns: %{task_id: id, link: _link}} = socket, %{id: id}), do: socket
 
   defp load_link(socket, task) do
@@ -62,8 +68,16 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponent do
       task_id: task && task.id,
       link: link,
       browse_url: link && Display.browse_url(link),
+      files: files(link),
       sources: Imports.source_links_for(scope, task)
     )
+  end
+
+  defp files(nil), do: []
+
+  defp files(link) do
+    for file <- NotCopied.list(link),
+        do: Map.put(file, :url, Display.file_url(link, file.id))
   end
 
   @impl true
@@ -115,7 +129,8 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponent do
                 marker: Display.redacted()
               )}
             </p>
-            <.entries map={@link.unmapped} depth={1} />
+            <.files_not_copied :if={@files != []} files={@files} />
+            <.entries map={Map.delete(@link.unmapped, NotCopied.key())} depth={1} />
           </div>
         </details>
       <% end %>
@@ -160,6 +175,58 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponent do
     </div>
     """
   end
+
+  attr :files, :list, required: true
+
+  # Each Jira file that is not on the task, linked to Jira, with the reason.
+  defp files_not_copied(assigns) do
+    {shown, hidden} = Enum.split(assigns.files, @max_items)
+    assigns = assign(assigns, shown: shown, hidden: length(hidden))
+
+    ~H"""
+    <section data-files-not-copied style="font-size: 12px;">
+      <p style="margin: 0 0 4px; color: var(--ink-3);">{gettext("Files not copied from Jira")}</p>
+      <ul style="display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none;">
+        <li
+          :for={file <- @shown}
+          :key={file.id}
+          data-file-not-copied
+          style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; color: var(--ink-2); overflow-wrap: anywhere;"
+        >
+          <a
+            :if={file.url}
+            href={file.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            style="min-width: 0; text-decoration: underline;"
+          >
+            {AttachmentUploads.display_name(file.filename)}
+          </a>
+          <span :if={!file.url} style="min-width: 0;">
+            {AttachmentUploads.display_name(file.filename)}
+          </span>
+          <span>{reason(file.reason)}</span>
+        </li>
+      </ul>
+      <.more count={@hidden} />
+    </section>
+    """
+  end
+
+  # The codes of Kanban.Imports.Rewrite.SourceFiles.reason/0, stored as text.
+  # A copy refused for the reason an upload is says the same thing. too_large
+  # is not quite that: a small file that is more than Jira said has it too.
+  defp reason("too_large"),
+    do: gettext("This file is over the size limit, or larger than Jira reported.")
+
+  defp reason("empty"), do: AttachmentUploads.error_message(:empty)
+  defp reason("type_not_stored"), do: AttachmentUploads.error_message(:type_not_allowed)
+  defp reason("type_mismatch"), do: AttachmentUploads.error_message(:type_mismatch)
+  defp reason("too_many_files"), do: AttachmentUploads.error_message(:too_many_files)
+  defp reason("quota"), do: AttachmentUploads.error_message(:quota_exceeded)
+  defp reason("plan"), do: AttachmentUploads.error_message({:plan_required, :attachments})
+  defp reason("bad_name"), do: gettext("This file name can't be used.")
+  defp reason(_failed), do: gettext("This file could not be copied from Jira.")
 
   attr :source, :map, required: true
 

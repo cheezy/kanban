@@ -10,11 +10,11 @@ defmodule Kanban.Imports.Item do
   (staging stores it as `jsonb`), so it holds no tuples, and every atom in it
   comes from a fixed list: a link type the model does not name stays a string.
 
-  Three fields go beyond section 8: `parent_external_key` and `parent_kind`,
+  Four fields go beyond section 8: `parent_external_key` and `parent_kind`,
   the parent's key and kind, which the fetch step (still to be written) is
   meant to fill staging's `epic_key` and `parent_key` columns from, and
-  `hidden_file_ids`, the attachment ids of other issues' files that a
-  restricted comment of this one links to. A
+  `hidden_file_ids` and `hidden_file_marks`, what the restricted comments of
+  this issue may point at on another one (`Kanban.Imports.HiddenFiles`). A
   restricted comment keeps its id, author and time
   but never its text (section 20), and a file a restricted comment points
   at, or may point at, is itself `restricted?`
@@ -120,6 +120,7 @@ defmodule Kanban.Imports.Item do
           attachments: [attachment()],
           transitions: [transition()],
           hidden_file_ids: [String.t()],
+          hidden_file_marks: [String.t()],
           restricted?: boolean(),
           fields: %{
             optional(String.t()) => %{
@@ -170,6 +171,7 @@ defmodule Kanban.Imports.Item do
     attachments: [],
     transitions: [],
     hidden_file_ids: [],
+    hidden_file_marks: [],
     restricted?: false,
     fields: %{}
   ]

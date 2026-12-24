@@ -1,25 +1,28 @@
 defmodule Kanban.Imports.Rewrite.SourceFiles do
   @moduledoc """
-  Which files of a rewrite's issues are copied from Jira, and what a failed
-  copy means (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 6A.5, 14.3
-  and 20).
+  Which files of some Jira issues are copied, and what a failed copy means
+  (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 6A.5, 14.3 and 20), for
+  the files of a rewrite's issues (`Kanban.Imports.Rewrite.FileCopy`) and
+  those of issues imported as tasks (`Kanban.Imports.Attachments`).
 
-  `plan/1` sorts the attachments of the items a bundle sends into the files
-  to copy and the ones refused before anything is asked of Jira. `classify/1`
-  turns what `Kanban.Imports.Rewrite.FileCopy` got for one file into what it
-  does next.
+  `hide/2` marks the files a restricted comment on another issue points at.
+  `plan/1` sorts the attachments of some items into the files to copy and
+  the ones refused before anything is asked of Jira. `classify/1` turns what
+  the copy got for one file into what it does next.
 
   The reasons a file is not copied are fixed codes. `t:reason/0` lists them;
-  all but `:restricted` are what the bundle's `files_not_copied` shows. A
-  restricted file is never listed anywhere: only counted.
+  all but `:restricted` are what a bundle's `files_not_copied`, and an
+  imported task's, show. A restricted file is never listed anywhere: only
+  counted.
 
-  Both functions are pure. Names and types come from Jira and are untrusted:
+  Every function is pure. Names and types come from Jira and are untrusted:
   nothing here logs one or makes an atom of it.
   """
 
   alias Kanban.Attachments.ContentType
   alias Kanban.Attachments.Filename
   alias Kanban.Attachments.Limits
+  alias Kanban.Imports.HiddenFiles
   alias Kanban.Imports.Item
   alias Kanban.Imports.Rewrite.Bundle.Entry
 
@@ -32,6 +35,8 @@ defmodule Kanban.Imports.Rewrite.SourceFiles do
     * `:type_not_stored` — its type is not one Stride stores;
     * `:type_mismatch` — its name or contents do not match its type;
     * `:too_large` — it is over the size limit, or larger than Jira said;
+    * `:too_many_files` — its task has as many files as a task may have; a
+      rewrite's file, on no task yet, never gets it;
     * `:plan` — the workspace's plan does not include attachments;
     * `:quota` — the organization's storage is full;
     * `:failed` — Jira refused it, or it could not be read or stored.
@@ -43,6 +48,7 @@ defmodule Kanban.Imports.Rewrite.SourceFiles do
           | :type_not_stored
           | :type_mismatch
           | :too_large
+          | :too_many_files
           | :plan
           | :quota
           | :failed
@@ -54,11 +60,11 @@ defmodule Kanban.Imports.Rewrite.SourceFiles do
   @type plan :: %{copy: [source()], refused: %{optional(String.t()) => reason()}}
 
   @typedoc """
-  What to do after one file: `:held` (the rewrite has it already),
-  `{:refused, reason}` (leave this one out and go on), `{:stop, reason}` (no
-  other file would do better), `:transient` (worth another attempt),
-  `{:snooze, seconds}` (Jira asked to wait) or `:closed` (the rewrite takes
-  no more files).
+  What to do after one file: `:held` (the rewrite, or the task, was given it
+  before), `{:refused, reason}` (leave this one out and go on),
+  `{:stop, reason}` (no other file would do better), `:transient` (worth
+  another attempt), `{:snooze, seconds}` (Jira asked to wait) or `:closed`
+  (the rewrite takes no more files, or the import was undone).
   """
   @type verdict ::
           :held
@@ -68,16 +74,38 @@ defmodule Kanban.Imports.Rewrite.SourceFiles do
           | {:snooze, pos_integer()}
           | :closed
 
+  # What the jobs that copy files try at most (their max_attempts).
+  @attempts 10
+
   @store_reasons %{
     too_large: :too_large,
     type_not_allowed: :type_not_stored,
     type_mismatch: :type_mismatch,
-    empty: :empty
+    empty: :empty,
+    too_many_files: :too_many_files
   }
 
   @doc """
-  The plan for `items`, the items to rewrite that the bundle sends
-  (`Kanban.Imports.Rewrite.Bundle.sent_items/1`).
+  `item` with each file that is in `hidden`
+  (`Kanban.Imports.Staging.hidden_files/1`) marked restricted. A restricted
+  comment may point at a file of another issue, whose own marks say nothing of
+  it.
+  """
+  @spec hide(Item.t(), HiddenFiles.t()) :: Item.t()
+  def hide(%Item{external_id: issue_id} = item, hidden) do
+    attachments =
+      for file <- item.attachments do
+        if HiddenFiles.hidden?(file, issue_id, hidden),
+          do: %{file | restricted?: true, comment_external_id: nil},
+          else: file
+      end
+
+    %{item | attachments: attachments}
+  end
+
+  @doc """
+  The plan for `items`: the ones a rewrite's bundle sends
+  (`Kanban.Imports.Rewrite.Bundle.sent_items/1`), or one imported issue.
   """
   @spec plan([Item.t()]) :: plan()
   def plan(items) when is_list(items) do
@@ -134,6 +162,23 @@ defmodule Kanban.Imports.Rewrite.SourceFiles do
     end
   end
 
+  @doc """
+  `list` for the attempt with this number, from 1: each starts a tenth of the
+  list further on, at least one entry, and comes back to the ones it passed at
+  the end. Entries that keep failing, however many in a row, or one that
+  raises, then do not stop every later one from being tried within the ten
+  attempts of a copy job.
+  """
+  @spec start_at([entry], pos_integer()) :: [entry] when entry: term()
+  def start_at([], _attempt), do: []
+
+  def start_at(list, attempt) when is_list(list) do
+    count = length(list)
+    step = ceil(count / @attempts)
+    {first, rest} = Enum.split(list, rem((attempt - 1) * step, count))
+    rest ++ first
+  end
+
   # Oldest first, so a full quota keeps the earliest files; one with no time
   # goes last.
   defp age(%{attachment: %{external_id: id, created_at: created_at}}),
@@ -146,7 +191,8 @@ defmodule Kanban.Imports.Rewrite.SourceFiles do
   What to do about an error from Jira
   (`{:jira, t:Kanban.Imports.Sources.JiraCloud.Client.error/0}`,
   `download/4`'s own, and `:incomplete` for a body shorter than the size Jira
-  gave) or from `Kanban.Attachments.store_rewrite_file/3` (`{:store, reason}`).
+  gave) or from `Kanban.Attachments.store_rewrite_file/3` or
+  `Kanban.Attachments.import_attachment/4` (`{:store, reason}`).
 
   A redirect is refused for its file, never followed. `:unsafe_url` is worth
   another attempt, because a site whose name does not resolve for a moment
@@ -171,7 +217,8 @@ defmodule Kanban.Imports.Rewrite.SourceFiles do
 
   def classify({:jira, _refused}), do: {:refused, :failed}
 
-  def classify({:store, :rewrite_closed}), do: :closed
+  def classify({:store, closed}) when closed in [:rewrite_closed, :import_closed], do: :closed
+  def classify({:store, :already_copied}), do: :held
   def classify({:store, {:plan_required, _feature}}), do: {:stop, :plan}
   def classify({:store, :quota_exceeded}), do: {:stop, :quota}
 

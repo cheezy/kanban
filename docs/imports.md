@@ -131,8 +131,12 @@ Stride stores, it is too large, the Organization's storage is full, or Jira
 refused it or kept failing to send it) is listed for the agent as a link to
 Jira instead. A file that a restricted Jira comment embeds, links to or names
 is left out altogether; a comment that only describes a file, without its name
-or its number, is not enough. When Stride cannot tell which file an embed or a
-link means, or could not read all of an issue's comments and worklogs, it
+or its number, is not enough. That holds for another issue's file too, when
+the comment links to it, gives its number, or gives its full name with the
+extension. A name one of the comment's own issue's files has is taken to mean
+that file; any other name leaves out every file of that name in the import, so
+a file you expected can be missing. When Stride cannot tell which file an embed
+or a link means, or could not read all of an issue's comments and worklogs, it
 leaves out every file of that issue. It can only know of restricted comments
 that the Jira account you connected with can read. The text to be rewritten
 goes to your team's agent and its model provider.
@@ -145,6 +149,19 @@ that cannot become dependencies, and any text that looks like a credential in
 work imported directly. Anything listed under **Fix these before Import**
 must be fixed first. Choose **Import**. Each board is written whole or not at
 all, and the run page updates as they finish.
+
+Once a board is written, Stride copies the files attached to its imported
+issues from Jira onto their tasks, with their Jira upload time and, where the
+uploader's email matches a member, their uploader. The board can be used
+meanwhile; the files appear when the copying is done, usually after a few
+minutes. A file follows the same rules as an upload: its type, its contents,
+its size, the number of files a task can hold (the oldest are kept) and the
+Organization's storage. A file that breaks one, or that Jira refused or kept
+failing to send, is not copied: the task lists it under **Jira data not mapped
+to Stride** with the reason and a link to it in Jira. A file that a restricted
+Jira comment embeds, links to or names is left out, by the same rules as for
+the issues to rewrite, and is not listed. If the copying was cut off, by a
+restart for one, a daily job starts it again for the files still missing.
 
 ### 6. Rewrite with Claude Code
 
@@ -275,12 +292,14 @@ does not yet:
 - import done work, or scope a run by Jira board, filter or JQL;
 - offer a mapping page, custom field mapping or **Invite** for unmatched
   people;
-- copy the attachments of work imported directly (they stay as links to
-  Jira);
+- attach a copied file to the comment it was embedded in (it goes on the
+  task), leave all files in Jira on request, or retry the files that could not
+  be copied;
 - discard a draft, rebuild a bundle or download all the Jira data;
 - re-sync with Jira, finish a migration or mark issues moved to Stride.
 
-A run is limited to 500 MB of fetched data and 500 comments per issue.
+A run is limited to 500 MB of fetched data and 500 comments per issue. Older
+comments are only checked for restricted ones that point at a file.
 
 ## For developers
 

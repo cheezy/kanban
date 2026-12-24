@@ -15,10 +15,11 @@ defmodule Kanban.Imports.Sources.JiraCloud.Issues do
   comments or changelog hold fewer entries than their `total` (past 20
   comments or 40 changelog entries) has them read from its own comment and
   changelog endpoints. Only the newest 500 comments are kept (section 6.3).
-  Which attachments a restricted comment points at, or may, is decided again
-  once those comments are read; an older comment that was not read counts as
-  one that may point at any file. An issue with a security level is left out,
-  as the JQL already asks.
+  Older ones are read as well, up to the 5,000 Jira Cloud lets an issue have,
+  for one purpose: which attachments a restricted comment points at, or may,
+  is decided again once they are read. A comment that was not read counts as
+  one that may point at any file of its issue. An issue with a security level
+  is left out, as the JQL already asks.
 
   Requests go through `Kanban.Imports.Sources.JiraCloud.Client`, so a `429`
   from any of them comes back as `{:error, {:retry_after, seconds}}` and no
@@ -38,6 +39,8 @@ defmodule Kanban.Imports.Sources.JiraCloud.Issues do
   @list_page_size 100
   # Comments kept per issue, newest first (section 6.3).
   @max_comments 500
+  # Comments read per issue, newest first: as many as Jira Cloud lets one have.
+  @max_read_comments 5_000
   # A list that keeps saying "there is more" stops here.
   @max_list_pages 200
   # The field catalogue and the priorities.
@@ -200,12 +203,12 @@ defmodule Kanban.Imports.Sources.JiraCloud.Issues do
     end
   end
 
-  # The newest comments. The pages may end short of the `total` the search
-  # gave; a restricted comment may then be missing, as when older ones are
-  # left out.
+  # Older comments than are kept are read too: a restricted one may point at a
+  # file, of this issue or another. The pages may still end short of the
+  # `total` the search gave, and a restricted comment then be missing.
   defp read_comments(conn, issue, item, total) do
     path = "/rest/api/3/issue/#{item.external_id}/comment"
-    start_at = max(total - @max_comments, 0)
+    start_at = max(total - @max_read_comments, 0)
 
     with {:ok, comments, calls} <- list_pages(conn, path, :comments, start_at, [], 0) do
       {:ok, with_comments(item, comments, issue["fields"], length(comments) >= total), calls}
@@ -213,12 +216,12 @@ defmodule Kanban.Imports.Sources.JiraCloud.Issues do
   end
 
   defp with_comments(%Item{attachments: attachments} = item, comments, fields, complete?) do
-    %{
-      item
-      | comments: Activity.comments(comments),
-        attachments: Files.mark(attachments, comments, fields, complete?),
-        hidden_file_ids: Files.linked_elsewhere(attachments, comments, fields)
-    }
+    item
+    |> struct!(Files.elsewhere(attachments, comments, fields))
+    |> struct!(
+      comments: comments |> Enum.take(-@max_comments) |> Activity.comments(),
+      attachments: Files.mark(attachments, comments, fields, complete?)
+    )
   end
 
   defp complete_changelog(conn, issue, item) do

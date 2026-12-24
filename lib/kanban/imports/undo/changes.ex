@@ -20,11 +20,12 @@ defmodule Kanban.Imports.Undo.Changes do
       where it was not strictly needed;
     * `comments`: comments with an author. The import writes comments with
       no author (`Kanban.Imports.Writer.Comments`);
-    * `files`: task files uploaded in Stride. A file copied from Jira at
-      sign-off carries its Jira upload time, which is before its task was
-      written, so a file older than its task is not counted. One whose Jira
-      time is later than that counts, which only asks for the typed name
-      where it was not strictly needed;
+    * `files`: task files uploaded in Stride. A file copied from Jira onto an
+      imported task has an import attachment link, so it is not counted. One
+      copied at sign-off has none, but carries its Jira upload time, which is
+      before its task was written, so a file older than its task is not
+      counted either. One whose Jira time is later than that counts, which
+      only asks for the typed name where it was not strictly needed;
     * `agent_completions`: tasks an agent completed;
     * `api_tokens` and `webhook_endpoints`: those of the boards;
     * `members`: board members other than the owner, whom an import never
@@ -38,6 +39,7 @@ defmodule Kanban.Imports.Undo.Changes do
   alias Kanban.Boards.Board
   alias Kanban.Boards.BoardUser
   alias Kanban.Columns.Column
+  alias Kanban.Imports.AttachmentLink
   alias Kanban.Imports.Run
   alias Kanban.Imports.RunBoard
   alias Kanban.Imports.TaskLink
@@ -156,7 +158,9 @@ defmodule Kanban.Imports.Undo.Changes do
     from(t in tasks,
       join: a in TaskAttachment,
       on: a.task_id == t.id,
-      where: a.inserted_at >= t.inserted_at
+      left_join: l in AttachmentLink,
+      on: l.task_attachment_id == a.id,
+      where: is_nil(l.id) and a.inserted_at >= t.inserted_at
     )
     |> count()
   end

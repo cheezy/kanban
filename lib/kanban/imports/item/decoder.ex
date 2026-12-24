@@ -90,6 +90,7 @@ defmodule Kanban.Imports.Item.Decoder do
        attachments: list_of(data["attachments"], &attachment/1),
        transitions: list_of(data["transitions"], &transition/1),
        hidden_file_ids: data["hidden_file_ids"] |> list() |> Enum.filter(&is_binary/1),
+       hidden_file_marks: data["hidden_file_marks"] |> list() |> Enum.filter(&is_binary/1),
        restricted?: data["restricted?"] === true,
        fields: fields(data["fields"])
      }}

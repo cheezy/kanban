@@ -11,9 +11,9 @@ defmodule Kanban.Telemetry.Catalog.AttachmentEvents do
   holds (`Kanban.Attachments.store_rewrite_file/3`), which carries the
   rewrite's id in place of the task, comment, user and attachment ids.
   `:import` is for a source file copied onto a task after its rewrite is
-  signed off (`Kanban.Attachments.copy_rewrite_file/2`), which carries no user
-  id, and later for the Jira import's `import_attachment/4`, which is not
-  built yet.
+  signed off (`Kanban.Attachments.copy_rewrite_file/2`) and for a file copied
+  from Jira onto an imported task (`Kanban.Attachments.import_attachment/4`),
+  neither of which carries a user id.
   `downloaded` carries `via`: `:download`, `:preview` or `:head`.
   `reason`, `source` and `via` come from fixed atom sets, so all three
   are tags.

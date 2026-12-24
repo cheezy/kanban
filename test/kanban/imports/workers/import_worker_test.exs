@@ -21,6 +21,7 @@ defmodule Kanban.Imports.Workers.ImportWorkerTest do
   alias Kanban.Imports.Queries
   alias Kanban.Imports.RunBoard
   alias Kanban.Imports.StagedItem
+  alias Kanban.Imports.Workers.AttachmentWorker
   alias Kanban.Imports.Workers.ImportWorker
   alias Kanban.Organizations.OrganizationMember
   alias Kanban.Tasks.Task
@@ -215,6 +216,24 @@ defmodule Kanban.Imports.Workers.ImportWorkerTest do
       # A recorded board's job stops before writing anything.
       assert :ok = perform(run, "STRA")
       assert {board_count(ctx.workspace), Repo.aggregate(Task, :count)} == before
+    end
+
+    test "a written board whose issues have files gets one job to copy them", ctx do
+      file = %{external_id: "7", filename: "a.txt", size: 1, restricted?: false}
+      doing = jira_status(:in_progress)
+      stage_full_items(ctx.run, [jira_item("OPS-90", status: doing, attachments: [file])])
+      run = start(ctx)
+
+      assert :ok = perform(run, "STRA")
+      refute_enqueued(worker: AttachmentWorker)
+
+      assert :ok = perform(run, "OPS")
+      %{board_id: board_id} = entry(run, "OPS")
+      assert [%{args: args}] = all_enqueued(worker: AttachmentWorker)
+      assert args == %{"run_id" => run.id, "board_id" => board_id}
+
+      # The run does not wait for the files.
+      assert %{status: :imported} = Repo.reload!(run)
     end
 
     test "a creator who is no longer an org-admin fails the board", ctx do

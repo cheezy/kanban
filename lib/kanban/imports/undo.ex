@@ -16,19 +16,26 @@ defmodule Kanban.Imports.Undo do
   undo deletes the boards itself. Then, in one transaction, it:
 
     1. key-share locks the workspace's Organization and then the users who
-       uploaded the run's source files or the files on its rewrites' boards
+       uploaded the run's source files or the files on its boards
        (`Kanban.Imports.AccountLocks`), so an account deletion, which takes
        those two in that order and then clears the user from the files,
        finishes first or waits instead of deadlocking with the board
        deletes. Then it locks the run and refuses unless it is still
        `imported`;
     2. cancels the run's queued and running jobs (`ImportWorker`,
-       `FetchWorker`, `RewriteFileWorker` and `TaskFileWorker`, by the run id
-       in their args), before anything is deleted;
-    3. locks the run's rewrites, so a sign-off writing to one of its boards
-       finishes first and its tasks are deleted with the board, and a later
-       one finds its rewrite gone (`:stale`). Then it cancels the jobs once
-       more, for the `TaskFileWorker` such a sign-off enqueued;
+       `FetchWorker`, `AttachmentWorker`, `RewriteFileWorker` and
+       `TaskFileWorker`, by the run id in their args), before anything is
+       deleted. An `AttachmentWorker` storing a file holds the run's row
+       until it commits, so the undo waited for it, and later ones find the
+       run undone (`Kanban.Attachments.ImportFile`);
+    3. locks the run's boards, its rewrites, and then everything on the
+       boards (`Kanban.Imports.Undo.Locks`), so a sign-off writing to one of
+       the boards finishes first and its tasks are deleted with the board,
+       and a later one finds its rewrite gone (`:stale`). Someone deleting,
+       moving or adding a file to one of the tasks, or deleting a board,
+       finishes first or waits, instead of deadlocking with the deletes
+       below. Once it has the rewrites it cancels the jobs once more, for
+       the `TaskFileWorker` such a sign-off enqueued;
     4. counts the changes again under those locks, and refuses with
        `:confirmation_required` when there are some and `:confirm_name` is
        not the name the preview asked for;
@@ -67,10 +74,13 @@ defmodule Kanban.Imports.Undo do
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Run
+  alias Kanban.Imports.RunBoard
   alias Kanban.Imports.SourceLink
   alias Kanban.Imports.Staging
   alias Kanban.Imports.TaskLink
   alias Kanban.Imports.Undo.Changes
+  alias Kanban.Imports.Undo.Locks
+  alias Kanban.Imports.Workers.AttachmentWorker
   alias Kanban.Imports.Workers.FetchWorker
   alias Kanban.Imports.Workers.ImportWorker
   alias Kanban.Imports.Workers.RewriteFileWorker
@@ -82,7 +92,7 @@ defmodule Kanban.Imports.Undo do
 
   @source :jira_cloud
 
-  @workers [ImportWorker, FetchWorker, RewriteFileWorker, TaskFileWorker]
+  @workers [ImportWorker, FetchWorker, AttachmentWorker, RewriteFileWorker, TaskFileWorker]
 
   @typedoc """
   What the confirmation shows: the boards the run created, what has changed
@@ -198,8 +208,12 @@ defmodule Kanban.Imports.Undo do
     end
   end
 
-  defp lock_accounts(%Run{id: run_id}, workspace),
-    do: AccountLocks.lock(workspace, from(r in Rewrite, where: r.run_id == ^run_id))
+  defp lock_accounts(%Run{id: run_id}, workspace) do
+    rewrites = from(r in Rewrite, where: r.run_id == ^run_id)
+    boards = from(b in RunBoard, where: b.run_id == ^run_id, select: b.board_id)
+
+    AccountLocks.lock(workspace, rewrites, Repo.all(boards))
+  end
 
   defp lock_imported(run) do
     case Queries.lock_run(run.workspace_id, run.id) do
@@ -213,8 +227,10 @@ defmodule Kanban.Imports.Undo do
   # job after the first cancel.
   defp stop_work(run) do
     with :ok <- cancel_jobs(run),
-         :ok <- lock_rewrites(run),
-         do: cancel_jobs(run)
+         :ok <- Locks.boards(run),
+         :ok <- Locks.rewrites(run),
+         :ok <- cancel_jobs(run),
+         do: Locks.contents(run)
   end
 
   # Inside the transaction: a job cancelled here stays cancelled only if the
@@ -226,13 +242,6 @@ defmodule Kanban.Imports.Undo do
       where: j.worker in ^workers and fragment("(?->>'run_id')::bigint", j.args) == ^run_id
     )
     |> Oban.cancel_all_jobs()
-
-    :ok
-  end
-
-  defp lock_rewrites(%Run{id: run_id}) do
-    from(r in Rewrite, where: r.run_id == ^run_id, lock: "FOR UPDATE", select: r.id)
-    |> Repo.all()
 
     :ok
   end

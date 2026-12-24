@@ -21710,3 +21710,23 @@ msgstr "签核后不久，Stride 会将文件复制到各自的任务。被看�
 #, elixir-autogen, elixir-format
 msgid "File %{file} is cited only by tasks left out (%{tasks}), so it will not be copied."
 msgstr "文件 %{file} 仅被已排除的任务（%{tasks}）引用，因此不会被复制。"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Files not copied from Jira"
+msgstr "未从 Jira 复制的文件"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "This file could not be copied from Jira."
+msgstr "无法从 Jira 复制此文件。"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "This file name can't be used."
+msgstr "无法使用此文件名。"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "This file is over the size limit, or larger than Jira reported."
+msgstr "此文件超出大小限制，或大于 Jira 报告的大小。"

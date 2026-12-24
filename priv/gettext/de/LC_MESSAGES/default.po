@@ -21855,3 +21855,23 @@ msgstr "Stride kopiert Dateien kurz nach der Freigabe zu ihren Aufgaben. Eine Da
 #, elixir-autogen, elixir-format
 msgid "File %{file} is cited only by tasks left out (%{tasks}), so it will not be copied."
 msgstr "Datei %{file} wird nur von weggelassenen Aufgaben zitiert (%{tasks}); sie wird daher nicht kopiert."
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Files not copied from Jira"
+msgstr "Nicht aus Jira kopierte Dateien"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "This file could not be copied from Jira."
+msgstr "Diese Datei konnte nicht aus Jira kopiert werden."
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "This file name can't be used."
+msgstr "Dieser Dateiname kann nicht verwendet werden."
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "This file is over the size limit, or larger than Jira reported."
+msgstr "Diese Datei überschreitet die maximale Größe oder ist größer, als Jira angegeben hat."

@@ -356,19 +356,20 @@ defmodule Kanban.Imports.StagingTest do
     end
   end
 
-  describe "hidden_file_ids/1" do
-    test "joins the ids of the run's issues, and reads none from older rows", ctx do
+  describe "hidden_files/1" do
+    test "joins the ids and marks of the run's issues, and reads none from older rows", ctx do
       stage_full_items(ctx.run, [
-        jira_item("PAY-1", hidden_file_ids: ["7", "8"]),
+        jira_item("PAY-1", hidden_file_ids: ["7", "8"], hidden_file_marks: [":a"]),
         jira_item("PAY-2", hidden_file_ids: ["8"]),
-        jira_item("PAY-3")
+        jira_item("PAY-3", hidden_file_marks: [":b"]),
+        jira_item("PAY-4")
       ])
 
       {:ok, _} = Staging.upsert_page(ctx.run, [item("9")])
       other = run_fixture(ctx.workspace, %{status: :fetching})
       stage_full_items(other, [jira_item("PAY-1", hidden_file_ids: ["99"])])
 
-      assert Staging.hidden_file_ids(ctx.run) == MapSet.new(["7", "8"])
+      assert Staging.hidden_files(ctx.run) == MapSet.new(["7", "8", ":a", ":b"])
     end
   end
 
@@ -396,6 +397,24 @@ defmodule Kanban.Imports.StagingTest do
       assert [%{author: %{name: "Jane Doe"}}] = first.comments
       assert [%{actor: %{name: "Sam Actor"}}] = first.transitions
       assert %Item{external_key: "PAY-2", assignee: nil, comments: [], transitions: []} = second
+    end
+  end
+
+  describe "files_item/2" do
+    test "decodes only the attachments of the run's issue", %{workspace: workspace, run: run} do
+      file = %{external_id: "7", filename: "a.txt", size: 3, mime_type: "text/plain"}
+      file = Map.merge(file, %{url: "https://acme.atlassian.net/7", restricted?: false})
+
+      stage_full_items(run, [jira_item("PAY-1", attachments: [file], body: "Text")])
+
+      assert %Item{external_key: "PAY-1", title: nil, body: nil, attachments: [found]} =
+               Staging.files_item(run, "id-PAY-1")
+
+      assert Map.take(found, Map.keys(file)) == file
+
+      other = run_fixture(workspace, %{status: :fetching})
+      assert Staging.files_item(other, "id-PAY-1") == nil
+      assert Staging.files_item(run, "id-PAY-2") == nil
     end
   end
 

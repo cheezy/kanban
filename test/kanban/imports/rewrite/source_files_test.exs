@@ -82,6 +82,42 @@ defmodule Kanban.Imports.Rewrite.SourceFilesTest do
     end
   end
 
+  describe "hide/2" do
+    test "marks the named files restricted, and forgets their comment" do
+      item =
+        jira_item("PAY-1",
+          attachments: [
+            attachment("1", comment_external_id: "9"),
+            attachment("2", comment_external_id: "9")
+          ]
+        )
+
+      assert %{attachments: [hidden, shown]} = SourceFiles.hide(item, MapSet.new(["1", "7"]))
+      assert %{restricted?: true, comment_external_id: nil} = hidden
+      assert shown == attachment("2", comment_external_id: "9")
+    end
+  end
+
+  describe "start_at/2" do
+    test "starts each attempt on a short list one further on, and comes round" do
+      assert Enum.map(1..4, &SourceFiles.start_at([:a, :b, :c], &1)) ==
+               [[:a, :b, :c], [:b, :c, :a], [:c, :a, :b], [:a, :b, :c]]
+
+      assert SourceFiles.start_at([], 5) == []
+    end
+
+    test "ten attempts go all the way round a longer list" do
+      starts = fn count ->
+        Enum.map(1..10, &(1..count |> Enum.to_list() |> SourceFiles.start_at(&1) |> hd()))
+      end
+
+      assert starts.(10) == Enum.to_list(1..10)
+      assert starts.(17) == [1, 3, 5, 7, 9, 11, 13, 15, 17, 2]
+      assert starts.(1000) == Enum.to_list(1..1000//100)
+      assert [5, 6 | _rest] = 1..17 |> Enum.to_list() |> SourceFiles.start_at(3)
+    end
+  end
+
   describe "classify/1" do
     test "Jira's answers" do
       for {reason, verdict} <- [
@@ -107,6 +143,9 @@ defmodule Kanban.Imports.Rewrite.SourceFilesTest do
     test "the store's answers" do
       for {reason, verdict} <- [
             {:rewrite_closed, :closed},
+            {:import_closed, :closed},
+            {:already_copied, :held},
+            {:too_many_files, {:refused, :too_many_files}},
             {{:plan_required, :attachments}, {:stop, :plan}},
             {:quota_exceeded, {:stop, :quota}},
             {:too_large, {:refused, :too_large}},

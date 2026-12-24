@@ -3,8 +3,8 @@ defmodule Kanban.Attachments.Pipeline do
   # The scope-free core of storing a file, shared by
   # `Kanban.Attachments.create_attachment/4`,
   # `Kanban.Attachments.store_rewrite_file/3`,
-  # `Kanban.Attachments.copy_rewrite_file/2` and, later, the Jira import's
-  # `import_attachment/4`. It never authorizes and never broadcasts: the
+  # `Kanban.Attachments.copy_rewrite_file/2` and
+  # `Kanban.Attachments.import_attachment/4`. It never authorizes and never broadcasts: the
   # caller has already resolved the board (through the task's column, or from
   # the rewrite), checked access and the plan, and built the base struct with
   # the server-set ids. The board id comes alongside, not on the struct: a row
@@ -31,7 +31,7 @@ defmodule Kanban.Attachments.Pipeline do
   #      :frees says the insert will release from the scope do not count.
   #   5. Park a pending tombstone for the new key, due one hour later, then
   #      put the snapshot.
-  #   6. In one transaction: key-share lock the uploader, board and comment
+  #   6. In one transaction: run the caller's :before_lock, then key-share lock the uploader, board and comment
   #      rows, lock the task row (or, for a source file, share-lock its
   #      rewrite after the board), then the quota scope's advisory lock,
   #      re-check count and quota, insert, run the caller's :after_insert, and
@@ -86,7 +86,10 @@ defmodule Kanban.Attachments.Pipeline do
   def refusal_reasons, do: @refusal_reasons
 
   @doc false
-  # Options: `:source` (required); `:after_insert`, a function given the
+  # Options: `:source` (required); `:before_lock`, a function of no arguments
+  # run first inside the insert transaction, for a lock that must be taken
+  # before the pipeline's own, returning `:ok` or `{:error, reason}`, which
+  # stores nothing; `:after_insert`, a function given the
   # inserted row inside the insert transaction, returning `:ok` or
   # `{:error, reason}`; and `:frees`, a function given the quota scope,
   # returning how many of the bytes counted against it `:after_insert` deletes
@@ -94,6 +97,7 @@ defmodule Kanban.Attachments.Pipeline do
   # the store and again under the scope's lock.
   @spec create(row, integer(), term(), [
           {:source, source()}
+          | {:before_lock, (-> :ok | {:error, atom()})}
           | {:after_insert, (row -> :ok | {:error, atom()})}
           | {:frees, (Usage.quota_scope() -> non_neg_integer())}
         ]) :: {:ok, row} | {:error, atom() | Changeset.t()}
@@ -102,6 +106,7 @@ defmodule Kanban.Attachments.Pipeline do
     source = Keyword.fetch!(opts, :source)
 
     hooks = %{
+      before_lock: Keyword.get(opts, :before_lock, fn -> :ok end),
       after_insert: Keyword.get(opts, :after_insert, fn _row -> :ok end),
       frees: Keyword.get(opts, :frees, fn _scope -> 0 end)
     }
@@ -333,7 +338,8 @@ defmodule Kanban.Attachments.Pipeline do
   # among its changes.
   defp insert(%Changeset{data: base} = changeset, key, size, board_id, hooks) do
     Repo.transact(fn ->
-      with {:ok, scope} <- Destination.lock(base, board_id),
+      with :ok <- hooks.before_lock.(),
+           {:ok, scope} <- Destination.lock(base, board_id),
            :ok <- check_limits(base, scope, size, hooks),
            {:ok, row} <- insert_row(changeset, hooks.after_insert),
            :ok <- release_pending_tombstone(key) do

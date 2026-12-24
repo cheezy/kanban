@@ -13,8 +13,9 @@ defmodule Kanban.Imports.TaskLink.Display do
   replaced with `redacted/0`.
 
   Keys are kept as strings, never turned into atoms, and no value is fetched
-  or built into a query. `browse_url/1` is the only URL built from a link, and
-  only from a site and key that pass the same checks the import used.
+  or built into a query. `browse_url/1` and `file_url/2` are the only URLs
+  built from a link, and only from a site, a key and a file id that pass the
+  same checks the import used.
   """
 
   alias Kanban.Accounts.Scope
@@ -26,6 +27,9 @@ defmodule Kanban.Imports.TaskLink.Display do
   alias Kanban.Tasks.Task
 
   @redacted "•••"
+
+  # What Kanban.Imports.Sources.JiraCloud.Client.download/4 takes too.
+  @attachment_id ~r/\A[0-9]{1,19}\z/
 
   # Keys whose name, lowercased with everything but letters and digits
   # removed, names an account id or an email address in any spelling.
@@ -123,6 +127,25 @@ defmodule Kanban.Imports.TaskLink.Display do
   end
 
   def browse_url(_link), do: nil
+
+  @doc """
+  Where Jira serves the attachment `external_id` of `link`'s issue to someone
+  signed in there, or nil when the link's site is not one `browse_url/1`
+  takes or the id is not a Jira attachment id. The address Jira gave for the
+  file is never used.
+  """
+  @spec file_url(TaskLink.t(), String.t()) :: String.t() | nil
+  def file_url(%TaskLink{source_site: site}, external_id)
+      when is_binary(site) and is_binary(external_id) do
+    with {:ok, ^site} <- Connection.normalize_site(site),
+         true <- Regex.match?(@attachment_id, external_id) do
+      site <> "/rest/api/3/attachment/content/" <> external_id
+    else
+      _invalid -> nil
+    end
+  end
+
+  def file_url(_link, _external_id), do: nil
 
   defp scrub_value(%_{} = struct), do: struct
 

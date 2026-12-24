@@ -22,6 +22,7 @@ defmodule Kanban.Imports.Staging do
 
   import Ecto.Query
 
+  alias Kanban.Imports.HiddenFiles
   alias Kanban.Imports.Item
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
@@ -208,20 +209,50 @@ defmodule Kanban.Imports.Staging do
   end
 
   @doc """
-  The attachment ids that a restricted comment on any of `run`'s staged
-  issues links to and that its own issue does not list
-  (`hidden_file_ids` of `Kanban.Imports.Item`).
+  What the restricted comments on all of `run`'s staged issues may point at
+  on another issue: `hidden_file_ids` and `hidden_file_marks` of each
+  `Kanban.Imports.Item`, to compare files with
+  (`Kanban.Imports.HiddenFiles.hidden?/3`).
   """
-  @spec hidden_file_ids(Run.t()) :: MapSet.t(String.t())
-  def hidden_file_ids(%Run{id: run_id}) do
+  @spec hidden_files(Run.t()) :: HiddenFiles.t()
+  def hidden_files(%Run{id: run_id}) do
     from(s in StagedItem,
       where: s.run_id == ^run_id,
-      where: fragment("jsonb_path_exists(?, '$.hidden_file_ids[0]')", s.data),
-      select: fragment("jsonb_path_query_array(?, '$.hidden_file_ids[*]')", s.data)
+      where:
+        fragment("jsonb_path_exists(?, '$.hidden_file_ids[0]')", s.data) or
+          fragment("jsonb_path_exists(?, '$.hidden_file_marks[0]')", s.data),
+      select: [
+        fragment("jsonb_path_query_array(?, '$.hidden_file_ids[*]')", s.data),
+        fragment("jsonb_path_query_array(?, '$.hidden_file_marks[*]')", s.data)
+      ]
     )
     |> Repo.all()
     |> List.flatten()
     |> MapSet.new()
+  end
+
+  @doc """
+  The staged issue `external_id` of `run` as a `Kanban.Imports.Item` holding
+  only its attachments, or nil when it is not staged (any more) or cannot be
+  decoded. The rest of its text is never loaded. The files' names are
+  untrusted Jira text.
+  """
+  @spec files_item(Run.t(), String.t()) :: Item.t() | nil
+  def files_item(%Run{id: run_id}, external_id) when is_binary(external_id) do
+    from(s in StagedItem,
+      where: s.run_id == ^run_id and s.external_id == ^external_id,
+      select: %{
+        "external_id" => s.external_id,
+        "external_key" => s.key,
+        "attachments" => fragment("?->'attachments'", s.data)
+      }
+    )
+    |> Repo.one()
+    |> Item.Decoder.decode()
+    |> case do
+      {:ok, item} -> item
+      :error -> nil
+    end
   end
 
   @doc """

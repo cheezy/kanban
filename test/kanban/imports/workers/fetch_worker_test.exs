@@ -418,7 +418,7 @@ defmodule Kanban.Imports.Workers.FetchWorkerTest do
 
     for {name, total, plain, restricted, restricted?} <- [
           {"every comment read, none restricted", 60, 60, [], false},
-          {"older comments left unread", 700, 500, [], true},
+          {"200 comments missing", 700, 500, [], true},
           {"fewer comments than Jira's total", 60, 59, [], true},
           {"a restricted comment on a later page", 60, 59,
            [%{"id" => "1", "visibility" => %{"type" => "role"}, "body" => "a.png"}], true}
@@ -466,31 +466,48 @@ defmodule Kanban.Imports.Workers.FetchWorkerTest do
       refute Jason.encode!(data) =~ "secret.png"
     end
 
-    test "keeps only the newest 500 comments", %{run: run} do
-      recorded = JiraFixtures.load!("search_jql_media_and_cut_short")
-
-      issues =
-        Enum.map(recorded["issues"], fn
-          %{"key" => "STRA-29"} = issue -> put_in(issue, ["fields", "comment", "total"], 700)
-          issue -> issue
-        end)
-
-      pages = %{nil => %{recorded | "issues" => issues}}
-
-      comments = fn _payload ->
-        %{"startAt" => 200, "maxResults" => 100, "total" => 700, "comments" => []}
-      end
-
-      JiraStub.stub_pages(pages, %{{"GET", "/rest/api/3/issue/10041/comment"} => comments})
+    test "keeps only the newest 500 comments, and heeds an older restricted one", %{run: run} do
+      url = "https://example-site.atlassian.net/secure/attachment/555/secret.png"
+      oldest = %{"id" => "1", "visibility" => %{"type" => "role"}, "body" => url}
+      newer = for n <- 2..501, do: %{"id" => "#{n}", "body" => "Fixed"}
+      stub_comments([oldest | newer])
 
       assert :ok = perform(run)
 
-      assert [%{"startAt" => "200"}] =
-               for(
-                 {"GET", "/rest/api/3/issue/10041/comment", params} <- JiraStub.requests(),
-                 do: params
-               )
+      assert [%{data: %{"comments" => comments, "hidden_file_ids" => ["555"]}}] = staged(run)
+      assert Enum.map(comments, & &1["external_id"]) == Enum.map(2..501, &"#{&1}")
+      assert comment_starts() == ["0", "100", "200", "300", "400", "500"]
     end
+
+    test "reads no further back than the newest 5,000 comments", %{run: run} do
+      stub_comments([], 5_200)
+      assert :ok = perform(run)
+      assert comment_starts() == ["200"]
+    end
+  end
+
+  # One issue whose comments, `total` in all, are read a page at a time.
+  defp stub_comments(comments, total \\ nil) do
+    total = total || length(comments)
+    recorded = JiraFixtures.load!("search_jql_media_and_cut_short")
+
+    issues =
+      for %{"key" => "STRA-29"} = issue <- recorded["issues"],
+          do: put_in(issue, ["fields", "comment", "total"], total)
+
+    answer = fn %{"startAt" => start} ->
+      page = Enum.slice(comments, String.to_integer(start), 100)
+      %{"total" => total, "comments" => page}
+    end
+
+    JiraStub.stub_pages(%{nil => %{recorded | "issues" => issues}}, %{
+      {"GET", "/rest/api/3/issue/10041/comment"} => answer
+    })
+  end
+
+  defp comment_starts do
+    for {"GET", "/rest/api/3/issue/10041/comment", %{"startAt" => start}} <- JiraStub.requests(),
+        do: start
   end
 
   describe "job arguments" do

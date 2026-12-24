@@ -347,12 +347,24 @@ defmodule Kanban.Attachments.Usage do
     end
   end
 
+  # The task is locked by itself, and its column read once it is held. In one
+  # query with a join, a move to another column that commits while this waits
+  # would leave the join looking for the old column, and find no task.
   defp lock_task(task_id) do
-    Task
-    |> join(:inner, [t], c in assoc(t, :column))
-    |> where([t], t.id == ^task_id)
-    |> lock("FOR UPDATE OF t0")
-    |> select([_t, c], c.board_id)
+    column_id =
+      Task
+      |> where([t], t.id == ^task_id)
+      |> lock("FOR UPDATE")
+      |> select([t], t.column_id)
+      |> Repo.one()
+
+    if column_id, do: column_board(column_id), else: {:error, :not_found}
+  end
+
+  defp column_board(column_id) do
+    Column
+    |> where([c], c.id == ^column_id)
+    |> select([c], c.board_id)
     |> Repo.one()
     |> case do
       nil -> {:error, :not_found}

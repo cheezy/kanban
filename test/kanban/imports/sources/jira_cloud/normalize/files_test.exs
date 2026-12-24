@@ -1,6 +1,7 @@
 defmodule Kanban.Imports.Sources.JiraCloud.Normalize.FilesTest do
   use ExUnit.Case, async: true
 
+  alias Kanban.Imports.HiddenFiles
   alias Kanban.Imports.Sources.JiraCloud.Normalize
   alias Kanban.Imports.Sources.JiraCloud.Normalize.Files
   alias Kanban.JiraFixtures
@@ -45,7 +46,40 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.FilesTest do
     for %{restricted?: true, external_id: id} <- mark(attachments, comments, opts), do: id
   end
 
-  describe "linked_elsewhere/3" do
+  # What the restricted text of an issue points at on others.
+  defp elsewhere_ids(attachments, comments, fields),
+    do: Files.elsewhere(attachments, comments, fields).hidden_file_ids
+
+  defp elsewhere_marks(attachments, comments),
+    do: Files.elsewhere(attachments, comments, %{}).hidden_file_marks
+
+  describe "elsewhere/3" do
+    test "marks what restricted text names, embeds or links to as an archive" do
+      zip = card("https://x.atlassian.net/secure/attachmentzip/50002.zip")
+
+      for {nodes, mark} <- [
+            {text("See zqother.txt"), HiddenFiles.mark(:name, "zqother.txt")},
+            {media("ZQother.txt"), HiddenFiles.mark(:name, "zqother.txt")},
+            {media("zqother"), HiddenFiles.mark(:name, "zqother")},
+            {card("https://x.io/a%20b.txt"), HiddenFiles.mark(:name, "a b.txt")},
+            {text("attachment 770021"), HiddenFiles.mark(:number, "770021")},
+            {zip, HiddenFiles.mark(:issue, "50002")}
+          ] do
+        assert mark in elsewhere_marks([], [hidden("9", nodes)])
+        assert elsewhere_marks([], [comment("9", nodes)]) == []
+      end
+    end
+
+    test "leaves out its own files, and one a visible comment shows too" do
+      own = [attachment("1", "Image.png")]
+      shown = file("deleted.png", "m1")
+      name = HiddenFiles.mark(:name, "image.png")
+      refute name in elsewhere_marks(own, [hidden("9", media("image.png"))])
+      assert name in elsewhere_marks([], [hidden("9", media("image.png"))])
+      assert elsewhere_marks(own, [hidden("9", shown), comment("8", shown)]) == []
+      refute elsewhere_marks(own, [hidden("9", shown)]) == []
+    end
+
     test "gives the ids restricted text links to that the issue does not list" do
       link = &card("https://x.atlassian.net/rest/api/3/attachment/content/#{&1}")
 
@@ -58,9 +92,9 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.FilesTest do
       fields = %{"description" => doc(link.("50")), "worklog" => worklogs([worklog])}
       files = [attachment("11", "a.txt")]
 
-      assert Files.linked_elsewhere(files, comments, fields) == ["20", "40"]
-      assert Files.linked_elsewhere([], comments, fields) == ["11", "20", "40"]
-      assert Files.linked_elsewhere(files, nil, %{}) == []
+      assert elsewhere_ids(files, comments, fields) == ["20", "40"]
+      assert elsewhere_ids([], comments, fields) == ["11", "20", "40"]
+      assert elsewhere_ids(files, nil, %{}) == []
     end
   end
 
@@ -73,6 +107,17 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.FilesTest do
     test "a file only a restricted comment names in its text is restricted" do
       files = [attachment("1", "secret.txt"), attachment("2", "plain.txt")]
       assert restricted(files, [hidden("9", text("See Secret.TXT."))]) == ["1"]
+    end
+
+    test "so is one whose name the comment writes in another letter case" do
+      for {name, words} <- [
+            {"zqs1 ΟΔΟΣ.txt", "zqs1 οδος.txt"},
+            {"zqs2 οδος.txt", "zqs2 ΟΔΟΣ.txt"},
+            {"zqs3 straße.txt", "zqs3 STRASSE.txt"},
+            {"zqs4 İzmir.txt", "zqs4 izmir.txt"}
+          ] do
+        assert restricted([attachment("1", name)], [hidden("9", text(words))]) == ["1"]
+      end
     end
 
     test "so is one named without its extension, or by its number" do

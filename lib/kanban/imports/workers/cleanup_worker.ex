@@ -22,7 +22,9 @@ defmodule Kanban.Imports.Workers.CleanupWorker do
   enqueues again the file copy of every rewrite left `preparing` whose job is
   gone, so its bundle is still frozen, and through
   `Kanban.Imports.Rewrite.TaskFiles.requeue_stranded/1` the copy onto tasks
-  of every signed-off rewrite that still holds files.
+  of every signed-off rewrite that still holds files. Through
+  `Kanban.Imports.Attachments.Stranded.requeue/1` it does the same for every
+  imported board with a file neither copied nor listed with a reason.
 
   Its one log line counts what each step did. Settings come from
   `config :kanban, Kanban.Imports.Workers.CleanupWorker`. A `"now"` ISO 8601
@@ -32,6 +34,7 @@ defmodule Kanban.Imports.Workers.CleanupWorker do
   # A run that fails is simply re-run by the next daily tick.
   use Oban.Worker, queue: :maintenance, max_attempts: 1
 
+  alias Kanban.Imports.Attachments.Stranded
   alias Kanban.Imports.Importing
   alias Kanban.Imports.Retention
   alias Kanban.Imports.Rewrite.FileCopy
@@ -60,7 +63,9 @@ defmodule Kanban.Imports.Workers.CleanupWorker do
       )
 
     stranded = Importing.give_up_stranded()
-    requeued = FileCopy.requeue_stranded(now) + TaskFiles.requeue_stranded(now)
+
+    requeued =
+      FileCopy.requeue_stranded(now) + TaskFiles.requeue_stranded(now) + Stranded.requeue(now)
 
     Logger.info(
       "Jira import cleanup: #{purged} staged items purged, #{expired} credentials expired, " <>

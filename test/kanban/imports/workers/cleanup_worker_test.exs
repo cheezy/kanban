@@ -15,10 +15,13 @@ defmodule Kanban.Imports.Workers.CleanupWorkerTest do
   alias Kanban.Imports.Importing
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
+  alias Kanban.Imports.TaskLink
+  alias Kanban.Imports.Workers.AttachmentWorker
   alias Kanban.Imports.Workers.CleanupWorker
   alias Kanban.Imports.Workers.ImportWorker
   alias Kanban.Imports.Workers.RewriteFileWorker
   alias Kanban.Imports.Workers.TaskFileWorker
+  alias Kanban.Imports.Writer
   alias Kanban.Repo
 
   @now ~U[2026-12-13 04:31:00Z]
@@ -208,6 +211,36 @@ defmodule Kanban.Imports.Workers.CleanupWorkerTest do
 
       assert [%{args: %{"rewrite_id" => id}}] = all_enqueued(worker: TaskFileWorker)
       assert id == holding.id
+    end
+
+    test "enqueues the copy of a board with a file neither copied nor listed", ctx do
+      connection = connection_fixture(ctx.workspace, ctx.admin)
+      importing = %{status: :importing, connection_id: connection.id, created_by_id: ctx.admin.id}
+      run = run_fixture(ctx.workspace, importing)
+
+      file = %{
+        external_id: "1",
+        filename: "a.txt",
+        url: "https://jira.example/1",
+        size: 3,
+        mime_type: "text/plain",
+        author: nil,
+        created_at: nil,
+        restricted?: false,
+        comment_external_id: nil
+      }
+
+      # A started story is written to a board, not left for a rewrite.
+      started = [status: jira_status(:in_progress), attachments: [file]]
+      stage_full_items(run, [jira_item("STRA-1", started)])
+      {:ok, %{board: board}} = Writer.write_board(run, "STRA", ctx.admin)
+      run |> Ecto.Changeset.change(status: :imported) |> Repo.update!()
+      Repo.update_all(TaskLink, set: [inserted_at: days_ago(1)])
+
+      assert :ok = run_job()
+
+      assert [%{args: args}] = all_enqueued(worker: AttachmentWorker)
+      assert args == %{"run_id" => run.id, "board_id" => board.id}
     end
   end
 end

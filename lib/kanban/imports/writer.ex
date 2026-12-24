@@ -60,8 +60,9 @@ defmodule Kanban.Imports.Writer do
   access signal and one board reload, and the audit rows' telemetry goes
   out (`Kanban.Telemetry.AfterCommit`). A rollback announces nothing.
 
-  Board members, archived duplicates and attachments are written by later
-  steps of the import.
+  Attachments are copied after commit, by
+  `Kanban.Imports.Workers.AttachmentWorker`. Board members and archived
+  duplicates are written by later steps of the import.
   """
 
   import Ecto.Query, only: [from: 2]

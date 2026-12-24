@@ -22,6 +22,7 @@ defmodule Kanban.Imports.UndoTest do
   alias Kanban.Columns
   alias Kanban.FeatureFlags
   alias Kanban.Imports
+  alias Kanban.Imports.AttachmentLink
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Run
   alias Kanban.Imports.RunBoard
@@ -29,6 +30,7 @@ defmodule Kanban.Imports.UndoTest do
   alias Kanban.Imports.StagedItem
   alias Kanban.Imports.TaskLink
   alias Kanban.Imports.Undo.Changes
+  alias Kanban.Imports.Workers.AttachmentWorker
   alias Kanban.Imports.Workers.FetchWorker
   alias Kanban.Imports.Workers.ImportWorker
   alias Kanban.Imports.Workers.RewriteFileWorker
@@ -205,6 +207,34 @@ defmodule Kanban.Imports.UndoTest do
       assert preview.confirm_name == hd(preview.boards).name
     end
 
+    test "does not count a file copied from Jira, whatever its time", ctx do
+      [first | _rest] = run_board_ids(ctx.run)
+
+      task =
+        from(t in Task,
+          join: c in assoc(t, :column),
+          where: c.board_id == ^first,
+          order_by: t.id,
+          limit: 1
+        )
+        |> Repo.one!()
+
+      attachment = attachment_fixture(task)
+
+      %AttachmentLink{task_attachment_id: attachment.id, task_id: task.id, board_id: first}
+      |> AttachmentLink.changeset(%{
+        source_site: "https://acme.atlassian.net",
+        external_id: "10019"
+      })
+      |> Repo.insert!()
+
+      assert {:ok, %{changes: %{files: 0}, confirm_name: nil}} =
+               Imports.undo_preview(ctx.admin_scope, ctx.run)
+
+      attachment_fixture(task)
+      assert {:ok, %{changes: %{files: 1}}} = Imports.undo_preview(ctx.admin_scope, ctx.run)
+    end
+
     test "is not found for a member and refuses a run that is not imported", ctx do
       assert Imports.undo_preview(ctx.member_scope, ctx.run) == {:error, :not_found}
 
@@ -364,6 +394,7 @@ defmodule Kanban.Imports.UndoTest do
       {:ok, fetch} = %{run_id: ctx.run.id} |> FetchWorker.new() |> Oban.insert()
       {:ok, copy} = RewriteFileWorker.enqueue(%Rewrite{run_id: ctx.run.id, id: 1})
       {:ok, task_copy} = TaskFileWorker.enqueue(%Rewrite{run_id: ctx.run.id, id: 1})
+      {:ok, files} = AttachmentWorker.enqueue(ctx.run.id, 1)
 
       other = run_fixture(ctx.workspace, %{status: :imported, created_by_id: ctx.admin.id})
 
@@ -376,7 +407,36 @@ defmodule Kanban.Imports.UndoTest do
       assert Repo.reload!(fetch).state == "cancelled"
       assert Repo.reload!(copy).state == "cancelled"
       assert Repo.reload!(task_copy).state == "cancelled"
+      assert Repo.reload!(files).state == "cancelled"
       assert Repo.reload!(kept).state == "available"
+    end
+
+    # Deleting a user writes their row before their files', and so does an
+    # undo whose boards hold files copied from Jira.
+    test "locks who uploaded the files on the run's boards", ctx do
+      [first | _rest] = run_board_ids(ctx.run)
+      author = user_fixture()
+      attachment_fixture(task_fixture(column(first, "Backlog")), uploaded_by: author)
+      {:ok, %{confirm_name: name}} = Imports.undo_preview(ctx.admin_scope, ctx.run)
+      attach_telemetry([:kanban, :repo, :query])
+
+      assert {:ok, _undone} = Imports.undo_run(ctx.admin_scope, ctx.run, confirm_name: name)
+      assert author.id in locked_users()
+    end
+
+    defp locked_users(ids \\ []) do
+      receive do
+        {:telemetry_event, [:kanban, :repo, :query], _measurements,
+         %{source: "users", query: query, result: {:ok, %{rows: rows}}}} ->
+          if query =~ "FOR KEY SHARE",
+            do: locked_users(List.flatten(rows) ++ ids),
+            else: locked_users(ids)
+
+        {:telemetry_event, [:kanban, :repo, :query], _measurements, _metadata} ->
+          locked_users(ids)
+      after
+        0 -> ids
+      end
     end
 
     # The sign-off held the rewrites as the undo cancelled the jobs, and

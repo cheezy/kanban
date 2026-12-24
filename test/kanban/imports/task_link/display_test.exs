@@ -128,4 +128,30 @@ defmodule Kanban.Imports.TaskLink.DisplayTest do
       end
     end
   end
+
+  describe "file_url/2" do
+    test "builds the file's address from a Jira Cloud site and id" do
+      link = %TaskLink{source_site: "https://acme.atlassian.net"}
+
+      assert Display.file_url(link, "10019") ==
+               "https://acme.atlassian.net/rest/api/3/attachment/content/10019"
+    end
+
+    test "returns nil for any other site or id" do
+      for {site, id} <- [
+            {"http://acme.atlassian.net", "1"},
+            {"https://acme.example.com", "1"},
+            {"javascript:alert(1)//acme.atlassian.net", "1"},
+            {nil, "1"},
+            {"https://acme.atlassian.net", "1/../../x"},
+            {"https://acme.atlassian.net", "1\n"},
+            {"https://acme.atlassian.net", String.duplicate("1", 20)},
+            {"https://acme.atlassian.net", ""},
+            {"https://acme.atlassian.net", nil}
+          ] do
+        assert Display.file_url(%TaskLink{source_site: site}, id) == nil,
+               "#{inspect(site)} #{inspect(id)}"
+      end
+    end
+  end
 end

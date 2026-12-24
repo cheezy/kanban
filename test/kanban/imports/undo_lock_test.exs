@@ -13,9 +13,14 @@ defmodule Kanban.Imports.UndoLockTest do
   `40P01`.
 
   The interleaving is made deterministic by a third session that holds the
-  second board. The undo deletes the first board and blocks there, then the
-  deletion starts and blocks, and `pg_stat_activity` confirms each is waiting
-  before the board is released.
+  second board's column. The undo deletes the first board and blocks there,
+  then the deletion starts and blocks, and `pg_stat_activity` confirms each is
+  waiting before the column is released.
+
+  The second half of the module does the same for people working on the run's
+  boards during an undo (`Kanban.Imports.Undo.Locks`): one deletes a task or
+  a board, adds a task or uploads a file. There each session stops itself at
+  a chosen statement (`pause_at/1`) and goes on when the test says so.
 
   The test sandbox never commits, so these sessions cannot see sandboxed rows.
   This module therefore checks out unsandboxed connections and commits its
@@ -37,8 +42,12 @@ defmodule Kanban.Imports.UndoLockTest do
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
   alias Kanban.Attachments.BlobDeletion
+  alias Kanban.Attachments.Usage
   alias Kanban.AuditLog
+  alias Kanban.Boards
   alias Kanban.Boards.Board
+  alias Kanban.Boards.BoardUser
+  alias Kanban.Columns.Column
   alias Kanban.FeatureFlags
   alias Kanban.Imports.Run
   alias Kanban.Imports.RunBoard
@@ -46,6 +55,8 @@ defmodule Kanban.Imports.UndoLockTest do
   alias Kanban.Organizations.Organization
   alias Kanban.Organizations.OrganizationMember
   alias Kanban.Repo
+  alias Kanban.Tasks
+  alias Kanban.Tasks.ColumnLocks
   alias Kanban.Workspaces.Workspace
 
   @password "hello world!"
@@ -110,13 +121,156 @@ defmodule Kanban.Imports.UndoLockTest do
              end)
   end
 
+  describe "someone working on the run's boards during an undo" do
+    setup ctx do
+      attach_pauses()
+      column = Repo.insert!(%Column{name: "Doing", position: 0, board_id: ctx.first.id})
+      goal = insert_task(column, :goal, 0)
+      child = insert_task(column, :work, 1, parent_id: goal.id)
+
+      for {task, id} <- [{goal, "1"}, {child, "2"}],
+          do: task_link_fixture(ctx.first, task, run_id: ctx.run.id, external_id: id)
+
+      %{column: column, goal: goal, child: child}
+    end
+
+    test "a task delete waits for an undo that has deleted the links", ctx do
+      undo = start_undo(ctx, ~s(DELETE FROM "import_task_links"))
+      undo_pid = await_paused()
+      delete = start_rolled_back(fn -> Tasks.delete_task(ctx.child, ctx.importer) end)
+      await_lock_waiters(1)
+
+      send(undo_pid, :resume)
+      finish_undo(undo)
+      assert {:error, {:rolled_back, {:ok, %Tasks.Task{}}}} = Task.await(delete)
+    end
+
+    test "a board delete waits for an undo that holds the rewrites", ctx do
+      Repo.insert!(%BoardUser{board_id: ctx.first.id, user_id: ctx.importer.id, access: :owner})
+      undo = start_undo(ctx, ~r/FROM "import_rewrites".*FOR UPDATE/s)
+      undo_pid = await_paused()
+      delete = start_rolled_back(fn -> Boards.delete_board(ctx.first, ctx.importer) end)
+      await_lock_waiters(1)
+
+      send(undo_pid, :resume)
+      finish_undo(undo)
+      assert {:error, {:rolled_back, {:ok, %Board{}}}} = Task.await(delete)
+    end
+
+    # The delete of a goal's last task goes on to the goal, which comes first
+    # by id.
+    test "an undo holds no other task while it waits for one", ctx do
+      delete =
+        start_rolled_back(fn ->
+          pause_at(~s(DELETE FROM "tasks"))
+          Tasks.delete_task(ctx.child, ctx.importer)
+        end)
+
+      delete_pid = await_paused()
+      undo = start_undo(ctx, ~r/FROM "tasks".*FOR UPDATE NOWAIT/s)
+      undo_pid = await_paused()
+
+      send(delete_pid, :resume)
+      assert {:error, {:rolled_back, {:ok, %Tasks.Task{}}}} = Task.await(delete)
+      send(undo_pid, :resume)
+      finish_undo(undo)
+    end
+
+    test "an undo waits for a task being added under a goal", ctx do
+      add =
+        start_rolled_back(fn ->
+          ColumnLocks.lock_board_columns(ctx.first.id)
+          insert_task(ctx.column, :work, 2, parent_id: ctx.goal.id)
+          pause()
+          ctx.goal |> Ecto.Changeset.change(position: 9) |> Repo.update()
+        end)
+
+      add_pid = await_paused()
+      undo = start_undo(ctx)
+      await_lock_waiters(1)
+
+      send(add_pid, :resume)
+      assert {:error, {:rolled_back, {:ok, %Tasks.Task{position: 9}}}} = Task.await(add)
+      finish_undo(undo)
+    end
+
+    test "an undo waits for a file being uploaded", ctx do
+      upload =
+        start_rolled_back(fn ->
+          pause_at(~r/FROM "boards".*FOR KEY SHARE/s)
+          Usage.lock_for_upload(ctx.child.id, board_id: ctx.first.id)
+        end)
+
+      upload_pid = await_paused()
+      undo = start_undo(ctx)
+      await_lock_waiters(1)
+
+      send(upload_pid, :resume)
+      assert {:error, {:rolled_back, {:ok, {:organization, _id}}}} = Task.await(upload)
+      finish_undo(undo)
+    end
+  end
+
+  # The undo's own part went through, audit row included.
+  defp finish_undo(undo) do
+    assert_receive {:undo_done, {:ok, %Run{status: :undone}}, 1 = _audit_rows}, 6_000
+    send(undo.pid, :finish)
+    assert Task.await(undo) == {:error, :rolled_back}
+  end
+
+  defp insert_task(column, type, position, fields \\ []) do
+    %Tasks.Task{
+      title: "Imported",
+      type: type,
+      priority: :medium,
+      position: position,
+      identifier: "X#{System.unique_integer([:positive])}",
+      column_id: column.id
+    }
+    |> struct!(fields)
+    |> Repo.insert!()
+  end
+
+  # -- pauses -------------------------------------------------------------------
+
+  # Lets a session stop itself right after it has sent a statement.
+  defp attach_pauses do
+    handler = {__MODULE__, make_ref()}
+    on_query = &__MODULE__.pause_after/4
+    :ok = :telemetry.attach(handler, [:kanban, :repo, :query], on_query, self())
+    on_exit(fn -> :telemetry.detach(handler) end)
+  end
+
+  @doc false
+  def pause_after(_event, _measurements, %{query: query}, test_pid) do
+    case Process.get(:pause_at) do
+      {^test_pid, text} -> if query =~ text, do: pause()
+      nil -> :ok
+    end
+  end
+
+  # From the next statement that matches `text`, once.
+  defp pause_at(nil), do: :ok
+  defp pause_at(text), do: Process.put(:pause_at, {hd(Process.get(:"$callers")), text})
+
+  defp pause do
+    Process.delete(:pause_at)
+    send(hd(Process.get(:"$callers")), {:paused, self()})
+    receive do: (:resume -> :ok)
+  end
+
+  defp await_paused do
+    assert_receive {:paused, pid}, 5_000
+    pid
+  end
+
   defp delete_as_admin(ctx),
     do: Accounts.delete_user(ctx.uploader, %{ctx.importer | type: :admin})
 
   # Runs `delete_fun` while the undo is between its two boards, asserts the
   # undo completes with its audit row, and returns what the deletion then did.
   defp delete_during_undo(ctx, delete_fun) do
-    holder = hold_board(ctx.second)
+    holder = hold_new_column(ctx.second)
     await_lock_waiters(0)
     undo = start_undo(ctx)
     await_lock_waiters(1)
@@ -136,12 +290,13 @@ defmodule Kanban.Imports.UndoLockTest do
 
   # The real undo, in a transaction that waits for :finish and is then rolled
   # back. The flag is set inside it, so it is rolled back too.
-  defp start_undo(ctx) do
+  defp start_undo(ctx, pause_at \\ nil) do
     test_pid = self()
 
     start_transaction(fn ->
       :ok = FeatureFlags.enable_for_user(:jira_import, ctx.importer)
       scope = Scope.for_user(ctx.importer)
+      pause_at(pause_at)
       result = Undo.undo(scope, ctx.run, confirm_name: ctx.first.name)
       # A deadlock on the audit row's insert only loses the row, so count it.
       filters = [action: :import_run_undone, organization_id: ctx.organization.id]
@@ -171,9 +326,10 @@ defmodule Kanban.Imports.UndoLockTest do
     end)
   end
 
-  # A session that key-share locks `board`, so the undo cannot delete it until
-  # told to proceed.
-  defp hold_board(board) do
+  # A session that key-share locks a column added to `board`, the first thing
+  # on it the undo deletes, so it stops there until told to proceed.
+  defp hold_new_column(board) do
+    column = Repo.insert!(%Column{name: "Doing", position: 0, board_id: board.id})
     test_pid = self()
     config = Keyword.drop(Repo.config(), [:pool, :pool_size, :ownership_timeout])
     {:ok, conn} = Postgrex.start_link(config)
@@ -181,7 +337,8 @@ defmodule Kanban.Imports.UndoLockTest do
     holder =
       Task.async(fn ->
         Postgrex.transaction(conn, fn c ->
-          Postgrex.query!(c, "SELECT id FROM boards WHERE id = $1 FOR KEY SHARE", [board.id])
+          Postgrex.query!(c, "SELECT id FROM columns WHERE id = $1 FOR KEY SHARE", [column.id])
+
           send(test_pid, :holding)
           receive do: (:proceed -> :released)
         end)

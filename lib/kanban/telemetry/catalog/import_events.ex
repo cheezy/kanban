@@ -29,7 +29,10 @@ defmodule Kanban.Telemetry.Catalog.ImportEvents do
   those a restricted comment points at, or may (`restricted`). It carries the
   `source`, the `run_id`, the `rewrite_id`, the `board_id` and the `outcome`:
   `:frozen`, `:retry`, `:snoozed`, `:failed` (the staged issues could not be
-  read) or `:skipped`. It never carries a file name, an issue key, a URL or a
+  read) or `:skipped`. `Kanban.Imports.Workers.AttachmentWorker` emits the
+  same span for each attempt at the files of one imported board's issues, with
+  no `rewrite_id`, with what the attempt itself recorded in `linked` and
+  `failed`, and with `:settled` in place of `:frozen`. It never carries a file name, an issue key, a URL or a
   person, has `source` and `outcome` as its tags, and is not persisted.
 
   The Phase 3 `resync` and `run_finished` events wait for re-sync and
@@ -87,7 +90,7 @@ defmodule Kanban.Telemetry.Catalog.ImportEvents do
       measurements: [:copied, :linked, :failed, :restricted, :bytes],
       metadata: [:source, :run_id, :rewrite_id, :board_id, :outcome],
       description:
-        "One attempt of the job that copies the source files of one Jira import rewrite. copied and bytes count the files this attempt stored; linked (a rule refused the file, so the bundle links to Jira), failed (it could not be copied) and restricted (a restricted comment points at it, or may) are 0 unless this attempt froze the bundle; outcome is :frozen, :retry, :snoozed (Jira's 429, or ten minutes of work), :failed (the staged issues could not be read) or :skipped (the rewrite had moved on). No file name, Jira key or URL is sent.",
+        "One attempt of the job that copies the source files of one Jira import rewrite, or of the job that copies the files of one imported board's issues, which has no rewrite_id. copied and bytes count the files this attempt stored; linked (a rule refused the file, so it stays a link to Jira), failed (it could not be copied) and restricted (a restricted comment points at it, or may) count, for a rewrite, every such file and only on the attempt that froze the bundle, and for a board the files this attempt recorded, with restricted 0 until its files are settled; outcome is :frozen (a rewrite), :settled (a board), :retry, :snoozed (Jira's 429, or ten minutes of work), :failed (the staged issues could not be read) or :skipped (the rewrite or the run had moved on). No file name, Jira key or URL is sent.",
       legacy: false,
       metrics: [summary: :duration],
       persist: false,

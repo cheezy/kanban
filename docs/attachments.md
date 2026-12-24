@@ -228,6 +228,11 @@ needs no room of its own when the source counts against the same quota,
 because it replaces the source, unless the Organization is already past its
 quota.
 
+A file that a Jira import copies straight onto an imported task
+(`Kanban.Imports.Workers.AttachmentWorker`) is an ordinary attachment. Its row
+in the `import_attachment_links` table only remembers which Jira file it was,
+also after the file is deleted, so that no later copy brings it back.
+
 The `Kanban.Attachments.BlobCleanupWorker` job drains that queue every 15
 minutes on the `:attachments` Oban queue, deleting each stored file and then
 its queue entry. An entry whose key a row in either table still names is

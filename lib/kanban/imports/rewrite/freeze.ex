@@ -14,9 +14,9 @@ defmodule Kanban.Imports.Rewrite.Freeze do
     2. decodes the group's staged items: the `rewrite` keys are the items
        to rewrite, and the `import` keys, the started and done work of a
        split epic (with the epic itself when it is imported), are context
-       only. A file that a restricted comment on any issue of the run links
-       to is marked `restricted?`
-       (`Kanban.Imports.Staging.hidden_file_ids/1`);
+       only. A file that a restricted comment on any issue of the run points
+       at is marked `restricted?`
+       (`Kanban.Imports.Staging.hidden_files/1`);
     3. when any file of the items to rewrite is to be copied from Jira
        (`Kanban.Imports.Rewrite.SourceFiles.plan/1`), enqueues
        `Kanban.Imports.Workers.RewriteFileWorker` and leaves the rewrite in
@@ -113,7 +113,7 @@ defmodule Kanban.Imports.Rewrite.Freeze do
     staged = Staging.plan_items(run)
     rows = rows(run, staged)
     data = Map.new(staged, &{&1.key, &1.data})
-    hidden = Staging.hidden_file_ids(run)
+    hidden = Staging.hidden_files(run)
 
     Enum.reduce(rewrites, @none, &count(&1, prepare(&1, rows, data, hidden), &2))
   end
@@ -156,7 +156,7 @@ defmodule Kanban.Imports.Rewrite.Freeze do
   def load(%Run{} = run, %Rewrite{group_key: group_key}) do
     with {:ok, row} <- run |> rows(Staging.split_items(run)) |> fetch_row(group_key) do
       data = Staging.items_data(run, row.rewrite ++ row.import)
-      decode_group(row, data, Staging.hidden_file_ids(run))
+      decode_group(row, data, Staging.hidden_files(run))
     end
   end
 
@@ -219,20 +219,12 @@ defmodule Kanban.Imports.Rewrite.Freeze do
   defp decode_group(row, data, hidden) do
     with {:ok, rewrite_items} <- decode(row.rewrite, data),
          {:ok, context_items} <- decode(row.import, data) do
-      {:ok, %{rewrite: hide(rewrite_items, hidden), context: hide(context_items, hidden)}}
+      {:ok,
+       %{
+         rewrite: Enum.map(rewrite_items, &SourceFiles.hide(&1, hidden)),
+         context: Enum.map(context_items, &SourceFiles.hide(&1, hidden))
+       }}
     end
-  end
-
-  # A restricted comment may link to a file of another issue, whose own marks
-  # say nothing of it.
-  defp hide(items, hidden) do
-    for item <- items do
-      %{item | attachments: Enum.map(item.attachments, &hide_file(&1, hidden))}
-    end
-  end
-
-  defp hide_file(%{external_id: id} = file, hidden) do
-    if id in hidden, do: %{file | restricted?: true, comment_external_id: nil}, else: file
   end
 
   defp decode(keys, data) do
