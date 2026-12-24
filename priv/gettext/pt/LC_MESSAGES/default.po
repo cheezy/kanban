@@ -18854,11 +18854,6 @@ msgstr "Fale com %{names}."
 
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
-msgid "Bring open work from Jira into this workspace as AI-optimized boards."
-msgstr "Traga o trabalho em aberto do Jira para este espaço de trabalho como quadros otimizados para IA."
-
-#: lib/kanban_web/live/import_live/index.html.heex
-#, elixir-autogen, elixir-format
 msgid "Import runs"
 msgstr "Execuções de importação"
 
@@ -18950,11 +18945,6 @@ msgstr "Voltar às importações"
 #, elixir-autogen, elixir-format
 msgid "Before you import"
 msgstr "Antes de importar"
-
-#: lib/kanban_web/live/import_live/new.html.heex
-#, elixir-autogen, elixir-format
-msgid "Connect a Jira Cloud site to bring its open work into this workspace."
-msgstr "Ligue um site do Jira Cloud para trazer o trabalho em aberto para este espaço de trabalho."
 
 #: lib/kanban_web/live/import_live/new.ex
 #: lib/kanban_web/live/import_live/new.html.heex
@@ -19171,11 +19161,6 @@ msgstr "Escolha pelo menos um projeto para importar."
 
 #: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
-msgid "Choose no epics to import all of a project's open work. Choosing epics imports only those epics and the issues under them."
-msgstr "Não escolha épicos para importar todo o trabalho aberto de um projeto. Ao escolher épicos, só esses épicos e os itens sob eles são importados."
-
-#: lib/kanban_web/live/import_live/scope.html.heex
-#, elixir-autogen, elixir-format
 msgid "Choose the Jira projects to bring across, and, if you like, only some of their epics."
 msgstr "Escolha os projetos do Jira a trazer e, se quiser, só alguns dos seus épicos."
 
@@ -19260,11 +19245,6 @@ msgstr "Esta importação já passou a escolha do seu âmbito, por isso o âmbit
 #, elixir-autogen, elixir-format
 msgid "This import's Jira connection no longer exists. Start a new import."
 msgstr "A ligação ao Jira desta importação já não existe. Inicie uma nova importação."
-
-#: lib/kanban_web/live/import_live/scope.html.heex
-#, elixir-autogen, elixir-format
-msgid "This release imports open work only: done work is left in Jira. Choosing done work, boards and filters comes in a later release."
-msgstr "Esta versão importa só o trabalho aberto: o trabalho concluído fica no Jira. A escolha de trabalho concluído, quadros e filtros chega numa versão posterior."
 
 #: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
@@ -21919,3 +21899,68 @@ msgstr[1] "Mostrar mais %{count} tarefas concluídas"
 #, elixir-autogen, elixir-format
 msgid "The Agents page shows the work on your boards as it happens: a tile for each task an agent holds, with its current step and signal light, the tasks that need you first, the idle agents, the tasks finished today and the latest activity."
 msgstr "A página de agentes mostra o trabalho dos seus quadros enquanto acontece: um bloco para cada tarefa que um agente detém, com a etapa atual e a luz de sinal, primeiro as tarefas que precisam de você, além dos agentes ociosos, das tarefas concluídas hoje e da atividade mais recente."
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "All done work"
+msgstr "Todo o trabalho concluído"
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Bring work from Jira into this workspace as AI-optimized boards."
+msgstr "Traga o trabalho do Jira para este espaço de trabalho como quadros otimizados para IA."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose no epics to import all of a project's work. Choosing epics imports only those epics and the issues under them."
+msgstr "Não escolha épicos para importar todo o trabalho de um projeto. Ao escolher épicos, só esses épicos e os itens sob eles são importados."
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Connect a Jira Cloud site to bring its work into this workspace."
+msgstr "Ligue um site do Jira Cloud para trazer o seu trabalho para este espaço de trabalho."
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "Done in the last 90 days"
+msgstr "Concluído nos últimos 90 dias"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Done work"
+msgstr "Trabalho concluído"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Done work is imported as it is and never rewritten."
+msgstr "O trabalho concluído é importado como está e nunca é reescrito."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Done work to import"
+msgstr "Trabalho concluído a importar"
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "None: leave done work in Jira"
+msgstr "Nenhum: deixar o trabalho concluído no Jira"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "The counts on this page are of open issues only."
+msgstr "As contagens desta página são só de itens abertos."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Work is chosen by project and epic. Choosing Jira boards and filters comes in a later release."
+msgstr "O trabalho é escolhido por projeto e épico. A escolha de quadros e filtros do Jira chega numa versão posterior."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Chosen epics that Jira did not list"
+msgstr "Épicos escolhidos que o Jira não listou"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "These epics stay chosen until you untick them. Their issues are not in the total below."
+msgstr "Estes épicos continuam escolhidos até os desmarcar. Os seus itens não estão no total abaixo."

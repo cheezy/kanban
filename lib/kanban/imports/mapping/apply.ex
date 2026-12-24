@@ -94,7 +94,7 @@ defmodule Kanban.Imports.Mapping.Apply do
     item
     |> draft()
     |> map_item(item, mapping)
-    |> validate(item)
+    |> validate(item, mapping)
     |> finish()
   end
 
@@ -108,7 +108,7 @@ defmodule Kanban.Imports.Mapping.Apply do
     |> put_text(item)
     |> put_choices(item, mapping)
     |> put_environment(item)
-    |> put_completed_at(item)
+    |> put_completed_at(item, mapping)
     |> put_labels(item, mapping)
     |> put_unmapped(item)
   end
@@ -205,9 +205,10 @@ defmodule Kanban.Imports.Mapping.Apply do
   defp lookup(_table, _key), do: nil
 
   # A completed task needs completed_at (section 9.1): the resolution date,
-  # else the last update, else the creation time, and a fallback is reported.
-  defp put_completed_at(%{attrs: %{status: "completed"}} = draft, %Item{} = item) do
-    case completed_at(item) do
+  # else the last changelog move into a Done-category status, else the last
+  # update, else the creation time, and a fallback is reported.
+  defp put_completed_at(%{attrs: %{status: "completed"}} = draft, %Item{} = item, mapping) do
+    case completed_at(item, mapping) do
       {:resolved, at} ->
         put_attr(draft, :completed_at, at)
 
@@ -221,12 +222,36 @@ defmodule Kanban.Imports.Mapping.Apply do
     end
   end
 
-  defp put_completed_at(draft, _item), do: draft
+  defp put_completed_at(draft, _item, _mapping), do: draft
 
-  defp completed_at(%Item{resolved_at: %DateTime{} = at}), do: {:resolved, at}
-  defp completed_at(%Item{updated_at: %DateTime{} = at}), do: {"last update time", at}
-  defp completed_at(%Item{created_at: %DateTime{} = at}), do: {"creation time", at}
-  defp completed_at(%Item{}), do: nil
+  defp completed_at(%Item{} = item, mapping) do
+    Enum.find(
+      [
+        {:resolved, item.resolved_at},
+        {"last move to Done", last_done_at(item, mapping)},
+        {"last update time", item.updated_at},
+        {"creation time", item.created_at}
+      ],
+      fn {_source, at} -> is_struct(at, DateTime) end
+    )
+  end
+
+  # Reads the changelog as `Kanban.Imports.Writer.History.claimed_at/2` does:
+  # a status the mapping does not name has no known category and is not
+  # counted. The default mapping always names an issue's current status.
+  defp last_done_at(%Item{transitions: transitions}, %Mapping{statuses: statuses}) do
+    (transitions || [])
+    |> Enum.filter(&moved_to_done?(&1, statuses))
+    |> Enum.map(& &1.at)
+    |> Enum.max(DateTime, fn -> nil end)
+  end
+
+  defp moved_to_done?(%{field: "status", at: %DateTime{}} = change, statuses) do
+    key = Defaults.status_key(%{id: change.to_id, name: change.to})
+    match?(%{"category" => "done"}, status_entry(statuses, key))
+  end
+
+  defp moved_to_done?(_change, _statuses), do: false
 
   # Section 9.2: a bug's environment becomes an Environment section of its
   # description; anyone else's is kept as unmapped data.
@@ -318,10 +343,10 @@ defmodule Kanban.Imports.Mapping.Apply do
 
   # -- validating --------------------------------------------------------------
 
-  defp validate(draft, %Item{} = item) do
+  defp validate(draft, %Item{} = item, mapping) do
     case check(draft.attrs) do
       {:ok, task} -> accept(draft, task)
-      {:error, changeset} -> draft |> refuse_errors(changeset, item) |> revalidate()
+      {:error, changeset} -> draft |> refuse_errors(changeset, item, mapping) |> revalidate()
     end
   end
 
@@ -346,15 +371,27 @@ defmodule Kanban.Imports.Mapping.Apply do
     end)
   end
 
-  defp refuse_errors(draft, %Changeset{errors: errors}, item) do
+  defp refuse_errors(draft, %Changeset{errors: errors}, item, mapping) do
     errors
     |> Enum.uniq_by(fn {field, _error} -> field end)
     |> Enum.reduce(draft, fn {field, error}, acc ->
       acc
       |> refuse(Atom.to_string(field), Map.get(acc.attrs, field), refusal(field, error))
-      |> fallback(field, item)
+      |> fallback(field, item, mapping)
     end)
   end
+
+  # A refused status can become completed, whose date needs the mapping.
+  defp fallback(draft, :status, %Item{status: status} = item, mapping) do
+    default = status |> category() |> Defaults.status_target()
+
+    draft
+    |> set_column(default["column"])
+    |> put_attr(:status, default["status"])
+    |> put_completed_at(item, mapping)
+  end
+
+  defp fallback(draft, field, item, _mapping), do: fallback(draft, field, item)
 
   defp fallback(draft, :title, item), do: put_attr(draft, :title, title_fallback(draft, item))
   defp fallback(draft, :description, _item), do: put_attr(draft, :description, nil)
@@ -365,15 +402,6 @@ defmodule Kanban.Imports.Mapping.Apply do
 
   defp fallback(draft, :complexity, item),
     do: put_attr(draft, :complexity, Defaults.complexity_for(item, Mapping.default_complexity()))
-
-  defp fallback(draft, :status, %Item{status: status} = item) do
-    default = status |> category() |> Defaults.status_target()
-
-    draft
-    |> set_column(default["column"])
-    |> put_attr(:status, default["status"])
-    |> put_completed_at(item)
-  end
 
   defp fallback(draft, field, _item), do: %{draft | attrs: Map.delete(draft.attrs, field)}
 

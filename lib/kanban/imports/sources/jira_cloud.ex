@@ -160,11 +160,12 @@ defmodule Kanban.Imports.Sources.JiraCloud do
   def project_key?(_key), do: false
 
   @doc """
-  The JQL every open count here (`list_projects/1`, `list_epics/2`) and the
-  fetch's query (`Kanban.Imports.Scope.to_jql/1`) end with: open work (status
-  category not Done) that is not restricted (no security level).
-  `restricted_count/2` counts the opposite and does not use it. One
-  definition, so the Scope page's open counts match what is fetched.
+  The JQL every open count here (`list_projects/1`, `list_epics/2`) ends
+  with, and the fetch's query (`Kanban.Imports.Scope.to_jql/1`) when the
+  scope asks for no done work: open work (status category not Done) that is
+  not restricted (no security level). `restricted_count/2` counts the
+  opposite and does not use it. One definition, so the Scope page's open
+  counts match the open work that is fetched.
   """
   @spec open_and_unrestricted() :: String.t()
   def open_and_unrestricted, do: @open_and_unrestricted

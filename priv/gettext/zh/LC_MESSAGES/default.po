@@ -18768,11 +18768,6 @@ msgstr "请联系 %{names}。"
 
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
-msgid "Bring open work from Jira into this workspace as AI-optimized boards."
-msgstr "将 Jira 中未完成的工作以 AI 优化看板的形式导入此工作区。"
-
-#: lib/kanban_web/live/import_live/index.html.heex
-#, elixir-autogen, elixir-format
 msgid "Import runs"
 msgstr "导入运行"
 
@@ -18864,11 +18859,6 @@ msgstr "返回导入"
 #, elixir-autogen, elixir-format
 msgid "Before you import"
 msgstr "导入之前"
-
-#: lib/kanban_web/live/import_live/new.html.heex
-#, elixir-autogen, elixir-format
-msgid "Connect a Jira Cloud site to bring its open work into this workspace."
-msgstr "连接 Jira Cloud 站点，将其未完成的工作导入此工作区。"
 
 #: lib/kanban_web/live/import_live/new.ex
 #: lib/kanban_web/live/import_live/new.html.heex
@@ -19081,11 +19071,6 @@ msgstr "请至少选择一个要导入的项目。"
 
 #: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
-msgid "Choose no epics to import all of a project's open work. Choosing epics imports only those epics and the issues under them."
-msgstr "不选择史诗则导入项目的全部未完成工作。选择史诗后，只导入这些史诗及其下的事项。"
-
-#: lib/kanban_web/live/import_live/scope.html.heex
-#, elixir-autogen, elixir-format
 msgid "Choose the Jira projects to bring across, and, if you like, only some of their epics."
 msgstr "选择要迁移的 Jira 项目，也可以只选择其中的部分史诗。"
 
@@ -19170,11 +19155,6 @@ msgstr "此导入已过了选择范围的阶段，范围不能再更改。"
 #, elixir-autogen, elixir-format
 msgid "This import's Jira connection no longer exists. Start a new import."
 msgstr "此导入的 Jira 连接已不存在。请开始新的导入。"
-
-#: lib/kanban_web/live/import_live/scope.html.heex
-#, elixir-autogen, elixir-format
-msgid "This release imports open work only: done work is left in Jira. Choosing done work, boards and filters comes in a later release."
-msgstr "此版本仅导入未完成的工作：已完成的工作保留在 Jira 中。选择已完成工作、看板和筛选器将在后续版本中提供。"
 
 #: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
@@ -21797,3 +21777,68 @@ msgstr[0] "再显示 %{count} 个已完成的任务"
 #, elixir-autogen, elixir-format
 msgid "The Agents page shows the work on your boards as it happens: a tile for each task an agent holds, with its current step and signal light, the tasks that need you first, the idle agents, the tasks finished today and the latest activity."
 msgstr "代理页面实时显示你看板上的工作：代理持有的每个任务都有一个卡片，显示当前步骤和信号灯，需要你处理的任务排在最前，另有空闲的代理、今日完成的任务和最新活动。"
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "All done work"
+msgstr "全部已完成的工作"
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Bring work from Jira into this workspace as AI-optimized boards."
+msgstr "将 Jira 中的工作以 AI 优化看板的形式导入此工作区。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose no epics to import all of a project's work. Choosing epics imports only those epics and the issues under them."
+msgstr "不选择史诗则导入项目的全部工作。选择史诗后，只导入这些史诗及其下的事项。"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Connect a Jira Cloud site to bring its work into this workspace."
+msgstr "连接 Jira Cloud 站点，将其工作导入此工作区。"
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "Done in the last 90 days"
+msgstr "最近 90 天内完成的工作"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Done work"
+msgstr "已完成的工作"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Done work is imported as it is and never rewritten."
+msgstr "已完成的工作按原样导入，绝不会被改写。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Done work to import"
+msgstr "要导入的已完成工作"
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "None: leave done work in Jira"
+msgstr "无：将已完成的工作保留在 Jira 中"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "The counts on this page are of open issues only."
+msgstr "此页面上的数量仅统计未完成事项。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Work is chosen by project and epic. Choosing Jira boards and filters comes in a later release."
+msgstr "工作按项目和史诗选择。选择 Jira 看板和筛选器将在后续版本中提供。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Chosen epics that Jira did not list"
+msgstr "已选择但 Jira 未列出的史诗"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "These epics stay chosen until you untick them. Their issues are not in the total below."
+msgstr "这些史诗会保持选中，直到您取消勾选。其下的事项不计入下方的总数。"

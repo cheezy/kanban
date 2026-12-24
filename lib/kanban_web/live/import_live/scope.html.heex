@@ -39,7 +39,7 @@
         style="margin: 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
       >
         {gettext(
-          "This release imports open work only: done work is left in Jira. Choosing done work, boards and filters comes in a later release."
+          "Work is chosen by project and epic. Choosing Jira boards and filters comes in a later release."
         )}
       </p>
       <p
@@ -47,7 +47,7 @@
         style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
       >
         {gettext(
-          "Choose no epics to import all of a project's open work. Choosing epics imports only those epics and the issues under them."
+          "Choose no epics to import all of a project's work. Choosing epics imports only those epics and the issues under them."
         )}
       </p>
     </section>
@@ -118,6 +118,7 @@
             id={"scope-project-#{project.key}"}
           >
             <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
+              <input type="hidden" name="scope[projects_shown][]" value={project.key} />
               <input
                 type="checkbox"
                 class="checkbox checkbox-sm"
@@ -193,6 +194,7 @@
           <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px;">
             <li :for={epic <- epics} :key={epic.key} id={"scope-epic-#{epic.key}"}>
               <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
+                <input type="hidden" name="scope[epics_shown][]" value={epic.key} />
                 <input
                   type="checkbox"
                   class="checkbox checkbox-sm"
@@ -214,6 +216,96 @@
             </li>
           </ul>
         </div>
+
+        <div
+          :if={
+            !@details_loading and
+              KanbanWeb.ImportLive.Scope.unlisted_epics(@chosen_epics, @epics) != []
+          }
+          id="scope-unlisted-epics"
+          role="group"
+          aria-labelledby="scope-unlisted-epics-title"
+          aria-describedby="scope-unlisted-epics-note"
+          style="margin-top: 10px;"
+        >
+          <h3
+            id="scope-unlisted-epics-title"
+            style="margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--ink);"
+          >
+            {gettext("Chosen epics that Jira did not list")}
+          </h3>
+          <p
+            id="scope-unlisted-epics-note"
+            role="status"
+            style="margin: 0 0 6px; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
+          >
+            {gettext(
+              "These epics stay chosen until you untick them. Their issues are not in the total below."
+            )}
+          </p>
+          <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px;">
+            <li
+              :for={key <- KanbanWeb.ImportLive.Scope.unlisted_epics(@chosen_epics, @epics)}
+              :key={key}
+              id={"scope-unlisted-epic-#{key}"}
+            >
+              <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
+                <input type="hidden" name="scope[epics_shown][]" value={key} />
+                <input
+                  type="checkbox"
+                  class="checkbox checkbox-sm"
+                  name="scope[epics][]"
+                  value={key}
+                  checked
+                  style="margin-top: 2px; flex-shrink: 0;"
+                />
+                <span style="flex: 1; min-width: 0; font-size: 13px; color: var(--ink); line-height: 1.45; overflow-wrap: anywhere;">
+                  {key}
+                </span>
+              </label>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section
+        :if={@draft? or @chosen_projects != []}
+        id="scope-closed-work"
+        aria-labelledby="scope-closed-work-title"
+        style="background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; max-width: 720px;"
+      >
+        <h2
+          id="scope-closed-work-title"
+          style="margin: 0 0 10px; font-size: 15px; font-weight: 600; color: var(--ink);"
+        >
+          {gettext("Done work")}
+        </h2>
+        <.input
+          :if={@draft?}
+          type="select"
+          id="scope-closed-work-choice"
+          name="scope[closed_work]"
+          value={@closed_work}
+          options={KanbanWeb.ImportLive.Scope.closed_work_options()}
+          label={gettext("Done work to import")}
+          aria-describedby="scope-closed-work-note"
+        />
+        <p
+          :if={!@draft?}
+          id="scope-saved-closed-work"
+          style="margin: 0 0 6px; font-size: 13px; color: var(--ink); line-height: 1.55;"
+        >
+          {KanbanWeb.ImportLive.Scope.closed_work_label(@closed_work)}
+        </p>
+        <p
+          id="scope-closed-work-note"
+          style="margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
+        >
+          {gettext("Done work is imported as it is and never rewritten.")}
+          <span :if={@draft?} id="scope-counts-note">
+            {gettext("The counts on this page are of open issues only.")}
+          </span>
+        </p>
       </section>
 
       <section

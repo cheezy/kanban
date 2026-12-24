@@ -8,7 +8,9 @@ defmodule Kanban.Imports.Rewrite.Split do
   The path of an issue follows its status category (`status_category`),
   never its status name:
 
-    * an issue that is in progress, in review or done is imported directly;
+    * an issue that is in progress or in review is imported directly, and so
+      is every done issue the run's scope fetched: done work is never
+      rewritten, whatever its epic or its parent;
     * a not-started sub-task of a story that is in progress or in review is
       imported directly with its story, because it is part of the plan of the
       person doing the story;
@@ -22,10 +24,10 @@ defmodule Kanban.Imports.Rewrite.Split do
 
   An issue belongs to the epic it names in `epic_key`. A sub-task names no
   epic: it belongs to its story's epic, when its story is staged and has one.
-  Every other issue, including a sub-task whose story is not staged (a done
-  story, which the MVP does not fetch) and an initiative, belongs to the
-  no-epic group of its project, the project being the part of its key before
-  the dash.
+  Every other issue, including a sub-task whose story is not staged (a story
+  the run's scope left out, such as one done before its window) and an
+  initiative, belongs to the no-epic group of its project, the project being
+  the part of its key before the dash.
 
   Split is a pure function. It reads only `run_id`, `key`, `status_category`,
   `epic_key`, `parent_key` and `data["kind"]` of each item, so a caller can

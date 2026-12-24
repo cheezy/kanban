@@ -143,8 +143,14 @@ defmodule Kanban.Imports.Mapping.Graph do
   `external_id`). An epic with no counted children is absent.
 
   Only the children on the goal's board count: the board holding most of
-  its children (section 10.2), a tie going to the epic's own board. Takes
-  the same `:board_of` option as `dependencies/2`.
+  its children (section 10.2), a tie going to the epic's own board.
+
+  Options:
+
+    * `:board_of` - as in `dependencies/2`
+    * `:parents` - items that are not imported but stand between an imported
+      one and its epic, such as the not-started story of a done sub-task
+      (`Kanban.Imports.Planner.map_run/2` finds them)
   """
   @spec goal_columns([Item.t()], [Mapping.Apply.result()] | map(), keyword()) ::
           %{String.t() => String.t()}
@@ -153,7 +159,7 @@ defmodule Kanban.Imports.Mapping.Graph do
     by_id = index(items)
 
     items
-    |> children_by_goal(by_id, index_results(results), board_of)
+    |> children_by_goal(by_id, index_results(results), opts)
     |> Map.new(fn {goal_id, children} ->
       {goal_id, place_goal(goal_id, children, by_id, board_of)}
     end)
@@ -172,7 +178,7 @@ defmodule Kanban.Imports.Mapping.Graph do
     by_id = index(items)
 
     items
-    |> children_by_goal(by_id, index_results(results), board_of)
+    |> children_by_goal(by_id, index_results(results), opts)
     |> Map.new(fn {goal_id, children} ->
       {board, _results} = goal_board(children, own_board(goal_id, by_id, board_of))
       {goal_id, board}
@@ -445,16 +451,26 @@ defmodule Kanban.Imports.Mapping.Graph do
   defp index_results(results) when is_list(results), do: Map.new(results, &{&1.external_id, &1})
 
   # The counted children's {board, result}, grouped by the epic above them.
-  defp children_by_goal(items, by_id, results, board_of) do
-    for %Item{kind: kind} = item <- items,
-        kind != :epic,
-        result = Map.get(results, item.external_id),
-        counted?(result),
-        goal_id = Hierarchy.goal_of(item, by_id),
-        child = {board_of.(item), result},
-        reduce: %{} do
-      acc -> Map.update(acc, goal_id, [child], &[child | &1])
-    end
+  defp children_by_goal(items, by_id, results, opts) do
+    board_of = board_of(opts)
+    above = opts |> Keyword.get(:parents, []) |> index() |> Map.merge(by_id)
+
+    items
+    |> Enum.filter(&counted_child?(&1, results))
+    |> Enum.group_by(
+      &imported_goal(&1, above, by_id),
+      &{board_of.(&1), Map.fetch!(results, &1.external_id)}
+    )
+    |> Map.delete(nil)
+  end
+
+  defp counted_child?(%Item{kind: :epic}, _results), do: false
+  defp counted_child?(%Item{external_id: id}, results), do: counted?(Map.get(results, id))
+
+  # The epic above `item`, when it is one of the items itself.
+  defp imported_goal(item, above, by_id) do
+    goal_id = Hierarchy.goal_of(item, above)
+    if is_map_key(by_id, goal_id), do: goal_id
   end
 
   defp place_goal(goal_id, children, by_id, board_of) do

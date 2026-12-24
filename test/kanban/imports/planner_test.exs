@@ -305,6 +305,32 @@ defmodule Kanban.Imports.PlannerTest do
       assert mapped.goal_boards == %{"id-STRA-10" => "STRA", "id-STRA-20" => "STRA"}
     end
 
+    test "keeps the rewritten parents of imported sub-tasks, to find their goal" do
+      items = [
+        epic("STRA-1", @todo),
+        item("STRA-2", under("STRA-1")),
+        item("STRA-3", under("STRA-1")),
+        item(
+          "OPS-1",
+          [kind: :subtask, status: @done, resolved_at: @resolved] ++ under("STRA-2", :issue)
+        )
+      ]
+
+      run = run()
+      staged = staged(run, items)
+      mapped = Planner.map_run(run, staged)
+
+      assert Enum.map(mapped.items, & &1.external_key) == ~w(STRA-1 OPS-1)
+      # STRA-3 has no imported sub-task, so nothing needs it.
+      assert Enum.map(mapped.parents, & &1.external_key) == ["STRA-2"]
+      assert mapped.goal_boards == %{"id-STRA-1" => "OPS"}
+
+      # A rewritten story that cannot be decoded blocks no import.
+      broken = Enum.map(staged, &if(&1.key == "STRA-2", do: %{&1 | data: %{}}, else: &1))
+      mapped = Planner.map_run(run, broken)
+      assert {mapped.parents, mapped.undecodable, mapped.goal_boards} == {[], [], %{}}
+    end
+
     test "reports an issue it cannot decode" do
       run = run()
       [bad | _] = staged = staged(run, started_items())

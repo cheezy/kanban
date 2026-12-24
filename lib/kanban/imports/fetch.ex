@@ -11,11 +11,12 @@ defmodule Kanban.Imports.Fetch do
   a refusal's audit row is kept.
 
     * `start_fetch/3` moves a `draft` run to `fetching` with a compare-and-set
-      update, checks its stored scope still makes a query, enqueues
-      `Kanban.Imports.Workers.FetchWorker` with the run's id only, and writes
-      the `import_run_started` audit event, all in one transaction: a job is
-      never enqueued for a run that did not move, and a run never moves
-      without its job.
+      update, fixes the date its done work goes back to
+      (`Kanban.Imports.Scope.freeze/2`), checks its stored scope still makes
+      a query, enqueues `Kanban.Imports.Workers.FetchWorker` with the run's id
+      only, and writes the `import_run_started` audit event, all in one
+      transaction: a job is never enqueued for a run that did not move, and a
+      run never moves without its job.
     * `cancel_run/3` locks the run, moves it from the status it holds now to
       `cancelled` and purges its staging in one transaction, then cancels its
       waiting or running job. A page the job is writing at that moment finds
@@ -131,6 +132,7 @@ defmodule Kanban.Imports.Fetch do
 
   defp begin_fetch(actor, workspace, run) do
     with {:ok, moved} <- Queries.transition_run(run, :fetching),
+         {:ok, moved} <- freeze_scope(moved),
          {:ok, _jql} <- Imports.Scope.to_jql(moved.scope),
          {:ok, _job} <- %{run_id: moved.id} |> FetchWorker.new() |> Oban.insert() do
       :ok =
@@ -143,6 +145,14 @@ defmodule Kanban.Imports.Fetch do
 
       {:ok, moved}
     end
+  end
+
+  # The scope the move returned, not the caller's copy: another request may
+  # have saved a new one since. The move holds the row's lock until commit.
+  defp freeze_scope(%Run{} = moved) do
+    moved
+    |> Ecto.Changeset.change(scope: Imports.Scope.freeze(moved.scope))
+    |> Repo.update()
   end
 
   @doc """

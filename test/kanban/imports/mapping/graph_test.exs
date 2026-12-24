@@ -384,6 +384,23 @@ defmodule Kanban.Imports.Mapping.GraphTest do
     end
   end
 
+  describe "the :parents option" do
+    test "a child counts for the epic above a parent that is not imported" do
+      epic = item("1", kind: :epic, container_ref: "PAY")
+      story = item("2", parent_external_id: "1")
+      sub_task = item("3", parent_external_id: "2", container_ref: "WEB")
+      results = [result("3", "Done", :completed)]
+
+      assert Graph.goal_boards([epic, sub_task], results) == %{}
+      assert Graph.goal_boards([epic, sub_task], results, parents: [story]) == %{"1" => "WEB"}
+      assert Graph.goal_columns([epic, sub_task], results, parents: [story]) == %{"1" => "Done"}
+
+      # An epic that is itself only a parent gets no goal, so it has no place.
+      assert Graph.goal_boards([sub_task], results, parents: [story, epic]) == %{}
+      assert Graph.goal_columns([sub_task], results, parents: [story, epic]) == %{}
+    end
+  end
+
   describe "put_blocked/2 (section 10.7)" do
     test "Blocked status for open tasks with incomplete dependencies" do
       results = [

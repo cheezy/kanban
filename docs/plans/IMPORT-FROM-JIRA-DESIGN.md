@@ -391,6 +391,27 @@ import link.
 The 90-day window of **Recent** is turned into an absolute date when the run
 is first fetched, so a later re-sync uses the same window.
 
+**As built in 1b.** The Scope page offers **Open work only**, **Recent** and
+**All**; **Archive closed work** is not offered. `Kanban.Imports.Scope` stores
+the choice as `closed_work` (`none`, `recent` or `all`) and the date as
+`closed_since`. **Recent** ends the query with
+
+```text
+(statusCategory != Done OR resolved >= "2026-09-25" OR
+ (resolved is EMPTY AND statusCategoryChangedDate >= "2026-09-25"))
+```
+
+so a Done issue with no resolution date is placed by when it entered the
+category. The date is 90 days before the date it is in UTC-12 when the fetch
+starts, because Jira reads it in the account's time zone
+([§13.5](#135-re-sync-when-the-team-keeps-working-in-jira)): no zone then
+leaves out an issue resolved exactly 90 days ago. The query names no
+resolution, because Jira refuses a JQL query naming one the site does not
+have. So under **Recent** it also fetches won't-do, cancelled and duplicate
+issues, which the table above leaves out: leaving them out, or archiving them,
+is for the step that writes them. A closed epic outside the window is not
+fetched, even when it has open children.
+
 ### 6.3 Size limits
 
 | Limit | Value | When it is reached |

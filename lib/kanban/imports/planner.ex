@@ -101,6 +101,7 @@ defmodule Kanban.Imports.Planner do
   @type mapped :: %{
           rows: [Paths.row()],
           items: [Item.t()],
+          parents: [Item.t()],
           results: [Apply.result()],
           undecodable: [blocking_error()],
           dependencies: Graph.dependencies(),
@@ -150,7 +151,9 @@ defmodule Kanban.Imports.Planner do
 
   Returns the Rewrite or import page's `rows`, the decoded `items` to
   import and their `Kanban.Imports.Mapping.Apply` `results` (in the same
-  order), the `undecodable` blocking errors, the `dependencies` of
+  order), the `parents` that are rewritten and not imported but lead from
+  an imported sub-task to its epic, so its goal is found through them, the
+  `undecodable` blocking errors, the `dependencies` of
   `Kanban.Imports.Mapping.Graph.dependencies/2` (cycles already broken) and
   the `goal_boards` of `Kanban.Imports.Mapping.Graph.goal_boards/3`, and
   the `mapping` the items were mapped with, which the writer reads again for
@@ -161,23 +164,27 @@ defmodule Kanban.Imports.Planner do
   @spec map_run(Run.t(), [StagedItem.t()]) :: mapped()
   def map_run(%Run{} = run, staged_items) when is_list(staged_items) do
     rows = Paths.split_rows(run, staged_items)
-    {items, undecodable} = decode(staged_items, import_keys(rows))
+    import_keys = import_keys(rows)
+    {items, undecodable} = decode(staged_items, import_keys)
+    # A parent that cannot be decoded blocks nothing: it is not written here.
+    {parents, _undecodable} = decode(staged_items, parent_keys(staged_items, import_keys))
 
     items
-    |> map_items()
+    |> map_items(parents)
     |> Map.merge(%{rows: rows, undecodable: undecodable})
   end
 
   # Each item through the default mapping, then the graph over them all.
-  defp map_items(items) do
+  defp map_items(items, parents) do
     mapping = Defaults.from_items(items)
     results = Enum.map(items, &Apply.apply(&1, mapping))
 
     %{
       items: items,
+      parents: parents,
       results: results,
       dependencies: Graph.dependencies(items, results: results, board_of: &board_of/1),
-      goal_boards: Graph.goal_boards(items, results, board_of: &board_of/1),
+      goal_boards: Graph.goal_boards(items, results, board_of: &board_of/1, parents: parents),
       mapping: mapping
     }
   end
@@ -206,9 +213,19 @@ defmodule Kanban.Imports.Planner do
   # Only the keys a row imports directly are mapped.
   defp import_keys(rows), do: rows |> Enum.flat_map(& &1.import) |> MapSet.new()
 
-  defp decode(staged_items, import_keys) do
+  # The parents of the items to import that are not imported themselves: a
+  # done or started sub-task's story when that one has not started.
+  defp parent_keys(staged_items, import_keys) do
+    for %{parent_key: parent} = staged <- staged_items,
+        MapSet.member?(import_keys, staged.key),
+        not MapSet.member?(import_keys, parent),
+        into: MapSet.new(),
+        do: parent
+  end
+
+  defp decode(staged_items, keys) do
     staged_items
-    |> Enum.filter(&MapSet.member?(import_keys, &1.key))
+    |> Enum.filter(&MapSet.member?(keys, &1.key))
     |> Enum.map(&decode_staged/1)
     |> split_decoded()
   end

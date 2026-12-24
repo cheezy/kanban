@@ -18765,11 +18765,6 @@ msgstr "%{names} に依頼してください。"
 
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
-msgid "Bring open work from Jira into this workspace as AI-optimized boards."
-msgstr "Jira の未完了の作業を、AI 最適化ボードとしてこのワークスペースに取り込みます。"
-
-#: lib/kanban_web/live/import_live/index.html.heex
-#, elixir-autogen, elixir-format
 msgid "Import runs"
 msgstr "インポートの実行"
 
@@ -18861,11 +18856,6 @@ msgstr "インポートに戻る"
 #, elixir-autogen, elixir-format
 msgid "Before you import"
 msgstr "インポートの前に"
-
-#: lib/kanban_web/live/import_live/new.html.heex
-#, elixir-autogen, elixir-format
-msgid "Connect a Jira Cloud site to bring its open work into this workspace."
-msgstr "Jira Cloud サイトに接続して、未完了の作業をこのワークスペースに取り込みます。"
 
 #: lib/kanban_web/live/import_live/new.ex
 #: lib/kanban_web/live/import_live/new.html.heex
@@ -19078,11 +19068,6 @@ msgstr "インポートするプロジェクトを1つ以上選択してくだ�
 
 #: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
-msgid "Choose no epics to import all of a project's open work. Choosing epics imports only those epics and the issues under them."
-msgstr "エピックを選択しない場合、プロジェクトの未完了の作業がすべてインポートされます。エピックを選択すると、そのエピックと配下の課題だけがインポートされます。"
-
-#: lib/kanban_web/live/import_live/scope.html.heex
-#, elixir-autogen, elixir-format
 msgid "Choose the Jira projects to bring across, and, if you like, only some of their epics."
 msgstr "移行する Jira プロジェクトを選択します。必要に応じて、その一部のエピックだけを選択することもできます。"
 
@@ -19167,11 +19152,6 @@ msgstr "このインポートは対象の選択を終えているため、対象
 #, elixir-autogen, elixir-format
 msgid "This import's Jira connection no longer exists. Start a new import."
 msgstr "このインポートの Jira 接続はもう存在しません。新しいインポートを開始してください。"
-
-#: lib/kanban_web/live/import_live/scope.html.heex
-#, elixir-autogen, elixir-format
-msgid "This release imports open work only: done work is left in Jira. Choosing done work, boards and filters comes in a later release."
-msgstr "このリリースでインポートされるのは未完了の作業だけです。完了した作業は Jira に残ります。完了した作業、ボード、フィルターの選択は今後のリリースで対応します。"
 
 #: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
@@ -21794,3 +21774,68 @@ msgstr[0] "完了したタスクをさらに %{count} 件表示"
 #, elixir-autogen, elixir-format
 msgid "The Agents page shows the work on your boards as it happens: a tile for each task an agent holds, with its current step and signal light, the tasks that need you first, the idle agents, the tasks finished today and the latest activity."
 msgstr "エージェントページには、ボード上の作業がその場で表示されます。エージェントが担当する各タスクのタイルに現在のステップとシグナルランプが示され、対応が必要なタスクが先頭に並び、待機中のエージェント、今日完了したタスク、最新のアクティビティも確認できます。"
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "All done work"
+msgstr "完了した作業すべて"
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Bring work from Jira into this workspace as AI-optimized boards."
+msgstr "Jira の作業を、AI 最適化ボードとしてこのワークスペースに取り込みます。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose no epics to import all of a project's work. Choosing epics imports only those epics and the issues under them."
+msgstr "エピックを選択しない場合、プロジェクトの作業がすべてインポートされます。エピックを選択すると、そのエピックと配下の課題だけがインポートされます。"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Connect a Jira Cloud site to bring its work into this workspace."
+msgstr "Jira Cloud サイトに接続して、その作業をこのワークスペースに取り込みます。"
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "Done in the last 90 days"
+msgstr "過去 90 日間に完了した作業"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Done work"
+msgstr "完了した作業"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Done work is imported as it is and never rewritten."
+msgstr "完了した作業はそのままインポートされ、書き直されることはありません。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Done work to import"
+msgstr "インポートする完了した作業"
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "None: leave done work in Jira"
+msgstr "なし: 完了した作業は Jira に残す"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "The counts on this page are of open issues only."
+msgstr "このページの件数は、未完了の課題だけを数えたものです。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Work is chosen by project and epic. Choosing Jira boards and filters comes in a later release."
+msgstr "作業はプロジェクトとエピックで選択します。Jira のボードとフィルターの選択は今後のリリースで対応します。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Chosen epics that Jira did not list"
+msgstr "選択済みで Jira の一覧にないエピック"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "These epics stay chosen until you untick them. Their issues are not in the total below."
+msgstr "これらのエピックは、チェックを外すまで選択されたままです。配下の課題は下の合計に含まれません。"

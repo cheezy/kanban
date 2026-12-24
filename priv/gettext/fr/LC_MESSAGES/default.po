@@ -18831,11 +18831,6 @@ msgstr "Demandez à %{names}."
 
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
-msgid "Bring open work from Jira into this workspace as AI-optimized boards."
-msgstr "Importez le travail en cours de Jira dans cet espace de travail sous forme de tableaux optimisés pour l'IA."
-
-#: lib/kanban_web/live/import_live/index.html.heex
-#, elixir-autogen, elixir-format
 msgid "Import runs"
 msgstr "Exécutions d'import"
 
@@ -18927,11 +18922,6 @@ msgstr "Retour aux importations"
 #, elixir-autogen, elixir-format
 msgid "Before you import"
 msgstr "Avant d'importer"
-
-#: lib/kanban_web/live/import_live/new.html.heex
-#, elixir-autogen, elixir-format
-msgid "Connect a Jira Cloud site to bring its open work into this workspace."
-msgstr "Connectez un site Jira Cloud pour importer son travail ouvert dans cet espace de travail."
 
 #: lib/kanban_web/live/import_live/new.ex
 #: lib/kanban_web/live/import_live/new.html.heex
@@ -19148,11 +19138,6 @@ msgstr "Choisissez au moins un projet à importer."
 
 #: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
-msgid "Choose no epics to import all of a project's open work. Choosing epics imports only those epics and the issues under them."
-msgstr "Ne choisissez aucune epic pour importer tout le travail ouvert d'un projet. Si vous choisissez des epics, seules ces epics et les tickets qu'elles contiennent sont importés."
-
-#: lib/kanban_web/live/import_live/scope.html.heex
-#, elixir-autogen, elixir-format
 msgid "Choose the Jira projects to bring across, and, if you like, only some of their epics."
 msgstr "Choisissez les projets Jira à reprendre et, si vous le souhaitez, seulement certaines de leurs epics."
 
@@ -19237,11 +19222,6 @@ msgstr "Cette importation a dépassé le choix de son périmètre : il ne peut p
 #, elixir-autogen, elixir-format
 msgid "This import's Jira connection no longer exists. Start a new import."
 msgstr "La connexion Jira de cette importation n'existe plus. Lancez une nouvelle importation."
-
-#: lib/kanban_web/live/import_live/scope.html.heex
-#, elixir-autogen, elixir-format
-msgid "This release imports open work only: done work is left in Jira. Choosing done work, boards and filters comes in a later release."
-msgstr "Cette version importe uniquement le travail ouvert : le travail terminé reste dans Jira. Le choix du travail terminé, des tableaux et des filtres arrivera dans une version ultérieure."
 
 #: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
@@ -21896,3 +21876,68 @@ msgstr[1] "Afficher %{count} autres tâches terminées"
 #, elixir-autogen, elixir-format
 msgid "The Agents page shows the work on your boards as it happens: a tile for each task an agent holds, with its current step and signal light, the tasks that need you first, the idle agents, the tasks finished today and the latest activity."
 msgstr "La page Agents montre le travail de vos tableaux au fur et à mesure : une tuile pour chaque tâche détenue par un agent, avec son étape en cours et son voyant, d'abord les tâches qui ont besoin de vous, puis les agents inactifs, les tâches terminées aujourd'hui et l'activité récente."
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "All done work"
+msgstr "Tout le travail terminé"
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Bring work from Jira into this workspace as AI-optimized boards."
+msgstr "Importez le travail de Jira dans cet espace de travail sous forme de tableaux optimisés pour l'IA."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose no epics to import all of a project's work. Choosing epics imports only those epics and the issues under them."
+msgstr "Ne choisissez aucune epic pour importer tout le travail d'un projet. Si vous choisissez des epics, seules ces epics et les tickets qu'elles contiennent sont importés."
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Connect a Jira Cloud site to bring its work into this workspace."
+msgstr "Connectez un site Jira Cloud pour importer son travail dans cet espace de travail."
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "Done in the last 90 days"
+msgstr "Terminé au cours des 90 derniers jours"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Done work"
+msgstr "Travail terminé"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Done work is imported as it is and never rewritten."
+msgstr "Le travail terminé est importé tel quel et n'est jamais réécrit."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Done work to import"
+msgstr "Travail terminé à importer"
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "None: leave done work in Jira"
+msgstr "Aucun : laisser le travail terminé dans Jira"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "The counts on this page are of open issues only."
+msgstr "Les nombres de cette page ne comptent que les tickets ouverts."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Work is chosen by project and epic. Choosing Jira boards and filters comes in a later release."
+msgstr "Le travail se choisit par projet et par epic. Le choix des tableaux et des filtres Jira arrivera dans une version ultérieure."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Chosen epics that Jira did not list"
+msgstr "Epics choisies que Jira n'a pas listées"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "These epics stay chosen until you untick them. Their issues are not in the total below."
+msgstr "Ces epics restent choisies jusqu'à ce que vous les décochiez. Leurs tickets ne sont pas dans le total ci-dessous."

@@ -23,6 +23,8 @@ defmodule Kanban.Imports.ScopeTest do
   @count_path "/rest/api/3/search/approximate-count"
 
   describe "to_jql/1" do
+    # These scopes have no closed_work choice, or "none", so they ask for open
+    # work only; Kanban.Imports.ScopeDoneTest covers the choice.
     test "for projects only: one quoted project clause, and open work only" do
       scope = %{"projects" => ["STRB", "STRA"], "epics" => []}
 
@@ -44,11 +46,11 @@ defmodule Kanban.Imports.ScopeTest do
                {:ok, ~s|(key in ("STRA-1") OR parent in ("STRA-1")) AND #{@open}|}
     end
 
-    test "always excludes statusCategory Done, whatever is chosen" do
+    test "with no done work chosen, excludes statusCategory Done whatever the keys" do
       for scope <- [
             %{"projects" => ["STRA"], "epics" => []},
             %{"projects" => ["STRA", "STRB"], "epics" => ["STRA-2"]},
-            %{"projects" => ["STRA"], "epics" => ["STRA-1", "STRA-2"]}
+            %{"projects" => ["STRA"], "epics" => ["STRA-1", "STRA-2"], "closed_work" => "none"}
           ] do
         assert {:ok, jql} = Scope.to_jql(scope)
         assert String.ends_with?(jql, ") AND statusCategory != Done AND level is EMPTY")
@@ -114,20 +116,24 @@ defmodule Kanban.Imports.ScopeTest do
                "epics" => ["STRB-10", "STRA-2", "STRB-3", "STRB-10"]
              }) ==
                {:ok,
-                %{"projects" => ["STRA", "STRB"], "epics" => ["STRA-2", "STRB-3", "STRB-10"]}}
+                %{
+                  "projects" => ["STRA", "STRB"],
+                  "epics" => ["STRA-2", "STRB-3", "STRB-10"],
+                  "closed_work" => "recent"
+                }}
     end
   end
 
   describe "chosen/1" do
     test "reads a stored scope's keys, and anything else as no choice" do
       assert Scope.chosen(%{"projects" => ["STRA"], "epics" => ["STRA-1"]}) ==
-               %{projects: ["STRA"], epics: ["STRA-1"]}
+               %{projects: ["STRA"], epics: ["STRA-1"], closed_work: "none"}
 
       assert Scope.chosen(%{"projects" => ["STRA", 3], "epics" => "x"}) ==
-               %{projects: ["STRA"], epics: []}
+               %{projects: ["STRA"], epics: [], closed_work: "none"}
 
-      assert Scope.chosen(%{}) == %{projects: [], epics: []}
-      assert Scope.chosen(nil) == %{projects: [], epics: []}
+      assert Scope.chosen(%{}) == %{projects: [], epics: [], closed_work: "recent"}
+      assert Scope.chosen(nil) == %{projects: [], epics: [], closed_work: "recent"}
     end
   end
 
@@ -157,6 +163,11 @@ defmodule Kanban.Imports.ScopeTest do
                7 + 6 + 2
     end
 
+    test "a chosen epic with no count narrows its project and adds nothing", ctx do
+      assert Scope.open_total(["STRA", "STRB"], ["STRB-9"], ctx.projects, ctx.epics) == 7
+      assert Scope.open_total(["STRB"], ["STRB-3", "STRB-9"], ctx.projects, ctx.epics) == 6
+    end
+
     test "nothing chosen is zero", ctx do
       assert Scope.open_total([], ["STRB-3"], ctx.projects, ctx.epics) == 0
     end
@@ -180,7 +191,13 @@ defmodule Kanban.Imports.ScopeTest do
       attrs = %{"projects" => ["STRB", "STRA"], "epics" => ["STRB-3"]}
 
       assert {:ok, %Run{} = run} = Imports.save_scope(ctx.admin_scope, ctx.run, attrs)
-      assert run.scope == %{"projects" => ["STRA", "STRB"], "epics" => ["STRB-3"]}
+
+      assert run.scope == %{
+               "projects" => ["STRA", "STRB"],
+               "epics" => ["STRB-3"],
+               "closed_work" => "recent"
+             }
+
       assert Repo.get!(Run, ctx.run.id).scope == run.scope
     end
 

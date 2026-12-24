@@ -7,7 +7,10 @@ defmodule Kanban.Imports.Mapping.Hierarchy do
 
   `Kanban.Imports.Mapping.Graph` uses it to place each goal by its
   children, and `Kanban.Imports.Writer` to set each task's parent, so the
-  preview and the write agree. Pure; every id stays a string.
+  preview and the write agree. Both also give it the parents that are not
+  imported (`Kanban.Imports.Planner.map_run/2`), so a done sub-task of a
+  story that is rewritten is still found under its epic. Pure; every id stays
+  a string.
   """
 
   alias Kanban.Imports.Item

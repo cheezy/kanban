@@ -212,13 +212,14 @@ defmodule Kanban.Imports.Writer.BoardPlan do
   end
 
   defp goal_entries(goal_pairs, mapped) do
-    goal_columns = Graph.goal_columns(mapped.items, mapped.results, board_of: &Planner.board_of/1)
+    opts = [board_of: &Planner.board_of/1, parents: mapped.parents]
+    goal_columns = Graph.goal_columns(mapped.items, mapped.results, opts)
     Enum.map(goal_pairs, &goal_entry(&1, goal_columns, mapping(mapped)))
   end
 
   defp task_entries(task_pairs, goal_pairs, mapped) do
     goal_ids = MapSet.new(goal_pairs, fn {item, _result} -> item.external_id end)
-    by_id = Map.new(mapped.items, &{&1.external_id, &1})
+    by_id = Map.new(mapped.parents ++ mapped.items, &{&1.external_id, &1})
     Enum.map(task_pairs, &task_entry(&1, by_id, goal_ids, mapping(mapped)))
   end
 

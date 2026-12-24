@@ -46,9 +46,10 @@ Do not mention the import to people outside the pilot.
 
 ## What it imports
 
-The pilot brings a Jira Cloud site's **open** work into new boards, one board
-per Jira project, named after the project's key, such as "ABC (from Jira)". Work
-is sorted by where it stands in Jira:
+The pilot brings a Jira Cloud site's open work, and as much of its done work as
+you choose, into new boards, one board per Jira project, named after the
+project's key, such as "ABC (from Jira)". Work is sorted by where it stands in
+Jira:
 
 | Work in Jira | What happens |
 |---|---|
@@ -56,7 +57,8 @@ is sorted by where it stands in Jira:
 | A not-started sub-task of a started story | Imported directly into Backlog |
 | A not-started epic, or the not-started part of a started epic | Rewritten by an agent into a goal and tasks, which land in Backlog once you sign them off. Or left in Jira, if you choose |
 | Issues with no epic | Grouped per project: the started ones imported directly, the rest rewritten or left in Jira |
-| Done work | Not imported in the pilot |
+| Done work the scope includes | Imported directly into Done, with the date it was resolved in Jira. Never rewritten |
+| Done work the scope leaves out | Stays in Jira |
 | Issues with a Jira security level | Never fetched |
 
 Nothing the import writes goes into Ready. Moving work to Ready stays a
@@ -112,9 +114,31 @@ Keep it: in the pilot the run's pages are reached by their address only.
 ### 3. Choose the scope
 
 On **Choose what to import**, pick the Jira projects, and optionally narrow
-them to some of their epics. Each project shows its open issue count. Choose
-**Save and fetch**. The run page shows the fetch as it goes; when it ends,
-everything chosen has been fetched and the run is ready for the next step.
+them to some of their epics. Each project shows its open issue count.
+
+A chosen epic that Jira does not list, because it was deleted or moved since
+or because the list did not load, stays chosen and is shown apart. Untick it to
+leave it out. When it was the only epic chosen in its project, the whole
+project is then chosen. Untick an epic that was deleted before you fetch: Jira
+can refuse a search that names an issue it no longer has, and the fetch then
+fails.
+
+**Done work to import** says how much finished work comes too:
+
+| Choice | What is imported |
+|---|---|
+| None: leave done work in Jira | Open work only |
+| Done in the last 90 days (the default) | Open work, and work resolved in the 90 days before the fetch starts. An issue your workflow closes without a resolution date counts from when it moved to a done status |
+| All done work | Everything in the chosen projects and epics |
+
+The 90 days are fixed when the fetch starts. Jira reads the date in your Jira
+profile's time zone, so work done up to about two days earlier can come too.
+When Jira has no resolution date for a done issue, its task takes the date of
+its last move to a done status.
+
+Choose **Save and fetch**. The run page shows the fetch as it goes; when it
+ends, everything chosen has been fetched and the run is ready for the next
+step.
 
 ### 4. Rewrite or import
 
@@ -339,7 +363,7 @@ does not yet:
 - rewrite with any agent runtime other than Claude Code;
 - connect to Jira Data Center or sign in with OAuth: Jira Cloud with a
   classic API token only;
-- import done work, or scope a run by Jira board, filter or JQL;
+- scope a run by Jira board, filter or JQL;
 - offer a mapping page, custom field mapping or **Invite** for unmatched
   people;
 - discard a draft, rebuild a bundle or download all the Jira data;

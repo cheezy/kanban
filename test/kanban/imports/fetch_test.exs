@@ -103,6 +103,24 @@ defmodule Kanban.Imports.FetchTest do
       assert_receive {:import_run_updated, %{status: :fetching}}
     end
 
+    test "fixes the date its done work goes back to in the scope the run holds now", ctx do
+      recent = %{"projects" => ["STRA"], "epics" => [], "closed_work" => "recent"}
+      # Saved by another request after ctx.run was read.
+      ctx.run |> Ecto.Changeset.change(scope: recent) |> Repo.update!()
+
+      now = DateTime.utc_now()
+      assert {:ok, run} = Fetch.start_fetch(ctx.admin_scope, ctx.run)
+
+      # Both sides of midnight, should it fall during the call.
+      assert run.scope in [
+               Kanban.Imports.Scope.freeze(recent, now),
+               Kanban.Imports.Scope.freeze(recent, DateTime.utc_now())
+             ]
+
+      assert %{"closed_since" => <<_date::binary-size(10)>>} = run.scope
+      assert Repo.reload!(run).scope == run.scope
+    end
+
     test "refuses a member and queues nothing", ctx do
       assert Fetch.start_fetch(ctx.member_scope, ctx.run) == {:error, :forbidden}
 

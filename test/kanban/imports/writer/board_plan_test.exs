@@ -51,6 +51,32 @@ defmodule Kanban.Imports.Writer.BoardPlanTest do
       assert entry(plan, "STRA-30").goal_external_id == nil
     end
 
+    test "a sub-task whose story is rewritten stays under its epic's goal" do
+      # STRA-12 has not started, so it is rewritten and not on the board, but
+      # its done and started sub-tasks are. STRA-99 is not staged.
+      items = [
+        jira_epic("STRA-10", jira_status(:todo)),
+        jira_item("STRA-12", jira_under("STRA-10")),
+        jira_item("STRA-13", [status: jira_status(:done)] ++ jira_subtask_of("STRA-12")),
+        jira_item(
+          "STRA-14",
+          [status: jira_status(:in_progress)] ++ jira_subtask_of("STRA-12")
+        ),
+        jira_item("STRA-15", [status: jira_status(:done)] ++ jira_subtask_of("STRA-99"))
+      ]
+
+      plan = plan(items)
+
+      assert Enum.map(plan.tasks, & &1.external_key) == ~w(STRA-13 STRA-14 STRA-15)
+      assert entry(plan, "STRA-13").goal_external_id == "id-STRA-10"
+      assert entry(plan, "STRA-14").goal_external_id == "id-STRA-10"
+      assert entry(plan, "STRA-15").goal_external_id == nil
+      # The goal's column comes from those sub-tasks too: with none counted it
+      # would fall back to the epic's own.
+      assert entry(plan, "STRA-10").column == "Doing"
+      assert entry(plan, "STRA-13").unmapped["parent_key"] == "STRA-12"
+    end
+
     test "a child on another board loses its goal" do
       items = [
         jira_epic("STRA-10", jira_status(:in_progress)),

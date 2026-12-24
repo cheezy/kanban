@@ -438,8 +438,8 @@ defmodule Kanban.Imports do
   end
 
   @doc """
-  Saves the projects and epics a `draft` run will fetch (`attrs` with
-  `projects` and `epics` keys, validated by `Kanban.Imports.Scope.new/1`).
+  Saves what a `draft` run will fetch (`attrs` with `projects`, `epics` and
+  `closed_work` keys, validated by `Kanban.Imports.Scope.new/1`).
 
   The caller's role is read again for the run's workspace and checked as
   `:start_run`, with the run's id on any refusal's audit row. The scope is

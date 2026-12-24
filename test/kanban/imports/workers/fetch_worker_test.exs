@@ -101,6 +101,18 @@ defmodule Kanban.Imports.Workers.FetchWorkerTest do
       assert second["nextPageToken"] == token("search_jql_page_1")
     end
 
+    test "every page asks for done work back to the date the run's scope holds", %{run: run} do
+      scope = Map.merge(run.scope, %{"closed_work" => "recent", "closed_since" => "2026-01-15"})
+      run = run |> Ecto.Changeset.change(scope: scope) |> Repo.update!()
+      JiraStub.stub_fetch()
+
+      assert :ok = perform(run)
+
+      assert [first, second] = searches(JiraStub.requests())
+      assert first["jql"] =~ ~s|resolved >= "2026-01-15"|
+      assert second["jql"] == first["jql"]
+    end
+
     test "a job run again for a fetched run does nothing", %{run: run} do
       JiraStub.stub_fetch()
       assert :ok = perform(run)

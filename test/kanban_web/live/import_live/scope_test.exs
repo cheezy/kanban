@@ -79,6 +79,12 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
     render_async(view)
   end
 
+  # Whether `choice` is the one selected option of the done-work select.
+  defp selected(view, choice) do
+    view |> element("#scope-closed-work-choice option[selected]") |> render() =~
+      ~s|value="#{choice}"|
+  end
+
   # Two projects, STRA and STRB, each with one epic; counts by exact JQL.
   defp stub_jira(names \\ %{"STRA" => "Project A", "STRB" => "Project B"}) do
     test_pid = self()
@@ -87,6 +93,42 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
       send(test_pid, {:jira, conn.request_path})
       answer(conn, conn.request_path, names)
     end)
+  end
+
+  # As stub_jira/0, but a request to `path` waits: the test receives
+  # {:held, pid} and sends that pid :answer.
+  defp stub_jira_held(path) do
+    test_pid = self()
+
+    Req.Test.stub(Client, fn conn ->
+      if conn.request_path == path, do: hold(test_pid)
+      answer(conn, conn.request_path, %{"STRA" => "Project A", "STRB" => "Project B"})
+    end)
+  end
+
+  defp hold(test_pid) do
+    send(test_pid, {:held, self()})
+
+    receive do
+      :answer -> :ok
+    after
+      5_000 -> :ok
+    end
+  end
+
+  # A draft that already holds the epic STRB-3 of STRB.
+  defp saved_run(ctx) do
+    run_fixture(ctx.workspace, %{
+      connection_id: ctx.connection.id,
+      scope: %{"projects" => ["STRB"], "epics" => ["STRB-3"], "closed_work" => "recent"}
+    })
+  end
+
+  # A form that ticks `projects` and names no checkbox as shown, such as one
+  # drawn before the lists arrived, sent when the select changes.
+  defp change_done_work(view, choice, projects) do
+    params = %{"projects" => ["" | projects], "epics" => [""], "closed_work" => choice}
+    render_hook(view, "change", %{"scope" => params})
   end
 
   defp answer(conn, "/rest/api/3/project/search", names) do
@@ -154,7 +196,254 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
       assert render(view) =~ "Scope saved."
 
       assert Repo.get!(Run, ctx.run.id).scope ==
-               %{"projects" => ["STRB"], "epics" => ["STRB-3"]}
+               %{"projects" => ["STRB"], "epics" => ["STRB-3"], "closed_work" => "recent"}
+    end
+
+    test "Scope page saves the closed-work choice", ctx do
+      stub_jira()
+      view = open_page(ctx)
+
+      # The three choices, the 90-day window chosen until the importer says
+      # otherwise.
+      for {value, label} <- [
+            {"none", "None: leave done work in Jira"},
+            {"recent", "Done in the last 90 days"},
+            {"all", "All done work"}
+          ] do
+        assert has_element?(view, ~s|#scope-closed-work-choice option[value="#{value}"]|, label)
+      end
+
+      assert selected(view, "recent")
+
+      for choice <- ["none", "all", "recent"] do
+        params = %{"projects" => ["STRA"], "epics" => [], "closed_work" => choice}
+        view |> element("#scope-form") |> render_change(%{"scope" => params})
+        render_async(view)
+        assert selected(view, choice)
+
+        # The submit sends what the page shows, as a browser does.
+        view |> element("#scope-form") |> render_submit()
+
+        assert Repo.get!(Run, ctx.run.id).scope ==
+                 %{"projects" => ["STRA"], "epics" => [], "closed_work" => choice}
+      end
+    end
+
+    test "a crafted done-work choice leaves the current one", ctx do
+      stub_jira()
+      view = open_page(ctx)
+
+      for sent <- ["none", "everything", ["all"], %{"x" => "all"}] do
+        params = %{"projects" => ["STRA"], "closed_work" => sent}
+        render_hook(view, "save", %{"scope" => params})
+
+        assert Repo.get!(Run, ctx.run.id).scope["closed_work"] == "none"
+      end
+    end
+
+    test "a saved choice is shown again, and an old draft shows it leaves done work out", ctx do
+      stub_jira()
+
+      for {saved, shown} <- [{%{"closed_work" => "all"}, "all"}, {%{}, "none"}] do
+        scope = Map.merge(%{"projects" => ["STRB"], "epics" => []}, saved)
+        run = run_fixture(ctx.workspace, %{connection_id: ctx.connection.id, scope: scope})
+
+        assert ctx |> open_page(run) |> selected(shown)
+      end
+    end
+
+    test "changing the done-work choice while Jira loads keeps the chosen projects and epics",
+         ctx do
+      # The project list, then the epics: until each arrives, its checkboxes
+      # are not on the page, so the form sends none.
+      for {path, sent} <- [
+            {"/rest/api/3/project/search", []},
+            {"/rest/api/3/search/jql", ["STRB"]}
+          ] do
+        run = saved_run(ctx)
+        stub_jira_held(path)
+        {:ok, view, _html} = live(logged_in(ctx, ctx.org_admin), path(run))
+        assert_receive {:held, jira}, 1_000
+        render(view)
+        refute has_element?(view, "#scope-epic-STRB-3")
+
+        change_done_work(view, "all", sent)
+        send(jira, :answer)
+        render_async(view)
+        render_async(view)
+
+        assert has_element?(view, "#scope-project-STRB input[checked]"), path
+        assert has_element?(view, "#scope-epic-STRB-3 input[checked]"), path
+
+        view |> element("#scope-form") |> render_submit()
+
+        assert Repo.get!(Run, run.id).scope ==
+                 %{"projects" => ["STRB"], "epics" => ["STRB-3"], "closed_work" => "all"}
+      end
+    end
+
+    test "with the epics' load failed, the chosen epics are shown and a save keeps them", ctx do
+      run = saved_run(ctx)
+
+      Req.Test.stub(Client, fn conn ->
+        if conn.request_path == "/rest/api/3/search/jql",
+          do: conn |> Plug.Conn.put_status(401) |> Req.Test.json(%{"errorMessages" => ["no"]}),
+          else: answer(conn, conn.request_path, %{"STRA" => "Project A", "STRB" => "Project B"})
+      end)
+
+      view = open_page(ctx, run)
+      assert has_element?(view, "#scope-epics-error")
+      # The page says so, and does not count the whole project as chosen.
+      assert has_element?(view, "#scope-unlisted-epic-STRB-3 input[checked]")
+      assert has_element?(view, "#scope-total", "About 0 open issues chosen")
+
+      change_done_work(view, "none", ["STRB"])
+      view |> element("#scope-form") |> render_submit()
+
+      assert Repo.get!(Run, run.id).scope ==
+               %{"projects" => ["STRB"], "epics" => ["STRB-3"], "closed_work" => "none"}
+
+      # Leaving the project still leaves its epics.
+      choose(view, ["STRA"])
+      view |> element("#scope-form") |> render_submit()
+
+      assert %{"projects" => ["STRA"], "epics" => []} = Repo.get!(Run, run.id).scope
+    end
+
+    test "a form drawn before the epics arrived does not untick them", ctx do
+      stub_jira()
+
+      # The page has the epics; the form was drawn when it had the projects
+      # only, or neither.
+      for {projects, shown} <- [{["STRB"], ["STRA", "STRB"]}, {[], []}],
+          event <- ["save", "change"] do
+        run = saved_run(ctx)
+        view = open_page(ctx, run)
+
+        render_hook(view, event, %{
+          "scope" => %{
+            "projects" => ["" | projects],
+            "projects_shown" => shown,
+            "epics" => [""],
+            "closed_work" => "all"
+          }
+        })
+
+        assert has_element?(view, "#scope-epic-STRB-3 input[checked]")
+        view |> element("#scope-form") |> render_submit()
+
+        assert Repo.get!(Run, run.id).scope ==
+                 %{"projects" => ["STRB"], "epics" => ["STRB-3"], "closed_work" => "all"}
+      end
+    end
+
+    test "unticking a shown project or epic takes it out", ctx do
+      stub_jira()
+      run = saved_run(ctx)
+      view = open_page(ctx, run)
+
+      # What a browser sends: the form's own hidden fields name what it shows.
+      choose(view, ["STRB"], [""])
+      refute has_element?(view, "#scope-epic-STRB-3 input[checked]")
+      assert has_element?(view, "#scope-total", "About 40 open issues chosen")
+
+      choose(view, [""])
+      refute has_element?(view, "#scope-project-STRB input[checked]")
+      refute has_element?(view, "#save-scope:not([disabled])")
+    end
+
+    test "an epic ticked while a newly chosen project's epics load is kept", ctx do
+      stub_jira()
+      view = open_page(ctx)
+      choose(view, ["STRB"])
+
+      stub_jira_held("/rest/api/3/search/jql")
+      drawn = %{"projects_shown" => ["STRA", "STRB"], "projects" => ["STRA", "STRB"]}
+      render_hook(view, "change", %{"scope" => drawn})
+      assert_receive {:held, jira}, 1_000
+
+      ticked = Map.merge(drawn, %{"epics" => ["STRB-3"], "epics_shown" => ["STRB-3"]})
+      render_hook(view, "change", %{"scope" => ticked})
+      send(jira, :answer)
+      render_async(view)
+
+      assert has_element?(view, "#scope-epic-STRB-3 input[checked]")
+      refute has_element?(view, "#scope-epic-STRA-1 input[checked]")
+    end
+
+    test "a chosen epic that Jira no longer lists stays chosen until it is unticked", ctx do
+      stub_jira()
+      scope = %{"projects" => ["STRB"], "epics" => ["STRB-9"], "closed_work" => "recent"}
+      run = run_fixture(ctx.workspace, %{connection_id: ctx.connection.id, scope: scope})
+      view = open_page(ctx, run)
+
+      assert has_element?(view, "#scope-unlisted-epics", "Chosen epics that Jira did not list")
+      assert has_element?(view, "#scope-unlisted-epic-STRB-9 input[checked]")
+      # Not the 40 of the whole project, which is not what is chosen.
+      assert has_element?(view, "#scope-total", "About 0 open issues chosen")
+
+      view |> element("#scope-form") |> render_submit()
+      assert Repo.get!(Run, run.id).scope == scope
+
+      choose(view, ["STRB"], [""])
+      refute has_element?(view, "#scope-unlisted-epics")
+      assert has_element?(view, "#scope-total", "About 40 open issues chosen")
+    end
+
+    test "a form sent again after a reconnect keeps its projects, epics and done work", ctx do
+      run = saved_run(ctx)
+      stub_jira_held("/rest/api/3/project/search")
+      {:ok, view, _html} = live(logged_in(ctx, ctx.org_admin), path(run))
+      assert_receive {:held, jira}, 1_000
+
+      replayed = %{
+        "projects" => ["", "STRA", "EVIL"],
+        "projects_shown" => ["STRA", "STRB"],
+        "epics" => ["", "STRA-1", "EVIL-1"],
+        "epics_shown" => ["STRA-1"],
+        "closed_work" => "all"
+      }
+
+      render_hook(view, "change", %{"scope" => replayed})
+
+      # Nothing is saved before the choice is checked against Jira's list.
+      render_hook(view, "save", %{"scope" => replayed})
+      assert %{"projects" => ["STRB"]} = Repo.get!(Run, run.id).scope
+
+      send(jira, :answer)
+      render_async(view)
+      render_async(view)
+
+      assert has_element?(view, "#scope-project-STRA input[checked]")
+      refute has_element?(view, "#scope-project-STRB input[checked]")
+      refute has_element?(view, "#scope-unlisted-epics")
+      view |> element("#scope-form") |> render_submit()
+
+      assert Repo.get!(Run, run.id).scope ==
+               %{"projects" => ["STRA"], "epics" => ["STRA-1"], "closed_work" => "all"}
+    end
+
+    test "a form sent again while the epics load keeps its unsaved epics", ctx do
+      scope = %{"projects" => ["STRB"], "epics" => [], "closed_work" => "recent"}
+      run = run_fixture(ctx.workspace, %{connection_id: ctx.connection.id, scope: scope})
+      stub_jira_held("/rest/api/3/search/jql")
+      {:ok, view, _html} = live(logged_in(ctx, ctx.org_admin), path(run))
+      assert_receive {:held, jira}, 1_000
+
+      replayed = %{
+        "projects" => ["", "STRB"],
+        "projects_shown" => ["STRA", "STRB"],
+        "epics" => ["", "STRB-3", "STRA-1"],
+        "epics_shown" => ["STRB-3"]
+      }
+
+      render_hook(view, "change", %{"scope" => replayed})
+      send(jira, :answer)
+      render_async(view)
+
+      assert has_element?(view, "#scope-epic-STRB-3 input[checked]")
+      # STRA-1's project is not chosen.
+      refute has_element?(view, "#scope-unlisted-epics")
     end
 
     test "a project with no chosen epic counts all of its open work", ctx do
@@ -198,7 +487,7 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
       })
 
       assert Repo.get!(Run, ctx.run.id).scope ==
-               %{"projects" => ["STRB"], "epics" => ["STRB-3"]}
+               %{"projects" => ["STRB"], "epics" => ["STRB-3"], "closed_work" => "recent"}
     end
 
     test "Save and fetch saves the scope, starts the fetch and opens the run page", ctx do
@@ -214,7 +503,9 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
 
       run = Repo.get!(Run, ctx.run.id)
       assert run.status == :fetching
-      assert run.scope == %{"projects" => ["STRB"], "epics" => []}
+      assert %{"projects" => ["STRB"], "epics" => [], "closed_work" => "recent"} = run.scope
+      # The fetch fixes the date the window starts at.
+      assert {:ok, %Date{}} = Date.from_iso8601(run.scope["closed_since"])
 
       worker = inspect(Kanban.Imports.Workers.FetchWorker)
 
@@ -281,13 +572,16 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
         run_fixture(ctx.workspace, %{
           connection_id: ctx.connection.id,
           status: :fetching,
-          scope: %{"projects" => ["STRA"], "epics" => []}
+          scope: %{"projects" => ["STRA"], "epics" => [], "closed_work" => "all"}
         })
 
       view = open_page(ctx, run)
 
       assert has_element?(view, "#scope-not-draft")
       assert has_element?(view, "#scope-saved-projects", "STRA")
+      assert has_element?(view, "#scope-saved-closed-work", "All done work")
+      refute has_element?(view, "#scope-closed-work-choice")
+      refute has_element?(view, "#scope-counts-note")
       refute has_element?(view, "#save-scope")
       refute_received {:jira, _path}
     end
@@ -306,6 +600,8 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
       # The page shows the scope the run holds, not the refused choice.
       assert has_element?(view, "#scope-saved-projects", "No projects were chosen.")
       refute has_element?(view, "#scope-saved-projects", "STRA")
+      # Nothing was saved, so no done-work choice is shown as if it had been.
+      refute has_element?(view, "#scope-closed-work")
       assert Repo.get!(Run, ctx.run.id).scope == %{}
     end
   end
@@ -363,7 +659,10 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
   end
 
   describe "translations" do
-    for {locale, title} <- [{"de", "Auswahl für den Import"}, {"ja", "インポートする内容を選択"}] do
+    for {locale, title, recent} <- [
+          {"de", "Auswahl für den Import", "In den letzten 90 Tagen erledigt"},
+          {"ja", "インポートする内容を選択", "過去 90 日間に完了した作業"}
+        ] do
       test "renders in #{locale} with a long project name and counts", ctx do
         stub_jira(%{"STRA" => @long_name, "STRB" => "Project B"})
 
@@ -379,7 +678,8 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
         assert has_element?(view, "#import-scope-title", unquote(title))
         assert has_element?(view, "#scope-project-STRA", @long_name)
         refute has_element?(view, "#scope-project-STRA", "open issues")
-        refute has_element?(view, "#scope-later-note", "This release imports open work only")
+        refute has_element?(view, "#scope-later-note", "Work is chosen by project and epic")
+        assert has_element?(view, "#scope-closed-work-choice option[selected]", unquote(recent))
       end
     end
   end
