@@ -3,8 +3,9 @@ defmodule Kanban.Metrics.DailyThroughput do
   One row of the `board_daily_throughputs` rollup: how many non-goal tasks on
   a board were completed on one UTC calendar day.
 
-  Rows are written only by `Kanban.Metrics.Throughput.refresh_days/2`, which
-  rebuilds a window of days from the tasks table, and are read through
+  Rows are written only by `Kanban.Metrics.Throughput.refresh_days/2` and
+  `Kanban.Metrics.Throughput.refresh_boards/3`, which rebuild a window of days
+  from the tasks table, and are read through
   `Kanban.Metrics.Throughput.daily_counts_by_board/3`. A day with no
   completions has no row, so the table grows with active board-days rather
   than with calendar days. Rows are deleted with their board.

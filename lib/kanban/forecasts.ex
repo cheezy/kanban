@@ -7,9 +7,11 @@ defmodule Kanban.Forecasts do
   `Kanban.Targets.MonteCarlo` and upsert it into `target_forecasts` or
   `program_forecasts`, and readers fetch the stored rows in one query with
   `list_target_forecasts/1` or `list_program_forecasts/1`. Nothing here
-  schedules a recompute: `Kanban.Forecasts.Worker` does, after a completion
-  and from the hourly sweep, reading which subjects to recompute through
-  `subjects_for_task/1`, `subjects_for_target/1` and `list_sweep_ids/1`.
+  schedules a recompute: `Kanban.Forecasts.Worker` does, after a completion,
+  a dependency change, a Jira import or its undo, and from the hourly sweep,
+  reading which subjects to recompute through
+  `subjects_for_task/1`, `subjects_for_target/1`, `subjects_for_boards/1` and
+  `list_sweep_ids/1`.
 
   ## What is forecast
 
@@ -182,8 +184,11 @@ defmodule Kanban.Forecasts do
   order: the target itself, every active target that depends on it directly
   or through a chain (`Kanban.Targets.dependent_closure/1`, one query), and
   the active program of each. Never its predecessors: a dependent's forecast
-  waits on theirs, not the other way round. A missing or archived target, or
-  `nil`, gives `[]`; a target outside any active program adds no program.
+  waits on theirs, not the other way round. An archived target gives its
+  active program only: a program pools the goals of its archived members, while
+  the target has no forecast and its dependents already skip it. A missing
+  target, or `nil`, gives `[]`; a target outside any active program adds no
+  program.
   """
   @spec subjects_for_target(pos_integer() | nil) :: [{:target | :program, pos_integer()}]
   def subjects_for_target(nil), do: []
@@ -192,27 +197,52 @@ defmodule Kanban.Forecasts do
     rows =
       [target_id | Targets.dependent_closure([target_id])]
       |> Enum.uniq()
-      |> active_subjects_query()
+      |> subjects_query()
       |> Repo.all()
 
-    rows |> List.keymember?(target_id, 0) |> subjects(rows)
+    rows |> List.keyfind(target_id, 0) |> subjects(rows)
   end
 
-  defp active_subjects_query(target_ids) do
+  @doc """
+  The forecast subjects a change to the throughput of the boards in
+  `board_ids` moves: every target with a goal on one of them, the targets that
+  depend on it and their programs, as listed by `subjects_for_target/1`, each
+  once. Boards with no such goal give `[]`. Unscoped: for enqueueing a
+  recompute, never for display.
+  """
+  @spec subjects_for_boards([pos_integer()]) :: [{:target | :program, pos_integer()}]
+  def subjects_for_boards(board_ids) when is_list(board_ids) do
+    from(g in Task,
+      join: c in assoc(g, :column),
+      where: g.type == ^:goal and not is_nil(g.target_id),
+      where: c.board_id in ^board_ids,
+      distinct: true,
+      order_by: g.target_id,
+      select: g.target_id
+    )
+    |> Repo.all()
+    |> Enum.flat_map(&subjects_for_target/1)
+    |> Enum.uniq()
+  end
+
+  # Each target with its active program, if any, and whether it is active.
+  defp subjects_query(target_ids) do
     from(t in DeliveryTarget,
       left_join: p in Program,
       on: p.id == t.program_id and is_nil(p.archived_at),
-      where: t.id in ^target_ids and is_nil(t.archived_at),
-      select: {t.id, p.id}
+      where: t.id in ^target_ids,
+      select: {t.id, p.id, is_nil(t.archived_at)}
     )
   end
 
-  # The seed itself must be active: an archived target's dependents already
-  # skip it, so a change to it moves no forecast.
-  defp subjects(false = _seed_active?, _rows), do: []
+  # By the row of the target the change is to.
+  defp subjects(nil, _rows), do: []
+  defp subjects({_id, program_id, false = _active?}, _rows), do: tagged(:program, [program_id])
 
-  defp subjects(true = _seed_active?, rows) do
-    {target_ids, program_ids} = Enum.unzip(rows)
+  defp subjects({_id, _program_id, true = _active?}, rows) do
+    {target_ids, program_ids} =
+      Enum.unzip(for {id, program_id, true} <- rows, do: {id, program_id})
+
     tagged(:target, target_ids) ++ tagged(:program, program_ids)
   end
 

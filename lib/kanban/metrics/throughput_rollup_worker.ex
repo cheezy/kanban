@@ -1,7 +1,8 @@
 defmodule Kanban.Metrics.ThroughputRollupWorker do
   @moduledoc """
   Keeps the `board_daily_throughputs` rollup current (W2978), through
-  `Kanban.Metrics.Throughput.refresh_days/2`. It holds no queries itself.
+  `Kanban.Metrics.Throughput.refresh_days/2` and
+  `Kanban.Metrics.Throughput.refresh_boards/3`. It holds no queries itself.
 
   ## Nightly refresh
 
@@ -42,9 +43,23 @@ defmodule Kanban.Metrics.ThroughputRollupWorker do
   straight into `oban_jobs` because Oban is not running during `bin/migrate`.
   The running nodes pick it up, so no manual step is needed after a deploy.
 
-  Args with any other `"mode"`, a `"to"` without a mode, or a backfill
-  without a valid `"to"` or `"floor"`, are cancelled rather than run as
-  something else.
+  ## Some boards only
+
+  A job with `%{"mode" => "boards", "board_ids" => [id], "from" =>
+  "YYYY-MM-DD", "to" => "YYYY-MM-DD"}` rebuilds those boards' rows for those
+  days and no other row, for a change that wrote old completions on boards it
+  knows: a Jira import or its undo
+  (`Kanban.Imports.ThroughputRefresh`). It runs as one job however long the
+  range is, since it reads the tasks of those boards only. It then enqueues a
+  forecast recompute for the targets and programs with a goal on one of them
+  (`Kanban.Forecasts.Worker.enqueue_for_boards/1`). A failure in that enqueue
+  is logged and never fails the job. Enqueue one with `enqueue_boards/3`.
+
+  ## Refused args
+
+  Args with any other `"mode"`, a `"to"` without a mode, a backfill without a
+  valid `"to"` or `"floor"`, or a boards job without valid ids and days, are
+  cancelled rather than run as something else.
 
   Every run is safe to repeat: a refresh replaces its window rather than
   adding to it, so an Oban lifeline re-run, or a nightly run overlapping a
@@ -53,7 +68,8 @@ defmodule Kanban.Metrics.ThroughputRollupWorker do
 
   # A failed nightly run is redone by the next night's refresh of the same
   # three days; a failed backfill chunk is redone by the next weekly resync
-  # or restarted with enqueue_backfill/1.
+  # or restarted with enqueue_backfill/1. A boards job has no later run that
+  # covers its whole range, so enqueue_boards/3 gives it more attempts.
   use Oban.Worker, queue: :maintenance, max_attempts: 1
 
   alias Kanban.Forecasts
@@ -64,6 +80,7 @@ defmodule Kanban.Metrics.ThroughputRollupWorker do
   @nightly_days 3
   @resync_days 90
   @chunk_days 30
+  @boards_attempts 3
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"mode" => "backfill", "to" => to} = args}) when is_binary(to) do
@@ -84,6 +101,15 @@ defmodule Kanban.Metrics.ThroughputRollupWorker do
     floor = Date.add(yesterday, -(@resync_days - 1))
     {:ok, _job} = enqueue_backfill(yesterday, floor)
     :ok
+  end
+
+  def perform(%Oban.Job{args: %{"mode" => "boards"} = args}) do
+    yesterday = args |> today() |> Date.add(-1)
+
+    case parse_boards(args) do
+      {:ok, board_ids, from, to} -> refresh_boards(board_ids, from, earliest_of(to, yesterday))
+      {:error, reason} -> {:cancel, reason}
+    end
   end
 
   def perform(%Oban.Job{args: %{"mode" => _unknown}}), do: {:cancel, :unknown_mode}
@@ -111,6 +137,34 @@ defmodule Kanban.Metrics.ThroughputRollupWorker do
     to
     |> backfill_args(floor)
     |> new()
+    |> Oban.insert()
+  end
+
+  @doc """
+  Enqueues a rebuild of the rows of `board_ids` for the UTC days `from`
+  through `to`, inclusive. The args hold the ids and the two days only, the
+  ids sorted and each once. While a job with the same args waits to run, a
+  second call returns that job; a running one never blocks a new one. Returns
+  the result of `Oban.insert/1`, so inside a transaction the job is there only
+  once it commits.
+  """
+  @spec enqueue_boards([pos_integer(), ...], Date.t(), Date.t()) ::
+          {:ok, Oban.Job.t()} | {:error, term()}
+  def enqueue_boards([_ | _] = board_ids, %Date{} = from, %Date{} = to) do
+    %{
+      "mode" => "boards",
+      "board_ids" => board_ids |> Enum.uniq() |> Enum.sort(),
+      "from" => Date.to_iso8601(from),
+      "to" => Date.to_iso8601(to)
+    }
+    |> new(
+      max_attempts: @boards_attempts,
+      unique: [
+        period: :infinity,
+        fields: [:worker, :args],
+        states: [:available, :scheduled, :retryable]
+      ]
+    )
     |> Oban.insert()
   end
 
@@ -152,6 +206,21 @@ defmodule Kanban.Metrics.ThroughputRollupWorker do
       0
   end
 
+  defp refresh_boards(board_ids, from, to) do
+    case Throughput.refresh_boards(board_ids, from, to) do
+      {:ok, _written} -> enqueue_board_forecasts(board_ids)
+      {:error, reason} -> {:cancel, reason}
+    end
+  end
+
+  defp enqueue_board_forecasts(board_ids) do
+    Forecasts.Worker.enqueue_for_boards(board_ids)
+  rescue
+    exception ->
+      Logger.warning("boards forecast enqueue failed: #{inspect(exception.__struct__)}")
+      :ok
+  end
+
   defp more_to_backfill?(nil, _from, _floor), do: false
 
   defp more_to_backfill?(earliest, from, nil), do: Date.compare(earliest, from) == :lt
@@ -168,6 +237,30 @@ defmodule Kanban.Metrics.ThroughputRollupWorker do
 
   defp parse_floor(%{"floor" => _not_a_string}), do: {:error, :invalid_floor}
   defp parse_floor(_args), do: {:ok, nil}
+
+  defp parse_boards(args) do
+    with {:ok, board_ids} <- parse_board_ids(args["board_ids"]),
+         {:ok, from} <- parse_day(args["from"], :invalid_from),
+         {:ok, to} <- parse_day(args["to"], :invalid_to),
+         do: {:ok, board_ids, from, to}
+  end
+
+  defp parse_board_ids([_ | _] = ids) do
+    if Enum.all?(ids, &(is_integer(&1) and &1 > 0)),
+      do: {:ok, ids},
+      else: {:error, :invalid_board_ids}
+  end
+
+  defp parse_board_ids(_ids), do: {:error, :invalid_board_ids}
+
+  defp parse_day(day, reason) when is_binary(day) do
+    case Date.from_iso8601(day) do
+      {:ok, date} -> {:ok, date}
+      {:error, _reason} -> {:error, reason}
+    end
+  end
+
+  defp parse_day(_not_a_string, reason), do: {:error, reason}
 
   defp earliest_of(a, b) do
     case Date.compare(a, b) do

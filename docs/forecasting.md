@@ -93,6 +93,13 @@ Board throughput therefore changes once a day, which is why a completion only
 recomputes its own target, the targets that depend on it and their programs
 (see Triggers).
 
+A Jira import is the exception: it writes done work with its Jira completion
+dates, which can be years old. When a run is imported, and when it is undone,
+`Kanban.Imports.ThroughputRefresh` enqueues one job that refreshes only the
+boards holding the run's done work, from its oldest completion up to
+yesterday (`Kanban.Metrics.ThroughputRollupWorker.enqueue_boards/3`). A run
+with no work completed before today enqueues none.
+
 ## Storage
 
 `Kanban.Forecasts` stores one row per target in `target_forecasts` and one
@@ -133,8 +140,9 @@ read their dependents. A diamond enqueues the shared descendant once:
    after the approval's transaction commits, so a rolled-back approval
    enqueues nothing.
 
-A task with no parent goal, a goal with no target, or an archived target
-enqueues nothing. Other targets on the same board are never enqueued unless
+A task with no parent goal or a goal with no target enqueues nothing. An
+archived target enqueues only its active program, which still pools the goals
+of its archived members. Other targets on the same board are never enqueued unless
 they depend on the task's target: their remaining counts did not change, and
 their throughput only changes at the nightly rollup.
 
@@ -154,6 +162,17 @@ its program. `executing` is deliberately not in those states: a completion
 that arrives while the subject's recompute is running schedules a fresh job,
 so its change is never lost. A failure to insert the job is logged and never
 fails the completion.
+
+### After a Jira import or its undo
+
+Once the refresh of the imported boards has run, it enqueues a recompute of
+every active target with a goal on one of them, the targets that depend on it
+and their programs (`Kanban.Forecasts.Worker.enqueue_for_boards/1`), or, for
+an archived target, its active program only. An undo deletes those goals with
+their boards, so it reads the same targets first and enqueues their recompute
+itself, once it has committed. These jobs share the debounce and uniqueness
+above. A new import's boards usually back no target yet, so an import usually
+enqueues none.
 
 ### The hourly sweep
 

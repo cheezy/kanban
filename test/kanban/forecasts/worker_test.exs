@@ -339,15 +339,29 @@ defmodule Kanban.Forecasts.WorkerTest do
       assert sorted_args() == subject_args(ctx)
     end
 
-    test "subjects_for_target/1 gives [] for nil, a missing or an archived target",
-         %{user: user, target: target} do
-      dependent = delivery_target_fixture(user)
-      target_dependency_fixture(dependent, target)
-      archive!(DeliveryTarget, target.id)
-
+    test "subjects_for_target/1 gives [] for nil and a missing target" do
       assert Forecasts.subjects_for_target(nil) == []
       assert Forecasts.subjects_for_target(-1) == []
-      assert Forecasts.subjects_for_target(target.id) == []
+    end
+
+    # The program pools the goals of its archived members, so their work and
+    # their boards' throughput still move its forecast.
+    test "work under an archived target enqueues its active program only",
+         %{cols: cols, user: user, target: target, goal: goal, program: program} do
+      dependent = in_new_program!(user, delivery_target_fixture(user))
+      target_dependency_fixture(dependent, target)
+      child = child!(cols["Doing"], user, goal)
+      archive!(DeliveryTarget, target.id)
+
+      assert Forecasts.subjects_for_target(target.id) == [{:program, program.id}]
+      assert :ok = Worker.enqueue_for_completed_task(child)
+      assert job_args() == [%{"kind" => "program", "id" => program.id}]
+
+      Repo.delete_all(Oban.Job)
+      archive!(Program, program.id)
+
+      assert :ok = Worker.enqueue_for_completed_task(child)
+      assert forecast_jobs() == []
     end
 
     test "add_dependency enqueues the dependent after commit",
@@ -408,6 +422,79 @@ defmodule Kanban.Forecasts.WorkerTest do
 
       assert {:ok, _edge} = Targets.remove_dependency(scope, dependent, target.id)
       assert sorted_args() == target_args([dependent.id])
+    end
+  end
+
+  describe "enqueue_for_boards/1" do
+    test "enqueues each target with a goal on the boards, its dependents and programs once",
+         %{user: user, board: board, cols: cols, target: target, program: program} do
+      goal_for!(cols["Backlog"], target)
+      second = user |> board_fixture() |> column_fixture()
+      other_target = delivery_target_fixture(user)
+      goal_for!(second, other_target)
+      dependent = delivery_target_fixture(user)
+      target_dependency_fixture(dependent, target)
+
+      # Neither a goal on another board nor an archived target.
+      user |> board_fixture() |> column_fixture() |> goal_for!(delivery_target_fixture(user))
+      archived = delivery_target_fixture(user)
+      goal_for!(second, archived)
+      archive!(DeliveryTarget, archived.id)
+
+      assert :ok = Worker.enqueue_for_boards([board.id, second.board_id])
+
+      assert forecast_jobs() |> Enum.map(&{&1.args["kind"], &1.args["id"]}) |> Enum.sort() ==
+               Enum.sort([
+                 {"target", target.id},
+                 {"target", dependent.id},
+                 {"target", other_target.id},
+                 {"program", program.id}
+               ])
+    end
+
+    # The program's sample pools the boards of its archived members too.
+    test "an archived target enqueues its active program only", ctx do
+      archive!(DeliveryTarget, ctx.target.id)
+      dependent = delivery_target_fixture(ctx.user)
+      target_dependency_fixture(dependent, ctx.target)
+
+      assert :ok = Worker.enqueue_for_boards([ctx.board.id])
+      assert job_args() == [%{"kind" => "program", "id" => ctx.program.id}]
+
+      Repo.delete_all(Oban.Job)
+      archive!(Program, ctx.program.id)
+
+      assert :ok = Worker.enqueue_for_boards([ctx.board.id])
+      assert forecast_jobs() == []
+    end
+
+    test "boards with no goal of a target, and no boards, enqueue nothing", %{user: user} do
+      column = user |> board_fixture() |> column_fixture()
+      task_fixture(column, %{type: :goal})
+
+      assert Forecasts.subjects_for_boards([column.board_id]) == []
+      assert :ok = Worker.enqueue_for_boards([column.board_id])
+      assert :ok = Worker.enqueue_for_boards([])
+      assert forecast_jobs() == []
+    end
+
+    test "reads the targets at once and inserts after the commit", ctx do
+      in_transaction = fn result ->
+        AfterCommit.after_commit(fn ->
+          Repo.transaction(fn ->
+            :ok = Worker.enqueue_for_boards([ctx.board.id])
+            Repo.delete!(ctx.board)
+            assert forecast_jobs() == []
+            if result == :rolled_back, do: Repo.rollback(result), else: result
+          end)
+        end)
+      end
+
+      assert {:error, :rolled_back} = in_transaction.(:rolled_back)
+      assert forecast_jobs() == []
+
+      assert {:ok, :committed} = in_transaction.(:committed)
+      assert job_args() == subject_args(ctx)
     end
   end
 

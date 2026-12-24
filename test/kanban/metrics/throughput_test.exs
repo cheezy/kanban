@@ -156,6 +156,50 @@ defmodule Kanban.Metrics.ThroughputTest do
     end
   end
 
+  describe "refresh_boards/3" do
+    test "rebuilds the given boards' rows in the window and no other", ctx do
+      completed!(ctx.column, ~U[2026-11-01 09:00:00Z])
+      completed!(ctx.column, ~U[2026-11-03 23:59:59Z])
+      completed!(ctx.column, ~U[2026-11-04 00:00:00Z])
+      completed!(ctx.other_column, ~U[2026-11-02 08:00:00Z])
+
+      # Stale rows: one inside the window, one before it, one of another board.
+      for {board, day} <- [
+            {ctx.board, ~D[2026-11-02]},
+            {ctx.board, ~D[2026-10-31]},
+            {ctx.other_board, ~D[2026-11-01]}
+          ],
+          do: Repo.insert!(%DailyThroughput{board_id: board.id, day: day, completed_count: 7})
+
+      assert {:ok, 2} =
+               Throughput.refresh_boards([ctx.board.id], ~D[2026-11-01], ~D[2026-11-03])
+
+      # In board then day order; other_board was created second.
+      assert rows() == [
+               {ctx.board.id, ~D[2026-10-31], 7},
+               {ctx.board.id, ~D[2026-11-01], 1},
+               {ctx.board.id, ~D[2026-11-03], 1},
+               {ctx.other_board.id, ~D[2026-11-01], 7}
+             ]
+    end
+
+    test "a deleted board's id and an empty list write nothing", ctx do
+      completed!(ctx.column, ~U[2026-11-01 09:00:00Z])
+      Repo.delete!(ctx.other_board)
+
+      assert {:ok, 0} =
+               Throughput.refresh_boards([ctx.other_board.id], ~D[2026-11-01], ~D[2026-11-01])
+
+      assert {:ok, 0} = Throughput.refresh_boards([], ~D[2026-11-01], ~D[2026-11-01])
+      assert rows() == []
+    end
+
+    test "returns an error when from is after to", ctx do
+      assert {:error, :invalid_range} =
+               Throughput.refresh_boards([ctx.board.id], ~D[2026-11-02], ~D[2026-11-01])
+    end
+  end
+
   describe "daily_counts_by_board/3" do
     test "daily_counts_by_board/3 zero-fills days and boards with no completions", ctx do
       completed!(ctx.column, ~U[2026-11-01 10:00:00Z])
@@ -244,6 +288,7 @@ defmodule Kanban.Metrics.ThroughputRaceTest do
 
   alias Ecto.Adapters.SQL.Sandbox
   alias Kanban.Boards.Board
+  alias Kanban.Boards.ContentLocks
   alias Kanban.Columns.Column
   alias Kanban.Metrics.DailyThroughput
   alias Kanban.Metrics.Throughput
@@ -343,13 +388,42 @@ defmodule Kanban.Metrics.ThroughputRaceTest do
            ]
   end
 
+  # An import undone while its boards are refreshed: the undo locks the board
+  # and what is on it, and only then deletes it with its stored rows.
+  test "a refresh waits for a delete that holds the board without a deadlock",
+       %{boards: [first, second]} do
+    refreshes = [
+      {first, fn -> Throughput.refresh_boards([first.id], @from, @to) end},
+      {second, fn -> Throughput.refresh_days(@from, @to) end}
+    ]
+
+    assert {:ok, 4} = Throughput.refresh_days(@from, @to)
+
+    for {board, refresh} <- refreshes do
+      holder = hold(fn -> ContentLocks.lock([board.id]) end, fn -> Repo.delete!(board) end)
+
+      waiting =
+        Task.async(fn ->
+          :ok = Sandbox.checkout(Repo, sandbox: false)
+          refresh.()
+        end)
+
+      await_lock_waiters(1)
+      send(holder.pid, :proceed)
+
+      assert {:ok, %Board{}} = Task.await(holder)
+      assert {:ok, 0} = Task.await(waiting)
+      assert window_rows([board.id]) == []
+    end
+  end
+
   # A second session that runs `fun` inside a transaction, then holds the
-  # transaction open until told to proceed, then commits. It returns only
-  # once `fun` has run, so the holder has its locks before the test starts
-  # the session that must wait on them: returning at once let that session
-  # take the lock first under the partitioned suite's load, and nothing
+  # transaction open until told to proceed, then runs `last` and commits. It
+  # returns only once `fun` has run, so the holder has its locks before the
+  # test starts the session that must wait on them: returning at once let that
+  # session take the lock first under the partitioned suite's load, and nothing
   # ever waited.
-  defp hold(fun) do
+  defp hold(fun, last \\ fn -> :ok end) do
     test = self()
 
     holder =
@@ -361,7 +435,7 @@ defmodule Kanban.Metrics.ThroughputRaceTest do
           send(test, {:held, self()})
 
           receive do
-            :proceed -> :ok
+            :proceed -> last.()
           after
             5_000 -> Repo.rollback(:timeout)
           end

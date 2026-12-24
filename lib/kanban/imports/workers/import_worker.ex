@@ -29,7 +29,9 @@ defmodule Kanban.Imports.Workers.ImportWorker do
        already written does the same);
     5. records what the write came to and, for the last board, settles the
        run (`Kanban.Imports.Importing.record/3`), whose broadcast tells the
-       run page. The run does not wait for the files.
+       run page. The run does not wait for the files. Settling also enqueues
+       one refresh of the daily throughput of every board the run wrote done
+       work to (`Kanban.Imports.ThroughputRefresh`).
 
   A refused re-check or a write the writer refuses records the board as
   failed at once: retrying would not help. A write that raises is retried,

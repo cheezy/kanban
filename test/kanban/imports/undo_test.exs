@@ -47,7 +47,6 @@ defmodule Kanban.Imports.UndoTest do
     Kanban.Push.PushWorker,
     Kanban.AfterGoal.GraceWorker,
     Kanban.Forecasts.Worker,
-    Kanban.Metrics.ThroughputRollupWorker,
     Kanban.AuditStream.DispatchWorker
   ]
 
@@ -451,15 +450,15 @@ defmodule Kanban.Imports.UndoTest do
     end
 
     test "No notification job", ctx do
-      before = all_enqueued()
+      Repo.delete_all(Oban.Job)
 
       assert {:ok, _undone} = Imports.undo_run(ctx.admin_scope, ctx.run)
 
       for worker <- @silent_workers, do: refute_enqueued(worker: worker)
 
-      # Undo only cancels; it enqueues nothing.
-      before_ids = Enum.map(before, & &1.id)
-      assert Enum.reject(all_enqueued(), &(&1.id in before_ids)) == []
+      # Undo cancels jobs. The one it enqueues refreshes the throughput of the
+      # imported done issue (Kanban.Imports.ThroughputRefreshTest).
+      assert Enum.map(all_enqueued(), & &1.worker) == ["Kanban.Metrics.ThroughputRollupWorker"]
     end
 
     test "cancels the run's jobs before it deletes anything", ctx do

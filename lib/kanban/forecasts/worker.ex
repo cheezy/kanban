@@ -8,7 +8,7 @@ defmodule Kanban.Forecasts.Worker do
   `perform/1` matches the two kind strings explicitly and cancels anything
   else, never turning job args into atoms.
 
-  Jobs are enqueued three ways:
+  Jobs are enqueued four ways:
 
     * `enqueue_for_completed_task/1`, after a completion or a move into or out
       of Done, for the task's own target, every target that depends on it
@@ -26,9 +26,13 @@ defmodule Kanban.Forecasts.Worker do
       every target that depends on it and their programs, never the
       predecessor, with the same debounce and uniqueness. A refused write
       enqueues nothing.
+    * `enqueue_for_boards/1`, after a Jira import or its undo changed the past
+      throughput of some boards, for every target with a goal on one of them,
+      the targets that depend on it and their programs, with the same debounce
+      and uniqueness.
     * `enqueue_all_active/0`, from the hourly
       `Kanban.Notifications.TargetStatusWorker`, for every active target and
-      program, as the freshness backstop: board throughput only changes at
+      program, as the freshness backstop: other board throughput only changes at
       the nightly rollup, which this sweep picks up. It also enqueues every
       archived target or program that still has a stored row, whose
       recompute deletes it. It inserts with
@@ -106,6 +110,23 @@ defmodule Kanban.Forecasts.Worker do
       safely("target #{target_id}", fn ->
         target_id |> Forecasts.subjects_for_target() |> insert_all()
       end)
+    end)
+  end
+
+  @doc """
+  Schedules a recompute of the targets with a goal on one of the boards in
+  `board_ids`, every target that depends on them and their programs, as listed
+  by `Kanban.Forecasts.subjects_for_boards/1`, #{@debounce_seconds} seconds
+  out. The targets are read now, so a caller about to delete the boards can
+  call it first; the inserts wait for the commit like
+  `enqueue_for_completed_task/1`, and a failed one is logged. Returns `:ok`.
+  """
+  @spec enqueue_for_boards([pos_integer()]) :: :ok
+  def enqueue_for_boards(board_ids) when is_list(board_ids) do
+    subjects = Forecasts.subjects_for_boards(board_ids)
+
+    AfterCommit.defer(fn ->
+      safely("boards #{Enum.join(board_ids, ", ")}", fn -> insert_all(subjects) end)
     end)
   end
 

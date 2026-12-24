@@ -159,6 +159,11 @@ the epic is not fetched, and its open issues come without a goal. A
 not-started epic whose finished issues were all closed this way does not
 become an empty goal: it is rewritten, or left in Jira.
 
+Metrics and forecasts count imported done work on the day it was completed in
+Jira. Metrics show it at once, in the period they are set to. Forecasts use
+the work completed in the last 90 days, shortly after the import ends; work
+completed on the day of the import counts from the next day on.
+
 Choose **Save and fetch**. The run page shows the fetch as it goes; when it
 ends, everything chosen has been fetched and the run is ready for the next
 step.

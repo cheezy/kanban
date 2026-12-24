@@ -43,7 +43,12 @@ defmodule Kanban.Imports.Undo do
     5. moves the run from `imported` to `undone` with a compare-and-set
        update (`Kanban.Imports.Queries.transition_run/3`), so of two Undo
        clicks one wins and the other gets `:stale`;
-    6. deletes the run's `import_source_links` (through its rewrites) and
+    6. enqueues the refresh of the daily throughput the import wrote, and the
+       forecasts of the targets that had a goal on one of the boards
+       (`Kanban.Imports.ThroughputRefresh.enqueue_undo/2`), while the links
+       and the goals that name them are still there. Both jobs exist only once
+       the undo commits;
+    7. deletes the run's `import_source_links` (through its rewrites) and
        `import_task_links` rows (the review's H3: a link left behind would
        make a re-import of the same scope write nothing), then each board
        the run created and everything on it, through
@@ -54,7 +59,7 @@ defmodule Kanban.Imports.Undo do
        table queues their blobs for removal
        (`Kanban.Attachments.BlobDeletion`). Nothing is queued to copy them
        again, and a retry of the failed ones finds the run undone;
-    7. purges what is left of the run's staging and writes the
+    8. purges what is left of the run's staging and writes the
        `import_run_undone` audit row.
 
   After commit, and only then, the run's page is told the run moved, each
@@ -80,6 +85,7 @@ defmodule Kanban.Imports.Undo do
   alias Kanban.Imports.SourceLink
   alias Kanban.Imports.Staging
   alias Kanban.Imports.TaskLink
+  alias Kanban.Imports.ThroughputRefresh
   alias Kanban.Imports.Undo.Changes
   alias Kanban.Imports.Undo.Locks
   alias Kanban.Imports.Workers.AttachmentWorker
@@ -202,6 +208,7 @@ defmodule Kanban.Imports.Undo do
   # The compare-and-set first, then the deletes, under the locks already held.
   defp remove(locked, boards, actor, workspace) do
     with {:ok, undone} <- Queries.transition_run(locked, :undone),
+         :ok <- ThroughputRefresh.enqueue_undo(undone, boards),
          :ok <- delete_links(undone),
          :ok <- delete_boards(boards, actor),
          {:ok, _purged} <- Staging.purge(undone) do

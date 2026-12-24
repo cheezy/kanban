@@ -34,7 +34,6 @@ defmodule Kanban.Imports.Workers.ImportWorkerTest do
     Kanban.Push.PushWorker,
     Kanban.AfterGoal.GraceWorker,
     Kanban.Forecasts.Worker,
-    Kanban.Metrics.ThroughputRollupWorker,
     Kanban.AuditStream.DispatchWorker
   ]
 
@@ -151,7 +150,13 @@ defmodule Kanban.Imports.Workers.ImportWorkerTest do
       assert Enum.all?(events, fn {_event, _metadata, in_transaction?} -> not in_transaction? end)
 
       for worker <- @silent_workers, do: refute_enqueued(worker: worker)
-      assert Enum.all?(all_enqueued(), &(&1.worker == inspect(ImportWorker)))
+
+      # Beside the import's own jobs, one refresh of the throughput of its done
+      # issue (Kanban.Imports.ThroughputRefreshTest).
+      assert Enum.sort(
+               Enum.map(all_enqueued(), & &1.worker) -- List.duplicate(inspect(ImportWorker), 2)
+             ) ==
+               ["Kanban.Metrics.ThroughputRollupWorker"]
     end
 
     test "One failing board leaves the run imported", ctx do

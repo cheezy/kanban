@@ -304,6 +304,109 @@ defmodule Kanban.Metrics.ThroughputRollupWorkerTest do
     end
   end
 
+  describe "some boards only" do
+    defp boards_args(board_ids, from, to, extra \\ %{}),
+      do:
+        Map.merge(
+          %{"mode" => "boards", "board_ids" => board_ids, "from" => from, "to" => to},
+          extra
+        )
+
+    test "rebuilds the days of the given boards in one job, however long the range", ctx do
+      other = ctx.user |> board_fixture() |> column_fixture()
+      completed!(ctx.column, ~U[2019-01-15 12:00:00Z])
+      completed!(ctx.column, ~U[2026-11-30 12:00:00Z])
+      completed!(other, ~U[2026-11-30 12:00:00Z])
+
+      assert :ok =
+               perform_job(
+                 ThroughputRollupWorker,
+                 boards_args([ctx.board.id], "2019-01-15", "2026-11-30")
+               )
+
+      assert stored_days() == [{~D[2019-01-15], 1}, {~D[2026-11-30], 1}]
+      refute_enqueued(worker: ThroughputRollupWorker)
+    end
+
+    test "never stores today, whatever to says", ctx do
+      completed!(ctx.column, ~U[2026-12-01 12:00:00Z])
+      completed!(ctx.column, ~U[2026-12-02 00:10:00Z])
+
+      assert :ok =
+               perform_job(
+                 ThroughputRollupWorker,
+                 boards_args([ctx.board.id], "2026-12-01", "2026-12-05", %{
+                   "now" => "2026-12-02T09:00:00Z"
+                 })
+               )
+
+      assert stored_days() == [{~D[2026-12-01], 1}]
+    end
+
+    test "then recomputes the forecasts of the boards' own targets only", ctx do
+      target = delivery_target_fixture(ctx.user)
+      elsewhere = delivery_target_fixture(ctx.user)
+
+      ctx.column
+      |> task_fixture(%{type: :goal})
+      |> Ecto.Changeset.change(target_id: target.id)
+      |> Repo.update!()
+
+      assert :ok =
+               perform_job(
+                 ThroughputRollupWorker,
+                 boards_args([ctx.board.id], "2026-06-01", "2026-06-30")
+               )
+
+      assert [%{args: %{"kind" => "target", "id" => id}}] =
+               all_enqueued(worker: Kanban.Forecasts.Worker)
+
+      assert id == target.id and id != elsewhere.id
+    end
+
+    test "is cancelled without valid board ids and days", ctx do
+      completed!(ctx.column, ~U[2026-06-01 08:00:00Z])
+      id = ctx.board.id
+
+      for {args, reason} <- [
+            {boards_args([], "2026-06-01", "2026-06-30"), :invalid_board_ids},
+            {boards_args(nil, "2026-06-01", "2026-06-30"), :invalid_board_ids},
+            {boards_args([id, "#{id}"], "2026-06-01", "2026-06-30"), :invalid_board_ids},
+            {boards_args([id], "2026-06-31", "2026-06-30"), :invalid_from},
+            {boards_args([id], nil, "2026-06-30"), :invalid_from},
+            {boards_args([id], "2026-06-01", "June"), :invalid_to},
+            {boards_args([id], "2026-06-02", "2026-06-01"), :invalid_range}
+          ] do
+        assert {:cancel, ^reason} = perform_job(ThroughputRollupWorker, args)
+      end
+
+      assert stored_days() == []
+    end
+
+    test "enqueue_boards/3 inserts one waiting job of ids and dates only", ctx do
+      id = ctx.board.id
+
+      assert {:ok, %Oban.Job{conflict?: false} = job} =
+               ThroughputRollupWorker.enqueue_boards(
+                 [id + 1, id, id],
+                 ~D[2026-06-01],
+                 ~D[2026-06-30]
+               )
+
+      assert Repo.reload!(job).args == boards_args([id, id + 1], "2026-06-01", "2026-06-30")
+      assert {job.queue, job.max_attempts} == {"maintenance", 3}
+
+      assert {:ok, %Oban.Job{conflict?: true}} =
+               ThroughputRollupWorker.enqueue_boards([id, id + 1], ~D[2026-06-01], ~D[2026-06-30])
+
+      # One that already runs read the tasks before this change.
+      job |> Ecto.Changeset.change(state: "executing") |> Repo.update!()
+
+      assert {:ok, %Oban.Job{conflict?: false}} =
+               ThroughputRollupWorker.enqueue_boards([id, id + 1], ~D[2026-06-01], ~D[2026-06-30])
+    end
+  end
+
   describe "unrecognised args" do
     test "an unknown mode is cancelled without refreshing", ctx do
       yesterday = Date.add(Date.utc_today(), -1)

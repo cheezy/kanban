@@ -33,6 +33,10 @@ defmodule Kanban.Imports.Importing do
   as the run's creator) in the same transaction, or `failed` with
   `import_failed` when every board failed, its staging purged.
 
+  A run that settles as `imported` also enqueues, in the same transaction, one
+  refresh of the daily throughput of the boards it wrote done work to, from its
+  oldest completion on (`Kanban.Imports.ThroughputRefresh`).
+
   Each board's entry in `progress["boards"]` is
   `%{"key", "status", "board_id", "error"}`: the Jira project key the run's
   scope already holds, `pending`, `written` or `failed`, the written board's
@@ -55,6 +59,7 @@ defmodule Kanban.Imports.Importing do
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Run
   alias Kanban.Imports.Staging
+  alias Kanban.Imports.ThroughputRefresh
   alias Kanban.Imports.Undo.Changes
   alias Kanban.Imports.Workers.ImportWorker
   alias Kanban.Imports.Writer
@@ -391,6 +396,7 @@ defmodule Kanban.Imports.Importing do
     case Queries.transition_run(run, :imported) do
       {:ok, moved} ->
         audit_imported(moved)
+        :ok = ThroughputRefresh.enqueue(moved)
         {:ok, moved}
 
       {:error, :workspace_archived} ->

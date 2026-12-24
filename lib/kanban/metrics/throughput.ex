@@ -11,7 +11,8 @@ defmodule Kanban.Metrics.Throughput do
   any path it missed. `refresh_days/2` instead recomputes a whole window of
   days, so running it again always converges on what the tasks table says.
   `Kanban.Metrics.ThroughputRollupWorker` runs it nightly and in backfill
-  chunks.
+  chunks. `refresh_boards/3` does the same for some boards only, for a change
+  that wrote old completions, such as a Jira import.
 
   A task is counted when it mirrors the lead-time sample in
   `Kanban.Targets.Queries.list_completed_lead_times_by_board/2`: it has a
@@ -47,24 +48,66 @@ defmodule Kanban.Metrics.Throughput do
   def refresh_days(%Date{} = from, %Date{} = to) do
     case Date.compare(from, to) do
       :gt -> {:error, :invalid_range}
-      _in_order -> Repo.transaction(fn -> rebuild_window(from, to) end)
+      _in_order -> Repo.transaction(fn -> rebuild_window(from, to, :all) end)
     end
   end
 
-  defp rebuild_window(from, to) do
+  @doc """
+  Rebuilds the rollup rows of the boards in `board_ids` only, for the UTC days
+  `from` through `to`, inclusive, as `refresh_days/2` does for every board and
+  under the same lock. Every other board's rows are left as they are. An id
+  with no board is skipped, and an empty list writes nothing.
+
+  Returns `{:ok, rows_written}`, or `{:error, :invalid_range}` when `from` is
+  after `to`.
+  """
+  @spec refresh_boards([pos_integer()], Date.t(), Date.t()) ::
+          {:ok, non_neg_integer()} | {:error, :invalid_range}
+  def refresh_boards(board_ids, %Date{} = from, %Date{} = to) when is_list(board_ids) do
+    case Date.compare(from, to) do
+      :gt -> {:error, :invalid_range}
+      _in_order -> Repo.transaction(fn -> rebuild_window(from, to, board_ids) end)
+    end
+  end
+
+  defp rebuild_window(from, to, boards) do
     Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [@lock_key])
 
-    from(d in DailyThroughput, where: d.day >= ^from and d.day <= ^to)
-    |> Repo.delete_all()
+    stored =
+      from(d in DailyThroughput, where: d.day >= ^from and d.day <= ^to) |> stored_on(boards)
+
+    :ok = lock_boards(stored)
+    Repo.delete_all(stored)
 
     {written, _rows} =
-      Repo.insert_all(DailyThroughput, insert_source(from, to),
+      Repo.insert_all(DailyThroughput, insert_source(from, to, boards),
         on_conflict: {:replace, [:completed_count, :updated_at]},
         conflict_target: [:board_id, :day]
       )
 
     written
   end
+
+  # The boards before their rows, the order a board delete takes them in: it
+  # holds its board and then deletes the rows with it. Deleting the rows first
+  # and then waiting for the board in insert_source/3 would deadlock with it.
+  defp lock_boards(stored) do
+    from(b in Board,
+      where: b.id in subquery(from(d in stored, select: d.board_id)),
+      order_by: b.id,
+      select: b.id,
+      lock: "FOR KEY SHARE"
+    )
+    |> Repo.all()
+
+    :ok
+  end
+
+  defp stored_on(query, :all), do: query
+  defp stored_on(query, board_ids), do: where(query, [d], d.board_id in ^board_ids)
+
+  defp completed_on(query, :all), do: query
+  defp completed_on(query, board_ids), do: where(query, [_t, c], c.board_id in ^board_ids)
 
   # `completed_at` is a `timestamp` without time zone holding UTC, so a plain
   # date cast buckets by the UTC day whatever the session time zone is. The
@@ -90,10 +133,10 @@ defmodule Kanban.Metrics.Throughput do
   # is skipped, rather than the insert failing its foreign key. `b1` is the
   # alias Ecto gives the board binding (the subquery is `s0`);
   # Kanban.Metrics.ThroughputRaceTest fails if the lock stops applying.
-  defp insert_source(from, to) do
+  defp insert_source(from, to, boards) do
     now = DateTime.utc_now(:second)
 
-    from s in subquery(daily_counts_query(from, to)),
+    from s in subquery(from |> daily_counts_query(to) |> completed_on(boards)),
       join: b in Board,
       on: b.id == s.board_id,
       lock: "FOR KEY SHARE OF b1",
