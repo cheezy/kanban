@@ -274,6 +274,7 @@ defmodule KanbanWeb.ImportLive.ReportSection do
   def outcome_label(:dropped), do: gettext("Dropped with a reason")
   def outcome_label(:left_in_jira), do: gettext("Left in Jira")
   def outcome_label(:failed), do: gettext("On a board that failed")
+  def outcome_label(:board_deleted), do: gettext("On a board deleted since")
   def outcome_label(:writing), do: gettext("Being written")
   def outcome_label(:not_written), do: gettext("Not written")
 

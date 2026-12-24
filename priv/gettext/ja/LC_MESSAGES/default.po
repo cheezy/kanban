@@ -21862,3 +21862,13 @@ msgstr "タスクへのコピーを待っているファイルはもうありま
 #, elixir-autogen, elixir-format
 msgid "Retry files"
 msgstr "ファイルを再試行"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "On a board deleted since"
+msgstr "その後削除されたボード上"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "On issues of a board deleted since"
+msgstr "その後削除されたボードの課題のもの"

@@ -22,6 +22,7 @@ defmodule Kanban.Imports.ReportFilesTest do
   alias Kanban.Attachments.Storage.Local
   alias Kanban.Attachments.TaskAttachment
   alias Kanban.AuditLog
+  alias Kanban.Boards.Board
   alias Kanban.FeatureFlags
   alias Kanban.Imports
   alias Kanban.Imports.AttachmentLink
@@ -216,6 +217,7 @@ defmodule Kanban.Imports.ReportFilesTest do
                failed: 1,
                waiting: 1,
                in_rewrite: 1,
+               board_deleted: 0,
                not_imported: 1,
                restricted: 1
              }
@@ -396,6 +398,16 @@ defmodule Kanban.Imports.ReportFilesTest do
       assert counts(ctx.run) == %{not_imported: 5, waiting: 1, restricted: 1}
     end
 
+    # The rewrite and its links went with the board, and a task moved to
+    # another board before then still has its files.
+    test "of a board deleted since are not said to be on no task", ctx do
+      freeze(ctx)
+      sign_off(ctx, ["STRA-52", "STRA-53"], [held(ctx, "1"), held(ctx, "7")])
+      Board |> Repo.get!(ctx.rewrite.board_id) |> Repo.delete!()
+
+      assert counts(ctx.run) == %{board_deleted: 6, restricted: 1}
+    end
+
     test "wait for it until sign-off, with the reason of those not copied", ctx do
       assert counts(ctx.run) == %{in_rewrite: 6, restricted: 1}
 
@@ -450,6 +462,7 @@ defmodule Kanban.Imports.ReportFilesTest do
                failed: 1,
                waiting: 1,
                in_rewrite: 0,
+               board_deleted: 0,
                not_imported: 0,
                restricted: 1
              }

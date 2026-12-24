@@ -19,6 +19,7 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
   alias Kanban.Attachments.TaskAttachment
   alias Kanban.FeatureFlags
   alias Kanban.Imports
+  alias Kanban.Imports.Fetch
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Review.View
   alias Kanban.Imports.Workers.TaskFileWorker
@@ -390,6 +391,39 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
       run_copy(ctx)
 
       refute has_element?(other, "#rewrite-waiting-files")
+    end
+
+    test "a file copied while the page opens is not left on its list", ctx do
+      file = rewrite_file_fixture(ctx.rewrite, pending_task_ids: [1])
+      conn = logged_in(ctx, ctx.org_admin)
+
+      after_page_reads_files(fn ->
+        Repo.delete!(file)
+        Fetch.broadcast_by_id(ctx.run.id)
+      end)
+
+      {:ok, view, _html} = live(conn, page_path(ctx))
+
+      assert_received :files_read
+      refute has_element?(view, "#rewrite-waiting-files")
+    end
+
+    # Runs `fun` once, in the connected page's process, right after it has read
+    # the waiting files. The first, static page is rendered in the test's own.
+    defp after_page_reads_files(fun) do
+      test_pid = self()
+      handler = "rewrite-page-read-#{System.unique_integer([:positive])}"
+
+      on_query = fn _event, _measurements, metadata, _config ->
+        if metadata.query =~ "cardinality" and test_pid in Process.get(:"$callers", []) do
+          :telemetry.detach(handler)
+          fun.()
+          send(test_pid, :files_read)
+        end
+      end
+
+      :ok = :telemetry.attach(handler, [:kanban, :repo, :query], on_query, nil)
+      on_exit(fn -> :telemetry.detach(handler) end)
     end
 
     test "another run's change is not this page's", ctx do

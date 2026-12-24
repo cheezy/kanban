@@ -12,7 +12,7 @@ defmodule Kanban.Boards.ContentLocksTest do
   use ExUnit.Case, async: false
 
   import Ecto.Query
-  import Kanban.AttachmentsFixtures, only: [attachment_fixture: 2]
+  import Kanban.AttachmentsFixtures, only: [attachment_fixture: 2, rewrite_file_fixture: 1]
   import Kanban.CommittedBoards
   import Kanban.ImportsFixtures
   import Kanban.LockSessions
@@ -33,6 +33,7 @@ defmodule Kanban.Boards.ContentLocksTest do
   alias Kanban.Boards.ContentLocks
   alias Kanban.Columns.Column
   alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.RewriteFile
   alias Kanban.Notifications
   alias Kanban.Notifications.Notification
   alias Kanban.Repo
@@ -237,6 +238,35 @@ defmodule Kanban.Boards.ContentLocksTest do
         assert_deleted(deletion)
       end
 
+      # As the copy of a rewrite's file onto a task does. The delete clears the
+      # link from the other board's task after it has deleted the file.
+      for {name, field} <- [{"child", :parent_id}, {"duplicate", :duplicate_of_id}] do
+        test "waits for a file copied onto a #{name} on another board", ctx do
+          file = ctx |> rewrite_on() |> rewrite_file_fixture()
+          {:ok, workspace} = Workspaces.ensure_personal_workspace(ctx.member)
+          %{first: elsewhere} = committed_board(workspace, ctx.member, ctx.uniq)
+
+          elsewhere
+          |> Ecto.Changeset.change([{unquote(field), ctx.first.id}])
+          |> Repo.update!()
+
+          copying =
+            start_paused(
+              fn ->
+                from(t in Task, where: t.id == ^elsewhere.id, lock: "FOR UPDATE") |> Repo.one!()
+                from(f in RewriteFile, where: f.id == ^file.id) |> Repo.delete_all()
+              end,
+              ~r/FROM "tasks".*FOR UPDATE$/s
+            )
+
+          deletion = start_waiting(fn -> delete(ctx) end, 1)
+
+          resume(copying)
+          assert result(copying) == {1, nil}
+          assert_deleted(deletion)
+        end
+      end
+
       test "makes accepting an invitation sent after it read them wait", ctx do
         their_read = ~r/FROM "workspace_invitations".*"board_id" (= ANY|IN)/s
         deletion = start_paused(fn -> delete(ctx) end, their_read)
@@ -264,6 +294,54 @@ defmodule Kanban.Boards.ContentLocksTest do
         assert {:ok, %{board: %Board{}}} = result(accepting)
       end
     end
+  end
+
+  # Rows that go with one board and name a task on the other are deleted by both
+  # cascades: by the first in the order they were written, and by the second
+  # column by column. Each held one the other needed next.
+  for {name, rows} <- [{"source links", :source_links}, {"notifications", :notifications}] do
+    test "deletes of a board and of the one its tasks moved to wait on their #{name}", ctx do
+      {:ok, workspace} = Workspaces.ensure_personal_workspace(ctx.member)
+      other = committed_board(workspace, ctx.member, ctx.uniq)
+      second = insert_task(%{id: other.first.column_id}, position: 1)
+
+      [_last, held, _first] = insert_rows(unquote(rows), ctx, [other.last, second, other.first])
+
+      holder = hold(held, "FOR SHARE")
+      deletion = start_waiting(fn -> Boards.delete_board(ctx.board, ctx.owner) end, 1)
+      other_deletion = start_waiting(fn -> Boards.delete_board(other.board, ctx.member) end, 2)
+
+      release(holder)
+      assert {:ok, %Board{}} = result(deletion)
+      assert {:ok, %Board{}} = result(other_deletion)
+    end
+  end
+
+  # A new table whose rows go with a board and name a task has to be added to
+  # ContentLocks, or deleting two boards that share one can deadlock again.
+  test "covers every foreign key to tasks on a row that goes with a board" do
+    %{rows: rows} =
+      Repo.query!("""
+      WITH RECURSIVE keys AS (
+        SELECT c.conrelid, c.confrelid, a.attname, c.confdeltype
+        FROM pg_constraint c
+        JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+        WHERE c.contype = 'f'
+      ),
+      deleted (id) AS (
+        SELECT 'boards'::regclass::oid
+        UNION
+        SELECT keys.conrelid FROM keys JOIN deleted ON keys.confrelid = deleted.id
+        WHERE keys.confdeltype = 'c' AND keys.conrelid <> 'tasks'::regclass
+      )
+      SELECT keys.conrelid::regclass::text, keys.attname::text FROM keys
+      WHERE keys.confrelid = 'tasks'::regclass AND keys.conrelid IN (SELECT id FROM deleted)
+      """)
+
+    covered =
+      for {source, field} <- ContentLocks.task_columns(), do: [table(source), to_string(field)]
+
+    assert Enum.sort(covered) == Enum.sort(rows)
   end
 
   test "a delete goes on when a task is let go", ctx do
@@ -351,6 +429,29 @@ defmodule Kanban.Boards.ContentLocksTest do
     case result(deletion) do
       {:ok, %{user: %User{}}} -> :ok
       other -> assert {:ok, %Board{}} = other
+    end
+  end
+
+  defp table(name) when is_binary(name), do: name
+  defp table(schema), do: schema.__schema__(:source)
+
+  defp insert_rows(:source_links, ctx, tasks) do
+    rewrite = rewrite_on(ctx)
+
+    for {task, index} <- Enum.with_index(tasks),
+        do: source_link_fixture(rewrite, task, external_id: "link-#{index}")
+  end
+
+  defp insert_rows(:notifications, ctx, tasks) do
+    for task <- tasks do
+      Repo.insert!(%Notification{
+        board_id: ctx.board.id,
+        task_id: task.id,
+        user_id: ctx.owner.id,
+        event_type: :board_access_changed,
+        title: "Board access changed",
+        dedupe_key: "content-locks-#{task.id}"
+      })
     end
   end
 

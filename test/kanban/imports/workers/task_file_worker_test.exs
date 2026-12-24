@@ -18,6 +18,7 @@ defmodule Kanban.Imports.Workers.TaskFileWorkerTest do
   import Kanban.ColumnsFixtures
   import Kanban.ImportsFixtures
   import Kanban.TasksFixtures
+  import Kanban.TelemetryHelpers, only: [attach_telemetry: 1]
 
   alias Kanban.Attachments.Limits
   alias Kanban.Attachments.Storage.Local
@@ -212,6 +213,25 @@ defmodule Kanban.Imports.Workers.TaskFileWorkerTest do
       assert hashes(ctx.first) == [kept.sha256]
       assert hashes(ctx.second) == [kept.sha256]
       refute Repo.reload(gone)
+    end
+
+    # docs/telemetry.md: the events count tries, the log counts files.
+    test "makes a refused copy emit one refusal for each try", ctx do
+      attachment_fixture(ctx.first)
+      source(ctx, "Refused twice.", [ctx.first])
+      source(ctx, "Copied.", [ctx.second])
+      Application.put_env(:kanban, Limits, max_files_per_task: 1)
+      attach_telemetry([:kanban, :attachment, :upload_refused])
+
+      assert capture_log(fn -> assert :ok = run_job(ctx.rewrite) end) =~
+               "1 files copied onto tasks, 1 refused"
+
+      for _try <- 1..2 do
+        assert_received {:telemetry_event, [:kanban, :attachment, :upload_refused], _count,
+                         %{reason: :too_many_files, source: :import}}
+      end
+
+      refute_received {:telemetry_event, _event, _count, _metadata}
     end
 
     test "is not looked for again when nothing changed", ctx do

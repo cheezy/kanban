@@ -152,6 +152,7 @@ defmodule KanbanWeb.ImportLive.FilesSection do
   def outcome_label(:failed), do: gettext("Could not be copied")
   def outcome_label(:waiting), do: gettext("Waiting to be copied")
   def outcome_label(:in_rewrite), do: gettext("Waiting for a rewrite")
+  def outcome_label(:board_deleted), do: gettext("On issues of a board deleted since")
   def outcome_label(:not_imported), do: gettext("On issues with no task in Stride")
   def outcome_label(:restricted), do: gettext("On restricted comments, never copied or listed")
 end

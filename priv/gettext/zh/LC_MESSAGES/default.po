@@ -21865,3 +21865,13 @@ msgstr "已没有等待复制到任务的文件。"
 #, elixir-autogen, elixir-format
 msgid "Retry files"
 msgstr "重试文件"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "On a board deleted since"
+msgstr "位于后来被删除的看板上"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "On issues of a board deleted since"
+msgstr "所属事项的看板后来被删除"

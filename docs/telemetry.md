@@ -942,6 +942,12 @@ and emits no `deleted` event. The first four measure `count: 1`;
   file cannot be read, emits nothing. So does an import job's copy of a file
   that another attempt has put on the same task by then, whatever stopped this
   one: a full task, a used-up quota or a failing store, for example.
+- **A refusal is counted per try, not per file.** The job that copies a
+  rewrite's files onto their tasks tries a refused file again on every later
+  attempt, and again within one attempt after another copy may have made room.
+  Each try emits its own `upload_refused`, or its own
+  `[:kanban, :plan, :feature_refused]` when the plan refuses it, even if a
+  later try succeeds.
 - **Plan refusals are not upload refusals.** While plans are enforced, every
   `Kanban.Attachments` function refuses a free board through
   `Kanban.Plans.check_board/3`, which emits `[:kanban, :plan, :feature_refused]`

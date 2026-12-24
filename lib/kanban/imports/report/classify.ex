@@ -13,8 +13,11 @@ defmodule Kanban.Imports.Report.Classify do
     1. `:imported` when a task of this run links to it (even if the task
        was deleted since);
     2. `:failed` when its board failed;
-    3. `:writing` while its board is still being written;
-    4. `:not_written` otherwise.
+    3. `:board_deleted` when its board was written and deleted since, which
+       deletes the links to its tasks too, even to one moved to another board
+       before then;
+    4. `:writing` while its board is still being written;
+    5. `:not_written` otherwise.
 
   A key to rewrite (`row.rewrite`), with the latest round of its group's
   rewrite, is:
@@ -30,13 +33,14 @@ defmodule Kanban.Imports.Report.Classify do
        `:held_out` when the bundle held it out for credential-shaped text,
        else `:awaiting_review`. Marks on an open draft are not final, so they
        do not count as dropped yet;
-    4. with no rewrite: `:failed`, `:writing` or `:not_written` from its
-       board, as for a key imported directly.
+    4. with no rewrite: `:failed`, `:board_deleted`, `:writing` or
+       `:not_written` from its board, as for a key imported directly. A
+       deleted board deletes its rewrites.
 
   A key's board is its row's project, the part of the key before the dash.
   An epic whose goal was placed on another project's board is still
-  `:imported` through its task link; only the `:failed` and `:writing`
-  rules read the project.
+  `:imported` through its task link; only the `:failed`, `:board_deleted` and
+  `:writing` rules read the project.
   """
 
   @outcomes [
@@ -47,6 +51,7 @@ defmodule Kanban.Imports.Report.Classify do
     :dropped,
     :left_in_jira,
     :failed,
+    :board_deleted,
     :writing,
     :not_written
   ]
@@ -60,6 +65,7 @@ defmodule Kanban.Imports.Report.Classify do
           | :dropped
           | :left_in_jira
           | :failed
+          | :board_deleted
           | :writing
           | :not_written
 
@@ -116,6 +122,7 @@ defmodule Kanban.Imports.Report.Classify do
   defp rewritten(_key, nil, nil, board, _sources), do: from_board(board)
 
   defp from_board(%{status: :failed}), do: :failed
+  defp from_board(%{status: :written, board_name: nil}), do: :board_deleted
   defp from_board(%{status: :pending}), do: :writing
   defp from_board(_board), do: :not_written
 end

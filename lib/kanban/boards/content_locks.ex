@@ -18,18 +18,30 @@ defmodule Kanban.Boards.ContentLocks do
   An account deletion takes its user row in the same step: a write that holds a
   task may still need the person the task names.
 
-  That leaves the tasks on other people's boards. Deleting a user clears them
-  from those one by one, as it always has.
+  A task on another board can have its goal, or the task it duplicates, on a
+  deleted one. The delete clears that link from it, so it is locked too. So is
+  a task on another board that a row of the deleted one names, such as a
+  notification: a delete of the task's own board deletes the same row.
+
+  That leaves the other tasks on other people's boards. Deleting a user clears
+  them from those one by one, as it always has.
   """
 
-  import Ecto.Query, only: [from: 2]
+  import Ecto.Query, only: [from: 2, union_all: 2]
 
+  alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.ApiTokens.ApiToken
   alias Kanban.Boards.Board
   alias Kanban.Boards.BoardUser
   alias Kanban.Boards.DeletionLocks
   alias Kanban.Columns.Column
+  alias Kanban.Decisions.DecisionAction
+  alias Kanban.Imports.AttachmentLink
   alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.SourceLink
+  alias Kanban.Imports.TaskLink
+  alias Kanban.Labels.Label
+  alias Kanban.Notifications.Notification
   alias Kanban.Repo
   alias Kanban.Tasks.ColumnLocks
   alias Kanban.Tasks.Task
@@ -39,6 +51,21 @@ defmodule Kanban.Boards.ContentLocks do
   # Far below Postgres' deadlock_timeout of a second.
   @lock_timeout "50ms"
   @pause_ms 50
+
+  # Every column that names a task on a row that goes with a board, whichever
+  # board the task is on, with the column that leads from the row to the board,
+  # or to a row of the board's and its schema. test/kanban/boards/content_locks_test.exs
+  # compares the list with the database's foreign keys.
+  @task_columns [
+    {ActivityEvent, :task_id, :board_id},
+    {AttachmentLink, :task_id, :board_id},
+    {DecisionAction, :task_id, :board_id},
+    {Notification, :task_id, :board_id},
+    {Rewrite, :goal_id, :board_id},
+    {SourceLink, :task_id, {:rewrite_id, Rewrite}},
+    {TaskLink, :task_id, :board_id},
+    {"task_labels", :task_id, {:label_id, Label}}
+  ]
 
   @doc """
   Inside the transaction that deletes the boards with ids `board_ids`: `take/1`
@@ -84,8 +111,9 @@ defmodule Kanban.Boards.ContentLocks do
 
   @doc """
   Locks the boards with ids `board_ids`, everything on them that another write
-  can hold while it needs something else, and the users their rows name, who
-  can no longer change. Call it in `at_once/1`.
+  can hold while it needs something else, the tasks on other boards whose goal
+  or duplicate is on them or that their rows name, and the users their rows
+  name, who can no longer change. Call it in `at_once/1`.
   """
   @spec take([integer()]) :: :ok
   def take(board_ids) when is_list(board_ids) do
@@ -99,8 +127,36 @@ defmodule Kanban.Boards.ContentLocks do
       |> Repo.all()
       |> ColumnLocks.lock()
 
-    from(t in Task, where: t.column_id in ^column_ids) |> for_update()
+    task_ids = from(t in Task, where: t.column_id in ^column_ids) |> for_update()
+
+    from(t in Task, where: t.parent_id in ^task_ids or t.duplicate_of_id in ^task_ids)
+    |> for_update()
+
+    from(t in Task, where: t.id in subquery(named_task_ids(board_ids))) |> for_update()
+
     DeletionLocks.key_share(nil, DeletionLocks.user_ids(board_ids))
+  end
+
+  @doc false
+  @spec task_columns() :: [{module() | String.t(), atom()}]
+  def task_columns, do: Enum.map(@task_columns, fn {source, field, _key} -> {source, field} end)
+
+  defp named_task_ids(board_ids) do
+    @task_columns
+    |> Enum.map(fn {source, field, key} -> named_by(source, field, key, board_ids) end)
+    |> Enum.reduce(&union_all(&2, ^&1))
+  end
+
+  defp named_by(source, field, :board_id, board_ids),
+    do: from(r in source, where: r.board_id in ^board_ids, select: field(r, ^field))
+
+  defp named_by(source, field, {key, schema}, board_ids) do
+    from(r in source,
+      join: p in ^schema,
+      on: p.id == field(r, ^key),
+      where: p.board_id in ^board_ids,
+      select: field(r, ^field)
+    )
   end
 
   defp for_update(query),

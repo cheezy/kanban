@@ -235,7 +235,9 @@ rewrite's page lists it under **Files not on their tasks yet** until then.
 next day, under the board's plan and limits as they are now: press it after
 freeing storage, deleting files from a full task or changing the plan. Only an
 org-admin can press it. The list updates by itself as files reach their tasks;
-a file refused again stays listed, and is still tried every day.
+a file refused again stays listed, and is still tried every day. Deleting the
+rewrite's board ends this: a file still waiting then stays in Jira, even for a
+task you moved to another board.
 Three kinds of file are not copied, and the coverage report warns about each
 by its name in Jira before you sign off: a file a task cites but the agent
 never downloaded, a file no task cites that the agent did not mark as not
@@ -256,6 +258,7 @@ of these outcomes:
 | Dropped with a reason | Dropped whole in a signed-off rewrite, by the agent or by the person signing off, with the reason |
 | Left in Jira | In an epic or rewrite left in Jira |
 | On a board that failed | On a board that could not be written |
+| On a board deleted since | Its board was deleted after the import. A task moved to another board before then is still there |
 | Being written | On a board that is still being written |
 | Not written | Neither written nor accounted for otherwise, such as an issue a signed-off rewrite neither cites nor drops |
 
@@ -274,6 +277,7 @@ When the issues have files, **Files** counts each one once too:
 | Could not be copied | Jira refused it, or kept failing to send it |
 | Waiting to be copied | The copying has not come to it yet, or the plan or a limit refused it onto a rewritten task, which is tried again every day, or at once with **Retry files** on the rewrite's page |
 | Waiting for a rewrite | On an issue whose rewrite is not signed off yet |
+| On issues of a board deleted since | Its issue's board was deleted after the import. A task moved to another board before then keeps the files it already had |
 | On issues with no task in Stride | Its issue was left in Jira, dropped, held out or never written, or its tasks were deleted |
 | On restricted comments, never copied or listed | Only counted; its name is not shown |
 

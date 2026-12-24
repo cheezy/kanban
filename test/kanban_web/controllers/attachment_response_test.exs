@@ -221,12 +221,14 @@ defmodule KanbanWeb.AttachmentResponseTest do
   describe "the API docs" do
     @pages ~w(get_import_rewrites_id_files_file_id.md get_tasks_id_attachments_attachment_id.md)
 
-    # The value the header table of a docs page gives for each header, by its
-    # lower-case name.
+    # The value the header table of a docs page's 200 section gives for each
+    # header, by its lower-case name.
     defp documented_headers(page) do
       text = "docs/api" |> Path.join(page) |> File.read!()
+      [_, rest] = String.split(text, "\n### Success (200 OK)\n")
+      [success | _] = String.split(rest, "\n### ", parts: 2)
 
-      for [_, name, value] <- Regex.scan(~r/^\| `([A-Za-z-]+)` \| (.+) \|$/m, text),
+      for [_, name, value] <- Regex.scan(~r/^\| `([A-Za-z-]+)` \| (.+) \|$/m, success),
           into: %{},
           do: {String.downcase(name), value}
     end
@@ -240,6 +242,66 @@ defmodule KanbanWeb.AttachmentResponseTest do
     test "list every security header a file is sent with, and its value" do
       for page <- @pages, {name, value} <- AttachmentResponse.security_headers() do
         assert documented_headers(page)[name] == "`#{value}`", "#{page} misses #{name}"
+      end
+    end
+  end
+
+  describe "the OpenAPI contract" do
+    # Each download operation's path in the spec, with the docs page that
+    # describes the same route.
+    @downloads %{
+      "/api/import_rewrites/{id}/files/{file_id}" => "get_import_rewrites_id_files_file_id.md",
+      "/api/tasks/{id}/attachments/{attachment_id}" => "get_tasks_id_attachments_attachment_id.md"
+    }
+
+    defp contract, do: "priv/openapi/stride-api.json" |> File.read!() |> Jason.decode!()
+
+    defp contract_success(path), do: contract()["paths"][path]["get"]["responses"]["200"]
+
+    # The description of each header a download operation's 200 response lists,
+    # by the header's name.
+    defp contract_headers(path) do
+      for {name, header} <- contract_success(path)["headers"],
+          into: %{},
+          do: {name, header["description"]}
+    end
+
+    test "both download operations document every security header AttachmentResponse sends" do
+      for path <- Map.keys(@downloads),
+          {name, value} <- AttachmentResponse.security_headers() do
+        assert contract_headers(path)[name] in [value, "Always #{value}."],
+               "GET #{path} does not document #{name}: #{value}"
+      end
+    end
+
+    # OpenAPI ignores a Content-Type entry among a response's headers, so the
+    # contract gives that one in the response's description instead.
+    test "both download operations name the same headers as their docs page" do
+      for {path, page} <- @downloads do
+        documented = page |> documented_headers() |> Map.delete("content-type")
+
+        assert path |> contract_headers() |> Map.keys() |> Enum.sort() ==
+                 documented |> Map.keys() |> Enum.sort(),
+               "GET #{path} and #{page} name different headers"
+      end
+    end
+
+    test "both download operations say what a HEAD gets" do
+      for path <- Map.keys(@downloads) do
+        assert contract_success(path)["description"] =~
+                 "A HEAD gets the same headers and no body.",
+               "GET #{path} does not mention HEAD"
+      end
+    end
+
+    # Every operation shares one 406 response, and the downloads are the ones
+    # KanbanWeb.Plugs.AttachmentDownloadAccept lets serve any Accept header.
+    test "the shared 406 response leaves both download operations out of its Accept rule" do
+      description = contract()["components"]["responses"]["NotAcceptable"]["description"]
+      assert description =~ "A file download serves any Accept header"
+
+      for path <- Map.keys(@downloads) do
+        assert description =~ contract()["paths"][path]["get"]["operationId"]
       end
     end
   end

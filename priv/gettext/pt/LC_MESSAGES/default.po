@@ -21986,3 +21986,13 @@ msgstr "Não há mais nenhum arquivo esperando sua tarefa."
 #, elixir-autogen, elixir-format
 msgid "Retry files"
 msgstr "Tentar novamente os arquivos"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "On a board deleted since"
+msgstr "Em um quadro excluído depois"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "On issues of a board deleted since"
+msgstr "Em itens de um quadro excluído depois"

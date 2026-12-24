@@ -22008,3 +22008,13 @@ msgstr "Ya no hay ningún archivo en espera de su tarea."
 #, elixir-autogen, elixir-format
 msgid "Retry files"
 msgstr "Reintentar archivos"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "On a board deleted since"
+msgstr "En un tablero eliminado después"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "On issues of a board deleted since"
+msgstr "En incidencias de un tablero eliminado después"

@@ -12,6 +12,7 @@ defmodule KanbanWeb.ImportLive.ShowTest do
   import Kanban.WorkspacesFixtures
 
   alias Kanban.Accounts.Scope
+  alias Kanban.Boards.Board
   alias Kanban.FeatureFlags
   alias Kanban.Imports
   alias Kanban.Imports.Fetch
@@ -237,6 +238,24 @@ defmodule KanbanWeb.ImportLive.ShowTest do
 
       assert has_element?(view, "#import-report-people-none")
       assert has_element?(view, "#import-report-restricted")
+    end
+
+    test "the report counts the issues of a board deleted since on their own", ctx do
+      run = start_import(ctx)
+      assert :ok = perform_board(run, "STRA")
+      assert :ok = perform_board(run, "OPS")
+      Board |> Repo.get!(boards_by_key(run)["OPS"].board_id) |> Repo.delete!()
+
+      view = open_page(ctx)
+      assert has_element?(view, "#import-report-count-imported")
+
+      assert has_element?(
+               view,
+               "#import-report-count-board_deleted",
+               "On a board deleted since"
+             )
+
+      refute has_element?(view, "#import-report-not-written")
     end
 
     test "a failed board is listed with why", ctx do

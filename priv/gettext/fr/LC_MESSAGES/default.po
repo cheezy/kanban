@@ -21963,3 +21963,13 @@ msgstr "Plus aucun fichier n'attend sa tâche."
 #, elixir-autogen, elixir-format
 msgid "Retry files"
 msgstr "Réessayer les fichiers"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "On a board deleted since"
+msgstr "Sur un tableau supprimé depuis"
+
+#: lib/kanban_web/live/import_live/files_section.ex
+#, elixir-autogen, elixir-format
+msgid "On issues of a board deleted since"
+msgstr "Sur des tickets d'un tableau supprimé depuis"

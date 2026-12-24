@@ -11,6 +11,7 @@ defmodule Kanban.Imports.ReportTest do
   import Kanban.WorkspacesFixtures
 
   alias Kanban.Accounts.Scope
+  alias Kanban.Boards
   alias Kanban.FeatureFlags
   alias Kanban.Imports
   alias Kanban.Imports.Paths
@@ -262,6 +263,23 @@ defmodule Kanban.Imports.ReportTest do
 
       assert outcomes(report) == %{"PAY-1" => :writing, "PAY-2" => :writing}
       assert report.counts.writing == 2
+    end
+
+    # Its links, and the rewrites on it, are gone with the board, and a task
+    # moved to another board before then is still there.
+    test "the issues of a board deleted since are not called unwritten", ctx do
+      %{run: run} = full_run(ctx)
+      staged = outcomes(Report.build(run))
+      assert {:ok, _board} = Boards.delete_board(ctx.board, ctx.admin)
+      report = Report.build(run)
+
+      for {key, before} <- staged do
+        expected = if String.starts_with?(key, "PAY-"), do: :board_deleted, else: before
+        assert {key, outcomes(report)[key]} == {key, expected}
+      end
+
+      assert report.counts.board_deleted == 10
+      assert report.not_written == []
     end
 
     test "an open rewrite's marks are not final, and a preparing one is awaiting review", ctx do

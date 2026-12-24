@@ -60,15 +60,9 @@ defmodule KanbanWeb.ImportLive.Rewrite do
   end
 
   defp mount_state(socket, :admin, params) do
-    scope = socket.assigns.current_scope
-
-    case load(scope, params) do
-      {:ok, page} ->
-        if connected?(socket), do: Imports.subscribe_run(scope, page.rewrite.run_id)
-        {:ok, show_page(socket, page)}
-
-      _missing ->
-        {:ok, missing(socket, params)}
+    case load(socket, params) do
+      {:ok, page} -> {:ok, show_page(socket, page)}
+      _missing -> {:ok, missing(socket, params)}
     end
   end
 
@@ -79,9 +73,14 @@ defmodule KanbanWeb.ImportLive.Rewrite do
      |> redirect(to: ~p"/imports")}
   end
 
-  defp load(scope, params) do
+  # Subscribed before the rewrite is read, so a change made in between, such as
+  # a file's last copy, still reaches the page.
+  defp load(socket, params) do
+    scope = socket.assigns.current_scope
+
     with {:ok, run_id} <- Scope.parse_id(params["id"]),
          {:ok, rewrite_id} <- Scope.parse_id(params["rewrite_id"]) do
+      if connected?(socket), do: Imports.subscribe_run(scope, run_id)
       Imports.rewrite_page(scope, run_id, rewrite_id)
     end
   end

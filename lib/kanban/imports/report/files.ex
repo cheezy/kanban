@@ -28,7 +28,9 @@ defmodule Kanban.Imports.Report.Files do
        of an issue no task was written from, or whose tasks were deleted
        since, is only `:waiting` or, on a dropped issue whose file another
        issue's task uses, `:copied`;
-    5. `:not_imported` otherwise: its issue was left in Jira, dropped, held
+    5. `:board_deleted` when its issue's board was deleted since, and with it
+       what says where the file went;
+    6. `:not_imported` otherwise: its issue was left in Jira, dropped, held
        out or never written, or its tasks were deleted, so there is none to
        hold it.
 
@@ -49,13 +51,29 @@ defmodule Kanban.Imports.Report.Files do
   alias Kanban.Imports.TaskLink
   alias Kanban.Imports.TaskLink.Display
 
-  @outcomes [:copied, :linked, :failed, :waiting, :in_rewrite, :not_imported, :restricted]
+  @outcomes [
+    :copied,
+    :linked,
+    :failed,
+    :waiting,
+    :in_rewrite,
+    :board_deleted,
+    :not_imported,
+    :restricted
+  ]
 
   @failed "failed"
 
   @typedoc "Where a staged file ended up."
   @type outcome ::
-          :copied | :linked | :failed | :waiting | :in_rewrite | :not_imported | :restricted
+          :copied
+          | :linked
+          | :failed
+          | :waiting
+          | :in_rewrite
+          | :board_deleted
+          | :not_imported
+          | :restricted
 
   @typedoc """
   A file that is not in Stride: its issue's key, its name, why, its page in
@@ -180,6 +198,7 @@ defmodule Kanban.Imports.Report.Files do
   defp all(visible, outcome), do: Enum.map(visible, &{outcome, &1})
 
   defp before_bundle(%{outcome: :awaiting_review}), do: :in_rewrite
+  defp before_bundle(%{outcome: :board_deleted}), do: :board_deleted
   defp before_bundle(_issue), do: :not_imported
 
   # The held ids are used up in order; an issue the bundle left out has none.
