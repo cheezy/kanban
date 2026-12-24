@@ -1,8 +1,10 @@
 defmodule Kanban.Imports.ReviewTest do
   # Feature flags are global state.
   use Kanban.DataCase, async: false
+  use Oban.Testing, repo: Kanban.Repo
 
   import Kanban.AccountsFixtures
+  import Kanban.AttachmentsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
@@ -22,6 +24,7 @@ defmodule Kanban.Imports.ReviewTest do
   alias Kanban.Imports.Review.View
   alias Kanban.Imports.RewriteApi
   alias Kanban.Imports.RewriteDrafts
+  alias Kanban.Imports.Workers.TaskFileWorker
   alias Kanban.Organizations
 
   setup do
@@ -579,6 +582,93 @@ defmodule Kanban.Imports.ReviewTest do
 
       assert Repo.reload!(ctx.rewrite).status == :drafted
       assert AuditLog.list_events([action: "import_rewrite_sent_back"], order: :asc) == []
+    end
+  end
+
+  describe "retry_files/3" do
+    setup ctx do
+      ctx.rewrite |> Ecto.Changeset.change(status: :signed_off) |> Repo.update!()
+      %{waiting: rewrite_file_fixture(ctx.rewrite, pending_task_ids: [1])}
+    end
+
+    defp copy_jobs, do: all_enqueued(worker: TaskFileWorker)
+
+    test "Retry enqueues one copy job for a rewrite holding refused files", ctx do
+      rewrite_file_fixture(ctx.rewrite, pending_task_ids: [])
+
+      assert Imports.retry_files(ctx.scope, seen(ctx)) == {:ok, 1}
+
+      # The ids and nothing else: a filename is untrusted Jira text.
+      assert [job] = copy_jobs()
+      assert job.args == %{"run_id" => ctx.run.id, "rewrite_id" => ctx.rewrite.id}
+    end
+
+    test "Retry with a job already waiting enqueues no second one", ctx do
+      page_rewrite = seen(ctx)
+
+      assert Imports.retry_files(ctx.scope, page_rewrite) == {:ok, 1}
+      assert Imports.retry_files(ctx.other_scope, page_rewrite) == {:ok, 1}
+
+      assert [_one] = copy_jobs()
+    end
+
+    test "Retry by a person demoted while the page was open is refused", ctx do
+      page_rewrite = seen(ctx)
+      demote(ctx)
+
+      assert Imports.retry_files(ctx.scope, page_rewrite) == {:error, :forbidden}
+
+      assert copy_jobs() == []
+      assert [refused] = AuditLog.list_events([action: "import_action_refused"], order: :asc)
+      assert refused.metadata["action"] == "sign_off"
+    end
+
+    test "refuses a member, and nobody", ctx do
+      page_rewrite = seen(ctx)
+
+      assert Imports.retry_files(ctx.member_scope, page_rewrite) == {:error, :forbidden}
+      assert Imports.retry_files(nil, page_rewrite) == {:error, :user_unavailable}
+      assert copy_jobs() == []
+    end
+
+    test "Retry after Undo import enqueues nothing", ctx do
+      page_rewrite = seen(ctx)
+      assert {:ok, %{status: :undone}} = Imports.undo_run(ctx.scope, ctx.run)
+
+      assert Imports.retry_files(ctx.scope, page_rewrite) == {:error, :stale}
+      assert copy_jobs() == []
+    end
+
+    test "with no file waiting enqueues nothing", ctx do
+      page_rewrite = seen(ctx)
+      Repo.delete!(ctx.waiting)
+
+      assert Imports.retry_files(ctx.scope, page_rewrite) == {:ok, 0}
+      assert copy_jobs() == []
+    end
+
+    test "is stale for a rewrite that is not signed off, or is gone", ctx do
+      page_rewrite = seen(ctx)
+      ctx.rewrite |> Repo.reload!() |> Ecto.Changeset.change(status: :drafted) |> Repo.update!()
+      assert Imports.retry_files(ctx.scope, page_rewrite) == {:error, :stale}
+
+      Repo.delete!(ctx.rewrite)
+      assert Imports.retry_files(ctx.scope, page_rewrite) == {:error, :stale}
+      assert copy_jobs() == []
+    end
+
+    test "reaches no run of another workspace", ctx do
+      page_rewrite = seen(ctx)
+
+      elsewhere =
+        org_workspace_fixture(
+          Repo.get!(Organizations.Organization, ctx.workspace.organization_id)
+        )
+
+      forged = %{page_rewrite | run: %{page_rewrite.run | workspace_id: elsewhere.id}}
+
+      assert Imports.retry_files(ctx.scope, forged) == {:error, :stale}
+      assert copy_jobs() == []
     end
   end
 end

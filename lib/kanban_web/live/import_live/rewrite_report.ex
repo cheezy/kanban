@@ -26,8 +26,8 @@ defmodule KanbanWeb.ImportLive.RewriteReport do
   # -- files still to copy -----------------------------------------------------------
 
   @doc """
-  The files of a signed-off rewrite that are not on all their tasks yet, or
-  nothing when there is none.
+  The files of a signed-off rewrite that are not on all their tasks yet, with
+  **Retry files** to copy them now, or nothing when there is none.
   """
   attr :files, :list, required: true
 
@@ -56,6 +56,15 @@ defmodule KanbanWeb.ImportLive.RewriteReport do
           {ngettext("%{count} task waits for it", "%{count} tasks wait for it", file.task_count)}
         </li>
       </ul>
+      <div style="margin-top: 12px;">
+        <.button
+          id="retry-files"
+          phx-click="retry_files"
+          phx-disable-with={gettext("Retrying…")}
+        >
+          {gettext("Retry files")}
+        </.button>
+      </div>
     </section>
     """
   end

@@ -66,7 +66,7 @@
     >
       {if KanbanWeb.ImportLive.RewriteList.open?(@page.status) or @page.status == :preparing,
         do: gettext("Nothing can be changed here until the agent sends a new draft."),
-        else: gettext("This rewrite is closed. Nothing more can be changed here.")}
+        else: gettext("This rewrite is closed. Its draft can no longer be changed.")}
     </p>
 
     <KanbanWeb.ImportLive.RewriteReport.waiting_files files={@page.waiting_files} />

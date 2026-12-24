@@ -231,6 +231,11 @@ did, and an open task shows them as they arrive. The board's plan and the
 storage quota are checked then, and a file on two tasks counts twice. A file
 they refuse is tried again every day while its rewrite holds it, and the
 rewrite's page lists it under **Files not on their tasks yet** until then.
+**Retry files** below that list tries them at once instead of waiting for the
+next day, under the board's plan and limits as they are now: press it after
+freeing storage, deleting files from a full task or changing the plan. Only an
+org-admin can press it. The list updates by itself as files reach their tasks;
+a file refused again stays listed, and is still tried every day.
 Three kinds of file are not copied, and the coverage report warns about each
 by its name in Jira before you sign off: a file a task cites but the agent
 never downloaded, a file no task cites that the agent did not mark as not
@@ -267,7 +272,7 @@ When the issues have files, **Files** counts each one once too:
 | Copied to Stride | Copied onto its task, even if it was removed there since |
 | Left as links to Jira | Not stored, for the reason listed with it, or on an issue whose rewritten tasks do not use it |
 | Could not be copied | Jira refused it, or kept failing to send it |
-| Waiting to be copied | The copying has not come to it yet, or the plan or a limit refused it onto a rewritten task, which is tried again every day |
+| Waiting to be copied | The copying has not come to it yet, or the plan or a limit refused it onto a rewritten task, which is tried again every day, or at once with **Retry files** on the rewrite's page |
 | Waiting for a rewrite | On an issue whose rewrite is not signed off yet |
 | On issues with no task in Stride | Its issue was left in Jira, dropped, held out or never written, or its tasks were deleted |
 | On restricted comments, never copied or listed | Only counted; its name is not shown |

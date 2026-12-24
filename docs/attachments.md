@@ -223,7 +223,8 @@ go to none of its tasks, and the `Kanban.Imports.Workers.TaskFileWorker` job
 then copies each other file onto the tasks that cite it, as an attachment
 with a stored file of its own, and deletes the source with its last copy. A
 source whose copy the board's plan or a limit refuses is kept, and counts
-against the quota, until a daily retry copies it. The last copy of a source
+against the quota, until a retry, daily or with **Retry files** on the
+rewrite's page, copies it. The last copy of a source
 needs no room of its own when the source counts against the same quota,
 because it replaces the source, unless the Organization is already past its
 quota.

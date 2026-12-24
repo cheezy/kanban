@@ -1,20 +1,27 @@
 defmodule KanbanWeb.ImportLive.RewriteTest do
   # Feature flags are global application state.
   use KanbanWeb.ConnCase, async: false
+  use Oban.Testing, repo: Kanban.Repo
 
   import Phoenix.LiveViewTest
   import Ecto.Query, only: [from: 2]
+  import ExUnit.CaptureLog
   import Kanban.AccountsFixtures
   import Kanban.AttachmentsFixtures
   import Kanban.BoardsFixtures
+  import Kanban.ColumnsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
+  import Kanban.TasksFixtures
   import Kanban.WorkspacesFixtures
 
+  alias Kanban.Attachments.Limits
+  alias Kanban.Attachments.TaskAttachment
   alias Kanban.FeatureFlags
   alias Kanban.Imports
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Review.View
+  alias Kanban.Imports.Workers.TaskFileWorker
   alias Kanban.Repo
   alias KanbanWeb.ImportLive.RewriteReport
 
@@ -62,6 +69,15 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
   defp open_page(ctx, user \\ nil) do
     {:ok, view, _html} = live(logged_in(ctx, user || ctx.org_admin), page_path(ctx))
     view
+  end
+
+  defp demote(ctx) do
+    ctx.org_admin
+    |> Kanban.Organizations.get_membership()
+    |> Ecto.Changeset.change(role: :member)
+    |> Repo.update!()
+
+    workspace_member_fixture(ctx.workspace, ctx.org_admin, :member)
   end
 
   defp review(ctx), do: View.review(Repo.reload!(ctx.rewrite).coverage)
@@ -270,6 +286,222 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
 
       Repo.delete!(file)
       refute has_element?(open_page(ctx), "#rewrite-waiting-files")
+    end
+  end
+
+  describe "Retry files" do
+    setup ctx do
+      set_status(ctx, :signed_off)
+      :ok
+    end
+
+    defp press_retry(view), do: view |> element("#retry-files") |> render_click()
+    defp copy_jobs, do: all_enqueued(worker: TaskFileWorker)
+
+    # A file refused onto a task that already holds all the files it may.
+    defp refused_file(ctx) do
+      previous = Application.fetch_env(:kanban, Limits)
+
+      on_exit(fn ->
+        case previous do
+          {:ok, limits} -> Application.put_env(:kanban, Limits, limits)
+          :error -> Application.delete_env(:kanban, Limits)
+        end
+      end)
+
+      Application.put_env(:kanban, Limits, max_files_per_task: 1)
+      task = ctx.board |> column_fixture() |> task_fixture()
+      in_the_way = attachment_fixture(task)
+      file = stored_rewrite_file_fixture(ctx.rewrite, "Rates.", pending_task_ids: [task.id])
+      run_copy(ctx)
+
+      %{task: task, in_the_way: in_the_way, file: file}
+    end
+
+    defp run_copy(ctx) do
+      args = %{run_id: ctx.run.id, rewrite_id: ctx.rewrite.id}
+      capture_log(fn -> assert :ok = perform_job(TaskFileWorker, args) end)
+    end
+
+    defp stored_hashes(task) do
+      from(a in TaskAttachment, where: a.task_id == ^task.id, select: a.sha256)
+      |> Repo.all()
+    end
+
+    test "No Retry button when no file is waiting", ctx do
+      refute has_element?(open_page(ctx), "#retry-files")
+
+      file = rewrite_file_fixture(ctx.rewrite, pending_task_ids: [1])
+      assert has_element?(open_page(ctx), "#rewrite-waiting-files #retry-files", "Retry files")
+
+      file |> Ecto.Changeset.change(pending_task_ids: []) |> Repo.update!()
+      refute has_element?(open_page(ctx), "#retry-files")
+    end
+
+    test "Pressing Retry after room is freed puts the file on its task and removes it from the list",
+         ctx do
+      %{task: task, in_the_way: in_the_way, file: file} = refused_file(ctx)
+      view = open_page(ctx)
+      assert has_element?(view, "#rewrite-waiting-files li[data-file-id='#{file.id}']")
+
+      Repo.delete!(in_the_way)
+      press_retry(view)
+
+      assert render(view) =~ "Trying 1 file again."
+      assert [job] = copy_jobs()
+      assert job.args == %{"run_id" => ctx.run.id, "rewrite_id" => ctx.rewrite.id}
+      # The page copies nothing itself.
+      assert stored_hashes(task) == []
+
+      run_copy(ctx)
+
+      assert stored_hashes(task) == [file.sha256]
+      refute has_element?(view, "#rewrite-waiting-files")
+    end
+
+    test "a file refused again stays listed with the button", ctx do
+      %{file: file} = refused_file(ctx)
+      view = open_page(ctx)
+
+      press_retry(view)
+      run_copy(ctx)
+
+      assert has_element?(view, "#rewrite-waiting-files li[data-file-id='#{file.id}']")
+      assert has_element?(view, "#retry-files")
+    end
+
+    test "pressed twice it queues one job", ctx do
+      rewrite_file_fixture(ctx.rewrite, pending_task_ids: [1])
+      view = open_page(ctx)
+
+      press_retry(view)
+      press_retry(view)
+
+      assert [_one] = copy_jobs()
+    end
+
+    test "Who Else Is Watching: a second open page drops the file too", ctx do
+      %{in_the_way: in_the_way} = refused_file(ctx)
+      view = open_page(ctx)
+      other = open_page(ctx, ctx.other_admin)
+
+      Repo.delete!(in_the_way)
+      press_retry(view)
+      run_copy(ctx)
+
+      refute has_element?(other, "#rewrite-waiting-files")
+    end
+
+    test "another run's change is not this page's", ctx do
+      file = rewrite_file_fixture(ctx.rewrite, pending_task_ids: [1])
+      view = open_page(ctx)
+      Repo.delete!(file)
+
+      send(view.pid, {:import_run_updated, %{id: ctx.run.id + 1}})
+      assert has_element?(view, "#rewrite-waiting-files")
+
+      send(view.pid, {:import_run_updated, %{id: ctx.run.id}})
+      refute has_element?(view, "#rewrite-waiting-files")
+    end
+
+    test "Change the Rights: a demoted org-admin pressing it is refused", ctx do
+      rewrite_file_fixture(ctx.rewrite, pending_task_ids: [1])
+      view = open_page(ctx)
+      demote(ctx)
+
+      press_retry(view)
+
+      flash = assert_redirect(view, "/imports")
+      assert flash["error"] =~ "Only an org-admin can retry the files of an import."
+      assert copy_jobs() == []
+    end
+
+    test "with the flag turned off it leads away", ctx do
+      rewrite_file_fixture(ctx.rewrite, pending_task_ids: [1])
+      view = open_page(ctx)
+      :ok = FeatureFlags.disable_for_user(:jira_import, ctx.org_admin)
+
+      press_retry(view)
+
+      assert_redirect(view, "/boards")
+      assert copy_jobs() == []
+    end
+
+    test "by a person whose account was disabled it leads away", ctx do
+      rewrite_file_fixture(ctx.rewrite, pending_task_ids: [1])
+      view = open_page(ctx)
+
+      ctx.org_admin
+      |> Ecto.Changeset.change(disabled_at: DateTime.utc_now(:second))
+      |> Repo.update!()
+
+      press_retry(view)
+
+      assert_redirect(view, "/boards")
+      assert copy_jobs() == []
+    end
+
+    test "Change the Rights: a file copied after a demotion tells the page the true reason",
+         ctx do
+      rewrite_file_fixture(ctx.rewrite, pending_task_ids: [1])
+      conn = logged_in(ctx, ctx.org_admin)
+      {:ok, view, _html} = live(conn, page_path(ctx))
+      demote(ctx)
+
+      send(view.pid, {:import_run_updated, %{id: ctx.run.id}})
+
+      # The page mounts again, which knows why it may not be shown.
+      assert assert_redirect(view, page_path(ctx)) == %{}
+      assert {:error, {:redirect, %{to: "/imports", flash: flash}}} = live(conn, page_path(ctx))
+      assert flash["error"] =~ "Imports are run by an org-admin of this Organization."
+    end
+
+    test "after an undo the page has not heard of, it says so and queues nothing", ctx do
+      rewrite_file_fixture(ctx.rewrite, pending_task_ids: [1])
+      view = open_page(ctx)
+      ctx.run |> Ecto.Changeset.change(status: :undone) |> Repo.update!()
+
+      press_retry(view)
+
+      assert render(view) =~ "The files of this import can no longer be copied."
+      assert copy_jobs() == []
+    end
+
+    test "with nothing left to copy it says so, and shows the list as it is", ctx do
+      file = rewrite_file_fixture(ctx.rewrite, pending_task_ids: [1])
+      view = open_page(ctx)
+      Repo.delete!(file)
+
+      press_retry(view)
+
+      assert render(view) =~ "No file is waiting for its task any more."
+      refute has_element?(view, "#rewrite-waiting-files")
+      assert copy_jobs() == []
+    end
+
+    test "Every Locale: the button is labelled in each language" do
+      for {locale, label} <- [
+            {"en", "Retry files"},
+            {"de", "Dateien erneut versuchen"},
+            {"es", "Reintentar archivos"},
+            {"fr", "Réessayer les fichiers"},
+            {"ja", "ファイルを再試行"},
+            {"pt", "Tentar novamente os arquivos"},
+            {"zh", "重试文件"}
+          ] do
+        html =
+          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+            render_component(&RewriteReport.waiting_files/1,
+              files: [%{id: 1, filename: "rates.txt", task_count: 1}]
+            )
+          end)
+
+        assert html
+               |> LazyHTML.from_fragment()
+               |> LazyHTML.query("#retry-files")
+               |> LazyHTML.text() =~
+                 label
+      end
     end
   end
 
@@ -672,13 +904,7 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
 
   test "a demoted org-admin's tick is refused", ctx do
     view = open_page(ctx)
-
-    ctx.org_admin
-    |> Kanban.Organizations.get_membership()
-    |> Ecto.Changeset.change(role: :member)
-    |> Repo.update!()
-
-    workspace_member_fixture(ctx.workspace, ctx.org_admin, :member)
+    demote(ctx)
 
     view |> element("#tick-PAY-1") |> render_click()
 

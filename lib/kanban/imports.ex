@@ -215,6 +215,11 @@ defmodule Kanban.Imports do
           {:ok, Rewrite.t()} | {:error, Review.error()}
   defdelegate send_back(scope, rewrite, note, opts \\ []), to: Review
 
+  @doc "See `Kanban.Imports.Review.retry_files/3`."
+  @spec retry_files(Scope.t() | nil, Rewrite.t(), keyword()) ::
+          {:ok, non_neg_integer()} | {:error, run_error()}
+  defdelegate retry_files(scope, rewrite, opts \\ []), to: Review
+
   @doc "See `Kanban.Imports.Rewrite.Writer.sign_off/3`."
   @spec sign_off(Scope.t() | nil, Rewrite.t(), keyword()) ::
           {:ok, Rewrite.Writer.summary()} | {:error, Rewrite.Writer.error()}

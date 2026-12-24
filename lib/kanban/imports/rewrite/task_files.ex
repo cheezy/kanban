@@ -22,9 +22,10 @@ defmodule Kanban.Imports.Rewrite.TaskFiles do
   other copy was tried, and the job is retried. A copy the plan or a limit
   refuses is not: retrying at once would not help. Its file stays held and
   pending, counted against the quota, and `requeue_stranded/1` tries it again
-  every day. But when the attempt also made a copy or dropped a deleted task,
-  that may have freed the room a refused copy needed, so the attempt tries
-  those again until nothing more changes.
+  every day, or `retry/3` at once when a person asks for it. But when the
+  attempt also made a copy or dropped a deleted task, that may have freed the
+  room a refused copy needed, so the attempt tries those again until nothing
+  more changes.
 
   File names and issue keys come from Jira: none is logged.
   """
@@ -117,8 +118,9 @@ defmodule Kanban.Imports.Rewrite.TaskFiles do
 
   Returns `:ok`, or `{:error, :files_unavailable}` when a copy may work on
   another attempt. Each copy is broadcast on its task's board, as an upload
-  is, so an open task shows it, and an attempt that took a file off a task's
-  list broadcasts the run, so an open run page counts it.
+  is, so an open task shows it. Each task taken off a file's list broadcasts
+  the run at once, so an open run page counts it and an open rewrite page
+  stops listing it, even when the attempt is killed before its end.
   """
   @spec copy(integer(), integer()) :: :ok | {:error, :files_unavailable}
   def copy(run_id, rewrite_id) when is_integer(run_id) and is_integer(rewrite_id) do
@@ -140,26 +142,26 @@ defmodule Kanban.Imports.Rewrite.TaskFiles do
     |> Repo.one()
   end
 
-  defp copy_files(%Rewrite{id: rewrite_id}) do
-    delete_finished(rewrite_id)
-    copy_passes(rewrite_id, %{copied: 0, skipped: 0, refused: 0, failed: 0})
+  defp copy_files(%Rewrite{} = rewrite) do
+    delete_finished(rewrite.id)
+    copy_passes(rewrite, %{copied: 0, skipped: 0, refused: 0, failed: 0})
   end
 
   # Each copy made or passed over takes a task off its file, so the passes
   # end. After a failure the job's own retry is the next pass.
-  defp copy_passes(rewrite_id, before) do
-    counts = copy_pass(rewrite_id, %{before | refused: 0})
+  defp copy_passes(rewrite, before) do
+    counts = copy_pass(rewrite, %{before | refused: 0})
     progress? = counts.copied + counts.skipped > before.copied + before.skipped
 
     if progress? and counts.refused > 0 and counts.failed == 0,
-      do: copy_passes(rewrite_id, counts),
+      do: copy_passes(rewrite, counts),
       else: counts
   end
 
-  defp copy_pass(rewrite_id, counts) do
-    rewrite_id
+  defp copy_pass(rewrite, counts) do
+    rewrite.id
     |> held_ids()
-    |> Stream.flat_map(&copy_file/1)
+    |> Stream.flat_map(&copy_file(&1, rewrite.run_id))
     |> Enum.reduce(counts, fn outcome, counts -> Map.update!(counts, outcome, &(&1 + 1)) end)
   end
 
@@ -170,24 +172,30 @@ defmodule Kanban.Imports.Rewrite.TaskFiles do
   end
 
   # Read again before each file: an attempt can take minutes.
-  defp copy_file(id) do
+  defp copy_file(id, run_id) do
     case Repo.get(RewriteFile, id) do
       nil -> []
-      file -> file.pending_task_ids |> Enum.sort() |> Enum.map(&copy_onto(file, &1))
+      file -> file.pending_task_ids |> Enum.sort() |> Enum.map(&copy_onto(file, &1, run_id))
     end
   end
 
-  defp copy_onto(file, task_id),
-    do: file |> Attachments.copy_rewrite_file(task_id) |> outcome()
+  defp copy_onto(file, task_id, run_id),
+    do: file |> Attachments.copy_rewrite_file(task_id) |> outcome() |> tell_run(run_id)
+
+  # The report on the run's page counts the files too.
+  defp tell_run(outcome, run_id) when outcome in [:copied, :skipped] do
+    Fetch.broadcast_by_id(run_id)
+    outcome
+  end
+
+  defp tell_run(outcome, _run_id), do: outcome
 
   defp outcome({:ok, _attachment}), do: :copied
   defp outcome({:error, reason}) when reason in [:already_copied, :task_deleted], do: :skipped
   defp outcome({:error, reason}) when reason in @transient, do: :failed
   defp outcome({:error, _refused}), do: :refused
 
-  # The report on the run's page counts the files too.
   defp settle(counts, rewrite) do
-    if counts.copied + counts.skipped > 0, do: Fetch.broadcast_by_id(rewrite.run_id)
     log(counts, rewrite)
     if counts.failed > 0, do: {:error, :files_unavailable}, else: :ok
   end
@@ -223,6 +231,47 @@ defmodule Kanban.Imports.Rewrite.TaskFiles do
       }
     )
     |> Repo.all()
+  end
+
+  @doc """
+  Enqueues the copy of the files `waiting/1` lists for the rewrite
+  `rewrite_id`, to run now (`Kanban.Imports.Workers.TaskFileWorker.enqueue_now/1`),
+  for a person who made room for them (`Kanban.Imports.Review.retry_files/3`).
+  Returns `{:ok, count}` with how many files wait, 0 when none does and
+  nothing is enqueued, or `{:error, :stale}` unless the rewrite is signed off
+  in a run of the workspace `workspace_id` that was not undone.
+
+  Runs inside the caller's transaction, where it holds the run's row against
+  **Undo import**: an undo that committed first leaves nothing to enqueue, and
+  a later one cancels the job. Checks no rights: the caller has.
+  """
+  @spec retry(integer(), integer(), integer()) :: {:ok, non_neg_integer()} | {:error, :stale}
+  def retry(workspace_id, run_id, rewrite_id)
+      when is_integer(workspace_id) and is_integer(run_id) and is_integer(rewrite_id) do
+    with true <- hold_run(workspace_id, run_id),
+         %Rewrite{} = rewrite <- signed_off(run_id, rewrite_id) do
+      retry_waiting(rewrite, length(waiting(rewrite_id)))
+    else
+      _undone_moved_or_gone -> {:error, :stale}
+    end
+  end
+
+  # Undo locks the row FOR UPDATE, which this holds off. Taken before the
+  # statuses are read, so an undo it waited for is seen.
+  defp hold_run(workspace_id, run_id) do
+    from(r in Run,
+      where: r.id == ^run_id and r.workspace_id == ^workspace_id,
+      select: true,
+      lock: "FOR KEY SHARE"
+    )
+    |> Repo.one() == true
+  end
+
+  defp retry_waiting(_rewrite, 0), do: {:ok, 0}
+
+  defp retry_waiting(rewrite, count) do
+    :ok = TaskFileWorker.enqueue_now(rewrite)
+    {:ok, count}
   end
 
   @doc """

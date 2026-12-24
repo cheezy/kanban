@@ -772,7 +772,7 @@ through `Kanban.Attachments.copy_rewrite_file/2`, with the board's plan, the
 per-task limit and the quota checked again; a file attached to two tasks counts
 twice against the quota. The storage behaviour has no copy callback, so the worker streams each
 stored file to a temp file and stores that under the new key. A file that cannot be copied is listed on the rewrite page and
-tried again every day; a **Retry** button there is not built yet. Once every file is copied, the rewrite's source files are deleted
+tried again every day; **Retry files** there enqueues the copy at once. Once every file is copied, the rewrite's source files are deleted
 through the blob tombstones. The **Written from** panel still lists every
 source file with its Jira link.
 

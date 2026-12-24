@@ -9,7 +9,8 @@ defmodule KanbanWeb.ImportLive.Rewrite do
   the coverage report with its warnings; the reviewer's findings under
   **Reported by the agent**; each Jira issue with its text, the tasks citing
   it and a **Reviewed** tick; and the Jira assignees. A signed-off rewrite
-  also lists the files that are not on their tasks yet.
+  also lists the files that are not on their tasks yet, with **Retry files**
+  to copy them now (`Kanban.Imports.retry_files/3`).
 
   While the rewrite is `drafted` the person can tick issues as reviewed,
   **Leave out** a task, **Mark dropped** an uncovered key or source id with a
@@ -32,8 +33,9 @@ defmodule KanbanWeb.ImportLive.Rewrite do
   on mount) and every action goes through `Kanban.Imports`, which re-reads
   the role and refuses a draft that changed since the page loaded it
   (`:stale`). The page listens on the run's topic, so a tick from another
-  tab or a new draft from the agent loads the rewrite again. Every Jira and
-  agent value is shown escaped.
+  tab or a new draft from the agent loads the rewrite again, as does a change
+  of the run while files wait for their tasks. Every Jira and agent value is
+  shown escaped.
   """
   use KanbanWeb, :live_view
 
@@ -176,6 +178,12 @@ defmodule KanbanWeb.ImportLive.Rewrite do
     |> left(socket, reason)
   end
 
+  def handle_event("retry_files", _params, socket) do
+    socket.assigns.current_scope
+    |> Imports.retry_files(rewrite(socket), surface: :live_view)
+    |> retried(socket)
+  end
+
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   # -- messages --------------------------------------------------------------------
@@ -186,6 +194,13 @@ defmodule KanbanWeb.ImportLive.Rewrite do
       do: {:noreply, reload(socket)},
       else: {:noreply, socket}
   end
+
+  # The job that copies files onto the tasks tells the run when one arrived.
+  def handle_info(
+        {:import_run_updated, %{id: run_id}},
+        %{assigns: %{page: %{waiting_files: [_ | _], rewrite: %{run_id: run_id}}}} = socket
+      ),
+      do: {:noreply, reload(socket)}
 
   def handle_info(_message, socket), do: {:noreply, socket}
 
@@ -299,6 +314,32 @@ defmodule KanbanWeb.ImportLive.Rewrite do
 
   defp left({:error, _hidden}, socket, _reason), do: {:noreply, refuse_hidden_navigate(socket)}
 
+  defp retried({:ok, 0}, socket) do
+    {:noreply,
+     socket |> put_flash(:info, gettext("No file is waiting for its task any more.")) |> reload()}
+  end
+
+  defp retried({:ok, count}, socket) do
+    message = ngettext("Trying %{count} file again.", "Trying %{count} files again.", count)
+    {:noreply, socket |> put_flash(:info, message) |> reload()}
+  end
+
+  defp retried({:error, :stale}, socket) do
+    {:noreply,
+     socket
+     |> put_flash(:error, gettext("The files of this import can no longer be copied."))
+     |> reload()}
+  end
+
+  defp retried({:error, :forbidden}, socket) do
+    message = gettext("Only an org-admin can retry the files of an import.")
+    {:noreply, refuse_role(socket, message)}
+  end
+
+  # The flag is off: a rewrite that is gone is `:stale`.
+  defp retried({:error, :not_found}, socket), do: {:noreply, refuse_hidden_navigate(socket)}
+  defp retried(error, socket), do: acted(error, socket, :retry)
+
   # -- state -----------------------------------------------------------------------
 
   defp rewrite(socket), do: socket.assigns.page.rewrite
@@ -311,10 +352,9 @@ defmodule KanbanWeb.ImportLive.Rewrite do
       {:ok, page} ->
         socket |> assign(:page, page) |> close_dialogs_if_closed(page)
 
+      # Mounting again says why: the role, the flag or the rewrite is gone.
       {:error, :not_found} ->
-        socket
-        |> put_flash(:error, gettext("That rewrite no longer exists."))
-        |> push_navigate(to: ~p"/imports")
+        push_navigate(socket, to: ~p"/imports/#{rewrite.run_id}/rewrites/#{rewrite.id}")
     end
   end
 
@@ -430,9 +470,9 @@ defmodule KanbanWeb.ImportLive.Rewrite do
     |> redirect(to: to)
   end
 
-  defp refuse_role(socket) do
+  defp refuse_role(socket, message \\ gettext("Only an org-admin can review a rewrite.")) do
     socket
-    |> put_flash(:error, gettext("Only an org-admin can review a rewrite."))
+    |> put_flash(:error, message)
     |> push_navigate(to: ~p"/imports")
   end
 

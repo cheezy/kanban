@@ -20660,8 +20660,8 @@ msgstr "Jira-Neufassung zurückgesendet"
 
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #, elixir-autogen, elixir-format
-msgid "This rewrite is closed. Nothing more can be changed here."
-msgstr "Diese Neufassung ist abgeschlossen. Hier kann nichts mehr geändert werden."
+msgid "This rewrite is closed. Its draft can no longer be changed."
+msgstr "Diese Neufassung ist abgeschlossen. Ihr Entwurf kann nicht mehr geändert werden."
 
 #: lib/kanban_web/components/audit_log_actions.ex
 #, elixir-autogen, elixir-format
@@ -21951,6 +21951,7 @@ msgstr "An Vorgängen ohne Aufgabe in Stride"
 msgid "On restricted comments, never copied or listed"
 msgstr "An eingeschränkten Kommentaren, nie kopiert oder aufgelistet"
 
+#: lib/kanban_web/live/import_live/rewrite.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Only an org-admin can retry the files of an import."
@@ -21962,6 +21963,7 @@ msgid "Retry failed files"
 msgstr "Fehlgeschlagene Dateien erneut versuchen"
 
 #: lib/kanban_web/live/import_live/files_section.ex
+#: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
 msgid "Retrying…"
 msgstr "Wird erneut versucht…"
@@ -21971,11 +21973,13 @@ msgstr "Wird erneut versucht…"
 msgid "The fetched issues are no longer kept, so they and their files are not counted one by one. The boards and the work left in Jira are still listed."
 msgstr "Die abgerufenen Vorgänge werden nicht mehr aufbewahrt, daher werden sie und ihre Dateien nicht einzeln gezählt. Die Boards und die in Jira gelassene Arbeit sind weiterhin aufgelistet."
 
+#: lib/kanban_web/live/import_live/rewrite.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "The files of this import can no longer be copied."
 msgstr "Die Dateien dieses Imports können nicht mehr kopiert werden."
 
+#: lib/kanban_web/live/import_live/rewrite.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Trying %{count} file again."
@@ -21999,3 +22003,13 @@ msgstr[1] "%{count} Aufgaben auf ein anderes Board verschoben, wo sie bleiben"
 #, elixir-autogen, elixir-format
 msgid "Waiting files are copied in the background. A rewritten issue's file that the plan or a limit refuses waits too: its rewrite's page lists it, and it is tried again every day."
 msgstr "Wartende Dateien werden im Hintergrund kopiert. Auch die Datei eines neu geschriebenen Vorgangs, die der Tarif oder ein Limit ablehnt, wartet: Die Seite der Neufassung listet sie auf, und sie wird jeden Tag erneut versucht."
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "No file is waiting for its task any more."
+msgstr "Es wartet keine Datei mehr auf ihre Aufgabe."
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Retry files"
+msgstr "Dateien erneut versuchen"

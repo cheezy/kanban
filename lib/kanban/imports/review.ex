@@ -7,7 +7,9 @@ defmodule Kanban.Imports.Review do
   (`tick/5`), **Mark dropped** for an uncovered key or source id with a
   reason (`mark_dropped/6`), **Leave out** a task (`leave_out_task/5`) and
   **Send back** with a note (`send_back/4`). **Leave in Jira** is
-  `Kanban.Imports.leave_rewrite_in_jira/5`.
+  `Kanban.Imports.leave_rewrite_in_jira/5`. Once the rewrite is signed off,
+  **Retry files** (`retry_files/3`) copies the files still waiting for their
+  tasks now rather than at the daily attempt.
 
   Only an org-admin acts: every action re-reads the caller's role at call
   time (`Kanban.Imports.reload/2`, then `Kanban.Imports.authorize/4` as
@@ -20,7 +22,8 @@ defmodule Kanban.Imports.Review do
   made on: a redraft replaces the coverage. Each action takes the rewrite
   the page loaded and, in one transaction, locks the row and refuses with
   `{:error, :stale}` unless it is still `drafted` with the same
-  `draft_sha256`, so a mark is never put on a draft the person did not see.
+  `draft_sha256`, so a mark is never put on a draft the person did not see
+  (`retry_files/3`, which marks nothing, needs a signed-off one instead).
   Under the lock the marks are read again and the change is applied to
   them, so two org-admins ticking at once both keep their ticks. A change
   is broadcast on the run's topic (`Kanban.Imports.subscribe_run/2`) as
@@ -179,6 +182,24 @@ defmodule Kanban.Imports.Review do
           {:ok, moved}
         end
       end)
+    end
+  end
+
+  @doc """
+  Copies the files of `seen` that are not on all their tasks yet now
+  (`Kanban.Imports.Rewrite.TaskFiles.retry/3`): those the board's plan or a
+  limit refused are tried again under the plan and limits as they are then.
+  The copying is a job's; a rewrite whose job still waits gets no second one.
+
+  Returns `{:ok, count}` with how many files wait, 0 when none does, or a
+  refusal, or `:stale` when the rewrite is not signed off, is gone, or its
+  run was undone. Options: `:surface` (default `:context`).
+  """
+  @spec retry_files(Scope.t() | nil, Rewrite.t(), keyword()) ::
+          {:ok, non_neg_integer()} | {:error, Imports.run_error()}
+  def retry_files(scope, %Rewrite{id: id, run: %Run{} = run}, opts \\ []) do
+    with {:ok, _actor, workspace} <- rights(scope, run, opts) do
+      Repo.transact(fn -> TaskFiles.retry(workspace.id, run.id, id) end)
     end
   end
 

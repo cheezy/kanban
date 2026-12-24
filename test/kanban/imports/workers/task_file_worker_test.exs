@@ -163,6 +163,33 @@ defmodule Kanban.Imports.Workers.TaskFileWorkerTest do
       assert :ok = run_job(ctx.rewrite)
       assert_received {:import_run_updated, %{id: ^run_id}}
     end
+
+    test "is told of each copy as it is made, before the attempt goes on", ctx do
+      run_id = ctx.run.id
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "import_run:#{run_id}")
+      first = source(ctx, "First file.", [ctx.first, ctx.second])
+      second = source(ctx, "Second file.", [ctx.first])
+
+      # What an open page would list when the second file is read.
+      Process.put(:on_stream, fn key ->
+        if key == second.storage_key do
+          assert_received {:import_run_updated, %{id: ^run_id}}
+          assert_received {:import_run_updated, %{id: ^run_id}}
+          refute_received {:import_run_updated, _update}
+          assert [%{id: id}] = TaskFiles.waiting(ctx.rewrite.id)
+          assert id == second.id
+          send(self(), :second_read)
+        end
+
+        Local.stream(key)
+      end)
+
+      assert :ok = run_job(ctx.rewrite)
+
+      assert_received :second_read
+      assert_received {:import_run_updated, %{id: ^run_id}}
+      assert hashes(ctx.second) == [first.sha256]
+    end
   end
 
   describe "room freed later in the same attempt" do
@@ -251,6 +278,49 @@ defmodule Kanban.Imports.Workers.TaskFileWorkerTest do
   test "enqueue/1 adds no second job while one waits", ctx do
     assert {:ok, %Oban.Job{conflict?: false}} = TaskFileWorker.enqueue(ctx.rewrite)
     assert {:ok, %Oban.Job{conflict?: true}} = TaskFileWorker.enqueue(ctx.rewrite)
+  end
+
+  describe "enqueue_now/1" do
+    defp set_job(job, state, at) do
+      from(j in Oban.Job, where: j.id == ^job.id)
+      |> Repo.update_all(set: [state: state, scheduled_at: at])
+    end
+
+    test "enqueues a rewrite with no job, and adds no second one while it waits", ctx do
+      assert :ok = TaskFileWorker.enqueue_now(ctx.rewrite)
+      assert :ok = TaskFileWorker.enqueue_now(ctx.rewrite)
+
+      assert [%{state: "available"}] = Repo.all(Oban.Job)
+    end
+
+    test "makes a job waiting for later run now, and touches no other rewrite's", ctx do
+      later = DateTime.add(DateTime.utc_now(), 3600)
+      {:ok, job} = TaskFileWorker.enqueue(ctx.rewrite)
+      {:ok, other} = ctx.run |> signed_off(ctx.board) |> TaskFileWorker.enqueue()
+
+      for state <- ["retryable", "scheduled"] do
+        set_job(job, state, later)
+        set_job(other, state, later)
+
+        assert :ok = TaskFileWorker.enqueue_now(ctx.rewrite)
+
+        assert %{state: "available", scheduled_at: at} = Repo.reload!(job)
+        assert DateTime.before?(at, later)
+        assert %{state: ^state, scheduled_at: ^later} = Repo.reload!(other)
+        assert Repo.aggregate(Oban.Job, :count) == 2
+      end
+    end
+
+    test "adds one job, not two, behind a running one", ctx do
+      {:ok, running} = TaskFileWorker.enqueue(ctx.rewrite)
+      set_job(running, "executing", DateTime.utc_now())
+
+      assert :ok = TaskFileWorker.enqueue_now(ctx.rewrite)
+      assert :ok = TaskFileWorker.enqueue_now(ctx.rewrite)
+
+      assert Repo.reload!(running).state == "executing"
+      assert Repo.aggregate(Oban.Job, :count) == 2
+    end
   end
 
   test "the timeout stays under Lifeline's rescue_after" do

@@ -20529,8 +20529,8 @@ msgstr "Jira の書き直しを差し戻し"
 
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #, elixir-autogen, elixir-format
-msgid "This rewrite is closed. Nothing more can be changed here."
-msgstr "この書き直しは終了しています。ここではこれ以上変更できません。"
+msgid "This rewrite is closed. Its draft can no longer be changed."
+msgstr "この書き直しは終了しています。下書きはもう変更できません。"
 
 #: lib/kanban_web/components/audit_log_actions.ex
 #, elixir-autogen, elixir-format
@@ -21802,6 +21802,7 @@ msgstr "Stride にタスクがない課題のもの"
 msgid "On restricted comments, never copied or listed"
 msgstr "制限付きコメントのもの（コピーも一覧表示もしません）"
 
+#: lib/kanban_web/live/import_live/rewrite.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Only an org-admin can retry the files of an import."
@@ -21813,6 +21814,7 @@ msgid "Retry failed files"
 msgstr "失敗したファイルを再試行"
 
 #: lib/kanban_web/live/import_live/files_section.ex
+#: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
 msgid "Retrying…"
 msgstr "再試行中…"
@@ -21822,11 +21824,13 @@ msgstr "再試行中…"
 msgid "The fetched issues are no longer kept, so they and their files are not counted one by one. The boards and the work left in Jira are still listed."
 msgstr "取得した課題はもう保持されていないため、課題もそのファイルも個別には数えられません。ボードと Jira に残した作業は引き続き一覧に表示されます。"
 
+#: lib/kanban_web/live/import_live/rewrite.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "The files of this import can no longer be copied."
 msgstr "このインポートのファイルはもうコピーできません。"
 
+#: lib/kanban_web/live/import_live/rewrite.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Trying %{count} file again."
@@ -21848,3 +21852,13 @@ msgstr[0] "別のボードに移動され、そこに残るタスク %{count} �
 #, elixir-autogen, elixir-format
 msgid "Waiting files are copied in the background. A rewritten issue's file that the plan or a limit refuses waits too: its rewrite's page lists it, and it is tried again every day."
 msgstr "待機中のファイルはバックグラウンドでコピーされます。書き直した課題のファイルは、プランや上限で拒否された場合も待機します。書き直しのページに一覧表示され、毎日再試行されます。"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "No file is waiting for its task any more."
+msgstr "タスクへのコピーを待っているファイルはもうありません。"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Retry files"
+msgstr "ファイルを再試行"
