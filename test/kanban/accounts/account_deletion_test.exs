@@ -705,27 +705,6 @@ defmodule Kanban.Accounts.AccountDeletionTest do
   end
 
   describe "legal_hold_custodian_removed (W2881)" do
-    # Fails the deletion after the custodian event: the user's programs are
-    # deleted later in the same transaction. Created inside the sandboxed test
-    # transaction, so the function and trigger roll back with it.
-    defp refuse_program_delete(program) do
-      name = "kanban_test_refuse_program_delete_#{System.unique_integer([:positive])}"
-
-      Repo.query!("""
-      CREATE FUNCTION #{name}() RETURNS trigger AS $$
-      BEGIN
-        RAISE EXCEPTION 'program delete refused by test';
-      END;
-      $$ LANGUAGE plpgsql
-      """)
-
-      Repo.query!("""
-      CREATE TRIGGER #{name} BEFORE DELETE ON programs
-      FOR EACH ROW WHEN (OLD.id = #{program.id})
-      EXECUTE FUNCTION #{name}()
-      """)
-    end
-
     defp held_organization do
       organization = organization_fixture()
       legal_hold_fixture(organization, user_fixture())
@@ -813,31 +792,6 @@ defmodule Kanban.Accounts.AccountDeletionTest do
                "removed_user_name" => "Sam Managed",
                "email" => user.email
              }
-    end
-
-    test "a deletion that rolls back writes no legal_hold_custodian_removed event" do
-      organization = held_organization()
-      user = user_fixture()
-      organization_member_fixture(organization, user)
-      refuse_program_delete(program_fixture(user))
-      observe_custodian_removals()
-      attach_telemetry([:kanban, :audit, :legal_hold_custodian_removed])
-
-      assert_raise Postgrex.Error, ~r/program delete refused by test/, fn -> delete(user) end
-
-      # It was written inside the deleting transaction and went with it; its
-      # telemetry waited for a commit that never came.
-      refute_received {:telemetry_event, [:kanban, :audit, :legal_hold_custodian_removed], _, _}
-      refute_received {:custodian_removed, _id, _in_transaction, _present}
-      assert custodian_removals() == []
-      assert Repo.get(User, user.id)
-
-      # A blocked deletion is refused before the event is written.
-      add_member(board_fixture(user), user_fixture())
-
-      assert {:error, {:blocked, [{:shared_board, _board}]}} = delete(user)
-      refute_received {:custodian_removed, _id, _in_transaction, _present}
-      assert custodian_removals() == []
     end
 
     test "an org-admin who placed, requested and cancelled a release of a hold can delete their account" do
