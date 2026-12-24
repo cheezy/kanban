@@ -46,10 +46,12 @@ defmodule Kanban.Metrics.Workspace.CumulativeFlow do
   | `:review`   | `completed_at <= D`, `needs_review`, and (`reviewed_at` is `nil` or `> D`) |
   | `:done`     | `reviewed_at <= D` OR (`completed_at <= D` and not `needs_review`) |
 
-  Archived tasks (`archived_at <= D`) are excluded from every bucket.
+  Archived tasks (`archived_at <= D`) are excluded from every bucket. A task
+  the Jira import archived as won't do, cancelled or a duplicate is excluded
+  from its `completed_at` on instead: its `archived_at` is only the import time.
 
   The snapshots are computed without ever loading full task rows: a
-  projection returns only the seven fields the rules above read, and the
+  projection returns only the eight fields the rules above read, and the
   stable done history (never-archived, claimed, no-review tasks completed
   before the window starts) is collapsed into a single `COUNT` added to
   every day's done bucket, so only tasks whose state can still change
@@ -104,7 +106,7 @@ defmodule Kanban.Metrics.Workspace.CumulativeFlow do
 
   # The cumulative-flow rows whose bucket can still change within the window, or
   # that were archived (archived tasks need per-day exclusion and must never be
-  # collapsed — see cfd_done_baseline/2). Projects ONLY the seven fields the
+  # collapsed — see cfd_done_baseline/2). Projects ONLY the eight fields the
   # classification reads — never full `%Task{}` structs — cutting the transferred
   # payload by roughly two orders of magnitude. This is the exact De Morgan
   # complement of the collapsible set in cfd_done_baseline/2, so every visible
@@ -126,7 +128,8 @@ defmodule Kanban.Metrics.Workspace.CumulativeFlow do
       reviewed_at: t.reviewed_at,
       needs_review: t.needs_review,
       archived_at: t.archived_at,
-      type: t.type
+      archive_reason: t.archive_reason,
+      created_via: t.created_via
     })
     |> Repo.all()
   end
@@ -173,10 +176,25 @@ defmodule Kanban.Metrics.Workspace.CumulativeFlow do
     }
   end
 
-  defp archived_before?(%{archived_at: %DateTime{} = a}, eod),
-    do: DateTime.compare(a, eod) != :gt
+  defp archived_before?(%{archived_at: %DateTime{}} = task, eod),
+    do: task |> hidden_from() |> DateTime.compare(eod) != :gt
 
   defp archived_before?(_, _), do: false
+
+  # Work Jira closed without doing it was never done, so it leaves the chart
+  # when Jira closed it, not on the import day its archived_at holds
+  # (docs/plans/IMPORT-FROM-JIRA-DESIGN.md, section 14.6). The import is what
+  # sets these reasons: archiving in Stride sets none, or :completed, and an
+  # imported task archived that way counts until its archive day.
+  defp hidden_from(%{
+         created_via: :import,
+         archive_reason: reason,
+         completed_at: %DateTime{} = at
+       })
+       when reason in [:wontdo, :cancelled, :duplicate],
+       do: at
+
+  defp hidden_from(%{archived_at: archived_at}), do: archived_at
 
   defp inserted_before?(%{inserted_at: %NaiveDateTime{} = i}, eod) do
     i

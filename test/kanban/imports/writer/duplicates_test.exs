@@ -16,6 +16,7 @@ defmodule Kanban.Imports.Writer.DuplicatesTest do
   alias Kanban.Tasks.Task
 
   @completed ~U[2026-11-02 10:00:00Z]
+  @imported ~U[2026-12-01 09:00:00Z]
 
   setup do
     organization = organization_fixture()
@@ -96,8 +97,8 @@ defmodule Kanban.Imports.Writer.DuplicatesTest do
     end
   end
 
-  describe "archive_duplicates/3" do
-    test "archives each duplicate as of its completion, keeping updated_at", context do
+  describe "archive_duplicates/4" do
+    test "archives each duplicate at the import time, keeping updated_at", context do
       written = ~N[2026-12-01 08:00:00]
       original = task_fixture(context.column)
 
@@ -114,10 +115,11 @@ defmodule Kanban.Imports.Writer.DuplicatesTest do
       ids = %{"id-PROJ-1" => task.id, "id-PROJ-2" => original.id}
       entries = [entry("PROJ-1", duplicate("id-PROJ-2")), entry("PROJ-2", nil)]
 
-      assert Duplicates.archive_duplicates(Repo, entries, ids) == {:ok, 1}
+      assert Duplicates.archive_duplicates(Repo, entries, ids, @imported) == {:ok, 1}
 
       archived = Repo.get!(Task, task.id)
-      assert {archived.archived_at, archived.archive_reason} == {@completed, :duplicate}
+      assert {archived.archived_at, archived.archive_reason} == {@imported, :duplicate}
+      assert archived.completed_at == @completed
       assert {archived.duplicate_of_id, archived.archived_by_id} == {original.id, nil}
       assert archived.updated_at == written
       assert Repo.get!(Task, original.id).archived_at == nil
@@ -129,7 +131,7 @@ defmodule Kanban.Imports.Writer.DuplicatesTest do
       entries = [entry("PROJ-1", duplicate("id-PROJ-1"))]
 
       assert {:error, {:invalid_row, "PROJ-1", changeset}} =
-               Duplicates.archive_duplicates(Repo, entries, ids)
+               Duplicates.archive_duplicates(Repo, entries, ids, @imported)
 
       assert %{duplicate_of_id: ["must not reference the task itself"]} = errors_on(changeset)
     end
@@ -137,7 +139,7 @@ defmodule Kanban.Imports.Writer.DuplicatesTest do
     test "does nothing when no entry is a duplicate on this board" do
       entries = [entry("PROJ-1", nil), entry("PROJ-2", wontdo("id-PAY-12"))]
 
-      assert Duplicates.archive_duplicates(Repo, entries, %{}) == {:ok, 0}
+      assert Duplicates.archive_duplicates(Repo, entries, %{}, @imported) == {:ok, 0}
     end
   end
 end

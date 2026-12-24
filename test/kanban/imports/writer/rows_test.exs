@@ -94,9 +94,10 @@ defmodule Kanban.Imports.Writer.RowsTest do
       assert %{dependencies: ["cannot depend on itself"]} = errors_on(changeset)
     end
 
-    test "archives a won't-do or cancelled row as of its completion, a duplicate not yet",
+    test "archives a won't-do or cancelled row at the import time, a duplicate not yet",
          %{user: user, column: column} do
       completed_at = ~U[2026-11-02 10:00:00Z]
+      context = %{context(user, "W1") | now: ~U[2026-12-01 08:00:00.123456Z]}
 
       done = fn archive ->
         attrs = Map.merge(entry("A-1").attrs, %{status: :completed, completed_at: completed_at})
@@ -105,13 +106,14 @@ defmodule Kanban.Imports.Writer.RowsTest do
 
       for reason <- [:wontdo, :cancelled] do
         archive = %{reason: reason, note: "Imported: Why", original_id: nil}
-        assert {:ok, row} = Rows.task_row(column, done.(archive), context(user, "W1"))
-        assert {row.archived_at, row.archive_reason} == {completed_at, reason}
+        assert {:ok, row} = Rows.task_row(column, done.(archive), context)
+        assert {row.archived_at, row.archive_reason} == {~U[2026-12-01 08:00:00Z], reason}
+        assert row.completed_at == completed_at
         assert {row.archive_note, row.archived_by_id} == {"Imported: Why", nil}
       end
 
       for archive <- [nil, %{reason: :duplicate, note: nil, original_id: "id-A-2"}] do
-        assert {:ok, row} = Rows.task_row(column, done.(archive), context(user, "W1"))
+        assert {:ok, row} = Rows.task_row(column, done.(archive), context)
         assert {row.archived_at, row.archive_reason, row.archive_note} == {nil, nil, nil}
       end
     end

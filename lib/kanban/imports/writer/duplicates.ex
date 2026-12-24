@@ -5,7 +5,7 @@ defmodule Kanban.Imports.Writer.Duplicates do
   `Kanban.Imports.Mapping.Closed` has already decided how each is archived.
 
     * A duplicate whose original is on **the same board** is inserted live and
-      archived by `archive_duplicates/3` once both have an id, inside
+      archived by `archive_duplicates/4` once both have an id, inside
       `Kanban.Imports.Writer`'s transaction.
     * A duplicate whose original is on **another board** is archived as won't
       do with a note. `name_originals/2` adds the original's task to that
@@ -72,21 +72,25 @@ defmodule Kanban.Imports.Writer.Duplicates do
   defp name_original(entry, _originals), do: entry
 
   @doc """
-  Archives the task of each entry that duplicates another on this board, as
-  of when it was completed. `task_ids` maps an entry's `external_id` to its
-  task's id.
+  Archives the task of each entry that duplicates another on this board, at
+  `now`, the import time (section 14.6). `task_ids` maps an entry's
+  `external_id` to its task's id.
 
   Returns `{:ok, count}`, or `{:error, {:invalid_row, external_key,
   changeset}}` for the first one refused.
   """
-  @spec archive_duplicates(Ecto.Repo.t(), [BoardPlan.entry()], %{String.t() => integer()}) ::
-          {:ok, non_neg_integer()} | {:error, {:invalid_row, String.t(), Changeset.t()}}
-  def archive_duplicates(repo, entries, task_ids) when is_list(entries) do
+  @spec archive_duplicates(
+          Ecto.Repo.t(),
+          [BoardPlan.entry()],
+          %{String.t() => integer()},
+          DateTime.t()
+        ) :: {:ok, non_neg_integer()} | {:error, {:invalid_row, String.t(), Changeset.t()}}
+  def archive_duplicates(repo, entries, task_ids, %DateTime{} = now) when is_list(entries) do
     duplicates = same_board(entries, task_ids)
     tasks = load_tasks(repo, duplicates)
 
     Enum.reduce_while(duplicates, {:ok, 0}, fn {key, id, original_id}, {:ok, count} ->
-      changeset = tasks |> Map.fetch!(id) |> archive_changeset(original_id)
+      changeset = tasks |> Map.fetch!(id) |> archive_changeset(original_id, now)
       changeset |> repo.update() |> next(key, count)
     end)
   end
@@ -113,10 +117,10 @@ defmodule Kanban.Imports.Writer.Duplicates do
 
   # The update keeps the time the task was written: a later one would count
   # as an edit made in Stride (`Kanban.Imports.Undo.Changes`).
-  defp archive_changeset(task, original_id) do
+  defp archive_changeset(task, original_id, now) do
     task
     |> Task.archive_changeset(%{
-      archived_at: task.completed_at,
+      archived_at: now,
       archive_reason: :duplicate,
       duplicate_of_id: original_id
     })

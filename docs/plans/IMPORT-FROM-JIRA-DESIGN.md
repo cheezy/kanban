@@ -1088,8 +1088,10 @@ so every Jira status maps to one of its five columns. The defaults:
 | *Done* category with resolution *Duplicate* | Done column, archived `:duplicate` or `:wontdo` | `completed` | [§13.2](#132-what-happens-to-each-kind-of-item). A *duplicates* link on an issue that is not resolved does not archive it |
 
 Every task needs a column (`tasks.column_id` is not null), so an archived
-task is written in the Done column, after the live tasks, with `archived_at`
-set to its resolution time (with the same fallback as `completed_at`).
+task is written in the Done column, after the live tasks, with `completed_at`
+set to its resolution time (with the fallback in
+[§9.1](#91-standard-jira-fields)) and `archived_at` to the import time
+([§14.6](#146-how-jira-times-are-written)).
 
 **Why To Do work goes to Backlog.** Agents claim the next task from the
 column named Ready (`Kanban.Tasks.AgentQueries`). If imported work landed in
@@ -1382,7 +1384,7 @@ left in Jira are not kept in Stride at all; the report lists them by key under
 | In Progress, unassigned in Jira | Doing | as above | Same report section |
 | In review | Review | `status: :in_progress`, `needs_review: true`, `review_status: :pending`, `claimed_at` as above, `review_requested_at` = the import time | No review-requested notification is sent. The time it entered review in Jira is kept in its history ([§13.1](#131-the-principles)) |
 | Done with a "done" resolution | Done (or archived, per [§6.2](#62-completed-and-cancelled-work)) | `status: :completed`, `completed_at` = `resolutiondate` (with the fallback in [§9.1](#91-standard-jira-fields)), `claimed_at` as above or none if it never moved into *In Progress*, `completed_by_id` = matched assignee | |
-| Won't Do, Won't Fix, Declined, Cannot Reproduce | Done column, archived `:wontdo` | `archive_note` = *Imported: <resolution>* | `archive_note` is required for `:wontdo` (existing rule) |
+| Won't Do, Won't Fix, Declined, Cannot Reproduce | Done column, archived `:wontdo` | `completed_at` as above, `archived_at` = the import time ([§14.6](#146-how-jira-times-are-written)), as in the next three rows. `archive_note` = *Imported: <resolution>* | `archive_note` is required for `:wontdo` (existing rule) |
 | Cancelled | Done column, archived `:cancelled` | `archive_note` as above | |
 | Resolved as *Duplicate*, original imported **on the same board** | Done column, archived `:duplicate` | `duplicate_of_id` = the imported original | The archive changeset requires `duplicate_of_id` with `:duplicate`, and the original has no id until it is written. So the duplicate is inserted unarchived in the first pass and archived through the archive changeset in the second pass. The preview validates it against the staged original's key |
 | Resolved as *Duplicate*, original not imported, or on another board | Done column, archived `:wontdo` | `archive_note` = *Imported: duplicate of PAY-12*, or *Imported: duplicate of PAY-12 (W12 on Payments)* | `duplicate_of_id` on another board is refused by the workspace importer, so a later export would not import again |
@@ -1731,9 +1733,11 @@ An issue that never moved into *In Progress* gets none and is left out of
 those two metrics, as a Stride task that was never claimed would be. Imported
 work therefore counts in the AI board's cycle and wait times, and the history
 rows keep the task's own history panel true. Lead time leaves out a task
-completed before it was created, which Jira data can hold, and **Completed
-goals** lists an imported goal only when it has its own `completed_at`: an
-open epic whose children are all done sits in Done without one.
+completed before it was created, which Jira data can hold. The cumulative flow
+chart drops an issue closed without being done on the day Jira closed it, not
+on the import day its `archived_at` holds. **Completed goals** lists an
+imported goal only when it has its own `completed_at`: an open epic whose
+children are all done sits in Done without one.
 
 Rewritten tasks are new work, so their history starts at sign-off with a
 `:creation` entry, with no actor, like every creation entry. A rewritten
@@ -1770,6 +1774,18 @@ already set. Rows written with `Repo.insert_all` carry their timestamps
 explicitly. This applies to tasks (Jira `created`), comments (their
 `created`), history rows (the changelog time) and attachments (the Jira upload
 time). A test asserts that each of the four survives the write.
+
+**`archived_at` is the import time, not a Jira time** (W3108). Archived task
+retention (`Kanban.Archives.Retention`) deletes a task once its `archived_at`
+is older than the Organization's period, so a Jira date would delete old
+closed work on the first nightly purge after the import. Imported tasks are
+not exempt: each is deleted once the full period has passed since the import,
+unless one of the purge's own rules keeps it, such as a legal hold or an
+unarchived task that depends on it. `completed_at` keeps Jira's date. Making
+the purge read the import link's time instead was rejected, because the
+retention estimates and the archive page's deletion date read `archived_at`
+too. Work that was done is written live, so its period starts when somebody
+archives it in Stride.
 
 ---
 
@@ -3101,9 +3117,11 @@ Findings from the second exploratory review (2026-12-09: the debrief
 `.exploratory/sessions/2026-12-09-0638-docs-plans-import-from-jira-design-md.md`
 and its charters in `.exploratory/jira-import-design-2026-12-09/`) that this design does not yet
 resolve are tracked as tasks in these goals, not as changes to this document.
-Two of them leave a choice for the task to make and record here: W3108 decides
-how imported done work meets the archived-task retention purge, and W3118
-needs a decision on rewrites in personal workspaces.
+Two of them left a choice for the task to make and record here. W3108 decided
+how imported done work meets the archived-task retention purge: the import
+writes `archived_at` as the import time
+([§14.6](#146-how-jira-times-are-written)). W3118 needs a decision on rewrites
+in personal workspaces.
 
 ---
 

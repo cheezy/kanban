@@ -68,16 +68,19 @@ defmodule Kanban.Imports.Writer.Rows do
   closed without being done, was completed by nobody.
 
   An entry whose `archive` (`t:Kanban.Imports.Mapping.Closed.archive/0`) is
-  won't do or cancelled is inserted archived, as of when it was completed
-  (section 10.3), by nobody, as the import's history names no actor either. A
-  `:duplicate` is inserted live: its original may have no id yet
-  (`Kanban.Imports.Writer.Duplicates`).
+  won't do or cancelled is inserted archived at `now`, the import time, so the
+  archived task retention period starts at the import; `completed_at` keeps
+  Jira's date (section 14.6). It is archived by nobody, as the import's history
+  names no actor either. A `:duplicate` is inserted live: its original may have
+  no id yet (`Kanban.Imports.Writer.Duplicates`).
   """
   @spec task_row(Column.t(), map(), context()) :: {:ok, map()} | {:error, Changeset.t()}
   def task_row(%Column{} = column, entry, %{now: now} = context) do
+    now = DateTime.truncate(now, :second)
+
     column
-    |> task_struct(entry, DateTime.truncate(now, :second))
-    |> Task.changeset(task_attrs(entry, context))
+    |> task_struct(entry, now)
+    |> Task.changeset(task_attrs(entry, %{context | now: now}))
     |> Changeset.apply_action(:insert)
     |> case do
       {:ok, task} -> {:ok, Map.take(task, Task.__schema__(:fields) -- [:id])}
@@ -108,18 +111,19 @@ defmodule Kanban.Imports.Writer.Rows do
       assigned_to_id: context.assignee_id,
       completed_by_id: if(done?(entry), do: context.assignee_id)
     })
-    |> Map.merge(archive_attrs(entry))
+    |> Map.merge(archive_attrs(entry, context.now))
   end
 
   defp done?(%{attrs: %{type: :goal}}), do: false
   defp done?(%{archive: %{}}), do: false
   defp done?(%{attrs: %{status: status}}), do: status == :completed
 
-  defp archive_attrs(%{archive: %{reason: reason, note: note}, attrs: attrs})
-       when reason != :duplicate,
-       do: %{archived_at: attrs.completed_at, archive_reason: reason, archive_note: note}
+  # Never Jira's date: the retention purge counts from archived_at, so an old
+  # one would delete the task on the first sweep after the import.
+  defp archive_attrs(%{archive: %{reason: reason, note: note}}, now) when reason != :duplicate,
+    do: %{archived_at: now, archive_reason: reason, archive_note: note}
 
-  defp archive_attrs(_entry), do: %{}
+  defp archive_attrs(_entry, _now), do: %{}
 
   @doc """
   Builds a row for each of `entries` with `fun`, which returns `{:ok, row}`

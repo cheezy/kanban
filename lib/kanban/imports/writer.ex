@@ -55,11 +55,13 @@ defmodule Kanban.Imports.Writer do
   Every goal and task is created by the importing user with
   `created_via: :import`. Tasks, comments and history rows keep their Jira
   times as `inserted_at` (section 14.6), and a done goal or task its Jira
-  completion time as `completed_at`. A task in progress or done gets
-  `claimed_at` from the issue's first move into an *In Progress* status, and
-  none when it never moved into one; no task gets a `claim_expires_at`
-  (decision 23). A task in Review gets `review_requested_at` at the import
-  time. `Kanban.Tasks.GoalPlacement` is not called, and no
+  completion time as `completed_at`. One written archived gets the import time
+  as `archived_at`, which archived task retention counts from. A task in
+  progress or done gets `claimed_at` from the issue's first move into an
+  *In Progress* status, and none when it never moved into one; no task gets a
+  `claim_expires_at` (decision 23). A task in Review gets
+  `review_requested_at` at the import time.
+  `Kanban.Tasks.GoalPlacement` is not called, and no
   broadcaster, notification, email, push, webhook, WIP-limit or review
   decision code runs inside the transaction. After commit,
   `announce_written_board/2` sends the board and column telemetry, the
@@ -249,7 +251,7 @@ defmodule Kanban.Imports.Writer do
     do: insert_entries(repo, changes, ctx.plan.tasks, ctx)
 
   defp run_step(:duplicates, repo, changes, ctx),
-    do: Duplicates.archive_duplicates(repo, entries(ctx.plan), task_ids(changes, ctx))
+    do: Duplicates.archive_duplicates(repo, entries(ctx.plan), task_ids(changes, ctx), ctx.now)
 
   defp run_step(:task_labels, repo, changes, ctx), do: insert_task_labels(repo, changes, ctx)
 

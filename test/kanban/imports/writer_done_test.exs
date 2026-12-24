@@ -115,6 +115,9 @@ defmodule Kanban.Imports.WriterDoneTest do
   defp label_names(task),
     do: task |> Repo.preload(:labels) |> Map.fetch!(:labels) |> Enum.map(& &1.name) |> Enum.sort()
 
+  # The time of the import, which every row it writes has as its `updated_at`.
+  defp imported_at(task), do: DateTime.from_naive!(task.updated_at, "Etc/UTC")
+
   defp refute_archived(task) do
     assert {task.archived_at, task.archive_reason, task.archive_note, task.duplicate_of_id} ==
              {nil, nil, nil, nil}
@@ -324,7 +327,7 @@ defmodule Kanban.Imports.WriterDoneTest do
       for {key, resolution} <- resolutions do
         task = Map.fetch!(tasks, key)
         assert {task.column.name, task.status} == {"Done", :completed}
-        assert {task.completed_at, task.archived_at} == {@resolved, @resolved}
+        assert {task.completed_at, task.archived_at} == {@resolved, imported_at(task)}
         assert task.archive_reason == :wontdo
         assert task.archive_note == "Imported: " <> resolution
         assert is_nil(task.archived_by_id)
@@ -341,7 +344,7 @@ defmodule Kanban.Imports.WriterDoneTest do
 
       assert %{"PROJ-1" => task, "PROJ-2" => live} = write!(context, items)
       assert {task.column.name, task.status} == {"Done", :completed}
-      assert {task.completed_at, task.archived_at} == {@resolved, @resolved}
+      assert {task.completed_at, task.archived_at} == {@resolved, imported_at(task)}
       assert task.archive_reason == :cancelled
       assert task.archive_note == "Imported: Cancelled"
 
@@ -366,7 +369,7 @@ defmodule Kanban.Imports.WriterDoneTest do
                write_board!(run, "PROJ", context.actor)
 
       assert {task.column.name, task.status} == {"Done", :completed}
-      assert {task.completed_at, task.archived_at} == {@resolved, @resolved}
+      assert {task.completed_at, task.archived_at} == {@resolved, imported_at(task)}
       assert {task.archive_reason, task.duplicate_of_id} == {:duplicate, original.id}
       assert is_nil(task.archive_note)
       refute_archived(original)
@@ -399,7 +402,7 @@ defmodule Kanban.Imports.WriterDoneTest do
 
       for {_key, task} <- tasks do
         assert {task.column.name, task.archive_reason} == {"Done", :wontdo}
-        assert {task.archived_at, task.duplicate_of_id} == {@resolved, nil}
+        assert {task.archived_at, task.duplicate_of_id} == {imported_at(task), nil}
       end
 
       assert tasks["PROJ-1"].archive_note == "Imported: duplicate of PROJ-99"
@@ -509,7 +512,8 @@ defmodule Kanban.Imports.WriterDoneTest do
 
       assert %{"PROJ-1" => goal, "PROJ-2" => child} = write!(context, items)
       assert {goal.column.name, goal.archive_reason} == {"Done", :cancelled}
-      assert {goal.completed_at, goal.archived_at} == {@epic_resolved, @epic_resolved}
+      assert {goal.completed_at, goal.archived_at} == {@epic_resolved, imported_at(goal)}
+      assert child.archived_at == goal.archived_at
       assert {child.archive_reason, child.parent_id} == {:wontdo, goal.id}
     end
   end

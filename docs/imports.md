@@ -147,8 +147,11 @@ resolution date and then closed again.
 An issue counts as closed without being done when its Jira resolution is
 Won't Do, Won't Fix, Declined, Cannot Reproduce, Cancelled or Duplicate; any
 other resolution, or none, is work that was done. Only **All done work**
-imports such issues. Each is archived as of the day Jira closed it, with the
-resolution as its note, or, for a duplicate, the issue it duplicates. An epic
+imports such issues. Each is archived when it is imported, with the
+resolution as its note, or, for a duplicate, the issue it duplicates. It is
+completed on the day Jira closed it, but the
+[archived task retention period](retention-and-legal-hold.md#how-long-archived-tasks-are-kept)
+starts at the import, however long ago that day was. An epic
 closed this way that still holds other imported work, or work that has not
 started, stays on the board when the fetch brings it: always under **All done
 work**, and under the default when it was closed in those 90 days. Otherwise
