@@ -58,7 +58,9 @@ defmodule Kanban.MixProject do
   defp deps do
     [
       {:bcrypt_elixir, "~> 4.0"},
-      {:mdex, "~> 0.8"},
+      {:mdex, "~> 0.16"},
+      # mdex renders through a parser package it no longer pulls in by itself.
+      {:mdex_native, "~> 0.5"},
       # Server-side diff highlighting (Kanban.Reviews.DiffHighlighter). Only
       # maintained lexers: JavaScript and CSS stay plain (design decision 11).
       {:makeup, "~> 1.2"},
