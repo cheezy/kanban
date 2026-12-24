@@ -17,17 +17,21 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
   alias KanbanWeb.AgentsLive.Components.Wall
   alias KanbanWeb.AgentsLive.WallState
   alias KanbanWeb.ResourcesLive.HowToData
+  alias KanbanWeb.WallTile
 
   @entry_lead "Watch every claimed task on one wall."
   @idle_lead "Idle agents leave the Agents page after 24 hours."
   @panel_lead "Open an agent's live panel beside the wall."
+  @groups_lead "What needs you comes first on the wall."
 
   # The wall with one of everything its title row, cards, buttons and strip show.
-  defp wall do
-    (&Wall.wall/1)
-    |> render_component(
-      tiles: [],
-      empty?: true,
+  defp wall(assigns \\ []) do
+    base = [
+      needs_you_tiles: [],
+      working_tiles: [],
+      groups: [:needs_you, :working],
+      needs_you_count: 2,
+      reviewable_task_ids: MapSet.new(),
       idle_agents: [%Agent{name: "Agent One", owner_key: "1", status: :idle}],
       older_idle_agents:
         for(n <- 1..4, do: %Agent{name: "Older #{n}", owner_key: "1", status: :idle}),
@@ -37,7 +41,10 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
       between_tasks_count: 1,
       stats: %{created_today: 4, claimed_today: 3, completed_today: 2, approved_today: 1},
       latest_activity: []
-    )
+    ]
+
+    (&Wall.wall/1)
+    |> render_component(Keyword.merge(base, assigns))
     |> LazyHTML.from_fragment()
   end
 
@@ -107,6 +114,59 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
       end
     end
 
+    test "every text names the two groups and the button of each tile that needs the user" do
+      buttons =
+        for need <- [:failure, :silence, :review] do
+          [button] = labels(tile(need), "[data-wall-action=panel], [data-wall-action=review]")
+          String.trim_trailing(button, " W1")
+        end
+
+      assert buttons == ["See the failure", "Check on it", "Review"]
+
+      for {name, text} <- [
+            {"the user page", page_wall_section()},
+            {"the guide", guide_step("watching-your-agents", "Opening the Agents Page")},
+            {"the CHANGELOG", changelog_entry(@groups_lead)}
+          ],
+          label <- labels(wall(), "[data-wall-group-title]") ++ buttons do
+        assert label in bold(text), "#{name} does not name #{inspect(label)}"
+      end
+
+      assert changelog_html_entry(@groups_lead) == changelog_entry(@groups_lead)
+    end
+
+    # A tile that needs the user, whose review the viewer may decide.
+    defp tile(need) do
+      tile = %{
+        kind: :task,
+        group: :needs_you,
+        need: need,
+        id: 1,
+        name: "Agent One",
+        owner_key: "1",
+        owner_name: nil,
+        via: nil,
+        identifier: "W1",
+        title: "A task",
+        column: :review,
+        goal_target: nil,
+        step: nil,
+        step_started_at: nil,
+        waiting_since: nil,
+        live_reporting: true,
+        steps: [],
+        last_hook_outcome: nil,
+        failed: false,
+        stuck: false,
+        signal: nil,
+        last_signal_at: nil
+      }
+
+      (&WallTile.tile/1)
+      |> render_component(tile: tile, reviewable?: true)
+      |> LazyHTML.from_fragment()
+    end
+
     test "the user page names the heading, the board menu and the Today card" do
       html = wall()
       bold = bold(page_wall_section())
@@ -135,12 +195,15 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
       for quoted <- [
             "of which 1 between tasks",
             "2 connected",
-            "No task is claimed right now.",
             "No activity yet."
           ] do
         assert section =~ "*#{quoted}*"
         assert text =~ quoted
       end
+
+      empty = [groups: []] |> wall() |> LazyHTML.text() |> squish()
+      assert section =~ "*No task is claimed right now.*"
+      assert empty =~ "No task is claimed right now."
 
       minutes = Agents.signal_thresholds().silent_minutes
       assert text =~ "over #{minutes} min"

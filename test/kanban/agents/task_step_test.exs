@@ -205,7 +205,8 @@ defmodule Kanban.Agents.TaskStepTest do
                step: "reviewer",
                step_started_at: ~U[2026-01-01 10:40:00Z],
                live_reporting: true,
-               waiting_since: nil
+               waiting_since: nil,
+               awaiting_review: false
              }
     end
 
@@ -222,8 +223,31 @@ defmodule Kanban.Agents.TaskStepTest do
                  step: nil,
                  step_started_at: nil,
                  live_reporting: false,
-                 waiting_since: ~U[2026-01-01 11:00:00Z]
+                 waiting_since: ~U[2026-01-01 11:00:00Z],
+                 awaiting_review: false
                }
+    end
+
+    test "a Review task awaits a decision until its reviewer makes one" do
+      pending = %{
+        needs_review: true,
+        archived_at: nil,
+        review_status: nil,
+        column: %{name: "Review"}
+      }
+
+      for {change, awaiting} <- [
+            {%{}, true},
+            {%{review_status: :pending}, true},
+            {%{review_status: :changes_requested}, false},
+            {%{review_status: :rejected}, false},
+            {%{needs_review: false}, false}
+          ] do
+        task = pending |> Map.merge(change) |> held()
+
+        assert {change, TaskStep.fields(task, :review, %{}).awaiting_review} ==
+                 {change, awaiting}
+      end
     end
   end
 end

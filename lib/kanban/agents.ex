@@ -158,6 +158,14 @@ defmodule Kanban.Agents do
   defdelegate wall_tiles(agents, now, claims \\ %{}, goal_targets \\ %{}), to: Wall, as: :tiles
 
   @doc """
+  How many of the agents' tasks need the user: a failed hook, a silent or stuck task,
+  or a task waiting for review. The tiles of `wall_tiles/4` in the group
+  `:needs_you`, so give it the same agents. It runs no query.
+  """
+  @spec needs_you_count([Agent.t()]) :: non_neg_integer()
+  defdelegate needs_you_count(agents), to: Wall
+
+  @doc """
   What `scope`'s agents did last, newest first, at most 10: the newest stored
   events, read in one query with `opts` (`:board_id`, `:limit`) by
   `Kanban.AgentActivity.list_latest/2`, merged with the claims, moves to Review

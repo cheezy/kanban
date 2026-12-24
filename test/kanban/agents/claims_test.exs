@@ -284,7 +284,8 @@ defmodule Kanban.Agents.ClaimsTest do
                step: "planner",
                step_started_at: @step_at,
                live_reporting: true,
-               waiting_since: nil
+               waiting_since: nil,
+               awaiting_review: false
              }
     end
 

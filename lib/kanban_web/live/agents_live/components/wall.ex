@@ -3,11 +3,13 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   The wall of `/agents?view=wall` (Live Agent View design, section 23, Phase 12,
   item 34; section 8): a title row, the stat cards
   (`KanbanWeb.AgentsLive.Components.WallStats`), the status pills
-  (`KanbanWeb.AgentsLive.Components.StatusPills`), then a responsive grid of
+  (`KanbanWeb.AgentsLive.Components.StatusPills`), then the tiles,
   `KanbanWeb.WallTile`, one per claimed task and one per session between tasks,
-  in the order of `Kanban.Agents.Wall.tiles/4`, with the idle agents below it
+  in the groups and the order of `Kanban.Agents.Wall.tiles/4`: Needs you, then
+  Working. Each group is a responsive grid under its heading, and one with no tile
+  shows no heading. The idle agents are below them
   (`KanbanWeb.AgentsLive.Components.IdleStrip`) and the Latest activity panel
-  (`KanbanWeb.AgentsLive.Components.LatestActivity`) at its right. While an agent
+  (`KanbanWeb.AgentsLive.Components.LatestActivity`) at their right. While an agent
   is selected, its live panel (`KanbanWeb.LiveAgentPanel`, without the apps' view)
   takes the place of the latest activity. It has none of the roster's feed.
 
@@ -20,16 +22,17 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   board selector and the Roster | Wall toggle at the right, where the roster has
   them. It wraps when it runs out of width.
 
-  The grid is the `:wall_tiles` stream: a tile is rendered when it is inserted,
+  Each grid is a stream: a tile is rendered when it is inserted,
   and `KanbanWeb.AgentsLive.WallState` inserts only the tiles a broadcast
-  changes, and every tile on the 15-second tick, so its times move on.
+  changes, and every tile on the 15-second tick, so its times move on. Both grids are
+  always in the page, so a tile can move to an empty one.
 
-  The grid and the panel are laid out by the room they have, not by the window's
+  The tiles and the panel are laid out by the room they have, not by the window's
   width, which the app's side menu takes a part of. The panel moves below the
-  grid when there is no room for both, and the grid has as many columns of at
+  tiles when there is no room for both, and a grid has as many columns of at
   least 270 pixels as fit, so a phone shows one tile per row and the panel last.
-  The idle strip belongs to the grid's side of that row, so it stays between the
-  grid and the panel when the panel moves below.
+  The idle strip belongs to the tiles' side of that row, so it stays between the
+  tiles and the panel when the panel moves below.
 
   Only All and Idle show the strip. With Idle there is no tile to show, so the
   line that no agent matches is left out while the strip names one or folds the
@@ -52,8 +55,10 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   alias KanbanWeb.WallOpener
   alias KanbanWeb.WallTile
 
-  attr :tiles, :any, required: true, doc: "the `:wall_tiles` stream"
-  attr :empty?, :boolean, required: true, doc: "whether the wall holds no tile"
+  attr :needs_you_tiles, :any, required: true, doc: "the `:needs_you_tiles` stream"
+  attr :working_tiles, :any, required: true, doc: "the `:working_tiles` stream"
+  attr :groups, :list, required: true, doc: "the groups that show a tile"
+  attr :reviewable_task_ids, :any, required: true, doc: "the reviews the viewer may decide"
   attr :idle_agents, :list, required: true, doc: "the page's idle agents, in any status"
   attr :older_idle_agents, :list, default: [], doc: "the idle agents past the page's limit"
   attr :older_idle_open?, :boolean, default: false, doc: "whether their list is open"
@@ -62,6 +67,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   attr :status, :atom, default: nil
   attr :connected_count, :integer, required: true
   attr :fleet_health, :map, required: true
+  attr :needs_you_count, :integer, required: true, doc: "over all statuses"
   attr :between_tasks_count, :integer, required: true
   attr :stats, :map, required: true
   attr :latest_activity, :list, required: true, doc: "`Kanban.Agents.latest_activity/3`"
@@ -71,7 +77,10 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
 
   def wall(assigns) do
     assigns =
-      assign(assigns, :idle?, assigns.idle_agents != [] or assigns.older_idle_agents != [])
+      assign(assigns,
+        idle?: assigns.idle_agents != [] or assigns.older_idle_agents != [],
+        empty?: assigns.groups == []
+      )
 
     ~H"""
     <div data-agents-wall class="flex-1 min-h-0 flex flex-col">
@@ -106,6 +115,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
       <div class="flex-1 min-h-0 overflow-y-auto" style="padding: 16px 24px;">
         <WallStats.wall_stats
           fleet_health={@fleet_health}
+          needs_you_count={@needs_you_count}
           between_tasks_count={@between_tasks_count}
           stats={@stats}
         />
@@ -134,17 +144,29 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
               </p>
               <div
                 id="wall-grid"
-                phx-update="stream"
-                aria-label={gettext("Live wall")}
-                class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))] gap-3"
+                style={[
+                  "display: flex; flex-direction: column;",
+                  if(match?([_, _], @groups), do: " gap: 20px;", else: "")
+                ]}
               >
-                <WallTile.tile
-                  :for={{_dom_id, tile} <- @tiles}
-                  tile={tile}
-                  selected?={Filters.identity(tile) == @selected_agent}
+                <.tile_group
+                  id="wall-needs-you"
+                  title={gettext("Needs you")}
+                  shown?={:needs_you in @groups}
+                  tiles={@needs_you_tiles}
+                  selected_agent={@selected_agent}
+                  reviewable_task_ids={@reviewable_task_ids}
+                />
+                <.tile_group
+                  id="wall-working"
+                  title={gettext("Working")}
+                  shown?={:working in @groups}
+                  tiles={@working_tiles}
+                  selected_agent={@selected_agent}
+                  reviewable_task_ids={@reviewable_task_ids}
                 />
               </div>
-              <%!-- The grid's own gap, or none below a grid with no tile. --%>
+              <%!-- The grid's own gap, or none below grids with no tile. --%>
               <div
                 :if={@status in [nil, :idle] and @idle?}
                 style={["margin-top:", if(@empty?, do: "0", else: "12px")]}
@@ -171,6 +193,40 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
         </div>
       </div>
     </div>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :title, :string, required: true
+  attr :shown?, :boolean, required: true, doc: "whether the group has a tile"
+  attr :tiles, :any, required: true, doc: "the group's stream"
+  attr :selected_agent, :any, required: true
+  attr :reviewable_task_ids, :any, required: true
+
+  defp tile_group(assigns) do
+    ~H"""
+    <section id={@id} aria-labelledby={@shown? && "#{@id}-title"} style="min-width: 0;">
+      <h2
+        :if={@shown?}
+        id={"#{@id}-title"}
+        data-wall-group-title
+        style="margin: 0 0 10px; font-size: 14px; font-weight: 600; color: var(--ink);"
+      >
+        {@title}
+      </h2>
+      <div
+        id={"#{@id}-tiles"}
+        phx-update="stream"
+        class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))] gap-3"
+      >
+        <WallTile.tile
+          :for={{_dom_id, tile} <- @tiles}
+          tile={tile}
+          selected?={Filters.identity(tile) == @selected_agent}
+          reviewable?={tile.id in @reviewable_task_ids}
+        />
+      </div>
+    </section>
     """
   end
 

@@ -4865,6 +4865,7 @@ msgstr "ワークフロー手順"
 #: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#: lib/kanban_web/live/agents_live/components/wall.ex
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Working"
@@ -21355,11 +21356,6 @@ msgstr "エージェントの表示"
 
 #: lib/kanban_web/live/agents_live/components/wall.ex
 #, elixir-autogen, elixir-format
-msgid "Live wall"
-msgstr "ライブウォール"
-
-#: lib/kanban_web/live/agents_live/components/wall.ex
-#, elixir-autogen, elixir-format
 msgid "No task is claimed right now."
 msgstr "現在、取得されているタスクはありません。"
 
@@ -21548,11 +21544,6 @@ msgstr "その間にタスクが再度クレームされたため、解放され
 #, elixir-autogen, elixir-format
 msgid "Fleet"
 msgstr "エージェントの状況"
-
-#: lib/kanban_web/live/agents_live/components/wall_stats.ex
-#, elixir-autogen, elixir-format
-msgid "needs you"
-msgstr "要対応"
 
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
@@ -21902,3 +21893,25 @@ msgstr "%{agent} のライブパネルを表示"
 #, elixir-autogen, elixir-format
 msgid "Success rate: %{percent}%"
 msgstr "成功率: %{percent}%"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Check on it"
+msgstr "様子を見る"
+
+#: lib/kanban_web/live/agents_live/components/wall.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "Needs you"
+msgstr "要対応"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "See the failure"
+msgstr "失敗を見る"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgctxt "wall button"
+msgid "Review"
+msgstr "レビューする"

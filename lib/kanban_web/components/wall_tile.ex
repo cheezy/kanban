@@ -22,6 +22,12 @@ defmodule KanbanWeb.WallTile do
   The controls of `KanbanWeb.WallOpener` cover the whole tile: selecting it opens
   the agent's live panel beside the tiles or, without room for that, the agent's
   own page. The tile of the agent whose panel is open is marked.
+
+  A tile that needs the user has one button, by its `need`: *See the failure* or
+  *Check on it*, which open the same panel or page (`KanbanWeb.WallOpener.action/1`),
+  or *Review*, which opens the task at `/review?task=ID` and is there only for a viewer
+  who may decide that review. The Review page checks that again itself.
+
   A long title is cut with an ellipsis by CSS only: the full title stays in the
   tile's text and in its tooltip. A long target or subagent name is cut the same
   way and stays whole in the text; the goal's identifier is never cut. Every
@@ -35,6 +41,7 @@ defmodule KanbanWeb.WallTile do
   alias KanbanWeb.AgentKey
   alias KanbanWeb.AgentRosterCard
   alias KanbanWeb.AgentStepChip
+  alias KanbanWeb.LiveAgentPanel.Actions
   alias KanbanWeb.SignalLight
   alias KanbanWeb.StepTracker
   alias KanbanWeb.WallOpener
@@ -59,10 +66,12 @@ defmodule KanbanWeb.WallTile do
     * `now` - the time elapsed times are measured to; `nil` means
       `DateTime.utc_now/0` at render.
     * `selected?` - whether the agent's panel is open beside the tiles.
+    * `reviewable?` - whether the viewer may decide the review the task waits for.
   """
   attr :tile, :map, required: true
   attr :now, :any, default: nil
   attr :selected?, :boolean, default: false
+  attr :reviewable?, :boolean, default: false
 
   def tile(%{tile: %{kind: :session}} = assigns) do
     ~H"""
@@ -99,6 +108,7 @@ defmodule KanbanWeb.WallTile do
     ~H"""
     <.card
       tile={@tile}
+      task={@tile.identifier}
       selected?={@selected?}
       tooltip={tooltip(@tile)}
       data-signal={@tile.signal}
@@ -127,9 +137,37 @@ defmodule KanbanWeb.WallTile do
       <StepTracker.step_tracker variant={:strip} steps={@tile.steps} now={@now} />
 
       <AgentHookOutcome.line entry={@tile} />
+
+      <:action :if={@tile.need in [:failure, :silence]}>
+        <WallOpener.action
+          id={dom_id(@tile)}
+          name={@tile.name}
+          owner_key={@tile.owner_key}
+          selected?={@selected?}
+          task={@tile.identifier}
+          label={action_label(@tile.need)}
+        />
+      </:action>
+      <:action :if={@tile.need == :review and @reviewable?}>
+        <.link
+          navigate={~p"/review?#{[task: @tile.id]}"}
+          id={"#{dom_id(@tile)}-review"}
+          data-wall-action="review"
+          class={WallOpener.action_class()}
+          style={Actions.button_style()}
+        >
+          <WallOpener.action_label
+            label={pgettext("wall button", "Review")}
+            task={@tile.identifier}
+          />
+        </.link>
+      </:action>
     </.card>
     """
   end
+
+  defp action_label(:failure), do: gettext("See the failure")
+  defp action_label(:silence), do: gettext("Check on it")
 
   attr :goal_target, :map, required: true, doc: "a `Kanban.Targets.goal_target/0`, or nil"
   attr :via, :string, required: true
@@ -180,9 +218,11 @@ defmodule KanbanWeb.WallTile do
   attr :tile, :map, required: true
   attr :selected?, :boolean, required: true
   attr :tooltip, :string, default: nil
+  attr :task, :string, default: nil, doc: "the identifier of a task's tile"
   attr :rest, :global
   slot :light, required: true, doc: "the pill at the right of the names"
   slot :inner_block, required: true
+  slot :action, doc: "the button of a tile that needs the user"
 
   # The box, the agent and its owner, and the controls over them, which a task's
   # tile and a session's card share.
@@ -231,7 +271,9 @@ defmodule KanbanWeb.WallTile do
         selected?={@selected?}
         describedby={"#{@id}-text"}
         title={@tooltip}
+        task={@task}
       />
+      <div :if={@action != []} style="margin-top: 10px;">{render_slot(@action)}</div>
     </div>
     """
   end

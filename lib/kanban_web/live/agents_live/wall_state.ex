@@ -5,20 +5,25 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   `load/2` reads the wall from the one task fetch of a load: the agents and the
   sets they came from, the counts of the stat cards, and the tiles of
-  `Kanban.Agents.wall_tiles/4`, in a `:wall_tiles` stream. The counts are the
-  roster's own (`KanbanWeb.AgentsLive.DataLoader.count_assigns/2`), over every
-  agent of the page. It also reads the entries of the Latest activity panel
+  `Kanban.Agents.wall_tiles/4`, in one stream for each of their two groups. The
+  counts are the roster's own (`KanbanWeb.AgentsLive.DataLoader.count_assigns/2`)
+  and `Kanban.Agents.needs_you_count/1`, over every agent of the page. It also reads
+  the entries of the Latest activity panel
   (`Kanban.Agents.latest_activity/3`) and the goal and delivery target of every
-  tile's task (`Kanban.Targets.goal_targets/2`): one query each, the only ones a
-  load of the wall adds to that fetch while no agent's panel is open, and no target
-  lookup when no task has a goal. It derives none of the roster's feed, which the
+  tile's task (`Kanban.Targets.goal_targets/2`), and which tasks waiting for review
+  the viewer may decide (`Kanban.Reviews.reviewable_task_ids/2`): one query each, the
+  only ones a load of the wall adds to that fetch while no agent's panel is open. There
+  is no target lookup when no task has a goal, and no review one when no task waits
+  for review. It derives none of the roster's feed, which the
   wall does not show.
 
   `apply_payload/2` and `refresh/1` move the wall on with no query: one
   `{:agent_activity, _}` broadcast, or the passing of time on the 15-second tick.
   Both work the counts out again, compare the tiles with the ones shown and send
   only the tiles that changed; a tile whose sort position changed is deleted and
-  inserted again at its new place. The tick sends the unchanged tiles again too,
+  inserted again at its new place, which can be in the other group. Both go out
+  together, so a tile is never in two groups. The tick sends the unchanged tiles
+  again too,
   each where it is: a tile renders its ages from the clock, so one that is not
   sent keeps the times it showed. A broadcast moves only the agent that reported,
   as on the roster, and the tick moves every agent and drops a session between
@@ -27,7 +32,9 @@ defmodule KanbanWeb.AgentsLive.WallState do
   chosen status, and Between tasks shows only the sessions between tasks.
 
   The tiles keep the goals and targets of the last load, so a renamed or archived
-  target shows as it was until the next one, as on the roster.
+  target shows as it was until the next one, as on the roster. So do the viewer's
+  review rights: a change of a board's members causes a load, but a new org-admin's
+  rights on the boards the page already shows appear with the next one.
 
   The idle agents of the strip below the tiles (`idle_agents/1`) are chosen with the
   counts and by the same rule, so the strip holds as many as the fleet card says.
@@ -51,22 +58,31 @@ defmodule KanbanWeb.AgentsLive.WallState do
   alias Kanban.Agents
   alias Kanban.Agents.LiveRoster
   alias Kanban.Agents.Metrics
+  alias Kanban.Reviews
   alias Kanban.Targets
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
   alias KanbanWeb.AgentsLive.PanelSelection
   alias KanbanWeb.WallTile
 
+  # The groups of `Kanban.Agents.Wall` in their order, each with its stream.
+  @streams [needs_you: :needs_you_tiles, working: :working_tiles]
+
   @doc """
-  Declares the wall's stream, where a tile's DOM id is the one `KanbanWeb.WallTile`
-  renders, and holds no activity and no idle agent until the first load. The list
-  of older idle agents starts closed.
+  Declares the stream of each group, where a tile's DOM id is the one
+  `KanbanWeb.WallTile` renders, and holds no activity, no idle agent and no task to
+  review until the first load. The list of older idle agents starts closed.
   """
   def configure(socket) do
-    socket
-    |> assign(latest_activity: [], idle_agents: [])
-    |> assign(older_idle_agents: [], older_idle_open?: false)
-    |> stream_configure(:wall_tiles, dom_id: &WallTile.dom_id/1)
+    socket =
+      socket
+      |> assign(latest_activity: [], idle_agents: [])
+      |> assign(older_idle_agents: [], older_idle_open?: false)
+      |> assign(needs_you_count: 0, reviewable_task_ids: MapSet.new())
+
+    Enum.reduce(@streams, socket, fn {_group, name}, socket ->
+      stream_configure(socket, name, dom_id: &WallTile.dom_id/1)
+    end)
   end
 
   @doc """
@@ -83,6 +99,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
     socket
     |> assign(task_sets: task_sets, apps_view: nil)
     |> assign(latest_activity: entries, goal_targets: goal_targets(scope, agents))
+    |> assign(:reviewable_task_ids, Reviews.reviewable_task_ids(scope, task_sets.roster_tasks))
     |> assign_agents(agents)
     |> PanelSelection.load(task_sets)
     |> stream_tiles()
@@ -103,8 +120,15 @@ defmodule KanbanWeb.AgentsLive.WallState do
   @doc "Renders the wall again: the tiles of the page's agents in the chosen status."
   def stream_tiles(socket) do
     tiles = tiles(socket.assigns)
-    socket |> assign(:wall_tiles, tiles) |> stream(:wall_tiles, tiles, reset: true)
+
+    Enum.reduce(@streams, assign(socket, :wall_tiles, tiles), fn {group, _name}, socket ->
+      send_op({:reset, group, in_group(tiles, group)}, socket)
+    end)
   end
+
+  @doc "The groups that `tiles` has a tile in, in the wall's order."
+  @spec groups([map()]) :: [Agents.Wall.group()]
+  def groups(tiles), do: tiles |> Enum.map(& &1.group) |> Enum.uniq()
 
   @doc """
   Sends the tiles of the agents in `identities` again, each where it is. A tile is
@@ -113,7 +137,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
   def refresh_tiles(%{assigns: %{wall_tiles: tiles}} = socket, identities) do
     tiles
     |> Enum.filter(&(Filters.identity(&1) in identities))
-    |> Enum.reduce(socket, &stream_insert(&2, :wall_tiles, &1))
+    |> Enum.reduce(socket, &send_op({:insert, &1}, &2))
   end
 
   @doc """
@@ -171,6 +195,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
     socket
     |> assign(agents: shown, idle_agents: idle_agents(shown), older_idle_agents: older)
     |> assign(DataLoader.count_assigns(shown, socket.assigns))
+    |> assign(:needs_you_count, Agents.needs_you_count(shown))
   end
 
   @doc """
@@ -189,36 +214,58 @@ defmodule KanbanWeb.AgentsLive.WallState do
       |> Filters.filter_tiles(status)
 
   # Shows `new` in place of the tiles shown now, sending only what differs and the
-  # `unchanged` tiles whose times have to move on.
+  # `unchanged` tiles whose times have to move on. A group that is sent whole has
+  # them already.
   defp show(%{assigns: %{wall_tiles: old}} = socket, new, unchanged \\ []) do
-    socket = assign(socket, :wall_tiles, new)
+    ops = diff(old, new)
 
-    case diff(old, new) do
-      :reset -> stream(socket, :wall_tiles, new, reset: true)
-      ops -> Enum.reduce(ops ++ Enum.map(unchanged, &{:insert, &1}), socket, &send_op/2)
-    end
+    Enum.reduce(ops ++ again(ops, unchanged), assign(socket, :wall_tiles, new), &send_op/2)
   end
 
-  defp send_op({:insert, tile}, socket), do: stream_insert(socket, :wall_tiles, tile)
-  defp send_op({:insert, tile, at}, socket), do: stream_insert(socket, :wall_tiles, tile, at: at)
-  defp send_op({:delete, tile}, socket), do: stream_delete(socket, :wall_tiles, tile)
+  defp again(ops, unchanged) do
+    whole = for {:reset, group, _tiles} <- ops, do: group
+    for tile <- unchanged, tile.group not in whole, do: {:insert, tile}
+  end
 
-  @typedoc "What to send of a tile: insert it (where it is, or at a place) or delete it."
-  @type op :: {:insert, map()} | {:insert, map(), non_neg_integer()} | {:delete, map()}
+  defp send_op({:reset, group, tiles}, socket),
+    do: stream(socket, @streams[group], tiles, reset: true)
+
+  defp send_op({:insert, tile}, socket), do: stream_insert(socket, @streams[tile.group], tile)
+
+  defp send_op({:insert, tile, at}, socket),
+    do: stream_insert(socket, @streams[tile.group], tile, at: at)
+
+  defp send_op({:delete, tile}, socket), do: stream_delete(socket, @streams[tile.group], tile)
+
+  @typedoc """
+  What to send of a tile, to the group it names: insert it (where it is, or at a
+  place in that group) or delete it. Or a group with all its tiles.
+  """
+  @type op ::
+          {:insert, map()}
+          | {:insert, map(), non_neg_integer()}
+          | {:delete, map()}
+          | {:reset, Agents.Wall.group(), [map()]}
 
   @doc """
-  What to send to show the tiles `new` where `old` are shown, or `:reset` to send
-  them all again.
+  What to send to show the tiles `new` where `old` are shown, group by group.
 
   Tiles in the same places send only the ones that changed, each where it is. When
   the places differ, the ones that changed or went are deleted and the ones that
   changed inserted at their new place; if the tiles that did not change are not in
-  the same order either, the whole wall is sent again.
+  the same order either, the whole group is sent again. A tile that changed its group
+  is deleted from the one and inserted into the other.
   """
-  @spec diff([map()], [map()]) :: [op()] | :reset
-  def diff(old, old), do: []
-
+  @spec diff([map()], [map()]) :: [op()]
   def diff(old, new) do
+    Enum.flat_map(@streams, fn {group, _name} ->
+      diff_group(group, in_group(old, group), in_group(new, group))
+    end)
+  end
+
+  defp in_group(tiles, group), do: Enum.filter(tiles, &(&1.group == group))
+
+  defp diff_group(group, old, new) do
     changed = Enum.reject(new, &(&1 in old))
 
     cond do
@@ -229,7 +276,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
         Enum.map(old -- new, &{:delete, &1}) ++ placed(new, changed)
 
       true ->
-        :reset
+        [{:reset, group, new}]
     end
   end
 

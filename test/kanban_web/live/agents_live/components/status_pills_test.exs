@@ -138,8 +138,11 @@ defmodule KanbanWeb.AgentsLive.Components.StatusPillsTest do
         DataLoader.count_assigns([], %{task_sets: LiveRoster.empty(), timezone: "Etc/UTC"})
 
       assigns = [
-        tiles: [],
-        empty?: true,
+        needs_you_tiles: [],
+        working_tiles: [],
+        groups: [],
+        needs_you_count: 0,
+        reviewable_task_ids: MapSet.new(),
         idle_agents: [],
         boards: [%{id: 7, name: "Team"}],
         board_id: Filters.parse_board_id(params["board_id"]),

@@ -28,6 +28,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Support do
   alias Kanban.Tasks.Queries
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskTelemetry
+  alias Kanban.Workspaces.Policy
 
   require Logger
 
@@ -38,9 +39,19 @@ defmodule Kanban.Tasks.AgentWorkflow.Support do
   # removed from the board cannot keep progressing work with a still-valid
   # board-bound API token (W1430).
   @doc false
-  def board_write_access?(board_id, %{id: user_id}) do
-    Boards.get_user_access(board_id, user_id) in [:owner, :modify]
+  def board_write_access?(board_id, %{id: user_id}),
+    do: write_access?(Boards.get_user_access(board_id, user_id))
+
+  # The ids among `board_ids` that board_write_access?/2 accepts, from one query.
+  @doc false
+  def writable_board_ids(board_ids, user) do
+    for {id, access} <- Policy.effective_board_accesses(board_ids, user),
+        write_access?(access),
+        into: MapSet.new(),
+        do: id
   end
+
+  defp write_access?(access), do: access in [:owner, :modify]
 
   # Whether the task's row still holds the claim state `task` was read with.
   # Unclaim, owner release and completion each check a struct and then write it,

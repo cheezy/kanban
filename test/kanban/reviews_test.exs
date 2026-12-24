@@ -1470,6 +1470,49 @@ defmodule Kanban.ReviewsTest do
       assert Reviews.reviewable_board_ids(owner_scope, [task, task]) == MapSet.new([board.id])
       assert Reviews.reviewable_board_ids(reader_scope, [task]) == MapSet.new()
       assert Reviews.reviewable_board_ids(nil, [task]) == MapSet.new()
+      assert Reviews.reviewable_board_ids(owner_scope, []) == MapSet.new()
+
+      # A task as the /agents reads give it: its board, and only its column's name.
+      read = %{id: task.id, board_id: board.id, column: %{name: "Review"}}
+      assert Reviews.reviewable_board_ids(owner_scope, [read]) == MapSet.new([board.id])
+      assert Reviews.reviewable_board_ids(reader_scope, [read]) == MapSet.new()
+    end
+
+    test "reviewable_task_ids/2 gives the pending ones can_review?/2 accepts",
+         %{column: column, board: board, user: owner} do
+      task = column |> pending_task!() |> Repo.preload(:column)
+
+      read = %{
+        id: task.id,
+        board_id: board.id,
+        needs_review: true,
+        review_status: nil,
+        archived_at: nil,
+        column: %{name: "Review"}
+      }
+
+      decided = %{read | id: -1, review_status: :changes_requested}
+      unasked = %{read | id: -2, needs_review: false}
+      tasks = [read, decided, unasked]
+
+      members =
+        for access <- [:read_only, :modify] do
+          member = user_fixture()
+          {:ok, _} = Boards.add_user_to_board(board, member, access, owner)
+          {Scope.for_user(member), access == :modify}
+        end
+
+      others = [
+        {Scope.for_user(owner), true},
+        {Scope.for_user(user_fixture()), false},
+        {nil, false}
+      ]
+
+      for {scope, allowed?} <- members ++ others do
+        ids = Reviews.reviewable_task_ids(scope, tasks)
+        assert ids == if(allowed?, do: MapSet.new([task.id]), else: MapSet.new())
+        assert Reviews.can_review?(scope, task) == allowed?
+      end
     end
   end
 

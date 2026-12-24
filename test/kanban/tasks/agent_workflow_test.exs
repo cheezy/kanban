@@ -33,6 +33,8 @@ defmodule Kanban.Tasks.AgentWorkflowTest do
     {:release_task_as_owner, 2},
     # With the time of the claim the owner was shown (W3310).
     {:release_task_as_owner, 3},
+    # Where a viewer may decide reviews, for many boards in one query (W3360).
+    {:reviewable_board_ids, 2},
     {:unclaim_task, 2},
     {:unclaim_task, 3}
   ]

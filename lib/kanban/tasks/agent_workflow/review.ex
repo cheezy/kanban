@@ -24,8 +24,9 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
 
   Not a public entry point. `Kanban.Tasks.AgentWorkflow` owns the public API,
   its defaults and its documentation, and delegates `mark_reviewed/3`,
-  `mark_done/2` and `authorized_reviewer?/2` here with every argument; callers
-  outside the agent workflow call the facade, never this module.
+  `mark_done/2`, `authorized_reviewer?/2` and `reviewable_board_ids/2` here with
+  every argument; callers outside the agent workflow call the facade, never this
+  module.
   """
 
   alias Kanban.AgentActivity.Sessions
@@ -91,6 +92,9 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
 
   @doc false
   def authorized_reviewer?(board_id, user), do: Support.board_write_access?(board_id, user)
+
+  @doc false
+  def reviewable_board_ids(board_ids, user), do: Support.writable_board_ids(board_ids, user)
 
   defp do_mark_done(task, user, board_id) do
     with {:ok, done_column} <- workflow_column(board_id, "Done"),

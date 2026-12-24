@@ -17,7 +17,8 @@ defmodule Kanban.Agents.Agent do
   `parent_id`, the goal /agents names a delivery target from (W3181). On the
   `/agents` roster each `current_tasks` entry also carries its current step:
   `step`, `step_started_at`, `live_reporting` and, in Review,
-  `waiting_since` (`Kanban.Agents.TaskStep`), and its latest hook outcome:
+  `waiting_since` and `awaiting_review` (`Kanban.Agents.TaskStep`), and its
+  latest hook outcome:
   `last_hook_outcome` and `failed` (`Kanban.Agents.HookOutcome`). The agent's
   own `failed` is true when any of its current tasks is failed; it is a state
   on the card, not a status, so a failed agent in Doing still counts as
@@ -128,6 +129,7 @@ defmodule Kanban.Agents.Agent do
               optional(:step_started_at) => DateTime.t() | nil,
               optional(:live_reporting) => boolean(),
               optional(:waiting_since) => DateTime.t() | nil,
+              optional(:awaiting_review) => boolean(),
               optional(:last_hook_outcome) => Kanban.AgentActivity.Steps.hook_outcome() | nil,
               optional(:failed) => boolean(),
               optional(:signal) => Kanban.AgentActivity.Liveness.state() | nil,

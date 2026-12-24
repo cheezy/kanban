@@ -4873,6 +4873,7 @@ msgstr ""
 #: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#: lib/kanban_web/live/agents_live/components/wall.ex
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Working"
@@ -21413,11 +21414,6 @@ msgstr "Agents view"
 
 #: lib/kanban_web/live/agents_live/components/wall.ex
 #, elixir-autogen, elixir-format
-msgid "Live wall"
-msgstr "Live wall"
-
-#: lib/kanban_web/live/agents_live/components/wall.ex
-#, elixir-autogen, elixir-format
 msgid "No task is claimed right now."
 msgstr "No task is claimed right now."
 
@@ -21605,11 +21601,6 @@ msgstr ""
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Fleet"
-msgstr ""
-
-#: lib/kanban_web/live/agents_live/components/wall_stats.ex
-#, elixir-autogen, elixir-format
-msgid "needs you"
 msgstr ""
 
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
@@ -21964,4 +21955,26 @@ msgstr ""
 #: lib/kanban_web/components/live_agent_panel.ex
 #, elixir-autogen, elixir-format
 msgid "Success rate: %{percent}%"
+msgstr ""
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Check on it"
+msgstr ""
+
+#: lib/kanban_web/live/agents_live/components/wall.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "Needs you"
+msgstr ""
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "See the failure"
+msgstr ""
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgctxt "wall button"
+msgid "Review"
 msgstr ""

@@ -20,14 +20,24 @@ defmodule Kanban.Agents.Wall do
   the ones `Kanban.Targets.goal_targets/2` found for the page's tasks, so a goal
   with no target, an archived target or a goal the viewer cannot see is not named.
 
-  ## Order
+  ## Groups and order
 
-  Failed, then Silent (a legacy agent's Stuck task counts as Silent, as
-  `Kanban.Agents.Roster.live_order/2` does), then Active and Quiet, longest in
-  the current step first, then sessions between tasks, newest signal first,
-  then tasks waiting for review, longest waiting first, then any other tile.
-  Ties break by agent name, owner key and the item's id, so the order is the
-  same on every refresh.
+  An item is in one of two groups, by its task's state alone. `need` says what a
+  tile of the first one waits for:
+
+    * `:needs_you`: a failed hook (`:failure`), then a Silent task (`:silence`; a
+      legacy agent's Stuck task counts as Silent, as
+      `Kanban.Agents.Roster.live_order/2` does), then a task waiting for review
+      (`:review`), longest waiting first.
+    * `:working`: Active and Quiet tasks, longest in the current step first, then
+      sessions between tasks, newest signal first, then any other tile: a task that
+      stays in Review after its reviewer decided.
+
+  A task in more than one of these states takes the first. Ties break by agent
+  name, owner key and the item's id, so the order is the same on every refresh.
+
+  A task without a claim can be held by two agents, the one that created it and the
+  one that completed it. It gets the first of their tiles.
 
   ## The strip
 
@@ -45,9 +55,17 @@ defmodule Kanban.Agents.Wall do
   @typedoc "One segment of a tile's strip."
   @type segment :: %{name: String.t(), status: :done | :current | :skipped | :failed | :pending}
 
+  @typedoc "The group of a tile."
+  @type group :: :needs_you | :working
+
+  @typedoc "What a tile under Needs you waits for; nil under Working."
+  @type need :: :failure | :silence | :review | nil
+
   @typedoc "One wall tile; its `id` is the task's id and is stable across refreshes."
   @type tile :: %{
           kind: :task,
+          group: group(),
+          need: need(),
           id: integer() | nil,
           task_id: integer() | nil,
           name: String.t(),
@@ -76,6 +94,8 @@ defmodule Kanban.Agents.Wall do
   @typedoc "One live session between tasks; `activity` is what it runs, when the plugin said."
   @type session_item :: %{
           kind: :session,
+          group: :working,
+          need: nil,
           id: {String.t(), String.t(), non_neg_integer()},
           name: String.t(),
           owner_key: String.t(),
@@ -114,17 +134,32 @@ defmodule Kanban.Agents.Wall do
         ) :: [tile() | session_item()]
   def tiles(agents, %DateTime{} = now, claims \\ %{}, goal_targets \\ %{}) do
     agents
-    |> Enum.flat_map(fn agent ->
-      tiles = Enum.map(agent.current_tasks, &tile(agent, &1, claims, now))
-      Enum.map(tiles, &name_goal(&1, goal_targets)) ++ session_items(agent)
-    end)
-    |> Enum.sort_by(&sort_key(&1, now))
+    |> Enum.flat_map(&(task_tiles(&1, now, claims, goal_targets) ++ session_items(&1)))
+    |> Enum.sort_by(&sort_key/1)
+    |> Enum.uniq_by(& &1.id)
+  end
+
+  @doc """
+  How many tasks of `agents` are under Needs you: the tiles `tiles/4` puts in that
+  group, each task once.
+  """
+  @spec needs_you_count([Agent.t()]) :: non_neg_integer()
+  def needs_you_count(agents) do
+    needing = for agent <- agents, entry <- agent.current_tasks, need(entry), do: entry.id
+    needing |> Enum.uniq() |> length()
+  end
+
+  defp task_tiles(agent, now, claims, goal_targets) do
+    for entry <- agent.current_tasks,
+        do: agent |> tile(entry, claims, now) |> name_goal(goal_targets)
   end
 
   defp session_items(agent) do
     for {session, position} <- Enum.with_index(agent.between_tasks) do
       %{
         kind: :session,
+        group: :working,
+        need: nil,
         id: {agent.name, agent.owner_key, position},
         name: agent.name,
         owner_key: agent.owner_key,
@@ -138,9 +173,12 @@ defmodule Kanban.Agents.Wall do
   defp tile(agent, entry, claims, now) do
     id = Map.get(entry, :id)
     step_started_at = Map.get(entry, :step_started_at)
+    need = need(entry)
 
     %{
       kind: :task,
+      group: if(need, do: :needs_you, else: :working),
+      need: need,
       id: id,
       task_id: id,
       name: agent.name,
@@ -194,32 +232,39 @@ defmodule Kanban.Agents.Wall do
 
   defp pending(segment), do: %{name: segment, status: :pending}
 
-  # {group, time key, name, owner_key, id}. A nil time key and a nil id
+  # Without `awaiting_review` (an entry read with no step states) a task in Review
+  # counts as waiting.
+  defp need(%{failed: true}), do: :failure
+  defp need(%{signal: :failed}), do: :failure
+  defp need(%{signal: :silent}), do: :silence
+  defp need(%{stuck: true}), do: :silence
+  defp need(%{column: :review, awaiting_review: false}), do: nil
+  defp need(%{column: :review}), do: :review
+  defp need(_entry), do: nil
+
+  # {rank, time key, name, owner_key, id}. A nil time key and a nil id
   # sort after every integer (Erlang term order), so a tile with no time goes
-  # last in its group.
-  defp sort_key(tile, now) do
-    {group(tile), time_key(tile, now), tile.name, tile.owner_key, tile.id}
-  end
+  # last in its rank.
+  defp sort_key(tile), do: {rank(tile), time_key(tile), tile.name, tile.owner_key, tile.id}
 
-  defp group(%{kind: :session}), do: 3
-  defp group(%{failed: true}), do: 0
-  defp group(%{signal: :failed}), do: 0
-  defp group(%{signal: :silent}), do: 1
-  defp group(%{stuck: true}), do: 1
-  defp group(%{column: :doing}), do: 2
-  defp group(%{column: :review}), do: 4
-  defp group(_tile), do: 5
+  # Every rank of Needs you comes before every rank of Working.
+  defp rank(%{need: :failure}), do: 0
+  defp rank(%{need: :silence}), do: 1
+  defp rank(%{need: :review}), do: 2
+  defp rank(%{kind: :session}), do: 4
+  defp rank(%{column: :doing}), do: 3
+  defp rank(_tile), do: 5
 
-  # Minus the seconds since the tile's clock started, so the longest comes
-  # first: the step's start (else the claim) for a working tile, the wait's
-  # start (else the claim) for a task waiting for review. A session has only its
-  # last signal, and the newest comes first.
-  defp time_key(%{kind: :session, last_signal_at: at}, _now),
-    do: -DateTime.to_unix(at, :microsecond)
+  # The second the tile's clock started, so the longest comes first: the step's
+  # start (else the claim) for a task in Doing, the wait's start (else the claim)
+  # for one in Review. Never the seconds since then: two tasks of one second would
+  # change places as the time passes. A session has only its last signal, and the
+  # newest comes first.
+  defp time_key(%{kind: :session, last_signal_at: at}), do: -DateTime.to_unix(at, :microsecond)
 
-  defp time_key(tile, now) do
+  defp time_key(tile) do
     case since(tile) do
-      %DateTime{} = since -> -DateTime.diff(now, since, :second)
+      %DateTime{} = since -> DateTime.to_unix(since, :second)
       nil -> nil
     end
   end

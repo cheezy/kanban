@@ -4873,6 +4873,7 @@ msgstr "Workflow-Schritte"
 #: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#: lib/kanban_web/live/agents_live/components/wall.ex
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Working"
@@ -21502,11 +21503,6 @@ msgstr "Agentenansicht"
 
 #: lib/kanban_web/live/agents_live/components/wall.ex
 #, elixir-autogen, elixir-format
-msgid "Live wall"
-msgstr "Live-Wand"
-
-#: lib/kanban_web/live/agents_live/components/wall.ex
-#, elixir-autogen, elixir-format
 msgid "No task is claimed right now."
 msgstr "Gerade ist keine Aufgabe übernommen."
 
@@ -21695,11 +21691,6 @@ msgstr "Die Aufgabe wurde inzwischen erneut beansprucht und daher nicht freigege
 #, elixir-autogen, elixir-format
 msgid "Fleet"
 msgstr "Agentenflotte"
-
-#: lib/kanban_web/live/agents_live/components/wall_stats.ex
-#, elixir-autogen, elixir-format
-msgid "needs you"
-msgstr "braucht Sie"
 
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
@@ -22054,3 +22045,25 @@ msgstr "Live-Panel von %{agent} anzeigen"
 #, elixir-autogen, elixir-format
 msgid "Success rate: %{percent}%"
 msgstr "Erfolgsquote: %{percent} %"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Check on it"
+msgstr "Nachsehen"
+
+#: lib/kanban_web/live/agents_live/components/wall.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "Needs you"
+msgstr "Braucht Sie"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "See the failure"
+msgstr "Fehler ansehen"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgctxt "wall button"
+msgid "Review"
+msgstr "Prüfen"

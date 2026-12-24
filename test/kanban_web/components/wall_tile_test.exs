@@ -26,6 +26,9 @@ defmodule KanbanWeb.WallTileTest do
   defp tile(attrs) do
     Map.merge(
       %{
+        kind: :task,
+        group: :working,
+        need: nil,
         id: 7,
         task_id: 7,
         name: "Claude Opus",
@@ -434,7 +437,7 @@ defmodule KanbanWeb.WallTileTest do
     test "the link names the agent for a screen reader, and the text of the tile describes it" do
       html = render()
 
-      assert text(html, "#{@page} > .sr-only") == "Open details of Claude Opus"
+      assert text(html, "#{@page} > .sr-only") == "Open details of Claude Opus, W3300"
       assert ["wall-tile-7-text"] = attribute(html, @page, "aria-describedby")
       assert text(html, "#wall-tile-7-text") =~ "Add the wall tile"
     end
@@ -634,6 +637,97 @@ defmodule KanbanWeb.WallTileTest do
     end
   end
 
+  describe "tile/1 — the button of a tile that needs the user" do
+    @action "[data-wall-action]"
+
+    defp needing(need, attrs \\ %{}, opts \\ []),
+      do: render(Map.merge(%{group: :needs_you, need: need}, attrs), opts)
+
+    defp actions(html), do: attribute(html, @action, "data-wall-action")
+
+    test "a failure and a silence open the panel or the page, named with the task" do
+      for {need, label} <- [failure: "See the failure", silence: "Check on it"] do
+        html = needing(need)
+
+        assert actions(html) == ["page", "panel"]
+        assert text(html, "[data-wall-action=panel]") == "#{label} W3300"
+        assert text(html, "[data-wall-action=page]") == "#{label} W3300"
+
+        assert attribute(html, "[data-wall-action=page]", "href") ==
+                 attribute(html, @page, "href")
+      end
+    end
+
+    test "a task waiting for review links to it on the Review page, for a viewer who may decide it" do
+      html = needing(:review, %{}, reviewable?: true)
+
+      assert actions(html) == ["review"]
+      assert text(html, @action) == "Review W3300"
+      assert attribute(html, @action, "href") == ["/review?task=7"]
+      assert actions(needing(:review)) == []
+    end
+
+    # Edge case: a failed hook on a task in Review.
+    test "a failed task in Review has the button of the failure alone" do
+      html = needing(:failure, %{column: :review, failed: true}, reviewable?: true)
+
+      assert actions(html) == ["page", "panel"]
+      assert text(html, "[data-wall-action=panel]") == "See the failure W3300"
+    end
+
+    test "a tile under Working and the card of a session have none" do
+      assert actions(render(%{}, reviewable?: true)) == []
+      assert actions(render_session()) == []
+    end
+
+    test "it comes after the controls that cover the tile, and inside neither" do
+      for {need, opts} <- [failure: [], review: [reviewable?: true]] do
+        html = needing(need, %{}, opts)
+
+        assert count(html, "[data-wall-tile] > [data-wall-open-panel] + div #{@action}") > 0
+        assert count(html, "a a, a button, button a, button button") == 0
+        assert count(html, "[data-wall-tile] > [data-wall-opener]") == 2
+      end
+    end
+
+    test "each is translated in every locale, and none speaks of a live view" do
+      for {need, words} <- [
+            failure: [
+              "See the failure",
+              "Fehler ansehen",
+              "Ver el fallo",
+              "Voir l’échec",
+              "失敗を見る",
+              "Ver a falha",
+              "查看失败"
+            ],
+            silence: [
+              "Check on it",
+              "Nachsehen",
+              "Echar un vistazo",
+              "Vérifier",
+              "様子を見る",
+              "Verificar",
+              "查看情况"
+            ],
+            review: ["Review", "Prüfen", "Revisar", "Relire", "レビューする", "Rever", "审查"]
+          ],
+          {locale, word} <- Enum.zip(~w(en de es fr ja pt zh), words) do
+        html =
+          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+            needing(need, %{}, reviewable?: true)
+          end)
+
+        for label <- LazyHTML.query(html, @action) do
+          assert {locale, label |> LazyHTML.text() |> String.split() |> Enum.join(" ")} ==
+                   {locale, word <> " W3300"}
+        end
+
+        refute html |> LazyHTML.text() |> String.downcase() =~ "live view"
+      end
+    end
+  end
+
   describe "tile/1 — the strip and the panel agree" do
     test "the strip shows the same state words as the panel's tracker for the same statuses" do
       statuses = [:done, :current, :skipped, :failed, :pending]
@@ -684,7 +778,7 @@ defmodule KanbanWeb.WallTileTest do
         end
 
       english = parts["en"]
-      assert english.open == "Open details of Claude Opus"
+      assert english.open == "Open details of Claude Opus, W3300"
 
       # The link name and the strip's label differ from English in every other
       # locale, so neither is left untranslated. The via line is not compared:
@@ -700,8 +794,8 @@ defmodule KanbanWeb.WallTileTest do
 
     test "German and Japanese translate the via line, the link name and the strip" do
       for {locale, via, open} <- [
-            {"de", "über Claude Explorer", "Details von Claude Opus öffnen"},
-            {"ja", "Claude Explorer 経由", "Claude Opus の詳細を開く"}
+            {"de", "über Claude Explorer", "Details von Claude Opus öffnen, W3300"},
+            {"ja", "Claude Explorer 経由", "Claude Opus の詳細を開く, W3300"}
           ] do
         html =
           Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->

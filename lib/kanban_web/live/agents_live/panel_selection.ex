@@ -5,7 +5,8 @@ defmodule KanbanWeb.AgentsLive.PanelSelection do
 
   The agent of a click is client-supplied, so `select/2` takes only one the page
   lists. The wall also lists the older idle agents it folds away, which the roster
-  leaves out. Selecting the open agent again closes its panel.
+  leaves out. Selecting the open agent again closes its panel, unless the event asks
+  to `open` it, as the button of a tile that needs the user does.
 
   The selection is an assign, so a tick, a broadcast and a change of status leave
   it. `load/2` moves the wall's panel on with a load.
@@ -23,19 +24,23 @@ defmodule KanbanWeb.AgentsLive.PanelSelection do
 
   @doc "The socket after a `select_agent` event with `params`."
   @spec select(Socket.t(), map()) :: Socket.t()
-  def select(socket, %{"agent" => name, "owner" => owner_key}) do
+  def select(socket, %{"agent" => name, "owner" => owner_key} = params) do
     identity = {name, owner_key}
 
-    if on_page?(socket.assigns, identity) do
-      socket
-      |> show(Filters.toggle_agent(socket.assigns.selected_agent, identity))
-      |> tap(&emit_opened/1)
-    else
-      socket
+    cond do
+      not on_page?(socket.assigns, identity) -> socket
+      params["open"] == true and socket.assigns.selected_agent == identity -> socket
+      true -> toggle(socket, identity)
     end
   end
 
   def select(socket, _params), do: socket
+
+  defp toggle(socket, identity) do
+    socket
+    |> show(Filters.toggle_agent(socket.assigns.selected_agent, identity))
+    |> tap(&emit_opened/1)
+  end
 
   @doc "The socket with no agent selected and no panel."
   @spec close(Socket.t()) :: Socket.t()

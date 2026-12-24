@@ -165,7 +165,11 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     Task
     |> where([t], t.id == ^task.id)
     |> Repo.update_all(
-      set: [column_id: team.cols["Review"].id, review_requested_at: DateTime.utc_now()]
+      set: [
+        column_id: team.cols["Review"].id,
+        needs_review: true,
+        review_requested_at: DateTime.utc_now()
+      ]
     )
   end
 
@@ -203,7 +207,9 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   defp empty_wall(assigns) do
     []
     |> DataLoader.count_assigns(%{task_sets: LiveRoster.empty(), timezone: "Etc/UTC"})
-    |> Map.merge(%{tiles: [], empty?: true, idle_agents: [], boards: [], latest_activity: []})
+    |> Map.merge(%{needs_you_tiles: [], working_tiles: [], groups: [], needs_you_count: 0})
+    |> Map.merge(%{reviewable_task_ids: MapSet.new(), idle_agents: []})
+    |> Map.merge(%{boards: [], latest_activity: []})
     |> Map.merge(Map.new(assigns))
   end
 
@@ -213,6 +219,9 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       {marker(stat, "data-wall-stat"), number(stat, "[data-wall-stat-value]")}
     end
   end
+
+  # Those the roster's header shows too, which has no Needs you.
+  defp fleet_and_today(view), do: view |> counts() |> Map.delete("needs_you")
 
   # The same numbers as the roster's header shows them. Its Between tasks count
   # is a caption on the wall, so it is left out here.
@@ -417,19 +426,15 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     test "is one column at phone width", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
 
-      [grid] =
-        view
-        |> render()
-        |> LazyHTML.from_document()
-        |> LazyHTML.query("#wall-grid")
-        |> Enum.to_list()
+      for id <- ["wall-needs-you-tiles", "wall-working-tiles"] do
+        [grid] = view |> all("#wall-grid ##{id}") |> Enum.to_list()
+        [class] = LazyHTML.attribute(grid, "class")
 
-      [class] = LazyHTML.attribute(grid, "class")
-
-      # As many columns of 270 pixels as fit, which on a phone is one, and none
-      # wider than the grid itself.
-      assert class =~ "grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))]"
-      refute class =~ ~r/(^|\s|:)grid-cols-[1-9]/
+        # As many columns of 270 pixels as fit, which on a phone is one, and none
+        # wider than the grid itself.
+        assert class =~ "grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))]"
+        refute class =~ ~r/(^|\s|:)grid-cols-[1-9]/
+      end
     end
 
     test "shows the empty state when no task is claimed", %{conn: conn, team: team, task: task} do
@@ -900,7 +905,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     defp counts_of_a_new_page(conn) do
       {:ok, wall, _html} = live(conn, ~p"/agents?view=wall")
       {:ok, roster, _html} = live(conn, ~p"/agents")
-      assert counts(wall) == roster_counts(roster)
+      assert fleet_and_today(wall) == roster_counts(roster)
       counts(wall)
     end
 
@@ -957,7 +962,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
         refute has_element?(wall, tile(held))
         assert roster_counts(roster)["working"] == 1
-        assert counts(wall) == roster_counts(roster)
+        assert fleet_and_today(wall) == roster_counts(roster)
         assert counts(wall) == counts_of_a_new_page(conn)
       end
     end
@@ -1013,11 +1018,11 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
       {:ok, view, html} = live(conn, ~p"/agents?view=wall")
 
-      assert [first | rest] = tile_ids(view)
-      assert first == "wall-tile-#{task.id}"
-      assert List.last(rest) == "wall-tile-#{waiting.id}"
+      assert [first, second | cards] = tile_ids(view)
+      assert first == "wall-tile-#{waiting.id}"
+      assert second == "wall-tile-#{task.id}"
 
-      assert Enum.sort(rest -- [List.last(rest)]) ==
+      assert Enum.sort(cards) ==
                Enum.sort([card("Codex", team.owner), card(@agent, team.owner)])
 
       card = "##{card("Codex", team.owner)}[data-wall-session]"
@@ -1424,13 +1429,13 @@ defmodule KanbanWeb.AgentsLive.WallTest do
           {:ok, wall, _html} = live(conn, ~p"/agents?#{[{:view, "wall"} | query]}")
           {:ok, roster, _html} = live(conn, ~p"/agents?#{query}")
 
-          assert counts(wall) == roster_counts(roster)
+          assert fleet_and_today(wall) == roster_counts(roster)
           assert assigns(wall).between_tasks_count == assigns(roster).between_tasks_count
           counts(wall)
         end
 
       # Every count is above 0 on all boards, so none agrees by being empty.
-      assert map_size(all) == 10
+      assert map_size(all) == 11
       assert Enum.all?(all, fn {_marker, number} -> number > 0 end)
       assert one != two
       assert one != all
@@ -1453,7 +1458,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
       assert queries_of(view, fn -> fail_hook(team, task, @agent) end) == []
 
-      assert counts(view) == %{before | "failed_hook" => 1}
+      assert counts(view) == %{before | "failed_hook" => 1, "needs_you" => 1}
     end
 
     test "the tick raises Silent with no query", %{conn: conn} do
@@ -1466,7 +1471,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
       assert queries_of(view, fn -> send(view.pid, :tick) end) == []
 
-      assert counts(view) == %{before | "silent" => 1}
+      assert counts(view) == %{before | "silent" => 1, "needs_you" => 1}
     end
 
     test "two broadcasts together count each failed agent once",
@@ -1512,7 +1517,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
       Repo.query!("DROP TABLE pg_temp.tasks")
       send(view.pid, :refresh_agents_data)
-      assert counts(view) == %{before | "silent" => 1}
+      assert counts(view) == %{before | "silent" => 1, "needs_you" => 1}
     end
 
     # The agent of the setup is someone else's, on a board this viewer cannot see.
@@ -1521,7 +1526,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
 
       markers =
-        ~w(working waiting idle silent failed_hook) ++
+        ~w(needs_you working waiting idle silent failed_hook) ++
           ~w(created_today claimed_today completed_today approved_today)
 
       assert counts(view) == Map.new(markers, &{&1, 0})

@@ -32,9 +32,14 @@ defmodule KanbanWeb.AgentsLive.Components.IdleStripTest do
     no_counts =
       DataLoader.count_assigns([], %{task_sets: LiveRoster.empty(), timezone: "Etc/UTC"})
 
-    assigns = [status: status, idle_agents: agents, tiles: [], empty?: true, boards: []]
-    more = [connected_count: 1, latest_activity: []]
-    fragment(&Wall.wall/1, Map.merge(no_counts, Map.new(assigns ++ more)))
+    assigns = [status: status, idle_agents: agents] ++ no_tiles()
+    fragment(&Wall.wall/1, Map.merge(no_counts, Map.new(assigns)))
+  end
+
+  # The rest of what a wall with no tile and no board takes.
+  defp no_tiles do
+    [needs_you_tiles: [], working_tiles: [], groups: [], needs_you_count: 0] ++
+      [reviewable_task_ids: MapSet.new(), boards: [], connected_count: 1, latest_activity: []]
   end
 
   defp fragment(component, assigns),
@@ -325,8 +330,7 @@ defmodule KanbanWeb.AgentsLive.Components.IdleStripTest do
 
       wall = fn status ->
         assigns = [status: status, idle_agents: [], older_idle_agents: [agent("codex")]]
-        more = [tiles: [], empty?: true, boards: [], connected_count: 1, latest_activity: []]
-        fragment(&Wall.wall/1, Map.merge(no_counts, Map.new(assigns ++ more)))
+        fragment(&Wall.wall/1, Map.merge(no_counts, Map.new(assigns ++ no_tiles())))
       end
 
       assert all(wall.(:idle), @strip) == ["Show 1 not seen in 24 hours"]

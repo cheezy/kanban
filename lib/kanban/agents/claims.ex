@@ -166,6 +166,7 @@ defmodule Kanban.Agents.Claims do
           optional(:step_started_at) => DateTime.t() | nil,
           optional(:live_reporting) => boolean(),
           optional(:waiting_since) => DateTime.t() | nil,
+          optional(:awaiting_review) => boolean(),
           optional(:last_hook_outcome) => Kanban.AgentActivity.Steps.hook_outcome() | nil,
           optional(:failed) => boolean()
         }
@@ -181,7 +182,8 @@ defmodule Kanban.Agents.Claims do
 
   Given the step states of `Kanban.Agents.TaskStep.states/1` (the `/agents`
   roster), each entry also carries `TaskStep.fields/3`: `step`,
-  `step_started_at`, `live_reporting` and, for a Review task, `waiting_since`.
+  `step_started_at`, `live_reporting` and, for a Review task, `waiting_since` and
+  `awaiting_review`.
   Given the hook outcomes of `Kanban.Agents.HookOutcome.outcomes/1`, each entry
   also carries `HookOutcome.fields/2`: `last_hook_outcome` and `failed`.
   Without states and outcomes (`nil`) the entries are the base keys above,

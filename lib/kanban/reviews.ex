@@ -75,6 +75,7 @@ defmodule Kanban.Reviews do
   alias Kanban.Reviews.MobileReview
   alias Kanban.Reviews.MobileReviewFile
   alias Kanban.Reviews.ReviewCommit
+  alias Kanban.Tasks.AgentWorkflow
   alias Kanban.Tasks.Task
 
   @review_column_name "Review"
@@ -197,23 +198,40 @@ defmodule Kanban.Reviews do
   def pending_review?(_task), do: false
 
   @doc """
-  The ids of the boards among `tasks`' (each with its `:column` loaded) on
-  which the scope's user may decide reviews, as a set, checking each board
-  once. `/review` uses it to offer Approve and Request changes only where
-  they would be accepted.
+  The ids of the boards among `tasks`' on which the scope's user may decide
+  reviews, as a set, from one query for all of them and none without a board. A
+  task is a `Task` with its `:column` loaded, or a map with the `:board_id` that
+  the `/agents` reads give it. `/review` uses it to offer Approve and Request
+  changes only where they would be accepted.
   """
-  @spec reviewable_board_ids(Scope.t() | nil, [Task.t()]) :: MapSet.t(integer())
+  @spec reviewable_board_ids(Scope.t() | nil, [Task.t() | map()]) :: MapSet.t(integer())
   def reviewable_board_ids(scope, tasks) when is_list(tasks) do
-    user = scope_user(scope)
+    board_ids = tasks |> Enum.flat_map(&board_id_of/1) |> Enum.uniq()
+    board_ids_for(board_ids, scope_user(scope))
+  end
 
-    tasks
-    |> Enum.flat_map(fn
-      %Task{column: %{board_id: board_id}} -> [board_id]
-      _task -> []
-    end)
-    |> Enum.uniq()
-    |> Enum.filter(&ReviewCommit.authorized?(&1, user))
-    |> MapSet.new()
+  defp board_id_of(%Task{column: %{board_id: board_id}}), do: [board_id]
+  defp board_id_of(%{board_id: board_id}), do: [board_id]
+  defp board_id_of(_task), do: []
+
+  defp board_ids_for([], _user), do: MapSet.new()
+  defp board_ids_for(_board_ids, nil), do: MapSet.new()
+  defp board_ids_for(board_ids, user), do: AgentWorkflow.reviewable_board_ids(board_ids, user)
+
+  @doc """
+  The ids of the `tasks` whose review the scope's user can open at
+  `/review?task=ID` and decide: pending (`pending_review?/1`) and on a board of
+  `reviewable_board_ids/2`, which it calls once.
+  """
+  @spec reviewable_task_ids(Scope.t() | nil, [map()]) :: MapSet.t(integer())
+  def reviewable_task_ids(scope, tasks) do
+    pending = Enum.filter(tasks, &pending_review?/1)
+    board_ids = reviewable_board_ids(scope, pending)
+
+    for %{id: id, board_id: board_id} <- pending,
+        board_id in board_ids,
+        into: MapSet.new(),
+        do: id
   end
 
   @doc """

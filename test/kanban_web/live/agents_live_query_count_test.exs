@@ -630,6 +630,49 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     assert has_element?(view, "[data-wall-stat=created_today] [data-wall-stat-value]")
   end
 
+  # W3360: a wall that shows a task waiting for review reads once where the viewer
+  # may decide reviews, whatever the number of tiles and boards. The walls above have
+  # no such task, so their numbers did not move.
+  test "tasks waiting for review add one query to a load of the wall, not one per tile or board",
+       %{conn: conn, user: user} do
+    seed_workspace(user)
+
+    load = fn ->
+      count_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents?view=wall") end)
+    end
+
+    none = load.()
+
+    for {boards, tiles} <- [{1, 1}, {2, 3}] do
+      for _ <- 1..boards, do: seed_waiting(user, tiles)
+      assert {boards, load.()} == {boards, none + 1}
+    end
+
+    {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+
+    links =
+      view |> render() |> LazyHTML.from_document() |> LazyHTML.query("[data-wall-action=review]")
+
+    assert Enum.count(links) == 7
+
+    # The tick keeps what the load read.
+    assert count_queries(fn ->
+             send(view.pid, :tick)
+             render(view)
+           end) == 0
+  end
+
+  defp seed_waiting(user, count) do
+    review = user |> board_fixture() |> column_fixture(%{name: "Review"})
+
+    for n <- 1..count do
+      {:ok, _} =
+        review
+        |> task_fixture()
+        |> Tasks.update_task(%{created_by_agent: "Waiting #{n}", needs_review: true})
+    end
+  end
+
   # Counts the queries rooted at delivery_targets: the delivery rollup's target
   # reads (DeliveryRollup.build/2). The goal-target lookup is rooted at tasks,
   # so it does not count.

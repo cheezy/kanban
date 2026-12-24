@@ -4873,6 +4873,7 @@ msgstr "Étapes du workflow"
 #: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#: lib/kanban_web/live/agents_live/components/wall.ex
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Working"
@@ -21452,11 +21453,6 @@ msgstr "Vue des agents"
 
 #: lib/kanban_web/live/agents_live/components/wall.ex
 #, elixir-autogen, elixir-format
-msgid "Live wall"
-msgstr "Mur en direct"
-
-#: lib/kanban_web/live/agents_live/components/wall.ex
-#, elixir-autogen, elixir-format
 msgid "No task is claimed right now."
 msgstr "Aucune tâche n’est réservée pour le moment."
 
@@ -21645,11 +21641,6 @@ msgstr "La tâche a été réclamée à nouveau entre-temps, elle n’a donc pas
 #, elixir-autogen, elixir-format
 msgid "Fleet"
 msgstr "Flotte d’agents"
-
-#: lib/kanban_web/live/agents_live/components/wall_stats.ex
-#, elixir-autogen, elixir-format
-msgid "needs you"
-msgstr "a besoin de vous"
 
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
@@ -22004,3 +21995,25 @@ msgstr "Afficher le panneau en direct de %{agent}"
 #, elixir-autogen, elixir-format
 msgid "Success rate: %{percent}%"
 msgstr "Taux de réussite : %{percent} %"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Check on it"
+msgstr "Vérifier"
+
+#: lib/kanban_web/live/agents_live/components/wall.ex
+#: lib/kanban_web/live/agents_live/components/wall_stats.ex
+#, elixir-autogen, elixir-format
+msgid "Needs you"
+msgstr "A besoin de vous"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "See the failure"
+msgstr "Voir l’échec"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgctxt "wall button"
+msgid "Review"
+msgstr "Relire"

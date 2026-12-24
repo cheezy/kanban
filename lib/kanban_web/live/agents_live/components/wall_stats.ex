@@ -3,14 +3,16 @@ defmodule KanbanWeb.AgentsLive.Components.WallStats do
   The two stat cards of the wall at `/agents?view=wall` (Live Agent View design,
   section 8), between the title row and the status pills.
 
-  The fleet card counts Working, Waiting, Idle, Silent and Failed hook, each with
-  a caption that says what the number means, and Stuck when it is above 0, as the
-  roster's header does. The caption of Working says how many of them are between
+  The fleet card counts first what Needs you, the number of tiles in that group for
+  all statuses (`Kanban.Agents.needs_you_count/1`), then Working, Waiting, Idle,
+  Silent and Failed hook, and Stuck when it is above 0, as the roster's header does.
+  The first four of those have a caption that says what the number means. The
+  caption of Working says how many of them are between
   tasks and is left out at 0; the one of Silent takes its minutes from
   `Kanban.Agents.signal_thresholds/0`. The Today card counts the tasks created,
   claimed, completed and approved in the viewer's own day.
 
-  The numbers are the ones of the roster's header
+  The other numbers are the ones of the roster's header
   (`KanbanWeb.AgentsLive.DataLoader.count_assigns/2`). Every count has its label,
   so none is told by colour alone. The cards sit side by side and stack when there
   is no room for both, and the Today card has two columns on a phone. Pure, no DB
@@ -22,6 +24,7 @@ defmodule KanbanWeb.AgentsLive.Components.WallStats do
   alias KanbanWeb.SignalLight
 
   attr :fleet_health, :map, required: true, doc: "`Kanban.Agents.fleet_health_from/1`"
+  attr :needs_you_count, :integer, required: true, doc: "the tiles under Needs you"
   attr :between_tasks_count, :integer, required: true, doc: "how many Working are between tasks"
   attr :stats, :map, required: true, doc: "`Kanban.Agents.header_stats_from/2`"
 
@@ -38,6 +41,12 @@ defmodule KanbanWeb.AgentsLive.Components.WallStats do
           "display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 28px;",
           "margin: 0;"
         ]}>
+          <.stat
+            marker="needs_you"
+            label={gettext("Needs you")}
+            value={@needs_you_count}
+            tone={if @needs_you_count > 0, do: "var(--st-blocked)"}
+          />
           <.stat
             marker="working"
             label={gettext("Working")}
@@ -69,7 +78,6 @@ defmodule KanbanWeb.AgentsLive.Components.WallStats do
             marker="failed_hook"
             label={gettext("Failed hook")}
             value={@fleet_health.failed_hook}
-            caption={gettext("needs you")}
             tone="var(--st-blocked)"
           />
           <.stat

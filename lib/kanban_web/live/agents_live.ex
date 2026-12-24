@@ -78,9 +78,9 @@ defmodule KanbanWeb.AgentsLive do
   `?view=wall` shows the wall (`Components.Wall`) in place of the roster and feed,
   on the same route and with the same filters and counts: a title row, the stat
   cards, the status pills in place of the status menu, a tile per held task and a
-  card per session between tasks, the idle strip and the Latest activity panel,
-  whose place the live panel of a selected agent takes. The selection is not in the
-  URL, and a change of view ends it.
+  card per session between tasks, under Needs you or Working, the idle strip and the
+  Latest activity panel, whose place the live panel of a selected agent takes. The
+  selection is not in the URL, and a change of view ends it.
 
   Each target's delivery status, its at-risk reasons and the Reassign,
   Reprioritize and Undo interventions live on the target page
@@ -422,8 +422,10 @@ defmodule KanbanWeb.AgentsLive do
       >
         <%= if @view == :wall do %>
           <Wall.wall
-            tiles={@streams.wall_tiles}
-            empty?={@wall_tiles == []}
+            needs_you_tiles={@streams.needs_you_tiles}
+            working_tiles={@streams.working_tiles}
+            groups={WallState.groups(@wall_tiles)}
+            reviewable_task_ids={@reviewable_task_ids}
             idle_agents={@idle_agents}
             older_idle_agents={@older_idle_agents}
             older_idle_open?={@older_idle_open?}
@@ -432,6 +434,7 @@ defmodule KanbanWeb.AgentsLive do
             status={@status}
             connected_count={@connected_count}
             fleet_health={@fleet_health}
+            needs_you_count={@needs_you_count}
             between_tasks_count={@between_tasks_count}
             stats={@stats}
             latest_activity={@latest_activity}

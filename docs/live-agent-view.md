@@ -48,13 +48,14 @@ At the left are the heading **Agents** and *live*, with how many viewers have th
 
 ### The counts
 
-The first card counts the work going on, with the same numbers as the roster:
+The first card counts the work going on. Apart from **Needs you**, its numbers are the ones of the roster:
 
+- **Needs you**: the tasks [under that heading](#the-tiles-and-cards) on the boards the wall shows, whatever status you choose. The number is red while it is above 0.
 - **Working**: each task held in Doing and each session between tasks. When there are such sessions, a line says how many, as in *of which 1 between tasks*.
 - **Waiting**: agents with a task in Review and none in Doing.
 - **Idle**: agents with no task and no session between tasks that were active in the last 24 hours. An older one is not counted, and is behind the last line of [the idle agents](#the-idle-agents). A dormant agent, one with no activity for 14 days, is not on the wall at all.
 - **Silent**: agents whose light is **Silent**. The line under it gives the limit, 30 minutes by default.
-- **Failed hook**: agents whose light is **Failed**, so they need you.
+- **Failed hook**: agents whose light is **Failed**.
 - **Stuck**: agents without live reporting that are stuck. It shows only when there are any. See [Failed and Stuck](#failed-and-stuck).
 
 The second card, **Today**, counts the tasks **Created**, **Claimed**, **Completed** and **Approved** today, in your timezone.
@@ -79,13 +80,21 @@ There is one tile for each task an agent holds in Doing or Review, so an agent w
 
 There is also one card for each session between tasks, so an agent that has finished a task and goes on working stays on the wall. It appears with the session's next signal, usually within a minute of the task reaching Done. An agent that holds a task and has another session between tasks has both a tile and a card. The card has no task, step or strip. It shows the agent's name and the owner, **Between tasks**, what the session is running, **After review** or **After goal**, when the plugin reported it, and how long ago its last signal came. That age counts from the last signal the page has read. A session's repeated signals do not make the page read again, so the age can be older than the session's newest signal.
 
-They are in this order:
+They are in two groups, each under its own heading. A task has one tile, in one group, whoever its agent is and whoever looks at the wall. A group with nothing in it has no heading.
 
-1. Tasks whose latest hook failed.
-2. **Silent** tasks, and **Stuck** tasks of agents without live reporting.
-3. The other tasks in Doing, the longest in the current step first, counted from the claim when there is no step.
-4. Sessions between tasks, the newest signal first.
-5. Tasks in Review, the longest waiting first.
+**Needs you** holds the tasks that wait for someone, in this order:
+
+1. Tasks whose latest hook failed, also when they are in Review. Their button is **See the failure**.
+2. **Silent** tasks, and **Stuck** tasks of agents without live reporting. Their button is **Check on it**.
+3. Tasks waiting for review, the longest waiting first. Their button is **Review**.
+
+**Working** holds the rest, in this order:
+
+1. The other tasks in Doing, the longest in the current step first, counted from the claim when there is no step.
+2. Sessions between tasks, the newest signal first.
+3. Tasks still in Review whose reviewer asked for changes, until the agent moves them back to Doing, and any other task in Review that waits for no decision.
+
+**See the failure** and **Check on it** open [the agent's panel](#an-agents-panel), as selecting the tile does. While the panel is open they move the keyboard focus to it and don't close it. **Review** opens the task on the Review page. Only someone who may review on the task's board sees it: anyone else sees the same tile without a button.
 
 ### The idle agents
 
@@ -107,9 +116,9 @@ Each entry has its time, the agent and the task, or the goal for `after_goal`, h
 
 ### How the wall updates
 
-The wall updates live. A step or hook event changes its tile without a reload, can move it, and joins the latest activity. A claim, a move to Review, a completion, a claimed task that someone archives, restores, deletes or moves to another column, and a session that starts or ends make the page read the data again. The tiles, the counts, the idle agents and the latest activity then follow together. The card of a session between tasks goes when the session claims a task, ends or sends no signal for as long as makes a claim **Silent**.
+The wall updates live. A step or hook event changes its tile without a reload, can move it to the other group, and joins the latest activity. A claim, a move to Review, a completion, a claimed task that someone archives, restores, deletes or moves to another column, and a session that starts or ends make the page read the data again. The tiles, the counts, the idle agents and the latest activity then follow together. The card of a session between tasks goes when the session claims a task, ends or sends no signal for as long as makes a claim **Silent**.
 
-Every 15 seconds the signal lights, the counts, the idle agents and every elapsed time on the tiles move on from what the page has already read, so a light can turn without a new event.
+Every 15 seconds the signal lights, the counts, the idle agents and every elapsed time on the tiles move on from what the page has already read, so a light can turn without a new event. A task that goes **Silent** moves to **Needs you** then.
 
 ### An agent's panel
 
@@ -119,7 +128,7 @@ Select a tile, a card or an idle agent, one of the older ones included, to open 
 
 The panel stays open while the page updates and when you choose another status, even one that hides the agent's tiles. When the agent's last task is released, or its session between tasks ends, the panel stays and says **Not working on a task**. It closes when you switch to the roster, when you choose a board the agent has no work on, and when you lose access to the agent's boards. The choice is not in the page address, so reloading the page closes it too.
 
-What decides is the room the wall has, not the size of the window. Where the tiles and the right column do not fit beside each other, selecting a tile, a card or an idle agent opens the agent's own page instead. A panel that is already open when the window gets narrower moves below the tiles.
+What decides is the room the wall has, not the size of the window. Where the tiles and the right column do not fit beside each other, selecting a tile, a card or an idle agent opens the agent's own page instead, and so do **See the failure** and **Check on it**. A panel that is already open when the window gets narrower moves below the tiles.
 
 ## The header
 

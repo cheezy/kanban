@@ -18,6 +18,11 @@ defmodule KanbanWeb.WallOpener do
   link and the text is rendered once. The element around them has to be
   `position: relative`, and `describedby` names the text for a screen reader.
 
+  A tile that needs the user has `action/1` as well, a labelled link and button with
+  the same rule and the same two targets. It comes after the controls that cover the
+  tile, so it lies over them. Its button never closes the panel: while the panel is
+  open it moves the focus there. Each names its task to a screen reader.
+
   The link carries only the URL-safe key of `KanbanWeb.AgentKey`. The button sends
   the agent's name and owner key, which `KanbanWeb.AgentsLive.PanelSelection`
   checks against the page.
@@ -25,6 +30,7 @@ defmodule KanbanWeb.WallOpener do
   use KanbanWeb, :html
 
   alias KanbanWeb.AgentKey
+  alias KanbanWeb.LiveAgentPanel.Actions
 
   attr :id, :string, required: true, doc: "the DOM id of what they cover"
   attr :name, :string, required: true, doc: "the agent's name"
@@ -32,6 +38,7 @@ defmodule KanbanWeb.WallOpener do
   attr :selected?, :boolean, required: true, doc: "whether the agent's panel is open"
   attr :describedby, :string, required: true, doc: "the DOM id of the text they cover"
   attr :title, :string, default: nil, doc: "the tooltip, since they cover any other"
+  attr :task, :string, default: nil, doc: "the identifier of the task they stand for"
 
   def opener(assigns) do
     assigns = assign(assigns, :key, AgentKey.encode({assigns.name, assigns.owner_key}))
@@ -46,7 +53,7 @@ defmodule KanbanWeb.WallOpener do
       title={@title}
       class={[control_class(), "@min-[1040px]/wall:hidden"]}
     >
-      <span class="sr-only">{gettext("Open details of %{agent}", agent: @name)}</span>
+      <span class="sr-only">{named(gettext("Open details of %{agent}", agent: @name), @task)}</span>
     </.link>
     <button
       type="button"
@@ -62,10 +69,72 @@ defmodule KanbanWeb.WallOpener do
       title={@title}
       class={[control_class(), "hidden cursor-pointer @min-[1040px]/wall:block"]}
     >
-      <span class="sr-only">{gettext("Show live panel of %{agent}", agent: @name)}</span>
+      <span class="sr-only">{named(gettext("Show live panel of %{agent}", agent: @name), @task)}</span>
     </button>
     """
   end
+
+  defp named(text, nil), do: text
+  defp named(text, task), do: "#{text}, #{task}"
+
+  attr :id, :string, required: true, doc: "the DOM id of the tile"
+  attr :name, :string, required: true, doc: "the agent's name"
+  attr :owner_key, :string, required: true
+  attr :selected?, :boolean, required: true, doc: "whether the agent's panel is open"
+  attr :task, :string, required: true, doc: "the task's identifier"
+  attr :label, :string, required: true
+
+  @doc "The labelled button of a tile that needs the user, a link where no panel fits."
+  def action(assigns) do
+    ~H"""
+    <%!-- The button's own style sets a display, so the elements around it are hidden. --%>
+    <span class="inline-flex @min-[1040px]/wall:hidden">
+      <.link
+        navigate={~p"/agents/live/#{AgentKey.encode({@name, @owner_key})}"}
+        id={"#{@id}-action-page"}
+        data-wall-action="page"
+        class={action_class()}
+        style={Actions.button_style()}
+      >
+        <.action_label label={@label} task={@task} />
+      </.link>
+    </span>
+    <span class="hidden @min-[1040px]/wall:inline-flex">
+      <button
+        type="button"
+        id={"#{@id}-action-panel"}
+        data-wall-action="panel"
+        phx-click={open_panel({@name, @owner_key}, @selected?)}
+        class={[action_class(), "cursor-pointer"]}
+        style={Actions.button_style()}
+      >
+        <.action_label label={@label} task={@task} />
+      </button>
+    </span>
+    """
+  end
+
+  attr :label, :string, required: true
+  attr :task, :string, required: true
+
+  @doc "The text of a tile's button: what it does and, for a screen reader, for which task."
+  def action_label(assigns) do
+    ~H"""
+    <span>{@label} <span class="sr-only">{@task}</span></span>
+    """
+  end
+
+  @doc "Puts a tile's button over the controls that cover the tile."
+  @spec action_class() :: String.t()
+  def action_class, do: "relative " <> Actions.focus_class()
+
+  defp open_panel({name, owner_key}, false) do
+    JS.push_focus()
+    |> JS.push("select_agent", value: %{agent: name, owner: owner_key, open: true})
+  end
+
+  defp open_panel(identity, true),
+    do: JS.push_focus() |> JS.focus(to: "#" <> panel_id(identity))
 
   @doc "The DOM id of the wall's panel while it shows the agent `identity`."
   @spec panel_id({String.t(), String.t()}) :: String.t()

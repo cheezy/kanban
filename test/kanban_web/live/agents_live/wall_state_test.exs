@@ -38,7 +38,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
   alias KanbanWeb.AgentsLive.WallState
   alias Phoenix.LiveView.Socket
 
-  defp tile(id, step \\ "claim"), do: %{id: id, step: step}
+  defp tile(id, step \\ "claim", group \\ :working), do: %{id: id, step: step, group: group}
 
   describe "a tile's signal changes while a status is chosen" do
     # One claimed task whose last signal, 10 minutes ago, makes its agent Quiet.
@@ -105,8 +105,10 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
     end
 
     # As after a render, which empties what a stream has to send.
-    defp settled(socket), do: update_in(socket.assigns.streams.wall_tiles.inserts, fn _ -> [] end)
-    defp inserts(socket), do: socket.assigns.streams.wall_tiles.inserts
+    defp settled(socket),
+      do: update_in(socket.assigns.streams.working_tiles.inserts, fn _ -> [] end)
+
+    defp inserts(socket), do: socket.assigns.streams.working_tiles.inserts
 
     test "a broadcast takes the tile out of the status it leaves", %{task: task, sets: sets} do
       wall = wall(sets, :quiet)
@@ -1026,7 +1028,10 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
 
     test "sends both cards of one agent's sessions when they change places" do
       # The place is the id, so the two cards stay where they are and change.
-      card = fn position, activity -> %{id: {"Codex", "1", position}, activity: activity} end
+      card = fn position, activity ->
+        %{id: {"Codex", "1", position}, activity: activity, group: :working}
+      end
+
       old = [card.(0, "after_goal"), card.(1, nil)]
       new = [card.(0, nil), card.(1, "after_goal")]
 
@@ -1034,8 +1039,38 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
     end
 
     test "sends the whole wall again when tiles that did not change changed places" do
-      assert WallState.diff([tile(1), tile(2), tile(3)], [tile(3), tile(2), tile(1)]) == :reset
-      assert WallState.diff([tile(1), tile(2)], [tile(2), tile(1)]) == :reset
+      assert WallState.diff([tile(1), tile(2), tile(3)], [tile(3), tile(2), tile(1)]) ==
+               [{:reset, :working, [tile(3), tile(2), tile(1)]}]
+
+      assert WallState.diff([tile(1), tile(2)], [tile(2), tile(1)]) ==
+               [{:reset, :working, [tile(2), tile(1)]}]
+    end
+
+    test "WallState.diff/2 across two groups sends only the tiles that changed" do
+      old = [tile(1, "a", :needs_you), tile(2, "a", :needs_you), tile(3), tile(4), tile(5)]
+      moved = tile(4, "failed", :needs_you)
+      new = [tile(1, "a", :needs_you), moved, tile(2, "a", :needs_you), tile(3), tile(5)]
+
+      # Its place is counted in the group it joins.
+      assert WallState.diff(old, new) == [{:insert, moved, 1}, {:delete, tile(4)}]
+      assert WallState.diff(new, old) == [{:delete, moved}, {:insert, tile(4), 1}]
+      assert WallState.diff(old, old) == []
+    end
+
+    test "a group that is sent whole leaves the other group's tiles alone" do
+      old = [tile(1, "a", :needs_you), tile(2, "a", :needs_you), tile(3), tile(4)]
+      swapped = [tile(2, "a", :needs_you), tile(1, "a", :needs_you)]
+
+      assert WallState.diff(old, swapped ++ [tile(3, "plan"), tile(4)]) ==
+               [{:reset, :needs_you, swapped}, {:insert, tile(3, "plan")}]
+    end
+
+    test "groups/1 names each group with a tile once, in the wall's order" do
+      assert WallState.groups([]) == []
+      assert WallState.groups([tile(1), tile(2)]) == [:working]
+
+      assert WallState.groups([tile(1, "a", :needs_you), tile(2), tile(3)]) ==
+               [:needs_you, :working]
     end
   end
 end

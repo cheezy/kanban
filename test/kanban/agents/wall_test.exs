@@ -3,6 +3,7 @@ defmodule Kanban.Agents.WallTest do
 
   alias Kanban.Accounts.User
   alias Kanban.AgentActivity.AgentSession
+  alias Kanban.AgentActivity.Liveness
   alias Kanban.Agents
   alias Kanban.Agents.Agent
   alias Kanban.Agents.BetweenTasks
@@ -70,12 +71,12 @@ defmodule Kanban.Agents.WallTest do
       assert tiles |> Enum.map(& &1.owner_name) |> Enum.uniq() == ["Ada"]
     end
 
-    test "an agent holding a Doing and a Review task gets one tile for each" do
+    test "an agent holding a Doing and a Review task gets one tile for each, the Review one first" do
       doing = in_step(1, 100)
       review = entry(2, %{column: :review, waiting_since: ago(50), signal: nil})
 
-      assert [%{column: :doing}, %{column: :review}] =
-               Wall.tiles([agent("Opus", [review, doing])], @now)
+      assert [%{column: :review}, %{column: :doing}] =
+               Wall.tiles([agent("Opus", [doing, review])], @now)
     end
 
     test "each tile's id is its task's id" do
@@ -112,6 +113,8 @@ defmodule Kanban.Agents.WallTest do
       assert items == [
                %{
                  kind: :session,
+                 group: :working,
+                 need: nil,
                  id: {"Codex", "1", 0},
                  name: "Codex",
                  owner_key: "1",
@@ -121,6 +124,8 @@ defmodule Kanban.Agents.WallTest do
                },
                %{
                  kind: :session,
+                 group: :working,
+                 need: nil,
                  id: {"Codex", "1", 1},
                  name: "Codex",
                  owner_key: "1",
@@ -131,7 +136,7 @@ defmodule Kanban.Agents.WallTest do
              ]
     end
 
-    test "wall_tiles/2 places sessions after Active and Quiet and before waiting" do
+    test "wall_tiles/2 places sessions last, after Active and Quiet" do
       agents = [
         between("Older", [session(300)]),
         between("Newer", [session(3)]),
@@ -143,7 +148,7 @@ defmodule Kanban.Agents.WallTest do
       ]
 
       assert agents |> Agents.wall_tiles(@now) |> Enum.map(& &1.name) ==
-               ~w(Failed Silent Active Quiet Newer Older Waiting)
+               ~w(Failed Silent Waiting Active Quiet Newer Older)
     end
 
     test "wall_tiles/2 without sessions gives the tiles it gave before" do
@@ -151,7 +156,7 @@ defmodule Kanban.Agents.WallTest do
       waiting = agent("Waiting", [entry(3, %{column: :review, waiting_since: ago(9)})])
       tiles = Agents.wall_tiles([waiting, busy], @now)
 
-      assert Enum.map(tiles, &{&1.kind, &1.id}) == [task: 2, task: 1, task: 3]
+      assert Enum.map(tiles, &{&1.kind, &1.id}) == [task: 2, task: 3, task: 1]
       # A session of another agent adds its item and changes no tile.
       assert [waiting, busy, between("Codex", [session(5)])]
              |> Agents.wall_tiles(@now)
@@ -294,7 +299,7 @@ defmodule Kanban.Agents.WallTest do
   end
 
   describe "tiles/3 sort order" do
-    test "Failed, then Silent, then Active and Quiet, then Review, then any other" do
+    test "Failed, then Silent, then Review, then Active and Quiet, then any other" do
       held = [
         entry(1, %{column: :review, waiting_since: ago(10), signal: nil}),
         in_step(2, 10, %{signal: :active}),
@@ -304,7 +309,7 @@ defmodule Kanban.Agents.WallTest do
         entry(6, %{column: :other, signal: nil})
       ]
 
-      assert ids([agent("Opus", held)]) == [4, 3, 2, 5, 1, 6]
+      assert ids([agent("Opus", held)]) == [4, 3, 1, 2, 5, 6]
     end
 
     test "a Failed Review task is ahead of a Silent Doing task" do
@@ -414,13 +419,139 @@ defmodule Kanban.Agents.WallTest do
       assert ids([agent("Opus", held)]) == [2, 1]
     end
 
-    test "a Review task is never ahead of a working legacy task" do
+    test "a Review task is ahead of a working legacy task" do
       held = [
-        entry(1, %{column: :review, waiting_since: ago(99_999), signal: nil}),
-        in_step(2, 1, %{signal: nil})
+        in_step(2, 99_999, %{signal: nil}),
+        entry(1, %{column: :review, waiting_since: ago(1), signal: nil})
       ]
 
-      assert ids([agent("Opus", held)]) == [2, 1]
+      assert ids([agent("Opus", held)]) == [1, 2]
+    end
+  end
+
+  describe "the groups Needs you and Working" do
+    defp waiting(id, seconds, attrs \\ %{}) do
+      base = %{column: :review, waiting_since: ago(seconds), signal: nil, awaiting_review: true}
+      entry(id, Map.merge(base, attrs))
+    end
+
+    defp grouped(agents) do
+      for tile <- Wall.tiles(agents, @now), do: {tile.group, tile.need, tile.id}
+    end
+
+    # The entry of a task in Doing whose last signal came `seconds` ago, with the light
+    # the page works out for it.
+    defp signalled(id, seconds, thresholds) do
+      task = %{
+        column: %{name: "Doing"},
+        claimed_at: ago(90_000),
+        last_signal_at: ago(seconds)
+      }
+
+      in_step(id, 100, %{signal: Liveness.signal_state(task, thresholds, @now)})
+    end
+
+    test "Wall groups failed, silent, stuck and review tasks under Needs you in that order" do
+      held = [
+        in_step(1, 900, %{signal: :active}),
+        waiting(2, 50),
+        waiting(3, 500),
+        in_step(4, 20, %{signal: nil, stuck: true}),
+        in_step(5, 30, %{signal: :silent}),
+        in_step(6, 10, %{failed: true, signal: :failed})
+      ]
+
+      assert grouped([agent("Opus", held)]) == [
+               {:needs_you, :failure, 6},
+               {:needs_you, :silence, 5},
+               {:needs_you, :silence, 4},
+               {:needs_you, :review, 3},
+               {:needs_you, :review, 2},
+               {:working, nil, 1}
+             ]
+    end
+
+    test "A task joins Needs you at the Silent limit and not before" do
+      thresholds = Agents.signal_thresholds()
+      limit = thresholds.silent_minutes * 60
+
+      assert grouped([agent("Opus", [signalled(1, limit, thresholds)])]) == [{:working, nil, 1}]
+
+      assert grouped([agent("Opus", [signalled(1, limit + 1, thresholds)])]) ==
+               [{:needs_you, :silence, 1}]
+    end
+
+    test "An agent with a failed task and a working task has one tile in each group" do
+      held = [in_step(1, 100), in_step(2, 5, %{failed: true})]
+
+      assert grouped([agent("Opus", held)]) == [{:needs_you, :failure, 2}, {:working, nil, 1}]
+    end
+
+    test "A quiet task and a session between tasks are under Working" do
+      agents = [between("Opus", [session(5)], [in_step(1, 100, %{signal: :quiet})])]
+
+      assert grouped(agents) == [{:working, nil, 1}, {:working, nil, {"Opus", "1", 0}}]
+    end
+
+    # Edge case: a failed hook on a task in Review.
+    test "A task waiting for review whose last hook failed has one tile, among the failures" do
+      held = [in_step(1, 5, %{signal: :silent}), waiting(2, 50, %{failed: true}), waiting(3, 99)]
+
+      assert grouped([agent("Opus", held)]) == [
+               {:needs_you, :failure, 2},
+               {:needs_you, :silence, 1},
+               {:needs_you, :review, 3}
+             ]
+    end
+
+    # Its reviewer asked for changes and its agent has not moved it back yet.
+    test "a task in Review that waits for no decision is under Working, after the sessions" do
+      agents = [between("Opus", [session(5)], [waiting(1, 50, %{awaiting_review: false})])]
+
+      assert [{:working, nil, {"Opus", "1", 0}}, {:working, nil, 1}] = grouped(agents)
+      assert Agents.needs_you_count(agents) == 0
+    end
+
+    # Edge case: two tasks waiting since the same second.
+    test "Two tasks waiting since the same second keep one order, by agent name and then id" do
+      moment = DateTime.add(@now, -50)
+
+      same = fn id, microseconds ->
+        waiting(id, 0, %{waiting_since: DateTime.add(moment, microseconds, :microsecond)})
+      end
+
+      agents = [
+        agent("Zed", [same.(1, 900_000)]),
+        agent("Abe", [same.(3, 100_000), same.(2, 500_000)])
+      ]
+
+      expected = [2, 3, 1]
+
+      # Whatever order they are read in, and however far on the clock is.
+      for read <- [agents, Enum.reverse(agents)], later <- [0, 300, 999] do
+        now = DateTime.add(@now, later, :millisecond)
+        assert read |> Wall.tiles(now) |> Enum.map(& &1.id) == expected
+      end
+    end
+
+    # A task without a claim is held by its creator and by its completer.
+    test "a task two agents hold has one tile and counts once" do
+      agents = [agent("Zed", [waiting(1, 50)]), agent("Abe", [waiting(1, 50)])]
+
+      assert [%{id: 1, name: "Abe"}] = Wall.tiles(agents, @now)
+      assert Agents.needs_you_count(agents) == 1
+    end
+
+    test "needs_you_count/1 is the number of tiles under Needs you" do
+      agents = [
+        between("Opus", [session(5)], [in_step(1, 1), in_step(2, 1, %{failed: true})]),
+        agent("Codex", [waiting(3, 9), in_step(4, 1, %{stuck: true}), in_step(5, 1)])
+      ]
+
+      in_group = agents |> grouped() |> Enum.count(&match?({:needs_you, _, _}, &1))
+      assert in_group == 3
+      assert Agents.needs_you_count(agents) == in_group
+      assert Agents.needs_you_count([]) == 0
     end
   end
 

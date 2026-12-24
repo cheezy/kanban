@@ -15,6 +15,9 @@ defmodule Kanban.Agents.TaskStep do
       (`Kanban.AgentActivity.Liveness.heartbeat?/1`).
     * `waiting_since`: for a Review task, when it started waiting for review
       (`Kanban.Reviews.waiting_since/1`); nil in Doing.
+    * `awaiting_review`: whether a Review task still waits for a decision
+      (`Kanban.Reviews.pending_review?/1`). One whose reviewer asked for changes
+      stays in Review until its agent moves it, and waits for no one there.
 
   Only step names and times reach the roster, never a reason or a command.
   The fields reach the apps only in Phase 11 (section 13.4):
@@ -33,7 +36,8 @@ defmodule Kanban.Agents.TaskStep do
           step: String.t() | nil,
           step_started_at: DateTime.t() | nil,
           live_reporting: boolean(),
-          waiting_since: DateTime.t() | nil
+          waiting_since: DateTime.t() | nil,
+          awaiting_review: boolean()
         }
 
   @doc "Each held task's current step, keyed by task id."
@@ -53,7 +57,8 @@ defmodule Kanban.Agents.TaskStep do
       step: step,
       step_started_at: started_at,
       live_reporting: live_reporting?(task, step),
-      waiting_since: nil
+      waiting_since: nil,
+      awaiting_review: false
     }
   end
 
@@ -62,7 +67,8 @@ defmodule Kanban.Agents.TaskStep do
       step: nil,
       step_started_at: nil,
       live_reporting: Liveness.heartbeat?(task),
-      waiting_since: Reviews.waiting_since(task)
+      waiting_since: Reviews.waiting_since(task),
+      awaiting_review: Reviews.pending_review?(task)
     }
   end
 
