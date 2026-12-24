@@ -18,7 +18,7 @@ For each task the agent holds, the view shows a task card, its **Steps**, its **
 
 There are four ways to open it.
 
-- On the Agents page. Click an agent's card on `/agents`. The panel opens above the feed and the feed shows only that agent, under a violet chip that says *Filtering by* and the agent's name. Click the card again, or the chip's **Clear** button, to close it. The choice is not in the page address, so reloading the page closes it. Only an agent on the roster can be opened this way. A dormant agent, or the name of a subagent, is ignored.
+- On the Agents page. Click an agent's card on `/agents`. The panel opens above the feed and the feed shows only that agent, under a violet chip that says *Filtering by* and the agent's name. Click the card again, or the chip's **Clear** button, to close it. The choice is not in the page address, so reloading the page closes it. Only an agent on the roster can be opened this way. An idle agent that has left the roster, or the name of a subagent, is ignored: an idle agent is on it for 24 hours after its last activity, and its own page still opens after that, until it is dormant.
 - On a page of its own. **Open live view** in the panel's header opens `/agents/live/:agent_key`. The page is called *Live agent view*, and its breadcrumbs read Workspace / Agents / Live agent view. ← **Agents** at the top goes back to the Agents page, and it is there while the page loads. While it loads it says *Loading the agent's activity…*. The agent key is the agent's owner and name, encoded for use in a web address. It is neither a secret nor a permission: whoever opens the address needs access of their own.
 - As a replay. Each task under **Earlier today** opens `/agents/live/:agent_key/tasks/:task_id`. The page is called *Earlier task* and says *Worked on by* and the agent's name. It has the same ← **Agents** link at the top. It shows that one task's card, **Steps**, **Hooks** and **Activity**. It is read-only and follows nothing live.
 - From the wall. Selecting a tile, a card or an idle agent on the [Wall view](#wall-view) opens the agent's own page, `/agents/live/:agent_key`, in the same tab.
@@ -52,7 +52,7 @@ The first card counts the work going on, with the same numbers as the roster:
 
 - **Working**: each task held in Doing and each session between tasks. When there are such sessions, a line says how many, as in *of which 1 between tasks*.
 - **Waiting**: agents with a task in Review and none in Doing.
-- **Idle**: agents with no task and no session between tasks. A dormant agent, one with no activity for 14 days, is not on the wall and not counted.
+- **Idle**: agents with no task and no session between tasks that were active in the last 24 hours. An older one is not counted, and is behind the last line of [the idle agents](#the-idle-agents). A dormant agent, one with no activity for 14 days, is not on the wall at all.
 - **Silent**: agents whose light is **Silent**. The line under it gives the limit, 30 minutes by default.
 - **Failed hook**: agents whose light is **Failed**, so they need you.
 - **Stuck**: agents without live reporting that are stuck. It shows only when there are any. See [Failed and Stuck](#failed-and-stuck).
@@ -91,6 +91,10 @@ They are in this order:
 
 Below the tiles, a strip gives the number of idle agents, the one the first card shows as **Idle**, and then each one's name, its owner and when it was last active, the most recently active first. It shows only when you choose **All** or **Idle**. With no idle agent there is no strip.
 
+An idle agent stays in the strip and in the count for 24 hours after its last activity. After that it moves, within 15 seconds and without a reload, behind the strip's last line, as in *Show 4 not seen in 24 hours*. Select that line, or press Enter or Space on it, to open a list of those agents with the same details, and again to close it. It stays open while the page updates. An agent that holds a task or has a session between tasks never moves there, however old its last activity is, and one that is dormant leaves the list. With no older agent there is no such line, and with only older ones the strip is that line alone.
+
+The roster leaves the same older agents out of its cards and its **Idle** count. Such an agent's own page still opens, and the Stride apps still list it, until it is dormant. Whoever runs the Stride server can change the 24 hours: `idle_hours` under `config :kanban, Kanban.Agents`.
+
 ### The latest activity
 
 **Latest activity** lists the last 10 things the agents did, newest first:
@@ -105,7 +109,7 @@ Each entry has its time, the agent and the task, or the goal for `after_goal`, h
 
 The wall updates live. A step or hook event changes its tile without a reload, can move it, and joins the latest activity. A claim, a move to Review, a completion, a claimed task that someone archives, restores, deletes or moves to another column, and a session that starts or ends make the page read the data again. The tiles, the counts, the idle agents and the latest activity then follow together. The card of a session between tasks goes when the session claims a task, ends or sends no signal for as long as makes a claim **Silent**.
 
-Every 15 seconds the signal lights, the counts and every elapsed time on the tiles move on from what the page has already read, so a light can turn without a new event.
+Every 15 seconds the signal lights, the counts, the idle agents and every elapsed time on the tiles move on from what the page has already read, so a light can turn without a new event.
 
 Selecting a tile, a card or an idle agent opens the live agent panel on the agent's own page, `/agents/live/:agent_key`, in the same tab. The wall has no panel or actions of its own.
 
@@ -253,7 +257,7 @@ The light turns by itself when signals stop. Every 15 seconds `/agents` and the 
 
 The header of `/agents` counts each agent that reports live once, under its worst light, as Silent and Failed hook. An agent without live reporting has no light, so it is in neither count. The header adds **Stuck** when at least one agent without live reporting is stuck, and Between tasks when a session is between tasks. A target page names a stalled agent **Silent** when it reports live, and **Stuck** when it does not.
 
-Beside the board menu on `/agents` is a status menu. It narrows the list to one status: Active, Quiet, Silent, Failed hook, Between tasks, Waiting or Idle. Active, Quiet, Silent and Failed hook list only agents that report live. *All statuses* shows every agent. The counts in the header do not change with the status. When no agent has the status you chose, a line says so and names the status. An open panel stays open when the status hides its card. The board and the status are kept in the page address, as `?board_id=…&status=…`, so you can reload or share a filtered page. A status the page does not know, or a board you cannot see, is ignored.
+Beside the board menu on `/agents` is a status menu. It narrows the list to one status: Active, Quiet, Silent, Failed hook, Between tasks, Waiting or Idle. Active, Quiet, Silent and Failed hook list only agents that report live. *All statuses* shows every agent on the page, which leaves out an idle agent 24 hours after its last activity. The counts in the header do not change with the status. When no agent has the status you chose, a line says so and names the status. An open panel stays open when the status hides its card. The board and the status are kept in the page address, as `?board_id=…&status=…`, so you can reload or share a filtered page. A status the page does not know, or a board you cannot see, is ignored.
 
 ## Failed and Stuck
 

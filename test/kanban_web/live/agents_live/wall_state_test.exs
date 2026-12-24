@@ -402,7 +402,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
     defp finished(owner, board, agent, days \\ 0) do
       task = held(owner, board, agent)
       done = board |> Columns.list_columns() |> Enum.find(&(&1.name == "Done"))
-      at = days |> Kernel.*(86_400) |> ago() |> DateTime.truncate(:second)
+      at = days |> Kernel.*(86_400) |> round() |> ago() |> DateTime.truncate(:second)
 
       Task
       |> where([t], t.id == ^task.id)
@@ -425,9 +425,122 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
 
     defp idle(socket), do: socket.assigns.idle_agents |> Enum.map(& &1.name) |> Enum.sort()
 
+    defp older(socket), do: Enum.map(socket.assigns.older_idle_agents, & &1.name)
+
     test "a page holds no idle agent before its first load" do
       socket = WallState.configure(%Socket{})
       assert socket.assigns.idle_agents == []
+      assert socket.assigns.older_idle_agents == []
+      refute socket.assigns.older_idle_open?
+    end
+
+    test "WallState.idle_agents/1 keeps an idle agent active within the limit",
+         %{owner: owner, board: board} do
+      # An hour ago.
+      finished(owner, board, "Codex", 1 / 24)
+
+      wall = page(owner, :wall)
+      assert wall.assigns.agents |> WallState.idle_agents() |> Enum.map(& &1.name) == ["Codex"]
+      assert {idle(wall), older(wall), wall.assigns.fleet_health.idle} == {["Codex"], [], 1}
+    end
+
+    # Edge case: only older agents and no recent one.
+    test "With only older agents Idle is 0, on the roster too, which is then empty",
+         %{owner: owner, board: board} do
+      for name <- ["Codex", "Cursor"], do: finished(owner, board, name, 3)
+      [roster, wall] = Enum.map([:roster, :wall], &page(owner, &1))
+
+      assert idle(wall) == []
+      assert wall |> older() |> Enum.sort() == ["Codex", "Cursor"]
+      assert wall.assigns.fleet_health.idle == 0
+      assert roster.assigns.fleet_health.idle == 0
+      assert roster.assigns.agents == []
+    end
+
+    # Edge case: a task waiting for review for days.
+    test "An agent holding a task in Review for 3 days stays on the page",
+         %{owner: owner, board: board} do
+      review = board |> Columns.list_columns() |> Enum.find(&(&1.name == "Review"))
+      task = held(owner, board, "Reviewer")
+      at = 259_200 |> ago() |> DateTime.truncate(:second)
+
+      Task
+      |> where([t], t.id == ^task.id)
+      |> Repo.update_all(
+        set: [column_id: review.id, claimed_at: at, last_signal_at: at, review_requested_at: at]
+      )
+
+      for view <- [:roster, :wall] do
+        page = page(owner, view)
+        assert [%Agent{name: "Reviewer", status: :waiting}] = page.assigns.agents
+        assert page.assigns.fleet_health.waiting == 1
+      end
+
+      wall = page(owner, :wall)
+      assert {shown(wall), older(wall)} == {[task.id], []}
+      assert wall |> WallState.refresh() |> shown() == [task.id]
+    end
+
+    test "The Roster leaves out the same older idle agents as the Wall",
+         %{owner: owner, board: board} do
+      finished(owner, board, "Codex")
+      finished(owner, board, "Cursor", 3)
+      held(owner, board, "Runner")
+      [roster, wall] = Enum.map([:roster, :wall], &page(owner, &1))
+
+      for {page, tick} <- [{roster, &Activity.recompute/1}, {wall, &WallState.refresh/1}],
+          page <- [page, tick.(page)] do
+        assert page.assigns.agents |> Enum.map(& &1.name) |> Enum.sort() == ["Codex", "Runner"]
+      end
+
+      assert older(wall) == ["Cursor"]
+      assert counts(roster) == counts(wall)
+    end
+
+    # The page still holds the task under the agent that had it at the load.
+    test "a folded agent that reports on a task the page holds under another name stays folded until the reload",
+         %{owner: owner, board: board} do
+      finished(owner, board, "Cursor", 3)
+      runner = held(owner, board, "Runner")
+      [roster, wall] = Enum.map([:roster, :wall], &page(owner, &1))
+      report = failed_hook(%{runner | claimed_by_agent: "Cursor"})
+      payload = %{report | board_id: board.id}
+      assert payload.name == "Cursor"
+
+      roster = Activity.apply_payload(roster, payload)
+      wall = Activity.apply_payload(wall, payload)
+
+      assert Enum.map(roster.assigns.agents, & &1.name) == ["Runner"]
+      assert {idle(wall), older(wall)} == {[], ["Cursor"]}
+      assert counts(roster).fleet_health.idle == 0
+    end
+
+    test "toggle_older_idle/1 opens and closes the list, which a load, a broadcast and a tick leave as it is",
+         %{owner: owner, board: board} do
+      finished(owner, board, "Cursor", 3)
+      runner = held(owner, board, "Runner")
+      open = owner |> page(:wall) |> WallState.toggle_older_idle()
+      assert open.assigns.older_idle_open?
+
+      for move <- [
+            &DataLoader.load_agents_data/1,
+            &WallState.apply_payload(&1, failed_hook(runner)),
+            &WallState.refresh/1
+          ] do
+        moved = move.(open)
+        assert {moved.assigns.older_idle_open?, older(moved)} == {true, ["Cursor"]}
+      end
+
+      refute WallState.toggle_older_idle(open).assigns.older_idle_open?
+    end
+
+    # Edge case: what one viewer may not see.
+    test "the older ones are only of boards the viewer can see", %{owner: owner, board: board} do
+      finished(owner, board, "Cursor", 3)
+      stranger = user_fixture()
+      finished(stranger, ai_optimized_board_fixture(stranger), "Stranger", 3)
+
+      assert owner |> page(:wall) |> older() == ["Cursor"]
     end
 
     test "are the ones the fleet card counts as Idle, with no working, waiting or dormant agent",
@@ -441,8 +554,9 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       live_session_fixture(token, %{agent_name: "Between"})
 
       wall = page(owner, :wall)
-      assert idle(wall) == ["Codex", "Cursor"]
-      assert wall.assigns.fleet_health.idle == 2
+      assert idle(wall) == ["Codex"]
+      assert older(wall) == ["Cursor"]
+      assert wall.assigns.fleet_health.idle == 1
     end
 
     # A page's roster holds no dormant agent, but the flag is checked here too.

@@ -16,7 +16,9 @@ defmodule KanbanWeb.AgentsLive.Activity do
   latest activity.
 
   `recompute/1` derives the whole page again on each tick, the counts of today
-  included, so they start again at the viewer's midnight. Both leave a card out
+  included, so they start again at the viewer's midnight, and drops an idle agent
+  that has passed the page's limit (`KanbanWeb.AgentsLive.Filters.fold_idle/2`).
+  Both leave a card out
   of the stream while the status filter hides its agent; the header counts every
   agent either way. On the wall (`/agents?view=wall`) both go to
   `KanbanWeb.AgentsLive.WallState`, which moves the tiles and the counts on in the
@@ -52,7 +54,8 @@ defmodule KanbanWeb.AgentsLive.Activity do
   def recompute(%{assigns: %{view: :wall}} = socket), do: WallState.refresh(socket)
 
   def recompute(%{assigns: %{task_sets: sets, timezone: timezone} = assigns} = socket) do
-    agents = Filters.recompute_signals(sets, timezone)
+    {agents, _older} =
+      sets |> Filters.recompute_signals(timezone) |> Filters.fold_idle(DateTime.utc_now())
 
     socket
     |> assign(:agents, agents)
@@ -85,8 +88,19 @@ defmodule KanbanWeb.AgentsLive.Activity do
 
         socket
         |> assign(:task_sets, updated)
-        |> replace_agent(agents, Enum.find(agents, &(Filters.identity(&1) == reporting)))
+        |> replace_agent(agents, shown_agent(agents, reporting))
     end
+  end
+
+  # The agent of `identity`, or nil while it is an older idle one: a task claimed
+  # since the load reports under a name the sets do not hold it for yet.
+  defp shown_agent(agents, identity) do
+    {shown, _older} =
+      agents
+      |> Enum.filter(&(Filters.identity(&1) == identity))
+      |> Filters.fold_idle(DateTime.utc_now())
+
+    List.first(shown)
   end
 
   # The header counts the cards as they stand, so the two never disagree about

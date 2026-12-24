@@ -9,6 +9,12 @@ defmodule KanbanWeb.AgentsLive.Components.IdleStrip do
   order is the roster's (`Kanban.Agents.live_order/2`), where an agent with no
   activity time comes last. With no agent there is no strip.
 
+  Its last line folds the older idle agents, the ones past
+  `Kanban.Agents.idle_hours/0`: a button that says how many there are, and opens
+  and closes a list of them with the same entries. The count in the heading leaves
+  them out. With no older agent there is no such line, and with only older ones the
+  strip is that line alone, without a heading.
+
   An entry is one link to `/agents/live/:agent_key`, which opens the live agent
   panel in the same tab and carries only the key of `KanbanWeb.AgentKey`. The
   entries share rows as they fit, and a name or an owner too long for its row
@@ -22,15 +28,23 @@ defmodule KanbanWeb.AgentsLive.Components.IdleStrip do
   alias KanbanWeb.AgentRosterCard
 
   attr :agents, :list, required: true, doc: "the idle agents, as `Kanban.Agents.Agent`"
+  attr :older, :list, default: [], doc: "the idle agents past the page's limit"
+  attr :open?, :boolean, default: false, doc: "whether the list of the older ones is open"
 
   def idle_strip(assigns) do
-    assigns = assign(assigns, :agents, Agents.live_order(assigns.agents, DateTime.utc_now()))
+    now = DateTime.utc_now()
+
+    assigns =
+      assign(assigns,
+        agents: Agents.live_order(assigns.agents, now),
+        older: Agents.live_order(assigns.older, now)
+      )
 
     ~H"""
     <section
-      :if={@agents != []}
+      :if={@agents != [] or @older != []}
       data-wall-idle
-      aria-labelledby="wall-idle-title"
+      aria-label={gettext("Idle")}
       class="stride-screen"
       style={[
         "display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 18px;",
@@ -40,7 +54,7 @@ defmodule KanbanWeb.AgentsLive.Components.IdleStrip do
     >
       <%!-- As tall as an entry, so it stays in line with the first row of them. --%>
       <h2
-        id="wall-idle-title"
+        :if={@agents != []}
         style={[
           "display: flex; align-items: center; min-height: 44px; margin: 0;",
           "font-family: var(--font-mono); font-size: 10.5px;",
@@ -50,13 +64,52 @@ defmodule KanbanWeb.AgentsLive.Components.IdleStrip do
       >
         {gettext("Idle")} · {length(@agents)}
       </h2>
-      <ul style={[
+      <.entries :if={@agents != []} data-wall-idle-recent agents={@agents} />
+      <div :if={@older != []} data-wall-idle-older style="flex: 1 1 100%; min-width: 0;">
+        <button
+          id="wall-idle-older-toggle"
+          type="button"
+          phx-click="toggle_older_idle"
+          aria-expanded={to_string(@open?)}
+          aria-controls={@open? && "wall-idle-older-list"}
+          class="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+          style={[
+            "display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px;",
+            "padding: 4px 0; border: 0; background: transparent; cursor: pointer;",
+            "text-align: left; font-size: 12px; color: var(--ink-2);"
+          ]}
+        >
+          <.icon
+            name={if @open?, do: "hero-chevron-down", else: "hero-chevron-right"}
+            class="size-3.5"
+          />
+          {ngettext(
+            "Show %{count} not seen in %{hours} hours",
+            "Show %{count} not seen in %{hours} hours",
+            length(@older),
+            hours: Agents.idle_hours()
+          )}
+        </button>
+        <.entries :if={@open?} id="wall-idle-older-list" agents={@older} />
+      </div>
+    </section>
+    """
+  end
+
+  attr :agents, :list, required: true
+  attr :rest, :global
+
+  defp entries(assigns) do
+    ~H"""
+    <ul
+      style={[
         "display: flex; flex: 1 1 200px; flex-wrap: wrap; gap: 0 18px; min-width: 0;",
         "list-style: none; margin: 0; padding: 0;"
-      ]}>
-        <.entry :for={agent <- @agents} :key={{agent.name, agent.owner_key}} agent={agent} />
-      </ul>
-    </section>
+      ]}
+      {@rest}
+    >
+      <.entry :for={agent <- @agents} :key={{agent.name, agent.owner_key}} agent={agent} />
+    </ul>
     """
   end
 

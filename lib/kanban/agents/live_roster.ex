@@ -3,7 +3,9 @@ defmodule Kanban.Agents.LiveRoster do
   The reads and the roster behind the Live Agent View: the `/agents` page
   (`KanbanWeb.AgentsLive.DataLoader`) and an agent's own panel
   (`Kanban.Agents.LivePanel`) build the same agents from the same sets, so an
-  agent the page shows opens, and one it leaves out does not.
+  agent the page shows opens, and a dormant one does not. The page then leaves
+  out or folds the older idle ones (`KanbanWeb.AgentsLive.Filters.fold_idle/2`),
+  whose panels still open.
 
   `fetch/2` runs the board-scoped reads, at most four queries however many
   agents or tasks there are; `agents/2` derives the roster from them and runs

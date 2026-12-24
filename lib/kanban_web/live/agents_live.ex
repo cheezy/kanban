@@ -101,6 +101,7 @@ defmodule KanbanWeb.AgentsLive do
   alias KanbanWeb.AgentsLive.FollowActions
   alias KanbanWeb.AgentsLive.ReleaseActions
   alias KanbanWeb.AgentsLive.Tick
+  alias KanbanWeb.AgentsLive.WallState
   alias KanbanWeb.AgentsPresence
   alias KanbanWeb.LiveAgentPanel
   alias KanbanWeb.LiveAgentPanel.Actions
@@ -367,6 +368,10 @@ defmodule KanbanWeb.AgentsLive do
   def handle_event("toggle_follow", params, socket),
     do: FollowActions.handle_event("toggle_follow", params, socket, panel_key: :agent_panel)
 
+  @impl true
+  def handle_event("toggle_older_idle", _params, socket),
+    do: {:noreply, WallState.toggle_older_idle(socket)}
+
   # Any other event is ignored. A tab opened before W3183 can still send the
   # Reassign, Reprioritize and Undo events this page no longer handles; ignoring
   # them keeps the page alive instead of crashing it into a remount.
@@ -441,6 +446,8 @@ defmodule KanbanWeb.AgentsLive do
             tiles={@streams.wall_tiles}
             empty?={@wall_tiles == []}
             idle_agents={@idle_agents}
+            older_idle_agents={@older_idle_agents}
+            older_idle_open?={@older_idle_open?}
             boards={@boards}
             board_id={@board_id}
             status={@status}

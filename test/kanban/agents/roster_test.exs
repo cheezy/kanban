@@ -570,6 +570,26 @@ defmodule Kanban.Agents.RosterTest do
       assert File.read!("config/config.exs") =~
                "active_minutes: 2, silent_minutes: 30, stuck_minutes: 60"
     end
+
+    test "The idle limit falls back to 24 hours when config does not set it" do
+      Application.delete_env(:kanban, Agents)
+      assert Agents.idle_hours() == 24
+
+      Application.put_env(:kanban, Agents, silent_minutes: 15)
+      assert Agents.idle_hours() == 24
+
+      for bad <- [nil, 0, -1, 1.5, "48", :infinity] do
+        Application.put_env(:kanban, Agents, idle_hours: bad)
+        assert {bad, Agents.idle_hours()} == {bad, 24}
+      end
+    end
+
+    test "idle_hours/0 reads the limit from config, which ships it as 24" do
+      assert Application.get_env(:kanban, Agents)[:idle_hours] == 24
+
+      Application.put_env(:kanban, Agents, idle_hours: 48)
+      assert Agents.idle_hours() == 48
+    end
   end
 
   describe "last active" do

@@ -378,6 +378,21 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>Idle agents leave the Agents page after 24 hours.</strong>
+              An idle agent stays on <code>/agents</code> for 24 hours after its
+              last activity, where it used to stay for 14 days. After that the
+              roster leaves it out, the Idle count no longer includes it, and
+              the wall folds it into a last line, as in <em>Show 4 not seen in
+              24 hours</em>, that opens a list with each one's name, owner and
+              last activity. An agent that holds a task or has a session between
+              tasks always stays, and one that starts work again is back at
+              once. An agent's own page, following an agent, stalled delivery
+              targets, <code>GET /api/me/agents</code> and the Stride apps are
+              unchanged. Whoever runs the Stride server can change the limit:
+              <code>idle_hours</code> (24) under <code>config :kanban,
+              Kanban.Agents</code>.
+            </li>
+            <li>
               <strong>Silent replaces Stuck for agents that report
               live.</strong> Each live card on the Agents page
               (<code>/agents</code>) now shows a signal light under the

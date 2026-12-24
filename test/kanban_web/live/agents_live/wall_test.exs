@@ -1204,6 +1204,96 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assert tile_ids(view) == ["wall-tile-#{task.id}"]
     end
 
+    # `seconds` pass on the page since anything its agents did.
+    defp age_all(view, seconds) do
+      age = fn tasks ->
+        for task <- tasks,
+            do: Enum.reduce(@clocks ++ [:completed_at], task, &earlier(&2, &1, seconds))
+      end
+
+      :sys.replace_state(view.pid, fn state ->
+        update_in(state.socket.assigns.task_sets, fn sets ->
+          %{sets | tasks: age.(sets.tasks), roster_tasks: age.(sets.roster_tasks)}
+        end)
+      end)
+    end
+
+    defp earlier(task, key, seconds) do
+      case task do
+        %{^key => %DateTime{} = at} -> Map.put(task, key, DateTime.add(at, -seconds))
+        _no_time -> task
+      end
+    end
+
+    @folded "#wall-idle-older-toggle"
+
+    test "An agent that passes the limit folds on the tick and returns when it reports again",
+         %{conn: conn, team: team} do
+      finish(team, "Codex", 86_000)
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      assert idle_names(view) == ["Codex"]
+      refute has_element?(view, @folded)
+
+      age_all(view, 1000)
+      assert queries_of(view, fn -> send(view.pid, :tick) end) == []
+      assert idle_names(view) == []
+      assert counts(view)["idle"] == 0
+      assert has_element?(view, @folded, "Show 1 not seen in 24 hours")
+
+      # Its claim brings it back to the tiles, and its completion to the strip.
+      codex = claim(team, "Codex")
+      reload(view)
+      assert "wall-tile-#{codex.id}" in tile_ids(view)
+      refute has_element?(view, @folded)
+
+      complete(codex, team)
+      reload(view)
+      assert idle_names(view) == ["Codex"]
+      assert counts(view)["idle"] == 1
+      refute has_element?(view, @folded)
+    end
+
+    test "The folded line opens and closes the list of older agents",
+         %{conn: conn, team: team, task: task, user: user} do
+      finish(team, "Codex")
+      finish(team, "Cursor", 3 * 86_400)
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      assert idle_names(view) == ["Codex"]
+
+      view |> element(@folded) |> render_click()
+      list = "#wall-idle-older-list"
+      assert has_element?(view, "#{@folded}[aria-expanded=true]")
+      assert has_element?(view, "#{list} [data-wall-idle-name]", "Cursor")
+      assert has_element?(view, "#{list} [data-agent-owner]", user.name || user.email)
+      assert has_element?(view, "#{list} time")
+      assert counts(view)["idle"] == 1
+
+      # It stays open through a tick, a broadcast, a reload and a status.
+      send(view.pid, :tick)
+      report(team, task, [step("implementation", "started")])
+      reload(view)
+      press(view, :idle)
+      assert has_element?(view, "#{list} [data-wall-idle-name]", "Cursor")
+
+      view |> element(@folded) |> render_click()
+      assert has_element?(view, "#{@folded}[aria-expanded=false]")
+      refute has_element?(view, list)
+    end
+
+    test "a folded agent's entry opens its own page, which still shows it",
+         %{conn: conn, team: team} do
+      finish(team, "Cursor", 3 * 86_400)
+      {:ok, view, _html} = live(conn, ~p"/agents?view=wall")
+      view |> element(@folded) |> render_click()
+
+      view |> element("#wall-idle-older-list a") |> render_click()
+      path = ~p"/agents/live/#{AgentKey.encode({"Cursor", to_string(team.owner.id)})}"
+      assert_redirect(view, path)
+
+      {:ok, page, _html} = live(conn, path)
+      assert has_element?(page, "[data-live-agent-panel]", "Cursor")
+    end
+
     test "selecting an idle agent opens its live panel in the same tab",
          %{conn: conn, team: team} do
       finish(team, "Codex")

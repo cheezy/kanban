@@ -24,8 +24,8 @@ defmodule Kanban.Agents.LivePanel do
 
   ## Which agents have a panel
 
-  The agents `/agents` shows (`Kanban.Agents.LiveRoster`), under their rolled-up
-  identity: a subagent's work is on its parent's panel, with the subagent named
+  Every agent of `Kanban.Agents.LiveRoster`, the older idle ones `/agents` folds
+  away included, under its rolled-up identity: a subagent's work is on its parent's panel, with the subagent named
   in the card's `via`, and the subagent's own name is `:not_found`. So is a
   dormant agent. A dormant agent's past task can still be replayed, since a
   replay is about the task.

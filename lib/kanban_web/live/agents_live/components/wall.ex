@@ -26,7 +26,8 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   grid and the panel when the panel moves below.
 
   Only All and Idle show the strip. With Idle there is no tile to show, so the
-  line that no agent matches is left out while the strip names one.
+  line that no agent matches is left out while the strip names one or folds the
+  older ones into its last line.
   Pure, no DB access.
   """
   use KanbanWeb, :html
@@ -43,6 +44,8 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   attr :tiles, :any, required: true, doc: "the `:wall_tiles` stream"
   attr :empty?, :boolean, required: true, doc: "whether the wall holds no tile"
   attr :idle_agents, :list, required: true, doc: "the page's idle agents, in any status"
+  attr :older_idle_agents, :list, default: [], doc: "the idle agents past the page's limit"
+  attr :older_idle_open?, :boolean, default: false, doc: "whether their list is open"
   attr :boards, :list, required: true
   attr :board_id, :integer, default: nil
   attr :status, :atom, default: nil
@@ -53,6 +56,9 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   attr :latest_activity, :list, required: true, doc: "`Kanban.Agents.latest_activity/3`"
 
   def wall(assigns) do
+    assigns =
+      assign(assigns, :idle?, assigns.idle_agents != [] or assigns.older_idle_agents != [])
+
     ~H"""
     <div data-agents-wall class="flex-1 min-h-0 flex flex-col">
       <%!-- The same band class, side padding and type as the roster's header, so
@@ -98,7 +104,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
         >
           <div data-wall-cards style="flex: 999 1 720px; min-width: 0;">
             <p
-              :if={@empty? and not (@status == :idle and @idle_agents != [])}
+              :if={@empty? and not (@status == :idle and @idle?)}
               id="wall-empty"
               data-wall-empty
               style={[
@@ -118,10 +124,14 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
             </div>
             <%!-- The grid's own gap, or none below a grid with no tile. --%>
             <div
-              :if={@status in [nil, :idle] and @idle_agents != []}
+              :if={@status in [nil, :idle] and @idle?}
               style={["margin-top:", if(@empty?, do: "0", else: "12px")]}
             >
-              <IdleStrip.idle_strip agents={@idle_agents} />
+              <IdleStrip.idle_strip
+                agents={@idle_agents}
+                older={@older_idle_agents}
+                open?={@older_idle_open?}
+              />
             </div>
           </div>
           <div style="flex: 1 1 300px; min-width: 0;">

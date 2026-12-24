@@ -369,6 +369,23 @@ defmodule Kanban.Agents do
     }
   end
 
+  @default_idle_hours 24
+
+  @doc """
+  How many hours after its last activity an idle agent stays on the web Agents
+  page, from `idle_hours` in the `Kanban.Agents` application config: 24 when it is
+  missing or not a positive whole number. Only `/agents` applies it
+  (`KanbanWeb.AgentsLive.Filters.fold_idle/2`); the 14 days after which an agent
+  is dormant are a rule of `Kanban.Agents.Roster`.
+  """
+  @spec idle_hours() :: pos_integer()
+  def idle_hours do
+    case Application.get_env(:kanban, __MODULE__, [])[:idle_hours] do
+      hours when is_integer(hours) and hours > 0 -> hours
+      _missing_or_bad -> @default_idle_hours
+    end
+  end
+
   @doc false
   # The current-task pill reflects active work only, so it surfaces an
   # unarchived Doing-column task. When an agent has work in both Doing and

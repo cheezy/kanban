@@ -345,7 +345,7 @@ defmodule KanbanWeb.AgentsLive.StatusFilterTest do
     test "an empty page keeps its own line", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/agents?status=silent")
 
-      assert has_element?(view, @no_agents, "No agents have activity yet.")
+      assert has_element?(view, @no_agents, "No agents to show right now.")
       refute has_element?(view, @no_match)
     end
 

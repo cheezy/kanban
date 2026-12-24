@@ -19,6 +19,7 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
   alias KanbanWeb.ResourcesLive.HowToData
 
   @entry_lead "Watch every claimed task on one wall."
+  @idle_lead "Idle agents leave the Agents page after 24 hours."
 
   # The wall with one of everything its title row, cards, buttons and strip show.
   defp wall do
@@ -27,6 +28,8 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
       tiles: [],
       empty?: true,
       idle_agents: [%Agent{name: "Agent One", owner_key: "1", status: :idle}],
+      older_idle_agents:
+        for(n <- 1..4, do: %Agent{name: "Older #{n}", owner_key: "1", status: :idle}),
       boards: [],
       connected_count: 2,
       fleet_health: %{working: 3, waiting: 1, idle: 1, silent: 1, failed_hook: 1, stuck: 1},
@@ -55,23 +58,24 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
     Enum.find(guide.steps, &(&1.title == title)).content
   end
 
-  defp changelog_entry do
-    [_, rest] = "CHANGELOG.md" |> File.read!() |> String.split("- **#{@entry_lead}**", parts: 2)
+  defp changelog_entry(lead \\ @entry_lead) do
+    [_, rest] = "CHANGELOG.md" |> File.read!() |> String.split("- **#{lead}**", parts: 2)
     rest |> String.split("\n", parts: 2) |> hd() |> squish()
   end
 
   # The rendered copy of the entry, with its markup written as the CHANGELOG's.
-  defp changelog_html_entry do
+  defp changelog_html_entry(lead \\ @entry_lead) do
     [_, rest] =
       "priv/changelog/body.html"
       |> File.read!()
-      |> String.split("<strong>#{@entry_lead}</strong>", parts: 2)
+      |> String.split("<strong>#{lead}</strong>", parts: 2)
 
     rest
     |> String.split("</li>", parts: 2)
     |> hd()
     |> String.replace(~r{</?strong>}, "**")
     |> String.replace(~r{</?code>}, "`")
+    |> String.replace(~r{</?em>}, "*")
     |> squish()
   end
 
@@ -140,6 +144,25 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
       minutes = Agents.signal_thresholds().silent_minutes
       assert text =~ "over #{minutes} min"
       assert section =~ "#{minutes} minutes by default"
+    end
+
+    test "the user page, the guide and the CHANGELOG quote the folded line as rendered" do
+      [line] = labels(wall(), "#wall-idle-older-toggle")
+      assert line == "Show 4 not seen in #{Agents.idle_hours()} hours"
+
+      for text <- [
+            page_wall_section(),
+            guide_step("watching-your-agents", "Opening the Agents Page"),
+            changelog_entry(@idle_lead)
+          ] do
+        assert text =~ "*#{line}*"
+      end
+
+      assert changelog_html_entry(@idle_lead) == changelog_entry(@idle_lead)
+      assert changelog_entry(@idle_lead) =~ "`idle_hours` (#{Agents.idle_hours()})"
+
+      assert guide_step("watch-your-agents-work", "Opening an Agent's Live Panel") =~
+               "the idle agents of the last #{Agents.idle_hours()} hours"
     end
 
     test "every text gives the length of the latest activity as the list caps it" do

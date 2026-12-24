@@ -271,6 +271,12 @@ config :kanban, Kanban.Push, adapters: [ios: Kanban.Push.APNs, android: Kanban.P
 # Read only through Kanban.Agents.signal_thresholds/0.
 config :kanban, Kanban.Agents, active_minutes: 2, silent_minutes: 30, stuck_minutes: 60
 
+# How many hours after its last activity an idle agent stays on the web Agents
+# page. Older ones leave the roster and the Idle count, and the wall folds them
+# into one line. The apps' list keeps them. Read only through
+# Kanban.Agents.idle_hours/0.
+config :kanban, Kanban.Agents, idle_hours: 24
+
 # How far back the claim-expiry sweeper looks for expired claims, so the
 # first run after a deploy does not notify about historical claims.
 config :kanban, Kanban.Notifications.ClaimExpiryWorker, lookback_seconds: 2 * 60 * 60

@@ -8,7 +8,8 @@ defmodule KanbanWeb.AgentsLive.Filters do
   activity-feed kind tabs, the status filter of the roster and of the wall's
   tiles (`filter_tiles/2`), the roster as it
   stands now (`recompute_signals/2`) or with one agent moved on
-  (`recompute_agent/4`), the kind + selected-agent event filter
+  (`recompute_agent/4`), the idle agents too old for the page (`fold_idle/2`), the
+  kind + selected-agent event filter
   shared by the event handlers and the data load
   (`KanbanWeb.AgentsLive.DataLoader`), and the two small toggles behind agent
   selection and detail-section collapse. Every function works in memory, with
@@ -148,6 +149,27 @@ defmodule KanbanWeb.AgentsLive.Filters do
         Agents.live_order([agent | others], DateTime.utc_now())
     end
   end
+
+  @doc """
+  `agents` split into the ones the page shows and the older idle ones, both in
+  their order.
+
+  An idle agent (`Kanban.Agents.Metrics.idle?/1`) is older when its last activity
+  is more than `Kanban.Agents.idle_hours/0` before `now`, in whole seconds, or is
+  not known. Any other agent is shown, however old its activity is: it holds a
+  task or has a session between tasks. The roster, the wall's strip and the Idle
+  count all come from the shown agents, so they cannot disagree.
+  """
+  @spec fold_idle([Agent.t()], DateTime.t()) :: {[Agent.t()], [Agent.t()]}
+  def fold_idle(agents, now) do
+    oldest = now |> DateTime.to_naive() |> NaiveDateTime.add(-Agents.idle_hours(), :hour)
+    Enum.split_with(agents, &(not Metrics.idle?(&1) or active_since?(&1, oldest)))
+  end
+
+  defp active_since?(%{last_active_at: nil}, _oldest), do: false
+
+  defp active_since?(%{last_active_at: at}, oldest),
+    do: NaiveDateTime.diff(at, oldest, :second) >= 0
 
   @doc "What names an agent on the page: its name and its owner key."
   @spec identity(Agent.t()) :: {String.t(), String.t()}

@@ -31,7 +31,11 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   The idle agents of the strip below the tiles (`idle_agents/1`) are chosen with the
   counts and by the same rule, so the strip holds as many as the fleet card says.
-  They too are the page's, whatever the status.
+  They too are the page's, whatever the status. An idle agent too old for the page
+  (`KanbanWeb.AgentsLive.Filters.fold_idle/2`) is in neither: it is kept apart, for
+  the line that ends the strip, and `toggle_older_idle/1` opens and closes the list
+  behind that line. Whether it is open is the page's, so it stays so through a
+  load, a broadcast and a tick.
 
   A broadcast's event also joins the latest activity when its board is shown,
   whether or not the wall holds its task. Otherwise only a load changes the
@@ -39,7 +43,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
   they cause.
   """
 
-  import Phoenix.Component, only: [assign: 2, assign: 3]
+  import Phoenix.Component, only: [assign: 2, assign: 3, update: 3]
 
   import Phoenix.LiveView,
     only: [stream: 4, stream_configure: 3, stream_delete: 3, stream_insert: 3, stream_insert: 4]
@@ -54,11 +58,13 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   @doc """
   Declares the wall's stream, where a tile's DOM id is the one `KanbanWeb.WallTile`
-  renders, and holds no activity and no idle agent until the first load.
+  renders, and holds no activity and no idle agent until the first load. The list
+  of older idle agents starts closed.
   """
   def configure(socket) do
     socket
     |> assign(latest_activity: [], idle_agents: [])
+    |> assign(older_idle_agents: [], older_idle_open?: false)
     |> stream_configure(:wall_tiles, dom_id: &WallTile.dom_id/1)
   end
 
@@ -122,7 +128,8 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
       updated ->
         reporting = {payload.name, payload.owner_key}
-        agents = Filters.recompute_agent(assigns.agents, updated, reporting, assigns.timezone)
+        held = assigns.agents ++ assigns.older_idle_agents
+        agents = Filters.recompute_agent(held, updated, reporting, assigns.timezone)
 
         socket
         |> assign(:task_sets, updated)
@@ -140,16 +147,23 @@ defmodule KanbanWeb.AgentsLive.WallState do
     socket |> assign_agents(agents) |> show(new, unchanged)
   end
 
-  # The agents, the idle ones and the counts, from the sets already on the socket.
+  @doc "The socket with the list of older idle agents opened, or closed when it is open."
+  def toggle_older_idle(socket), do: update(socket, :older_idle_open?, &(not &1))
+
+  # The agents, the idle ones, the older idle ones apart and the counts, from the
+  # sets already on the socket.
   defp assign_agents(socket, agents) do
+    {shown, older} = Filters.fold_idle(agents, DateTime.utc_now())
+
     socket
-    |> assign(agents: agents, idle_agents: idle_agents(agents))
-    |> assign(DataLoader.count_assigns(agents, socket.assigns))
+    |> assign(agents: shown, idle_agents: idle_agents(shown), older_idle_agents: older)
+    |> assign(DataLoader.count_assigns(shown, socket.assigns))
   end
 
   @doc """
   The `agents` of the idle strip, in their order: the ones the fleet card counts as
-  Idle (`Kanban.Agents.Metrics.fleet_health_from/1`), so no dormant agent.
+  Idle (`Kanban.Agents.Metrics.fleet_health_from/1`), so no dormant agent. Give it
+  the agents the page shows, without the older idle ones.
   """
   @spec idle_agents([Agents.Agent.t()]) :: [Agents.Agent.t()]
   def idle_agents(agents), do: Enum.filter(agents, &(not &1.dormant and Metrics.idle?(&1)))

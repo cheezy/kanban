@@ -134,6 +134,22 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
              }
     end
 
+    # The web page's 24-hour limit (W3358) is not the apps'.
+    test "GET /api/me/agents still lists an idle agent last active 3 days ago", ctx do
+      at = :second |> DateTime.utc_now() |> DateTime.add(-3, :day)
+
+      ctx.cols["Done"]
+      |> agent_task(%{created_by_agent: "Codex"})
+      |> Ecto.Changeset.change(status: :completed, claimed_at: at, completed_at: at)
+      |> Repo.update!()
+
+      assert %{"data" => %{"agents" => [agent]}} =
+               ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+      assert %{"name" => "Codex", "status" => "idle", "dormant" => false} = agent
+      assert {:ok, ^at, 0} = DateTime.from_iso8601(agent["last_active_at"])
+    end
+
     test "GET /api/me/agents roster rolls subagents up", ctx do
       stale = :second |> DateTime.utc_now() |> DateTime.add(-15, :day)
 

@@ -4952,8 +4952,8 @@ msgstr[1] "%{count} conectados"
 
 #: lib/kanban_web/live/agents_live/components/roster.ex
 #, elixir-autogen, elixir-format
-msgid "No agents have activity yet."
-msgstr "Aún no hay agentes con actividad."
+msgid "No agents to show right now."
+msgstr "No hay agentes que mostrar en este momento."
 
 #: lib/kanban_web/live/agents_live/components/live_indicator.ex
 #, elixir-autogen, elixir-format
@@ -21998,7 +21998,6 @@ msgstr[1] "%{count} tareas movidas a otro tablero, donde se quedan"
 #, elixir-autogen, elixir-format
 msgid "Waiting files are copied in the background. A rewritten issue's file that the plan or a limit refuses waits too: its rewrite's page lists it, and it is tried again every day."
 msgstr "Los archivos en espera se copian en segundo plano. El archivo de una incidencia reescrita que el plan o un límite rechaza también espera: la página de su reescritura lo muestra, y se reintenta cada día."
-
 #: lib/kanban_web/live/import_live/rewrite.ex
 #, elixir-autogen, elixir-format
 msgid "No file is waiting for its task any more."
@@ -22018,3 +22017,10 @@ msgstr "En un tablero eliminado después"
 #, elixir-autogen, elixir-format
 msgid "On issues of a board deleted since"
 msgstr "En incidencias de un tablero eliminado después"
+
+#: lib/kanban_web/live/agents_live/components/idle_strip.ex
+#, elixir-autogen, elixir-format
+msgid "Show %{count} not seen in %{hours} hours"
+msgid_plural "Show %{count} not seen in %{hours} hours"
+msgstr[0] "Mostrar %{count} no visto en %{hours} horas"
+msgstr[1] "Mostrar %{count} no vistos en %{hours} horas"

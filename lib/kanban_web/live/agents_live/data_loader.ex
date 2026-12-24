@@ -118,8 +118,8 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     # The roster reads the fetched tasks plus every live claim (W3170); events
     # and header stats stay on the fetched tasks. Only the agents the page
     # shows, so the fleet health and the roster agree (Kanban.Agents.LiveRoster,
-    # which an agent's own panel reads too).
-    agents = LiveRoster.agents(task_sets, timezone)
+    # which an agent's own panel reads too), without the older idle ones.
+    agents = shown_agents(task_sets, timezone)
 
     events = Agents.recent_activity_from(tasks, @recent_activity_limit)
 
@@ -131,6 +131,13 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
       |> Map.put(:goal_targets, goal_targets_for(socket.assigns.current_scope, agents, events))
 
     socket |> assign(assigns) |> stream_roster()
+  end
+
+  defp shown_agents(task_sets, timezone) do
+    {shown, _older} =
+      task_sets |> LiveRoster.agents(timezone) |> Filters.fold_idle(DateTime.utc_now())
+
+    shown
   end
 
   @doc "Renders the view again: the page's agents (or their tiles) in the chosen status."

@@ -237,6 +237,46 @@ defmodule KanbanWeb.AgentsLive.TickTest do
       assert assigns(view).status == :active
     end
 
+    test "a card of an idle agent goes when it passes 24 hours, with no query",
+         %{conn: conn, team: team, task: task} do
+      done = team.board |> Columns.list_columns() |> Enum.find(&(&1.name == "Done"))
+      at = :second |> DateTime.utc_now() |> DateTime.add(-86_000)
+      times = [claimed_at: at, last_signal_at: at, completed_at: at]
+
+      Task
+      |> where([t], t.id == ^task.id)
+      |> Repo.update_all(
+        set:
+          [
+            column_id: done.id,
+            status: :completed,
+            completed_by_agent: @agent,
+            completed_by_id: team.owner.id
+          ] ++ times
+      )
+
+      {:ok, view, _html} = live(conn, ~p"/agents?status=idle")
+      assert has_element?(view, @card)
+      assert assigns(view).fleet_health.idle == 1
+
+      # More than the limit has now passed since anything the agent did.
+      :sys.replace_state(view.pid, fn state ->
+        update_in(state.socket.assigns.task_sets.roster_tasks, fn tasks ->
+          for task <- tasks,
+              do:
+                Map.merge(
+                  task,
+                  Map.new(times, fn {key, at} -> {key, DateTime.add(at, -1000)} end)
+                )
+        end)
+      end)
+
+      assert queries_of(view, fn -> send(view.pid, :tick) end) == []
+      refute has_element?(view, @card)
+      assert has_element?(view, "[data-agents-roster-empty]")
+      assert assigns(view).fleet_health.idle == 0
+    end
+
     test "a card comes in when its agent reaches the status", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/agents?status=silent")
       refute has_element?(view, @card)

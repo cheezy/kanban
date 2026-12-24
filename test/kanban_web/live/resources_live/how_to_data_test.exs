@@ -3351,7 +3351,8 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert agents =~
                "stuck agents, then working agents, the one longest in its current step first, then agents between tasks, the most recent signal first, then agents waiting for review, then idle agents, the most recently active first"
 
-      assert agents =~ "folds into a Dormant group at the bottom"
+      assert agents =~
+               "An idle agent leaves the roster #{Kanban.Agents.idle_hours()} hours after its last activity"
 
       # The card's target line: target and goal, with no status, only for a
       # target the viewer can see.

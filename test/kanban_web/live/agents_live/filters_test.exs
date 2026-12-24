@@ -176,6 +176,67 @@ defmodule KanbanWeb.AgentsLive.FiltersTest do
     end
   end
 
+  describe "fold_idle/2" do
+    @now ~U[2026-12-23 12:00:00Z]
+
+    # An agent last active `seconds` before @now.
+    defp last_active(name, seconds, fields \\ [status: :idle]) do
+      at = @now |> DateTime.to_naive() |> NaiveDateTime.add(-seconds)
+      agent(name, [last_active_at: at] ++ fields)
+    end
+
+    defp fold(agents, now \\ @now) do
+      {shown, older} = Filters.fold_idle(agents, now)
+      {names(shown), names(older)}
+    end
+
+    # Edge case: exactly 24 hours since the last activity.
+    test "An idle agent active exactly 24 hours ago is kept and one second older is folded" do
+      agents = [last_active("kept", 86_400), last_active("folded", 86_401)]
+
+      assert fold(agents) == {["kept"], ["folded"]}
+      # A fraction of a second past the limit is not yet a second older.
+      assert fold(agents, DateTime.add(@now, 900, :millisecond)) == {["kept"], ["folded"]}
+      assert fold(agents, DateTime.add(@now, 1)) == {[], ["kept", "folded"]}
+    end
+
+    # Edge case: no last activity time.
+    test "An idle agent with no last activity time is folded, not shown as recent" do
+      assert fold([agent("never", status: :idle), last_active("recent", 60)]) ==
+               {["recent"], ["never"]}
+    end
+
+    test "keeps an agent that holds a task or has a session between tasks, however old" do
+      month = 30 * 86_400
+
+      agents = [
+        last_active("waiting", month, status: :waiting),
+        last_active("working", month, status: :working),
+        last_active("between", month, status: :idle, between_tasks: [%{}]),
+        agent("undated", status: :waiting)
+      ]
+
+      assert fold(agents) == {names(agents), []}
+    end
+
+    test "keeps the order of both lists, and splits no agent into none" do
+      agents =
+        for {name, hours} <- [c: 1, z: 50, a: 2, y: 30], do: last_active(name, hours * 3600)
+
+      assert fold(agents) == {[:c, :a], [:z, :y]}
+      assert fold([]) == {[], []}
+    end
+
+    test "follows the configured limit" do
+      original = Application.get_env(:kanban, Agents)
+      on_exit(fn -> Application.put_env(:kanban, Agents, original) end)
+      Application.put_env(:kanban, Agents, idle_hours: 2)
+
+      assert fold([last_active("kept", 7200), last_active("folded", 7201)]) ==
+               {["kept"], ["folded"]}
+    end
+  end
+
   describe "filter_tiles/2" do
     test "Between tasks keeps the sessions only, in their order" do
       tiles = [%{kind: :task, id: 1}, %{kind: :session, id: 2}, %{kind: :session, id: 3}]

@@ -1,10 +1,11 @@
 defmodule KanbanWeb.AgentsLive.Components.Roster do
   @moduledoc """
   The agent-roster markup on `KanbanWeb.AgentsLive`: the left-hand roster
-  aside (the agents `Kanban.Agents.displayed_roster/1` keeps, and the
-  empty-state line, which names the status filter when only that hides them) and the "Filtering by <agent>" chip shown above the
-  activity feed while a roster agent is selected. Dormant agents are not
-  shown, and a subagent's work is shown under its parent agent (W3171).
+  aside (the agents `KanbanWeb.AgentsLive.Filters.fold_idle/2` keeps, and the
+  empty-state line, which names the status filter when only that hides them) and
+  the "Filtering by <agent>" chip shown above the activity feed while a roster
+  agent is selected. Dormant and older idle agents are not shown, and a
+  subagent's work is shown under its parent agent (W3171).
 
   Split out of `KanbanWeb.AgentsLive` to keep it under the module-size
   guideline in `AGENTS.md`. Chosen as the seam because it was the largest
@@ -78,7 +79,7 @@ defmodule KanbanWeb.AgentsLive.Components.Roster do
     """
   end
 
-  defp empty_text(nil), do: gettext("No agents have activity yet.")
+  defp empty_text(nil), do: gettext("No agents to show right now.")
 
   defp empty_text(status),
     do: gettext("No agent matches the status “%{status}”.", status: StatusFilter.label(status))
