@@ -61,10 +61,11 @@ defmodule KanbanWeb.ArchivePeriod do
   @doc "The text of a row's retention state."
   @spec row_state_text(RetentionStatus.row_state()) :: String.t()
   def row_state_text({:deleted_after, datetime}),
-    do: gettext("Deleted after %{date}", date: LocalTime.format(datetime, :short_date))
+    do: gettext("Deleted on or after %{date}", date: LocalTime.format(datetime, :short_date))
 
   def row_state_text(:kept_goal), do: gettext("Kept while a task in this goal is open")
   def row_state_text(:kept_dependency), do: gettext("Kept while another task depends on it")
+  def row_state_text(:kept_link), do: gettext("Kept while a task linked to it is kept")
   def row_state_text(:kept_forever), do: gettext("Kept forever")
 
   @doc "The row state's kind, for a `data-` attribute."

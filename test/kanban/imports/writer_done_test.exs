@@ -115,7 +115,7 @@ defmodule Kanban.Imports.WriterDoneTest do
   defp label_names(task),
     do: task |> Repo.preload(:labels) |> Map.fetch!(:labels) |> Enum.map(& &1.name) |> Enum.sort()
 
-  # The time of the import, which every row it writes has as its `updated_at`.
+  # The time of the import, which every task it writes has as its `updated_at`.
   defp imported_at(task), do: DateTime.from_naive!(task.updated_at, "Etc/UTC")
 
   defp refute_archived(task) do

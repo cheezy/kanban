@@ -32,6 +32,11 @@ defmodule KanbanWeb.TaskLive.Form.Save do
   `created_via` is dropped too (`drop_created_via/1`): only a capture in the
   app sets it (`Kanban.Tasks.AppTasks.capture_task/3`, W2760), so a crafted
   form submission can neither stamp a task as captured nor clear the mark.
+
+  So are the archive fields (`drop_archive_fields/1`): only archiving sets
+  them. An archive date decides when the retention purge deletes a task, and a
+  duplicate's original is kept with it, so a crafted form submission must not
+  choose either.
   """
   use Gettext, backend: KanbanWeb.Gettext
 
@@ -56,7 +61,10 @@ defmodule KanbanWeb.TaskLive.Form.Save do
   @spec save(Phoenix.LiveView.Socket.t(), map()) :: {:noreply, Phoenix.LiveView.Socket.t()}
   def save(socket, task_params) do
     if modify_authorized?(socket) do
-      do_save_task(socket, task_params |> drop_review_fields() |> drop_created_via())
+      do_save_task(
+        socket,
+        task_params |> drop_review_fields() |> drop_created_via() |> drop_archive_fields()
+      )
     else
       {:noreply,
        put_flash(
@@ -284,6 +292,18 @@ defmodule KanbanWeb.TaskLive.Form.Save do
   @spec drop_created_via(map()) :: map()
   def drop_created_via(task_params) when is_map(task_params),
     do: Map.drop(task_params, ["created_via", :created_via])
+
+  @archive_field_keys ~w(archived_at archive_reason archive_note archived_by_id duplicate_of_id) ++
+                        ~w(archived_at archive_reason archive_note archived_by_id duplicate_of_id)a
+
+  @doc """
+  Drops the archive fields (`archived_at`, `archive_reason`, `archive_note`,
+  `archived_by_id`, `duplicate_of_id`, as string or atom keys) from form
+  params. They are set only by `Kanban.Tasks.Archiving`, never by the web form.
+  """
+  @spec drop_archive_fields(map()) :: map()
+  def drop_archive_fields(task_params) when is_map(task_params),
+    do: Map.drop(task_params, @archive_field_keys)
 
   @doc false
   def maybe_add_completed_at(task_params, task) do

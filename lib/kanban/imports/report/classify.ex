@@ -25,8 +25,8 @@ defmodule Kanban.Imports.Report.Classify do
     1. `:left_in_jira` when the rewrite was left in Jira, or when there is no
        rewrite and the row was left in Jira on the Rewrite or import page.
        Left wins over a failed board: the work was never going to be written;
-    2. once signed off: `:rewritten` when a written task cites it,
-       else `:dropped` when it was dropped whole with a reason, else
+    2. once signed off: `:rewritten` when a written task cites it, even if
+       the task was deleted or purged since, else `:dropped` when it was dropped whole with a reason, else
        `:not_written`. Rewritten wins over dropped, since its text is in
        Stride. A drop of one source id never changes the outcome;
     3. while the rewrite is waiting for the agent or for review:

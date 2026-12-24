@@ -2198,7 +2198,7 @@ defmodule KanbanWeb.ArchiveLiveTest do
                ~s(#{archive_row_selector(plain)} [data-archive-row-retention="deleted_after"])
              )
              |> render() =~
-               "Deleted after #{deleted_after}"
+               "Deleted on or after #{deleted_after}"
 
       assert view
              |> element(
@@ -2257,7 +2257,7 @@ defmodule KanbanWeb.ArchiveLiveTest do
                "Kept forever"
     end
 
-    test "Deleted after dates are in the reader's locale with the year", %{
+    test "deletion dates are in the reader's locale with the year", %{
       conn: conn,
       board: board,
       column: column
@@ -2283,7 +2283,7 @@ defmodule KanbanWeb.ArchiveLiveTest do
 
       assert html =~ expected
       assert html =~ Integer.to_string(deleted_at.year)
-      refute html =~ "Deleted after"
+      refute html =~ "Deleted on"
     end
 
     test "Archive old (30d+) confirmation carries the period sentence on a board with a period",
@@ -2328,7 +2328,7 @@ defmodule KanbanWeb.ArchiveLiveTest do
                ~s(#{archive_row_selector(task)} [data-archive-row-retention="deleted_after"])
              )
              |> render() =~
-               "Deleted after #{expected}"
+               "Deleted on or after #{expected}"
     end
   end
 end

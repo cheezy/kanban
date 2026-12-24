@@ -18527,11 +18527,6 @@ msgstr "このボードのアーカイブされたタスクは無期限に保持
 
 #: lib/kanban_web/components/archive_period.ex
 #, elixir-autogen, elixir-format
-msgid "Deleted after %{date}"
-msgstr "%{date}以降に削除"
-
-#: lib/kanban_web/components/archive_period.ex
-#, elixir-autogen, elixir-format
 msgid "From %{date}, archived tasks will be deleted %{count} day after they are archived."
 msgid_plural "From %{date}, archived tasks will be deleted %{count} days after they are archived."
 msgstr[0] "%{date}から、アーカイブされたタスクはアーカイブから%{count}日後に削除されます。"
@@ -21839,3 +21834,13 @@ msgstr "選択済みで Jira の一覧にないエピック"
 #, elixir-autogen, elixir-format
 msgid "These epics stay chosen until you untick them. Their issues are not in the total below."
 msgstr "これらのエピックは、チェックを外すまで選択されたままです。配下の課題は下の合計に含まれません。"
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Deleted on or after %{date}"
+msgstr "%{date}以降に削除"
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Kept while a task linked to it is kept"
+msgstr "リンクされているタスクが保持されている間は保持"

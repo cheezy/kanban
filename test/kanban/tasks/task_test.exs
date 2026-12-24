@@ -303,6 +303,26 @@ defmodule Kanban.Tasks.TaskTest do
     end
   end
 
+  # The database clears duplicate_of_id when the original is deleted.
+  describe "a duplicate whose original is gone" do
+    setup %{column: column} do
+      %{task: %{task_fixture(column) | archive_reason: :duplicate, duplicate_of_id: nil}}
+    end
+
+    test "accepts an edit that leaves its archive fields alone", %{task: task} do
+      assert Task.changeset(task, %{title: "Edited"}).valid?
+    end
+
+    test "still needs an original when its archive fields change", %{task: task, column: column} do
+      archive = %{archived_at: DateTime.utc_now(:second)}
+      refute Task.archive_changeset(task, archive).valid?
+
+      cleared = %{task | duplicate_of_id: task_fixture(column).id}
+      refute Task.changeset(cleared, %{duplicate_of_id: nil}).valid?
+      refute Task.changeset(%Task{}, %{archive_reason: :duplicate}).valid?
+    end
+  end
+
   describe "duplicate_of_id forbidden for non-:duplicate reasons" do
     for reason <- [:completed, :wontdo, :deferred, :cancelled] do
       @reason reason

@@ -180,15 +180,17 @@ defmodule Kanban.Imports.Report.Files do
 
     case rewrite && files.rewrites[rewrite.id] do
       nil -> all(visible, before_bundle(issue))
-      bundle -> visible |> bundled(issue.key, rewrite.status, bundle) |> on_task(issue, rewrite)
+      bundle -> visible |> bundled(issue.key, rewrite.status, bundle) |> on_task(issue, sources)
     end
   end
 
   # A signed-off rewrite wrote no task from this issue, or none is left.
-  defp on_task(fates, %{outcome: outcome}, %{status: :signed_off}) when outcome != :rewritten,
-    do: for({fate, file} <- fates, do: {off_task(fate, outcome), file})
-
-  defp on_task(fates, _issue, _rewrite), do: fates
+  defp on_task(fates, %{key: key, outcome: outcome, group: group}, sources) do
+    if sources.rewrites[group].status == :signed_off and
+         not MapSet.member?(sources.live_source_keys, key),
+       do: for({fate, file} <- fates, do: {off_task(fate, outcome), file}),
+       else: fates
+  end
 
   defp off_task(:waiting, _outcome), do: :waiting
   # Another issue's task uses it.

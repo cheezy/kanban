@@ -244,10 +244,17 @@ site-wide cutoff to one cutoff per Organization:
 - **An Organization with no security policy row** follows the site setting.
 
 `Kanban.Archives.Retention.purge_archived_before/2` gains a board scope, so
-each Organization's purge touches only its own boards. It keeps its existing
-rules (a goal is kept while a child is kept; a task an unarchived task depends
-on is kept), and gains one: **a task on a held board is never selected**
-([§6](#6-legal-holds)). A deleted task takes its comments, history, labels and
+each Organization's purge touches only its own boards. **A task on a held
+board is never selected** ([§6](#6-legal-holds)), and a goal, a duplicate's
+original or a dependency is kept while a kept task points at it: one that is
+not archived, was archived too recently, is on a held board, or is itself kept
+by this rule (W3201, `Kanban.Archives.Retention.Links`). A duplicate keeps an
+original on another board only when both boards belong to the same
+Organization, or the duplicate's board is held, so nobody can keep another
+Organization's task by naming it. Archived tasks past
+the period that only point at each other are deleted together. No batch deletes
+a task before the tasks that point at it, so a run that stops partway leaves
+no task without its goal, original or dependency. A deleted task takes its comments, history, labels and
 attachments with it, as today, and its files are queued for removal by the
 existing trigger.
 
@@ -312,11 +319,16 @@ mistake has a week to be noticed ([§14](#14-decisions-needed), D7).
   is pending it adds: "From 12 December 2026, archived tasks will be deleted
   90 days after they are archived." Each row shows one of
   ([§10.3](#103-the-archive-page)):
-  - **Deleted after** *date*: the day `archived_at` plus the period in force
-    is reached. The nightly run deletes it the first night after, so "after".
-  - **Kept while a task in this goal is open**, for a goal the job keeps
-    because a child is kept;
-  - **Kept while another task depends on it**, for a depended-on task;
+  - **Deleted on or after** *date*: the day `archived_at` plus the period in
+    force is reached. The nightly run deletes it the first night after, which
+    can be later that same day, so "on or after". When archived tasks point at
+    the task, the latest `archived_at` among it and them counts;
+  - **Kept while a task in this goal is open**, for a goal with a child that
+    is not archived;
+  - **Kept while another task depends on it**, for a task an unarchived task
+    depends on;
+  - **Kept while a task linked to it is kept**, for a task another kept task
+    points at in some other way ([§5.2](#52-what-the-job-deletes));
   - **Kept forever**, when nothing is deleted;
   - **On hold**, when a hold covers the board.
 
@@ -993,9 +1005,9 @@ the Organization console's header buttons.
 ### 10.3 The Archive page
 
 The header line from [§5.4](#54-what-people-see), with the pending-change
-line when there is one, and in each row one of **Deleted after** *date*,
+line when there is one, and in each row one of **Deleted on or after** *date*,
 **Kept while a task in this goal is open**, **Kept while another task
-depends on it**, **Kept forever**, or **On hold**. R5 builds every state but
+depends on it**, **Kept while a task linked to it is kept**, **Kept forever**, or **On hold**. R5 builds every state but
 **On hold**, which H5 adds once holds exist; until then no board is held. On
 a held board, the row menu's **Delete forever** is disabled, with a lock icon
 and "Deleting is turned off on this board by your Organization." **Archive old
@@ -1224,7 +1236,7 @@ The emails are:
 | --- | --- |
 | Retention setting | The three choices; the range 30 to 3650 in the changeset and the check constraints, for the period in force and the pending one; a half-set pending change refused by the database; the shared policy form can't change it; a longer choice applies at once; a shorter one waits 7 days, emails and can be cancelled; a new choice replaces a pending one by the rules in [§5.3](#53-changing-the-period); each step's audit action; the apply step, its audit event and its email commit or roll back together |
 | Retention job | Per-Organization cutoffs; **Follow the site setting** matches today, set and unset; **Forever** deletes nothing with the site setting set; an Organization with no policy row follows the site setting; a board that joined less than 7 days ago uses the longer period; boards outside an Organization keep the site setting; a pending change is applied before the step on its date; the existing goal and dependency rules still hold; held tasks are never selected; files are queued for deleted tasks only; the `retention_purge` counts: `archived_task_counts` per Organization and `archived_task_count` as the total, with the existing `organization_counts`, `failed_steps` and `audit_stream_skipped` unchanged; the audit step's stream leases and gaps behave as today |
-| Archive page dates | **Deleted after** for a plain task, the kept goal and depended-on task states, **Kept forever**, a pending change, and each locale's date format with the year (R5); **On hold** on a held board, with no date (H5) |
+| Archive page dates | **Deleted on or after** for a plain task, the kept goal, depended-on and linked task states, **Kept forever**, a pending change, and each locale's date format with the year (R5); **On hold** on a held board, with no date (H5) |
 | Archive and move prompts | The period sentence in each of the three archive actions; the period and its start date in the board move's confirmation, and the move's existing quota refusal still shown |
 | Column deletion | The defect's confirmation step counts the open and archived tasks at the moment it opens, an empty column asks no counts, and only the owner reaches it; on a held board the same step refuses a column that holds a task (H5) |
 | Holds | Place, overlap, request and cancel a release, the release on its date; the 100 limit; scope checked against the Organization; matter, scope and pause can't change; a released hold can't be changed or deleted; the guard allows the foreign key to clear `placed_by_id`, and allows `reason` to be rewritten; the matter name and reason length limits, and the reason stored encrypted; a personal board moved into a held workspace becomes held; org-admin only, with the two-factor requirement, and another Organization's org-admin gets nothing |

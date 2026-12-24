@@ -18635,11 +18635,6 @@ msgstr "Las tareas archivadas de este tablero se conservan para siempre."
 
 #: lib/kanban_web/components/archive_period.ex
 #, elixir-autogen, elixir-format
-msgid "Deleted after %{date}"
-msgstr "Se elimina después del %{date}"
-
-#: lib/kanban_web/components/archive_period.ex
-#, elixir-autogen, elixir-format
 msgid "From %{date}, archived tasks will be deleted %{count} day after they are archived."
 msgid_plural "From %{date}, archived tasks will be deleted %{count} days after they are archived."
 msgstr[0] "A partir del %{date}, las tareas archivadas se eliminarán %{count} día después de archivarse."
@@ -21986,3 +21981,13 @@ msgstr "Épicas elegidas que Jira no incluyó en la lista"
 #, elixir-autogen, elixir-format
 msgid "These epics stay chosen until you untick them. Their issues are not in the total below."
 msgstr "Estas épicas siguen elegidas hasta que quites la marca. Sus incidencias no están en el total de abajo."
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Deleted on or after %{date}"
+msgstr "Se elimina a partir del %{date}"
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Kept while a task linked to it is kept"
+msgstr "Se conserva mientras se conserve una tarea vinculada a ella"

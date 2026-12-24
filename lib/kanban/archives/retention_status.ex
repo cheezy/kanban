@@ -29,21 +29,26 @@ defmodule Kanban.Archives.RetentionStatus do
     * `:kept_goal` — a task with a child that is not archived;
     * `:kept_dependency` — a task that an unarchived task on the same board
       lists in its `dependencies`;
+    * `:kept_link` — a task that another kept task points at in some other
+      way: an unarchived duplicate of it, a task on a board under a legal
+      hold, or an archived task that is itself kept;
     * `:kept_forever` — nothing is deleted on this board;
     * `{:deleted_after, datetime}` — the moment `archived_at` plus the
       period is reached; the nightly run deletes the task the first night
-      after. A goal whose children are all archived is deleted with the last
-      of them, so its date comes from the latest `archived_at` among it and
-      its children. In the join grace no date is earlier than the grace
-      allows.
+      after, which can be later the same day. A task that archived tasks
+      point at (its children, its duplicates and the tasks that depend on it,
+      through a chain of any length) is deleted with the last of them, so its
+      date comes from the latest `archived_at` among it and them. In the join
+      grace no date is earlier than the grace allows.
 
-  The goal and dependency checks are two queries for the whole page, never
-  one per row. There is no On hold state yet (H5). Nothing here is part of
-  the API or the task JSON (D14).
+  The checks are two queries for the whole page, never one per row. A row of
+  a held board shows On hold instead of its state, which the Archive page
+  decides. Nothing here is part of the API or the task JSON (D14).
   """
 
   import Ecto.Query, warn: false
 
+  alias Kanban.Archives.Retention.Links
   alias Kanban.Boards.Board
   alias Kanban.Columns.Column
   alias Kanban.Organizations.ArchivedTaskCutoffs
@@ -61,7 +66,11 @@ defmodule Kanban.Archives.RetentionStatus do
 
   @typedoc "A row's retention state."
   @type row_state ::
-          {:deleted_after, DateTime.t()} | :kept_goal | :kept_dependency | :kept_forever
+          {:deleted_after, DateTime.t()}
+          | :kept_goal
+          | :kept_dependency
+          | :kept_link
+          | :kept_forever
 
   @type t :: %__MODULE__{
           board_id: pos_integer(),
@@ -113,30 +122,26 @@ defmodule Kanban.Archives.RetentionStatus do
   def row_states(%Board{} = board, rows), do: row_states(for_board(board), rows)
 
   def row_states(%__MODULE__{} = status, rows) do
-    children = children_by_parent(Enum.map(rows, & &1.id))
+    links = rows |> Enum.map(& &1.id) |> links_by_row(status.board_id)
     depended_on = depended_on(status.board_id, rows)
 
-    Map.new(rows, fn row -> {row.id, row_state(row, status, children, depended_on)} end)
+    Map.new(rows, fn row -> {row.id, row_state(row, status, links[row.id], depended_on)} end)
   end
 
-  defp row_state(row, status, children, depended_on) do
-    child_info = Map.get(children, row.id)
+  # A row deleted since the page read it has no links, and its own date.
+  defp row_state(row, status, nil, depended_on) do
+    links = %{open_child?: false, kept?: false, latest: row.archived_at}
+    row_state(row, status, links, depended_on)
+  end
 
+  defp row_state(row, status, links, depended_on) do
     cond do
-      open_child?(child_info) -> :kept_goal
+      links.open_child? -> :kept_goal
       MapSet.member?(depended_on, row.identifier) -> :kept_dependency
+      links.kept? -> :kept_link
       status.days == :infinity -> :kept_forever
-      true -> deleted_after(latest_archived_at(row.archived_at, child_info), status)
+      true -> deleted_after(links.latest, status)
     end
-  end
-
-  defp open_child?({open, _latest}) when open > 0, do: true
-  defp open_child?(_child_info), do: false
-
-  defp latest_archived_at(archived_at, nil), do: archived_at
-
-  defp latest_archived_at(archived_at, {_open, latest}) do
-    if DateTime.compare(latest, archived_at) == :gt, do: latest, else: archived_at
   end
 
   defp deleted_after(archived_at, %__MODULE__{days: days, grace: nil}),
@@ -205,14 +210,24 @@ defmodule Kanban.Archives.RetentionStatus do
 
   # --- page queries ----------------------------------------------------------
 
-  # For every row: how many of its children are not archived, and the latest
-  # archived_at among the archived ones. Children on any board count, as in
-  # Retention's kept_children.
-  defp children_by_parent(ids) do
-    from(t in Task,
-      where: t.parent_id in ^ids,
-      group_by: t.parent_id,
-      select: {t.parent_id, {filter(count(t.id), is_nil(t.archived_at)), max(t.archived_at)}}
+  # What the tasks pointing at each row, directly or through a chain, say
+  # about it: whether a child is open, whether any of them is kept (not
+  # archived, or on a board under a legal hold), and the latest archived_at
+  # among them and the row.
+  defp links_by_row(ids, board_id) do
+    from(l in subquery(Links.referrers_of(ids, board_id)),
+      join: t in Task,
+      on: t.id == l.id,
+      group_by: l.row_id,
+      select:
+        {l.row_id,
+         %{
+           open_child?:
+             fragment("bool_or(? = ? AND ? IS NULL)", t.parent_id, l.row_id, t.archived_at)
+             |> coalesce(false),
+           kept?: fragment("bool_or(?)", l.kept),
+           latest: max(t.archived_at)
+         }}
     )
     |> Repo.all()
     |> Map.new()

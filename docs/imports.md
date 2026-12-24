@@ -299,7 +299,7 @@ of these outcomes:
 | Outcome | Meaning |
 |---|---|
 | Imported | Written directly to a board, even if its task was deleted since |
-| Rewritten into tasks | Covered by a rewrite that was signed off |
+| Rewritten into tasks | Covered by a rewrite that was signed off, even if its task was deleted since |
 | Waiting for a rewrite | In a rewrite still waiting for the agent or for review |
 | Held out of a rewrite | Held out of an open rewrite for text that looks like a credential |
 | Dropped with a reason | Dropped whole in a signed-off rewrite, by the agent or by the person signing off, with the reason |

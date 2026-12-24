@@ -76,11 +76,12 @@ defmodule Kanban.Imports.SourceLinkTest do
     assert %{covered_lines: [_]} = errors_on(changeset(rewrite, task, %{covered_lines: ["\0"]}))
   end
 
-  test "the link goes with its task", %{rewrite: rewrite, task: task} do
-    link = source_link_fixture(rewrite, task)
-    Repo.delete!(task)
+  test "the link stays without its task when the task is deleted", ctx do
+    link = source_link_fixture(ctx.rewrite, ctx.task)
+    Repo.delete!(ctx.task)
 
-    refute Repo.get(SourceLink, link.id)
+    assert %SourceLink{task_id: nil, external_key: key} = Repo.get(SourceLink, link.id)
+    assert key == link.external_key
   end
 
   test "the link goes with its rewrite", %{rewrite: rewrite, task: task} do

@@ -1002,6 +1002,35 @@ defmodule KanbanWeb.BoardLiveTest do
       assert assignment_notifications(task.id) == []
     end
 
+    test "an archived duplicate whose original is gone can still be edited",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      column = column_fixture(board, %{name: "To Do"})
+      original = task_fixture(column)
+
+      duplicate =
+        column
+        |> task_fixture(%{title: "Stored title"})
+        |> Ecto.Changeset.change(
+          archived_at: DateTime.utc_now(:second),
+          archive_reason: :duplicate,
+          duplicate_of_id: original.id
+        )
+        |> Kanban.Repo.update!()
+
+      # The database clears the duplicate's link to it.
+      Kanban.Repo.delete!(original)
+
+      {:ok, show_live, _html} = live(conn, ~p"/boards/#{board}/tasks/#{duplicate}/edit")
+
+      show_live
+      |> form("#task-form", task: %{title: "Corrected title"})
+      |> render_submit()
+
+      assert_patch(show_live, ~p"/boards/#{board}")
+      assert Kanban.Repo.reload!(duplicate).title == "Corrected title"
+    end
+
     test "posting a comment from the edit form keeps unsaved task edits",
          %{conn: conn, user: user} do
       board = board_fixture(user)

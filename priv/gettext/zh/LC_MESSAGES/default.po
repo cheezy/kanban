@@ -18530,11 +18530,6 @@ msgstr "此看板上已归档的任务将永久保留。"
 
 #: lib/kanban_web/components/archive_period.ex
 #, elixir-autogen, elixir-format
-msgid "Deleted after %{date}"
-msgstr "%{date} 之后删除"
-
-#: lib/kanban_web/components/archive_period.ex
-#, elixir-autogen, elixir-format
 msgid "From %{date}, archived tasks will be deleted %{count} day after they are archived."
 msgid_plural "From %{date}, archived tasks will be deleted %{count} days after they are archived."
 msgstr[0] "从 %{date} 起，已归档的任务将在归档 %{count} 天后删除。"
@@ -21842,3 +21837,13 @@ msgstr "已选择但 Jira 未列出的史诗"
 #, elixir-autogen, elixir-format
 msgid "These epics stay chosen until you untick them. Their issues are not in the total below."
 msgstr "这些史诗会保持选中，直到您取消勾选。其下的事项不计入下方的总数。"
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Deleted on or after %{date}"
+msgstr "%{date} 当天或之后删除"
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Kept while a task linked to it is kept"
+msgstr "与它关联的任务保留期间保留"

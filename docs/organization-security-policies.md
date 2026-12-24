@@ -255,11 +255,13 @@ config :kanban, Kanban.Retention.PurgeWorker,
 - A site retention below 90 days, or any setting that is not a positive whole
   number of days, removes nothing for that step and logs a warning.
 - Every step deletes `batch_size` rows per statement until a batch comes back
-  short, so no statement holds a long lock. Running the job twice removes
+  short (an archived-task batch also takes the tasks that point at its own), so no statement holds a long lock. Running the job twice removes
   nothing the second time.
-- An archived goal is kept while any of its children is not archived, or was
-  archived after the cutoff. An archived task is kept while a task that is not
-  archived on the same board still depends on it.
+- An archived task is kept while a kept task points at it, as its child, its
+  duplicate in the same Organization (in any, if its board is held) or a task
+  on the same board that depends on it. A kept task is one
+  that is not archived, was archived after the cutoff, is on a board under a
+  legal hold, or is itself kept by this rule.
 - A step that fails, for example because the database refuses the purge
   function, is logged and named in `failed_steps`; the other steps still run.
   A failed hold release is named `legal_hold_release:<id>`, a failed

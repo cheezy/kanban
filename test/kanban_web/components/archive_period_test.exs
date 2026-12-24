@@ -71,11 +71,12 @@ defmodule KanbanWeb.ArchivePeriodTest do
   end
 
   describe "row_state_text/1 and row_state_kind/1" do
-    test "a dated row reads Deleted after the date with the year" do
+    # The nightly run can delete a task later on the very day its period ends.
+    test "a dated row reads Deleted on or after the date with the year" do
       date = ~U[2036-12-04 10:00:00Z]
 
       assert ArchivePeriod.row_state_text({:deleted_after, date}) ==
-               "Deleted after #{LocalTime.format(date, :short_date)}"
+               "Deleted on or after #{LocalTime.format(date, :short_date)}"
 
       assert ArchivePeriod.row_state_text({:deleted_after, date}) =~ "2036"
       assert ArchivePeriod.row_state_kind({:deleted_after, date}) == "deleted_after"
@@ -87,13 +88,14 @@ defmodule KanbanWeb.ArchivePeriodTest do
       assert ArchivePeriod.row_state_text(:kept_dependency) ==
                "Kept while another task depends on it"
 
+      assert ArchivePeriod.row_state_text(:kept_link) == "Kept while a task linked to it is kept"
       assert ArchivePeriod.row_state_text(:kept_forever) == "Kept forever"
 
       assert Enum.map(
-               [:kept_goal, :kept_dependency, :kept_forever],
+               [:kept_goal, :kept_dependency, :kept_link, :kept_forever],
                &ArchivePeriod.row_state_kind/1
              ) ==
-               ["kept_goal", "kept_dependency", "kept_forever"]
+               ["kept_goal", "kept_dependency", "kept_link", "kept_forever"]
     end
 
     test "every state is translated in every locale" do
@@ -101,6 +103,7 @@ defmodule KanbanWeb.ArchivePeriodTest do
         {:deleted_after, ~U[2036-12-04 10:00:00Z]},
         :kept_goal,
         :kept_dependency,
+        :kept_link,
         :kept_forever
       ]
 

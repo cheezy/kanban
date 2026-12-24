@@ -466,7 +466,7 @@ defmodule KanbanWeb.ArchiveRowTest do
       html = render_with_state({:deleted_after, ~U[2036-12-04 10:00:00Z]})
 
       assert html =~ ~s(data-archive-row-retention="deleted_after")
-      assert html =~ "Deleted after"
+      assert html =~ "Deleted on or after"
       assert html =~ "2036"
     end
 

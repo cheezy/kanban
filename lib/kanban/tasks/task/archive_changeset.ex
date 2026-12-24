@@ -53,7 +53,8 @@ defmodule Kanban.Tasks.Task.ArchiveChangeset do
   #
   #   :completed                          → no extra fields required
   #   :wontdo / :deferred / :cancelled    → archive_note required
-  #   :duplicate                          → duplicate_of_id required
+  #   :duplicate                          → duplicate_of_id required when the
+  #                                         archive fields change
   #   anything other than :duplicate      → duplicate_of_id forbidden
   #
   # Reason whitelist is enforced by `Ecto.Enum` on the field itself.
@@ -85,8 +86,11 @@ defmodule Kanban.Tasks.Task.ArchiveChangeset do
 
   defp validate_archive_note_required(changeset, _reason), do: changeset
 
+  # The database clears duplicate_of_id when the original is deleted, so an
+  # archived duplicate can be without one. An edit that leaves its archive
+  # fields alone is not refused for that.
   defp validate_duplicate_of_id_required(changeset, :duplicate) do
-    if is_nil(get_field(changeset, :duplicate_of_id)) do
+    if is_nil(get_field(changeset, :duplicate_of_id)) and archive_change?(changeset) do
       add_error(
         changeset,
         :duplicate_of_id,
@@ -98,6 +102,11 @@ defmodule Kanban.Tasks.Task.ArchiveChangeset do
   end
 
   defp validate_duplicate_of_id_required(changeset, _reason), do: changeset
+
+  defp archive_change?(%{data: data} = changeset) do
+    is_nil(data.id) or
+      Enum.any?([:archived_at, :archive_reason, :duplicate_of_id], &changed?(changeset, &1))
+  end
 
   defp validate_duplicate_of_id_forbidden(changeset, :duplicate), do: changeset
 

@@ -18640,11 +18640,6 @@ msgstr "Archivierte Aufgaben auf diesem Board werden unbegrenzt aufbewahrt."
 
 #: lib/kanban_web/components/archive_period.ex
 #, elixir-autogen, elixir-format
-msgid "Deleted after %{date}"
-msgstr "Gelöscht nach dem %{date}"
-
-#: lib/kanban_web/components/archive_period.ex
-#, elixir-autogen, elixir-format
 msgid "From %{date}, archived tasks will be deleted %{count} day after they are archived."
 msgid_plural "From %{date}, archived tasks will be deleted %{count} days after they are archived."
 msgstr[0] "Ab dem %{date} werden archivierte Aufgaben %{count} Tag nach der Archivierung gelöscht."
@@ -21991,3 +21986,13 @@ msgstr "Ausgewählte Epics, die Jira nicht aufgelistet hat"
 #, elixir-autogen, elixir-format
 msgid "These epics stay chosen until you untick them. Their issues are not in the total below."
 msgstr "Diese Epics bleiben ausgewählt, bis Sie das Häkchen entfernen. Ihre Aufgaben sind in der Summe unten nicht enthalten."
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Deleted on or after %{date}"
+msgstr "Gelöscht ab dem %{date}"
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Kept while a task linked to it is kept"
+msgstr "Aufbewahrt, solange eine verknüpfte Aufgabe aufbewahrt wird"

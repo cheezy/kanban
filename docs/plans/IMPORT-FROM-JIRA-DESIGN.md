@@ -1780,8 +1780,8 @@ retention (`Kanban.Archives.Retention`) deletes a task once its `archived_at`
 is older than the Organization's period, so a Jira date would delete old
 closed work on the first nightly purge after the import. Imported tasks are
 not exempt: each is deleted once the full period has passed since the import,
-unless one of the purge's own rules keeps it, such as a legal hold or an
-unarchived task that depends on it. `completed_at` keeps Jira's date. Making
+unless one of the purge's own rules keeps it, such as a legal hold or a
+kept task that depends on it. `completed_at` keeps Jira's date. Making
 the purge read the import link's time instead was rejected, because the
 retention estimates and the archive page's deletion date read `archived_at`
 too. Work that was done is written live, so its period starts when somebody
@@ -2712,7 +2712,7 @@ never null, so no-epic groups are kept unique too.
 | Column | Type | Notes |
 |---|---|---|
 | `id` | bigint | |
-| `task_id` | references `tasks`, on delete cascade | A rewritten task |
+| `task_id` | references `tasks`, on delete nilify | A rewritten task; nil once it is deleted in Stride, so the report still counts its issues as rewritten |
 | `rewrite_id` | references `import_rewrites`, on delete cascade | Its bundle holds the issue's data |
 | `external_id`, `external_key`, `external_url` | string | |
 | `covered_lines` | jsonb | Which source ids of the issue this task covers |
@@ -2931,7 +2931,7 @@ copied where their own limits allow ([§14.3](#143-attachments)).
 | **A draft is hostile or wrong** | Validated by the task changesets and the dependency checks without inserting, capped in size, checked against the current bundle hash, and written only when an org-admin signs off the exact draft they saw. No API call can write a rewrite to a board |
 | **The rewrite API is used by the wrong token** | Only a token for the destination workspace or board, whose creator is still an enabled org-admin, can read a bundle or submit a draft; any other gets a uniform `404`. Every bundle fetch and draft submission is audited with the token's id, and every endpoint is rate-limited per token ([§16.6](#166-the-rewrite-api)) |
 | **Who sees what** | [§19](#19-permissions-and-plans). Unmapped data follows the task's visibility, with Jira email addresses and account ids removed ([§12](#12-data-that-does-not-map)); the run, its report and its staged data are visible only to org-admins, through the run page |
-| **Retention** | Staging purged 14 days after import, but kept while a board has failed or a rewrite is open, and always purged at finish ([§17](#17-database-changes)); the report kept with the run; import links kept with their tasks; bundles and source links of signed-off rewrites kept with their tasks; drafts, bundles and source files of a rewrite left in Jira deleted when it is left, keeping only its keys and reason; rewrite source files deleted once copied onto their tasks, and at finish, through the blob tombstones. A rewrite kept `pending` keeps the run's staged items too, and Phase 1 has no Finish, so the run page shows how long the staged data has been kept and offers **Leave in Jira** for each pending rewrite |
+| **Retention** | Staging purged 14 days after import, but kept while a board has failed or a rewrite is open, and always purged at finish ([§17](#17-database-changes)); the report kept with the run; import links kept with their tasks; bundles and source links of signed-off rewrites kept with their board, even once a task is deleted; drafts, bundles and source files of a rewrite left in Jira deleted when it is left, keeping only its keys and reason; rewrite source files deleted once copied onto their tasks, and at finish, through the blob tombstones. A rewrite kept `pending` keeps the run's staged items too, and Phase 1 has no Finish, so the run page shows how long the staged data has been kept and offers **Leave in Jira** for each pending rewrite |
 | **Load on Stride and on Jira** | One running fetch per workspace; a second is queued. Only one of import, retry, re-sync and undo runs per run ([§16.3](#163-pipeline)). The adapter keeps to Jira's limits by snoozing on `429` |
 
 ---

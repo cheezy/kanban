@@ -33,8 +33,9 @@ saved it follows the site setting.
 
 The job runs every night at 03:47 UTC. Deleted archived tasks can't be
 recovered, and their attachment files are deleted with them. An archived task
-on a board a legal hold covers is never deleted; the card says how many past
-the period are kept by holds.
+on a board a legal hold covers is never deleted, and nor is one that a kept
+task names as its goal, its original or a dependency; the card says how many
+past the period are kept by holds.
 
 ### A shorter period waits 7 days
 

@@ -55,6 +55,47 @@ defmodule KanbanWeb.TaskLive.Form.SaveTest do
       assert %Tasks.Task{created_via: nil} = Repo.get_by(Tasks.Task, title: "Not captured")
     end
 
+    test "a crafted save cannot archive a task or name an original (W3201)" do
+      user = user_fixture()
+      board = board_fixture(user)
+      column = column_fixture(board)
+      original = Kanban.TasksFixtures.task_fixture(column)
+
+      assert {:noreply, _socket} =
+               user
+               |> form_socket(board, column)
+               |> Save.save(%{
+                 "title" => "Not archived",
+                 "archived_at" => "1999-01-01T00:00:00Z",
+                 "archive_reason" => "duplicate",
+                 "archive_note" => "forged",
+                 "archived_by_id" => user.id,
+                 "duplicate_of_id" => original.id
+               })
+
+      assert %Tasks.Task{
+               archived_at: nil,
+               archive_reason: nil,
+               archive_note: nil,
+               archived_by_id: nil,
+               duplicate_of_id: nil
+             } = Repo.get_by(Tasks.Task, title: "Not archived")
+    end
+
+    test "drop_archive_fields/1 drops the archive fields under string or atom keys" do
+      params = %{
+        "title" => "Kept",
+        "archived_at" => "1999-01-01T00:00:00Z",
+        "duplicate_of_id" => "1",
+        :archive_reason => :duplicate,
+        :archive_note => "forged",
+        :archived_by_id => 1
+      }
+
+      assert Save.drop_archive_fields(params) == %{"title" => "Kept"}
+      assert Save.drop_archive_fields(%{}) == %{}
+    end
+
     test "refuses a read-only member and saves nothing (D110)" do
       owner = user_fixture()
       board = board_fixture(owner)

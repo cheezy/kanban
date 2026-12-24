@@ -38,13 +38,17 @@ defmodule Kanban.Metrics.Workspace.CumulativeFlow do
   No daily snapshot table exists. Each per-day snapshot is reconstructed
   by classifying every visible task by its timestamp state at end-of-day:
 
-  | Bucket    | Rule (at end-of-day D) |
+  | Bucket    | Rule (at end-of-day D), the first that matches from the bottom up |
   |-----------|-------------------------|
-  | `:backlog`  | `inserted_at <= D` and `claimed_at IS NULL` |
+  | `:backlog`  | `inserted_at <= D` |
   | `:ready`    | always 0 (no schema distinction between :open and "ready"; reserved for a future snapshot table) |
-  | `:doing`    | `claimed_at <= D` and (`completed_at` is `nil` or `> D`) |
+  | `:doing`    | `claimed_at <= D` |
   | `:review`   | `completed_at <= D`, `needs_review`, and (`reviewed_at` is `nil` or `> D`) |
-  | `:done`     | `reviewed_at <= D` OR (`completed_at <= D` and not `needs_review`) |
+  | `:done`     | `completed_at <= D` |
+
+  So a task claimed later was in the backlog until its claim, work completed
+  without a claim leaves the backlog the day it is completed, and a task sent
+  back from review with its `completed_at` cleared is in progress again.
 
   Archived tasks (`archived_at <= D`) are excluded from every bucket. A task
   the Jira import archived as won't do, cancelled or a duplicate is excluded
@@ -137,10 +141,10 @@ defmodule Kanban.Metrics.Workspace.CumulativeFlow do
   # Collapses the stable done history into one COUNT instead of fetching it row by
   # row. A task qualifies only when it is provably in the `done` bucket — and no
   # other bucket — on every day of the window: never archived (so it is visible
-  # every day and needs no per-day exclusion), claimed (so it is never counted as
-  # backlog), not needing review, and completed strictly before the window starts
-  # (so `done_at?` holds from the first day on via the completed-and-not-reviewed
-  # path). Each such task contributes exactly +1 to every day's done count. Any
+  # every day and needs no per-day exclusion), claimed, not needing review, and
+  # completed strictly before the window starts (so `bucket_at/2` is `:done` from
+  # the first day on). Each such task contributes exactly +1 to every day's done
+  # count. Any
   # task not matching this stays row-level in cfd_relevant_tasks/2, so the
   # per-day snapshots remain identical to the full-table implementation.
   defp cfd_done_baseline(board_ids, %DateTime{} = window_start) do
@@ -167,12 +171,14 @@ defmodule Kanban.Metrics.Workspace.CumulativeFlow do
   end
 
   defp cfd_bucket_counts(visible, eod) do
+    counts = Enum.frequencies_by(visible, &bucket_at(&1, eod))
+
     %{
-      backlog: Enum.count(visible, &backlog_at?(&1, eod)),
+      backlog: Map.get(counts, :backlog, 0),
       ready: 0,
-      doing: Enum.count(visible, &doing_at?(&1, eod)),
-      review: Enum.count(visible, &review_at?(&1, eod)),
-      done: Enum.count(visible, &done_at?(&1, eod))
+      doing: Map.get(counts, :doing, 0),
+      review: Map.get(counts, :review, 0),
+      done: Map.get(counts, :done, 0)
     }
   end
 
@@ -205,22 +211,18 @@ defmodule Kanban.Metrics.Workspace.CumulativeFlow do
 
   defp inserted_before?(_, _), do: false
 
-  defp backlog_at?(task, eod) do
-    inserted_before?(task, eod) and is_nil(task.claimed_at)
+  # The one bucket the task is in at `eod`, or nil before it existed.
+  defp bucket_at(task, eod) do
+    cond do
+      completed_at_or_before?(task, eod) -> completed_bucket(task, eod)
+      claimed_at_or_before?(task, eod) -> :doing
+      inserted_before?(task, eod) -> :backlog
+      true -> nil
+    end
   end
 
-  defp doing_at?(task, eod) do
-    claimed_at_or_before?(task, eod) and not completed_at_or_before?(task, eod)
-  end
-
-  defp review_at?(task, eod) do
-    task.needs_review and completed_at_or_before?(task, eod) and
-      not reviewed_at_or_before?(task, eod)
-  end
-
-  defp done_at?(task, eod) do
-    reviewed_at_or_before?(task, eod) or
-      (completed_at_or_before?(task, eod) and not task.needs_review)
+  defp completed_bucket(task, eod) do
+    if task.needs_review and not reviewed_at_or_before?(task, eod), do: :review, else: :done
   end
 
   defp claimed_at_or_before?(%{claimed_at: %DateTime{} = dt}, eod),

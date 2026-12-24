@@ -9,7 +9,9 @@ defmodule Kanban.Imports.Report.Sources do
     * `boards`: the destination boards from the run's progress, with the
       board's name while it still exists;
     * `task_link_keys` and `source_link_keys`: the Jira keys a task of this
-      run was written for, directly or by a signed-off rewrite;
+      run was written for, directly or by a signed-off rewrite, tasks deleted
+      since included;
+    * `live_source_keys`: the `source_link_keys` that still have a task;
     * `rewrites`: the latest round of each group's rewrite, by group key,
       with the keys dropped with a reason and the keys held out of its
       bundle;
@@ -73,6 +75,7 @@ defmodule Kanban.Imports.Report.Sources do
           boards: [board()],
           task_link_keys: MapSet.t(String.t()),
           source_link_keys: MapSet.t(String.t()),
+          live_source_keys: MapSet.t(String.t()),
           rewrites: %{String.t() => rewrite()},
           left_choices: %{String.t() => map()},
           names: %{integer() => String.t()},
@@ -85,16 +88,17 @@ defmodule Kanban.Imports.Report.Sources do
     rewrites = rewrites(run)
     left_choices = Paths.left_choices(run)
 
-    %{
+    run
+    |> source_links()
+    |> Map.merge(%{
       rows: Paths.split_rows(run, Staging.split_items(run)),
       boards: boards(run),
       task_link_keys: task_link_keys(run),
-      source_link_keys: source_link_keys(run),
       rewrites: rewrites,
       left_choices: left_choices,
       names: names(rewrites, left_choices),
       unmatched_people: unmatched_people(run)
-    }
+    })
   end
 
   # -- boards -------------------------------------------------------------------
@@ -123,15 +127,21 @@ defmodule Kanban.Imports.Report.Sources do
     |> MapSet.new()
   end
 
-  defp source_link_keys(%Run{id: run_id}) do
-    from(l in SourceLink,
-      join: r in Rewrite,
-      on: r.id == l.rewrite_id,
-      where: r.run_id == ^run_id and not is_nil(l.external_key),
-      select: l.external_key
-    )
-    |> Repo.all()
-    |> MapSet.new()
+  # A link's task_id is nil once its task is deleted.
+  defp source_links(%Run{id: run_id}) do
+    links =
+      from(l in SourceLink,
+        join: r in Rewrite,
+        on: r.id == l.rewrite_id,
+        where: r.run_id == ^run_id and not is_nil(l.external_key),
+        select: {l.external_key, l.task_id}
+      )
+      |> Repo.all()
+
+    %{
+      source_link_keys: MapSet.new(links, &elem(&1, 0)),
+      live_source_keys: for({key, task_id} <- links, task_id, into: MapSet.new(), do: key)
+    }
   end
 
   # -- rewrites -----------------------------------------------------------------

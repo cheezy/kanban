@@ -8,7 +8,9 @@ defmodule Kanban.Imports.SourceLink do
   is indexed so a key finds the tasks that cover it, and `external_url`
   links to the issue, so it must be an `http` or `https` URL.
   `covered_lines` lists the source ids of the issue's lines the task covers.
-  The link goes with its task and with its rewrite.
+  The link goes with its rewrite. `task_id` is nilified when the task is
+  deleted or purged and the link stays, so the report still says the issue
+  was rewritten (`Kanban.Imports.Report`).
 
   These links are for rewritten epics; an issue imported as it is has a
   `Kanban.Imports.TaskLink` instead. `task_id` and `rewrite_id` are set by

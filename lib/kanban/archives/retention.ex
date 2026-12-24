@@ -9,17 +9,15 @@ defmodule Kanban.Archives.Retention do
   A task is removed when its column is on one of the given boards and its
   `archived_at` is strictly older than the cutoff, except:
 
-    * a goal while any of its children is not archived, or was archived at or
-      after the cutoff, so a goal never disappears from under live work and no
-      kept child loses its goal;
-    * a task that an unarchived task on the same board still lists in its
-      `dependencies`, mirroring the `:has_dependents` refusal of
-      `Kanban.Tasks.delete_task/2`;
     * a task on a board under an active legal hold (an Organization,
       workspace or board hold), through `Kanban.LegalHolds.Coverage`
       (`docs/plans/RETENTION-AND-LEGAL-HOLD-DESIGN.md` §5.2);
-    * a goal or duplicate original that a task on a held board names in its
-      `parent_id` or `duplicate_of_id`, which removing it would clear.
+    * a goal, duplicate original or dependency that a kept task points at: one
+      that is not archived, was archived at or after the cutoff, is on a held
+      board, or is itself kept by this rule. No such task then loses its goal,
+      its original or a task it waits for. The cutoff is this purge's, also
+      for a task on a board with a longer period.
+      `Kanban.Archives.Retention.Links` defines the links.
 
   A hold placed while the purge runs makes the database refuse the next batch
   with `KLH01` (§7.2). The purge then stops and returns
@@ -33,7 +31,12 @@ defmodule Kanban.Archives.Retention do
 
   Rows are removed `batch_size` at a time with one `DELETE` per batch, so a
   large backlog never holds one long lock; the loop stops when a batch removes
-  fewer rows than the batch size. It deliberately does not call
+  fewer rows than the batch size. A task goes no later than the tasks it
+  points at, so a run that stops between batches, or a task restored between
+  them, leaves no task whose goal, original or dependency is gone. Tasks that
+  nothing points at go first, and a batch takes in every remaining task that
+  points at one of its own, so it can be larger than `batch_size`. It
+  deliberately does not call
   `Kanban.Tasks.delete_task/2`, which reorders live tasks,
   broadcasts, emits per-task telemetry and deletes a goal whose last child
   goes: none of that applies to rows already off the board. The database
@@ -47,11 +50,11 @@ defmodule Kanban.Archives.Retention do
   (`Kanban.Organizations.ArchivedTaskRetention`) applies the same rules. It
   leaves the hold rule out on purpose: a release estimate counts what a held
   board would lose once its hold is released. `count_held_before/2` counts
-  the other side, the tasks past the cutoff kept only because a hold covers
-  their board.
+  the other side, the tasks past the cutoff kept only because of a hold.
   """
   import Ecto.Query, warn: false
 
+  alias Kanban.Archives.Retention.Links
   alias Kanban.Boards.Board
   alias Kanban.Columns.Column
   alias Kanban.LegalHolds.Coverage
@@ -133,8 +136,13 @@ defmodule Kanban.Archives.Retention do
   defp delete_batch(cutoff, batch_size, board_ids) do
     opts = if Repo.in_transaction?(), do: [mode: :savepoint], else: []
 
+    batch = cutoff |> deletable(board_ids) |> Links.batch(cutoff, batch_size, board_ids)
+
+    # A row that changed after the statement began is checked again by this
+    # query's own conditions only, so the age is repeated: a task restored
+    # meanwhile stays.
     {count, _rows} =
-      from(t in Task, where: t.id in subquery(eligible_ids(cutoff, batch_size, board_ids)))
+      from(t in Task, where: t.id in subquery(batch) and t.archived_at < ^cutoff)
       |> Repo.delete_all(opts)
 
     count
@@ -142,112 +150,67 @@ defmodule Kanban.Archives.Retention do
 
   @doc """
   Counts the archived tasks on `board_ids` that `purge_archived_before/3`
-  would remove with `cutoff`: archived before it, less kept goals and tasks an
-  unarchived task depends on. Returns 0 for no boards.
+  would remove with `cutoff` if no legal hold were active: archived before it,
+  less those a kept task points at. Returns 0 for no boards.
   """
   @spec count_archived_before(DateTime.t(), [pos_integer()]) :: non_neg_integer()
   def count_archived_before(%DateTime{}, []), do: 0
 
   def count_archived_before(%DateTime{} = cutoff, board_ids) when is_list(board_ids) do
+    cutoff = DateTime.truncate(cutoff, :second)
+
     cutoff
-    |> DateTime.truncate(:second)
-    |> selection()
-    |> on_boards(board_ids)
-    |> select([t], count(t.id))
-    |> Repo.one()
+    |> selection(board_ids)
+    |> Links.with_kept(cutoff, board_ids, holds: false)
+    |> count()
   end
 
   @doc """
   Counts the archived tasks on `board_ids` past `cutoff` that the purge would
-  remove but for a legal hold covering their board: the same selection as
-  `count_archived_before/2`, on held boards only. Returns 0 for no boards.
+  remove but for a legal hold: `count_archived_before/2` less what the purge
+  removes now. That is the tasks on held boards and the tasks only a held
+  board's task keeps, on any board. Returns 0 for no boards.
   """
   @spec count_held_before(DateTime.t(), [pos_integer()]) :: non_neg_integer()
   def count_held_before(%DateTime{}, []), do: 0
 
   def count_held_before(%DateTime{} = cutoff, board_ids) when is_list(board_ids) do
-    cutoff
-    |> DateTime.truncate(:second)
-    |> selection()
-    |> on_boards(board_ids)
-    |> with_board_and_workspace()
-    |> where(exists(Coverage.covering_hold_subquery()))
-    |> select([t], count(t.id))
-    |> Repo.one()
+    cutoff = DateTime.truncate(cutoff, :second)
+
+    removed_now =
+      cutoff
+      |> deletable(board_ids)
+      |> Links.with_kept(cutoff, board_ids, holds: true)
+      |> count()
+
+    count_archived_before(cutoff, board_ids) - removed_now
   end
 
-  defp eligible_ids(cutoff, batch_size, board_ids) do
-    cutoff
-    |> selection()
-    |> on_boards(board_ids)
-    |> with_board_and_workspace()
-    |> where(not exists(Coverage.covering_hold_subquery()))
-    |> where(not exists(held_referrers()))
-    |> order_by([t], t.id)
-    |> limit(^batch_size)
-    |> select([t], t.id)
-  end
-
-  # The tasks the purge removes with `cutoff`, shared by the purge and the count.
-  defp selection(cutoff) do
-    from(t in Task,
-      as: :task,
-      where: not is_nil(t.archived_at) and t.archived_at < ^cutoff,
-      where: not exists(kept_children(cutoff)),
-      where: not exists(unarchived_dependents())
-    )
-  end
-
-  defp on_boards(query, board_ids) do
-    from(t in query,
-      join: c in Column,
-      as: :column,
-      on: c.id == t.column_id,
-      where: c.board_id in ^board_ids
-    )
-  end
-
-  # The bindings Coverage.covering_hold_subquery/0 reads.
-  defp with_board_and_workspace(query) do
-    from([column: c] in query,
+  # The tasks the purge removes with `cutoff`, for a query with `"kept"`.
+  defp deletable(cutoff, board_ids) do
+    from([column: c] in selection(cutoff, board_ids),
       join: b in Board,
       as: :held_board,
       on: b.id == c.board_id,
       join: w in Workspace,
       as: :held_workspace,
-      on: w.id == b.workspace_id
+      on: w.id == b.workspace_id,
+      where: not exists(Coverage.covering_hold_subquery())
     )
   end
 
-  defp kept_children(cutoff) do
-    from(c in Task,
-      where: c.parent_id == parent_as(:task).id,
-      where: is_nil(c.archived_at) or c.archived_at >= ^cutoff,
-      select: 1
+  # The tasks on `board_ids` past `cutoff` that no kept task points at, for a
+  # query with the `"kept"` of `Links.with_kept/4`.
+  defp selection(cutoff, board_ids) do
+    from(t in Task,
+      as: :task,
+      join: c in Column,
+      as: :column,
+      on: c.id == t.column_id,
+      where: c.board_id in ^board_ids and t.archived_at < ^cutoff,
+      where: not exists(from(k in "kept", where: k.id == parent_as(:task).id, select: 1))
     )
   end
 
-  # A task on a held board whose parent or duplicate original is this task:
-  # deleting it would clear that link on a held row.
-  defp held_referrers do
-    from(r in Task,
-      join: rc in Column,
-      on: rc.id == r.column_id,
-      where: r.parent_id == parent_as(:task).id or r.duplicate_of_id == parent_as(:task).id,
-      where: fragment("public.board_legal_hold_active(?)", rc.board_id),
-      select: 1
-    )
-  end
-
-  defp unarchived_dependents do
-    from(d in Task,
-      join: dc in Column,
-      on: dc.id == d.column_id,
-      join: tc in Column,
-      on: tc.id == parent_as(:task).column_id,
-      where: dc.board_id == tc.board_id and is_nil(d.archived_at),
-      where: fragment("? && ARRAY[?]::varchar[]", d.dependencies, parent_as(:task).identifier),
-      select: 1
-    )
-  end
+  defp count(query), do: query |> select([task: t], count(t.id)) |> Repo.one()
 end
