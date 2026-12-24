@@ -8,10 +8,12 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   in the groups and the order of `Kanban.Agents.Wall.tiles/4`: Needs you, then
   Working. Each group is a responsive grid under its heading, and one with no tile
   shows no heading. The idle agents are below them
-  (`KanbanWeb.AgentsLive.Components.IdleStrip`) and the Latest activity panel
-  (`KanbanWeb.AgentsLive.Components.LatestActivity`) at their right. While an agent
-  is selected, its live panel (`KanbanWeb.LiveAgentPanel`, without the apps' view)
-  takes the place of the latest activity. It has none of the roster's feed.
+  (`KanbanWeb.AgentsLive.Components.IdleStrip`), then the tasks finished today
+  (`KanbanWeb.AgentsLive.Components.FinishedToday`), whatever the status, and the
+  Latest activity panel (`KanbanWeb.AgentsLive.Components.LatestActivity`) is at
+  their right. While an agent is selected, its live panel
+  (`KanbanWeb.LiveAgentPanel`, without the apps' view) takes the place of the latest
+  activity. It has none of the roster's feed.
 
   A tile, a card and an idle agent open that panel while the right column fits
   beside the tiles, and the agent's own page where it does not
@@ -31,8 +33,8 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   width, which the app's side menu takes a part of. The panel moves below the
   tiles when there is no room for both, and a grid has as many columns of at
   least 270 pixels as fit, so a phone shows one tile per row and the panel last.
-  The idle strip belongs to the tiles' side of that row, so it stays between the
-  tiles and the panel when the panel moves below.
+  The idle strip and Finished today belong to the tiles' side of that row, so they
+  stay between the tiles and the panel when the panel moves below.
 
   Only All and Idle show the strip. With Idle there is no tile to show, so the
   line that no agent matches is left out while the strip names one or folds the
@@ -43,6 +45,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
 
   alias KanbanWeb.AgentKey
   alias KanbanWeb.AgentsHeader
+  alias KanbanWeb.AgentsLive.Components.FinishedToday
   alias KanbanWeb.AgentsLive.Components.IdleStrip
   alias KanbanWeb.AgentsLive.Components.LatestActivity
   alias KanbanWeb.AgentsLive.Components.LiveIndicator
@@ -62,6 +65,8 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   attr :idle_agents, :list, required: true, doc: "the page's idle agents, in any status"
   attr :older_idle_agents, :list, default: [], doc: "the idle agents past the page's limit"
   attr :older_idle_open?, :boolean, default: false, doc: "whether their list is open"
+  attr :finished_today, :list, default: [], doc: "`Kanban.Agents.finished_today/3`"
+  attr :finished_today_open?, :boolean, default: false, doc: "whether all of them show"
   attr :boards, :list, required: true
   attr :board_id, :integer, default: nil
   attr :status, :atom, default: nil
@@ -177,6 +182,9 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
                   open?={@older_idle_open?}
                   selected_agent={@selected_agent}
                 />
+              </div>
+              <div style="margin-top: 12px;">
+                <FinishedToday.finished_today rows={@finished_today} open?={@finished_today_open?} />
               </div>
             </div>
             <%!-- Takes the focus when the panel closes and what opened it is gone. --%>

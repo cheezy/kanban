@@ -113,6 +113,24 @@ defmodule Kanban.Tasks.AgentWorkflow.ReviewTest do
       assert doing_task.reviewed_by_id == ctx.user.id
     end
 
+    test "a task returned to Doing keeps no completed_at", ctx do
+      for verdict <- [:changes_requested, :rejected] do
+        task =
+          ctx.in_review_task
+          |> Repo.reload!()
+          |> Ecto.Changeset.change(
+            column_id: ctx.review.id,
+            completed_at: DateTime.utc_now(:second)
+          )
+          |> Repo.update!()
+          |> Repo.preload(:column)
+          |> set_review_status(verdict, ctx.user)
+
+        assert {:ok, _doing_task} = AgentWorkflow.mark_reviewed(task, ctx.user)
+        assert {verdict, Repo.reload!(task).completed_at} == {verdict, nil}
+      end
+    end
+
     for {verdict, name} <- [
           approved: "an approval",
           changes_requested: "a request for changes",

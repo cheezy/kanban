@@ -1120,6 +1120,7 @@ msgstr "添加验证步骤"
 msgid "Agent"
 msgstr "代理"
 
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #: lib/kanban_web/notification_labels.ex
 #: lib/kanban_web/review_report_helpers/tokens.ex
@@ -1203,6 +1204,7 @@ msgstr "完成的代理"
 msgid "Completed at"
 msgstr "完成时间"
 
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
 #: lib/kanban_web/live/task_live/components/completion_section.ex
 #, elixir-autogen, elixir-format
 msgid "Completed by"
@@ -2573,6 +2575,7 @@ msgstr "吞吐量指标"
 msgid "Time Range"
 msgstr "时间范围"
 
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
 #: lib/kanban_web/live/metrics_live/cycle_time.html.heex
 #, elixir-autogen, elixir-format
 msgid "Time from claim to completion"
@@ -4845,6 +4848,7 @@ msgstr "测试策略"
 #: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/emails/digest_email.ex
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting for review"
 msgstr "等待审核"
@@ -21918,3 +21922,29 @@ msgstr "查看失败"
 msgctxt "wall button"
 msgid "Review"
 msgstr "审查"
+
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
+#, elixir-autogen, elixir-format
+msgid "A person"
+msgstr "某位成员"
+
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
+#, elixir-autogen, elixir-format
+msgid "Finished today"
+msgstr "今日完成的任务"
+
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
+#, elixir-autogen, elixir-format
+msgid "No review needed"
+msgstr "无需审核"
+
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
+#, elixir-autogen, elixir-format
+msgid "No task has been completed today."
+msgstr "今天还没有完成任何任务。"
+
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
+#, elixir-autogen, elixir-format
+msgid "Show %{count} more finished task"
+msgid_plural "Show %{count} more finished tasks"
+msgstr[0] "再显示 %{count} 个已完成的任务"

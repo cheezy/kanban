@@ -285,6 +285,7 @@ that names no task or a task on another board. See
 6. **If changes requested or rejected:**
    - Task moves back to Doing column
    - Task status changes back to `in_progress`
+   - `completed_at` is cleared if the task had one
    - Task remains assigned to the same agent
    - The response has no `hooks` list. Address the feedback, then complete the task again
 

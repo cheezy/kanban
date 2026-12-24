@@ -1120,6 +1120,7 @@ msgstr "Adicionar etapa de verificação"
 msgid "Agent"
 msgstr "Agente"
 
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #: lib/kanban_web/notification_labels.ex
 #: lib/kanban_web/review_report_helpers/tokens.ex
@@ -1203,6 +1204,7 @@ msgstr "Concluída pelo agente"
 msgid "Completed at"
 msgstr "Concluída em"
 
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
 #: lib/kanban_web/live/task_live/components/completion_section.ex
 #, elixir-autogen, elixir-format
 msgid "Completed by"
@@ -2575,6 +2577,7 @@ msgstr "Métricas de produtividade"
 msgid "Time Range"
 msgstr "Período"
 
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
 #: lib/kanban_web/live/metrics_live/cycle_time.html.heex
 #, elixir-autogen, elixir-format
 msgid "Time from claim to completion"
@@ -4853,6 +4856,7 @@ msgstr "Estratégia de testes"
 #: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/emails/digest_email.ex
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting for review"
 msgstr "Aguardando revisão"
@@ -22040,3 +22044,30 @@ msgstr "Ver a falha"
 msgctxt "wall button"
 msgid "Review"
 msgstr "Rever"
+
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
+#, elixir-autogen, elixir-format
+msgid "A person"
+msgstr "Uma pessoa"
+
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
+#, elixir-autogen, elixir-format
+msgid "Finished today"
+msgstr "Concluídas hoje"
+
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
+#, elixir-autogen, elixir-format
+msgid "No review needed"
+msgstr "Não precisa de revisão"
+
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
+#, elixir-autogen, elixir-format
+msgid "No task has been completed today."
+msgstr "Nenhuma tarefa foi concluída hoje."
+
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
+#, elixir-autogen, elixir-format
+msgid "Show %{count} more finished task"
+msgid_plural "Show %{count} more finished tasks"
+msgstr[0] "Mostrar mais %{count} tarefa concluída"
+msgstr[1] "Mostrar mais %{count} tarefas concluídas"

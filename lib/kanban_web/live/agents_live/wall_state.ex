@@ -44,6 +44,12 @@ defmodule KanbanWeb.AgentsLive.WallState do
   behind that line. Whether it is open is the page's, so it stays so through a
   load, a broadcast and a tick.
 
+  The Finished today list (`Kanban.Agents.finished_today/3`) is worked out with the
+  counts, from the same tasks and for the same day, so it always holds the tasks the
+  Completed count counts, also when the viewer's day changes while the page is open.
+  It is the page's too, whatever the status, and so is whether
+  `toggle_finished_today/1` has opened the rows past its first ones.
+
   A broadcast's event also joins the latest activity when its board is shown,
   whether or not the wall holds its task. Otherwise only a load changes the
   entries, so a claim, a move to Review and a completion appear with the reload
@@ -71,13 +77,15 @@ defmodule KanbanWeb.AgentsLive.WallState do
   @doc """
   Declares the stream of each group, where a tile's DOM id is the one
   `KanbanWeb.WallTile` renders, and holds no activity, no idle agent and no task to
-  review until the first load. The list of older idle agents starts closed.
+  review until the first load. The list of older idle agents and the rest of
+  Finished today start closed.
   """
   def configure(socket) do
     socket =
       socket
       |> assign(latest_activity: [], idle_agents: [])
       |> assign(older_idle_agents: [], older_idle_open?: false)
+      |> assign(finished_today: [], finished_today_open?: false)
       |> assign(needs_you_count: 0, reviewable_task_ids: MapSet.new())
 
     Enum.reduce(@streams, socket, fn {_group, name}, socket ->
@@ -187,15 +195,27 @@ defmodule KanbanWeb.AgentsLive.WallState do
   @doc "The socket with the list of older idle agents opened, or closed when it is open."
   def toggle_older_idle(socket), do: update(socket, :older_idle_open?, &(not &1))
 
-  # The agents, the idle ones, the older idle ones apart and the counts, from the
-  # sets already on the socket.
+  @doc "The socket with the rest of Finished today shown, or hidden when it shows."
+  def toggle_finished_today(socket), do: update(socket, :finished_today_open?, &(not &1))
+
+  # The agents, the idle ones, the older idle ones apart, the counts and the tasks
+  # finished today, from the sets already on the socket.
   defp assign_agents(socket, agents) do
     {shown, older} = Filters.fold_idle(agents, DateTime.utc_now())
 
     socket
     |> assign(agents: shown, idle_agents: idle_agents(shown), older_idle_agents: older)
-    |> assign(DataLoader.count_assigns(shown, socket.assigns))
+    |> assign_day(shown)
     |> assign(:needs_you_count, Agents.needs_you_count(shown))
+  end
+
+  # The day is read once, so the list and its count are of the same one.
+  defp assign_day(%{assigns: %{task_sets: sets, timezone: timezone} = assigns} = socket, shown) do
+    today = Agents.local_today(timezone)
+
+    socket
+    |> assign(DataLoader.count_assigns(shown, assigns, today))
+    |> assign(:finished_today, Agents.finished_today(sets.tasks, timezone, today))
   end
 
   @doc """

@@ -1,0 +1,210 @@
+defmodule KanbanWeb.AgentsLive.WallFinishedTodayTest do
+  @moduledoc """
+  The Finished today card on the wall's page (W3361): the tasks its Completed count
+  counts, on a load, on the tick that starts a new day, and under the page's filters.
+  """
+  # Not async: the LiveViews read the test's database connection, and a query counter
+  # is global.
+  use KanbanWeb.ConnCase, async: false
+
+  import Ecto.Query
+  import Kanban.AccountsFixtures
+  import Kanban.AgentWorkflowHelpers, only: [set_review_status: 3, valid_complete_params: 0]
+  import Kanban.BoardsFixtures
+  import Kanban.TasksFixtures
+  import Phoenix.LiveViewTest
+
+  alias Kanban.Columns
+  alias Kanban.Repo
+  alias Kanban.Tasks
+  alias Kanban.Tasks.AgentWorkflow
+  alias Kanban.Tasks.Task
+  alias KanbanWeb.AgentsLive.Filters
+
+  @agent "Claude Opus 5.6"
+  @wall "/agents?view=wall"
+  @card "[data-wall-finished-today]"
+  @toggle "#wall-finished-today-toggle"
+
+  setup :register_and_log_in_user
+
+  setup %{user: user} do
+    %{team: team(user)}
+  end
+
+  defp team(owner) do
+    board = ai_optimized_board_fixture(owner)
+    cols = board |> Columns.list_columns() |> Map.new(&{&1.name, &1})
+    %{owner: owner, board: board, cols: cols}
+  end
+
+  # A task an agent claimed and completed through the API's own functions.
+  defp complete(team, attrs \\ %{}) do
+    task = task_fixture(team.cols["Ready"], Map.merge(%{needs_review: false}, attrs))
+
+    {:ok, claimed, _hook} =
+      Tasks.claim_next_task([], team.owner, team.board.id, task.identifier, @agent)
+
+    params = Map.put(valid_complete_params(), "completed_by_agent", @agent)
+
+    {:ok, completed, _hooks} =
+      claimed
+      |> Repo.preload(:column)
+      |> AgentWorkflow.complete_task(team.owner, params, @agent)
+
+    Repo.preload(completed, :column, force: true)
+  end
+
+  defp set(task, changes),
+    do: Task |> where([t], t.id == ^task.id) |> Repo.update_all(set: changes)
+
+  defp wall(conn, path \\ @wall) do
+    {:ok, view, _html} = live(conn, path)
+    view
+  end
+
+  defp all(view, selector),
+    do: view |> render() |> LazyHTML.from_document() |> LazyHTML.query(selector)
+
+  # What the card lists and what the second card counts, which always agree.
+  defp finished(view) do
+    listed = view |> all("[data-finished-task]") |> LazyHTML.attribute("data-finished-task")
+    {Enum.sort(listed), length(listed) == completed_count(view)}
+  end
+
+  defp completed_count(view) do
+    :sys.get_state(view.pid).socket.assigns.stats.completed_today
+  end
+
+  defp count_queries(view, fun) do
+    pid = view.pid
+    seen = :counters.new(1, [])
+    id = "w3361-#{System.unique_integer([:positive])}"
+
+    handler = fn _event, _measurements, _metadata, _config ->
+      if self() == pid, do: :counters.add(seen, 1, 1)
+    end
+
+    :telemetry.attach(id, [:kanban, :repo, :query], handler, nil)
+
+    try do
+      fun.()
+      render(view)
+      :counters.get(seen, 1)
+    after
+      :telemetry.detach(id)
+    end
+  end
+
+  test "A row opens the replay of its task", %{conn: conn, team: team} do
+    task = complete(team)
+    view = wall(conn)
+
+    assert has_element?(view, "[data-wall-cards] #{@card}")
+    assert finished(view) == {[task.identifier], true}
+
+    {:error, {:live_redirect, %{to: path}}} =
+      view |> element("[data-finished-task=#{task.identifier}] a") |> render_click()
+
+    assert path =~ ~r{\A/agents/live/[^/]+/tasks/#{task.id}\z}
+
+    {:ok, _replay, html} = live(conn, path)
+    assert html =~ task.identifier
+    assert html =~ "Earlier task"
+  end
+
+  test "A task sent back for changes leaves the list on the next load",
+       %{conn: conn, team: team, user: user} do
+    task = complete(team, %{needs_review: true})
+    # A completion that waits for review has no completed_at of its own. A status
+    # saved in the web form, and the App Review demo's data, give it one.
+    set(task, completed_at: DateTime.utc_now(:second))
+
+    view = wall(conn)
+    assert finished(view) == {[task.identifier], true}
+    assert has_element?(view, "[data-finished-ending=waiting]", "Waiting for review")
+
+    {:ok, _doing} =
+      Task
+      |> Repo.get!(task.id)
+      |> Repo.preload(:column)
+      |> set_review_status(:changes_requested, user)
+      |> AgentWorkflow.mark_reviewed(user)
+
+    send(view.pid, :refresh_agents_data)
+    assert finished(view) == {[], true}
+    assert has_element?(view, "[data-finished-today-empty]")
+  end
+
+  test "The list empties with the Completed count when the viewer's day changes",
+       %{conn: conn, team: team} do
+    task = complete(team)
+    view = wall(conn)
+    assert finished(view) == {[task.identifier], true}
+
+    # The page's tasks are a day older: the database is not, and nothing is read.
+    :sys.replace_state(view.pid, fn state ->
+      update_in(state.socket.assigns.task_sets.tasks, fn tasks ->
+        Enum.map(tasks, &%{&1 | completed_at: DateTime.add(&1.completed_at, -1, :day)})
+      end)
+    end)
+
+    assert count_queries(view, fn -> send(view.pid, :tick) end) == 0
+    assert finished(view) == {[], true}
+    assert completed_count(view) == 0
+    assert has_element?(view, "[data-finished-today-empty]")
+  end
+
+  # Edge case: an archived task completed today.
+  test "An archived task completed today is listed and counted", %{conn: conn, team: team} do
+    task = complete(team)
+    set(task, archived_at: DateTime.utc_now(:second))
+
+    assert conn |> wall() |> finished() == {[task.identifier], true}
+  end
+
+  test "No status changes the list", %{conn: conn, team: team} do
+    task = complete(team)
+
+    for status <- Filters.statuses() do
+      view = wall(conn, "#{@wall}&status=#{status}")
+      assert {status, finished(view)} == {status, {[task.identifier], true}}
+    end
+  end
+
+  test "the board menu narrows the list, and another user's tasks are never in it",
+       %{conn: conn, team: team, user: user} do
+    mine = complete(team)
+    other_board = team(user)
+    other = complete(other_board)
+    complete(team(user_fixture()))
+
+    assert conn |> wall() |> finished() ==
+             {Enum.sort([mine.identifier, other.identifier]), true}
+
+    assert conn |> wall("#{@wall}&board_id=#{other_board.board.id}") |> finished() ==
+             {[other.identifier], true}
+  end
+
+  test "the button shows the rest, which stays open through a tick and a load",
+       %{conn: conn, team: team} do
+    for _ <- 1..11, do: complete(team)
+    view = wall(conn)
+    rows = fn -> view |> all("[data-finished-task]") |> Enum.count() end
+
+    assert rows.() == 10
+    assert has_element?(view, "#{@toggle}[aria-expanded=false]", "Show 1 more finished task")
+
+    assert count_queries(view, fn -> view |> element(@toggle) |> render_click() end) == 0
+    assert rows.() == 11
+    assert has_element?(view, "#{@toggle}[aria-expanded=true]")
+
+    for message <- [:tick, :refresh_agents_data] do
+      send(view.pid, message)
+      assert {message, rows.()} == {message, 11}
+    end
+
+    view |> element(@toggle) |> render_click()
+    assert rows.() == 10
+  end
+end

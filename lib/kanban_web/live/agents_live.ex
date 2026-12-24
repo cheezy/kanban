@@ -51,8 +51,8 @@ defmodule KanbanWeb.AgentsLive do
   filtered page can be reloaded and shared. Both are client-supplied: a board the
   viewer cannot see and an unknown status are ignored. The status only narrows
   what is already loaded, after each load, event and tick: the roster, or the
-  wall's tiles and idle strip. It never changes the counts or the wall's latest
-  activity.
+  wall's tiles and idle strip. It never changes the counts, or the wall's tasks
+  finished today and latest activity.
 
   The page also listens for access changes, as the `me:agents` channel does:
   `{Kanban.Boards, :members_changed, board_id}` on each board's
@@ -72,15 +72,15 @@ defmodule KanbanWeb.AgentsLive do
   is open), `WallState` (the wall), and the components
   `Components.Roster`, `Components.StatusFilter`, `Components.StatusPills`,
   `Components.ViewToggle`, `Components.Wall`, `Components.WallStats`,
-  `Components.IdleStrip`, `Components.LatestActivity` and
-  `Components.LiveIndicator`.
+  `Components.IdleStrip`, `Components.FinishedToday`, `Components.LatestActivity`
+  and `Components.LiveIndicator`.
 
   `?view=wall` shows the wall (`Components.Wall`) in place of the roster and feed,
   on the same route and with the same filters and counts: a title row, the stat
   cards, the status pills in place of the status menu, a tile per held task and a
-  card per session between tasks, under Needs you or Working, the idle strip and the
-  Latest activity panel, whose place the live panel of a selected agent takes. The
-  selection is not in the URL, and a change of view ends it.
+  card per session between tasks, under Needs you or Working, the idle strip, the
+  Finished today card and the Latest activity panel, whose place the live panel of a
+  selected agent takes. The selection is not in the URL, and a change of view ends it.
 
   Each target's delivery status, its at-risk reasons and the Reassign,
   Reprioritize and Undo interventions live on the target page
@@ -351,6 +351,10 @@ defmodule KanbanWeb.AgentsLive do
   def handle_event("toggle_older_idle", _params, socket),
     do: {:noreply, WallState.toggle_older_idle(socket)}
 
+  @impl true
+  def handle_event("toggle_finished_today", _params, socket),
+    do: {:noreply, WallState.toggle_finished_today(socket)}
+
   # Any other event is ignored. A tab opened before W3183 can still send the
   # Reassign, Reprioritize and Undo events this page no longer handles; ignoring
   # them keeps the page alive instead of crashing it into a remount.
@@ -429,6 +433,8 @@ defmodule KanbanWeb.AgentsLive do
             idle_agents={@idle_agents}
             older_idle_agents={@older_idle_agents}
             older_idle_open?={@older_idle_open?}
+            finished_today={@finished_today}
+            finished_today_open?={@finished_today_open?}
             boards={@boards}
             board_id={@board_id}
             status={@status}

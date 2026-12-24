@@ -12,6 +12,7 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
 
   alias Kanban.Agents
   alias Kanban.Agents.Agent
+  alias Kanban.Agents.FinishedToday
   alias Kanban.Agents.LatestActivity
   alias KanbanWeb.AgentsLive
   alias KanbanWeb.AgentsLive.Components.Wall
@@ -24,6 +25,23 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
   @panel_lead "Open an agent's live panel beside the wall."
   @groups_lead "What needs you comes first on the wall."
 
+  @finished_lead "See what was finished today on the wall."
+
+  # Eleven tasks finished today, with one of each ending and one by nobody known.
+  defp finished_today do
+    for id <- 1..11 do
+      %{
+        id: id,
+        identifier: "W#{id}",
+        title: "Task #{id}",
+        agent: if(id > 1, do: {"Agent One", "1"}),
+        person: nil,
+        duration_ms: 60_000,
+        ending: Enum.at([:approved, :no_review, :waiting], rem(id, 3))
+      }
+    end
+  end
+
   # The wall with one of everything its title row, cards, buttons and strip show.
   defp wall(assigns \\ []) do
     base = [
@@ -35,6 +53,7 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
       idle_agents: [%Agent{name: "Agent One", owner_key: "1", status: :idle}],
       older_idle_agents:
         for(n <- 1..4, do: %Agent{name: "Older #{n}", owner_key: "1", status: :idle}),
+      finished_today: finished_today(),
       boards: [],
       connected_count: 2,
       fleet_health: %{working: 3, waiting: 1, idle: 1, silent: 1, failed_hook: 1, stuck: 1},
@@ -229,6 +248,37 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
                "the idle agents of the last #{Agents.idle_hours()} hours"
     end
 
+    test "the user page, the guide and the CHANGELOG describe Finished today as rendered" do
+      html = wall()
+      [button] = labels(html, "#wall-finished-today-toggle")
+      endings = html |> labels("[data-finished-ending]") |> Enum.uniq()
+      assert Enum.sort(endings) == ["Approved", "No review needed", "Waiting for review"]
+
+      for {name, text} <- [
+            {"the user page", page_wall_section()},
+            {"the guide", guide_step("watching-your-agents", "Opening the Agents Page")},
+            {"the CHANGELOG", changelog_entry(@finished_lead)}
+          ] do
+        for label <- labels(html, "#wall-finished-today-title") ++ endings do
+          assert label in bold(text), "#{name} does not name #{inspect(label)}"
+        end
+
+        assert text =~ "*#{button}*"
+        assert text =~ "newest #{FinishedToday.limit()} show"
+      end
+
+      assert page_wall_section() =~ "*A person*"
+      assert hd(labels(html, "[data-finished-by]")) == "Completed by A person"
+
+      empty = [finished_today: []] |> wall() |> labels("[data-finished-today-empty]")
+      assert page_wall_section() =~ "*#{hd(empty)}*"
+
+      assert guide_step("watch-your-agents-work", "Opening an Agent's Live Panel") =~
+               "**Finished today**"
+
+      assert changelog_html_entry(@finished_lead) == changelog_entry(@finished_lead)
+    end
+
     test "every text says where selecting an agent opens its panel and how it closes" do
       for text <- [
             page_wall_section(),
@@ -283,6 +333,7 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
             {"#agents-status-pills", "KanbanWeb.AgentsLive.Components.StatusPills"},
             {"#wall-grid", "KanbanWeb.WallTile"},
             {"[data-wall-idle]", "KanbanWeb.AgentsLive.Components.IdleStrip"},
+            {"[data-wall-finished-today]", "KanbanWeb.AgentsLive.Components.FinishedToday"},
             {"[data-wall-latest-activity]", "KanbanWeb.AgentsLive.Components.LatestActivity"}
           ] do
         assert html |> LazyHTML.query(selector) |> Enum.count() == 1

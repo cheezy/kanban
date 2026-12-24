@@ -25,6 +25,7 @@ defmodule Kanban.Agents do
     * `Kanban.Agents.Wall` — one tile per claimed task and one item per session
       between tasks for the wall view, in the wall's sort order;
     * `Kanban.Agents.LatestActivity` — the wall's list of what agents did last;
+    * `Kanban.Agents.FinishedToday` — the wall's list of the tasks completed today;
     * `Kanban.Agents.BetweenTasks` — live sessions between tasks (called directly);
     * `Kanban.Agents.LiveRoster` — the reads and roster `/agents` and the live
       panel share (called directly);
@@ -57,6 +58,7 @@ defmodule Kanban.Agents do
   alias Kanban.Agents.Claims
   alias Kanban.Agents.Event
   alias Kanban.Agents.Events
+  alias Kanban.Agents.FinishedToday
   alias Kanban.Agents.HookOutcome
   alias Kanban.Agents.LatestActivity
   alias Kanban.Agents.Metrics
@@ -246,16 +248,26 @@ defmodule Kanban.Agents do
 
   `timezone` is the viewer's IANA zone — the "today" boundary for the counters
   is derived in it (defaulting to `"Etc/UTC"`,
-  with a UTC fallback for an unknown zone).
+  with a UTC fallback for an unknown zone). `today` is as in `finished_today/3`.
   """
-  @spec header_stats_from([Task.t()], String.t()) :: %{
+  @spec header_stats_from([Task.t()], String.t(), Date.t() | nil) :: %{
           created_today: non_neg_integer(),
           claimed_today: non_neg_integer(),
           completed_today: non_neg_integer(),
           approved_today: non_neg_integer()
         }
-  def header_stats_from(tasks, timezone \\ "Etc/UTC"),
-    do: Metrics.header_stats_from(tasks, timezone)
+  def header_stats_from(tasks, timezone \\ "Etc/UTC", today \\ nil),
+    do: Metrics.header_stats_from(tasks, timezone, today)
+
+  @doc """
+  The wall's Finished today list: a row for each of the loaded `tasks` that
+  `header_stats_from/3` counts as completed today, newest first. `today` is the
+  viewer's current day in `timezone`, read from the clock when it is nil. See
+  `Kanban.Agents.FinishedToday`.
+  """
+  @spec finished_today([map()], String.t(), Date.t() | nil) :: [FinishedToday.row()]
+  def finished_today(tasks, timezone, today \\ nil),
+    do: tasks |> Metrics.completed_today(timezone, today) |> FinishedToday.rows()
 
   @doc """
   Returns fleet-health rollup counts for the scoped agent set.

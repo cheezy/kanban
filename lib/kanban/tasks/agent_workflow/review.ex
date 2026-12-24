@@ -221,7 +221,8 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
   # claimed_at, which the task keeps. The claim gets a fresh hour from the
   # return, as from a claim: the review can outlast the claim's hour, and an
   # expired claim would answer the holder's heartbeats with claim_expired. For
-  # the same reason the agent's silence counts from returned_to_doing_at.
+  # the same reason the agent's silence counts from returned_to_doing_at. A
+  # completed_at the task already had is cleared, as on every move to Doing.
   defp run_return_to_doing_transaction(task, user, doing_column) do
     Repo.transaction(fn ->
       next_position = Positioning.get_next_position_locked(doing_column)
@@ -233,6 +234,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
           reviewed_by_id: reviewer_id(task, user),
           column_id: doing_column.id,
           position: next_position,
+          completed_at: nil,
           returned_to_doing_at: DateTime.utc_now()
         })
         |> renew_claim()

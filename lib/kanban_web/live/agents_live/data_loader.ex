@@ -185,15 +185,22 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
   Runs no query, so both views work the counts out again on a load, a broadcast
   and a tick. Give it every agent of the page, not those of the chosen status.
+  `today` is the viewer's current day, read from the clock when it is nil.
   """
-  @spec count_assigns([Agents.Agent.t()], %{
-          :task_sets => %{:tasks => [map()], optional(any()) => any()},
-          :timezone => String.t(),
-          optional(any()) => any()
-        }) :: %{fleet_health: map(), between_tasks_count: non_neg_integer(), stats: map()}
-  def count_assigns(agents, %{task_sets: %{tasks: tasks}, timezone: timezone}) do
+  @spec count_assigns(
+          [Agents.Agent.t()],
+          %{
+            :task_sets => %{:tasks => [map()], optional(any()) => any()},
+            :timezone => String.t(),
+            optional(any()) => any()
+          },
+          Date.t() | nil
+        ) :: %{fleet_health: map(), between_tasks_count: non_neg_integer(), stats: map()}
+  def count_assigns(agents, assigns, today \\ nil) do
+    %{task_sets: %{tasks: tasks}, timezone: timezone} = assigns
+
     %{
-      stats: Agents.header_stats_from(tasks, timezone),
+      stats: Agents.header_stats_from(tasks, timezone, today),
       # Its :working is Agents.working_count_from/1 over the selected boards'
       # displayed roster: the same count the app's surfaces use (W3172).
       fleet_health: Agents.fleet_health_from(agents),

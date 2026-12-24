@@ -20,7 +20,7 @@ There are four ways to open it.
 
 - On the Agents page. Click an agent's card on `/agents`. The panel opens above the feed and the feed shows only that agent, under a violet chip that says *Filtering by* and the agent's name. Click the card again, or the chip's **Clear** button, to close it. The choice is not in the page address, so reloading the page closes it. Only an agent on the roster can be opened this way. An idle agent that has left the roster, or the name of a subagent, is ignored: an idle agent is on it for 24 hours after its last activity, and its own page still opens after that, until it is dormant.
 - On a page of its own. **Open details** in the panel's header opens `/agents/live/:agent_key`. The page is called *Live agent view*, and its breadcrumbs read Workspace / Agents / Live agent view. ← **Agents** at the top goes back to the Agents page, and it is there while the page loads. While it loads it says *Loading the agent's activity…*. The agent key is the agent's owner and name, encoded for use in a web address. It is neither a secret nor a permission: whoever opens the address needs access of their own.
-- As a replay. Each task under **Earlier today** opens `/agents/live/:agent_key/tasks/:task_id`. The page is called *Earlier task* and says *Worked on by* and the agent's name. It has the same ← **Agents** link at the top. It shows that one task's card, **Steps**, **Hooks** and **Activity**. It is read-only and follows nothing live.
+- As a replay. Each task under **Earlier today**, and each one an agent completed under [Finished today](#finished-today) on the wall, opens `/agents/live/:agent_key/tasks/:task_id`. The page is called *Earlier task* and says *Worked on by* and the agent's name. It has the same ← **Agents** link at the top. It shows that one task's card, **Steps**, **Hooks** and **Activity**. It is read-only and follows nothing live.
 - From the wall. Selecting a tile, a card or an idle agent on the [Wall view](#wall-view) opens the panel at the right of the tiles, in place of the latest activity. Where the wall has no room for that, such as on a phone, it opens the agent's own page, `/agents/live/:agent_key`, in the same tab. See [An agent's panel](#an-agents-panel).
 
 ## Who can see it
@@ -38,7 +38,7 @@ A dormant agent's past tasks can still be replayed. If you lose access to a boar
 
 ## Wall view
 
-The wall is the Agents page laid out for watching many tasks at once, for example on a second screen. From top to bottom it has a title row, two cards of counts, a row of status buttons, and then a card for each piece of work with the idle agents below them and the latest activity at their right. On a phone everything is in one column, in the same order, with the latest activity last.
+The wall is the Agents page laid out for watching many tasks at once, for example on a second screen. From top to bottom it has a title row, two cards of counts, a row of status buttons, and then a card for each piece of work with the idle agents and the tasks finished today below them and the latest activity at their right. On a phone everything is in one column, in the same order, with the latest activity last.
 
 Open it with the toggle on `/agents`: **Roster** is the usual page and **Wall** is the wall, at `/agents?view=wall`. The toggle keeps the board and the status you chose. The same people see the wall as see the rest of the Agents page. See [Who can see it](#who-can-see-it).
 
@@ -58,13 +58,13 @@ The first card counts the work going on. Apart from **Needs you**, its numbers a
 - **Failed hook**: agents whose light is **Failed**.
 - **Stuck**: agents without live reporting that are stuck. It shows only when there are any. See [Failed and Stuck](#failed-and-stuck).
 
-The second card, **Today**, counts the tasks **Created**, **Claimed**, **Completed** and **Approved** today, in your timezone.
+The second card, **Today**, counts the tasks **Created**, **Claimed**, **Completed** and **Approved** today, in your timezone. [Finished today](#finished-today) lists the completed ones.
 
 ### The status buttons
 
 In place of the roster's status menu, the wall has one button for each status: **All**, **Active**, **Quiet**, **Silent**, **Failed hook**, **Between tasks**, **Waiting** and **Idle**. One is chosen at a time, and it has a check mark. A status shows every tile and card of the agents in it, except for two: **Between tasks** shows only the cards of sessions between tasks, and **Idle** shows only the idle agents.
 
-The buttons change the cards and the idle agents, never the counts or the latest activity. The status is kept in the page address, so you can reload or share the wall as you see it. When there is nothing to show, the wall says *No task is claimed right now.*, or names the status you chose.
+The buttons change the cards and the idle agents, never the counts, the tasks finished today or the latest activity. The status is kept in the page address, so you can reload or share the wall as you see it. When there is nothing to show, the wall says *No task is claimed right now.*, or names the status you chose.
 
 ### The tiles and cards
 
@@ -104,6 +104,19 @@ An idle agent stays in the strip and in the count for 24 hours after its last ac
 
 The roster leaves the same older agents out of its cards and its **Idle** count. Such an agent's own page still opens, and the Stride apps still list it, until it is dormant. Whoever runs the Stride server can change the 24 hours: `idle_hours` under `config :kanban, Kanban.Agents`.
 
+### Finished today
+
+**Finished today** lists the tasks that **Completed** counts on the second card, the newest first, so it holds the tasks completed since midnight in your timezone. Each row has:
+
+- The task's identifier and title.
+- Who completed it. A row completed by an agent opens the [replay](#where-it-opens) of that task. A row completed by a person names the person and opens nothing. It says *A person* when the task was moved to Done by hand, as the completion then records nobody.
+- The time from the claim to the completion. For a task that was reviewed, that includes the wait for the review. It is left out when the task has no claim time, or one that is not before its completion.
+- How it ended: **Approved**, **No review needed** or **Waiting for review**. It is left out when the last review asked for changes or rejected the work.
+
+The newest 10 show. When there are more, a line below them, as in *Show 1 more finished task*, opens the rest, and closes them again. It stays open while the page updates. With nothing to list the card says *No task has been completed today.*
+
+A task in Review usually isn't listed, because its completion time is set when the review is approved. **Waiting for review** shows for a task that has a completion time without an approval, such as one saved with the status Completed in the task form. A completed task that is sent back for changes leaves the list and the count when it returns to Doing.
+
 ### The latest activity
 
 **Latest activity** lists the last 10 things the agents did, newest first:
@@ -116,9 +129,9 @@ Each entry has its time, the agent and the task, or the goal for `after_goal`, h
 
 ### How the wall updates
 
-The wall updates live. A step or hook event changes its tile without a reload, can move it to the other group, and joins the latest activity. A claim, a move to Review, a completion, a claimed task that someone archives, restores, deletes or moves to another column, and a session that starts or ends make the page read the data again. The tiles, the counts, the idle agents and the latest activity then follow together. The card of a session between tasks goes when the session claims a task, ends or sends no signal for as long as makes a claim **Silent**.
+The wall updates live. A step or hook event changes its tile without a reload, can move it to the other group, and joins the latest activity. A claim, a move to Review, a completion, a claimed task that someone archives, restores, deletes or moves to another column, and a session that starts or ends make the page read the data again. The tiles, the counts, the idle agents, the tasks finished today and the latest activity then follow together. The card of a session between tasks goes when the session claims a task, ends or sends no signal for as long as makes a claim **Silent**.
 
-Every 15 seconds the signal lights, the counts, the idle agents and every elapsed time on the tiles move on from what the page has already read, so a light can turn without a new event. A task that goes **Silent** moves to **Needs you** then.
+Every 15 seconds the signal lights, the counts, the idle agents, the tasks finished today and every elapsed time on the tiles move on from what the page has already read, so a light can turn without a new event. A task that goes **Silent** moves to **Needs you** then.
 
 ### An agent's panel
 

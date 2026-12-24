@@ -44,24 +44,37 @@ defmodule Kanban.Agents.Metrics do
 
   @doc """
   Header counters computed from an already-fetched task list. Same shape and
-  rules as `header_stats/1`; lets the Agents view share one fetch.
+  rules as `header_stats/1`; lets the Agents view share one fetch. `today` is as in
+  `completed_today/3`, which decides the completed count.
   """
-  @spec header_stats_from([Kanban.Tasks.Task.t()], String.t()) :: %{
+  @spec header_stats_from([Kanban.Tasks.Task.t()], String.t(), Date.t() | nil) :: %{
           created_today: non_neg_integer(),
           claimed_today: non_neg_integer(),
           completed_today: non_neg_integer(),
           approved_today: non_neg_integer()
         }
-  def header_stats_from(tasks, timezone \\ "Etc/UTC") do
-    today = local_today(timezone)
+  def header_stats_from(tasks, timezone \\ "Etc/UTC", today \\ nil) do
+    today = today || local_today(timezone)
 
     %{
       created_today: count_on_day(tasks, :inserted_at, today, timezone),
       claimed_today: count_on_day(tasks, :claimed_at, today, timezone),
-      completed_today: count_on_day(tasks, :completed_at, today, timezone),
+      completed_today: tasks |> completed_today(timezone, today) |> length(),
       approved_today: count_approved_on(tasks, today, timezone)
     }
   end
+
+  @doc """
+  The `tasks` completed today in `timezone`: the one rule behind the header's
+  completed count and the wall's list of them (`Kanban.Agents.FinishedToday`).
+
+  `today` is the viewer's current day, read from the clock when it is nil. A caller
+  that shows both reads it once and gives it to both, so that they agree at
+  midnight.
+  """
+  @spec completed_today([map()], String.t(), Date.t() | nil) :: [map()]
+  def completed_today(tasks, timezone \\ "Etc/UTC", today \\ nil),
+    do: on_day(tasks, :completed_at, today || local_today(timezone), timezone)
 
   @typedoc "The fleet-health counts of `fleet_health/1` and `fleet_health_from/1`."
   @type fleet_health :: %{
@@ -184,8 +197,11 @@ defmodule Kanban.Agents.Metrics do
 
   # --- private helpers -------------------------------------------------------
 
-  defp count_on_day(tasks, field, date, timezone) do
-    Enum.count(tasks, fn task ->
+  defp count_on_day(tasks, field, date, timezone),
+    do: tasks |> on_day(field, date, timezone) |> length()
+
+  defp on_day(tasks, field, date, timezone) do
+    Enum.filter(tasks, fn task ->
       case Map.get(task, field) do
         %DateTime{} = dt ->
           local_date(dt, timezone) == date

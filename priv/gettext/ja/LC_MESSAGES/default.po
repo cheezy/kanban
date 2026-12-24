@@ -1120,6 +1120,7 @@ msgstr "検証手順を追加"
 msgid "Agent"
 msgstr "エージェント"
 
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #: lib/kanban_web/notification_labels.ex
 #: lib/kanban_web/review_report_helpers/tokens.ex
@@ -1203,6 +1204,7 @@ msgstr "完了したエージェント"
 msgid "Completed at"
 msgstr "完了日時"
 
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
 #: lib/kanban_web/live/task_live/components/completion_section.ex
 #, elixir-autogen, elixir-format
 msgid "Completed by"
@@ -2573,6 +2575,7 @@ msgstr "スループットメトリクス"
 msgid "Time Range"
 msgstr "期間"
 
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
 #: lib/kanban_web/live/metrics_live/cycle_time.html.heex
 #, elixir-autogen, elixir-format
 msgid "Time from claim to completion"
@@ -4845,6 +4848,7 @@ msgstr "テスト戦略"
 #: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
 #: lib/kanban_web/emails/digest_email.ex
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting for review"
 msgstr "レビュー待ち"
@@ -21915,3 +21919,29 @@ msgstr "失敗を見る"
 msgctxt "wall button"
 msgid "Review"
 msgstr "レビューする"
+
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
+#, elixir-autogen, elixir-format
+msgid "A person"
+msgstr "人"
+
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
+#, elixir-autogen, elixir-format
+msgid "Finished today"
+msgstr "今日完了したタスク"
+
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
+#, elixir-autogen, elixir-format
+msgid "No review needed"
+msgstr "レビュー不要"
+
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
+#, elixir-autogen, elixir-format
+msgid "No task has been completed today."
+msgstr "今日完了したタスクはまだありません。"
+
+#: lib/kanban_web/live/agents_live/components/finished_today.ex
+#, elixir-autogen, elixir-format
+msgid "Show %{count} more finished task"
+msgid_plural "Show %{count} more finished tasks"
+msgstr[0] "完了したタスクをさらに %{count} 件表示"

@@ -128,6 +128,21 @@
               <code>docs/live-agent-view.md</code> describes it.
             </li>
             <li>
+              <strong>See what was finished today on the wall.</strong> Below
+              the idle agents, <strong>Finished today</strong> lists the tasks
+              that <strong>Completed</strong> counts, the newest first: the
+              task, who completed it, the time from claim to completion, and how
+              it ended, <strong>Approved</strong>, <strong>No review
+              needed</strong> or <strong>Waiting for review</strong>. Selecting
+              a task that an agent completed opens its replay. One completed by
+              a person names the person, or says <em>A person</em> when it was
+              moved to Done by hand. The newest 10 show, and a line as in
+              <em>Show 1 more finished task</em> opens the rest. The list
+              follows the board menu and your timezone, and no status changes
+              it. The labels are translated in all seven languages.
+              <code>docs/live-agent-view.md</code> describes it.
+            </li>
+            <li>
               <strong>The live agent view is explained.</strong>
               <code>docs/live-agent-view.md</code> describes the live panel
               that opens from an agent's card on <code>/agents</code>, on a
@@ -601,6 +616,13 @@
             class="list-disc list-inside mb-4 ml-4 space-y-2 text-[13px] leading-relaxed"
             style="color: var(--ink-2);"
           >
+            <li>
+              <strong>A task sent back for changes no longer counts as
+              completed.</strong> A task in Review that already had a completion
+              time kept it when a reviewer sent it back to Doing, so the Agents
+              page still counted it as completed. The time is now cleared, as on
+              every other move to Doing.
+            </li>
             <li>
               <strong>Followers of an agent hear about each completed task
               once.</strong> The notification for a completed task could go
