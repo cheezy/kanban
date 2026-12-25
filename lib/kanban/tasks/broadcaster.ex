@@ -8,6 +8,7 @@ defmodule Kanban.Tasks.Broadcaster do
   """
 
   alias Kanban.AgentActivity.ActivityPayload
+  alias Kanban.Columns.Column
   alias Kanban.Repo
   alias Kanban.Tasks.Task
   alias Kanban.Webhooks.Events
@@ -161,6 +162,30 @@ defmodule Kanban.Tasks.Broadcaster do
 
     Phoenix.PubSub.broadcast(Kanban.PubSub, "agents:#{board_id}", {:agent_event, payload})
   end
+
+  @doc """
+  Tells the open `/agents` pages which tasks one bulk action changed, as
+  `{:tasks_changed, tasks}` on the board's `"agents:\#{board_id}"` topic, so that they can
+  see whether the Up next card has to be read again. The board's own topic hears of the
+  last task only (`Kanban.Tasks.BulkActions`), which is enough when it is the only one:
+  fewer than two tasks send nothing. The apps' channels ignore this message.
+  """
+  @spec broadcast_tasks_changed([Task.t()]) :: :ok | {:error, term()}
+  def broadcast_tasks_changed([_first, _second | _rest] = tasks) do
+    [%{column: %Column{board_id: board_id}} | _rest] = tasks = Repo.preload(tasks, :column)
+    Phoenix.PubSub.broadcast(Kanban.PubSub, "agents:#{board_id}", {:tasks_changed, tasks})
+  end
+
+  def broadcast_tasks_changed(_tasks), do: :ok
+
+  @doc """
+  Tells the open `/agents` pages that the tasks of `column` have a new order, as
+  `{:tasks_reordered, column}` on the board's `"agents:\#{board_id}"` topic. Nothing else
+  announces a drag inside a column. The apps' channels ignore this message.
+  """
+  @spec broadcast_tasks_reordered(Column.t()) :: :ok | {:error, term()}
+  def broadcast_tasks_reordered(%Column{board_id: board_id} = column),
+    do: Phoenix.PubSub.broadcast(Kanban.PubSub, "agents:#{board_id}", {:tasks_reordered, column})
 
   defp agent_event_kind(:task_created), do: :create
   defp agent_event_kind(:task_claimed), do: :claim

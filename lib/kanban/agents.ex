@@ -27,6 +27,7 @@ defmodule Kanban.Agents do
     * `Kanban.Agents.FailedGoals` — the goals whose after-goal step failed;
     * `Kanban.Agents.LatestActivity` — the wall's list of what agents did last;
     * `Kanban.Agents.FinishedToday` — the wall's list of the tasks completed today;
+    * `Kanban.Agents.UpNext` — the wall's list of the tasks in Ready (called directly);
     * `Kanban.Agents.BetweenTasks` — live sessions between tasks (called directly);
     * `Kanban.Agents.LiveRoster` — the reads and roster `/agents` and the live
       panel share (called directly);

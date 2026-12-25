@@ -545,6 +545,27 @@ defmodule Kanban.Tasks.AgentQueriesTest do
       assert AgentQueries.get_next_task([], board.id).id == second.id
     end
 
+    # W3372: only two Ready columns can hold tasks of the same priority and position.
+    test "two Ready columns with equal priority and position give the older task first", %{
+      ready: ready,
+      board: board,
+      user: user
+    } do
+      other =
+        board
+        |> Kanban.ColumnsFixtures.column_fixture(%{name: "Later"})
+        |> Ecto.Changeset.change(name: "ready")
+        |> Repo.update!()
+
+      older = ready_task(other, user, "high")
+      newer = ready_task(ready, user, "high")
+      assert newer.position == older.position
+
+      assert AgentQueries.get_next_task([], board.id).id == older.id
+      rows = board |> on_board() |> AgentQueries.ready_rows()
+      assert Enum.map(rows, & &1.id) == [older.id, newer.id]
+    end
+
     test "reprioritizing a goal's child ahead of a peer changes the next claim", %{
       ready: ready,
       board: board,
@@ -571,6 +592,50 @@ defmodule Kanban.Tasks.AgentQueriesTest do
       assert AgentQueries.get_next_task([], board.id).id == child.id
     end
   end
+
+  # The rules the Up next card shares with the hand-out (W3372).
+  describe "ready_rows/1, held_tasks/1 and conflicting_task/2" do
+    setup do
+      user = user_fixture()
+      board = ai_optimized_board_fixture(user)
+      cols = board |> Kanban.Columns.list_columns() |> Map.new(&{&1.name, &1})
+      %{user: user, board: board, cols: cols}
+    end
+
+    test "a row has the dependencies that are not done, in the task's order", ctx do
+      done = ready_task(ctx.cols["Done"], ctx.user, "low")
+      open = ready_task(ctx.cols["Backlog"], ctx.user, "low")
+      done |> Ecto.Changeset.change(status: :completed) |> Repo.update!()
+      task = ready_task(ctx.cols["Ready"], ctx.user, "low")
+
+      task
+      |> Ecto.Changeset.change(dependencies: ["W999", done.identifier, open.identifier])
+      |> Repo.update!()
+
+      assert [row] = ctx.board |> on_board() |> AgentQueries.ready_rows()
+      assert {row.id, row.unmet, row.blocked?} == {task.id, ["W999", open.identifier], false}
+      assert AgentQueries.get_next_task([], ctx.board.id) == nil
+    end
+
+    test "held tasks are those in progress in Doing or Review, and hold their files", ctx do
+      files = %{"key_files" => [%{"file_path" => "lib/a.ex", "position" => 0}]}
+
+      [held, open, ready] =
+        for name <- ~w(Doing Review Ready), do: ready_task(ctx.cols[name], ctx.user, "low", files)
+
+      held |> Ecto.Changeset.change(status: :in_progress) |> Repo.update!()
+
+      assert [row] = tasks = ctx.board |> on_board() |> AgentQueries.held_tasks()
+      assert row.id == held.id
+      refute row.id == open.id
+
+      assert AgentQueries.conflicting_task(ready, tasks).id == held.id
+      assert AgentQueries.conflicting_task(ready, []) == nil
+      assert AgentQueries.conflicting_task(%{key_files: []}, tasks) == nil
+    end
+  end
+
+  defp on_board(board), do: &where(&1, [column: c], c.board_id == ^board.id)
 
   describe "get_next_task/4 exclude (W3322)" do
     setup do

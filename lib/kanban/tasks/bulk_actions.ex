@@ -36,7 +36,9 @@ defmodule Kanban.Tasks.BulkActions do
   sent on the board's topic after the transaction commits — never one per
   task. A move or an archive also sends one `:change` agent event per claimed
   task it changed (`Kanban.Tasks.Broadcaster.broadcast_agent_event/3`), which
-  open agent pages coalesce into one reload. Nothing is broadcast on failure,
+  open agent pages coalesce into one reload. A move, an assign or an archive
+  that changed two or more tasks also names them to the open `/agents` pages
+  (`Broadcaster.broadcast_tasks_changed/1`). Nothing is broadcast on failure,
   or when the action committed but changed nothing (an all-goal selection, a
   no-op assign, a label every task already had). A move whose work and defect
   tasks would push the target column past its WIP limit changes nothing
@@ -448,6 +450,7 @@ defmodule Kanban.Tasks.BulkActions do
       {:ok, %{summary: summary}} ->
         after_commit.(summary)
         broadcast_once(summary.broadcast)
+        Broadcaster.broadcast_tasks_changed(summary.changed)
         {:ok, Map.take(summary, [:count, :skipped_goals])}
 
       {:error, _step, reason, _changes} when is_atom(reason) ->

@@ -50,6 +50,15 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     :counters.get(ref, 1)
   end
 
+  # The queries of one load of the page, which is closed again: a page left open would
+  # reload when the next board is seeded, during the next count.
+  defp count_load(conn) do
+    count_queries(fn ->
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      GenServer.stop(view.pid)
+    end)
+  end
+
   # A workspace with agent activity across several tasks plus a delivery target
   # with a member goal and a bridged in-progress child — enough that the old
   # unconditional load issued its full fetch_task_sets + DeliveryRollup query
@@ -450,7 +459,8 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
   # W3341: the Latest activity panel adds its one read of the stored events.
   # W3344: a tile names its goal and target, which adds the one target lookup.
   # W3369: the goals whose after-goal step failed are one more read.
-  test "the wall load runs the panel's query, the target lookup and the failed goals' read",
+  # W3372: the Up next card reads the tasks in progress and the tasks in Ready.
+  test "the wall load runs the panel's query, the target lookup, the failed goals' read and Up next's two",
        %{conn: conn, user: user} do
     seed_workspace(user)
 
@@ -459,9 +469,59 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     assert count_latest_queries(fn -> reload(view) end) == 1
 
     load = count_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents") end)
-    assert load == @wall_load_baseline + 3
-    assert count_queries(fn -> reload(view) end) == @wall_refresh_baseline + 3
+    assert load == @wall_load_baseline + 5
+    assert count_queries(fn -> reload(view) end) == @wall_refresh_baseline + 5
   end
+
+  # W3372: one more read names the tasks that the rows shown wait for, however many
+  # rows, tasks and boards there are.
+  test "Up next costs the same however many tasks and boards it is over",
+       %{conn: conn, user: user} do
+    none = count_load(conn)
+
+    seed_up_next(user, 1, _waiting = 0)
+    assert count_load(conn) == none
+    seed_up_next(user, 4, 0)
+    assert count_load(conn) == none
+
+    for {boards, waiting} <- [{1, 1}, {2, 5}] do
+      for _ <- 1..boards, do: seed_up_next(user, 2, waiting)
+      assert {boards, count_load(conn)} == {boards, none + 1}
+    end
+
+    {:ok, view, _html} = live(conn, ~p"/agents")
+    assert has_element?(view, "#wall-up-next-ready", "11 tasks are ready to start")
+    assert has_element?(view, "#wall-up-next-blocked", "16 tasks in Ready cannot start yet")
+
+    # The tick keeps what the load read.
+    assert count_queries(fn ->
+             send(view.pid, :tick)
+             render(view)
+           end) == 0
+  end
+
+  # A board with a task in Doing, `ready` tasks that can start, `waiting` ones that
+  # wait for the one in Doing, and one that shares a file with it.
+  defp seed_up_next(user, ready, waiting) do
+    board = board_fixture(user)
+    column = column_fixture(board, %{name: "Ready"})
+    file = %{key_files: [%{file_path: "lib/shared.ex", position: 0}]}
+
+    held =
+      board
+      |> column_fixture(%{name: "Doing"})
+      |> task_fixture(file)
+      |> change_task(status: :in_progress)
+
+    for _ <- 1..waiting//1,
+        do: column |> task_fixture() |> change_task(dependencies: [held.identifier])
+
+    for _ <- 1..ready, do: task_fixture(column)
+    task_fixture(column, file)
+  end
+
+  defp change_task(task, changes),
+    do: task |> Ecto.Changeset.change(changes) |> Kanban.Repo.update!()
 
   test "the failed goals cost one read of a load, however many there are and on any board",
        %{conn: conn, user: user} do
@@ -471,12 +531,12 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     for {boards, goals} <- [{0, 0}, {1, 1}, {3, 2}] do
       for _ <- 1..boards//1, do: seed_failed_goals(user, goals)
 
-      load = count_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents") end)
-      assert {boards, load} == {boards, @wall_load_baseline + 3}
+      load = count_load(conn)
+      assert {boards, load} == {boards, @wall_load_baseline + 5}
       await_own_refresh(view)
 
       assert {boards, count_queries(fn -> reload(view) end)} ==
-               {boards, @wall_refresh_baseline + 3}
+               {boards, @wall_refresh_baseline + 5}
     end
 
     {:ok, view, _html} = live(conn, ~p"/agents")
@@ -557,12 +617,12 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
         _ = render(view)
       end)
 
-    # The three more are the Latest activity panel's (W3341), the target lookup of
-    # the tiles (W3344) and the failed goals' (W3369).
-    assert load <= @wall_load_baseline + 3,
+    # The five more are the Latest activity panel's (W3341), the target lookup of
+    # the tiles (W3344), the failed goals' (W3369) and Up next's two (W3372).
+    assert load <= @wall_load_baseline + 5,
            "loading the wall issued #{load} queries vs #{@wall_load_baseline} before the cards"
 
-    assert refresh <= @wall_refresh_baseline + 3,
+    assert refresh <= @wall_refresh_baseline + 5,
            "a live refresh issued #{refresh} queries vs #{@wall_refresh_baseline} before the cards"
 
     # The cards had tasks to count.
@@ -582,15 +642,11 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
        %{conn: conn, user: user} do
     seed_workspace(user)
 
-    load = fn ->
-      count_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents") end)
-    end
-
-    none = load.()
+    none = count_load(conn)
 
     for {boards, tiles} <- [{1, 1}, {2, 3}] do
       for _ <- 1..boards, do: seed_waiting(user, tiles)
-      assert {boards, load.()} == {boards, none + 1}
+      assert {boards, count_load(conn)} == {boards, none + 1}
     end
 
     {:ok, view, _html} = live(conn, ~p"/agents")

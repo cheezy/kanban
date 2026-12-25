@@ -22261,3 +22261,62 @@ msgstr "A meta não está mais aguardando por causa de uma etapa after-goal com 
 #, elixir-autogen, elixir-format
 msgid "This goal is gone, or you may not change its board."
 msgstr "Esta meta não existe mais ou você não pode alterar o quadro dela."
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} task in Ready cannot start yet"
+msgid_plural "%{count} tasks in Ready cannot start yet"
+msgstr[0] "%{count} tarefa em Ready ainda não pode começar"
+msgstr[1] "%{count} tarefas em Ready ainda não podem começar"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} task is ready to start"
+msgid_plural "%{count} tasks are ready to start"
+msgstr[0] "%{count} tarefa está pronta para começar"
+msgstr[1] "%{count} tarefas estão prontas para começar"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Assigned to %{name}"
+msgstr "Atribuída a %{name}"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Marked as blocked"
+msgstr "Marcada como bloqueada"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "No agent is working."
+msgstr "Nenhum agente está trabalhando."
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "No task can start yet."
+msgstr "Nenhuma tarefa pode começar ainda."
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing is ready to start."
+msgstr "Nada está pronto para começar."
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Shares files with %{task}, which is in progress"
+msgstr "Compartilha arquivos com %{task}, que está em andamento"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Up next"
+msgstr "A seguir"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting for %{task}"
+msgstr "Aguardando %{task}"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting for a task that is no longer on the board"
+msgstr "Aguardando uma tarefa que não está mais no quadro"

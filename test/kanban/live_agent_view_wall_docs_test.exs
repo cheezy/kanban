@@ -14,6 +14,7 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
   alias Kanban.Agents.Agent
   alias Kanban.Agents.FinishedToday
   alias Kanban.Agents.LatestActivity
+  alias Kanban.Agents.UpNext
   alias KanbanWeb.AgentsLive
   alias KanbanWeb.AgentsLive.Components.Wall
   alias KanbanWeb.AgentsLive.WallState
@@ -28,6 +29,47 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
   @one_layout_lead "The Agents page has one layout."
   @finished_lead "See what was finished today on the wall."
   @goal_lead "A goal whose after-goal step failed shows under Needs you."
+  @up_next_lead "See what is up next on the Agents page."
+
+  # Four tasks ready and one for each reason a task in Ready cannot start.
+  @up_next_reasons [
+    {:waiting_for, %{identifier: "W9", title: "Another"}},
+    :waiting_for_missing,
+    :blocked,
+    {:shares_files, %{identifier: "W9", title: "Another"}}
+  ]
+
+  defp up_next do
+    row = %{
+      id: 1,
+      identifier: "W1",
+      title: "A task",
+      type: :work,
+      priority: :high,
+      board_id: 1,
+      assigned_to: %{name: "Ada", email: nil}
+    }
+
+    %{
+      board_id: nil,
+      ready_count: 4,
+      ready: [row],
+      blocked_count: 2,
+      blocked:
+        for(
+          {reason, id} <- Enum.with_index(@up_next_reasons, 2),
+          do: Map.merge(row, %{id: id, reason: reason})
+        ),
+      task_ids: MapSet.new(),
+      dependencies: MapSet.new()
+    }
+  end
+
+  # The wall with the card, which only a viewer with a board has.
+  defp up_next_wall(assigns \\ []) do
+    boards = [%{id: 1, name: "One", user_access: :owner}]
+    wall([boards: boards, up_next: up_next()] ++ assigns)
+  end
 
   # Eleven tasks finished today, with one of each ending and one by nobody known.
   defp finished_today do
@@ -317,6 +359,43 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
       assert changelog_html_entry(@finished_lead) == changelog_entry(@finished_lead)
     end
 
+    test "the user page, the guide and the CHANGELOG describe Up next as rendered" do
+      html = up_next_wall(fleet_health: %{idle_fleet() | working: 0})
+      page = page_wall_section()
+
+      for {name, text} <- [
+            {"the user page", page},
+            {"the guide", guide_step("watching-your-agents", "Opening the Agents Page")},
+            {"the CHANGELOG", changelog_entry(@up_next_lead)}
+          ] do
+        [title] = labels(html, "#wall-up-next-title")
+        assert title in bold(text), "#{name} does not name #{inspect(title)}"
+        [nobody] = labels(html, "[data-up-next-nobody]")
+        assert text =~ "*#{nobody}*"
+        assert text =~ "the next #{UpNext.limit()} in the order agents take them"
+      end
+
+      for selector <- ["#wall-up-next-ready", "#wall-up-next-blocked"],
+          [quoted] = labels(html, selector),
+          do: assert(page =~ "*#{quoted}*")
+
+      # Each reason, without the task it names.
+      for reason <- labels(html, "[data-up-next-reason]"),
+          part <- String.split(reason, ~r/ W9 Another(, )?/, trim: true),
+          do: assert(page =~ "*#{part}*", "the user page does not give #{inspect(part)}")
+
+      for blocked <- [0, 1] do
+        none = %{up_next() | ready_count: 0, blocked_count: blocked}
+        [quoted] = labels(up_next_wall(up_next: none), "[data-up-next-none]")
+        assert page =~ "*#{quoted}*"
+      end
+
+      assert changelog_html_entry(@up_next_lead) == changelog_entry(@up_next_lead)
+    end
+
+    defp idle_fleet,
+      do: %{working: 0, waiting: 1, idle: 1, silent: 0, failed_hook: 0, stuck: 0}
+
     test "every text says where selecting an agent opens its panel and how it closes" do
       for text <- [
             page_wall_section(),
@@ -379,7 +458,7 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
     end
 
     test "Wall names the part behind each section it renders" do
-      html = wall()
+      html = up_next_wall()
       doc = moduledoc(Wall)
 
       for {selector, part} <- [
@@ -388,6 +467,7 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
             {"#wall-grid", "KanbanWeb.WallTile"},
             {"[data-wall-idle]", "KanbanWeb.AgentsLive.Components.IdleStrip"},
             {"[data-wall-finished-today]", "KanbanWeb.AgentsLive.Components.FinishedToday"},
+            {"[data-wall-up-next]", "KanbanWeb.AgentsLive.Components.UpNext"},
             {"[data-wall-latest-activity]", "KanbanWeb.AgentsLive.Components.LatestActivity"}
           ] do
         assert html |> LazyHTML.query(selector) |> Enum.count() == 1

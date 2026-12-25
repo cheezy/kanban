@@ -1730,17 +1730,17 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assert Enum.map(assigns.latest_activity, & &1.kind) == [:claim, :claim]
     end
 
-    test "reads the shared fetch, the latest activity and the failed goals once each",
+    test "reads the shared fetch, the latest activity, the failed goals and Up next once each",
          %{conn: conn, user: user} do
       {:ok, view, _html} = live(conn, ~p"/agents")
       scope = Scope.for_user(user)
 
       sources = queries_of(view, fn -> send(view.pid, :refresh_agents_data) end)
 
-      # The fetch of the page and of the apps' API, run here, the panel's query and the
-      # one of the goals whose after-goal step failed (W3369).
+      # The fetch of the page and of the apps' API, run here, the panel's query, the
+      # one of the goals whose after-goal step failed (W3369) and Up next's two (W3372).
       fetch = queries_here(fn -> LiveRoster.fetch(scope) end)
-      assert length(sources) == length(fetch) + 2
+      assert length(sources) == length(fetch) + 4
     end
 
     defp queries_here(fun) do

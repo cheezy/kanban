@@ -15,7 +15,8 @@ defmodule KanbanWeb.AgentsLive.WallState do
   the viewer may decide (`Kanban.Reviews.reviewable_task_ids/2`): one query each, the
   only ones a load of the wall adds to that fetch while no agent's panel is open. There
   is no target lookup when no task has a goal, and no review one when no task waits
-  for review.
+  for review. The Up next card (`Kanban.Agents.UpNext.read/2`) takes two more, or three
+  while a task it shows waits for another one.
 
   `apply_payload/2` and `refresh/1` move the wall on with no query: one
   `{:agent_activity, _}` broadcast, or the passing of time on the 15-second tick.
@@ -55,6 +56,11 @@ defmodule KanbanWeb.AgentsLive.WallState do
   It is the page's too, whatever the status, and so is whether
   `toggle_finished_today/1` has opened the rows past its first ones.
 
+  The Up next card is the page's as well, and only a load changes its tasks. It is nil
+  until the first one, so the page never says that nothing is ready before it has
+  looked. `changed_by?/2` says which changes need a load: no agent event reports an
+  unclaimed task that is moved, reordered, edited, archived or unblocked.
+
   A broadcast's event also joins the latest activity when its board is shown,
   whether or not the wall holds its task. Otherwise only a load changes the
   entries, so a claim, a move to Review and a completion appear with the reload
@@ -67,10 +73,14 @@ defmodule KanbanWeb.AgentsLive.WallState do
     only: [stream: 4, stream_configure: 3, stream_delete: 3, stream_insert: 3, stream_insert: 4]
 
   alias Kanban.Agents
+  alias Kanban.Agents.FailedGoals
   alias Kanban.Agents.LiveRoster
   alias Kanban.Agents.Metrics
+  alias Kanban.Agents.UpNext
+  alias Kanban.Columns.Column
   alias Kanban.Reviews
   alias Kanban.Targets
+  alias Kanban.Tasks.Task
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
   alias KanbanWeb.AgentsLive.PanelSelection
@@ -92,6 +102,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
       |> assign(older_idle_agents: [], older_idle_open?: false)
       |> assign(finished_today: [], finished_today_open?: false)
       |> assign(needs_you_count: 0, failed_goals: [], reviewable_task_ids: MapSet.new())
+      |> assign(up_next: nil)
 
     Enum.reduce(@streams, socket, fn {_group, name}, socket ->
       stream_configure(socket, name, dom_id: &WallTile.dom_id/1)
@@ -100,23 +111,44 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   @doc """
   The socket with the wall of `task_sets`: the agents, the sets, the failed goals,
-  the counts, the idle agents, the latest activity, the goals' targets, the open
-  panel (`KanbanWeb.AgentsLive.PanelSelection.load/2`) and the tiles.
+  the counts, the idle agents, the latest activity, the goals' targets, the tasks up
+  next, the open panel (`KanbanWeb.AgentsLive.PanelSelection.load/2`) and the tiles.
   """
-  def load(%{assigns: %{timezone: timezone} = assigns} = socket, task_sets) do
-    %{current_scope: scope, board_id: board_id} = assigns
-    entries = Agents.latest_activity(scope, task_sets.roster_tasks, board_id: board_id)
-    failed_goals = Agents.failed_goals(scope, board_id)
-    agents = Filters.recompute_signals(task_sets, timezone)
+  def load(%{assigns: %{current_scope: scope, board_id: board_id}} = socket, task_sets) do
+    agents = Filters.recompute_signals(task_sets, socket.assigns.timezone)
 
     socket
-    |> assign(task_sets: task_sets, latest_activity: entries, failed_goals: failed_goals)
-    |> assign(:goal_targets, goal_targets(scope, agents))
-    |> assign(:reviewable_task_ids, Reviews.reviewable_task_ids(scope, task_sets.roster_tasks))
+    |> assign(task_sets: task_sets, goal_targets: goal_targets(scope, agents))
+    |> assign(reads(scope, board_id, task_sets.roster_tasks))
     |> assign_agents(agents)
     |> PanelSelection.load(task_sets)
     |> stream_tiles()
   end
+
+  # What a load reads besides the task fetch and the goals' targets.
+  defp reads(scope, board_id, roster_tasks) do
+    %{
+      latest_activity: Agents.latest_activity(scope, roster_tasks, board_id: board_id),
+      failed_goals: Agents.failed_goals(scope, board_id),
+      up_next: UpNext.read(scope, board_id),
+      reviewable_task_ids: Reviews.reviewable_task_ids(scope, roster_tasks)
+    }
+  end
+
+  @doc """
+  Whether a change needs a load: one to a task, or to any of several, that can change the
+  tile of a goal whose after-goal step failed or the Up next card, or a new order of a
+  column's tasks that can change the card.
+  """
+  @spec changed_by?(map(), Task.t() | [Task.t()] | Column.t()) :: boolean()
+  def changed_by?(assigns, tasks) when is_list(tasks),
+    do: Enum.any?(tasks, &changed_by?(assigns, &1))
+
+  def changed_by?(%{up_next: up_next}, %Column{} = column),
+    do: UpNext.changed_by?(up_next, column)
+
+  def changed_by?(%{failed_goals: failed_goals, up_next: up_next}, task),
+    do: FailedGoals.changed_by?(failed_goals, task) or UpNext.changed_by?(up_next, task)
 
   # The target of every task the page's agents hold, whatever the status, so a
   # change of status needs no lookup.

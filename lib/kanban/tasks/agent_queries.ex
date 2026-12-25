@@ -5,6 +5,12 @@ defmodule Kanban.Tasks.AgentQueries do
   Provides read-only queries used by AI agents to find available work,
   filter by capabilities, check for file conflicts, and discover tasks
   by technology or verification steps.
+
+  The rules that hand out tasks (what Ready holds, what can be claimed, the order,
+  the dependencies and the shared files) are written once, here. `get_next_task/4`
+  and `get_specific_task_for_claim/4` apply them to one board. The Up next card of the
+  Agents page (`Kanban.Agents.UpNext`) reads them over several boards, through
+  `ready_rows/1`, `held_tasks/1` and `conflicting_task/2`.
   """
 
   import Ecto.Query, warn: false
@@ -13,6 +19,29 @@ defmodule Kanban.Tasks.AgentQueries do
   alias Kanban.Columns.Column
   alias Kanban.Repo
   alias Kanban.Tasks.Task
+
+  @typedoc "Limits a task query, whose column is bound as `:column`, to some boards."
+  @type restrict :: (Ecto.Query.t() -> Ecto.Query.t())
+
+  # The dependencies that no completed task of the same board has the identifier of,
+  # in the order they are listed. `completed` is `completed_identifiers/1`.
+  defmacrop unmet_dependencies(dependencies, board_id, completed) do
+    quote do
+      fragment(
+        """
+        ARRAY(
+          SELECT dep.identifier
+          FROM unnest(?) WITH ORDINALITY AS dep(identifier, place)
+          WHERE (?, dep.identifier) NOT IN (?)
+          ORDER BY dep.place
+        )
+        """,
+        unquote(dependencies),
+        unquote(board_id),
+        subquery(unquote(completed))
+      )
+    end
+  end
 
   @doc """
   Returns tasks on the given board that modify a specific file.
@@ -77,7 +106,8 @@ defmodule Kanban.Tasks.AgentQueries do
   2. Agent has all required capabilities (array operation)
   3. All dependencies completed (subquery check)
   4. No key_file conflicts with tasks in "Doing" or "Review" (JSONB comparison)
-  5. Ordered by priority (descending), then position (ascending)
+  5. Ordered by priority (descending), then position (ascending), then id, which
+     decides only between two Ready columns of one board
 
   ## Priority-ordering guarantee
 
@@ -105,90 +135,16 @@ defmodule Kanban.Tasks.AgentQueries do
       picked in does not change. An empty list (the default) filters nothing.
   """
   def get_next_task(agent_capabilities \\ [], board_id, user_id \\ nil, opts \\ []) do
-    now = DateTime.utc_now()
+    restrict = on_board(board_id)
+    held = held_tasks(restrict)
 
-    completed_task_identifiers =
-      from(t in Task,
-        join: c in assoc(t, :column),
-        where: c.board_id == ^board_id,
-        where: t.status == :completed,
-        select: t.identifier
-      )
-
-    conflicting_task_ids =
-      from(t in Task,
-        join: c in Column,
-        as: :column,
-        on: t.column_id == c.id,
-        where: ^Columns.name_matches(:column, ["Doing", "Review"]),
-        where: c.board_id == ^board_id,
-        where: t.status == :in_progress,
-        where: is_nil(t.archived_at),
-        select: %{
-          id: t.id,
-          key_files: t.key_files
-        }
-      )
-      |> Repo.all()
-
-    query =
-      from(t in Task,
-        join: c in Column,
-        as: :column,
-        on: t.column_id == c.id,
-        where: ^Columns.name_matches(:column, "Ready"),
-        where: c.board_id == ^board_id,
-        where: t.type in [:work, :defect],
-        where: t.human_task == false,
-        where: t.status == :open or (t.status == :in_progress and t.claim_expires_at < ^now),
-        where: is_nil(t.archived_at),
-        order_by: [
-          desc:
-            fragment(
-              "CASE ? WHEN 'critical' THEN 4 WHEN 'high' THEN 3 WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END",
-              t.priority
-            ),
-          asc: t.position
-        ],
-        preload: [:column, :assigned_to, :created_by, :labels]
-      )
-
-    query =
-      if agent_capabilities == [] do
-        from(t in query)
-      else
-        from(t in query,
-          where:
-            fragment("cardinality(?)", t.required_capabilities) == 0 or
-              fragment("?::varchar[] @> ?", ^agent_capabilities, t.required_capabilities)
-        )
-      end
-
-    query =
-      from(t in query,
-        where:
-          fragment("cardinality(?)", t.dependencies) == 0 or
-            fragment(
-              "NOT EXISTS (
-                SELECT 1
-                FROM unnest(?) AS dep_id
-                WHERE dep_id NOT IN (?)
-              )",
-              t.dependencies,
-              subquery(completed_task_identifiers)
-            )
-      )
-
-    query =
-      query
-      |> filter_by_assignment(user_id)
-      |> filter_excluded(Keyword.get(opts, :exclude, []))
-
-    tasks = Repo.all(query)
-
-    Enum.find(tasks, fn task ->
-      not has_key_file_conflict?(task, conflicting_task_ids)
-    end)
+    restrict
+    |> claimable_tasks(agent_capabilities, user_id)
+    |> filter_excluded(Keyword.get(opts, :exclude, []))
+    |> agent_order()
+    |> preload([:column, :assigned_to, :created_by, :labels])
+    |> Repo.all()
+    |> Enum.find(&is_nil(conflicting_task(&1, held)))
   end
 
   @doc """
@@ -199,60 +155,156 @@ defmodule Kanban.Tasks.AgentQueries do
   `nil`, no assignment filter is applied (legacy behavior).
   """
   def get_specific_task_for_claim(identifier, agent_capabilities, board_id, user_id \\ nil) do
+    board_id
+    |> on_board()
+    |> claimable_tasks(agent_capabilities, user_id)
+    |> where([t], t.identifier == ^identifier)
+    |> preload([:column, :assigned_to, :created_by])
+    |> Repo.one()
+  end
+
+  @doc """
+  The tasks in the Ready columns of the boards `restrict` allows that an agent with
+  every capability could take, and those that wait for something, in the order
+  `get_next_task/4` hands them out.
+
+  One query, whatever the number of boards. Each row carries what `get_next_task/4`
+  tests: `unmet`, the dependencies not completed on the task's own board, in the order
+  the task lists them, and `blocked?`, whether its status is Blocked. The last test is
+  `conflicting_task/2`, with the held tasks of the row's board.
+  """
+  @spec ready_rows(restrict()) :: [map()]
+  def ready_rows(restrict) do
+    completed = completed_identifiers(restrict)
+
+    restrict
+    |> ready_tasks()
+    |> where(^dynamic([t], t.status == :blocked or ^claimable()))
+    |> agent_order()
+    |> join(:left, [t], u in assoc(t, :assigned_to), as: :assignee)
+    |> select([t, column: c, assignee: u], %{
+      id: t.id,
+      identifier: t.identifier,
+      title: t.title,
+      type: t.type,
+      priority: t.priority,
+      board_id: c.board_id,
+      key_files: t.key_files,
+      dependencies: t.dependencies,
+      unmet: unmet_dependencies(t.dependencies, c.board_id, completed),
+      blocked?: t.status == :blocked,
+      assigned_to: %{name: u.name, email: u.email}
+    })
+    |> Repo.all()
+  end
+
+  @doc """
+  The tasks in progress in Doing or Review on the boards `restrict` allows. No task of
+  the same board that shares a key file with one of them is handed out.
+  """
+  @spec held_tasks(restrict()) :: [map()]
+  def held_tasks(restrict) do
+    from(t in Task,
+      join: c in Column,
+      as: :column,
+      on: t.column_id == c.id,
+      where: ^Columns.name_matches(:column, ["Doing", "Review"]),
+      where: t.status == :in_progress,
+      where: is_nil(t.archived_at),
+      order_by: t.id,
+      select: %{
+        id: t.id,
+        identifier: t.identifier,
+        title: t.title,
+        board_id: c.board_id,
+        key_files: t.key_files
+      }
+    )
+    |> restrict.()
+    |> Repo.all()
+  end
+
+  @doc """
+  The first of `held_tasks` that shares a key file with `task`, or nil. Give it the
+  held tasks of the task's own board only.
+  """
+  @spec conflicting_task(map(), [map()]) :: map() | nil
+  def conflicting_task(task, held_tasks) do
+    case extract_file_paths(task.key_files) do
+      [] -> nil
+      task_paths -> Enum.find(held_tasks, &files_overlap?(task_paths, &1.key_files))
+    end
+  end
+
+  defp on_board(board_id), do: &where(&1, [column: c], c.board_id == ^board_id)
+
+  # The tasks in Ready that are an agent's to take, whatever they wait for.
+  defp ready_tasks(restrict) do
+    from(t in Task,
+      join: c in Column,
+      as: :column,
+      on: t.column_id == c.id,
+      where: ^Columns.name_matches(:column, "Ready"),
+      where: t.type in [:work, :defect],
+      where: t.human_task == false,
+      where: is_nil(t.archived_at)
+    )
+    |> restrict.()
+  end
+
+  # Those of them that wait for no dependency and that this agent may claim.
+  defp claimable_tasks(restrict, agent_capabilities, user_id) do
+    completed = completed_identifiers(restrict)
+
+    restrict
+    |> ready_tasks()
+    |> where(^claimable())
+    |> where(
+      [t, column: c],
+      fragment("cardinality(?)", unmet_dependencies(t.dependencies, c.board_id, completed)) == 0
+    )
+    |> filter_by_capabilities(agent_capabilities)
+    |> filter_by_assignment(user_id)
+  end
+
+  # Open, or held by a claim that has expired.
+  defp claimable do
     now = DateTime.utc_now()
+    dynamic([t], t.status == :open or (t.status == :in_progress and t.claim_expires_at < ^now))
+  end
 
-    completed_task_identifiers =
-      from(t in Task,
-        join: c in assoc(t, :column),
-        where: c.board_id == ^board_id,
-        where: t.status == :completed,
-        select: t.identifier
-      )
+  defp completed_identifiers(restrict) do
+    from(t in Task,
+      join: c in assoc(t, :column),
+      as: :column,
+      where: t.status == :completed,
+      select: %{board_id: c.board_id, identifier: t.identifier}
+    )
+    |> restrict.()
+  end
 
-    query =
-      from(t in Task,
-        join: c in Column,
-        as: :column,
-        on: t.column_id == c.id,
-        where: t.identifier == ^identifier,
-        where: c.board_id == ^board_id,
-        where: ^Columns.name_matches(:column, "Ready"),
-        where: t.type in [:work, :defect],
-        where: t.human_task == false,
-        where: t.status == :open or (t.status == :in_progress and t.claim_expires_at < ^now),
-        where: is_nil(t.archived_at),
-        preload: [:column, :assigned_to, :created_by]
-      )
+  # The id settles what priority and position leave equal: tasks of two Ready columns,
+  # or of several boards.
+  defp agent_order(query) do
+    order_by(query, [t],
+      desc:
+        fragment(
+          "CASE ? WHEN 'critical' THEN 4 WHEN 'high' THEN 3 WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END",
+          t.priority
+        ),
+      asc: t.position,
+      asc: t.id
+    )
+  end
 
-    query =
-      if agent_capabilities == [] do
-        from(t in query)
-      else
-        from(t in query,
-          where:
-            fragment("cardinality(?)", t.required_capabilities) == 0 or
-              fragment("?::varchar[] @> ?", ^agent_capabilities, t.required_capabilities)
-        )
-      end
+  defp filter_by_capabilities(query, []), do: query
 
-    query =
-      from(t in query,
-        where:
-          fragment("cardinality(?)", t.dependencies) == 0 or
-            fragment(
-              "NOT EXISTS (
-                SELECT 1
-                FROM unnest(?) AS dep_id
-                WHERE dep_id NOT IN (?)
-              )",
-              t.dependencies,
-              subquery(completed_task_identifiers)
-            )
-      )
-
-    query = filter_by_assignment(query, user_id)
-
-    Repo.one(query)
+  defp filter_by_capabilities(query, agent_capabilities) do
+    from(t in query,
+      where:
+        fragment("cardinality(?)", t.required_capabilities) == 0 or
+          fragment("?::varchar[] @> ?", ^agent_capabilities, t.required_capabilities)
+    )
   end
 
   defp filter_by_assignment(query, nil), do: query
@@ -267,13 +319,6 @@ defmodule Kanban.Tasks.AgentQueries do
   # `NULL NOT IN (...)` is NULL rather than true, so it is kept explicitly.
   defp filter_excluded(query, identifiers) when is_list(identifiers) do
     from(t in query, where: is_nil(t.identifier) or t.identifier not in ^identifiers)
-  end
-
-  defp has_key_file_conflict?(task, conflicting_tasks) do
-    case extract_file_paths(task.key_files) do
-      [] -> false
-      task_paths -> Enum.any?(conflicting_tasks, &files_overlap?(task_paths, &1.key_files))
-    end
   end
 
   defp extract_file_paths(nil), do: []

@@ -22132,3 +22132,60 @@ msgstr "ゴールは失敗した after-goal ステップを待っている状態
 #, elixir-autogen, elixir-format
 msgid "This goal is gone, or you may not change its board."
 msgstr "このゴールはもう存在しないか、そのボードを変更する権限がありません。"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} task in Ready cannot start yet"
+msgid_plural "%{count} tasks in Ready cannot start yet"
+msgstr[0] "Ready の %{count} 件のタスクはまだ開始できません"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} task is ready to start"
+msgid_plural "%{count} tasks are ready to start"
+msgstr[0] "%{count} 件のタスクを開始できます"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Assigned to %{name}"
+msgstr "%{name} に割り当て済み"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Marked as blocked"
+msgstr "ブロック中に設定されています"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "No agent is working."
+msgstr "作業中のエージェントはいません。"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "No task can start yet."
+msgstr "まだ開始できるタスクはありません。"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing is ready to start."
+msgstr "開始待ちのタスクはありません。"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Shares files with %{task}, which is in progress"
+msgstr "進行中の %{task} と同じファイルを変更します"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Up next"
+msgstr "次のタスク"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting for %{task}"
+msgstr "%{task} の完了待ち"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting for a task that is no longer on the board"
+msgstr "ボードにもう存在しないタスクの完了待ち"

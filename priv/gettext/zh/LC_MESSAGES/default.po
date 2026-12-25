@@ -22135,3 +22135,60 @@ msgstr "该目标已不再因 after-goal 步骤失败而等待，因此未做任
 #, elixir-autogen, elixir-format
 msgid "This goal is gone, or you may not change its board."
 msgstr "该目标已不存在，或者您无权更改其看板。"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} task in Ready cannot start yet"
+msgid_plural "%{count} tasks in Ready cannot start yet"
+msgstr[0] "Ready 中有 %{count} 个任务还不能开始"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} task is ready to start"
+msgid_plural "%{count} tasks are ready to start"
+msgstr[0] "%{count} 个任务可以开始"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Assigned to %{name}"
+msgstr "已分配给 %{name}"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Marked as blocked"
+msgstr "已标记为阻塞"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "No agent is working."
+msgstr "没有代理在工作。"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "No task can start yet."
+msgstr "目前还没有任务可以开始。"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing is ready to start."
+msgstr "没有待开始的任务。"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Shares files with %{task}, which is in progress"
+msgstr "与进行中的 %{task} 涉及相同的文件"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Up next"
+msgstr "接下来"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting for %{task}"
+msgstr "等待 %{task}"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting for a task that is no longer on the board"
+msgstr "等待的任务已不在看板上"

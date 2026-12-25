@@ -384,6 +384,20 @@ defmodule Kanban.Tasks.PositioningTest do
       assert position(archived) == archived_position
     end
 
+    test "reorder tells the agents topic of its own board which column it was", %{board: board} do
+      other = board_fixture(user_fixture())
+      col = column_fixture(board, %{name: "Ready"})
+      [a, b] = for _ <- 1..2, do: task_fixture(col)
+      for id <- [board.id, other.id], do: Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{id}")
+
+      assert :ok = Positioning.reorder_tasks(col, [b.id, a.id])
+      col_id = col.id
+      assert_received {:tasks_reordered, %{id: ^col_id}}
+
+      assert :ok = other |> column_fixture() |> Positioning.reorder_tasks([])
+      refute_received {:tasks_reordered, %{id: ^col_id}}
+    end
+
     test "reorder of an empty id list or an archived-only column bumps nothing", %{
       board: board
     } do

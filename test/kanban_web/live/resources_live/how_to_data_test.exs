@@ -1272,10 +1272,12 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert HierarchyValidations.nested_tasks_message() =~
                "tasks cannot be nested more than one level"
 
-      # Both claim paths offer only work tasks and defects.
+      # Both claim paths offer only work tasks and defects: each starts from the one
+      # query that has the rule.
       assert content =~ "Agents never claim a goal itself."
       agent_queries = File.read!("lib/kanban/tasks/agent_queries.ex")
-      assert length(String.split(agent_queries, "where: t.type in [:work, :defect]")) == 3
+      assert length(String.split(agent_queries, "where: t.type in [:work, :defect]")) == 2
+      assert length(String.split(agent_queries, "|> claimable_tasks(")) == 3
 
       # New goal: modify access, the form preset to Goal, the first column.
       board = File.read!("lib/kanban_web/live/board_live/show.html.heex")

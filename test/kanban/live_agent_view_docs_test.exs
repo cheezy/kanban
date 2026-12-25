@@ -41,6 +41,7 @@ defmodule Kanban.LiveAgentViewDocsTest do
     "lib/kanban_web/live/agents_live/components/status_pills.ex",
     "lib/kanban_web/live/agents_live/components/idle_strip.ex",
     "lib/kanban_web/live/agents_live/components/finished_today.ex",
+    "lib/kanban_web/live/agents_live/components/up_next.ex",
     "lib/kanban_web/live/agents_live/components/latest_activity.ex",
     "lib/kanban_web/components/wall_tile.ex",
     "lib/kanban_web/components/agent_step_chip.ex",

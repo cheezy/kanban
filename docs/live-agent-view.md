@@ -37,7 +37,7 @@ A dormant agent's past tasks can still be replayed. If you lose access to a boar
 
 ## Wall view
 
-The Agents page, `/agents`, is laid out for watching many tasks at once, for example on a second screen. This page calls that layout the wall. From top to bottom it has a title row, two cards of counts, a row of status buttons, and then a card for each piece of work with the idle agents and the tasks finished today below them and the latest activity at their right. On a phone everything is in one column, in the same order, with the latest activity last.
+The Agents page, `/agents`, is laid out for watching many tasks at once, for example on a second screen. This page calls that layout the wall. From top to bottom it has a title row, two cards of counts, a row of status buttons, and then a card for each piece of work with the idle agents, the tasks finished today and the tasks that are up next below them and the latest activity at their right. On a phone everything is in one column, in the same order, with the latest activity last.
 
 The board and the status you choose are kept in the page address, as `?board_id=…&status=…`, so you can reload or share a filtered page. A status the page does not know, or a board you cannot see, is ignored. The page once had a second layout, and a link saved then, with a `view` in its address, opens the wall with the same board and status. For who sees what, read [Who can see it](#who-can-see-it).
 
@@ -63,7 +63,7 @@ The second card, **Today**, counts the tasks **Created**, **Claimed**, **Complet
 
 The wall has one button for each status: **All**, **Active**, **Quiet**, **Silent**, **Failed hook**, **Between tasks**, **Waiting** and **Idle**. One is chosen at a time, and it has a check mark. A status shows every tile and card of the agents in it, except for two: **Between tasks** shows only the cards of sessions between tasks, and **Idle** shows only the idle agents. The tile of a goal whose after-goal step failed shows with **All** and **Failed hook** only.
 
-The buttons change the cards and the idle agents, never the counts, the tasks finished today or the latest activity. The status is kept in the page address, so you can reload or share the wall as you see it. When there is nothing to show, the wall says *No task is claimed right now.*, or names the status you chose.
+The buttons change the cards and the idle agents, never the counts, the tasks finished today, the tasks that are up next or the latest activity. The status is kept in the page address, so you can reload or share the wall as you see it. When there is nothing to show, the wall says *No task is claimed right now.*, or names the status you chose.
 
 ### The tiles and cards
 
@@ -125,6 +125,23 @@ The newest 10 show. When there are more, a line below them, as in *Show 1 more f
 
 A task in Review usually isn't listed, because its completion time is set when the review is approved. **Waiting for review** shows for a task that has a completion time without an approval, such as one saved with the status Completed in the task form. A completed task that is sent back for changes leaves the list and the count when it returns to Doing.
 
+### Up next
+
+**Up next** shows what agents can take from the Ready column of the boards the wall shows, by the same rules Stride uses when an agent asks for its next task. Goals and tasks marked for a person are never on it, and neither are archived tasks.
+
+First it says how many tasks are ready to start, as in *4 tasks are ready to start*, and lists the next 3 in the order agents take them: by priority, then by position in the column. An agent asks for a task on one board, so on **All boards** the tasks of several boards share one list in that order, and of two with the same priority and position the older one comes first. A task that was claimed counts as ready again once its claim has expired while it is still in Ready. The list doesn't look at what an agent can do: an agent without a capability the task requires is given the next one.
+
+When tasks are ready and **Working** is 0, it says *No agent is working.*
+
+Then it says how many tasks in Ready cannot start yet, as in *2 tasks in Ready cannot start yet*, and lists the first 3 with the reason:
+
+- *Waiting for* and the task it waits for. When it waits for several, the first one that isn't done is named.
+- *Waiting for a task that is no longer on the board*, when the task it waits for was deleted. Remove that dependency to let the task start.
+- *Marked as blocked*, when its status is Blocked and it waits for no other task.
+- *Shares files with* a task in Doing or Review, *which is in progress*. It can start when that task is done.
+
+Each row has the task's identifier, title and priority, and names the person it is assigned to, if any. It opens the task's page, or the board with the task found on it if you may only read that board. With nothing in Ready the card says *Nothing is ready to start.* When every task there has to wait, it says *No task can start yet.*
+
 ### The latest activity
 
 **Latest activity** lists the last 10 things the agents did, newest first:
@@ -137,7 +154,7 @@ Each entry has its time, the agent and the task, or the goal for `after_goal`, h
 
 ### How the wall updates
 
-The wall updates live. A step or hook event changes its tile without a reload, can move it to the other group, and joins the latest activity. A claim, a move to Review, a completion, a claimed task that someone archives, restores, deletes or moves to another column, a session that starts or ends, and an after-goal attempt of a goal make the page read the data again. So does any later change to a goal whose after-goal step was tried, such as archiving or deleting it, or to a task of a goal that has a tile, so the goal's tile comes and goes without a reload. The tiles, the counts, the idle agents, the tasks finished today and the latest activity then follow together. The card of a session between tasks goes when the session claims a task, ends or sends no signal for as long as makes a claim **Silent**.
+The wall updates live. A step or hook event changes its tile without a reload, can move it to the other group, and joins the latest activity. A claim, a move to Review, a completion, a claimed task that someone archives, restores, deletes or moves to another column, a session that starts or ends, and an after-goal attempt of a goal make the page read the data again. So does any later change to a goal whose after-goal step was tried, such as archiving or deleting it, or to a task of a goal that has a tile, so the goal's tile comes and goes without a reload. A change that can alter [Up next](#up-next) does too: one to a task in Ready or to the order of the tasks there, to a task that one waits for or shares files with, or to the board's columns. The tiles, the counts, the idle agents, the tasks finished today, the tasks that are up next and the latest activity then follow together. A claim that expires while its task is still in Ready changes nothing by itself, so that task joins **Up next** the next time the page reads the data. The card of a session between tasks goes when the session claims a task, ends or sends no signal for as long as makes a claim **Silent**.
 
 Every 15 seconds the signal lights, the counts, the idle agents, the tasks finished today and every elapsed time on the tiles move on from what the page has already read, so a light can turn without a new event. A task that goes **Silent** moves to **Needs you** then.
 

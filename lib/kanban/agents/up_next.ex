@@ -1,0 +1,210 @@
+defmodule Kanban.Agents.UpNext do
+  @moduledoc """
+  What the Up next card of the Agents page shows (W3372): the tasks in Ready that an
+  agent can start, in the order agents take them, and those that cannot start yet, each
+  with what it waits for.
+
+  The rules are `Kanban.Tasks.AgentQueries`' own, so the card and the agents agree: on
+  one board its first ready task is the one `Kanban.Tasks.AgentQueries.get_next_task/4`
+  gives an agent with every capability. That function answers for one board. Over
+  several boards the tasks are put in one list by the same order: priority, then
+  position, then id.
+
+  A goal, a task marked for a person and an archived task are in neither list, nor is a
+  task whose claim still runs. A task assigned to a person is ready, and its row says to
+  whom, since only that person's agents can take it.
+
+  A read takes two queries whatever the number of boards and tasks: the tasks in
+  progress, whose files no other task can have, and the tasks in Ready. When one of the
+  rows shown waits for another task, a third reads those tasks' titles.
+  """
+
+  import Ecto.Query, only: [from: 2, where: 3]
+
+  alias Kanban.Accounts.Scope
+  alias Kanban.Accounts.User
+  alias Kanban.Columns
+  alias Kanban.Columns.Column
+  alias Kanban.Queries.BoardScope
+  alias Kanban.Repo
+  alias Kanban.Tasks.AgentQueries
+  alias Kanban.Tasks.Task
+
+  @limit 3
+  @row_keys [:id, :identifier, :title, :type, :priority, :board_id, :assigned_to]
+
+  @typedoc """
+  Why a task cannot start: the first task it waits for, a task it waits for that is not
+  on its board, its status Blocked with nothing left to wait for, or the task in
+  progress it shares a file with.
+  """
+  @type reason ::
+          {:waiting_for, named_task()} | :waiting_for_missing | :blocked | {:shares_files, map()}
+
+  @type named_task :: %{identifier: String.t(), title: String.t()}
+
+  @typedoc "A task. Only one that cannot start has a `reason`."
+  @type row :: %{
+          required(:id) => integer(),
+          required(:identifier) => String.t(),
+          required(:title) => String.t(),
+          required(:type) => :work | :defect,
+          required(:priority) => atom(),
+          required(:board_id) => integer(),
+          required(:assigned_to) => map(),
+          optional(:reason) => reason()
+        }
+
+  @typedoc """
+  The card: both counts, and the first tasks of each list. `board_id`, `task_ids` and
+  `dependencies` are for `changed_by?/2`.
+  """
+  @type t :: %{
+          board_id: integer() | nil,
+          ready_count: non_neg_integer(),
+          ready: [row()],
+          blocked_count: non_neg_integer(),
+          blocked: [row()],
+          task_ids: MapSet.t(integer()),
+          dependencies: MapSet.t(String.t())
+        }
+
+  @doc "The most tasks each of the two lists holds."
+  @spec limit() :: pos_integer()
+  def limit, do: @limit
+
+  @doc """
+  The card over the boards `scope`'s user can see, or the one of them that `board_id`
+  names. A scope without a user has none.
+  """
+  @spec read(Scope.t() | nil, integer() | nil) :: t() | nil
+  def read(scope, board_id \\ nil)
+
+  def read(%Scope{user: %User{}} = scope, board_id) do
+    restrict = &(&1 |> BoardScope.apply_board_scope(scope) |> on_board(board_id))
+
+    # In this order, as when a task is handed out: a task claimed between the two reads
+    # is then in neither, and never in conflict with itself.
+    held = AgentQueries.held_tasks(restrict)
+    rows = AgentQueries.ready_rows(restrict)
+
+    rows
+    |> lists(held, restrict)
+    |> Map.merge(watched(rows, held))
+    |> Map.put(:board_id, board_id)
+  end
+
+  def read(_scope, _board_id), do: nil
+
+  defp lists(rows, held, restrict) do
+    {ready, blocked} = split(rows, held)
+
+    %{
+      ready_count: length(ready),
+      ready: ready |> Enum.take(@limit) |> Enum.map(&Map.take(&1, @row_keys)),
+      blocked_count: length(blocked),
+      blocked: blocked |> Enum.take(@limit) |> named(restrict)
+    }
+  end
+
+  # The rows that can start, and the others each with its reason.
+  defp split(rows, held) do
+    held_by_board = Enum.group_by(held, & &1.board_id)
+    reasons = Enum.map(rows, &{&1, reason(&1, Map.get(held_by_board, &1.board_id, []))})
+
+    {for({row, nil} <- reasons, do: row), Enum.reject(reasons, &match?({_row, nil}, &1))}
+  end
+
+  # The tasks whose change can alter the card. With nothing in Ready there is none: a
+  # task in progress then holds nothing up.
+  defp watched([], _held), do: %{task_ids: MapSet.new(), dependencies: MapSet.new()}
+
+  defp watched(rows, held) do
+    %{
+      task_ids: MapSet.new(rows ++ held, & &1.id),
+      dependencies: rows |> Enum.flat_map(&(&1.dependencies || [])) |> MapSet.new()
+    }
+  end
+
+  @doc """
+  Whether a change to a task can change `up_next`, so that it has to be read again:
+  the task is on the card, is one a listed task waits for or shares files with, or has
+  just come to a column where it could be one of those. Goals, a person's tasks and
+  work in the Backlog cause no read. Given a column, whether a new order of its tasks can:
+  it is the Ready column of a board on the card.
+  """
+  @spec changed_by?(t() | nil, Task.t() | Column.t()) :: boolean()
+  def changed_by?(nil, _change), do: false
+
+  def changed_by?(up_next, %Column{} = column),
+    do: up_next.board_id in [nil, column.board_id] and Columns.named?(column, "Ready")
+
+  def changed_by?(up_next, %Task{} = task) do
+    task.id in up_next.task_ids or task.identifier in up_next.dependencies or
+      comes_in?(up_next, task)
+  end
+
+  defp comes_in?(up_next, %Task{archived_at: nil, column: %Column{} = column} = task) do
+    up_next.board_id in [nil, column.board_id] and
+      (takes_a_place?(task, column) or
+         (MapSet.size(up_next.task_ids) > 0 and holds_files?(task, column)))
+  end
+
+  defp comes_in?(_up_next, _task), do: false
+
+  defp takes_a_place?(%{type: type, human_task: human?}, column),
+    do: type != :goal and not human? and Columns.named?(column, "Ready")
+
+  defp holds_files?(%{status: status}, column) do
+    status == :in_progress and
+      (Columns.named?(column, "Doing") or Columns.named?(column, "Review"))
+  end
+
+  defp on_board(query, nil), do: query
+  defp on_board(query, board_id), do: where(query, [column: c], c.board_id == ^board_id)
+
+  defp reason(%{unmet: [identifier | _]}, _held), do: {:waiting_for, identifier}
+  defp reason(%{blocked?: true}, _held), do: :blocked
+
+  defp reason(row, held) do
+    case AgentQueries.conflicting_task(row, held) do
+      nil -> nil
+      task -> {:shares_files, Map.take(task, [:identifier, :title])}
+    end
+  end
+
+  # The rows, with the title of each task one of them waits for. It is read on the
+  # boards of the card, so a task the viewer cannot see is never named.
+  defp named(blocked, restrict) do
+    tasks = blocked |> waited_for() |> tasks_named(restrict)
+
+    for {row, reason} <- blocked,
+        do: row |> Map.take(@row_keys) |> Map.put(:reason, name(reason, row.board_id, tasks))
+  end
+
+  defp waited_for(blocked), do: for({_row, {:waiting_for, name}} <- blocked, uniq: true, do: name)
+
+  defp tasks_named([], _restrict), do: %{}
+
+  defp tasks_named(identifiers, restrict) do
+    from(t in Task,
+      join: c in assoc(t, :column),
+      as: :column,
+      where: t.identifier in ^identifiers,
+      select: {{c.board_id, t.identifier}, %{identifier: t.identifier, title: t.title}}
+    )
+    |> restrict.()
+    |> Repo.all()
+    |> Map.new()
+  end
+
+  # An identifier holds on its own board only.
+  defp name({:waiting_for, identifier}, board_id, tasks) do
+    case tasks do
+      %{{^board_id, ^identifier} => task} -> {:waiting_for, task}
+      _not_on_the_board -> :waiting_for_missing
+    end
+  end
+
+  defp name(reason, _board_id, _tasks), do: reason
+end

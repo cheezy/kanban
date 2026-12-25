@@ -584,6 +584,23 @@ defmodule Kanban.Tasks.BulkActionsTest do
       refute_receive {Kanban.Tasks, :task_updated, _}, 50
     end
 
+    test "names every task it changed on the agents topic, and none for fewer than two", %{
+      scope: scope,
+      board: board,
+      todo: todo,
+      done: done
+    } do
+      [t1, t2, alone] = for _ <- 1..3, do: task_fixture(todo)
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{board.id}")
+
+      {:ok, _} = BulkActions.move(scope, board, [t1.id, t2.id], done.id)
+      assert_received {:tasks_changed, moved}
+      assert Enum.map(moved, &{&1.id, &1.column.id}) == [{t1.id, done.id}, {t2.id, done.id}]
+
+      {:ok, _} = BulkActions.archive(scope, board, [alone.id])
+      refute_received {:tasks_changed, _}
+    end
+
     test "skips goals", %{scope: scope, board: board, todo: todo} do
       goal = task_fixture(todo, %{type: :goal, title: "Goal"})
 

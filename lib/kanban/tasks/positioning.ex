@@ -150,12 +150,12 @@ defmodule Kanban.Tasks.Positioning do
   end
 
   @doc """
-  Reorders tasks within a column based on a list of task IDs.
+  Reorders tasks within a column based on a list of task IDs, and tells the open
+  `/agents` pages, whose Up next card has the order of Ready.
   """
   def reorder_tasks(column, task_ids) do
-    column
-    |> run_reorder(task_ids)
-    |> TaskTelemetry.column_reordered(column, task_ids)
+    result = column |> run_reorder(task_ids) |> TaskTelemetry.column_reordered(column, task_ids)
+    with {:ok, _} <- result, do: Broadcaster.broadcast_tasks_reordered(column)
 
     :ok
   end

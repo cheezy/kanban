@@ -9,9 +9,10 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   `Kanban.Agents.Wall.tiles/5`: Needs you, then Working. Each group is a responsive
   grid under its heading, and one with no tile shows no heading. The idle agents are
   below them (`KanbanWeb.AgentsLive.Components.IdleStrip`), then the tasks finished today
-  (`KanbanWeb.AgentsLive.Components.FinishedToday`), whatever the status, and the
+  (`KanbanWeb.AgentsLive.Components.FinishedToday`) and the tasks waiting in Ready
+  (`KanbanWeb.AgentsLive.Components.UpNext`), both whatever the status, and the
   Latest activity panel (`KanbanWeb.AgentsLive.Components.LatestActivity`) is at
-  their right. While an agent is selected, its live panel
+  their right. A viewer with no board has no Up next card. While an agent is selected, its live panel
   (`KanbanWeb.LiveAgentPanel`, without the apps' view) takes the place of the latest
   activity.
 
@@ -34,7 +35,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   width, which the app's side menu takes a part of. The panel moves below the
   tiles when there is no room for both, and a grid has as many columns of at
   least 270 pixels as fit, so a phone shows one tile per row and the panel last.
-  The idle strip and Finished today belong to the tiles' side of that row, so they
+  The idle strip, Finished today and Up next belong to the tiles' side of that row, so they
   stay between the tiles and the panel when the panel moves below.
 
   Only All and Idle show the strip. With Idle there is no tile to show, so the
@@ -51,6 +52,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   alias KanbanWeb.AgentsLive.Components.LatestActivity
   alias KanbanWeb.AgentsLive.Components.LiveIndicator
   alias KanbanWeb.AgentsLive.Components.StatusPills
+  alias KanbanWeb.AgentsLive.Components.UpNext
   alias KanbanWeb.AgentsLive.Components.WallStats
   alias KanbanWeb.AgentsLive.Filters
   alias KanbanWeb.LiveAgentPanel
@@ -67,6 +69,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   attr :older_idle_open?, :boolean, default: false, doc: "whether their list is open"
   attr :finished_today, :list, default: [], doc: "`Kanban.Agents.finished_today/3`"
   attr :finished_today_open?, :boolean, default: false, doc: "whether all of them show"
+  attr :up_next, :map, default: nil, doc: "`Kanban.Agents.UpNext.read/2`, nil until it is read"
   attr :boards, :list, required: true
   attr :board_id, :integer, default: nil
   attr :status, :atom, default: nil
@@ -181,6 +184,9 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
               </div>
               <div style="margin-top: 12px;">
                 <FinishedToday.finished_today rows={@finished_today} open?={@finished_today_open?} />
+              </div>
+              <div :if={@up_next && @boards != []} style="margin-top: 12px;">
+                <UpNext.up_next up_next={@up_next} working={@fleet_health.working} boards={@boards} />
               </div>
             </div>
             <%!-- Takes the focus when the panel closes and what opened it is gone. --%>

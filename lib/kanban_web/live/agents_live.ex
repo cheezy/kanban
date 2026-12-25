@@ -5,8 +5,8 @@ defmodule KanbanWeb.AgentsLive do
 
   From top to bottom it has a title row, the stat cards, the status pills, a tile per
   held task, a card per session between tasks and a tile per goal whose after-goal
-  step failed, under Needs you or Working, the idle strip, the Finished today card
-  and, at their right, the Latest activity panel, whose place the live panel of a
+  step failed, under Needs you or Working, the idle strip, the Finished today and Up next
+  cards and, at their right, the Latest activity panel, whose place the live panel of a
   selected agent takes. The selection is not in the URL.
 
   Heavy logic lives in `Kanban.Agents`; this LiveView only binds the context output
@@ -26,10 +26,12 @@ defmodule KanbanWeb.AgentsLive do
   `{:agent_event, %{kind: :step}}` sent beside it is for the apps, so it is
   ignored here. An `after_goal` outcome also causes the debounced load, since only a
   load reads the goals whose step failed. So does any other change to a goal with an
-  after-goal attempt or to a task of a goal that has a tile
-  (`Kanban.Agents.FailedGoals.changed_by?/2`), which arrives as
-  `{Kanban.Tasks, _, task}` on its board's topic, and so does the archive of a board's
-  old completed tasks.
+  after-goal attempt, to a task of a goal that has a tile or to a task the Up next card
+  depends on (`KanbanWeb.AgentsLive.WallState.changed_by?/2`), which arrives as
+  `{Kanban.Tasks, _, task}` or `{:task_updated, task}` on its board's topic, and so do
+  the archive of a board's old completed tasks and a change of its columns. The tasks of a
+  bulk action and a new order of Ready arrive on the agents topics, as
+  `{:tasks_changed, tasks}` and `{:tasks_reordered, column}`.
 
   The panel's two task actions live in `ReleaseActions` (Release task) and
   `CommentActions` (Comment on task, whose thread is also read again on a
@@ -60,8 +62,8 @@ defmodule KanbanWeb.AgentsLive do
   filtered page can be reloaded and shared. Both are client-supplied: a board the
   viewer cannot see and an unknown status are ignored. The status only narrows
   what is already loaded, after each load, event and tick: the tiles and the idle
-  strip. It never changes the counts, the tasks finished today or the latest
-  activity. A `view` in the URL, as links from before the wall was the only view
+  strip. It never changes the counts, the tasks finished today, the tasks up next or
+  the latest activity. A `view` in the URL, as links from before the wall was the only view
   have (`wall` or `roster`), is not read, so they open this page with their board
   and status.
 
@@ -71,7 +73,7 @@ defmodule KanbanWeb.AgentsLive do
   deleted) and `{Kanban.Boards, :access_gained, board_ids}` on the viewer's
   `Kanban.Boards.AccessSignal` topic. Either re-reads the viewer's boards,
   moves the topic subscriptions to match, clears a filter on a lost board and
-  reloads, so a lost board's agents leave the page at once. Apart from those goals
+  reloads, so a lost board's agents leave the page at once. Apart from those changes
   and the open comment thread's broadcasts, every other message on a board topic is
   ignored.
 
@@ -83,7 +85,7 @@ defmodule KanbanWeb.AgentsLive do
   `PanelSelection` (the agent whose panel is open), `WallState` (what the wall
   shows), and the components `Components.Wall`, `Components.BoardMenu`,
   `Components.StatusPills`, `Components.WallStats`, `Components.IdleStrip`,
-  `Components.FinishedToday`, `Components.LatestActivity`,
+  `Components.FinishedToday`, `Components.UpNext`, `Components.LatestActivity`,
   `Components.FinishGoalDialog` and `Components.LiveIndicator`.
 
   Each target's delivery status, its at-risk reasons and the Reassign,
@@ -93,7 +95,6 @@ defmodule KanbanWeb.AgentsLive do
   use KanbanWeb, :live_view
 
   alias Kanban.AgentActivity.Sessions
-  alias Kanban.Agents.FailedGoals
   alias Kanban.Boards
   alias Kanban.Boards.AccessSignal
   alias Kanban.Tasks.Task
@@ -194,8 +195,9 @@ defmodule KanbanWeb.AgentsLive do
   # "agents" topic and reloaded on every task change across ALL boards,
   # producing the cross-board reload storm. "board:#{board_id}" is subscribed
   # for `{Kanban.Boards, :members_changed, board_id}`, the signal of an access
-  # loss or a deleted board, for the changes to goals whose after-goal step was
-  # tried and for the open comment thread; every other message on it is ignored.
+  # loss or a deleted board, for the changes to a goal whose after-goal step was
+  # tried or to the Up next card, and for the open comment thread; every other
+  # message on it is ignored.
   defp each_board_topic(boards, fun) do
     Enum.each(boards, fn board ->
       Enum.each(@board_topics, &fun.(Kanban.PubSub, "#{&1}:#{board.id}"))
@@ -326,15 +328,23 @@ defmodule KanbanWeb.AgentsLive do
   def handle_info({:agent_activity, payload}, socket),
     do: {:noreply, socket |> Activity.apply_payload(payload) |> refresh_after_goal(payload)}
 
-  # A goal has no claim, so archiving, deleting, moving or renaming one whose
-  # after-goal step was tried sends no agent event, and nor does an edit of one of its
-  # finished tasks. Any other task's edit is ignored: the agents topic already reports
-  # the changes this page shows.
-  def handle_info({Kanban.Tasks, _event, %Task{} = task}, socket) do
-    if FailedGoals.changed_by?(socket.assigns.failed_goals, task),
-      do: {:noreply, maybe_schedule_refresh(socket)},
-      else: {:noreply, socket}
-  end
+  # The agents topic reports the changes to claimed tasks. A change to a goal whose
+  # after-goal step was tried, to one of its finished tasks or to an unclaimed task comes
+  # only here, and is ignored unless it can change what the page shows.
+  def handle_info({Kanban.Tasks, _event, %Task{} = task}, socket),
+    do: {:noreply, refresh_if_shown(socket, task)}
+
+  # How `Kanban.Tasks.Dependencies` says that it blocked or unblocked a task.
+  def handle_info({:task_updated, %Task{} = task}, socket),
+    do: {:noreply, refresh_if_shown(socket, task)}
+
+  # The tasks of a bulk action, and the column whose tasks were reordered.
+  def handle_info({event, change}, socket) when event in [:tasks_changed, :tasks_reordered],
+    do: {:noreply, refresh_if_shown(socket, change)}
+
+  # A column may have become the Ready one, or stopped being it.
+  def handle_info({Kanban.Columns, :columns_changed, _board_id}, socket),
+    do: {:noreply, maybe_schedule_refresh(socket)}
 
   # The archive of old completed tasks names none of them, and may hold such a goal.
   def handle_info({Kanban.Tasks, :tasks_bulk_archived, _board_id}, socket),
@@ -407,6 +417,7 @@ defmodule KanbanWeb.AgentsLive do
           older_idle_open?={@older_idle_open?}
           finished_today={@finished_today}
           finished_today_open?={@finished_today_open?}
+          up_next={@up_next}
           boards={@boards}
           board_id={@board_id}
           status={@status}
@@ -456,6 +467,9 @@ defmodule KanbanWeb.AgentsLive do
     Process.send_after(self(), :refresh_agents_data, @refresh_debounce_ms)
     assign(socket, :refresh_scheduled?, true)
   end
+
+  defp refresh_if_shown(%{assigns: assigns} = socket, task),
+    do: if(WallState.changed_by?(assigns, task), do: maybe_schedule_refresh(socket), else: socket)
 
   # An after-goal outcome belongs to a goal, whose tile only a load brings or takes
   # away.

@@ -19,6 +19,22 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>See what is up next on the Agents page.</strong>
+              Below <strong>Finished today</strong>, the Agents page
+              (<code>/agents</code>) has a new card, <strong>Up next</strong>.
+              It says how many tasks are ready to start and lists the next 3 in
+              the order agents take them, with the priority of each and the
+              person it is assigned to. Then it says how many tasks in Ready
+              cannot start yet and lists the first 3 with the reason: the task
+              it waits for, or the task in progress that it shares files with.
+              When tasks are ready and nobody takes them, it says
+              <em>No agent is working.</em> It follows the board menu, shows
+              with every status and updates without a reload, and names only
+              tasks on boards you can see. The labels are translated in all
+              seven languages, and <code>docs/live-agent-view.md</code>
+              describes it.
+            </li>
+            <li>
               <strong>Hear when an agent you follow finished a goal whose after-goal step failed.</strong>
               Until now only the goal's creator and the person it is assigned to
               were told that a goal's <code>after_goal</code> hook failed. The
