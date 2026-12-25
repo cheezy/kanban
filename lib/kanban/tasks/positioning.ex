@@ -293,7 +293,8 @@ defmodule Kanban.Tasks.Positioning do
 
   @doc """
   Determines the status updates for a task moved into `column`, from the
-  column's stage (see `Kanban.Columns.Stage`). A blocked task keeps its status.
+  column's stage (see `Kanban.Columns.Stage`). A blocked task keeps its status
+  outside Done; a move into Done completes it like any other (D523).
 
   A move into a Done-stage column also clears the task's diff, blocked or not
   (`Kanban.Tasks.ChangedFilesRetention.for_stage/1`, W2987), so every
@@ -308,7 +309,7 @@ defmodule Kanban.Tasks.Positioning do
     |> Map.merge(ChangedFilesRetention.for_stage(stage))
   end
 
-  defp status_updates(%{status: :blocked}, _stage), do: %{completed_at: nil}
+  defp status_updates(%{status: :blocked}, stage) when stage != :done, do: %{completed_at: nil}
   defp status_updates(task, stage), do: status_for_stage(stage, task)
 
   defp status_for_stage(:not_started, _task), do: %{status: :open, completed_at: nil}

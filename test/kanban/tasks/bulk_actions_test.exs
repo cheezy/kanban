@@ -303,6 +303,35 @@ defmodule Kanban.Tasks.BulkActionsTest do
       refute_receive {:telemetry_event, [:kanban, :task, :unblocked], _, _}
     end
 
+    # Edge case (D523): several tasks are moved in bulk, some blocked.
+    test "bulk move: blocked and open tasks into Done are all completed",
+         %{scope: scope, board: board, todo: todo, done: done} do
+      open = task_fixture(todo)
+      left_behind = task_fixture(todo)
+      # One waits for a task of the same move, the other for one left behind.
+      blocked = blocked_on(todo, [open.identifier])
+      also_blocked = blocked_on(todo, [left_behind.identifier])
+      moved = [open, blocked, also_blocked]
+      dependent = blocked_on(todo, Enum.map(moved, & &1.identifier))
+      attach_telemetry([:kanban, :task, :unblocked])
+
+      assert {:ok, %{count: 3}} =
+               BulkActions.move(scope, board, Enum.map(moved, & &1.id), done.id)
+
+      for task <- Enum.map(moved, &reload/1) do
+        assert task.status == :completed
+        assert DateTime.diff(DateTime.utc_now(), task.completed_at, :second) in 0..5
+      end
+
+      assert reload(dependent).status == :open
+      dependent_id = dependent.id
+
+      assert_receive {:telemetry_event, [:kanban, :task, :unblocked], _,
+                      %{task_id: ^dependent_id}}
+
+      refute_receive {:telemetry_event, [:kanban, :task, :unblocked], _, _}
+    end
+
     test "a dependent waiting on a task left behind stays blocked",
          %{scope: scope, board: board, todo: todo, done: done} do
       a = task_fixture(todo)

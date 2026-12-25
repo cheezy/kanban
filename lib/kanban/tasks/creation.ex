@@ -20,6 +20,7 @@ defmodule Kanban.Tasks.Creation do
   alias Kanban.Tasks.CreationSupport
   alias Kanban.Tasks.DbErrors
   alias Kanban.Tasks.Dependencies
+  alias Kanban.Tasks.DoneCreation
   alias Kanban.Tasks.GoalPlacement
   alias Kanban.Tasks.Goals
   alias Kanban.Tasks.Identifiers
@@ -48,6 +49,11 @@ defmodule Kanban.Tasks.Creation do
   new task then starts unassigned instead. The disabled state is read from the
   database through `Kanban.Tasks.Assignees.disabled?/1`, never from a struct
   the caller holds. The goal's own assignment is left untouched.
+
+  A task created in a Done column is stored completed with a completion time,
+  as a move into Done would leave it, also when `attrs` name an open, started or
+  blocked status (D523). As in any column, `attrs` that name the status
+  completed need a `completed_at`, which the New task form supplies.
   """
   def create_task(column, attrs \\ %{}) do
     do_create_task(column, attrs, &Task.changeset/2)
@@ -71,10 +77,15 @@ defmodule Kanban.Tasks.Creation do
   meanwhile gives `{:error, changeset}` with a `:parent_goal` error and nothing
   is created. The goal's assignee is never inherited on this path (D153):
   `Task.api_create_changeset/2` does not cast `assigned_to_id`.
+
+  A Done column is refused with `{:error, changeset}` and a `:column_id` error,
+  and nothing is created (`Kanban.Tasks.DoneCreation`, D523).
   """
   def api_create_task(column, attrs \\ %{}, opts \\ []) do
     opts = Keyword.put(opts, :open_parent_goal, true)
-    do_create_task(column, attrs, &Task.api_create_changeset/2, opts)
+
+    with :ok <- DoneCreation.check_api(column),
+         do: do_create_task(column, attrs, &Task.api_create_changeset/2, opts)
   end
 
   defp do_create_task(column, attrs, changeset_fn, opts \\ []) do
@@ -147,14 +158,14 @@ defmodule Kanban.Tasks.Creation do
   defp insert_task_with_history(column, attrs, changeset_fn, opts) do
     # As in Kanban.Tasks.GoalCreation: the whole pipe is wrapped so a 22001 on a
     # bounded column without a per-field validator becomes a clean {:error,
-    # changeset} (the shape handle_task_creation_result/2 produces) instead of a
+    # changeset} (the shape handle_task_creation_result/3 produces) instead of a
     # raised Postgrex.Error / HTTP 500.
     DbErrors.translate_value_too_long(
       fn ->
         column
         |> build_task_creation_multi(attrs, changeset_fn, opts)
         |> Repo.transaction()
-        |> handle_task_creation_result(attrs)
+        |> handle_task_creation_result(column, attrs)
       end,
       &{:error, &1}
     )
@@ -203,12 +214,14 @@ defmodule Kanban.Tasks.Creation do
     end
   end
 
-  # The goal's own column (it may have no live child yet) and its children's.
+  # The goal's own column (it may have no live child yet) and its children's,
+  # and Done for a task sent as completed, which can finish the goal (D523).
   # Scoped to the new task's board, as the assignment inheritance is (D153).
   defp parent_goal_column_ids(attrs, board_id) do
     with id when is_integer(id) <- attrs |> fetch_parent_id() |> to_integer_id(),
          %Task{type: :goal} = goal <- Queries.get_task_for_board(id, board_id) do
-      [goal.column_id | GoalPlacement.goal_column_ids(goal.id)]
+      done_ids = DoneCreation.done_column_ids(attrs, board_id)
+      [goal.column_id | done_ids ++ GoalPlacement.goal_column_ids(goal.id)]
     else
       _ -> []
     end
@@ -238,6 +251,7 @@ defmodule Kanban.Tasks.Creation do
       |> changeset_fn.(task_attrs)
       |> Dependencies.validate_dependencies_exist()
       |> Dependencies.validate_circular_dependencies()
+      |> DoneCreation.complete(column)
     end
   end
 
@@ -248,10 +262,11 @@ defmodule Kanban.Tasks.Creation do
     Map.put(attrs, actual_key, value)
   end
 
-  defp handle_task_creation_result(transaction_result, attrs) do
+  defp handle_task_creation_result(transaction_result, column, attrs) do
     case transaction_result do
       {:ok, %{task: task}} ->
         update_blocking_status_after_creation(task, attrs)
+        DoneCreation.settle(task, column.board_id)
         {:ok, task}
 
       {:error, step, changeset, _} when step in [:parent_goal, :task, :history] ->

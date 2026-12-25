@@ -50,7 +50,7 @@ defmodule Kanban.Agents.LiveRosterTest do
 
       ctx.cols["Done"]
       |> task_fixture(%{created_by_agent: "Ghost"})
-      |> Ecto.Changeset.change(inserted_at: DateTime.to_naive(old))
+      |> Ecto.Changeset.change(inserted_at: DateTime.to_naive(old), completed_at: old)
       |> Repo.update!()
 
       sets = LiveRoster.fetch(ctx.scope)

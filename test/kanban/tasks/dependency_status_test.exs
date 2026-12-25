@@ -86,6 +86,22 @@ defmodule Kanban.Tasks.DependencyStatusTest do
       assert status(task) == :completed
     end
 
+    # D523: an edit form opened before another person moved the task to Done.
+    test "leaves a task completed since the edit loaded it as it is", ctx do
+      done = ctx.doing |> Map.fetch!(:board_id) |> Columns.get_column_by_name("Done")
+
+      unfinished = task_fixture(ctx.ready)
+
+      for dependencies <- [[], [ctx.finished.identifier], [unfinished.identifier]] do
+        loaded = blocked_in(ctx.doing, ctx)
+        assert {:ok, %{status: :completed}} = Tasks.move_task(loaded, done, 0)
+
+        assert {:ok, saved} = Tasks.update_task(loaded, %{dependencies: dependencies})
+        assert {saved.status, saved.column_id} == {:completed, done.id}
+        assert %{status: :completed, dependencies: ^dependencies} = Repo.reload!(loaded)
+      end
+    end
+
     test "keeps a blocked status set in the same save", ctx do
       task = ctx.ready |> blocked_in(ctx) |> put(status: :open)
 

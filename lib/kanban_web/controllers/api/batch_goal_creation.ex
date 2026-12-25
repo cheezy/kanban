@@ -20,6 +20,9 @@ defmodule KanbanWeb.API.BatchGoalCreation do
   anything, so an unknown label name returns the 422 changeset shape for the
   offending goal's index and no goal is created (W2239).
 
+  A board whose default column is Done refuses the batch at index 0, so no goal
+  is created (D523).
+
   Like `KanbanWeb.API.TaskErrors`, this module takes `conn` and renders. It
   reuses the shared creation helpers (`build_task_params_with_creator/4`,
   `log_create_forbidden_fields/3`, `render_goal_with_children/1`,
@@ -34,6 +37,7 @@ defmodule KanbanWeb.API.BatchGoalCreation do
 
   alias Kanban.Columns
   alias Kanban.Tasks
+  alias Kanban.Tasks.DoneCreation
   alias KanbanWeb.API.LockedTaskFields
   alias KanbanWeb.API.TaskActions
   alias KanbanWeb.API.TaskController
@@ -120,7 +124,16 @@ defmodule KanbanWeb.API.BatchGoalCreation do
     end)
   end
 
+  # D523: every goal goes to the one column, so a Done column stops the batch at
+  # its first goal, before anything is written.
   defp create_single_goal_in_batch(goal_params, index, ctx, acc) do
+    case DoneCreation.check_batch(ctx.column) do
+      :ok -> insert_goal_in_batch(goal_params, index, ctx, acc)
+      {:error, changeset} -> {:halt, {:error, index, changeset}}
+    end
+  end
+
+  defp insert_goal_in_batch(goal_params, index, ctx, acc) do
     {safe_goal_params, safe_child_tasks} = filter_goal_params(goal_params, ctx.conn)
 
     task_params_with_creator =

@@ -162,7 +162,7 @@ defmodule Kanban.Agents.AppAgentsTest do
     # Completed after its task is added, which would otherwise reopen it.
     done = task_fixture(ctx.cols["Done"], %{type: :goal})
     agent_task(ctx.cols["Review"], %{parent_id: done.id})
-    done |> Ecto.Changeset.change(status: :completed) |> Repo.update!()
+    done |> Repo.reload!() |> Ecto.Changeset.change(status: :completed) |> Repo.update!()
 
     archived = task_fixture(ctx.cols["Backlog"], %{type: :goal}) |> archive!()
     agent_task(ctx.cols["Doing"], %{parent_id: archived.id})

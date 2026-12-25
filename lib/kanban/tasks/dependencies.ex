@@ -40,9 +40,15 @@ defmodule Kanban.Tasks.Dependencies do
   Unlike `update_task_blocking_status/1`, this unblocks a blocked task whose
   dependencies the edit cleared: nothing it waits for can complete later and do
   so. A status set in the same edit stands then.
+
+  The edit may have loaded the task before another person moved it, so its status
+  and column are read again first: a task completed meanwhile stays completed
+  (D523).
   """
   @spec settle_after_edit(Task.t(), Ecto.Changeset.t()) :: Task.t()
   def settle_after_edit(%Task{} = task, %Ecto.Changeset{changes: changes}) do
+    task = with_stored_state(task)
+
     result =
       if task.status == :blocked and task.dependencies in [nil, []] and
            not Map.has_key?(changes, :status),
@@ -53,6 +59,16 @@ defmodule Kanban.Tasks.Dependencies do
       {:ok, settled} -> settled
       {:error, _changeset} -> task
     end
+  end
+
+  defp with_stored_state(task) do
+    stored =
+      Task
+      |> where([t], t.id == ^task.id)
+      |> select([t], map(t, [:status, :completed_at, :column_id, :position]))
+      |> Repo.one!()
+
+    task |> Map.merge(stored) |> Repo.preload(:column, force: true)
   end
 
   defp unblock(task) do

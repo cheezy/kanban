@@ -3292,6 +3292,64 @@ defmodule KanbanWeb.TaskLive.FormComponentTest do
   end
 
   describe "maybe_add_completed_at" do
+    test "a new task or goal saved as Open in Done is created completed (D523)" do
+      user = user_fixture()
+      board = board_fixture(user)
+      done = column_fixture(board, %{name: "Done"})
+
+      {:ok, socket} =
+        FormComponent.update(
+          %{
+            current_scope: %{user: user},
+            task: %Tasks.Task{column_id: done.id},
+            board: board,
+            action: :new_task,
+            column_id: done.id,
+            patch: "/boards/#{board.id}"
+          },
+          %Phoenix.LiveView.Socket{}
+        )
+
+      socket = Map.update!(socket, :assigns, &Map.put(&1, :flash, %{}))
+
+      for type <- ["work", "goal"] do
+        params = %{"title" => "Finished #{type}", "status" => "open", "type" => type}
+        {:noreply, _socket} = FormComponent.handle_event("save", %{"task" => params}, socket)
+
+        task = Kanban.Repo.get_by!(Tasks.Task, title: "Finished #{type}")
+        assert {task.type, task.status} == {String.to_existing_atom(type), :completed}
+        assert DateTime.diff(DateTime.utc_now(), task.completed_at, :second) in 0..5
+      end
+    end
+
+    test "a new task saved as Completed is created with a completion time (D523)" do
+      user = user_fixture()
+      board = board_fixture(user)
+      done = column_fixture(board, %{name: "Done"})
+
+      {:ok, socket} =
+        FormComponent.update(
+          %{
+            current_scope: %{user: user},
+            task: %Tasks.Task{column_id: done.id},
+            board: board,
+            action: :new_task,
+            column_id: done.id,
+            patch: "/boards/#{board.id}"
+          },
+          %Phoenix.LiveView.Socket{}
+        )
+
+      socket = Map.update!(socket, :assigns, &Map.put(&1, :flash, %{}))
+      params = %{"title" => "Finished work", "status" => "completed"}
+
+      {:noreply, socket} = FormComponent.handle_event("save", %{"task" => params}, socket)
+
+      refute socket.assigns[:error_message]
+      assert [%{title: "Finished work", status: :completed} = task] = Tasks.list_tasks(done)
+      assert DateTime.diff(DateTime.utc_now(), task.completed_at, :second) in 0..5
+    end
+
     test "adds completed_at timestamp when status is set to completed" do
       user = user_fixture()
       board = board_fixture(user)

@@ -164,8 +164,12 @@ defmodule KanbanWeb.TaskLive.Form.Save do
   # new task under another board's goal or assign a non-member.
   defp create_scoped_task(socket, column, task_params) do
     case RelationalScopes.validate(task_params, socket.assigns.board, socket.assigns.task) do
-      :ok -> create_task_in_column(socket, column, task_params)
-      {:error, field, message} -> reject_with_scope_error(socket, task_params, field, message)
+      :ok ->
+        task_params = maybe_add_completed_at(task_params, socket.assigns.task)
+        create_task_in_column(socket, column, task_params)
+
+      {:error, field, message} ->
+        reject_with_scope_error(socket, task_params, field, message)
     end
   end
 

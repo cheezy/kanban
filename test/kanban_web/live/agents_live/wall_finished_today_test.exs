@@ -14,12 +14,14 @@ defmodule KanbanWeb.AgentsLive.WallFinishedTodayTest do
   import Kanban.TasksFixtures
   import Phoenix.LiveViewTest
 
+  alias Kanban.ApiTokens
   alias Kanban.Columns
   alias Kanban.Repo
   alias Kanban.Tasks
   alias Kanban.Tasks.AgentWorkflow
   alias Kanban.Tasks.Task
   alias KanbanWeb.AgentsLive.Filters
+  alias KanbanWeb.PlansProbes
 
   @agent "Claude Opus 5.6"
   @wall "/agents"
@@ -111,6 +113,40 @@ defmodule KanbanWeb.AgentsLive.WallFinishedTodayTest do
     {:ok, _replay, html} = live(conn, path)
     assert html =~ task.identifier
     assert html =~ "Earlier task"
+  end
+
+  # D523: the board, the wall and the API agree on a blocked task moved by hand.
+  test "Board drag of a blocked task to Done shows it in Finished today and lets its dependent be claimed",
+       %{conn: conn, team: team, user: user} do
+    ready = team.cols["Ready"]
+    [first, blocked, dependent] = for _ <- 1..3, do: task_fixture(ready)
+    set(blocked, status: :blocked, dependencies: [first.identifier])
+    set(dependent, status: :blocked, dependencies: [blocked.identifier])
+
+    {:ok, {_token, token}} = ApiTokens.create_api_token(user, team.board, %{"name" => "Agent"})
+
+    claim = fn ->
+      token
+      |> PlansProbes.api_conn()
+      |> post(~p"/api/tasks/claim", %{
+        "identifier" => dependent.identifier,
+        "before_doing_result" => %{"exit_code" => 0, "output" => "ok", "duration_ms" => 1}
+      })
+    end
+
+    assert json_response(claim.(), 409)
+
+    {:ok, board_live, _html} = live(conn, ~p"/boards/#{team.board}")
+
+    render_hook(board_live, "move_task", %{
+      "task_id" => to_string(blocked.id),
+      "old_column_id" => to_string(ready.id),
+      "new_column_id" => to_string(team.cols["Done"].id),
+      "new_position" => 0
+    })
+
+    assert conn |> wall() |> finished() == {[blocked.identifier], true}
+    assert %{"data" => %{"status" => "in_progress"}} = json_response(claim.(), 200)
   end
 
   test "A task sent back for changes leaves the list on the next load",

@@ -1270,4 +1270,108 @@ defmodule Kanban.Tasks.PositioningTest do
       assert status(dependent) == :in_progress
     end
   end
+
+  describe "a blocked task moved by hand (D523)" do
+    setup %{board: board} do
+      ready = column_fixture(board, %{name: "Ready", position: 1})
+      doing = column_fixture(board, %{name: "Doing", position: 2})
+      review = column_fixture(board, %{name: "Review", position: 3})
+      done = column_fixture(board, %{name: "Done", position: 4})
+      %{ready: ready, doing: doing, review: review, done: done}
+    end
+
+    defp completed_now?(task) do
+      task = Repo.reload!(task)
+
+      task.status == :completed and
+        DateTime.diff(DateTime.utc_now(), task.completed_at, :second) in 0..5
+    end
+
+    test "move: a blocked task into Done is completed with a completion time",
+         %{ready: ready, done: done} do
+      task = ready |> task_fixture() |> set!(%{status: :blocked})
+
+      assert {:ok, %{status: :completed}} = Kanban.Tasks.move_task(task, done, 0)
+
+      assert completed_now?(task)
+    end
+
+    test "move: a blocked task into Ready or Doing stays blocked",
+         %{board: board, ready: ready, doing: doing, review: review} do
+      backlog = column_fixture(board, %{name: "Backlog", position: 0})
+      task = backlog |> task_fixture() |> set!(%{status: :blocked})
+
+      for column <- [ready, doing, review, backlog] do
+        assert {:ok, _} = Kanban.Tasks.move_task(task, column, 0)
+
+        assert %{status: :blocked, completed_at: nil, column_id: column_id} = Repo.reload!(task)
+        assert column_id == column.id
+      end
+    end
+
+    test "move: tasks waiting only for it are unblocked",
+         %{ready: ready, doing: doing, done: done} do
+      first = task_fixture(ready)
+      task = blocked_on(ready, [first.identifier])
+      waiting = blocked_on(ready, [task.identifier])
+      also_waits_for_first = blocked_on(doing, [task.identifier, first.identifier])
+      attach_telemetry([:kanban, :task, :unblocked])
+
+      assert {:ok, _} = Kanban.Tasks.move_task(task, done, 0)
+
+      assert status(waiting) == :open
+      assert status(also_waits_for_first) == :blocked
+
+      # Unblocked once, not twice.
+      waiting_id = waiting.id
+      assert_receive {:telemetry_event, [:kanban, :task, :unblocked], _, %{task_id: ^waiting_id}}
+      refute_receive {:telemetry_event, [:kanban, :task, :unblocked], _, _}
+    end
+
+    # Edge case: the task itself still has unfinished dependencies.
+    test "move: a blocked task with unfinished dependencies is completed when moved to Done",
+         %{ready: ready, done: done} do
+      dependency = task_fixture(ready)
+      task = blocked_on(ready, [dependency.identifier])
+
+      assert {:ok, _} = Kanban.Tasks.move_task(task, done, 0)
+      assert completed_now?(task)
+      assert status(dependency) == :open
+
+      # Its own dependency finishing later leaves it completed.
+      completed_at = Repo.reload!(task).completed_at
+      assert {:ok, _} = Kanban.Tasks.move_task(dependency, done, 0)
+      assert %{status: :completed, completed_at: ^completed_at} = Repo.reload!(task)
+    end
+
+    # Edge case: the blocked item is a goal.
+    test "move: a blocked goal into Done follows the goal rules",
+         %{ready: ready, doing: doing, done: done} do
+      moved =
+        for status <- [:open, :blocked] do
+          goal = ready |> task_fixture(%{type: :goal, title: "Goal"}) |> set!(%{status: status})
+          child = task_fixture(ready, %{parent_id: goal.id})
+          on_goal = blocked_on(doing, [goal.identifier])
+
+          assert {:ok, _} = goal |> Repo.reload!() |> Kanban.Tasks.move_task(done, 0)
+          assert completed_now?(goal)
+
+          goal = Repo.reload!(goal)
+          {goal.status, goal.column_id, goal.after_goal_status, status(child), status(on_goal)}
+        end
+
+      assert moved == List.duplicate({:completed, done.id, nil, :open, :in_progress}, 2)
+    end
+
+    test "move: the last child of a goal, blocked, completes the goal and unblocks its dependents",
+         %{doing: doing, done: done} do
+      goal = task_fixture(doing, %{type: :goal, title: "Goal"})
+      child = doing |> task_fixture(%{parent_id: goal.id}) |> set!(%{status: :blocked})
+      on_goal = blocked_on(doing, [goal.identifier])
+
+      assert {:ok, _} = Kanban.Tasks.move_task(child, done, 0)
+
+      assert Enum.map([child, goal, on_goal], &status/1) == [:completed, :completed, :in_progress]
+    end
+  end
 end

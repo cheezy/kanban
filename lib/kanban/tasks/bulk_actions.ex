@@ -289,7 +289,7 @@ defmodule Kanban.Tasks.BulkActions do
 
   # The tasks this move completed: read under the column locks before the
   # move (`fetch_tasks/4` runs after `lock_board_columns/1`), so a task already
-  # completed, or a blocked one that stays blocked in Done, is not among them.
+  # completed is not among them.
   defp with_completed({:ok, summary}, before) do
     completed =
       before

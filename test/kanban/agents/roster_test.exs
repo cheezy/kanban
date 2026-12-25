@@ -720,14 +720,16 @@ defmodule Kanban.Agents.RosterTest do
     end
 
     test "Roll-up still hides dormant agents", ctx do
+      finished_at = :second |> DateTime.utc_now() |> DateTime.add(-30, :day)
+
       ctx.done
       |> created_by("Ghost", ctx.user)
-      |> Ecto.Changeset.change(%{inserted_at: days_ago(30)})
+      |> Ecto.Changeset.change(%{inserted_at: days_ago(30), completed_at: finished_at})
       |> Kanban.Repo.update!()
 
       ctx.done
       |> created_by("P (old)", ctx.user)
-      |> Ecto.Changeset.change(%{inserted_at: days_ago(30)})
+      |> Ecto.Changeset.change(%{inserted_at: days_ago(30), completed_at: finished_at})
       |> Kanban.Repo.update!()
 
       ctx.doing |> task_fixture() |> claim_task_fixture("P", ctx.user)

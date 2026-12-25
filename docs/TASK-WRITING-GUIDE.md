@@ -20,7 +20,9 @@ This guide helps create clear, actionable tasks that AI agents (and human develo
 `column_id` goes into the board's Backlog column when the board has one,
 otherwise into Ready. Agents only claim from Ready, so a task that lands in
 Backlog waits for a human to review it and move it to Ready. A request that
-names a `column_id` on the same board puts the task in that column instead.
+names a `column_id` on the same board puts the task in that column instead,
+except the Done column, which is refused with `422` and creates nothing: create
+the task in an earlier column, then claim and complete it.
 
 Every `POST /api/tasks` body wraps the task in a `task` key. A body without it
 is rejected with `422` and nothing is created.
