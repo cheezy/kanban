@@ -19,6 +19,19 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>Hear when an agent you follow finished a goal whose after-goal step failed.</strong>
+              Until now only the goal's creator and the person it is assigned to
+              were told that a goal's <code>after_goal</code> hook failed. The
+              followers of the agent that completed the goal's last task now get
+              the notification for a failed hook too, and it opens the goal.
+              Several failures in a row notify once, and a failure after a
+              success, or after someone marked the goal as finished, notifies
+              again. Whoever gets the goal's own notification is not told twice,
+              only members of the goal's board are told, and the notification
+              never holds the command or its output.
+              <code>docs/live-agent-view.md</code> describes it.
+            </li>
+            <li>
               <strong>Mark a goal as finished after its after-goal step failed.</strong>
               When you have fixed a refused push yourself, you can now close the
               goal from its tile on the Agents page (<code>/agents</code>).

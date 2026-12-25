@@ -178,6 +178,45 @@ defmodule Kanban.Agents.FailedGoalsTest do
     end
   end
 
+  describe "finishing_agent/1" do
+    test "is the agent list/2 names, with the key of its owner", ctx do
+      goal = failed_goal(ctx)
+      child(ctx, goal, 60, %{completed_by_agent: "First", completed_by_id: ctx.user.id})
+      last = %{completed_by_agent: "Claude (stride:task-runner)", completed_by_id: ctx.user.id}
+      child(ctx, goal, 5, Map.put(last, :archived_at, DateTime.utc_now(:second)))
+
+      assert [%{agent: "Claude", owner_name: "Dana"}] = FailedGoals.list(ctx.scope)
+
+      assert FailedGoals.finishing_agent(goal.id) ==
+               {"Claude", Agents.owner_key_for_owner(ctx.user)}
+    end
+
+    test "an agent with no owner recorded has the key of no owner", ctx do
+      goal = failed_goal(ctx)
+      child(ctx, goal, 5, %{completed_by_agent: "Codex"})
+
+      assert FailedGoals.finishing_agent(goal.id) == {"Codex", Agents.owner_key_for_owner(nil)}
+    end
+
+    test "is nil for a person, for nobody and for a goal that is gone", ctx do
+      by_person = failed_goal(ctx)
+      child(ctx, by_person, 60, %{completed_by_agent: "Codex", completed_by_id: ctx.user.id})
+      child(ctx, by_person, 5, %{completed_by_id: ctx.user.id})
+      no_child = failed_goal(ctx)
+
+      for id <- [by_person.id, no_child.id, -1],
+          do: assert(FailedGoals.finishing_agent(id) == nil)
+    end
+
+    test "a child on another board is not counted", ctx do
+      goal = failed_goal(ctx)
+      theirs = team(user_fixture())
+      child(theirs, goal, 5, %{completed_by_agent: "Foreign", completed_by_id: theirs.user.id})
+
+      assert FailedGoals.finishing_agent(goal.id) == nil
+    end
+  end
+
   describe "changed_by?/2" do
     @goals [%{id: 7, last_task_id: 9}, %{id: 8, last_task_id: nil}]
 

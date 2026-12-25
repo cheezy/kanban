@@ -124,7 +124,7 @@ When a completion finishes the last open child task of a goal, the server arms t
 2. Report the result with [PATCH /api/tasks/:id/after_goal](api/patch_tasks_id_after_goal.md), where `:id` is the goal, not the child task.
 3. An `exit_code` of `0` moves the goal to Done. Any other exit code is recorded and the goal stays where it is, so fix the problem, run the section again and send a new report.
 
-Completing the goal's last child also starts a five-minute grace window, for agents that never report. If no report has arrived when it ends, the server moves the goal to Done itself. A goal whose latest report failed stays out of Done until a successful report arrives, however long that takes.
+Completing the goal's last child also starts a five-minute grace window, for agents that never report. If no report has arrived when it ends, the server moves the goal to Done itself. A goal whose latest report failed stays out of Done until a successful report arrives, however long that takes, or until a person closes it with [Mark as finished](live-agent-view.md#mark-as-finished) on the Agents page.
 
 The `after_goal` entry in `hooks` carries the completed child's `TASK_*` variables, with `HOOK_NAME` set to `after_goal`. To learn the goal's own ID and identifier, or whether a completion armed the hook at all, call [GET /api/tasks/:id/after_goal_status](api/get_tasks_id_after_goal_status.md) — see [Goal Information (after_goal only)](#goal-information-after_goal-only).
 
@@ -142,7 +142,7 @@ The `after_goal` entry in `hooks` carries the completed child's `TASK_*` variabl
 - If `after_doing` tests fail, task completion is blocked
 - If `before_review` PR creation fails, task completion is blocked
 - If `after_review` deployment fails on an approved review, mark_reviewed is blocked
-- If `after_goal` fails, the goal stays out of Done until a successful report
+- If `after_goal` fails, the goal stays out of Done until a successful report, or until a person marks it as finished
 
 For the `422` bodies each endpoint returns, see its page under [api/](api/), for example [PATCH /api/tasks/:id/complete](api/patch_tasks_id_complete.md#unprocessable-entity-422).
 

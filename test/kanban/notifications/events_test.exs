@@ -344,6 +344,184 @@ defmodule Kanban.Notifications.EventsTest do
     end
   end
 
+  # The agent of a goal is the one recorded on the goal's last completion.
+  describe "after_goal_failed/2 and the followers of the agent that finished the goal" do
+    setup ctx do
+      goal = failing_goal(ctx, [@fail])
+      finish_child(ctx, goal, 60, %{completed_by_agent: "Claude (stride:task-runner)"})
+
+      %{goal: goal, finisher: {"Claude", Integer.to_string(ctx.editor.id)}}
+    end
+
+    # Completed `ago` seconds ago through the editor's account.
+    defp finish_child(ctx, goal, ago, attrs) do
+      at = :second |> DateTime.utc_now() |> DateTime.add(-ago)
+      done = %{status: :completed, completed_at: at, completed_by_id: ctx.editor.id}
+
+      ctx.cols["Done"]
+      |> task_fixture(%{parent_id: goal.id})
+      |> Ecto.Changeset.change(Map.merge(done, attrs))
+      |> Repo.update!()
+    end
+
+    defp with_attempts(goal, attempts), do: %{goal | after_goal_attempts: attempts}
+
+    defp turn_off(user, type) do
+      {:ok, _} =
+        user
+        |> Scope.for_user()
+        |> Kanban.Notifications.update_preference(type, %{in_app: false, email: false})
+    end
+
+    test "a follower of the finishing agent is told of a failed after-goal step", ctx do
+      follow(ctx.reader, ctx.finisher)
+
+      assert :ok = Events.after_goal_failed(ctx.goal, @fail)
+
+      assert notified(:agent_hook_failed) == [ctx.reader.id]
+      assert notified(:after_goal_failed) == [ctx.owner.id]
+    end
+
+    test "the notification holds the hook's name and the goal's path and no command", ctx do
+      follow(ctx.reader, ctx.finisher)
+      token = "ghp_" <> String.duplicate("a1B2", 9)
+      goal = %{ctx.goal | title: "Ship #{token}"}
+      attempt = Map.put(@fail, "failed_command", "git push --secret")
+
+      assert :ok = Events.after_goal_failed(goal, attempt)
+
+      assert [%Notification{} = row] = rows(:agent_hook_failed)
+      assert row.metadata == %{"hook" => "after_goal"}
+      assert row.url_path == "/boards/#{ctx.board.id}/tasks/#{goal.id}/edit"
+      assert {row.board_id, row.task_id, row.body} == {ctx.board.id, goal.id, nil}
+      assert row.dedupe_key == "agent_hook_failed:goal:#{goal.id}:0"
+      assert row.title =~ "#{goal.identifier}: Ship "
+
+      stored = inspect(Map.from_struct(row))
+      for text <- ["git push", "secret", "token=abc", token], do: refute(stored =~ text)
+    end
+
+    test "a second failure in a row does not notify again", ctx do
+      follow(ctx.reader, ctx.finisher)
+
+      for attempts <- [[@fail], [@fail, @fail], [@fail, @fail, @fail]],
+          do: :ok = ctx.goal |> with_attempts(attempts) |> Events.after_goal_failed(@fail)
+
+      assert [%Notification{}] = rows(:agent_hook_failed)
+    end
+
+    test "a failure after a success, or after a person closed the goal, notifies again", ctx do
+      follow(ctx.reader, ctx.finisher)
+      closed = Kanban.Tasks.AfterGoalAttempt.by_person(ctx.owner.id)
+
+      for attempts <- [[@fail], [@fail, @ok, @fail], [@fail, @ok, @fail, closed, @fail]],
+          do: :ok = ctx.goal |> with_attempts(attempts) |> Events.after_goal_failed(@fail)
+
+      keys = :agent_hook_failed |> rows() |> Enum.map(& &1.dedupe_key) |> Enum.sort()
+      assert keys == for(start <- [0, 2, 4], do: "agent_hook_failed:goal:#{ctx.goal.id}:#{start}")
+    end
+
+    test "two reports of the same attempt notify once", ctx do
+      follow(ctx.reader, ctx.finisher)
+      follow(ctx.owner, ctx.finisher)
+
+      1..2
+      |> Enum.map(fn _ ->
+        Elixir.Task.async(fn -> Events.after_goal_failed(ctx.goal, @fail) end)
+      end)
+      |> Enum.each(&assert(Elixir.Task.await(&1) == :ok))
+
+      assert notified(:agent_hook_failed) == [ctx.reader.id]
+      assert notified(:after_goal_failed) == [ctx.owner.id]
+    end
+
+    # Edge case: "The creator also follows the agent".
+    test "a creator who follows the agent is told once", ctx do
+      follow(ctx.owner, ctx.finisher)
+
+      for attempts <- [[@fail], [@fail, @fail]],
+          do: :ok = ctx.goal |> with_attempts(attempts) |> Events.after_goal_failed(@fail)
+
+      assert notified(:after_goal_failed) == [ctx.owner.id]
+      assert rows(:agent_hook_failed) == []
+    end
+
+    test "an assignee who follows the agent is told once", ctx do
+      follow(ctx.editor, ctx.finisher)
+
+      assert :ok = Events.after_goal_failed(%{ctx.goal | assigned_to_id: ctx.editor.id}, @fail)
+
+      told = :after_goal_failed |> notified() |> Enum.sort()
+      assert told == Enum.sort([ctx.owner.id, ctx.editor.id])
+
+      assert rows(:agent_hook_failed) == []
+    end
+
+    test "a creator who turned the goal's notification off is told as a follower", ctx do
+      follow(ctx.owner, ctx.finisher)
+      turn_off(ctx.owner, :after_goal_failed)
+
+      assert :ok = Events.after_goal_failed(ctx.goal, @fail)
+
+      assert rows(:after_goal_failed) == []
+      assert notified(:agent_hook_failed) == [ctx.owner.id]
+    end
+
+    # Edge case: "The follower has left the board".
+    test "a follower who left the board is not told", ctx do
+      follow(ctx.reader, ctx.finisher)
+      {:ok, _} = Boards.remove_user_from_board(ctx.board, ctx.reader, ctx.owner)
+
+      assert :ok = Events.after_goal_failed(ctx.goal, @fail)
+      assert rows(:agent_hook_failed) == []
+    end
+
+    # Edge case: "The last task was reopened and completed by another agent".
+    test "the agent of the latest completion is the one that counts", ctx do
+      last = finish_child(ctx, ctx.goal, 30, %{completed_by_agent: "First"})
+      follow(ctx.reader, {"First", Integer.to_string(ctx.editor.id)})
+      follow(ctx.editor, {"Second", Integer.to_string(ctx.owner.id)})
+
+      last
+      |> Ecto.Changeset.change(
+        completed_by_agent: "Second",
+        completed_by_id: ctx.owner.id,
+        completed_at: DateTime.utc_now(:second)
+      )
+      |> Repo.update!()
+
+      assert :ok = Events.after_goal_failed(ctx.goal, @fail)
+      assert notified(:agent_hook_failed) == [ctx.editor.id]
+    end
+
+    test "a goal finished by a person notifies no follower", ctx do
+      follow(ctx.reader, ctx.finisher)
+      finish_child(ctx, ctx.goal, 0, %{completed_by_agent: nil})
+
+      assert :ok = Events.after_goal_failed(ctx.goal, @fail)
+
+      assert rows(:agent_hook_failed) == []
+      assert notified(:after_goal_failed) == [ctx.owner.id]
+    end
+
+    test "an error while notifying does not fail the report", ctx do
+      follow(ctx.reader, ctx.finisher)
+      goal = Repo.get!(Tasks.Task, ctx.goal.id)
+      break_notification_inserts()
+
+      log =
+        capture_log([level: :warning], fn ->
+          assert {:ok, reported} = Tasks.report_after_goal(goal, @fail)
+          assert reported.after_goal_attempts == [@fail]
+        end)
+
+      for event <- [:after_goal_failed, :agent_hook_failed],
+          do: assert(log =~ "notification #{event} not emitted for task #{goal.id}")
+
+      refute log =~ goal.title
+    end
+  end
+
   describe "task_reviewed/2" do
     defp reviewed(ctx, attrs) do
       struct(

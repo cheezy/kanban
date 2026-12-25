@@ -26,6 +26,7 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
   alias Kanban.Tasks.AgentWorkflow
   alias Kanban.Tasks.BulkActions
   alias Kanban.Tasks.Task
+  alias Kanban.Tasks.TaskClaim
   alias Kanban.Telemetry.AfterCommit
 
   @agent "Test Agent"
@@ -301,6 +302,48 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
 
       assert log =~ "notification agent_hook_failed not emitted for task #{ctx.task.id}"
       assert stored(ctx.task) == 1
+    end
+  end
+
+  describe "a goal's failed after-goal step" do
+    # The goal's last task, completed over the API by the followed agent.
+    setup ctx do
+      goal = create_open_task(ctx.ready, ctx.user, %{"type" => "goal"})
+      child = claimed_task(ctx, %{"needs_review" => false, "parent_id" => goal.id})
+      by_agent = %{"agent_name" => @agent}
+      assert %{ctx | task: child} |> complete_over_http(by_agent) |> json_response(200)
+      assert fresh(goal).after_goal_status == :pending
+
+      %{goal: goal}
+    end
+
+    defp report_after_goal(ctx, result),
+      do:
+        ctx.conn |> patch(~p"/api/tasks/#{ctx.goal.id}/after_goal", result) |> json_response(200)
+
+    test "a failed report through the API notifies the follower", ctx do
+      report_after_goal(ctx, @failed)
+      report_after_goal(ctx, @failed)
+
+      assert [row] = rows(:agent_hook_failed)
+      assert {row.user_id, row.task_id} == {ctx.follower.id, ctx.goal.id}
+      assert row.metadata == %{"hook" => "after_goal"}
+      assert row.dedupe_key == "agent_hook_failed:goal:#{ctx.goal.id}:0"
+      assert [%Notification{user_id: creator_id}] = rows(:after_goal_failed)
+      assert creator_id == ctx.user.id
+    end
+
+    test "a goal that was claimed before it became one tells the follower once", ctx do
+      {:ok, _claim_id} = TaskClaim.record(ctx.goal.id, DateTime.utc_now())
+      set(ctx.goal, claimed_by_agent: @agent, assigned_to_id: ctx.user.id)
+
+      report_after_goal(ctx, @failed)
+      assert [_one] = rows(:agent_hook_failed)
+    end
+
+    test "a passed report tells the follower nothing", ctx do
+      report_after_goal(ctx, @passed)
+      assert rows(:agent_hook_failed) == []
     end
   end
 

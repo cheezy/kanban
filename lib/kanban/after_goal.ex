@@ -10,7 +10,8 @@ defmodule Kanban.AfterGoal do
   that don't speak after_goal: if no agent report arrives within the
   configured grace window, the worker promotes the goal to Done with a
   synthetic success result. It acts only then: a goal whose last attempt
-  failed stays open past the window, until an attempt succeeds (D519).
+  failed stays open past the window, until an attempt succeeds (D519) or a
+  person closes it (`Kanban.Tasks.FailedGoalFinish`).
 
   The actual promotion logic lives in `Kanban.Tasks.Goals`
   (`mark_after_goal_succeeded_and_promote/2`,

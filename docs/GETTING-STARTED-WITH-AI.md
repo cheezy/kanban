@@ -323,7 +323,8 @@ echo "Deploying $TASK_IDENTIFIER"
 
 Executes once, when the last task of a goal is done (blocking, 600s timeout).
 Report its result with PATCH /api/tasks/:id/after_goal, where :id is the goal.
-The goal moves to Done only when the reported exit code is 0.
+A reported exit code of 0 moves the goal to Done. After any other, it stays open
+until you report a 0 or a person marks it as finished.
 
 ```bash
 echo "Goal finished with $TASK_IDENTIFIER"
@@ -351,7 +352,7 @@ Runs right after the completion call when **Needs Review** is not ticked, or aft
 
 #### after_goal
 
-Runs once, when the last task of a goal is done. A common use is pushing the goal's work or cutting a release. Its result is reported to the server, and the goal moves to Done only when the reported exit code is 0.
+Runs once, when the last task of a goal is done. A common use is pushing the goal's work or cutting a release. Its result is reported to the server. An exit code of 0 moves the goal to Done. After any other, the goal stays open until a 0 is reported or a person marks it as finished on the Agents page.
 
 ### Hook Types Explained
 

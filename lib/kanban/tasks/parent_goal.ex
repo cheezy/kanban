@@ -8,8 +8,9 @@ defmodule Kanban.Tasks.ParentGoal do
   `after_goal` result. That hook runs for finished work, and a successful
   result, or `Kanban.AfterGoal.GraceWorker` when none arrives, moves the goal
   to Done. A goal whose last attempt failed waits, and refuses new tasks, until
-  a success is reported. That holds even when the board gave the goal new work
-  while it waited, which keeps it out of Done until that work is finished.
+  a success is reported or a person closes it. That holds even when the board
+  gave the goal new work while it waited, which keeps it out of Done until that
+  work is finished.
 
   `resolve/2` answers before anything is written, and `check_placement/3` then
   refuses a task the goal could not hold: one created in the Done column, which

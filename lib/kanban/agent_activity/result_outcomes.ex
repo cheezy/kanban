@@ -44,8 +44,10 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   committed, is broadcast to the live agent pages
   (`Kanban.Tasks.Broadcaster.broadcast_agent_activity/1`) and, when it failed,
   notifies the agent's followers
-  (`Kanban.Notifications.Events.agent_hook_failed/2`). A goal has no claiming
-  agent, so a failed `after_goal` notifies no follower.
+  (`Kanban.Notifications.Events.agent_hook_failed/2`). A failed `after_goal`
+  notifies nobody from here: `Kanban.Notifications.Events.after_goal_failed/2`,
+  called when the report is stored on the goal, tells the followers of the agent
+  that finished the goal.
   """
 
   import Ecto.Query, only: [from: 2]

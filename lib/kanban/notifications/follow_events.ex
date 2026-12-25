@@ -12,6 +12,10 @@ defmodule Kanban.Notifications.FollowEvents do
   like a credential redacted; no failing command, reason or other agent text is
   copied anywhere, only the hook's name, in metadata.
 
+  A goal has no claimer. When its after-goal step fails, the agent is the one that
+  completed its last task (`Kanban.Agents.FailedGoals.finishing_agent/1`), and the
+  notification names the goal.
+
   Dedupe keys make a retried event notify once. The claim id in them is that of
   the claim the task was read under (`Kanban.Tasks.TaskClaim.id_of/1`), so a task
   claimed again before the notice is sent does not use up the new claim's key:
@@ -19,6 +23,8 @@ defmodule Kanban.Notifications.FollowEvents do
     * a hook failure uses the claim id, the hook and the attempt. An outcome
       with no attempt, as a `*_result` payload has none, counts as attempt 1,
       so a payload and a live report of one failure share a key;
+    * a failed after-goal step uses the goal's id and where its run of failures
+      starts, as the goal's own notification does, so one run notifies once;
     * going Silent uses the claim id and the time its silence is counted from
       (`Kanban.AgentActivity.Liveness.last_signal/1`: its last signal, or a
       later return from Review), so a later silence of the same claim is a
@@ -35,12 +41,15 @@ defmodule Kanban.Notifications.FollowEvents do
   alias Kanban.AgentActivity.Redactor
   alias Kanban.AgentFollows
   alias Kanban.Agents
+  alias Kanban.Agents.FailedGoals
   alias Kanban.Notifications
+  alias Kanban.Notifications.Notification
   alias Kanban.Repo
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskClaim
 
-  @hooks ActivityEvent.hook_steps() ++ ActivityEvent.result_steps()
+  @hooks ActivityEvent.hook_steps()
+  @goal_hook "after_goal"
 
   @doc """
   Notifies followers that a hook of `task` failed. `outcome` holds the hook's
@@ -48,7 +57,8 @@ defmodule Kanban.Notifications.FollowEvents do
   `Kanban.AgentActivity.ActivityEvent` does; nothing else in it is read. A nil
   attempt counts as the first.
 
-  Nothing is sent for a name that is not a hook or a task never claimed.
+  Nothing is sent for a name that is not a task's hook or a task never claimed.
+  A goal's `after_goal` goes through `agent_goal_hook_failed/3`.
   """
   @spec agent_hook_failed(Task.t(), %{required(:step) => String.t(), optional(any()) => any()}) ::
           :ok
@@ -63,6 +73,41 @@ defmodule Kanban.Notifications.FollowEvents do
   end
 
   def agent_hook_failed(%Task{}, _outcome), do: :ok
+
+  @doc """
+  Notifies the followers of the agent that finished `goal` that its after-goal
+  step failed. `streak_start` is where the current run of failures starts, and
+  `goal_key` the dedupe key of the goal's own notification of it: call this after
+  sending that one, because whoever has it is not told again. A follower who does
+  not get it, as when they turned it off, is told.
+
+  Nothing is sent for a goal that no agent is recorded as finishing.
+  """
+  @spec agent_goal_hook_failed(Task.t(), non_neg_integer(), String.t()) :: :ok
+  def agent_goal_hook_failed(%Task{} = goal, streak_start, goal_key) do
+    safely(:agent_hook_failed, goal, fn ->
+      recipients = goal.id |> FailedGoals.finishing_agent() |> followers() |> without(goal_key)
+      key = "agent_hook_failed:goal:#{goal.id}:#{streak_start}"
+
+      notify_recipients(:agent_hook_failed, goal, recipients, key, %{
+        metadata: %{"hook" => @goal_hook}
+      })
+    end)
+  end
+
+  defp without([], _dedupe_key), do: []
+
+  defp without(recipients, dedupe_key) do
+    ids = Enum.map(recipients, & &1.id)
+
+    told =
+      Notification
+      |> where([n], n.user_id in ^ids and n.dedupe_key == ^dedupe_key)
+      |> select([n], n.user_id)
+      |> Repo.all()
+
+    id_recipients(ids -- told)
+  end
 
   @doc """
   Notifies followers that `task`'s agent went Silent. Only its id, column and
@@ -133,22 +178,21 @@ defmodule Kanban.Notifications.FollowEvents do
     end
   end
 
-  defp notify_followers(type, task, dedupe_key, extra) do
-    case followers(task) do
-      [] ->
-        :ok
+  defp notify_followers(type, task, dedupe_key, extra),
+    do: notify_recipients(type, task, task |> claimer() |> followers(), dedupe_key, extra)
 
-      recipients ->
-        board_id = board_id_for(task)
+  defp notify_recipients(_type, _task, [], _dedupe_key, _extra), do: :ok
 
-        attrs =
-          task
-          |> redact_title()
-          |> attrs(board_id, task_path(board_id, task), dedupe_key)
-          |> Map.merge(extra)
+  defp notify_recipients(type, task, recipients, dedupe_key, extra) do
+    board_id = board_id_for(task)
 
-        Notifications.notify(type, recipients, attrs)
-    end
+    attrs =
+      task
+      |> redact_title()
+      |> attrs(board_id, task_path(board_id, task), dedupe_key)
+      |> Map.merge(extra)
+
+    Notifications.notify(type, recipients, attrs)
   end
 
   # The title is free text that reaches an email (section 11.3).
@@ -159,12 +203,11 @@ defmodule Kanban.Notifications.FollowEvents do
 
   # Claims.claimer_identity/1 is nil for a Done task, so the identity is built
   # here from the same two fields.
-  defp followers(%Task{claimed_by_agent: name, assigned_to_id: owner_id})
-       when is_binary(name) do
-    owner_key = Agents.owner_key_for_owner(owner_id && %{id: owner_id})
+  defp claimer(%Task{claimed_by_agent: name, assigned_to_id: owner_id}) when is_binary(name),
+    do: {name, Agents.owner_key_for_owner(owner_id && %{id: owner_id})}
 
-    {name, owner_key} |> AgentFollows.followers_of() |> id_recipients()
-  end
+  defp claimer(_task), do: nil
 
-  defp followers(_task), do: []
+  defp followers(nil), do: []
+  defp followers(identity), do: identity |> AgentFollows.followers_of() |> id_recipients()
 end

@@ -243,7 +243,8 @@ defmodule Kanban.Tasks.Goals do
   written and the answer is `{:skipped, reason}`: the goal is gone
   (`:not_found`), waits for no report (`:not_waiting`), has already succeeded
   (`:already_succeeded`), or its last attempt failed (`:attempt_failed`, by
-  `Kanban.Tasks.AfterGoalAttempt.failed?/1`) and it waits for a success.
+  `Kanban.Tasks.AfterGoalAttempt.failed?/1`) and it waits for a success
+  or for a person to close it.
   """
   def promote_after_grace_window(goal_id, attempt),
     do: promote_unless(goal_id, attempt, &grace_skip_reason/1)

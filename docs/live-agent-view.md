@@ -243,12 +243,13 @@ The agent must hold a task, or have finished one lately, on a board you can see.
 You are notified when an agent you follow:
 
 - Fails a hook and reports it. A hook that timed out counts, and each failed attempt is its own notification. Stride cannot tell you about a failure the agent does not report: see [What the plugin reports](#what-the-plugin-reports).
+- Finishes a goal whose after-goal step then fails. The agent is the one that completed the goal's last task, the one the goal's tile names (see [The tiles and cards](#the-tiles-and-cards)), and the notification opens the goal. Several failures in a row notify you once. A failure after a success, or after someone marked the goal as finished, notifies you again. You are not told about a goal whose last task a person completed. The goal's creator and the person it is assigned to have a notification of their own for this, *After-goal hook failures* on the notification preferences page, and whoever gets that one does not get this one as well.
 - Goes **Silent** on a task in Doing. Stride looks every five minutes, so the notification can come a few minutes after the agent has sent nothing for 30 minutes (by default). When its last hook failed too, the light says **Failed** rather than **Silent**, and you still get this notification. An agent that sends no signals is never **Silent**, so you hear nothing about its silence.
 - Completes a task. For a task that needs review, that is when it moves to Review. The approval does not notify you again.
 
-You hear only about tasks on boards you are a member of. If you leave a board you stop hearing about its tasks. An org-admin who can see a board without being a member of it can follow an agent there, but is not notified about that board's tasks.
+You hear only about tasks and goals on boards you are a member of. If you leave a board you stop hearing about them. An org-admin who can see a board without being a member of it can follow an agent there, but is not notified about that board's tasks.
 
-Set how you hear about each of the three on the notification preferences page, `/users/notifications`. **Choose how you hear about agents you follow**, under the button, opens it. All three start with in-app notifications on. Email starts on for a failed hook and for **Silent**, and off for a completed task. When Stride's plans are switched on, you need to belong to an Organization to read your notifications, get email and change these preferences.
+Set how you hear about failed hooks, **Silent** and completed tasks on the notification preferences page, `/users/notifications`. An after-goal step counts as a hook there. **Choose how you hear about agents you follow**, under the button, opens it. All three start with in-app notifications on. Email starts on for a failed hook and for **Silent**, and off for a completed task. When Stride's plans are switched on, you need to belong to an Organization to read your notifications, get email and change these preferences.
 
 These notifications do not push to the Stride apps for iPhone and Android. Push for them needs the mobile 1.1 release of the apps.
 

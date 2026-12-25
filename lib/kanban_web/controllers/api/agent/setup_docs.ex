@@ -166,7 +166,8 @@ defmodule KanbanWeb.API.Agent.SetupDocs do
 
       Executes once, when the last task of a goal is done (#{terms["after_goal"]} timeout).
       Report its result with PATCH /api/tasks/:id/after_goal, where :id is the goal.
-      The goal moves to Done only when the reported exit code is 0.
+      A reported exit code of 0 moves the goal to Done. After any other, it stays open
+      until you report a 0 or a person marks it as finished.
 
       ```bash
       echo "Goal finished with $TASK_IDENTIFIER"

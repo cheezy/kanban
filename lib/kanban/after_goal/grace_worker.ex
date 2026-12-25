@@ -13,7 +13,8 @@ defmodule Kanban.AfterGoal.GraceWorker do
 
   The worker acts only when no report has arrived (D519). A goal whose last
   attempt failed (`Kanban.Tasks.AfterGoalAttempt.failed?/1`) stays open until
-  an agent reports a success, however long that takes, and keeps its attempts.
+  an agent reports a success or a person closes it
+  (`Kanban.Tasks.FailedGoalFinish`), however long that takes, and keeps its attempts.
   `Kanban.Tasks.Goals.promote_after_grace_window/2` decides this under the
   goal's row lock, because a report can arrive while the worker runs.
 

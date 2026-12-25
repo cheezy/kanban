@@ -91,8 +91,9 @@ the goal to Done itself, unless it was given open work meanwhile.
 
 A goal whose latest report failed is left alone. It stays in its column, with
 its attempt history kept, until a report with `exit_code: 0` arrives, however
-long that takes. If your section fails, fix it, run it again and send a new
-report: the server never finishes the goal for you.
+long that takes, or until a person marks it as finished on the Agents page. If
+your section fails, fix it, run it again and send a new report: the server never
+finishes the goal for you.
 
 ## Response
 

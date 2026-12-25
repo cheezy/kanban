@@ -162,9 +162,10 @@ curl -H "Authorization: Bearer <your_api_token>" \
   `## after_goal` section of `.stride.md`, then report the result with
   [PATCH /api/tasks/:id/after_goal](patch_tasks_id_after_goal.md), using
   `goal_id` as the `:id`.
-- The goal moves to Done only when a report with `exit_code: 0` arrives, or,
-  when no report has arrived, when the grace window described on that page runs
-  out.
+- The goal moves to Done when a report with `exit_code: 0` arrives, or, when no
+  report has arrived, when the grace window described on that page runs out.
+  After a failed report, a person can also mark the goal as finished on the
+  Agents page.
 
 ## See Also
 

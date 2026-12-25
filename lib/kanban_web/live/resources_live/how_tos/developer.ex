@@ -49,7 +49,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.Developer do
           %{
             title: "Hook Execution Requirements",
             content:
-              "All five hooks are sent as blocking, with a timeout of 600 seconds (10 minutes) each.\n\nThe result the agent reports is a map with `exit_code`, `output` and `duration_ms`, and `exit_code` must be `0`. A missing or failing result makes the call fail with HTTP 422, and the task stays where it was. The agent must fix the problem, run the hook again and retry.\n\nTwo results no call can refuse:\n\n- `after_review` on a task that needs no review: the task is already **Done** when the hook runs, and nothing reports the result\n- `after_goal`: a failed report keeps the goal out of **Done** until a passing report arrives. If no report has arrived when a five-minute grace window ends, Stride moves the goal to Done itself",
+              "All five hooks are sent as blocking, with a timeout of 600 seconds (10 minutes) each.\n\nThe result the agent reports is a map with `exit_code`, `output` and `duration_ms`, and `exit_code` must be `0`. A missing or failing result makes the call fail with HTTP 422, and the task stays where it was. The agent must fix the problem, run the hook again and retry.\n\nTwo results no call can refuse:\n\n- `after_review` on a task that needs no review: the task is already **Done** when the hook runs, and nothing reports the result\n- `after_goal`: a failed report keeps the goal out of **Done** until a passing report arrives or a person selects **Mark as finished** on the goal's tile on the Agents page. If no report has arrived when a five-minute grace window ends, Stride moves the goal to Done itself",
             image: nil
           },
           %{
@@ -181,7 +181,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.Developer do
           %{
             title: "Dependencies Automatically Unblock",
             content:
-              "When a task reaches **Done**, every `blocked` task whose dependencies are now all `completed` goes back to `open`, so an agent can claim it. A task waiting in Review unblocks nothing.\n\nIf the task was the last open task of a goal, `after_goal` arrives in the `hooks` list. The agent runs it and reports the result to `PATCH /api/tasks/:id/after_goal` with the goal's id. A passing result moves the goal to **Done**. A failing one keeps it out of Done until a passing report arrives.",
+              "When a task reaches **Done**, every `blocked` task whose dependencies are now all `completed` goes back to `open`, so an agent can claim it. A task waiting in Review unblocks nothing.\n\nIf the task was the last open task of a goal, `after_goal` arrives in the `hooks` list. The agent runs it and reports the result to `PATCH /api/tasks/:id/after_goal` with the goal's id. A passing result moves the goal to **Done**. A failing one keeps it out of Done until a passing report arrives or a person marks the goal as finished.",
             image: nil
           }
         ]
@@ -217,7 +217,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.Developer do
           %{
             title: "When a Hook Can't Be Fixed Now",
             content:
-              "If a hook keeps failing for a reason outside the task, the agent can give the task back with `POST /api/tasks/:id/unclaim` and a `reason`. The task returns to **Ready** for later.\n\nA failing `after_goal` keeps the goal out of **Done** until a passing report arrives, however long that takes.",
+              "If a hook keeps failing for a reason outside the task, the agent can give the task back with `POST /api/tasks/:id/unclaim` and a `reason`. The task returns to **Ready** for later.\n\nA failing `after_goal` keeps the goal out of **Done** until a passing report arrives, however long that takes. A person who has fixed the problem by hand can select **Mark as finished** on the goal's tile on the Agents page instead.",
             image: nil
           },
           %{

@@ -21,6 +21,9 @@ defmodule Kanban.Agents.FailedGoals do
   completed last on the goal's own board, archived or not. A subagent goes by its
   parent's name (`Kanban.Agents.Rollup`). `person` is set only when no agent is
   recorded, and both are nil for a task moved to Done by hand, which records nobody.
+
+  `finishing_agent/1` answers the same for one goal, so that
+  `Kanban.Notifications.FollowEvents` tells the followers of the agent the page names.
   """
 
   import Ecto.Query
@@ -28,6 +31,7 @@ defmodule Kanban.Agents.FailedGoals do
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
   alias Kanban.AgentActivity.ActivityEvent
+  alias Kanban.AgentFollows
   alias Kanban.Agents
   alias Kanban.Agents.Rollup
   alias Kanban.Queries.BoardScope
@@ -84,6 +88,32 @@ defmodule Kanban.Agents.FailedGoals do
 
   def changed_by?(goals, %Task{id: id, parent_id: parent_id}),
     do: Enum.any?(goals, &(&1.id == parent_id or &1.last_task_id == id))
+
+  @doc """
+  The identity of the agent that finished goal `goal_id`, the one `list/2` names, as
+  `Kanban.AgentFollows` takes it, or nil when a person or nobody is recorded. It
+  applies no access rule, so the caller decides who may hear of it.
+  """
+  @spec finishing_agent(integer()) :: AgentFollows.identity() | nil
+  def finishing_agent(goal_id) do
+    from(g in Task,
+      as: :goal,
+      join: c in assoc(g, :column),
+      as: :column,
+      where: g.id == ^goal_id
+    )
+    |> with_last_child()
+    |> select([child: child], %{agent: child.agent, owner_id: child.completed_by_id})
+    |> Repo.one()
+    |> agent_identity()
+  end
+
+  defp agent_identity(%{agent: name, owner_id: owner_id}) when is_binary(name) do
+    owner_key = Agents.owner_key_for_owner(owner_id && %{id: owner_id})
+    Rollup.rolled_identity({name, owner_key})
+  end
+
+  defp agent_identity(_nobody), do: nil
 
   defp on_board(query, nil), do: query
   defp on_board(query, board_id), do: where(query, [column: c], c.board_id == ^board_id)

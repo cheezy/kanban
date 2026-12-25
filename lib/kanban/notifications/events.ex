@@ -41,7 +41,7 @@ defmodule Kanban.Notifications.Events do
     * program_status_changed does the same with the program's watermark;
     * after_goal_failed uses the index of the first failing attempt in the
       current failure streak, so a streak notifies once and a failure after
-      a later success notifies again.
+      a later success, or after a person closed the goal, notifies again.
 
   Every function here must be called after the triggering write commits,
   except `goal_completed_after_commit/1`, which only enqueues a job and is
@@ -232,10 +232,22 @@ defmodule Kanban.Notifications.Events do
   Notifies a goal's creator and assignee that its after_goal hook failed,
   once per failure streak. Only the exit code and duration are included —
   never the hook's output, which is unreviewed agent-machine text.
+
+  The followers of the agent that finished the goal are told too, once for the
+  same streak, unless they got the goal's own notification
+  (`Kanban.Notifications.FollowEvents.agent_goal_hook_failed/3`).
   """
   @spec after_goal_failed(Task.t(), map()) :: :ok
   def after_goal_failed(%Task{} = goal, attempt) when is_map(attempt) do
-    safely(:after_goal_failed, goal, fn -> emit_after_goal_failed(goal, attempt) end)
+    streak_start = failure_streak_start(goal.after_goal_attempts || [])
+    dedupe_key = "after_goal_failed:#{goal.id}:#{streak_start}"
+
+    safely(:after_goal_failed, goal, fn ->
+      emit_after_goal_failed(goal, attempt, dedupe_key)
+    end)
+
+    # Second, as it leaves out whoever the first one told.
+    FollowEvents.agent_goal_hook_failed(goal, streak_start, dedupe_key)
   end
 
   @doc "See `Kanban.Notifications.FollowEvents.agent_hook_failed/2`."
@@ -495,11 +507,9 @@ defmodule Kanban.Notifications.Events do
     )
   end
 
-  defp emit_after_goal_failed(goal, attempt) do
+  defp emit_after_goal_failed(goal, attempt, dedupe_key) do
     board_id = board_id_for(goal)
     recipients = goal_recipients(goal)
-    streak_start = failure_streak_start(goal.after_goal_attempts || [])
-    dedupe_key = "after_goal_failed:#{goal.id}:#{streak_start}"
 
     attrs =
       goal
