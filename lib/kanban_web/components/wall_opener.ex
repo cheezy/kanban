@@ -23,9 +23,12 @@ defmodule KanbanWeb.WallOpener do
   tile, so it lies over them. Its button never closes the panel: while the panel is
   open it moves the focus there. Each names its task to a screen reader.
 
+  One tile is selected at a time. The other tiles of an agent whose panel is open
+  are not: selecting one of them moves the mark there and leaves the panel open.
+
   The link carries only the URL-safe key of `KanbanWeb.AgentKey`. The button sends
-  the agent's name and owner key, which `KanbanWeb.AgentsLive.PanelSelection`
-  checks against the page.
+  the agent's name and owner key and the DOM id of the tile, which
+  `KanbanWeb.AgentsLive.PanelSelection` checks against the page.
   """
   use KanbanWeb, :html
 
@@ -35,7 +38,7 @@ defmodule KanbanWeb.WallOpener do
   attr :id, :string, required: true, doc: "the DOM id of what they cover"
   attr :name, :string, required: true, doc: "the agent's name"
   attr :owner_key, :string, required: true
-  attr :selected?, :boolean, required: true, doc: "whether the agent's panel is open"
+  attr :selected?, :boolean, required: true, doc: "whether it is what opened the panel"
   attr :describedby, :string, required: true, doc: "the DOM id of the text they cover"
   attr :title, :string, default: nil, doc: "the tooltip, since they cover any other"
   attr :task, :string, default: nil, doc: "the identifier of the task they stand for"
@@ -61,7 +64,8 @@ defmodule KanbanWeb.WallOpener do
       data-wall-open-panel
       data-wall-opener={@key}
       phx-click={
-        JS.push_focus() |> JS.push("select_agent", value: %{agent: @name, owner: @owner_key})
+        JS.push_focus()
+        |> JS.push("select_agent", value: %{agent: @name, owner: @owner_key, tile: @id})
       }
       aria-expanded={to_string(@selected?)}
       aria-controls={@selected? && panel_id({@name, @owner_key})}
@@ -80,7 +84,7 @@ defmodule KanbanWeb.WallOpener do
   attr :id, :string, required: true, doc: "the DOM id of the tile"
   attr :name, :string, required: true, doc: "the agent's name"
   attr :owner_key, :string, required: true
-  attr :selected?, :boolean, required: true, doc: "whether the agent's panel is open"
+  attr :selected?, :boolean, required: true, doc: "whether it is what opened the panel"
   attr :task, :string, required: true, doc: "the task's identifier"
   attr :label, :string, required: true
 
@@ -104,7 +108,7 @@ defmodule KanbanWeb.WallOpener do
         type="button"
         id={"#{@id}-action-panel"}
         data-wall-action="panel"
-        phx-click={open_panel({@name, @owner_key}, @selected?)}
+        phx-click={open_panel({@name, @owner_key}, @id, @selected?)}
         class={[action_class(), "cursor-pointer"]}
         style={Actions.button_style()}
       >
@@ -128,13 +132,22 @@ defmodule KanbanWeb.WallOpener do
   @spec action_class() :: String.t()
   def action_class, do: "relative " <> Actions.focus_class()
 
-  defp open_panel({name, owner_key}, false) do
-    JS.push_focus()
-    |> JS.push("select_agent", value: %{agent: name, owner: owner_key, open: true})
+  # The focus moves to a panel that is open. One that is not takes it as it opens.
+  defp open_panel({name, owner_key} = identity, tile, false) do
+    value = %{agent: name, owner: owner_key, tile: tile, open: true}
+    identity |> open_panel(tile, true) |> JS.push("select_agent", value: value)
   end
 
-  defp open_panel(identity, true),
-    do: JS.push_focus() |> JS.focus(to: "#" <> panel_id(identity))
+  defp open_panel(identity, _tile, true),
+    do: JS.push_focus() |> focus_in_place("#" <> panel_id(identity))
+
+  @doc """
+  Moves the focus to `to`, or to the element of the command when it is nil, without
+  scrolling the page to it as `JS.focus/2` does (`assets/js/focus_in_place.js`).
+  """
+  @spec focus_in_place(JS.t(), String.t() | nil) :: JS.t()
+  def focus_in_place(js \\ %JS{}, to \\ nil),
+    do: JS.dispatch(js, "stride:focus-in-place", to: to)
 
   @doc "The DOM id of the wall's panel while it shows the agent `identity`."
   @spec panel_id({String.t(), String.t()}) :: String.t()

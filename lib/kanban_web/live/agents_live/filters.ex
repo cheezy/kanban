@@ -149,11 +149,4 @@ defmodule KanbanWeb.AgentsLive.Filters do
           optional(atom()) => term()
         }) :: {String.t(), String.t()}
   def identity(agent), do: {agent.name, agent.owner_key}
-
-  # Toggling the currently-selected agent identity clears the selection; any
-  # other identity replaces it. Identities are {name, owner_key} tuples, so
-  # equality is by value.
-  @doc false
-  def toggle_agent(selected_identity, selected_identity), do: nil
-  def toggle_agent(_current, identity), do: identity
 end

@@ -1836,6 +1836,20 @@
   .stride-screen.stride-pin-when-tall {
     height: 100%;
   }
+
+  /* The panel an agent on /agents opens beside the tiles. It stays in view
+     while the tiles scroll, so opening one from a tile far down needs no scroll,
+     and it scrolls by itself. Only where the wall scrolls by itself (the pin
+     above) and has room for the panel (KanbanWeb.WallOpener). The height left
+     out is what is above the wall's scroll area, and its padding. */
+  @container wall (min-width: 1040px) {
+    .wall-panel-in-view {
+      position: sticky;
+      top: 0;
+      max-height: calc(100dvh - 132px);
+      overflow-y: auto;
+    }
+  }
 }
 
 /* ============================================================

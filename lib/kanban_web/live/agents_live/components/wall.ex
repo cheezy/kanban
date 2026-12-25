@@ -18,7 +18,8 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   A tile, a card and an idle agent open that panel while the right column fits
   beside the tiles, and the agent's own page where it does not
   (`KanbanWeb.WallOpener`). A panel that is open when the wall becomes narrower
-  stays, below the tiles.
+  stays, below the tiles. Opening one does not scroll the page: the panel beside the
+  tiles stays in view and scrolls by itself (`.wall-panel-in-view` in app.css).
 
   The title row holds the heading and the live indicator at the left, and the
   board menu (`KanbanWeb.AgentsLive.Components.BoardMenu`) at the right. It wraps
@@ -77,6 +78,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   attr :latest_activity, :list, required: true, doc: "`Kanban.Agents.latest_activity/3`"
   attr :panel, :map, default: nil, doc: "the open panel, of `Kanban.Agents.LivePanel.build/3`"
   attr :selected_agent, :any, default: nil, doc: "the `{name, owner_key}` of the open panel"
+  attr :marked_tile, :string, default: nil, doc: "`WallState.marked_tile/1`"
   attr :owner_board_ids, :any, default: nil, doc: "the boards the viewer owns, as a MapSet"
 
   def wall(assigns) do
@@ -151,7 +153,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
                   title={gettext("Needs you")}
                   shown?={:needs_you in @groups}
                   tiles={@needs_you_tiles}
-                  selected_agent={@selected_agent}
+                  marked_tile={@marked_tile}
                   reviewable_task_ids={@reviewable_task_ids}
                 />
                 <.tile_group
@@ -159,7 +161,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
                   title={gettext("Working")}
                   shown?={:working in @groups}
                   tiles={@working_tiles}
-                  selected_agent={@selected_agent}
+                  marked_tile={@marked_tile}
                   reviewable_task_ids={@reviewable_task_ids}
                 />
               </div>
@@ -183,7 +185,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
             <div
               id="wall-side"
               tabindex="-1"
-              class={["min-w-0 outline-none", @panel && side_width()]}
+              class={["min-w-0 outline-none", side_width(), @panel && "wall-panel-in-view"]}
               style="flex: 1 1 300px;"
             >
               <.side_panel :if={@panel} panel={@panel} owner_board_ids={@owner_board_ids} />
@@ -200,7 +202,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   attr :title, :string, required: true
   attr :shown?, :boolean, required: true, doc: "whether the group has a tile"
   attr :tiles, :any, required: true, doc: "the group's stream"
-  attr :selected_agent, :any, required: true
+  attr :marked_tile, :string, required: true
   attr :reviewable_task_ids, :any, required: true
 
   defp tile_group(assigns) do
@@ -222,7 +224,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
         <WallTile.tile
           :for={{_dom_id, tile} <- @tiles}
           tile={tile}
-          selected?={Filters.identity(tile) == @selected_agent}
+          selected?={WallTile.dom_id(tile) == @marked_tile}
           reviewable?={tile.id in @reviewable_task_ids}
         />
       </div>
@@ -230,7 +232,8 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
     """
   end
 
-  # Wider for a panel, once the tiles still keep the width they wrap at.
+  # Wide enough for a panel, once the tiles still keep the width they wrap at. The
+  # latest activity has the same width, so opening a panel moves no tile.
   defp side_width, do: "@min-[1160px]/wall:min-w-[420px] @min-[1400px]/wall:min-w-[520px]"
 
   attr :panel, :map, required: true
@@ -248,7 +251,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
       role="group"
       aria-label={gettext("Live panel of %{agent}", agent: @panel.header.name)}
       tabindex="-1"
-      phx-mounted={JS.focus()}
+      phx-mounted={WallOpener.focus_in_place()}
       class="outline-none"
       style="display: flex; flex-direction: column; gap: 10px; min-width: 0;"
     >
@@ -275,10 +278,12 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
 
   # Focus goes back to the control that opened the panel. Where that one is gone,
   # or hidden since the wall became narrower, it goes to another control of the
-  # same agent, and without one it stays on the column.
+  # same agent, and without one it stays on the column. None of them scrolls the
+  # page, but the opener, which does only when it is out of sight.
   defp close(identity) do
-    JS.focus(to: "#wall-side")
-    |> JS.focus(to: ~s([data-wall-opener="#{AgentKey.encode(identity)}"]))
+    %JS{}
+    |> WallOpener.focus_in_place("#wall-side")
+    |> WallOpener.focus_in_place(~s([data-wall-opener="#{AgentKey.encode(identity)}"]))
     |> JS.pop_focus()
     |> JS.push("clear_agent_filter")
   end

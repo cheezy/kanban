@@ -213,7 +213,7 @@ defmodule KanbanWeb.AgentsLive.WallGroupsTest do
     end
 
     # Edge case: one agent with tiles in both groups.
-    test "One agent with tiles in both groups has both marked while its panel is open", ctx do
+    test "One agent with tiles in both groups has only the selected one marked", ctx do
       failed = claim(ctx.team)
       report(ctx.team, failed, @agent, "failed")
       working = claim(ctx.team)
@@ -223,7 +223,7 @@ defmodule KanbanWeb.AgentsLive.WallGroupsTest do
       for task <- [failed, working] do
         press(view, "##{id(task)} > [data-wall-open-panel]")
         assert has_element?(view, @panel)
-        assert view |> all("[data-selected=true]") |> Enum.count() == 2
+        assert view |> all("[data-selected=true]") |> LazyHTML.attribute("id") == [id(task)]
 
         press(view, "[data-wall-panel-close]")
         refute has_element?(view, @panel)

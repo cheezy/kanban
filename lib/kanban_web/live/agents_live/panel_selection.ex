@@ -3,8 +3,12 @@ defmodule KanbanWeb.AgentsLive.PanelSelection do
   Which agent's live panel is open on `KanbanWeb.AgentsLive`.
 
   The agent of a click is client-supplied, so `select/2` takes only one the page
-  lists, the older idle agents it folds away included. Selecting the open agent again closes its panel, unless the event asks
-  to `open` it, as the button of a tile that needs the user does.
+  lists, the older idle agents it folds away included. Selecting the open agent again
+  closes its panel, unless the event asks to `open` it, as the button of a tile that
+  needs the user does, or comes from another tile of that agent. That one moves the
+  mark and leaves the panel open: an agent has one panel, and a tile for each task.
+
+  The event names its tile, which `WallState.marked_tile/1` checks against the wall.
 
   The selection is an assign, so a tick, a broadcast and a change of status leave
   it. `load/2` moves the panel on with a load.
@@ -21,21 +25,38 @@ defmodule KanbanWeb.AgentsLive.PanelSelection do
 
   @doc "The socket after a `select_agent` event with `params`."
   @spec select(Socket.t(), map()) :: Socket.t()
-  def select(socket, %{"agent" => name, "owner" => owner_key} = params) do
+  def select(%{assigns: assigns} = socket, %{"agent" => name, "owner" => owner_key} = params) do
     identity = {name, owner_key}
 
     cond do
-      not on_page?(socket.assigns, identity) -> socket
-      params["open"] == true and socket.assigns.selected_agent == identity -> socket
-      true -> toggle(socket, identity)
+      not on_page?(assigns, identity) -> socket
+      assigns.selected_agent == identity -> select_open(socket, params)
+      true -> open(socket, identity, params["tile"])
     end
   end
 
   def select(socket, _params), do: socket
 
-  defp toggle(socket, identity) do
+  # The panel of the event's agent is open already.
+  defp select_open(socket, params) do
+    cond do
+      other_tile?(socket.assigns, params["tile"]) -> mark(socket, params["tile"])
+      params["open"] == true -> socket
+      true -> close(socket)
+    end
+  end
+
+  # Whether `tile` is a tile of the open agent that is not the marked one.
+  defp other_tile?(assigns, tile),
+    do: tile in WallState.selected_tiles(assigns) and tile != WallState.marked_tile(assigns)
+
+  defp mark(%{assigns: %{selected_agent: identity}} = socket, tile),
+    do: socket |> assign(:selected_tile, tile) |> WallState.refresh_tiles([identity])
+
+  defp open(socket, identity, tile) do
     socket
-    |> show(Filters.toggle_agent(socket.assigns.selected_agent, identity))
+    |> assign(:selected_tile, tile)
+    |> show(identity)
     |> tap(&emit_opened/1)
   end
 

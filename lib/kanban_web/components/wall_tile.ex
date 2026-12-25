@@ -64,7 +64,7 @@ defmodule KanbanWeb.WallTile do
     * `tile` - a tile of `Kanban.Agents.Wall`.
     * `now` - the time elapsed times are measured to; `nil` means
       `DateTime.utc_now/0` at render.
-    * `selected?` - whether the agent's panel is open beside the tiles.
+    * `selected?` - whether it is the tile whose agent's panel is open beside the tiles.
     * `reviewable?` - whether the viewer may decide the review the task waits for.
   """
   attr :tile, :map, required: true

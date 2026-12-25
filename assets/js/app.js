@@ -37,6 +37,7 @@ import SnapIndicator from "./hooks/snap_indicator"
 import ThemeToggle from "./hooks/theme_toggle"
 import topbar from "../vendor/topbar"
 import {install as installFocusAfterMove} from "./focus_after_move"
+import {install as installFocusInPlace} from "./focus_in_place"
 import {install as installCopyToClipboard} from "./copy_to_clipboard"
 import {install as installReleaseModalFocus} from "./release_modal_focus"
 import {install as installAnalytics, signupHook as analyticsSignupHook} from "./analytics"
@@ -130,6 +131,9 @@ installBlogVideo(window, document)
 
 // Return keyboard focus after a card's Move to Ready arrow leaves with its card.
 installFocusAfterMove(window, document)
+
+// Move the focus without scrolling the page, as when the wall opens a panel.
+installFocusInPlace(window)
 
 // Blur a closing modal's field before it is removed, so Safari does not scroll
 // the page to the caret it leaves behind. hide_modal/2 dispatches

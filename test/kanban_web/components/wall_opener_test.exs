@@ -31,7 +31,7 @@ defmodule KanbanWeb.WallOpenerTest do
     assert [["push_focus", _], ["push", push]] = Jason.decode!(click)
 
     assert %{"event" => "select_agent", "value" => value} = push
-    assert value == %{"agent" => "Claude <b>Opus</b>", "owner" => "15"}
+    assert value == %{"agent" => "Claude <b>Opus</b>", "owner" => "15", "tile" => "tile"}
   end
 
   test "each says what it does and is described by the text it covers" do
@@ -100,15 +100,24 @@ defmodule KanbanWeb.WallOpenerTest do
         assert name |> String.split() |> Enum.join(" ") == "Check on it W7"
       end
 
-      assert [["push_focus", _], ["push", push]] =
+      # Another tile of the agent may have its panel open, which takes the focus.
+      panel = "#" <> WallOpener.panel_id(@identity)
+
+      assert [["push_focus", _], ["dispatch", %{"to" => ^panel}], ["push", push]] =
                html |> attr("button", "phx-click") |> hd() |> Jason.decode!()
 
       assert %{"event" => "select_agent", "value" => value} = push
-      assert value == %{"agent" => "Claude <b>Opus</b>", "owner" => "15", "open" => true}
+
+      assert value == %{
+               "agent" => "Claude <b>Opus</b>",
+               "owner" => "15",
+               "tile" => "tile",
+               "open" => true
+             }
     end
 
-    test "moves the focus to the panel that is open, and sends nothing" do
-      assert [["push_focus", _], ["focus", %{"to" => to}]] =
+    test "moves the focus to the panel that is open without a scroll, and sends nothing" do
+      assert [["push_focus", _], ["dispatch", %{"event" => "stride:focus-in-place", "to" => to}]] =
                [selected?: true]
                |> action()
                |> attr("button", "phx-click")

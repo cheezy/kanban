@@ -136,6 +136,26 @@ defmodule KanbanWeb.AgentsLive.WallState do
   @spec groups([map()]) :: [Agents.Wall.group()]
   def groups(tiles), do: tiles |> Enum.map(& &1.group) |> Enum.uniq()
 
+  @doc "The DOM ids of the shown tiles of the agent whose panel is open."
+  @spec selected_tiles(map()) :: [String.t()]
+  def selected_tiles(%{selected_agent: nil}), do: []
+
+  def selected_tiles(%{selected_agent: identity, wall_tiles: tiles}),
+    do: for(tile <- tiles, Filters.identity(tile) == identity, do: WallTile.dom_id(tile))
+
+  @doc """
+  The DOM id of the one tile marked as selected: the tile the viewer chose, or the
+  first of the agent's tiles while that one is not shown.
+  """
+  @spec marked_tile(map()) :: String.t() | nil
+  def marked_tile(assigns) do
+    ids = selected_tiles(assigns)
+
+    if ids != [] and assigns.selected_tile in ids,
+      do: assigns.selected_tile,
+      else: List.first(ids)
+  end
+
   @doc """
   Sends the tiles of the agents in `identities` again, each where it is. A tile is
   rendered only when it is sent, so one whose selection changed needs this.

@@ -235,6 +235,7 @@ defmodule KanbanWeb.AgentsLive do
 
     %{
       selected_agent: nil,
+      selected_tile: nil,
       refresh_scheduled?: false,
       silent_timer: nil,
       release: nil,
@@ -379,6 +380,7 @@ defmodule KanbanWeb.AgentsLive do
           latest_activity={@latest_activity}
           panel={@agent_panel}
           selected_agent={@selected_agent}
+          marked_tile={WallState.marked_tile(assigns)}
           owner_board_ids={ReleaseActions.owner_board_ids(@boards)}
         />
       </div>

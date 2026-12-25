@@ -134,9 +134,11 @@ Every 15 seconds the signal lights, the counts, the idle agents, the tasks finis
 
 ### An agent's panel
 
-Select a tile, a card or an idle agent, one of the older ones included, to open that agent's live panel at the right of the tiles, in place of the latest activity. Every tile and card of that agent is marked, so an agent with two tasks has two marked tiles and one panel. The panel has the same header, tasks and [actions](#actions) as the agent's own page, and follows each step and hook together with the tile. **As the apps see it** is not in it: **Open details** in its header opens the agent's own page, which has it.
+Select a tile, a card or an idle agent, one of the older ones included, to open that agent's live panel at the right of the tiles, in place of the latest activity. Only what you selected is marked. An agent has one panel for all its tasks, so an agent with two tasks has two tiles that open the same panel. Selecting its other tile moves the mark there and leaves the panel open. The panel has the same header, tasks and [actions](#actions) as the agent's own page, and follows each step and hook together with the tile. **As the apps see it** is not in it: **Open details** in its header opens the agent's own page, which has it.
 
-**Close** shows the latest activity again and puts the keyboard focus back on what opened the panel. Selecting the same agent again also closes it, and selecting another one shows that agent instead.
+Opening a panel does not scroll the page: what you selected stays where it is. The panel stays in view while you scroll the tiles, and scrolls by itself when it is longer than the window. In a window less than 700 pixels high it scrolls with the page.
+
+**Close** shows the latest activity again and puts the keyboard focus back on what opened the panel. Selecting the marked tile again also closes it, and selecting another one shows that agent instead.
 
 The panel stays open while the page updates and when you choose another status, even one that hides the agent's tiles. When the agent's last task is released, or its session between tasks ends, the panel stays and says **Not working on a task**. It closes when you choose a board the agent has no work on, and when you lose access to the agent's boards. The choice is not in the page address, so reloading the page closes it too.
 

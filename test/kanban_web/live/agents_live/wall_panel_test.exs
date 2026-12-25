@@ -37,6 +37,8 @@ defmodule KanbanWeb.AgentsLive.WallPanelTest do
   @wall "/agents"
   @link "#{@panel} [data-live-panel-link]"
   @opened [:kanban, :agents_live, :panel_opened]
+  # Moves the focus without scrolling the page to it.
+  @in_place "stride:focus-in-place"
 
   setup :register_and_log_in_user
 
@@ -198,12 +200,12 @@ defmodule KanbanWeb.AgentsLive.WallPanelTest do
       opener = "#{tile(task)} > [data-wall-open-panel]"
       assert view |> commands(opener, "phx-click") |> Enum.map(&hd/1) == ["push_focus", "push"]
       open(view, task)
-      assert [["focus", _panel]] = commands(view, @panel, "phx-mounted")
+      assert [["dispatch", %{"event" => @in_place}]] = commands(view, @panel, "phx-mounted")
 
       # Closing tries the column, then a control of the agent, then the opener.
       assert [
-               ["focus", %{"to" => @side}],
-               ["focus", %{"to" => fallback}],
+               ["dispatch", %{"event" => @in_place, "to" => @side}],
+               ["dispatch", %{"event" => @in_place, "to" => fallback}],
                ["pop_focus", _],
                ["push", %{"event" => "clear_agent_filter"}]
              ] = commands(view, @close, "phx-click")
@@ -225,18 +227,86 @@ defmodule KanbanWeb.AgentsLive.WallPanelTest do
       Jason.decode!(json)
     end
 
-    test "Selecting either tile of an agent with two tasks opens one panel and marks both tiles",
+    test "the column has the same width with and without a panel, so no tile moves", ctx do
+      task = claim(ctx.team)
+      view = wall(ctx.conn)
+      before = widths(view)
+      assert length(before) == 2
+
+      open(view, task)
+      assert widths(view) == before
+    end
+
+    defp widths(view) do
+      [class] = view |> all(@side) |> LazyHTML.attribute("class")
+      class |> String.split() |> Enum.filter(&String.contains?(&1, "/wall:min-w-"))
+    end
+
+    test "the column stays in view and scrolls by itself only while a panel is open", ctx do
+      task = claim(ctx.team)
+      view = wall(ctx.conn)
+      refute has_element?(view, "#{@side}.wall-panel-in-view")
+
+      open(view, task)
+      assert has_element?(view, "#{@side}.wall-panel-in-view")
+
+      press(view, @close)
+      refute has_element?(view, "#{@side}.wall-panel-in-view")
+    end
+
+    test "selecting an agent's other tile moves the mark and leaves the panel open", ctx do
+      [first, second] = [claim(ctx.team), claim(ctx.team)]
+      TelemetryHelpers.attach_telemetry(@opened)
+      view = ctx.conn |> wall() |> open(first) |> open(second)
+
+      assert selected(view) == ["wall-tile-#{second.id}"]
+      for held <- [first, second], do: assert(has_element?(view, panel_task(held)))
+
+      # One panel was opened, and the marked tile closes it.
+      assert_receive {:telemetry_event, @opened, _, _}
+      refute_receive {:telemetry_event, @opened, _, _}
+      open(view, second)
+      refute has_element?(view, @panel)
+      assert selected(view) == []
+    end
+
+    test "a subagent's tile is not marked with its agent's, though they share a panel", ctx do
+      own = claim(ctx.team)
+      runner = claim(ctx.team, "#{@agent} (stride:task-runner)")
+
+      for {task, other} <- [{own, runner}, {runner, own}] do
+        view = ctx.conn |> wall() |> open(task)
+        assert selected(view) == ["wall-tile-#{task.id}"]
+        assert has_element?(view, panel_task(other))
+      end
+    end
+
+    test "a forged tile marks the agent's first tile and never another agent's", ctx do
+      claim(ctx.team)
+      other = claim(ctx.team, "Codex")
+      agent = %{"agent" => @agent, "owner" => to_string(ctx.user.id)}
+
+      for forged <- ["wall-tile-#{other.id}", "nothing", nil, 7, %{"x" => 1}] do
+        view = wall(ctx.conn)
+        render_hook(view, "select_agent", Map.put(agent, "tile", forged))
+
+        assert [marked] = selected(view)
+        refute marked == "wall-tile-#{other.id}"
+        assert has_element?(view, @panel, @agent)
+      end
+    end
+
+    test "Selecting either tile of an agent with two tasks opens one panel and marks that tile",
          ctx do
       tasks = [claim(ctx.team), claim(ctx.team)]
       other = claim(ctx.team, "Codex")
-      marked = tasks |> Enum.map(&"wall-tile-#{&1.id}") |> Enum.sort()
 
       for task <- tasks do
         view = ctx.conn |> wall() |> open(task)
 
         assert view |> all(@panel) |> Enum.count() == 1
         for held <- tasks, do: assert(has_element?(view, panel_task(held)))
-        assert selected(view) == marked
+        assert selected(view) == ["wall-tile-#{task.id}"]
 
         # Another agent's tile moves the mark and the panel.
         open(view, other)
@@ -411,7 +481,7 @@ defmodule KanbanWeb.AgentsLive.WallPanelTest do
       reload(view)
 
       assert has_element?(view, panel_task(next))
-      assert next.id in for("wall-tile-" <> id <- selected(view), do: String.to_integer(id))
+      assert selected(view) == ["wall-tile-#{task.id}"]
     end
 
     # Edge case: the chosen status hides the tile of the open panel.
