@@ -353,8 +353,15 @@ defmodule Kanban.LiveAgentViewDocsTest do
     end
 
     test "the page says losing one board closes the panel only when no board is left" do
-      assert page() =~ "the panel drops that board at once"
+      assert page() =~ "the agent's own page drops that board at once"
       assert page() =~ "If you can see none of the agent's other boards, it closes"
+    end
+
+    test "the page gives the real times of a lost board and of a read that failed (D522)" do
+      assert page() =~ "about a quarter of a second later"
+      assert page() =~ "2 to 3 seconds after the first failure"
+      assert page() =~ "up to 60 to 90 seconds"
+      assert page() =~ "An agent you select before then opens no panel"
     end
   end
 

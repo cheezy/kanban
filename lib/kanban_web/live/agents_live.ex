@@ -42,14 +42,15 @@ defmodule KanbanWeb.AgentsLive do
   Re-derivation is debounced (`@refresh_debounce_ms`) so a burst of
   events does not redrive the full Agents queries on every message. A DB
   timeout or missing bridge on the load path degrades gracefully (logs, keeps
-  last-good/placeholder data) rather than crashing the LiveView (D125).
+  last-good/placeholder data) rather than crashing the LiveView (D125), and the
+  load is tried again, later after each failure in a row (`NextLoad`, D522).
 
   Session broadcasts (`Kanban.Tasks.Broadcaster.broadcast_session_event/3`: a
   session between tasks started, ended by a claim, or swept) arrive as the same
   `{:agent_event, _}` message on the same topics, so they redrive this same
   debounced load and the between-tasks cards and count follow within a
   second (W3259). A repeated signal that only refreshes a row does not
-  broadcast. After each load a timer fires when the first session between
+  broadcast. After each load that worked a timer fires when the first session between
   tasks passes the Silent threshold, so a session that goes quiet leaves the
   page then, without waiting for the sweep.
 
@@ -73,21 +74,22 @@ defmodule KanbanWeb.AgentsLive do
   deleted) and `{Kanban.Boards, :access_gained, board_ids}` on the viewer's
   `Kanban.Boards.AccessSignal` topic. Either re-reads the viewer's boards,
   moves the topic subscriptions to match, clears a filter on a lost board and
-  reloads, so a lost board's agents leave the page at once. The boards are read again
-  after each new subscription (`BoardTopics`), so a board lost while the page opens or
-  re-reads its boards is not followed either (D521). A reload that fails after a loss
-  keeps only what is of the boards still allowed (`DataLoader`). Apart from those changes
-  and the open comment thread's broadcasts, every other message on a board topic is
-  ignored.
+  schedules the debounced load, with which a lost board's agents leave the page.
+  The boards are read again after each new subscription (`BoardTopics`), so a
+  board lost while the page opens or re-reads its boards is not followed either
+  (D521). A reload that fails after a loss keeps only what is of the boards still
+  allowed (`DataLoader`). Apart from those changes and the open comment thread's
+  broadcasts, every other message on a board topic is ignored.
 
   To stay under the module-size guideline the LiveView keeps only its
   callbacks and the page shell; the rest lives in focused modules under
   `KanbanWeb.AgentsLive.*`: `DataLoader` (the board-scoped load, the counts and the
   panel's read), `Activity` (a broadcast event or a tick applied without a
-  load), `Tick` (the timer), `BoardTopics` (the board subscriptions), `Filters`
-  (payload parsing and the status filter), `PanelSelection` (the agent whose panel is
-  open), `WallState` (what the wall shows), and the components `Components.Wall`,
-  `Components.BoardMenu`, `Components.StatusPills`, `Components.WallStats`, `Components.IdleStrip`,
+  load), `Tick` (its timer), `NextLoad` (the timer of the next load),
+  `BoardTopics` (the board subscriptions), `Filters` (payload parsing and the
+  status filter), `PanelSelection` (the agent whose panel is open), `WallState`
+  (what the wall shows), and the components `Components.Wall`, `Components.BoardMenu`,
+  `Components.StatusPills`, `Components.WallStats`, `Components.IdleStrip`,
   `Components.FinishedToday`, `Components.UpNext`, `Components.LatestActivity`,
   `Components.FinishGoalDialog` and `Components.LiveIndicator`.
 
@@ -97,7 +99,6 @@ defmodule KanbanWeb.AgentsLive do
   """
   use KanbanWeb, :live_view
 
-  alias Kanban.AgentActivity.Sessions
   alias Kanban.Boards
   alias Kanban.Boards.AccessSignal
   alias Kanban.Tasks.Task
@@ -110,6 +111,7 @@ defmodule KanbanWeb.AgentsLive do
   alias KanbanWeb.AgentsLive.Filters
   alias KanbanWeb.AgentsLive.FinishGoalActions
   alias KanbanWeb.AgentsLive.FollowActions
+  alias KanbanWeb.AgentsLive.NextLoad
   alias KanbanWeb.AgentsLive.PanelSelection
   alias KanbanWeb.AgentsLive.ReleaseActions
   alias KanbanWeb.AgentsLive.Tick
@@ -118,7 +120,6 @@ defmodule KanbanWeb.AgentsLive do
   alias KanbanWeb.LiveAgentPanel.Actions
 
   @refresh_debounce_ms 250
-  @min_silent_delay_ms 1_000
   @presence_topic "agents"
 
   @release_events ~w(open_release cancel_release release_task)
@@ -168,8 +169,10 @@ defmodule KanbanWeb.AgentsLive do
   # The mount has already applied the first URL's filters, so only a change of
   # them does anything here. A new status needs no query.
   @impl true
-  def handle_params(params, _uri, socket),
-    do: {:noreply, show_filters(socket, filters(params, socket.assigns.boards))}
+  def handle_params(params, _uri, socket) do
+    filters = filters(params, socket.assigns.boards)
+    {:noreply, socket |> show_filters(filters) |> DataLoader.show_failure()}
+  end
 
   defp show_filters(
          %{assigns: %{board_id: board_id, status: status}} = socket,
@@ -183,7 +186,7 @@ defmodule KanbanWeb.AgentsLive do
   defp show_filters(socket, {board_id, status}) do
     socket
     |> assign(board_id: board_id, status: status, release: nil, finishing: nil)
-    |> DataLoader.drop_released_panel()
+    |> DataLoader.boards_changed()
     |> load_agents_data()
   end
 
@@ -197,7 +200,7 @@ defmodule KanbanWeb.AgentsLive do
 
   # Re-reads the viewer's boards after an access change, moves the board-topic
   # subscriptions to match, drops a board filter on a board they lost, and
-  # schedules a reload, so a lost board's agents leave the page at once.
+  # schedules a reload, with which a lost board's agents leave the page.
   defp sync_boards(socket) do
     wanted = BoardTopics.follow(socket.assigns.current_scope.user, socket.assigns.boards)
     lost = BoardTopics.missing_from(socket.assigns.boards, wanted)
@@ -232,7 +235,6 @@ defmodule KanbanWeb.AgentsLive do
       selected_agent: nil,
       selected_tile: nil,
       refresh_scheduled?: false,
-      silent_timer: nil,
       tick_timer: nil,
       release: nil,
       finishing: nil,
@@ -281,8 +283,12 @@ defmodule KanbanWeb.AgentsLive do
     do: CommentActions.handle_event(event, params, socket, panel_key: :agent_panel)
 
   @impl true
-  def handle_event("toggle_follow", params, socket),
-    do: FollowActions.handle_event("toggle_follow", params, socket, panel_key: :agent_panel)
+  def handle_event("toggle_follow", params, socket) do
+    {:noreply, socket} =
+      FollowActions.handle_event("toggle_follow", params, socket, panel_key: :agent_panel)
+
+    {:noreply, DataLoader.show_failure(socket)}
+  end
 
   @impl true
   def handle_event("toggle_older_idle", _params, socket),
@@ -419,22 +425,9 @@ defmodule KanbanWeb.AgentsLive do
     """
   end
 
-  # Loads the data, then sets a timer for the moment the first session between
-  # tasks passes the Silent threshold, so a session that goes quiet leaves the
-  # page then rather than at the next sweep or unrelated event. A new load
-  # replaces the timer.
-  defp load_agents_data(socket) do
-    socket = DataLoader.load_agents_data(socket)
-    if ref = socket.assigns.silent_timer, do: Process.cancel_timer(ref)
-    assign(socket, :silent_timer, silent_timer(Sessions.next_silent_at(socket.assigns.agents)))
-  end
-
-  defp silent_timer(nil), do: nil
-
-  defp silent_timer(at) do
-    delay = max(DateTime.diff(at, DateTime.utc_now(), :millisecond), @min_silent_delay_ms)
-    Process.send_after(self(), :refresh_agents_data, delay)
-  end
+  # Loads the data, then sets the timer of the load that needs no change on a board.
+  defp load_agents_data(socket),
+    do: socket |> DataLoader.load_agents_data() |> NextLoad.schedule()
 
   defp maybe_schedule_refresh(%{assigns: %{refresh_scheduled?: true}} = socket), do: socket
 

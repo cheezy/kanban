@@ -33,7 +33,7 @@ In all of these cases you land on `/agents` with the message *Agent activity not
 - The agent is dormant (live page only) or the name is a subagent's.
 - The agent never held the task in a replay address.
 
-A dormant agent's past tasks can still be replayed. If you lose access to a board while its panel is open, the panel drops that board at once. If you can see none of the agent's other boards, it closes and you go to `/agents`. **As the apps see it** also needs a plan with access to the Stride apps.
+A dormant agent's past tasks can still be replayed. If you lose access to a board while its panel is open, the agent's own page drops that board at once, and the panel beside the wall drops it with the rest of the wall, about a quarter of a second later. If you can see none of the agent's other boards, it closes and you go to `/agents`. **As the apps see it** also needs a plan with access to the Stride apps.
 
 ## Wall view
 
@@ -169,6 +169,8 @@ Each entry has its time, the agent and the task, or the goal for `after_goal`, h
 The wall updates live. A step or hook event changes its tile without a reload, can move it to the other group, and joins the latest activity. The times on that agent's other tiles move on with it. A claim, a move to Review, a completion, a claimed task that someone archives, restores, deletes or moves to another column, a session that starts or ends, and an after-goal attempt of a goal make the page read the data again. So does the start or the end of a wait for the user, and any later change to a goal whose after-goal step was tried, such as archiving or deleting it, or to a task of a goal that has a tile, so the goal's tile comes and goes without a reload. A change that can alter [Up next](#up-next) does too: one to a task in Ready or to the order of the tasks there, to a task that one waits for or shares files with, or to the board's columns. The tiles, the counts, the idle agents, the tasks finished today, the tasks that are up next and the latest activity then follow together. A claim that expires while its task is still in Ready changes nothing by itself, so that task joins **Up next** the next time the page reads the data. The card of a session between tasks goes when the session claims a task, ends or sends no signal for as long as makes a claim **Silent**.
 
 Every 15 seconds the signal lights, the counts, the idle agents, the tasks finished today and every elapsed time on the tiles move on from what the page has already read, so a light can turn without a new event. The panel's times move on too, among them how long an agent has waited for you. A task that goes **Silent** moves to **Needs you** then.
+
+When the page cannot read the data, it says *Agent data could not be refreshed just now. Showing the last available data.* and keeps what it showed, without anything of a board you no longer have access to. It then tries again by itself: 2 to 3 seconds after the first failure, and about twice as long after each further one in a row, up to 60 to 90 seconds. A change on one of your boards still makes it read a quarter of a second later, without waiting for the next try. The message goes once a read works, and you don't have to reload the page. An agent you select before then opens no panel, so select it again afterwards.
 
 ### An agent's panel
 
@@ -419,7 +421,7 @@ The panel does not tell you to update the plugin. The tile on `/agents` does.
 
 ## Live updates
 
-Both pages follow every board you can see. A step or hook event adds its row without a reload. A claim or a completion makes the page read the agent again after a quarter of a second. So does a claimed task that someone archives, restores, deletes or moves to another column. A change to your board access does the same. An agent whose only task is taken away by hand stays on its own page, and in the panel beside the wall, without the task. A replay follows nothing. Heartbeats do not move the panel. Every 15 seconds `/agents` and the agent's page move the light, the last signal and the elapsed times on, and `/agents` moves its counts, without reading the data again. A replay does not tick. The [Wall view](#wall-view) follows the same events and the same 15-second timer.
+Both pages follow every board you can see. A step or hook event adds its row without a reload. A claim or a completion makes the page read the agent again after a quarter of a second. So does a claimed task that someone archives, restores, deletes or moves to another column. A change to your board access does the same on `/agents`, so a board you lost leaves it about a quarter of a second later, while the agent's own page reads again at once. An agent whose only task is taken away by hand stays on its own page, and in the panel beside the wall, without the task. A replay follows nothing. Heartbeats do not move the panel. Every 15 seconds `/agents` and the agent's page move the light, the last signal and the elapsed times on, and `/agents` moves its counts, without reading the data again. A replay does not tick. The [Wall view](#wall-view) follows the same events and the same 15-second timer. Only `/agents` tries a failed read again by itself: see [How the wall updates](#how-the-wall-updates).
 
 ## How long it is kept
 

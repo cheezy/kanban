@@ -8,7 +8,9 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   `KanbanWeb.AgentsLive.WallState.load/2`, which derives the page. It builds no
   delivery rollup: each target's status and its interventions are on the target page
   (W3183). A DB error keeps the last-good data (D125), without that of a board the
-  viewer has lost since (`board_lost/1`). The disconnected mount gets
+  viewer has lost since (`board_lost/1`), and counts the failures in a row in
+  `load_failures`, by which `KanbanWeb.AgentsLive.NextLoad` tries again. The load that
+  works takes the failure's message off the page. The disconnected mount gets
   the empty wall instead, with no query.
 
   This module also works out the counts of the stat cards (`count_assigns/3`) and
@@ -22,7 +24,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   use Gettext, backend: KanbanWeb.Gettext
 
   import Phoenix.Component, only: [assign: 2]
-  import Phoenix.LiveView, only: [put_flash: 3]
+  import Phoenix.LiveView, only: [clear_flash: 2, put_flash: 3]
 
   alias Kanban.Agents
   alias Kanban.Agents.LivePanel
@@ -43,28 +45,74 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     socket
     |> WallState.configure()
     |> assign(agents: [], task_sets: sets, goal_targets: %{}, agent_panel: nil)
-    |> assign(board_lost?: false)
+    |> assign(board_lost?: false, boards_changed?: false, load_failures: 0)
     |> assign(count_assigns([], %{task_sets: sets, timezone: timezone}))
     |> WallState.stream_tiles()
   end
 
   @doc false
   def load_agents_data(%{assigns: %{current_scope: scope, board_id: board_id}} = socket) do
+    sets = LiveRoster.fetch(scope, board_id)
+
     socket
-    |> WallState.load(LiveRoster.fetch(scope, board_id))
-    |> assign(board_lost?: false)
+    |> drop_unbound_panel()
+    |> WallState.load(sets)
+    |> clear_failure()
+    |> assign(board_lost?: false, boards_changed?: false, load_failures: 0)
   rescue
     error in [DBConnection.ConnectionError, Postgrex.Error] ->
-      socket |> drop_lost_boards() |> keep_last_data(error)
+      socket |> drop_lost_boards() |> count_failure(error)
+  end
+
+  # Only the first of several failures in a row says so on the page, so a retry neither
+  # brings back a message the viewer closed nor takes the place of another one (D522).
+  defp count_failure(%{assigns: %{load_failures: 0}} = socket, error),
+    do: socket |> keep_last_data(error) |> assign(load_failures: 1)
+
+  defp count_failure(%{assigns: %{load_failures: failures}} = socket, error) do
+    log_failure(error)
+    assign(socket, load_failures: failures + 1)
+  end
+
+  @doc """
+  The socket with the message of `keep_last_data/2` while the last load has failed,
+  unless another error shows. LiveView takes every message off when the page's address
+  changes, and `FollowActions` every error, though what the page shows is still out of
+  date (D522).
+  """
+  def show_failure(%{assigns: %{load_failures: 0}} = socket), do: socket
+
+  def show_failure(%{assigns: %{flash: flash}} = socket) do
+    if Phoenix.Flash.get(flash, :error),
+      do: socket,
+      else: put_flash(socket, :error, failure_message())
+  end
+
+  # Takes back the message of `keep_last_data/2`, and no other.
+  defp clear_failure(%{assigns: %{load_failures: 0}} = socket), do: socket
+
+  defp clear_failure(%{assigns: %{flash: flash}} = socket) do
+    if Phoenix.Flash.get(flash, :error) == failure_message(),
+      do: clear_flash(socket, :error),
+      else: socket
   end
 
   @doc """
   The socket after the viewer lost a board, until the next load has read the page again.
   Should that load fail, it keeps only what is of the boards still allowed (D521).
 
-  What a release left on the page goes now (`drop_released_panel/1`).
+  What a release left on the page goes now, as it holds nothing that says which boards it
+  was read from.
   """
-  def board_lost(socket), do: socket |> drop_released_panel() |> assign(board_lost?: true)
+  def board_lost(socket),
+    do: socket |> drop_released_panel() |> boards_changed() |> assign(board_lost?: true)
+
+  @doc """
+  The socket after a change of the boards the page shows, until the next load that works.
+  That one reads the panel through the viewer's scope alone (`drop_unbound_panel/1`);
+  while loads fail, the panel stays open as it is (D522).
+  """
+  def boards_changed(socket), do: assign(socket, boards_changed?: true)
 
   defp drop_lost_boards(%{assigns: %{board_lost?: true, boards: boards}} = socket),
     do: socket |> WallState.keep_boards(MapSet.new(boards, & &1.id)) |> assign(board_lost?: false)
@@ -81,14 +129,16 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   exception re-raises so genuine logic bugs are never masked.
   """
   def keep_last_data(socket, error) do
-    Logger.error("[AgentsLive] load failed, keeping last-good data: " <> Exception.message(error))
-
-    put_flash(
-      socket,
-      :error,
-      gettext("Agent data could not be refreshed just now. Showing the last available data.")
-    )
+    log_failure(error)
+    put_flash(socket, :error, failure_message())
   end
+
+  defp log_failure(error) do
+    Logger.error("[AgentsLive] load failed, keeping last-good data: " <> Exception.message(error))
+  end
+
+  defp failure_message,
+    do: gettext("Agent data could not be refreshed just now. Showing the last available data.")
 
   @doc """
   The counts of the page's stat cards: the fleet health of `agents`, and the tasks
@@ -152,13 +202,16 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
   # The loss of a board, or a change of the board filter, ends what a release left
   # on the page, so the next load reads the panel through the viewer's scope alone.
-  # So does a panel with no task: nothing in it says which boards it was read from.
-  @doc false
-  def drop_released_panel(%{assigns: %{agent_panel: %{released: true}}} = socket),
+  # It ends a panel with no task too: no card in it says which board it is of.
+  defp drop_unbound_panel(%{assigns: %{boards_changed?: false}} = socket), do: socket
+
+  defp drop_unbound_panel(%{assigns: %{agent_panel: %{cards: []}}} = socket),
     do: assign(socket, agent_panel: nil)
 
-  def drop_released_panel(%{assigns: %{agent_panel: %{cards: []}}} = socket),
+  defp drop_unbound_panel(socket), do: drop_released_panel(socket)
+
+  defp drop_released_panel(%{assigns: %{agent_panel: %{released: true}}} = socket),
     do: assign(socket, agent_panel: nil)
 
-  def drop_released_panel(socket), do: socket
+  defp drop_released_panel(socket), do: socket
 end
