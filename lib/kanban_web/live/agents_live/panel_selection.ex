@@ -90,6 +90,32 @@ defmodule KanbanWeb.AgentsLive.PanelSelection do
     end
   end
 
+  @doc """
+  The open panel with only what it holds of the boards `board_ids`, without a query. It
+  closes when its agent is on none of them.
+  """
+  @spec keep_boards(Socket.t(), MapSet.t(integer())) :: Socket.t()
+  def keep_boards(%{assigns: assigns} = socket, board_ids) do
+    assign(socket, panel_on(assigns.agent_panel, assigns.selected_agent, board_ids))
+  end
+
+  defp panel_on(nil, _identity, _board_ids), do: [agent_panel: nil, selected_agent: nil]
+
+  defp panel_on(%{source: source} = panel, identity, board_ids) do
+    sets = LiveRoster.keep_boards(source.sets, board_ids)
+    agents = LiveRoster.agents(sets, source.timezone)
+
+    if Enum.any?(agents, &(Filters.identity(&1) == identity)),
+      do: [agent_panel: LivePanel.refresh(%{panel | source: source_on(source, sets, board_ids)})],
+      else: panel_on(nil, identity, board_ids)
+  end
+
+  # A task's goal can be on another board than the task, so its cards' goals go too.
+  defp source_on(%{cards: cards} = source, sets, board_ids) do
+    goals = Map.filter(cards.goals, fn {_id, %{goal: goal}} -> goal.board_id in board_ids end)
+    %{source | sets: sets, cards: %{cards | goals: goals}}
+  end
+
   defp still_shown?(%{cards: cards}, assigns),
     do: Enum.all?(cards, &shown_board?(&1.task.board_id, assigns))
 

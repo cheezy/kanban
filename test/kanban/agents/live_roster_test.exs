@@ -71,6 +71,26 @@ defmodule Kanban.Agents.LiveRosterTest do
       assert LiveRoster.fetch(stranger_scope()) == LiveRoster.empty()
     end
 
+    test "keep_boards/2 leaves what a read of those boards alone gives", ctx do
+      other_board = ai_optimized_board_fixture(ctx.owner)
+      other_cols = other_board |> Columns.list_columns() |> Map.new(&{&1.name, &1})
+
+      for {board, cols, name} <- [{ctx.board, ctx.cols, "A"}, {other_board, other_cols, "B"}] do
+        held = hold(%{ctx | cols: cols}, name)
+        activity_event_fixture(held, %{step: "planner", state: "started", reason: nil})
+        ctx.owner |> session_token_fixture(board) |> live_session_fixture(%{agent_name: name})
+      end
+
+      sets = LiveRoster.fetch(ctx.scope)
+      one = LiveRoster.fetch(ctx.scope, ctx.board.id)
+      assert map_size(sets.claims) == 2
+      assert [_] = one.sessions
+
+      assert LiveRoster.keep_boards(sets, MapSet.new([ctx.board.id])) == one
+      assert LiveRoster.keep_boards(sets, MapSet.new([ctx.board.id, other_board.id])) == sets
+      assert LiveRoster.keep_boards(sets, MapSet.new()) == LiveRoster.empty()
+    end
+
     test "empty/0 has no agents" do
       assert LiveRoster.agents(LiveRoster.empty(), "Etc/UTC") == []
     end

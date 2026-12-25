@@ -75,7 +75,8 @@ defmodule KanbanWeb.AgentsLive do
   moves the topic subscriptions to match, clears a filter on a lost board and
   reloads, so a lost board's agents leave the page at once. The boards are read again
   after each new subscription (`BoardTopics`), so a board lost while the page opens or
-  re-reads its boards is not followed either (D521). Apart from those changes
+  re-reads its boards is not followed either (D521). A reload that fails after a loss
+  keeps only what is of the boards still allowed (`DataLoader`). Apart from those changes
   and the open comment thread's broadcasts, every other message on a board topic is
   ignored.
 
@@ -204,7 +205,7 @@ defmodule KanbanWeb.AgentsLive do
     socket
     |> assign(:boards, wanted)
     |> assign(:board_id, kept_board_id(socket.assigns.board_id, wanted))
-    |> then(&if(lost == [], do: &1, else: DataLoader.drop_released_panel(&1)))
+    |> then(&if(lost == [], do: &1, else: DataLoader.board_lost(&1)))
     |> sync_dialogs(wanted)
     |> maybe_schedule_refresh()
   end

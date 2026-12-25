@@ -87,6 +87,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
   alias KanbanWeb.AgentsLive.Filters
   alias KanbanWeb.AgentsLive.PanelSelection
   alias KanbanWeb.WallTile
+  alias Phoenix.LiveView.Socket
 
   # The groups of `Kanban.Agents.Wall` in their order, each with its stream.
   @streams [needs_you: :needs_you_tiles, working: :working_tiles]
@@ -136,6 +137,43 @@ defmodule KanbanWeb.AgentsLive.WallState do
       reviewable_task_ids: Reviews.reviewable_task_ids(scope, roster_tasks)
     }
   end
+
+  @doc """
+  The socket with only what it holds of the boards `board_ids`, without a query: for a
+  viewer who lost a board when the load that follows fails.
+
+  An entry of the latest activity names no board, so it stays only when its task or its
+  goal does. The Up next card's counts say nothing of the boards they are of, so the card
+  stays only when it is of one board that does, and otherwise goes until the next load.
+  So do the goals and targets the tiles name: they say no board, and a task's goal can be
+  on another one. The review rights are read only for the tiles that stay.
+  """
+  @spec keep_boards(Socket.t(), MapSet.t(integer())) :: Socket.t()
+  def keep_boards(%{assigns: %{task_sets: sets, timezone: timezone}} = socket, board_ids) do
+    sets = LiveRoster.keep_boards(sets, board_ids)
+
+    socket
+    |> assign(task_sets: sets, goal_targets: %{})
+    |> assign(:failed_goals, goals_on(socket.assigns.failed_goals, board_ids))
+    |> assign(:up_next, up_next_on(socket.assigns.up_next, board_ids))
+    |> keep_activity()
+    |> assign_agents(Filters.recompute_signals(sets, timezone))
+    |> PanelSelection.keep_boards(board_ids)
+    |> stream_tiles()
+  end
+
+  # The entries of the tasks and the goals that stay.
+  defp keep_activity(%{assigns: %{task_sets: sets, failed_goals: goals}} = socket) do
+    ids = MapSet.new(sets.roster_tasks ++ goals, & &1.id)
+    update(socket, :latest_activity, fn entries -> Enum.filter(entries, &(&1.task_id in ids)) end)
+  end
+
+  defp goals_on(goals, board_ids), do: Enum.filter(goals, &(&1.board_id in board_ids))
+
+  defp up_next_on(%{board_id: board_id} = up_next, board_ids),
+    do: if(board_id in board_ids, do: up_next)
+
+  defp up_next_on(nil, _board_ids), do: nil
 
   @doc """
   Whether a change needs a load: one to a task, or to any of several, that can change the

@@ -110,6 +110,24 @@ defmodule Kanban.Agents.LiveRoster do
   defp newer?(current, at), do: DateTime.after?(current, at)
 
   @doc """
+  `sets` with only the tasks, sessions and claims of the boards `board_ids`, for a page
+  that cannot read them again after its viewer lost a board.
+  """
+  @spec keep_boards(sets(), MapSet.t(integer())) :: sets()
+  def keep_boards(sets, board_ids) do
+    [tasks, roster_tasks, sessions] =
+      for rows <- [sets.tasks, sets.roster_tasks, sets.sessions],
+          do: Enum.filter(rows, &(&1.board_id in board_ids))
+
+    %{
+      tasks: tasks,
+      roster_tasks: roster_tasks,
+      sessions: sessions,
+      claims: Map.take(sets.claims, Enum.map(roster_tasks, & &1.id))
+    }
+  end
+
+  @doc """
   The agents people are shown: subagents rolled up under their parent (W3171),
   the live sessions between tasks merged in (W3257), then dormant agents left
   out. In that order, so a parent and its subagent count as one agent and an

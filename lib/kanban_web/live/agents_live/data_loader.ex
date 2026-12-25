@@ -7,7 +7,8 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   (no Ecto in the LiveView, W1734) and hands them to
   `KanbanWeb.AgentsLive.WallState.load/2`, which derives the page. It builds no
   delivery rollup: each target's status and its interventions are on the target page
-  (W3183). A DB error keeps the last-good data (D125). The disconnected mount gets
+  (W3183). A DB error keeps the last-good data (D125), without that of a board the
+  viewer has lost since (`board_lost/1`). The disconnected mount gets
   the empty wall instead, with no query.
 
   This module also works out the counts of the stat cards (`count_assigns/3`) and
@@ -42,16 +43,33 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     socket
     |> WallState.configure()
     |> assign(agents: [], task_sets: sets, goal_targets: %{}, agent_panel: nil)
+    |> assign(board_lost?: false)
     |> assign(count_assigns([], %{task_sets: sets, timezone: timezone}))
     |> WallState.stream_tiles()
   end
 
   @doc false
   def load_agents_data(%{assigns: %{current_scope: scope, board_id: board_id}} = socket) do
-    WallState.load(socket, LiveRoster.fetch(scope, board_id))
+    socket
+    |> WallState.load(LiveRoster.fetch(scope, board_id))
+    |> assign(board_lost?: false)
   rescue
-    error in [DBConnection.ConnectionError, Postgrex.Error] -> keep_last_data(socket, error)
+    error in [DBConnection.ConnectionError, Postgrex.Error] ->
+      socket |> drop_lost_boards() |> keep_last_data(error)
   end
+
+  @doc """
+  The socket after the viewer lost a board, until the next load has read the page again.
+  Should that load fail, it keeps only what is of the boards still allowed (D521).
+
+  What a release left on the page goes now (`drop_released_panel/1`).
+  """
+  def board_lost(socket), do: socket |> drop_released_panel() |> assign(board_lost?: true)
+
+  defp drop_lost_boards(%{assigns: %{board_lost?: true, boards: boards}} = socket),
+    do: socket |> WallState.keep_boards(MapSet.new(boards, & &1.id)) |> assign(board_lost?: false)
+
+  defp drop_lost_boards(socket), do: socket
 
   @doc """
   Logs a failed reload and says so in a flash, keeping the last-good or
