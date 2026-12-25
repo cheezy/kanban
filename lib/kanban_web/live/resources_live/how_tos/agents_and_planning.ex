@@ -82,7 +82,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
           %{
             title: "Following the Steps",
             content:
-              "Each task the agent holds has its own **Steps** list: **Claim**, **Explore**, **Plan**, **Implement**, **Review**, **Complete** and **Review gate**. **Review gate** shows only for a task that needs review. The hooks appear between the steps, each showing its latest attempt.\n\nEach step is **Done**, **Running**, **Skipped**, **Failed** or **Not reached**. A step that is **Running** shows when it started and how long ago. A step that is **Done** shows how long it took. A step that was skipped or failed shows the reason the agent gave.\n\nStride works out **Implement** for itself: its time runs from the end of the step before it to the start of the next one.",
+              "Each task the agent holds has its own **Steps** list: **Claim**, **Explore**, **Plan**, **Implement**, **Review**, **Complete** and **Review gate**. **Review gate** shows only for a task that needs review. The hooks appear between the steps, each showing its latest attempt.\n\nEach step is **Done**, **Running**, **Skipped**, **Failed** or **Not reached**. The step that is **Running** stands out, with a tinted background, a border, a larger name and a filled badge, and shows when it started and how long ago. A step that is **Done** shows how long it took. A step that was skipped or failed shows the reason the agent gave.\n\nStride works out **Implement** for itself: its time runs from the end of the step before it to the start of the next one.",
             image: nil
           },
           %{

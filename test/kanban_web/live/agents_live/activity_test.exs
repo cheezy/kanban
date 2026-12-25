@@ -229,6 +229,23 @@ defmodule KanbanWeb.AgentsLive.ActivityTest do
       end
     end
 
+    test "the agent's panel marks the step the agent is on",
+         %{conn: conn, user: user, team: team, task: task} do
+      steps = "#{@panel} [data-live-panel-part=steps]"
+      highlighted = ~s|#{steps} li[style*="var(--st-doing-soft)"]|
+
+      for {view, name} <- [{open_panel(conn), "planner"}, {open_page(conn, user), "reviewer"}] do
+        report(team, task, [step(name, "started")])
+
+        assert has_element?(view, "#{highlighted} [data-step-state]", "Running")
+        html = view |> render() |> LazyHTML.from_document()
+
+        for selector <- [highlighted, "#{steps} [aria-current=step]"] do
+          assert html |> LazyHTML.query(selector) |> LazyHTML.attribute("data-step") == [name]
+        end
+      end
+    end
+
     test "two viewers, one on each, both follow one report",
          %{conn: conn, user: user, team: team, task: task} do
       views = [open_panel(conn), open_page(conn, user)]

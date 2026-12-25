@@ -10,6 +10,10 @@ defmodule KanbanWeb.StepTracker do
   step shows its reason, which an agent wrote: it is rendered as plain text
   through HEEx escaping only, never `raw/1`, Markdown or links.
 
+  In the full list the running step also stands out: a tinted box with a solid
+  border, a larger name and its word as a filled badge. Every step has the same
+  box, so the highlight moves none of them.
+
   `step_label/1`, `duration/1`, `reason_text/1` and `state_icon/1` are shared
   with `KanbanWeb.HooksList` and `KanbanWeb.ActivityLog`, which show the same
   steps. The component runs no query.
@@ -65,8 +69,8 @@ defmodule KanbanWeb.StepTracker do
       data-step-tracker
       aria-label={gettext("Workflow steps")}
       style={[
-        "list-style: none; margin: 0; padding: 0;",
-        "display: flex; flex-wrap: wrap; gap: 14px 12px;"
+        "list-style: none; margin: 0 -9px; padding: 0;",
+        "display: flex; flex-wrap: wrap; gap: 2px 6px;"
       ]}
     >
       <li
@@ -74,14 +78,12 @@ defmodule KanbanWeb.StepTracker do
         data-step={step.name}
         data-status={step.status}
         aria-current={step.status == :current && "step"}
-        style={item_style(reason(step))}
+        style={item_style(step.status, reason(step))}
       >
-        <span data-step-name style="font-size: 12px; font-weight: 600; color: var(--ink);">
-          {step_label(step.name)}
-        </span>
-        <span style="display: inline-flex; align-items: center; gap: 4px; max-width: 100%;">
+        <span data-step-name style={name_style(step.status)}>{step_label(step.name)}</span>
+        <span style="display: inline-flex; align-items: center; gap: 4px; min-height: 20px; max-width: 100%;">
           <.state_icon state={step.status} />
-          <span data-step-state style={state_style(step.status)}>{status_label(step.status)}</span>
+          <span data-step-state style={word_style(step.status)}>{status_label(step.status)}</span>
         </span>
         <.timing step={step} now={@now} />
         <span
@@ -350,11 +352,36 @@ defmodule KanbanWeb.StepTracker do
   defp icon_color(state) when state in [:failed, :timed_out], do: "var(--st-blocked)"
   defp icon_color(_state), do: "var(--ink-3)"
 
-  # A reason needs room to read, so its step takes more of the row.
-  defp item_style(reason) do
-    basis = if reason, do: "260px", else: "124px"
+  # Every step has the same box and the running one only colours it in, so the
+  # highlight moves nothing. The list's negative side margin takes back the box's
+  # padding and border, which keeps the text in line with the heading above it.
+  # Two steps fit side by side in a 300px panel, and a step with a reason, which
+  # needs room to read, takes the width of two.
+  defp item_style(status, reason) do
+    basis = if reason, do: "278px", else: "136px"
 
-    "flex: 0 1 #{basis}; min-width: 0; max-width: 100%; overflow-wrap: anywhere; " <>
-      "display: flex; flex-direction: column; align-items: flex-start; gap: 3px;"
+    "flex: 0 1 #{basis}; box-sizing: border-box; min-width: 0; max-width: 100%; " <>
+      "overflow-wrap: anywhere; display: flex; flex-direction: column; " <>
+      "align-items: flex-start; gap: 3px; padding: 6px 8px; border-radius: 8px; " <>
+      highlight_style(status)
   end
+
+  defp highlight_style(:current),
+    do: "border: 1px solid var(--st-doing); background: var(--st-doing-soft);"
+
+  defp highlight_style(_status), do: "border: 1px solid transparent;"
+
+  # Both sizes share a line height, so what follows the name lines up in a row.
+  defp name_style(:current),
+    do: "font-size: 14px; font-weight: 700; line-height: 20px; color: var(--ink);"
+
+  defp name_style(_status),
+    do: "font-size: 12px; font-weight: 600; line-height: 20px; color: var(--ink);"
+
+  defp word_style(:current) do
+    "font-size: 11px; font-weight: 600; line-height: 18px; padding: 0 8px; " <>
+      "border-radius: 999px; background: var(--st-doing); color: var(--st-doing-soft);"
+  end
+
+  defp word_style(status), do: state_style(status)
 end

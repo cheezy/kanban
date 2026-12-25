@@ -149,6 +149,26 @@ defmodule Mix.Tasks.DarkMode.ContrastTest do
       assert "border-vs-surface" |> specs_in() |> Enum.all?(&(&1.threshold == 1.5))
     end
 
+    test "the running step's text, badge and border are checked and clear in both themes" do
+      expected = [
+        {"--ink", "--st-doing-soft", 4.5},
+        {"--ink-2", "--st-doing-soft", 4.5},
+        {"--st-doing-soft", "--st-doing", 4.5},
+        {"--st-doing", "--surface", 3.0}
+      ]
+
+      assert "running-step" |> specs_in() |> Enum.map(&{&1.fg, &1.bg, &1.threshold}) == expected
+
+      output = capture_io(fn -> Contrast.run([]) end)
+      lines = String.split(output, "\n")
+
+      for {fg, bg, _threshold} <- expected do
+        rows = Enum.filter(lines, &(&1 =~ "#{fg} on #{bg} "))
+        assert length(rows) == 2, "#{fg} on #{bg} is not reported in both themes"
+        for row <- rows, do: assert(row =~ "[ok  ]", "below the floor: #{row}")
+      end
+    end
+
     test "every status soft fill is checked against the border token" do
       chip = specs_in("chip-border")
 

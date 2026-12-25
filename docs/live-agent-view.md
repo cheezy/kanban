@@ -242,6 +242,8 @@ Each step is in one state:
 | **Failed** | The step failed. Its reason is shown. |
 | **Not reached** | The agent has not got to the step yet. |
 
+The step that is **Running** stands out from the others: it has a tinted background and a solid border, a larger and bolder name, and the word **Running** in a filled badge. No other step has these, and when nothing is running no step is highlighted.
+
 A time is written as *<1s*, *41s* or *3m 12s*. A dash means Stride does not know it. A reason is the text the agent sent, with anything shaped like a credential replaced, and is at most 200 characters long.
 
 Stride works out **Implement** for itself: it starts when **Plan** or **Explore** ends and ends when the next step starts. The time it shows is worked out from those two, not sent by the agent. A hook that ran more than once shows only its latest attempt here. **Hooks** lists them all. When nothing has been recorded it says *No steps recorded yet.*

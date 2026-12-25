@@ -29,6 +29,28 @@ defmodule KanbanWeb.StepTrackerTest do
 
   defp count(html, selector), do: html |> LazyHTML.query(selector) |> Enum.count()
 
+  defp styles(html, selector), do: html |> LazyHTML.query(selector) |> LazyHTML.attribute("style")
+
+  defp style(html, selector) do
+    assert [style] = styles(html, selector)
+    style
+  end
+
+  # The names of the steps drawn on the running step's tinted background.
+  defp highlighted(html) do
+    html
+    |> LazyHTML.query(~s|li[style*="background: var(--st-doing-soft)"]|)
+    |> LazyHTML.attribute("data-step")
+  end
+
+  # A step without any part of the running step's look.
+  defp assert_plain(html, item) do
+    assert style(html, item) =~ "border: 1px solid transparent;"
+    refute style(html, item) =~ "background"
+    assert style(html, "#{item} [data-step-name]") =~ "font-size: 12px; font-weight: 600;"
+    refute style(html, "#{item} [data-step-state]") =~ "background"
+  end
+
   describe "step states" do
     test "StepTracker renders done, running, skipped, failed and not-reached steps with labels" do
       html =
@@ -78,6 +100,108 @@ defmodule KanbanWeb.StepTrackerTest do
       html = render([step("claim"), step("explorer", status: :current, started_at: @now)])
       assert count(html, ~s([data-step="explorer"][aria-current="step"])) == 1
       assert count(html, "[aria-current]") == 1
+    end
+
+    test "the running step has the highlight, the large name and the Running badge" do
+      html = render([step("claim"), step("explorer", status: :current, started_at: @now)])
+
+      item = style(html, "li[data-step=explorer]")
+      assert item =~ "background: var(--st-doing-soft)"
+      assert item =~ "border: 1px solid var(--st-doing)"
+
+      name = style(html, "li[data-step=explorer] [data-step-name]")
+      assert name =~ "font-size: 14px"
+      assert name =~ "font-weight: 700"
+
+      badge = style(html, "li[data-step=explorer] [data-step-state]")
+      assert badge =~ "background: var(--st-doing)"
+      assert badge =~ "color: var(--st-doing-soft)"
+      assert badge =~ "border-radius: 999px"
+
+      assert text(html, "li[data-step=explorer] [data-step-name]") == "Explore"
+      assert text(html, "li[data-step=explorer] [data-step-state]") == "Running"
+      assert count(html, "li[data-step=explorer] [data-state-icon=current]") == 1
+      assert count(html, "li[data-step=explorer] [data-running-time] time") == 1
+      assert count(html, "li[data-step=explorer] [data-elapsed]") == 1
+    end
+
+    test "no done, skipped, failed or pending step has the highlight" do
+      others = [:done, :skipped, :failed, :pending]
+      steps = for status <- others, do: step(to_string(status), status: status)
+      html = render([step("planner", status: :current) | steps])
+
+      assert highlighted(html) == ["planner"]
+      for status <- others, do: assert_plain(html, "li[data-status=#{status}]")
+    end
+
+    test "a failed step stays red and has no highlight" do
+      html = render([step("after_doing", status: :failed, reason: "Credo failed")])
+
+      assert_plain(html, "li[data-step=after_doing]")
+      assert style(html, "[data-step-state]") =~ "color: var(--st-blocked)"
+      assert style(html, "[data-state-icon]") =~ "color: var(--st-blocked)"
+      assert text(html, "[data-step-reason]") == "Credo failed"
+    end
+
+    test "a list with no running step has no highlight" do
+      replay = [step("claim"), step("explorer", status: :skipped), step("complete")]
+      between_steps = [step("claim"), step("explorer"), step("planner", status: :pending)]
+
+      for steps <- [replay, between_steps] do
+        html = render(steps)
+        assert highlighted(html) == []
+        assert count(html, "[aria-current]") == 0
+        for name <- names(html), do: assert_plain(html, "li[data-step=#{name}]")
+      end
+    end
+
+    test "a running step whose start is not known is still highlighted" do
+      html = render([step("claim"), step("planner", status: :current, started_at: nil)])
+
+      assert highlighted(html) == ["planner"]
+      assert style(html, "li[data-step=planner] [data-step-name]") =~ "font-size: 14px"
+      assert text(html, "li[data-step=planner] [data-step-state]") == "Running"
+      assert count(html, "[data-running-time]") == 0
+    end
+
+    test "every step has the same box, so the highlight moves none of them" do
+      statuses = [:done, :current, :skipped, :failed, :pending]
+      html = render(for status <- statuses, do: step(to_string(status), status: status))
+
+      boxes =
+        for style <- styles(html, "li[data-step]") do
+          assert style =~ "border: 1px solid "
+          String.replace(style, ~r/ (border|background): [^;]*;/, "")
+        end
+
+      assert [box] = Enum.uniq(boxes)
+      assert box =~ "box-sizing: border-box"
+      assert box =~ "flex: 0 1 136px"
+
+      assert [_one] =
+               html
+               |> styles("[data-step-name]")
+               |> Enum.map(&Regex.run(~r/line-height: [^;]*;/, &1))
+               |> Enum.uniq()
+    end
+
+    test "two steps, or one with a reason, fit across the narrowest side panel" do
+      html = render([step("claim"), step("explorer", status: :skipped, reason: "Small task")])
+
+      # A 300px panel less the part's 18px padding and 1px border on each side,
+      # and with the list's negative margins.
+      width = 300 - 2 * 19 + 2 * 9
+      assert style(html, "ol") =~ "margin: 0 -9px"
+      assert style(html, "ol") =~ "gap: 2px 6px"
+
+      [one, with_reason] =
+        for style <- styles(html, "li[data-step]") do
+          [_, basis] = Regex.run(~r/flex: 0 1 (\d+)px/, style)
+          String.to_integer(basis)
+        end
+
+      assert 2 * one + 6 == with_reason
+      assert with_reason <= width
     end
 
     test "a running step shows its local start time" do
@@ -304,6 +428,31 @@ defmodule KanbanWeb.StepTrackerTest do
       end
     end
 
+    test "a long highlighted name can wrap and shrink inside its step in German and Japanese" do
+      for {locale, name} <- [{"de", "Implementierung"}, {"ja", "レビューゲート"}] do
+        html =
+          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+            render([
+              step("implementation", status: :current, started_at: @now),
+              step("review_gate", status: :current, started_at: @now)
+            ])
+          end)
+
+        assert text(html, "[data-step-name]") =~ name
+
+        for style <- styles(html, "li[aria-current]") do
+          assert style =~ "background: var(--st-doing-soft)"
+          assert style =~ "overflow-wrap: anywhere"
+          assert style =~ "min-width: 0"
+          assert style =~ "max-width: 100%"
+        end
+
+        inner = styles(html, "li [data-step-name]") ++ styles(html, "li [data-step-state]")
+        assert length(inner) == 4
+        for style <- inner, do: refute(style =~ ~r/nowrap|overflow|width/)
+      end
+    end
+
     test "durations use one style of unit in German, Spanish and French" do
       for {locale, labels} <- [
             {"de", ["41 Sek.", "3 Min. 12 Sek.", "10 Std. 5 Min."]},
@@ -397,6 +546,35 @@ defmodule KanbanWeb.StepTrackerTest do
 
       assert count(html, ~s(li[aria-current="step"])) == 1
       assert count(html, "[data-variant=strip]") == 1
+    end
+
+    test "the strip variant renders the same markup as before" do
+      assigns = [steps: [%{name: "implement", status: :current}], variant: :strip]
+
+      # The whole markup, so nothing of the full list's highlight can reach a tile.
+      assert (&StepTracker.step_tracker/1) |> render_component(assigns) |> String.split() ==
+               String.split("""
+               <ol data-step-tracker data-variant="strip"
+                 aria-label="Workflow steps: Implement: Running"
+                 style="list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; min-width: 0;">
+                 <li data-step="implement" data-status="current" aria-current="step"
+                   style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;">
+                   <span aria-hidden="true" data-step-bar
+                     style="display: block; width: 100%; height: 4px; border-radius: 2px; box-sizing: border-box; background: var(--st-doing);"></span>
+                   <span data-state-icon="current" aria-hidden="true"
+                     style="display: inline-flex; flex-shrink: 0; color: var(--st-doing);">
+                     <span class="hero-play-circle size-4 motion-safe:animate-pulse"></span>
+                   </span>
+                   <span data-step-name class=""
+                     style="max-width: 100%; font-size: 11px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                     Implement
+                   </span>
+                   <span data-step-state style="font-size: 11px; font-weight: 500; color: var(--ink-2);">
+                     Running
+                   </span>
+                 </li>
+               </ol>
+               """)
     end
 
     test "every segment carries text, so no state reads by colour alone" do

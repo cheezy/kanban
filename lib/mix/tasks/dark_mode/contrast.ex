@@ -222,6 +222,7 @@ defmodule Mix.Tasks.DarkMode.Contrast do
       border_specs(),
       input_border_specs(),
       status_specs(),
+      running_step_specs(),
       chip_border_specs(),
       label_specs(),
       brand_specs(),
@@ -277,6 +278,18 @@ defmodule Mix.Tasks.DarkMode.Contrast do
     for s <- @status_tokens do
       spec("status", "--st-#{s}", "--st-#{s}-soft", @aa_text)
     end
+  end
+
+  # W3368: the running step of an agent's Steps list (KanbanWeb.StepTracker) has
+  # its name and its time on the soft fill, its badge is that fill's colour on
+  # --st-doing, and its border delineates it from the panel.
+  defp running_step_specs do
+    [
+      spec("running-step", "--ink", "--st-doing-soft", @aa_text),
+      spec("running-step", "--ink-2", "--st-doing-soft", @aa_text),
+      spec("running-step", "--st-doing-soft", "--st-doing", @aa_text),
+      spec("running-step", "--st-doing", "--surface", @aa_graphical)
+    ]
   end
 
   # W1922: a soft status fill is only ~1.05:1 against the surface it sits on, in
