@@ -73,7 +73,9 @@ defmodule KanbanWeb.AgentsLive do
   deleted) and `{Kanban.Boards, :access_gained, board_ids}` on the viewer's
   `Kanban.Boards.AccessSignal` topic. Either re-reads the viewer's boards,
   moves the topic subscriptions to match, clears a filter on a lost board and
-  reloads, so a lost board's agents leave the page at once. Apart from those changes
+  reloads, so a lost board's agents leave the page at once. The boards are read again
+  after each new subscription (`BoardTopics`), so a board lost while the page opens or
+  re-reads its boards is not followed either (D521). Apart from those changes
   and the open comment thread's broadcasts, every other message on a board topic is
   ignored.
 
@@ -81,10 +83,10 @@ defmodule KanbanWeb.AgentsLive do
   callbacks and the page shell; the rest lives in focused modules under
   `KanbanWeb.AgentsLive.*`: `DataLoader` (the board-scoped load, the counts and the
   panel's read), `Activity` (a broadcast event or a tick applied without a
-  load), `Tick` (the timer), `Filters` (payload parsing and the status filter),
-  `PanelSelection` (the agent whose panel is open), `WallState` (what the wall
-  shows), and the components `Components.Wall`, `Components.BoardMenu`,
-  `Components.StatusPills`, `Components.WallStats`, `Components.IdleStrip`,
+  load), `Tick` (the timer), `BoardTopics` (the board subscriptions), `Filters`
+  (payload parsing and the status filter), `PanelSelection` (the agent whose panel is
+  open), `WallState` (what the wall shows), and the components `Components.Wall`,
+  `Components.BoardMenu`, `Components.StatusPills`, `Components.WallStats`, `Components.IdleStrip`,
   `Components.FinishedToday`, `Components.UpNext`, `Components.LatestActivity`,
   `Components.FinishGoalDialog` and `Components.LiveIndicator`.
 
@@ -99,6 +101,7 @@ defmodule KanbanWeb.AgentsLive do
   alias Kanban.Boards.AccessSignal
   alias Kanban.Tasks.Task
   alias KanbanWeb.AgentsLive.Activity
+  alias KanbanWeb.AgentsLive.BoardTopics
   alias KanbanWeb.AgentsLive.CommentActions
   alias KanbanWeb.AgentsLive.Components.FinishGoalDialog
   alias KanbanWeb.AgentsLive.Components.Wall
@@ -116,7 +119,6 @@ defmodule KanbanWeb.AgentsLive do
   @refresh_debounce_ms 250
   @min_silent_delay_ms 1_000
   @presence_topic "agents"
-  @board_topics ["agents", "board"]
 
   @release_events ~w(open_release cancel_release release_task)
   @finish_events ~w(open_finish_goal cancel_finish_goal finish_goal)
@@ -134,18 +136,18 @@ defmodule KanbanWeb.AgentsLive do
     # then loads the real data and replaces it. This halves the per-load query
     # volume the old unconditional load incurred by running on BOTH the
     # disconnected and connected mount (D120). track_viewer/1 stays before
-    # initial_assigns/1 so connected_count/1 still counts the current viewer.
+    # initial_assigns/3 so connected_count/1 still counts the current viewer.
     if connected?(socket) do
       # Presence stays on the shared "agents" topic (powers the connected count);
-      # track_viewer/1 runs before initial_assigns/1 so connected_count/1 counts
-      # the current viewer. Agent-event reloads are scoped to the viewer's
-      # accessible boards (D125): subscribe per board AFTER initial_assigns/1
-      # seeds socket.assigns.boards.
+      # track_viewer/1 runs before initial_assigns/3 so connected_count/1 counts
+      # the current viewer. The access signal comes before the read of the boards,
+      # so a board gained after that read is heard of. Agent-event reloads are
+      # scoped to the viewer's boards (D125), which BoardTopics.follow/2 subscribes to.
       Phoenix.PubSub.subscribe(Kanban.PubSub, @presence_topic)
       AgentsPresence.track_viewer(socket)
       AccessSignal.subscribe(socket.assigns.current_scope)
-      socket = assign(socket, initial_assigns(socket, params))
-      each_board_topic(socket.assigns.boards, &Phoenix.PubSub.subscribe/2)
+      boards = BoardTopics.follow(socket.assigns.current_scope.user, [])
+      socket = assign(socket, initial_assigns(socket, params, boards))
 
       # Seed the empty placeholder baseline first so a DB failure on the very
       # first connected load has last-good data to fall back to (load_agents_data
@@ -153,8 +155,12 @@ defmodule KanbanWeb.AgentsLive do
       {:ok,
        socket |> DataLoader.assign_placeholder_data() |> load_agents_data() |> Tick.schedule()}
     else
+      boards = Boards.list_boards(socket.assigns.current_scope.user)
+
       {:ok,
-       socket |> assign(initial_assigns(socket, params)) |> DataLoader.assign_placeholder_data()}
+       socket
+       |> assign(initial_assigns(socket, params, boards))
+       |> DataLoader.assign_placeholder_data()}
     end
   end
 
@@ -185,36 +191,19 @@ defmodule KanbanWeb.AgentsLive do
   defp filters(params, boards) do
     board_id = Filters.parse_board_id(params["board_id"])
 
-    {kept_board_id(board_id, MapSet.new(boards, & &1.id)), Filters.parse_status(params["status"])}
-  end
-
-  # Subscribe to (or unsubscribe from) the per-board topics of `boards`. A task
-  # change broadcasts to "agents:#{board_id}", so this scopes reloads to the
-  # viewer's boards — a change on a board the viewer is not a member of never
-  # reaches them (D125). Before D125 every viewer subscribed to a single global
-  # "agents" topic and reloaded on every task change across ALL boards,
-  # producing the cross-board reload storm. "board:#{board_id}" is subscribed
-  # for `{Kanban.Boards, :members_changed, board_id}`, the signal of an access
-  # loss or a deleted board, for the changes to a goal whose after-goal step was
-  # tried or to the Up next card, and for the open comment thread; every other
-  # message on it is ignored.
-  defp each_board_topic(boards, fun) do
-    Enum.each(boards, fn board ->
-      Enum.each(@board_topics, &fun.(Kanban.PubSub, "#{&1}:#{board.id}"))
-    end)
+    {kept_board_id(board_id, boards), Filters.parse_status(params["status"])}
   end
 
   # Re-reads the viewer's boards after an access change, moves the board-topic
   # subscriptions to match, drops a board filter on a board they lost, and
   # schedules a reload, so a lost board's agents leave the page at once.
   defp sync_boards(socket) do
-    wanted = Boards.list_boards(socket.assigns.current_scope.user)
-    wanted_ids = move_board_topics(socket.assigns.boards, wanted)
-    lost = boards_missing_from(socket.assigns.boards, wanted_ids)
+    wanted = BoardTopics.follow(socket.assigns.current_scope.user, socket.assigns.boards)
+    lost = BoardTopics.missing_from(socket.assigns.boards, wanted)
 
     socket
     |> assign(:boards, wanted)
-    |> assign(:board_id, kept_board_id(socket.assigns.board_id, wanted_ids))
+    |> assign(:board_id, kept_board_id(socket.assigns.board_id, wanted))
     |> then(&if(lost == [], do: &1, else: DataLoader.drop_released_panel(&1)))
     |> sync_dialogs(wanted)
     |> maybe_schedule_refresh()
@@ -228,31 +217,14 @@ defmodule KanbanWeb.AgentsLive do
     |> CommentActions.sync()
   end
 
-  # Unsubscribes the topics of boards in `current` that `wanted` lacks and
-  # subscribes those of boards new in `wanted`; returns the wanted board ids.
-  defp move_board_topics(current, wanted) do
-    wanted_ids = MapSet.new(wanted, & &1.id)
-    current |> boards_missing_from(wanted_ids) |> each_board_topic(&Phoenix.PubSub.unsubscribe/2)
-
-    wanted
-    |> boards_missing_from(MapSet.new(current, & &1.id))
-    |> each_board_topic(&Phoenix.PubSub.subscribe/2)
-
-    wanted_ids
-  end
-
-  defp boards_missing_from(boards, ids), do: Enum.reject(boards, &MapSet.member?(ids, &1.id))
-
-  defp kept_board_id(nil, _wanted_ids), do: nil
-
-  defp kept_board_id(board_id, wanted_ids),
-    do: if(MapSet.member?(wanted_ids, board_id), do: board_id)
+  # `board_id`, or nil when it is not one of `boards`.
+  defp kept_board_id(board_id, boards),
+    do: if(Enum.any?(boards, &(&1.id == board_id)), do: board_id)
 
   # The socket assigns that do not depend on the heavy task fetch. Seeded on both
   # the disconnected and connected mount so the first render has every
   # selector assign it needs before (or without) the data load.
-  defp initial_assigns(socket, params) do
-    boards = Boards.list_boards(socket.assigns.current_scope.user)
+  defp initial_assigns(socket, params, boards) do
     {board_id, status} = filters(params, boards)
 
     %{

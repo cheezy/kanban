@@ -279,20 +279,28 @@ defmodule KanbanWeb.AgentsLive.Live do
 
   # Follows the boards the viewer can see now; a board already followed is not
   # subscribed to twice. A lost board's topic is kept, as its messages only
-  # make the page read itself again through the scope.
+  # make the page read itself again through the scope. That topic tells of a loss, so
+  # after a new one the boards are read again: one lost before it was followed is then
+  # not among them (D521).
   defp subscribe_boards(socket) do
     boards = Boards.list_boards(socket.assigns.current_scope.user)
     visible = MapSet.new(boards, & &1.id)
     followed = socket.assigns.board_ids
 
-    for id <- MapSet.difference(visible, followed) do
-      Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{id}")
-    end
+    socket =
+      socket
+      |> follow_boards(visible)
+      |> follow_agents(visible)
+      |> assign(owner_board_ids: ReleaseActions.owner_board_ids(boards))
 
-    socket
-    |> follow_agents(visible)
-    |> assign(board_ids: MapSet.union(followed, visible))
-    |> assign(owner_board_ids: ReleaseActions.owner_board_ids(boards))
+    if MapSet.subset?(visible, followed), do: socket, else: subscribe_boards(socket)
+  end
+
+  defp follow_boards(%{assigns: %{board_ids: followed}} = socket, visible) do
+    for id <- MapSet.difference(visible, followed),
+        do: Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{id}")
+
+    assign(socket, board_ids: MapSet.union(followed, visible))
   end
 
   # A lost board's agents topic is left, since its messages carry the event.

@@ -775,6 +775,16 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>The Agents page no longer follows a board you lost while
+              it was opening.</strong> If you were removed from a board in the
+              moment the Agents page (<code>/agents</code>) or an agent's live
+              page was opening, the open page could go on receiving that board's
+              activity, on the Agents page with the text of a failed command,
+              until you reloaded it. Both pages now check your boards again once
+              they are listening, so a board you lost meanwhile is not followed
+              and nothing of it is shown.
+            </li>
+            <li>
               <strong>A goal whose <code>after_goal</code> hook failed stays
               open.</strong> Five minutes after a goal's last task was
               finished, Stride marked its <code>after_goal</code> hook as
