@@ -558,7 +558,7 @@ defmodule Kanban.AgentsTest do
         |> Tasks.update_task(%{
           created_by_agent: "Claude",
           completed_by_agent: "Claude",
-          completed_at: DateTime.utc_now() |> DateTime.truncate(:second),
+          claimed_at: DateTime.utc_now() |> DateTime.truncate(:second),
           status: :in_progress,
           needs_review: true
         })
@@ -1177,7 +1177,7 @@ defmodule Kanban.AgentsTest do
           created_by_agent: "Claude",
           completed_by_agent: "Claude",
           status: :in_progress,
-          completed_at: ago(90),
+          claimed_at: ago(90),
           needs_review: true
         })
 
@@ -1297,7 +1297,7 @@ defmodule Kanban.AgentsTest do
           created_by_agent: "Reviewer",
           completed_by_agent: "Reviewer",
           status: :in_progress,
-          completed_at: ago(5),
+          claimed_at: ago(5),
           needs_review: true
         })
 

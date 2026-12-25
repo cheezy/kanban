@@ -149,11 +149,78 @@ defmodule KanbanWeb.AgentsLive.WallFinishedTodayTest do
     assert %{"data" => %{"status" => "in_progress"}} = json_response(claim.(), 200)
   end
 
+  # D524: the form used to keep the completion time of a task it reopened.
+  test "Task form: reopening a task takes it off Finished today",
+       %{conn: conn, team: team} do
+    task = complete(team)
+    yesterday = :second |> DateTime.utc_now() |> DateTime.add(-1, :day)
+
+    save_status = fn status ->
+      {:ok, form, _html} = live(conn, ~p"/boards/#{team.board}/tasks/#{task}/edit")
+      form |> form("#task-form", task: %{status: status}) |> render_submit()
+    end
+
+    assert conn |> wall() |> finished() == {[task.identifier], true}
+
+    save_status.("in_progress")
+    assert conn |> wall() |> finished() == {[], true}
+    assert %{status: :in_progress, completed_at: nil} = Repo.reload!(task)
+
+    save_status.("completed")
+    assert conn |> wall() |> finished() == {[task.identifier], true}
+
+    # A task finished on an earlier day, reopened and finished again counts today.
+    set(task, completed_at: yesterday)
+    assert conn |> wall() |> finished() == {[], true}
+    save_status.("open")
+    save_status.("completed")
+    assert conn |> wall() |> finished() == {[task.identifier], true}
+  end
+
+  # D524: a status saved in the edit form sends no agent event.
+  test "an open page follows a task reopened and completed in the edit form",
+       %{conn: conn, team: team, user: user} do
+    task = complete(team)
+    other_board = team(user).board
+    view = wall(conn)
+    elsewhere = wall(conn, "#{@wall}?board_id=#{other_board.id}")
+    assert finished(view) == {[task.identifier], true}
+
+    save = fn attrs -> task |> Repo.reload!() |> Tasks.update_task(attrs) end
+    waits? = fn view -> :sys.get_state(view.pid).socket.assigns.refresh_scheduled? end
+
+    {:ok, _task} = save.(%{title: "Another title"})
+    refute waits?.(view)
+
+    {:ok, _task} = save.(%{status: :open})
+    assert waits?.(view)
+    send(view.pid, :refresh_agents_data)
+    assert finished(view) == {[], true}
+
+    # Not on the list, and not completed today.
+    {:ok, _task} = save.(%{title: "A third title"})
+    refute waits?.(view)
+
+    {:ok, _task} = save.(%{status: :completed})
+    assert waits?.(view)
+    send(view.pid, :refresh_agents_data)
+    assert finished(view) == {[task.identifier], true}
+
+    # A page of another board has nothing to read again, and the list holds no goal.
+    refute waits?.(elsewhere)
+    goal = task_fixture(team.cols["Done"], %{type: :goal})
+    send(view.pid, :refresh_agents_data)
+    assert finished(view) == {[task.identifier], true}
+    {:ok, %{completed_at: %DateTime{}}} = Tasks.update_task(goal, %{title: "Another goal"})
+    refute waits?.(view)
+  end
+
   test "A task sent back for changes leaves the list on the next load",
        %{conn: conn, team: team, user: user} do
     task = complete(team, %{needs_review: true})
-    # A completion that waits for review has no completed_at of its own. A status
-    # saved in the web form, and the App Review demo's data, give it one.
+    # A completion that waits for review has no completed_at of its own. The App
+    # Review demo's data gives it one, and so did a status saved in the web form
+    # before D524.
     set(task, completed_at: DateTime.utc_now(:second))
 
     view = wall(conn)

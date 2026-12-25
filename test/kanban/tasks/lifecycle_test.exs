@@ -1,10 +1,10 @@
 defmodule Kanban.Tasks.LifecycleTest do
   @moduledoc """
   Tests for `Kanban.Tasks.Lifecycle`: `update_changed_files/2` (D36 nil
-  rejection), the `update_task/3` task_assigned notifications (W2203), and the
-  refusal of dependencies that name no task on the board, and
-  `Kanban.Tasks.delete_task/2` (`Kanban.Tasks.Deletion`, W2877) on held and
-  unheld boards.
+  rejection), the `update_task/3` task_assigned notifications (W2203) and
+  completion time (D524), the refusal of dependencies that name no task on the
+  board, and `Kanban.Tasks.delete_task/2` (`Kanban.Tasks.Deletion`, W2877) on
+  held and unheld boards.
   The archive tests moved to `Kanban.Tasks.ArchivingTest` in W2350.
   """
   use Kanban.DataCase
@@ -437,6 +437,150 @@ defmodule Kanban.Tasks.LifecycleTest do
       assert waited >= 300
       assert Repo.get!(Task, old_goal.id).column_id == created_in.id
       assert Repo.get!(Task, new_goal.id).column_id == created_in.id
+    end
+  end
+
+  # D524: the completion time follows the status.
+  describe "update_task/3 and the completion time" do
+    @earlier ~U[2026-01-05 09:30:00Z]
+
+    defp completed_fixture(column),
+      do: task_fixture(column, %{status: :completed, completed_at: @earlier})
+
+    defp stored(task), do: task |> Repo.reload!() |> Map.take([:status, :completed_at])
+
+    defp just_now?(time), do: DateTime.diff(DateTime.utc_now(), time, :second) in 0..5
+
+    test "update: completed to in progress clears the completion time", %{column: column} do
+      task = completed_fixture(column)
+
+      assert {:ok, saved} = Tasks.update_task(task, %{"status" => "in_progress"})
+      assert %{status: :in_progress, completed_at: nil} = saved
+      assert stored(task) == %{status: :in_progress, completed_at: nil}
+    end
+
+    # Edge case: completed to open and to blocked.
+    test "update: every status but completed clears the completion time", %{column: column} do
+      for status <- Ecto.Enum.values(Task, :status) -- [:completed] do
+        task = completed_fixture(column)
+
+        assert {:ok, _saved} = Tasks.update_task(task, %{status: status})
+        assert stored(task) == %{status: status, completed_at: nil}
+      end
+    end
+
+    test "update: a submitted time does not survive a status that is not completed",
+         %{column: column} do
+      task = completed_fixture(column)
+
+      assert {:ok, _saved} =
+               Tasks.update_task(task, %{status: :open, completed_at: DateTime.utc_now(:second)})
+
+      assert stored(task) == %{status: :open, completed_at: nil}
+    end
+
+    test "update: completing again records the new time", %{column: column} do
+      task = completed_fixture(column)
+      {:ok, reopened} = Tasks.update_task(task, %{"status" => "in_progress"})
+
+      assert {:ok, saved} = Tasks.update_task(reopened, %{"status" => "completed"})
+      assert just_now?(saved.completed_at)
+      assert stored(task) == %{status: :completed, completed_at: saved.completed_at}
+    end
+
+    # A row reopened before D524 still holds the time of the first completion.
+    test "update: completing a reopened task that kept its old time records the new time",
+         %{column: column} do
+      task = column |> completed_fixture() |> Ecto.Changeset.change(status: :open)
+      task = Repo.update!(task)
+
+      assert {:ok, saved} = Tasks.update_task(task, %{status: :completed})
+      assert just_now?(saved.completed_at)
+    end
+
+    # Edge case: a completed task is saved with only its title changed.
+    test "update: a title change keeps the completion time", %{column: column} do
+      task = completed_fixture(column)
+
+      for attrs <- [
+            %{title: "Renamed"},
+            %{"title" => "Renamed again", "status" => "completed"}
+          ] do
+        assert {:ok, _saved} = Tasks.update_task(task, attrs)
+        assert stored(task) == %{status: :completed, completed_at: @earlier}
+      end
+    end
+
+    # Edge case: a task that never had a completion time changes status.
+    test "update: a task with no completion time stays without one", %{column: column} do
+      task = task_fixture(column, %{status: :open})
+
+      for status <- [:in_progress, :blocked, :open] do
+        assert {:ok, _saved} = task |> Repo.reload!() |> Tasks.update_task(%{status: status})
+        assert stored(task) == %{status: status, completed_at: nil}
+      end
+    end
+
+    test "update: a time trusted code passes with the status completed is recorded",
+         %{column: column} do
+      task = task_fixture(column)
+
+      assert {:ok, _saved} =
+               Tasks.update_task(task, %{status: :completed, completed_at: @earlier})
+
+      assert stored(task) == %{status: :completed, completed_at: @earlier}
+    end
+
+    test "update: an old completed task without a time gets one when saved as completed",
+         %{column: column} do
+      task = task_fixture(column) |> Ecto.Changeset.change(status: :completed) |> Repo.update!()
+
+      assert {:ok, saved} = Tasks.update_task(task, %{"status" => "completed"})
+      assert just_now?(saved.completed_at)
+      assert {:error, changeset} = Tasks.update_task(task, %{title: "Renamed"})
+      assert %{completed_at: [_message]} = errors_on(changeset)
+    end
+
+    test "update: a goal given a new assignee in the same save loses its time when reopened",
+         %{column: column, user: user} do
+      goal = task_fixture(column, %{type: :goal, status: :completed, completed_at: @earlier})
+
+      assert {:ok, _saved} =
+               Tasks.update_task(goal, %{status: :in_progress, assigned_to_id: user.id})
+
+      assert stored(goal) == %{status: :in_progress, completed_at: nil}
+    end
+
+    test "update: a stale save that completes a task completed meanwhile keeps its time",
+         %{column: column} do
+      loaded = task_fixture(column)
+      {:ok, _done} = Tasks.update_task(loaded, %{status: :completed, completed_at: @earlier})
+
+      assert {:ok, _saved} = Tasks.update_task(loaded, %{"status" => "completed"})
+      assert stored(loaded) == %{status: :completed, completed_at: @earlier}
+    end
+
+    test "update: a stale save with another status clears the time recorded meanwhile",
+         %{column: column} do
+      loaded = task_fixture(column)
+      {:ok, _done} = Tasks.update_task(loaded, %{status: :completed, completed_at: @earlier})
+
+      assert {:ok, saved} = Tasks.update_task(loaded, %{"status" => "in_progress"})
+      assert saved.completed_at == nil
+      assert stored(loaded) == %{status: :in_progress, completed_at: nil}
+    end
+
+    test "update: a stale save that leaves the status alone changes neither status nor time",
+         %{column: column} do
+      loaded_open = task_fixture(column)
+      {:ok, done} = Tasks.update_task(loaded_open, %{status: :completed, completed_at: @earlier})
+
+      assert {:ok, _saved} = Tasks.update_task(loaded_open, %{title: "Renamed", status: :open})
+      assert stored(done) == %{status: :completed, completed_at: @earlier}
+
+      {:ok, _reopened} = Tasks.update_task(done, %{status: :open})
+      assert {:ok, _saved} = Tasks.update_task(done, %{title: "Again", status: :completed})
+      assert stored(done) == %{status: :open, completed_at: nil}
     end
   end
 

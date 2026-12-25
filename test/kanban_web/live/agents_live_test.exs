@@ -783,7 +783,7 @@ defmodule KanbanWeb.AgentsLiveTest do
           created_by_agent: "Reviewer",
           completed_by_agent: "Reviewer",
           status: :in_progress,
-          completed_at: stale
+          claimed_at: stale
         })
 
       {:ok, _view, html} = live(conn, ~p"/agents")

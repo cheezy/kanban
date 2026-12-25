@@ -39,6 +39,7 @@ defmodule Kanban.Tasks.Positioning do
   alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.GoalPlacement
   alias Kanban.Tasks.Goals
+  alias Kanban.Tasks.GoalStatus
   alias Kanban.Tasks.History
   alias Kanban.Tasks.Queries
   alias Kanban.Tasks.ReviewStamp
@@ -414,8 +415,9 @@ defmodule Kanban.Tasks.Positioning do
 
     if is_cross_column_move do
       History.create_move_history(updated_task, old_column.name, new_column.name)
-
       Goals.update_parent_goal_position(updated_task, old_column_id, new_column.id, now)
+    else
+      GoalStatus.finish_goal(updated_task)
     end
 
     # The source column and the prior status are the ones re-read under the

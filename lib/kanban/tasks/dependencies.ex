@@ -134,11 +134,10 @@ defmodule Kanban.Tasks.Dependencies do
   @doc """
   Unblocks the dependents of a task that a move into a Done-stage column has
   just completed (D499), and those of its parent goal when the same move
-  completed the goal too.
+  completed the goal too. An edit that completes a task does the same (D524).
 
   Board drags and bulk moves write the status with `Repo.update_all/2`, so the
-  changeset hook in `Kanban.Tasks.Lifecycle` that calls
-  `unblock_dependent_tasks/2` never runs for them. Call this once the move's
+  changeset hook in `Kanban.Tasks.Lifecycle` never runs for them. Call this once the move's
   transaction has committed, never inside it: the dependents' updates would
   widen the column locks the move holds.
   """

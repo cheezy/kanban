@@ -3291,7 +3291,7 @@ defmodule KanbanWeb.TaskLive.FormComponentTest do
     end
   end
 
-  describe "maybe_add_completed_at" do
+  describe "the completion time of a saved task" do
     test "a new task or goal saved as Open in Done is created completed (D523)" do
       user = user_fixture()
       board = board_fixture(user)
@@ -4199,46 +4199,79 @@ defmodule KanbanWeb.TaskLive.FormComponentTest do
   end
 
   describe "W403 server-side attribution overrides for completed_at" do
-    test "maybe_add_completed_at strips client-supplied completed_at and sets server value" do
-      task = %{completed_at: nil}
+    @forged "1999-01-01T00:00:00Z"
 
-      params = %{
-        "status" => "completed",
-        "completed_at" => "1999-01-01T00:00:00Z"
-      }
-
-      result = Save.maybe_add_completed_at(params, task)
-
-      refute result["completed_at"] == "1999-01-01T00:00:00Z"
-      assert %DateTime{} = result["completed_at"]
+    setup do
+      user = user_fixture()
+      board = board_fixture(user)
+      %{user: user, board: board, column: column_fixture(board, %{name: "To Do"})}
     end
 
-    test "maybe_add_completed_at strips forged completed_at even on non-completing status" do
-      task = %{completed_at: nil}
+    # Saves the form on `task` with a forged completion time among the params.
+    defp save_forged(ctx, task, action, params) do
+      {:ok, socket} =
+        FormComponent.update(
+          %{
+            current_scope: %{user: ctx.user},
+            task: task,
+            board: ctx.board,
+            action: action,
+            column_id: ctx.column.id,
+            patch: "/boards/#{ctx.board.id}"
+          },
+          %Phoenix.LiveView.Socket{}
+        )
 
-      params = %{
-        "status" => "in_progress",
-        "completed_at" => "1999-01-01T00:00:00Z"
-      }
+      socket = Map.update!(socket, :assigns, &Map.put(&1, :flash, %{}))
+      params = Map.merge(%{"title" => "Forged", "completed_at" => @forged}, params)
+      {:noreply, socket} = FormComponent.handle_event("save", %{"task" => params}, socket)
 
-      result = Save.maybe_add_completed_at(params, task)
-
-      # Forged value must NOT survive even when the completion transition does
-      # not fire — otherwise an attacker could pre-set completed_at on an
-      # in-progress task and have it picked up by a later save.
-      refute Map.has_key?(result, "completed_at")
+      refute socket.assigns[:error_message]
+      Kanban.Repo.get_by!(Tasks.Task, title: "Forged")
     end
 
-    test "maybe_add_completed_at preserves existing task.completed_at when status stays completed" do
+    test "drop_completed_at/1 drops the string and the atom key and keeps the rest" do
+      params = %{"completed_at" => @forged, "status" => "completed", completed_at: @forged}
+
+      assert Save.drop_completed_at(params) == %{"status" => "completed"}
+      assert Save.drop_completed_at(%{}) == %{}
+    end
+
+    test "an edit that completes the task gets the server's time, not the submitted one", ctx do
+      saved = save_forged(ctx, task_fixture(ctx.column), :edit_task, %{"status" => "completed"})
+
+      assert saved.status == :completed
+      assert DateTime.diff(DateTime.utc_now(), saved.completed_at, :second) in 0..5
+    end
+
+    test "a new task saved as Completed gets the server's time, not the submitted one", ctx do
+      new_task = %Tasks.Task{column_id: ctx.column.id}
+      saved = save_forged(ctx, new_task, :new_task, %{"status" => "completed"})
+
+      assert saved.status == :completed
+      assert DateTime.diff(DateTime.utc_now(), saved.completed_at, :second) in 0..5
+    end
+
+    # Forged value must NOT survive even when the save completes nothing —
+    # otherwise an attacker could pre-set completed_at on a task in progress
+    # and have it picked up by a later save.
+    test "a submitted time is dropped when the save completes nothing", ctx do
+      for status <- ["open", "in_progress"] do
+        task = task_fixture(ctx.column, %{status: :open})
+        saved = save_forged(ctx, task, :edit_task, %{"status" => status})
+
+        assert saved.completed_at == nil
+        Kanban.Repo.delete!(saved)
+      end
+    end
+
+    test "a submitted time does not replace the one of a task that stays completed", ctx do
       existing_dt = ~U[2026-01-01 00:00:00Z]
-      task = %{completed_at: existing_dt}
-      params = %{"status" => "completed"}
+      task = task_fixture(ctx.column, %{status: :completed, completed_at: existing_dt})
 
-      result = Save.maybe_add_completed_at(params, task)
+      saved = save_forged(ctx, task, :edit_task, %{"status" => "completed"})
 
-      # No completed_at is added because the task is already completed;
-      # the existing timestamp on task.completed_at is preserved by Ecto cast.
-      refute Map.has_key?(result, "completed_at")
+      assert saved.completed_at == existing_dt
     end
   end
 

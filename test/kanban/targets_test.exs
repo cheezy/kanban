@@ -327,7 +327,7 @@ defmodule Kanban.TargetsTest do
 
       assert {:ok, %DeliveryTarget{}} = Targets.archive_target(scope, finished.id)
 
-      # A reopen leaves completed_at behind; the stamp alone is not evidence.
+      # A reopen before D524 left completed_at behind; the stamp alone is not evidence.
       reopened = delivery_target_fixture(user)
       reopened_goal = goal_fixture(column, %{status: :in_progress})
       assert {:ok, _} = Targets.assign_goal(scope, reopened_goal, reopened)

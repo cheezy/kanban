@@ -775,6 +775,36 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>A task reopened in the edit form loses its completion
+              time.</strong> Changing a completed task back to Open, In
+              Progress or Blocked in the edit form kept the time it had been
+              completed at. The Agents page went on listing it under
+              <strong>Finished today</strong>, and when it was really completed
+              the old date stayed, also in the metrics. The time is now cleared
+              with the status, and completing the task again records the new
+              time. Saving a completed task without changing its status keeps
+              its time. Tasks reopened this way before this change keep their
+              old time until their status is changed in the form or they are
+              moved to a column other than Done.
+            </li>
+            <li>
+              <strong>A goal follows a status changed in a task's edit
+              form.</strong> Reopening a task of a finished goal in its edit
+              form left the goal, and its delivery target, complete. The goal is
+              now reopened too, and completed again with a new time once all its
+              tasks are completed. Completing a goal's last open task in the
+              form now moves the goal to Done, as moving that task to Done does.
+              A goal that is reopened while it stays in Done is no longer listed
+              under <strong>Completed Goals</strong> in the metrics.
+            </li>
+            <li>
+              <strong>An open Agents page follows a status changed in the edit
+              form.</strong> <strong>Finished today</strong> and its count kept
+              showing a task that was reopened in its edit form, and left out one
+              that was completed there, until something else changed. The page now
+              updates by itself.
+            </li>
+            <li>
               <strong>A blocked task moved to Done is completed.</strong>
               Dragging a blocked task to Done, or moving it there with others
               from the board, left it Blocked without a completion time, so it

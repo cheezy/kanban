@@ -142,10 +142,11 @@ defmodule Kanban.Metrics.TaskQueries do
   @doc """
   Returns completed goal rows for the throughput view's "Completed Goals"
   section, newest completion first. A goal counts as completed when it has a
-  `completed_at` OR sits in a column named "done" (case and surrounding
-  whitespace ignored, as `Kanban.Columns.named?/2` matches); its effective completion
-  timestamp is `coalesce(completed_at, updated_at)`, which is what the window
-  bound and ordering use.
+  `completed_at` OR has the status completed in a column named "done" (case and
+  surrounding whitespace ignored, as `Kanban.Columns.named?/2` matches), so a goal
+  reopened in Done is not one (D524). Its effective completion timestamp is
+  `coalesce(completed_at, updated_at)`, which is what the window bound and
+  ordering use.
 
   An imported goal counts only by its `completed_at`: an epic still open in
   Jira whose children are all done is placed in Done with none, and it was
@@ -158,7 +159,13 @@ defmodule Kanban.Metrics.TaskQueries do
     |> join(:inner, [t], c in assoc(t, :column), as: :column)
     |> where([t, c], c.board_id == ^board_id)
     |> where([t], t.type == ^:goal)
-    |> where(^dynamic([t], not is_nil(t.completed_at) or ^Columns.name_matches(:column, "Done")))
+    |> where(
+      ^dynamic(
+        [t],
+        not is_nil(t.completed_at) or
+          (t.status == :completed and ^Columns.name_matches(:column, "Done"))
+      )
+    )
     |> where(
       [t],
       not is_nil(t.completed_at) or is_nil(t.created_via) or t.created_via != ^:import

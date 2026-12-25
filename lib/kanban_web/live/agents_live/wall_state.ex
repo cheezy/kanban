@@ -61,7 +61,8 @@ defmodule KanbanWeb.AgentsLive.WallState do
   The Up next card is the page's as well, and only a load changes its tasks. It is nil
   until the first one, so the page never says that nothing is ready before it has
   looked. `changed_by?/2` says which changes need a load: no agent event reports an
-  unclaimed task that is moved, reordered, edited, archived or unblocked.
+  unclaimed task that is moved, reordered, edited, archived or unblocked, or a task
+  completed or reopened in its edit form.
 
   A broadcast's event also joins the latest activity when its board is shown,
   whether or not the wall holds its task. Otherwise only a load changes the
@@ -177,8 +178,9 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   @doc """
   Whether a change needs a load: one to a task, or to any of several, that can change the
-  tile of a goal whose after-goal step failed or the Up next card, or a new order of a
-  column's tasks that can change the card.
+  tile of a goal whose after-goal step failed or the Up next card, or that puts the task
+  on Finished today or takes it off, or a new order of a column's tasks that can change
+  the card.
   """
   @spec changed_by?(map(), Task.t() | [Task.t()] | Column.t()) :: boolean()
   def changed_by?(assigns, tasks) when is_list(tasks),
@@ -187,8 +189,22 @@ defmodule KanbanWeb.AgentsLive.WallState do
   def changed_by?(%{up_next: up_next}, %Column{} = column),
     do: UpNext.changed_by?(up_next, column)
 
-  def changed_by?(%{failed_goals: failed_goals, up_next: up_next}, task),
-    do: FailedGoals.changed_by?(failed_goals, task) or UpNext.changed_by?(up_next, task)
+  def changed_by?(%{failed_goals: failed_goals, up_next: up_next} = assigns, task) do
+    FailedGoals.changed_by?(failed_goals, task) or UpNext.changed_by?(up_next, task) or
+      finished_changed?(assigns, task)
+  end
+
+  # A status saved in the edit form sends no agent event (D524).
+  defp finished_changed?(%{finished_today: rows} = assigns, task),
+    do: Enum.any?(rows, &(&1.id == task.id)) != finished_today?(assigns, task)
+
+  # The list never holds a goal.
+  defp finished_today?(_assigns, %{type: :goal}), do: false
+
+  defp finished_today?(%{board_id: shown, timezone: timezone}, %{column: %Column{} = on} = task),
+    do: shown in [nil, on.board_id] and Metrics.completed_today([task], timezone) != []
+
+  defp finished_today?(_assigns, _task_without_its_column), do: false
 
   # The target of every task the page's agents hold, whatever the status, so a
   # change of status needs no lookup.

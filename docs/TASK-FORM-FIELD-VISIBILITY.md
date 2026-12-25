@@ -62,7 +62,7 @@ These fields appear on every task form, regardless of board settings:
 - **Parent Goal** - Link to parent goal (if applicable)
 - **Priority** - Low, Medium, High, or Critical (required)
 - **Status** - Open, In Progress, Blocked, or Completed (required)
-  - When set to "Completed", automatically sets `completed_at` timestamp
+  - When set to "Completed", automatically sets the `completed_at` timestamp; any other status clears it, and completing the task again records the new time
   - Tasks that depend on this one become claimable once all of their dependencies are completed
 - **Assigned To** - User assigned to task
 - **Column** - Which column to place the task in (new tasks only)

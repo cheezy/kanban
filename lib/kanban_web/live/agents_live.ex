@@ -26,8 +26,9 @@ defmodule KanbanWeb.AgentsLive do
   `{:agent_event, %{kind: :step}}` sent beside it is for the apps, so it is
   ignored here. An `after_goal` outcome also causes the debounced load, since only a
   load reads the goals whose step failed. So does any other change to a goal with an
-  after-goal attempt, to a task of a goal that has a tile or to a task the Up next card
-  depends on (`KanbanWeb.AgentsLive.WallState.changed_by?/2`), which arrives as
+  after-goal attempt, to a task of a goal that has a tile, to a task the Up next card
+  depends on or to one that comes on Finished today or leaves it
+  (`KanbanWeb.AgentsLive.WallState.changed_by?/2`), which arrives as
   `{Kanban.Tasks, _, task}` or `{:task_updated, task}` on its board's topic, and so do
   the archive of a board's old completed tasks and a change of its columns. The tasks of a
   bulk action and a new order of Ready arrive on the agents topics, as
