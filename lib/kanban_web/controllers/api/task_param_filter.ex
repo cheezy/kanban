@@ -48,6 +48,8 @@ defmodule KanbanWeb.API.TaskParamFilter do
     claim_expires_at
     claimed_by_agent
     last_signal_at
+    user_wait_kind
+    user_wait_started_at
     completed_at
     completed_by_id
     completed_by_agent
@@ -102,6 +104,8 @@ defmodule KanbanWeb.API.TaskParamFilter do
     claim_expires_at
     claimed_by_agent
     last_signal_at
+    user_wait_kind
+    user_wait_started_at
     completed_at
     completed_by_id
     completed_by_agent
@@ -204,7 +208,9 @@ defmodule KanbanWeb.API.TaskParamFilter do
     "changed_files" => "PUT /api/tasks/:id/changed_files, its sole writer",
     "after_goal_status" => "PATCH /api/tasks/:id/after_goal",
     "after_goal_result" => "PATCH /api/tasks/:id/after_goal",
-    "after_goal_attempts" => "PATCH /api/tasks/:id/after_goal"
+    "after_goal_attempts" => "PATCH /api/tasks/:id/after_goal",
+    "user_wait_kind" => "POST /api/tasks/:id/activity",
+    "user_wait_started_at" => "POST /api/tasks/:id/activity"
   }
 
   @doc """

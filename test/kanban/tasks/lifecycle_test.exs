@@ -16,6 +16,7 @@ defmodule Kanban.Tasks.LifecycleTest do
   import Kanban.LegalHoldsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.TasksFixtures
+  import Kanban.TelemetryHelpers
 
   alias Kanban.ColumnLockHelpers
   alias Kanban.Notifications
@@ -357,6 +358,41 @@ defmodule Kanban.Tasks.LifecycleTest do
                )
 
       assert assignments() == []
+    end
+  end
+
+  describe "update_task/3 — a task whose agent waits for its user" do
+    setup %{column: column} do
+      # Edited from a struct read before the wait started.
+      task = task_fixture(column, %{status: :in_progress})
+      at = DateTime.utc_now()
+
+      {1, _} =
+        from(t in Task, where: t.id == ^task.id)
+        |> Repo.update_all(set: [user_wait_kind: :question, user_wait_started_at: at])
+
+      %{task: task, at: at}
+    end
+
+    defp user_wait(task) do
+      task = Repo.reload!(task)
+      {task.user_wait_kind, task.user_wait_started_at}
+    end
+
+    test "completing it ends the wait and reports the status alone", %{task: task} do
+      attach_telemetry([[:kanban, :task, :updated]])
+      attrs = %{status: :completed, completed_at: DateTime.utc_now(:second)}
+
+      assert {:ok, _} = Tasks.update_task(task, attrs)
+      assert user_wait(task) == {nil, nil}
+
+      assert_receive {:telemetry_event, [:kanban, :task, :updated], _, metadata}
+      refute inspect(metadata) =~ "user_wait"
+    end
+
+    test "another edit keeps it", %{task: task, at: at} do
+      assert {:ok, _} = Tasks.update_task(task, %{title: "New title"})
+      assert user_wait(task) == {:question, at}
     end
   end
 

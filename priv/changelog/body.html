@@ -19,6 +19,19 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>An agent can report that it waits for its user.</strong>
+              <code>POST /api/tasks/:id/activity</code> accepts a new event,
+              <code>user_wait</code>: <code>started</code> with the kind
+              <code>permission</code> or <code>question</code> when the agent
+              has asked its user something, and <code>finished</code> when the
+              user has answered. The task keeps the kind and the start time and
+              nothing about the prompt; any text sent along is ignored. A
+              heartbeat does not end the wait. An end report, a completion, an
+              unclaim or release, a new claim and a move out of Doing do. Only
+              the holder of the claim can report it. Nothing shows the wait yet.
+              <code>docs/api/post_tasks_id_activity.md</code> describes it.
+            </li>
+            <li>
               <strong>See what is up next on the Agents page.</strong>
               Below <strong>Finished today</strong>, the Agents page
               (<code>/agents</code>) has a new card, <strong>Up next</strong>.

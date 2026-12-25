@@ -27,9 +27,10 @@ defmodule Kanban.AgentActivity.EventRowsTest do
   defp token, do: "stride_" <> "dev_" <> String.duplicate("Qw3", 12)
 
   describe "build/4" do
-    test "builds one live row per step event and none for a heartbeat" do
+    test "builds one live row per step event and none for a heartbeat or a wait" do
       events = [
         %{"step" => "heartbeat"},
+        %{"step" => "user_wait", "state" => "started", "kind" => "question"},
         %{"step" => "explorer", "state" => "finished", "duration_ms" => 10},
         %{"step" => "after_doing", "state" => "started", "attempt" => 3}
       ]

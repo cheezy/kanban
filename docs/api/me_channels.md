@@ -73,7 +73,8 @@ change, a new notification or a notification marked read.
 
 `me:agents` listens to the agents feed of every board it covers (a task
 created, claimed, completed or reviewed, a claimed task archived,
-unarchived, deleted or moved to another column by a person, and a session
+unarchived, deleted or moved to another column by a person, a step an agent
+reports, a start, change or end of an agent's wait for its user, and a session
 between tasks that starts, ends on a claim or is swept), to each of those boards'
 membership changes, and to `board_access_changed` notifications. The
 membership change is what drops a board the person lost when no

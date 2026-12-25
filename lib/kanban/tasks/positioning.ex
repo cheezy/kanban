@@ -25,6 +25,7 @@ defmodule Kanban.Tasks.Positioning do
 
   import Ecto.Query, warn: false
 
+  alias Kanban.AgentActivity.UserWait
   alias Kanban.Columns
   alias Kanban.Columns.Column
   alias Kanban.Columns.Stage
@@ -451,6 +452,7 @@ defmodule Kanban.Tasks.Positioning do
       %{column_id: new_column.id, position: new_position}
       |> Map.merge(determine_status_for_column(new_column, task))
       |> Map.merge(review_move_updates(old_column, new_column, task))
+      |> Map.merge(UserWait.on_move(new_column))
       |> stamp_if_changed(task, now)
 
     Task

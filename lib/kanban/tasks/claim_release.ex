@@ -12,9 +12,10 @@ defmodule Kanban.Tasks.ClaimRelease do
   assigned to nobody once the caller clears the assignee, and neither its
   board's owner nor an agent could unclaim or claim it until the claim
   expired. Each one is moved exactly as `Kanban.Tasks.unclaim_task/3` moves
-  it: open, unclaimed and unassigned, with `claimed_by_agent` and
-  `last_signal_at` cleared, at the end of its board's Ready column, with the
-  move recorded in its task history.
+  it: open, unclaimed and unassigned, with `claimed_by_agent`, `last_signal_at`
+  and the agent's wait for its user (`Kanban.AgentActivity.UserWait`) cleared,
+  at the end of its board's Ready column, with the move recorded in its task
+  history.
   A task on a board with no Ready column is left where it is, for the caller
   to unassign.
 
@@ -33,6 +34,7 @@ defmodule Kanban.Tasks.ClaimRelease do
 
   import Ecto.Query, warn: false
 
+  alias Kanban.AgentActivity.UserWait
   alias Kanban.Columns
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
@@ -122,6 +124,7 @@ defmodule Kanban.Tasks.ClaimRelease do
         column_id: ready.id,
         position: Positioning.get_next_position_locked(ready)
       })
+      |> UserWait.clear()
       |> Repo.update!()
 
     History.record_move(released, column, ready)

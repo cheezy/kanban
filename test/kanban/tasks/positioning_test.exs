@@ -142,6 +142,38 @@ defmodule Kanban.Tasks.PositioningTest do
     end
   end
 
+  describe "moving a task whose agent waits for its user" do
+    setup %{board: board} do
+      doing = column_fixture(board, %{name: "Doing", position: 1})
+      _other = task_fixture(doing)
+      at = DateTime.utc_now()
+
+      task =
+        doing
+        |> task_fixture()
+        |> Ecto.Changeset.change(user_wait_kind: :question, user_wait_started_at: at)
+        |> Repo.update!()
+
+      %{doing: doing, task: task, at: at}
+    end
+
+    defp user_wait(task) do
+      task = Repo.reload!(task)
+      {task.user_wait_kind, task.user_wait_started_at}
+    end
+
+    test "out of Doing ends the wait", %{board: board, task: task} do
+      ready = column_fixture(board, %{name: "Ready", position: 2})
+      assert {:ok, _} = Kanban.Tasks.move_task(task, ready, 0)
+      assert user_wait(task) == {nil, nil}
+    end
+
+    test "inside Doing keeps it", %{doing: doing, task: task, at: at} do
+      assert {:ok, _} = Kanban.Tasks.move_task(task, doing, 0)
+      assert user_wait(task) == {:question, at}
+    end
+  end
+
   describe "get_next_position/1" do
     test "returns 0 for empty column", %{column: column} do
       assert Positioning.get_next_position(column) == 0

@@ -70,7 +70,7 @@ defmodule Kanban.AgentActivity.ReportTelemetryTest do
     test "covers every accepted step, state and hook step" do
       {steps, states, hooks} = ReportTelemetry.tag_keys()
 
-      assert Enum.sort(steps) == Enum.sort(["heartbeat" | Report.accepted_steps()])
+      assert Enum.sort(steps) == Enum.sort(Report.unstored_steps() ++ Report.accepted_steps())
       # A result-only step (after_goal) is a hook too (W3277).
       assert Enum.sort(hooks) ==
                Enum.sort(ActivityEvent.hook_steps() ++ ActivityEvent.result_steps())

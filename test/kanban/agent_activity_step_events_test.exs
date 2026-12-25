@@ -324,7 +324,7 @@ defmodule Kanban.AgentActivityStepEventsTest do
     test "the telemetry tag maps cover every accepted step and state" do
       {steps, states, hooks} = ReportTelemetry.tag_keys()
 
-      assert Enum.sort(steps) == Enum.sort(["heartbeat" | Report.accepted_steps()])
+      assert Enum.sort(steps) == Enum.sort(Report.unstored_steps() ++ Report.accepted_steps())
 
       assert Enum.sort(hooks) ==
                Enum.sort(ActivityEvent.hook_steps() ++ ActivityEvent.result_steps())

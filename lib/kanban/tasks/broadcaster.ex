@@ -94,6 +94,8 @@ defmodule Kanban.Tasks.Broadcaster do
   sends `:task_step_recorded` (kind `:step`) once for an activity report that
   stored a workflow step event, after it commits; never for a heartbeat. The
   apps' channel refreshes on it; `/agents` uses `broadcast_agent_activity/1`.
+  It sends `:user_wait_changed` (kind `:user_wait`) when a report started, ended
+  or changed the agent's wait for its user (`Kanban.AgentActivity.UserWait`).
 
   `:claimed_task_changed` (kind `:change`) says that a claimed task was
   archived, unarchived, deleted or moved to another column by hand, which can
@@ -195,13 +197,15 @@ defmodule Kanban.Tasks.Broadcaster do
   defp agent_event_kind(:task_released), do: :release
   defp agent_event_kind(:task_step_recorded), do: :step
   defp agent_event_kind(:claimed_task_changed), do: :change
+  defp agent_event_kind(:user_wait_changed), do: :user_wait
   defp agent_event_kind(_), do: nil
 
   # The agent that claimed the task. A claim made before claimed_by_agent was
   # recorded falls back to the agent that created the task. An unclaim or a
   # release passes the task as it was before the claim was cleared.
-  defp agent_actor(task, kind) when kind in [:claim, :unclaim, :release, :step, :change],
-    do: task.claimed_by_agent || task.created_by_agent
+  defp agent_actor(task, kind)
+       when kind in [:claim, :unclaim, :release, :step, :change, :user_wait],
+       do: task.claimed_by_agent || task.created_by_agent
 
   defp agent_actor(task, :complete), do: task.completed_by_agent
   # Review events reuse `completed_by_agent` because the agent surface tracks

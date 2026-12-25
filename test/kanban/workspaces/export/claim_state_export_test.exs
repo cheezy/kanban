@@ -67,6 +67,11 @@ defmodule Kanban.Workspaces.Export.ClaimStateExportTest do
     refute :last_signal_at in Serializer.fields(:tasks)
   end
 
+  test "neither is the agent's wait for its user (W3374)" do
+    refute :user_wait_kind in Serializer.fields(:tasks)
+    refute :user_wait_started_at in Serializer.fields(:tasks)
+  end
+
   test "a task with both fields set exports without either", ctx do
     row = task_rows(ctx.files)[ctx.first.id]
 

@@ -12,6 +12,7 @@ defmodule Kanban.AgentActivity.ActivityPayload do
   """
 
   alias Kanban.AgentActivity.ActivityEvent
+  alias Kanban.AgentActivity.UserWait
   alias Kanban.Agents
   alias Kanban.Agents.Rollup
   alias Kanban.Tasks.AgentName
@@ -36,8 +37,17 @@ defmodule Kanban.AgentActivity.ActivityPayload do
     :client_version
   ]
 
-  @typedoc "What an accepted report writes to its task; nil for a `*_result` outcome."
-  @type signal :: %{last_signal_at: DateTime.t(), claim_expires_at: DateTime.t()} | nil
+  @typedoc """
+  What an accepted report writes to its task, and the wait for the user the
+  task has after it; nil for a `*_result` outcome.
+  """
+  @type signal ::
+          %{
+            last_signal_at: DateTime.t(),
+            claim_expires_at: DateTime.t(),
+            user_wait: UserWait.t() | nil
+          }
+          | nil
 
   @type t :: %{
           id: integer(),

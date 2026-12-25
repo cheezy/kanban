@@ -6,7 +6,7 @@ defmodule Kanban.AgentActivity.ReportTelemetry do
       state the report carries, in the order each first appears, with
       `count` the number of its events of that step and state, so the counts
       add up to the report's `accepted`. A heartbeat is step `:heartbeat` and
-      state `:none`.
+      state `:none`; a wait for the user is step `:user_wait`, without its kind.
     * `[:kanban, :api, :hook_outcome_recorded]` once per hook step event
       whose state is `finished` or `failed`, with `count` 1 and the event's
       `duration_ms` when it sent one. Metadata is the `hook`, its `status`
@@ -22,6 +22,7 @@ defmodule Kanban.AgentActivity.ReportTelemetry do
 
   @step_tags %{
     "heartbeat" => :heartbeat,
+    "user_wait" => :user_wait,
     "claim" => :claim,
     "before_doing" => :before_doing,
     "explorer" => :explorer,

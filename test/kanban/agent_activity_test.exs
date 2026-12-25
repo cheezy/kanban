@@ -4,6 +4,7 @@ defmodule Kanban.AgentActivityTest do
   use Kanban.DataCase, async: false
 
   import Kanban.AccountsFixtures
+  import Kanban.AgentWorkflowHelpers, only: [valid_complete_params: 0]
   import Kanban.BoardsFixtures
   import Kanban.TasksFixtures
   import Kanban.TelemetryHelpers
@@ -503,7 +504,7 @@ defmodule Kanban.AgentActivityTest do
       assert %{
                "events.0.attempt" => ["is only allowed on a hook step"],
                "events.1.step" => [
-                 "must be heartbeat or one of claim, before_doing, explorer, planner, implementation, reviewer, after_doing, complete, before_review, review_gate, after_review"
+                 "must be one of heartbeat, user_wait, claim, before_doing, explorer, planner, implementation, reviewer, after_doing, complete, before_review, review_gate, after_review"
                ],
                "events.2.state" => ["must be empty for a heartbeat"]
              } = invalid(ctx.owner, ctx.task, params)
@@ -587,6 +588,203 @@ defmodule Kanban.AgentActivityTest do
         assert %{"claim_id" => ["must be an integer"]} =
                  invalid(ctx.owner, ctx.task, heartbeat(claim_id))
       end
+    end
+  end
+
+  describe "record_events/4 waits for the user" do
+    defp started(kind, extra \\ %{}),
+      do: Map.merge(%{"step" => "user_wait", "state" => "started", "kind" => kind}, extra)
+
+    defp finished, do: %{"step" => "user_wait", "state" => "finished"}
+
+    defp events(ctx, events), do: heartbeat(ctx.claim_id, %{"events" => events})
+
+    defp record_wait(ctx, events), do: record(ctx.owner, ctx.task, events(ctx, events))
+
+    # A start ten minutes ago, so a second one cannot land on the same time.
+    defp start_earlier(ctx, kind) do
+      earlier = DateTime.add(DateTime.utc_now(), -600, :second)
+      assert {:ok, _} = record_at(ctx.owner, ctx.task, events(ctx, [started(kind)]), earlier)
+      earlier
+    end
+
+    defp stored_events(ctx) do
+      ctx.owner |> Scope.for_user() |> AgentActivity.list_for_task(fresh(ctx.task))
+    end
+
+    defp wait_of(task) do
+      %Task{user_wait_kind: kind, user_wait_started_at: at} = fresh(task)
+      {kind, at}
+    end
+
+    test "a waiting report stores the kind and the time, and its end clears them", ctx do
+      for kind <- [:permission, :question] do
+        now = DateTime.utc_now()
+
+        assert {:ok, %{accepted: 1, directive: nil}} =
+                 record_at(ctx.owner, ctx.task, events(ctx, [started(to_string(kind))]), now)
+
+        assert wait_of(ctx.task) == {kind, now}
+        assert fresh(ctx.task).last_signal_at == now
+
+        assert {:ok, %{accepted: 1}} = record_wait(ctx, [finished()])
+        assert wait_of(ctx.task) == {nil, nil}
+      end
+    end
+
+    test "a second start keeps the first start time", ctx do
+      earlier = start_earlier(ctx, "permission")
+
+      assert {:ok, _} = record_wait(ctx, [started("permission")])
+      assert wait_of(ctx.task) == {:permission, earlier}
+
+      assert {:ok, _} = record_wait(ctx, [started("question")])
+      assert wait_of(ctx.task) == {:question, earlier}
+    end
+
+    test "an unknown kind is refused and nothing is stored", ctx do
+      for kind <- ["coffee", "Permission", "", 1, ["question"]],
+          state <- ["started", "finished"] do
+        event = %{started(kind) | "state" => state}
+
+        assert %{"events.0.kind" => ["must be one of permission, question"]} ==
+                 invalid(ctx.owner, ctx.task, events(ctx, [event]))
+      end
+
+      assert %{"events.0.kind" => ["can't be blank"]} ==
+               invalid(ctx.owner, ctx.task, events(ctx, [started(nil)]))
+
+      assert wait_of(ctx.task) == {nil, nil}
+      assert fresh(ctx.task).last_signal_at == @old_signal
+    end
+
+    test "an end with no wait on is accepted and changes nothing", ctx do
+      assert {:ok, %{accepted: 1}} = record_wait(ctx, [finished()])
+      assert wait_of(ctx.task) == {nil, nil}
+    end
+
+    test "a heartbeat during a wait does not end it", ctx do
+      earlier = start_earlier(ctx, "question")
+
+      assert {:ok, _} = record_wait(ctx, [%{"step" => "heartbeat"}])
+      assert wait_of(ctx.task) == {:question, earlier}
+
+      assert {:ok, _} = record_wait(ctx, [%{"step" => "explorer", "state" => "finished"}])
+      assert wait_of(ctx.task) == {:question, earlier}
+    end
+
+    test "a start and an end in one report leave no wait", ctx do
+      assert {:ok, %{accepted: 2}} = record_wait(ctx, [started("question"), finished()])
+      assert wait_of(ctx.task) == {nil, nil}
+    end
+
+    test "an end and a start in one report begin a new wait", ctx do
+      earlier = start_earlier(ctx, "question")
+
+      assert {:ok, %{accepted: 2}} = record_wait(ctx, [finished(), started("permission")])
+
+      assert {:permission, at} = wait_of(ctx.task)
+      assert DateTime.after?(at, earlier)
+    end
+
+    test "a waiting report on an expired claim is refused", ctx do
+      a_minute_ago = :second |> DateTime.utc_now() |> DateTime.add(-60, :second)
+      set_expiry(ctx.task, a_minute_ago)
+
+      assert {:error, :claim_expired} = record_wait(ctx, [started("question")])
+      assert wait_of(ctx.task) == {nil, nil}
+    end
+
+    test "a waiting report from anyone but the claim holder is refused", ctx do
+      other = user_fixture()
+      {:ok, _} = Boards.add_user_to_board(ctx.board, other, :modify, ctx.owner)
+      params = events(ctx, [started("question")])
+
+      assert {:error, :not_claim_holder} = record(other, ctx.task, params)
+
+      assert {:error, :not_claim_holder} =
+               record(ctx.owner, ctx.task, Map.delete(params, "claim_id"))
+
+      assert wait_of(ctx.task) == {nil, nil}
+    end
+
+    test "a prompt text in the report is never stored", ctx do
+      attach_telemetry([@event])
+      secret = "rm -rf the-secret-path"
+
+      extra =
+        Map.new(
+          ~w(prompt text command tool_name reason failed_command output),
+          &{&1, secret}
+        )
+
+      assert {:ok, %{accepted: 1}} = record_wait(ctx, [started("permission", extra)])
+
+      assert {:permission, _at} = wait_of(ctx.task)
+      refute inspect(fresh(ctx.task), limit: :infinity) =~ secret
+      assert stored_events(ctx) == []
+
+      assert_receive {:telemetry_event, @event, %{count: 1}, metadata}
+      assert metadata == %{step: :user_wait, state: :started}
+    end
+
+    test "a waiting report on a task in Review stores nothing", ctx do
+      {1, _} =
+        from(t in Task, where: t.id == ^ctx.task.id)
+        |> Repo.update_all(set: [column_id: ctx.cols["Review"].id])
+
+      assert {:ok, %{accepted: 1}} = record_wait(ctx, [started("question")])
+
+      assert wait_of(ctx.task) == {nil, nil}
+      assert fresh(ctx.task).last_signal_at != @old_signal
+    end
+
+    test "a report read before the task left Doing stores no wait", ctx do
+      stale = fresh(ctx.task)
+      {:ok, _} = Tasks.move_task(stale, ctx.cols["Review"], 0)
+
+      assert {:ok, _} = record_stale(ctx.owner, stale, events(ctx, [started("question")]))
+      assert wait_of(ctx.task) == {nil, nil}
+    end
+
+    test "a wait beside a step event stores both", ctx do
+      step = %{"step" => "planner", "state" => "started"}
+      assert {:ok, %{accepted: 2}} = record_wait(ctx, [step, started("question")])
+
+      assert {:question, _at} = wait_of(ctx.task)
+
+      assert [%{step: "planner"}] = stored_events(ctx)
+    end
+
+    # Each struct is read before the wait starts, as a request that raced it reads it.
+    test "completing, releasing and claiming again each clear the wait", ctx do
+      claim_again = fn ->
+        {:ok, claimed, _} =
+          Tasks.claim_next_task([], ctx.owner, ctx.board.id, ctx.task.identifier)
+
+        %{ctx | claim_id: claimed.claim_id}
+      end
+
+      before_wait = fresh(ctx.task)
+      start_earlier(ctx, "question")
+      {:ok, _} = Tasks.unclaim_task(before_wait, ctx.owner, nil)
+      assert wait_of(ctx.task) == {nil, nil}
+
+      # A wait left on a task in Ready, which no other write does today.
+      {1, _} =
+        from(t in Task, where: t.id == ^ctx.task.id)
+        |> Repo.update_all(set: [user_wait_kind: :question, user_wait_started_at: @old_signal])
+
+      ctx = claim_again.()
+      assert wait_of(ctx.task) == {nil, nil}
+
+      before_wait = fresh(ctx.task)
+      start_earlier(ctx, "permission")
+
+      {:ok, _, _} =
+        Tasks.complete_task(before_wait, ctx.owner, valid_complete_params(), "Test Agent")
+
+      assert wait_of(ctx.task) == {nil, nil}
     end
   end
 

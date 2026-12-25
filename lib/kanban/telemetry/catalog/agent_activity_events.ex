@@ -7,11 +7,12 @@ defmodule Kanban.Telemetry.Catalog.AgentActivityEvents do
   and state the report carried. `count` is the number of the report's events
   with that step and state, so a report's counts add up to its `accepted`.
   Metadata carries the `step` and `state` only: `:heartbeat` and `:none` for
-  a heartbeat, else a workflow step (`:claim`, `:before_doing`, `:explorer`,
-  `:planner`, `:implementation`, `:reviewer`, `:after_doing`, `:complete`,
-  `:before_review`, `:review_gate` or `:after_review`) and its state
-  (`:started`, `:finished`, `:failed` or `:skipped`). No agent name, task
-  title, command or token is ever sent. Both come from fixed atom sets, so
+  a heartbeat, `:user_wait` with `:started` or `:finished` for a wait for the
+  user (never its kind), else a workflow step (`:claim`, `:before_doing`,
+  `:explorer`, `:planner`, `:implementation`, `:reviewer`, `:after_doing`,
+  `:complete`, `:before_review`, `:review_gate` or `:after_review`) and its
+  state (`:started`, `:finished`, `:failed` or `:skipped`). No agent name,
+  task title, command or token is ever sent. Both come from fixed atom sets, so
   both are tags. A heartbeat arrives about once a minute per working agent,
   so the event is not persisted.
 
@@ -67,7 +68,7 @@ defmodule Kanban.Telemetry.Catalog.AgentActivityEvents do
       measurements: [:count],
       metadata: [:step, :state],
       description:
-        "The claim holder's activity report was accepted through POST /api/tasks/:id/activity. Emitted once per distinct step and state in the report; count is the number of its events with that step and state. step is :heartbeat with state :none, or a workflow step (hook steps included) with state :started, :finished, :failed or :skipped. No agent name, task title, command or token is sent.",
+        "The claim holder's activity report was accepted through POST /api/tasks/:id/activity. Emitted once per distinct step and state in the report; count is the number of its events with that step and state. step is :heartbeat with state :none, :user_wait with state :started or :finished when the agent starts or stops waiting for its user, or a workflow step (hook steps included) with state :started, :finished, :failed or :skipped. No agent name, task title, command or token is sent.",
       legacy: false,
       metrics: [sum: :count],
       persist: false,

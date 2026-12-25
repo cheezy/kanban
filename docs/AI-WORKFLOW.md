@@ -322,6 +322,8 @@ Count `attempt` per claim, starting at `1`: a hook you fix and run again is atte
 
 **A failed report is never fatal.** If a report times out, cannot connect or gets a `422` or `429`, carry on with the task; a missed step event only leaves the step shown on `/agents` behind until your next one. Only a `409` changes what you do: the task is no longer yours, as under [Heartbeats While You Hold a Claim](#heartbeats-while-you-hold-a-claim).
 
+**Say when you wait for your user.** When you ask your user for permission or ask them a question, send `{"step": "user_wait", "state": "started", "kind": "permission"}` (or `"question"`) in a report of its own, and `{"step": "user_wait", "state": "finished"}` when they have answered. Keep sending heartbeats meanwhile; they do not end the wait. Never send the text of the prompt. [Waiting for the user](api/post_tasks_id_activity.md#waiting-for-the-user) has the rules.
+
 **What the `/agents` page shows.** Each task you hold gets a step chip on your card, with the task's identifier, its current step and the time in it, such as *Implementing · 14m*. A task in Review shows *Waiting for review* and how long it has waited. A Doing task whose claim has sent heartbeats but no step event shows *Working*, timed from the claim. A Doing task whose claim has sent neither shows *No live reporting - update the Stride plugin* instead of a chip.
 
 Step events and hook outcomes are write-only for agents: no endpoint returns them to an API token, and no stored `reason` or `failed_command` is ever returned through the API.

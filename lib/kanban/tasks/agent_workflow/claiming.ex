@@ -20,6 +20,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Kanban.AgentActivity.UserWait
   alias Kanban.ChangesetText
   alias Kanban.Hooks
   alias Kanban.Notifications.Events
@@ -136,17 +137,18 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
 
       case Repo.update_all(
              update_query,
-             set: [
-               status: :in_progress,
-               claimed_at: now,
-               claim_expires_at: claim.expires_at,
-               claimed_by_agent: claim.claimed_by,
-               last_signal_at: now,
-               assigned_to_id: user.id,
-               column_id: doing_column.id,
-               position: next_position,
-               updated_at: now
-             ]
+             set:
+               [
+                 status: :in_progress,
+                 claimed_at: now,
+                 claim_expires_at: claim.expires_at,
+                 claimed_by_agent: claim.claimed_by,
+                 last_signal_at: now,
+                 assigned_to_id: user.id,
+                 column_id: doing_column.id,
+                 position: next_position,
+                 updated_at: now
+               ] ++ UserWait.cleared()
            ) do
         {1, _} ->
           # Claim history outlives the claim, so a later reader can tell this
@@ -289,6 +291,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
           column_id: ready_column.id,
           position: next_position
         })
+        |> UserWait.clear()
 
       case Repo.update(changeset) do
         {:ok, updated_task} ->

@@ -25,6 +25,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
   alias Kanban.Accounts.User
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.Report
+  alias Kanban.AgentActivity.UserWait
   alias Kanban.ApiTokens
   alias Kanban.Reviews.ApprovalChallenge
   alias Kanban.Reviews.DiffHighlighter
@@ -1061,6 +1062,58 @@ defmodule KanbanWeb.API.OpenApiContractTest do
                |> json_response(202)
     end
 
+    # A user_wait on POST /api/tasks/:id/activity (W3374).
+    test "the endpoint's response and the OpenAPI contract match", %{conn: conn, spec: spec} do
+      user = user_fixture()
+      board = ai_optimized_board_fixture(user)
+      ready = board |> Kanban.Columns.list_columns() |> Enum.find(&(&1.name == "Ready"))
+      task = task_fixture(ready)
+
+      {:ok, {_token, plain_token}} =
+        ApiTokens.create_api_token(user, board, %{"name" => "OpenAPI wait contract"})
+
+      authed =
+        conn
+        |> put_req_header("accept", "application/json")
+        |> put_req_header("authorization", "Bearer " <> plain_token)
+
+      claim_id =
+        authed
+        |> post(~p"/api/tasks/claim", %{
+          "identifier" => task.identifier,
+          "before_doing_result" => %{"exit_code" => 0, "output" => "ok", "duration_ms" => 1}
+        })
+        |> json_response(200)
+        |> Map.fetch!("claim_id")
+
+      valid? = fn body, schema ->
+        ref = %{"$ref" => "#/components/schemas/" <> schema}
+        KanbanWeb.OpenApiSchemaValidator.validate(body, ref, spec) == :ok
+      end
+
+      # The page's fourth JSON example starts a wait.
+      example =
+        ~r/```json\n(.*?)```/s
+        |> Regex.scan(File.read!("docs/api/post_tasks_id_activity.md"), capture: :all_but_first)
+        |> Enum.at(3)
+        |> hd()
+        |> Jason.decode!()
+
+      start = %{example | "claim_id" => claim_id}
+      finish = %{start | "events" => [%{"step" => "user_wait", "state" => "finished"}]}
+
+      for body <- [start, finish] do
+        assert valid?.(body, "AgentActivityRequest")
+        accepted = authed |> post(~p"/api/tasks/#{task.id}/activity", body) |> json_response(202)
+        assert valid?.(accepted, "AgentActivityResponse")
+      end
+
+      unknown = put_in(start, ["events", Access.at(0), "kind"], "coffee")
+      refute valid?.(unknown, "AgentActivityRequest")
+      refused = authed |> post(~p"/api/tasks/#{task.id}/activity", unknown) |> json_response(422)
+      assert valid?.(refused, "AgentActivityInvalidEvent")
+    end
+
     test "OpenAPI contract test covers attempt, failed_command and timed_out", %{spec: spec} do
       ref = &%{"$ref" => "#/components/schemas/" <> &1}
       props = get_in(spec, ["components", "schemas", "AgentActivityEvent", "properties"])
@@ -1117,7 +1170,9 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       props = get_in(spec, ["components", "schemas", "AgentActivityEvent", "properties"])
 
       assert Enum.sort(props["step"]["enum"]) ==
-               Enum.sort(["heartbeat" | Report.accepted_steps()])
+               Enum.sort(Report.unstored_steps() ++ Report.accepted_steps())
+
+      assert Enum.sort(props["kind"]["enum"]) == Enum.sort([nil | UserWait.kinds()])
 
       assert Enum.sort(props["state"]["enum"]) == Enum.sort([nil | ActivityEvent.states()])
 
@@ -1131,7 +1186,8 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         EndpointDocs.endpoints()
         |> inspect(limit: :infinity, printable_limit: :infinity)
 
-      for step <- Report.accepted_steps(), doc <- [page, readme, endpoint] do
+      for step <- ["user_wait" | UserWait.kinds()] ++ Report.accepted_steps(),
+          doc <- [page, readme, endpoint] do
         assert doc =~ step, "#{step} is missing from a doc"
       end
 

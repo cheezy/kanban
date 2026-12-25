@@ -1,8 +1,9 @@
 defmodule Kanban.LegalHolds.ClaimStateRevisionsTest do
   @moduledoc """
-  A task's `claimed_by_agent` and `last_signal_at` (W3167) are claim state,
+  A task's `claimed_by_agent` and `last_signal_at` (W3167), and the wait for
+  the user (`user_wait_kind`, `user_wait_started_at`, W3374), are claim state,
   not content: the revision trigger excludes them beside `claimed_at` and
-  `claim_expires_at`, so setting either on a held task succeeds and keeps no
+  `claim_expires_at`, so setting any on a held task succeeds and keeps no
   revision, while a content column on the same task is still kept.
   """
   # async: false: the held-board fixture takes locks held until the sandbox
@@ -94,6 +95,21 @@ defmodule Kanban.LegalHolds.ClaimStateRevisionsTest do
 
     assert revisions == []
     assert Repo.get!(Task, task.id).last_signal_at in [first, second]
+  end
+
+  test "an agent's wait for its user starts and ends on a held task without a revision",
+       %{task: task} do
+    set = fn fields ->
+      {1, _} = from(t in Task, where: t.id == ^task.id) |> Repo.update_all(set: fields)
+    end
+
+    now = DateTime.utc_now()
+
+    assert revisions_during(fn ->
+             set.(user_wait_kind: :question, user_wait_started_at: now)
+             assert Repo.get!(Task, task.id).user_wait_started_at == now
+             set.(user_wait_kind: nil, user_wait_started_at: nil)
+           end) == []
   end
 
   test "a content column on the same held task still keeps a revision", %{task: task} do

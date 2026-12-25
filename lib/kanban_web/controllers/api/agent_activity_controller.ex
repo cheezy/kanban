@@ -5,8 +5,9 @@ defmodule KanbanWeb.API.AgentActivityController do
     * `POST /api/tasks/:id/activity` (`create/2`): the claim holder's
       activity report of heartbeats, workflow step events and hook outcomes
       (`attempt`, and `failed_command` on a failed hook), which are stored
-      after redaction (`Kanban.AgentActivity`). A hook field on a non-hook
-      step is `422 invalid_event`.
+      after redaction (`Kanban.AgentActivity`), and the start and end of a
+      wait for the user (`Kanban.AgentActivity.UserWait`). A hook field on a
+      non-hook step is `422 invalid_event`.
     * `POST /api/agent_sessions/signal` (`signal/2`): a session's signal
       between tasks, while it runs `after_review`, `after_goal` or a retro
       and holds no claim (`Kanban.AgentActivity.Sessions`, design section

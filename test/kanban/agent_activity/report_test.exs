@@ -26,6 +26,71 @@ defmodule Kanban.AgentActivity.ReportTest do
     end
   end
 
+  describe "validate/1 user_wait" do
+    test "is no stored step" do
+      assert Report.unstored_steps() == ["heartbeat", "user_wait"]
+      refute "user_wait" in Report.accepted_steps()
+    end
+
+    test "keeps the state and the kind, and nothing else sent along" do
+      extra = %{
+        "prompt" => "May I?",
+        "reason" => "May I?",
+        "failed_command" => 7,
+        "at" => "not a date",
+        "attempt" => 0
+      }
+
+      start =
+        Map.merge(%{"step" => "user_wait", "state" => "started", "kind" => "question"}, extra)
+
+      assert {:ok, %{count: 1, events: [event]}} = validate([start])
+
+      assert event == %{
+               step: "user_wait",
+               state: "started",
+               kind: :question,
+               at: nil,
+               duration_ms: nil,
+               reason: nil,
+               reason_code: nil,
+               attempt: nil,
+               failed_command: nil
+             }
+    end
+
+    test "an end needs no kind, and may repeat it" do
+      assert {:ok, %{events: [%{state: "finished", kind: nil}]}} =
+               validate([%{"step" => "user_wait", "state" => "finished"}])
+
+      assert {:ok, %{events: [%{state: "finished", kind: :permission}]}} =
+               validate([%{"step" => "user_wait", "state" => "finished", "kind" => "permission"}])
+    end
+
+    test "refuses a missing or unknown state, and a start with no kind" do
+      for state <- ["failed", "skipped", "waiting", 1] do
+        assert errors(
+                 report([%{"step" => "user_wait", "state" => state, "kind" => "permission"}])
+               ) == %{"events.0.state" => ["must be one of started, finished"]}
+      end
+
+      assert errors(report([%{"step" => "user_wait"}])) == %{
+               "events.0.state" => ["can't be blank"],
+               "events.0.kind" => ["can't be blank"]
+             }
+
+      assert errors(report([%{"step" => "user_wait", "state" => "started"}])) ==
+               %{"events.0.kind" => ["can't be blank"]}
+    end
+
+    test "refuses an unknown kind without echoing it" do
+      for state <- ["started", "finished"] do
+        assert errors(report([%{"step" => "user_wait", "state" => state, "kind" => "coffee"}])) ==
+                 %{"events.0.kind" => ["must be one of permission, question"]}
+      end
+    end
+  end
+
   describe "validate/1 step events" do
     test "accepts started, finished, failed and skipped for every step" do
       for step <- Report.accepted_steps(), state <- ActivityEvent.states() do
@@ -35,8 +100,16 @@ defmodule Kanban.AgentActivity.ReportTest do
     end
 
     test "still refuses an unknown step" do
-      assert %{"events.0.step" => ["must be heartbeat or one of " <> _]} =
+      assert %{"events.0.step" => ["must be one of heartbeat, user_wait, claim, " <> _]} =
                errors(report([%{"step" => "after_goal", "state" => "finished"}]))
+    end
+
+    test "a step event has no kind, whatever it sends" do
+      assert {:ok, %{events: [%{step: "explorer", kind: nil}, %{step: "heartbeat", kind: nil}]}} =
+               validate([
+                 %{"step" => "explorer", "state" => "started", "kind" => "question"},
+                 %{"step" => "heartbeat", "kind" => "question"}
+               ])
     end
 
     test "Report refuses a missing state on a step event (and a state on a heartbeat)" do

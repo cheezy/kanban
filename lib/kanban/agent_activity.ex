@@ -24,13 +24,21 @@ defmodule Kanban.AgentActivity do
   so a hook has one outcome. Every `reason` and `failed_command` passes through
   `Kanban.AgentActivity.Redactor` before it is stored or broadcast, and a
   redaction raises the Redactor's audit event (task id and kinds only).
+
+  A `user_wait` event starts or ends the agent's wait for its user
+  (`Kanban.AgentActivity.UserWait`). It stores no row: the same write sets or
+  clears the task's `user_wait_kind` and `user_wait_started_at`, and a report
+  without one never touches them.
+
   Nothing else is written: no `updated_at` bump, no task history and no board
   broadcast. After the commit each stored event, live or from a `*_result`
   payload, is sent once on `agents:<board_id>` as `{:agent_activity, payload}`
   (`Kanban.AgentActivity.ActivityPayload`), which the live agent pages apply
   without a read. A report that stored a step also sends one `{:agent_event, _}`
   of kind `:step` there (`Kanban.Tasks.Broadcaster.broadcast_agent_event/3`),
-  which refreshes the apps' roster. A heartbeat-only report sends neither.
+  which refreshes the apps' roster. A report that changed the wait sends one of
+  kind `:user_wait`, on which open agent pages read again. A heartbeat-only
+  report sends none of them.
   Each stored hook outcome that failed or timed out then notifies the agent's
   followers (`Kanban.Notifications.Events.agent_hook_failed/2`), which logs a
   failure of its own and never changes the answer.
@@ -75,6 +83,7 @@ defmodule Kanban.AgentActivity do
   alias Kanban.AgentActivity.ReportTelemetry
   alias Kanban.AgentActivity.ResultOutcomes
   alias Kanban.AgentActivity.SilentTasks
+  alias Kanban.AgentActivity.UserWait
   alias Kanban.Boards
   alias Kanban.Columns
   alias Kanban.Columns.Column
@@ -126,39 +135,45 @@ defmodule Kanban.AgentActivity do
   end
 
   # The claim-holder check, then the write that repeats it. A report with
-  # step events writes them in the same transaction, so a write the guard
-  # refuses rolls them back; a heartbeat-only report needs no transaction.
+  # step events or a wait writes them in the same transaction, so a write the
+  # guard refuses rolls them back; a heartbeat-only report needs no transaction.
   # The rows are redacted before the transaction, and a redaction is audited
   # even if the write is then refused: the secret was still received.
   defp signal(task, user, report, opts), do: signal_at(task, user, report, receive_time(opts))
 
   defp signal_at(task, user, %{claim_id: claim_id} = report, now) do
     with :ok <- ClaimHolder.check(task, user, claim_id, now) do
-      case EventRows.build(task, user, report, now) do
-        {[], _kinds} ->
-          with :ok <- touch(task, user, claim_id, now), do: {:ok, []}
+      {rows, kinds} = EventRows.build(task, user, report, now)
+      Redactor.audit(task.id, kinds)
 
-        {rows, kinds} ->
-          Redactor.audit(task.id, kinds)
-          store(task, user, claim_id, now, rows)
-      end
+      if Enum.all?(report.events, &(&1.step == "heartbeat")),
+        do: touch_only(task, user, claim_id, now),
+        else: store(task, user, report, now, rows)
     end
   end
 
-  defp store(task, user, claim_id, now, rows) do
+  defp touch_only(task, user, claim_id, now) do
+    with {:ok, wait} <- touch(task, user, claim_id, now, []),
+         do: {:ok, %{events: [], wait: wait, wait_changed?: false}}
+  end
+
+  defp store(task, user, report, now, rows) do
     Repo.transact(fn ->
-      with :ok <- touch(task, user, claim_id, now) do
+      {wait_fields, wait_changed?} = UserWait.advance(task.id, report.events, now)
+
+      with {:ok, wait} <- touch(task, user, report.claim_id, now, wait_fields) do
         {_count, events} = Repo.insert_all(ActivityEvent, rows, returning: true)
         ResultOutcomes.supersede(task.id, rows)
-        {:ok, events}
+        {:ok, %{events: events, wait: wait, wait_changed?: wait_changed?}}
       end
     end)
   end
 
   defp accepted(task, report, stored) do
     broadcast(task, stored)
+    broadcast_wait(task, stored)
     ReportTelemetry.emit(report.events)
-    notify_failures(task, stored)
+    notify_failures(task, stored.events)
     {:ok, %{accepted: report.count, directive: nil}}
   end
 
@@ -170,15 +185,16 @@ defmodule Kanban.AgentActivity do
   end
 
   # Runs after the commit, so a page never hears of an event it cannot read.
-  defp broadcast(_task, []), do: :ok
+  defp broadcast(_task, %{events: []}), do: :ok
 
-  defp broadcast(task, events) do
+  defp broadcast(task, %{events: events, wait: wait}) do
     Broadcaster.broadcast_agent_event(task, :task_step_recorded, task.column.board_id)
 
     for event <- events do
       signal = %{
         last_signal_at: event.inserted_at,
-        claim_expires_at: claim_expires_at(event.inserted_at)
+        claim_expires_at: claim_expires_at(event.inserted_at),
+        user_wait: wait
       }
 
       event |> ActivityPayload.build(task, signal) |> Broadcaster.broadcast_agent_activity()
@@ -186,6 +202,11 @@ defmodule Kanban.AgentActivity do
 
     :ok
   end
+
+  defp broadcast_wait(_task, %{wait_changed?: false}), do: :ok
+
+  defp broadcast_wait(task, _stored),
+    do: Broadcaster.broadcast_agent_event(task, :user_wait_changed, task.column.board_id)
 
   @doc """
   Stores `hook`'s outcome from the `*_result` `payload` sent with a claim,
@@ -374,7 +395,10 @@ defmodule Kanban.AgentActivity do
   # checked again against the database clock at the write, so a heartbeat
   # received inside the expiry second but written after it, once the expiry
   # sweep may already have reported the claim, extends nothing.
-  defp touch(%Task{} = task, user, claim_id, now) do
+  #
+  # `wait_fields` are `UserWait.advance/3`'s: none unless the report starts or
+  # ends a wait. Returns the wait the task has after the write.
+  defp touch(%Task{} = task, user, claim_id, now, wait_fields) do
     now_second = DateTime.truncate(now, :second)
     expires_at = claim_expires_at(now)
 
@@ -405,11 +429,13 @@ defmodule Kanban.AgentActivity do
                 type(^expires_at, :utc_datetime)
               )
           ]
-        ]
+        ],
+        update: [set: ^wait_fields],
+        select: map(t, [:user_wait_kind, :user_wait_started_at])
       )
 
     case Repo.update_all(query, []) do
-      {1, _} -> :ok
+      {1, [row]} -> {:ok, UserWait.stored(row)}
       {0, _} -> recheck(task, user, claim_id, now)
     end
   end

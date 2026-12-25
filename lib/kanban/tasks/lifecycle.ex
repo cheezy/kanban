@@ -8,6 +8,7 @@ defmodule Kanban.Tasks.Lifecycle do
   import Ecto.Query, warn: false
 
   alias Ecto.Multi
+  alias Kanban.AgentActivity.UserWait
   alias Kanban.ChangesetText
   alias Kanban.LegalHolds.Actor
   alias Kanban.Notifications.Events
@@ -57,13 +58,7 @@ defmodule Kanban.Tasks.Lifecycle do
   assignee who was disabled later, or clearing the assignee, still saves.
   """
   def update_task(%Task{} = task, attrs, opts \\ []) do
-    changeset =
-      task
-      |> Task.changeset(attrs)
-      |> Assignees.validate_enabled_assignee()
-      |> ChangedFilesRetention.on_move_to_done()
-
-    changeset = validate_dependencies(changeset)
+    changeset = edit_changeset(task, attrs)
     assignment_changed? = Map.has_key?(changeset.changes, :assigned_to_id)
 
     result =
@@ -76,6 +71,15 @@ defmodule Kanban.Tasks.Lifecycle do
     result
     |> notify_assignment(assignment_changed?, opts)
     |> emit_updated(changeset, opts)
+  end
+
+  defp edit_changeset(task, attrs) do
+    task
+    |> Task.changeset(attrs)
+    |> Assignees.validate_enabled_assignee()
+    |> ChangedFilesRetention.on_move_to_done()
+    |> UserWait.clear_on_edit()
+    |> validate_dependencies()
   end
 
   defp validate_dependencies(changeset) do

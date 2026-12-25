@@ -1,10 +1,10 @@
 # POST /api/tasks/:id/activity
 
-Report activity on a task you hold the claim on. A report carries **heartbeats**, **workflow step events** and **hook outcomes**. A heartbeat is proof that the agent holding the claim is still working, so the apps and the `/agents` page do not show a working agent as Stuck on a long task: send one about once a minute while you work. A step event says that one of the workflow steps `claim`, `explorer`, `planner`, `implementation`, `reviewer`, `complete` or `review_gate` has `started`, `finished`, `failed` or was `skipped`, so the apps can show which step the agent is in. A hook outcome is a step event on one of the hook steps `before_doing`, `after_doing`, `before_review` or `after_review`: it says a hook run started, passed (`finished`), `failed` or timed out, and which attempt it was.
+Report activity on a task you hold the claim on. A report carries **heartbeats**, **workflow step events** and **hook outcomes**. A heartbeat is proof that the agent holding the claim is still working, so the apps and the `/agents` page do not show a working agent as Stuck on a long task: send one about once a minute while you work. A step event says that one of the workflow steps `claim`, `explorer`, `planner`, `implementation`, `reviewer`, `complete` or `review_gate` has `started`, `finished`, `failed` or was `skipped`, so the apps can show which step the agent is in. A hook outcome is a step event on one of the hook steps `before_doing`, `after_doing`, `before_review` or `after_review`: it says a hook run started, passed (`finished`), `failed` or timed out, and which attempt it was. A report can also say that the agent has stopped to wait for its user, and that the wait is over: see [Waiting for the user](#waiting-for-the-user).
 
 An accepted report moves the task's last-signal time to the moment the server received it, and moves the claim's expiry (`claim_expires_at`) to 60 minutes after that moment, the same duration a claim starts with. A claim therefore expires only after 60 minutes without a heartbeat; a claim whose holder never heartbeats expires 60 minutes after it was made, as before.
 
-Each step event and hook outcome is stored as an activity event of the task, in the same write that extends the claim, so a report refused with a `409` stores nothing. Heartbeats are never stored. Nothing else changes: no change to the task's `updated_at`, no board update and no history entry. A report that stored a step event or hook outcome refreshes open `/agents` pages once.
+Each step event and hook outcome is stored as an activity event of the task, in the same write that extends the claim, so a report refused with a `409` stores nothing. Heartbeats are never stored. A wait for the user is kept on the task itself, not as an activity event. Nothing else changes: no change to the task's `updated_at`, no board update and no history entry. A report that stored a step event or hook outcome, or that started, changed or ended a wait, refreshes open `/agents` pages.
 
 Every `reason` and `failed_command` is redacted before it is stored or shown: control characters and terminal escape codes are removed, anything shaped like a credential (a Stride token, a `Bearer` header, a private key, a `TOKEN=value` argument and the like) becomes `[redacted: <kind>]`, and the text is cut to 200 characters. A redaction is recorded in the audit log with the task and the kind only, never the text. Redaction is a safety net, not permission: never put a secret in either field.
 
@@ -38,9 +38,10 @@ The token's user needs owner or modify access to the board. Read-only members ar
 |-----------|------|----------|-------------|
 | `claim_id` | integer | Yes | The `claim_id` the claim response returned ([POST /api/tasks/claim](post_tasks_claim.md)). It must name the task's latest claim. A missing or `null` value is answered `409 not_claim_holder`; a value that is not an integer (a string such as `"48213"` included) is a `422`. |
 | `agent_name` | string | No | Your agent's name, at most 255 characters. It is stored with each step event for display, and it never decides who holds the claim, so a subagent may report with its own name. |
-| `events` | array | Yes | 1 to 20 events, heartbeats and step events in any mix. `accepted` counts them all. |
-| `events[].step` | string | Yes | `heartbeat`, one of the steps `claim`, `explorer`, `planner`, `implementation`, `reviewer`, `complete` or `review_gate`, or one of the hook steps `before_doing`, `after_doing`, `before_review` or `after_review`. |
-| `events[].state` | string | For a step | Required on a step event: `started`, `finished`, `failed` or `skipped`. Must be absent or `null` on a heartbeat. |
+| `events` | array | Yes | 1 to 20 events, heartbeats, step events and waits for the user in any mix. `accepted` counts them all. |
+| `events[].step` | string | Yes | `heartbeat`, `user_wait`, one of the steps `claim`, `explorer`, `planner`, `implementation`, `reviewer`, `complete` or `review_gate`, or one of the hook steps `before_doing`, `after_doing`, `before_review` or `after_review`. |
+| `events[].state` | string | For a step | Required on a step event: `started`, `finished`, `failed` or `skipped`. Required on `user_wait` too, where only `started` and `finished` are allowed. Must be absent or `null` on a heartbeat. |
+| `events[].kind` | string | To start a wait | `user_wait` only: what the agent waits for, `permission` or `question`. Required with `started`. It may be left out with `finished`, but an unknown kind is refused there too. Ignored on any other step. |
 | `events[].at` | string | No | When the step event happened, as an ISO 8601 date-time with a time zone. Kept when it is within 5 minutes of the server's receive time, the 5 minutes included; otherwise the receive time is stored and the event is marked as clock skew. Without it the receive time is stored. Ignored on a heartbeat. |
 | `events[].duration_ms` | integer | No | How long the step or hook run took, from 0 to 2147483647. |
 | `events[].reason` | string | No | Why the step was skipped or failed, at most 200 characters. Stored after redaction. |
@@ -49,7 +50,7 @@ The token's user needs owner or modify access to the board. Read-only members ar
 | `events[].failed_command` | string | No | Hook steps with state `failed` only: the command that failed (or was running when the hook timed out), at most 200 characters. Stored after redaction. Refused with `422` on any other step or state. |
 | `client` | object | No | `plugin` and `version`, each a string of at most 40 characters. Stored with each step event. |
 
-Unknown fields are ignored and not stored, hook output included. A heartbeat ignores every field but `step` and `state`.
+Unknown fields are ignored and not stored, hook output included. A heartbeat ignores every field but `step` and `state`, and a `user_wait` ignores every field but `step`, `state` and `kind`.
 
 ### Hook outcomes
 
@@ -65,6 +66,29 @@ Report a hook run as two events on its hook step:
 Count attempts per claim: a hook that fails, is fixed and runs again reports `attempt: 2`. Two reports for different attempts may arrive in either order; both are stored.
 
 A hook that failed or timed out notifies the people who follow the agent, once per claim, hook and attempt, so sending the same report again does not notify them twice. A failure without an `attempt` counts as the first.
+
+### Waiting for the user
+
+An agent that has asked its user something can do nothing until the user answers. Report it, so that Stride can tell an agent that needs its user from one that is busy:
+
+| When | Event |
+|------|-------|
+| The agent asks to be allowed to do something | `step: "user_wait"`, `state: "started"`, `kind: "permission"` |
+| The agent asks a question | `step: "user_wait"`, `state: "started"`, `kind: "question"` |
+| The user has answered | `step: "user_wait"`, `state: "finished"` |
+
+The task keeps two things: the kind, and the time the server received the start. **Never send the text of the prompt, the command, the path or the name of the tool.** There is no field for any of them; a key that holds one is unknown, so it is ignored and never stored.
+
+A task has one wait at a time:
+
+- A second start keeps the first start time and takes the new kind. When several prompts are open at once, send the end only after the last one is answered.
+- An end with no wait on is accepted and changes nothing.
+- The events of one report are taken in order, so a start and then an end leave no wait.
+- A wait is kept only while the task is in Doing. A report on a task in Review is accepted, and extends the claim, but stores no wait.
+
+These end a wait: a `finished` report, completing the task, unclaiming it or releasing its claim, a new claim, and any move out of Doing. A heartbeat or a step event does not end it, so keep sending heartbeats while you wait. When the claim expires, the wait no longer counts.
+
+Send a wait in a report of its own. A server that does not know `user_wait` yet refuses the whole report with `422`, along with any other event in it.
 
 ### Request Body Example
 
@@ -105,6 +129,16 @@ A hook outcome, a failed `after_doing` on its second attempt:
     {"step": "after_doing", "state": "failed", "attempt": 2, "duration_ms": 48200, "failed_command": "mix credo --strict"}
   ],
   "client": {"plugin": "stride", "version": "1.96.0"}
+}
+```
+
+The agent has asked its user for permission:
+
+```json
+{
+  "claim_id": 48213,
+  "agent_name": "Claude Opus 5.5",
+  "events": [{"step": "user_wait", "state": "started", "kind": "permission"}]
 }
 ```
 
@@ -198,6 +232,7 @@ A field is invalid. Every invalid field is listed under `errors`, keyed by its p
 These are all refused here, and nothing in the report is stored:
 
 - an unknown step, or a step event without a `state`;
+- a `user_wait` whose `state` is not `started` or `finished`, one that starts without a `kind`, or a `kind` other than `permission` or `question` (`"must be one of permission, question"`);
 - an `at` that is not an ISO 8601 date-time with a time zone;
 - `attempt` or `failed_command` on a step that is not a hook step (`"is only allowed on a hook step"`);
 - `attempt` that is not an integer from 1 to 2147483647;
@@ -223,7 +258,7 @@ Each API token may send 120 reports a minute. Over the limit the response carrie
 
 - Only the claim holder may report: a token of the user who claimed the task, with write access to the board, on a task in Doing or Review, naming the task's latest claim. The agent name is never part of the check.
 - Only `POST` is routed. `GET`, `PUT` and `DELETE` on this path answer `404`.
-- Step events and hook outcomes are write-only for agents: no endpoint returns them, or a stored `failed_command`, to an API token.
+- Step events, hook outcomes and waits for the user are write-only for agents: no endpoint returns them, or a stored `failed_command`, to an API token.
 - Each accepted heartbeat extends the claim to 60 minutes after it was received, in Doing and in Review. A heartbeat after the claim has expired gets `409 claim_expired` and extends nothing, and so does one received in the claim's last second but written after it. A task a review sends back to Doing gets a fresh 60 minutes from the return, so a review longer than the claim's hour never leaves the holder's heartbeats refused.
 - Only this endpoint answers `claim_expired`. [Completing the task](patch_tasks_id_complete.md#naming-your-claim) checks the claim, its expiry included, only when the completion names it with `claim_id`, and then answers `409 not_claim_holder` for every cause.
 - Any token of the claim holder's user is accepted, not only the token that made the claim.

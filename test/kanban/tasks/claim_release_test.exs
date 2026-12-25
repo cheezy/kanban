@@ -154,6 +154,19 @@ defmodule Kanban.Tasks.ClaimReleaseTest do
       assert {stored.claimed_by_agent, stored.last_signal_at} == {nil, nil}
     end
 
+    test "clears the agent's wait for its user", ctx do
+      task =
+        claimed_task(ctx.board, ctx.agent, "Doing",
+          user_wait_kind: :permission,
+          user_wait_started_at: DateTime.utc_now()
+        )
+
+      assert [%Task{}] = ClaimRelease.release(ctx.agent.id, [ctx.board.id])
+
+      stored = Repo.get!(Task, task.id)
+      assert {stored.user_wait_kind, stored.user_wait_started_at} == {nil, nil}
+    end
+
     test "sends a :release event naming the agent that held the claim, after commit", ctx do
       task = claimed_task(ctx.board, ctx.agent, "Doing", claimed_by_agent: "Agent A")
       task_id = task.id

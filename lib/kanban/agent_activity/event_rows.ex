@@ -3,10 +3,10 @@ defmodule Kanban.AgentActivity.EventRows do
   Builds the `agent_activity_events` rows for a valid activity report
   (`Kanban.AgentActivity.Report`), for `Kanban.AgentActivity` to insert.
 
-  Each step event becomes one row with source `live`; a heartbeat becomes
-  none. A step event's `at` is kept as `occurred_at` when it is within five
-  minutes of the receive time; otherwise the receive time is stored and
-  `clock_skew` is true.
+  Each step event becomes one row with source `live`; a heartbeat and a
+  `user_wait` become none. A step event's `at` is kept as `occurred_at` when it
+  is within five minutes of the receive time; otherwise the receive time is
+  stored and `clock_skew` is true.
 
   Every `reason` and `failed_command` passes through
   `Kanban.AgentActivity.Redactor.redact/1` here, before any row exists, so
@@ -16,6 +16,7 @@ defmodule Kanban.AgentActivity.EventRows do
   """
 
   alias Kanban.AgentActivity.Redactor
+  alias Kanban.AgentActivity.Report
   alias Kanban.Columns.Column
   alias Kanban.Tasks.Task
 
@@ -41,7 +42,7 @@ defmodule Kanban.AgentActivity.EventRows do
 
     {rows, kinds} =
       report.events
-      |> Enum.reject(&(&1.step == "heartbeat"))
+      |> Enum.reject(&(&1.step in Report.unstored_steps()))
       |> Enum.map_reduce([], fn event, kinds ->
         {row, event_kinds} = row(base, event)
         {row, kinds ++ event_kinds}

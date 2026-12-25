@@ -48,6 +48,13 @@ defmodule Kanban.Tasks.ClaimHolder do
     end
   end
 
+  @doc """
+  Whether anyone holds a claim of `task` (with `:column` loaded) that has not
+  expired at `now`, by the two rules `check/4` uses.
+  """
+  @spec live?(Task.t(), DateTime.t()) :: boolean()
+  def live?(%Task{} = task, now), do: held?(task) and not expired?(task, now)
+
   # `claim_expires_at` is stored to the second, and the claim query frees a
   # task only once `claim_expires_at < now`, so compare at that precision.
   defp expired?(%Task{claim_expires_at: nil}, _now), do: false

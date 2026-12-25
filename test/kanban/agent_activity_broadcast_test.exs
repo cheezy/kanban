@@ -182,6 +182,71 @@ defmodule Kanban.AgentActivityBroadcastTest do
     end
   end
 
+  describe "a wait for the user" do
+    defp wait(state, kind \\ "question"),
+      do: %{"step" => "user_wait", "state" => state, "kind" => kind}
+
+    defp agent_events do
+      receive do
+        {:agent_event, payload} -> [payload | agent_events()]
+      after
+        0 -> []
+      end
+    end
+
+    test "its start, change and end each send one :user_wait event naming the agent", ctx do
+      task_id = ctx.task.id
+      board_id = ctx.board.id
+      _claimed = agent_events()
+
+      for events <- [
+            [wait("started")],
+            [wait("started", "permission")],
+            [wait("finished")]
+          ] do
+        assert {:ok, _} = report(ctx, ctx.task, events)
+
+        assert [%{kind: :user_wait, task_id: ^task_id, board_id: ^board_id} = event] =
+                 agent_events()
+
+        assert event.agent_name == @agent
+        assert payloads() == []
+      end
+    end
+
+    test "a report that leaves the wait as it was sends none", ctx do
+      _claimed = agent_events()
+      assert {:ok, _} = report(ctx, ctx.task, [wait("finished")])
+      assert {:ok, _} = report(ctx, ctx.task, [wait("started"), wait("finished")])
+      assert agent_events() == []
+
+      assert {:ok, _} = report(ctx, ctx.task, [wait("started")])
+      assert [%{kind: :user_wait}] = agent_events()
+
+      assert {:ok, _} = report(ctx, ctx.task, [wait("started")])
+      assert {:ok, _} = report(ctx, ctx.task, [%{"step" => "heartbeat"}])
+      assert {:error, _} = report(ctx, ctx.task, [wait("finished", "coffee")])
+      assert agent_events() == []
+    end
+
+    test "a step's payload carries the wait the task has after the report", ctx do
+      assert {:ok, _} = report(ctx, ctx.task, [step("planner", "started")])
+      assert [%{signal: %{user_wait: nil}}] = payloads()
+
+      assert {:ok, _} = report(ctx, ctx.task, [wait("started")])
+      started_at = fresh(ctx.task).user_wait_started_at
+
+      # Read before the wait: the payload takes the stored one.
+      params = %{"claim_id" => ctx.task.claim_id, "events" => [step("planner", "finished")]}
+      stale = %{fresh(ctx.task) | user_wait_kind: nil, user_wait_started_at: nil}
+      scope = Scope.for_user(ctx.owner)
+      assert {:ok, _} = AgentActivity.record_events(scope, stale, params)
+
+      assert [%{signal: %{user_wait: user_wait}}] = payloads()
+      assert user_wait == %{kind: :question, started_at: started_at}
+    end
+  end
+
   describe "the task's name" do
     test "a payload carries its task's identifier and title", ctx do
       assert {:ok, _} = report(ctx, ctx.task, [step("planner", "started")])

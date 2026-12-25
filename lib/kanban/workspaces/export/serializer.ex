@@ -57,9 +57,10 @@ defmodule Kanban.Workspaces.Export.Serializer do
   with no diff, and this importer drops it from older archives that still
   carry it (`decode_rows/2`). So the import reads every archive as before.
 
-  A task's `claimed_by_agent` and `last_signal_at` (W3167) are never exported
-  either: they record which agent is working a task on this instance and when
-  it last showed signs of life, not content a user edits. They are left off
+  A task's `claimed_by_agent`, `last_signal_at` (W3167), `user_wait_kind` and
+  `user_wait_started_at` (W3374) are never exported either: they record which
+  agent is working a task on this instance, when it last showed signs of life
+  and whether it waits for its user, not content a user edits. They are left off
   `@fields`, so no export carries them and the importer drops them from any
   archive that does (`decode_rows/2`).
   """

@@ -45,6 +45,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   this module.
   """
 
+  alias Kanban.AgentActivity.UserWait
   alias Kanban.ChangesetText
   alias Kanban.Forecasts
   alias Kanban.Hooks.Metadata
@@ -360,6 +361,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
     |> Ecto.Changeset.put_change(:completion_reported_at, reported_at(asked_at))
     |> Ecto.Changeset.put_change(:review_requested_at, asked_at)
     |> reset_review_round()
+    |> UserWait.clear()
   end
 
   # Now, or the review stamp when that runs a second ahead of the clock: the

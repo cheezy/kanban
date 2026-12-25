@@ -10,8 +10,14 @@ defmodule Kanban.AgentActivity.Report do
   `"events.0.step"`, `"client.plugin"`) to its messages. No message echoes a
   submitted value.
 
-  An event is a heartbeat (`step: "heartbeat"`, no `state`) or a workflow step
-  event: one of `accepted_steps/0` with a `state` from
+  An event is a heartbeat (`step: "heartbeat"`, no `state`), the start or the end
+  of a wait for the user, or a workflow step event. A wait
+  (`step: "user_wait"`, `Kanban.AgentActivity.UserWait`) has the `state`
+  `started` or `finished`, and a start names its `kind`, one of
+  `Kanban.AgentActivity.UserWait.kinds/0`. It has no other field: anything else
+  sent along, such as the text of the prompt, is ignored and never stored.
+
+  A step event is one of `accepted_steps/0` with a `state` from
   `Kanban.AgentActivity.ActivityEvent.states/0`. A step event may carry `at`
   (an ISO 8601 date-time with a time zone), `duration_ms` (an integer from 0
   to 2,147,483,647), `reason` (at most 200 characters) and `reason_code` (one
@@ -35,7 +41,10 @@ defmodule Kanban.AgentActivity.Report do
   """
 
   alias Kanban.AgentActivity.ActivityEvent
+  alias Kanban.AgentActivity.UserWait
 
+  @unstored_steps ~w(heartbeat user_wait)
+  @user_wait_states ~w(started finished)
   @max_events 20
   @max_agent_name 255
   @max_client_field 40
@@ -47,10 +56,26 @@ defmodule Kanban.AgentActivity.Report do
   @max_attempt 2_147_483_647
   @max_failed_command 200
 
-  @typedoc "A valid event. A heartbeat has a nil `state` and no other value."
+  # An event with no value but its step.
+  @empty_event %{
+    state: nil,
+    kind: nil,
+    at: nil,
+    duration_ms: nil,
+    reason: nil,
+    reason_code: nil,
+    attempt: nil,
+    failed_command: nil
+  }
+
+  @typedoc """
+  A valid event. A heartbeat has a nil `state` and no other value; only a
+  `user_wait` has a `kind`, and nothing else but its `state`.
+  """
   @type event :: %{
           step: String.t(),
           state: String.t() | nil,
+          kind: UserWait.kind() | nil,
           at: DateTime.t() | nil,
           duration_ms: non_neg_integer() | nil,
           reason: String.t() | nil,
@@ -75,9 +100,13 @@ defmodule Kanban.AgentActivity.Report do
   @typedoc "Field path to its error messages."
   @type errors :: %{String.t() => [String.t()]}
 
-  @doc "The workflow steps a report may carry besides `heartbeat`: every stored step."
+  @doc "The workflow steps a report may carry besides `unstored_steps/0`: every stored step."
   @spec accepted_steps() :: [String.t()]
   def accepted_steps, do: ActivityEvent.steps()
+
+  @doc "The `step` values of an event that is no workflow step and is stored as no event."
+  @spec unstored_steps() :: [String.t()]
+  def unstored_steps, do: @unstored_steps
 
   @doc "The `reason_code` values a step event may carry; `timed_out` only on a failed hook step."
   @spec reason_codes() :: [String.t()]
@@ -118,22 +147,20 @@ defmodule Kanban.AgentActivity.Report do
     }
   end
 
-  defp normalize_event(%{"step" => "heartbeat"}) do
-    %{
-      step: "heartbeat",
-      state: nil,
-      at: nil,
-      duration_ms: nil,
-      reason: nil,
-      reason_code: nil,
-      attempt: nil,
-      failed_command: nil
-    }
+  defp normalize_event(%{"step" => "heartbeat"}), do: Map.put(@empty_event, :step, "heartbeat")
+
+  defp normalize_event(%{"step" => "user_wait"} = event) do
+    Map.merge(@empty_event, %{
+      step: "user_wait",
+      state: event["state"],
+      kind: UserWait.kind(event["kind"])
+    })
   end
 
   defp normalize_event(event) do
     %{
       step: event["step"],
+      kind: nil,
       state: event["state"],
       at: parse_at(event["at"]),
       duration_ms: event["duration_ms"],
@@ -175,6 +202,12 @@ defmodule Kanban.AgentActivity.Report do
   defp check_event(errors, %{"step" => "heartbeat"} = event, path),
     do: check_heartbeat_state(errors, Map.get(event, "state"), path <> ".state")
 
+  defp check_event(errors, %{"step" => "user_wait"} = event, path) do
+    errors
+    |> check_state(Map.get(event, "state"), path <> ".state", @user_wait_states)
+    |> check_kind(Map.get(event, "kind"), event, path <> ".kind")
+  end
+
   defp check_event(errors, event, path) when is_map(event) do
     @event_keys
     |> Enum.reduce(errors, fn key, acc ->
@@ -186,7 +219,10 @@ defmodule Kanban.AgentActivity.Report do
   defp check_event(errors, _event, path), do: put_error(errors, path, "must be an object")
 
   defp check_field(errors, "step", step, path), do: check_step(errors, step, path)
-  defp check_field(errors, "state", state, path), do: check_state(errors, state, path)
+
+  defp check_field(errors, "state", state, path),
+    do: check_state(errors, state, path, ActivityEvent.states())
+
   defp check_field(errors, "at", at, path), do: check_at(errors, at, path)
   defp check_field(errors, "duration_ms", ms, path), do: check_duration(errors, ms, path)
 
@@ -204,6 +240,16 @@ defmodule Kanban.AgentActivity.Report do
   defp check_heartbeat_state(errors, _state, path),
     do: put_error(errors, path, "must be empty for a heartbeat")
 
+  # An end needs no kind, but an unknown one is refused there too.
+  defp check_kind(errors, nil, %{"state" => "finished"}, _path), do: errors
+  defp check_kind(errors, nil, _event, path), do: put_error(errors, path, "can't be blank")
+
+  defp check_kind(errors, kind, _event, path) do
+    if UserWait.kind(kind),
+      do: errors,
+      else: put_error(errors, path, "must be one of #{Enum.join(UserWait.kinds(), ", ")}")
+  end
+
   defp check_step(errors, nil, path), do: put_error(errors, path, "can't be blank")
 
   defp check_step(errors, step, path) do
@@ -213,16 +259,16 @@ defmodule Kanban.AgentActivity.Report do
         put_error(
           errors,
           path,
-          "must be heartbeat or one of #{Enum.join(accepted_steps(), ", ")}"
+          "must be one of #{Enum.join(unstored_steps() ++ accepted_steps(), ", ")}"
         )
   end
 
-  defp check_state(errors, nil, path), do: put_error(errors, path, "can't be blank")
+  defp check_state(errors, nil, path, _states), do: put_error(errors, path, "can't be blank")
 
-  defp check_state(errors, state, path) do
-    if state in ActivityEvent.states(),
+  defp check_state(errors, state, path, states) do
+    if state in states,
       do: errors,
-      else: put_error(errors, path, "must be one of #{Enum.join(ActivityEvent.states(), ", ")}")
+      else: put_error(errors, path, "must be one of #{Enum.join(states, ", ")}")
   end
 
   defp check_at(errors, nil, _path), do: errors

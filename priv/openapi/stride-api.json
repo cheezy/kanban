@@ -883,8 +883,8 @@
       ],
       "post": {
         "operationId": "reportTaskActivity",
-        "summary": "Report the claim holder's activity (heartbeats, step events and hook outcomes)",
-        "description": "Only the claim holder may report: a token of the user who claimed the task, with write access to the board, on a task in Doing or Review, naming the task's latest claim as claim_id. An accepted report moves the task's last-signal time to the server's receive time and the claim's expiry (claim_expires_at) to 60 minutes after it, so a claim expires only after 60 minutes without a heartbeat. Each step event (claim, explorer, planner, implementation, reviewer, complete or review_gate, with state started, finished, failed or skipped) and each hook outcome (a step event on before_doing, after_doing, before_review or after_review, with its attempt and, when it failed, the failed_command) is stored in the same write, so a refused report stores nothing; heartbeats are not stored. Every reason and failed_command is redacted before it is stored: control characters removed, credential shapes replaced with [redacted: <kind>], cut to 200 characters. Hook output is never accepted: there is no field for it, and unknown keys are ignored. A step event's at is kept when it is within 5 minutes of the receive time, else the receive time is stored and the event is marked as clock skew. attempt or failed_command on a non-hook step, failed_command on a hook event that is not failed, and the timed_out reason code on anything but a failed hook step are answered 422 invalid_event. A report after the claim has expired is answered 409 claim_expired and extends nothing; only this endpoint answers claim_expired. A missing or null claim_id is answered 409 not_claim_holder rather than 422.",
+        "summary": "Report the claim holder's activity (heartbeats, step events, hook outcomes and waits for the user)",
+        "description": "Only the claim holder may report: a token of the user who claimed the task, with write access to the board, on a task in Doing or Review, naming the task's latest claim as claim_id. An accepted report moves the task's last-signal time to the server's receive time and the claim's expiry (claim_expires_at) to 60 minutes after it, so a claim expires only after 60 minutes without a heartbeat. Each step event (claim, explorer, planner, implementation, reviewer, complete or review_gate, with state started, finished, failed or skipped) and each hook outcome (a step event on before_doing, after_doing, before_review or after_review, with its attempt and, when it failed, the failed_command) is stored in the same write, so a refused report stores nothing; heartbeats are not stored. A user_wait event says that the agent waits for its user (state started, with kind permission or question) or no longer does (state finished). While the task is in Doing it keeps the kind and the time the start was received, and nothing about the prompt; a second start keeps the first time and takes the new kind, and an end, a completion, an unclaim or release, a new claim or a move out of Doing clears both, while a heartbeat or a step event does not. Every reason and failed_command is redacted before it is stored: control characters removed, credential shapes replaced with [redacted: <kind>], cut to 200 characters. Hook output is never accepted: there is no field for it, and unknown keys are ignored. A step event's at is kept when it is within 5 minutes of the receive time, else the receive time is stored and the event is marked as clock skew. attempt or failed_command on a non-hook step, failed_command on a hook event that is not failed, the timed_out reason code on anything but a failed hook step, and a user_wait with an unknown state or kind are answered 422 invalid_event. A report after the claim has expired is answered 409 claim_expired and extends nothing; only this endpoint answers claim_expired. A missing or null claim_id is answered 409 not_claim_holder rather than 422.",
         "tags": [
           "Management"
         ],
@@ -935,7 +935,7 @@
             }
           },
           "422": {
-            "description": "invalid_event: a field is invalid, including an unknown step, a step event without a state, attempt or failed_command on a non-hook step, failed_command on a hook event whose state is not failed or over 200 characters, an attempt below 1, or the timed_out reason code on anything but a failed hook step; errors lists every invalid field by path. Nothing is stored.",
+            "description": "invalid_event: a field is invalid, including an unknown step, a step event without a state, attempt or failed_command on a non-hook step, failed_command on a hook event whose state is not failed or over 200 characters, an attempt below 1, the timed_out reason code on anything but a failed hook step, or a user_wait with an unknown state or kind; errors lists every invalid field by path. Nothing is stored.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13385,7 +13385,7 @@
       },
       "AgentActivityEvent": {
         "type": "object",
-        "description": "One event: a heartbeat, a step event or a hook outcome. A heartbeat takes no state, and every other field of it is ignored. A step event requires a state. A hook outcome is a step event on a hook step (before_doing, after_doing, before_review, after_review); only it may carry attempt, and only a failed one may carry failed_command or the timed_out reason code. These cross-field rules are checked by the server and answered 422 invalid_event. Hook output (stdout, stderr, output) is never accepted.",
+        "description": "One event: a heartbeat, a step event, a hook outcome or a wait for the user. A heartbeat takes no state, and every other field of it is ignored. A wait for the user (user_wait) takes the state started or finished and, with started, a kind; every other field of it is ignored, so never send the text of a prompt, a command, a path or a tool name. A step event requires a state. A hook outcome is a step event on a hook step (before_doing, after_doing, before_review, after_review); only it may carry attempt, and only a failed one may carry failed_command or the timed_out reason code. These cross-field rules are checked by the server and answered 422 invalid_event. Hook output (stdout, stderr, output) is never accepted.",
         "required": [
           "step"
         ],
@@ -13394,6 +13394,7 @@
             "type": "string",
             "enum": [
               "heartbeat",
+              "user_wait",
               "claim",
               "before_doing",
               "explorer",
@@ -13419,7 +13420,19 @@
               "skipped",
               null
             ],
-            "description": "Required on a step event; absent or null on a heartbeat."
+            "description": "Required on a step event and on user_wait, which takes started or finished only; absent or null on a heartbeat."
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "permission",
+              "question",
+              null
+            ],
+            "description": "user_wait only: what the agent waits for. Required with state started; optional with finished. Ignored on any other step."
           },
           "at": {
             "type": "string",

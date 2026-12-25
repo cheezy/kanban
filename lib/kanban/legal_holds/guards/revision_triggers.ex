@@ -16,10 +16,11 @@ defmodule Kanban.LegalHolds.Guards.RevisionTriggers do
 
   Kept columns: on `tasks`, every column except `position`, `column_id`, `status`, `updated_at`,
   `claimed_at`, `claim_expires_at`, `claimed_by_agent`, `last_signal_at`,
-  `assigned_to_id` and `completed_at`, which a move, a claim, an agent's signal
-  or entering or leaving a Done column sets and the task history records (an
-  exclude list, so a column added later is kept), with `assigned_to_id`
-  kept only when it is cleared; on `task_comments`, `content` and
+  `user_wait_kind`, `user_wait_started_at`, `assigned_to_id` and
+  `completed_at`, which a move, a claim, an agent's signal or entering or
+  leaving a Done column sets and the task history records (an exclude list, so
+  a column added later is kept), with `assigned_to_id` kept only when it is
+  cleared; on `task_comments`, `content` and
   `author_user_id`; on `task_history` and `task_attachments`, only
   `from_user_id`, `to_user_id` or `uploaded_by_id` being cleared; on `labels`,
   the name, when a task carries the label; on `task_labels`, the label's id
@@ -79,7 +80,8 @@ defmodule Kanban.LegalHolds.Guards.RevisionTriggers do
     v_before jsonb := '{}';
     v_excluded text[] := ARRAY['position', 'column_id', 'status', 'updated_at',
                                'claimed_at', 'claim_expires_at', 'claimed_by_agent',
-                               'last_signal_at', 'assigned_to_id', 'completed_at'];
+                               'last_signal_at', 'user_wait_kind', 'user_wait_started_at',
+                               'assigned_to_id', 'completed_at'];
   BEGIN
     IF TG_TABLE_NAME = 'tasks' THEN
       v_entity := 'task';

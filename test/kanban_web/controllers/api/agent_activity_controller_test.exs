@@ -529,4 +529,56 @@ defmodule KanbanWeb.API.AgentActivityControllerTest do
       assert stored(ctx.task) == []
     end
   end
+
+  describe "POST /api/tasks/:id/activity with a user_wait" do
+    defp wait(claim_id, state, extra \\ %{}) do
+      event = Map.merge(%{"step" => "user_wait", "state" => state}, extra)
+      heartbeat(claim_id, %{"events" => [event]})
+    end
+
+    defp wait_kind(task), do: Repo.get!(Task, task.id).user_wait_kind
+
+    test "stores the kind of a start and clears it at the end", ctx do
+      start =
+        wait(ctx.claim_id, "started", %{"kind" => "permission", "prompt" => "rm -rf secret"})
+
+      assert ctx.conn |> report(ctx.task, start) |> json_response(202) ==
+               %{"accepted" => 1, "directive" => nil}
+
+      assert wait_kind(ctx.task) == :permission
+      refute inspect(Repo.get!(Task, ctx.task.id), limit: :infinity) =~ "rm -rf secret"
+
+      assert ctx.conn |> report(ctx.task, wait(ctx.claim_id, "finished")) |> json_response(202)
+      assert wait_kind(ctx.task) == nil
+    end
+
+    test "with an unknown kind returns 422 invalid_event and stores nothing", ctx do
+      body = wait(ctx.claim_id, "started", %{"kind" => "coffee"})
+
+      assert %{
+               "error" => "invalid_event",
+               "errors" => %{"events.0.kind" => ["must be one of permission, question"]}
+             } = ctx.conn |> report(ctx.task, body) |> json_response(422)
+
+      assert wait_kind(ctx.task) == nil
+    end
+
+    test "from another claim, or after the claim ran out, returns 409", ctx do
+      start = %{"kind" => "question"}
+
+      assert %{"error" => "not_claim_holder"} =
+               ctx.conn
+               |> report(ctx.task, wait(ctx.claim_id + 1, "started", start))
+               |> json_response(409)
+
+      set_claim(ctx.task, claim_expires_at: seconds_from_now(-60))
+
+      assert %{"error" => "claim_expired"} =
+               ctx.conn
+               |> report(ctx.task, wait(ctx.claim_id, "started", start))
+               |> json_response(409)
+
+      assert wait_kind(ctx.task) == nil
+    end
+  end
 end

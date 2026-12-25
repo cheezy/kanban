@@ -4075,6 +4075,8 @@ defmodule KanbanWeb.API.TaskControllerTest do
       "after_goal_status" => {:dedicated, "PATCH /api/tasks/:id/after_goal"},
       "after_goal_result" => {:dedicated, "PATCH /api/tasks/:id/after_goal"},
       "after_goal_attempts" => {:dedicated, "PATCH /api/tasks/:id/after_goal"},
+      "user_wait_kind" => {:dedicated, "POST /api/tasks/:id/activity"},
+      "user_wait_started_at" => {:dedicated, "POST /api/tasks/:id/activity"},
       "parent_goal" => :create_only,
       # Not refused at all: it has its own upstream 403 gate, and an echo of
       # the current column is allowed through. Listed so the exhaustiveness
