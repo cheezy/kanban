@@ -12,6 +12,8 @@ defmodule KanbanWeb.AgentsLive.Activity do
   One for a task the sets do not hold, such as a task claimed since the last
   load or one deleted since, moves no tile or count: the claim's own
   `{:agent_event, _}` reloads the page. Its event still joins the latest activity.
+  So does a goal's `after_goal` outcome, for which `KanbanWeb.AgentsLive` reloads the
+  page as well.
 
   `recompute/1` derives the whole page again on each tick, the counts of today
   included, so they start again at the viewer's midnight, and folds away an idle

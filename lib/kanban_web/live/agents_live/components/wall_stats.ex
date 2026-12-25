@@ -4,7 +4,7 @@ defmodule KanbanWeb.AgentsLive.Components.WallStats do
   section 8), between the title row and the status pills.
 
   The fleet card counts first what Needs you, the number of tiles in that group for
-  all statuses (`Kanban.Agents.needs_you_count/1`), then Working, Waiting, Idle,
+  all statuses (`Kanban.Agents.needs_you_count/2`), then Working, Waiting, Idle,
   Silent and Failed hook, and Stuck when it is above 0.
   The first four of those have a caption that says what the number means. The
   caption of Working says how many of them are between

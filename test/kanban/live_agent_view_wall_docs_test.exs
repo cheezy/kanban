@@ -27,6 +27,7 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
 
   @one_layout_lead "The Agents page has one layout."
   @finished_lead "See what was finished today on the wall."
+  @goal_lead "A goal whose after-goal step failed shows under Needs you."
 
   # Eleven tasks finished today, with one of each ending and one by nobody known.
   defp finished_today do
@@ -153,6 +154,43 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
       end
 
       assert changelog_html_entry(@groups_lead) == changelog_entry(@groups_lead)
+    end
+
+    test "every text describes the tile of a goal whose after-goal step failed" do
+      goal = %{
+        kind: :goal,
+        id: 1,
+        name: nil,
+        owner_key: nil,
+        owner_name: nil,
+        agent: nil,
+        person: nil,
+        identifier: "G1",
+        title: "A goal",
+        board_id: 1,
+        attempts: 2,
+        last_attempt_at: nil,
+        last_hook_outcome: %{hook: "after_goal", state: "failed", attempt: 2}
+      }
+
+      html = (&WallTile.tile/1) |> render_component(tile: goal) |> LazyHTML.from_fragment()
+      assert labels(html, "[data-wall-action=goal]") == ["Open goal G1"]
+      [outcome] = labels(html, "[data-agent-hook-outcome-label]")
+      assert page_wall_section() =~ "`#{outcome}`"
+
+      for text <- [
+            page_wall_section(),
+            guide_step("watching-your-agents", "Opening the Agents Page"),
+            changelog_entry(@goal_lead)
+          ] do
+        assert text =~ "after-goal step failed" or text =~ "`after_goal` hook then fails"
+        assert text =~ "until a later attempt succeeds"
+
+        for label <- ["Open goal", "Needs you", "All", "Failed hook"],
+            do: assert(label in bold(text))
+      end
+
+      assert changelog_html_entry(@goal_lead) == changelog_entry(@goal_lead)
     end
 
     # A tile that needs the user, whose review the viewer may decide.

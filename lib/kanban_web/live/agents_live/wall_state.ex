@@ -5,10 +5,11 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   `load/2` reads the wall from the one task fetch of a load: the agents and the
   sets they came from, the counts of the stat cards, and the tiles of
-  `Kanban.Agents.wall_tiles/4`, in one stream for each of their two groups. The
+  `Kanban.Agents.wall_tiles/5`, in one stream for each of their two groups. The
   counts are `KanbanWeb.AgentsLive.DataLoader.count_assigns/3`
-  and `Kanban.Agents.needs_you_count/1`, over every agent of the page. It also reads
-  the entries of the Latest activity panel
+  and `Kanban.Agents.needs_you_count/2`, over every agent of the page. It also reads
+  the goals whose after-goal step failed (`Kanban.Agents.failed_goals/2`), the
+  entries of the Latest activity panel
   (`Kanban.Agents.latest_activity/3`) and the goal and delivery target of every
   tile's task (`Kanban.Targets.goal_targets/2`), and which tasks waiting for review
   the viewer may decide (`Kanban.Reviews.reviewable_task_ids/2`): one query each, the
@@ -29,6 +30,11 @@ defmodule KanbanWeb.AgentsLive.WallState do
   tasks that has gone Silent. The status filter applies to the tiles and never
   to the counts or the latest activity: a tile is shown while its agent is in the
   chosen status, and Between tasks shows only the sessions between tasks.
+
+  The tile of a goal whose after-goal step failed is the page's, not an agent's, so
+  it never opens a panel or carries its mark. It shows with every status and with
+  Failed hook only, it counts under Needs you and in no other number, and only a
+  load adds or removes one.
 
   The tiles keep the goals and targets of the last load, so a renamed or archived
   target shows as it was until the next one. So do the viewer's
@@ -85,7 +91,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
       |> assign(latest_activity: [], idle_agents: [])
       |> assign(older_idle_agents: [], older_idle_open?: false)
       |> assign(finished_today: [], finished_today_open?: false)
-      |> assign(needs_you_count: 0, reviewable_task_ids: MapSet.new())
+      |> assign(needs_you_count: 0, failed_goals: [], reviewable_task_ids: MapSet.new())
 
     Enum.reduce(@streams, socket, fn {_group, name}, socket ->
       stream_configure(socket, name, dom_id: &WallTile.dom_id/1)
@@ -93,17 +99,18 @@ defmodule KanbanWeb.AgentsLive.WallState do
   end
 
   @doc """
-  The socket with the wall of `task_sets`: the agents, the sets, the counts, the
-  idle agents, the latest activity, the goals' targets, the open panel
-  (`KanbanWeb.AgentsLive.PanelSelection.load/2`) and the tiles.
+  The socket with the wall of `task_sets`: the agents, the sets, the failed goals,
+  the counts, the idle agents, the latest activity, the goals' targets, the open
+  panel (`KanbanWeb.AgentsLive.PanelSelection.load/2`) and the tiles.
   """
   def load(%{assigns: %{timezone: timezone} = assigns} = socket, task_sets) do
     %{current_scope: scope, board_id: board_id} = assigns
     entries = Agents.latest_activity(scope, task_sets.roster_tasks, board_id: board_id)
+    failed_goals = Agents.failed_goals(scope, board_id)
     agents = Filters.recompute_signals(task_sets, timezone)
 
     socket
-    |> assign(task_sets: task_sets, latest_activity: entries)
+    |> assign(task_sets: task_sets, latest_activity: entries, failed_goals: failed_goals)
     |> assign(:goal_targets, goal_targets(scope, agents))
     |> assign(:reviewable_task_ids, Reviews.reviewable_task_ids(scope, task_sets.roster_tasks))
     |> assign_agents(agents)
@@ -218,13 +225,13 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   # The agents, the idle ones, the older idle ones apart, the counts and the tasks
   # finished today, from the sets already on the socket.
-  defp assign_agents(socket, agents) do
+  defp assign_agents(%{assigns: %{failed_goals: failed_goals}} = socket, agents) do
     {shown, older} = Filters.fold_idle(agents, DateTime.utc_now())
 
     socket
     |> assign(agents: shown, idle_agents: idle_agents(shown), older_idle_agents: older)
     |> assign_day(shown)
-    |> assign(:needs_you_count, Agents.needs_you_count(shown))
+    |> assign(:needs_you_count, Agents.needs_you_count(shown, failed_goals))
   end
 
   # The day is read once, so the list and its count are of the same one.
@@ -244,12 +251,14 @@ defmodule KanbanWeb.AgentsLive.WallState do
   @spec idle_agents([Agents.Agent.t()]) :: [Agents.Agent.t()]
   def idle_agents(agents), do: Enum.filter(agents, &(not &1.dormant and Metrics.idle?(&1)))
 
-  defp tiles(%{agents: agents, status: status, task_sets: sets, goal_targets: goal_targets}),
-    do:
-      agents
-      |> Filters.filter_agents(status)
-      |> Agents.wall_tiles(DateTime.utc_now(), sets.claims, goal_targets)
-      |> Filters.filter_tiles(status)
+  defp tiles(%{agents: agents, status: status, task_sets: sets} = assigns) do
+    %{goal_targets: goal_targets, failed_goals: failed_goals} = assigns
+
+    agents
+    |> Filters.filter_agents(status)
+    |> Agents.wall_tiles(DateTime.utc_now(), sets.claims, goal_targets, failed_goals)
+    |> Filters.filter_tiles(status)
+  end
 
   # Shows `new` in place of the tiles shown now, sending only what differs and the
   # `unchanged` tiles whose times have to move on. A group that is sent whole has

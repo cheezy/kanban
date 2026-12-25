@@ -449,7 +449,8 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
 
   # W3341: the Latest activity panel adds its one read of the stored events.
   # W3344: a tile names its goal and target, which adds the one target lookup.
-  test "the wall load runs the panel's query and the target lookup",
+  # W3369: the goals whose after-goal step failed are one more read.
+  test "the wall load runs the panel's query, the target lookup and the failed goals' read",
        %{conn: conn, user: user} do
     seed_workspace(user)
 
@@ -458,8 +459,60 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     assert count_latest_queries(fn -> reload(view) end) == 1
 
     load = count_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents") end)
-    assert load == @wall_load_baseline + 2
-    assert count_queries(fn -> reload(view) end) == @wall_refresh_baseline + 2
+    assert load == @wall_load_baseline + 3
+    assert count_queries(fn -> reload(view) end) == @wall_refresh_baseline + 3
+  end
+
+  test "the failed goals cost one read of a load, however many there are and on any board",
+       %{conn: conn, user: user} do
+    seed_workspace(user)
+    {:ok, view, _html} = live(conn, ~p"/agents")
+
+    for {boards, goals} <- [{0, 0}, {1, 1}, {3, 2}] do
+      for _ <- 1..boards//1, do: seed_failed_goals(user, goals)
+
+      load = count_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents") end)
+      assert {boards, load} == {boards, @wall_load_baseline + 3}
+      await_own_refresh(view)
+
+      assert {boards, count_queries(fn -> reload(view) end)} ==
+               {boards, @wall_refresh_baseline + 3}
+    end
+
+    {:ok, view, _html} = live(conn, ~p"/agents")
+    tiles = view |> render() |> LazyHTML.from_document() |> LazyHTML.query("[data-wall-goal]")
+    assert Enum.count(tiles) == 7
+
+    # The tick keeps what the load read.
+    assert count_queries(fn ->
+             send(view.pid, :tick)
+             render(view)
+           end) == 0
+  end
+
+  # Goals an agent finished, whose after-goal step failed.
+  defp seed_failed_goals(user, count) do
+    done = user |> board_fixture() |> column_fixture(%{name: "Done"})
+
+    for n <- 1..count do
+      goal =
+        done
+        |> task_fixture(%{type: :goal})
+        |> Ecto.Changeset.change(after_goal_status: :pending)
+        |> Kanban.Repo.update!()
+
+      done
+      |> task_fixture(%{parent_id: goal.id})
+      |> Ecto.Changeset.change(
+        status: :completed,
+        completed_at: DateTime.utc_now(:second),
+        completed_by_agent: "Finisher #{n}",
+        completed_by_id: user.id
+      )
+      |> Kanban.Repo.update!()
+
+      {:ok, _goal} = Tasks.report_after_goal(goal, %{"exit_code" => 1})
+    end
   end
 
   # W3359: a load with no panel open is held to the numbers above. An open one
@@ -504,12 +557,12 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
         _ = render(view)
       end)
 
-    # The two more are the Latest activity panel's (W3341) and the target lookup
-    # of the tiles (W3344).
-    assert load <= @wall_load_baseline + 2,
+    # The three more are the Latest activity panel's (W3341), the target lookup of
+    # the tiles (W3344) and the failed goals' (W3369).
+    assert load <= @wall_load_baseline + 3,
            "loading the wall issued #{load} queries vs #{@wall_load_baseline} before the cards"
 
-    assert refresh <= @wall_refresh_baseline + 2,
+    assert refresh <= @wall_refresh_baseline + 3,
            "a live refresh issued #{refresh} queries vs #{@wall_refresh_baseline} before the cards"
 
     # The cards had tasks to count.

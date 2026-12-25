@@ -134,6 +134,24 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
              }
     end
 
+    # The web page's tile for a goal whose after-goal step failed (W3369) is not the
+    # apps': such a goal, with no work left to do, adds nothing to the answer.
+    test "GET /api/me/agents returns the same body once a goal's after-goal step failed", ctx do
+      agent_task(ctx.cols["Doing"], %{title: "Implement it"})
+      goal = task_fixture(ctx.cols["Done"], %{type: :goal})
+      goal = goal |> Ecto.Changeset.change(after_goal_status: :pending) |> Repo.update!()
+      agent_task(ctx.cols["Done"], %{parent_id: goal.id}) |> complete!()
+      before = ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+      {:ok, _goal} = Tasks.report_after_goal(goal, %{"exit_code" => 1})
+      assert [%{id: failed}] = Kanban.Agents.failed_goals(ctx.scope)
+      assert failed == goal.id
+
+      assert ctx.phone |> api_get("/api/me/agents") |> json_response(200) == before
+      assert before["data"] |> Map.keys() |> Enum.sort() == ["agents", "goals"]
+      assert %{"agents" => [%{"status" => "working", "current_tasks" => [_one]}]} = before["data"]
+    end
+
     # The web page's 24-hour limit (W3358) is not the apps'.
     test "GET /api/me/agents still lists an idle agent last active 3 days ago", ctx do
       at = :second |> DateTime.utc_now() |> DateTime.add(-3, :day)

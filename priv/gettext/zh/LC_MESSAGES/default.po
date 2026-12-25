@@ -21053,6 +21053,7 @@ msgid "Not working on a task"
 msgstr "当前没有处理任务"
 
 #: lib/kanban_web/components/live_agent_panel/actions.ex
+#: lib/kanban_web/components/wall_tile.ex
 #, elixir-autogen, elixir-format
 msgid "Open goal"
 msgstr "打开目标"
@@ -22076,3 +22077,19 @@ msgstr "所选看板在 Jira 中现在使用另一个筛选器，因此将重新
 #, elixir-autogen, elixir-format
 msgid "Jira refused the query for the chosen work. Something chosen may have been deleted or hidden in Jira. Start a new import and check the choice."
 msgstr "Jira 拒绝了所选工作的查询。所选内容可能已在 Jira 中被删除或隐藏。请开始新的导入并检查选择。"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} attempt"
+msgid_plural "%{count} attempts"
+msgstr[0] "%{count} 次尝试"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Last task finished by %{name}"
+msgstr "最后一个任务由 %{name} 完成"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "last attempt %{time}"
+msgstr "上次尝试 %{time}"

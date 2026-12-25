@@ -555,6 +555,84 @@ defmodule Kanban.Agents.WallTest do
     end
   end
 
+  describe "tiles/5 failed goals" do
+    # A goal of `Kanban.Agents.FailedGoals` whose last attempt was `seconds` ago.
+    defp goal(id, seconds, attrs \\ %{}) do
+      Map.merge(
+        %{
+          id: id,
+          identifier: "G#{id}",
+          title: "Goal #{id}",
+          board_id: 3,
+          attempts: 2,
+          last_attempt_at: seconds && ago(seconds),
+          failed_command: nil,
+          agent: "Opus",
+          owner_name: "Ada",
+          person: nil
+        },
+        attrs
+      )
+    end
+
+    defp with_goals(agents, goals), do: Agents.wall_tiles(agents, @now, %{}, %{}, goals)
+
+    test "a goal with a failed after-goal attempt is under Needs you" do
+      goals = [goal(9, 60, %{failed_command: "git push"})]
+
+      assert [tile, %{kind: :task, group: :working}] =
+               with_goals([agent("Opus", [in_step(1, 5)])], goals)
+
+      assert tile == %{
+               kind: :goal,
+               group: :needs_you,
+               need: :failure,
+               id: 9,
+               name: nil,
+               owner_key: nil,
+               identifier: "G9",
+               title: "Goal 9",
+               board_id: 3,
+               attempts: 2,
+               last_attempt_at: ago(60),
+               agent: "Opus",
+               owner_name: "Ada",
+               person: nil,
+               last_hook_outcome: %{
+                 hook: "after_goal",
+                 state: "failed",
+                 attempt: 2,
+                 failed_command: "git push"
+               }
+             }
+    end
+
+    test "failed goals and failed hooks are ordered oldest first" do
+      agents = [
+        agent("Abe", [in_step(1, 300, %{failed: true}), in_step(2, 100, %{failed: true})]),
+        agent("Zed", [in_step(3, 9000, %{stuck: true}), waiting(4, 9000)])
+      ]
+
+      goals = [goal(10, 50), goal(11, nil), goal(12, 200), goal(13, 400)]
+
+      # A goal whose attempt holds no time goes after the other failures.
+      expected = [13, 1, 12, 2, 10, 11, 3, 4]
+      assert agents |> with_goals(goals) |> Enum.map(& &1.id) == expected
+
+      assert agents |> Enum.reverse() |> with_goals(Enum.reverse(goals)) |> Enum.map(& &1.id) ==
+               expected
+    end
+
+    test "Needs you counts each failed goal, with no agent too" do
+      agents = [agent("Opus", [in_step(1, 1, %{failed: true}), in_step(2, 1)])]
+      goals = [goal(9, 1), goal(10, 1)]
+
+      assert Agents.needs_you_count(agents, goals) == 3
+      assert Agents.needs_you_count([], goals) == 2
+      assert [%{kind: :goal}, %{kind: :goal}] = with_goals([], goals)
+    end
+  end
+
   describe "tiles/3 ties" do
     test "equal time in step breaks by agent name" do
       agents = [agent("Zed", [in_step(1, 100)]), agent("Abe", [in_step(2, 100)])]

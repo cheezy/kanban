@@ -13,10 +13,14 @@ defmodule Kanban.Tasks.AfterGoalLock do
   row. A write that may move the goal calls `lock_columns/1` and then
   `lock_goal/1`. Waiting for a column while holding the row could deadlock
   against a board move, which holds the columns while it writes the goal. A
-  completion or approval of the goal's last child already holds the row when
-  it places the goal, so it only tries the columns and never waits for them
-  (`Kanban.Tasks.LockedGoalPlacement`). A write that never moves the goal
-  takes only the row.
+  write that never moves the goal takes only the row.
+
+  Finishing the goal's last child locks the row first and places the goal
+  after it (`Kanban.Tasks.LockedGoalPlacement`). An approval through
+  `Kanban.Reviews` does both in its own transaction, so it still holds the row
+  and only tries the columns, never waiting for them. A completion or a
+  `mark_reviewed` through the API has committed, and released the row, before
+  it places the goal, so it may wait for the columns.
   """
 
   import Ecto.Query, only: [from: 2]

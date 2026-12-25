@@ -21050,6 +21050,7 @@ msgid "Not working on a task"
 msgstr "作業中のタスクはありません"
 
 #: lib/kanban_web/components/live_agent_panel/actions.ex
+#: lib/kanban_web/components/wall_tile.ex
 #, elixir-autogen, elixir-format
 msgid "Open goal"
 msgstr "ゴールを開く"
@@ -22073,3 +22074,19 @@ msgstr "選択したボードのフィルターが Jira で変更されたため
 #, elixir-autogen, elixir-format
 msgid "Jira refused the query for the chosen work. Something chosen may have been deleted or hidden in Jira. Start a new import and check the choice."
 msgstr "選択した作業のクエリが Jira に拒否されました。選択したものが Jira で削除されたか、非表示になっている可能性があります。新しいインポートを開始して、選択内容を確認してください。"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} attempt"
+msgid_plural "%{count} attempts"
+msgstr[0] "試行 %{count} 回"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Last task finished by %{name}"
+msgstr "最後のタスクを完了：%{name}"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "last attempt %{time}"
+msgstr "最後の試行 %{time}"

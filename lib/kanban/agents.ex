@@ -21,8 +21,10 @@ defmodule Kanban.Agents do
     * `Kanban.Agents.Metrics` — fleet-level aggregate rollups.
     * `Kanban.Agents.AppAgents` — the app's Agents tab: the roster and the
       open goals its agents work on.
-    * `Kanban.Agents.Wall` — one tile per claimed task and one item per session
-      between tasks for the wall view, in the wall's sort order;
+    * `Kanban.Agents.Wall` — one tile per claimed task, one item per session
+      between tasks and one per goal whose after-goal step failed for the wall
+      view, in the wall's sort order;
+    * `Kanban.Agents.FailedGoals` — the goals whose after-goal step failed;
     * `Kanban.Agents.LatestActivity` — the wall's list of what agents did last;
     * `Kanban.Agents.FinishedToday` — the wall's list of the tasks completed today;
     * `Kanban.Agents.BetweenTasks` — live sessions between tasks (called directly);
@@ -53,6 +55,7 @@ defmodule Kanban.Agents do
   alias Kanban.Agents.Agent
   alias Kanban.Agents.AppAgents
   alias Kanban.Agents.Claims
+  alias Kanban.Agents.FailedGoals
   alias Kanban.Agents.FinishedToday
   alias Kanban.Agents.HookOutcome
   alias Kanban.Agents.LatestActivity
@@ -136,29 +139,40 @@ defmodule Kanban.Agents do
   defdelegate live_order(agents, now), to: Roster
 
   @doc """
-  The wall view's tiles: one per claimed task and one item per live session
-  between tasks, in the wall's order. Pass the `Kanban.Agents.LiveRoster` claims
-  for the eight-step strips, and the `Kanban.Targets.goal_targets/2` map for the
-  goal and target a tile names. It runs no query: the claims and the agents'
-  sessions come from the one read `/agents` already makes, and beyond that read
-  the wall runs only the target lookup and `latest_activity/3`. See
-  `Kanban.Agents.Wall.tiles/4`.
+  The wall view's tiles: one per claimed task, one item per live session
+  between tasks and one per goal of `failed_goals/2`, in the wall's order. Pass the
+  `Kanban.Agents.LiveRoster` claims for the eight-step strips, and the
+  `Kanban.Targets.goal_targets/2` map for the goal and target a tile names. It
+  runs no query: the claims and the agents' sessions come from the one read
+  `/agents` already makes. See `Kanban.Agents.Wall.tiles/5`.
   """
   @spec wall_tiles(
           [Agent.t()],
           DateTime.t(),
           %{integer() => map()},
-          %{integer() => Targets.goal_target()}
-        ) :: [Wall.tile() | Wall.session_item()]
-  defdelegate wall_tiles(agents, now, claims \\ %{}, goal_targets \\ %{}), to: Wall, as: :tiles
+          %{integer() => Targets.goal_target()},
+          [FailedGoals.t()]
+        ) :: [Wall.tile() | Wall.session_item() | Wall.goal_item()]
+  defdelegate wall_tiles(agents, now, claims \\ %{}, goal_targets \\ %{}, failed_goals \\ []),
+    to: Wall,
+    as: :tiles
 
   @doc """
   How many of the agents' tasks need the user: a failed hook, a silent or stuck task,
-  or a task waiting for review. The tiles of `wall_tiles/4` in the group
-  `:needs_you`, so give it the same agents. It runs no query.
+  or a task waiting for review, and every goal of `failed_goals`. The tiles of
+  `wall_tiles/5` in the group `:needs_you`, so give it the same agents and goals.
+  It runs no query.
   """
-  @spec needs_you_count([Agent.t()]) :: non_neg_integer()
-  defdelegate needs_you_count(agents), to: Wall
+  @spec needs_you_count([Agent.t()], [FailedGoals.t()]) :: non_neg_integer()
+  defdelegate needs_you_count(agents, failed_goals \\ []), to: Wall
+
+  @doc """
+  The goals on the boards `scope`'s user can see, or on `board_id`, whose after-goal
+  step failed and has not succeeded since, in one query. See
+  `Kanban.Agents.FailedGoals.list/2`.
+  """
+  @spec failed_goals(Scope.t() | nil, integer() | nil) :: [FailedGoals.t()]
+  defdelegate failed_goals(scope, board_id \\ nil), to: FailedGoals, as: :list
 
   @doc """
   What `scope`'s agents did last, newest first, at most 10: the newest stored

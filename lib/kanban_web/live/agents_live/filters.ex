@@ -76,11 +76,16 @@ defmodule KanbanWeb.AgentsLive.Filters do
   @doc """
   The wall's `tiles` in `status`, of agents already narrowed by
   `filter_agents/2`: Between tasks keeps only the sessions between tasks, not
-  the tasks the same agents hold, and any other status keeps every tile.
+  the tasks the same agents hold, and any other status keeps every tile of an
+  agent.
+
+  A goal whose after-goal step failed is no agent's, so its tile stays only with
+  every status (nil) and with Failed hook.
   """
   @spec filter_tiles([map()], status() | nil) :: [map()]
   def filter_tiles(tiles, :between_tasks), do: Enum.filter(tiles, &(&1.kind == :session))
-  def filter_tiles(tiles, _status), do: tiles
+  def filter_tiles(tiles, status) when status in [nil, :failed_hook], do: tiles
+  def filter_tiles(tiles, _status), do: Enum.reject(tiles, &(&1.kind == :goal))
 
   @doc """
   The roster of the sets a load read, as it stands now, in the live order.

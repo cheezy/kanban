@@ -1,14 +1,19 @@
 defmodule Kanban.Agents.Wall do
   @moduledoc """
   The wall view's tiles (design section 8): one tile per claimed task, never
-  one per agent, so an agent holding a Doing and a Review task gets two, and
-  one item per live session between tasks, which holds no task. An item's
-  `kind` is `:task` or `:session`.
+  one per agent, so an agent holding a Doing and a Review task gets two, one
+  item per live session between tasks, which holds no task, and one per goal
+  whose after-goal step failed, which no agent holds. An item's `kind` is
+  `:task`, `:session` or `:goal`.
 
   A session's item comes from its agent's `between_tasks`
   (`Kanban.Agents.BetweenTasks`), which holds no session key, token or board, so
   the item holds none either. Its `id` is the agent's name and owner key with the
   session's place among the agent's sessions, newest signal first.
+
+  A goal's item is a goal of `Kanban.Agents.FailedGoals`. Its `name` and
+  `owner_key` are nil, so it is never taken for a tile of the agent that finished
+  the goal, which `agent` names: there is no claim, and so no panel, to open.
 
   Pure: it reads the rolled-up roster (`Kanban.Agents.list_rolled_up_agents_from/4`,
   whose `current_tasks` entries already carry the step, the time it started,
@@ -25,7 +30,8 @@ defmodule Kanban.Agents.Wall do
   An item is in one of two groups, by its task's state alone. `need` says what a
   tile of the first one waits for:
 
-    * `:needs_you`: a failed hook (`:failure`), then a Silent task (`:silence`; a
+    * `:needs_you`: a failed hook (`:failure`), a task's and a goal's together, the
+      goal's counted from its last attempt, then a Silent task (`:silence`; a
       legacy agent's Stuck task counts as Silent, as
       `Kanban.Agents.Roster.live_order/2` does), then a task waiting for review
       (`:review`), longest waiting first.
@@ -51,6 +57,7 @@ defmodule Kanban.Agents.Wall do
   alias Kanban.AgentActivity.Steps
   alias Kanban.Agents
   alias Kanban.Agents.Agent
+  alias Kanban.Agents.FailedGoals
   alias Kanban.Targets
 
   @typedoc "One segment of a tile's strip."
@@ -105,6 +112,29 @@ defmodule Kanban.Agents.Wall do
           last_signal_at: DateTime.t()
         }
 
+  @typedoc """
+  One goal whose after-goal step failed: the fields of `t:Kanban.Agents.FailedGoals.t/0`
+  but for the command, which is in `last_hook_outcome`, as a task's is.
+  """
+  @type goal_item :: %{
+          kind: :goal,
+          group: :needs_you,
+          need: :failure,
+          id: integer(),
+          name: nil,
+          owner_key: nil,
+          identifier: String.t(),
+          title: String.t(),
+          board_id: integer(),
+          attempts: pos_integer(),
+          last_attempt_at: DateTime.t() | nil,
+          last_task_id: integer() | nil,
+          agent: String.t() | nil,
+          owner_name: String.t() | nil,
+          person: String.t() | nil,
+          last_hook_outcome: map()
+        }
+
   # {strip segment, Steps.build step}, in strip order.
   @strip [
     {"claim", "claim"},
@@ -118,8 +148,8 @@ defmodule Kanban.Agents.Wall do
   ]
 
   @doc """
-  One tile per task the agents hold and one item per session between tasks, in
-  the wall's order.
+  One tile per task the agents hold, one item per session between tasks and one
+  per goal of `failed_goals`, in the wall's order.
 
   `claims` is the `%{task_id => claim}` map of
   `Kanban.AgentActivity.held_claims/2`; without it every strip is pending.
@@ -131,23 +161,50 @@ defmodule Kanban.Agents.Wall do
           [Agent.t()],
           DateTime.t(),
           %{optional(integer()) => map()},
-          %{optional(integer()) => Targets.goal_target()}
-        ) :: [tile() | session_item()]
-  def tiles(agents, %DateTime{} = now, claims \\ %{}, goal_targets \\ %{}) do
-    agents
-    |> Enum.flat_map(&(task_tiles(&1, now, claims, goal_targets) ++ session_items(&1)))
+          %{optional(integer()) => Targets.goal_target()},
+          [FailedGoals.t()]
+        ) :: [tile() | session_item() | goal_item()]
+  def tiles(agents, %DateTime{} = now, claims \\ %{}, goal_targets \\ %{}, failed_goals \\ []) do
+    failed_goals
+    |> Enum.map(&goal_item/1)
+    |> Enum.concat(agent_items(agents, now, claims, goal_targets))
     |> Enum.sort_by(&sort_key/1)
     |> Enum.uniq_by(& &1.id)
   end
 
   @doc """
-  How many tasks of `agents` are under Needs you: the tiles `tiles/4` puts in that
-  group, each task once.
+  How many tasks of `agents` and `failed_goals` are under Needs you: the tiles
+  `tiles/5` puts in that group, each task once.
   """
-  @spec needs_you_count([Agent.t()]) :: non_neg_integer()
-  def needs_you_count(agents) do
+  @spec needs_you_count([Agent.t()], [FailedGoals.t()]) :: non_neg_integer()
+  def needs_you_count(agents, failed_goals \\ []) do
     needing = for agent <- agents, entry <- agent.current_tasks, need(entry), do: entry.id
-    needing |> Enum.uniq() |> length()
+    length(Enum.uniq(needing)) + length(failed_goals)
+  end
+
+  defp goal_item(goal) do
+    {command, goal} = Map.pop!(goal, :failed_command)
+
+    Map.merge(goal, %{
+      kind: :goal,
+      group: :needs_you,
+      need: :failure,
+      name: nil,
+      owner_key: nil,
+      last_hook_outcome: %{
+        hook: "after_goal",
+        state: "failed",
+        attempt: goal.attempts,
+        failed_command: command
+      }
+    })
+  end
+
+  defp agent_items(agents, now, claims, goal_targets) do
+    Enum.flat_map(
+      agents,
+      &(task_tiles(&1, now, claims, goal_targets) ++ session_items(&1))
+    )
   end
 
   defp task_tiles(agent, now, claims, goal_targets) do
@@ -254,8 +311,8 @@ defmodule Kanban.Agents.Wall do
   # The second the tile's clock started, so the longest comes first: the step's
   # start (else the claim) for a task in Doing, the wait's start (else the claim)
   # for one in Review. Never the seconds since then: two tasks of one second would
-  # change places as the time passes. A session has only its last signal, and the
-  # newest comes first.
+  # change places as the time passes. A goal's clock started at its last attempt. A
+  # session has only its last signal, and the newest comes first.
   defp time_key(%{kind: :session, last_signal_at: at}), do: -DateTime.to_unix(at, :microsecond)
 
   defp time_key(tile) do
@@ -265,6 +322,7 @@ defmodule Kanban.Agents.Wall do
     end
   end
 
+  defp since(%{kind: :goal} = tile), do: tile.last_attempt_at
   defp since(%{column: :review} = tile), do: tile.waiting_since || tile.claimed_at
   defp since(tile), do: tile.step_started_at || tile.claimed_at
 end

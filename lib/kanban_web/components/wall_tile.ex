@@ -19,7 +19,13 @@ defmodule KanbanWeb.WallTile do
   and how long ago its last signal came. The page learns of a repeated signal only
   when it reads the data again, so that age counts from the last read.
 
-  The controls of `KanbanWeb.WallOpener` cover the whole tile: selecting it opens
+  A goal whose after-goal step failed has a tile that names the goal instead of an
+  agent. Under its title are who finished its last task, the failed step with its
+  command when one was reported, the number of attempts and the time of the last.
+  No agent holds the goal, so its tile opens no panel and is never marked: its only
+  control is *Open goal*, a link to the goal's page.
+
+  The controls of `KanbanWeb.WallOpener` cover any other tile whole: selecting it opens
   the agent's live panel beside the tiles or, without room for that, the agent's
   own page. The tile of the agent whose panel is open is marked.
 
@@ -41,23 +47,25 @@ defmodule KanbanWeb.WallTile do
   alias KanbanWeb.AgentKey
   alias KanbanWeb.AgentStepChip
   alias KanbanWeb.LiveAgentPanel.Actions
+  alias KanbanWeb.LocalTime
   alias KanbanWeb.SignalLight
   alias KanbanWeb.StepTracker
   alias KanbanWeb.WallOpener
 
   @doc """
   The DOM id of a tile, which is also its id in the wall's stream: the task's id
-  for a task, and the agent's key with the session's place among the agent's
-  sessions for a session between tasks.
+  for a task, the goal's id for a goal, and the agent's key with the session's place
+  among the agent's sessions for a session between tasks.
   """
   @spec dom_id(map()) :: String.t()
   def dom_id(%{kind: :session, id: {name, owner_key, position}}),
     do: "wall-session-#{AgentKey.encode({name, owner_key})}-#{position}"
 
+  def dom_id(%{kind: :goal, id: id}), do: "wall-goal-#{id}"
   def dom_id(%{id: id}), do: "wall-tile-#{id}"
 
   @doc """
-  Renders one wall tile, or the card of a session between tasks.
+  Renders one wall tile: a task's, a goal's, or the card of a session between tasks.
 
   ## Attrs
 
@@ -81,7 +89,7 @@ defmodule KanbanWeb.WallTile do
       data-activity={@tile.activity || "none"}
     >
       <:light>
-        <span data-wall-session-label style={session_pill_style()}>
+        <span data-wall-session-label style={[pill_style(), doing_colors()]}>
           <span aria-hidden="true">●</span>
           {gettext("Between tasks")}
         </span>
@@ -99,6 +107,59 @@ defmodule KanbanWeb.WallTile do
           {SignalLight.age_text(@tile.last_signal_at, @now)}
         </span>
       </div>
+    </.card>
+    """
+  end
+
+  def tile(%{tile: %{kind: :goal}} = assigns) do
+    ~H"""
+    <.card
+      tile={@tile}
+      heading={gettext("Goal %{identifier}", identifier: @tile.identifier)}
+      opener?={false}
+      selected?={false}
+      data-wall-goal
+    >
+      <:light>
+        <span data-wall-goal-state style={[pill_style(), failed_colors()]}>
+          <.icon name="hero-exclamation-triangle" class="size-3.5" />
+          {SignalLight.state_label(:failed)}
+        </span>
+      </:light>
+
+      <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+        <p data-wall-tile-title title={@tile.title} style={title_style()}>{@tile.title}</p>
+        <.finisher tile={@tile} name={@tile.agent || @tile.person} />
+      </div>
+
+      <AgentHookOutcome.line entry={@tile} />
+
+      <div
+        data-wall-goal-attempts
+        style={[
+          "display: flex; flex-wrap: wrap; gap: 2px 8px; min-width: 0;",
+          "font-size: 12px; font-weight: 500; color: var(--ink-3);"
+        ]}
+      >
+        <span>{ngettext("%{count} attempt", "%{count} attempts", @tile.attempts)}</span>
+        <span :if={@tile.last_attempt_at} data-wall-goal-last-attempt>
+          {gettext("last attempt %{time}",
+            time: LocalTime.format(@tile.last_attempt_at, :short_datetime)
+          )}
+        </span>
+      </div>
+
+      <:action>
+        <.link
+          navigate={Actions.goal_path(@tile)}
+          id={"#{dom_id(@tile)}-open"}
+          data-wall-action="goal"
+          class={WallOpener.action_class()}
+          style={Actions.button_style()}
+        >
+          <WallOpener.action_label label={gettext("Open goal")} task={@tile.identifier} />
+        </.link>
+      </:action>
     </.card>
     """
   end
@@ -121,15 +182,7 @@ defmodule KanbanWeb.WallTile do
         <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0;">
           <AgentStepChip.chip entry={@tile} now={@now} />
         </div>
-        <p
-          data-wall-tile-title
-          style={[
-            "margin: 0; font-size: 13px; font-weight: 500; color: var(--ink-2);",
-            "white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
-          ]}
-        >
-          {@tile.title}
-        </p>
+        <p data-wall-tile-title style={title_style()}>{@tile.title}</p>
         <.context_line goal_target={@tile.goal_target} via={@tile.via} />
       </div>
 
@@ -176,6 +229,27 @@ defmodule KanbanWeb.WallTile do
 
   defp action_label(:failure), do: gettext("See the failure")
   defp action_label(:silence), do: gettext("Check on it")
+
+  attr :tile, :map, required: true
+  attr :name, :string, required: true, doc: "an agent or a person, or nil"
+
+  # Who finished the goal's last task, with the owner of an agent.
+  defp finisher(%{name: nil} = assigns), do: ~H""
+
+  defp finisher(assigns) do
+    assigns = assign(assigns, :text, gettext("Last task finished by %{name}", name: assigns.name))
+
+    ~H"""
+    <p data-wall-goal-finisher title={@text} style={["margin: 0; color: var(--ink-3);", note_style()]}>
+      {@text}
+      <span :if={@tile.owner_name} data-agent-owner>
+        <span aria-hidden="true">·</span>
+        <span class="sr-only">{gettext("Operator")}</span>
+        {@tile.owner_name}
+      </span>
+    </p>
+    """
+  end
 
   attr :goal_target, :map, required: true, doc: "a `Kanban.Targets.goal_target/0`, or nil"
   attr :via, :string, required: true
@@ -227,13 +301,16 @@ defmodule KanbanWeb.WallTile do
   attr :selected?, :boolean, required: true
   attr :tooltip, :string, default: nil
   attr :task, :string, default: nil, doc: "the identifier of a task's tile"
+  attr :heading, :string, default: nil, doc: "shown in place of an agent and its owner"
+  attr :opener?, :boolean, default: true, doc: "whether the tile opens its agent's panel"
   attr :rest, :global
   slot :light, required: true, doc: "the pill at the right of the names"
   slot :inner_block, required: true
   slot :action, doc: "the button of a tile that needs the user"
 
   # The box, the agent and its owner, and the controls over them, which a task's
-  # tile and a session's card share.
+  # tile and a session's card share. A goal's tile has a heading for the agent and
+  # no controls over it.
   defp card(assigns) do
     assigns = assign(assigns, :id, dom_id(assigns.tile))
 
@@ -255,10 +332,10 @@ defmodule KanbanWeb.WallTile do
         <header style="display: flex; align-items: flex-start; gap: 10px;">
           <div style="flex: 1; min-width: 0;">
             <div data-wall-tile-name style={[name_style(), "color: var(--ink);"]}>
-              {@tile.name}
+              {@heading || @tile.name}
             </div>
             <div
-              :if={@tile.owner_name}
+              :if={!@heading && @tile.owner_name}
               data-agent-owner
               style={[note_style(), "color: var(--ink-3);"]}
             >
@@ -273,6 +350,7 @@ defmodule KanbanWeb.WallTile do
       </div>
 
       <WallOpener.opener
+        :if={@opener?}
         id={@id}
         name={@tile.name}
         owner_key={@tile.owner_key}
@@ -286,12 +364,17 @@ defmodule KanbanWeb.WallTile do
     """
   end
 
-  # The signal light's shape in the colours of a task in Doing.
-  defp session_pill_style do
+  # The signal light's shape, in the colours of a task in Doing or of a failure.
+  defp pill_style do
     "display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 5px; max-width: 100%; " <>
-      "padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; " <>
-      "background: var(--st-doing-soft); color: var(--st-doing);"
+      "padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; "
   end
+
+  defp doing_colors, do: "background: var(--st-doing-soft); color: var(--st-doing);"
+  defp failed_colors, do: "background: var(--st-blocked-soft); color: var(--st-blocked);"
+
+  defp title_style,
+    do: "margin: 0; font-size: 13px; font-weight: 500; color: var(--ink-2); " <> cut_style()
 
   defp name_style do
     "font-size: 13px; font-weight: 600; " <> cut_style()

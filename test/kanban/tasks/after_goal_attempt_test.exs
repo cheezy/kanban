@@ -67,4 +67,12 @@ defmodule Kanban.Tasks.AfterGoalAttemptTest do
       refute nil |> goal(nil) |> AfterGoalAttempt.failed?()
     end
   end
+
+  # Its readers' tests run it: `Kanban.Agents.FailedGoalsTest` and the decision
+  # list's.
+  describe "reported_query/0" do
+    test "names the goal and its column for a caller to narrow" do
+      assert %Ecto.Query{aliases: %{goal: 0, column: 1}} = AfterGoalAttempt.reported_query()
+    end
+  end
 end

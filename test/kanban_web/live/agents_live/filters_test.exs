@@ -200,11 +200,20 @@ defmodule KanbanWeb.AgentsLive.FiltersTest do
       assert Filters.filter_tiles([hd(tiles)], :between_tasks) == []
     end
 
-    test "every other status, and none, keeps every tile" do
+    test "every other status, and none, keeps every tile of an agent" do
       tiles = [%{kind: :task, id: 1}, %{kind: :session, id: 2}]
 
       for status <- [nil | Filters.statuses() -- [:between_tasks]] do
         assert Filters.filter_tiles(tiles, status) == tiles
+      end
+    end
+
+    test "a goal's tile stays with no status and with Failed hook only" do
+      goal = %{kind: :goal, id: 3}
+
+      for status <- [nil | Filters.statuses()] do
+        kept = if status in [nil, :failed_hook], do: [goal], else: []
+        assert {status, Filters.filter_tiles([goal], status)} == {status, kept}
       end
     end
   end

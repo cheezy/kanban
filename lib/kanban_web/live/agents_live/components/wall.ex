@@ -4,18 +4,18 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   item 34; section 8): a title row, the stat cards
   (`KanbanWeb.AgentsLive.Components.WallStats`), the status pills
   (`KanbanWeb.AgentsLive.Components.StatusPills`), then the tiles,
-  `KanbanWeb.WallTile`, one per claimed task and one per session between tasks,
-  in the groups and the order of `Kanban.Agents.Wall.tiles/4`: Needs you, then
-  Working. Each group is a responsive grid under its heading, and one with no tile
-  shows no heading. The idle agents are below them
-  (`KanbanWeb.AgentsLive.Components.IdleStrip`), then the tasks finished today
+  `KanbanWeb.WallTile`, one per claimed task, one per session between tasks and one
+  per goal whose after-goal step failed, in the groups and the order of
+  `Kanban.Agents.Wall.tiles/5`: Needs you, then Working. Each group is a responsive
+  grid under its heading, and one with no tile shows no heading. The idle agents are
+  below them (`KanbanWeb.AgentsLive.Components.IdleStrip`), then the tasks finished today
   (`KanbanWeb.AgentsLive.Components.FinishedToday`), whatever the status, and the
   Latest activity panel (`KanbanWeb.AgentsLive.Components.LatestActivity`) is at
   their right. While an agent is selected, its live panel
   (`KanbanWeb.LiveAgentPanel`, without the apps' view) takes the place of the latest
   activity.
 
-  A tile, a card and an idle agent open that panel while the right column fits
+  A task's tile, a card and an idle agent open that panel while the right column fits
   beside the tiles, and the agent's own page where it does not
   (`KanbanWeb.WallOpener`). A panel that is open when the wall becomes narrower
   stays, below the tiles. Opening one does not scroll the page: the panel beside the

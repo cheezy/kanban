@@ -4,10 +4,10 @@ defmodule KanbanWeb.AgentsLive do
   agent active across the user's workspace.
 
   From top to bottom it has a title row, the stat cards, the status pills, a tile per
-  held task and a card per session between tasks, under Needs you or Working, the
-  idle strip, the Finished today card and, at their right, the Latest activity panel,
-  whose place the live panel of a selected agent takes. The selection is not in the
-  URL.
+  held task, a card per session between tasks and a tile per goal whose after-goal
+  step failed, under Needs you or Working, the idle strip, the Finished today card
+  and, at their right, the Latest activity panel, whose place the live panel of a
+  selected agent takes. The selection is not in the URL.
 
   Heavy logic lives in `Kanban.Agents`; this LiveView only binds the context output
   to the presentational components, handles their events, and reacts to
@@ -24,7 +24,12 @@ defmodule KanbanWeb.AgentsLive do
   payload}` on the same topics and is applied to the reporting agent's tile and
   the open live panel without a query (`KanbanWeb.AgentsLive.Activity`). The
   `{:agent_event, %{kind: :step}}` sent beside it is for the apps, so it is
-  ignored here.
+  ignored here. An `after_goal` outcome also causes the debounced load, since only a
+  load reads the goals whose step failed. So does any other change to a goal with an
+  after-goal attempt or to a task of a goal that has a tile
+  (`Kanban.Agents.FailedGoals.changed_by?/2`), which arrives as
+  `{Kanban.Tasks, _, task}` on its board's topic, and so does the archive of a board's
+  old completed tasks.
 
   The panel's two task actions live in `ReleaseActions` (Release task) and
   `CommentActions` (Comment on task, whose thread is also read again on a
@@ -65,8 +70,9 @@ defmodule KanbanWeb.AgentsLive do
   deleted) and `{Kanban.Boards, :access_gained, board_ids}` on the viewer's
   `Kanban.Boards.AccessSignal` topic. Either re-reads the viewer's boards,
   moves the topic subscriptions to match, clears a filter on a lost board and
-  reloads, so a lost board's agents leave the page at once. Apart from the open
-  comment thread's broadcasts, every other message on a board topic is ignored.
+  reloads, so a lost board's agents leave the page at once. Apart from those goals
+  and the open comment thread's broadcasts, every other message on a board topic is
+  ignored.
 
   To stay under the module-size guideline the LiveView keeps only its
   callbacks and the page shell; the rest lives in focused modules under
@@ -86,8 +92,10 @@ defmodule KanbanWeb.AgentsLive do
   use KanbanWeb, :live_view
 
   alias Kanban.AgentActivity.Sessions
+  alias Kanban.Agents.FailedGoals
   alias Kanban.Boards
   alias Kanban.Boards.AccessSignal
+  alias Kanban.Tasks.Task
   alias KanbanWeb.AgentsLive.Activity
   alias KanbanWeb.AgentsLive.CommentActions
   alias KanbanWeb.AgentsLive.Components.Wall
@@ -181,8 +189,9 @@ defmodule KanbanWeb.AgentsLive do
   # reaches them (D125). Before D125 every viewer subscribed to a single global
   # "agents" topic and reloaded on every task change across ALL boards,
   # producing the cross-board reload storm. "board:#{board_id}" is subscribed
-  # for `{Kanban.Boards, :members_changed, board_id}` alone, the signal of an
-  # access loss or a deleted board; every other message on it is ignored.
+  # for `{Kanban.Boards, :members_changed, board_id}`, the signal of an access
+  # loss or a deleted board, for the changes to goals whose after-goal step was
+  # tried and for the open comment thread; every other message on it is ignored.
   defp each_board_topic(boards, fun) do
     Enum.each(boards, fn board ->
       Enum.each(@board_topics, &fun.(Kanban.PubSub, "#{&1}:#{board.id}"))
@@ -299,7 +308,21 @@ defmodule KanbanWeb.AgentsLive do
 
   @impl true
   def handle_info({:agent_activity, payload}, socket),
-    do: {:noreply, Activity.apply_payload(socket, payload)}
+    do: {:noreply, socket |> Activity.apply_payload(payload) |> refresh_after_goal(payload)}
+
+  # A goal has no claim, so archiving, deleting, moving or renaming one whose
+  # after-goal step was tried sends no agent event, and nor does an edit of one of its
+  # finished tasks. Any other task's edit is ignored: the agents topic already reports
+  # the changes this page shows.
+  def handle_info({Kanban.Tasks, _event, %Task{} = task}, socket) do
+    if FailedGoals.changed_by?(socket.assigns.failed_goals, task),
+      do: {:noreply, maybe_schedule_refresh(socket)},
+      else: {:noreply, socket}
+  end
+
+  # The archive of old completed tasks names none of them, and may hold such a goal.
+  def handle_info({Kanban.Tasks, :tasks_bulk_archived, _board_id}, socket),
+    do: {:noreply, maybe_schedule_refresh(socket)}
 
   # The step itself arrives as `{:agent_activity, _}`, so this one, which is for the
   # apps, causes no reload.
@@ -341,8 +364,7 @@ defmodule KanbanWeb.AgentsLive do
       when is_tuple(message) and elem(message, 0) in @comment_sources,
       do: CommentActions.handle_info(message, socket)
 
-  # Every other message on a board topic (task moves, edits) is ignored: the
-  # agents topic already reports the changes this page shows.
+  # Every other message on a board topic is ignored.
   def handle_info(_other, socket), do: {:noreply, socket}
 
   @impl true
@@ -416,6 +438,11 @@ defmodule KanbanWeb.AgentsLive do
     Process.send_after(self(), :refresh_agents_data, @refresh_debounce_ms)
     assign(socket, :refresh_scheduled?, true)
   end
+
+  # An after-goal outcome belongs to a goal, whose tile only a load brings or takes
+  # away.
+  defp refresh_after_goal(socket, %{step: "after_goal"}), do: maybe_schedule_refresh(socket)
+  defp refresh_after_goal(socket, _payload), do: socket
 
   defp connected_count(socket) do
     if connected?(socket), do: AgentsPresence.count(), else: 0

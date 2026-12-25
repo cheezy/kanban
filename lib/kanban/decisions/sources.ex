@@ -36,6 +36,7 @@ defmodule Kanban.Decisions.Sources do
   alias Kanban.Reviews
   alias Kanban.Reviews.MobileGuard
   alias Kanban.Reviews.MobileReview
+  alias Kanban.Tasks.AfterGoalAttempt
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskClaim
 
@@ -309,21 +310,13 @@ defmodule Kanban.Decisions.Sources do
   end
 
   defp failed_goals(board_ids) do
-    from(t in Task,
-      join: c in assoc(t, :column),
+    from([column: c] in AfterGoalAttempt.reported_query(),
       where: c.board_id in ^board_ids,
-      where: t.type == :goal and t.after_goal_status == :pending,
-      where: not is_nil(t.after_goal_result) and is_nil(t.archived_at),
       preload: [column: c]
     )
     |> Repo.all()
-    |> Enum.filter(&failed_result?(&1.after_goal_result))
+    |> Enum.filter(&AfterGoalAttempt.failed?/1)
   end
-
-  # `Kanban.Tasks.report_after_goal/2` treats every attempt whose exit code
-  # is not `0` as a failure, a missing or non-integer one included.
-  defp failed_result?(%{"exit_code" => 0}), do: false
-  defp failed_result?(result), do: is_map(result)
 
   defp hook_failed_item(goal, ctx) do
     board_id = goal.column.board_id

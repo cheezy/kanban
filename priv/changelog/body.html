@@ -19,6 +19,22 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>A goal whose after-goal step failed shows under Needs you.</strong>
+              When the last task of a goal is done and the goal's
+              <code>after_goal</code> hook then fails, usually because a push
+              was refused, the Agents page (<code>/agents</code>) now shows a
+              tile for the goal under <strong>Needs you</strong>, with the
+              failed hooks and the oldest first. It names the goal, the agent or
+              person that finished its last task, the number of attempts, the
+              time of the last one and the command that failed when one was
+              reported, and <strong>Open goal</strong> opens the goal's page.
+              The tile counts in the <strong>Needs you</strong> number, shows
+              with <strong>All</strong> and <strong>Failed hook</strong>, and
+              appears and goes without a reload: it stays until a later attempt
+              succeeds. The labels are translated in all seven languages, and
+              <code>docs/live-agent-view.md</code> describes it.
+            </li>
+            <li>
               <strong>Add a task to an existing goal through the API.</strong>
               <code>POST /api/tasks</code> accepts <code>parent_goal</code>, the
               identifier of an open goal on the token's board such as

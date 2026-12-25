@@ -49,19 +49,19 @@ At the left are the heading **Agents** and *live*, with how many viewers have th
 
 The first card counts the work going on:
 
-- **Needs you**: the tasks [under that heading](#the-tiles-and-cards) on the boards the wall shows, whatever status you choose. The number is red while it is above 0.
+- **Needs you**: the tasks and goals [under that heading](#the-tiles-and-cards) on the boards the wall shows, whatever status you choose. The number is red while it is above 0.
 - **Working**: each task held in Doing and each session between tasks. When there are such sessions, a line says how many, as in *of which 1 between tasks*.
 - **Waiting**: agents with a task in Review and none in Doing.
 - **Idle**: agents with no task and no session between tasks that were active in the last 24 hours. An older one is not counted, and is behind the last line of [the idle agents](#the-idle-agents). A dormant agent, one with no activity for 14 days, is not on the wall at all.
 - **Silent**: agents whose light is **Silent**. The line under it gives the limit, 30 minutes by default.
-- **Failed hook**: agents whose light is **Failed**.
+- **Failed hook**: agents whose light is **Failed**. A goal whose after-goal step failed is no agent's, so it is counted under **Needs you** only.
 - **Stuck**: agents without live reporting that are stuck. It shows only when there are any. See [Failed and Stuck](#failed-and-stuck).
 
 The second card, **Today**, counts the tasks **Created**, **Claimed**, **Completed** and **Approved** today, in your timezone. [Finished today](#finished-today) lists the completed ones.
 
 ### The status buttons
 
-The wall has one button for each status: **All**, **Active**, **Quiet**, **Silent**, **Failed hook**, **Between tasks**, **Waiting** and **Idle**. One is chosen at a time, and it has a check mark. A status shows every tile and card of the agents in it, except for two: **Between tasks** shows only the cards of sessions between tasks, and **Idle** shows only the idle agents.
+The wall has one button for each status: **All**, **Active**, **Quiet**, **Silent**, **Failed hook**, **Between tasks**, **Waiting** and **Idle**. One is chosen at a time, and it has a check mark. A status shows every tile and card of the agents in it, except for two: **Between tasks** shows only the cards of sessions between tasks, and **Idle** shows only the idle agents. The tile of a goal whose after-goal step failed shows with **All** and **Failed hook** only.
 
 The buttons change the cards and the idle agents, never the counts, the tasks finished today or the latest activity. The status is kept in the page address, so you can reload or share the wall as you see it. When there is nothing to show, the wall says *No task is claimed right now.*, or names the status you chose.
 
@@ -79,11 +79,20 @@ There is one tile for each task an agent holds in Doing or Review, so an agent w
 
 There is also one card for each session between tasks, so an agent that has finished a task and goes on working stays on the wall. It appears with the session's next signal, usually within a minute of the task reaching Done. An agent that holds a task and has another session between tasks has both a tile and a card. The card has no task, step or strip. It shows the agent's name and the owner, **Between tasks**, what the session is running, **After review** or **After goal**, when the plugin reported it, and how long ago its last signal came. That age counts from the last signal the page has read. A session's repeated signals do not make the page read again, so the age can be older than the session's newest signal.
 
+A goal has a tile when its after-goal step failed: the `after_goal` hook, which usually pushes the goal's work once its last task is done. No agent holds the goal then, so the failure is on no agent's tile. The goal's tile shows:
+
+- The goal's identifier and title, and **Failed**.
+- Who finished the goal's last task: the agent with its owner, or a person. It is left out when Stride does not know, as when someone moved the last task to Done by hand.
+- The hook and its attempt, as in `after_goal #2 failed`, with the command that failed when the report named one. The Stride API takes no command with an after-goal result, so there usually is none. Hook output is never shown.
+- How many attempts there were and when the last one was.
+
+Its button, **Open goal**, opens the goal's page. The tile itself does not open an agent's panel. It stays until a later attempt succeeds, or until the goal is archived or deleted, however long that takes.
+
 They are in two groups, each under its own heading. A task has one tile, in one group, whoever its agent is and whoever looks at the wall. A group with nothing in it has no heading.
 
-**Needs you** holds the tasks that wait for someone, in this order:
+**Needs you** holds the tasks and goals that wait for someone, in this order:
 
-1. Tasks whose latest hook failed, also when they are in Review. Their button is **See the failure**.
+1. Tasks whose latest hook failed, also when they are in Review, and goals whose after-goal step failed, the oldest first. A task counts from the start of its step, or from the claim, and a goal from its last attempt. The button of a task is **See the failure**, and that of a goal is **Open goal**.
 2. **Silent** tasks, and **Stuck** tasks of agents without live reporting. Their button is **Check on it**.
 3. Tasks waiting for review, the longest waiting first. Their button is **Review**.
 
@@ -128,7 +137,7 @@ Each entry has its time, the agent and the task, or the goal for `after_goal`, h
 
 ### How the wall updates
 
-The wall updates live. A step or hook event changes its tile without a reload, can move it to the other group, and joins the latest activity. A claim, a move to Review, a completion, a claimed task that someone archives, restores, deletes or moves to another column, and a session that starts or ends make the page read the data again. The tiles, the counts, the idle agents, the tasks finished today and the latest activity then follow together. The card of a session between tasks goes when the session claims a task, ends or sends no signal for as long as makes a claim **Silent**.
+The wall updates live. A step or hook event changes its tile without a reload, can move it to the other group, and joins the latest activity. A claim, a move to Review, a completion, a claimed task that someone archives, restores, deletes or moves to another column, a session that starts or ends, and an after-goal attempt of a goal make the page read the data again. So does any later change to a goal whose after-goal step was tried, such as archiving or deleting it, or to a task of a goal that has a tile, so the goal's tile comes and goes without a reload. The tiles, the counts, the idle agents, the tasks finished today and the latest activity then follow together. The card of a session between tasks goes when the session claims a task, ends or sends no signal for as long as makes a claim **Silent**.
 
 Every 15 seconds the signal lights, the counts, the idle agents, the tasks finished today and every elapsed time on the tiles move on from what the page has already read, so a light can turn without a new event. A task that goes **Silent** moves to **Needs you** then.
 
