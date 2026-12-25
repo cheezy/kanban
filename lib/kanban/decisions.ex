@@ -12,7 +12,7 @@ defmodule Kanban.Decisions do
   | `:review` | pending reviews on the person's boards, from the `/review` query (`Kanban.Reviews.list_pending_reviews/1`) | the review is decided, or the task leaves Review |
   | `:released` | the person's newest unread `task_unclaimed` notification per task, while the task is open in Ready and has not been claimed since (`Kanban.Tasks.TaskClaim`) | the task is claimed (and stays cleared however that claim ends), moved out of Ready, archived, or the notification is read |
   | `:claim_expired` | the person's newest `claim_expired` notification per task, sent at or after the current claim's expiry, while the task is still in Doing | the task is claimed again, moved, completed or archived |
-  | `:hook_failed` | goals whose last `after_goal` attempt failed: any recorded attempt whose `exit_code` is not `0`, as `Kanban.Tasks.report_after_goal/2` decides | a later attempt succeeds |
+  | `:hook_failed` | goals whose last `after_goal` attempt failed: any recorded attempt whose `exit_code` is not `0`, as `Kanban.Tasks.report_after_goal/2` decides | a later attempt succeeds, or a person closes the goal (`Kanban.Tasks.FailedGoalFinish`) |
   | `:ready_empty` | boards the person can write to with no Ready task, at least one Backlog task, and an agent that worked on the board in the last 24 hours and is idle on every board the person can see | a task reaches Ready, or no agent is idle |
 
   One limit follows from what the person may see, and is kept on purpose:

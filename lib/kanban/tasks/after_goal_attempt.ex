@@ -3,9 +3,9 @@ defmodule Kanban.Tasks.AfterGoalAttempt do
   Reads a goal's last `after_goal` attempt for the Stride app (W2761,
   docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md §6.10, §7.10, decision 9).
 
-  The last attempt is the goal's `after_goal_result`, the latest report an
-  agent made (`Kanban.Tasks.report_after_goal/2`); every earlier one stays in
-  `after_goal_attempts` and is not read here.
+  The last attempt is the goal's `after_goal_result`: the latest report an
+  agent made (`Kanban.Tasks.report_after_goal/2`), or a person's close (below).
+  Every earlier one stays in `after_goal_attempts` and is not read here.
 
   Only the exit code, the duration and the time of the report are read. The
   hook's output is never read: decision 9 shows it on the phone only where the
@@ -23,11 +23,21 @@ defmodule Kanban.Tasks.AfterGoalAttempt do
   The decision list's `hook_failed` items (`Kanban.Decisions.Sources.hook_failed/1`)
   and the Agents page (`Kanban.Agents.FailedGoals`) both read the goals of
   `reported_query/0` and keep the ones that rule says have failed.
+
+  ## A goal a person closed
+
+  A person can close a goal whose hook failed (`Kanban.Tasks.FailedGoalFinish`).
+  The attempt stored then (`by_person/1`) names the person's user id and has the
+  time in `closed_at`. No hook ran, so it has no exit code, duration or
+  `reported_at`, and `last/1` reads all three as `nil`: the goal has succeeded
+  with nothing reported. `person_id/1` tells such an attempt from a report.
   """
 
   import Ecto.Query, only: [from: 2]
 
   alias Kanban.Tasks.Task
+
+  @person_source "person"
 
   @type t :: %{
           status: :pending | :succeeded | nil,
@@ -81,6 +91,24 @@ defmodule Kanban.Tasks.AfterGoalAttempt do
     do: Map.get(result, "exit_code") !== 0
 
   def failed?(%Task{}), do: false
+
+  @doc "The attempt to store when the user `user_id` closes the goal now."
+  @spec by_person(integer()) :: map()
+  def by_person(user_id) when is_integer(user_id) do
+    %{
+      "source" => @person_source,
+      "user_id" => user_id,
+      "closed_at" => DateTime.to_iso8601(DateTime.utc_now())
+    }
+  end
+
+  @doc """
+  The user who closed the goal, for an attempt `by_person/1` made, or `:error` for
+  a report. The id is nil when an import could not match the user.
+  """
+  @spec person_id(term()) :: {:ok, integer() | nil} | :error
+  def person_id(%{"source" => @person_source} = attempt), do: {:ok, attempt["user_id"]}
+  def person_id(_attempt), do: :error
 
   defp attempt_map(%{} = result), do: result
   defp attempt_map(_result), do: %{}

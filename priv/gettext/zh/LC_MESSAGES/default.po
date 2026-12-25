@@ -199,6 +199,7 @@ msgstr "看板更新成功"
 #: lib/kanban_web/controllers/oauth_html/authorize.html.heex
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
 #: lib/kanban_web/live/admin/organization_live/form.ex
+#: lib/kanban_web/live/agents_live/components/finish_goal_dialog.ex
 #: lib/kanban_web/live/agents_live/components/intervention_dialogs.ex
 #: lib/kanban_web/live/board_live/form.html.heex
 #: lib/kanban_web/live/board_live/labels_manager_component.ex
@@ -22093,3 +22094,44 @@ msgstr "最后一个任务由 %{name} 完成"
 #, elixir-autogen, elixir-format
 msgid "last attempt %{time}"
 msgstr "上次尝试 %{time}"
+
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Goal %{identifier} was marked as finished."
+msgstr "目标 %{identifier} 已标记为完成。"
+
+#: lib/kanban_web/components/wall_tile.ex
+#: lib/kanban_web/live/agents_live/components/finish_goal_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Mark as finished"
+msgstr "标记为完成"
+
+#: lib/kanban_web/live/agents_live/components/finish_goal_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Stride will not push anything itself. Check that the goal's work is pushed first."
+msgstr "Stride 自身不会推送任何内容。请先确认该目标的工作已推送。"
+
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The goal could not be marked as finished."
+msgstr "无法将该目标标记为完成。"
+
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The goal has unfinished tasks, so it was not marked as finished."
+msgstr "该目标还有未完成的任务，因此未标记为完成。"
+
+#: lib/kanban_web/live/agents_live/components/finish_goal_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "The goal moves to Done, and its record shows that you closed it."
+msgstr "目标将移入完成，其记录会显示是由您关闭的。"
+
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The goal no longer waits on a failed after-goal step, so nothing was changed."
+msgstr "该目标已不再因 after-goal 步骤失败而等待，因此未做任何更改。"
+
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "This goal is gone, or you may not change its board."
+msgstr "该目标已不存在，或者您无权更改其看板。"

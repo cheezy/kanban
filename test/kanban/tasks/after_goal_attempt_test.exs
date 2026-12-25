@@ -68,6 +68,33 @@ defmodule Kanban.Tasks.AfterGoalAttemptTest do
     end
   end
 
+  describe "by_person/1 and person_id/1" do
+    test "a person's close names the user and reads back as nothing reported" do
+      attempt = AfterGoalAttempt.by_person(7)
+
+      assert AfterGoalAttempt.person_id(attempt) == {:ok, 7}
+      assert %{"source" => "person", "user_id" => 7, "closed_at" => closed_at} = attempt
+      assert {:ok, _time, 0} = DateTime.from_iso8601(closed_at)
+
+      assert :succeeded |> goal(attempt) |> AfterGoalAttempt.last() == %{
+               status: :succeeded,
+               exit_code: nil,
+               duration_ms: nil,
+               reported_at: nil,
+               failed: false
+             }
+    end
+
+    test "a report is no person's, and an unmatched person has no id" do
+      worker = %{"exit_code" => 0, "source" => "after_goal_grace_worker"}
+
+      for attempt <- [%{"exit_code" => 0}, worker, %{"user_id" => 7}, nil, "person"],
+          do: assert(AfterGoalAttempt.person_id(attempt) == :error)
+
+      assert AfterGoalAttempt.person_id(%{"source" => "person", "user_id" => nil}) == {:ok, nil}
+    end
+  end
+
   # Its readers' tests run it: `Kanban.Agents.FailedGoalsTest` and the decision
   # list's.
   describe "reported_query/0" do

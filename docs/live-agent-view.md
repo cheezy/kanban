@@ -86,13 +86,13 @@ A goal has a tile when its after-goal step failed: the `after_goal` hook, which 
 - The hook and its attempt, as in `after_goal #2 failed`, with the command that failed when the report named one. The Stride API takes no command with an after-goal result, so there usually is none. Hook output is never shown.
 - How many attempts there were and when the last one was.
 
-Its button, **Open goal**, opens the goal's page. The tile itself does not open an agent's panel. It stays until a later attempt succeeds, or until the goal is archived or deleted, however long that takes.
+Its button **Open goal** opens the goal's page. If you may change the goal's board, a second button, [Mark as finished](#mark-as-finished), closes the goal. The tile itself does not open an agent's panel. It stays until a later attempt succeeds, or until someone marks the goal as finished, archives it or deletes it, however long that takes.
 
 They are in two groups, each under its own heading. A task has one tile, in one group, whoever its agent is and whoever looks at the wall. A group with nothing in it has no heading.
 
 **Needs you** holds the tasks and goals that wait for someone, in this order:
 
-1. Tasks whose latest hook failed, also when they are in Review, and goals whose after-goal step failed, the oldest first. A task counts from the start of its step, or from the claim, and a goal from its last attempt. The button of a task is **See the failure**, and that of a goal is **Open goal**.
+1. Tasks whose latest hook failed, also when they are in Review, and goals whose after-goal step failed, the oldest first. A task counts from the start of its step, or from the claim, and a goal from its last attempt. The button of a task is **See the failure**. A goal has **Open goal** and, if you may change its board, **Mark as finished**.
 2. **Silent** tasks, and **Stuck** tasks of agents without live reporting. Their button is **Check on it**.
 3. Tasks waiting for review, the longest waiting first. Their button is **Review**.
 
@@ -193,7 +193,7 @@ An agent that holds no task shows **Not working on a task**, and under it the la
 
 ## Actions
 
-You can do three things from the live panel, on `/agents` and on the agent's own page. The replay of a past task and the wall's tiles have none of them.
+You can do three things from the live panel, on `/agents` and on the agent's own page. The replay of a past task and the wall's tiles have none of them. The tile of a goal whose after-goal step failed has an action of its own, [Mark as finished](#mark-as-finished).
 
 | Action | Who can use it | Where it is |
 | --- | --- | --- |
@@ -218,6 +218,21 @@ When you release a claim that belongs to another member, Stride writes an entry 
 **Comment on task** opens the task's own comment thread, the same one the task's page shows. Your comment appears on both. If you close it with a comment you have not added, it asks before it discards your text.
 
 A comment is not a message to the agent. Nothing is sent to it and its work is not interrupted. An agent sees comments only when its workflow reads them, through [GET /api/tasks/:id/comments](api/get_tasks_id_comments.md). To stop an agent, release its task.
+
+### Mark as finished
+
+Use it when you have fixed what the after-goal step could not do, for example by pushing the goal's work yourself. Otherwise the goal stays open until an agent reports a successful attempt.
+
+**Mark as finished** is on the tile of a goal whose after-goal step failed, for people with owner or modify access to the goal's board. An org-admin of the board's Organization counts as an owner. Read-only members see the tile without it.
+
+It asks you to confirm first, and says *Stride will not push anything itself. Check that the goal's work is pushed first.* **Cancel** changes nothing.
+
+When you confirm:
+
+- The goal moves to Done and its tile goes. A goal that someone already moved to Done by hand stays where it is, and its tile goes too.
+- The goal's list of after-goal attempts gets an entry with your user id and the time. It has no exit code and no duration, because no hook ran. The failed attempts stay in the list.
+
+Stride checks your access and the goal again at that moment. It changes nothing, and a message says so, when you may no longer change the board, when the goal no longer waits on a failed attempt because an agent or someone else has finished it, or when the goal has a task that is not done.
 
 ### Follow
 

@@ -292,7 +292,8 @@ defmodule KanbanWeb.AgentsLive.WallFailedGoalTest do
       selected = view |> all("[data-selected=true]") |> LazyHTML.attribute("id")
       assert selected == ["wall-tile-#{task.id}"]
       refute has_element?(view, "##{id(goal)} [data-wall-opener]")
-      refute has_element?(view, "##{id(goal)} [phx-click]")
+      refute has_element?(view, "##{id(goal)} [phx-click]:not([data-wall-action=finish])")
+      refute has_element?(view, "##{id(goal)}[phx-click]")
 
       # A tick and a new attempt leave it so.
       send(view.pid, :tick)

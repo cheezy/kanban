@@ -60,6 +60,7 @@ defmodule Kanban.Notifications.Events do
   alias Kanban.Plans
   alias Kanban.Programs.Program
   alias Kanban.Targets.DeliveryTarget
+  alias Kanban.Tasks.AfterGoalAttempt
   alias Kanban.Tasks.Task
 
   @write_access [:owner, :modify]
@@ -511,15 +512,18 @@ defmodule Kanban.Notifications.Events do
   defp goal_recipients(goal), do: id_recipients([goal.created_by_id, goal.assigned_to_id])
 
   # The streak starts right after the last successful attempt (exit code 0,
-  # including the grace worker's synthetic success).
+  # including the grace worker's synthetic success), or after a person closed
+  # the goal.
   defp failure_streak_start(attempts) do
     attempts
     |> Enum.with_index()
-    |> Enum.reduce(0, fn
-      {%{"exit_code" => 0}, index}, _start -> index + 1
-      _attempt, start -> start
+    |> Enum.reduce(0, fn {attempt, index}, start ->
+      if ends_streak?(attempt), do: index + 1, else: start
     end)
   end
+
+  defp ends_streak?(%{"exit_code" => 0}), do: true
+  defp ends_streak?(attempt), do: match?({:ok, _user_id}, AfterGoalAttempt.person_id(attempt))
 
   # Only the numeric exit code and duration — never the hook's output. They
   # are stored as metadata; the inbox and email render (and translate) the

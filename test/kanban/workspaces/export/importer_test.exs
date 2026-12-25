@@ -259,6 +259,35 @@ defmodule Kanban.Workspaces.Export.ImporterTest do
     end
   end
 
+  describe "a goal a person closed (W3370)" do
+    # The users of the archive get other ids here, as they do on another server.
+    test "names the matched user, and nobody when the user is not matched", ctx do
+      foreign_id = 900_000_001
+      failure = %{"exit_code" => 1, "user_id" => foreign_id}
+      by_member = %{"source" => "person", "user_id" => foreign_id, "closed_at" => "2026-12-01"}
+      by_unknown = %{by_member | "user_id" => 900_000_002}
+
+      files =
+        ctx.files
+        |> update_rows(:users, fn row ->
+          if row["id"] == ctx.member.id, do: %{row | "id" => foreign_id}, else: row
+        end)
+        |> change_task(ctx.goal, %{
+          "after_goal_status" => "succeeded",
+          "after_goal_result" => by_member,
+          "after_goal_attempts" => [failure, by_unknown, by_member]
+        })
+
+      assert {:ok, report} = import_files(ctx, files)
+
+      goal = imported_task(ctx.goal.identifier, report.workspace_name)
+      closed = %{by_member | "user_id" => ctx.member.id}
+      assert goal.after_goal_result == closed
+      # A report is kept as it is.
+      assert goal.after_goal_attempts == [failure, %{by_unknown | "user_id" => nil}, closed]
+    end
+  end
+
   describe "crafted values refuse cleanly instead of raising" do
     test "a board field_visibility value that is not true or false", ctx do
       for value <- ["x\u0000", %{"deep" => [1]}] do

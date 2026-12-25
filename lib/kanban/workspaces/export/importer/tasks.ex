@@ -37,6 +37,7 @@ defmodule Kanban.Workspaces.Export.Importer.Tasks do
   alias Kanban.ChangesetText
   alias Kanban.Labels.TaskLabel
   alias Kanban.Repo
+  alias Kanban.Tasks.AfterGoalAttempt
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskComment
   alias Kanban.Tasks.TaskHistory
@@ -122,7 +123,7 @@ defmodule Kanban.Workspaces.Export.Importer.Tasks do
     task =
       %Task{}
       |> Task.changeset(attrs)
-      |> cast_extra_fields(row)
+      |> cast_extra_fields(remap_goal_closer(row, ctx))
       |> Importer.cast_timestamps(row)
       |> Importer.insert!(:tasks, row["identifier"])
 
@@ -144,6 +145,24 @@ defmodule Kanban.Workspaces.Export.Importer.Tasks do
     Enum.reduce(@user_fields, attrs, fn field, attrs ->
       Map.put(attrs, field, Users.attributed(ctx, attrs[field]))
     end)
+  end
+
+  # The attempt of a goal a person closed holds that person's id, which is matched
+  # like the user fields. Anything else is left for the cast to check.
+  defp remap_goal_closer(row, ctx) do
+    row
+    |> Map.replace_lazy("after_goal_result", &remap_attempt(&1, ctx))
+    |> Map.replace_lazy("after_goal_attempts", fn
+      attempts when is_list(attempts) -> Enum.map(attempts, &remap_attempt(&1, ctx))
+      attempts -> attempts
+    end)
+  end
+
+  defp remap_attempt(attempt, ctx) do
+    case AfterGoalAttempt.person_id(attempt) do
+      {:ok, source_id} -> Map.put(attempt, "user_id", Users.attributed(ctx, source_id))
+      :error -> attempt
+    end
   end
 
   # A duplicate needs the task it duplicates, which may not exist yet; the

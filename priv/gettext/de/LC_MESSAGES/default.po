@@ -199,6 +199,7 @@ msgstr "Board erfolgreich aktualisiert"
 #: lib/kanban_web/controllers/oauth_html/authorize.html.heex
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
 #: lib/kanban_web/live/admin/organization_live/form.ex
+#: lib/kanban_web/live/agents_live/components/finish_goal_dialog.ex
 #: lib/kanban_web/live/agents_live/components/intervention_dialogs.ex
 #: lib/kanban_web/live/board_live/form.html.heex
 #: lib/kanban_web/live/board_live/labels_manager_component.ex
@@ -22246,3 +22247,44 @@ msgstr "Letzte Aufgabe abgeschlossen von %{name}"
 #, elixir-autogen, elixir-format
 msgid "last attempt %{time}"
 msgstr "letzter Versuch %{time}"
+
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Goal %{identifier} was marked as finished."
+msgstr "Ziel %{identifier} wurde als abgeschlossen markiert."
+
+#: lib/kanban_web/components/wall_tile.ex
+#: lib/kanban_web/live/agents_live/components/finish_goal_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Mark as finished"
+msgstr "Als abgeschlossen markieren"
+
+#: lib/kanban_web/live/agents_live/components/finish_goal_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Stride will not push anything itself. Check that the goal's work is pushed first."
+msgstr "Stride pusht selbst nichts. Prüfen Sie zuerst, ob die Arbeit des Ziels gepusht ist."
+
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The goal could not be marked as finished."
+msgstr "Das Ziel konnte nicht als abgeschlossen markiert werden."
+
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The goal has unfinished tasks, so it was not marked as finished."
+msgstr "Das Ziel hat unerledigte Aufgaben und wurde daher nicht als abgeschlossen markiert."
+
+#: lib/kanban_web/live/agents_live/components/finish_goal_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "The goal moves to Done, and its record shows that you closed it."
+msgstr "Das Ziel wandert nach „Fertig“, und sein Protokoll zeigt, dass Sie es abgeschlossen haben."
+
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The goal no longer waits on a failed after-goal step, so nothing was changed."
+msgstr "Das Ziel wartet nicht mehr auf einen fehlgeschlagenen After-Goal-Schritt, daher wurde nichts geändert."
+
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "This goal is gone, or you may not change its board."
+msgstr "Dieses Ziel gibt es nicht mehr, oder Sie dürfen sein Board nicht ändern."

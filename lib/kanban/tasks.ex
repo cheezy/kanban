@@ -41,6 +41,7 @@ defmodule Kanban.Tasks do
   alias Kanban.Tasks.Creation
   alias Kanban.Tasks.Deletion
   alias Kanban.Tasks.Dependencies
+  alias Kanban.Tasks.FailedGoalFinish
   alias Kanban.Tasks.GoalCompletion
   alias Kanban.Tasks.GoalCreation
   alias Kanban.Tasks.GoalGrouping
@@ -252,6 +253,12 @@ defmodule Kanban.Tasks do
     do: Goals.mark_after_goal_succeeded_and_promote(goal, attempt)
 
   defp store_after_goal(goal, attempt), do: Goals.record_after_goal_failure(goal, attempt)
+
+  @doc """
+  Closes a goal whose after-goal step failed, for the person of `scope`. See
+  `Kanban.Tasks.FailedGoalFinish.finish/2`.
+  """
+  defdelegate finish_failed_goal(scope, goal_id), to: FailedGoalFinish, as: :finish
 
   # ── Intervention delegations ───────────────────────────────────────
 

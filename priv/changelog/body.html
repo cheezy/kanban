@@ -19,6 +19,21 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>Mark a goal as finished after its after-goal step failed.</strong>
+              When you have fixed a refused push yourself, you can now close the
+              goal from its tile on the Agents page (<code>/agents</code>).
+              People with owner or modify access to the goal's board see
+              <strong>Mark as finished</strong> there. It asks first, and says
+              that Stride will not push anything itself. The goal then moves to
+              Done, its tile goes, and its attempts record who closed it and
+              when, with no exit code or duration because no hook ran. Stride
+              checks the access and the goal again when you confirm, and changes
+              nothing when an agent has finished the goal in the meantime or the
+              goal has a task that is not done. The labels are translated in all
+              seven languages, and <code>docs/live-agent-view.md</code>
+              describes it.
+            </li>
+            <li>
               <strong>A goal whose after-goal step failed shows under Needs you.</strong>
               When the last task of a goal is done and the goal's
               <code>after_goal</code> hook then fails, usually because a push

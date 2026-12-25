@@ -144,7 +144,7 @@ defmodule Kanban.Telemetry.Catalog.AgentActivityEvents do
       measurements: [:count],
       metadata: [:action, :result],
       description:
-        "A viewer took an action from the live agent panel. count is 1; action is :release, :comment, :follow or :unfollow, and result is :ok or :refused. No agent name, owner, task id or title is sent.",
+        "A viewer took an action from the live agent panel, or marked a goal as finished on its tile on /agents. count is 1; action is :release, :comment, :follow, :unfollow or :finish_goal, and result is :ok or :refused. No agent name, owner, task id or title is sent.",
       legacy: false,
       metrics: [sum: :count],
       persist: false,

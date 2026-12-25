@@ -22,8 +22,10 @@ defmodule KanbanWeb.WallTile do
   A goal whose after-goal step failed has a tile that names the goal instead of an
   agent. Under its title are who finished its last task, the failed step with its
   command when one was reported, the number of attempts and the time of the last.
-  No agent holds the goal, so its tile opens no panel and is never marked: its only
-  control is *Open goal*, a link to the goal's page.
+  No agent holds the goal, so its tile opens no panel and is never marked. Its
+  controls are *Open goal*, a link to the goal's page, and *Mark as finished*, only
+  for a viewer who may change the goal's board. That one opens the confirmation of
+  `KanbanWeb.AgentsLive.FinishGoalActions`, and the server decides again.
 
   The controls of `KanbanWeb.WallOpener` cover any other tile whole: selecting it opens
   the agent's live panel beside the tiles or, without room for that, the agent's
@@ -74,11 +76,13 @@ defmodule KanbanWeb.WallTile do
       `DateTime.utc_now/0` at render.
     * `selected?` - whether it is the tile whose agent's panel is open beside the tiles.
     * `reviewable?` - whether the viewer may decide the review the task waits for.
+    * `finishable?` - whether the viewer may mark the goal as finished.
   """
   attr :tile, :map, required: true
   attr :now, :any, default: nil
   attr :selected?, :boolean, default: false
   attr :reviewable?, :boolean, default: false
+  attr :finishable?, :boolean, default: false
 
   def tile(%{tile: %{kind: :session}} = assigns) do
     ~H"""
@@ -150,15 +154,28 @@ defmodule KanbanWeb.WallTile do
       </div>
 
       <:action>
-        <.link
-          navigate={Actions.goal_path(@tile)}
-          id={"#{dom_id(@tile)}-open"}
-          data-wall-action="goal"
-          class={WallOpener.action_class()}
-          style={Actions.button_style()}
-        >
-          <WallOpener.action_label label={gettext("Open goal")} task={@tile.identifier} />
-        </.link>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+          <.link
+            navigate={Actions.goal_path(@tile)}
+            id={"#{dom_id(@tile)}-open"}
+            data-wall-action="goal"
+            class={WallOpener.action_class()}
+            style={Actions.button_style()}
+          >
+            <WallOpener.action_label label={gettext("Open goal")} task={@tile.identifier} />
+          </.link>
+          <button
+            :if={@finishable?}
+            type="button"
+            id={"#{dom_id(@tile)}-finish"}
+            data-wall-action="finish"
+            phx-click={JS.push_focus() |> JS.push("open_finish_goal", value: %{id: @tile.id})}
+            class={["cursor-pointer", WallOpener.action_class()]}
+            style={Actions.button_style()}
+          >
+            <WallOpener.action_label label={gettext("Mark as finished")} task={@tile.identifier} />
+          </button>
+        </div>
       </:action>
     </.card>
     """

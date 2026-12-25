@@ -714,6 +714,7 @@ nothing. Every event measures `count: 1`.
 | `[:kanban, :goal, :after_goal_failed]` | `goal_id`, `board_id`, `exit_code` | `Kanban.Tasks.Goals.record_after_goal_failure/2`; also measures `duration_ms` |
 | `[:kanban, :goal, :grace_window_scheduled]` | `goal_id`, `board_id` | `Kanban.AfterGoal.schedule_grace_window/1`; also measures `grace_window_ms` |
 | `[:kanban, :goal, :grace_window_expired]` | `goal_id`, `board_id` | `Kanban.Tasks.Goals.promote_after_grace_window/2`, when `Kanban.AfterGoal.GraceWorker` moves a pending goal no agent has reported on to Done |
+| `[:kanban, :goal, :manually_closed]` | `goal_id`, `board_id`, `actor_user_id` | `Kanban.Tasks.FailedGoalFinish.finish/2`, when a person marks a goal as finished after its `after_goal` hook failed |
 | `[:kanban, :goal, :reassigned]` | `goal_id`, `board_id`, `actor_user_id`, `assigned_to_id` | `Kanban.Tasks.Interventions.reassign_goal_unstarted/3` |
 | `[:kanban, :goal, :reprioritized]` | `goal_id`, `board_id`, `actor_user_id`, `priority` | `Kanban.Tasks.Interventions.reprioritize_goal_unstarted/3` |
 | `[:kanban, :goal, :reassignment_undone]` | `goal_id`, `board_id`, `actor_user_id` | `Kanban.Tasks.Interventions.undo_reassignment/3` |
@@ -748,6 +749,9 @@ nothing. Every event measures `count: 1`.
   is emitted beside the worker's `after_goal_succeeded`, so a goal the agent
   already reported on, or one that is missing, emits nothing, and neither
   does a worker run that loses the race to an agent report.
+- **A goal a person closed is not a hook success.** `manually_closed` is
+  emitted instead of `after_goal_succeeded`. It has no duration, because no
+  hook ran, and `actor_user_id` is the person who closed the goal.
 - **Intervention counts leave out the goal.** `moved_count` counts the
   children changed or restored and `skipped_count` the claimed children (or,
   for an undo, the children that could no longer be restored).
@@ -1770,7 +1774,7 @@ the sections above explain which code emits each family and when.
 | Event | Kind | Measurements | Metadata | Description |
 |---|---|---|---|---|
 | `[:kanban, :agents_live, :panel_opened]` | event | `count` | `view` | A viewer opened the live agent panel. count is 1; view is :page for the full page or :replay for an earlier task, each emitted once per connected mount that found it, or :inline for the panel on /agents, emitted once per selection that opens one. No agent name, owner, task id, title or command is sent. |
-| `[:kanban, :agents_live, :action_taken]` | event | `count` | `action`, `result` | A viewer took an action from the live agent panel. count is 1; action is :release, :comment, :follow or :unfollow, and result is :ok or :refused. No agent name, owner, task id or title is sent. |
+| `[:kanban, :agents_live, :action_taken]` | event | `count` | `action`, `result` | A viewer took an action from the live agent panel, or marked a goal as finished on its tile on /agents. count is 1; action is :release, :comment, :follow, :unfollow or :finish_goal, and result is :ok or :refused. No agent name, owner, task id or title is sent. |
 
 ### Domain `announcement`
 
@@ -2014,6 +2018,7 @@ the sections above explain which code emits each family and when.
 | `[:kanban, :goal, :completed]` | event | `count` | `goal_id`, `board_id` | The last child of a goal was completed. Emitted once per goal, after the completion commits. |
 | `[:kanban, :goal, :promoted_to_ready]` | event | `count`, `task_count` | `goal_id`, `board_id` | A goal and its Backlog children were moved to Ready. task_count is the number of tasks moved. |
 | `[:kanban, :goal, :after_goal_succeeded]` | event | `count`, `duration_ms` | `goal_id`, `board_id`, `source` | A goal's after_goal hook succeeded and the goal moved to Done. source is :agent for an agent report or :grace_worker when the grace window expired; duration_ms is the agent's reported run time. |
+| `[:kanban, :goal, :manually_closed]` | event | `count` | `goal_id`, `board_id`, `actor_user_id` | A person marked a goal as finished after its after_goal hook failed. Emitted instead of after_goal_succeeded: no hook ran, so there is no duration. actor_user_id is the person. |
 | `[:kanban, :goal, :after_goal_failed]` | event | `count`, `duration_ms` | `goal_id`, `board_id`, `exit_code` | An agent reported a failed after_goal hook. Only the exit code and duration are sent, never the hook's output. |
 | `[:kanban, :goal, :grace_window_scheduled]` | event | `count`, `grace_window_ms` | `goal_id`, `board_id` | The after_goal grace window was scheduled for a goal whose last child completed. |
 | `[:kanban, :goal, :grace_window_expired]` | event | `count` | `goal_id`, `board_id` | The after_goal grace window expired with no agent report, and the grace worker moved the goal to Done. |

@@ -199,6 +199,7 @@ msgstr "ボードが正常に更新されました"
 #: lib/kanban_web/controllers/oauth_html/authorize.html.heex
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
 #: lib/kanban_web/live/admin/organization_live/form.ex
+#: lib/kanban_web/live/agents_live/components/finish_goal_dialog.ex
 #: lib/kanban_web/live/agents_live/components/intervention_dialogs.ex
 #: lib/kanban_web/live/board_live/form.html.heex
 #: lib/kanban_web/live/board_live/labels_manager_component.ex
@@ -22090,3 +22091,44 @@ msgstr "最後のタスクを完了：%{name}"
 #, elixir-autogen, elixir-format
 msgid "last attempt %{time}"
 msgstr "最後の試行 %{time}"
+
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Goal %{identifier} was marked as finished."
+msgstr "ゴール %{identifier} を完了としてマークしました。"
+
+#: lib/kanban_web/components/wall_tile.ex
+#: lib/kanban_web/live/agents_live/components/finish_goal_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Mark as finished"
+msgstr "完了としてマーク"
+
+#: lib/kanban_web/live/agents_live/components/finish_goal_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Stride will not push anything itself. Check that the goal's work is pushed first."
+msgstr "Stride 自体は何もプッシュしません。先に、ゴールの作業がプッシュ済みであることを確認してください。"
+
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The goal could not be marked as finished."
+msgstr "ゴールを完了としてマークできませんでした。"
+
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The goal has unfinished tasks, so it was not marked as finished."
+msgstr "ゴールに未完了のタスクがあるため、完了としてマークされませんでした。"
+
+#: lib/kanban_web/live/agents_live/components/finish_goal_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "The goal moves to Done, and its record shows that you closed it."
+msgstr "ゴールは完了に移り、あなたが終了したことが記録に残ります。"
+
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The goal no longer waits on a failed after-goal step, so nothing was changed."
+msgstr "ゴールは失敗した after-goal ステップを待っている状態ではなくなったため、何も変更されませんでした。"
+
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "This goal is gone, or you may not change its board."
+msgstr "このゴールはもう存在しないか、そのボードを変更する権限がありません。"

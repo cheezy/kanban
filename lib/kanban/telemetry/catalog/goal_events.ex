@@ -67,6 +67,18 @@ defmodule Kanban.Telemetry.Catalog.GoalEvents do
       persist: true
     },
     %{
+      name: [:kanban, :goal, :manually_closed],
+      kind: :event,
+      domain: :goal,
+      measurements: [:count],
+      metadata: [:goal_id, :board_id, :actor_user_id],
+      description:
+        "A person marked a goal as finished after its after_goal hook failed. Emitted instead of after_goal_succeeded: no hook ran, so there is no duration. actor_user_id is the person.",
+      legacy: false,
+      metrics: [counter: :count],
+      persist: false
+    },
+    %{
       name: [:kanban, :goal, :after_goal_failed],
       kind: :event,
       domain: :goal,

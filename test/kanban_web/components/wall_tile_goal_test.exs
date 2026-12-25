@@ -88,6 +88,19 @@ defmodule KanbanWeb.WallTileGoalTest do
     refute markup(%{}, selected?: true) =~ "--stride-violet"
   end
 
+  test "a viewer who may change the board can mark the goal as finished" do
+    html = render(%{}, finishable?: true)
+
+    assert text(html, "button") == "Mark as finished G41"
+    assert attribute(html, "button", "id") == ["wall-goal-41-finish"]
+    assert attribute(html, "button", "type") == ["button"]
+    assert [click] = attribute(html, "button", "phx-click")
+    # The opener takes the focus back when the dialog closes.
+    assert [["push_focus", _], ["push", push]] = Jason.decode!(click)
+    assert push == %{"event" => "open_finish_goal", "value" => %{"id" => 41}}
+    assert text(html, "a") == "Open goal G41"
+  end
+
   test "a failed goal without a command shows no command line" do
     html = render(%{command: nil})
 
@@ -132,14 +145,15 @@ defmodule KanbanWeb.WallTileGoalTest do
     parts =
       for locale <- @locales, into: %{} do
         Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
-          html = render()
+          html = render(%{}, finishable?: true)
 
           {locale,
            %{
              finisher: text(html, @finisher),
              attempts: text(html, "#{@attempts} > span:first-child"),
              last: text(html, "[data-wall-goal-last-attempt]"),
-             action: text(html, "a")
+             action: text(html, "a"),
+             finish: text(html, "button")
            }}
         end)
       end
@@ -148,7 +162,8 @@ defmodule KanbanWeb.WallTileGoalTest do
       finisher: "Last task finished by",
       attempts: "attempts",
       last: "last attempt",
-      action: "Open goal"
+      action: "Open goal",
+      finish: "Mark as finished"
     }
 
     # The words, not the whole text: the time in it differs by locale anyway.

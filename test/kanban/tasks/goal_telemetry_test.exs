@@ -5,6 +5,7 @@ defmodule Kanban.Tasks.GoalTelemetryTest do
 
   alias Kanban.Columns.Column
   alias Kanban.Repo
+  alias Kanban.Tasks.AfterGoalAttempt
   alias Kanban.Tasks.GoalTelemetry
   alias Kanban.Tasks.Task
 
@@ -109,6 +110,21 @@ defmodule Kanban.Tasks.GoalTelemetryTest do
 
       assert GoalTelemetry.unblocked(blocked, 4) == blocked
       assert GoalTelemetry.unblocked({:error, :boom}, 4) == {:error, :boom}
+      refute_receive {:telemetry_event, _event, _measurements, _metadata}
+    end
+  end
+
+  describe "after_goal_succeeded/2" do
+    test "a goal a person closed emits manually_closed and no hook success" do
+      attach_telemetry([
+        [:kanban, :goal, :manually_closed],
+        [:kanban, :goal, :after_goal_succeeded]
+      ])
+
+      assert :ok = GoalTelemetry.after_goal_succeeded(@goal, AfterGoalAttempt.by_person(12))
+
+      assert_receive {:telemetry_event, [:kanban, :goal, :manually_closed], %{count: 1}, metadata}
+      assert metadata == %{goal_id: 9, board_id: 4, actor_user_id: 12}
       refute_receive {:telemetry_event, _event, _measurements, _metadata}
     end
   end

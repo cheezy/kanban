@@ -125,9 +125,9 @@ defmodule Kanban.Tasks.GoalTargetColumn do
 
   # A `:pending` after_goal_status blocks the Done promotion;
   # `nil` (never had an after_goal lifecycle) and `:succeeded` both
-  # allow the promotion. The Oban grace worker and the
-  # `/api/tasks/:goal_id/after_goal` endpoint are the two paths that
-  # flip `:pending` → `:succeeded`.
+  # allow the promotion. Three paths flip `:pending` → `:succeeded`: the
+  # Oban grace worker, the `/api/tasks/:goal_id/after_goal` endpoint and a
+  # person closing a failed goal (`Kanban.Tasks.FailedGoalFinish`).
   defp after_goal_blocks_done?(%Task{after_goal_status: :pending}), do: true
   defp after_goal_blocks_done?(_), do: false
 

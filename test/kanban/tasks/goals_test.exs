@@ -458,6 +458,21 @@ defmodule Kanban.Tasks.GoalsTest do
     end
   end
 
+  describe "promote_unless/3 (W3370)" do
+    test "asks about the goal as it stands, and writes only without a reason",
+         %{board: board, goal: goal} do
+      done = column_fixture(board, %{name: "Done"})
+      goal |> Ecto.Changeset.change(title: "Renamed since") |> Repo.update!()
+
+      skip = fn asked -> asked.title end
+      assert Goals.promote_unless(goal.id, @attempt, skip) == {:skipped, "Renamed since"}
+      assert %{after_goal_attempts: [], after_goal_status: nil} = Repo.get!(Task, goal.id)
+
+      assert {:ok, _} = Goals.promote_unless(goal.id, @attempt, fn _goal -> nil end)
+      assert Tasks.get_task!(goal.id).column_id == done.id
+    end
+  end
+
   describe "mark_after_goal_succeeded_and_promote/2 — a goal with open work" do
     setup %{board: board, column: column, goal: goal} do
       done = column_fixture(board, %{name: "Done"})

@@ -314,6 +314,16 @@ defmodule Kanban.Notifications.EventsTest do
       assert key == "after_goal_failed:#{goal.id}:2"
     end
 
+    test "a person closing the goal also ends the streak", ctx do
+      closed = Kanban.Tasks.AfterGoalAttempt.by_person(ctx.owner.id)
+      goal = failing_goal(ctx, [@fail, closed, @fail])
+
+      :ok = Events.after_goal_failed(goal, @fail)
+
+      assert [%Notification{dedupe_key: key}] = rows(:after_goal_failed)
+      assert key == "after_goal_failed:#{goal.id}:2"
+    end
+
     test "omits the duration when it is not an integer", ctx do
       attempt = %{"exit_code" => 2, "output" => "x"}
       goal = failing_goal(ctx, [attempt])

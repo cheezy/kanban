@@ -245,12 +245,22 @@ defmodule Kanban.Tasks.Goals do
   (`:already_succeeded`), or its last attempt failed (`:attempt_failed`, by
   `Kanban.Tasks.AfterGoalAttempt.failed?/1`) and it waits for a success.
   """
-  def promote_after_grace_window(goal_id, attempt) do
+  def promote_after_grace_window(goal_id, attempt),
+    do: promote_unless(goal_id, attempt, &grace_skip_reason/1)
+
+  @doc """
+  Promotes goal `goal_id` with `attempt`, unless `skip_reason` gives a reason
+  not to. It is called with the goal as it stands under its row lock, or `nil`
+  when it is gone, in the transaction that then writes. A reason writes nothing
+  and is answered as `{:skipped, reason}`. The caller owns that decision and any
+  authorization: a person goes through `Kanban.Tasks.FailedGoalFinish`.
+  """
+  def promote_unless(goal_id, attempt, skip_reason) when is_function(skip_reason, 1) do
     fn ->
       AfterGoalLock.lock_columns(goal_id)
       goal = AfterGoalLock.lock_goal(goal_id)
 
-      case grace_skip_reason(goal) do
+      case skip_reason.(goal) do
         nil -> store_after_goal_success(goal, attempt)
         reason -> {:skipped, reason}
       end

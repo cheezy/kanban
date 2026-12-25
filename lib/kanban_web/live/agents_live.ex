@@ -34,7 +34,8 @@ defmodule KanbanWeb.AgentsLive do
   The panel's two task actions live in `ReleaseActions` (Release task) and
   `CommentActions` (Comment on task, whose thread is also read again on a
   comment or attachment broadcast for its task). The Follow toggle in its header
-  is handled by `FollowActions`.
+  is handled by `FollowActions`, and Mark as finished on a goal's tile by
+  `FinishGoalActions`.
 
   Re-derivation is debounced (`@refresh_debounce_ms`) so a burst of
   events does not redrive the full Agents queries on every message. A DB
@@ -82,8 +83,8 @@ defmodule KanbanWeb.AgentsLive do
   `PanelSelection` (the agent whose panel is open), `WallState` (what the wall
   shows), and the components `Components.Wall`, `Components.BoardMenu`,
   `Components.StatusPills`, `Components.WallStats`, `Components.IdleStrip`,
-  `Components.FinishedToday`, `Components.LatestActivity` and
-  `Components.LiveIndicator`.
+  `Components.FinishedToday`, `Components.LatestActivity`,
+  `Components.FinishGoalDialog` and `Components.LiveIndicator`.
 
   Each target's delivery status, its at-risk reasons and the Reassign,
   Reprioritize and Undo interventions live on the target page
@@ -98,9 +99,11 @@ defmodule KanbanWeb.AgentsLive do
   alias Kanban.Tasks.Task
   alias KanbanWeb.AgentsLive.Activity
   alias KanbanWeb.AgentsLive.CommentActions
+  alias KanbanWeb.AgentsLive.Components.FinishGoalDialog
   alias KanbanWeb.AgentsLive.Components.Wall
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
+  alias KanbanWeb.AgentsLive.FinishGoalActions
   alias KanbanWeb.AgentsLive.FollowActions
   alias KanbanWeb.AgentsLive.PanelSelection
   alias KanbanWeb.AgentsLive.ReleaseActions
@@ -115,6 +118,7 @@ defmodule KanbanWeb.AgentsLive do
   @board_topics ["agents", "board"]
 
   @release_events ~w(open_release cancel_release release_task)
+  @finish_events ~w(open_finish_goal cancel_finish_goal finish_goal)
   @comment_events ~w(open_comment keep_comment discard_comment)
   @comment_sources CommentActions.message_sources()
   # The events of the Roster, the page's other view until W3362, which a tab opened
@@ -170,7 +174,7 @@ defmodule KanbanWeb.AgentsLive do
 
   defp show_filters(socket, {board_id, status}) do
     socket
-    |> assign(board_id: board_id, status: status, release: nil)
+    |> assign(board_id: board_id, status: status, release: nil, finishing: nil)
     |> DataLoader.drop_released_panel()
     |> load_agents_data()
   end
@@ -210,9 +214,16 @@ defmodule KanbanWeb.AgentsLive do
     |> assign(:boards, wanted)
     |> assign(:board_id, kept_board_id(socket.assigns.board_id, wanted_ids))
     |> then(&if(lost == [], do: &1, else: DataLoader.drop_released_panel(&1)))
-    |> ReleaseActions.sync(ReleaseActions.owner_board_ids(wanted))
-    |> CommentActions.sync()
+    |> sync_dialogs(wanted)
     |> maybe_schedule_refresh()
+  end
+
+  # Closes each open dialog the viewer's access no longer allows.
+  defp sync_dialogs(socket, boards) do
+    socket
+    |> ReleaseActions.sync(ReleaseActions.owner_board_ids(boards))
+    |> FinishGoalActions.sync()
+    |> CommentActions.sync()
   end
 
   # Unsubscribes the topics of boards in `current` that `wanted` lacks and
@@ -248,6 +259,7 @@ defmodule KanbanWeb.AgentsLive do
       refresh_scheduled?: false,
       silent_timer: nil,
       release: nil,
+      finishing: nil,
       comment: nil,
       connected_count: connected_count(socket),
       board_id: board_id,
@@ -283,6 +295,10 @@ defmodule KanbanWeb.AgentsLive do
       owner_board_ids: ReleaseActions.owner_board_ids(socket.assigns.boards)
     )
   end
+
+  @impl true
+  def handle_event(event, params, socket) when event in @finish_events,
+    do: FinishGoalActions.handle_event(event, params, socket, &load_agents_data/1)
 
   @impl true
   def handle_event(event, params, socket) when event in @comment_events,
@@ -404,11 +420,13 @@ defmodule KanbanWeb.AgentsLive do
           selected_agent={@selected_agent}
           marked_tile={WallState.marked_tile(assigns)}
           owner_board_ids={ReleaseActions.owner_board_ids(@boards)}
+          writable_board_ids={FinishGoalActions.writable_board_ids(@boards)}
         />
       </div>
 
       <:modals>
         <Actions.release_dialog :if={@release} release={@release} />
+        <FinishGoalDialog.finish_goal_dialog :if={@finishing} goal={@finishing} />
         <Actions.comment_dialog :if={@comment} comment={@comment} current_scope={@current_scope} />
       </:modals>
     </Layouts.app>

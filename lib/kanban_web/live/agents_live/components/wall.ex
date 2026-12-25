@@ -80,6 +80,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   attr :selected_agent, :any, default: nil, doc: "the `{name, owner_key}` of the open panel"
   attr :marked_tile, :string, default: nil, doc: "`WallState.marked_tile/1`"
   attr :owner_board_ids, :any, default: nil, doc: "the boards the viewer owns, as a MapSet"
+  attr :writable_board_ids, :any, default: [], doc: "the boards the viewer may change"
 
   def wall(assigns) do
     assigns =
@@ -155,6 +156,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
                   tiles={@needs_you_tiles}
                   marked_tile={@marked_tile}
                   reviewable_task_ids={@reviewable_task_ids}
+                  writable_board_ids={@writable_board_ids}
                 />
                 <.tile_group
                   id="wall-working"
@@ -204,6 +206,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   attr :tiles, :any, required: true, doc: "the group's stream"
   attr :marked_tile, :string, required: true
   attr :reviewable_task_ids, :any, required: true
+  attr :writable_board_ids, :any, default: [], doc: "for the goals, which only Needs you has"
 
   defp tile_group(assigns) do
     ~H"""
@@ -226,6 +229,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
           tile={tile}
           selected?={WallTile.dom_id(tile) == @marked_tile}
           reviewable?={tile.id in @reviewable_task_ids}
+          finishable?={tile.kind == :goal and tile.board_id in @writable_board_ids}
         />
       </div>
     </section>

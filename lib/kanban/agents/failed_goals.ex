@@ -5,7 +5,8 @@ defmodule Kanban.Agents.FailedGoals do
   When a goal's last task is done nobody holds anything, so a failed
   `after_goal` hook, usually the push, belongs to no agent's tile. These are the
   goals `Kanban.Tasks.AfterGoalAttempt.failed?/1` is true for: they stay here
-  until a later attempt succeeds, however long that takes.
+  until a later attempt succeeds or a person closes the goal
+  (`Kanban.Tasks.FailedGoalFinish`), however long that takes.
 
   One query reads them all, whatever their number and their boards. It takes the
   exit code and the time out of the last attempt and never reads the attempt's

@@ -26,6 +26,7 @@ defmodule Kanban.Tasks.GoalTelemetry do
 
   alias Kanban.Columns.Column
   alias Kanban.Repo
+  alias Kanban.Tasks.AfterGoalAttempt
   alias Kanban.Tasks.Task
   alias Kanban.Telemetry.AfterCommit
 
@@ -115,6 +116,10 @@ defmodule Kanban.Tasks.GoalTelemetry do
   worker's synthetic attempt and `:agent` otherwise; `duration_ms` is
   measured only for an agent report that carries an integer one. A grace
   worker promotion also emits `[:kanban, :goal, :grace_window_expired]`.
+
+  No hook succeeded when a person closed the goal
+  (`Kanban.Tasks.FailedGoalFinish`), so that emits only
+  `[:kanban, :goal, :manually_closed]`, with their id.
   """
   @spec after_goal_succeeded(Task.t(), map()) :: :ok
   def after_goal_succeeded(%Task{} = goal, attempt) do
@@ -136,6 +141,13 @@ defmodule Kanban.Tasks.GoalTelemetry do
         )
 
         Kanban.Telemetry.emit([:kanban, :goal, :grace_window_expired], %{count: 1}, metadata)
+
+      {:person, user_id} ->
+        Kanban.Telemetry.emit(
+          [:kanban, :goal, :manually_closed],
+          %{count: 1},
+          Map.put(metadata, :actor_user_id, user_id)
+        )
     end
   end
 
@@ -254,7 +266,13 @@ defmodule Kanban.Tasks.GoalTelemetry do
   defp actor_id(_scope), do: nil
 
   defp attempt_source(%{"source" => @grace_worker_source}), do: :grace_worker
-  defp attempt_source(_attempt), do: :agent
+
+  defp attempt_source(attempt) do
+    case AfterGoalAttempt.person_id(attempt) do
+      {:ok, user_id} -> {:person, user_id}
+      :error -> :agent
+    end
+  end
 
   defp attempt_exit_code(%{"exit_code" => code}) when is_integer(code), do: code
   defp attempt_exit_code(_attempt), do: nil
