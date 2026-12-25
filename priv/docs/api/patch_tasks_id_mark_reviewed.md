@@ -410,7 +410,7 @@ fi
 - If changes requested/rejected, the task moves back to Doing for rework
 - The `after_review` hook is **blocking** - non-zero exit codes will cause the API to reject your request
 - The `after_review` hook timeout the server sends is 600 seconds (600000 milliseconds)
-- An approval that finishes a goal's last open child appends `after_goal` to the `hooks` list. The goal moves to Done on a successful [after_goal report](patch_tasks_id_after_goal.md), or when the five-minute grace window ends
+- An approval that finishes a goal's last open child appends `after_goal` to the `hooks` list. The goal moves to Done on a successful [after_goal report](patch_tasks_id_after_goal.md), or, when no report has arrived, when the five-minute grace window ends
 - If the human approved from the Review queue, the task is already in Done and this endpoint returns `422`; see [After an Approve from the Review Queue](#after-an-approve-from-the-review-queue)
 - This is typically called by an agent polling for review completion, not immediately after `complete`
 

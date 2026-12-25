@@ -9,11 +9,13 @@ defmodule Kanban.AfterGoal do
   Oban job is scheduled to act as the back-compat fallback for plugins
   that don't speak after_goal: if no agent report arrives within the
   configured grace window, the worker promotes the goal to Done with a
-  synthetic success result.
+  synthetic success result. It acts only then: a goal whose last attempt
+  failed stays open past the window, until an attempt succeeds (D519).
 
   The actual promotion logic lives in `Kanban.Tasks.Goals`
-  (`mark_after_goal_succeeded_and_promote/2` and
-  `record_after_goal_failure/2`). This module owns the scheduling
+  (`mark_after_goal_succeeded_and_promote/2`,
+  `promote_after_grace_window/2` and `record_after_goal_failure/2`), and the
+  locks it holds in `Kanban.Tasks.AfterGoalLock`. This module owns the scheduling
   policy (which queue, what window, how to read the configured window
   at runtime).
   """

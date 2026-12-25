@@ -85,13 +85,14 @@ its current result.
 ### The grace window
 
 Completing the goal's last child also starts a grace window of five minutes.
-It exists for agents whose tooling predates this endpoint. If the goal is still
-waiting when the window ends, the server marks the hook as succeeded and moves
+It exists for agents whose tooling predates this endpoint. If no report has
+arrived when the window ends, the server marks the hook as succeeded and moves
 the goal to Done itself, unless it was given open work meanwhile.
 
-That includes a goal whose latest report failed. A failed report does not stop
-the window, so a goal can reach Done while its `after_goal` section has not
-succeeded. If your section fails, fix it and report again within the window.
+A goal whose latest report failed is left alone. It stays in its column, with
+its attempt history kept, until a report with `exit_code: 0` arrives, however
+long that takes. If your section fails, fix it, run it again and send a new
+report: the server never finishes the goal for you.
 
 ## Response
 

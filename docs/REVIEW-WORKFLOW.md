@@ -272,7 +272,7 @@ Every hook is blocking, and the server sends each one's `timeout` in millisecond
 | `after_review` | `/complete` response — run it after the call; nothing reports its result | Approving `/mark_reviewed` response — run it before the call, only when `review_status` is `approved`, and send `after_review_result` with it. On `changes_requested` or `rejected`, never run it; send the [placeholder](#the-placeholder-after_review_result). That response has no `hooks` list |
 | `after_goal` | Appended to the `/complete` response when the task was a goal's last open child | Appended to the approving `/mark_reviewed` response when the task was a goal's last open child |
 
-Report an `after_goal` result with [PATCH /api/tasks/:id/after_goal](api/patch_tasks_id_after_goal.md), against the goal. An `exit_code` of `0` moves the goal to Done; otherwise the goal waits for another report, or for the server to move it to Done itself when the five-minute grace window ends.
+Report an `after_goal` result with [PATCH /api/tasks/:id/after_goal](api/patch_tasks_id_after_goal.md), against the goal. An `exit_code` of `0` moves the goal to Done; after any other, the goal waits until a successful report arrives. If no report arrives at all, the server moves the goal to Done itself when the five-minute grace window ends.
 
 ### Using TASK_NEEDS_REVIEW in Hooks
 
@@ -649,7 +649,7 @@ Total time: Continuous execution, no waiting between tasks
 **Key Points:**
 - Agent works continuously through all 3 tasks
 - Dependencies automatically unblock as tasks complete
-- Goal moves to Done once the agent reports a successful `after_goal` run, or when the five-minute grace window ends after its last child completes
+- Goal moves to Done once the agent reports a successful `after_goal` run, or, when no report has arrived, when the five-minute grace window ends after its last child completes
 - Human only needed at start - agent handles entire workflow
 - Each task had `needs_review: false` allowing continuous work
 

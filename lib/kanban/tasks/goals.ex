@@ -14,6 +14,8 @@ defmodule Kanban.Tasks.Goals do
   alias Kanban.Columns.Column
   alias Kanban.Notifications.Events
   alias Kanban.Repo
+  alias Kanban.Tasks.AfterGoalAttempt
+  alias Kanban.Tasks.AfterGoalLock
   alias Kanban.Tasks.AppGoals
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.GoalPlacement
@@ -210,13 +212,9 @@ defmodule Kanban.Tasks.Goals do
 
   @doc """
   Marks a goal's after_goal lifecycle as `:succeeded` and promotes the
-  goal to its Done column. Called by:
-
-    * `PATCH /api/tasks/:goal_id/after_goal` when the agent reports
-      `exit_code: 0`.
-    * `Kanban.AfterGoal.GraceWorker` when the configured grace window
-      expires and the agent never reported (back-compat for older
-      plugins that don't speak after_goal).
+  goal to its Done column. Called by `PATCH /api/tasks/:goal_id/after_goal`
+  when the agent reports `exit_code: 0`, also after an earlier attempt
+  failed. `promote_after_grace_window/2` is the grace worker's way in.
 
   A goal that gained open work while it waited (a child added, or one
   moved out of Done) records the success but stays where it is, and moves
@@ -227,40 +225,71 @@ defmodule Kanban.Tasks.Goals do
   scenarios both succeed cleanly per W493's acceptance criteria.
   """
   def mark_after_goal_succeeded_and_promote(%Task{type: :goal} = goal, attempt) do
-    result =
-      Repo.transaction(fn ->
-        goal = Repo.get!(Task, goal.id)
-
-        if goal.after_goal_status == :succeeded do
-          # Idempotent: status already succeeded. Append the attempt to
-          # the audit log but do not re-promote (the goal is already in
-          # its Done column).
-          {:idempotent, append_after_goal_attempt(goal, attempt)}
-        else
-          {:promoted, flip_to_succeeded_and_promote(goal, attempt)}
-        end
-      end)
-
-    case result do
-      {:ok, {:promoted, updated_goal}} ->
-        # Broadcast the column move so subscribed LiveViews (the board)
-        # animate the goal to Done without requiring a page reload.
-        # Fired post-commit so subscribers always observe the persisted
-        # state on re-query.
-        done_goal = Queries.get_task!(updated_goal.id)
-        Broadcaster.broadcast_task_change(done_goal, :task_moved)
-        Events.goal_completed(done_goal)
-        GoalTelemetry.after_goal_succeeded(done_goal, attempt)
-
-        {:ok, updated_goal}
-
-      {:ok, {:idempotent, updated_goal}} ->
-        {:ok, updated_goal}
-
-      {:error, _} = err ->
-        err
+    fn ->
+      AfterGoalLock.lock_columns(goal.id)
+      goal.id |> AfterGoalLock.lock_goal!() |> store_after_goal_success(attempt)
     end
+    |> Repo.transaction()
+    |> announce_after_goal_success(attempt)
   end
+
+  @doc """
+  Promotes goal `goal_id` as `mark_after_goal_succeeded_and_promote/2` does,
+  with the grace worker's synthetic `attempt`, but only when no agent has
+  reported (D519).
+
+  Decided on the goal as it stands under its row lock, so a report that
+  arrives while the worker runs is never overwritten. Otherwise nothing is
+  written and the answer is `{:skipped, reason}`: the goal is gone
+  (`:not_found`), waits for no report (`:not_waiting`), has already succeeded
+  (`:already_succeeded`), or its last attempt failed (`:attempt_failed`, by
+  `Kanban.Tasks.AfterGoalAttempt.failed?/1`) and it waits for a success.
+  """
+  def promote_after_grace_window(goal_id, attempt) do
+    fn ->
+      AfterGoalLock.lock_columns(goal_id)
+      goal = AfterGoalLock.lock_goal(goal_id)
+
+      case grace_skip_reason(goal) do
+        nil -> store_after_goal_success(goal, attempt)
+        reason -> {:skipped, reason}
+      end
+    end
+    |> Repo.transaction()
+    |> announce_after_goal_success(attempt)
+  end
+
+  defp grace_skip_reason(nil), do: :not_found
+  defp grace_skip_reason(%Task{after_goal_status: nil}), do: :not_waiting
+  defp grace_skip_reason(%Task{after_goal_status: :succeeded}), do: :already_succeeded
+
+  defp grace_skip_reason(%Task{after_goal_status: :pending} = goal),
+    do: if(AfterGoalAttempt.failed?(goal), do: :attempt_failed)
+
+  # Idempotent: a goal that already succeeded only gets the attempt in its
+  # audit log. It is not promoted again.
+  defp store_after_goal_success(%Task{after_goal_status: :succeeded} = goal, attempt),
+    do: {:idempotent, append_after_goal_attempt(goal, attempt)}
+
+  defp store_after_goal_success(goal, attempt),
+    do: {:promoted, flip_to_succeeded_and_promote(goal, attempt)}
+
+  # Runs post-commit, so subscribed LiveViews (the board) that re-query on
+  # the broadcast always observe the persisted move to Done.
+  defp announce_after_goal_success({:ok, {:promoted, updated_goal}}, attempt) do
+    done_goal = Queries.get_task!(updated_goal.id)
+    Broadcaster.broadcast_task_change(done_goal, :task_moved)
+    Events.goal_completed(done_goal)
+    GoalTelemetry.after_goal_succeeded(done_goal, attempt)
+
+    {:ok, updated_goal}
+  end
+
+  defp announce_after_goal_success({:ok, {:idempotent, updated_goal}}, _attempt),
+    do: {:ok, updated_goal}
+
+  defp announce_after_goal_success({:ok, {:skipped, _reason} = skipped}, _attempt), do: skipped
+  defp announce_after_goal_success({:error, _reason} = error, _attempt), do: error
 
   defp flip_to_succeeded_and_promote(goal, attempt) do
     attrs = %{
@@ -283,12 +312,16 @@ defmodule Kanban.Tasks.Goals do
 
   @doc """
   Appends a non-successful after_goal report (exit_code != 0) to the
-  goal's audit log without flipping status. Goal stays In Progress and
-  the agent can retry.
+  goal's audit log without flipping status. Goal stays In Progress, past the
+  grace window too, and the agent can retry. The goal's row is locked while
+  the attempt is stored, so two reports at once both stay in the log.
   """
   def record_after_goal_failure(%Task{type: :goal} = goal, attempt) do
-    goal = Repo.get!(Task, goal.id)
-    updated = append_after_goal_attempt(goal, attempt)
+    {:ok, updated} =
+      Repo.transaction(fn ->
+        goal.id |> AfterGoalLock.lock_goal!() |> append_after_goal_attempt(attempt)
+      end)
+
     Events.after_goal_failed(updated, attempt)
     GoalTelemetry.after_goal_failed({:ok, updated}, attempt)
   end

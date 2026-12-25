@@ -157,8 +157,9 @@ defmodule Kanban.Tasks.GoalPlacement do
   Takes no lock itself: the caller must hold the advisory lock of `task`'s
   old column. A goal re-placement holds it through
   `Kanban.Tasks.Goals.update_parent_goal_position_locked/2` or
-  `Kanban.Tasks.Positioning` (D373). The promotion moves in
-  `Kanban.Tasks.Goals` (to Ready, to Done) and the agent claim, completion
+  `Kanban.Tasks.Positioning` (D373), and a goal's move to Done after its
+  `after_goal` hook through `Kanban.Tasks.AfterGoalLock` (D519). The
+  promotion to Ready in `Kanban.Tasks.Goals` and the agent claim, completion
   and unclaim still lock only the column they move a task into, not the one
   this closes up, so each write also requires the task to still be in the
   column: a task moved out after the positions were read is skipped.

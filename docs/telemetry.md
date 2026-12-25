@@ -710,10 +710,10 @@ nothing. Every event measures `count: 1`.
 | `[:kanban, :task, :unblocked]` | `task_id`, `board_id` | `Kanban.Tasks.Dependencies.unblock_dependent_tasks/2`, once per dependent that is no longer blocked |
 | `[:kanban, :goal, :completed]` | `goal_id`, `board_id` | `Kanban.Tasks.AgentWorkflow.Completion` (API completion) and `Kanban.Tasks.AgentWorkflow.Review` (`mark_reviewed` and approvals in the review queue), from the id `Kanban.Tasks.GoalCompletion.finalize_child/2` returns |
 | `[:kanban, :goal, :promoted_to_ready]` | `goal_id`, `board_id` | `Kanban.Tasks.Goals.promote_goal_to_ready/2`; also measures `task_count` |
-| `[:kanban, :goal, :after_goal_succeeded]` | `goal_id`, `board_id`, `source` | `Kanban.Tasks.Goals.mark_after_goal_succeeded_and_promote/2`; also measures `duration_ms` for an agent report |
+| `[:kanban, :goal, :after_goal_succeeded]` | `goal_id`, `board_id`, `source` | `Kanban.Tasks.Goals.mark_after_goal_succeeded_and_promote/2` and `Kanban.Tasks.Goals.promote_after_grace_window/2`; also measures `duration_ms` for an agent report |
 | `[:kanban, :goal, :after_goal_failed]` | `goal_id`, `board_id`, `exit_code` | `Kanban.Tasks.Goals.record_after_goal_failure/2`; also measures `duration_ms` |
 | `[:kanban, :goal, :grace_window_scheduled]` | `goal_id`, `board_id` | `Kanban.AfterGoal.schedule_grace_window/1`; also measures `grace_window_ms` |
-| `[:kanban, :goal, :grace_window_expired]` | `goal_id`, `board_id` | `Kanban.Tasks.Goals.mark_after_goal_succeeded_and_promote/2`, when `Kanban.AfterGoal.GraceWorker` moves a pending goal to Done |
+| `[:kanban, :goal, :grace_window_expired]` | `goal_id`, `board_id` | `Kanban.Tasks.Goals.promote_after_grace_window/2`, when `Kanban.AfterGoal.GraceWorker` moves a pending goal no agent has reported on to Done |
 | `[:kanban, :goal, :reassigned]` | `goal_id`, `board_id`, `actor_user_id`, `assigned_to_id` | `Kanban.Tasks.Interventions.reassign_goal_unstarted/3` |
 | `[:kanban, :goal, :reprioritized]` | `goal_id`, `board_id`, `actor_user_id`, `priority` | `Kanban.Tasks.Interventions.reprioritize_goal_unstarted/3` |
 | `[:kanban, :goal, :reassignment_undone]` | `goal_id`, `board_id`, `actor_user_id` | `Kanban.Tasks.Interventions.undo_reassignment/3` |

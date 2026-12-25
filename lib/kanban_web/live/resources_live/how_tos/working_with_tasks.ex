@@ -299,7 +299,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.WorkingWithTasks do
           %{
             title: "When a Goal Is Done",
             content:
-              "A goal finishes on its own. Once every task in it that isn't archived has reached **Done**, the goal moves to **Done** too. If a finished goal later gets a new task that isn't done, it moves back to the leftmost column that holds one of its tasks.\n\nWhen an agent completes a goal's last task, Stride also asks it to run the `after_goal` hook and report the result:\n\n- A passing report moves the goal to **Done**\n- A failing report keeps the goal out of **Done** until a passing report arrives or a five-minute grace window ends\n- If no report arrives, Stride moves the goal to **Done** itself when the window ends\n\n[Setting Up Hook Execution](/resources/setting-up-hooks) explains the hooks.",
+              "A goal finishes on its own. Once every task in it that isn't archived has reached **Done**, the goal moves to **Done** too. If a finished goal later gets a new task that isn't done, it moves back to the leftmost column that holds one of its tasks.\n\nWhen an agent completes a goal's last task, Stride also asks it to run the `after_goal` hook and report the result:\n\n- A passing report moves the goal to **Done**\n- A failing report keeps the goal out of **Done** until a passing report arrives\n- If no report has arrived when a five-minute grace window ends, Stride moves the goal to **Done** itself\n\n[Setting Up Hook Execution](/resources/setting-up-hooks) explains the hooks.",
             image: nil
           },
           %{

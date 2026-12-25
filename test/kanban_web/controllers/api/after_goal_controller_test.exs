@@ -353,6 +353,66 @@ defmodule KanbanWeb.API.AfterGoalControllerTest do
       # No additional attempts appended by the worker.
       assert length(post_drain_goal.after_goal_attempts) == 1
     end
+
+    test "a failed report through the API keeps the goal open when the job runs", ctx do
+      %{conn: conn, done_column: done_column} = ctx
+      %{goal: goal, child: child} = create_goal_with_single_child(ctx)
+      patch(conn, ~p"/api/tasks/#{child.id}/complete", valid_completion_params())
+      waiting_column_id = Tasks.get_task!(goal.id).column_id
+      refute waiting_column_id == done_column.id
+
+      failure = %{"exit_code" => 1, "output" => "push rejected", "duration_ms" => 500}
+      conn |> patch(~p"/api/tasks/#{goal.id}/after_goal", failure) |> json_response(200)
+
+      # The job runs, is done with the goal and is not retried.
+      assert %{success: 1, failure: 0} =
+               Oban.drain_queue(queue: :after_goal_grace, with_scheduled: true)
+
+      failed_goal = Tasks.get_task!(goal.id)
+
+      assert {failed_goal.after_goal_status, failed_goal.column_id} ==
+               {:pending, waiting_column_id}
+
+      assert [%{"exit_code" => 1, "output" => "push rejected"}] = failed_goal.after_goal_attempts
+
+      # A later success still finishes it.
+      success = %{"exit_code" => 0, "output" => "pushed", "duration_ms" => 500}
+      conn |> patch(~p"/api/tasks/#{goal.id}/after_goal", success) |> json_response(200)
+
+      finished_goal = Tasks.get_task!(goal.id)
+
+      assert {finished_goal.after_goal_status, finished_goal.column_id} ==
+               {:succeeded, done_column.id}
+
+      assert Enum.map(finished_goal.after_goal_attempts, & &1["exit_code"]) == [1, 0]
+    end
+  end
+
+  describe "PATCH /api/tasks/:id/after_goal — response" do
+    test "the after_goal response keeps its shape", ctx do
+      %{conn: conn, done_column: done_column} = ctx
+      %{goal: goal, child: child} = create_goal_with_single_child(ctx)
+      patch(conn, ~p"/api/tasks/#{child.id}/complete", valid_completion_params())
+      waiting_column_id = Tasks.get_task!(goal.id).column_id
+
+      shown = conn |> get(~p"/api/tasks/#{goal.id}") |> json_response(200)
+      task_view_keys = shown["data"] |> Map.drop(["attachments", "comment_count"]) |> Map.keys()
+
+      # A failure, then the success that moves the goal, which answers with
+      # the goal as it was before the move.
+      for exit_code <- [1, 0] do
+        report = %{"exit_code" => exit_code, "output" => "hook", "duration_ms" => 5}
+
+        body =
+          conn |> patch(~p"/api/tasks/#{goal.id}/after_goal", report) |> json_response(200)
+
+        assert Map.keys(body) == ["current_skills_version", "data"]
+        assert Map.keys(body["data"]) == task_view_keys
+        assert {body["data"]["id"], body["data"]["column_id"]} == {goal.id, waiting_column_id}
+      end
+
+      assert Tasks.get_task!(goal.id).column_id == done_column.id
+    end
   end
 
   describe "idempotency" do
@@ -783,7 +843,8 @@ defmodule KanbanWeb.API.AfterGoalControllerTest do
       assert [%Notification{}] = event_rows(:goal_completed, goal.id)
     end
 
-    test "a failure followed by the grace worker promotion sends both notifications", ctx do
+    test "a failure is not followed by a goal_completed until a success is reported (D519)",
+         ctx do
       %{conn: conn} = ctx
       %{goal: goal, child: child} = create_goal_with_single_child(ctx)
       patch(conn, ~p"/api/tasks/#{child.id}/complete", valid_completion_params())
@@ -792,6 +853,10 @@ defmodule KanbanWeb.API.AfterGoalControllerTest do
       Oban.drain_queue(queue: :after_goal_grace, with_scheduled: true)
 
       assert [%Notification{}] = event_rows(:after_goal_failed, goal.id)
+      assert [] = event_rows(:goal_completed, goal.id)
+
+      report(conn, goal, 0)
+
       assert [%Notification{}] = event_rows(:goal_completed, goal.id)
     end
   end

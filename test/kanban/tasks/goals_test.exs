@@ -420,6 +420,44 @@ defmodule Kanban.Tasks.GoalsTest do
     end
   end
 
+  describe "promote_after_grace_window/2 (D519)" do
+    setup %{board: board, goal: goal} do
+      goal = goal |> Ecto.Changeset.change(after_goal_status: :pending) |> Repo.update!()
+      %{goal: goal, done: column_fixture(board, %{name: "Done"})}
+    end
+
+    test "promotes a goal no agent has reported on", %{goal: goal, done: done} do
+      assert {:ok, updated} = Goals.promote_after_grace_window(goal.id, @attempt)
+
+      assert {updated.after_goal_status, updated.after_goal_attempts} == {:succeeded, [@attempt]}
+      assert Tasks.get_task!(goal.id).column_id == done.id
+    end
+
+    test "says why it skipped a goal, and writes nothing", %{goal: goal} do
+      failure = %{"exit_code" => 1, "output" => "boom"}
+      success = %{"exit_code" => 0, "output" => "ok"}
+
+      for {status, result, reason} <- [
+            {:pending, failure, :attempt_failed},
+            {:succeeded, success, :already_succeeded},
+            {nil, nil, :not_waiting}
+          ] do
+        before =
+          Task
+          |> Repo.get!(goal.id)
+          |> Ecto.Changeset.change(after_goal_status: status, after_goal_result: result)
+          |> Repo.update!()
+
+        assert Goals.promote_after_grace_window(goal.id, @attempt) == {:skipped, reason}
+        assert Repo.reload!(before) == before
+      end
+    end
+
+    test "skips a goal that is gone" do
+      assert Goals.promote_after_grace_window(-1, @attempt) == {:skipped, :not_found}
+    end
+  end
+
   describe "mark_after_goal_succeeded_and_promote/2 — a goal with open work" do
     setup %{board: board, column: column, goal: goal} do
       done = column_fixture(board, %{name: "Done"})

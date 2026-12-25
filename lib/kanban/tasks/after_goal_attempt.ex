@@ -18,7 +18,8 @@ defmodule Kanban.Tasks.AfterGoalAttempt do
   than `0`, a missing or non-integer one included. That is the rule
   `Kanban.Tasks.report_after_goal/2` uses to decide an attempt failed, and the
   rule the decision list's `hook_failed` items use
-  (`Kanban.Decisions.Sources.hook_failed/1`).
+  (`Kanban.Decisions.Sources.hook_failed/1`). `Kanban.AfterGoal.GraceWorker`
+  leaves a goal whose hook has failed open (`failed?/1`, D519).
   """
 
   alias Kanban.Tasks.Task

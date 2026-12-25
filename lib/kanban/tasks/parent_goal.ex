@@ -5,9 +5,10 @@ defmodule Kanban.Tasks.ParentGoal do
 
   A goal is open when it is a goal on the given board that is not archived, is
   not Done (by its status or by its column), and is not waiting for its
-  `after_goal` result. An agent is running that hook for finished work, and the
-  result, or `Kanban.AfterGoal.GraceWorker`, is about to move the goal to Done.
-  That holds even when the board gave the goal new work while it waited, which
+  `after_goal` result. That hook runs for finished work, and a successful
+  result, or `Kanban.AfterGoal.GraceWorker` when none arrives, moves the goal
+  to Done. A goal whose last attempt failed waits, and refuses new tasks, until
+  a success is reported. That holds even when the board gave the goal new work while it waited, which
   keeps it out of Done until that work is finished.
 
   `resolve/2` answers before anything is written, and `check_placement/3` then

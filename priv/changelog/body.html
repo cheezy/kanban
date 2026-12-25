@@ -633,6 +633,18 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>A goal whose <code>after_goal</code> hook failed stays
+              open.</strong> Five minutes after a goal's last task was
+              finished, Stride marked its <code>after_goal</code> hook as
+              succeeded and moved the goal to Done even when an agent had
+              reported that the hook failed, so work that was never pushed
+              looked finished. That now happens only when no report has
+              arrived. A goal whose last attempt failed stays where it is, with
+              its attempts kept, until an attempt succeeds, and the Stride apps
+              keep listing it under the decisions waiting for you. See
+              <code>docs/api/patch_tasks_id_after_goal.md</code>.
+            </li>
+            <li>
               <strong>A task sent back for changes no longer counts as
               completed.</strong> A task in Review that already had a completion
               time kept it when a reviewer sent it back to Doing, so the Agents

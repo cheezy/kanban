@@ -359,7 +359,7 @@ When `after_goal` is in the list:
 2. Report the result with `PATCH /api/tasks/:id/after_goal`, where `:id` is the **goal**, not the child task. The three fields sit at the top level of the body and all three are required
 3. A report with `exit_code: 0` moves the goal to Done. Any other exit code is recorded and the goal stays where it is: fix the problem, run the section again and report again
 
-The server never runs your section, so anything it does, such as a push, happens only if you run it. Completing the last child also starts a five-minute grace window, after which the server moves the goal to Done itself if no successful report has arrived. Do this before you loop back to Step 1. The request body, the curl example and how to find the goal when the human approved from the Review queue are in `stride-completing-tasks` under "The after_goal Hook (Last Task of a Goal)"; the endpoint reference is [PATCH /api/tasks/:id/after_goal](https://raw.githubusercontent.com/cheezy/kanban/refs/heads/main/docs/api/patch_tasks_id_after_goal.md).
+The server never runs your section, so anything it does, such as a push, happens only if you run it. Completing the last child also starts a five-minute grace window, after which the server moves the goal to Done itself if no report has arrived. After a failed report the goal stays out of Done until you report a success. Do this before you loop back to Step 1. The request body, the curl example and how to find the goal when the human approved from the Review queue are in `stride-completing-tasks` under "The after_goal Hook (Last Task of a Goal)"; the endpoint reference is [PATCH /api/tasks/:id/after_goal](https://raw.githubusercontent.com/cheezy/kanban/refs/heads/main/docs/api/patch_tasks_id_after_goal.md).
 
 ---
 
