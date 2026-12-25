@@ -947,11 +947,11 @@ The automatic approach is recommended for Claude Code users. Other platforms (Co
 
 ## Automatic Hook Execution via OpenCode Plugin
 
-OpenCode users can install the `stride-opencode` npm plugin, which provides automatic hook execution similar to Claude Code hooks but implemented as a native TypeScript plugin.
+OpenCode users can install the `stride-opencode` plugin, which provides automatic hook execution similar to Claude Code hooks but implemented as a native TypeScript plugin.
 
 **How it works:**
 
-The plugin subscribes to OpenCode's `tool.execute.before` and `tool.execute.after` events:
+The plugin subscribes to the events OpenCode sends before and after each tool call. The table gives OpenCode 1's names, `tool.execute.before` and `tool.execute.after`; OpenCode 2 calls them `execute.before` and `execute.after`:
 
 | OpenCode Event | API Pattern | Stride Hook |
 |---|---|---|
@@ -964,12 +964,23 @@ As with the Claude Code plugin, the `mark_reviewed` route runs `## after_review`
 
 **Installation:**
 
-Add to `opencode.json`:
+Add the plugin to `opencode.json`. On OpenCode 1 (1.18.29 or newer), use the `plugin` key:
+
 ```json
 {
   "plugin": ["github:cheezy/stride-opencode"]
 }
 ```
+
+On OpenCode 2, use `plugins`:
+
+```json
+{
+  "plugins": ["github:cheezy/stride-opencode"]
+}
+```
+
+Then copy the plugin's skills and agents into the project, as in [Install the Stride Plugin (OpenCode)](GETTING-STARTED-WITH-AI.md#install-the-stride-plugin-opencode). To check that the hooks are running, restart OpenCode (on OpenCode 2, run `opencode service restart` first) and ask the agent to run `printenv STRIDE_HOOKS_ACTIVE`. It prints the plugin's version, or nothing when they are not running.
 
 **Advantages over shell-based hooks:**
 - Cross-platform (macOS, Linux, Windows) without separate shell scripts

@@ -151,11 +151,19 @@ For a manual fallback, see the [Multi-Agent Instructions](MULTI-AGENT-INSTRUCTIO
 
 ### Install the Stride Plugin (OpenCode)
 
-Add the stride-opencode plugin to your project's `opencode.json`. It includes the `stride-workflow` skill, custom agents, and automatic hook execution.
+Add the stride-opencode plugin to your project's `opencode.json`. It includes the `stride-workflow` skill, custom agents, and automatic hook execution. On OpenCode 1 (1.18.29 or newer), use the `plugin` key:
 
 ```json
 {
   "plugin": ["github:cheezy/stride-opencode"]
+}
+```
+
+On OpenCode 2, use `plugins`:
+
+```json
+{
+  "plugins": ["github:cheezy/stride-opencode"]
 }
 ```
 
@@ -167,6 +175,8 @@ src=$(mktemp -d) && git clone https://github.com/cheezy/stride-opencode.git "$sr
   cp -R "$src/stride-opencode/skills/." .opencode/skills/ && \
   cp "$src/stride-opencode/agents/"*.md .opencode/agents/
 ```
+
+To check that the hooks are running, restart OpenCode (on OpenCode 2, run `opencode service restart` first) and ask the agent to run `printenv STRIDE_HOOKS_ACTIVE`. It prints the plugin's version, or nothing when they are not running.
 
 The [Multi-Agent Instructions](MULTI-AGENT-INSTRUCTIONS.md#7-opencode) have the global install.
 

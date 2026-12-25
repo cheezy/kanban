@@ -120,9 +120,24 @@ defmodule KanbanWeb.IntegrationsControllerTest do
       [note_classes] = query(html, "a[data-install-note-link]") |> LazyHTML.attribute("class")
       assert "underline" in String.split(note_classes)
 
-      for slug <- Integrations.slugs(), slug != "codex" do
+      for slug <- Integrations.slugs(), slug not in ["codex", "opencode"] do
         assert count(page_html(conn, slug), "[data-install-note]") == 0, slug
       end
+    end
+
+    test "the OpenCode page has an entry for each version and says older installs may not have run hooks",
+         %{conn: conn} do
+      html = page_html(conn, "opencode")
+      commands = texts(html, "[data-install-command]")
+
+      assert ~s({\n  "plugin": ["github:cheezy/stride-opencode"]\n}) in commands
+      assert ~s({\n  "plugins": ["github:cheezy/stride-opencode"]\n}) in commands
+      assert "printenv STRIDE_HOOKS_ACTIVE" in commands
+
+      assert texts(html, "[data-install-note]") |> Enum.join() =~ "1.52.1 or older"
+
+      assert hrefs(html, "a[data-install-note-link]") ==
+               ["https://github.com/cheezy/stride-opencode#updating-an-existing-install"]
     end
 
     test "each runtime page walks through the first task and links the guide", %{conn: conn} do

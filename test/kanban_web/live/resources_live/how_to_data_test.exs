@@ -4286,6 +4286,8 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
             "curl -fsSL https://raw.githubusercontent.com/cheezy/stride-codex/main/install.sh | bash -s -- --project\n",
             "irm https://raw.githubusercontent.com/cheezy/stride-codex/main/install.ps1 | iex",
             ~s("plugin": ["github:cheezy/stride-opencode"]),
+            ~s("plugins": ["github:cheezy/stride-opencode"]),
+            "printenv STRIDE_HOOKS_ACTIVE",
             "git clone https://github.com/cheezy/stride-opencode.git /tmp/stride-opencode",
             "curl -fsSL https://raw.githubusercontent.com/cheezy/stride-pi/main/install.sh | bash\n",
             "curl -fsSL https://raw.githubusercontent.com/cheezy/stride-pi/main/install.sh | bash -s -- --project\n",

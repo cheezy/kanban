@@ -506,10 +506,22 @@ defmodule KanbanWeb.API.AgentControllerTest do
       assert unix_install =~ "opencode.json"
       assert unix_install =~ "github:cheezy/stride-opencode"
 
+      # OpenCode 1 reads the plugin key and OpenCode 2 the plugins key
+      for install <- [unix_install, opencode["installation_windows"]] do
+        assert install =~ ~s(On OpenCode 1 (1.18.29 or newer\):\n# {"plugin": [)
+        assert install =~ ~s(On OpenCode 2:\n# {"plugins": [)
+      end
+
+      specific = response["memory_strategy"]["agent_specific_instructions"]["opencode"]
+      assert [first_step | _] = specific["steps"]
+      assert first_step =~ ~s({"plugin": ["github:cheezy/stride-opencode"]} on OpenCode 1)
+      assert first_step =~ ~s({"plugins": ["github:cheezy/stride-opencode"]} on OpenCode 2)
+
       # Verify note references the plugin
       assert is_binary(opencode["note"])
       assert opencode["note"] =~ "stride-opencode"
       assert opencode["note"] =~ "OpenCode"
+      assert opencode["note"] =~ "printenv STRIDE_HOOKS_ACTIVE"
     end
 
     test "Codex CLI format includes dedicated plugin with manual hooks", %{conn: conn} do

@@ -15892,11 +15892,6 @@ msgstr "Copilot 用の Stride マーケットプレイスを追加し、プラ�
 
 #: lib/kanban_web/integrations.ex
 #, elixir-autogen, elixir-format
-msgid "Add the plugin to opencode.json, in your project or in ~/.config/opencode/"
-msgstr "プロジェクトまたは ~/.config/opencode/ の opencode.json にプラグインを追加します"
-
-#: lib/kanban_web/integrations.ex
-#, elixir-autogen, elixir-format
 msgid "Agents that explore the code, review the change and diagnose failing hooks: %{names}."
 msgstr "コードを調べ、変更をレビューし、失敗したフックを診断するエージェント: %{names}。"
 
@@ -22189,3 +22184,28 @@ msgstr "%{task} の完了待ち"
 #, elixir-autogen, elixir-format
 msgid "Waiting for a task that is no longer on the board"
 msgstr "ボードにもう存在しないタスクの完了待ち"
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "Copy AGENTS.md. This replaces the file in your project: if you have your own, add this text to it instead"
+msgstr "AGENTS.md をコピーします。プロジェクトのファイルは置き換えられます。すでに独自のファイルがある場合は、代わりにこの内容を追記してください"
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "If you installed version 1.52.1 or older, your hooks may never have run. Update the plugin and copy the skills again."
+msgstr "バージョン 1.52.1 以前をインストールした場合、フックが一度も実行されていない可能性があります。プラグインを更新し、スキルをもう一度コピーしてください。"
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "OpenCode 1: add the plugin to opencode.json, in your project or in ~/.config/opencode/"
+msgstr "OpenCode 1: プロジェクトまたは ~/.config/opencode/ の opencode.json にプラグインを追加します"
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "OpenCode 2: add the plugin to the same file under the plugins key"
+msgstr "OpenCode 2: 同じファイルの plugins キーにプラグインを追加します"
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "Restart OpenCode (OpenCode 2: opencode service restart), then ask the agent to run this. It prints the plugin's version when the hooks are running"
+msgstr "OpenCode を再起動し（OpenCode 2 では opencode service restart）、エージェントにこのコマンドの実行を依頼します。フックが動作していれば、プラグインのバージョンが表示されます"

@@ -107,14 +107,14 @@ defmodule KanbanWeb.API.Agent.AgentSpecificInstructions do
         description:
           "For OpenCode users — install the Stride OpenCode plugin (recommended) or use generic skills as fallback",
         steps: [
-          "1. RECOMMENDED: Add to opencode.json: {\"plugin\": [\"github:cheezy/stride-opencode\"]}",
+          "1. RECOMMENDED: Add to opencode.json: {\"plugin\": [\"github:cheezy/stride-opencode\"]} on OpenCode 1 (1.18.29 or newer), {\"plugins\": [\"github:cheezy/stride-opencode\"]} on OpenCode 2",
           "2. Copy the skills and agents into the project, because OpenCode does not discover skills inside an installed plugin: src=$(mktemp -d) && git clone https://github.com/cheezy/stride-opencode.git \"$src/stride-opencode\" && mkdir -p .opencode/skills .opencode/agents && cp -R \"$src/stride-opencode/skills/.\" .opencode/skills/ && cp \"$src/stride-opencode/agents/\"*.md .opencode/agents/",
           "3. This provides 7 OpenCode-adapted skills + 5 custom agents + automatic hook execution",
           "4. Create .stride.md and .stride_auth.md files from the templates above",
           "5. Skills activate automatically when Stride API calls are made"
         ],
         note:
-          "The stride-opencode plugin provides OpenCode-adapted skills with OpenCode tool names and a native TypeScript plugin for automatic hook execution. The plugin runs your hooks; the skills and agents are copied into .opencode/skills/ and .opencode/agents/ (or ~/.config/opencode/ for a global install). See https://github.com/cheezy/stride-opencode for details."
+          "The stride-opencode plugin provides OpenCode-adapted skills with OpenCode tool names and a native TypeScript plugin for automatic hook execution. The plugin runs your hooks; the skills and agents are copied into .opencode/skills/ and .opencode/agents/ (or ~/.config/opencode/ for a global install). To check that the hooks are running, restart OpenCode (on OpenCode 2, run opencode service restart first) and run printenv STRIDE_HOOKS_ACTIVE in it: it prints the plugin's version, or nothing when they are not running. See https://github.com/cheezy/stride-opencode for details."
       },
       codex: %{
         description: "For Codex CLI users — install the Stride Codex plugin",

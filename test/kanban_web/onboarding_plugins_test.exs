@@ -23,7 +23,10 @@ defmodule KanbanWeb.OnboardingPluginsTest do
     ],
     "opencode" => [
       ~s({\n  "plugin": ["github:cheezy/stride-opencode"]\n}),
-      "# Clone once somewhere\ngit clone https://github.com/cheezy/stride-opencode.git /tmp/stride-opencode"
+      ~s({\n  "plugins": ["github:cheezy/stride-opencode"]\n}),
+      "git clone https://github.com/cheezy/stride-opencode.git /tmp/stride-opencode",
+      "cp /tmp/stride-opencode/AGENTS.md AGENTS.md",
+      "printenv STRIDE_HOOKS_ACTIVE"
     ],
     "pi" => [
       "curl -fsSL https://raw.githubusercontent.com/cheezy/stride-pi/main/install.sh | bash"

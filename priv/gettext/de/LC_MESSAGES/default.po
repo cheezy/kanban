@@ -15987,11 +15987,6 @@ msgstr "Den Stride-Marktplatz für Copilot hinzufügen und das Plugin installier
 
 #: lib/kanban_web/integrations.ex
 #, elixir-autogen, elixir-format
-msgid "Add the plugin to opencode.json, in your project or in ~/.config/opencode/"
-msgstr "Das Plugin in opencode.json eintragen, im Projekt oder in ~/.config/opencode/"
-
-#: lib/kanban_web/integrations.ex
-#, elixir-autogen, elixir-format
 msgid "Agents that explore the code, review the change and diagnose failing hooks: %{names}."
 msgstr "Agenten, die den Code erkunden, die Änderung prüfen und fehlschlagende Hooks diagnostizieren: %{names}."
 
@@ -22347,3 +22342,28 @@ msgstr "Wartet auf %{task}"
 #, elixir-autogen, elixir-format
 msgid "Waiting for a task that is no longer on the board"
 msgstr "Wartet auf eine Aufgabe, die nicht mehr auf dem Board ist"
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "Copy AGENTS.md. This replaces the file in your project: if you have your own, add this text to it instead"
+msgstr "AGENTS.md kopieren. Das ersetzt die Datei in Ihrem Projekt: Wenn Sie schon eine eigene haben, fügen Sie ihr stattdessen diesen Text hinzu"
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "If you installed version 1.52.1 or older, your hooks may never have run. Update the plugin and copy the skills again."
+msgstr "Wenn Sie Version 1.52.1 oder älter installiert haben, sind Ihre Hooks möglicherweise nie gelaufen. Aktualisieren Sie das Plugin und kopieren Sie die Skills erneut."
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "OpenCode 1: add the plugin to opencode.json, in your project or in ~/.config/opencode/"
+msgstr "OpenCode 1: Das Plugin in opencode.json eintragen, im Projekt oder in ~/.config/opencode/"
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "OpenCode 2: add the plugin to the same file under the plugins key"
+msgstr "OpenCode 2: Das Plugin in derselben Datei unter dem Schlüssel plugins eintragen"
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "Restart OpenCode (OpenCode 2: opencode service restart), then ask the agent to run this. It prints the plugin's version when the hooks are running"
+msgstr "OpenCode neu starten (OpenCode 2: opencode service restart) und dann den Agenten bitten, dies auszuführen. Es gibt die Version des Plugins aus, wenn die Hooks laufen"

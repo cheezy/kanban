@@ -15895,11 +15895,6 @@ msgstr "添加适用于 Copilot 的 Stride 市场并安装插件"
 
 #: lib/kanban_web/integrations.ex
 #, elixir-autogen, elixir-format
-msgid "Add the plugin to opencode.json, in your project or in ~/.config/opencode/"
-msgstr "将插件添加到项目或 ~/.config/opencode/ 中的 opencode.json"
-
-#: lib/kanban_web/integrations.ex
-#, elixir-autogen, elixir-format
 msgid "Agents that explore the code, review the change and diagnose failing hooks: %{names}."
 msgstr "负责探索代码、审查变更并诊断失败钩子的代理：%{names}。"
 
@@ -22192,3 +22187,28 @@ msgstr "等待 %{task}"
 #, elixir-autogen, elixir-format
 msgid "Waiting for a task that is no longer on the board"
 msgstr "等待的任务已不在看板上"
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "Copy AGENTS.md. This replaces the file in your project: if you have your own, add this text to it instead"
+msgstr "复制 AGENTS.md。这会替换项目中的该文件：如果你已有自己的文件，请改为将此内容添加到其中"
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "If you installed version 1.52.1 or older, your hooks may never have run. Update the plugin and copy the skills again."
+msgstr "如果你安装的是 1.52.1 或更早版本，你的钩子可能从未运行过。请更新插件并重新复制技能。"
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "OpenCode 1: add the plugin to opencode.json, in your project or in ~/.config/opencode/"
+msgstr "OpenCode 1：将插件添加到项目或 ~/.config/opencode/ 中的 opencode.json"
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "OpenCode 2: add the plugin to the same file under the plugins key"
+msgstr "OpenCode 2：将插件添加到同一文件的 plugins 键下"
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "Restart OpenCode (OpenCode 2: opencode service restart), then ask the agent to run this. It prints the plugin's version when the hooks are running"
+msgstr "重启 OpenCode（OpenCode 2：opencode service restart），然后让代理运行此命令。钩子正常运行时，它会输出插件的版本"

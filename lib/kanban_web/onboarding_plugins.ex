@@ -63,8 +63,10 @@ defmodule KanbanWeb.OnboardingPlugins do
     * **Claude Code, Copilot and Codex install through a marketplace**
       (`uses_marketplace`). Codex's marketplace install needs no extra step,
       unlike its setup script, which leaves the hook to register by hand.
-    * **OpenCode takes two blocks**: the `opencode.json` plugin entry, then
-      copying the skills, subagents and commands into the project.
+    * **OpenCode takes five blocks**: the `opencode.json` plugin entry for
+      OpenCode 1 and the one for OpenCode 2, copying the skills, subagents and
+      commands into the project, copying `AGENTS.md`, and the check that the
+      hooks are running.
     * **Gemini and Pi** install from their own repository.
 
   Facts the Integrations catalog does not hold stay here:
@@ -160,7 +162,7 @@ defmodule KanbanWeb.OnboardingPlugins do
     "copilot" => [[0]],
     "gemini" => [[0]],
     "codex" => [[3, 4]],
-    "opencode" => [[0], [1]],
+    "opencode" => [[0], [1], [2], [3], [4]],
     "pi" => [[0]]
   }
 

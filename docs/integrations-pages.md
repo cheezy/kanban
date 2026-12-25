@@ -23,7 +23,8 @@ holds the list. Each runtime has:
 - its README on GitHub;
 - an optional install note, for a step the commands alone do not cover, with a
   link to the README section that explains it. Codex has one: its script
-  installs copy the hook, but the hook must be registered once by hand;
+  installs copy the hook, but the hook must be registered once by hand.
+  OpenCode has one too: hooks may never have run in releases up to 1.52.1;
 - a `preview` flag, which shows a Preview badge on both pages. No runtime is
   in preview today.
 

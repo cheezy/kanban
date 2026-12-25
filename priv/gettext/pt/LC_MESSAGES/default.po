@@ -15960,11 +15960,6 @@ msgstr "Adicione o marketplace do Stride para o Copilot e instale o plugin"
 
 #: lib/kanban_web/integrations.ex
 #, elixir-autogen, elixir-format
-msgid "Add the plugin to opencode.json, in your project or in ~/.config/opencode/"
-msgstr "Adicione o plugin ao opencode.json, no seu projeto ou em ~/.config/opencode/"
-
-#: lib/kanban_web/integrations.ex
-#, elixir-autogen, elixir-format
 msgid "Agents that explore the code, review the change and diagnose failing hooks: %{names}."
 msgstr "Agentes que exploram o código, revisam a mudança e diagnosticam hooks com falha: %{names}."
 
@@ -22320,3 +22315,28 @@ msgstr "Aguardando %{task}"
 #, elixir-autogen, elixir-format
 msgid "Waiting for a task that is no longer on the board"
 msgstr "Aguardando uma tarefa que não está mais no quadro"
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "Copy AGENTS.md. This replaces the file in your project: if you have your own, add this text to it instead"
+msgstr "Copie o AGENTS.md. Isso substitui o arquivo do seu projeto: se você já tem o seu, adicione este texto a ele"
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "If you installed version 1.52.1 or older, your hooks may never have run. Update the plugin and copy the skills again."
+msgstr "Se você instalou a versão 1.52.1 ou anterior, seus hooks podem nunca ter sido executados. Atualize o plugin e copie os skills novamente."
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "OpenCode 1: add the plugin to opencode.json, in your project or in ~/.config/opencode/"
+msgstr "OpenCode 1: adicione o plugin ao opencode.json, no seu projeto ou em ~/.config/opencode/"
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "OpenCode 2: add the plugin to the same file under the plugins key"
+msgstr "OpenCode 2: adicione o plugin ao mesmo arquivo, na chave plugins"
+
+#: lib/kanban_web/integrations.ex
+#, elixir-autogen, elixir-format
+msgid "Restart OpenCode (OpenCode 2: opencode service restart), then ask the agent to run this. It prints the plugin's version when the hooks are running"
+msgstr "Reinicie o OpenCode (OpenCode 2: opencode service restart) e peça ao agente para executar isto. O comando mostra a versão do plugin quando os hooks estão funcionando"

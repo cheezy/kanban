@@ -229,11 +229,19 @@ gemini extensions install https://github.com/cheezy/stride-gemini
 
 Installation is two steps, because OpenCode loads plugins and skills through different mechanisms.
 
-**Step 1 — the plugin** (runs your hooks). Add it to the project's `opencode.json`, or the global `~/.config/opencode/opencode.json`:
+**Step 1 — the plugin** (runs your hooks). Add it to the project's `opencode.json`, or the global `~/.config/opencode/opencode.json`. On OpenCode 1 (1.18.29 or newer), use the `plugin` key:
 
 ```json
 {
   "plugin": ["github:cheezy/stride-opencode"]
+}
+```
+
+On OpenCode 2, use `plugins`:
+
+```json
+{
+  "plugins": ["github:cheezy/stride-opencode"]
 }
 ```
 
@@ -249,6 +257,8 @@ src=$(mktemp -d) && git clone https://github.com/cheezy/stride-opencode.git "$sr
 The fresh `mktemp -d` directory and the `&&` chain mean nothing is copied unless the clone succeeded into a directory no one else could have prepared.
 
 For a global install, copy into `~/.config/opencode/skills/` and `~/.config/opencode/agents/` instead. The [stride-opencode README](https://github.com/cheezy/stride-opencode) has the full steps, including its commands and `AGENTS.md`.
+
+To check that the hooks are running, restart OpenCode (on OpenCode 2, run `opencode service restart` first) and ask the agent to run `printenv STRIDE_HOOKS_ACTIVE`. It prints the plugin's version, or nothing when they are not running.
 
 ### 8. Codex CLI
 
@@ -712,8 +722,9 @@ Invoke-WebRequest -Uri "https://raw.githubusercontent.com/cheezy/kanban/refs/hea
 # /plugin marketplace add cheezy/stride-marketplace
 # /plugin install stride@stride-marketplace
 
-# OpenCode: add "github:cheezy/stride-opencode" to opencode.json, then copy the
-# skills and agents (see Section 7: OpenCode)
+# OpenCode: add "github:cheezy/stride-opencode" to opencode.json, under "plugin"
+# on OpenCode 1 or "plugins" on OpenCode 2, then copy the skills and agents
+# (see Section 7: OpenCode)
 git clone https://github.com/cheezy/stride-opencode.git
 New-Item -ItemType Directory -Force -Path .opencode/skills, .opencode/agents
 Copy-Item -Recurse stride-opencode/skills/* .opencode/skills/

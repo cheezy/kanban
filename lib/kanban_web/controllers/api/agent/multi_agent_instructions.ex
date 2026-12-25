@@ -176,7 +176,7 @@ defmodule KanbanWeb.API.Agent.MultiAgentInstructions do
         },
         opencode: %{
           description:
-            "Stride OpenCode Plugin — provides 7 OpenCode-adapted skills, 5 custom agents, and automatic hook execution via npm plugin",
+            "Stride OpenCode Plugin — provides 7 OpenCode-adapted skills, 5 custom agents, and automatic hook execution via a plugin for OpenCode 1 and 2",
           plugin_repo: "https://github.com/cheezy/stride-opencode",
           skills_provided: [
             "stride-workflow",
@@ -195,11 +195,11 @@ defmodule KanbanWeb.API.Agent.MultiAgentInstructions do
             "hook-diagnostician"
           ],
           installation_unix:
-            "# 1. Add the plugin (runs your hooks) to opencode.json:\n# {\"plugin\": [\"github:cheezy/stride-opencode\"]}\n# 2. Copy the skills and agents into the project (OpenCode does not discover skills inside an installed plugin):\nsrc=$(mktemp -d) && git clone https://github.com/cheezy/stride-opencode.git \"$src/stride-opencode\" && mkdir -p .opencode/skills .opencode/agents && cp -R \"$src/stride-opencode/skills/.\" .opencode/skills/ && cp \"$src/stride-opencode/agents/\"*.md .opencode/agents/",
+            "# 1. Add the plugin (runs your hooks) to opencode.json. On OpenCode 1 (1.18.29 or newer):\n# {\"plugin\": [\"github:cheezy/stride-opencode\"]}\n# On OpenCode 2:\n# {\"plugins\": [\"github:cheezy/stride-opencode\"]}\n# 2. Copy the skills and agents into the project (OpenCode does not discover skills inside an installed plugin):\nsrc=$(mktemp -d) && git clone https://github.com/cheezy/stride-opencode.git \"$src/stride-opencode\" && mkdir -p .opencode/skills .opencode/agents && cp -R \"$src/stride-opencode/skills/.\" .opencode/skills/ && cp \"$src/stride-opencode/agents/\"*.md .opencode/agents/",
           installation_windows:
-            "# 1. Add the plugin (runs your hooks) to opencode.json:\n# {\"plugin\": [\"github:cheezy/stride-opencode\"]}\n# 2. Copy the skills and agents into the project (requires git):\ngit clone https://github.com/cheezy/stride-opencode.git && xcopy /E stride-opencode\\skills .opencode\\skills\\ && xcopy /E stride-opencode\\agents .opencode\\agents\\",
+            "# 1. Add the plugin (runs your hooks) to opencode.json. On OpenCode 1 (1.18.29 or newer):\n# {\"plugin\": [\"github:cheezy/stride-opencode\"]}\n# On OpenCode 2:\n# {\"plugins\": [\"github:cheezy/stride-opencode\"]}\n# 2. Copy the skills and agents into the project (requires git):\ngit clone https://github.com/cheezy/stride-opencode.git && xcopy /E stride-opencode\\skills .opencode\\skills\\ && xcopy /E stride-opencode\\agents .opencode\\agents\\",
           note:
-            "The stride-opencode plugin provides 7 OpenCode-adapted skills with OpenCode tool names, 5 custom agents, and a native TypeScript plugin for automatic hook execution via tool.execute.before/after events. Installation is two steps: the opencode.json plugin entry runs your hooks, and the skills and agents are copied into .opencode/skills/ and .opencode/agents/. See https://github.com/cheezy/stride-opencode for details.",
+            "The stride-opencode plugin provides 7 OpenCode-adapted skills with OpenCode tool names, 5 custom agents, and a native TypeScript plugin for automatic hook execution around each tool call, on OpenCode 1 (1.18.29 or newer) and OpenCode 2. Installation is two steps: the opencode.json entry (plugin on OpenCode 1, plugins on OpenCode 2) runs your hooks, and the skills and agents are copied into .opencode/skills/ and .opencode/agents/. To check that the hooks are running, restart OpenCode (on OpenCode 2, run opencode service restart first) and run printenv STRIDE_HOOKS_ACTIVE in it: it prints the plugin's version, or nothing when they are not running. See https://github.com/cheezy/stride-opencode for details.",
           fallback_note:
             "For a global install, copy the skills and agents into ~/.config/opencode/skills/ and ~/.config/opencode/agents/ instead of the project's .opencode/ directories."
         },
@@ -297,7 +297,7 @@ defmodule KanbanWeb.API.Agent.MultiAgentInstructions do
         "Cursor users: Install 7 Stride skills (including stride-workflow orchestrator) to .cursor/skills/ - see multi_agent_instructions.cursor for curl commands",
         "Windsurf users: Install 7 Stride skills (including stride-workflow orchestrator) to .windsurf/skills/ - see multi_agent_instructions.windsurf for curl commands",
         "Gemini CLI users: RECOMMENDED: gemini extensions install https://github.com/cheezy/stride-gemini (7 skills + 5 agents). Fallback: install Claude Code skills to .gemini/skills/",
-        "OpenCode users: Add \"github:cheezy/stride-opencode\" to the opencode.json plugin array (auto hooks), then copy its 7 skills + 5 agents into .opencode/skills/ and .opencode/agents/ - see multi_agent_instructions.opencode",
+        "OpenCode users: Add \"github:cheezy/stride-opencode\" to the opencode.json plugin array, or plugins on OpenCode 2 (auto hooks), then copy its 7 skills + 5 agents into .opencode/skills/ and .opencode/agents/ - see multi_agent_instructions.opencode",
         "Codex CLI users: RECOMMENDED: curl -fsSL https://raw.githubusercontent.com/cheezy/stride-codex/main/install.sh | bash (7 skills + 5 agents). Manual hook execution.",
         "Pi users: RECOMMENDED: download https://raw.githubusercontent.com/cheezy/stride-pi/main/install.sh, read it, then run it with bash (11 skills: the 7 Stride skills plus 4 that stand in for subagents). Add --project for a project-local install - see multi_agent_instructions.pi",
         "Kimi Code CLI (k2.5) users: Enhanced AGENTS.md with stride-workflow orchestrator, verification checklist, and enforcement messaging. Append to existing AGENTS.md or create new"
@@ -307,7 +307,7 @@ defmodule KanbanWeb.API.Agent.MultiAgentInstructions do
         "RECOMMENDED: Backup existing config: cp .cursorrules .cursorrules.backup",
         "ALTERNATIVE: Append Stride instructions: echo '\\n\\n# Stride Integration' >> .cursorrules && curl -s [url] >> .cursorrules",
         "ALTERNATIVE: Download to temp location and manually merge: curl -o /tmp/stride-instructions.txt [url]",
-        "For OpenCode: Add the plugin to the opencode.json plugin array, then copy the skills and agents to .opencode/skills/ and .opencode/agents/",
+        "For OpenCode: Add the plugin to the opencode.json plugin array, or plugins on OpenCode 2, then copy the skills and agents to .opencode/skills/ and .opencode/agents/",
         "For Codex CLI: Install globally with install.sh or copy skills to .agents/skills/ and agents to .agents/agents/",
         "For Pi: Install globally with install.sh, or pass --project to install into .pi/skills/",
         "For Kimi Code CLI (k2.5): Use append-mode installation to add Stride instructions to existing AGENTS.md",

@@ -281,20 +281,35 @@ defmodule KanbanWeb.UserLive.ConfirmationTest do
       refute has_element?(lv, "#workflow-copy-codex-1")
     end
 
-    test "OpenCode shows both install blocks, each titled and with its own copy button", %{
-      lv: lv
-    } do
+    test "OpenCode shows an entry for each version, the copies and the check, each with its own copy button",
+         %{lv: lv} do
       html = lv |> element(~s{button[phx-value-agent="opencode"]}) |> render_click()
 
-      assert html =~ "github:cheezy/stride-opencode"
-      assert html =~ "cp -R /tmp/stride-opencode/skills/. .opencode/skills/"
-      refute html =~ "Add to opencode.json:"
-      assert html =~ "Add the plugin to opencode.json, in your project or in ~/.config/opencode/"
-      assert html =~ "Copy the skills, subagents and commands into your project"
-      assert has_element?(lv, "#workflow-copy-opencode-0")
-      assert has_element?(lv, "#workflow-copy-opencode-1")
-      assert copy_target(lv, "workflow-copy-opencode-0") == "#workflow-command-opencode-0"
-      assert copy_target(lv, "workflow-copy-opencode-1") == "#workflow-command-opencode-1"
+      for text <- [
+            "OpenCode 1: add the plugin to opencode.json, in your project or in ~/.config/opencode/",
+            "OpenCode 2: add the plugin to the same file under the plugins key",
+            "Copy the skills, subagents and commands into your project",
+            "cp -R /tmp/stride-opencode/skills/. .opencode/skills/",
+            "This replaces the file in your project",
+            "Restart OpenCode (OpenCode 2: opencode service restart), then ask the agent to run this."
+          ] do
+        assert html =~ text, text
+      end
+
+      for {command, index} <- [
+            {~s("plugin": ["github:cheezy/stride-opencode"]), 0},
+            {~s("plugins": ["github:cheezy/stride-opencode"]), 1},
+            {"git clone https://github.com/cheezy/stride-opencode.git", 2},
+            {"cp /tmp/stride-opencode/AGENTS.md AGENTS.md", 3},
+            {"printenv STRIDE_HOOKS_ACTIVE", 4}
+          ] do
+        assert has_element?(lv, "#workflow-command-opencode-#{index}", command), command
+
+        assert copy_target(lv, "workflow-copy-opencode-#{index}") ==
+                 "#workflow-command-opencode-#{index}"
+      end
+
+      refute has_element?(lv, "#workflow-copy-opencode-5")
     end
 
     test "every Copy button copies its own code element through stride:copy", %{lv: lv} do

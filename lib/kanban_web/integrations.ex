@@ -299,33 +299,46 @@ defmodule KanbanWeb.Integrations do
       install: [
         %Step{
           title:
-            gettext("Add the plugin to opencode.json, in your project or in ~/.config/opencode/"),
+            gettext(
+              "OpenCode 1: add the plugin to opencode.json, in your project or in ~/.config/opencode/"
+            ),
           command: ~s({\n  "plugin": ["github:cheezy/stride-opencode"]\n}),
+          lang: "json",
+          source: "stride-opencode"
+        },
+        %Step{
+          title: gettext("OpenCode 2: add the plugin to the same file under the plugins key"),
+          command: ~s({\n  "plugins": ["github:cheezy/stride-opencode"]\n}),
           lang: "json",
           source: "stride-opencode"
         },
         %Step{
           title: gettext("Copy the skills, subagents and commands into your project"),
           command: """
-          # Clone once somewhere
           git clone https://github.com/cheezy/stride-opencode.git /tmp/stride-opencode
-
-          # Copy the 7 skills (each is a directory with a SKILL.md; stride-workflow/ also
-          # carries continuous mode's three scripts: stride-wait.sh, stride-continuous.sh, stride-skip-list.sh)
-          mkdir -p .opencode/skills
+          mkdir -p .opencode/skills .opencode/agents .opencode/commands
           cp -R /tmp/stride-opencode/skills/. .opencode/skills/
-
-          # Copy the 5 subagent markdown files
-          mkdir -p .opencode/agents
           cp /tmp/stride-opencode/agents/*.md .opencode/agents/
-
-          # Copy the 3 native commands (/create-tasks, /create-goals, /work-continuously)
-          mkdir -p .opencode/commands
-          cp /tmp/stride-opencode/commands/*.md .opencode/commands/
-
-          # Copy the project-level AGENTS.md (orientation for the main agent)
-          cp /tmp/stride-opencode/AGENTS.md AGENTS.md\
+          cp /tmp/stride-opencode/commands/*.md .opencode/commands/\
           """,
+          lang: "bash",
+          source: "stride-opencode"
+        },
+        %Step{
+          title:
+            gettext(
+              "Copy AGENTS.md. This replaces the file in your project: if you have your own, add this text to it instead"
+            ),
+          command: "cp /tmp/stride-opencode/AGENTS.md AGENTS.md",
+          lang: "bash",
+          source: "stride-opencode"
+        },
+        %Step{
+          title:
+            gettext(
+              "Restart OpenCode (OpenCode 2: opencode service restart), then ask the agent to run this. It prints the plugin's version when the hooks are running"
+            ),
+          command: "printenv STRIDE_HOOKS_ACTIVE",
           lang: "bash",
           source: "stride-opencode"
         }
@@ -333,7 +346,12 @@ defmodule KanbanWeb.Integrations do
       listing_kind: :repository,
       listing_url: "https://github.com/cheezy/stride-opencode",
       docs_url: "https://github.com/cheezy/stride-opencode#readme",
-      preview: false
+      preview: false,
+      install_note:
+        gettext(
+          "If you installed version 1.52.1 or older, your hooks may never have run. Update the plugin and copy the skills again."
+        ),
+      install_note_url: "https://github.com/cheezy/stride-opencode#updating-an-existing-install"
     }
   end
 
