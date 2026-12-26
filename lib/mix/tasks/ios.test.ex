@@ -7,7 +7,8 @@ defmodule Mix.Tasks.Ios.Test do
 
   It first checks the Swift the branch adds against the lessons in the
   `stride-ios` skills, as `mix ios.lessons` does, and stops before building when
-  a line breaks one. Then it prints what is being built, every test's result,
+  a line breaks one. It stops too while Xcode still owes its first-launch step,
+  which only a person with an administrator password can run. Then it prints what is being built, every test's result,
   and any error or compiler warning. The complete `xcodebuild` output is in
   `mobile/ios/build/ios.test.log`. The task fails when `xcodebuild` fails, and
   also when no Swift Testing test ran, so a scheme that lost its tests does not
@@ -79,8 +80,7 @@ defmodule Mix.Tasks.Ios.Test do
     {own, extra} = Ios.split_args(args)
     {flags, only} = OptionParser.parse!(own, strict: @switches)
 
-    Lessons.check!(opts)
-    Ios.generate_project!(opts)
+    prepare!(opts)
 
     simulator = Simulator.from_flags!(flags, opts)
     record = %{Record.collect(simulator, only, extra, opts) | audits: flags[:audits] || false}
@@ -89,6 +89,12 @@ defmodule Mix.Tasks.Ios.Test do
     |> run_tests(record, flags, opts)
     |> report(only)
     |> write_record(record, opts)
+  end
+
+  defp prepare!(opts) do
+    Lessons.check!(opts)
+    Ios.check_first_launch!(opts)
+    Ios.generate_project!(opts)
   end
 
   defp run_tests(simulator, record, flags, opts) do

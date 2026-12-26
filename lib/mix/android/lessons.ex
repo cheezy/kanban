@@ -88,7 +88,7 @@ defmodule Mix.Android.Lessons do
 
   # A doc comment line that counts the things a screen or model holds in words:
   # the count goes stale when the code changes and the doc does not.
-  @doc_count ~r/^\s*(?:\/\*\*|\*)\s.*\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:\w+\s+)?(?:rows|items|cards|lines|pills|columns|buttons|steps|states|sides|chips|sections|tabs)\b/i
+  @doc_count ~r/^\s*(?:\/\*\*|\*)\s.*\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:\w+\s+)?(?:rows|items|cards|lines|pills|columns|buttons|steps|states|sides|chips|sections|tabs|switches|events|updates|decisions|kinds|types|modes|channels)\b/i
 
   # A click handler that does nothing: an action not built yet is disabled.
   @empty_click ~r/\bon(?:Click|LongClick|DoubleClick)\s*=\s*\{\s*\}|\.(?:clickable|combinedClickable)(?:\([^)]*\))?\s*\{\s*\}/

@@ -22,6 +22,7 @@ defmodule Mix.Tasks.Ios.TestTest do
     assert @task.test(@simulator, opts) == :ok
 
     assert calls(dir) == [
+             "xcodebuild -checkFirstLaunchStatus",
              "xcodegen generate --quiet --spec mobile/ios/project.yml",
              "xcrun simctl list devices available -j",
              "xcodebuild -version",
@@ -185,7 +186,41 @@ defmodule Mix.Tasks.Ios.TestTest do
       @task.test(["--simulator", "iPod"], opts)
     end
 
-    refute called?(dir, "xcodebuild")
+    refute called?(dir, ~r/^xcodebuild test/)
+  end
+
+  describe "Xcode's first launch" do
+    test "stops before the project and the simulators while it is owed", %{tmp_dir: dir} do
+      opts = stub_tools!(dir, %{"xcodebuild" => first_launch("exit 69")})
+
+      assert_raise Mix.Error, ~r/sudo xcodebuild -runFirstLaunch.*tests as not run/s, fn ->
+        @task.test(@simulator, opts)
+      end
+
+      assert calls(dir) == ["xcodebuild -checkFirstLaunchStatus"]
+    end
+
+    test "goes on when the check answers with another failure", %{tmp_dir: dir} do
+      opts = stub_tools!(dir, %{"xcodebuild" => first_launch("exit 64")})
+
+      assert @task.test(@simulator, opts) == :ok
+      assert called?(dir, ~r/^xcodebuild test/)
+    end
+
+    test "says so when Xcode is not installed", %{tmp_dir: dir} do
+      opts = [root: dir, find_executable: fn _name -> nil end]
+
+      assert_raise Mix.Error, ~r/xcodebuild is not installed/, fn ->
+        Mix.Ios.check_first_launch!(opts)
+      end
+    end
+
+    defp first_launch(answer) do
+      """
+      [ "$1" = -checkFirstLaunchStatus ] && #{answer}
+      echo '✔ Test run with 3 tests in 1 suite passed'
+      """
+    end
   end
 
   test "checks the iOS lessons first and builds nothing when a line breaks one", %{tmp_dir: dir} do

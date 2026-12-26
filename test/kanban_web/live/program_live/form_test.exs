@@ -191,8 +191,9 @@ defmodule KanbanWeb.ProgramLive.FormTest do
 
       {:ok, form_live, html} = live(conn, ~p"/programs/#{program}/edit")
       refute html =~ "Stranded"
-      refute html =~ "2031"
       assert has_element?(form_live, "[data-member-targets] #{row(stranded.id)}")
+      # Only the text of the list: an id or a token in the page can hold "2031".
+      refute has_element?(form_live, "[data-member-targets]", "2031")
 
       assert has_element?(
                form_live,

@@ -177,7 +177,14 @@ defmodule Mix.Tasks.Android.LessonsReviewTest do
           ~S| * Two sunken rows while the roster loads.|,
           ~S|/** The three sides the Agents switch shows. */|,
           ~S| * lays out its five columns in order|,
-          ~S|    /** How the bar lays out its three buttons. */|
+          ~S|    /** How the bar lays out its three buttons. */|,
+          ~S|/** Sets the nine switches at once. */|,
+          ~S| * The nine push events a person can turn on.|,
+          ~S| * four decisions, then the rest|,
+          ~S| * and five updates after them|,
+          ~S| * One of the two kinds a wait has, or two types.|,
+          ~S|/** Reads the two modes. */|,
+          ~S| * Creates the nine notification channels.|
         ] do
       test "catches #{line}" do
         assert ids(@core, unquote(line)) == ["doc-count"]
@@ -190,6 +197,9 @@ defmodule Mix.Tasks.Android.LessonsReviewTest do
       assert ids(@core, ~S| * One page of a column, 100 cards at most.|) == []
       assert ids(@core, ~S| * Tells apart two agents with one name.|) == []
       assert ids(@core, ~S| * The sides the Agents switch shows, in the board's order.|) == []
+      assert ids(@core, ~S|/** Sets every push switch at once. */|) == []
+      assert ids(@core, ~S| * The push events a person can turn on, decisions first.|) == []
+      assert ids(@core, ~S| * An agent that has waited two minutes.|) == []
     end
 
     test "leaves line comments, code and the tests alone" do

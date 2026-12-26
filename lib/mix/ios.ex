@@ -15,6 +15,9 @@ defmodule Mix.Ios do
   @scheme "Stride"
   @default_simulator "iPhone 17"
 
+  # What `xcodebuild -checkFirstLaunchStatus` exits with while the step is owed.
+  @first_launch_owed 69
+
   # Homebrew's folders, which a Stride hook may start without.
   @extra_dirs ["/opt/homebrew/bin", "/usr/local/bin"]
 
@@ -57,6 +60,26 @@ defmodule Mix.Ios do
   def find_executable(name) do
     System.find_executable(name) ||
       Enum.find_value(@extra_dirs, &System.find_executable(Path.join(&1, name)))
+  end
+
+  @doc """
+  Stops when Xcode still owes its first-launch step, as after an Xcode update.
+  Until a person runs it with an administrator password, the simulator tools
+  hang or fail in ways that do not name the cause. Any other answer goes on.
+  """
+  @spec check_first_launch!(keyword()) :: :ok
+  def check_first_launch!(opts) do
+    case capture("xcodebuild", ["-checkFirstLaunchStatus"], opts) do
+      {_output, @first_launch_owed} -> Mix.raise(first_launch_message())
+      _answered -> :ok
+    end
+  end
+
+  defp first_launch_message do
+    "Xcode has not finished its first launch, so no iOS test can run. It needs an " <>
+      "administrator password: run `sudo xcodebuild -runFirstLaunch`, or open Xcode once. " <>
+      "Until then the code can only be compiled, with `xcodebuild build-for-testing " <>
+      "-destination 'generic/platform=iOS Simulator'`; report the iOS tests as not run."
   end
 
   @doc "Generates the git-ignored Xcode project from `mobile/ios/project.yml`."
