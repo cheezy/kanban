@@ -62,8 +62,8 @@ defmodule KanbanWeb.AgentsLive.WallState do
   The Up next card is the page's as well, and only a load changes its tasks. It is nil
   until the first one, so the page never says that nothing is ready before it has
   looked. `changed_by?/2` says which changes need a load: no agent event reports an
-  unclaimed task that is moved, reordered, edited, archived or unblocked, or a task
-  completed or reopened in its edit form.
+  unclaimed task that is moved, reordered, edited, archived or unblocked, a task
+  completed or reopened in its edit form, or a new title of a task an agent holds.
 
   A broadcast's event also joins the latest activity when its board is shown,
   whether or not the wall holds its task. Otherwise only a load changes the
@@ -88,6 +88,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
   alias KanbanWeb.AgentsLive.PanelSelection
+  alias KanbanWeb.AgentsLive.ShownEdits
   alias KanbanWeb.WallTile
   alias Phoenix.LiveView.Socket
 
@@ -179,9 +180,10 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   @doc """
   Whether a change needs a load: one to a task, or to any of several, that can change the
-  tile of a goal whose after-goal step failed or the Up next card, or that puts the task
-  on Finished today or takes it off, or a new order of a column's tasks that can change
-  the card.
+  tile of a goal whose after-goal step failed or the Up next card, that puts the task
+  on Finished today or takes it off, or that changes what the page shows of a task it
+  holds (`KanbanWeb.AgentsLive.ShownEdits`), or a new order of a column's tasks that can
+  change the card.
   """
   @spec changed_by?(map(), Task.t() | [Task.t()] | Column.t()) :: boolean()
   def changed_by?(assigns, tasks) when is_list(tasks),
@@ -192,7 +194,8 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   def changed_by?(%{failed_goals: failed_goals, up_next: up_next} = assigns, task) do
     FailedGoals.changed_by?(failed_goals, task, assigns.board_id) or
-      UpNext.changed_by?(up_next, task) or finished_changed?(assigns, task)
+      UpNext.changed_by?(up_next, task) or finished_changed?(assigns, task) or
+      ShownEdits.on_wall?(assigns, task)
   end
 
   # A status saved in the edit form sends no agent event (D524).

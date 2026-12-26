@@ -29,7 +29,8 @@ defmodule KanbanWeb.AgentsLive do
   the debounced load, since only a load reads the goals whose step failed. So does any
   other change to a goal with an after-goal attempt, to a task of a goal that has a
   tile, to a task the Up next card depends on or to one that comes on Finished today or
-  leaves it (`KanbanWeb.AgentsLive.WallState.changed_by?/2`), which arrives as
+  leaves it, and an edit that changes what the page shows of a held or finished task,
+  such as its title (`KanbanWeb.AgentsLive.WallState.changed_by?/2`), which arrives as
   `{Kanban.Tasks, _, task}` or `{:task_updated, task}` on its board's topic, and so do
   the archive of a board's old completed tasks and a change of its columns. The tasks of a
   bulk action and a new order of Ready arrive on the agents topics, as
@@ -325,7 +326,8 @@ defmodule KanbanWeb.AgentsLive do
 
   # The agents topic reports the changes to claimed tasks. A change to a goal whose
   # after-goal step was tried, to one of its finished tasks or to an unclaimed task comes
-  # only here, and is ignored unless it can change what the page shows.
+  # only here, as does an ordinary edit, and is ignored unless it can change what the page
+  # shows.
   def handle_info({Kanban.Tasks, _event, %Task{} = task}, socket),
     do: {:noreply, refresh_if_shown(socket, task)}
 

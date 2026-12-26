@@ -242,8 +242,14 @@ defmodule KanbanWeb.AgentsLive.WallFinishedTodayTest do
     save = fn attrs -> task |> Repo.reload!() |> Tasks.update_task(attrs) end
     waits? = fn view -> :sys.get_state(view.pid).socket.assigns.refresh_scheduled? end
 
-    {:ok, _task} = save.(%{title: "Another title"})
+    # What a row does not show changes nothing, and what it shows does (D538).
+    {:ok, _task} = save.(%{description: "Another description"})
     refute waits?.(view)
+
+    {:ok, _task} = save.(%{title: "Another title"})
+    assert waits?.(view)
+    send(view.pid, :refresh_agents_data)
+    assert has_element?(view, "[data-finished-task]", "Another title")
 
     {:ok, _task} = save.(%{status: :open})
     assert waits?.(view)

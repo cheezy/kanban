@@ -6,8 +6,9 @@ defmodule KanbanWeb.AgentsLive.BoardTopics do
   A task change broadcasts to `"agents:ID"`, so only a change on one of the viewer's
   boards reaches the page (D125). `"board:ID"` brings
   `{Kanban.Boards, :members_changed, board_id}`, the signal of a lost or deleted board,
-  the changes to a goal whose after-goal step was tried or to the Up next card, and
-  those of the open comment thread.
+  the changes to a goal whose after-goal step was tried or to the Up next card, the edits
+  that change what the page shows of a held or finished task
+  (`KanbanWeb.AgentsLive.ShownEdits`), and those of the open comment thread.
   """
 
   alias Kanban.Accounts.User

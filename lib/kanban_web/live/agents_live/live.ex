@@ -37,7 +37,9 @@ defmodule KanbanWeb.AgentsLive.Live do
   (`{:agent_activity, payload}`) is applied to the panel without a query, together with
   the others that arrive close to it (`KanbanWeb.AgentsLive.WaitingEvents`), as on
   `/agents`; any other `{:agent_event, _}` (a claim, a completion, a held task
-  archived) reads the panel again, at most once per `@refresh_debounce_ms`. Every 15 seconds a
+  archived) reads the panel again, at most once per `@refresh_debounce_ms`. So does an edit
+  that changes what the panel shows of a task or a goal, such as its title, which comes on
+  the board's topic (`KanbanWeb.AgentsLive.ShownEdits`). Every 15 seconds a
   `:tick` (`KanbanWeb.AgentsLive.Tick`) moves the panel's light on without a
   query. A replay shows a past claim, follows neither and has no timer.
 
@@ -54,12 +56,14 @@ defmodule KanbanWeb.AgentsLive.Live do
   alias Kanban.Agents.LivePanel
   alias Kanban.Boards
   alias Kanban.Boards.AccessSignal
+  alias Kanban.Tasks.Task
   alias KanbanWeb.AgentKey
   alias KanbanWeb.AgentsLive.AppsView
   alias KanbanWeb.AgentsLive.CommentActions
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.FollowActions
   alias KanbanWeb.AgentsLive.ReleaseActions
+  alias KanbanWeb.AgentsLive.ShownEdits
   alias KanbanWeb.AgentsLive.Tick
   alias KanbanWeb.AgentsLive.WaitingEvents
   alias KanbanWeb.LiveAgentPanel
@@ -156,6 +160,17 @@ defmodule KanbanWeb.AgentsLive.Live do
 
   def handle_info(:refresh, socket),
     do: {:noreply, socket |> assign(refresh_scheduled?: false) |> reload()}
+
+  # An ordinary edit sends no agent event, so it comes only on the board's topic (D538).
+  def handle_info({Kanban.Tasks, _event, %Task{} = task}, socket),
+    do: {:noreply, refresh_if_shown(socket, [task])}
+
+  def handle_info({:task_updated, %Task{} = task}, socket),
+    do: {:noreply, refresh_if_shown(socket, [task])}
+
+  # The tasks of a bulk action, on the agents topic.
+  def handle_info({:tasks_changed, tasks}, socket),
+    do: {:noreply, refresh_if_shown(socket, tasks)}
 
   def handle_info(message, socket)
       when is_tuple(message) and elem(message, 0) in @comment_sources,
@@ -328,6 +343,15 @@ defmodule KanbanWeb.AgentsLive.Live do
         socket
     end
   end
+
+  # A replay's content is one card of the past, which follows nothing.
+  defp refresh_if_shown(%{assigns: %{live_action: :show} = assigns} = socket, tasks) do
+    if Enum.any?(tasks, &ShownEdits.on_panel?(assigns.content, &1, assigns.visible_ids)),
+      do: schedule_refresh(socket),
+      else: socket
+  end
+
+  defp refresh_if_shown(socket, _tasks), do: socket
 
   defp schedule_refresh(%{assigns: %{refresh_scheduled?: true}} = socket), do: socket
 

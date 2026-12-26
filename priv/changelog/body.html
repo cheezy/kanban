@@ -775,6 +775,20 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>The Agents page shows a task's new title at
+              once.</strong> When someone renamed a task an agent was working
+              on and nothing was waiting in Ready, its tile kept the old title
+              until something else refreshed the page. The tile, the agent's
+              open panel, the <strong>Finished today</strong> list and the
+              agent's own page now follow such an edit within a second,
+              whatever is in Ready. So do a new or a deleted goal, a new
+              assignee, a finished task that someone reopens in its form and
+              every other detail of a task they show. An edit of something
+              they don't show, such as the description, still makes the
+              Agents page read the data again only when a task in Ready
+              depends on it.
+            </li>
+            <li>
               <strong>The Agents page uses much less data while agents
               work.</strong> Each step an agent reported sent the tile of every
               other agent with a running step to your browser again: 328 KB for
