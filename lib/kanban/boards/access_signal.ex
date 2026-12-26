@@ -26,6 +26,11 @@ defmodule Kanban.Boards.AccessSignal do
       notification bell's hook keeps it (W3310). A channel that hears both
       rebuilds once.
 
+  Two pages listen too, while they are open: `/agents` (`KanbanWeb.AgentsLive`) and an
+  agent's own page (`KanbanWeb.AgentsLive.Live`). They re-read the viewer's boards on
+  every signal, also when it names only boards they already show: a member who becomes
+  an org-admin gains no board but owns each one from then on (D533).
+
   Plain Organization membership grants no board access, so adding a member
   (including SCIM provisioning) sends nothing.
 
@@ -40,7 +45,7 @@ defmodule Kanban.Boards.AccessSignal do
   on its next rebuild, and any channel joined after the import covers them.
 
   The message carries ids only, never a board name or task content, because
-  it fans out over PubSub. It is only a wake-up: a channel re-reads what the
+  it fans out over PubSub. It is only a wake-up: a listener re-reads what the
   person may see from the context for their own scope, so a signal can never
   widen it, and a board id in it is never subscribed directly. The topic is
   separate from the notification topic (`Kanban.Notifications.Broadcaster`)
@@ -51,7 +56,7 @@ defmodule Kanban.Boards.AccessSignal do
   `Kanban.Telemetry.AfterCommit.defer/2`: straight away when called after a
   commit, as the callers do, and held until the outer commit when the
   caller's transaction is wrapped in `Kanban.Telemetry.AfterCommit.after_commit/1`.
-  A user with no open channel has no subscriber, so the broadcast is a no-op.
+  A user with no open channel or page has no subscriber, so the broadcast is a no-op.
   """
 
   import Ecto.Query, warn: false

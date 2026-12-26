@@ -11,12 +11,14 @@ defmodule KanbanWeb.AgentsLive.FinishGoalActionTest do
   import Ecto.Query, only: [where: 3]
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
+  import Kanban.OrganizationsFixtures
   import Kanban.TasksFixtures
   import Phoenix.LiveViewTest
 
   alias Kanban.Boards
   alias Kanban.Boards.BoardUser
   alias Kanban.Columns
+  alias Kanban.Organizations
   alias Kanban.Repo
   alias Kanban.Tasks
   alias Kanban.Tasks.AfterGoalAttempt
@@ -134,6 +136,20 @@ defmodule KanbanWeb.AgentsLive.FinishGoalActionTest do
       assert has_element?(view, button(changeable), "Mark as finished")
       assert has_element?(view, tile(readable))
       refute has_element?(view, button(readable))
+    end
+
+    test "a read-only member who becomes an organization admin gets it without a reload", ctx do
+      theirs = shared_team(ctx.user, :read_only)
+      goal = failed_goal(theirs)
+      organization = organization_fixture()
+      move_board_to_organization(theirs.board, organization)
+      view = wall(ctx.conn)
+      refute has_element?(view, button(goal))
+
+      {:ok, _} = Organizations.appoint_org_admin(admin_fixture(), organization, ctx.user)
+
+      view |> settle() |> render()
+      assert has_element?(view, button(goal), "Mark as finished")
     end
 
     test "a goal waiting for its first attempt offers none, and a forged press does nothing",

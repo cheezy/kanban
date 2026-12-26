@@ -775,6 +775,26 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>Release task appears as soon as you become an
+              org-admin.</strong> A board member who was made an org-admin while
+              the Agents page or an agent's own page was open could release the
+              tasks on the Organization's boards, but saw
+              <strong>Release task</strong> only after a reload. The button now
+              appears on both pages at once, and goes when the person stops being
+              an org-admin. <strong>Mark as finished</strong> on a goal's tile
+              appears the same way for a read-only member, about a quarter of a
+              second later.
+            </li>
+            <li>
+              <strong>The sidebar follows the org-admin role without a
+              reload.</strong> When someone became an org-admin, or stopped being
+              one, the pages they had open kept the old sidebar: a new org-admin
+              saw no <strong>Organization</strong> link and no workspaces of the
+              Organization in the switcher, and a former one kept a link that
+              Stride refused. Open pages now show both as the role changes. The
+              notification bell's lock still changes on the next page.
+            </li>
+            <li>
               <strong>A goal leaves Doing when its last task in progress is
               released.</strong> Claiming a goal's only open task moves the goal
               to Doing with it. When the agent gave the task back, the board's

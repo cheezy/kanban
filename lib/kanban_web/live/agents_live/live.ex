@@ -25,7 +25,14 @@ defmodule KanbanWeb.AgentsLive.Live do
   agent with no work left to show does not end a live view while the viewer
   still sees the board that changed.
 
-  A live view (`:show`) also follows the `"agents:ID"` topic of those boards,
+  A live view (`:show`) also listens on the viewer's `Kanban.Boards.AccessSignal`
+  topic (D533). A gain re-reads their boards and never ends the page. When they own
+  other boards than before, as after they became an org-admin, the buttons follow
+  without another read of the panel. A new board reads the panel again, debounced,
+  since the agent may work there too. A gain that changes neither does nothing. A
+  replay offers no action, so it does not listen.
+
+  A live view also follows the `"agents:ID"` topic of those boards,
   and stops following a board the viewer loses. A step or hook outcome
   (`{:agent_activity, payload}`) is applied to the panel without a query, together with
   the others that arrive close to it (`KanbanWeb.AgentsLive.WaitingEvents`), as on
@@ -46,6 +53,7 @@ defmodule KanbanWeb.AgentsLive.Live do
 
   alias Kanban.Agents.LivePanel
   alias Kanban.Boards
+  alias Kanban.Boards.AccessSignal
   alias KanbanWeb.AgentKey
   alias KanbanWeb.AgentsLive.AppsView
   alias KanbanWeb.AgentsLive.CommentActions
@@ -122,6 +130,10 @@ defmodule KanbanWeb.AgentsLive.Live do
     end
   end
 
+  # The ids are only a wake-up: what the viewer gained, if anything, is read.
+  def handle_info({Kanban.Boards, :access_gained, _board_ids}, socket),
+    do: {:noreply, socket |> subscribe_boards() |> show_gain(socket.assigns)}
+
   def handle_info({:agent_activity, payload}, %{assigns: %{live_action: :show}} = socket),
     do: {:noreply, WaitingEvents.add(socket, payload)}
 
@@ -137,10 +149,7 @@ defmodule KanbanWeb.AgentsLive.Live do
   def handle_info({:agent_event, %{kind: :step}}, %{assigns: %{apps_view: nil}} = socket),
     do: {:noreply, socket}
 
-  def handle_info({:agent_event, _payload}, %{assigns: %{refresh_scheduled?: false}} = socket) do
-    Process.send_after(self(), :refresh, @refresh_debounce_ms)
-    {:noreply, assign(socket, refresh_scheduled?: true)}
-  end
+  def handle_info({:agent_event, _payload}, socket), do: {:noreply, schedule_refresh(socket)}
 
   def handle_info(:tick, %{assigns: %{content: %{} = panel}} = socket),
     do: {:noreply, socket |> assign(content: LivePanel.refresh(panel)) |> Tick.schedule()}
@@ -229,6 +238,9 @@ defmodule KanbanWeb.AgentsLive.Live do
 
   # Subscribes before it reads, so an access change in between is not missed.
   defp open(socket, agent_key) do
+    if socket.assigns.live_action == :show,
+      do: AccessSignal.subscribe(socket.assigns.current_scope)
+
     with {:ok, identity} <- AgentKey.decode(agent_key),
          {:ok, socket} <- socket |> assign(identity: identity) |> subscribe_boards() |> load() do
       Kanban.Telemetry.emit([:kanban, :agents_live, :panel_opened], %{count: 1}, %{
@@ -300,6 +312,28 @@ defmodule KanbanWeb.AgentsLive.Live do
       |> assign(owner_board_ids: ReleaseActions.owner_board_ids(boards))
 
     if MapSet.subset?(visible, followed), do: socket, else: subscribe_boards(socket)
+  end
+
+  # After a gain, with the assigns from before it. The panel holds no right, so only a
+  # change of the boards themselves needs it read again.
+  defp show_gain(%{assigns: assigns} = socket, before) do
+    cond do
+      not MapSet.equal?(assigns.visible_ids, before.visible_ids) ->
+        socket |> sync_dialogs() |> schedule_refresh()
+
+      not MapSet.equal?(assigns.owner_board_ids, before.owner_board_ids) ->
+        sync_dialogs(socket)
+
+      true ->
+        socket
+    end
+  end
+
+  defp schedule_refresh(%{assigns: %{refresh_scheduled?: true}} = socket), do: socket
+
+  defp schedule_refresh(socket) do
+    Process.send_after(self(), :refresh, @refresh_debounce_ms)
+    assign(socket, refresh_scheduled?: true)
   end
 
   defp follow_boards(%{assigns: %{board_ids: followed}} = socket, visible) do

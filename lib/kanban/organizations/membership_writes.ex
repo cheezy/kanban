@@ -30,6 +30,7 @@ defmodule Kanban.Organizations.MembershipWrites do
   alias Kanban.Organizations.Organization
   alias Kanban.Organizations.OrganizationMember
   alias Kanban.Organizations.OrganizationTelemetry
+  alias Kanban.Organizations.RoleSignal
   alias Kanban.Repo
   alias Kanban.SCIM.UserLink
   alias Kanban.Telemetry.AfterCommit
@@ -98,7 +99,9 @@ defmodule Kanban.Organizations.MembershipWrites do
   A new or promoted org-admin gains every board of the Organization through
   derived access with no `board_access_changed` notification, so their open
   app channels are signalled (`Kanban.Boards.AccessSignal.organization_gained/2`,
-  D466). An existing org-admin and a refusal signal nothing.
+  D466), and so are their open pages, whose sidebar shows the role
+  (`Kanban.Organizations.RoleSignal`, D533). An existing org-admin and a refusal
+  signal nothing.
   """
   @spec appoint_org_admin(User.t(), integer(), User.t(), [
           {:account_created, boolean()} | {:on_appointed, (OrganizationMember.t() -> any())}
@@ -125,6 +128,7 @@ defmodule Kanban.Organizations.MembershipWrites do
 
     OrganizationTelemetry.org_admin_appointed(membership, change, actor, account_created)
     AccessSignal.organization_gained(membership.user_id, membership.organization_id)
+    RoleSignal.changed(membership.user_id)
     on_appointed.(membership)
   end
 
@@ -145,7 +149,8 @@ defmodule Kanban.Organizations.MembershipWrites do
   removed board membership is reported as
   `Kanban.Boards.remove_user_from_board/3` reports one, and the Organization's
   boards' open pages are told to re-read the viewer's access
-  (`Kanban.Workspaces.MembershipCascade.notify_derived_access_ended/2`).
+  (`Kanban.Workspaces.MembershipCascade.notify_derived_access_ended/2`), as are
+  the user's own open pages of the role (`Kanban.Organizations.RoleSignal`).
   """
   @spec remove_org_admin(User.t(), integer(), User.t()) ::
           {:ok, OrganizationMember.t()} | {:error, :last_org_admin | :not_found}
@@ -160,6 +165,7 @@ defmodule Kanban.Organizations.MembershipWrites do
     OrganizationTelemetry.org_admin_removed(membership, actor)
     MembershipCascade.notify(removed, user, actor)
     MembershipCascade.notify_derived_access_ended(user.id, membership.organization_id)
+    RoleSignal.changed(user.id)
     {:ok, membership}
   end
 

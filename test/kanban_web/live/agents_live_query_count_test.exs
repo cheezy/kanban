@@ -536,9 +536,10 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     for {boards, goals} <- [{0, 0}, {1, 1}, {3, 2}] do
       for _ <- 1..boards//1, do: seed_failed_goals(user, goals)
 
+      # The open page reloads for the new boards, which must not land inside the count.
+      await_own_refresh(view)
       load = count_load(conn)
       assert {boards, load} == {boards, @wall_load_baseline + @board_reread + 5}
-      await_own_refresh(view)
 
       assert {boards, count_queries(fn -> reload(view) end)} ==
                {boards, @wall_refresh_baseline + 5}

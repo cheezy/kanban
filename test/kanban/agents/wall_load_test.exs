@@ -167,6 +167,17 @@ defmodule Kanban.Agents.WallLoadTest do
       task.id
     end
 
+    # Many of them at once: one a minute, 60 days ago.
+    defp old_tasks(column, count) do
+      rows =
+        for n <- 1..count do
+          at = naive_ago(60 * 24 * 60 + n, :minute)
+          %{title: "Old #{n}", position: n, column_id: column.id, inserted_at: at, updated_at: at}
+        end
+
+      Repo.insert_all("tasks", rows)
+    end
+
     defp fill(column, count) do
       for _ <- 1..count, do: old_task(column, updated_at: NaiveDateTime.utc_now(:second))
     end
@@ -431,7 +442,16 @@ defmodule Kanban.Agents.WallLoadTest do
 
     # The index and the rules hold the same expression in two places. Were they to
     # differ, every load would read the whole table with no other sign of it.
+    #
+    # The column holds hundreds of old tasks and the planner knows it, as on a real
+    # board. On an empty table this index and the smaller one on `column_id` cost about
+    # the same, and what other tests left behind decides between them. ANALYZE keeps its
+    # lock on `tasks` until this test ends; it stops no read or write, and no other test
+    # runs beside this module (`async: false`).
     test "the rules over the last touched time read their index", ctx do
+      old_tasks(ctx.done, 500)
+      Repo.query!("ANALYZE tasks")
+
       visible =
         from(t in Task, as: :task, join: c in assoc(t, :column), as: :column)
         |> where([t], t.column_id == ^ctx.done.id)

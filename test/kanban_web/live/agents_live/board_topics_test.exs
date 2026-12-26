@@ -56,4 +56,17 @@ defmodule KanbanWeb.AgentsLive.BoardTopicsTest do
     assert BoardTopics.missing_from([one], [one, two]) == []
     assert BoardTopics.missing_from([one], []) == [one]
   end
+
+  test "same_access?/2 compares the boards and the access to each, in any order" do
+    [one, two] = [
+      %Boards.Board{id: 1, name: "One", user_access: :modify},
+      %Boards.Board{id: 2, user_access: :owner}
+    ]
+
+    assert BoardTopics.same_access?([], [])
+    assert BoardTopics.same_access?([one, two], [two, %{one | name: "Renamed"}])
+    refute BoardTopics.same_access?([one, two], [%{one | user_access: :owner}, two])
+    refute BoardTopics.same_access?([one], [one, two])
+    refute BoardTopics.same_access?([one, two], [one])
+  end
 end

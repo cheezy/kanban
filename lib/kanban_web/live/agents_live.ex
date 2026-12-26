@@ -77,7 +77,9 @@ defmodule KanbanWeb.AgentsLive do
   `Kanban.Boards.AccessSignal` topic. Either re-reads the viewer's boards,
   moves the topic subscriptions to match, clears a filter on a lost board and
   schedules the debounced load, with which a lost board's agents leave the page.
-  The boards are read again after each new subscription (`BoardTopics`), so a
+  A gain that brings no board can still change the access to one, as when a member
+  becomes an org-admin, so that access is compared too (D533). A gain that changes
+  neither loads nothing. The boards are read again after each new subscription (`BoardTopics`), so a
   board lost while the page opens or re-reads its boards is not followed either
   (D521). A reload that fails after a loss keeps only what is of the boards still
   allowed (`DataLoader`). Apart from those changes and the open comment thread's
@@ -202,11 +204,14 @@ defmodule KanbanWeb.AgentsLive do
     {kept_board_id(board_id, boards), Filters.parse_status(params["status"])}
   end
 
-  # Re-reads the viewer's boards after an access change, moves the board-topic
-  # subscriptions to match, drops a board filter on a board they lost, and
+  # The viewer's boards read again after an access change, with the board-topic
+  # subscriptions moved to match.
+  defp read_boards(%{assigns: assigns}),
+    do: BoardTopics.follow(assigns.current_scope.user, assigns.boards)
+
+  # Shows the boards just read: drops a board filter on a board the viewer lost, and
   # schedules a reload, with which a lost board's agents leave the page.
-  defp sync_boards(socket) do
-    wanted = BoardTopics.follow(socket.assigns.current_scope.user, socket.assigns.boards)
+  defp sync_boards(socket, wanted) do
     lost = BoardTopics.missing_from(socket.assigns.boards, wanted)
 
     socket
@@ -365,14 +370,15 @@ defmodule KanbanWeb.AgentsLive do
   end
 
   def handle_info({Kanban.Boards, :members_changed, _board_id}, socket),
-    do: {:noreply, sync_boards(socket)}
+    do: {:noreply, sync_boards(socket, read_boards(socket))}
 
-  def handle_info({Kanban.Boards, :access_gained, board_ids}, socket) do
-    covered = MapSet.new(socket.assigns.boards, & &1.id)
+  # The ids are only a wake-up: what the viewer gained, if anything, is read (D533).
+  def handle_info({Kanban.Boards, :access_gained, _board_ids}, socket) do
+    boards = read_boards(socket)
 
-    if Enum.all?(board_ids, &MapSet.member?(covered, &1)),
+    if BoardTopics.same_access?(boards, socket.assigns.boards),
       do: {:noreply, socket},
-      else: {:noreply, sync_boards(socket)}
+      else: {:noreply, sync_boards(socket, boards)}
   end
 
   def handle_info(message, socket)

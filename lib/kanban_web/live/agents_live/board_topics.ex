@@ -47,6 +47,15 @@ defmodule KanbanWeb.AgentsLive.BoardTopics do
     Enum.reject(boards, &MapSet.member?(ids, &1.id))
   end
 
+  @doc """
+  Whether `boards` and `others`, two reads by one viewer, hold the same boards with the
+  same access to each, in any order.
+  """
+  @spec same_access?([Board.t()], [Board.t()]) :: boolean()
+  def same_access?(boards, others), do: access(boards) == access(others)
+
+  defp access(boards), do: Map.new(boards, &{&1.id, &1.user_access})
+
   defp each_topic(boards, fun) do
     for board <- boards, prefix <- @prefixes, do: fun.(Kanban.PubSub, "#{prefix}:#{board.id}")
     :ok

@@ -623,6 +623,7 @@ defmodule KanbanWeb.Router do
         {KanbanWeb.UserAuth, :require_admin},
         {KanbanWeb.UserAuth.OrganizationTwoFactorGate, :enforce},
         {KanbanWeb.NotificationsOnMount, :default},
+        {KanbanWeb.OrganizationRoleOnMount, :default},
         {KanbanWeb.TwoFactorReminderOnMount, :default},
         {KanbanWeb.SeoOnMount, :noindex}
       ],
@@ -667,6 +668,7 @@ defmodule KanbanWeb.Router do
         {KanbanWeb.UserAuth, :require_sudo_mode},
         {KanbanWeb.UserAuth.OrganizationTwoFactorGate, :banner},
         {KanbanWeb.NotificationsOnMount, :default},
+        {KanbanWeb.OrganizationRoleOnMount, :default},
         {KanbanWeb.TwoFactorReminderOnMount, :default},
         {KanbanWeb.SeoOnMount, :noindex}
       ],
@@ -695,6 +697,7 @@ defmodule KanbanWeb.Router do
         {KanbanWeb.UserAuth, :require_authenticated},
         {KanbanWeb.UserAuth.OrganizationTwoFactorGate, :enforce},
         {KanbanWeb.NotificationsOnMount, :default},
+        {KanbanWeb.OrganizationRoleOnMount, :default},
         {KanbanWeb.TwoFactorReminderOnMount, :default},
         {KanbanWeb.SeoOnMount, :noindex}
       ],
@@ -971,8 +974,9 @@ defmodule KanbanWeb.Router do
         {KanbanWeb.LocaleOnMount, :set_locale},
         {KanbanWeb.TimezoneOnMount, :default},
         {KanbanWeb.UserAuth, :mount_current_scope},
-        # No-op for visitors; keeps a signed-in user's bell live here too.
+        # No-ops for visitors; keep a signed-in user's bell and sidebar live here too.
         {KanbanWeb.NotificationsOnMount, :default},
+        {KanbanWeb.OrganizationRoleOnMount, :default},
         {KanbanWeb.AnalyticsOnMount, :track}
       ],
       root_layout: {KanbanWeb.Layouts, :app_chrome} do

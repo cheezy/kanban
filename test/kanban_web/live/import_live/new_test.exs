@@ -15,6 +15,7 @@ defmodule KanbanWeb.ImportLive.NewTest do
   alias Kanban.Imports.Connection
   alias Kanban.Imports.Sources.JiraCloud.Client
   alias Kanban.JiraFixtures
+  alias Kanban.Organizations
   alias Kanban.Repo
 
   @token "jira-tok-W3060-page-do-not-leak"
@@ -307,6 +308,41 @@ defmodule KanbanWeb.ImportLive.NewTest do
 
       assert has_element?(view, "#flash-error", "That connection no longer exists.")
       assert AuditLog.list_events([action: "import_connection_deleted"], order: :asc) == []
+    end
+  end
+
+  # D533: an open page reads the role again when it changes. The page must stay in the
+  # workspace it was opened in, since a connection is saved there.
+  describe "an org-admin whose role changes while the page is open" do
+    setup ctx do
+      organization_member_fixture(ctx.organization, user_fixture(), :org_admin)
+      # Listed after "Platform", so it is never the first workspace.
+      later = org_workspace_fixture(ctx.organization, name: "Reporting")
+      conn = ctx.conn |> log_in_user(ctx.org_admin) |> switch(later)
+      {:ok, view, _html} = live(conn, ~p"/imports/new")
+      %{view: view, later: later, admin: admin_fixture()}
+    end
+
+    test "a connection saved after losing and regaining the role goes to the page's workspace",
+         ctx do
+      {:ok, _} = Organizations.remove_org_admin(ctx.admin, ctx.organization, ctx.org_admin)
+      {:ok, _} = Organizations.appoint_org_admin(ctx.admin, ctx.organization, ctx.org_admin)
+
+      fill(ctx.view, "save")
+
+      assert [%Connection{workspace_id: saved_in}] = Repo.all(Connection)
+      assert saved_in == ctx.later.id
+    end
+
+    test "nothing is saved in another Organization that the person moved to", ctx do
+      other = organization_fixture()
+      org_workspace_fixture(other, name: "Elsewhere")
+      Repo.delete!(ctx.admin_membership)
+      {:ok, _} = Organizations.appoint_org_admin(ctx.admin, other, ctx.org_admin)
+
+      fill(ctx.view, "save")
+
+      assert Repo.all(Connection) == []
     end
   end
 
