@@ -60,6 +60,11 @@ class RouteTableTest {
     }
 
     @Test
+    fun `a waiting agent opens the Agents tab`() {
+        assertEquals(Route.Agents, RouteTable.route(RouteKeys("agent_waiting", 2701, 12)))
+    }
+
+    @Test
     fun `the quiet hours summary opens Now`() {
         assertEquals(Route.Now(), RouteTable.route(RouteKeys("quiet_hours_summary", 2701, 12)))
     }

@@ -84,6 +84,29 @@ defmodule KanbanWeb.UserLive.NotificationPreferencesTest do
       refute checked?(view, :agent_task_completed, :email)
     end
 
+    test "the waiting agent row has a switch for each channel, and each saves", ctx do
+      {:ok, view, _html} = live(ctx.conn, ~p"/users/notifications")
+
+      assert has_element?(
+               view,
+               "#group-tasks #pref-row-agent_waiting",
+               "Followed agent waiting for you"
+             )
+
+      assert checked?(view, :agent_waiting, :in_app)
+      assert checked?(view, :agent_waiting, :email)
+      refute checked?(view, :agent_waiting, :push)
+
+      view |> form("#pref-agent_waiting", %{in_app: "false"}) |> render_change()
+      view |> form("#pref-agent_waiting", %{email: "false"}) |> render_change()
+      view |> form("#push-agent_waiting", %{push: "true"}) |> render_change()
+
+      {:ok, view, _html} = live(ctx.conn, ~p"/users/notifications")
+      refute checked?(view, :agent_waiting, :in_app)
+      refute checked?(view, :agent_waiting, :email)
+      assert checked?(view, :agent_waiting, :push)
+    end
+
     test "groups rows under readable headings", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/users/notifications")
 

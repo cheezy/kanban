@@ -28,6 +28,10 @@ defmodule Kanban.Push.PayloadBuilder do
   UTF-8 sequence; a grapheme bigger than the cap is dropped whole. Invalid
   UTF-8 is replaced with U+FFFD before anything else.
 
+  An `agent_waiting` push has no body at all: its title names the task by its
+  identifier and says whether the agent needs permission or asked a question.
+  An agent can write a task's title, so it is left out of this one.
+
   When the recipient's Organization hides titles
   (`Kanban.Organizations.hide_titles?/1`), the title is left out and the text
   names only the kind and the identifier ("W2701 is ready for review"); a
@@ -99,7 +103,8 @@ defmodule Kanban.Push.PayloadBuilder do
     task_reviewed: "task",
     goal_completed: "goal",
     target_status_changed: "target",
-    mentioned: "comments"
+    mentioned: "comments",
+    agent_waiting: "agents"
   }
 
   @typedoc """
@@ -248,6 +253,16 @@ defmodule Kanban.Push.PayloadBuilder do
 
   defp task_title(:task_reviewed, n, id), do: reviewed_title(n.metadata["outcome"], id)
 
+  defp task_title(:agent_waiting, n, id), do: waiting_title(n.metadata["kind"], id)
+
+  defp waiting_title("permission", id),
+    do: gettext("%{identifier} needs your permission", identifier: id)
+
+  defp waiting_title("question", id),
+    do: gettext("%{identifier} has a question for you", identifier: id)
+
+  defp waiting_title(_kind, id), do: gettext("%{identifier} is waiting for you", identifier: id)
+
   defp reviewed_title("approved", id), do: gettext("%{identifier} was approved", identifier: id)
 
   defp reviewed_title("changes_requested", id),
@@ -269,6 +284,9 @@ defmodule Kanban.Push.PayloadBuilder do
       _missing -> nil
     end
   end
+
+  # An agent can write its task's title, and this push holds no text one wrote.
+  defp body(%Notification{event_type: :agent_waiting}, _context), do: nil
 
   defp body(%Notification{}, context) do
     [visible_title(context) | decision_lines(context.decision)]

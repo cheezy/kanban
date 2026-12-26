@@ -126,7 +126,7 @@ entry is one notification channel, which the person mutes in Android's settings:
 | Group | Channels | Importance |
 |---|---|---|
 | Decisions | `review_requested`, `task_unclaimed`, `claim_expired`, `after_goal_failed`, `quiet_hours_summary` | High: it also shows over what is open |
-| Updates | `task_reviewed`, `goal_completed`, `target_status_changed`, `mentioned` | Default: it waits in the shade |
+| Updates | `task_reviewed`, `goal_completed`, `target_status_changed`, `mentioned`, `agent_waiting` | Default: it waits in the shade |
 | None | `other`, for a kind this version of the app does not know | Default |
 
 - **Made at launch.** `StrideApplication` calls `NotificationChannels.create` at

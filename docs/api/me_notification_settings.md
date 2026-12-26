@@ -2,11 +2,11 @@
 
 The person's push notification settings, for the Stride mobile app's Settings
 screen ([design](../plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md), §6.12, §7.9,
-§8): the mode, the eight push switches, quiet hours and the one time zone
+§8): the mode, the nine push switches, quiet hours and the one time zone
 quiet hours follow. The switches are stored as the `push` column of the
 person's notification preferences, beside in-app and email, so a web page
 that reads those preferences sees the same values. The web preferences page,
-`/users/notifications`, shows the same settings: a Push column with the eight
+`/users/notifications`, shows the same settings: a Push column with the nine
 switches, the mode preset, and quiet hours with their time zone. It saves them
 through the same context function with `via: :web`, so a change on either side
 is what the other reads next.
@@ -54,7 +54,8 @@ are enforced, a person whose plan does not include the Stride app gets the
       "task_reviewed": false,
       "goal_completed": false,
       "target_status_changed": false,
-      "mentioned": false
+      "mentioned": false,
+      "agent_waiting": false
     },
     "quiet_hours_enabled": false,
     "quiet_start": "22:00",
@@ -64,16 +65,23 @@ are enforced, a person whose plan does not include the Stride app gets the
 }
 ```
 
-- **The eight switches** are the event types that can push, decisions first
+- **The nine switches** are the event types that can push, decisions first
   (`review_requested`, `task_unclaimed`, `claim_expired`,
   `after_goal_failed`), then updates (`task_reviewed`, `goal_completed`,
-  `target_status_changed`, `mentioned`). The other eight event types,
+  `target_status_changed`, `mentioned`, `agent_waiting`). `agent_waiting` is
+  an agent the person follows that has waited two minutes for its user. The
+  other eight event types,
   `task_assigned`, `board_access_changed`, `weekly_digest`, `comment_added`,
   `program_status_changed`, `agent_hook_failed`, `agent_silent` and
   `agent_task_completed`, never push and are not listed.
 - **Defaults.** A person who has changed nothing has mode `decisions`, the
-  four decision events on, the four updates off, and quiet hours off from
+  four decision events on, the five updates off, and quiet hours off from
   22:00 to 07:00. Reading the settings writes nothing.
+- **A new event type is added last.** An app that does not know a switch
+  ignores it, and it need not send it back: a `PUT` changes only the switches
+  sent. When a type is added, it is off for everyone, so a person whose mode
+  is `every` has one switch that is off until they turn it on or choose a
+  different mode and then `every` again.
 - **Times** are `HH:MM` in `time_zone`. `quiet_end` may be earlier than
   `quiet_start`, for quiet hours that span midnight.
 - **`time_zone`** is the only zone quiet hours use. It is set from the first
@@ -100,8 +108,8 @@ other keys are ignored:
 `200 OK` with the settings after the change, in the `GET` shape.
 
 - **Modes are presets.** Choosing a mode different from the stored one sets
-  the eight switches to its defaults: `decisions` turns the four decision
-  events on and the four updates off, `every` turns all eight on. Switches
+  the nine switches to its defaults: `decisions` turns the four decision
+  events on and the five updates off, `every` turns all nine on. Switches
   sent in the same request then win. Re-sending the stored mode changes no
   switch, so a switch the person changed is never reset by accident. Pushes
   follow only the switches, never the mode.

@@ -1993,12 +1993,6 @@ msgstr ""
 
 #: lib/kanban/mobile/strings/notify_msgids.ex
 #, elixir-autogen, elixir-format
-msgctxt "notify_every_detail"
-msgid "Also finished reviews and goals, target changes and mentions"
-msgstr ""
-
-#: lib/kanban/mobile/strings/notify_msgids.ex
-#, elixir-autogen, elixir-format
 msgctxt "notify_not_now"
 msgid "Not now"
 msgstr ""
@@ -2785,4 +2779,22 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgctxt "review_footer_request_changes"
 msgid "request changes"
+msgstr ""
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_agent_waiting"
+msgid "Agent waiting"
+msgstr ""
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_agent_waiting_detail"
+msgid "An agent you follow has waited 2 min for you"
+msgstr ""
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_every_detail"
+msgid "Also finished reviews and goals, target changes, mentions and waiting agents"
 msgstr ""

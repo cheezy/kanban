@@ -28,8 +28,13 @@ defmodule Kanban.Push.PayloadTest do
     :task_reviewed,
     :goal_completed,
     :target_status_changed,
-    :mentioned
+    :mentioned,
+    :agent_waiting
   ]
+
+  # Every push but a target's, whose subject is a name, and a wait's, which
+  # has no body.
+  @task_titled @push_events -- [:target_status_changed, :agent_waiting]
 
   defp notification(type, attrs \\ %{}) do
     struct!(
@@ -244,7 +249,8 @@ defmodule Kanban.Push.PayloadTest do
                after_goal_failed: "The after-goal hook failed on W2701",
                task_reviewed: "W2701 was reviewed",
                goal_completed: "W2701 is complete",
-               mentioned: "You were mentioned on W2701"
+               mentioned: "You were mentioned on W2701",
+               agent_waiting: "W2701 is waiting for you"
              }
 
       approved = notification(:task_reviewed, %{metadata: %{"outcome" => "approved"}})
@@ -252,6 +258,48 @@ defmodule Kanban.Push.PayloadTest do
 
       changes = notification(:task_reviewed, %{metadata: %{"outcome" => "changes_requested"}})
       assert build(changes, context()).title == "Changes requested on W2701"
+    end
+
+    test "a wait's title says permission or question, in every locale" do
+      titles = fn locale ->
+        for kind <- ["permission", "question", "coffee"] do
+          n = notification(:agent_waiting, %{metadata: %{"kind" => kind}})
+          build(n, context(locale: locale)).title
+        end
+      end
+
+      assert titles.("en") == [
+               "W2701 needs your permission",
+               "W2701 has a question for you",
+               "W2701 is waiting for you"
+             ]
+
+      for locale <- ~w(de es fr ja pt zh),
+          {text, english} <- locale |> titles.() |> Enum.zip(titles.("en")) do
+        assert text =~ "W2701"
+        refute text == english, "#{english} is not translated for #{locale}"
+      end
+    end
+
+    test "a wait's push holds no text an agent can write" do
+      n =
+        notification(:agent_waiting, %{
+          title: "W2701: AGENT-TITLE",
+          body: "AGENT-BODY",
+          actor_name: "AGENT-NAME",
+          url_path: "/agents/live/QUdFTlQ",
+          metadata: %{"kind" => "question", "started_at" => "AGENT-TIME", "text" => "AGENT-ASKED"}
+        })
+
+      payload = build(n, context(subject: %{identifier: "W2701", title: "AGENT-TITLE"}))
+
+      assert payload.body == nil
+      assert payload.collapse_id == "agent_waiting:4812"
+
+      for text <- [inspect(payload, limit: :infinity), encoded_android(payload)] do
+        refute text =~ "AGENT"
+        refute text =~ "agents/live"
+      end
     end
 
     test "names a target and its date" do
@@ -321,7 +369,7 @@ defmodule Kanban.Push.PayloadTest do
       for {name, char} <- @format_chars do
         subject = %{identifier: "W2701#{char}", title: "Pay#{char}invoice"}
 
-        for type <- @push_events -- [:target_status_changed] do
+        for type <- @task_titled do
           payload = build(notification(type), context(subject: subject))
           text = all_text(payload)
 
@@ -693,7 +741,8 @@ defmodule Kanban.Push.PayloadTest do
         task_reviewed: "task",
         goal_completed: "goal",
         target_status_changed: "target",
-        mentioned: "comments"
+        mentioned: "comments",
+        agent_waiting: "agents"
       }
 
       for type <- @push_events do
@@ -881,7 +930,7 @@ defmodule Kanban.Push.PayloadTest do
     end
 
     test "hidden titles never reach the Android message" do
-      for type <- @push_events, badge <- [0, 4] do
+      for type <- @push_events -- [:agent_waiting], badge <- [0, 4] do
         hidden = event_payload(type, hide_titles: true, badge: badge, decision: decision_item())
         encoded = encoded_android(hidden)
 
@@ -957,7 +1006,7 @@ defmodule Kanban.Push.PayloadTest do
       # The check bites: uncut, the title alone is over the limit.
       assert byte_size(long) > 4_096
 
-      for locale <- @locales, type <- @push_events do
+      for locale <- @locales, type <- @push_events -- [:agent_waiting] do
         payload = event_payload(type, locale: locale, subject: subject, decision: decision_item())
         size = byte_size(encoded_android(payload))
 

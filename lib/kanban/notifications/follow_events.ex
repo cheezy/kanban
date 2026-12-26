@@ -1,7 +1,7 @@
 defmodule Kanban.Notifications.FollowEvents do
   @moduledoc """
-  Tells a followed agent's followers that it failed a hook, went Silent or
-  completed a task (Live Agent View design, section 9). Call these through
+  Tells a followed agent's followers that it failed a hook, went Silent,
+  completed a task or waits for its user (Live Agent View design, section 9). Call these through
   `Kanban.Notifications.Events`, whose rules they share: they run after the
   write has committed, never raise and always return `:ok`.
 
@@ -29,6 +29,8 @@ defmodule Kanban.Notifications.FollowEvents do
       (`Kanban.AgentActivity.Liveness.last_signal/1`: its last signal, or a
       later return from Review), so a later silence of the same claim is a
       new notification;
+    * a wait uses the claim id and the time it started, so a wait notifies
+      once and a later one of the same claim is a new notification;
     * a completion uses the task id and `completion_announced_at`, in
       microseconds, so two real completions in one second are both sent.
   """
@@ -39,17 +41,22 @@ defmodule Kanban.Notifications.FollowEvents do
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.Liveness
   alias Kanban.AgentActivity.Redactor
+  alias Kanban.AgentActivity.UserWait
   alias Kanban.AgentFollows
   alias Kanban.Agents
   alias Kanban.Agents.FailedGoals
+  alias Kanban.Agents.Rollup
   alias Kanban.Notifications
   alias Kanban.Notifications.Notification
   alias Kanban.Repo
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskClaim
+  alias KanbanWeb.AgentKey
 
   @hooks ActivityEvent.hook_steps()
   @goal_hook "after_goal"
+  # The longest url_path a notification holds.
+  @url_path_max 255
 
   @doc """
   Notifies followers that a hook of `task` failed. `outcome` holds the hook's
@@ -169,6 +176,40 @@ defmodule Kanban.Notifications.FollowEvents do
       key = "agent_task_completed:#{task.id}:#{unix_us(task.completion_announced_at)}"
       notify_followers(:agent_task_completed, task, key, %{})
     end)
+  end
+
+  @doc """
+  Notifies followers that the agent of the task `task_id` has waited for its
+  user since `started_at`. Call it from a job, never from the request that
+  reports the wait (`Kanban.Notifications.AgentWaitingWorker`): the task is
+  read again here, and nothing is sent once that wait is over or another has
+  replaced it.
+
+  The metadata says whether the agent needs permission or asked a question;
+  Stride never receives what it asked. The link opens the agent's details, or
+  the task when the agent's name makes that path too long to store.
+  """
+  @spec agent_waiting(integer(), DateTime.t()) :: :ok
+  def agent_waiting(task_id, %DateTime{} = started_at) do
+    safely(:agent_waiting, %Task{id: task_id}, fn ->
+      with {task, wait} <- UserWait.waiting_task(task_id, started_at, DateTime.utc_now()) do
+        metadata = %{
+          "kind" => Atom.to_string(wait.kind),
+          "started_at" => DateTime.to_iso8601(wait.started_at)
+        }
+
+        extra = Map.merge(%{metadata: metadata}, agent_path(claimer(task)))
+        notify_for_claim(:agent_waiting, task, "#{unix_us(wait.started_at)}", extra)
+      end
+    end)
+  end
+
+  # The agent's own page. A subagent is shown with its parent there.
+  defp agent_path(nil), do: %{}
+
+  defp agent_path(identity) do
+    path = "/agents/live/" <> (identity |> Rollup.rolled_identity() |> AgentKey.encode())
+    if byte_size(path) <= @url_path_max, do: %{url_path: path}, else: %{}
   end
 
   defp notify_for_claim(type, task, suffix, extra) do

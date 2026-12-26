@@ -22385,3 +22385,48 @@ msgstr "Necesita permiso"
 msgctxt "signal light"
 msgid "Waiting for you"
 msgstr "Esperándote"
+
+#: lib/kanban/push/payload_builder.ex
+#, elixir-autogen, elixir-format
+msgid "%{identifier} has a question for you"
+msgstr "%{identifier} tiene una pregunta para ti"
+
+#: lib/kanban/push/payload_builder.ex
+#, elixir-autogen, elixir-format
+msgid "%{identifier} is waiting for you"
+msgstr "%{identifier} te está esperando"
+
+#: lib/kanban/push/payload_builder.ex
+#, elixir-autogen, elixir-format
+msgid "%{identifier} needs your permission"
+msgstr "%{identifier} necesita tu permiso"
+
+#: lib/kanban_web/emails/notification_email.ex
+#, elixir-autogen, elixir-format
+msgid "A followed agent is waiting for you"
+msgstr "Un agente que sigues te está esperando"
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "An agent you follow has waited two minutes for its user."
+msgstr "Un agente que sigues lleva dos minutos esperando a su usuario."
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "Followed agent waiting for you"
+msgstr "Agentes seguidos que te esperan"
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "The agent asked a question and is waiting for the answer."
+msgstr "El agente ha hecho una pregunta y espera la respuesta."
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "The agent is waiting for its user."
+msgstr "El agente espera a su usuario."
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "The agent needs permission to go on with this task."
+msgstr "El agente necesita permiso para seguir con esta tarea."

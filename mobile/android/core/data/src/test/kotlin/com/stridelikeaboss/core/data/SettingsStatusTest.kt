@@ -61,6 +61,21 @@ class SettingsStatusTest {
     }
 
     @Test
+    fun `a switch this app does not know leaves the others as they are`() = runTest {
+        val newer = SETTINGS.replace(""""agent_waiting":false""", """"agent_waiting":true,"a_later_event":true""")
+        server.enqueue(answer(200, newer))
+        var on = emptySet<PushEvent>()
+
+        val loaded = repository().load { settings, _ ->
+            on = settings.on
+            true
+        }
+
+        assertEquals(SettingsLoad.Loaded, loaded)
+        assertEquals(NotifyMode.DECISIONS.events + PushEvent.AGENT_WAITING, on)
+    }
+
+    @Test
     fun `a load whose sign-in cannot be refreshed fails`() = runTest {
         server.enqueue(answer(401, """{"error":"unauthorized"}"""))
         server.enqueue(answer(400, """{"error":"invalid_grant"}"""))
@@ -139,23 +154,24 @@ class SettingsStatusTest {
     }
 
     @Test
-    fun `a mode sends all eight switches with it`() = runTest {
+    fun `a mode sends all nine switches with it`() = runTest {
         val body = saved(SettingsChange.Mode(NotifyMode.DECISIONS))
 
         assertEquals(
             """{"mode":"decisions","switches":{"review_requested":true,"task_unclaimed":true,""" +
                 """"claim_expired":true,"after_goal_failed":true,"task_reviewed":false,""" +
-                """"goal_completed":false,"target_status_changed":false,"mentioned":false}}""",
+                """"goal_completed":false,"target_status_changed":false,"mentioned":false,""" +
+                """"agent_waiting":false}}""",
             body
         )
     }
 
     @Test
-    fun `Every event sends all eight switches on`() = runTest {
+    fun `Every event sends all nine switches on`() = runTest {
         val body = saved(SettingsChange.Mode(NotifyMode.EVERY)).orEmpty()
 
         assertTrue(body.startsWith("""{"mode":"every","switches":{"""))
-        assertEquals(8, Regex(":true").findAll(body).count())
+        assertEquals(9, Regex(":true").findAll(body).count())
     }
 
     @Test
@@ -414,8 +430,8 @@ class SettingsStatusTest {
         const val SETTINGS =
             """{"data":{"mode":"decisions","switches":{"review_requested":true,"task_unclaimed":true,""" +
                 """"claim_expired":true,"after_goal_failed":true,"task_reviewed":false,"goal_completed":false,""" +
-                """"target_status_changed":false,"mentioned":false},"quiet_hours_enabled":true,""" +
-                """"quiet_start":"21:30","quiet_end":"06:15","time_zone":"Asia/Kolkata"}}"""
+                """"target_status_changed":false,"mentioned":false,"agent_waiting":false},""" +
+                """"quiet_hours_enabled":true,"quiet_start":"21:30","quiet_end":"06:15","time_zone":"Asia/Kolkata"}}"""
 
         fun answer(code: Int, body: String): MockResponse = MockResponse.Builder()
             .code(code)

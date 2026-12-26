@@ -33,11 +33,12 @@ class NotificationChannelsTest {
                 "goal_completed" to "Ziel abgeschlossen",
                 "target_status_changed" to "Status der Zielvorgabe geändert",
                 "mentioned" to "Erwähnt",
+                "agent_waiting" to "Agent wartet",
                 "other" to "Andere Benachrichtigungen"
             ),
             manager.notificationChannels.associate { channel -> channel.id to channel.name }
         )
-        assertEquals("one of each", 10, manager.notificationChannels.size)
+        assertEquals("one of each", 11, manager.notificationChannels.size)
     }
 
     @Test
@@ -96,7 +97,7 @@ class NotificationChannelsTest {
         NotificationChannels.create(context)
 
         assertEquals(
-            setOf("task_reviewed", "goal_completed", "target_status_changed", "mentioned"),
+            setOf("task_reviewed", "goal_completed", "target_status_changed", "mentioned", "agent_waiting"),
             manager.notificationChannels.filter { channel -> channel.group == "updates" }.map { it.id }.toSet()
         )
     }

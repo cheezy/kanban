@@ -473,9 +473,9 @@ A biometric check on its own happens only in the app. A compromised app could sk
 
 - **Account:** "Sam Rivera · Northwind · Organization plan".
 - **Notify me:** "Decisions only" (Recommended) or "Every event". The mode sets the switches below to its defaults; each switch can then be changed ([§7.9](#79-notification-settings-for-push)).
-- **Events:** all eight switches, in two groups, with the one-line explanations from the design:
+- **Events:** all nine switches, in two groups, with the one-line explanations from the design:
   - **Decisions:** Review requested, Task released, Claim expired and Goal hook failed;
-  - **Updates:** Review recorded, Goal completed, Target status changed and Mentioned.
+  - **Updates:** Review recorded, Goal completed, Target status changed, Mentioned and Agent waiting.
 - **Quiet hours:** a switch, a time range and the time zone they follow, `user_push_settings.time_zone`. It starts as the first device's zone; changing the phone's zone doesn't move it.
 - **The system setting for sounds:** "Sounds and banners in iOS Settings", or on Android "Sound and vibration for each event in Android settings", which opens the app's notification settings.
 - **This device:** "iPhone 15" or "Pixel 8", and **Sign out of this device**, which revokes the device on the server and wipes the cache.
@@ -620,6 +620,7 @@ One route table covers push taps, widget taps and web links that open the app. W
 | `goal_completed` | Updates | the Goal (§6.18) |
 | `target_status_changed` | Updates | the Target (§6.17), or the Goals list (§6.19) if you may not see it |
 | `mentioned` | Updates | the read-only task, scrolled to its comments |
+| `agent_waiting` | Updates | Agents (§6.10), as there is no screen for one agent |
 | the quiet-hours summary | — | Now |
 
 **The widget:** the small widget opens Now. A row of the medium widget opens what that decision's push would open.
@@ -858,9 +859,9 @@ The web review could use the same highlighter later. That's a separate task, not
 
 ### 7.9 Notification settings for push
 
-- **The eight push events,** in two groups:
+- **The nine push events,** in two groups:
   - **Decisions:** `review_requested`, `task_unclaimed`, `claim_expired` and `after_goal_failed`;
-  - **Updates:** `task_reviewed`, `goal_completed`, `target_status_changed` and `mentioned`.
+  - **Updates:** `task_reviewed`, `goal_completed`, `target_status_changed`, `mentioned` and `agent_waiting` (added on 2026-12-25).
 
   The other four event types (`task_assigned`, `board_access_changed`, `weekly_digest` and `comment_added`) never push.
 - **Per event type:** a new `push` column on `notification_preferences`, beside `in_app` and `email` (`preference.ex:32-40`). `default_preference/1` (`notifications/preferences.ex:59-72`) gives:
@@ -870,12 +871,12 @@ The web review could use the same highlighter later. That's a separate task, not
   - `mode`: `decisions` (the default) or `every`;
   - `quiet_hours_enabled`, `quiet_start` and `quiet_end`;
   - `time_zone`, the one time zone quiet hours follow. It's set from the first device's zone when the row is created, and Settings changes it ([§6.12](#612-settings)). A later device, or a phone that changes zone, doesn't move it.
-- **The modes are presets for the switches.** Settings shows all eight switches ([§6.12](#612-settings)), and choosing a mode sets them to its defaults. Each switch can then be changed on its own, and the worker reads only the switches.
-  - **"Decisions only"** turns on the four decision events and turns off the four updates.
-  - **"Every event"** turns on all eight.
+- **The modes are presets for the switches.** Settings shows all nine switches ([§6.12](#612-settings)), and choosing a mode sets them to its defaults. Each switch can then be changed on its own, and the worker reads only the switches.
+  - **"Decisions only"** turns on the four decision events and turns off the five updates.
+  - **"Every event"** turns on all nine.
 - **Two time zones, two jobs.** Quiet hours use only `user_push_settings.time_zone`. A device's own `time_zone` (`user_devices`, [§8](#8-database-changes)) is used only to anchor target status for that device ([§6.16](#616-targets-status-at-a-glance)).
 - **Quiet hours.** Decision pushes are held. When quiet hours end, the person gets **one** summary push if anything is still waiting, for example "3 things waited overnight", rather than a burst. Update pushes due inside quiet hours are sent one by one once they end (decided 2026-11-30). A small Oban cron job (every 15 minutes) sends the summaries. Held pushes are never dropped ([decision 5](#24-decisions-needed), decided).
-- **The endpoints:** `GET/PUT /api/me/notification_settings`, which read and write the mode, the eight switches, quiet hours and the time zone. The web preferences page `/users/notifications` (`router.ex:425`) gets a Push column and the quiet-hours setting, so the two never disagree.
+- **The endpoints:** `GET/PUT /api/me/notification_settings`, which read and write the mode, the nine switches, quiet hours and the time zone. The web preferences page `/users/notifications` (`router.ex:425`) gets a Push column and the quiet-hours setting, so the two never disagree.
 
 ### 7.10 Boards, tasks, agents and capture
 
@@ -1307,7 +1308,7 @@ New events, named by the rule in [`docs/telemetry.md`](../telemetry.md) and decl
 - **Channels:** `Phoenix.ChannelTest` for join, the coalesced rebuild, re-subscribing after `board_access_changed`, and the disconnect on revoke.
 - **Push:**
   - the worker against a Mox `Kanban.Push.Adapter`;
-  - modes as presets for the eight switches, and the "decision still open" check skipped for update events;
+  - modes as presets for the nine switches, and the "decision still open" check skipped for update events;
   - quiet hours follow `user_push_settings.time_zone`, not the device's, across daylight-saving changes;
   - collapse keys: the decision id for decisions, `event_type:subject_id` for updates;
   - `device_nonces` rows expire and the sweep deletes them;

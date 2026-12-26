@@ -170,7 +170,7 @@
     <string name="notify_decisions">何かが止まっているときだけ</string>
     <string name="notify_decisions_detail">おすすめ。レビュー、解放されたタスク、期限切れの担当、失敗した after-goal フック</string>
     <string name="notify_every">すべてのイベント</string>
-    <string name="notify_every_detail">完了したレビューとゴール、ターゲットの変化、メンションも通知します</string>
+    <string name="notify_every_detail">完了したレビューとゴール、ターゲットの変化、メンション、待機中のエージェントも通知します</string>
     <string name="notify_not_now">今はしない</string>
     <string name="notify_promise">Stride が通知を送るのは、何かがエージェントを止めているときだけです。通知を開くとアプリが開きます。通知から承認されることはありません。</string>
     <string name="notify_quiet_hours">おやすみ時間</string>
@@ -380,6 +380,8 @@
     <string name="settings_decisions">判断が必要なこと</string>
     <string name="settings_event_after_goal_failed">ゴールのフックが失敗しました</string>
     <string name="settings_event_after_goal_failed_detail">after_goal フックが完了しませんでした</string>
+    <string name="settings_event_agent_waiting">エージェントが待機中</string>
+    <string name="settings_event_agent_waiting_detail">フォロー中のエージェントが 2 分間あなたを待っています</string>
     <string name="settings_event_claim_expired">担当期限切れ</string>
     <string name="settings_event_claim_expired_detail">エージェントが更新なしでタスクを 60 分間保持しました</string>
     <string name="settings_event_goal_completed">ゴールが完了しました</string>

@@ -186,7 +186,7 @@
     <string name="notify_decisions">Solo cuando algo se bloquea</string>
     <string name="notify_decisions_detail">Recomendado. Revisiones, tareas liberadas, reservas caducadas, hooks after-goal fallidos</string>
     <string name="notify_every">Cada evento</string>
-    <string name="notify_every_detail">También revisiones y objetivos terminados, cambios en metas y menciones</string>
+    <string name="notify_every_detail">También revisiones y objetivos terminados, cambios en metas, menciones y agentes en espera</string>
     <string name="notify_not_now">Ahora no</string>
     <string name="notify_promise">Stride solo envía una notificación cuando algo frena a tus agentes. Cada una abre la app. Nada se aprueba desde una notificación.</string>
     <string name="notify_quiet_hours">Horas de silencio</string>
@@ -421,6 +421,8 @@
     <string name="settings_decisions">Decisiones</string>
     <string name="settings_event_after_goal_failed">Falló el hook del objetivo</string>
     <string name="settings_event_after_goal_failed_detail">El hook after_goal no terminó</string>
+    <string name="settings_event_agent_waiting">Agente en espera</string>
+    <string name="settings_event_agent_waiting_detail">Un agente que sigues lleva 2 min esperándote</string>
     <string name="settings_event_claim_expired">Reclamación expirada</string>
     <string name="settings_event_claim_expired_detail">Un agente tuvo una tarea 60 min sin novedades</string>
     <string name="settings_event_goal_completed">Objetivo completado</string>

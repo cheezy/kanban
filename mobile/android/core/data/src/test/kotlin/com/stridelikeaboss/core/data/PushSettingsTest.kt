@@ -27,9 +27,9 @@ class PushSettingsTest {
     }
 
     @Test
-    fun `Every event turns on all eight`() {
+    fun `Every event turns on all nine`() {
         assertEquals(PushEvent.entries.toSet(), NotifyMode.EVERY.events)
-        assertEquals(8, NotifyMode.EVERY.events.size)
+        assertEquals(9, NotifyMode.EVERY.events.size)
     }
 
     @Test

@@ -613,6 +613,131 @@ defmodule Kanban.Push.PushWorkerTest do
     end
   end
 
+  describe "an agent_waiting push" do
+    test "is sent while the wait is on, on a free board too", ctx do
+      ios_device!(ctx)
+      organization_member_fixture(organization_fixture(), ctx.owner)
+      {_task, n} = notify_wait!(ctx)
+      enforce_plans()
+
+      expect(APNsMock, :send, fn _device, payload ->
+        assert payload.data.route == "agents"
+        :ok
+      end)
+
+      assert :ok = perform(n)
+      assert_received {:telemetry_event, @sent, %{count: 1}, %{event_type: :agent_waiting}}
+    end
+
+    test "is not sent to a follower without paid access", ctx do
+      ios_device!(ctx)
+      {_task, n} = notify_wait!(ctx)
+      enforce_plans()
+
+      assert :ok = perform(n)
+      refute_received {:telemetry_event, @sent, _, _}
+    end
+
+    test "is held once the wait is over", ctx do
+      ios_device!(ctx)
+      {task, n} = notify_wait!(ctx)
+      set_wait!(task, nil, nil)
+
+      assert :ok = perform(n)
+
+      assert_received {:telemetry_event, @held, _,
+                       %{event_type: :agent_waiting, reason: :resolved}}
+
+      refute_received {:telemetry_event, @sent, _, _}
+    end
+
+    test "is held once a newer wait has replaced its own", ctx do
+      ios_device!(ctx)
+      {task, n} = notify_wait!(ctx)
+      set_wait!(task, :question, DateTime.utc_now())
+
+      assert :ok = perform(n)
+      assert_received {:telemetry_event, @held, _, %{reason: :resolved}}
+    end
+
+    test "is held when its own start time is missing or unreadable", ctx do
+      ios_device!(ctx)
+
+      for metadata <- [%{}, %{"started_at" => 5}, %{"started_at" => "yesterday"}] do
+        {_task, n} = notify_wait!(ctx, metadata)
+        assert :ok = perform(n)
+        assert_received {:telemetry_event, @held, _, %{reason: :resolved}}
+      end
+    end
+
+    test "one that quiet hours held is sent only if the wait is still on", ctx do
+      ios_device!(ctx)
+      {_task, on} = notify_wait!(ctx)
+      {ended, over} = notify_wait!(ctx)
+      quiet_around_now!(ctx.owner, "Europe/London")
+      assert {:snooze, _seconds} = perform(on)
+      assert {:snooze, _seconds} = perform(over)
+
+      set_quiet!(ctx.owner, quiet_hours_enabled: false)
+      set_wait!(ended, nil, nil)
+      expect(APNsMock, :send, fn _device, _payload -> :ok end)
+
+      assert :ok = perform(on)
+      assert_received {:telemetry_event, @sent, _, _}
+      assert :ok = perform(over)
+      assert_received {:telemetry_event, @held, _, %{reason: :resolved}}
+    end
+
+    test "is not enqueued for a follower who left push off", ctx do
+      ios_device!(ctx)
+      {_task, n} = notify_wait!(ctx)
+      assert_enqueued(worker: PushWorker, args: %{notification_id: n.id})
+
+      switch(ctx, :agent_waiting, false)
+      {:ok, [off]} = Notifications.notify(:agent_waiting, [ctx.owner], wait_attrs(ctx, n.task_id))
+      refute_enqueued(worker: PushWorker, args: %{notification_id: off.id})
+    end
+  end
+
+  defp notify_wait!(ctx, metadata \\ nil) do
+    switch(ctx, :agent_waiting, true)
+    started_at = DateTime.add(DateTime.utc_now(), -120, :second)
+
+    task =
+      ctx.cols["Doing"]
+      |> task_fixture()
+      |> claim_task_fixture("Claude", ctx.owner, %{
+        claim_expires_at: :second |> DateTime.utc_now() |> DateTime.add(3600)
+      })
+
+    set_wait!(task, :permission, started_at)
+
+    metadata =
+      metadata || %{"kind" => "permission", "started_at" => DateTime.to_iso8601(started_at)}
+
+    attrs = ctx |> wait_attrs(task.id) |> Map.put(:metadata, metadata)
+    {:ok, [n]} = Notifications.notify(:agent_waiting, [ctx.owner], attrs)
+    {task, n}
+  end
+
+  defp wait_attrs(ctx, task_id) do
+    %{
+      title: "W1: Ship it",
+      url_path: "/agents/live/NzpDbGF1ZGU",
+      board_id: ctx.board.id,
+      task_id: task_id,
+      dedupe_key: "agent_waiting:#{System.unique_integer([:positive])}"
+    }
+  end
+
+  defp set_wait!(task, kind, started_at) do
+    task
+    |> Ecto.Changeset.change()
+    |> Ecto.Changeset.force_change(:user_wait_kind, kind)
+    |> Ecto.Changeset.force_change(:user_wait_started_at, started_at)
+    |> Repo.update!()
+  end
+
   describe "quiet hours" do
     test "a push due inside quiet hours is held, not sent", ctx do
       ios_device!(ctx)
@@ -712,7 +837,13 @@ defmodule Kanban.Push.PushWorkerTest do
                [:review_requested, :task_unclaimed, :claim_expired, :after_goal_failed]
 
       assert PushSettings.update_events() ==
-               [:task_reviewed, :goal_completed, :target_status_changed, :mentioned]
+               [
+                 :task_reviewed,
+                 :goal_completed,
+                 :target_status_changed,
+                 :mentioned,
+                 :agent_waiting
+               ]
     end
   end
 

@@ -110,27 +110,58 @@ emails, so a rolled-back notification never pushes and `notify/3` never
 sends. A recipient gets a job only when all three hold:
 
 - push is on for the event type: their saved switch, else the default (on
-  for the four decision events, off for the four updates; the other eight
+  for the four decision events, off for the five updates; the other eight
   event types never push);
 - they have at least one device that is not revoked and has a push token;
 - they have paid access (`Kanban.Plans.unlocked_user_ids/1`).
 
 The other eight are `task_assigned`, `board_access_changed`,
-`weekly_digest`, `comment_added`, `program_status_changed` and the three
-follow types, `agent_hook_failed`, `agent_silent` and
-`agent_task_completed`. The follow types do not push yet because the apps
-have no live agent screen to open, and the push switches they decode are a
-fixed required list. Pushing them needs app-side work in the mobile 1.1
+`weekly_digest`, `comment_added`, `program_status_changed` and three of the
+four follow types, `agent_hook_failed`, `agent_silent` and
+`agent_task_completed`. Those three do not push yet because the apps have no
+live agent screen to open. Pushing them needs app-side work in the mobile 1.1
 release stream
 ([section 21.1](plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md)).
+
+The fourth follow type, `agent_waiting`, does push, because the person has to
+go to the agent and answer it. See [A waiting agent](#a-waiting-agent).
 
 A recipient with in-app and email off but push on gets a hidden row
 (`in_app: false`) only when a push can reach them.
 
+### A waiting agent
+
+`agent_waiting` tells the followers of an agent that it has waited two minutes
+for its user. `Kanban.Notifications.AgentWaitingWorker` sends it: the report
+that starts a wait schedules one job for two minutes after the start, and the
+job notifies only when that same wait is still on. An agent answered sooner
+sends nothing.
+
+- **What it says.** The title is `"<identifier> is waiting for you"`,
+  `"<identifier> needs your permission"` or `"<identifier> has a question for
+  you"`. There is no body, and nothing an agent wrote is in the push:
+  Stride never gets the question. The task's identifier is the only name in it.
+- **What it opens.** `route` is `agents`, so a tap opens the Agents tab: the
+  apps have no screen for one agent. In Stride itself and in the email the
+  notification opens the agent's details.
+- **It ends with the wait.** A push held by quiet hours, or sent again after a
+  failure, is dropped with reason `:resolved` when the agent has been answered.
+- **On a free board** it is sent too, like the other follow types, to a
+  follower with paid access.
+- **It starts off for everyone**, as every update does. A person who chose
+  *Every event* before this type existed has no switch saved for it, so it is
+  off for them too, and their settings show *Custom* until they turn it on or
+  choose *Every event* again.
+- **An app installed before this type** ignores the switch it does not know in
+  `GET /api/me/notification_settings`. If its person turns the push on from
+  the web, iOS opens Now for it, and Android shows it in its *Other* channel.
+
 **Sending.** Jobs run on the `:push` Oban queue, unique per notification, with
 5 attempts. Each job reads everything again and, in order:
 
-1. checks the plan, for the recipient and for the board when there is one;
+1. checks the plan, for the recipient and for the board when there is one. A
+   follow type checks only the recipient's, since followers on a free board
+   are told;
 2. checks the push switch; one turned off since the enqueue holds the push
    with reason `:mode`. Then it checks quiet hours: a decision push due
    inside them is held with reason `:quiet_hours`, and an update push waits
@@ -140,7 +171,8 @@ A recipient with in-app and email off but push on gets a hidden row
    `Kanban.Decisions`; one that is not holds the push with reason
    `:resolved`. A released or expired-claim decision is checked on its own
    row, so it is judged the same with in-app on or off; a review or failed
-   hook ranked below the first 100 decisions is sent without its counts;
+   hook ranked below the first 100 decisions is sent without its counts. For
+   `agent_waiting` it checks that the wait is still on instead;
 4. builds the payload in each device's locale (`Kanban.Push.PayloadBuilder`),
    mapped by `Kanban.Locales.resolve/1`: a locale Stride is translated into
    is used as it is, else the tag's base language (`de-AT` is German, `pt-BR`
@@ -213,8 +245,8 @@ the zone they set until they change it (`Kanban.Push.QuietHours`).
   the end of the night is not a burst of decisions. The notification stays in
   Now, and [the summary push](#the-summary-push) counts what still waits.
 - **Updates are sent afterwards.** An update push (`task_reviewed`,
-  `goal_completed`, `target_status_changed`, `mentioned`) due inside quiet
-  hours is not held. Its job is snoozed (Oban's `{:snooze, seconds}`) until
+  `goal_completed`, `target_status_changed`, `mentioned`, `agent_waiting`) due
+  inside quiet hours is not held. Its job is snoozed (Oban's `{:snooze, seconds}`) until
   the quiet period ends, then runs every check again, so each one is sent
   once quiet hours are over unless something since stops it: its switch
   turned off, the plan or the board lost, or no device left. Quiet hours

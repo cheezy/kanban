@@ -2,6 +2,7 @@ defmodule Kanban.AgentActivityTest do
   # Not async: the telemetry handler is global and the PubSub refutes must
   # not see another test's board.
   use Kanban.DataCase, async: false
+  use Oban.Testing, repo: Kanban.Repo
 
   import Kanban.AccountsFixtures
   import Kanban.AgentWorkflowHelpers, only: [valid_complete_params: 0]
@@ -13,6 +14,8 @@ defmodule Kanban.AgentActivityTest do
   alias Kanban.AgentActivity
   alias Kanban.Boards
   alias Kanban.Columns
+  alias Kanban.Notifications.AgentWaitingWorker
+  alias Kanban.Notifications.Notification
   alias Kanban.Tasks
   alias Kanban.Tasks.ClaimRelease
   alias Kanban.Tasks.Task
@@ -642,6 +645,52 @@ defmodule Kanban.AgentActivityTest do
       assert wait_of(ctx.task) == {:question, earlier}
     end
 
+    defp notices, do: all_enqueued(worker: AgentWaitingWorker)
+
+    test "a waiting report schedules one job", ctx do
+      Repo.delete_all(Notification)
+      earlier = start_earlier(ctx, "permission")
+
+      assert [job] = notices()
+      assert job.args == %{"task_id" => ctx.task.id, "started_at" => DateTime.to_iso8601(earlier)}
+      assert DateTime.diff(job.scheduled_at, earlier, :microsecond) == 120_000_000
+
+      # The request that reports the wait tells no one itself.
+      assert Repo.all(Notification) == []
+
+      assert {:ok, _} = record_wait(ctx, [started("permission")])
+      assert {:ok, _} = record_wait(ctx, [started("question")])
+      assert {:ok, _} = record_wait(ctx, [started("permission"), started("question")])
+      assert {:ok, _} = record_wait(ctx, [%{"step" => "heartbeat"}])
+      assert [%{id: id}] = notices()
+      assert id == job.id
+    end
+
+    test "each new wait schedules its own job", ctx do
+      start_earlier(ctx, "question")
+      assert {:ok, _} = record_wait(ctx, [finished(), started("question")])
+      assert length(notices()) == 2
+
+      assert {:ok, _} = record_wait(ctx, [finished()])
+      assert length(notices()) == 2
+    end
+
+    test "a report that leaves no wait schedules no job", ctx do
+      assert {:ok, _} = record_wait(ctx, [finished()])
+      assert {:ok, _} = record_wait(ctx, [started("question"), finished()])
+      assert {:ok, _} = record_wait(ctx, [%{"step" => "heartbeat"}])
+      assert {:ok, _} = record_wait(ctx, [%{"step" => "planner", "state" => "started"}])
+
+      stale = fresh(ctx.task)
+      set_expiry(ctx.task, :second |> DateTime.utc_now() |> DateTime.add(-60))
+      assert {:error, :claim_expired} = record_wait(ctx, [started("question")])
+
+      assert {:error, :claim_expired} =
+               record_stale(ctx.owner, stale, events(ctx, [started("question")]))
+
+      assert notices() == []
+    end
+
     test "an unknown kind is refused and nothing is stored", ctx do
       for kind <- ["coffee", "Permission", "", 1, ["question"]],
           state <- ["started", "finished"] do
@@ -736,6 +785,7 @@ defmodule Kanban.AgentActivityTest do
       assert {:ok, %{accepted: 1}} = record_wait(ctx, [started("question")])
 
       assert wait_of(ctx.task) == {nil, nil}
+      assert notices() == []
       assert fresh(ctx.task).last_signal_at != @old_signal
     end
 

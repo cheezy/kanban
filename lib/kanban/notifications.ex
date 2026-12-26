@@ -59,8 +59,8 @@ defmodule Kanban.Notifications do
   While paid plans are enforced, `notify/3` drops every event on a board that
   is not paid (`Kanban.Plans.board_unlocked?/1`): nothing is inserted,
   broadcast or emailed, and it returns `{:ok, []}`. The one exception is the
-  three follow types, `agent_hook_failed`, `agent_silent` and
-  `agent_task_completed`: following an agent is free on every plan (Live
+  four follow types, `agent_hook_failed`, `agent_silent`,
+  `agent_task_completed` and `agent_waiting`: following an agent is free on every plan (Live
   Agent View design, decision 1), so they are delivered, emailed and listed
   on any board the recipient belongs to. Board-less events are
   gated by their producers. A recipient without paid access gets no email
@@ -91,6 +91,7 @@ defmodule Kanban.Notifications do
   | `mentioned`              | yes              |
   | `agent_hook_failed`      | yes              |
   | `agent_silent`           | yes              |
+  | `agent_waiting`          | yes              |
   | `weekly_digest`          | yes              |
   | `goal_completed`         | no               |
   | `comment_added`          | no               |
@@ -106,7 +107,7 @@ defmodule Kanban.Notifications do
 
   `get_push_settings/1`, `update_push_settings/3` and
   `ensure_push_settings_for_device/1` read and write the person's push mode,
-  the eight push switches, quiet hours and time zone; see
+  the nine push switches, quiet hours and time zone; see
   `Kanban.Notifications.PushSettings` and
   `Kanban.Notifications.PushSettingsStore`.
 

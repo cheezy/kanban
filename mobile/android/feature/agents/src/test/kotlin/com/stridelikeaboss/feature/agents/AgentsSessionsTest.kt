@@ -15,6 +15,10 @@ class AgentsSessionsTest {
             calls += "forget $name"
         }
 
+        override fun selectAgents() {
+            calls += "agents $name"
+        }
+
         override fun selectGoals() {
             calls += "goals $name"
         }
@@ -36,6 +40,13 @@ class AgentsSessionsTest {
         AgentsSessions(session("agents"), session("targets")).forget()
 
         assertEquals(listOf("forget agents", "forget targets"), calls)
+    }
+
+    @Test
+    fun `a route to the agents reaches every session`() {
+        AgentsSessions(session("agents"), session("targets")).selectAgents()
+
+        assertEquals(listOf("agents agents", "agents targets"), calls)
     }
 
     @Test

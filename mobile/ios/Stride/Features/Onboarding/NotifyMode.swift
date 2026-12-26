@@ -7,7 +7,8 @@ enum NotifyMode: CaseIterable, Sendable {
     /// Only what holds up an agent: reviews, released tasks, expired claims
     /// and failed goal hooks. The default.
     case decisions
-    /// Also finished reviews and goals, target changes and mentions.
+    /// Also finished reviews and goals, target changes, mentions and waiting
+    /// agents.
     case every
 
     /// The mode the server stored, where an unknown one reads as the default.
@@ -23,7 +24,7 @@ enum NotifyMode: CaseIterable, Sendable {
     }
 
     /// The switches the mode sets (design 7.9): the four decisions, and for
-    /// Every event the four updates too.
+    /// Every event the five updates too.
     var preset: PushSwitchSet {
         switch self {
         case .decisions: PushSwitchSet(on: PushEvent.decisions)

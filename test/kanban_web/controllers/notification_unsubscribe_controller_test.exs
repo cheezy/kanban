@@ -35,7 +35,8 @@ defmodule KanbanWeb.NotificationUnsubscribeControllerTest do
     for {type, category} <- [
           agent_hook_failed: "Followed agent hook failures",
           agent_silent: "Followed agent silent",
-          agent_task_completed: "Followed agent completed tasks"
+          agent_task_completed: "Followed agent completed tasks",
+          agent_waiting: "Followed agent waiting for you"
         ] do
       test "names the #{type} category on the confirmation page", ctx do
         token = UnsubscribeToken.sign(ctx.user.id, unquote(type))

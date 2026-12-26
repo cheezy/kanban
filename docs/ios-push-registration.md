@@ -92,8 +92,8 @@ the review screen and Face ID (design section 6.13). At launch
 `StrideAppDelegate` registers one `UNNotificationCategory` per event type,
 named by the `kind` the server puts beside `aps`: the four decisions
 (`review_requested`, `task_unclaimed`, `claim_expired`, `after_goal_failed`),
-the four updates (`task_reviewed`, `goal_completed`,
-`target_status_changed`, `mentioned`) and `quiet_hours_summary`
+the five updates (`task_reviewed`, `goal_completed`,
+`target_status_changed`, `mentioned`, `agent_waiting`) and `quiet_hours_summary`
 (`NotificationKind`). Each has one foreground action, `open`: "Open review"
 on a review and "Open" on the rest, from the `mobile` strings
 `notify_action_open_review` and `notify_action_open`. StrideKit has no

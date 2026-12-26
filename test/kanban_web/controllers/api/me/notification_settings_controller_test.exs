@@ -51,7 +51,8 @@ defmodule KanbanWeb.API.Me.NotificationSettingsControllerTest do
                    "task_reviewed" => false,
                    "goal_completed" => false,
                    "target_status_changed" => false,
-                   "mentioned" => false
+                   "mentioned" => false,
+                   "agent_waiting" => false
                  },
                  "quiet_hours_enabled" => false,
                  "quiet_start" => "22:00",
@@ -146,7 +147,7 @@ defmodule KanbanWeb.API.Me.NotificationSettingsControllerTest do
                "Europe/London"
     end
 
-    test "turning a follow type's push on is 422 and the eight switches stay", ctx do
+    test "turning a follow type's push on is 422 and the nine switches stay", ctx do
       for type <- ~w(agent_hook_failed agent_silent agent_task_completed) do
         assert ctx.phone
                |> put_settings(%{"switches" => %{type => true}})
@@ -156,8 +157,46 @@ defmodule KanbanWeb.API.Me.NotificationSettingsControllerTest do
       switches = show(ctx.phone) |> json_response(200) |> get_in(["data", "switches"])
 
       assert switches |> Map.keys() |> Enum.sort() ==
-               ~w(after_goal_failed claim_expired goal_completed mentioned
+               ~w(after_goal_failed agent_waiting claim_expired goal_completed mentioned
                   review_requested target_status_changed task_reviewed task_unclaimed)
+    end
+
+    test "the settings endpoint lists the type as the contract does", ctx do
+      switches =
+        "priv/openapi/stride-api.json"
+        |> File.read!()
+        |> Jason.decode!()
+        |> get_in(["components", "schemas", "PushSwitches"])
+
+      assert List.last(switches["required"]) == "agent_waiting"
+      assert switches["properties"]["agent_waiting"]["type"] == "boolean"
+
+      listed = fn -> show(ctx.phone) |> json_response(200) |> get_in(["data", "switches"]) end
+      assert listed.()["agent_waiting"] == false
+      assert listed.() |> Map.keys() |> Enum.sort() == Enum.sort(switches["required"])
+
+      assert ctx.phone
+             |> put_settings(%{"switches" => %{"agent_waiting" => true}})
+             |> json_response(200)
+
+      assert listed.()["agent_waiting"] == true
+    end
+
+    test "an app that does not know the type keeps its settings and changes only its own", ctx do
+      put_settings(ctx.phone, %{"switches" => %{"agent_waiting" => true}})
+
+      # The eight switches an app installed before this type sends.
+      old =
+        Map.new(
+          ~w(review_requested task_unclaimed claim_expired after_goal_failed
+          task_reviewed goal_completed target_status_changed mentioned),
+          &{&1, true}
+        )
+
+      assert %{"data" => %{"switches" => switches}} =
+               ctx.phone |> put_settings(%{"switches" => old}) |> json_response(200)
+
+      assert switches == Map.put(old, "agent_waiting", true)
     end
 
     test "keys the app may not change are ignored", ctx do

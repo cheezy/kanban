@@ -11,7 +11,13 @@ defmodule Kanban.Push.AndroidMessageDocsTest do
   alias Kanban.Push.FCM
   alias Kanban.Push.PayloadBuilder
 
-  @update_events [:task_reviewed, :goal_completed, :target_status_changed, :mentioned]
+  @update_events [
+    :task_reviewed,
+    :goal_completed,
+    :target_status_changed,
+    :mentioned,
+    :agent_waiting
+  ]
 
   setup_all do
     [_before, rest] =

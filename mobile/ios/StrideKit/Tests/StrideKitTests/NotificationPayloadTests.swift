@@ -53,7 +53,7 @@ struct NotificationPayloadTests {
         let actions = Set(categories.flatMap { $0.actions.map(\.identifier) })
 
         #expect(Set(categories.map(\.identifier)) == Set(NotificationKind.allCases.map(\.rawValue)))
-        #expect(categories.count == 9)
+        #expect(categories.count == 10)
         #expect(actions == [NotificationCategories.openAction])
     }
 
@@ -62,7 +62,7 @@ struct NotificationPayloadTests {
         (.claimExpired, "claim_expired"), (.afterGoalFailed, "after_goal_failed"),
         (.taskReviewed, "task_reviewed"), (.goalCompleted, "goal_completed"),
         (.targetStatusChanged, "target_status_changed"), (.mentioned, "mentioned"),
-        (.quietHoursSummary, "quiet_hours_summary"),
+        (.agentWaiting, "agent_waiting"), (.quietHoursSummary, "quiet_hours_summary"),
     ])
     func kindsMatchTheServer(kind: NotificationKind, raw: String) {
         #expect(kind.rawValue == raw)

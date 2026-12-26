@@ -42,7 +42,7 @@ internal class RouteResolver @Inject constructor(
         is Route.Target -> target(route)
         is Route.Board -> board(route)
         Route.ReviewQueue -> RouteDestination.Screen(null, Destination.REVIEW)
-        Route.Agents -> RouteDestination.Screen(null, Destination.AGENTS)
+        Route.Agents -> RouteDestination.Agents
         is Route.Web -> RouteDestination.Web(route.url)
     }
 

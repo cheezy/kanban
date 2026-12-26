@@ -9,7 +9,8 @@
       "task_reviewed": false,
       "goal_completed": false,
       "target_status_changed": false,
-      "mentioned": true
+      "mentioned": true,
+      "agent_waiting": false
     },
     "quiet_hours_enabled": true,
     "quiet_start": "22:00",

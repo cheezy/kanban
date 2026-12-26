@@ -127,7 +127,7 @@ struct NotifyPromptModelTests {
         #expect(NotifyMode.allCases.map { $0.title.resolved(in: german) } == ["Nur wenn etwas blockiert", "Jedes Ereignis"])
         #expect(NotifyMode.allCases.map { $0.detail.resolved(in: german) } == [
             "Empfohlen. Überprüfungen, freigegebene Aufgaben, abgelaufene Übernahmen, fehlgeschlagene After-Goal-Hooks",
-            "Auch abgeschlossene Überprüfungen und Ziele, Änderungen an Zielvorgaben und Erwähnungen",
+            "Auch abgeschlossene Überprüfungen und Ziele, Änderungen an Zielvorgaben, Erwähnungen und wartende Agenten",
         ])
         #expect(LocalizedStringResource.notifyQuietHours.resolved(in: german) == "Ruhezeiten")
     }

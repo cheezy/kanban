@@ -90,7 +90,7 @@ to organizations", and selecting it leads to the pricing page.
 
 | Feature | Locked for | What happens |
 |---|---|---|
-| Notifications | Free boards, and people outside an Organization | No notifications are created for events on a free board, except the ones about followed agents (`agent_hook_failed`, `agent_silent`, `agent_task_completed`), and nobody without paid access is emailed. Notification preferences cannot be changed without paid access. Unsubscribing always works. |
+| Notifications | Free boards, and people outside an Organization | No notifications are created for events on a free board, except the ones about followed agents (`agent_hook_failed`, `agent_silent`, `agent_task_completed`, `agent_waiting`), and nobody without paid access is emailed. Notification preferences cannot be changed without paid access. Unsubscribing always works. |
 | SSO | People outside an Organization | The single sign-on settings show the lock. |
 | Workspaces | People outside an Organization | The side navigation shows a locked workspace slot instead of the switcher, and workspace settings are refused. |
 | Bulk actions | Free boards | Selecting several tasks to act on them at once is refused. |

@@ -1954,12 +1954,6 @@ msgstr "所有事件"
 
 #: lib/kanban/mobile/strings/notify_msgids.ex
 #, elixir-autogen, elixir-format
-msgctxt "notify_every_detail"
-msgid "Also finished reviews and goals, target changes and mentions"
-msgstr "还包括已完成的审查和目标、交付目标的变化以及提及"
-
-#: lib/kanban/mobile/strings/notify_msgids.ex
-#, elixir-autogen, elixir-format
 msgctxt "notify_not_now"
 msgid "Not now"
 msgstr "以后再说"
@@ -2739,3 +2733,21 @@ msgstr "下一个和上一个任务"
 msgctxt "review_footer_request_changes"
 msgid "request changes"
 msgstr "请求修改"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_agent_waiting"
+msgid "Agent waiting"
+msgstr "智能体等待中"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_agent_waiting_detail"
+msgid "An agent you follow has waited 2 min for you"
+msgstr "你关注的智能体已等待你 2 分钟"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_every_detail"
+msgid "Also finished reviews and goals, target changes, mentions and waiting agents"
+msgstr "还包括已完成的审查和目标、交付目标的变化、提及以及等待中的智能体"

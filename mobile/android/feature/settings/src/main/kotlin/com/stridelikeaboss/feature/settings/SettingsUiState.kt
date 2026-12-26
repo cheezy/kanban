@@ -39,6 +39,7 @@ internal data class SettingsUiState(
     val deviceZone: String = "",
     val online: Boolean = true,
     val lastLoadFailed: Boolean = false,
+    // lesson-ok: it shows Loading, or a saved copy without Try again, and both have their screenshots
     val retrying: Boolean = false,
     val planRequired: Boolean = false,
     val notice: SettingsNotice? = null,

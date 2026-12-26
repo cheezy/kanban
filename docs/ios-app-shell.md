@@ -673,7 +673,8 @@ open the app through one route table (design section 6.20). Each becomes a
   review, a released or expired claim and a failed goal hook open Now on
   their card, a reviewed task the read-only task, a mention the task at its
   comments, a finished goal the Goal screen, a target's change the Target
-  screen and a quiet-hours summary Now. An unknown kind, or one whose ids are
+  screen, a waiting agent the Agents side of the Agents tab and a quiet-hours
+  summary Now. An unknown kind, or one whose screen needs an id that is
   missing or not plain positive digits, opens Now at its top.
 - `Route(url:)` takes a widget tap, on the `stride-widget` scheme
   (`WidgetLink`, which no other app can claim because the app does not

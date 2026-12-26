@@ -139,6 +139,25 @@ defmodule Kanban.AgentActivity.UserWait do
     if Columns.named?(column, "Doing") and ClaimHolder.live?(task, now), do: stored(task)
   end
 
+  @doc """
+  The task `task_id`, with its `:column`, and its wait, when the wait that
+  started at `started_at` is still on at `now`. Nil once it is over, when a
+  later wait has replaced it and for a task that is gone.
+  """
+  @spec waiting_task(integer() | nil, DateTime.t(), DateTime.t()) :: {Task.t(), t()} | nil
+  def waiting_task(nil, _started_at, _now), do: nil
+
+  def waiting_task(task_id, started_at, now) do
+    with %Task{} = task <- Repo.get(Task, task_id),
+         task = Repo.preload(task, :column),
+         %{started_at: at} = wait <- current(task, now),
+         :eq <- DateTime.compare(at, started_at) do
+      {task, wait}
+    else
+      _over -> nil
+    end
+  end
+
   @doc "The wait in a task's or a row's two fields, or nil."
   @spec stored(%{
           required(:user_wait_kind) => kind() | nil,

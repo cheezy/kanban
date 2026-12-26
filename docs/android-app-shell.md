@@ -215,6 +215,7 @@ push, through core:data's `PageCheckSource`:
 | `goal_completed` | the goal, on Agents | the goal's own screen says so |
 | `target_status_changed` | the target, on Agents | the Goals side of Agents, when the target is gone or is not the person's |
 | `mentioned` | the task, at its comments | the task's own screen says so |
+| `agent_waiting` | Agents, as the apps have no screen for one agent | |
 | `quiet_hours_summary` | Now | |
 
 | Web path | Opens | When it no longer applies |

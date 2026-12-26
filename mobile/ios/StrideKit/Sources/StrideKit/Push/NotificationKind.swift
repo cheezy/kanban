@@ -1,5 +1,5 @@
 /// The event types the server sends a push for, by the `kind` it puts beside
-/// `aps` (`Kanban.Push.PayloadBuilder`): the four decisions, the four updates
+/// `aps` (`Kanban.Push.PayloadBuilder`): the four decisions, the five updates
 /// and the quiet-hours summary. Each is the identifier of its notification
 /// category.
 public enum NotificationKind: String, CaseIterable, Sendable {
@@ -11,5 +11,6 @@ public enum NotificationKind: String, CaseIterable, Sendable {
     case goalCompleted = "goal_completed"
     case targetStatusChanged = "target_status_changed"
     case mentioned
+    case agentWaiting = "agent_waiting"
     case quietHoursSummary = "quiet_hours_summary"
 }

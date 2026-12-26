@@ -234,6 +234,16 @@ class AgentsViewModelTest {
     }
 
     @Test
+    fun `a waiting agent's push puts the switch on Agents, kept after the activity is recreated`() = runTest(main) {
+        viewModel.select(AgentsSide.TARGETS)
+
+        viewModel.selectAgents()
+
+        assertEquals(AgentsSide.AGENTS, state.side)
+        assertEquals(AgentsSide.AGENTS, viewModel(saved).uiState.value.side)
+    }
+
+    @Test
     fun `Show Goals from a target puts the switch on Goals, kept after the activity is recreated`() = runTest(main) {
         viewModel.select(AgentsSide.TARGETS)
 

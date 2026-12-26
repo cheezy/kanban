@@ -49,7 +49,8 @@ enum Route: Hashable, Sendable {
 extension Route {
     /// The route of a push the person tapped, from the keys the server sends
     /// beside `aps` (`Kanban.Push.PayloadBuilder`), each a string. An event
-    /// this build does not know, or one whose ids are missing, opens Now.
+    /// this build does not know, or one missing an id its screen needs, opens
+    /// Now.
     init(push userInfo: [AnyHashable: Any]) {
         let values = userInfo.reduce(into: [String: String]()) { values, pair in
             if let key = pair.key as? String, let value = pair.value as? String { values[key] = value }
@@ -81,6 +82,9 @@ extension Route {
             return values["target_id"].flatMap(Self.id).map { .target($0, otherwise: .goals) }
         case .mentioned:
             return target(task, board).map { .task(atComments($0), from: .push) }
+        case .agentWaiting:
+            // The app has no screen for one agent.
+            return .agents
         case .quietHoursSummary:
             return .now(card: nil)
         }

@@ -30,7 +30,9 @@ defmodule Kanban.AgentActivity do
   clears the task's `user_wait_kind` and `user_wait_started_at`, and a report
   without one never touches them. While the wait is on the claim ends four hours
   after its start (`Kanban.Tasks.AgentWorkflow.waiting_claim_seconds/0`),
-  whatever else is reported; its end brings that back to 60 minutes.
+  whatever else is reported; its end brings that back to 60 minutes. A new wait
+  also schedules, in that transaction, the job that tells the agent's followers
+  two minutes later if it is still on (`Kanban.Notifications.AgentWaitingWorker`).
 
   Nothing else is written: no `updated_at` bump, no task history and no board
   broadcast. After the commit each stored event, live or from a `*_result`
@@ -89,6 +91,7 @@ defmodule Kanban.AgentActivity do
   alias Kanban.Boards
   alias Kanban.Columns
   alias Kanban.Columns.Column
+  alias Kanban.Notifications.AgentWaitingWorker
   alias Kanban.Notifications.Events
   alias Kanban.Queries.BoardScope
   alias Kanban.Repo
@@ -164,12 +167,20 @@ defmodule Kanban.AgentActivity do
       {wait_fields, wait_changed?} = UserWait.advance(task.id, report.events, now)
 
       with {:ok, signal} <- touch(task, user, report.claim_id, now, wait_fields) do
+        if wait_changed?, do: schedule_notice(task.id, wait_fields[:user_wait_started_at])
         {_count, events} = Repo.insert_all(ActivityEvent, rows, returning: true)
         ResultOutcomes.supersede(task.id, rows)
         {:ok, %{events: events, signal: signal, wait_changed?: wait_changed?}}
       end
     end)
   end
+
+  # The job is unique by the wait's start, so a wait that only took a new kind
+  # keeps the job it has.
+  defp schedule_notice(_task_id, nil), do: :ok
+
+  defp schedule_notice(task_id, started_at),
+    do: {:ok, _job} = AgentWaitingWorker.schedule(task_id, started_at)
 
   defp accepted(task, report, stored) do
     broadcast(task, stored)

@@ -51,6 +51,19 @@ struct RouteOpeningTests {
         #expect(router.agents.side == side)
     }
 
+    @Test("a waiting agent's push opens the agents, whichever side showed last", arguments: [AgentsSide.targets, .goals])
+    func waitingAgent(last: AgentsSide) {
+        let router = AppRouter(api: FixtureAPI().client)
+        router.agents.side = last
+        router.push(.target(3), on: .agents)
+
+        #expect(router.open(destination: .agents(.agents)) == nil)
+
+        #expect(router.selectedTab == .agents)
+        #expect(router.paths[.agents].isEmpty)
+        #expect(router.agents.side == .agents)
+    }
+
     @Test("Now opens at its top on the card, with every kind shown")
     func nowOnCard() async {
         let router = AppRouter(api: FixtureAPI().client)

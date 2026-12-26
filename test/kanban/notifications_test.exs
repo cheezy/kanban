@@ -34,7 +34,8 @@ defmodule Kanban.NotificationsTest do
     :program_status_changed,
     :agent_hook_failed,
     :agent_silent,
-    :agent_task_completed
+    :agent_task_completed,
+    :agent_waiting
   ]
 
   defp scope(user), do: Scope.for_user(user)

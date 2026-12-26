@@ -846,6 +846,19 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun `a waiting agent's push shows the Agents side of Agents`() = runTest(main) {
+        destinations[Route.Agents] = { RouteDestination.Agents }
+        viewModel.follow(app, signIn, now, review, boards)
+        testScheduler.advanceUntilIdle()
+
+        viewModel.open(Route.Agents)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(ShellRoute.Home(Destination.AGENTS)), viewModel.uiState.value.stack)
+        assertEquals(listOf("start", "selectAgents"), agents.calls)
+    }
+
+    @Test
     fun `a target that is gone after a push shows the Goals side of Agents`() = runTest(main) {
         val target = Route.Target(31, RouteSource.PUSH)
         destinations[target] = { RouteDestination.Goals }

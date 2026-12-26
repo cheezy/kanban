@@ -46,6 +46,9 @@ internal object RouteTable {
         NotificationKind.TARGET_STATUS_CHANGED ->
             keys.targetId?.let { targetId -> Route.Target(targetId, RouteSource.PUSH) } ?: Route.Now()
 
+        // The app has no screen for one agent.
+        NotificationKind.AGENT_WAITING -> Route.Agents
+
         NotificationKind.QUIET_HOURS_SUMMARY, null -> Route.Now()
     }
 

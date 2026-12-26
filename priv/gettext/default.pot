@@ -22301,3 +22301,48 @@ msgstr ""
 msgctxt "signal light"
 msgid "Waiting for you"
 msgstr ""
+
+#: lib/kanban/push/payload_builder.ex
+#, elixir-autogen, elixir-format
+msgid "%{identifier} has a question for you"
+msgstr ""
+
+#: lib/kanban/push/payload_builder.ex
+#, elixir-autogen, elixir-format
+msgid "%{identifier} is waiting for you"
+msgstr ""
+
+#: lib/kanban/push/payload_builder.ex
+#, elixir-autogen, elixir-format
+msgid "%{identifier} needs your permission"
+msgstr ""
+
+#: lib/kanban_web/emails/notification_email.ex
+#, elixir-autogen, elixir-format
+msgid "A followed agent is waiting for you"
+msgstr ""
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "An agent you follow has waited two minutes for its user."
+msgstr ""
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "Followed agent waiting for you"
+msgstr ""
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "The agent asked a question and is waiting for the answer."
+msgstr ""
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "The agent is waiting for its user."
+msgstr ""
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "The agent needs permission to go on with this task."
+msgstr ""

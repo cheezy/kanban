@@ -11,7 +11,7 @@ defmodule Kanban.Push.PushWorker do
   recipient who:
 
     * has push on for the event type (the saved switch, else the default;
-      the eight never-push event types never push),
+      the never-push event types never push),
     * has at least one active device with a push token
       (`Kanban.Devices.PushTokens`), and
     * has paid access (`Kanban.Plans.unlocked_user_ids/1`).
@@ -25,7 +25,8 @@ defmodule Kanban.Push.PushWorker do
   enqueue and the send, and goes through §7.8's steps in order:
 
     1. **the plan**, as `Kanban.Notifications.EmailWorker` checks it: the
-       recipient always, and the board when there is one;
+       recipient always, and the board when there is one, except for a follow
+       type, which is free on every board;
     2. **the push switch** for the event type. A switch turned off since the
        enqueue holds the push (`reason: :mode`). Then **quiet hours**
        (`Kanban.Push.QuietHours`), read in the settings' time zone, never a
@@ -33,12 +34,14 @@ defmodule Kanban.Push.PushWorker do
        (`reason: :quiet_hours`) and never sent later on its own; the
        notification stays in Now, and `Kanban.Push.SummaryWorker` sends one
        summary when the quiet period ends. An update push (`task_reviewed`,
-       `goal_completed`, `target_status_changed`, `mentioned`) is snoozed
-       until the period ends and then runs every step again, so it is sent
-       then unless something since holds or skips it;
-    3. **the decision**, for the four decision events only: one that is no
-       longer open (a review approved in the meantime, a released card that
-       cleared) holds the push (`reason: :resolved`);
+       `goal_completed`, `target_status_changed`, `mentioned`,
+       `agent_waiting`) is snoozed until the period ends and then runs every
+       step again, so it is sent then unless something since holds or skips
+       it;
+    3. **the decision**, for the four decision events: one that is no longer
+       open (a review approved in the meantime, a released card that cleared)
+       holds the push (`reason: :resolved`). So does the wait an
+       `agent_waiting` push is about, once it is over;
     4. **the payload**, built per device locale by `Kanban.Push.PayloadBuilder`;
     5. **the send**, to each device that is still active with a push token,
        each device read again just before its own send
@@ -88,6 +91,7 @@ defmodule Kanban.Push.PushWorker do
 
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
+  alias Kanban.AgentActivity.UserWait
   alias Kanban.Boards.BoardUser
   alias Kanban.Decisions
   alias Kanban.Decisions.Sources
@@ -108,6 +112,7 @@ defmodule Kanban.Push.PushWorker do
   require Logger
 
   @quiet_held PushSettings.decision_events()
+  @follow_types Preference.follow_event_types()
 
   @passed_through [
     :unregistered,
@@ -201,7 +206,8 @@ defmodule Kanban.Push.PushWorker do
   # could hold it; then the push switch.
   defp check_delivery(n) do
     with {:ok, devices} <- fetch_devices(n),
-         :ok <- check_settings(n) do
+         :ok <- check_settings(n),
+         :ok <- check_wait(n) do
       {:ok, devices}
     end
   end
@@ -252,6 +258,11 @@ defmodule Kanban.Push.PushWorker do
   defp check_plan(%Notification{board_id: nil, user: user}),
     do: plan_verdict(Plans.user_unlocked?(user))
 
+  # Following an agent is free, so a follow type needs no paid board, as in
+  # Kanban.Notifications.EmailWorker.
+  defp check_plan(%Notification{event_type: type, user: user}) when type in @follow_types,
+    do: plan_verdict(Plans.user_unlocked?(user))
+
   defp check_plan(%Notification{board_id: board_id, user: user}),
     do: plan_verdict(Plans.user_unlocked?(user) and Plans.board_unlocked?(board_id))
 
@@ -279,6 +290,19 @@ defmodule Kanban.Push.PushWorker do
       stop -> {:snooze, max(DateTime.diff(stop, now), 1)}
     end
   end
+
+  # A wait can end while its push is queued or held by quiet hours.
+  defp check_wait(%Notification{event_type: :agent_waiting} = n) do
+    with iso when is_binary(iso) <- n.metadata["started_at"],
+         {:ok, started_at, _offset} <- DateTime.from_iso8601(iso),
+         {_task, _wait} <- UserWait.waiting_task(n.task_id, started_at, DateTime.utc_now()) do
+      :ok
+    else
+      _over -> {:held, n, :resolved}
+    end
+  end
+
+  defp check_wait(_n), do: :ok
 
   defp push_on?(%Notification{user_id: user_id, event_type: type}) do
     preference =

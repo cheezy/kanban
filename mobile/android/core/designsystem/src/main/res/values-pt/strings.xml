@@ -186,7 +186,7 @@
     <string name="notify_decisions">Só quando algo trava</string>
     <string name="notify_decisions_detail">Recomendado. Revisões, tarefas liberadas, reservas expiradas, hooks after-goal com falha</string>
     <string name="notify_every">Todos os eventos</string>
-    <string name="notify_every_detail">Também revisões e metas concluídas, mudanças em alvos e menções</string>
+    <string name="notify_every_detail">Também revisões e metas concluídas, mudanças em alvos, menções e agentes aguardando</string>
     <string name="notify_not_now">Agora não</string>
     <string name="notify_promise">O Stride só envia uma notificação quando algo trava seus agentes. Cada uma abre o app. Nada é aprovado por uma notificação.</string>
     <string name="notify_quiet_hours">Horário de silêncio</string>
@@ -421,6 +421,8 @@
     <string name="settings_decisions">Decisões</string>
     <string name="settings_event_after_goal_failed">O hook da meta falhou</string>
     <string name="settings_event_after_goal_failed_detail">O hook after_goal não terminou</string>
+    <string name="settings_event_agent_waiting">Agente aguardando</string>
+    <string name="settings_event_agent_waiting_detail">Um agente que você segue aguarda você há 2 min</string>
     <string name="settings_event_claim_expired">Reivindicação expirada</string>
     <string name="settings_event_claim_expired_detail">Um agente ficou com uma tarefa por 60 min sem atualização</string>
     <string name="settings_event_goal_completed">Meta concluída</string>

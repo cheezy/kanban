@@ -79,6 +79,9 @@ public class AgentsViewModel @Inject internal constructor(
         }
     }
 
+    /** The Agents side, which a waiting agent's push and a link to the agents lead to. */
+    override fun selectAgents(): Unit = select(AgentsSide.AGENTS)
+
     /** The Goals side, which a target that can't be opened leads to. */
     override fun selectGoals(): Unit = select(AgentsSide.GOALS)
 

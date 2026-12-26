@@ -72,6 +72,10 @@ internal class RecordingSession :
         calls += "openBoard $boardId"
     }
 
+    override fun selectAgents() {
+        calls += "selectAgents"
+    }
+
     override fun selectGoals() {
         calls += "selectGoals"
     }

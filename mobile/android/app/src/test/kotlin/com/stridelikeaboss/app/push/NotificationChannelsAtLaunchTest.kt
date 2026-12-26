@@ -17,7 +17,7 @@ class NotificationChannelsAtLaunchTest {
 
     @Test
     fun `the application makes the channels with no activity open`() {
-        assertEquals(10, manager.notificationChannels.size)
+        assertEquals(11, manager.notificationChannels.size)
         assertEquals("Review requested", name("review_requested"))
     }
 

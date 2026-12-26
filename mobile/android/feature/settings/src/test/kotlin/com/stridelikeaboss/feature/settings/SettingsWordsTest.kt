@@ -45,12 +45,13 @@ class SettingsWordsTest {
                 DesignR.string.settings_event_task_reviewed,
                 DesignR.string.settings_event_goal_completed,
                 DesignR.string.settings_event_target_status_changed,
-                DesignR.string.settings_event_mentioned
+                DesignR.string.settings_event_mentioned,
+                DesignR.string.settings_event_agent_waiting
             ),
             rows.map { row -> row.title }
         )
         assertEquals(
-            listOf(StatusTone.Done, StatusTone.Done, StatusTone.Doing, null),
+            listOf(StatusTone.Done, StatusTone.Done, StatusTone.Doing, null, StatusTone.Ready),
             rows.map { row -> row.tone }
         )
     }

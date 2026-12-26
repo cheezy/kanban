@@ -1993,12 +1993,6 @@ msgstr "Todos os eventos"
 
 #: lib/kanban/mobile/strings/notify_msgids.ex
 #, elixir-autogen, elixir-format
-msgctxt "notify_every_detail"
-msgid "Also finished reviews and goals, target changes and mentions"
-msgstr "Também revisões e metas concluídas, mudanças em alvos e menções"
-
-#: lib/kanban/mobile/strings/notify_msgids.ex
-#, elixir-autogen, elixir-format
 msgctxt "notify_not_now"
 msgid "Not now"
 msgstr "Agora não"
@@ -2786,3 +2780,21 @@ msgstr "tarefa seguinte e anterior"
 msgctxt "review_footer_request_changes"
 msgid "request changes"
 msgstr "solicitar alterações"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_agent_waiting"
+msgid "Agent waiting"
+msgstr "Agente aguardando"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_agent_waiting_detail"
+msgid "An agent you follow has waited 2 min for you"
+msgstr "Um agente que você segue aguarda você há 2 min"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_every_detail"
+msgid "Also finished reviews and goals, target changes, mentions and waiting agents"
+msgstr "Também revisões e metas concluídas, mudanças em alvos, menções e agentes aguardando"

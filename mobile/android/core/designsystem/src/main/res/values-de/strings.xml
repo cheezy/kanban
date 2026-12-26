@@ -186,7 +186,7 @@
     <string name="notify_decisions">Nur wenn etwas blockiert</string>
     <string name="notify_decisions_detail">Empfohlen. Überprüfungen, freigegebene Aufgaben, abgelaufene Übernahmen, fehlgeschlagene After-Goal-Hooks</string>
     <string name="notify_every">Jedes Ereignis</string>
-    <string name="notify_every_detail">Auch abgeschlossene Überprüfungen und Ziele, Änderungen an Zielvorgaben und Erwähnungen</string>
+    <string name="notify_every_detail">Auch abgeschlossene Überprüfungen und Ziele, Änderungen an Zielvorgaben, Erwähnungen und wartende Agenten</string>
     <string name="notify_not_now">Jetzt nicht</string>
     <string name="notify_promise">Stride sendet nur dann eine Benachrichtigung, wenn etwas Ihre Agenten aufhält. Jede öffnet die App. Über eine Benachrichtigung wird nichts genehmigt.</string>
     <string name="notify_quiet_hours">Ruhezeiten</string>
@@ -421,6 +421,8 @@
     <string name="settings_decisions">Entscheidungen</string>
     <string name="settings_event_after_goal_failed">Ziel-Hook fehlgeschlagen</string>
     <string name="settings_event_after_goal_failed_detail">Der after_goal-Hook wurde nicht abgeschlossen</string>
+    <string name="settings_event_agent_waiting">Agent wartet</string>
+    <string name="settings_event_agent_waiting_detail">Ein Agent, dem Sie folgen, wartet seit 2 Min. auf Sie</string>
     <string name="settings_event_claim_expired">Übernahme abgelaufen</string>
     <string name="settings_event_claim_expired_detail">Ein Agent hielt eine Aufgabe 60 Min. ohne Aktualisierung</string>
     <string name="settings_event_goal_completed">Ziel abgeschlossen</string>

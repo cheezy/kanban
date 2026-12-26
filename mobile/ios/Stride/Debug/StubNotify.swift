@@ -32,7 +32,7 @@ nonisolated enum StubNotify: String, CaseIterable {
 
         let settings = Data(
             #"""
-            {"data": {"mode": "decisions", "switches": {"review_requested": true, "task_unclaimed": true, "claim_expired": true, "after_goal_failed": true, "task_reviewed": false, "goal_completed": false, "target_status_changed": false, "mentioned": false}, "quiet_hours_enabled": true, "quiet_start": "22:00", "quiet_end": "07:00", "time_zone": null}}
+            {"data": {"mode": "decisions", "switches": {"review_requested": true, "task_unclaimed": true, "claim_expired": true, "after_goal_failed": true, "task_reviewed": false, "goal_completed": false, "target_status_changed": false, "mentioned": false, "agent_waiting": false}, "quiet_hours_enabled": true, "quiet_start": "22:00", "quiet_end": "07:00", "time_zone": null}}
             """#.utf8
         )
         let unavailable = Data(#"{"error": "Service Unavailable"}"#.utf8)

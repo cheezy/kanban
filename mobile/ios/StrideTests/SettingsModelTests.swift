@@ -91,7 +91,7 @@ struct SettingsModelTests {
         let every = try #require(try Self.sent(Self.settingsID, in: heard).first)
         #expect(every["mode"] as? String == "every")
         let switches = try #require(every["switches"] as? [String: Bool])
-        #expect(switches.count == 8)
+        #expect(switches.count == 9)
         #expect(switches.values.allSatisfy { $0 })
         #expect(model.stored?.switches == PushSwitchSet(on: PushEvent.allCases))
 

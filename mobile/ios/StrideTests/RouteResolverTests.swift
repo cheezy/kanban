@@ -52,6 +52,7 @@ struct RouteResolverTests {
                 ["kind": "mentioned", "task_id": "4812", "board_id": "55", "comment_id": "7"],
                 .screen(.task(TaskTarget(taskID: 4812, boardID: 55, opensAtComments: true)), on: .boards)
             ),
+            (["kind": "agent_waiting", "route": "agents", "task_id": "4812", "board_id": "55"], .agents(.agents)),
             (["kind": "quiet_hours_summary", "route": "now"], .now(focus: nil)),
         ]
     )
@@ -146,7 +147,7 @@ struct RouteResolverTests {
             ("/boards/12/goals/61", .screen(.goal(61), on: .agents)),
             ("/targets/3", .screen(.target(3), on: .agents)),
             ("/boards/12", .screen(.board("12"), on: .boards)),
-            ("/agents", .tab(.agents)),
+            ("/agents", .agents(.agents)),
         ]
     )
     func webPaths(path: String, expected: RouteDestination) async throws {

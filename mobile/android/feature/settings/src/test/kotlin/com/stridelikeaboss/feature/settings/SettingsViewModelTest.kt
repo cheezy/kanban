@@ -61,7 +61,7 @@ class SettingsViewModelTest {
         runCurrent()
 
         assertEquals(PushEvent.entries.toSet(), source.held.on)
-        assertEquals(listOf(true, true, true, true), state.updates.map { row -> row.on })
+        assertEquals(listOf(true, true, true, true, true), state.updates.map { row -> row.on })
         assertEquals(listOf(false, true), state.modes.map { mode -> mode.chosen })
     }
 
@@ -168,7 +168,7 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `a mode sends all eight switches`() = runTest(main) {
+    fun `a mode sends all nine switches`() = runTest(main) {
         source.held = NEITHER_MODE
         opened()
 
@@ -177,7 +177,7 @@ class SettingsViewModelTest {
 
         assertEquals(listOf<SettingsChange>(SettingsChange.Mode(NotifyMode.DECISIONS)), source.saves)
         assertEquals(listOf(true, true, true, true), state.decisions.map { row -> row.on })
-        assertEquals(listOf(false, false, false, false), state.updates.map { row -> row.on })
+        assertEquals(listOf(false, false, false, false, false), state.updates.map { row -> row.on })
     }
 
     @Test

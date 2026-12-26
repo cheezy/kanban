@@ -105,8 +105,8 @@ class SettingsScreenTest {
 
         val role = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)
         assertEquals(1, count(hasText("Mentioned") and role))
-        // Eight events and the quiet hours, with no second node for a drawn switch.
-        assertEquals(9, count(role))
+        // Nine events and the quiet hours, with no second node for a drawn switch.
+        assertEquals(10, count(role))
     }
 
     @Test
@@ -216,8 +216,10 @@ class SettingsScreenTest {
     fun `an event's dot is its status's colour, and a mention's the accent`() {
         show(loaded)
 
+        val updates = SettingsEvent.all(DECISIONS_ONLY, decisions = false).associateBy(SettingsEvent::event)
         assertEquals(colors.stBlocked, SettingsEvent.all(DECISIONS_ONLY, decisions = true).last().dot(colors))
-        assertEquals(colors.strideOrange, SettingsEvent.all(DECISIONS_ONLY, decisions = false).last().dot(colors))
+        assertEquals(colors.strideOrange, updates.getValue(PushEvent.MENTIONED).dot(colors))
+        assertEquals(colors.stReady, updates.getValue(PushEvent.AGENT_WAITING).dot(colors))
     }
 
     @Test

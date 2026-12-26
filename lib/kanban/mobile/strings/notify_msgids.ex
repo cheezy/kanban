@@ -58,7 +58,7 @@ defmodule Kanban.Mobile.Strings.NotifyMsgids do
       dpgettext_noop(
         "mobile",
         "notify_every_detail",
-        "Also finished reviews and goals, target changes and mentions"
+        "Also finished reviews and goals, target changes, mentions and waiting agents"
       ),
       dpgettext_noop("mobile", "notify_quiet_hours", "Quiet hours"),
       dpgettext_noop("mobile", "notify_quiet_hours_detail", "%{start} to %{end}, %{zone}"),

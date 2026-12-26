@@ -33,12 +33,13 @@ defmodule Kanban.Notifications.Preference do
     :program_status_changed,
     :agent_hook_failed,
     :agent_silent,
-    :agent_task_completed
+    :agent_task_completed,
+    :agent_waiting
   ]
 
   # What a followed agent does. Free on every plan (Live Agent View design,
   # decision 1), so these alone pass the board plan gate.
-  @follow_event_types [:agent_hook_failed, :agent_silent, :agent_task_completed]
+  @follow_event_types [:agent_hook_failed, :agent_silent, :agent_task_completed, :agent_waiting]
 
   @type t :: %__MODULE__{}
 

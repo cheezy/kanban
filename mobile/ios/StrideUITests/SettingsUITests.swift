@@ -1,7 +1,7 @@
 import XCTest
 
 /// The Settings sheet the avatar opens (W2814): the person, Notify me, the
-/// eight switches, quiet hours in their zone, this device and Sign out. The
+/// nine switches, quiet hours in their zone, this device and Sign out. The
 /// stub's settings are Decisions only with Mentioned on as well, so Custom
 /// shows, and quiet hours run 22:00 to 7:00 in London; the stub keeps each
 /// change the sheet saves (`SettingsFixtureServer`).

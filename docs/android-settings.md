@@ -27,7 +27,7 @@ opens, when it closes and when nobody is signed in any more, through
 - **The person**: their avatar, name and Organization, from `GET /api/me`.
 - **Notify me**: the two presets, `decisions` and `every`, and a **Custom**
   line, not a choice, when the switches follow neither.
-- **Decisions and Updates**: the eight switches, one for each push event, with
+- **Decisions and Updates**: the nine switches, one for each push event, with
   its status dot and a line saying when it fires.
 - **Quiet hours**: the switch, with its times and the zone's name under it, and
   while it is on **Starts**, **Ends** and **Time zone**.
@@ -51,7 +51,7 @@ hyphen.
 shows is the server's last answer with the changes still on their way made on
 top (`SettingsUiState.settings`), so two quick taps never undo each other.
 
-- **A mode sends its eight switches with it.** The server changes no switch
+- **A mode sends its nine switches with it.** The server changes no switch
   when the mode is the one it already holds. A switch sends only itself.
 - **Quiet hours keep their zone.** The times are clock times in the zone the
   server holds, never the phone's. Turning quiet hours on while the server

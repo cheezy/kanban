@@ -186,7 +186,7 @@
     <string name="notify_decisions">Only when it blocks something</string>
     <string name="notify_decisions_detail">Recommended. Reviews, released tasks, expired claims, failed goal hooks</string>
     <string name="notify_every">Every event</string>
-    <string name="notify_every_detail">Also finished reviews and goals, target changes and mentions</string>
+    <string name="notify_every_detail">Also finished reviews and goals, target changes, mentions and waiting agents</string>
     <string name="notify_not_now">Not now</string>
     <string name="notify_promise">Stride only sends a notification when something holds up your agents. Each one opens the app. Nothing is approved from a notification.</string>
     <string name="notify_quiet_hours">Quiet hours</string>
@@ -421,6 +421,8 @@
     <string name="settings_decisions">Decisions</string>
     <string name="settings_event_after_goal_failed">Goal hook failed</string>
     <string name="settings_event_after_goal_failed_detail">The after_goal hook did not finish</string>
+    <string name="settings_event_agent_waiting">Agent waiting</string>
+    <string name="settings_event_agent_waiting_detail">An agent you follow has waited 2 min for you</string>
     <string name="settings_event_claim_expired">Claim expired</string>
     <string name="settings_event_claim_expired_detail">An agent held a task for 60 min with no update</string>
     <string name="settings_event_goal_completed">Goal completed</string>

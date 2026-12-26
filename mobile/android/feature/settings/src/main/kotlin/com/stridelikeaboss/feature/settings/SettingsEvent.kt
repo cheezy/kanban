@@ -91,6 +91,14 @@ internal data class SettingsEvent(
                     tone = null,
                     on = on
                 )
+
+                PushEvent.AGENT_WAITING -> SettingsEvent(
+                    event,
+                    DesignR.string.settings_event_agent_waiting,
+                    DesignR.string.settings_event_agent_waiting_detail,
+                    StatusTone.Ready,
+                    on
+                )
             }
         }
     }

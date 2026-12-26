@@ -268,7 +268,7 @@ class NotificationSettingsRepositoryTest {
         const val PLAN_REQUIRED = """{"error":"plan_required","message":"Upgrade"}"""
         const val SWITCHES = """{"review_requested":true,"task_unclaimed":true,"claim_expired":true,""" +
             """"after_goal_failed":true,"task_reviewed":false,"goal_completed":false,""" +
-            """"target_status_changed":false,"mentioned":true}"""
+            """"target_status_changed":false,"mentioned":true,"agent_waiting":false}"""
 
         fun settings(
             mode: String = "decisions",

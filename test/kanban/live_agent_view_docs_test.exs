@@ -379,17 +379,20 @@ defmodule Kanban.LiveAgentViewDocsTest do
       end
     end
 
-    test "none of them promises push for follow notifications" do
-      for type <- Preference.follow_event_types() do
+    test "they promise push for a waiting agent and for no other follow notification" do
+      assert :agent_waiting in PushSettings.push_events()
+      refute PushSettings.default_push?(:agent_waiting)
+
+      for type <- Preference.follow_event_types() -- [:agent_waiting] do
         assert type in PushSettings.never_push_events()
       end
 
       assert page_section("### Follow\n") =~
-               "These notifications do not push to the Stride apps for iPhone and Android. " <>
+               "The other three do not push to the Stride apps for iPhone and Android. " <>
                  "Push for them needs the mobile 1.1 release of the apps."
 
       assert guide_step("Acting on an Agent's Work") =~
-               "These notifications don't push to the Stride apps yet."
+               "The other three don't push to the Stride apps yet."
 
       for text <- [actions_entry(), actions_html_entry()] do
         assert text =~ "These notifications do not push to the iPhone and Android apps"
@@ -448,10 +451,10 @@ defmodule Kanban.LiveAgentViewDocsTest do
                ~s|{"*/5 * * * *", Kanban.Notifications.AgentSilentWorker}|
 
       assert follow =~
-               "Email starts on for a failed hook and for **Silent**, and off for a completed task."
+               "Email starts on for a failed hook, for **Silent** and for a waiting agent, and off for a completed task."
 
       email = &Preferences.default_preference(&1).email
-      assert email.(:agent_hook_failed) and email.(:agent_silent)
+      assert email.(:agent_hook_failed) and email.(:agent_silent) and email.(:agent_waiting)
       refute email.(:agent_task_completed)
     end
   end

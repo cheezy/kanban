@@ -77,6 +77,7 @@ defmodule KanbanWeb.Emails.NotificationEmail do
   defp heading(:agent_hook_failed), do: gettext("A followed agent failed a hook")
   defp heading(:agent_silent), do: gettext("A followed agent went silent")
   defp heading(:agent_task_completed), do: gettext("A followed agent completed a task")
+  defp heading(:agent_waiting), do: gettext("A followed agent is waiting for you")
 
   defp content_lines(notification) do
     Enum.reject(

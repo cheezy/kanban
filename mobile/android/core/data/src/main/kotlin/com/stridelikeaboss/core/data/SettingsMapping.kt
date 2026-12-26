@@ -28,6 +28,7 @@ private fun PushSwitches.isOn(event: PushEvent): Boolean = when (event) {
     PushEvent.GOAL_COMPLETED -> goalCompleted
     PushEvent.TARGET_STATUS_CHANGED -> targetStatusChanged
     PushEvent.MENTIONED -> mentioned
+    PushEvent.AGENT_WAITING -> agentWaiting
 }
 
 /** A mode goes with its switches: the server keeps the switches of a mode it already holds. */

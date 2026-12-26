@@ -19,6 +19,27 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>Hear when an agent you follow waits for its user.</strong>
+              Two minutes after an agent you follow has asked for permission or
+              asked a question, Stride notifies you if it still waits. An agent
+              that is answered sooner notifies nobody, one wait notifies you
+              once, and a later wait notifies you again. The notification says
+              that the agent needs permission or asked a question, never what
+              was asked, and opens the agent's details.
+              <strong>Followed agent waiting for you</strong> on the
+              notification preferences page (<code>/users/notifications</code>)
+              has a switch for in-app, email and push. In-app and email start
+              on. Push starts off, also for people who chose
+              <strong>Every event</strong> before, and is called
+              <strong>Agent waiting</strong> in the Settings of the Stride
+              apps; a tap on it opens the app's <strong>Agents</strong> tab.
+              Only members of the task's board are told, on free boards too. An
+              app installed before this change keeps working and does not show
+              the new switch. The texts are translated in all seven languages,
+              and <code>docs/live-agent-view.md</code> and
+              <code>docs/push-notifications.md</code> describe it.
+            </li>
+            <li>
               <strong>See when an agent waits for you.</strong> When an agent
               stops until its user answers and reports it, its task on the
               Agents page (<code>/agents</code>) now has the light

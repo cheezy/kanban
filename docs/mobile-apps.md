@@ -74,12 +74,16 @@ them when it asks after your first sign-in:
 - **Decisions only**, the default, pushes when a review is requested, a task is
   released, a claim expires or a goal's hook fails.
 - **Every event** adds a review being recorded, a goal being completed, a
-  target's status changing and being mentioned.
+  target's status changing, being mentioned and an agent you follow having
+  waited two minutes for its user.
 
-Each of those eight can also be switched on or off on its own, in the Push
+Each of those nine can also be switched on or off on its own, in the Push
 column of your notification preferences on the web, and in the app's
 Settings, which your avatar opens, or the last row of the sidebar in a wide
 window ([iOS Settings](ios-settings.md)).
+
+A tap on a waiting agent's push opens the Agents tab. If you chose **Every
+event** before that one was added, it is off until you turn it on.
 
 A push shows only the kind of event, the task's identifier and title, a
 target's name and date, and counts. It never shows review notes, hook output,

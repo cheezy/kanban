@@ -186,7 +186,7 @@
     <string name="notify_decisions">Seulement quand quelque chose bloque</string>
     <string name="notify_decisions_detail">Recommandé. Revues, tâches libérées, prises en charge expirées, hooks after-goal en échec</string>
     <string name="notify_every">Chaque événement</string>
-    <string name="notify_every_detail">Aussi les revues et objectifs terminés, les changements de cibles et les mentions</string>
+    <string name="notify_every_detail">Aussi les revues et objectifs terminés, les changements de cibles, les mentions et les agents en attente</string>
     <string name="notify_not_now">Pas maintenant</string>
     <string name="notify_promise">Stride n’envoie une notification que lorsque quelque chose bloque vos agents. Chacune ouvre l’app. Rien n’est approuvé depuis une notification.</string>
     <string name="notify_quiet_hours">Heures calmes</string>
@@ -421,6 +421,8 @@
     <string name="settings_decisions">Décisions</string>
     <string name="settings_event_after_goal_failed">Échec du hook de l’objectif</string>
     <string name="settings_event_after_goal_failed_detail">Le hook after_goal ne s’est pas terminé</string>
+    <string name="settings_event_agent_waiting">Agent en attente</string>
+    <string name="settings_event_agent_waiting_detail">Un agent que vous suivez vous attend depuis 2 min</string>
     <string name="settings_event_claim_expired">Prise en charge expirée</string>
     <string name="settings_event_claim_expired_detail">Un agent a gardé une tâche 60 min sans mise à jour</string>
     <string name="settings_event_goal_completed">Objectif terminé</string>

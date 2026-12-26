@@ -2,7 +2,7 @@ defmodule KanbanWeb.API.Me.NotificationSettingsJSON do
   @moduledoc """
   Renders the person's push settings for `GET` and `PUT
   /api/me/notification_settings`, the `NotificationSettings` schema in
-  `priv/openapi/stride-api.json`. The eight switches are keyed by event type,
+  `priv/openapi/stride-api.json`. The nine switches are keyed by event type,
   decisions first; quiet-hours times are `"HH:MM"`.
   """
 

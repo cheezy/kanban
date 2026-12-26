@@ -1,7 +1,7 @@
 import Foundation
 import StrideKit
 
-/// The eight push switches, each on or off.
+/// The nine push switches, each on or off.
 struct PushSwitchSet: Hashable, Sendable {
     private var on: Set<PushEvent>
 
@@ -20,6 +20,7 @@ struct PushSwitchSet: Hashable, Sendable {
             .goalCompleted: server.goalCompleted,
             .targetStatusChanged: server.targetStatusChanged,
             .mentioned: server.mentioned,
+            .agentWaiting: server.agentWaiting,
         ]
         self.init(on: values.filter(\.value).keys)
     }

@@ -2,7 +2,7 @@ defmodule Kanban.Notifications.PushSettingsStore do
   @moduledoc """
   Reads and writes a person's push settings
   (docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md §7.9): the
-  `user_push_settings` row and the eight `push` switches on
+  `user_push_settings` row and the nine `push` switches on
   `notification_preferences`. `Kanban.Notifications` delegates here; the data
   and validation rules are in `Kanban.Notifications.PushSettings`.
 

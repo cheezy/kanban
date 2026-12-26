@@ -53,6 +53,9 @@ internal sealed interface RouteDestination {
     /** The Boards screen, on the board [boardId]. */
     data class Board(val boardId: Int) : RouteDestination
 
+    /** The Agents side of the Agents board. */
+    data object Agents : RouteDestination
+
     /** The Goals side of the Agents board. */
     data object Goals : RouteDestination
 

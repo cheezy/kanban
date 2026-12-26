@@ -12,7 +12,8 @@ public enum class PushEvent(internal val wire: String, public val isDecision: Bo
     REVIEW_RECORDED("task_reviewed", isDecision = false),
     GOAL_COMPLETED("goal_completed", isDecision = false),
     TARGET_STATUS_CHANGED("target_status_changed", isDecision = false),
-    MENTIONED("mentioned", isDecision = false)
+    MENTIONED("mentioned", isDecision = false),
+    AGENT_WAITING("agent_waiting", isDecision = false)
 }
 
 /** The events a mode turns on; it turns the others off (design section 7.9). */
@@ -50,7 +51,7 @@ public data class PushSettings(
 
 /** One change the person makes in Settings, saved by itself. */
 public sealed interface SettingsChange {
-    /** Sets the eight switches at once. */
+    /** Sets the nine switches at once. */
     public data class Mode(val mode: NotifyMode) : SettingsChange
 
     public data class Event(val event: PushEvent, val on: Boolean) : SettingsChange

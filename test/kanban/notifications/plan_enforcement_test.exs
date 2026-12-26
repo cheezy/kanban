@@ -194,7 +194,7 @@ defmodule Kanban.Notifications.PlanEnforcementTest do
   describe "follow types with enforcement on" do
     setup :enforce_plans
 
-    @follow_types [:agent_hook_failed, :agent_silent, :agent_task_completed]
+    @follow_types [:agent_hook_failed, :agent_silent, :agent_task_completed, :agent_waiting]
 
     defp follow_notify(type, board, recipients) do
       Notifications.notify(type, recipients, %{title: "W1: Ship it", board_id: board.id})
@@ -220,7 +220,7 @@ defmodule Kanban.Notifications.PlanEnforcementTest do
 
       assert Enum.map(rows(), & &1.event_type) == @follow_types
       assert listed(member) == Enum.sort(@follow_types)
-      assert member |> Kanban.Accounts.Scope.for_user() |> Notifications.unread_count() == 3
+      assert member |> Kanban.Accounts.Scope.for_user() |> Notifications.unread_count() == 4
     end
 
     test "a follower with paid access is emailed about a free board" do

@@ -256,6 +256,9 @@ defmodule Kanban.Notifications.Events do
   @doc "See `Kanban.Notifications.FollowEvents.agent_silent/1`."
   defdelegate agent_silent(task), to: FollowEvents
 
+  @doc "See `Kanban.Notifications.FollowEvents.agent_waiting/2`."
+  defdelegate agent_waiting(task_id, started_at), to: FollowEvents
+
   @doc "See `Kanban.Notifications.FollowEvents.agent_task_completed/1`."
   defdelegate agent_task_completed(task), to: FollowEvents
 

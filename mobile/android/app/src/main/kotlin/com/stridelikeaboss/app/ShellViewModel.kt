@@ -190,6 +190,11 @@ internal class ShellViewModel(
                 boards?.openBoard(destination.boardId)
             }
 
+            RouteDestination.Agents -> {
+                agents?.selectAgents()
+                router.openAgents()
+            }
+
             RouteDestination.Goals -> {
                 agents?.selectGoals()
                 router.openAgents()

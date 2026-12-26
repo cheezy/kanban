@@ -27,7 +27,7 @@ struct RouteResolver: Sendable {
         case .board(let boardID):
             return await board(boardID)
         case .agents:
-            return .tab(.agents)
+            return .agents(.agents)
         case .web(let url):
             return .web(url)
         }

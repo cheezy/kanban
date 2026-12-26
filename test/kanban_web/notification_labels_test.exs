@@ -37,17 +37,34 @@ defmodule KanbanWeb.NotificationLabelsTest do
       assert detail.(:agent_hook_failed, %{}) == nil
       assert detail.(:agent_silent, %{}) == "The agent went Silent on this task."
       assert detail.(:agent_task_completed, %{}) == "The agent completed this task."
+
+      assert detail.(:agent_waiting, %{"kind" => "permission"}) ==
+               "The agent needs permission to go on with this task."
+
+      assert detail.(:agent_waiting, %{"kind" => "question"}) ==
+               "The agent asked a question and is waiting for the answer."
+
+      for metadata <- [%{}, %{"kind" => "rm -rf /"}, %{"kind" => nil}] do
+        assert detail.(:agent_waiting, metadata) == "The agent is waiting for its user."
+      end
     end
 
     test "category, description and detail are translated in every locale" do
       words = fn ->
-        for type <- [:agent_hook_failed, :agent_silent, :agent_task_completed],
+        for {type, metadata} <- [
+              agent_hook_failed: %{"hook" => "after_doing"},
+              agent_silent: %{},
+              agent_task_completed: %{},
+              agent_waiting: %{"kind" => "permission"},
+              agent_waiting: %{"kind" => "question"},
+              agent_waiting: %{}
+            ],
             text <- [
               NotificationLabels.category(type),
               NotificationLabels.description(type),
               NotificationLabels.detail(%Notification{
                 event_type: type,
-                metadata: %{"hook" => "after_doing"}
+                metadata: metadata
               })
             ],
             do: text

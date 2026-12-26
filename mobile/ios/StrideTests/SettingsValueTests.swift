@@ -57,19 +57,33 @@ struct SettingsValueTests {
         #expect(NotifyMode(matching: custom) == nil)
     }
 
-    @Test("the switches' payload names all eight")
+    @Test("the switches' payload names all nine")
     func switchesPayload() {
         let payload = NotifyMode.decisions.preset.payload.additionalProperties
 
-        #expect(payload.count == 8)
+        #expect(payload.count == 9)
         let on = Set(payload.filter { $0.value }.keys)
         #expect(on == Set(PushEvent.decisions.map { $0.rawValue }))
     }
 
-    @Test("the eight events split into four decisions and four updates")
+    @Test("a switch this app does not know leaves the others as they are")
+    func unknownSwitch() throws {
+        let answer = Data(#"""
+            {"review_requested": true, "task_unclaimed": false, "claim_expired": false,
+             "after_goal_failed": false, "task_reviewed": false, "goal_completed": false,
+             "target_status_changed": false, "mentioned": false, "agent_waiting": true,
+             "a_later_event": true}
+            """#.utf8)
+
+        let switches = try JSONDecoder().decode(Components.Schemas.PushSwitches.self, from: answer)
+
+        #expect(PushSwitchSet(switches) == PushSwitchSet(on: [.reviewRequested, .agentWaiting]))
+    }
+
+    @Test("the nine events split into four decisions and five updates")
     func eventGroups() {
         #expect(PushEvent.decisions.count == 4)
-        #expect(PushEvent.updates.count == 4)
+        #expect(PushEvent.updates.count == 5)
         #expect(Set(PushEvent.decisions + PushEvent.updates) == Set(PushEvent.allCases))
         #expect(PushEvent.decisions.allSatisfy { $0.isDecision })
         #expect(PushEvent.updates.allSatisfy { $0.isDecision == false })
@@ -82,7 +96,7 @@ struct SettingsValueTests {
         let update = SettingsChange.mode(.every).update(from: Self.values(), deviceZone: Self.london)
 
         #expect(update.mode == .every)
-        #expect(update.switches?.additionalProperties.count == 8)
+        #expect(update.switches?.additionalProperties.count == 9)
         #expect(update.switches?.additionalProperties.values.allSatisfy { $0 } == true)
     }
 

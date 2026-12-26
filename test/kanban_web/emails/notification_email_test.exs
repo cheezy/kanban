@@ -79,6 +79,27 @@ defmodule KanbanWeb.Emails.NotificationEmailTest do
       end
     end
 
+    test "a waiting agent's email says what it needs and links to its details", %{user: user} do
+      for {kind, detail} <- [
+            {"permission", "The agent needs permission to go on with this task."},
+            {"question", "The agent asked a question and is waiting for the answer."}
+          ] do
+        email =
+          build_email(user, %{
+            event_type: :agent_waiting,
+            title: "W1: Ship it",
+            url_path: "/agents/live/NzpDbGF1ZGU",
+            metadata: %{"kind" => kind}
+          })
+
+        assert email.subject == "[Stride] A followed agent is waiting for you"
+        assert email.text_body =~ "W1: Ship it"
+        assert email.text_body =~ detail
+        assert email.html_body =~ detail
+        assert email.text_body =~ "#{KanbanWeb.Endpoint.url()}/agents/live/NzpDbGF1ZGU"
+      end
+    end
+
     test "a board access notice names the board once and words the change", %{user: user} do
       board = board_fixture(user, %{name: "Roadmap"})
 

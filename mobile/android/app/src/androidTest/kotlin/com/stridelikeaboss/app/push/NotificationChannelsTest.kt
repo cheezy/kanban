@@ -30,6 +30,7 @@ internal class NotificationChannelsTest {
                 "goal_completed" to "updates",
                 "target_status_changed" to "updates",
                 "mentioned" to "updates",
+                "agent_waiting" to "updates",
                 "other" to null
             ),
             groups

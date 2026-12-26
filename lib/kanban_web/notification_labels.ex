@@ -44,6 +44,7 @@ defmodule KanbanWeb.NotificationLabels do
   def category(:agent_hook_failed), do: gettext("Followed agent hook failures")
   def category(:agent_silent), do: gettext("Followed agent silent")
   def category(:agent_task_completed), do: gettext("Followed agent completed tasks")
+  def category(:agent_waiting), do: gettext("Followed agent waiting for you")
 
   @doc """
   Returns a short translated sentence saying when an event type is sent,
@@ -82,6 +83,9 @@ defmodule KanbanWeb.NotificationLabels do
 
   def description(:agent_task_completed), do: gettext("An agent you follow completes a task.")
 
+  def description(:agent_waiting),
+    do: gettext("An agent you follow has waited two minutes for its user.")
+
   def description(:board_access_changed),
     do: gettext("You are added to or removed from a board, or your access changes.")
 
@@ -109,7 +113,9 @@ defmodule KanbanWeb.NotificationLabels do
       with the date;
     * `:agent_hook_failed` — which hook failed;
     * `:agent_silent` and `:agent_task_completed` — what the followed agent
-      did.
+      did;
+    * `:agent_waiting` — whether the followed agent needs permission or asked
+      a question, never what it asked.
   """
   @spec detail(Notification.t()) :: String.t() | nil
   def detail(%Notification{
@@ -161,7 +167,18 @@ defmodule KanbanWeb.NotificationLabels do
   def detail(%Notification{event_type: :agent_task_completed}),
     do: gettext("The agent completed this task.")
 
+  def detail(%Notification{event_type: :agent_waiting, metadata: metadata}),
+    do: waiting_detail(metadata)
+
   def detail(_notification), do: nil
+
+  defp waiting_detail(%{"kind" => "permission"}),
+    do: gettext("The agent needs permission to go on with this task.")
+
+  defp waiting_detail(%{"kind" => "question"}),
+    do: gettext("The agent asked a question and is waiting for the answer.")
+
+  defp waiting_detail(_metadata), do: gettext("The agent is waiting for its user.")
 
   defp board_access_detail(%{"change" => "removed", "tokens_revoked" => 0}),
     do: gettext("You were removed from this board.")

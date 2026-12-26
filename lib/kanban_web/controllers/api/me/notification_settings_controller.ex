@@ -3,7 +3,7 @@ defmodule KanbanWeb.API.Me.NotificationSettingsController do
   The person's push notification settings (W2767,
   docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md §6.12, §7.9):
 
-    * `GET /api/me/notification_settings` reads the mode, the eight push
+    * `GET /api/me/notification_settings` reads the mode, the nine push
       switches, quiet hours and the time zone;
     * `PUT /api/me/notification_settings` changes any of them.
 

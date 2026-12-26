@@ -20,11 +20,11 @@ and `SettingsView` shows it, top to bottom:
 - **Notify me**: the server's two presets, **Only when it blocks something**
   (`decisions`) and **Every event** (`every`), and a **Custom** line, not a
   choice, when the switches follow neither preset.
-- **Decisions and Updates**: the eight switches, one per push event, each with
+- **Decisions and Updates**: the nine switches, one per push event, each with
   its status dot and a line saying when it fires. Decisions are
   `review_requested`, `task_unclaimed`, `claim_expired` and
   `after_goal_failed`; Updates are `task_reviewed`, `goal_completed`,
-  `target_status_changed` and `mentioned`.
+  `target_status_changed`, `mentioned` and `agent_waiting`.
 - **Quiet hours**: the switch, with the times and the zone's name under it
   ("22:00 to 7:00, United Kingdom Time"), then a line on what quiet hours hold
   (W2970): updates held in quiet hours arrive when quiet hours end, and
@@ -55,7 +55,7 @@ answer with every change still on its way applied, so two quick taps never
 undo each other.
 
 - **A preset presets the switches.** Choosing a mode sends the mode with
-  all eight of its preset's switches, since the server changes no switch
+  all nine of its preset's switches, since the server changes no switch
   when the mode is the one it already holds; the sheet shows the preset at
   once. A switch changed after that sends only that switch, and the Custom
   line shows. `PushSwitchSet` holds the switches as the server names them.

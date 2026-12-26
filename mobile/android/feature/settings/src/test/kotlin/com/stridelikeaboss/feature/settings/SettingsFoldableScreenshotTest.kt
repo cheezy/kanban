@@ -208,8 +208,8 @@ class SettingsFoldableScreenshotTest {
         // The Pixel Fold's displays; at 200% tall enough for the whole list or prompt.
         const val OUTER_PHONE = "w411dp-h797dp-420dpi"
         const val INNER_TABLET = "w841dp-h701dp-420dpi"
-        const val GERMAN_OUTER_PHONE = "de-w411dp-h4300dp-420dpi"
-        const val GERMAN_INNER_TABLET = "de-w841dp-h3700dp-420dpi"
+        const val GERMAN_OUTER_PHONE = "de-w411dp-h4600dp-420dpi"
+        const val GERMAN_INNER_TABLET = "de-w841dp-h3950dp-420dpi"
         const val GERMAN_OUTER_PHONE_PROMPT = "de-w411dp-h2300dp-420dpi"
         const val GERMAN_INNER_TABLET_PROMPT = "de-w841dp-h1700dp-420dpi"
 

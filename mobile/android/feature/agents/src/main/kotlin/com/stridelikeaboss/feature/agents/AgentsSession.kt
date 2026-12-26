@@ -11,6 +11,8 @@ public interface AgentsSession {
 
     public fun forget()
 
+    public fun selectAgents(): Unit = Unit
+
     public fun selectGoals(): Unit = Unit
 
     public fun selectTargets(): Unit = Unit
@@ -30,6 +32,10 @@ public class AgentsSessions(private vararg val sessions: AgentsSession) : Agents
 
     override fun forget() {
         sessions.forEach(AgentsSession::forget)
+    }
+
+    override fun selectAgents() {
+        sessions.forEach(AgentsSession::selectAgents)
     }
 
     override fun selectGoals() {

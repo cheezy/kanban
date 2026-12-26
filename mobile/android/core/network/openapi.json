@@ -533,7 +533,7 @@
       "get": {
         "operationId": "getMyNotificationSettings",
         "summary": "The person's push notification settings",
-        "description": "The person's push settings: the mode, the eight push switches, quiet hours and the one time zone quiet hours follow. A person who has changed nothing gets the defaults: mode decisions, the four decision events on and the four updates off, quiet hours off from 22:00 to 07:00. time_zone is the first device's zone, or null until a device or a change gives one. Reading writes nothing. Plan-gated with the mobile_app feature. Takes a device access token only. Human-readable reference: docs/api/me_notification_settings.md.",
+        "description": "The person's push settings: the mode, the nine push switches, quiet hours and the one time zone quiet hours follow. A person who has changed nothing gets the defaults: mode decisions, the four decision events on and the five updates off, quiet hours off from 22:00 to 07:00. time_zone is the first device's zone, or null until a device or a change gives one. Reading writes nothing. Plan-gated with the mobile_app feature. Takes a device access token only. Human-readable reference: docs/api/me_notification_settings.md.",
         "tags": [
           "Mobile"
         ],
@@ -603,7 +603,7 @@
       "put": {
         "operationId": "updateMyNotificationSettings",
         "summary": "Change the person's push notification settings",
-        "description": "Changes any of the mode, the push switches, quiet hours and the time zone; a key that is not sent is left as it is, switches is partial, and other keys are ignored. Choosing a mode different from the stored one sets the eight switches to its preset (decisions: the four decision events on and the four updates off; every: all eight on), and switches sent in the same request then win. Re-sending the stored mode changes no switch. The push worker reads only the switches. Two changes at once are applied one after the other, and neither loses a field. A change emits the settings_changed telemetry event with the names of the changed fields, never their values. Plan-gated with the mobile_app feature. Takes a device access token only. Human-readable reference: docs/api/me_notification_settings.md.",
+        "description": "Changes any of the mode, the push switches, quiet hours and the time zone; a key that is not sent is left as it is, switches is partial, and other keys are ignored. Choosing a mode different from the stored one sets the nine switches to its preset (decisions: the four decision events on and the five updates off; every: all nine on), and switches sent in the same request then win. Re-sending the stored mode changes no switch. The push worker reads only the switches. Two changes at once are applied one after the other, and neither loses a field. A change emits the settings_changed telemetry event with the names of the changed fields, never their values. Plan-gated with the mobile_app feature. Takes a device access token only. Human-readable reference: docs/api/me_notification_settings.md.",
         "tags": [
           "Mobile"
         ],
@@ -5370,7 +5370,8 @@
           "task_reviewed",
           "goal_completed",
           "target_status_changed",
-          "mentioned"
+          "mentioned",
+          "agent_waiting"
         ],
         "properties": {
           "review_requested": {
@@ -5404,6 +5405,10 @@
           "mentioned": {
             "type": "boolean",
             "description": "Update: the person was mentioned."
+          },
+          "agent_waiting": {
+            "type": "boolean",
+            "description": "Update: an agent the person follows has waited two minutes for its user."
           }
         }
       },

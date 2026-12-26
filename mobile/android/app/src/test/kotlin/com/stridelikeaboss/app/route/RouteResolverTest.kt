@@ -72,7 +72,8 @@ class RouteResolverTest {
             "task_reviewed",
             "goal_completed",
             "target_status_changed",
-            "mentioned"
+            "mentioned",
+            "agent_waiting"
         )
 
         assertEquals(
@@ -85,7 +86,8 @@ class RouteResolverTest {
                 "task_reviewed" to task(TaskTarget(TASK, boardId = BOARD)),
                 "goal_completed" to goal(TASK),
                 "target_status_changed" to TARGET_SCREEN,
-                "mentioned" to task(TaskTarget(TASK, boardId = BOARD, opensAtComments = true))
+                "mentioned" to task(TaskTarget(TASK, boardId = BOARD, opensAtComments = true)),
+                "agent_waiting" to RouteDestination.Agents
             ),
             events.associateWith { kind -> push(kind) }
         )
@@ -106,7 +108,7 @@ class RouteResolverTest {
         assertEquals(
             mapOf(
                 "/review" to RouteDestination.Screen(null, Destination.REVIEW),
-                "/agents" to RouteDestination.Screen(null, Destination.AGENTS),
+                "/agents" to RouteDestination.Agents,
                 "/boards/12" to RouteDestination.Board(BOARD),
                 "/boards/12/goals/2684" to goal(GOAL),
                 "/boards/12/tasks/2701/edit" to REVIEW,

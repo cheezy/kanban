@@ -7691,43 +7691,43 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auch abgeschlossene Überprüfungen und Ziele, Änderungen an Zielvorgaben und Erwähnungen"
+            "value": "Auch abgeschlossene Überprüfungen und Ziele, Änderungen an Zielvorgaben, Erwähnungen und wartende Agenten"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Also finished reviews and goals, target changes and mentions"
+            "value": "Also finished reviews and goals, target changes, mentions and waiting agents"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "También revisiones y objetivos terminados, cambios en metas y menciones"
+            "value": "También revisiones y objetivos terminados, cambios en metas, menciones y agentes en espera"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aussi les revues et objectifs terminés, les changements de cibles et les mentions"
+            "value": "Aussi les revues et objectifs terminés, les changements de cibles, les mentions et les agents en attente"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "完了したレビューとゴール、ターゲットの変化、メンションも通知します"
+            "value": "完了したレビューとゴール、ターゲットの変化、メンション、待機中のエージェントも通知します"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Também revisões e metas concluídas, mudanças em alvos e menções"
+            "value": "Também revisões e metas concluídas, mudanças em alvos, menções e agentes aguardando"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还包括已完成的审查和目标、交付目标的变化以及提及"
+            "value": "还包括已完成的审查和目标、交付目标的变化、提及以及等待中的智能体"
           }
         }
       }
@@ -17328,6 +17328,100 @@
           "stringUnit": {
             "state": "translated",
             "value": "after_goal 钩子未完成"
+          }
+        }
+      }
+    },
+    "settings_event_agent_waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent wartet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent waiting"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agente en espera"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent en attente"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが待機中"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agente aguardando"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体等待中"
+          }
+        }
+      }
+    },
+    "settings_event_agent_waiting_detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Agent, dem Sie folgen, wartet seit 2 Min. auf Sie"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An agent you follow has waited 2 min for you"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un agente que sigues lleva 2 min esperándote"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un agent que vous suivez vous attend depuis 2 min"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォロー中のエージェントが 2 分間あなたを待っています"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um agente que você segue aguarda você há 2 min"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你关注的智能体已等待你 2 分钟"
           }
         }
       }

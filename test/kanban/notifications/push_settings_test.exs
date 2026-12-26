@@ -15,7 +15,7 @@ defmodule Kanban.Notifications.PushSettingsTest do
   alias Kanban.Repo
 
   @decisions ~w(review_requested task_unclaimed claim_expired after_goal_failed)a
-  @updates ~w(task_reviewed goal_completed target_status_changed mentioned)a
+  @updates ~w(task_reviewed goal_completed target_status_changed mentioned agent_waiting)a
   @never ~w(task_assigned board_access_changed weekly_digest comment_added program_status_changed
             agent_hook_failed agent_silent agent_task_completed)a
 
@@ -102,7 +102,7 @@ defmodule Kanban.Notifications.PushSettingsTest do
   end
 
   describe "modes" do
-    test "the every mode turns all eight on; decisions turns updates off", ctx do
+    test "the every mode turns all nine on; decisions turns updates off", ctx do
       view = put_settings!(ctx.scope, %{"mode" => "every"})
       assert view.mode == :every
       assert view.switches |> Map.values() |> Enum.all?()

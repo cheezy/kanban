@@ -114,6 +114,8 @@ Stride knows only that the agent waits, for which of the two and since when. It 
 
 Only the task that waits moves. When its agent holds another task and goes on with it, that tile stays under **Working**. A wait stops showing when the task's claim runs out, up to four hours after the wait started.
 
+Two minutes into a wait that is still on, Stride notifies the people who [follow](#follow) the agent.
+
 ### The idle agents
 
 Below the tiles, a strip gives the number of idle agents, the one the first card shows as **Idle**, and then each one's name, its owner and when it was last active, the most recently active first. It shows only when you choose **All** or **Idle**. With no idle agent there is no strip.
@@ -275,12 +277,13 @@ You are notified when an agent you follow:
 - Finishes a goal whose after-goal step then fails. The agent is the one that completed the goal's last task, the one the goal's tile names (see [The tiles and cards](#the-tiles-and-cards)), and the notification opens the goal. Several failures in a row notify you once. A failure after a success, or after someone marked the goal as finished, notifies you again. You are not told about a goal whose last task a person completed. The goal's creator and the person it is assigned to have a notification of their own for this, *After-goal hook failures* on the notification preferences page, and whoever gets that one does not get this one as well.
 - Goes **Silent** on a task in Doing. Stride looks every five minutes, so the notification can come a few minutes after the agent has sent nothing for 30 minutes (by default). When its last hook failed too, the light says **Failed** rather than **Silent**, and you still get this notification. An agent that sends no signals is never **Silent**, so you hear nothing about its silence.
 - Completes a task. For a task that needs review, that is when it moves to Review. The approval does not notify you again.
+- Has waited two minutes for its user. The notification says that it needs permission or asked a question, never what was asked, and opens the agent's details. An agent that is answered sooner notifies nobody. One wait notifies you once, and a later wait notifies you again. See [An agent that waits for you](#an-agent-that-waits-for-you).
 
 You hear only about tasks and goals on boards you are a member of. If you leave a board you stop hearing about them. An org-admin who can see a board without being a member of it can follow an agent there, but is not notified about that board's tasks.
 
-Set how you hear about failed hooks, **Silent** and completed tasks on the notification preferences page, `/users/notifications`. An after-goal step counts as a hook there. **Choose how you hear about agents you follow**, under the button, opens it. All three start with in-app notifications on. Email starts on for a failed hook and for **Silent**, and off for a completed task. When Stride's plans are switched on, you need to belong to an Organization to read your notifications, get email and change these preferences.
+Set how you hear about failed hooks, **Silent**, completed tasks and waiting agents on the notification preferences page, `/users/notifications`. An after-goal step counts as a hook there. **Choose how you hear about agents you follow**, under the button, opens it. All four start with in-app notifications on. Email starts on for a failed hook, for **Silent** and for a waiting agent, and off for a completed task. When Stride's plans are switched on, you need to belong to an Organization to read your notifications, get email and change these preferences.
 
-These notifications do not push to the Stride apps for iPhone and Android. Push for them needs the mobile 1.1 release of the apps.
+An agent that waits for you can also push to the Stride apps for iPhone and Android. That starts off: turn *Agent waiting* on in the app's Settings, or the push switch of *Followed agent waiting for you* on the preferences page. A tap opens the app's **Agents** tab, since the apps have no screen for one agent. The other three do not push to the Stride apps for iPhone and Android. Push for them needs the mobile 1.1 release of the apps.
 
 ## Steps
 

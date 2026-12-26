@@ -75,6 +75,12 @@ public enum class NotificationKind(
         DesignR.string.settings_event_mentioned,
         DesignR.string.settings_event_mentioned_detail,
         NotificationGroup.UPDATES
+    ),
+    AGENT_WAITING(
+        "agent_waiting",
+        DesignR.string.settings_event_agent_waiting,
+        DesignR.string.settings_event_agent_waiting_detail,
+        NotificationGroup.UPDATES
     );
 
     public companion object {

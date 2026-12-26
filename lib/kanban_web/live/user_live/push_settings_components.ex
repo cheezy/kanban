@@ -161,7 +161,7 @@ defmodule KanbanWeb.UserLive.PushSettingsComponents do
 
   @doc """
   The value the mode select shows for a push settings view: the stored mode
-  while the eight switches still match its preset, else the mode whose preset
+  while the nine switches still match its preset, else the mode whose preset
   they match, else `"custom"`, so a switch changed on its own is never shown
   under a preset it no longer follows.
   """
@@ -191,7 +191,7 @@ defmodule KanbanWeb.UserLive.PushSettingsComponents do
       else: presets
   end
 
-  @doc "The mode preset card: one select that sets the eight Push switches."
+  @doc "The mode preset card: one select that sets the nine Push switches."
   attr :push, :map, required: true
 
   def push_mode_card(assigns) do

@@ -78,6 +78,7 @@ nonisolated final class SettingsFixtureServer: Sendable {
         case .goalCompleted: switches.goalCompleted = isOn
         case .targetStatusChanged: switches.targetStatusChanged = isOn
         case .mentioned: switches.mentioned = isOn
+        case .agentWaiting: switches.agentWaiting = isOn
         case nil: break
         }
     }

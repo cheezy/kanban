@@ -148,6 +148,7 @@ defmodule Kanban.Mobile.StringsTest do
     settings_event_review_requested_detail settings_event_task_unclaimed_detail
     settings_event_claim_expired_detail settings_event_after_goal_failed_detail
     settings_event_task_reviewed_detail settings_event_goal_completed_detail
+    settings_event_agent_waiting settings_event_agent_waiting_detail
     settings_event_target_status_changed_detail settings_event_mentioned_detail
     settings_android_sounds settings_follows_android
     settings_system_sounds settings_this_device settings_signed_in settings_signed_in_admin
@@ -268,7 +269,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 400
+      assert length(pot_keys(:string)) == 402
       assert length(pot_keys(:plural)) == 47
 
       lacking_a_string =
