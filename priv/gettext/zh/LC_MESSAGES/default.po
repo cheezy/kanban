@@ -21204,8 +21204,8 @@ msgstr "代理：%{name}"
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "Only a board owner can release this task."
-msgstr "只有看板所有者可以释放此任务。"
+msgid "The task was not released. It may have been deleted, or you are not an owner of its board."
+msgstr "该任务未被释放。它可能已被删除，或者您不是其看板的所有者。"
 
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
@@ -21229,8 +21229,8 @@ msgstr "任务将返回“待办”，代理会在下一次发送信号时收到
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "The task is no longer held, so it was not released."
-msgstr "该任务已无人认领，因此未执行释放。"
+msgid "The task was not released. It may have been moved, finished or archived."
+msgstr "该任务未被释放。它可能已被移动、完成或归档。"
 
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format

@@ -21258,7 +21258,7 @@ msgstr ""
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "Only a board owner can release this task."
+msgid "The task was not released. It may have been deleted, or you are not an owner of its board."
 msgstr ""
 
 #: lib/kanban_web/components/live_agent_panel/actions.ex
@@ -21283,7 +21283,7 @@ msgstr ""
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "The task is no longer held, so it was not released."
+msgid "The task was not released. It may have been moved, finished or archived."
 msgstr ""
 
 #: lib/kanban_web/components/live_agent_panel/actions.ex

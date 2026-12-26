@@ -62,6 +62,31 @@ defmodule Kanban.Tasks.ClaimHolderTest do
     assert check(ctx, claim_expires_at: nil) == :ok
   end
 
+  test "releasable?/2 takes a claimed task in Doing that is not completed", ctx do
+    for status <- [:in_progress, :blocked, :open], column <- ["Doing", " doing "] do
+      assert ClaimHolder.releasable?(%{ctx.task | status: status}, column)
+    end
+
+    refute ClaimHolder.releasable?(%{ctx.task | status: :completed}, "Doing")
+    refute ClaimHolder.releasable?(ctx.task, "Review")
+    refute ClaimHolder.releasable?(%{ctx.task | claimed_at: nil}, "Doing")
+  end
+
+  test "held?/1 takes a claimed, assigned, unfinished task in Doing or Review", ctx do
+    for column <- [ctx.doing, ctx.review], status <- [:in_progress, :blocked] do
+      assert ClaimHolder.held?(%{ctx.task | column: column, status: status})
+    end
+
+    for fields <- [
+          %{assigned_to_id: nil},
+          %{claimed_at: nil},
+          %{status: :completed},
+          %{column: ctx.ready}
+        ] do
+      refute ctx.task |> Map.merge(fields) |> ClaimHolder.held?()
+    end
+  end
+
   test "claimed_columns/0 names Doing and Review" do
     assert ClaimHolder.claimed_columns() == ["doing", "review"]
   end

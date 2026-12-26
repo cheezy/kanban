@@ -30,6 +30,8 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
   alias Kanban.Tasks.AgentQueries
   alias Kanban.Tasks.AgentWorkflow.Support
   alias Kanban.Tasks.Broadcaster
+  alias Kanban.Tasks.ClaimHolder
+  alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.Goals
   alias Kanban.Tasks.History
   alias Kanban.Tasks.Positioning
@@ -263,7 +265,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
 
   defp unclaim_refusal(task, user, reason) do
     cond do
-      task.status != :in_progress ->
+      not unclaimable?(task) ->
         {:error, :not_claimed}
 
       task.assigned_to_id != user.id ->
@@ -283,6 +285,11 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
     end
   end
 
+  # The edit form can set a held task to Blocked or Open, and tasks nobody holds
+  # have those statuses too, so its claim and column decide (D530).
+  defp unclaimable?(%Task{status: :in_progress}), do: true
+  defp unclaimable?(%Task{} = task), do: ClaimHolder.held?(task)
+
   # The move itself, shared by `unclaim_task/3` and
   # `Kanban.Tasks.AgentWorkflow.OwnerRelease`, which do their own authorization
   # first. `task` carries its `:column`; a task no longer held as it was read
@@ -298,7 +305,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
         task
         |> Ecto.Changeset.change(Reopening.give_up(task))
         |> Ecto.Changeset.change(%{
-          status: :open,
+          status: Dependencies.status_when_released(task, ready_column),
           claimed_at: nil,
           claim_expires_at: nil,
           claimed_by_agent: nil,

@@ -21342,8 +21342,8 @@ msgstr "Agente: %{name}"
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "Only a board owner can release this task."
-msgstr "Solo un propietario del tablero puede liberar esta tarea."
+msgid "The task was not released. It may have been deleted, or you are not an owner of its board."
+msgstr "La tarea no se liberó. Puede que se haya eliminado o que no seas propietario de su tablero."
 
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
@@ -21367,8 +21367,8 @@ msgstr "La tarea vuelve a Listo y se indica al agente que se detenga en su próx
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "The task is no longer held, so it was not released."
-msgstr "La tarea ya no está reclamada, así que no se liberó."
+msgid "The task was not released. It may have been moved, finished or archived."
+msgstr "La tarea no se liberó. Puede que se haya movido, terminado o archivado."
 
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format

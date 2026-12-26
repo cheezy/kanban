@@ -9,9 +9,9 @@ defmodule Kanban.Tasks.AgentWorkflow.OwnerRelease do
   the assignee the board owner released it. The agent learns on its next
   heartbeat, which `Kanban.AgentActivity` answers `claim_released`.
 
-  Only a task held in Doing is released. A task in Review keeps status
-  `:in_progress` and `unclaim_task/3` lets its assignee release it, but an
-  owner release refuses it.
+  Only a task held in Doing is released, whether it is in progress, Blocked or
+  Open (`Kanban.Tasks.ClaimHolder.releasable?/2`). `unclaim_task/3` lets its
+  assignee release a task in Review, but an owner release refuses it.
 
   Not a public entry point. `Kanban.Tasks.AgentWorkflow` owns the public API
   and its documentation, and delegates `release_task_as_owner/3` here; callers
@@ -24,11 +24,11 @@ defmodule Kanban.Tasks.AgentWorkflow.OwnerRelease do
   alias Kanban.AuditLog
   alias Kanban.Boards
   alias Kanban.Boards.Board
-  alias Kanban.Columns
   alias Kanban.Notifications.Events
   alias Kanban.Repo
   alias Kanban.Tasks.AgentWorkflow.Claiming
   alias Kanban.Tasks.AgentWorkflow.Support
+  alias Kanban.Tasks.ClaimHolder
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskClaim
 
@@ -72,10 +72,8 @@ defmodule Kanban.Tasks.AgentWorkflow.OwnerRelease do
     end
   end
 
-  defp ensure_held_in_doing(
-         %Task{status: :in_progress, claimed_at: %DateTime{}, archived_at: nil} = task
-       ) do
-    if Columns.named?(task.column, "Doing"), do: :ok, else: {:error, :not_claimed}
+  defp ensure_held_in_doing(%Task{archived_at: nil} = task) do
+    if ClaimHolder.releasable?(task, task.column.name), do: :ok, else: {:error, :not_claimed}
   end
 
   defp ensure_held_in_doing(_task), do: {:error, :not_claimed}

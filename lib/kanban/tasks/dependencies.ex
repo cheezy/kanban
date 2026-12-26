@@ -76,6 +76,24 @@ defmodule Kanban.Tasks.Dependencies do
     put_status(task, unblocked_status(task))
   end
 
+  @doc """
+  The status of `task` once its claim is given up and it lies in `column`, its
+  board's Ready column (D530): :blocked while a dependency is unfinished, :open
+  otherwise. A blocked task with no dependencies stays blocked, since somebody
+  set that by hand.
+
+  Only reads, so the release can call it inside its own transaction.
+  """
+  @spec status_when_released(Task.t(), Column.t()) :: :open | :blocked
+  def status_when_released(%Task{} = task, %Column{} = column) do
+    status = if task.status == :blocked, do: :blocked, else: :open
+
+    case task.dependencies || [] do
+      [] -> status
+      dependencies -> status_under(%{task | status: status, column: column}, dependencies)
+    end
+  end
+
   defp status_under(%Task{status: :completed}, _dependencies), do: :completed
 
   defp status_under(task, dependencies) do

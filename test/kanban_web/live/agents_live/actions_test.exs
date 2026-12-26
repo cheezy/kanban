@@ -33,6 +33,8 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
   @no_task "#{@panel} [data-live-panel-no-task]"
   @taken [:kanban, :agents_live, :action_taken]
   @hosts [:wall, :page]
+  @not_owner "The task was not released. It may have been deleted, or you are not an owner of its board."
+  @not_held "The task was not released. It may have been moved, finished or archived."
 
   setup %{user: user} do
     %{team: team(user)}
@@ -129,6 +131,9 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
     end
   end
 
+  defp store(task, fields),
+    do: Task |> where([t], t.id == ^task.id) |> Repo.update_all(set: fields)
+
   defp status(task), do: Repo.get!(Task, task.id).status
 
   defp column_id(task), do: Repo.get!(Task, task.id).column_id
@@ -209,9 +214,50 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
         complete(team, task)
         html = view |> confirm() |> render()
 
-        assert html =~ "The task is no longer held, so it was not released."
+        assert html =~ @not_held
         assert status(task) == :completed
         refute has_element?(view, @dialog)
+      end
+
+      test "the refusal does not say that a task held in Review is not held", %{
+        conn: conn,
+        team: team
+      } do
+        task = claim(team)
+        view = conn |> open(@host, team) |> ask(task)
+        store(task, column_id: team.cols["Review"].id)
+
+        html = view |> confirm() |> render()
+
+        assert html =~ @not_held
+        refute html =~ "no longer held"
+        assert Repo.get!(Task, task.id).claimed_by_agent == @agent
+        assert has_element?(view, "[data-live-panel-task=#{task.identifier}]")
+      end
+
+      test "the refusal of a deleted task does not tell an owner that they are none", %{
+        conn: conn,
+        team: team
+      } do
+        task = claim(team)
+        view = conn |> open(@host, team) |> ask(task)
+        Task |> where([t], t.id == ^task.id) |> Repo.delete_all()
+
+        html = view |> confirm() |> render()
+
+        assert html =~ @not_owner
+        refute html =~ "Only a board owner"
+      end
+
+      test "releases a held task whose status somebody set to Open", %{conn: conn, team: team} do
+        task = claim(team)
+        store(task, status: :open)
+
+        html = conn |> open(@host, team) |> ask(task) |> confirm() |> render()
+
+        assert html =~ "Task #{task.identifier} was released."
+        assert column_id(task) == team.cols["Ready"].id
+        assert Repo.get!(Task, task.id).claimed_at == nil
       end
 
       test "a dialog opened for one claim does not release the next one", %{
@@ -283,7 +329,7 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
 
         html = render_click(view, "release_task", %{"id" => to_string(task.id)})
 
-        assert html =~ "Only a board owner can release this task."
+        assert html =~ @not_owner
         assert status(task) == :in_progress
         assert has_element?(view, "[data-live-panel-task=#{task.identifier}]")
       end
@@ -304,7 +350,7 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
 
         html = view |> confirm() |> render()
 
-        assert html =~ "Only a board owner can release this task."
+        assert html =~ @not_owner
         assert status(task) == :in_progress
 
         # The access change the context would have broadcast takes the button.
@@ -322,7 +368,7 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
           refute has_element?(view, @dialog)
 
           assert render_click(view, "release_task", params) =~
-                   "Only a board owner can release this task."
+                   @not_owner
         end
 
         assert status(task) == :in_progress
@@ -355,6 +401,30 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
         assert metadata == %{action: :release, result: :refused}
       end
     end
+  end
+
+  test "Agents page: an owner releases a blocked task and its tile leaves the wall",
+       %{conn: conn, team: team} do
+    dependency = task_fixture(team.cols["Backlog"])
+    task = claim(team)
+
+    store(task, status: :blocked, dependencies: [dependency.identifier])
+
+    view = open(conn, :wall, team)
+    tile = "[data-wall-tile] > [data-wall-open-panel]"
+    row = "[data-up-next-task=#{task.identifier}]"
+    assert has_element?(view, tile)
+    refute has_element?(view, row)
+
+    html = view |> ask(task) |> confirm() |> render()
+
+    assert html =~ "Task #{task.identifier} was released."
+    assert status(task) == :blocked
+    assert column_id(task) == team.cols["Ready"].id
+
+    settle(view, :wall)
+    refute has_element?(view, tile)
+    assert has_element?(view, row, dependency.identifier)
   end
 
   test "another open panel and the board page follow a release", %{conn: conn, team: team} do
@@ -406,7 +476,7 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
     {:ok, view, _html} = live(conn, ~p"/agents")
 
     assert render_click(view, "release_task", %{"id" => task.id}) =~
-             "Only a board owner can release this task."
+             @not_owner
 
     assert status(task) == :in_progress
   end

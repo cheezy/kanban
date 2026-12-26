@@ -102,7 +102,9 @@ defmodule Kanban.Tasks.AgentWorkflow do
         )
 
   @doc """
-  Releases a claimed task back to the "open" status and "Ready" column.
+  Releases a claimed task that is not completed back to the "Ready" column.
+  Its status becomes "open", or "blocked" while it waits for a dependency
+  (`Kanban.Tasks.Dependencies.status_when_released/2`).
 
   Clears claimed_at, claim_expires_at, assigned_to, claimed_by_agent and
   last_signal_at, and sends an `:unclaim` agent event. The claim's

@@ -21347,8 +21347,8 @@ msgstr "Agent: %{name}"
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "Only a board owner can release this task."
-msgstr "Nur ein Board-Besitzer kann diese Aufgabe freigeben."
+msgid "The task was not released. It may have been deleted, or you are not an owner of its board."
+msgstr "Die Aufgabe wurde nicht freigegeben. Sie wurde möglicherweise gelöscht, oder Sie sind kein Besitzer ihres Boards."
 
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
@@ -21372,8 +21372,8 @@ msgstr "Die Aufgabe geht zurück nach „Bereit“, und der Agent wird bei seine
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "The task is no longer held, so it was not released."
-msgstr "Die Aufgabe ist nicht mehr beansprucht und wurde daher nicht freigegeben."
+msgid "The task was not released. It may have been moved, finished or archived."
+msgstr "Die Aufgabe wurde nicht freigegeben. Sie wurde möglicherweise verschoben, abgeschlossen oder archiviert."
 
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format

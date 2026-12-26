@@ -130,8 +130,17 @@ defmodule KanbanWeb.AgentsLive.ReleaseActions do
 
   defp flash(socket, {:error, reason}), do: put_flash(socket, :error, refusal(reason))
 
-  defp refusal(:not_authorized), do: gettext("Only a board owner can release this task.")
-  defp refusal(:not_claimed), do: gettext("The task is no longer held, so it was not released.")
+  # `Kanban.Tasks` gives one answer for a deleted task and for a viewer who does
+  # not own the board, so that neither learns which it is: the text names both.
+  defp refusal(:not_authorized),
+    do:
+      gettext(
+        "The task was not released. It may have been deleted, or you are not an owner of its board."
+      )
+
+  # An agent may still hold it, in Review or on an archived task.
+  defp refusal(:not_claimed),
+    do: gettext("The task was not released. It may have been moved, finished or archived.")
 
   defp refusal(:claim_changed),
     do: gettext("The task was claimed again in the meantime, so it was not released.")

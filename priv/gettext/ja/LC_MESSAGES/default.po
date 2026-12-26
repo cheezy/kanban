@@ -21201,8 +21201,8 @@ msgstr "エージェント: %{name}"
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "Only a board owner can release this task."
-msgstr "このタスクを解放できるのはボードの所有者のみです。"
+msgid "The task was not released. It may have been deleted, or you are not an owner of its board."
+msgstr "タスクは解放されませんでした。タスクが削除されたか、あなたがそのボードの所有者ではない可能性があります。"
 
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
@@ -21226,8 +21226,8 @@ msgstr "タスクは Ready に戻り、エージェントは次のシグナル�
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "The task is no longer held, so it was not released."
-msgstr "タスクはすでに保持されていないため、解放されませんでした。"
+msgid "The task was not released. It may have been moved, finished or archived."
+msgstr "タスクは解放されませんでした。タスクが移動、完了、またはアーカイブされた可能性があります。"
 
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format

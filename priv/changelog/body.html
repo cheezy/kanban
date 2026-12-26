@@ -775,6 +775,33 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>A Blocked task that an agent holds can be released.</strong>
+              When a task in Doing was Blocked, the panel on the Agents page had
+              no <strong>Release task</strong> button for its board's owner, and
+              a release was refused with a message that the task was no longer
+              held, which was not true. An owner can now release it like any task
+              held in Doing. It goes back to Ready with nobody assigned, stays
+              Blocked while a task it depends on is unfinished, and can be claimed
+              once they are all done. A task that somebody set to Blocked by hand
+              stays Blocked until its status is changed. A held task that somebody
+              set to Open can be released the same way.
+              <code>POST /api/tasks/:id/unclaim</code> accepts such a task from
+              the agent that holds it too. A task that is released while a task it
+              depends on is unfinished is now Blocked in Ready, where it used to
+              be Open although nobody could claim it.
+            </li>
+            <li>
+              <strong>The message for a task that was not released is
+              true.</strong> When an agent moved its task to Review, or somebody
+              archived the task, while its owner confirmed
+              <strong>Release task</strong> on the Agents page, the page said
+              that the task was no longer held, although the agent still held it.
+              When the task had been deleted, the page told the board's owner
+              that only a board owner can release it. The messages now say that
+              the task was not released and what may have happened to it. They are
+              translated in all seven languages.
+            </li>
+            <li>
               <strong>A hook result names the agent that ran the hook when a
               task changes agents.</strong> When one agent finished a task, a
               reviewer asked for changes and another agent then claimed it, the

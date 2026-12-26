@@ -20,7 +20,7 @@ defmodule KanbanWeb.AgentsLive.FailedLoadTest do
   alias Kanban.Tasks
 
   @message "Agent data could not be refreshed just now."
-  @refusal "Only a board owner can release this task."
+  @refusal "It may have been deleted, or you are not an owner of its board."
 
   setup :register_and_log_in_user
 

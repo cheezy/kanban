@@ -5812,6 +5812,24 @@ defmodule KanbanWeb.API.TaskControllerTest do
       assert response["claim_expires_at"] == nil
     end
 
+    test "releases a Blocked task its agent holds, and answers it Blocked (D530)", %{
+      conn: conn,
+      claimed_task: task,
+      ready_column: ready_column
+    } do
+      {:ok, dependency} = Tasks.create_task(ready_column, %{"title" => "Waited for"})
+
+      task
+      |> Ecto.Changeset.change(status: :blocked, dependencies: [dependency.identifier])
+      |> Repo.update!()
+
+      response = conn |> post(~p"/api/tasks/#{task.id}/unclaim") |> json_response(200)
+
+      assert response["data"]["status"] == "blocked"
+      assert response["data"]["column_id"] == ready_column.id
+      assert response["data"]["assigned_to_id"] == nil
+    end
+
     test "POST /api/tasks/:id/unclaim clears it and broadcasts an agent event (W3168)", %{
       conn: conn,
       board: board,

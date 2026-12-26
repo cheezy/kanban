@@ -11,12 +11,14 @@ defmodule Kanban.Tasks.ClaimRelease do
   `completed_at` empty, unarchived. Without this it would stay in Doing,
   assigned to nobody once the caller clears the assignee, and neither its
   board's owner nor an agent could unclaim or claim it until the claim
-  expired. Each one is moved exactly as `Kanban.Tasks.unclaim_task/3` moves
-  it: open, unclaimed and unassigned, with `claimed_by_agent`, `last_signal_at`
-  and the agent's wait for its user (`Kanban.AgentActivity.UserWait`) cleared,
-  at the end of its board's Ready column, with the move recorded in its task
-  history. A completion a review refused is cleared too
-  (`Kanban.Tasks.Reopening.give_up/1`).
+  expired. Each one is moved as `Kanban.Tasks.unclaim_task/3` moves it:
+  unclaimed and unassigned, with `claimed_by_agent`, `last_signal_at` and the
+  agent's wait for its user (`Kanban.AgentActivity.UserWait`) cleared, at the end
+  of its board's Ready column, with the move recorded in its task history. A completion a review refused is cleared too
+  (`Kanban.Tasks.Reopening.give_up/1`). The status differs in one case: it is
+  always `:open` here, where an unclaim writes `:blocked` while a task it depends
+  on is unfinished. The claim query checks the dependencies itself, so such an
+  open task still cannot be claimed.
   A task on a board with no Ready column is left where it is, for the caller
   to unassign.
 
