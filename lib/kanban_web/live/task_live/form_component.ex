@@ -12,6 +12,7 @@ defmodule KanbanWeb.TaskLive.FormComponent do
   alias Kanban.Tasks
   alias KanbanWeb.IdParams
   alias KanbanWeb.ReviewReportPanel
+  alias KanbanWeb.TaskActivityLog
   alias KanbanWeb.TaskLive.Form.AttachmentStaging
   alias KanbanWeb.TaskLive.Form.FieldEvents
   alias KanbanWeb.TaskLive.Form.LabelSelection

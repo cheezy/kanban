@@ -1120,6 +1120,7 @@ msgstr "Agregar paso de verificación"
 msgid "Agent"
 msgstr "Agente"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/agents_live/components/finished_today.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #: lib/kanban_web/notification_labels.ex
@@ -1156,6 +1157,7 @@ msgstr "No se pueden editar columnas en los tableros optimizados para IA"
 msgid "Cannot reorder columns on AI optimized boards"
 msgstr "No se pueden reordenar columnas en los tableros optimizados para IA"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #, elixir-autogen, elixir-format
 msgid "Changes Requested"
@@ -1204,6 +1206,7 @@ msgstr "Completado por agente"
 msgid "Completed at"
 msgstr "Completado el"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/agents_live/components/finished_today.ex
 #: lib/kanban_web/live/task_live/components/completion_section.ex
 #, elixir-autogen, elixir-format
@@ -1410,6 +1413,7 @@ msgstr "Pendiente"
 msgid "Pitfalls"
 msgstr "Errores comunes"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/org_live/audit_stream_destination_view.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #, elixir-autogen, elixir-format
@@ -1444,6 +1448,7 @@ msgstr "Estado de revisión"
 msgid "Reviewed at"
 msgstr "Revisado el"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #, elixir-autogen, elixir-format
 msgid "Reviewed by"

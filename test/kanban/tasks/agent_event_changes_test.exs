@@ -8,6 +8,7 @@ defmodule Kanban.Tasks.AgentEventChangesTest do
   # :plans_enforced environment that other tests switch on.
   use Kanban.DataCase, async: false
 
+  import Ecto.Changeset, only: [change: 2]
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.TasksFixtures
@@ -64,9 +65,37 @@ defmodule Kanban.Tasks.AgentEventChangesTest do
     end
 
     test "moving a claimed task to another column sends one agent event", ctx do
-      for column <- ["Review", "Done", "Ready", "Doing", "Backlog"] do
+      # Leaving Done, last, reopens the task and clears its claim (D525).
+      for column <- ["Review", "Ready", "Doing", "Backlog", "Done", "Ready"] do
         {:ok, _} = ctx.task |> Repo.reload!() |> Tasks.move_task(ctx.cols[column], 0)
         assert changes(agent_events()) == [{:change, ctx.task.id, @agent}], column
+      end
+    end
+
+    # D525: reopening clears the claim, and the pages that show the task as
+    # finished still have to hear of it, then and when a person finishes it.
+    test "reopening a finished task and finishing it by hand each send an event", ctx do
+      finished = fn ->
+        {:ok, task} = ctx.cols |> claimed(ctx.user) |> Tasks.move_task(ctx.cols["Done"], 0)
+        task = task |> change(completion_summary: "Done") |> Repo.update!()
+        agent_events()
+        task
+      end
+
+      drag = fn task, column -> {:ok, _} = Tasks.move_task(task, ctx.cols[column], 0) end
+
+      bulk = fn task, column ->
+        {:ok, _} = BulkActions.move(ctx.scope, ctx.board, [task.id], ctx.cols[column].id)
+      end
+
+      for move <- [drag, bulk] do
+        task = finished.()
+        move.(task, "Doing")
+        assert %{claimed_by_agent: nil, claimed_at: nil} = reopened = Repo.reload!(task)
+        assert changes(agent_events()) == [{:change, task.id, @agent}]
+
+        move.(reopened, "Done")
+        assert changes(agent_events()) == [{:change, task.id, nil}]
       end
     end
 

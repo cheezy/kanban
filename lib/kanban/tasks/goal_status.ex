@@ -21,6 +21,7 @@ defmodule Kanban.Tasks.GoalStatus do
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.Goals
+  alias Kanban.Tasks.Reopening
   alias Kanban.Tasks.Task
 
   require Logger
@@ -148,7 +149,10 @@ defmodule Kanban.Tasks.GoalStatus do
 
   # What a move out of Done and one into it write
   # (`Kanban.Tasks.GoalPlacement`).
-  defp store(:open, goal), do: update(goal, status: :open, completed_at: nil)
+  defp store(:open, goal) do
+    cleared = Reopening.reopen(goal, :open)
+    update(goal, Map.merge(cleared, %{status: :open, completed_at: nil}))
+  end
 
   defp store(:completed, goal) do
     update(goal, status: :completed, completed_at: DateTime.utc_now(:second), changed_files: [])

@@ -557,6 +557,21 @@ defmodule Kanban.ReviewsTest do
       assert reloaded.reviewed_by_id == user.id
     end
 
+    # D525
+    test "an approval does not keep the notes of an earlier request for changes",
+         %{column: column, user: user, board: board} do
+      _done = column_fixture(board, %{name: "Done", position: 2})
+      scope = Scope.for_user(user)
+      loaded = pending_task!(column)
+
+      loaded |> Ecto.Changeset.change(review_notes: "Fix the leak") |> Kanban.Repo.update!()
+
+      # Whether or not the approver's page had loaded them.
+      assert {:ok, approved} = Reviews.approve_review(scope, loaded)
+      assert approved.review_notes == nil
+      assert Kanban.Repo.get!(Kanban.Tasks.Task, approved.id).review_notes == nil
+    end
+
     test "moves the task to the Done column", %{column: column, user: user, board: board} do
       _done = column_fixture(board, %{name: "Done", position: 2})
       task = pending_task!(column)

@@ -25,8 +25,8 @@ defmodule KanbanWeb.TaskActivityLog do
 
     * `histories` — list of `%TaskHistory{}` structs or plain maps with
       atom keys (`:type`, `:from_column`, `:to_column`, `:from_priority`,
-      `:to_priority`, `:from_user`, `:to_user`, `:from_user_id`,
-      `:to_user_id`, `:inserted_at`). Required.
+      `:to_priority`, `:agent_name`, `:review_status`, `:from_user`,
+      `:to_user`, `:from_user_id`, `:to_user_id`, `:inserted_at`). Required.
     * `heading` — whether to render the built-in "History" heading. Pass
       `false` when the caller already renders its own section header for it.
       Defaults to `true`.
@@ -129,10 +129,43 @@ defmodule KanbanWeb.TaskActivityLog do
     end
   end
 
+  defp entry_message(%{entry: %{type: type}} = assigns) when type in [:completion, :review] do
+    ~H"""
+    <.outcome entry={@entry} />
+    """
+  end
+
   defp entry_message(assigns) do
     ~H"""
     <span style="color: var(--ink-3); font-style: italic;">
       {gettext("Unknown history entry")}
+    </span>
+    """
+  end
+
+  @doc """
+  The text of a `:completion` or `:review` entry, which a reopened task's history
+  has for its last completion and the review of it: who completed the task, the
+  agent before the person, or the verdict and who gave it. The task form's history
+  shows it too.
+  """
+  attr :entry, :map, required: true
+
+  def outcome(%{entry: %{type: :completion}} = assigns) do
+    ~H"""
+    <span style="font-weight: 600;">{gettext("Completed by")}</span>
+    <span style="font-weight: 600; color: var(--stride-violet-ink);">
+      {completer_name(@entry)}
+    </span>
+    """
+  end
+
+  def outcome(%{entry: %{type: :review}} = assigns) do
+    ~H"""
+    <span style="font-weight: 600;">{verdict(@entry.review_status)}</span>
+    · {gettext("Reviewed by")}
+    <span style="font-weight: 600; color: var(--stride-violet-ink);">
+      {person_name(@entry.from_user) || gettext("Unknown")}
     </span>
     """
   end
@@ -182,13 +215,33 @@ defmodule KanbanWeb.TaskActivityLog do
   defp entry_icon(:move), do: "hero-arrow-right-circle"
   defp entry_icon(:priority_change), do: "hero-exclamation-circle"
   defp entry_icon(:assignment), do: "hero-user-circle"
+  defp entry_icon(:completion), do: "hero-check-circle"
+  defp entry_icon(:review), do: "hero-eye"
   defp entry_icon(_), do: "hero-question-mark-circle"
 
   defp entry_color(:creation), do: "var(--st-done)"
   defp entry_color(:move), do: "var(--st-doing)"
   defp entry_color(:priority_change), do: "var(--stride-orange)"
   defp entry_color(:assignment), do: "var(--stride-violet)"
+  defp entry_color(:completion), do: "var(--st-done)"
+  defp entry_color(:review), do: "var(--stride-violet)"
   defp entry_color(_), do: "var(--ink-3)"
+
+  defp completer_name(%{agent_name: agent, from_user: user}) do
+    case {agent, person_name(user)} do
+      {nil, person} -> person || gettext("Unknown")
+      {agent, nil} -> agent
+      {agent, person} -> "#{agent} (#{person})"
+    end
+  end
+
+  # As the task page's Completion and Review sections name a person.
+  defp person_name(%{name: name, email: email}), do: name || email
+  defp person_name(_), do: nil
+
+  defp verdict(:approved), do: gettext("Approved")
+  defp verdict(:changes_requested), do: gettext("Changes Requested")
+  defp verdict(:rejected), do: gettext("Rejected")
 
   defp user_name(%{name: name}) when is_binary(name), do: name
   defp user_name(_), do: gettext("Unknown")

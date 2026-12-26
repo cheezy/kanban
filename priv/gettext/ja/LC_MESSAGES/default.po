@@ -1120,6 +1120,7 @@ msgstr "検証手順を追加"
 msgid "Agent"
 msgstr "エージェント"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/agents_live/components/finished_today.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #: lib/kanban_web/notification_labels.ex
@@ -1156,6 +1157,7 @@ msgstr "AI最適化ボードでは列を編集できません"
 msgid "Cannot reorder columns on AI optimized boards"
 msgstr "AI最適化ボードでは列を並び替えできません"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #, elixir-autogen, elixir-format
 msgid "Changes Requested"
@@ -1204,6 +1206,7 @@ msgstr "完了したエージェント"
 msgid "Completed at"
 msgstr "完了日時"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/agents_live/components/finished_today.ex
 #: lib/kanban_web/live/task_live/components/completion_section.ex
 #, elixir-autogen, elixir-format
@@ -1410,6 +1413,7 @@ msgstr "保留中"
 msgid "Pitfalls"
 msgstr "落とし穴"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/org_live/audit_stream_destination_view.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #, elixir-autogen, elixir-format
@@ -1444,6 +1448,7 @@ msgstr "レビュー状態"
 msgid "Reviewed at"
 msgstr "レビュー日時"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #, elixir-autogen, elixir-format
 msgid "Reviewed by"

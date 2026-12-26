@@ -332,6 +332,35 @@ defmodule Kanban.Tasks.BulkActionsTest do
       refute_receive {:telemetry_event, [:kanban, :task, :unblocked], _, _}
     end
 
+    # D525
+    test "bulk move: completed tasks moved out of Done lose their completion and review",
+         %{owner: owner, scope: scope, board: board, todo: todo, done: done} do
+      tasks =
+        for agent <- ["Claude", "Codex"] do
+          done
+          |> task_fixture()
+          |> Ecto.Changeset.change(
+            status: :completed,
+            completed_at: DateTime.utc_now(:second),
+            completed_by_agent: agent,
+            review_status: :approved,
+            reviewed_by_id: owner.id
+          )
+          |> Repo.update!()
+        end
+
+      assert {:ok, %{count: 2}} =
+               BulkActions.move(scope, board, Enum.map(tasks, & &1.id), todo.id)
+
+      for task <- tasks do
+        assert %{status: :open, completed_by_agent: nil, review_status: nil} = reload(task)
+        assert [agent] = for(%{type: :completion} = row <- histories(task), do: row.agent_name)
+        assert agent == task.completed_by_agent
+      end
+    end
+
+    defp histories(task), do: Tasks.get_task_with_history!(task.id).task_histories
+
     test "a dependent waiting on a task left behind stays blocked",
          %{scope: scope, board: board, todo: todo, done: done} do
       a = task_fixture(todo)

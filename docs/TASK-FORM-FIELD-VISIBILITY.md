@@ -63,6 +63,7 @@ These fields appear on every task form, regardless of board settings:
 - **Priority** - Low, Medium, High, or Critical (required)
 - **Status** - Open, In Progress, Blocked, or Completed (required)
   - When set to "Completed", automatically sets the `completed_at` timestamp; any other status clears it, and completing the task again records the new time
+  - Changing it from "Completed" to any other status also clears who completed the task, the verdict, reviewer and time of its review, and the claim the work was done under. The **Task History** keeps who completed it and how the review ended
   - Tasks that depend on this one become claimable once all of their dependencies are completed
 - **Assigned To** - User assigned to task
 - **Column** - Which column to place the task in (new tasks only)

@@ -14,9 +14,11 @@ defmodule KanbanWeb.AgentsLive.WallFinishedTodayTest do
   import Kanban.TasksFixtures
   import Phoenix.LiveViewTest
 
+  alias Kanban.Accounts.Scope
   alias Kanban.ApiTokens
   alias Kanban.Columns
   alias Kanban.Repo
+  alias Kanban.Reviews
   alias Kanban.Tasks
   alias Kanban.Tasks.AgentWorkflow
   alias Kanban.Tasks.Task
@@ -175,6 +177,57 @@ defmodule KanbanWeb.AgentsLive.WallFinishedTodayTest do
     save_status.("open")
     save_status.("completed")
     assert conn |> wall() |> finished() == {[task.identifier], true}
+  end
+
+  # D525: the agent and the approval of the first round used to stay.
+  test "Agents page: a task reopened and finished by hand is not shown as the earlier agent's work",
+       %{conn: conn, team: team, user: user} do
+    task = complete(team, %{needs_review: true})
+    {:ok, _task} = user |> Scope.for_user() |> Reviews.approve_review(task)
+    row = "[data-finished-task=#{task.identifier}]"
+
+    view = wall(conn)
+    assert has_element?(view, "#{row} [data-finished-by]", @agent)
+    assert has_element?(view, "#{row} [data-finished-ending=approved]")
+
+    {:ok, board_live, _html} = live(conn, ~p"/boards/#{team.board}")
+
+    drag = fn from, to ->
+      render_hook(board_live, "move_task", %{
+        "task_id" => to_string(task.id),
+        "old_column_id" => to_string(team.cols[from].id),
+        "new_column_id" => to_string(team.cols[to].id),
+        "new_position" => 0
+      })
+    end
+
+    drag.("Done", "Doing")
+    view = wall(conn)
+    assert finished(view) == {[], true}
+    refute has_element?(view, "[data-wall-tile-title]", task.title)
+
+    drag.("Doing", "Done")
+    view = wall(conn)
+    assert finished(view) == {[task.identifier], true}
+    refute has_element?(view, row, @agent)
+    refute has_element?(view, "#{row} [data-finished-ending=approved]")
+    refute has_element?(view, "#{row} [data-finished-duration]")
+
+    # The task's page and its edit form say so too, and their history still
+    # names the agent and the approval.
+    render_hook(board_live, "view_task", %{"id" => to_string(task.id)})
+    # The page shows the task a moment later.
+    send(board_live.pid, {:show_task_modal, task.id})
+    assert has_element?(board_live, "[data-activity-log] li", @agent)
+    assert has_element?(board_live, "[data-activity-log] li", "Approved")
+    [shown, _history] = board_live |> render() |> String.split("data-activity-log", parts: 2)
+    refute shown =~ @agent
+    refute shown =~ "Approved"
+
+    {:ok, form, _html} = live(conn, ~p"/boards/#{team.board}/tasks/#{task}/edit")
+    assert has_element?(form, "p", "Completed by")
+    assert has_element?(form, "p", "Approved")
+    refute has_element?(form, "input[value='#{@agent}']")
   end
 
   # D524: a status saved in the edit form sends no agent event.

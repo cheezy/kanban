@@ -502,6 +502,14 @@
                   <span style="color: var(--stride-violet); display: inline-flex;">
                     <.icon name="hero-user-circle" class="h-4 w-4" />
                   </span>
+                <% history.type == :completion -> %>
+                  <span style="color: var(--st-done); display: inline-flex;">
+                    <.icon name="hero-check-circle" class="h-4 w-4" />
+                  </span>
+                <% history.type == :review -> %>
+                  <span style="color: var(--stride-violet); display: inline-flex;">
+                    <.icon name="hero-eye" class="h-4 w-4" />
+                  </span>
                 <% true -> %>
                   <span style="color: var(--st-ready); display: inline-flex;">
                     <.icon name="hero-arrow-right-circle" class="h-4 w-4" />
@@ -550,6 +558,10 @@
                           {history_user_name(history.to_user)}
                         </span>
                     <% end %>
+                  </p>
+                <% history.type in [:completion, :review] -> %>
+                  <p style="color: var(--ink); margin: 0;">
+                    <TaskActivityLog.outcome entry={history} />
                   </p>
                 <% true -> %>
                   <p style="color: var(--ink); margin: 0;">

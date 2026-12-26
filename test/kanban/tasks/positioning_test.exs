@@ -1374,4 +1374,176 @@ defmodule Kanban.Tasks.PositioningTest do
       assert Enum.map([child, goal, on_goal], &status/1) == [:completed, :completed, :in_progress]
     end
   end
+
+  describe "a completed task moved out of Done (D525)" do
+    setup %{board: board} do
+      [backlog, ready, doing, review, done] =
+        for {name, position} <- Enum.with_index(~w(Backlog Ready Doing Review Done), 1),
+            do: column_fixture(board, %{name: name, position: position})
+
+      %{backlog: backlog, ready: ready, doing: doing, review: review, done: done}
+    end
+
+    @story [
+      :completed_by_agent,
+      :completed_by_id,
+      :review_status,
+      :reviewed_by_id,
+      :reviewed_at,
+      :completed_at
+    ]
+
+    defp story(task), do: task |> Repo.reload!() |> Map.take(@story)
+    defp empty_story, do: Map.new(@story, &{&1, nil})
+
+    defp outcome_rows(task) do
+      for row <- Kanban.Tasks.get_task_with_history!(task.id).task_histories,
+          row.type in [:completion, :review],
+          do: {row.type, row.agent_name, row.from_user_id, row.review_status}
+    end
+
+    # As an agent's completion and its approval leave a task in Done.
+    defp finished_by_agent(ctx) do
+      now = DateTime.utc_now(:second)
+
+      ctx.done
+      |> task_fixture()
+      |> set!(%{
+        status: :completed,
+        completed_at: now,
+        completed_by_agent: "Claude",
+        completed_by_id: ctx.user.id,
+        review_status: :approved,
+        reviewed_by_id: ctx.user.id,
+        reviewed_at: now
+      })
+    end
+
+    test "reopen by drag clears the completing agent, the completing person and the review",
+         ctx do
+      for column <- [ctx.backlog, ctx.ready, ctx.doing, ctx.review] do
+        task = finished_by_agent(ctx)
+        assert {:ok, moved} = Kanban.Tasks.move_task(task, column, 0)
+        assert Map.take(moved, @story) == empty_story()
+        assert story(task) == empty_story()
+
+        # A person finishes it: the agent is not credited, nor the review kept.
+        assert {:ok, _} = Kanban.Tasks.move_task(moved, ctx.done, 0)
+
+        assert %{completed_by_agent: nil, completed_by_id: nil, review_status: nil} = story(task)
+        assert Repo.reload!(task).status == :completed
+      end
+    end
+
+    # Edge case: the task was completed by a person.
+    test "reopen: a task a person completed is cleared the same way", ctx do
+      task = ctx |> finished_by_agent() |> set!(%{completed_by_agent: nil})
+      assert {:ok, _} = Kanban.Tasks.move_task(task, ctx.doing, 0)
+
+      assert story(task) == empty_story()
+
+      assert task |> outcome_rows() |> Enum.sort() == [
+               {:completion, nil, ctx.user.id, nil},
+               {:review, nil, ctx.user.id, :approved}
+             ]
+    end
+
+    # Edge case: the review had asked for changes and work is still going on.
+    test "reopen: a changes-requested review that never left Doing is kept", ctx do
+      asked = %{
+        review_status: :changes_requested,
+        reviewed_by_id: ctx.user.id,
+        reviewed_at: DateTime.utc_now(:second),
+        review_notes: "Add a test",
+        completed_by_agent: "Claude",
+        completed_by_id: ctx.user.id
+      }
+
+      task = ctx.doing |> task_fixture() |> set!(Map.put(asked, :status, :in_progress))
+      task_fixture(ctx.doing)
+
+      for column <- [ctx.doing, ctx.review, ctx.doing, ctx.ready, ctx.doing] do
+        assert {:ok, _} = Kanban.Tasks.move_task(task, column, 1)
+        assert task |> Repo.reload!() |> Map.take(Map.keys(asked)) == asked
+      end
+
+      assert outcome_rows(task) == []
+    end
+
+    test "a stale task completed since it was loaded is cleared by its stored row", ctx do
+      loaded = ctx |> finished_by_agent() |> Map.merge(%{status: :open, completed_by_agent: nil})
+
+      assert {:ok, _} = Kanban.Tasks.move_task(loaded, ctx.ready, 0)
+      assert story(loaded) == empty_story()
+      assert {:completion, "Claude", ctx.user.id, nil} in outcome_rows(loaded)
+    end
+
+    # An approval that commits while the task is being moved out of Review must be
+    # seen, or the moved task would keep it.
+    test "the task a move decides by is read under its row lock", ctx do
+      task = task_fixture(ctx.review)
+      test_pid = self()
+      handler = "row-lock-#{task.id}"
+
+      :telemetry.attach(
+        handler,
+        [:kanban, :repo, :query],
+        fn _event, _measurements, %{query: query, params: params}, _config ->
+          if self() == test_pid, do: send(test_pid, {:query, query, params})
+        end,
+        nil
+      )
+
+      on_exit(fn -> :telemetry.detach(handler) end)
+      assert {:ok, _} = Kanban.Tasks.move_task(task, ctx.ready, 0)
+
+      assert_received {:query, "SELECT" <> read, [id]} when id == task.id
+      assert read_for_update?(read, id)
+    end
+
+    # Whether this query, or one of the later ones of the same move, locks the row.
+    defp read_for_update?(read, id) do
+      if read =~ ~s(FROM "tasks") and read =~ "FOR UPDATE" do
+        true
+      else
+        receive do
+          {:query, "SELECT" <> next, [^id]} -> read_for_update?(next, id)
+        after
+          0 -> false
+        end
+      end
+    end
+
+    test "a reorder inside Done keeps the completion and the review", ctx do
+      task = finished_by_agent(ctx)
+      task_fixture(ctx.done)
+      before = story(task)
+
+      assert {:ok, _} = Kanban.Tasks.move_task(task, ctx.done, 1)
+      assert story(task) == before
+      assert outcome_rows(task) == []
+    end
+
+    test "a completed task promoted from Backlog with its goal is cleared", ctx do
+      goal = task_fixture(ctx.backlog, %{type: :goal, title: "Goal"})
+      child = task_fixture(ctx.backlog, %{parent_id: goal.id})
+      set!(child, %{status: :completed, completed_by_agent: "Claude"})
+
+      assert {:ok, 2} = Kanban.Tasks.Goals.promote_goal_to_ready(goal, ctx.board.id)
+      assert story(child) == empty_story()
+      assert outcome_rows(child) == [{:completion, "Claude", nil, nil}]
+    end
+  end
+
+  test "can_add_task?/1 compares the live tasks with the limit", %{board: board} do
+    column = column_fixture(board, %{name: "Limited", wip_limit: 1})
+    unlimited = column_fixture(board, %{name: "Unlimited", wip_limit: 0})
+    column |> task_fixture() |> archive!()
+    assert Positioning.can_add_task?(column)
+
+    task_fixture(column)
+    task_fixture(unlimited)
+    refute Positioning.can_add_task?(column)
+    assert Positioning.can_add_task?(unlimited)
+  end
 end

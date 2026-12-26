@@ -27,8 +27,9 @@ defmodule Kanban.Agents.LatestActivity do
   (`Kanban.Agents.Rollup`). An event names the agent that sent it, else the
   task's claimer, else "Unknown", as `Kanban.Tasks.AgentName` stores a missing
   name. A move to Review names the agent whose task it is, even when a person
-  dragged the card: a drag records no one. A moment of a task no agent claimed
-  or completed is not listed.
+  dragged the card: a drag records no one. A move to Review from before the
+  current claim names only the agent recorded as the completer, never the
+  claimer. A moment of a task no agent claimed or completed is not listed.
 
   ## Order
 
@@ -281,11 +282,21 @@ defmodule Kanban.Agents.LatestActivity do
 
     [
       moment(:claim, task, task.claimed_at, claimer || completer),
-      moment(:review, task, review_at(task), completer || claimer),
+      moment(:review, task, review_at(task), completer || submitter(task, claimer)),
       moment(:complete, task, task.completed_at, completer || claimer)
     ]
     |> Enum.reject(&is_nil/1)
   end
+
+  # A task reopened after it was completed keeps the time it last went to Review
+  # but no completer (`Kanban.Tasks.Reopening`). Whoever claimed it since did not
+  # submit it then.
+  defp submitter(%{claimed_at: %DateTime{} = claimed_at} = task, claimer) do
+    submitted_at = review_at(task)
+    if submitted_at && DateTime.before?(submitted_at, claimed_at), do: nil, else: claimer
+  end
+
+  defp submitter(_task, claimer), do: claimer
 
   # Completing a task that needs no review stamps both times.
   defp review_at(%{needs_review: true} = task), do: task.review_requested_at

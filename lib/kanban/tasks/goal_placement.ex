@@ -31,6 +31,7 @@ defmodule Kanban.Tasks.GoalPlacement do
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.Queries
+  alias Kanban.Tasks.Reopening
   alias Kanban.Tasks.Task
 
   require Logger
@@ -214,7 +215,11 @@ defmodule Kanban.Tasks.GoalPlacement do
           updated_at: now
         ]
       else
-        [position: target_position, completed_at: nil, status: :open, updated_at: now]
+        parent_goal
+        |> Reopening.reopen(:open)
+        |> Map.merge(%{position: target_position, completed_at: nil, status: :open})
+        |> Map.put(:updated_at, now)
+        |> Map.to_list()
       end
 
     Task

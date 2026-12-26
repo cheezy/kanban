@@ -89,6 +89,47 @@ defmodule Kanban.Tasks.GoalStatusTest do
     assert_enqueued(worker: GoalCompletedWorker, args: %{goal_id: goal_id})
   end
 
+  # Edge case (D525): a goal is reopened because it gained a new task, or because
+  # a child of it was moved out of Done or reopened in its edit form.
+  test "reopen: a goal pulled back out of Done is cleared too", ctx do
+    gained = fn goal, _child ->
+      {:ok, _task} =
+        Tasks.create_task(ctx.doing, %{"title" => "One more", "parent_id" => goal.id})
+    end
+
+    dragged = fn _goal, child -> {:ok, _task} = Tasks.move_task(child, ctx.doing, 0) end
+    edited = fn _goal, child -> save(child, :in_progress) end
+
+    for reopen <- [gained, dragged, edited] do
+      {goal, [child]} = finished_goal(ctx, 1)
+
+      goal
+      |> Repo.reload!()
+      |> set(
+        completed_by_agent: "Claude",
+        completed_by_id: ctx.user.id,
+        review_status: :approved,
+        reviewed_by_id: ctx.user.id,
+        reviewed_at: @earlier
+      )
+
+      reopen.(goal, child)
+
+      assert %{
+               status: :open,
+               completed_by_agent: nil,
+               completed_by_id: nil,
+               review_status: nil,
+               reviewed_by_id: nil,
+               reviewed_at: nil
+             } = Repo.reload!(goal)
+
+      rows = Tasks.get_task_with_history!(goal.id).task_histories
+      assert %{agent_name: "Claude"} = Enum.find(rows, &(&1.type == :completion))
+      assert %{review_status: :approved} = Enum.find(rows, &(&1.type == :review))
+    end
+  end
+
   test "a goal with two reopened children waits for both", ctx do
     {goal, [first, second]} = finished_goal(ctx, 2)
     save(first, :open)

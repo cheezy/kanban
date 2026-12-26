@@ -1,11 +1,13 @@
 defmodule Kanban.Tasks.History do
   @moduledoc """
-  Task history records for tracking moves, priority changes, and assignments.
+  Task history records for tracking moves, priority changes, assignments, and the
+  completion and review a reopened task gave up.
   """
 
   import Ecto.Query, warn: false
 
   alias Kanban.Repo
+  alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskHistory
 
   @doc """
@@ -68,6 +70,41 @@ defmodule Kanban.Tasks.History do
       from_user_id: from_user_id,
       to_user_id: to_user_id
     })
+    |> Repo.insert!()
+  end
+
+  @doc """
+  Records who completed `task` and how its review ended, from its own fields,
+  before `Kanban.Tasks.Reopening` clears them: a `:completion` row when they name
+  an agent or a person, and a `:review` row when a review was decided. Each row
+  is dated when that happened, so the history shows them in order.
+  """
+  @spec record_outcome(Task.t()) :: :ok
+  def record_outcome(%Task{} = task) do
+    if task.completed_by_agent || task.completed_by_id do
+      insert_outcome(task, task.completed_at, %{
+        type: :completion,
+        agent_name: task.completed_by_agent,
+        from_user_id: task.completed_by_id
+      })
+    end
+
+    if task.review_status not in [nil, :pending] do
+      insert_outcome(task, task.reviewed_at, %{
+        type: :review,
+        review_status: task.review_status,
+        from_user_id: task.reviewed_by_id
+      })
+    end
+
+    :ok
+  end
+
+  defp insert_outcome(task, at, attrs) do
+    at = at || DateTime.utc_now()
+
+    %TaskHistory{inserted_at: at |> DateTime.to_naive() |> NaiveDateTime.truncate(:second)}
+    |> TaskHistory.changeset(Map.put(attrs, :task_id, task.id))
     |> Repo.insert!()
   end
 

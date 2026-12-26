@@ -232,6 +232,19 @@ defmodule Kanban.Agents.LatestActivityTest do
                LatestActivity.merge([], [dragged])
     end
 
+    # D525: a reopened task keeps review_requested_at, but not its completer.
+    test "a move to Review from before the claim is not credited to the claimer" do
+      for needs_review <- [true, false] do
+        reclaimed =
+          task(needs_review: needs_review, review_requested_at: at(5), claimed_at: at(20))
+
+        assert [%{kind: :claim, name: @agent}] = LatestActivity.merge([], [reclaimed])
+
+        submitted = %{reclaimed | review_requested_at: at(20)}
+        assert [] |> LatestActivity.merge([submitted]) |> ids() == [{:review, 1}, {:claim, 1}]
+      end
+    end
+
     test "a review and a completion name the completer, a claim the claimer" do
       done =
         task(
@@ -493,7 +506,8 @@ defmodule Kanban.Agents.LatestActivityTest do
     end
 
     test "merge/2 keeps a later claim's events above an earlier move to Review" do
-      again = in_review(claimed_at: at(20))
+      # Only the completer is named for a move from before the claim (D525).
+      again = in_review(claimed_at: at(20), completed_by_agent: @agent, completed_by: owner(7))
       rows = [outcome(20, 11.4, "result_payload"), outcome(21, 30, "result_payload")]
 
       assert merged(rows, [again]) == [{:event, 21}, {:claim, 1}, {:review, 1}, {:event, 20}]

@@ -775,6 +775,28 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>A reopened task no longer names its earlier agent and
+              review.</strong> A completed task that was moved out of Done, or
+              given another status in its edit form, and then moved to Done by
+              hand still named the agent that had completed it the first time,
+              and could still say <strong>Approved</strong> although nobody had
+              reviewed the new work. Reopening a task or a goal now clears who
+              completed it, the review's verdict, reviewer and time, and the
+              finished claim, and the next completion records its own. The
+              task's <strong>History</strong> keeps the first completion and its
+              review: it now has an entry for each. The reviewer's notes, the
+              completion's summary and the reports stay on the task until an
+              agent completes it again, which clears those it does not send. A
+              task a reviewer sends back for changes keeps its review, and
+              approving it later clears the notes of that request.
+              <strong>Latest activity</strong> on the Agents page no longer says
+              that the next agent moved the task to Review before it claimed it.
+              Tasks reopened
+              before this change keep the old agent and review until an agent
+              completes them again, or until they are completed and reopened
+              once more.
+            </li>
+            <li>
               <strong>A task reopened in the edit form loses its completion
               time.</strong> Changing a completed task back to Open, In
               Progress or Blocked in the edit form kept the time it had been

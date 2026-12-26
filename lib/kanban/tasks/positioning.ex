@@ -42,6 +42,7 @@ defmodule Kanban.Tasks.Positioning do
   alias Kanban.Tasks.GoalStatus
   alias Kanban.Tasks.History
   alias Kanban.Tasks.Queries
+  alias Kanban.Tasks.Reopening
   alias Kanban.Tasks.ReviewStamp
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskTelemetry
@@ -67,8 +68,8 @@ defmodule Kanban.Tasks.Positioning do
     result = check_wip_and_perform_move(task, new_column, new_position, old_column_id)
 
     case result do
-      {:ok, {updated_task, from_column_id, newly_completed?}} ->
-        after_commit(updated_task, from_column_id, new_column, newly_completed?)
+      {:ok, {updated_task, _from, _newly_completed?} = moved} ->
+        after_commit(moved, task, new_column)
         {:ok, updated_task}
 
       error ->
@@ -76,9 +77,9 @@ defmodule Kanban.Tasks.Positioning do
     end
   end
 
-  # The steps that run once the move has committed, outside its column locks.
-  defp after_commit(task, from_column_id, new_column, newly_completed?) do
-    Broadcaster.broadcast_task_change(task, :task_moved, agent_event(from_column_id, new_column))
+  # Runs after the commit, outside the column locks; `before` is the caller's task.
+  defp after_commit({task, from_column_id, newly_completed?}, before, new_column) do
+    broadcast_moved(task, before, from_column_id, new_column)
     TaskTelemetry.moved(task, from_column_id, new_column.board_id)
     maybe_enqueue_forecast(task, from_column_id, new_column)
 
@@ -90,8 +91,13 @@ defmodule Kanban.Tasks.Positioning do
 
   # The open agent pages follow a claimed task to another column. A reorder
   # inside one column changes nothing they show.
-  defp agent_event(column_id, %Column{id: column_id}), do: []
-  defp agent_event(_from_column_id, _new_column), do: [agent_event: :claimed_task_changed]
+  defp broadcast_moved(task, _before, column_id, %Column{id: column_id}),
+    do: Broadcaster.broadcast_task_change(task, :task_moved)
+
+  defp broadcast_moved(task, before, _from_column_id, _new_column) do
+    opts = [agent_event: :claimed_task_changed, claim_of: before]
+    Broadcaster.broadcast_task_change(task, :task_moved, opts)
+  end
 
   # A move into or out of Done changes the remaining count of the task's
   # target and program, so their stored forecasts are recomputed. A reorder
@@ -238,18 +244,7 @@ defmodule Kanban.Tasks.Positioning do
   Checks if a task can be added to a column (respects WIP limit).
   """
   def can_add_task?(%Column{} = column) do
-    if column.wip_limit == 0 do
-      true
-    else
-      current_count =
-        Task
-        |> where([t], t.column_id == ^column.id)
-        |> where([t], t.type in [:work, :defect])
-        |> where([t], is_nil(t.archived_at))
-        |> Repo.aggregate(:count)
-
-      current_count < column.wip_limit
-    end
+    column.wip_limit == 0 or wip_count(column) < column.wip_limit
   end
 
   @doc """
@@ -301,13 +296,17 @@ defmodule Kanban.Tasks.Positioning do
   (`Kanban.Tasks.ChangedFilesRetention.for_stage/1`, W2987), so every
   `update_all` move that applies these updates — board drags, bulk moves and
   the goal promotions in `Kanban.Tasks.Goals` — drops it in the same write.
+
+  A reopened task also gives up its completion (`Kanban.Tasks.Reopening`, D525), so
+  call this with the stored task, inside the transaction that applies the updates.
   """
   def determine_status_for_column(column, task) do
     stage = Stage.for_column(column)
+    updates = status_updates(task, stage)
 
-    task
-    |> status_updates(stage)
+    updates
     |> Map.merge(ChangedFilesRetention.for_stage(stage))
+    |> Map.merge(Reopening.reopen(task, Map.get(updates, :status, task.status)))
   end
 
   defp status_updates(%{status: :blocked}, stage) when stage != :done, do: %{completed_at: nil}
@@ -384,7 +383,8 @@ defmodule Kanban.Tasks.Positioning do
 
   defp move_under_locks(move, column_id, locked) do
     ColumnLocks.lock(locked)
-    task = Repo.get!(Task, move.task_id)
+    # An approval locks the task's row first, so this waits for one under way.
+    task = Task |> where(id: ^move.task_id) |> lock("FOR UPDATE") |> Repo.one!()
 
     if task.column_id == column_id and goal_columns(task.id) -- locked == [],
       do: move_locked_task(task, move.column, move.position),

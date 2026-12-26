@@ -72,8 +72,12 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
   defp hook(state, extra \\ %{}),
     do: Map.merge(%{"step" => "after_doing", "state" => state}, extra)
 
-  defp complete(task, user),
-    do: AgentWorkflow.complete_task(task, user, valid_complete_params(), @agent)
+  # Names the agent as the API does (`AgentAttribution.work_agent/2`): a reopened
+  # task has no claim left to name it (D525).
+  defp complete(task, user) do
+    params = Map.put(valid_complete_params(), "completed_by_agent", @agent)
+    AgentWorkflow.complete_task(task, user, params, @agent)
+  end
 
   defp complete_with(task, user, summary) do
     params = Map.put(valid_complete_params(), "completion_summary", summary)
@@ -358,6 +362,21 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
 
       assert row.dedupe_key ==
                "agent_task_completed:#{task.id}:#{DateTime.to_unix(done.completion_announced_at, :microsecond)}"
+    end
+
+    # D525: reopening clears the claim the followers are otherwise found by.
+    test "a reopened task completed without a new claim notifies the completer's followers",
+         ctx do
+      task = claimed_task(ctx, %{"needs_review" => false})
+      assert {:ok, _done, _hooks} = complete(task, ctx.user)
+      Repo.delete_all(Notification)
+      drag(task, [ctx.doing])
+      assert %{claimed_by_agent: nil, completed_by_agent: nil} = fresh(task)
+
+      assert {:ok, %Task{status: :completed}, _hooks} = complete(fresh(task), ctx.user)
+
+      assert [row] = rows(:agent_task_completed)
+      assert {row.user_id, row.task_id} == {ctx.follower.id, task.id}
     end
 
     test "Who Else Is Watching: two followers of the agent on the same board each hear once",

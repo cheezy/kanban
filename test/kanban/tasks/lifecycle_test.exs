@@ -584,6 +584,140 @@ defmodule Kanban.Tasks.LifecycleTest do
     end
   end
 
+  # D525: what a reopened task gives up (`Kanban.Tasks.Reopening`).
+  describe "update_task/3 and the completion and review" do
+    @cleared [
+      :completed_by_agent,
+      :completed_by_id,
+      :review_status,
+      :reviewed_by_id,
+      :reviewed_at,
+      :claimed_at,
+      :claimed_by_agent
+    ]
+
+    defp finished_by_agent(column, user) do
+      column
+      |> completed_fixture()
+      |> Ecto.Changeset.change(%{
+        completed_by_agent: "Claude",
+        completed_by_id: user.id,
+        review_status: :approved,
+        reviewed_by_id: user.id,
+        reviewed_at: @earlier,
+        review_notes: "Good",
+        claimed_at: @earlier,
+        claimed_by_agent: "Claude",
+        claim_expires_at: DateTime.add(@earlier, 1, :hour)
+      })
+      |> Repo.update!()
+    end
+
+    defp cleared(task), do: task |> Repo.reload!() |> Map.take(@cleared)
+    defp nothing, do: Map.new(@cleared, &{&1, nil})
+
+    defp outcomes(task) do
+      for row <- Tasks.get_task_with_history!(task.id).task_histories,
+          row.type in [:completion, :review],
+          do: {row.type, row.agent_name, row.from_user_id, row.review_status}
+    end
+
+    test "reopen by form clears the same fields", %{column: column, user: user} do
+      for status <- ["open", "in_progress", "blocked"] do
+        task = finished_by_agent(column, user)
+
+        # The form sends the agent's name back with every save.
+        attrs = %{"status" => status, "completed_by_agent" => "Claude"}
+        assert {:ok, saved} = Tasks.update_task(task, attrs)
+
+        assert Map.take(saved, @cleared) == nothing()
+        assert cleared(task) == nothing()
+        assert Repo.reload!(task).review_notes == "Good"
+
+        assert task |> outcomes() |> Enum.sort() == [
+                 {:completion, "Claude", user.id, nil},
+                 {:review, nil, user.id, :approved}
+               ]
+
+        assert {:ok, _saved} = Tasks.update_task(saved, %{"status" => "completed"})
+        assert cleared(task) == nothing()
+      end
+    end
+
+    test "a stale form is judged by the stored status", %{column: column, user: user} do
+      # Loaded open, completed meanwhile, saved with another status.
+      stale = %{finished_by_agent(column, user) | status: :open, completed_by_agent: nil}
+      assert {:ok, _saved} = Tasks.update_task(stale, %{status: :in_progress})
+      assert cleared(stale) == nothing()
+      assert length(outcomes(stale)) == 2
+
+      # Loaded completed, reopened and sent back for changes meanwhile.
+      loaded = finished_by_agent(column, user)
+
+      loaded
+      |> Ecto.Changeset.change(status: :in_progress, review_status: :changes_requested)
+      |> Repo.update!()
+
+      assert {:ok, _saved} = Tasks.update_task(loaded, %{status: :blocked})
+      assert %{review_status: :changes_requested, completed_by_agent: "Claude"} = cleared(loaded)
+      assert outcomes(loaded) == []
+    end
+
+    test "a status change of a task that was not completed keeps its review",
+         %{column: column, user: user} do
+      task =
+        column
+        |> finished_by_agent(user)
+        |> Ecto.Changeset.change(
+          status: :in_progress,
+          completed_at: nil,
+          review_status: :changes_requested
+        )
+        |> Repo.update!()
+
+      before = cleared(task)
+
+      for status <- [:blocked, :open, :in_progress] do
+        assert {:ok, _saved} = task |> Repo.reload!() |> Tasks.update_task(%{status: status})
+        assert cleared(task) == before
+      end
+
+      assert outcomes(task) == []
+    end
+
+    test "a save that keeps a task completed keeps its completion and review",
+         %{column: column, user: user} do
+      task = finished_by_agent(column, user)
+      before = cleared(task)
+
+      assert {:ok, _saved} =
+               Tasks.update_task(task, %{"title" => "Renamed", "status" => "completed"})
+
+      assert cleared(task) == before
+      assert outcomes(task) == []
+    end
+
+    test "a refused save clears nothing and leaves no history", %{column: column, user: user} do
+      task = finished_by_agent(column, user)
+      before = cleared(task)
+
+      assert {:error, _changeset} = Tasks.update_task(task, %{status: :open, title: ""})
+      assert cleared(task) == before
+      assert outcomes(task) == []
+    end
+
+    test "a goal reopened with a new assignee in the same save is cleared",
+         %{column: column, user: user} do
+      goal = column |> finished_by_agent(user) |> Ecto.Changeset.change(type: :goal)
+      goal = Repo.update!(goal)
+      other = user_fixture()
+
+      assert {:ok, _saved} = Tasks.update_task(goal, %{status: :open, assigned_to_id: other.id})
+      assert cleared(goal) == nothing()
+      assert length(outcomes(goal)) == 2
+    end
+  end
+
   describe "delete_task/2" do
     test "delete_task/2 refuses a task on a held board with {:error, :legal_hold} and records the refusal naming the actor",
          %{user: user, board: board, column: column} do

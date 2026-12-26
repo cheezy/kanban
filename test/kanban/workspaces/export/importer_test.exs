@@ -559,6 +559,33 @@ defmodule Kanban.Workspaces.Export.ImporterTest do
     assert row(ctx.files, :tasks, ctx.second.id)["identifier"] == ctx.second.identifier
   end
 
+  # D525: the completion and review a reopened task's history keeps for it.
+  test "the outcome rows of a reopened task are exported and imported", ctx do
+    assert [%{"agent_name" => nil, "review_status" => nil} | _] = ctx.files["task_history.json"]
+
+    outcome = fn type, fields ->
+      ctx.files["task_history.json"]
+      |> hd()
+      |> Map.merge(%{"type" => type, "from_user_id" => ctx.org_admin.id})
+      |> Map.merge(fields)
+    end
+
+    rows = [
+      outcome.("completion", %{"id" => 1, "agent_name" => "Claude"}),
+      outcome.("review", %{"id" => 2, "review_status" => "approved"})
+    ]
+
+    assert {:ok, report} = import_files(ctx, Map.put(ctx.files, "task_history.json", rows))
+    assert report.counts.task_history == 2
+
+    newest = from(h in TaskHistory, order_by: [desc: h.id], limit: 2)
+
+    assert [
+             %{type: :review, review_status: :approved, agent_name: nil},
+             %{type: :completion, review_status: nil, agent_name: "Claude"}
+           ] = Repo.all(newest)
+  end
+
   # Tasks on the boards of the imported workspace named `workspace_name`.
   defp imported_tasks(workspace_name) do
     from(t in Task,

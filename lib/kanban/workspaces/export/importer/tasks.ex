@@ -339,7 +339,9 @@ defmodule Kanban.Workspaces.Export.Importer.Tasks do
     insert_task_children(ctx, :task_history, fn row, task ->
       attrs =
         row
-        |> Map.take(["type", "from_column", "to_column", "from_priority", "to_priority"])
+        |> Map.take(
+          ~w(type from_column to_column from_priority to_priority agent_name review_status)
+        )
         |> Map.merge(%{
           "task_id" => task.id,
           "from_user_id" => Users.attributed(ctx, row["from_user_id"]),

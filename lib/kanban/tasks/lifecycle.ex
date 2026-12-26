@@ -23,6 +23,7 @@ defmodule Kanban.Tasks.Lifecycle do
   alias Kanban.Tasks.Goals
   alias Kanban.Tasks.GoalStatus
   alias Kanban.Tasks.History
+  alias Kanban.Tasks.Reopening
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskHistory
   alias Kanban.Tasks.TaskTelemetry
@@ -56,7 +57,8 @@ defmodule Kanban.Tasks.Lifecycle do
   the write has committed (once for a goal, never per cascaded child).
 
   A new status sets or clears the completion time (`Kanban.Tasks.CompletionTime`),
-  and the parent goal follows it (`Kanban.Tasks.GoalStatus`).
+  and the parent goal follows it (`Kanban.Tasks.GoalStatus`). One that reopens a
+  completed task also clears its completion and review (`Kanban.Tasks.Reopening`).
 
   Changing the assignee to a disabled account returns an error changeset on
   `:assigned_to_id` and writes nothing (`Kanban.Tasks.Assignees`). Keeping an
@@ -84,6 +86,7 @@ defmodule Kanban.Tasks.Lifecycle do
     |> Assignees.validate_enabled_assignee()
     |> ChangedFilesRetention.on_move_to_done()
     |> UserWait.clear_on_edit()
+    |> Reopening.on_update()
     |> validate_dependencies()
   end
 

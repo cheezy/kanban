@@ -475,6 +475,44 @@ defmodule KanbanWeb.TaskActivityLogTest do
     end
   end
 
+  # D525: the last completion and review of a task that was reopened.
+  describe "activity_log/1 — a reopened task's outcome" do
+    defp log_text(entry) do
+      assigns = %{histories: [entry(entry)]}
+
+      ~H"""
+      <TaskActivityLog.activity_log histories={@histories} />
+      """
+      |> rendered_to_string()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("li p:first-child")
+      |> LazyHTML.text()
+      |> String.split()
+      |> Enum.join(" ")
+    end
+
+    test "a completion names the agent, the person, or both" do
+      person = %{name: "Ada", email: "ada@example.com"}
+      completion = &log_text(%{type: :completion, agent_name: &1, from_user: &2})
+
+      assert completion.("Claude", nil) == "Completed by Claude"
+      assert completion.("Claude", person) == "Completed by Claude (Ada)"
+      assert completion.(nil, person) == "Completed by Ada"
+      assert completion.(nil, %{person | name: nil}) == "Completed by ada@example.com"
+      # Its only person was deleted since.
+      assert completion.(nil, nil) == "Completed by Unknown"
+    end
+
+    test "a review shows its verdict and its reviewer" do
+      reviewer = %{name: "Ada", email: "ada@example.com"}
+      review = &log_text(%{type: :review, review_status: &1, from_user: &2})
+
+      assert review.(:approved, reviewer) == "Approved · Reviewed by Ada"
+      assert review.(:changes_requested, reviewer) == "Changes Requested · Reviewed by Ada"
+      assert review.(:rejected, nil) == "Rejected · Reviewed by Unknown"
+    end
+  end
+
   describe "activity_log/1 — markers and scope" do
     test "outermost element scopes under .stride-screen" do
       assigns = %{histories: []}

@@ -30,7 +30,8 @@ defmodule Kanban.Tasks.Broadcaster do
   The agents topic hears `event` too when it has a kind
   (`broadcast_agent_event/3`). `opts[:agent_event]` names another event for
   that topic alone: archiving, unarchiving, deleting or moving a task passes
-  `:claimed_task_changed`.
+  `:claimed_task_changed`. `opts[:claim_of]` is the task before a change that
+  may have cleared its claim (`with_claim_of/2`).
   """
   def broadcast_task_change(%Task{} = task, event, opts \\ []) do
     task_with_column = Repo.preload(task, [:column, :created_by, :completed_by, :reviewed_by])
@@ -48,7 +49,10 @@ defmodule Kanban.Tasks.Broadcaster do
         {Kanban.Tasks, event, task_with_column}
       )
 
-      broadcast_agent_event(task_with_column, Keyword.get(opts, :agent_event, event), board_id)
+      task_with_column
+      |> with_claim_of(Keyword.get(opts, :claim_of, task))
+      |> broadcast_agent_event(Keyword.get(opts, :agent_event, event), board_id)
+
       emit_webhook(task_with_column, event, board_id, opts)
 
       Kanban.Telemetry.emit(
@@ -100,11 +104,13 @@ defmodule Kanban.Tasks.Broadcaster do
   `:claimed_task_changed` (kind `:change`) says that a claimed task was
   archived, unarchived, deleted or moved to another column by hand, which can
   add it to or take it off what an agent is shown to hold. It is sent only for
-  a task with a claim recorded; an ordinary edit (`:task_updated`) sends
-  nothing here, or every edit would reload every open agent page.
+  a task with a claim recorded, or one with an agent's completion from before it was
+  reopened (`Kanban.Tasks.Reopening` clears that claim, D525); an ordinary edit
+  (`:task_updated`) sends nothing here, or every edit would reload every open
+  agent page.
   """
   def broadcast_agent_event(
-        %Task{claimed_at: nil, claimed_by_agent: nil},
+        %Task{claimed_at: nil, claimed_by_agent: nil, completion_summary: nil},
         :claimed_task_changed,
         _board_id
       ),
@@ -127,6 +133,16 @@ defmodule Kanban.Tasks.Broadcaster do
         Phoenix.PubSub.broadcast(Kanban.PubSub, "agents:#{board_id}", {:agent_event, payload})
     end
   end
+
+  @doc """
+  `task` with the claim `before` had, when a change has cleared its own, so that
+  the event about a reopened task still names the agent that held it.
+  """
+  @spec with_claim_of(Task.t(), Task.t()) :: Task.t()
+  def with_claim_of(%Task{claimed_at: nil, claimed_by_agent: nil} = task, %Task{} = before),
+    do: %{task | claimed_at: before.claimed_at, claimed_by_agent: before.claimed_by_agent}
+
+  def with_claim_of(%Task{} = task, %Task{}), do: task
 
   @doc """
   Broadcasts one stored activity event to the board-scoped
