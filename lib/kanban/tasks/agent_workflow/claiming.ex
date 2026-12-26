@@ -34,6 +34,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
   alias Kanban.Tasks.History
   alias Kanban.Tasks.Positioning
   alias Kanban.Tasks.Queries
+  alias Kanban.Tasks.Reopening
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskClaim
   alias Kanban.Tasks.TaskTelemetry
@@ -143,21 +144,9 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
           where: is_nil(t.assigned_to_id) or t.assigned_to_id == ^user.id
         )
 
-      case Repo.update_all(
-             update_query,
-             set:
-               [
-                 status: :in_progress,
-                 claimed_at: now,
-                 claim_expires_at: claim.expires_at,
-                 claimed_by_agent: claim.claimed_by,
-                 last_signal_at: now,
-                 assigned_to_id: user.id,
-                 column_id: doing_column.id,
-                 position: next_position,
-                 updated_at: now
-               ] ++ UserWait.cleared()
-           ) do
+      placed = [column_id: doing_column.id, position: next_position]
+
+      case Repo.update_all(update_query, set: placed ++ claimed_fields(task, user, claim)) do
         {1, _} ->
           # Claim history outlives the claim, so a later reader can tell this
           # claim happened even after an unclaim or a release clears it.
@@ -170,6 +159,24 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
           Repo.rollback(claim_zero_row_reason(task.id, user.id))
       end
     end)
+  end
+
+  # What the claim sets on the row. An earlier completion is cleared and written to
+  # the task's history, so this runs inside the claim's transaction.
+  defp claimed_fields(task, user, claim) do
+    given_up = Reopening.take_over(task)
+
+    held = [
+      status: :in_progress,
+      claimed_at: claim.now,
+      claim_expires_at: claim.expires_at,
+      claimed_by_agent: claim.claimed_by,
+      last_signal_at: claim.now,
+      assigned_to_id: user.id,
+      updated_at: claim.now
+    ]
+
+    held ++ UserWait.cleared() ++ Map.to_list(given_up)
   end
 
   # The claimed task carries its claim's id (the virtual `claim_id`), so the
@@ -289,6 +296,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
 
       changeset =
         task
+        |> Ecto.Changeset.change(Reopening.give_up(task))
         |> Ecto.Changeset.change(%{
           status: :open,
           claimed_at: nil,

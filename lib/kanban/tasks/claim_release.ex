@@ -15,7 +15,8 @@ defmodule Kanban.Tasks.ClaimRelease do
   it: open, unclaimed and unassigned, with `claimed_by_agent`, `last_signal_at`
   and the agent's wait for its user (`Kanban.AgentActivity.UserWait`) cleared,
   at the end of its board's Ready column, with the move recorded in its task
-  history.
+  history. A completion a review refused is cleared too
+  (`Kanban.Tasks.Reopening.give_up/1`).
   A task on a board with no Ready column is left where it is, for the caller
   to unassign.
 
@@ -41,6 +42,7 @@ defmodule Kanban.Tasks.ClaimRelease do
   alias Kanban.Tasks.ColumnLocks
   alias Kanban.Tasks.History
   alias Kanban.Tasks.Positioning
+  alias Kanban.Tasks.Reopening
   alias Kanban.Tasks.Task
   alias Kanban.Telemetry.AfterCommit
 
@@ -114,6 +116,7 @@ defmodule Kanban.Tasks.ClaimRelease do
   defp move_to_ready(task, column, ready) do
     released =
       task
+      |> Ecto.Changeset.change(Reopening.give_up(task))
       |> Ecto.Changeset.change(%{
         status: :open,
         claimed_at: nil,

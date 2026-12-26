@@ -9,6 +9,9 @@ defmodule Kanban.Tasks.ReopeningTest do
   import Kanban.AccountsFixtures
   import Kanban.AgentWorkflowHelpers
 
+  alias Kanban.Accounts.Scope
+  alias Kanban.Agents
+  alias Kanban.Agents.LatestActivity
   alias Kanban.Repo
   alias Kanban.Tasks
   alias Kanban.Tasks.AgentWorkflow
@@ -193,6 +196,128 @@ defmodule Kanban.Tasks.ReopeningTest do
       again = complete(sent_back, ctx)
 
       assert %{completion_notes: "First notes", review_notes: "Add a test"} = again
+    end
+  end
+
+  describe "a completion a review refused" do
+    # Completed by @agent, sent back for changes and still held by it, in Doing.
+    defp sent_back(ctx) do
+      task =
+        ctx.ready
+        |> create_open_task(ctx.user, %{"needs_review" => true})
+        |> claim_for(ctx.user, ctx.board)
+        |> complete(ctx)
+        |> set_review_status(:changes_requested, ctx.other)
+        |> set(%{review_notes: "Add a test"})
+
+      {:ok, _task} = task |> in_column() |> AgentWorkflow.mark_reviewed(ctx.user)
+      in_column(task)
+    end
+
+    defp release(task, ctx) do
+      {:ok, _task} = task |> in_column() |> AgentWorkflow.unclaim_task(ctx.user, nil)
+      in_column(task)
+    end
+
+    defp claim_as(task, ctx, agent) do
+      {:ok, _task, _hook} =
+        AgentWorkflow.claim_next_task([], ctx.user, ctx.board.id, task.identifier, agent)
+
+      in_column(task)
+    end
+
+    test "a task released after a review sent it back and then finished by hand names nobody",
+         ctx do
+      task = sent_back(ctx)
+      released = release(task, ctx)
+
+      assert %{completed_by_agent: nil, completed_by_id: nil} = released
+      # Whoever works on it next still reads the verdict and the notes.
+      assert %{review_status: :changes_requested, review_notes: "Add a test"} = released
+
+      assert %{status: :completed, completed_by_agent: nil, completed_by_id: nil} =
+               drag(released, ctx.done)
+
+      assert [completion] = outcomes(task)
+      assert %{type: :completion, agent_name: @agent} = completion
+      assert completion.from_user_id == ctx.user.id
+      assert completion.inserted_at == naive(task.completion_reported_at)
+    end
+
+    test "a task another agent took over and a person finished names nobody", ctx do
+      # Dragged to Ready, so no release cleared it: the claim does.
+      dragged = ctx |> sent_back() |> set(%{assigned_to_id: nil}) |> drag(ctx.ready)
+      assert dragged.completed_by_agent == @agent
+
+      taken = claim_as(dragged, ctx, "Codex")
+      assert %{completed_by_agent: nil, completed_by_id: nil, claimed_by_agent: "Codex"} = taken
+      assert [%{type: :completion, agent_name: @agent}] = outcomes(taken)
+
+      in_review = drag(taken, ctx.review)
+      {:ok, _task} = Tasks.mark_done(in_review, ctx.user)
+
+      assert %{status: :completed, completed_by_agent: nil, completed_by_id: nil} =
+               in_column(taken)
+    end
+
+    test "the wall says the agent that holds the task moved it to Review, not the earlier one",
+         ctx do
+      task = sent_back(ctx)
+      set(task, %{review_requested_at: :second |> DateTime.utc_now() |> DateTime.add(-60)})
+      taken = task |> release(ctx) |> claim_as(ctx, "Codex")
+      review_entries = fn -> for %{kind: :review} = e <- latest_activity(ctx), do: e.name end
+
+      assert review_entries.() == []
+      drag(taken, ctx.review)
+      assert review_entries.() == ["Codex"]
+    end
+
+    defp latest_activity(ctx),
+      do: LatestActivity.merge([], Agents.fetch_tasks(scope: Scope.for_user(ctx.user)))
+
+    test "the agent that keeps the task keeps its name until it completes it again", ctx do
+      task = sent_back(ctx)
+      assert task.completed_by_agent == @agent
+      assert %{completed_by_agent: @agent} = complete(task, ctx)
+      assert outcomes(task) == []
+    end
+
+    test "the next agent's completion keeps the review's notes, as the same agent's does", ctx do
+      again =
+        ctx |> sent_back() |> release(ctx) |> claim_as(ctx, "Codex") |> complete(ctx, "Codex")
+
+      assert %{completed_by_agent: "Codex", review_notes: "Add a test"} = again
+    end
+
+    test "a task released while it waited in Review starts again without the earlier report",
+         ctx do
+      waiting =
+        ctx.ready
+        |> create_open_task(ctx.user, %{"needs_review" => true})
+        |> claim_for(ctx.user, ctx.board)
+        |> complete(ctx)
+        |> set(%{review_notes: "Add a test", completion_notes: "First notes"})
+
+      released = release(waiting, ctx)
+      assert released.completed_by_agent == @agent
+
+      again = released |> claim_as(ctx, "Codex") |> complete(ctx, "Codex")
+
+      assert %{completed_by_agent: "Codex", review_notes: nil, completion_notes: nil} = again
+      assert [%{type: :completion, agent_name: @agent}] = outcomes(again)
+    end
+
+    test "a completion no review refused keeps its agent when the task is released" do
+      for status <- [nil, :pending, :approved] do
+        task = %Task{completed_by_agent: @agent, completed_by_id: 1, review_status: status}
+        assert Reopening.give_up(task) == %{}
+      end
+    end
+
+    test "taking over a task nobody completed writes no history", ctx do
+      task = create_open_task(ctx.ready, ctx.user)
+      claim_as(task, ctx, "Codex")
+      assert outcomes(task) == []
     end
   end
 

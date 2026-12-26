@@ -200,7 +200,7 @@ defmodule Kanban.Notifications.FollowEvents do
           "started_at" => DateTime.to_iso8601(wait.started_at)
         }
 
-        extra = Map.merge(%{metadata: metadata}, agent_path(claimer(task)))
+        extra = Map.merge(%{metadata: metadata}, agent_path(agent(task)))
         notify_for_claim(:agent_waiting, task, "#{unix_us(wait.started_at)}", extra)
       end
     end)

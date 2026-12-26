@@ -303,6 +303,50 @@ defmodule KanbanWeb.AgentsLive.LiveTest do
       refute view =~ "<form"
     end
 
+    test "an agent's replay keeps showing its own claim after another agent took the task over",
+         ctx do
+      task = claim(ctx, "Taken over")
+      report(ctx, task, [%{"step" => "implementation", "state" => "started"}])
+
+      # Finished once by this agent, sent back and released.
+      Task
+      |> where([t], t.id == ^task.id)
+      |> Repo.update_all(
+        set: [
+          column_id: ctx.cols["Ready"].id,
+          status: :open,
+          completed_by_agent: @agent,
+          completed_by_id: ctx.owner.id,
+          claimed_by_agent: nil,
+          claimed_at: nil,
+          claim_expires_at: nil,
+          assigned_to_id: nil
+        ]
+      )
+
+      {:ok, second, _hook} =
+        Tasks.claim_next_task([], ctx.owner, ctx.board.id, task.identifier, "Second Agent")
+
+      # As a task claimed before a claim cleared the earlier completion.
+      earlier = %{second | completed_by_agent: @agent, completed_by_id: ctx.owner.id}
+
+      {:ok, :recorded} =
+        AgentActivity.record_result_outcome(earlier, "before_doing", %{"exit_code" => 0})
+
+      complete(ctx, second, completed_by_agent: "Second Agent")
+
+      {:ok, first_lv, _html} = live(ctx.conn, replay(ctx.key, task.id))
+      assert has_element?(first_lv, "[data-agent-live-replay-agent]", @agent)
+      assert has_element?(first_lv, "#{part("log")} [data-activity-event=implementation]")
+      refute has_element?(first_lv, "#{part("log")} [data-activity-event=before_doing]")
+
+      second_key = AgentKey.encode({"Second Agent", to_string(ctx.owner.id)})
+      {:ok, second_lv, _html} = live(ctx.conn, replay(second_key, task.id))
+      assert has_element?(second_lv, "[data-agent-live-replay-agent]", "Second Agent")
+      assert has_element?(second_lv, "#{part("log")} [data-activity-event=before_doing]")
+      refute has_element?(second_lv, "#{part("log")} [data-activity-event=implementation]")
+    end
+
     test "shows only the task asked for, not what the agent holds now", ctx do
       past = past_task(ctx)
       held = claim(ctx, "Current work")

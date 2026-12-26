@@ -129,7 +129,7 @@ An older agent's own page still opens, and the Stride apps still list it, until 
 **Finished today** lists the tasks that **Completed** counts on the second card, the newest first, so it holds the tasks completed since midnight in your timezone. Each row has:
 
 - The task's identifier and title.
-- Who completed it. A row completed by an agent opens the [replay](#where-it-opens) of that task. A row completed by a person names the person and opens nothing. It says *A person* when the task was moved to Done by hand, as the completion then records nobody. That includes a task an agent had completed before and someone reopened: the task's history names that agent and its review, and the row no longer does.
+- Who completed it. A row completed by an agent opens the [replay](#where-it-opens) of that task. A row completed by a person names the person and opens nothing. It says *A person* when the task was moved to Done by hand, as the completion then records nobody. That includes a task an agent had completed before and someone reopened: the task's history names that agent and its review, and the row no longer does. It also includes a task that a review sent back and its agent then released.
 - The time from the claim to the completion. For a task that was reviewed, that includes the wait for the review. It is left out when the task has no claim time, or one that is not before its completion.
 - How it ended: **Approved**, **No review needed** or **Waiting for review**. It is left out when the last review asked for changes or rejected the work.
 

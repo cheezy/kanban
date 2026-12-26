@@ -30,6 +30,15 @@ defmodule Kanban.Tasks.Reopening do
   except for the assignee. A claim that is still running stays: an agent that has
   not reported its work complete goes on working when a person completes its task
   by mistake and reopens it.
+
+  ## A completion that did not finish the task
+
+  A task a review sent back was never completed, but it still names the agent whose
+  work was refused, which goes on with it. Once that agent releases the task
+  (`give_up/1`) or a new claim takes it over (`take_over/1`), the completing agent
+  and person are cleared the same way (D528): a person who then finishes the task
+  by hand would otherwise finish it in that agent's name. The verdict and the notes
+  stay for whoever works on the task next.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -41,6 +50,9 @@ defmodule Kanban.Tasks.Reopening do
   @completion %{completed_by_agent: nil, completed_by_id: nil}
   @review %{review_status: nil, reviewed_by_id: nil, reviewed_at: nil}
   @claim %{claimed_at: nil, claim_expires_at: nil, claimed_by_agent: nil, last_signal_at: nil}
+
+  # The verdicts that refuse a completion.
+  @sent_back [:changes_requested, :rejected]
 
   # The parts of an agent's completion that it may leave out.
   @report [
@@ -111,15 +123,38 @@ defmodule Kanban.Tasks.Reopening do
   def on_update(%Changeset{} = changeset), do: changeset
 
   @doc """
-  Clears what the earlier completion of a reopened task left on it and the new
-  one, the cast `changeset`, does not send, and the notes of the earlier review,
-  so that none of it is read as part of the new work. Any other completion
-  changes only what it sends. A summary without a completer is what a reopening
-  leaves, as every agent's completion has one.
+  The fields a release of `task` clears besides the claim: who completed it, when a
+  review refused that completion. Empty otherwise, so a completion still on its way
+  to Done keeps its agent. Writes them to the task's history: call it inside the
+  transaction that clears them.
+  """
+  @spec give_up(Task.t()) :: map()
+  def give_up(%Task{review_status: status} = task) when status in @sent_back, do: take_over(task)
+
+  def give_up(%Task{}), do: %{}
+
+  @doc """
+  The fields a new claim of `task` clears: who completed it before. Writes them to
+  the task's history, as `give_up/1` does.
+  """
+  @spec take_over(Task.t()) :: map()
+  def take_over(%Task{} = task) do
+    History.record_completion(task, task.completion_reported_at)
+    @completion
+  end
+
+  @doc """
+  Clears what an earlier completion left on the task and the new one, the cast
+  `changeset`, does not send, and the notes of the earlier review, so that none of
+  it is read as part of the new work. That is for a summary without a completer,
+  as every agent's completion has one: a reopening leaves that, and so does a claim
+  of a task that was released while it waited in Review. A task a review sent back
+  has no completer either once it was released, but it still has its verdict and
+  keeps those notes. Any other completion changes only what it sends.
   """
   @spec forget_earlier_report(Changeset.t()) :: Changeset.t()
   def forget_earlier_report(%Changeset{data: %{completed_by_id: nil} = task} = changeset)
-      when not is_nil(task.completion_summary) do
+      when not is_nil(task.completion_summary) and task.review_status not in @sent_back do
     unsent = Enum.reject(@report, &Map.has_key?(changeset.params, Atom.to_string(&1)))
     force_changes(changeset, Map.take(%Task{}, [:review_notes | unsent]))
   end

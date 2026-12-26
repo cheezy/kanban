@@ -1,7 +1,7 @@
 defmodule Kanban.Tasks.History do
   @moduledoc """
   Task history records for tracking moves, priority changes, assignments, and the
-  completion and review a reopened task gave up.
+  completion and review a reopened, released or taken over task gave up.
   """
 
   import Ecto.Query, warn: false
@@ -81,13 +81,7 @@ defmodule Kanban.Tasks.History do
   """
   @spec record_outcome(Task.t()) :: :ok
   def record_outcome(%Task{} = task) do
-    if task.completed_by_agent || task.completed_by_id do
-      insert_outcome(task, task.completed_at, %{
-        type: :completion,
-        agent_name: task.completed_by_agent,
-        from_user_id: task.completed_by_id
-      })
-    end
+    record_completion(task, task.completed_at)
 
     if task.review_status not in [nil, :pending] do
       insert_outcome(task, task.reviewed_at, %{
@@ -96,6 +90,26 @@ defmodule Kanban.Tasks.History do
         from_user_id: task.reviewed_by_id
       })
     end
+
+    :ok
+  end
+
+  @doc """
+  Records who completed `task`, as a `:completion` row dated `at` (now when nil),
+  when its own fields name an agent or a person. `record_outcome/1` is for a task
+  that is reopened. This alone is for a completion that did not finish the task,
+  and that a release gives up or a new claim takes over: any verdict stays on the
+  task (`Kanban.Tasks.Reopening`).
+  """
+  @spec record_completion(Task.t(), DateTime.t() | nil) :: :ok
+  def record_completion(%Task{completed_by_agent: nil, completed_by_id: nil}, _at), do: :ok
+
+  def record_completion(%Task{} = task, at) do
+    insert_outcome(task, at, %{
+      type: :completion,
+      agent_name: task.completed_by_agent,
+      from_user_id: task.completed_by_id
+    })
 
     :ok
   end

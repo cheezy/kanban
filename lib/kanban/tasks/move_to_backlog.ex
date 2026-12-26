@@ -13,7 +13,8 @@ defmodule Kanban.Tasks.MoveToBacklog do
   the positions, the status, the move history and the parent goal's placement
   are written exactly as a drag on the web writes them. Moving an expired
   claim also clears it, as a release does: `claimed_at`, `claim_expires_at`,
-  `claimed_by_agent`, `last_signal_at` and `assigned_to_id` are set to `nil`.
+  `claimed_by_agent`, `last_signal_at` and `assigned_to_id` are set to `nil`, and
+  so is a completion a review refused (`Kanban.Tasks.Reopening.give_up/1`).
   It follows `Kanban.Tasks.Promote`,
   the app's move the other way.
 
@@ -56,6 +57,7 @@ defmodule Kanban.Tasks.MoveToBacklog do
   alias Kanban.Tasks.ColumnLocks
   alias Kanban.Tasks.ColumnRenumbering
   alias Kanban.Tasks.Positioning
+  alias Kanban.Tasks.Reopening
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskTelemetry
 
@@ -151,6 +153,8 @@ defmodule Kanban.Tasks.MoveToBacklog do
   defp release(:move, task), do: task
 
   defp release(:release, %Task{id: id} = task) do
+    refused_completion = Reopening.give_up(task)
+
     cleared = [
       claimed_at: nil,
       claim_expires_at: nil,
@@ -159,6 +163,7 @@ defmodule Kanban.Tasks.MoveToBacklog do
       assigned_to_id: nil
     ]
 
+    cleared = cleared ++ Map.to_list(refused_completion)
     {1, _} = from(t in Task, where: t.id == ^id) |> Repo.update_all(set: cleared)
     struct(task, [{:assigned_to, nil} | cleared])
   end

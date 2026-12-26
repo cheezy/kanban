@@ -37,6 +37,23 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   claim check runs. Its `attempt` is the goal's 1-based attempt count, and a
   partial unique index keeps two reports of the same attempt to one row.
 
+  ## Who an outcome names
+
+  The agent that ran the hook, with the person it worked for (`owner_id`):
+
+    * `before_doing`, `after_doing` and `before_review` belong to a claim, so
+      they name the agent that holds it, `claimed_by_agent`, for `assigned_to_id`.
+      A task sent back by a review still names the agent of the earlier
+      completion, which may be another one. Only a task completed with no claim
+      left, as after a reopening (`Kanban.Tasks.Reopening`), names its completer.
+    * `after_review` runs after the completion, when the claim may be gone, so it
+      names the agent that completed the task, `completed_by_agent`, for
+      `completed_by_id`, and else the claim's.
+    * `after_goal` follows the rule of `after_review`. A goal is not claimed or
+      completed by an agent, so its outcome normally names nobody.
+
+  The name is for display and decides no access.
+
   Recording is best effort: an error is logged and returned, never raised,
   so it cannot fail the request that carried the payload. Each stored row
   emits `[:kanban, :api, :hook_outcome_recorded]` with source
@@ -69,6 +86,7 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   @source "result_payload"
   @outcome_states ["finished", "failed"]
   @task_hooks ActivityEvent.hook_steps()
+  @claim_hooks @task_hooks -- ["after_review"]
   @goal_hook "after_goal"
   @attempt_index "(task_id, step, attempt) WHERE source = 'result_payload' AND attempt IS NOT NULL"
 
@@ -238,9 +256,11 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   defp notify_failure(_event, _task), do: :ok
 
   defp changeset(task, hook, outcome, opts) do
-    %ActivityEvent{task_id: task.id, board_id: board_id(task), owner_id: task.assigned_to_id}
+    {agent_name, owner_id} = agent(task, hook)
+
+    %ActivityEvent{task_id: task.id, board_id: board_id(task), owner_id: owner_id}
     |> ActivityEvent.changeset(%{
-      agent_name: task.completed_by_agent || task.claimed_by_agent,
+      agent_name: agent_name,
       step: hook,
       state: outcome.state,
       reason_code: outcome.reason_code,
@@ -251,6 +271,24 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
       occurred_at: Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
     })
   end
+
+  # The name and owner of the agent that ran `hook`: see "Who an outcome names".
+  defp agent(task, hook) do
+    named =
+      if hook in @claim_hooks,
+        do: claimer(task) || completer(task),
+        else: completer(task) || claimer(task)
+
+    named || {nil, task.assigned_to_id}
+  end
+
+  defp claimer(%Task{claimed_by_agent: nil}), do: nil
+  defp claimer(%Task{} = task), do: {task.claimed_by_agent, task.assigned_to_id}
+
+  defp completer(%Task{completed_by_agent: nil}), do: nil
+
+  defp completer(%Task{} = task),
+    do: {task.completed_by_agent, task.completed_by_id || task.assigned_to_id}
 
   defp board_id(%Task{column: %Column{board_id: board_id}}), do: board_id
 

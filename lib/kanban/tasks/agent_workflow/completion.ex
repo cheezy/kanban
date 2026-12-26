@@ -385,7 +385,8 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   # was previously dropped silently because `cast/3` ignores unknown keys. It
   # stays out of `validate_required/2` below: omitting it must leave the stored
   # value untouched rather than fail or blank the field. Only the first
-  # completion of a reopened task clears it (`Reopening.forget_earlier_report/1`).
+  # completion of a reopened task, or of one released from Review and claimed
+  # again, clears it (`Reopening.forget_earlier_report/1`).
   defp reported_changeset(task, params) do
     task
     |> Ecto.Changeset.cast(params, [

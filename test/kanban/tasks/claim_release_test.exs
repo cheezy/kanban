@@ -167,6 +167,18 @@ defmodule Kanban.Tasks.ClaimReleaseTest do
       assert {stored.user_wait_kind, stored.user_wait_started_at} == {nil, nil}
     end
 
+    test "a completion a review refused is cleared, and one no review refused is kept", ctx do
+      completed = [completed_by_agent: "Agent A", completed_by_id: ctx.agent.id]
+      refused = claimed_task(ctx.board, ctx.agent, "Doing", completed)
+      refused |> Ecto.Changeset.change(review_status: :changes_requested) |> Repo.update!()
+      waiting = claimed_task(ctx.board, ctx.agent, "Review", completed)
+
+      assert length(ClaimRelease.release(ctx.agent.id, [ctx.board.id])) == 2
+
+      assert %{completed_by_agent: nil, completed_by_id: nil} = Repo.reload!(refused)
+      assert %{completed_by_agent: "Agent A"} = Repo.reload!(waiting)
+    end
+
     test "sends a :release event naming the agent that held the claim, after commit", ctx do
       task = claimed_task(ctx.board, ctx.agent, "Doing", claimed_by_agent: "Agent A")
       task_id = task.id
