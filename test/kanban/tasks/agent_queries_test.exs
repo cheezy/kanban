@@ -613,8 +613,37 @@ defmodule Kanban.Tasks.AgentQueriesTest do
       |> Repo.update!()
 
       assert [row] = ctx.board |> on_board() |> AgentQueries.ready_rows()
-      assert {row.id, row.unmet, row.blocked?} == {task.id, ["W999", open.identifier], false}
+      assert {row.id, row.unmet, row.barred_by} == {task.id, ["W999", open.identifier], nil}
       assert AgentQueries.get_next_task([], ctx.board.id) == nil
+    end
+
+    test "a row names the status that bars it, and one whose claim runs is no row", ctx do
+      now = DateTime.utc_now(:second)
+      in_an_hour = DateTime.add(now, 3600)
+      an_hour_ago = DateTime.add(now, -3600)
+
+      expected =
+        for {changes, barred_by} <- [
+              {%{status: :open}, nil},
+              {%{status: :in_progress, claim_expires_at: an_hour_ago}, nil},
+              {%{status: :in_progress}, :in_progress},
+              {%{status: :completed}, :completed},
+              {%{status: :completed, claim_expires_at: in_an_hour}, :completed},
+              {%{status: :blocked}, :blocked}
+            ],
+            into: %{} do
+          task = ready_task(ctx.cols["Ready"], ctx.user, "low")
+          task |> Ecto.Changeset.change(changes) |> Repo.update!()
+          {task.id, barred_by}
+        end
+
+      ctx.cols["Ready"]
+      |> ready_task(ctx.user, "low")
+      |> Ecto.Changeset.change(status: :in_progress, claim_expires_at: in_an_hour)
+      |> Repo.update!()
+
+      rows = ctx.board |> on_board() |> AgentQueries.ready_rows()
+      assert Map.new(rows, &{&1.id, &1.barred_by}) == expected
     end
 
     test "the second limit is on the rows and not on the completed tasks", ctx do

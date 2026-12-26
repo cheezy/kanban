@@ -21,8 +21,11 @@ defmodule Kanban.Agents.UpNext do
   task in progress still holds its files. Disabling or enabling an account causes no read
   of its own, so an open page shows it at the next one.
 
-  A read takes two queries whatever the number of boards and tasks: the tasks in
-  progress, whose files no other task can have, and the tasks in Ready. When one of the
+  A task in Ready that somebody saved as In Progress or Completed is never handed out, so
+  it is with those that cannot start, until its status is corrected (D536).
+
+  A read takes two queries whatever the number of boards and tasks: the tasks somebody
+  works on, whose files no other task can have, and the tasks in Ready. When one of the
   rows shown waits for another task, a third reads those tasks' titles.
   """
 
@@ -37,6 +40,7 @@ defmodule Kanban.Agents.UpNext do
   alias Kanban.Queries.BoardScope
   alias Kanban.Repo
   alias Kanban.Tasks.AgentQueries
+  alias Kanban.Tasks.ClaimHolder
   alias Kanban.Tasks.Task
   alias Kanban.Workspaces.Policy
 
@@ -44,12 +48,18 @@ defmodule Kanban.Agents.UpNext do
   @row_keys [:id, :identifier, :title, :type, :priority, :board_id, :assigned_to]
 
   @typedoc """
-  Why a task cannot start: the first task it waits for, a task it waits for that is not
-  on its board, its status Blocked with nothing left to wait for, or the task in
-  progress it shares a file with.
+  Why a task cannot start: its status In Progress without a claim, or Completed, whatever
+  else it waits for; the first task it waits for; a task it waits for that is not on its
+  board; its status Blocked with nothing left to wait for; or the task in progress it
+  shares a file with.
   """
   @type reason ::
-          {:waiting_for, named_task()} | :waiting_for_missing | :blocked | {:shares_files, map()}
+          :in_progress
+          | :completed
+          | {:waiting_for, named_task()}
+          | :waiting_for_missing
+          | :blocked
+          | {:shares_files, map()}
 
   @type named_task :: %{identifier: String.t(), title: String.t()}
 
@@ -170,8 +180,9 @@ defmodule Kanban.Agents.UpNext do
   defp takes_a_place?(%{type: type, human_task: human?}, column),
     do: type != :goal and not human? and Columns.named?(column, "Ready")
 
-  defp holds_files?(%{status: status}, column) do
-    status == :in_progress and
+  # As `AgentQueries.held_tasks/1`.
+  defp holds_files?(%{status: status} = task, column) do
+    (status == :in_progress or ClaimHolder.live?(task, DateTime.utc_now())) and
       (Columns.named?(column, "Doing") or Columns.named?(column, "Review"))
   end
 
@@ -199,8 +210,10 @@ defmodule Kanban.Agents.UpNext do
   defp on_board(query, nil), do: query
   defp on_board(query, board_id), do: where(query, [column: c], c.board_id == ^board_id)
 
+  # The status goes first when finishing what the task waits for would not free it.
+  defp reason(%{barred_by: status}, _held) when status in [:in_progress, :completed], do: status
   defp reason(%{unmet: [identifier | _]}, _held), do: {:waiting_for, identifier}
-  defp reason(%{blocked?: true}, _held), do: :blocked
+  defp reason(%{barred_by: :blocked}, _held), do: :blocked
 
   defp reason(row, held) do
     case AgentQueries.conflicting_task(row, held) do

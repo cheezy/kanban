@@ -8246,6 +8246,36 @@ defmodule KanbanWeb.API.TaskControllerTest do
       assert response["title"] == "Safe Task"
     end
 
+    # D536: the agent goes on with a task that somebody saves as Open or Blocked.
+    test "GET /api/tasks/next skips the files of a claimed task saved as Open or Blocked", %{
+      conn: conn,
+      ready_column: ready_column,
+      in_progress_task: in_progress_task,
+      user: user
+    } do
+      {:ok, second} =
+        Tasks.create_task(ready_column, %{
+          "title" => "Second Task",
+          "status" => "open",
+          "key_files" => [
+            %{"file_path" => "lib/kanban/tasks.ex", "note" => "Same file", "position" => 1}
+          ],
+          "created_by_id" => user.id
+        })
+
+      held =
+        for status <- ["blocked", "open"], reduce: in_progress_task do
+          task ->
+            {:ok, task} = Tasks.update_task(task, %{"status" => status})
+            assert conn |> get(~p"/api/tasks/next") |> json_response(404)
+            task
+        end
+
+      {:ok, _task} = Tasks.update_task(held, %{"status" => "completed"})
+      response = conn |> get(~p"/api/tasks/next") |> json_response(200)
+      assert response["data"]["id"] == second.id
+    end
+
     test "POST /api/tasks/claim skips tasks with conflicting key files", %{
       conn: conn,
       ready_column: ready_column,

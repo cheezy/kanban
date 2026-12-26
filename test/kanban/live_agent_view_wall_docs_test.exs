@@ -37,6 +37,8 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
     {:waiting_for, %{identifier: "W9", title: "Another"}},
     :waiting_for_missing,
     :blocked,
+    :in_progress,
+    :completed,
     {:shares_files, %{identifier: "W9", title: "Another"}}
   ]
 

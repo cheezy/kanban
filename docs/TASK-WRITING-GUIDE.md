@@ -435,7 +435,7 @@ This gives you:
 
 **Why critical:** Prevents merge conflicts by ensuring only one task modifies a file at a time.
 
-- `GET /api/tasks/next` and a claim without an `identifier` skip a Ready task whose `key_files` overlap a task in progress in Doing or Review
+- `GET /api/tasks/next` and a claim without an `identifier` skip a Ready task whose `key_files` overlap a task in progress in Doing or Review. A task there that someone saved as Open or Blocked counts too while an agent's claim on it still runs
 - If Task A is modifying `lib/auth.ex` and is in Doing or Review, Task B that also lists `lib/auth.ex` is not offered until Task A completes. A claim that names Task B with `identifier` does not run this check
 - **Specify key_files whenever possible**, even if it's an educated guess based on the task description
 - Better to specify approximately than to omit entirely

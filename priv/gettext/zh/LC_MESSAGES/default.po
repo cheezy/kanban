@@ -22329,3 +22329,13 @@ msgstr "您未保存的更改"
 #, elixir-autogen, elixir-format
 msgid "Your unsent comment"
 msgstr "您未发送的评论"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Marked as completed"
+msgstr "已标记为已完成"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Marked as in progress"
+msgstr "已标记为进行中"

@@ -22326,3 +22326,13 @@ msgstr "保存されていない変更"
 #, elixir-autogen, elixir-format
 msgid "Your unsent comment"
 msgstr "未送信のコメント"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Marked as completed"
+msgstr "完了に設定されています"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Marked as in progress"
+msgstr "進行中に設定されています"

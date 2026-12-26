@@ -167,6 +167,8 @@ defmodule KanbanWeb.AgentsLive.Components.UpNext do
     do: gettext("Waiting for a task that is no longer on the board")
 
   defp reason(:blocked), do: gettext("Marked as blocked")
+  defp reason(:in_progress), do: gettext("Marked as in progress")
+  defp reason(:completed), do: gettext("Marked as completed")
 
   defp reason({:shares_files, task}),
     do: gettext("Shares files with %{task}, which is in progress", task: label(task))

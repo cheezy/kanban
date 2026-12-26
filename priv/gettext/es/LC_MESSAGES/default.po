@@ -22479,3 +22479,13 @@ msgstr "Tu cambio sin guardar"
 #, elixir-autogen, elixir-format
 msgid "Your unsent comment"
 msgstr "Tu comentario sin enviar"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Marked as completed"
+msgstr "Marcada como completada"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Marked as in progress"
+msgstr "Marcada como en progreso"

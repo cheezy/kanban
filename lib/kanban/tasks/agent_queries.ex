@@ -43,6 +43,16 @@ defmodule Kanban.Tasks.AgentQueries do
     end
   end
 
+  # Whether a task's status alone keeps every agent from taking it, now and later. In
+  # Progress does so without a claim only: with one, the task is an agent's until the
+  # claim expires, and `claimable/0` from then on.
+  defmacrop barred_by_status(task) do
+    quote do
+      unquote(task).status in [:blocked, :completed] or
+        (unquote(task).status == :in_progress and is_nil(unquote(task).claim_expires_at))
+    end
+  end
+
   @doc """
   Returns tasks on the given board that modify a specific file.
 
@@ -105,7 +115,8 @@ defmodule Kanban.Tasks.AgentQueries do
      `Kanban.Columns.named?/2` matches it: case and surrounding whitespace ignored)
   2. Agent has all required capabilities (array operation)
   3. All dependencies completed (subquery check)
-  4. No key_file conflicts with tasks in "Doing" or "Review" (JSONB comparison)
+  4. No key_file conflicts with the tasks somebody works on in "Doing" or "Review"
+     (`held_tasks/1`)
   5. Ordered by priority (descending), then position (ascending), then id, which
      decides only between two Ready columns of one board
 
@@ -165,13 +176,16 @@ defmodule Kanban.Tasks.AgentQueries do
 
   @doc """
   The tasks in the Ready columns of the boards `restrict` allows that an agent with
-  every capability could take, and those that wait for something, in the order
-  `get_next_task/4` hands them out.
+  every capability could take, and those that wait for something or whose status keeps
+  every agent from taking them, in the order `get_next_task/4` hands them out. Only a
+  task whose claim still runs is left out.
 
   One query, whatever the number of boards. Each row carries what `get_next_task/4`
   tests: `unmet`, the dependencies not completed on the task's own board, in the order
-  the task lists them, and `blocked?`, whether its status is Blocked. The last test is
-  `conflicting_task/2`, with the held tasks of the row's board.
+  the task lists them, and `barred_by`, the status that keeps it from being handed out,
+  or nil. That is Blocked, Completed, or In Progress without a claim, which somebody
+  saved by hand (D536). The last test is `conflicting_task/2`, with the held tasks of
+  the row's board.
 
   `restrict` limits the completed tasks too. `restrict_ready` limits the rows alone.
   """
@@ -182,7 +196,7 @@ defmodule Kanban.Tasks.AgentQueries do
     restrict
     |> ready_tasks()
     |> restrict_ready.()
-    |> where(^dynamic([t], t.status == :blocked or ^claimable()))
+    |> where(^dynamic([t], barred_by_status(t) or ^claimable()))
     |> agent_order()
     |> join(:left, [t], u in assoc(t, :assigned_to), as: :assignee)
     |> select([t, column: c, assignee: u], %{
@@ -195,15 +209,27 @@ defmodule Kanban.Tasks.AgentQueries do
       key_files: t.key_files,
       dependencies: t.dependencies,
       unmet: unmet_dependencies(t.dependencies, c.board_id, completed),
-      blocked?: t.status == :blocked,
+      status: t.status,
+      barred?: barred_by_status(t),
       assigned_to: %{name: u.name, email: u.email}
     })
     |> Repo.all()
+    |> Enum.map(&barred_by/1)
+  end
+
+  defp barred_by(row) do
+    {%{status: status, barred?: barred?}, row} = Map.split(row, [:status, :barred?])
+    Map.put(row, :barred_by, if(barred?, do: status))
   end
 
   @doc """
-  The tasks in progress in Doing or Review on the boards `restrict` allows. No task of
-  the same board that shares a key file with one of them is handed out.
+  The tasks in Doing or Review on the boards `restrict` allows that somebody works on:
+  those in progress, and those saved as Open or Blocked while a claim on them still
+  runs, since the agent goes on with its work (D536). No task of the same board that
+  shares a key file with one of them is handed out.
+
+  Whether a claim runs is `Kanban.Tasks.ClaimHolder.live?/2`'s rule, written here as a
+  query. The two must agree.
   """
   @spec held_tasks(restrict()) :: [map()]
   def held_tasks(restrict) do
@@ -212,7 +238,7 @@ defmodule Kanban.Tasks.AgentQueries do
       as: :column,
       on: t.column_id == c.id,
       where: ^Columns.name_matches(:column, ["Doing", "Review"]),
-      where: t.status == :in_progress,
+      where: ^dynamic([t], t.status == :in_progress or ^claim_runs()),
       where: is_nil(t.archived_at),
       order_by: t.id,
       select: %{
@@ -237,6 +263,19 @@ defmodule Kanban.Tasks.AgentQueries do
       [] -> nil
       task_paths -> Enum.find(held_tasks, &files_overlap?(task_paths, &1.key_files))
     end
+  end
+
+  # `ClaimHolder.live?/2` for a task in Doing or Review: a claim runs through the second
+  # it expires at, and one without an expiry has not expired.
+  defp claim_runs do
+    now = DateTime.utc_now(:second)
+
+    dynamic(
+      [t],
+      t.status in [:open, :blocked] and not is_nil(t.assigned_to_id) and
+        not is_nil(t.claimed_at) and
+        (is_nil(t.claim_expires_at) or t.claim_expires_at >= ^now)
+    )
   end
 
   defp on_board(board_id), do: &where(&1, [column: c], c.board_id == ^board_id)

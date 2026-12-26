@@ -22395,3 +22395,13 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Your unsent comment"
 msgstr ""
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Marked as completed"
+msgstr "Marked as completed"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Marked as in progress"
+msgstr "Marked as in progress"

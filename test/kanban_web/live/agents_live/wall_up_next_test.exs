@@ -195,6 +195,60 @@ defmodule KanbanWeb.AgentsLive.WallUpNextTest do
       assert {ready(view), blocked(view)} == {[waiting.identifier], []}
     end
 
+    test "Task form: saving In Progress on a Ready task changes the open card", ctx do
+      task = task_fixture(ctx.team.cols["Ready"])
+      view = wall(ctx.conn)
+      reason = "[data-up-next-task=#{task.identifier}] [data-up-next-reason]"
+      assert {ready(view), blocked(view)} == {[task.identifier], []}
+
+      for {status, shown} <- [
+            {"in_progress", "Marked as in progress"},
+            {"completed", "Marked as completed"}
+          ] do
+        save_status(ctx, task, status)
+        assert {ready(view), blocked(view)} == {[], [task.identifier]}
+        assert has_element?(view, reason, shown)
+        assert has_element?(view, "#wall-up-next-blocked", "1 task in Ready cannot start yet")
+        # The API still hands out nothing.
+        assert api_next(ctx.team) == {404, nil}
+
+        save_status(ctx, task, "open")
+        assert {ready(view), blocked(view)} == {[task.identifier], []}
+        refute has_element?(view, reason)
+      end
+
+      assert api_next(ctx.team) == {200, task.identifier}
+    end
+
+    test "Task form: a claimed task saved as Blocked or Open keeps its files on the open card",
+         ctx do
+      files = %{key_files: [%{file_path: "lib/shared.ex", position: 0}]}
+      [first, second] = for _ <- 1..2, do: task_fixture(ctx.team.cols["Ready"], files)
+      claim(ctx.team, first)
+      view = wall(ctx.conn)
+
+      # From Completed, whose task is not on the card, as well as from In Progress.
+      for status <- ["blocked", "completed", "open", "completed", "blocked"] do
+        save_status(ctx, first, status)
+
+        expected =
+          if status == "completed",
+            do: {[second.identifier], []},
+            else: {[], [second.identifier]}
+
+        assert {status, {ready(view), blocked(view)}} == {status, expected}
+      end
+
+      assert has_element?(view, "[data-up-next-reason]", "Shares files with #{first.identifier}")
+    end
+
+    defp save_status(ctx, task, status) do
+      {:ok, form, _html} =
+        live(ctx.conn, ~p"/boards/#{ctx.team.board}/tasks/#{task}/edit")
+
+      form |> form("#task-form", task: %{status: status}) |> render_submit()
+    end
+
     test "a column renamed to Ready puts its tasks on the card", ctx do
       task = task_fixture(ctx.team.cols["Backlog"])
       view = wall(ctx.conn)

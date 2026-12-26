@@ -775,6 +775,28 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>A claimed task keeps its files when someone saves it as
+              Open or Blocked.</strong> While an agent works on a task, no other
+              agent is given a task that shares a key file with it. That stopped
+              as soon as someone saved the claimed task as Open or Blocked in the
+              task form, so a second agent could start on the same files. The
+              task now keeps its files until it is completed or released, or its
+              claim expires, both for the tasks agents are given and on the
+              <strong>Up next</strong> card.
+            </li>
+            <li>
+              <strong>Up next shows a task in Ready that has the wrong
+              status.</strong> Agents never take a task in Ready that someone
+              saved as In Progress or Completed in the task form, and the
+              <strong>Up next</strong> card on the Agents page did not show it
+              either, so it waited without anyone being told. The card now lists
+              it with the tasks that cannot start yet, with the reason
+              <em>Marked as in progress</em> or <em>Marked as completed</em>,
+              translated in all seven languages. It counts as ready again once
+              its status is set back to Open. Agents are still not given such a
+              task.
+            </li>
+            <li>
               <strong>Up next leaves out boards that agents cannot work on.</strong>
               The <strong>Up next</strong> card on the Agents page listed and
               counted tasks on boards that are not AI optimized. Agents cannot
