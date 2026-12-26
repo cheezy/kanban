@@ -99,6 +99,26 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
     view
   end
 
+  # Opens the edit of `comment` and types `content` without saving it.
+  defp edit(view, task, comment, content) do
+    click(view, ~s(#{thread(task)} button[phx-click="edit_comment"]))
+
+    view
+    |> element("#{thread(task)}-edit-#{comment.id}")
+    |> render_change(%{"task_comment" => %{"content" => content}})
+
+    view
+  end
+
+  defp save_edit(view, task, comment, content) do
+    view
+    |> element("#{thread(task)}-edit-#{comment.id}")
+    |> render_submit(%{"task_comment" => %{"content" => content}})
+
+    render(view)
+    view
+  end
+
   # The thread answers with a message to the page, which the next render shows.
   defp close(view) do
     view |> element("[data-comment-close]") |> render_click()
@@ -263,6 +283,33 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
         |> render_change(%{"task_comment" => %{"content" => "Rewritten"}})
 
         close(view)
+        assert has_element?(view, @prompt)
+      end
+
+      test "saving an edit takes the question away once nothing is unsaved", %{
+        conn: conn,
+        team: team
+      } do
+        task = claim(team)
+        comment = comment!(team.owner, task, "Original")
+        view = conn |> open(@host, team) |> ask(task)
+        TelemetryHelpers.attach_telemetry(@taken)
+
+        view |> edit(task, comment, "Rewritten") |> close()
+        assert has_element?(view, @prompt)
+
+        save_edit(view, task, comment, "Rewritten")
+
+        refute has_element?(view, @prompt)
+        assert has_element?(view, @dialog)
+        assert [%TaskComment{content: "Rewritten"}] = comments(task)
+        # It is not a new comment.
+        refute_received {:telemetry_event, @taken, _, _}
+
+        # A new comment still being written keeps the question.
+        view |> type(task, "Half a thought") |> edit(task, comment, "Again") |> close()
+        save_edit(view, task, comment, "Again")
+
         assert has_element?(view, @prompt)
       end
 

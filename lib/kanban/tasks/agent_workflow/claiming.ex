@@ -241,8 +241,18 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
     end
   end
 
+  # The API's unclaim has one answer for a task no longer held as it was read,
+  # whatever changed.
   @doc false
   def unclaim_task(task, user, reason) do
+    with {:error, :claim_changed} <- unclaim_own(task, user, reason),
+         do: {:error, :not_claimed}
+  end
+
+  # The unclaim itself, for the owner release too, which tells its caller that
+  # the claim changed.
+  @doc false
+  def unclaim_own(task, user, reason) do
     task = Repo.preload(task, [:column, :assigned_to])
 
     case unclaim_refusal(task, user, reason) do
@@ -293,40 +303,39 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
   # The move itself, shared by `unclaim_task/3` and
   # `Kanban.Tasks.AgentWorkflow.OwnerRelease`, which do their own authorization
   # first. `task` carries its `:column`; a task no longer held as it was read
-  # rolls back with `:not_claimed`.
+  # rolls back with the reason of `Support.check_claim_under_lock/1`.
   @doc false
   def perform_unclaim_transaction(task, ready_column) do
     Repo.transaction(fn ->
       next_position = Positioning.get_next_position_locked(ready_column)
 
-      if not Support.claim_unchanged_under_lock?(task), do: Repo.rollback(:not_claimed)
-
-      changeset =
-        task
-        |> Ecto.Changeset.change(Reopening.give_up(task))
-        |> Ecto.Changeset.change(%{
-          status: Dependencies.status_when_released(task, ready_column),
-          claimed_at: nil,
-          claim_expires_at: nil,
-          claimed_by_agent: nil,
-          last_signal_at: nil,
-          assigned_to_id: nil,
-          column_id: ready_column.id,
-          position: next_position
-        })
-        |> UserWait.clear()
-
-      case Repo.update(changeset) do
-        {:ok, updated_task} ->
-          # Recorded as the claim records its move to Doing: the task history
-          # shows it and the app's in_column_since reads it.
-          History.record_move(updated_task, task.column, ready_column)
-          updated_task
-
-        {:error, changeset} ->
-          Repo.rollback(changeset)
+      with :ok <- Support.check_claim_under_lock(task),
+           {:ok, updated_task} <-
+             task |> unclaimed(ready_column, next_position) |> Repo.update() do
+        # Recorded as the claim records its move to Doing: the task history
+        # shows it and the app's in_column_since reads it.
+        History.record_move(updated_task, task.column, ready_column)
+        updated_task
+      else
+        {:error, reason} -> Repo.rollback(reason)
       end
     end)
+  end
+
+  defp unclaimed(task, ready_column, position) do
+    task
+    |> Ecto.Changeset.change(Reopening.give_up(task))
+    |> Ecto.Changeset.change(%{
+      status: Dependencies.status_when_released(task, ready_column),
+      claimed_at: nil,
+      claim_expires_at: nil,
+      claimed_by_agent: nil,
+      last_signal_at: nil,
+      assigned_to_id: nil,
+      column_id: ready_column.id,
+      position: position
+    })
+    |> UserWait.clear()
   end
 
   # The after-commit side effects of an unclaim, shared with the owner release.

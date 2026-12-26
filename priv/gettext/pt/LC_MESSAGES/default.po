@@ -21470,8 +21470,8 @@ msgstr "Este agente não tem atividade que você possa ver no momento, então el
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "The task was claimed again in the meantime, so it was not released."
-msgstr "A tarefa foi reivindicada novamente nesse meio-tempo, por isso não foi liberada."
+msgid "The task was claimed again or its assignee was changed in the meantime, so it was not released."
+msgstr "Nesse meio-tempo, a tarefa foi reivindicada novamente ou o responsável foi alterado, por isso ela não foi liberada."
 
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
@@ -22246,6 +22246,11 @@ msgstr "Não foi possível marcar a meta como concluída."
 #, elixir-autogen, elixir-format
 msgid "The goal has unfinished tasks, so it was not marked as finished."
 msgstr "A meta tem tarefas não concluídas, por isso não foi marcada como concluída."
+
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The goal's after-goal step was reported again or another of its tasks was finished in the meantime, so it was not marked as finished."
+msgstr "Nesse meio-tempo, a etapa after-goal da meta foi informada novamente ou outra de suas tarefas foi concluída, por isso ela não foi marcada como concluída."
 
 #: lib/kanban_web/live/agents_live/components/finish_goal_dialog.ex
 #, elixir-autogen, elixir-format

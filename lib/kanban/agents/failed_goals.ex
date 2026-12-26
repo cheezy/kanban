@@ -24,6 +24,7 @@ defmodule Kanban.Agents.FailedGoals do
 
   `finishing_agent/1` answers the same for one goal, so that
   `Kanban.Notifications.FollowEvents` tells the followers of the agent the page names.
+  `progress/1` answers for one goal how many attempts it had and which task was last.
   """
 
   import Ecto.Query
@@ -95,7 +96,20 @@ defmodule Kanban.Agents.FailedGoals do
   applies no access rule, so the caller decides who may hear of it.
   """
   @spec finishing_agent(integer()) :: AgentFollows.identity() | nil
-  def finishing_agent(goal_id) do
+  def finishing_agent(goal_id), do: goal_id |> last_child() |> agent_identity()
+
+  @doc """
+  How far `goal` has got, as `list/2` gives it: its `attempts` and its
+  `last_task_id`. `Kanban.Tasks.FailedGoalFinish` compares it with what a person
+  saw. Like `finishing_agent/1` it applies no access rule.
+  """
+  @spec progress(Task.t()) :: %{attempts: pos_integer(), last_task_id: integer() | nil}
+  def progress(%Task{id: id, after_goal_attempts: attempts}) do
+    child = last_child(id)
+    %{attempts: max(length(attempts || []), 1), last_task_id: child && child.id}
+  end
+
+  defp last_child(goal_id) do
     from(g in Task,
       as: :goal,
       join: c in assoc(g, :column),
@@ -103,9 +117,12 @@ defmodule Kanban.Agents.FailedGoals do
       where: g.id == ^goal_id
     )
     |> with_last_child()
-    |> select([child: child], %{agent: child.agent, owner_id: child.completed_by_id})
+    |> select([child: child], %{
+      id: child.id,
+      agent: child.agent,
+      owner_id: child.completed_by_id
+    })
     |> Repo.one()
-    |> agent_identity()
   end
 
   defp agent_identity(%{agent: name, owner_id: owner_id}) when is_binary(name) do

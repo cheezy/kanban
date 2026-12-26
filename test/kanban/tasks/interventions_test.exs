@@ -156,6 +156,16 @@ defmodule Kanban.Tasks.InterventionsTest do
       assert task_assigned_rows() == []
     end
 
+    test "whether the assignee is new is asked of the goal as it is now", ctx do
+      ctx.goal |> Ecto.Changeset.change(assigned_to_id: ctx.assignee.id) |> Repo.update!()
+
+      # `ctx.goal` still says nobody.
+      assert {:ok, _} =
+               Interventions.reassign_goal_unstarted(ctx.scope, ctx.goal, ctx.assignee.id)
+
+      assert task_assigned_rows() == []
+    end
+
     test "on a custom board, a child in the column before Doing counts as not started", ctx do
       board = board_fixture(ctx.owner)
       {:ok, _} = Boards.add_user_to_board(board, ctx.assignee, :modify, ctx.owner)

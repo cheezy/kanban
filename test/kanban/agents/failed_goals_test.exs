@@ -217,6 +217,27 @@ defmodule Kanban.Agents.FailedGoalsTest do
     end
   end
 
+  describe "progress/1" do
+    test "gives the attempts and the last task as the list does", ctx do
+      goal = waiting_goal(ctx)
+      child(ctx, goal, 60, %{})
+      last = child(ctx, goal, 5, %{})
+      goal = goal |> report(1) |> report(2)
+
+      assert [listed] = FailedGoals.list(ctx.scope)
+      assert FailedGoals.progress(goal) == %{attempts: 2, last_task_id: last.id}
+      assert FailedGoals.progress(goal) == Map.take(listed, [:attempts, :last_task_id])
+    end
+
+    test "a goal with no stored attempts and no task has one attempt and no last task", ctx do
+      goal = ctx |> failed_goal() |> set(after_goal_attempts: [])
+
+      assert [listed] = FailedGoals.list(ctx.scope)
+      assert FailedGoals.progress(goal) == %{attempts: 1, last_task_id: nil}
+      assert FailedGoals.progress(goal) == Map.take(listed, [:attempts, :last_task_id])
+    end
+  end
+
   describe "changed_by?/2" do
     @goals [%{id: 7, last_task_id: 9}, %{id: 8, last_task_id: nil}]
 

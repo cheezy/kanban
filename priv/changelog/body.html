@@ -775,6 +775,44 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>A release no longer takes a task from a person it was given
+              to in the meantime.</strong> When a task in Doing was assigned to
+              someone else while its board's owner had
+              <strong>Release task</strong> open on the Agents page, confirming
+              took the task from the new person, although the confirmation named
+              the earlier agent. The task now stays where it is, and the message
+              says that it was claimed again or its assignee was changed. The same
+              goes for a task whose assignee was removed. The task's tile then
+              shows who has it now. The message is translated in all seven
+              languages.
+            </li>
+            <li>
+              <strong>Marking a goal as finished no longer closes work you have
+              not checked.</strong> When the after-goal step was reported again,
+              or another of the goal's tasks was finished, while
+              <strong>Mark as finished</strong> was open on the Agents page,
+              confirming closed the goal all the same. The goal now stays open and
+              a message says why, so you can check the new work and press the
+              button again. The message is translated in all seven languages.
+            </li>
+            <li>
+              <strong>Reassigning or reprioritizing a goal works on the goal as it
+              is now.</strong> When a goal was changed while its
+              <strong>Reassign</strong> or <strong>Reprioritize</strong> dialog
+              was open on a target's page, confirming could report success and
+              leave the goal as it was, and <strong>Undo</strong> could give the
+              goal or its tasks an older owner or priority, or fail. The change
+              now always reaches the goal, and <strong>Undo</strong> restores what
+              each task had just before it.
+            </li>
+            <li>
+              <strong>The comment dialog no longer asks about an edit you have
+              saved.</strong> After you pressed <strong>Close</strong> in
+              <strong>Comment on task</strong> on the Agents page with an edit
+              open, the question whether to discard your unsaved comment stayed
+              when you saved the edit. It now goes once nothing is unsaved.
+            </li>
+            <li>
               <strong>The real step shows while an agent reworks a task sent back
               for changes.</strong> After a review asked for changes and the task
               went back to Doing, its tile, the panel and the agent's page said

@@ -21354,8 +21354,8 @@ msgstr "此代理目前没有你可以查看的活动,因此未关注。"
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "The task was claimed again in the meantime, so it was not released."
-msgstr "该任务在此期间已被重新认领，因此未执行释放。"
+msgid "The task was claimed again or its assignee was changed in the meantime, so it was not released."
+msgstr "该任务在此期间已被重新认领或更换了负责人，因此未执行释放。"
 
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
@@ -22120,6 +22120,11 @@ msgstr "无法将该目标标记为完成。"
 #, elixir-autogen, elixir-format
 msgid "The goal has unfinished tasks, so it was not marked as finished."
 msgstr "该目标还有未完成的任务，因此未标记为完成。"
+
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The goal's after-goal step was reported again or another of its tasks was finished in the meantime, so it was not marked as finished."
+msgstr "在此期间，该目标的 after-goal 步骤已再次上报，或其另一个任务已完成，因此未标记为完成。"
 
 #: lib/kanban_web/live/agents_live/components/finish_goal_dialog.ex
 #, elixir-autogen, elixir-format

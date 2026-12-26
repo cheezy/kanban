@@ -39,12 +39,15 @@ defmodule Kanban.Tasks.FailedGoalFinishTest do
       |> Ecto.Changeset.change(after_goal_status: :pending)
       |> Repo.update!()
 
+    done_task(cols, goal)
+    goal
+  end
+
+  defp done_task(cols, goal) do
     cols["Done"]
     |> task_fixture(%{parent_id: goal.id})
     |> Ecto.Changeset.change(status: :completed, completed_at: DateTime.utc_now(:second))
     |> Repo.update!()
-
-    goal
   end
 
   defp report(goal, attempt) do
@@ -59,6 +62,9 @@ defmodule Kanban.Tasks.FailedGoalFinishTest do
   end
 
   defp finish(user, goal), do: user |> Scope.for_user() |> Tasks.finish_failed_goal(goal.id)
+
+  defp finish(user, goal, shown),
+    do: user |> Scope.for_user() |> Tasks.finish_failed_goal(goal.id, shown)
 
   defp stored(goal), do: Repo.get!(Task, goal.id)
   defp waits?(goal), do: goal |> stored() |> AfterGoalAttempt.failed?()
@@ -176,7 +182,56 @@ defmodule Kanban.Tasks.FailedGoalFinishTest do
     end
   end
 
-  # `finish/2` looks once before it takes its locks, so these change the goal after
+  describe "a goal that is not as the person saw it" do
+    test "a goal nothing happened to is closed", ctx do
+      assert {:ok, %Task{}} = finish(ctx.owner, ctx.goal, shown(ctx))
+      refute waits?(ctx.goal)
+    end
+
+    test "another failed report is refused", ctx do
+      shown = shown(ctx)
+      report(ctx.goal, @failure)
+
+      assert finish(ctx.owner, ctx.goal, shown) == {:error, :goal_changed}
+      assert waits?(ctx.goal)
+
+      # Looked at again, it closes.
+      assert {:ok, %Task{}} = finish(ctx.owner, ctx.goal, shown(ctx))
+    end
+
+    test "another finished task is refused", ctx do
+      shown = shown(ctx)
+      done_task(ctx.cols, ctx.goal)
+
+      assert finish(ctx.owner, ctx.goal, shown) == {:error, :goal_changed}
+      assert waits?(ctx.goal)
+    end
+
+    test "a report between the first look and the lock is refused", ctx do
+      shown = shown(ctx)
+      at_first_lock(fn -> report(ctx.goal, @failure) end)
+
+      assert finish(ctx.owner, ctx.goal, shown) == {:error, :goal_changed}
+      assert_received :changed_at_lock
+      assert waits?(ctx.goal)
+    end
+
+    test "someone without access is not told of the change", ctx do
+      shown = shown(ctx)
+      report(ctx.goal, @failure)
+
+      assert finish(user_fixture(), ctx.goal, shown) == {:error, :not_found}
+      assert finish(member(ctx, :read_only), ctx.goal, shown) == {:error, :not_authorized}
+    end
+
+    # What the owner's tile of the goal shows.
+    defp shown(ctx) do
+      assert [tile] = on_wall(ctx.owner)
+      Map.take(tile, [:attempts, :last_task_id])
+    end
+  end
+
+  # `finish/3` looks once before it takes its locks, so these change the goal after
   # that look: when the first lock is taken, in the transaction that then writes.
   describe "a change between the first look and the lock" do
     test "an agent's success, a new open task or a lost access is seen", ctx do

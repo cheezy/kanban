@@ -21447,8 +21447,8 @@ msgstr "Cet agent n'a aucune activité que vous puissiez voir en ce moment, il n
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "The task was claimed again in the meantime, so it was not released."
-msgstr "La tâche a été réclamée à nouveau entre-temps, elle n’a donc pas été libérée."
+msgid "The task was claimed again or its assignee was changed in the meantime, so it was not released."
+msgstr "Entre-temps, la tâche a été réclamée à nouveau ou son attribution a changé, elle n’a donc pas été libérée."
 
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
@@ -22223,6 +22223,11 @@ msgstr "Impossible de marquer l’objectif comme terminé."
 #, elixir-autogen, elixir-format
 msgid "The goal has unfinished tasks, so it was not marked as finished."
 msgstr "L’objectif a des tâches non terminées, il n’a donc pas été marqué comme terminé."
+
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The goal's after-goal step was reported again or another of its tasks was finished in the meantime, so it was not marked as finished."
+msgstr "Entre-temps, l’étape after-goal de l’objectif a été signalée à nouveau ou une autre de ses tâches a été terminée, il n’a donc pas été marqué comme terminé."
 
 #: lib/kanban_web/live/agents_live/components/finish_goal_dialog.ex
 #, elixir-autogen, elixir-format

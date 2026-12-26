@@ -100,22 +100,23 @@ defmodule Kanban.Tasks.Interventions do
   disabled (D385) or nonexistent user is rejected. The scoped user must pass `can_intervene?/2`.
   Returns:
 
-    * `{:ok, %{moved: [tasks], skipped: [tasks]}}` — `moved` is the goal plus
-      every reassigned child; `skipped` is the Backlog/Ready children that were
-      already claimed.
+    * `{:ok, %{moved: [tasks], skipped: [tasks], priors: priors}}` — `moved` is
+      the goal plus every reassigned child; `skipped` is the Backlog/Ready
+      children that were already claimed; `priors` maps each moved task's id to
+      the assignee it had when it was moved, for the undo.
     * `{:error, :unauthorized}` — the scope may not intervene on this goal.
     * `{:error, :assignee_not_on_board}` — the assignee is not a board member,
       or is a board member whose account is disabled.
     * `{:error, changeset}` — a write failed; the whole transaction rolled back.
   """
   @spec reassign_goal_unstarted(Scope.t() | nil, Task.t(), integer() | nil) ::
-          {:ok, %{moved: [Task.t()], skipped: [Task.t()]}}
+          InterventionTransactions.result()
           | {:error, :unauthorized | :assignee_not_on_board | Ecto.Changeset.t()}
   def reassign_goal_unstarted(scope, %Task{} = goal, new_assigned_to_id) do
     if can_intervene?(scope, goal) do
       goal
       |> InterventionTransactions.reassign(new_assigned_to_id)
-      |> notify_reassigned(goal, scope)
+      |> notify_reassigned(scope)
       |> GoalTelemetry.reassigned(scope)
     else
       {:error, :unauthorized}
@@ -125,17 +126,14 @@ defmodule Kanban.Tasks.Interventions do
   # One task_assigned notification for the goal, never one per moved child.
   # Hooked here rather than in Kanban.Tasks.InterventionTransactions, whose
   # finalize step undo and reprioritize share.
-  defp notify_reassigned(
-         {:ok, %{moved: [%Task{assigned_to_id: new_id} = updated_goal | _]}} = result,
-         %Task{assigned_to_id: old_id},
-         %Scope{user: actor}
-       )
-       when new_id != old_id do
-    Events.task_assigned(updated_goal, actor)
+  defp notify_reassigned({:ok, %{moved: [goal | _], priors: priors}} = result, scope) do
+    if goal.assigned_to_id != Map.fetch!(priors, goal.id),
+      do: Events.task_assigned(goal, scope.user)
+
     result
   end
 
-  defp notify_reassigned(result, _goal, _scope), do: result
+  defp notify_reassigned(result, _scope), do: result
 
   @doc """
   Read-only preview of what `reassign_goal_unstarted/3` would move for `goal`.
@@ -232,13 +230,15 @@ defmodule Kanban.Tasks.Interventions do
 
   The scoped user must pass `can_intervene?/2`. Returns:
 
-    * `{:ok, %{moved: [tasks], skipped: [tasks]}}` — `moved` is the goal plus
-      every reprioritized child; `skipped` is the already-claimed children.
+    * `{:ok, %{moved: [tasks], skipped: [tasks], priors: priors}}` — `moved` is
+      the goal plus every reprioritized child; `skipped` is the already-claimed
+      children; `priors` maps each moved task's id to the priority it had when it
+      was moved, for the undo.
     * `{:error, :unauthorized}` — the scope may not intervene on this goal.
     * `{:error, :invalid_priority}` — `new_priority` is not an allowed value.
   """
   @spec reprioritize_goal_unstarted(Scope.t() | nil, Task.t(), atom() | String.t()) ::
-          {:ok, %{moved: [Task.t()], skipped: [Task.t()]}}
+          InterventionTransactions.result()
           | {:error, :unauthorized | :invalid_priority | Ecto.Changeset.t()}
   def reprioritize_goal_unstarted(scope, %Task{} = goal, new_priority) do
     if can_intervene?(scope, goal) do

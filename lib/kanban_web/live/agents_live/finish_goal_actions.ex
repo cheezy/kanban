@@ -4,9 +4,11 @@ defmodule KanbanWeb.AgentsLive.FinishGoalActions do
 
   `open_finish_goal` opens the confirmation
   (`KanbanWeb.AgentsLive.Components.FinishGoalDialog`), `cancel_finish_goal` closes it
-  and `finish_goal` closes the goal through `Kanban.Tasks.finish_failed_goal/2`,
+  and `finish_goal` closes the goal through `Kanban.Tasks.finish_failed_goal/3`,
   which checks the viewer's rights and the goal's state every time: neither the
-  button, the open dialog nor the id from the browser is trusted. `sync/1` closes the
+  button, the open dialog nor the id from the browser is trusted. The dialog asks the
+  person to check the goal's work first, so it passes the attempt and the last task it
+  was opened for, and a goal that has had another since is refused. `sync/1` closes the
   dialog when the viewer may no longer change the board. Each `finish_goal` emits
   `[:kanban, :agents_live, :action_taken]`.
   """
@@ -44,7 +46,7 @@ defmodule KanbanWeb.AgentsLive.FinishGoalActions do
     do: {:noreply, assign(socket, finishing: nil)}
 
   def handle_event("finish_goal", params, socket, reload) do
-    result = finish(socket.assigns.current_scope, LivePanel.parse_task_id(params["id"]))
+    result = finish(socket.assigns, LivePanel.parse_task_id(params["id"]))
     emit(result)
 
     {:noreply, socket |> assign(finishing: nil) |> flash(result) |> reload.()}
@@ -66,7 +68,7 @@ defmodule KanbanWeb.AgentsLive.FinishGoalActions do
     with %{board_id: board_id} = goal <- Enum.find(goals, &(&1.id == id)),
          true <- writable?(boards, board_id) do
       goal
-      |> Map.take([:id, :board_id, :identifier, :title])
+      |> Map.take([:id, :board_id, :identifier, :title, :attempts, :last_task_id])
       |> Map.put(:opening, System.unique_integer([:positive]))
     else
       _missing -> nil
@@ -75,8 +77,14 @@ defmodule KanbanWeb.AgentsLive.FinishGoalActions do
 
   defp confirmation(_assigns, :error), do: nil
 
-  defp finish(scope, {:ok, id}), do: Tasks.finish_failed_goal(scope, id)
-  defp finish(_scope, :error), do: {:error, :not_found}
+  defp finish(assigns, {:ok, id}),
+    do: Tasks.finish_failed_goal(assigns.current_scope, id, shown(assigns.finishing, id))
+
+  defp finish(_assigns, :error), do: {:error, :not_found}
+
+  # From the dialog the server holds, never from the client.
+  defp shown(%{id: id} = goal, id), do: Map.take(goal, [:attempts, :last_task_id])
+  defp shown(_no_dialog, _id), do: nil
 
   # Fixed values only: no title or id.
   defp emit(result) do
@@ -108,6 +116,12 @@ defmodule KanbanWeb.AgentsLive.FinishGoalActions do
 
   defp refusal(:open_work),
     do: gettext("The goal has unfinished tasks, so it was not marked as finished.")
+
+  defp refusal(:goal_changed),
+    do:
+      gettext(
+        "The goal's after-goal step was reported again or another of its tasks was finished in the meantime, so it was not marked as finished."
+      )
 
   defp refusal(_reason), do: gettext("The goal could not be marked as finished.")
 end

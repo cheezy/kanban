@@ -56,6 +56,56 @@ defmodule Kanban.Tasks.AgentWorkflow.SupportTest do
     end
   end
 
+  describe "check_claim_under_lock/1" do
+    setup :setup_board
+
+    setup ctx do
+      {:ok, _} = Kanban.Boards.add_user_to_board(ctx.board, ctx.other, :modify, ctx.user)
+      %{held: ctx.ready |> create_open_task(ctx.user) |> claim_for(ctx.other, ctx.board)}
+    end
+
+    defp store(task, fields) do
+      Kanban.Tasks.Task |> where([t], t.id == ^task.id) |> Repo.update_all(set: fields)
+    end
+
+    test "is :ok for the claim as it was read", ctx do
+      assert Support.check_claim_under_lock(ctx.held) == :ok
+      assert Support.claim_unchanged_under_lock?(ctx.held)
+    end
+
+    test "answers claim_changed for another assignee, nobody or another claim", ctx do
+      later = DateTime.add(ctx.held.claimed_at, 5, :second)
+
+      for fields <- [
+            [assigned_to_id: ctx.user.id],
+            [assigned_to_id: nil],
+            [assigned_to_id: ctx.user.id, status: :blocked],
+            [assigned_to_id: ctx.other.id, status: :in_progress, claimed_at: later]
+          ] do
+        store(ctx.held, fields)
+        assert Support.check_claim_under_lock(ctx.held) == {:error, :claim_changed}
+        refute Support.claim_unchanged_under_lock?(ctx.held)
+      end
+    end
+
+    test "answers not_claimed for a task moved, edited, completed, released or deleted", ctx do
+      as_read = Map.take(ctx.held, [:column_id, :status, :assigned_to_id, :claimed_at])
+
+      for fields <- [
+            [column_id: ctx.review.id, assigned_to_id: ctx.user.id],
+            [status: :blocked],
+            [status: :completed, assigned_to_id: ctx.user.id],
+            [claimed_at: nil, assigned_to_id: nil]
+          ] do
+        store(ctx.held, Map.to_list(as_read))
+        store(ctx.held, fields)
+        assert Support.check_claim_under_lock(ctx.held) == {:error, :not_claimed}
+      end
+
+      assert Support.check_claim_under_lock(%{ctx.held | id: -1}) == {:error, :not_claimed}
+    end
+  end
+
   describe "maybe_schedule_after_goal_grace/2" do
     setup :setup_board
 

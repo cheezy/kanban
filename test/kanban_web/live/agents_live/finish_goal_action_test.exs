@@ -29,6 +29,7 @@ defmodule KanbanWeb.AgentsLive.FinishGoalActionTest do
   @cancel "[data-finish-goal-cancel]"
   @taken [:kanban, :agents_live, :action_taken]
   @no_access "This goal is gone, or you may not change its board."
+  @goal_changed "after-goal step was reported again or another of its tasks was finished in the meantime, so it was not marked as finished."
 
   setup :register_and_log_in_user
 
@@ -56,12 +57,15 @@ defmodule KanbanWeb.AgentsLive.FinishGoalActionTest do
       |> Ecto.Changeset.change(after_goal_status: :pending)
       |> Repo.update!()
 
+    done_task(team, goal)
+    goal
+  end
+
+  defp done_task(team, goal) do
     team.cols["Done"]
     |> task_fixture(%{parent_id: goal.id})
     |> Ecto.Changeset.change(status: :completed, completed_at: DateTime.utc_now(:second))
     |> Repo.update!()
-
-    goal
   end
 
   defp failed_goal(team), do: team |> waiting_goal() |> report(1)
@@ -225,6 +229,22 @@ defmodule KanbanWeb.AgentsLive.FinishGoalActionTest do
       assert confirm(view) =~ "The goal has unfinished tasks, so it was not marked as finished."
       assert waits?(goal)
       refute has_element?(view, @dialog)
+    end
+
+    test "a goal that failed again or had another task finished is not finished until asked again",
+         ctx do
+      for change <- [&report(&1, 2), &done_task(ctx.team, &1)] do
+        goal = failed_goal(ctx.team)
+        view = ctx.conn |> wall() |> ask(goal)
+        change.(goal)
+
+        assert confirm(view) =~ @goal_changed
+        assert waits?(goal)
+        refute has_element?(view, @dialog)
+
+        # The page has read the goal again, so a new confirmation is for what it is now.
+        assert view |> ask(goal) |> confirm() =~ "Goal #{goal.identifier} was marked as finished."
+      end
     end
 
     test "a goal on a board that lost its Done column is not finished", ctx do

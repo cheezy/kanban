@@ -47,6 +47,7 @@ defmodule Kanban.Agents.LivePanel.Cards do
             complexity: atom() | nil,
             key_file_count: non_neg_integer(),
             needs_review: boolean(),
+            assigned_to_id: integer() | nil,
             claimed_at: DateTime.t() | nil,
             claim_expires_at: DateTime.t() | nil,
             completed_at: DateTime.t() | nil
@@ -138,7 +139,8 @@ defmodule Kanban.Agents.LivePanel.Cards do
     task |> Map.merge(detail) |> Tracker.build(events, entry.window, ended)
   end
 
-  # The expiry is the live claim's, so a past claim has none to show.
+  # The expiry is the live claim's, so a past claim has none to show. The
+  # assignee is who holds the task now; the Release dialog confirms it (D531).
   defp task_fields(task, detail, %{window: {claimed_at, _until}, ended: ended}) do
     %{
       id: task.id,
@@ -150,6 +152,7 @@ defmodule Kanban.Agents.LivePanel.Cards do
       complexity: detail.complexity,
       key_file_count: detail.key_file_count,
       needs_review: task.needs_review == true,
+      assigned_to_id: task.assigned_to && task.assigned_to.id,
       claimed_at: claimed_at,
       claim_expires_at: if(ended, do: nil, else: task.claim_expires_at),
       completed_at: task.completed_at

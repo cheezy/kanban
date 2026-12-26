@@ -21351,8 +21351,8 @@ msgstr "このエージェントには現在表示できるアクティビティ
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "The task was claimed again in the meantime, so it was not released."
-msgstr "その間にタスクが再度クレームされたため、解放されませんでした。"
+msgid "The task was claimed again or its assignee was changed in the meantime, so it was not released."
+msgstr "その間にタスクが再度クレームされたか、担当者が変更されたため、解放されませんでした。"
 
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
@@ -22117,6 +22117,11 @@ msgstr "ゴールを完了としてマークできませんでした。"
 #, elixir-autogen, elixir-format
 msgid "The goal has unfinished tasks, so it was not marked as finished."
 msgstr "ゴールに未完了のタスクがあるため、完了としてマークされませんでした。"
+
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The goal's after-goal step was reported again or another of its tasks was finished in the meantime, so it was not marked as finished."
+msgstr "その間にゴールの after-goal ステップが再度報告されたか、別のタスクが完了したため、ゴールは完了としてマークされませんでした。"
 
 #: lib/kanban_web/live/agents_live/components/finish_goal_dialog.ex
 #, elixir-autogen, elixir-format

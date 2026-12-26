@@ -7,9 +7,9 @@ defmodule KanbanWeb.AgentsLive.ReleaseActions do
   `release_task` releases through `Kanban.Tasks.release_task_as_owner/3`,
   which authorizes every call: neither the button nor the open dialog is
   trusted. The dialog names one agent, so it passes the claim it was opened
-  for, and a task claimed again since is refused. `sync/2` closes the dialog
-  when the viewer stops owning the board. Each `release_task` emits
-  `[:kanban, :agents_live, :action_taken]`.
+  for, its time and its assignee, and a task claimed again or given to someone
+  else since is refused. `sync/2` closes the dialog when the viewer stops owning
+  the board. Each `release_task` emits `[:kanban, :agents_live, :action_taken]`.
   """
   use Gettext, backend: KanbanWeb.Gettext
 
@@ -90,7 +90,7 @@ defmodule KanbanWeb.AgentsLive.ReleaseActions do
       identifier: task.identifier,
       title: task.title,
       agent_name: agent_name,
-      claimed_at: task.claimed_at,
+      claim: Map.take(task, [:claimed_at, :assigned_to_id]),
       opening: [:positive] |> System.unique_integer()
     }
   end
@@ -106,7 +106,7 @@ defmodule KanbanWeb.AgentsLive.ReleaseActions do
   defp release(_assigns, :error), do: {:error, :not_authorized}
 
   # The claim comes from the dialog the server holds, never from the client.
-  defp confirmed_claim(%{task_id: id, claimed_at: claimed_at}, id), do: claimed_at
+  defp confirmed_claim(%{task_id: id, claim: claim}, id), do: claim
   defp confirmed_claim(_no_dialog, _id), do: nil
 
   # Fixed values only: no name, title or id (design section 20).
@@ -143,7 +143,10 @@ defmodule KanbanWeb.AgentsLive.ReleaseActions do
     do: gettext("The task was not released. It may have been moved, finished or archived.")
 
   defp refusal(:claim_changed),
-    do: gettext("The task was claimed again in the meantime, so it was not released.")
+    do:
+      gettext(
+        "The task was claimed again or its assignee was changed in the meantime, so it was not released."
+      )
 
   defp refusal(_reason), do: gettext("The task could not be released.")
 

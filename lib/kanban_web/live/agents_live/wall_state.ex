@@ -283,18 +283,24 @@ defmodule KanbanWeb.AgentsLive.WallState do
   defp move_tiles(%{assigns: %{task_sets: sets}} = socket, payloads) do
     case Enum.filter(payloads, &is_map_key(sets.claims, &1.task_id)) do
       [] -> socket
-      held -> move_agents(socket, held)
+      held -> socket |> apply_events(held) |> move_agents(identities(held))
     end
   end
 
-  defp move_agents(%{assigns: assigns} = socket, held) do
-    sets = Enum.reduce(held, assigns.task_sets, &LiveRoster.apply_event(&2, &1))
-    reporting = held |> Enum.map(&Filters.identity/1) |> Enum.uniq()
-    agents = reported(assigns, sets, reporting)
-    new = tiles(%{assigns | agents: agents, task_sets: sets})
+  defp apply_events(socket, held) do
+    update(socket, :task_sets, fn sets ->
+      Enum.reduce(held, sets, &LiveRoster.apply_event(&2, &1))
+    end)
+  end
+
+  defp identities(held), do: held |> Enum.map(&Filters.identity/1) |> Enum.uniq()
+
+  defp move_agents(%{assigns: assigns} = socket, reporting) do
+    agents = reported(assigns, assigns.task_sets, reporting)
+    new = tiles(%{assigns | agents: agents})
     unchanged = Enum.filter(new, &(Filters.identity(&1) in reporting and shown?(&1, assigns)))
 
-    socket |> assign(:task_sets, sets) |> assign_agents(agents) |> show(new, unchanged)
+    socket |> assign_agents(agents) |> show(new, unchanged)
   end
 
   defp shown?(tile, %{wall_tiles: tiles}), do: tile in tiles

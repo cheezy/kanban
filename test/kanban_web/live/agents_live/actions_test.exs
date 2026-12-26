@@ -35,6 +35,7 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
   @hosts [:wall, :page]
   @not_owner "The task was not released. It may have been deleted, or you are not an owner of its board."
   @not_held "The task was not released. It may have been moved, finished or archived."
+  @changed "The task was claimed again or its assignee was changed in the meantime, so it was not released."
 
   setup %{user: user} do
     %{team: team(user)}
@@ -77,8 +78,10 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
   end
 
   # The panel of the team's agent, beside the wall or on its own page.
-  defp open(conn, :wall, team) do
-    key = AgentKey.encode({@agent, to_string(team.owner.id)})
+  defp open(conn, host, team),
+    do: open_key(conn, host, AgentKey.encode({@agent, to_string(team.owner.id)}))
+
+  defp open_key(conn, :wall, key) do
     {:ok, view, _html} = live(conn, ~p"/agents")
     open_panel = ~s([data-wall-tile] > [data-wall-open-panel][data-wall-opener="#{key}"])
 
@@ -94,8 +97,7 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
     view
   end
 
-  defp open(conn, :page, team) do
-    key = AgentKey.encode({@agent, to_string(team.owner.id)})
+  defp open_key(conn, :page, key) do
     {:ok, view, _html} = live(conn, ~p"/agents/live/#{key}")
     view
   end
@@ -133,6 +135,11 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
 
   defp store(task, fields),
     do: Task |> where([t], t.id == ^task.id) |> Repo.update_all(set: fields)
+
+  # As the task's edit form does it, which keeps the claim and tells no agent page.
+  defp assign_to(task, user_id) do
+    {:ok, _} = Task |> Repo.get!(task.id) |> Tasks.update_task(%{"assigned_to_id" => user_id})
+  end
 
   defp status(task), do: Repo.get!(Task, task.id).status
 
@@ -274,7 +281,7 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
 
         html = view |> confirm() |> render()
 
-        assert html =~ "The task was claimed again in the meantime, so it was not released."
+        assert html =~ @changed
         assert status(task) == :in_progress
         assert Repo.get!(Task, task.id).claimed_by_agent == "Other agent"
         assert again.id == task.id
@@ -282,6 +289,65 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
         # The agent no longer holds it, so its panel offers it no more.
         settle(view, @host)
         refute has_element?(view, @release)
+      end
+
+      test "Agents page: reassigning while the dialog is open gives the changed message and keeps the task",
+           %{conn: conn, team: team} do
+        task = claim(team)
+        other = user_fixture()
+        {:ok, _} = Boards.add_user_to_board(team.board, other, :modify, team.owner)
+        view = conn |> open(@host, team) |> ask(task)
+        TelemetryHelpers.attach_telemetry(@taken)
+
+        assign_to(task, other.id)
+        html = view |> confirm() |> render()
+
+        assert html =~ @changed
+        refute has_element?(view, @dialog)
+        assert_receive {:telemetry_event, @taken, %{count: 1}, metadata}
+        assert metadata == %{action: :release, result: :refused}
+
+        # The earlier holder's panel offers it no more.
+        assert has_element?(view, @no_task, "Not working on a task")
+        settle(view, @host)
+        refute has_element?(view, @release)
+
+        kept = Repo.get!(Task, task.id)
+        assert kept.assigned_to_id == other.id
+        assert kept.status == :in_progress
+        assert kept.column_id == team.cols["Doing"].id
+        assert kept.claimed_at == task.claimed_at
+
+        if @host == :wall do
+          key = AgentKey.encode({@agent, to_string(other.id)})
+          tile = ~s{[data-wall-tile]:has(> [data-wall-opener="#{key}"])}
+          assert has_element?(view, tile, task.identifier)
+          assert has_element?(view, tile, other.name)
+        end
+      end
+
+      test "a dialog opened for an assignee does not release a task that has none now", %{
+        conn: conn,
+        team: team
+      } do
+        task = claim(team)
+        view = conn |> open(@host, team) |> ask(task)
+
+        assign_to(task, nil)
+
+        assert view |> confirm() |> render() =~ @changed
+        assert status(task) == :in_progress
+        assert column_id(task) == team.cols["Doing"].id
+      end
+
+      test "a dialog opened for a task with no assignee releases it", %{conn: conn, team: team} do
+        task = claim(team)
+        assign_to(task, nil)
+        key = AgentKey.encode({@agent, Kanban.Agents.owner_key_for_owner(nil)})
+        view = conn |> open_key(@host, key) |> ask(task)
+
+        assert view |> confirm() |> render() =~ "Task #{task.identifier} was released."
+        assert status(task) == :open
       end
 
       test "closes the dialog of an owner who stops owning the board", %{

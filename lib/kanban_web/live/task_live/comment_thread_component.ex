@@ -50,9 +50,10 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   there the composer and the edit form also send their text as it is typed.
   Its Close controls send `request_close` to this component, which answers
   with `{CommentThreadComponent, {:close_requested, id, unsaved?}}` (see
-  `KanbanWeb.TaskLive.CommentDrafts`), and a saved comment sends
-  `{CommentThreadComponent, {:comment_created, task_id}}`. The other hosts
-  get neither message.
+  `KanbanWeb.TaskLive.CommentDrafts`). A new comment sends
+  `{CommentThreadComponent, {:comment_created, task_id}}`, and a saved edit
+  that leaves nothing unsaved sends `{:drafts_saved, task_id}` the same way.
+  The other hosts get none of them.
 
   The thread does not authorize reading for the `:view` and `:form` hosts: they
   must show it only to a member of the task's board. For the `:agent_panel`
@@ -299,7 +300,7 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   # visible rows; the browser is told to bring it into view (see app.js).
   defp handle_create_result({:ok, comment}, socket) do
     {socket, failed} = CommentAttachments.store(socket, comment)
-    notify_created(socket)
+    notify_panel(socket, :comment_created)
 
     {:noreply,
      socket
@@ -321,8 +322,11 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   defp handle_create_result({:error, :not_found}, socket),
     do: {:noreply, socket |> load_thread() |> notify_flash(:error, gettext("Task not found"))}
 
-  defp handle_save_result({:ok, _comment}, socket, _editing_id),
-    do: {:noreply, socket |> clear_editing() |> load_thread()}
+  defp handle_save_result({:ok, _comment}, socket, _editing_id) do
+    socket = socket |> clear_editing() |> load_thread()
+    if not CommentDrafts.dirty?(socket.assigns), do: notify_panel(socket, :drafts_saved)
+    {:noreply, socket}
+  end
 
   defp handle_save_result({:error, %Ecto.Changeset{} = changeset}, socket, editing_id),
     do: {:noreply, assign(socket, :edit_form, edit_form(changeset, socket, editing_id))}
@@ -340,10 +344,10 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   defp handle_delete_result({:error, :legal_hold}, socket),
     do: {:noreply, removal_refused(socket, :legal_hold)}
 
-  defp notify_created(%{assigns: %{agent_panel?: true, task_id: task_id}}),
-    do: send(self(), {__MODULE__, {:comment_created, task_id}})
+  defp notify_panel(%{assigns: %{agent_panel?: true, task_id: task_id}}, saved),
+    do: send(self(), {__MODULE__, {saved, task_id}})
 
-  defp notify_created(_socket), do: :ok
+  defp notify_panel(_socket, _saved), do: :ok
 
   defp notify_failed_files(socket, nil), do: socket
   defp notify_failed_files(socket, message), do: notify_flash(socket, :error, message)

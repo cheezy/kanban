@@ -13,6 +13,11 @@ defmodule Kanban.Tasks.AgentWorkflow.OwnerRelease do
   Open (`Kanban.Tasks.ClaimHolder.releasable?/2`). `unclaim_task/3` lets its
   assignee release a task in Review, but an owner release refuses it.
 
+  The claim the owner confirmed is its time and its assignee. The two are
+  compared before the release, and the row is checked again under its lock, so
+  a task given to someone else is refused with `:claim_changed` at either
+  point (D531).
+
   Not a public entry point. `Kanban.Tasks.AgentWorkflow` owns the public API
   and its documentation, and delegates `release_task_as_owner/3` here; callers
   outside the agent workflow call the facade, never this module.
@@ -33,32 +38,41 @@ defmodule Kanban.Tasks.AgentWorkflow.OwnerRelease do
   alias Kanban.Tasks.TaskClaim
 
   @doc false
-  def release_task_as_owner(scope, task, claimed_at \\ nil)
+  def release_task_as_owner(scope, task, confirmed \\ nil)
 
-  def release_task_as_owner(%Scope{user: %{id: user_id} = owner}, %Task{id: task_id}, claimed_at)
+  def release_task_as_owner(%Scope{user: %{id: user_id} = owner}, %Task{id: task_id}, confirmed)
       when is_integer(user_id) do
     # Access is checked before claim state, so a caller who is not the owner
     # learns nothing about the task, not even whether it exists.
     with {:ok, task} <- fetch_as_owner(task_id, user_id),
          :ok <- ensure_held_in_doing(task),
-         :ok <- ensure_same_claim(task, claimed_at) do
+         :ok <- ensure_same_claim(task, confirmed) do
       release(task, owner)
     end
   end
 
-  def release_task_as_owner(_scope, _task, _claimed_at), do: {:error, :not_authorized}
+  def release_task_as_owner(_scope, _task, _confirmed), do: {:error, :not_authorized}
 
   defp ensure_same_claim(_task, nil), do: :ok
 
+  # The assignee can change without a new claim: the task's edit form keeps the
+  # claim time (D531). A nil `assigned_to_id` was shown as nobody, and matches
+  # only a task that still has nobody.
+  defp ensure_same_claim(
+         %Task{assigned_to_id: assignee} = task,
+         %{claimed_at: %DateTime{} = claimed_at, assigned_to_id: assignee}
+       ) do
+    current = current_claim(task)
+    if DateTime.compare(current, claimed_at) == :eq, do: :ok, else: {:error, :claim_changed}
+  end
+
+  defp ensure_same_claim(_task, %{claimed_at: _, assigned_to_id: _}),
+    do: {:error, :claim_changed}
+
   # Read as the live panel reads it: from the claim history, to the
   # microsecond, or from the task when it has none.
-  defp ensure_same_claim(%Task{id: id} = task, %DateTime{} = claimed_at) do
-    current = [id] |> TaskClaim.latest_claims() |> Map.get(id, task.claimed_at)
-
-    if DateTime.compare(current, claimed_at) == :eq,
-      do: :ok,
-      else: {:error, :claim_changed}
-  end
+  defp current_claim(%Task{id: id, claimed_at: claimed_at}),
+    do: [id] |> TaskClaim.latest_claims() |> Map.get(id, claimed_at)
 
   # Reloaded from the database: the board is the one of the task's column, never
   # one the caller supplies.
@@ -89,7 +103,7 @@ defmodule Kanban.Tasks.AgentWorkflow.OwnerRelease do
 
   # The owner's own claim is an ordinary unclaim.
   defp release_to(%Task{assigned_to_id: id} = task, %{id: id} = owner, _ready_column),
-    do: Claiming.unclaim_task(task, owner, nil)
+    do: Claiming.unclaim_own(task, owner, nil)
 
   defp release_to(task, owner, ready_column) do
     with {:ok, released} <- Claiming.perform_unclaim_transaction(task, ready_column) do

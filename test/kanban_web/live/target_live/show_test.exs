@@ -1084,6 +1084,9 @@ defmodule KanbanWeb.TargetLive.ShowTest do
       view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
     end
 
+    # Another person's change, of which the page does not hear.
+    defp set(task, changes), do: task |> Ecto.Changeset.change(changes) |> Repo.update!()
+
     defp submit_reassign(view, user) do
       view
       |> form("#reassign-form", %{"assigned_to_id" => to_string(user.id)})
@@ -1197,6 +1200,68 @@ defmodule KanbanWeb.TargetLive.ShowTest do
       assert Repo.get!(Task, goal.id).assigned_to_id == nil
       assert Repo.get!(Task, ready_child.id).assigned_to_id == nil
       refute has_element?(view, "[data-undo-affordance]")
+    end
+
+    test "undo of a reassign restores the owners tasks had when it was confirmed, not when its dialog opened",
+         %{conn: conn, user: user} do
+      %{board: board, ready: ready, target: target, goal: goal} = stalled_goal(user, user)
+      [other, between] = for _ <- 1..2, do: board_member(board, user)
+      changed = task_fixture(ready, %{parent_id: goal.id})
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+      open_reassign(view, goal)
+
+      # While the dialog is open the goal and a task get an owner and a task is added.
+      for task <- [goal, changed],
+          do: Task |> Repo.get!(task.id) |> set(assigned_to_id: between.id)
+
+      added = task_fixture(ready, %{parent_id: goal.id, assigned_to_id: between.id})
+
+      submit_reassign(view, other)
+      assert Repo.get!(Task, added.id).assigned_to_id == other.id
+
+      html = view |> element("[data-undo-trigger]") |> render_click()
+
+      assert html =~ "Undone: restored 3 tasks."
+
+      for task <- [goal, changed, added],
+          do: assert(Repo.get!(Task, task.id).assigned_to_id == between.id)
+    end
+
+    test "undo of a reprioritize restores the priority of a task added while its dialog was open",
+         %{conn: conn, user: user} do
+      %{ready: ready, target: target, goal: goal} = stalled_goal(user, user)
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+      view |> element(~s([data-reprioritize-trigger="#{goal.id}"])) |> render_click()
+
+      Task |> Repo.get!(goal.id) |> set(priority: :high)
+      added = task_fixture(ready, %{parent_id: goal.id, priority: :low})
+
+      view |> form("#reprioritize-form", %{"priority" => "critical"}) |> render_submit()
+      html = view |> element("[data-undo-trigger]") |> render_click()
+
+      assert html =~ "Undone: restored 2 tasks."
+      assert Repo.get!(Task, goal.id).priority == :high
+      assert Repo.get!(Task, added.id).priority == :low
+    end
+
+    test "a goal set to the chosen value and back while its dialog was open still gets it",
+         %{conn: conn, user: user} do
+      %{board: board, target: target, goal: goal} = stalled_goal(user, user)
+      other = board_member(board, user)
+      Task |> Repo.get!(goal.id) |> set(assigned_to_id: other.id, priority: :critical)
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+      open_reassign(view, goal)
+      Task |> Repo.get!(goal.id) |> set(assigned_to_id: nil)
+      submit_reassign(view, other)
+      assert Repo.get!(Task, goal.id).assigned_to_id == other.id
+
+      view |> element(~s([data-reprioritize-trigger="#{goal.id}"])) |> render_click()
+      Task |> Repo.get!(goal.id) |> set(priority: :low)
+      view |> form("#reprioritize-form", %{"priority" => "critical"}) |> render_submit()
+      assert Repo.get!(Task, goal.id).priority == :critical
     end
 
     test "Target page undo is gone after the window", %{conn: conn, user: user} do

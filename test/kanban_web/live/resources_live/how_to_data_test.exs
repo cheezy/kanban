@@ -3051,7 +3051,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert File.read!("lib/kanban/notifications.ex") =~
                "drops every event on a board that\n  is not paid"
 
-      assert interventions =~ "when new_id != old_id do"
+      assert interventions =~ "if goal.assigned_to_id != Map.fetch!(priors, goal.id),"
 
       assert File.read!("lib/kanban/notifications/events.ex") =~
                "defp emit_task_assigned(%Task{assigned_to_id: id}, %{id: id}), do: :ok"

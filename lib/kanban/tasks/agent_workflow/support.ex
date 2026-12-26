@@ -60,7 +60,13 @@ defmodule Kanban.Tasks.AgentWorkflow.Support do
   # one that got there first (a completion moving a released task to Review).
   # Heartbeats and reorders change none of these fields. A deleted row is false.
   @doc false
-  def claim_unchanged_under_lock?(%Task{id: id} = task) do
+  def claim_unchanged_under_lock?(%Task{} = task), do: check_claim_under_lock(task) == :ok
+
+  # The same check, saying what changed: `:claim_changed` when the task is still
+  # claimed where it was, by another assignee or under another claim, and
+  # `:not_claimed` for any other change.
+  @doc false
+  def check_claim_under_lock(%Task{id: id} = task) do
     fields = [:status, :column_id, :assigned_to_id, :claimed_at]
 
     query =
@@ -70,8 +76,24 @@ defmodule Kanban.Tasks.AgentWorkflow.Support do
         select: map(t, ^fields)
       )
 
-    Repo.one(query) == Map.take(task, fields)
+    compare_claims(Repo.one(query), Map.take(task, fields))
   end
+
+  defp compare_claims(read, read), do: :ok
+
+  defp compare_claims(
+         %{claimed_at: %DateTime{}, status: status, column_id: column} = now,
+         %{column_id: column} = read
+       )
+       when status != :completed do
+    if holder(now) == holder(read),
+      do: {:error, :not_claimed},
+      else: {:error, :claim_changed}
+  end
+
+  defp compare_claims(_over, _read), do: {:error, :not_claimed}
+
+  defp holder(row), do: Map.take(row, [:assigned_to_id, :claimed_at])
 
   # Matched as `Kanban.Columns.named?/2` matches a name (case and surrounding
   # whitespace ignored), the lowest-positioned match when names repeat.
