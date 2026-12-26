@@ -17,6 +17,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   import Kanban.BoardsFixtures
   import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
+  import KanbanWeb.AgentsLiveHelpers, only: [show_events: 1]
   import Phoenix.LiveViewTest
 
   alias Kanban.Accounts.Scope
@@ -94,9 +95,10 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
   defp assigns(view), do: :sys.get_state(view.pid).socket.assigns
 
+  # The tiles, as `all/2` reads the page: once the events sent so far are applied.
   defp tile_ids(view) do
     view
-    |> render()
+    |> show_events()
     |> LazyHTML.from_document()
     |> LazyHTML.query(@tiles)
     |> Enum.map(&(&1 |> LazyHTML.attribute("id") |> List.first()))
@@ -171,7 +173,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     )
   end
 
-  # The queries `view` itself runs while `fun` does, up to its next render.
+  # The queries `view` itself runs while `fun` does and it applies the events of `fun`.
   defp queries_of(view, fun) do
     test = self()
     ref = make_ref()
@@ -188,7 +190,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     )
 
     fun.()
-    render(view)
+    show_events(view)
     :telemetry.detach(id)
     drain(ref, [])
   end
@@ -219,7 +221,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   end
 
   defp all(view, selector),
-    do: view |> render() |> LazyHTML.from_document() |> LazyHTML.query(selector)
+    do: view |> show_events() |> LazyHTML.from_document() |> LazyHTML.query(selector)
 
   defp marker(node, name), do: node |> LazyHTML.attribute(name) |> List.first()
 
@@ -610,6 +612,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
           ],
           do: Broadcaster.broadcast_agent_activity(payload)
 
+      show_events(view)
       assert has_element?(view, ~s(#{tile(task)} li[data-step=plan][data-status=done]))
       refute has_element?(view, "#{tile(task)} [data-state-icon=running]")
     end
@@ -621,7 +624,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
       send(view.pid, {:agent_activity, %{payload | board_id: -1}})
 
-      assert render(view) == before
+      assert show_events(view) == before
     end
 
     test "two tabs both follow one broadcast", %{conn: conn, team: team, task: task} do
@@ -630,9 +633,10 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
       report(team, task, [step("planner", "started")])
 
-      for view <- [first, second],
-          do:
-            assert(has_element?(view, "#{tile(task)} [data-agent-step-chip][data-step=planner]"))
+      for view <- [first, second] do
+        show_events(view)
+        assert has_element?(view, "#{tile(task)} [data-agent-step-chip][data-step=planner]")
+      end
     end
 
     test "the tick moves a tile's light from Active to Quiet with no query",
@@ -716,6 +720,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       refute has_element?(view, step_chip)
 
       report(team, task, [step("implementation", "started")])
+      show_events(view)
       assert has_element?(view, "#{tile(task)}[data-signal=active]")
       assert has_element?(view, step_chip)
 

@@ -27,7 +27,8 @@ defmodule KanbanWeb.AgentsLive.Live do
 
   A live view (`:show`) also follows the `"agents:ID"` topic of those boards,
   and stops following a board the viewer loses. A step or hook outcome
-  (`{:agent_activity, payload}`) is applied to the panel without a query, as on
+  (`{:agent_activity, payload}`) is applied to the panel without a query, together with
+  the others that arrive close to it (`KanbanWeb.AgentsLive.WaitingEvents`), as on
   `/agents`; any other `{:agent_event, _}` (a claim, a completion, a held task
   archived) reads the panel again, at most once per `@refresh_debounce_ms`. Every 15 seconds a
   `:tick` (`KanbanWeb.AgentsLive.Tick`) moves the panel's light on without a
@@ -52,6 +53,7 @@ defmodule KanbanWeb.AgentsLive.Live do
   alias KanbanWeb.AgentsLive.FollowActions
   alias KanbanWeb.AgentsLive.ReleaseActions
   alias KanbanWeb.AgentsLive.Tick
+  alias KanbanWeb.AgentsLive.WaitingEvents
   alias KanbanWeb.LiveAgentPanel
   alias KanbanWeb.LiveAgentPanel.Actions
 
@@ -120,10 +122,14 @@ defmodule KanbanWeb.AgentsLive.Live do
     end
   end
 
-  def handle_info({:agent_activity, payload}, %{assigns: %{content: %{} = panel}} = socket) do
-    if follows?(socket, payload.board_id),
-      do: {:noreply, assign(socket, content: LivePanel.apply_events(panel, [payload]))},
-      else: {:noreply, socket}
+  def handle_info({:agent_activity, payload}, %{assigns: %{live_action: :show}} = socket),
+    do: {:noreply, WaitingEvents.add(socket, payload)}
+
+  # Whether the viewer sees an event's board is asked now, not when the event came.
+  def handle_info(:apply_events, %{assigns: %{content: %{} = panel}} = socket) do
+    {payloads, socket} = WaitingEvents.take(socket)
+    visible = Enum.filter(payloads, &follows?(socket, &1.board_id))
+    {:noreply, assign(socket, content: LivePanel.apply_events(panel, visible))}
   end
 
   # The step itself arrives as `{:agent_activity, _}`; what the apps are shown

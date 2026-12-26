@@ -12,6 +12,7 @@ defmodule KanbanWeb.AgentsLive.AccessWhileOpeningTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.TasksFixtures
+  import KanbanWeb.AgentsLiveHelpers, only: [show_events: 1]
   import Phoenix.LiveViewTest
 
   alias Kanban.Accounts.Scope
@@ -203,9 +204,9 @@ defmodule KanbanWeb.AgentsLive.AccessWhileOpeningTest do
 
       report_failure(ctx.lost, ctx.lost_task, @command)
 
-      refute render(view) =~ @command
+      refute show_events(view) =~ @command
       send(view.pid, :refresh_agents_data)
-      refute render(view) =~ @command
+      refute show_events(view) =~ @command
     end
 
     test "Agents page: a step event on a board lost while opening changes nothing on the page",
@@ -216,10 +217,11 @@ defmodule KanbanWeb.AgentsLive.AccessWhileOpeningTest do
       before = render(view)
 
       report_failure(ctx.lost, ctx.lost_task, @command)
-      assert render(view) == before
+      assert show_events(view) == before
 
       # A board whose access did not change still updates.
       report_failure(ctx.kept, ctx.kept_task, "mix credo --strict")
+      show_events(view)
       assert has_element?(view, "[data-latest-entry=failed]", "mix credo --strict")
     end
 
@@ -241,7 +243,7 @@ defmodule KanbanWeb.AgentsLive.AccessWhileOpeningTest do
       assert followed(view, ctx.lost) == {1, 1}
 
       report_failure(gained, gained_task, @command)
-      refute render(view) =~ @command
+      refute show_events(view) =~ @command
     end
   end
 
@@ -259,7 +261,7 @@ defmodule KanbanWeb.AgentsLive.AccessWhileOpeningTest do
       refute render(view) =~ "Lost task"
 
       report_failure(ctx.lost, ctx.lost_task, @command)
-      refute render(view) =~ @command
+      refute show_events(view) =~ @command
     end
 
     test "losing every board while opening ends at /agents", %{conn: conn, user: user} = ctx do

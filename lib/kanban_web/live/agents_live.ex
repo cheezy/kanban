@@ -21,14 +21,15 @@ defmodule KanbanWeb.AgentsLive do
   connected" indicator.
 
   A step or a hook outcome an agent reports arrives as `{:agent_activity,
-  payload}` on the same topics and is applied to the reporting agent's tile and
-  the open live panel without a query (`KanbanWeb.AgentsLive.Activity`). The
-  `{:agent_event, %{kind: :step}}` sent beside it is for the apps, so it is
-  ignored here. An `after_goal` outcome also causes the debounced load, since only a
-  load reads the goals whose step failed. So does any other change to a goal with an
-  after-goal attempt, to a task of a goal that has a tile, to a task the Up next card
-  depends on or to one that comes on Finished today or leaves it
-  (`KanbanWeb.AgentsLive.WallState.changed_by?/2`), which arrives as
+  payload}` on the same topics. Those that arrive close together are gathered
+  (`KanbanWeb.AgentsLive.WaitingEvents`) and applied in one update to the reporting
+  agents' tiles and the open live panel, without a query
+  (`KanbanWeb.AgentsLive.Activity`). The `{:agent_event, %{kind: :step}}` sent
+  beside it is for the apps, so it is ignored here. An `after_goal` outcome also causes
+  the debounced load, since only a load reads the goals whose step failed. So does any
+  other change to a goal with an after-goal attempt, to a task of a goal that has a
+  tile, to a task the Up next card depends on or to one that comes on Finished today or
+  leaves it (`KanbanWeb.AgentsLive.WallState.changed_by?/2`), which arrives as
   `{Kanban.Tasks, _, task}` or `{:task_updated, task}` on its board's topic, and so do
   the archive of a board's old completed tasks and a change of its columns. The tasks of a
   bulk action and a new order of Ready arrive on the agents topics, as
@@ -85,14 +86,15 @@ defmodule KanbanWeb.AgentsLive do
   To stay under the module-size guideline the LiveView keeps only its
   callbacks and the page shell; the rest lives in focused modules under
   `KanbanWeb.AgentsLive.*`: `DataLoader` (the board-scoped load, the counts and the
-  panel's read), `Activity` (a broadcast event or a tick applied without a
-  load), `Tick` (its timer), `NextLoad` (the timer of the next load),
-  `BoardTopics` (the board subscriptions), `Filters` (payload parsing and the
-  status filter), `PanelSelection` (the agent whose panel is open), `WallState`
-  (what the wall shows), and the components `Components.Wall`, `Components.BoardMenu`,
-  `Components.StatusPills`, `Components.WallStats`, `Components.IdleStrip`,
-  `Components.FinishedToday`, `Components.UpNext`, `Components.LatestActivity`,
-  `Components.FinishGoalDialog` and `Components.LiveIndicator`.
+  panel's read), `Activity` (broadcast events or a tick applied without a
+  load), `WaitingEvents` (the events gathered for the next update), `Tick` (the
+  tick's timer), `NextLoad` (the timer of the next load), `BoardTopics` (the board
+  subscriptions), `Filters` (payload parsing and the status filter), `PanelSelection`
+  (the agent whose panel is open), `WallState` (what the wall shows), and the components
+  `Components.Wall`, `Components.BoardMenu`, `Components.StatusPills`,
+  `Components.WallStats`, `Components.IdleStrip`, `Components.FinishedToday`,
+  `Components.UpNext`, `Components.LatestActivity`, `Components.FinishGoalDialog` and
+  `Components.LiveIndicator`.
 
   Each target's delivery status, its at-risk reasons and the Reassign,
   Reprioritize and Undo interventions live on the target page
@@ -116,6 +118,7 @@ defmodule KanbanWeb.AgentsLive do
   alias KanbanWeb.AgentsLive.PanelSelection
   alias KanbanWeb.AgentsLive.ReleaseActions
   alias KanbanWeb.AgentsLive.Tick
+  alias KanbanWeb.AgentsLive.WaitingEvents
   alias KanbanWeb.AgentsLive.WallState
   alias KanbanWeb.AgentsPresence
   alias KanbanWeb.LiveAgentPanel.Actions
@@ -307,7 +310,12 @@ defmodule KanbanWeb.AgentsLive do
 
   @impl true
   def handle_info({:agent_activity, payload}, socket),
-    do: {:noreply, socket |> Activity.apply_payload(payload) |> refresh_after_goal(payload)}
+    do: {:noreply, socket |> WaitingEvents.add(payload) |> refresh_after_goal(payload)}
+
+  def handle_info(:apply_events, socket) do
+    {payloads, socket} = WaitingEvents.take(socket)
+    {:noreply, Activity.apply_payloads(socket, payloads)}
+  end
 
   # The agents topic reports the changes to claimed tasks. A change to a goal whose
   # after-goal step was tried, to one of its finished tasks or to an unclaimed task comes

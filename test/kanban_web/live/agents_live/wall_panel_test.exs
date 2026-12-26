@@ -13,6 +13,7 @@ defmodule KanbanWeb.AgentsLive.WallPanelTest do
   import Kanban.AgentSessionsFixtures
   import Kanban.BoardsFixtures
   import Kanban.TasksFixtures
+  import KanbanWeb.AgentsLiveHelpers, only: [show_events: 1]
   import Phoenix.LiveViewTest
 
   alias Kanban.Accounts.Scope
@@ -153,7 +154,7 @@ defmodule KanbanWeb.AgentsLive.WallPanelTest do
 
     try do
       fun.()
-      render(view)
+      show_events(view)
       :counters.get(seen, 1)
     after
       :telemetry.detach(id)
@@ -449,6 +450,7 @@ defmodule KanbanWeb.AgentsLive.WallPanelTest do
       task = claim(ctx.team)
       view = ctx.conn |> wall() |> open(task)
       report(ctx.team, task, "after_doing", "failed")
+      show_events(view)
 
       assert has_element?(view, "#{tile(task)}[data-signal=failed]")
       assert has_element?(view, "#{panel_task(task)} [data-live-panel-part=hooks]", "after_doing")

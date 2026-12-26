@@ -8,9 +8,10 @@ defmodule Kanban.Agents.LiveRoster do
   whose panels still open.
 
   `fetch/2` runs the board-scoped reads, at most four queries however many
-  agents or tasks there are; `agents/2` derives the roster from them and runs
-  none. Nor does `apply_event/2`, which adds a broadcast activity event to the
-  sets, so a page shows it without reading them again.
+  agents or tasks there are. `agents/2` derives the roster from them, `agents/3`
+  some agents of it and `agent/3` one, without a query. Nor does `apply_event/2`
+  run one: it adds a broadcast activity event to the sets, so a page shows it
+  without reading them again.
   """
 
   alias Kanban.Accounts.Scope
@@ -22,6 +23,7 @@ defmodule Kanban.Agents.LiveRoster do
   alias Kanban.Agents.Agent
   alias Kanban.Agents.BetweenTasks
   alias Kanban.Agents.HookOutcome
+  alias Kanban.Agents.Rollup
   alias Kanban.Agents.TaskStep
 
   @typedoc """
@@ -41,6 +43,9 @@ defmodule Kanban.Agents.LiveRoster do
           sessions: [AgentSession.t()],
           claims: %{integer() => HeldClaim.t()}
         }
+
+  @typedoc "An agent's rolled-up name and its owner key."
+  @type identity :: {String.t(), String.t()}
 
   @doc "The sets of a load that read nothing. `agents/2` gives `[]` for them."
   @spec empty() :: sets()
@@ -144,4 +149,59 @@ defmodule Kanban.Agents.LiveRoster do
     |> BetweenTasks.merge(sessions)
     |> Agents.displayed_roster()
   end
+
+  @doc """
+  The agents of `agents/2` with one of `identities` (a rolled-up name and an owner key
+  each), without those it does not have. They are worked out together, once, from their
+  own tasks and sessions (`only/2`), so it costs at most about what `agents/2` does, also
+  when many people's agents share a name. Finding those tasks still goes over the names
+  on every task in the sets, which is light beside working an agent out.
+  """
+  @spec agents(sets(), String.t(), [identity()]) :: [Agent.t()]
+  def agents(sets, timezone, identities) do
+    sets
+    |> only(identities)
+    |> agents(timezone)
+    |> Enum.filter(&({&1.name, &1.owner_key} in identities))
+  end
+
+  @doc "The one agent of `agents/2` with `identity`, or nil when it has none, as `agents/3`."
+  @spec agent(sets(), String.t(), identity()) :: Agent.t() | nil
+  def agent(sets, timezone, identity),
+    do: sets |> agents(timezone, [identity]) |> List.first()
+
+  @doc """
+  `sets` with only what the agents of `identities` are worked out from: every task that
+  names one, or a subagent of it, as creator, completer or claimer, those tasks' claims,
+  and their sessions between tasks.
+
+  A task is kept by the name alone, whoever owns it. The owner of a name is not the same
+  on each side of a task, and `Kanban.Agents.Roster` reads all of them, so narrowing by
+  the owner here could leave out a task that counts.
+  """
+  @spec only(sets(), [identity()]) :: sets()
+  def only(%{sessions: sessions, claims: claims} = sets, identities) do
+    own = tasks_naming(sets.roster_tasks, Enum.map(identities, &elem(&1, 0)))
+
+    %{
+      sets
+      | roster_tasks: own,
+        sessions: Enum.filter(sessions, &(BetweenTasks.identity(&1) in identities)),
+        claims: Map.take(claims, Enum.map(own, & &1.id))
+    }
+  end
+
+  # The few names there are, are rolled up once each and not once for every task.
+  defp tasks_naming(tasks, wanted) do
+    counting =
+      tasks |> Enum.flat_map(&names/1) |> Enum.uniq() |> Enum.filter(&counts_under?(&1, wanted))
+
+    Enum.filter(tasks, fn task -> Enum.any?(names(task), &(&1 in counting)) end)
+  end
+
+  defp names(task),
+    do: [task.created_by_agent, task.completed_by_agent, Map.get(task, :claimed_by_agent)]
+
+  defp counts_under?(nil, _wanted), do: false
+  defp counts_under?(actor, wanted), do: Rollup.parent_name(actor) in wanted
 end

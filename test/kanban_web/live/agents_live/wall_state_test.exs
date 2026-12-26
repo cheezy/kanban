@@ -40,6 +40,10 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
 
   defp tile(id, step \\ "claim", group \\ :working), do: %{id: id, step: step, group: group}
 
+  # One broadcast on the wall alone, and on the page, which checks its board first.
+  defp broadcast(socket, payload), do: WallState.apply_payloads(socket, [payload])
+  defp page_broadcast(socket, payload), do: Activity.apply_payloads(socket, [payload])
+
   describe "a tile's signal changes while a status is chosen" do
     # One claimed task whose last signal, 10 minutes ago, makes its agent Quiet.
     setup do
@@ -114,7 +118,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       wall = wall(sets, :quiet)
       assert shown(wall) == [task.id]
 
-      moved = WallState.apply_payload(wall, signal(task))
+      moved = broadcast(wall, signal(task))
 
       assert shown(moved) == []
       assert moved.assigns.status == :quiet
@@ -124,7 +128,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       wall = wall(sets, :active)
       assert shown(wall) == []
 
-      assert wall |> WallState.apply_payload(signal(task)) |> shown() == [task.id]
+      assert wall |> broadcast(signal(task)) |> shown() == [task.id]
     end
 
     test "the tick takes the tile out once its signal is too old", %{task: task, sets: sets} do
@@ -219,7 +223,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       yesterday = fn task -> %{task | inserted_at: ago(2 * 86_400)} end
 
       for step <- [
-            &Activity.apply_payload(&1, %{failed_hook(runner) | board_id: board.id}),
+            &page_broadcast(&1, %{failed_hook(runner) | board_id: board.id}),
             &(&1 |> silence(runner) |> Activity.recompute())
           ] do
         moved = wall |> alter(:tasks, yesterday) |> then(step)
@@ -238,7 +242,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       wall = owner |> page() |> settled()
       payload = %{signal(reporting) | board_id: board.id}
 
-      sent = wall |> Activity.apply_payload(payload) |> inserts()
+      sent = wall |> Activity.apply_payloads([payload]) |> inserts()
 
       assert sent |> Enum.map(&elem(&1, 0)) |> Enum.uniq() |> Enum.sort() ==
                Enum.sort(["wall-tile-#{reporting.id}", "wall-tile-#{other.id}"])
@@ -252,7 +256,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       codex = held(owner, board, "Codex")
       payload = %{failed_hook(runner) | board_id: board.id}
 
-      wall = owner |> page() |> silence(codex) |> Activity.apply_payload(payload)
+      wall = owner |> page() |> silence(codex) |> page_broadcast(payload)
       assert %{failed_hook: 1, silent: 0} = wall.assigns.fleet_health
 
       wall = Activity.recompute(wall)
@@ -265,7 +269,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       strips = &Enum.map(&1.assigns.wall_tiles, fn tile -> tile.steps end)
 
       wall = page(owner)
-      moved = WallState.apply_payload(wall, failed_hook(task))
+      moved = broadcast(wall, failed_hook(task))
 
       assert strips.(moved) != strips.(wall)
       assert strips.(moved) == moved |> WallState.refresh() |> strips.()
@@ -303,10 +307,10 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       ticked = wall |> silence(task) |> WallState.refresh()
       assert signals.(ticked) == %{working: 1, silent: 1, failed_hook: 0}
 
-      assert ticked |> WallState.apply_payload(failed_hook(task)) |> signals.() ==
+      assert ticked |> broadcast(failed_hook(task)) |> signals.() ==
                %{working: 1, silent: 0, failed_hook: 1}
 
-      failed = WallState.apply_payload(wall, failed_hook(task))
+      failed = broadcast(wall, failed_hook(task))
       assert signals.(failed) == %{working: 1, silent: 0, failed_hook: 1}
 
       assert failed |> silence(task) |> WallState.refresh() |> signals.() ==
@@ -370,7 +374,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       # The one that has not reloaded still shows the agent, once, and an event of
       # the new task neither hides it nor adds a second card.
       assert shown_kinds(reloaded) == [task: "Codex"]
-      late = WallState.apply_payload(late, failed_hook(task))
+      late = broadcast(late, failed_hook(task))
       assert shown_kinds(late) == [session: "Codex"]
 
       # Both show the same once both have read the change.
@@ -397,7 +401,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       wall = page(owner)
       assert shown_kinds(wall) == [task: "Codex", session: "Codex"]
 
-      moved = wall |> silence_sessions() |> WallState.apply_payload(failed_hook(task))
+      moved = wall |> silence_sessions() |> broadcast(failed_hook(task))
       assert shown_kinds(moved) == [task: "Codex"]
     end
 
@@ -523,7 +527,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       payload = %{report | board_id: board.id}
       assert payload.name == "Cursor"
 
-      wall = Activity.apply_payload(wall, payload)
+      wall = page_broadcast(wall, payload)
 
       assert Enum.map(wall.assigns.agents, & &1.name) == ["Runner"]
       assert {idle(wall), older(wall)} == {[], ["Cursor"]}
@@ -539,7 +543,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
 
       for move <- [
             &DataLoader.load_agents_data/1,
-            &WallState.apply_payload(&1, failed_hook(runner)),
+            &broadcast(&1, failed_hook(runner)),
             &WallState.refresh/1
           ] do
         moved = move.(open)
@@ -628,7 +632,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
 
       silent = wall |> Phoenix.Component.assign(:status, :silent) |> WallState.stream_tiles()
       assert idle(silent) == ["Codex"]
-      assert wall |> WallState.apply_payload(failed_hook(runner)) |> idle() == ["Codex"]
+      assert wall |> broadcast(failed_hook(runner)) |> idle() == ["Codex"]
       assert wall |> WallState.refresh() |> idle() == ["Codex"]
     end
 
@@ -738,7 +742,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
 
       {moved, queries} =
         queries(fn ->
-          failed = WallState.apply_payload(wall, failed_hook(ctx.task))
+          failed = broadcast(wall, failed_hook(ctx.task))
           ticked = WallState.refresh(failed)
 
           chosen =
@@ -786,7 +790,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       wall = page(ctx.owner)
       {:ok, _} = Tasks.delete_task(ctx.goal, ctx.owner)
 
-      assert wall |> WallState.apply_payload(failed_hook(ctx.task)) |> named() ==
+      assert wall |> broadcast(failed_hook(ctx.task)) |> named() ==
                %{ctx.task.id => {ctx.goal.identifier, "Q4 Launch"}}
 
       assert wall |> DataLoader.load_agents_data() |> named() == %{ctx.task.id => nil}
@@ -847,7 +851,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       assert happened(wall) ==
                [{task.id, :event, "explorer"}, {task.id, :claim, nil}]
 
-      moved = WallState.apply_payload(wall, payload(task, 5, "planner", "started"))
+      moved = broadcast(wall, payload(task, 5, "planner", "started"))
       assert hd(happened(moved)) == {task.id, :event, "planner"}
       assert tl(entries(moved)) == entries(wall)
     end
@@ -857,7 +861,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
          %{owner: owner, board: board, task: task} do
       wall = page(owner)
       other = held(owner, board, "Codex")
-      moved = WallState.apply_payload(wall, payload(other, 5, "planner", "started"))
+      moved = broadcast(wall, payload(other, 5, "planner", "started"))
 
       assert hd(happened(moved)) == {other.id, :event, "planner"}
       assert shown(moved) == [task.id]
@@ -873,10 +877,10 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       assert length(entries(all)) == 3
       assert happened(one) == [{task.id, :claim, nil}]
 
-      assert one |> Activity.apply_payload(event) |> entries() == entries(one)
+      assert one |> page_broadcast(event) |> entries() == entries(one)
 
       mine = payload(task, 4, "planner", "started")
-      assert one |> Activity.apply_payload(mine) |> entries() |> length() == 2
+      assert one |> page_broadcast(mine) |> entries() |> length() == 2
     end
 
     test "a tick and a change of status leave the entries as they were",
@@ -905,7 +909,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       ]
 
       apply_all = fn wall, payloads ->
-        Enum.reduce(payloads, wall, &Activity.apply_payload(&2, &1))
+        Enum.reduce(payloads, wall, &page_broadcast(&2, &1))
       end
 
       one = apply_all.(one, payloads)
@@ -943,7 +947,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       boards = Boards.list_boards(viewer)
       late = payload(gone, 1, "planner", "finished")
       after_loss = Phoenix.Component.assign(reloaded, :boards, boards)
-      assert after_loss |> Activity.apply_payload(late) |> tasks.() == [stays.id]
+      assert after_loss |> page_broadcast(late) |> tasks.() == [stays.id]
     end
 
     test "a deleted task's entries stay until the reload and then go",

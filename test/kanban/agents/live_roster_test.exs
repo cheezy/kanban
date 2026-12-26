@@ -96,6 +96,101 @@ defmodule Kanban.Agents.LiveRosterTest do
     end
   end
 
+  describe "agent/3, agents/3 and only/2" do
+    # Agents whose tasks meet: subagents, a task one claims and another completes, one
+    # name under two owners, a session between tasks and a failed hook.
+    setup ctx do
+      colleague = user_fixture()
+      done = ctx.cols["Done"]
+      at = DateTime.utc_now(:second)
+
+      failing = hold(ctx, "P (a)")
+      activity_event_fixture(failing, %{step: "planner", state: "started", reason: nil})
+
+      activity_event_fixture(failing, %{
+        step: "after_doing",
+        state: "failed",
+        attempt: 1,
+        failed_command: "mix test",
+        reason: nil,
+        reason_code: nil
+      })
+
+      hold(ctx, "Q")
+      ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Q", colleague)
+
+      for {creator, claimer, completer, owner} <- [
+            {"P", "P (b)", "Q", ctx.owner},
+            {"Q", "S", "S", ctx.owner},
+            {"P", nil, "R (a)", colleague},
+            {nil, nil, "R", ctx.owner}
+          ] do
+        done
+        |> task_fixture()
+        |> Ecto.Changeset.change(
+          created_by_agent: creator,
+          claimed_by_agent: claimer,
+          completed_by_agent: completer,
+          completed_by_id: owner.id,
+          completed_at: at,
+          status: :completed
+        )
+        |> Repo.update!()
+      end
+
+      for name <- ["S", "T"] do
+        ctx.owner |> session_token_fixture(ctx.board) |> live_session_fixture(%{agent_name: name})
+      end
+
+      %{sets: LiveRoster.fetch(ctx.scope)}
+    end
+
+    defp identity(agent), do: {agent.name, agent.owner_key}
+
+    test "agent/3 gives each agent exactly as agents/2 does", %{sets: sets} do
+      agents = LiveRoster.agents(sets, "Etc/UTC")
+      assert agents |> Enum.map(& &1.name) |> Enum.uniq() |> Enum.sort() == ~w(P Q R S T)
+      assert Enum.count(agents, &(&1.name == "Q" and &1.status == :working)) == 2
+      assert agents |> Enum.map(&identity/1) |> Enum.uniq() |> length() == length(agents)
+
+      for agent <- agents,
+          do: assert(LiveRoster.agent(sets, "Etc/UTC", identity(agent)) == agent)
+    end
+
+    test "agents/3 gives those agents exactly as agents/2 does, and no other", %{sets: sets} do
+      agents = LiveRoster.agents(sets, "Etc/UTC")
+
+      # Two owners of one name, one agent of another, and one that is not there.
+      wanted = Enum.filter(agents, &(&1.name in ~w(Q T)))
+      assert length(wanted) >= 3
+      identities = [{"Nobody", "1"} | Enum.map(wanted, &identity/1)]
+
+      some = LiveRoster.agents(sets, "Etc/UTC", identities)
+      assert Enum.sort_by(some, &identity/1) == Enum.sort_by(wanted, &identity/1)
+      assert LiveRoster.agents(sets, "Etc/UTC", []) == []
+    end
+
+    test "agent/3 is nil for a name or an owner the roster does not have", %{sets: sets} do
+      assert LiveRoster.agent(sets, "Etc/UTC", {"Nobody", "1"}) == nil
+      assert LiveRoster.agent(sets, "Etc/UTC", {"P", "nobody"}) == nil
+      assert LiveRoster.agent(LiveRoster.empty(), "Etc/UTC", {"P", "1"}) == nil
+    end
+
+    test "only/2 keeps the agents' tasks, their claims and their own sessions", ctx do
+      %{sets: sets} = ctx
+      p = LiveRoster.only(sets, [{"P", to_string(ctx.owner.id)}])
+
+      assert length(p.roster_tasks) == 3
+      assert map_size(p.claims) == 1
+      assert p.sessions == []
+
+      s = LiveRoster.only(sets, [{"S", to_string(ctx.owner.id)}])
+      assert [%{claimed_by_agent: "S"}] = s.roster_tasks
+      assert s.claims == %{}
+      assert [%{agent_name: "S"}] = s.sessions
+    end
+  end
+
   describe "Queries.fetch_task/2" do
     test "gives one task in the shape fetch_tasks/1 does", ctx do
       task = hold(ctx, "P")

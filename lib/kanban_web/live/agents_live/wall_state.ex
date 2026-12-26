@@ -18,17 +18,18 @@ defmodule KanbanWeb.AgentsLive.WallState do
   for review. The Up next card (`Kanban.Agents.UpNext.read/2`) takes two more, or three
   while a task it shows waits for another one.
 
-  `apply_payload/2` and `refresh/1` move the wall on with no query: one
-  `{:agent_activity, _}` broadcast, or the passing of time on the 15-second tick.
+  `apply_payloads/2` and `refresh/1` move the wall on with no query: the
+  `{:agent_activity, _}` broadcasts gathered over a short time
+  (`KanbanWeb.AgentsLive.WaitingEvents`), or the passing of time on the 15-second tick.
   Both work the counts out again, compare the tiles with the ones shown and send
   only the tiles that changed; a tile whose sort position changed is deleted and
   inserted again at its new place, which can be in the other group. Both go out
   together, so a tile is never in two groups. The tick sends the unchanged tiles
   again too,
   each where it is: a tile renders its ages from the clock, so one that is not
-  sent keeps the times it showed. A broadcast sends the unchanged tiles of the agent
-  that reported again as well, so their times agree with its open panel and one of
-  them carries the panel's mark. A broadcast moves only that agent,
+  sent keeps the times it showed. Broadcasts send the unchanged tiles of the agents
+  that reported again as well, so their times agree with the open panel and one of
+  them carries the panel's mark. Broadcasts move only those agents,
   and the tick moves every agent and drops a session between
   tasks that has gone Silent. The status filter applies to the tiles and never
   to the counts or the latest activity: a tile is shown while its agent is in the
@@ -262,13 +263,13 @@ defmodule KanbanWeb.AgentsLive.WallState do
   end
 
   @doc """
-  The socket with one broadcast applied: its event joins the latest activity, and
-  the tiles and the counts move when the wall holds its task. The caller has
-  checked that the viewer can see its board
-  (`KanbanWeb.AgentsLive.Activity.apply_payload/2`).
+  The socket with broadcasts applied, in the order they arrived: each event joins the
+  latest activity, and the tiles and the counts move once for all of them when the wall
+  holds a task of theirs. The caller has checked that the viewer can see their boards
+  (`KanbanWeb.AgentsLive.Activity.apply_payloads/2`).
   """
-  def apply_payload(socket, payload),
-    do: socket |> add_activity(payload) |> move_tiles(payload)
+  def apply_payloads(socket, payloads),
+    do: payloads |> Enum.reduce(socket, &add_activity(&2, &1)) |> move_tiles(payloads)
 
   # The page hears of every board the viewer can see, also while it shows one.
   defp add_activity(%{assigns: %{board_id: shown} = assigns} = socket, %{board_id: id} = payload)
@@ -279,23 +280,32 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   defp add_activity(socket, _payload), do: socket
 
-  defp move_tiles(%{assigns: %{task_sets: sets}} = socket, payload) do
-    case LiveRoster.apply_event(sets, payload) do
-      ^sets -> socket
-      updated -> move_agent(socket, updated, Filters.identity(payload))
+  defp move_tiles(%{assigns: %{task_sets: sets}} = socket, payloads) do
+    case Enum.filter(payloads, &is_map_key(sets.claims, &1.task_id)) do
+      [] -> socket
+      held -> move_agents(socket, held)
     end
   end
 
-  defp move_agent(%{assigns: assigns} = socket, sets, reporting) do
-    held = assigns.agents ++ assigns.older_idle_agents
-    agents = Filters.recompute_agent(held, sets, reporting, assigns.timezone)
+  defp move_agents(%{assigns: assigns} = socket, held) do
+    sets = Enum.reduce(held, assigns.task_sets, &LiveRoster.apply_event(&2, &1))
+    reporting = held |> Enum.map(&Filters.identity/1) |> Enum.uniq()
+    agents = reported(assigns, sets, reporting)
     new = tiles(%{assigns | agents: agents, task_sets: sets})
-    unchanged = Enum.filter(new, &(Filters.identity(&1) == reporting and shown?(&1, assigns)))
+    unchanged = Enum.filter(new, &(Filters.identity(&1) in reporting and shown?(&1, assigns)))
 
     socket |> assign(:task_sets, sets) |> assign_agents(agents) |> show(new, unchanged)
   end
 
   defp shown?(tile, %{wall_tiles: tiles}), do: tile in tiles
+
+  # Only the agents that reported are worked out again, all of them together: one at a
+  # time, agents of many people that share a name would each work out all of that name's
+  # tasks.
+  defp reported(assigns, sets, reporting) do
+    held = assigns.agents ++ assigns.older_idle_agents
+    Filters.recompute_agents(held, sets, reporting, assigns.timezone)
+  end
 
   @doc "The socket with the signals and the times worked out again from the sets it holds."
   def refresh(%{assigns: %{task_sets: sets, timezone: timezone} = assigns} = socket) do

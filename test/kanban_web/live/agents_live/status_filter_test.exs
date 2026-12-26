@@ -10,6 +10,7 @@ defmodule KanbanWeb.AgentsLive.StatusFilterTest do
   import Ecto.Query
   import Kanban.BoardsFixtures
   import Kanban.TasksFixtures
+  import KanbanWeb.AgentsLiveHelpers, only: [show_events: 1]
   import Phoenix.LiveViewTest
 
   alias Kanban.Accounts.Scope
@@ -80,9 +81,10 @@ defmodule KanbanWeb.AgentsLive.StatusFilterTest do
     do: has_element?(view, ~s(#agents-status-#{status}[aria-pressed="true"]))
 
   # The names on the tiles and in the idle strip, sorted.
+  # The agents the page shows once the events sent so far are applied.
   defp names(view) do
     view
-    |> render()
+    |> show_events()
     |> LazyHTML.from_document()
     |> LazyHTML.query("[data-wall-tile-name], [data-wall-idle-name]")
     |> Enum.map(&(&1 |> LazyHTML.text() |> String.trim()))

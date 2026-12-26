@@ -32,27 +32,25 @@ defmodule Kanban.Agents.LivePanel do
 
   `Kanban.Agents.LivePanel.Cards` builds the cards and
   `Kanban.Agents.LivePanel.Tracker` the step tracker, hooks list and log in
-  each. The number of queries never depends on how many tasks an agent holds.
+  each. `Kanban.Agents.LivePanel.Replay` finds the past claim of a replay. The
+  number of queries never depends on how many tasks an agent holds.
   """
 
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
   alias Kanban.AgentActivity
-  alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.AgentActivity.HeldClaim
   alias Kanban.AgentFollows
-  alias Kanban.Agents
   alias Kanban.Agents.Agent
   alias Kanban.Agents.Claims
   alias Kanban.Agents.HookOutcome
   alias Kanban.Agents.LivePanel.Cards
+  alias Kanban.Agents.LivePanel.Replay
   alias Kanban.Agents.LiveRoster
-  alias Kanban.Agents.Queries
   alias Kanban.Agents.Rollup
   alias Kanban.Agents.Roster
   alias Kanban.Agents.TaskStep
-  alias Kanban.Tasks.AgentName
   alias Kanban.Tasks.TaskClaim
   alias Kanban.Timezone
 
@@ -150,7 +148,7 @@ defmodule Kanban.Agents.LivePanel do
     timezone = Keyword.get(opts, :timezone, @default_timezone)
     sets = Keyword.get_lazy(opts, :sets, fn -> LiveRoster.fetch(scope) end)
 
-    case find_agent(sets, timezone, identity) do
+    case LiveRoster.agent(sets, timezone, identity) do
       nil -> :not_found
       agent -> {:ok, panel(agent, read(scope, agent, sets, timezone))}
     end
@@ -210,7 +208,7 @@ defmodule Kanban.Agents.LivePanel do
   end
 
   defp rebuild(%{header: header} = panel, source) do
-    case find_agent(source.sets, source.timezone, {header.name, header.owner_key}) do
+    case LiveRoster.agent(source.sets, source.timezone, {header.name, header.owner_key}) do
       nil -> panel
       agent -> panel(agent, source)
     end
@@ -234,21 +232,7 @@ defmodule Kanban.Agents.LivePanel do
   """
   @spec replay(Scope.t() | nil, identity(), integer() | String.t(), keyword()) ::
           {:ok, Cards.card()} | :not_found
-  def replay(scope, identity, task_id, opts \\ [])
-
-  def replay(%Scope{user: %User{}} = scope, {_name, _owner_key} = identity, task_id, opts) do
-    with {:ok, id} <- parse_task_id(task_id),
-         %{} = task <- Queries.fetch_task(scope, id) do
-      replay_task(scope, identity, task, Keyword.get(opts, :timezone, @default_timezone))
-    else
-      _missing -> :not_found
-    end
-  end
-
-  def replay(_scope, _identity, _task_id, _opts), do: :not_found
-
-  defp find_agent(sets, timezone, identity),
-    do: sets |> LiveRoster.agents(timezone) |> Enum.find(&(identity(&1) == identity))
+  defdelegate replay(scope, identity, task_id, opts \\ []), to: Replay
 
   defp identity(%Agent{name: name, owner_key: owner_key}), do: {name, owner_key}
 
@@ -424,9 +408,12 @@ defmodule Kanban.Agents.LivePanel do
   # A completed task keeps its `completed_at` only while it is completed, but
   # an older row may not have, so both are asked for.
   defp completed_by?(%{status: :completed, completed_at: %DateTime{}} = task, identity),
-    do: own_name(Claims.completer(task), identity) != nil
+    do: rolled(Claims.completer(task)) == identity
 
   defp completed_by?(_task, _identity), do: false
+
+  defp rolled(nil), do: nil
+  defp rolled(actor), do: Rollup.rolled_identity(actor)
 
   defp earlier_today(completed, timezone) do
     today = Timezone.local_today(timezone)
@@ -495,97 +482,5 @@ defmodule Kanban.Agents.LivePanel do
     |> Enum.map(& &1.last_signal_at)
     |> Enum.reject(&is_nil/1)
     |> Enum.max(DateTime, fn -> nil end)
-  end
-
-  # ---------------------------------------------------------------------------
-  # Replay
-  # ---------------------------------------------------------------------------
-
-  defp replay_task(scope, identity, %{id: id} = task, timezone) do
-    events = AgentActivity.list_for_tasks(scope, [id])
-
-    with {:ok, entry} <- past_claim(task, identity, Map.get(events, id, [])),
-         reads = Cards.read(scope, [task], Timezone.local_now(timezone)),
-         [card] <- Cards.build_all([entry], events, reads) do
-      {:ok, card}
-    else
-      _not_found -> :not_found
-    end
-  end
-
-  # The agent's last claim of the task, with the name it worked under.
-  defp past_claim(task, identity, events) do
-    claims = claim_times(task)
-
-    with {:ok, start, actor} <- find_claim(task, identity, events, claims) do
-      ended =
-        not holds?(task, identity) or start != List.last(claims) or released?(task, start)
-
-      {:ok, %{task: task, window: {start, next_claim(claims, start)}, ended: ended, actor: actor}}
-    end
-  end
-
-  # A released claim stays over when its creator holds the task again unclaimed.
-  defp released?(task, start), do: start != nil and is_nil(task.claimed_at)
-
-  # Whether the agent holds the task now, by the rule build/3's cards follow.
-  defp holds?(task, identity),
-    do: [task] |> Roster.held_tasks(identity) |> Claims.held_refs(nil, nil) != []
-
-  # A claim made before claims were recorded has only the task's own time.
-  defp claim_times(task) do
-    case TaskClaim.claim_times(task.id) do
-      [] -> List.wrap(task.claimed_at)
-      times -> times
-    end
-  end
-
-  defp find_claim(task, identity, events, claims) do
-    cond do
-      actor = own_name(Claims.recorded_claimer(task), identity) ->
-        {:ok, List.last(claims), actor}
-
-      actor = own_name(Claims.completer(task), identity) ->
-        {:ok, completed_claim(claims, task), actor}
-
-      event = last_own_event(events, identity) ->
-        {:ok, claim_at(claims, event.occurred_at), event.agent_name}
-
-      true ->
-        :not_found
-    end
-  end
-
-  # The name an actor worked under when its work counts under `identity`.
-  defp own_name({name, _owner_key} = actor, identity),
-    do: if(Rollup.rolled_identity(actor) == identity, do: name)
-
-  defp own_name(nil, _identity), do: nil
-
-  defp last_own_event(events, identity) do
-    events
-    |> Enum.filter(&(&1 |> event_actor() |> Rollup.rolled_identity() == identity))
-    |> List.last()
-  end
-
-  # Completion times are stored to the second, so a claim in the same second
-  # counts as made before it.
-  defp completed_claim(claims, task) do
-    case task.review_requested_at || task.completed_at do
-      nil -> List.last(claims)
-      at -> claim_at(claims, DateTime.add(at, 999_999, :microsecond))
-    end
-  end
-
-  defp claim_at(claims, at),
-    do: claims |> Enum.reject(&DateTime.after?(&1, at)) |> List.last()
-
-  defp next_claim(claims, nil), do: List.first(claims)
-  defp next_claim(claims, start), do: Enum.find(claims, &DateTime.after?(&1, start))
-
-  # The name as the roster shows it, since an event keeps what the agent sent.
-  defp event_actor(%ActivityEvent{agent_name: name, owner_id: owner_id}) do
-    owner = owner_id && %{id: owner_id}
-    {AgentName.sanitize(name), Agents.owner_key_for_owner(owner)}
   end
 end
