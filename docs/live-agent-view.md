@@ -54,14 +54,14 @@ The first card counts the work going on:
 - **Waiting**: agents with a task in Review and none in Doing.
 - **Idle**: agents with no task and no session between tasks that were active in the last 24 hours. An older one is not counted, and is behind the last line of [the idle agents](#the-idle-agents). A dormant agent, one with no activity for 14 days, is not on the wall at all.
 - **Silent**: agents whose light is **Silent**. The line under it gives the limit, 30 minutes by default.
-- **Failed hook**: agents whose light is **Failed**. A goal whose after-goal step failed is no agent's, so it is counted under **Needs you** only.
+- **Failed hook**: agents whose light is **Failed**. An agent that waits for you is not in it: its tasks count under **Needs you**. A goal whose after-goal step failed is no agent's, so it is counted under **Needs you** only.
 - **Stuck**: agents without live reporting that are stuck. It shows only when there are any. See [Failed and Stuck](#failed-and-stuck).
 
 The second card, **Today**, counts the tasks **Created**, **Claimed**, **Completed** and **Approved** today, in your timezone. [Finished today](#finished-today) lists the completed ones.
 
 ### The status buttons
 
-The wall has one button for each status: **All**, **Active**, **Quiet**, **Silent**, **Failed hook**, **Between tasks**, **Waiting** and **Idle**. One is chosen at a time, and it has a check mark. A status shows every tile and card of the agents in it, except for two: **Between tasks** shows only the cards of sessions between tasks, and **Idle** shows only the idle agents. The tile of a goal whose after-goal step failed shows with **All** and **Failed hook** only.
+The wall has one button for each status: **All**, **Waiting for you**, **Active**, **Quiet**, **Silent**, **Failed hook**, **Between tasks**, **Waiting** and **Idle**. One is chosen at a time, and it has a check mark. A status shows every tile and card of the agents in it, except for two: **Between tasks** shows only the cards of sessions between tasks, and **Idle** shows only the idle agents. **Waiting for you** shows the agents that have stopped to wait for an answer from their user, and **Waiting** the ones whose task waits for a review. The tile of a goal whose after-goal step failed shows with **All** and **Failed hook** only.
 
 The buttons change the cards and the idle agents, never the counts, the tasks finished today, the tasks that are up next or the latest activity. The status is kept in the page address, so you can reload or share the wall as you see it. When there is nothing to show, the wall says *No task is claimed right now.*, or names the status you chose.
 
@@ -71,6 +71,7 @@ There is one tile for each task an agent holds in Doing or Review, so an agent w
 
 - The agent's name and the owner.
 - The [signal light](#the-signal-light) and how long ago the last signal came, when the task has one.
+- What the agent waits for, when it has stopped to wait for its user: **Needs permission** or **Asked a question**, with how long ago the wait started, as in *Needs permission · 4m ago*, and *Answer where the agent runs.* See [An agent that waits for you](#an-agent-that-waits-for-you).
 - The task's identifier with the step the agent is in and the time in it, or **Waiting for review** and how long it has waited. When no step is running, such as after a failed hook, it says **Working** and counts from the claim. A task in Doing whose claim has sent no signal and no step, such as one from an older plugin, shows *No live reporting - update the Stride plugin* instead, with no step or time.
 - The task's title.
 - One line with the identifier of the task's goal, the name of its delivery target, and the subagent that does the work, as in *Goal G12 · Target Spring release · via stride:task-runner*. A part Stride does not know is left out: a goal is named only when it has a target that is not archived. A target you rename or archive changes here the next time the page reads the data. A long target name is cut to fit.
@@ -92,9 +93,10 @@ They are in two groups, each under its own heading. A task has one tile, in one 
 
 **Needs you** holds the tasks and goals that wait for someone, in this order:
 
-1. Tasks whose latest hook failed, also when they are in Review, and goals whose after-goal step failed, the oldest first. A task counts from the start of its step, or from the claim, and a goal from its last attempt. The button of a task is **See the failure**. A goal has **Open goal** and, if you may change its board, **Mark as finished**.
-2. **Silent** tasks, and **Stuck** tasks of agents without live reporting. Their button is **Check on it**.
-3. Tasks waiting for review, the longest waiting first. Their button is **Review**.
+1. Tasks whose agent waits for its user, the longest waiting first, since nothing goes on until you answer. Their button is **Check on it**.
+2. Tasks whose latest hook failed, also when they are in Review, and goals whose after-goal step failed, the oldest first. A task counts from the start of its step, or from the claim, and a goal from its last attempt. The button of a task is **See the failure**. A goal has **Open goal** and, if you may change its board, **Mark as finished**.
+3. **Silent** tasks, and **Stuck** tasks of agents without live reporting. Their button is **Check on it**.
+4. Tasks waiting for review, the longest waiting first. Their button is **Review**.
 
 **Working** holds the rest, in this order:
 
@@ -103,6 +105,14 @@ They are in two groups, each under its own heading. A task has one tile, in one 
 3. Tasks still in Review whose reviewer asked for changes, until the agent moves them back to Doing, and any other task in Review that waits for no decision.
 
 **See the failure** and **Check on it** open [the agent's panel](#an-agents-panel), as selecting the tile does. While the panel is open they move the keyboard focus to it and don't close it. **Review** opens the task on the Review page. Only someone who may review on the task's board sees it: anyone else sees the same tile without a button.
+
+### An agent that waits for you
+
+An agent sometimes stops until its user answers: it needs permission to do something, or it has asked a question. When its plugin [reports the wait](api/post_tasks_id_activity.md#waiting-for-the-user), the light of the task's tile turns to **Waiting for you** and the tile moves to the top of **Needs you**, without a reload. It moves back when the agent reports that you have answered.
+
+Stride knows only that the agent waits, for which of the two and since when. It is never sent what was asked, so read the question and answer it where the agent runs: you cannot answer it here. The card of the task in [the agent's panel](#an-agents-panel) says the same as the tile. When the agent reports a kind of wait this version does not know, both show the light and the time without a reason.
+
+Only the task that waits moves. When its agent holds another task and goes on with it, that tile stays under **Working**. A wait stops showing when the task's claim runs out, up to four hours after the wait started.
 
 ### The idle agents
 
@@ -154,9 +164,9 @@ Each entry has its time, the agent and the task, or the goal for `after_goal`, h
 
 ### How the wall updates
 
-The wall updates live. A step or hook event changes its tile without a reload, can move it to the other group, and joins the latest activity. A claim, a move to Review, a completion, a claimed task that someone archives, restores, deletes or moves to another column, a session that starts or ends, and an after-goal attempt of a goal make the page read the data again. So does any later change to a goal whose after-goal step was tried, such as archiving or deleting it, or to a task of a goal that has a tile, so the goal's tile comes and goes without a reload. A change that can alter [Up next](#up-next) does too: one to a task in Ready or to the order of the tasks there, to a task that one waits for or shares files with, or to the board's columns. The tiles, the counts, the idle agents, the tasks finished today, the tasks that are up next and the latest activity then follow together. A claim that expires while its task is still in Ready changes nothing by itself, so that task joins **Up next** the next time the page reads the data. The card of a session between tasks goes when the session claims a task, ends or sends no signal for as long as makes a claim **Silent**.
+The wall updates live. A step or hook event changes its tile without a reload, can move it to the other group, and joins the latest activity. The times on that agent's other tiles move on with it. A claim, a move to Review, a completion, a claimed task that someone archives, restores, deletes or moves to another column, a session that starts or ends, and an after-goal attempt of a goal make the page read the data again. So does the start or the end of a wait for the user, and any later change to a goal whose after-goal step was tried, such as archiving or deleting it, or to a task of a goal that has a tile, so the goal's tile comes and goes without a reload. A change that can alter [Up next](#up-next) does too: one to a task in Ready or to the order of the tasks there, to a task that one waits for or shares files with, or to the board's columns. The tiles, the counts, the idle agents, the tasks finished today, the tasks that are up next and the latest activity then follow together. A claim that expires while its task is still in Ready changes nothing by itself, so that task joins **Up next** the next time the page reads the data. The card of a session between tasks goes when the session claims a task, ends or sends no signal for as long as makes a claim **Silent**.
 
-Every 15 seconds the signal lights, the counts, the idle agents, the tasks finished today and every elapsed time on the tiles move on from what the page has already read, so a light can turn without a new event. A task that goes **Silent** moves to **Needs you** then.
+Every 15 seconds the signal lights, the counts, the idle agents, the tasks finished today and every elapsed time on the tiles move on from what the page has already read, so a light can turn without a new event. The panel's times move on too, among them how long an agent has waited for you. A task that goes **Silent** moves to **Needs you** then.
 
 ### An agent's panel
 
@@ -176,7 +186,7 @@ The header shows the agent's avatar and name. Under the name is a short line, fo
 
 Beside the name there can be three markers:
 
-- **Last signal**, with the time and how long ago it was, beside the agent's signal light: **Active**, **Quiet**, **Silent** or **Failed**. See [The signal light](#the-signal-light).
+- **Last signal**, with the time and how long ago it was, beside the agent's signal light: **Waiting for you**, **Active**, **Quiet**, **Silent** or **Failed**. See [The signal light](#the-signal-light).
 - **Stuck**, only for an agent that does not report live. See [Failed and Stuck](#failed-and-stuck).
 - **Failed**, when a hook failed. See [Failed and Stuck](#failed-and-stuck).
 
@@ -194,6 +204,8 @@ The task card shows:
 
 - The task's identifier and title, as a link to the task.
 - The goal it belongs to, as *Goal* and the goal's identifier, and the goal's target, as *Target* and its name with **Complete**, **On-track**, **At-risk** or **Missed**. If you cannot see the goal, neither shows.
+
+When the task's agent waits for its user, the light **Waiting for you** comes next, with **Needs permission** or **Asked a question**, how long ago the wait started and *Answer where the agent runs.* See [An agent that waits for you](#an-agent-that-waits-for-you).
 
 Under them is one line of facts. Each fact shows only when it is known, in this order:
 
@@ -321,26 +333,27 @@ The task's tile on `/agents` shows the same command on one line, such as `after_
 
 On `/agents`, each tile shows the signal light of its task beside the agent's name, with how long ago the last signal came. The panel's header shows the light beside its last signal.
 
+- **Waiting for you**: the agent has stopped to wait for its user, whatever its last signal or hook says. It shows only while the task is in Doing and its claim lasts. The tile then gives the time of the wait in place of the last signal's. See [An agent that waits for you](#an-agent-that-waits-for-you).
 - **Active**: the last signal came less than 2 minutes ago.
 - **Quiet**: the last signal came 2 to 30 minutes ago.
 - **Silent**: the last signal came more than 30 minutes ago. It shows only while the task is in Doing.
 - **Failed**: the task's latest hook failed or timed out and no newer attempt has started. Only an agent that reports live has this light.
 
-A task in Review is never **Silent**, and nor is a task whose agent reports that it waits for its user: however old its last signal gets, it stays **Quiet** for as long as the wait is on, up to four hours, and its followers get no notice. It still shows **Active** while its signals are fresh, and **Failed** when its latest hook failed. When a task goes back from Review to Doing, by a review that asks for changes or by a move on the board, its agent gets the same 30 minutes from that move before it is **Silent**, however long the task waited for review. An agent whose plugin sends no signals has no light, so it is never **Silent** or **Failed** here. A failed hook on such an agent still shows on its tile and as **Failed** in the panel's header, without a light. See [Failed and Stuck](#failed-and-stuck).
+A task in Review is never **Silent**, and nor is a task whose agent waits for its user: however old its last signal gets, it is **Waiting for you** for as long as the wait is on, up to four hours, and its followers get no silence notice. A failed hook on that task shows on its tile and as **Failed** in the panel's header, and the light turns to **Failed** when the wait ends, unless a newer hook run has started. When a task goes back from Review to Doing, by a review that asks for changes or by a move on the board, its agent gets the same 30 minutes from that move before it is **Silent**, however long the task waited for review. An agent whose plugin sends no signals has no light, so it is never **Silent** or **Failed** here. A failed hook on such an agent still shows on its tile and as **Failed** in the panel's header, without a light. See [Failed and Stuck](#failed-and-stuck).
 
 The 2 and 30 minutes are the defaults of `active_minutes` and `silent_minutes`, and the 60 minutes of **Stuck** is the default of `stuck_minutes`, under `config :kanban, Kanban.Agents` in `config/config.exs`. They can be changed there.
 
 The light turns by itself when signals stop. Every 15 seconds `/agents` and the agent's page work out each light again, so an agent that goes quiet moves from **Active** to **Quiet** and then to **Silent** without a reload.
 
-The [first card](#the-counts) of `/agents` counts each agent that reports live once, under its worst light, as Silent and Failed hook. An agent without live reporting has no light, so it is in neither count, and the card adds **Stuck** when at least one such agent is stuck. A target page names a stalled agent **Silent** when it reports live, and **Stuck** when it does not.
+The [first card](#the-counts) of `/agents` counts each agent that reports live once, under its worst light, as Silent and Failed hook. **Waiting for you** is the worst, then **Failed**, **Silent**, **Quiet** and **Active**, so an agent that waits for you is in neither count. An agent without live reporting has no light, so it is in neither count, and the card adds **Stuck** when at least one such agent is stuck. A target page names a stalled agent **Silent** when it reports live, and **Stuck** when it does not.
 
-The [status buttons](#the-status-buttons) narrow `/agents` to one status. Active, Quiet, Silent and Failed hook show only agents that report live.
+The [status buttons](#the-status-buttons) narrow `/agents` to one status. Waiting for you, Active, Quiet, Silent and Failed hook show only agents that report live.
 
 ## Failed and Stuck
 
-**Failed** shows when the newest hook run of the agent's current claim failed or timed out and no newer run has started. It is a mark, not a status: an agent that is **Failed** and holds a task in Doing still counts as Working. It goes away when any newer run of any hook starts, or when the claim ends because the task is completed, released or claimed again. On `/agents`, the task's tile moves to the top of **Needs you**.
+**Failed** shows when the newest hook run of the agent's current claim failed or timed out and no newer run has started. It is a mark, not a status: an agent that is **Failed** and holds a task in Doing still counts as Working. It goes away when any newer run of any hook starts, or when the claim ends because the task is completed, released or claimed again. On `/agents`, the task's tile moves to **Needs you**, before every task but the ones whose agents wait for you.
 
-The signal light and the Failed hook count and status of `/agents` need an agent that reports live. A hook that failed on an agent without live reporting still shows on its tile and as **Failed** in the panel's header, and the tile still moves to the top, but the agent has no light and is not in the Failed hook count or status.
+The signal light and the Failed hook count and status of `/agents` need an agent that reports live. A hook that failed on an agent without live reporting still shows on its tile and as **Failed** in the panel's header, and the tile still moves to **Needs you**, but the agent has no light and is not in the Failed hook count or status.
 
 An agent that reports live and has gone quiet for over 30 minutes (by default) is **Silent**, not **Stuck**. See [The signal light](#the-signal-light).
 

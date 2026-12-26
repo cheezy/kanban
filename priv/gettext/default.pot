@@ -22278,3 +22278,26 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Restart OpenCode (OpenCode 2: opencode service restart), then ask the agent to run this. It prints the plugin's version when the hooks are running"
 msgstr ""
+
+#: lib/kanban_web/components/user_wait_line.ex
+#, elixir-autogen, elixir-format
+msgid "Answer where the agent runs."
+msgstr ""
+
+#: lib/kanban_web/components/user_wait_line.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent wait"
+msgid "Asked a question"
+msgstr ""
+
+#: lib/kanban_web/components/user_wait_line.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent wait"
+msgid "Needs permission"
+msgstr ""
+
+#: lib/kanban_web/components/signal_light.ex
+#, elixir-autogen, elixir-format
+msgctxt "signal light"
+msgid "Waiting for you"
+msgstr ""

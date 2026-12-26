@@ -23,6 +23,11 @@ defmodule KanbanWeb.LiveAgentPanel do
   collapsed unless `expanded_sections` holds `"apps"`. Its heading sends
   `on_toggle` with `phx-value-section` `"apps"`, and the LiveView loads
   `apps_view` only while the section is expanded (W3175).
+
+  Each page passes its timer as `tick`. A tick that changes nothing in the panel
+  leaves its map equal, and LiveView would then not render the panel again: the
+  new timer makes it, so the ages move on. The card of a task whose agent waits
+  for its user has the light and the line of `KanbanWeb.UserWaitLine`.
   """
   use KanbanWeb, :html
 
@@ -43,6 +48,7 @@ defmodule KanbanWeb.LiveAgentPanel do
   alias KanbanWeb.StepTracker
   alias KanbanWeb.TaskTokens
   alias KanbanWeb.TimeAgo
+  alias KanbanWeb.UserWaitLine
 
   @minute 60
   @hour 60 * @minute
@@ -51,6 +57,7 @@ defmodule KanbanWeb.LiveAgentPanel do
   @doc "Renders the panel for one agent."
   attr :panel, :map, required: true, doc: "the map of `Kanban.Agents.LivePanel.build/3`"
   attr :now, :any, default: nil, doc: "the moment ages are counted to; the current time if nil"
+  attr :tick, :any, default: nil, doc: "changes on every tick, so the ages are counted again"
   attr :show_live_link, :boolean, default: false, doc: "whether to link to the full page"
   attr :show_apps, :boolean, default: true, doc: "whether it has the apps section"
   attr :expanded_sections, :any, default: nil, doc: "a MapSet of expanded sections, or nil"
@@ -273,6 +280,8 @@ defmodule KanbanWeb.LiveAgentPanel do
           </span>
         </div>
       </div>
+
+      <UserWaitLine.line wait={@card.user_wait} now={@now} light? />
 
       <p data-live-panel-facts style="margin: 0; font-size: 12px; color: var(--ink-3);">
         <span :for={{fact, index} <- @card |> facts() |> Enum.with_index()} :key={fact}>

@@ -22212,3 +22212,26 @@ msgstr "OpenCode 2：将插件添加到同一文件的 plugins 键下"
 #, elixir-autogen, elixir-format
 msgid "Restart OpenCode (OpenCode 2: opencode service restart), then ask the agent to run this. It prints the plugin's version when the hooks are running"
 msgstr "重启 OpenCode（OpenCode 2：opencode service restart），然后让代理运行此命令。钩子正常运行时，它会输出插件的版本"
+
+#: lib/kanban_web/components/user_wait_line.ex
+#, elixir-autogen, elixir-format
+msgid "Answer where the agent runs."
+msgstr "请在代理运行的地方回答。"
+
+#: lib/kanban_web/components/user_wait_line.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent wait"
+msgid "Asked a question"
+msgstr "提出了问题"
+
+#: lib/kanban_web/components/user_wait_line.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent wait"
+msgid "Needs permission"
+msgstr "需要授权"
+
+#: lib/kanban_web/components/signal_light.ex
+#, elixir-autogen, elixir-format
+msgctxt "signal light"
+msgid "Waiting for you"
+msgstr "等待您处理"

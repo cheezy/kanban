@@ -167,6 +167,7 @@ defmodule Kanban.Agents.Queries do
         claimed_by_agent: t.claimed_by_agent,
         last_signal_at: t.last_signal_at,
         user_wait_kind: t.user_wait_kind,
+        user_wait_started_at: t.user_wait_started_at,
         review_status: t.review_status,
         needs_review: t.needs_review,
         time_spent_minutes: t.time_spent_minutes,

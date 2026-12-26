@@ -31,10 +31,14 @@ defmodule KanbanWeb.WallTile do
   the agent's live panel beside the tiles or, without room for that, the agent's
   own page. The tile of the agent whose panel is open is marked.
 
+  A tile whose agent waits for its user says for what and since when
+  (`KanbanWeb.UserWaitLine`), and its light then has no age of its own.
+
   A tile that needs the user has one button, by its `need`: *See the failure* or
-  *Check on it*, which open the same panel or page (`KanbanWeb.WallOpener.action/1`),
-  or *Review*, which opens the task at `/review?task=ID` and is there only for a viewer
-  who may decide that review. The Review page checks that again itself.
+  *Check on it* (a Silent task, or an agent that waits for its user), which open the
+  same panel or page (`KanbanWeb.WallOpener.action/1`), or *Review*, which opens the
+  task at `/review?task=ID` and is there only for a viewer who may decide that review.
+  The Review page checks that again itself.
 
   A long title is cut with an ellipsis by CSS only: the full title stays in the
   tile's text and in its tooltip. A long target or subagent name is cut the same
@@ -52,6 +56,7 @@ defmodule KanbanWeb.WallTile do
   alias KanbanWeb.LocalTime
   alias KanbanWeb.SignalLight
   alias KanbanWeb.StepTracker
+  alias KanbanWeb.UserWaitLine
   alias KanbanWeb.WallOpener
 
   @doc """
@@ -192,8 +197,14 @@ defmodule KanbanWeb.WallTile do
       data-column={@tile.column}
     >
       <:light>
-        <SignalLight.signal_light state={@tile.signal} at={@tile.last_signal_at} now={@now} />
+        <SignalLight.signal_light
+          state={@tile.signal}
+          at={if @tile.need != :answer, do: @tile.last_signal_at}
+          now={@now}
+        />
       </:light>
+
+      <UserWaitLine.line wait={@tile.user_wait} now={@now} />
 
       <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
         <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0;">
@@ -207,7 +218,7 @@ defmodule KanbanWeb.WallTile do
 
       <AgentHookOutcome.line entry={@tile} />
 
-      <:action :if={@tile.need in [:failure, :silence]}>
+      <:action :if={@tile.need in [:answer, :failure, :silence]}>
         <WallOpener.action
           id={dom_id(@tile)}
           name={@tile.name}
@@ -245,7 +256,7 @@ defmodule KanbanWeb.WallTile do
   def activity_label(_activity), do: nil
 
   defp action_label(:failure), do: gettext("See the failure")
-  defp action_label(:silence), do: gettext("Check on it")
+  defp action_label(need) when need in [:answer, :silence], do: gettext("Check on it")
 
   attr :tile, :map, required: true
   attr :name, :string, required: true, doc: "an agent or a person, or nil"

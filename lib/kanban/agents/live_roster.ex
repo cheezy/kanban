@@ -99,7 +99,8 @@ defmodule Kanban.Agents.LiveRoster do
         task
         | last_signal_at: signal.last_signal_at,
           claim_expires_at: signal.claim_expires_at,
-          user_wait_kind: signal.user_wait && signal.user_wait.kind
+          user_wait_kind: signal.user_wait && signal.user_wait.kind,
+          user_wait_started_at: signal.user_wait && signal.user_wait.started_at
       }
   end
 

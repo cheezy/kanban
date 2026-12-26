@@ -30,6 +30,7 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
   @finished_lead "See what was finished today on the wall."
   @goal_lead "A goal whose after-goal step failed shows under Needs you."
   @up_next_lead "See what is up next on the Agents page."
+  @wait_lead "See when an agent waits for you."
 
   # Four tasks ready and one for each reason a task in Ready cannot start.
   @up_next_reasons [
@@ -179,12 +180,12 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
 
     test "every text names the two groups and the button of each tile that needs the user" do
       buttons =
-        for need <- [:failure, :silence, :review] do
+        for need <- [:answer, :failure, :silence, :review] do
           [button] = labels(tile(need), "[data-wall-action=panel], [data-wall-action=review]")
           String.trim_trailing(button, " W1")
         end
 
-      assert buttons == ["See the failure", "Check on it", "Review"]
+      assert buttons == ["Check on it", "See the failure", "Check on it", "Review"]
 
       for {name, text} <- [
             {"the user page", page_wall_section()},
@@ -196,6 +197,38 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
       end
 
       assert changelog_html_entry(@groups_lead) == changelog_entry(@groups_lead)
+    end
+
+    test "every text describes the tile of an agent that waits for its user as rendered" do
+      words =
+        for kind <- [:permission, :question] do
+          wait = %{kind: kind, started_at: DateTime.add(DateTime.utc_now(), -250)}
+          html = tile(:answer, %{signal: :waiting_for_you, user_wait: wait})
+          [light] = labels(html, "[data-signal-light-label]")
+          [reason] = labels(html, "[data-user-wait-reason]")
+          [hint] = labels(html, "[data-user-wait-hint]")
+          {light, reason, hint}
+        end
+
+      page = page_wall_section()
+
+      for {light, reason, hint} <- words do
+        assert page =~ "*#{hint}*"
+
+        for text <- [
+              page,
+              guide_step("watching-your-agents", "The Tiles"),
+              changelog_entry(@wait_lead)
+            ] do
+          assert light in bold(text)
+          assert reason in bold(text)
+          # No text says that Stride knows what was asked.
+          assert text =~ "where the agent runs"
+          refute text =~ ~r/live view/i
+        end
+      end
+
+      assert changelog_html_entry(@wait_lead) == changelog_entry(@wait_lead)
     end
 
     test "every text describes the tile of a goal whose after-goal step failed" do
@@ -236,7 +269,7 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
     end
 
     # A tile that needs the user, whose review the viewer may decide.
-    defp tile(need) do
+    defp tile(need, attrs \\ %{}) do
       tile = %{
         kind: :task,
         group: :needs_you,
@@ -259,11 +292,12 @@ defmodule Kanban.LiveAgentViewWallDocsTest do
         failed: false,
         stuck: false,
         signal: nil,
-        last_signal_at: nil
+        last_signal_at: nil,
+        user_wait: nil
       }
 
       (&WallTile.tile/1)
-      |> render_component(tile: tile, reviewable?: true)
+      |> render_component(tile: Map.merge(tile, attrs), reviewable?: true)
       |> LazyHTML.from_fragment()
     end
 

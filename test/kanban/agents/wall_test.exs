@@ -32,10 +32,17 @@ defmodule Kanban.Agents.WallTest do
         live_reporting: true,
         waiting_since: nil,
         last_hook_outcome: nil,
-        failed: false
+        failed: false,
+        user_wait: nil
       },
       attrs
     )
+  end
+
+  # An entry whose agent has waited for its user for `seconds`.
+  defp waits(id, seconds, attrs \\ %{}) do
+    wait = %{kind: :permission, started_at: ago(seconds)}
+    in_step(id, 5, Map.merge(%{signal: :waiting_for_you, user_wait: wait}, attrs))
   end
 
   # An entry `seconds` into its current step.
@@ -295,6 +302,71 @@ defmodule Kanban.Agents.WallTest do
 
       assert %{via: nil, signal: nil, stuck: false, failed: false, live_reporting: false} = tile
       assert tile.last_hook_outcome == nil
+    end
+  end
+
+  describe "tiles/3 while an agent waits for its user" do
+    test "a waiting task is first under Needs you with its reason and time" do
+      held = [
+        in_step(1, 99_999, %{failed: true, signal: :failed}),
+        in_step(2, 99_999, %{signal: :silent}),
+        entry(3, %{column: :review, waiting_since: ago(99_999), signal: nil}),
+        waits(4, 5),
+        in_step(5, 99_999)
+      ]
+
+      assert [first | others] = tiles = Wall.tiles([agent("Opus", held)], @now)
+
+      assert %{task_id: 4, group: :needs_you, need: :answer, signal: :waiting_for_you} = first
+      assert first.user_wait == %{kind: :permission, started_at: ago(5)}
+      assert Enum.map(others, & &1.task_id) == [1, 2, 3, 5]
+      assert Enum.map(others, & &1.user_wait) == [nil, nil, nil, nil]
+      assert Enum.count(tiles, &(&1.group == :needs_you)) == 4
+    end
+
+    test "the agent waiting longest comes first" do
+      agents = [
+        agent("Newest", [waits(1, 10, %{step_started_at: ago(9_000)})]),
+        agent("Longest", [waits(2, 600)]),
+        agent("Middle", [waits(3, 60)])
+      ]
+
+      # By the wait's start, whatever the step, the name or the order read.
+      assert ids(agents) == [2, 3, 1]
+      assert agents |> Enum.reverse() |> ids() == [2, 3, 1]
+    end
+
+    test "waits of one second keep one order, by agent name" do
+      agents = [agent("Zed", [waits(1, 60)]), agent("Abe", [waits(2, 60)])]
+
+      assert ids(agents) == [2, 1]
+      assert agents |> Enum.reverse() |> ids() == [2, 1]
+    end
+
+    # Edge case: one agent with a waiting task and a working one.
+    test "an agent with two tasks moves only the waiting one" do
+      assert [waiting, working] =
+               Wall.tiles([agent("Opus", [in_step(1, 500), waits(2, 5)])], @now)
+
+      assert {waiting.task_id, waiting.group, waiting.need} == {2, :needs_you, :answer}
+      assert {working.task_id, working.group, working.need} == {1, :working, nil}
+      assert working.user_wait == nil
+    end
+
+    # Edge case: a failed hook and a wait on one task.
+    test "a task that failed a hook and waits needs an answer, not a look at the failure" do
+      both = waits(1, 5, %{failed: true})
+      failed = in_step(2, 9_000, %{failed: true, signal: :failed})
+
+      assert [%{task_id: 1, need: :answer, failed: true}, %{task_id: 2, need: :failure}] =
+               Wall.tiles([agent("Opus", [failed, both])], @now)
+    end
+
+    test "a wait with no start time comes after the others that wait" do
+      unknown = waits(1, 5, %{user_wait: %{kind: :question, started_at: nil}})
+      failed = in_step(3, 9_000, %{failed: true, signal: :failed})
+
+      assert ids([agent("Opus", [unknown, waits(2, 5), failed])]) == [2, 1, 3]
     end
   end
 

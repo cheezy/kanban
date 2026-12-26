@@ -109,10 +109,15 @@ defmodule KanbanWeb.AgentsLive.TickTest do
       %{sets | tasks: aged.(sets.tasks), roster_tasks: aged.(sets.roster_tasks)}
     end
 
-    defp age_task(%{last_signal_at: %DateTime{} = at} = task, minutes),
-      do: %{task | last_signal_at: DateTime.add(at, -minutes, :minute)}
+    defp age_task(task, minutes) do
+      earlier = &(&1 && DateTime.add(&1, -minutes, :minute))
 
-    defp age_task(task, _minutes), do: task
+      %{
+        task
+        | last_signal_at: earlier.(task.last_signal_at),
+          user_wait_started_at: earlier.(task.user_wait_started_at)
+      }
+    end
 
     defp silent_count(view), do: view |> element("[data-wall-stat=silent]") |> render()
 
@@ -359,6 +364,88 @@ defmodule KanbanWeb.AgentsLive.TickTest do
       pass(view, 30)
       tick(view)
       assert panel_light?(view, "silent")
+    end
+
+    # The time passes in what the page holds, so only the page's own tick can move the
+    # text: the panel's map is the same before and after it.
+    test "the time of a wait moves on by itself, on the tile and in the panel",
+         %{conn: conn, user: user, task: task} do
+      wait_for_user(task)
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      open_panel(view)
+      page = open_live(conn, user)
+
+      for {view, places} <- [{view, [@tile, @panel]}, {page, [@panel]}] do
+        for place <- places, do: assert(wait_age?(view, place, "just now"))
+
+        pass_unseen(view, 3)
+        tick(view)
+
+        for place <- places do
+          assert wait_age?(view, place, "3m ago"), "#{place} did not move on"
+          assert has_element?(view, "#{place} [data-signal=waiting_for_you]")
+        end
+      end
+    end
+
+    # Edge case: the claim ran out while the agent waited.
+    test "a wait whose claim runs out leaves the tile and the panel on the tick",
+         %{conn: conn, task: task} do
+      wait_for_user(task)
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      open_panel(view)
+      assert has_element?(view, "#wall-needs-you #{@tile} [data-user-wait]")
+
+      update_held(view, &%{&1 | claim_expires_at: ~U[2026-01-01 00:00:00Z]})
+      tick(view)
+
+      refute has_element?(view, "[data-user-wait]")
+      refute has_element?(view, "[data-signal=waiting_for_you]")
+      assert has_element?(view, "#wall-working #{@tile}")
+    end
+
+    defp wait_for_user(task) do
+      set = [
+        user_wait_kind: :question,
+        user_wait_started_at: DateTime.utc_now(),
+        claim_expires_at: :second |> DateTime.utc_now() |> DateTime.add(4, :hour)
+      ]
+
+      Task |> where([t], t.id == ^task.id) |> Repo.update_all(set: set)
+    end
+
+    defp wait_age?(view, place, age),
+      do: has_element?(view, "#{place} [data-user-wait-age]", age)
+
+    # `minutes` pass, and the panel is what a refresh after them gives: equal to what
+    # the next tick works out, as it is when only the clock has moved.
+    defp pass_unseen(view, minutes) do
+      pass(view, minutes)
+
+      :sys.replace_state(view.pid, fn state ->
+        update_in(state.socket.assigns, fn assigns ->
+          Map.new(assigns, fn
+            {key, %{source: _} = panel} -> {key, Kanban.Agents.LivePanel.refresh(panel)}
+            other -> other
+          end)
+        end)
+      end)
+    end
+
+    defp update_held(view, fun) do
+      change = fn sets ->
+        %{sets | tasks: Enum.map(sets.tasks, fun), roster_tasks: Enum.map(sets.roster_tasks, fun)}
+      end
+
+      :sys.replace_state(view.pid, fn state ->
+        update_in(state.socket.assigns, fn assigns ->
+          Map.new(assigns, fn
+            {:task_sets, sets} -> {:task_sets, change.(sets)}
+            {key, %{source: _} = panel} -> {key, update_in(panel.source.sets, change)}
+            other -> other
+          end)
+        end)
+      end)
     end
 
     test "a replay has no timer", %{conn: conn, user: user, task: task} do

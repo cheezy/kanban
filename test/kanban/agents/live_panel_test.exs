@@ -178,7 +178,8 @@ defmodule Kanban.Agents.LivePanelTest do
   defp give_access(user, board),
     do: Repo.insert!(%BoardUser{board_id: board.id, user_id: user.id, access: :read_only})
 
-  @card_keys ~w(failed goal hooks live_reporting log source steps target task via waiting_since)a
+  @card_keys ~w(failed goal hooks live_reporting log source steps target task user_wait
+                via waiting_since)a
   @task_keys ~w(board_id claim_expires_at claimed_at column complexity completed_at id identifier
                 key_file_count needs_review title status)a
 
@@ -567,6 +568,36 @@ defmodule Kanban.Agents.LivePanelTest do
       })
 
       assert %{header: %{signal: :failed, failed: true}} = build!(ctx)
+    end
+
+    # Edge case: one agent with a waiting task and a working one.
+    test "only the card of the task whose agent waits carries the wait", ctx do
+      waiting = claim(ctx, attrs: %{title: "Asks"})
+      working = claim(ctx, attrs: %{title: "Works"})
+      started_at = DateTime.add(DateTime.utc_now(), -240)
+      set(waiting, user_wait_kind: :permission, user_wait_started_at: started_at)
+
+      assert %{header: %{signal: :waiting_for_you}, cards: cards} = build!(ctx)
+
+      assert Map.new(cards, &{&1.task.id, &1.user_wait}) == %{
+               waiting.id => %{kind: :permission, started_at: started_at},
+               working.id => nil
+             }
+    end
+
+    test "a wait whose claim ran out is on no card, on a load and on a refresh", ctx do
+      task = claim(ctx)
+      set(task, user_wait_kind: :question, user_wait_started_at: DateTime.utc_now())
+      panel = build!(ctx)
+      assert [%{user_wait: %{kind: :question}}] = panel.cards
+
+      set(task, claim_expires_at: :second |> DateTime.utc_now() |> DateTime.add(-5))
+      assert %{cards: [%{user_wait: nil}]} = build!(ctx)
+
+      ran_out = fn rows -> Enum.map(rows, &%{&1 | claim_expires_at: ~U[2026-01-01 00:00:00Z]}) end
+
+      aged = update_in(panel.source.sets, &%{&1 | roster_tasks: ran_out.(&1.roster_tasks)})
+      assert %{cards: [%{user_wait: nil}]} = LivePanel.refresh(aged)
     end
 
     test "a failed hook on a claim with no heartbeat leaves the header's signal nil", ctx do

@@ -1,7 +1,7 @@
 defmodule Kanban.AgentActivity.Liveness do
   @moduledoc """
-  The signal light of one held task: Active, Quiet, Silent or Failed (Live
-  Agent View design, section 10.1; section 13.1).
+  The signal light of one held task: Waiting for you, Failed, Active, Quiet or
+  Silent (Live Agent View design, section 10.1; section 13.1).
 
   Every reader of the light computes it here, so the wall's tiles, the
   counts, the status filter and the live panel cannot disagree. It is pure:
@@ -18,12 +18,14 @@ defmodule Kanban.AgentActivity.Liveness do
     * `failed?/1`: whether a hook outcome is Failed.
     * `waiting?/2`: whether the agent waits for its user, so that its silence
       counts neither as Silent nor as stuck.
+    * `user_wait/2`: what it waits for and since when, for a page to show.
   """
 
   alias Kanban.AgentActivity.Steps
+  alias Kanban.AgentActivity.UserWait
   alias Kanban.Agents
 
-  @type state :: :active | :quiet | :silent | :failed
+  @type state :: :waiting_for_you | :active | :quiet | :silent | :failed
 
   @type thresholds :: %{
           required(:active_minutes) => pos_integer(),
@@ -41,6 +43,9 @@ defmodule Kanban.AgentActivity.Liveness do
   outcome of the claim, `Kanban.Agents.HookOutcome`). Any of those but `column`
   may be missing and counts as nil. In order of precedence:
 
+    * `:waiting_for_you`: the agent of a task in Doing waits for its user
+      (`user_wait/2`). Nothing goes on until the user acts, so it comes before a
+      failed hook, and a wait in the claim's own second counts too.
     * `nil`: the claim has sent no heartbeat (`heartbeat?/1`), as with a
       legacy agent, whatever its hooks did. It keeps the stuck threshold
       that `Kanban.Agents.Roster.stuck_task?/2` applies.
@@ -48,18 +53,18 @@ defmodule Kanban.AgentActivity.Liveness do
       attempt has started (`failed?/1`), in Doing or Review.
     * `:silent`: only for a task in Doing, whose `last_signal/1` is more than
       `silent_minutes` old. A task in Review waits on a person and is never
-      silent, and nor is one whose agent waits for its user (`waiting?/2`).
+      silent.
     * `:active`: the last signal is less than `active_minutes` old, or later
       than `now`, as clock skew can make it.
     * `:quiet`: otherwise, from exactly `active_minutes` to exactly
-      `silent_minutes`, or for as long as the agent or the task waits on a
-      person.
+      `silent_minutes`, or for as long as the task waits on a person in Review.
   """
   @spec signal_state(map(), thresholds(), NaiveDateTime.t() | DateTime.t()) :: state() | nil
   def signal_state(task, thresholds, now) do
     now = naive(now)
 
     cond do
+      user_wait(task, now) -> :waiting_for_you
       not heartbeat?(task) -> nil
       failed?(Map.get(task, :last_hook_outcome)) -> :failed
       silent?(task, thresholds, now) -> :silent
@@ -106,6 +111,18 @@ defmodule Kanban.AgentActivity.Liveness do
     Map.get(task, :user_wait_kind) != nil and claimed?(expires_at, now)
   end
 
+  @doc """
+  The wait of `task` for its user that is on at `now`, or nil: the task is in Doing
+  and `waiting?/2` is true. The one source of what a page shows of a wait, by the
+  rule its light goes by. `started_at` is nil for a map without the start time.
+  """
+  @spec user_wait(map(), NaiveDateTime.t() | DateTime.t()) ::
+          %{kind: UserWait.kind(), started_at: DateTime.t() | nil} | nil
+  def user_wait(task, now) do
+    if waiting?(task, now) and Agents.doing?(task),
+      do: %{kind: task.user_wait_kind, started_at: Map.get(task, :user_wait_started_at)}
+  end
+
   defp claimed?(nil, _now), do: true
 
   defp claimed?(expires_at, now),
@@ -131,9 +148,7 @@ defmodule Kanban.AgentActivity.Liveness do
   defp newest(stamps), do: Enum.max(stamps, NaiveDateTime)
 
   defp silent?(task, %{silent_minutes: minutes}, now),
-    do:
-      Agents.doing?(task) and not waiting?(task, now) and
-        older_than?(last_signal(task), now, minutes)
+    do: Agents.doing?(task) and older_than?(last_signal(task), now, minutes)
 
   defp older_than?(stamp, now, minutes),
     do: NaiveDateTime.compare(stamp, cutoff(now, minutes)) == :lt

@@ -59,7 +59,8 @@ defmodule KanbanWeb.WallTileTest do
         failed: false,
         stuck: false,
         signal: :active,
-        last_signal_at: DateTime.add(@now, -5)
+        last_signal_at: DateTime.add(@now, -5),
+        user_wait: nil
       },
       attrs
     )
@@ -593,6 +594,41 @@ defmodule KanbanWeb.WallTileTest do
     end
   end
 
+  describe "tile/1 — an agent that waits for its user" do
+    defp waiting(attrs \\ %{}) do
+      wait = %{kind: :permission, started_at: DateTime.add(@now, -240)}
+      base = %{group: :needs_you, need: :answer, signal: :waiting_for_you, user_wait: wait}
+      base |> Map.merge(attrs) |> render()
+    end
+
+    test "says for what and since when, with one light and one age" do
+      html = waiting()
+
+      assert text(html, "[data-user-wait-reason]") == "Needs permission"
+      assert text(html, "[data-user-wait-age]") == "4m ago"
+      assert text(html, "[data-user-wait-hint]") == "Answer where the agent runs."
+      assert attribute(html, "[data-signal-light]", "aria-label") == ["Waiting for you"]
+      assert count(html, "[data-signal-light-age]") == 0
+    end
+
+    test "a tile with no wait has no such line, and its light keeps its age" do
+      html = render()
+
+      assert count(html, "[data-user-wait]") == 0
+      assert count(html, "[data-signal-light-age]") == 1
+    end
+
+    # Edge case: a failed hook and a wait on one task.
+    test "a failed hook shows beside the wait" do
+      outcome = %{hook: "after_doing", state: "failed", attempt: 1, failed_command: "mix test"}
+      html = waiting(%{failed: true, last_hook_outcome: outcome})
+
+      assert text(html, "[data-user-wait-reason]") == "Needs permission"
+      assert text(html, "[data-wall-tile]") =~ "mix test"
+      assert text(html, "[data-signal-light-label]") == "Waiting for you"
+    end
+  end
+
   describe "tile/1 — the button of a tile that needs the user" do
     @action "[data-wall-action]"
 
@@ -601,8 +637,12 @@ defmodule KanbanWeb.WallTileTest do
 
     defp actions(html), do: attribute(html, @action, "data-wall-action")
 
-    test "a failure and a silence open the panel or the page, named with the task" do
-      for {need, label} <- [failure: "See the failure", silence: "Check on it"] do
+    test "a wait, a failure and a silence open the panel or the page, named with the task" do
+      for {need, label} <- [
+            answer: "Check on it",
+            failure: "See the failure",
+            silence: "Check on it"
+          ] do
         html = needing(need)
 
         assert actions(html) == ["page", "panel"]

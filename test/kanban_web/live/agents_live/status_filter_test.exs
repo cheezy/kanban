@@ -134,6 +134,37 @@ defmodule KanbanWeb.AgentsLive.StatusFilterTest do
       :ok
     end
 
+    # One agent waits for its user, and another's task waits for a review.
+    test "Waiting for you shows only the agents that wait for their user",
+         %{conn: conn, team: team} do
+      asks = claim(team, "Asks", 45)
+      now = DateTime.utc_now()
+
+      Task
+      |> where([t], t.id == ^asks.id)
+      |> Repo.update_all(
+        set: [
+          user_wait_kind: :question,
+          user_wait_started_at: DateTime.add(now, -45, :minute),
+          claim_expires_at: now |> DateTime.add(1, :hour) |> DateTime.truncate(:second)
+        ]
+      )
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      choose_status(view, :waiting_for_you)
+      assert_patch(view, ~p"/agents?status=waiting_for_you")
+      assert chosen?(view, :waiting_for_you)
+      assert names(view) == ~w(Asks)
+
+      for status <- [:silent, :waiting] do
+        choose_status(view, status)
+        refute "Asks" in names(view)
+      end
+
+      {:ok, view, _html} = live(conn, ~p"/agents?status=waiting_for_you")
+      assert names(view) == ~w(Asks)
+    end
+
     test "AgentsLive status filter shows only Silent agents and survives a refresh",
          %{conn: conn, team: team} do
       {:ok, view, _html} = live(conn, ~p"/agents")

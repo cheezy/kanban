@@ -44,6 +44,7 @@ defmodule Kanban.LiveAgentViewDocsTest do
     "lib/kanban_web/live/agents_live/components/up_next.ex",
     "lib/kanban_web/live/agents_live/components/latest_activity.ex",
     "lib/kanban_web/components/wall_tile.ex",
+    "lib/kanban_web/components/user_wait_line.ex",
     "lib/kanban_web/components/agent_step_chip.ex",
     "lib/kanban_web/components/side_nav.ex"
   ]

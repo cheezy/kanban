@@ -27,11 +27,12 @@ defmodule Kanban.Agents.Agent do
   `signal` is the light of the agent's live claims
   (`Kanban.AgentActivity.Liveness`, Live Agent View design section 10.1).
   Each `current_tasks` entry carries its own `signal` (`:active`, `:quiet`,
-  `:silent`, `:failed`, or nil when the claim has sent no heartbeat, as with a
-  legacy agent) and `last_signal_at`, the UTC time that signal was judged
-  from (nil when the signal is nil), and the agent's `signal` is the worst of its entries':
-  `:failed`, then `:silent`, `:quiet`, `:active`; nil when no entry has one,
-  including an agent with no current task. `stuck` is unchanged by it: it
+  `:silent`, `:failed`, `:waiting_for_you`, or nil when the claim has sent no
+  heartbeat, as with a legacy agent) and `last_signal_at`, the UTC time that
+  signal was judged from (nil when the signal is nil), and the agent's `signal`
+  is the worst of its entries': `:waiting_for_you`, then `:failed`, `:silent`,
+  `:quiet`, `:active`; nil when no entry has one, including an agent with no
+  current task. `stuck` is unchanged by it: it
   keeps its rule, and a Silent task always sets it. `failed` can be true
   while `signal` is nil, when a hook failed on a claim with no heartbeat.
   `signal` is not returned by GET /api/me/agents until Phase 11.
@@ -133,6 +134,7 @@ defmodule Kanban.Agents.Agent do
               optional(:failed) => boolean(),
               optional(:signal) => Kanban.AgentActivity.Liveness.state() | nil,
               optional(:stuck) => boolean(),
+              optional(:user_wait) => map() | nil,
               optional(:last_signal_at) => DateTime.t() | nil
             }
           ],

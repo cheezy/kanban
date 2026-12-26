@@ -145,7 +145,8 @@ defmodule Kanban.Agents.Claims do
           optional(:waiting_since) => DateTime.t() | nil,
           optional(:awaiting_review) => boolean(),
           optional(:last_hook_outcome) => Kanban.AgentActivity.Steps.hook_outcome() | nil,
-          optional(:failed) => boolean()
+          optional(:failed) => boolean(),
+          optional(:user_wait) => map() | nil
         }
 
   @doc """
@@ -165,8 +166,8 @@ defmodule Kanban.Agents.Claims do
   also carries `HookOutcome.fields/2`: `last_hook_outcome` and `failed`.
   Without states and outcomes (`nil`) the entries are the base keys above,
   with the task's `id` and `via`, the subagent that holds the claim (nil for a
-  claim the agent holds itself). The roster adds each entry's `signal` and
-  `stuck` (`Kanban.Agents.Roster`).
+  claim the agent holds itself). The roster adds each entry's `signal`,
+  `stuck` and `user_wait` (`Kanban.Agents.Roster`).
   """
   @spec held_refs([map()], TaskStep.states() | nil, HookOutcome.outcomes() | nil) ::
           [{task :: map(), entry :: entry()}]

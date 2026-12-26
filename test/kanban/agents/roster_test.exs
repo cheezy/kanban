@@ -95,7 +95,8 @@ defmodule Kanban.Agents.RosterTest do
                  via: nil,
                  stuck: false,
                  signal: nil,
-                 last_signal_at: nil
+                 last_signal_at: nil,
+                 user_wait: nil
                }
              ]
 
@@ -123,7 +124,8 @@ defmodule Kanban.Agents.RosterTest do
                  via: nil,
                  stuck: false,
                  signal: nil,
-                 last_signal_at: nil
+                 last_signal_at: nil,
+                 user_wait: nil
                }
              ]
     end
@@ -224,7 +226,8 @@ defmodule Kanban.Agents.RosterTest do
                  via: nil,
                  stuck: false,
                  signal: nil,
-                 last_signal_at: nil
+                 last_signal_at: nil,
+                 user_wait: nil
                },
                %{
                  id: review_task.id,
@@ -236,7 +239,8 @@ defmodule Kanban.Agents.RosterTest do
                  via: nil,
                  stuck: false,
                  signal: nil,
-                 last_signal_at: nil
+                 last_signal_at: nil,
+                 user_wait: nil
                }
              ]
     end
@@ -684,7 +688,8 @@ defmodule Kanban.Agents.RosterTest do
                  via: "runner",
                  stuck: false,
                  signal: nil,
-                 last_signal_at: nil
+                 last_signal_at: nil,
+                 user_wait: nil
                }
              ]
 
@@ -910,6 +915,7 @@ defmodule Kanban.Agents.RosterTest do
                  :signal,
                  :stuck,
                  :title,
+                 :user_wait,
                  :via
                ]
       end

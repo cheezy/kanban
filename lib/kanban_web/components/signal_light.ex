@@ -8,6 +8,8 @@ defmodule KanbanWeb.SignalLight do
     * `:quiet` — ◐ Quiet, in the doing (amber) status tokens.
     * `:silent` — ○ Silent, in the grey ink tokens.
     * `:failed` — ✕ Failed, in the blocked (red) status tokens.
+    * `:waiting_for_you` — ◆ Waiting for you, in the ready status tokens: the
+      agent waits for its user. Never "Waiting" alone, which is for a review.
 
   The component decides nothing: the state comes from
   `Kanban.AgentActivity.Liveness.signal_state/3` through the roster's `signal`
@@ -31,7 +33,8 @@ defmodule KanbanWeb.SignalLight do
 
   ## Attrs
 
-    * `state` — `:active`, `:quiet`, `:silent`, `:failed` or `nil` (nothing).
+    * `state` — `:active`, `:quiet`, `:silent`, `:failed`, `:waiting_for_you` or
+      `nil` (nothing).
     * `at` — the `DateTime` of the last signal; `nil` (the default) shows no
       age. A time later than `now` reads "just now".
     * `now` — the time the age is measured to; `nil` (the default) means
@@ -72,7 +75,8 @@ defmodule KanbanWeb.SignalLight do
   @doc """
   The translated word for a state.
   """
-  @spec state_label(:active | :quiet | :silent | :failed) :: String.t()
+  @spec state_label(Kanban.AgentActivity.Liveness.state()) :: String.t()
+  def state_label(:waiting_for_you), do: pgettext("signal light", "Waiting for you")
   def state_label(:active), do: pgettext("signal light", "Active")
   def state_label(:quiet), do: pgettext("signal light", "Quiet")
   def state_label(:silent), do: pgettext("signal light", "Silent")
@@ -102,6 +106,7 @@ defmodule KanbanWeb.SignalLight do
   defp glyph(:quiet), do: "◐"
   defp glyph(:silent), do: "○"
   defp glyph(:failed), do: "✕"
+  defp glyph(:waiting_for_you), do: "◆"
 
   defp light_style(:active),
     do: pill_style() <> "background: var(--st-done-soft); color: var(--st-done);"
@@ -114,6 +119,9 @@ defmodule KanbanWeb.SignalLight do
 
   defp light_style(:failed),
     do: pill_style() <> "background: var(--st-blocked-soft); color: var(--st-blocked);"
+
+  defp light_style(:waiting_for_you),
+    do: pill_style() <> "background: var(--st-ready-soft); color: var(--st-ready);"
 
   defp pill_style do
     "display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 5px; max-width: 100%;" <>

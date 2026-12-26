@@ -26,7 +26,7 @@ defmodule KanbanWeb.AgentsLive.Components.StatusPillsTest do
       pills = pills()
 
       assert Enum.map(pills, &text/1) ==
-               ["All", "Active", "Quiet", "Silent"] ++
+               ["All", "Waiting for you", "Active", "Quiet", "Silent"] ++
                  ["Failed hook", "Between tasks", "Waiting", "Idle"]
 
       assert Enum.map(pills, &attr(&1, "id")) ==
@@ -39,7 +39,7 @@ defmodule KanbanWeb.AgentsLive.Components.StatusPillsTest do
         {[chosen], others} = Enum.split_with(pills, &(attr(&1, "aria-pressed") == "true"))
 
         assert attr(chosen, "id") == "agents-status-#{status || :all}"
-        assert Enum.map(others, &attr(&1, "aria-pressed")) == List.duplicate("false", 7)
+        assert Enum.map(others, &attr(&1, "aria-pressed")) == List.duplicate("false", 8)
 
         # Not by colour alone: only the chosen pill has the check mark.
         assert chosen |> LazyHTML.query(".hero-check") |> Enum.count() == 1
@@ -63,21 +63,22 @@ defmodule KanbanWeb.AgentsLive.Components.StatusPillsTest do
     test "every pill has a label in all seven locales" do
       for {locale, labels} <- [
             {"en",
-             ~w(All Active Quiet Silent) ++ ["Failed hook", "Between tasks"] ++ ~w(Waiting Idle)},
+             ["All", "Waiting for you", "Active", "Quiet", "Silent"] ++
+               ["Failed hook", "Between tasks", "Waiting", "Idle"]},
             {"de",
-             ~w(Alle Aktiv Ruhig Stumm) ++
+             ["Alle", "Wartet auf Sie", "Aktiv", "Ruhig", "Stumm"] ++
                ["Fehlgeschlagener Hook", "Zwischen Aufgaben", "Wartend", "Untätig"]},
             {"es",
-             ["Todos", "Activo", "Tranquilo", "En silencio"] ++
+             ["Todos", "Esperándote", "Activo", "Tranquilo", "En silencio"] ++
                ["Hook fallido", "Entre tareas", "Esperando", "Inactivo"]},
             {"fr",
-             ~w(Tous Actif Calme Silencieux) ++
+             ["Tous", "Vous attend", "Actif", "Calme", "Silencieux"] ++
                ["Hook en échec", "Entre deux tâches", "En attente", "Inactif"]},
-            {"ja", ~w(すべて アクティブ 静か 応答なし フック失敗 タスク間 待機中 アイドル)},
+            {"ja", ~w(すべて あなた待ち アクティブ 静か 応答なし フック失敗 タスク間 待機中 アイドル)},
             {"pt",
-             ~w(Todos Ativo Quieto Silencioso) ++
+             ["Todos", "Aguardando você", "Ativo", "Quieto", "Silencioso"] ++
                ["Hook com falha", "Entre tarefas", "Em espera", "Ocioso"]},
-            {"zh", ~w(全部 活跃 安静 无信号 钩子失败 任务间隙 等待中 空闲)}
+            {"zh", ~w(全部 等待您处理 活跃 安静 无信号 钩子失败 任务间隙 等待中 空闲)}
           ] do
         rendered =
           Gettext.with_locale(KanbanWeb.Gettext, locale, fn -> Enum.map(pills(), &text/1) end)

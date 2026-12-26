@@ -17,11 +17,28 @@ defmodule KanbanWeb.AgentsLive.Filters do
   alias Kanban.Agents.LiveRoster
   alias Kanban.Agents.Metrics
 
-  @statuses [:active, :quiet, :silent, :failed_hook, :between_tasks, :waiting, :idle]
+  @statuses [
+    :waiting_for_you,
+    :active,
+    :quiet,
+    :silent,
+    :failed_hook,
+    :between_tasks,
+    :waiting,
+    :idle
+  ]
   @statuses_by_param Map.new(@statuses, &{Atom.to_string(&1), &1})
 
   @typedoc "A status the page can be narrowed to."
-  @type status :: :active | :quiet | :silent | :failed_hook | :between_tasks | :waiting | :idle
+  @type status ::
+          :waiting_for_you
+          | :active
+          | :quiet
+          | :silent
+          | :failed_hook
+          | :between_tasks
+          | :waiting
+          | :idle
 
   # The board select submits "" for "All boards" and a numeric id otherwise; an
   # unparseable value falls back to nil (all boards) rather than crashing.
@@ -59,8 +76,9 @@ defmodule KanbanWeb.AgentsLive.Filters do
   @doc """
   The agents in `status`, in their order; every agent when it is nil.
 
-  Active, Quiet, Silent and Failed hook read the agent's signal light, so an
-  agent with no heartbeat is in none of them. Each status means what the
+  Waiting for you, Active, Quiet, Silent and Failed hook read the agent's signal
+  light, so an agent is in one of them at most, and one with no light in none.
+  Waiting is for an agent whose task waits for a review. Each status means what the
   header's count of the same name means: an agent between tasks is not Idle.
   """
   @spec filter_agents([Agent.t()], status() | nil) :: [Agent.t()]

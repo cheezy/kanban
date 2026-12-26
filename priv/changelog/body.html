@@ -19,6 +19,27 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>See when an agent waits for you.</strong> When an agent
+              stops until its user answers and reports it, its task on the
+              Agents page (<code>/agents</code>) now has the light
+              <strong>Waiting for you</strong> and moves to the top of
+              <strong>Needs you</strong>, the longest waiting first. The tile
+              and the task's card in the agent's details say
+              <strong>Needs permission</strong> or
+              <strong>Asked a question</strong> and how long ago the wait
+              started, and the time moves on by itself. Stride never gets the
+              question, so you answer it where the agent runs. The tile moves
+              when the wait starts and when it ends, without a reload, and
+              <strong>Needs you</strong> counts it. The status button
+              <strong>Waiting for you</strong> shows only those agents;
+              <strong>Waiting</strong> still means a task that waits for a
+              review. A task that waits and has a failed hook shows as waiting
+              until the wait ends. The Stride apps and
+              <code>GET /api/me/agents</code> still show such an agent as
+              working. The labels are translated in all seven languages, and
+              <code>docs/live-agent-view.md</code> describes it.
+            </li>
+            <li>
               <strong>An agent can report that it waits for its user.</strong>
               <code>POST /api/tasks/:id/activity</code> accepts a new event,
               <code>user_wait</code>: <code>started</code> with the kind
@@ -28,7 +49,7 @@
               nothing about the prompt; any text sent along is ignored. A
               heartbeat does not end the wait. An end report, a completion, an
               unclaim or release, a new claim and a move out of Doing do. Only
-              the holder of the claim can report it. Nothing shows the wait yet.
+              the holder of the claim can report it.
               <code>docs/api/post_tasks_id_activity.md</code> describes it.
             </li>
             <li>

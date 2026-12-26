@@ -88,6 +88,8 @@ A task has one wait at a time:
 
 These end a wait: a `finished` report, completing the task, unclaiming it or releasing its claim, a new claim, and any move out of Doing. A heartbeat or a step event does not end it, so keep sending heartbeats while you wait. When the claim expires, the wait no longer counts.
 
+While it is on, the `/agents` page shows the task as **Waiting for you** with the kind and the time of the wait. See [An agent that waits for you](../live-agent-view.md#an-agent-that-waits-for-you).
+
 #### How long the claim is kept
 
 A task is not given to another agent while yours waits for an answer, for up to four hours:

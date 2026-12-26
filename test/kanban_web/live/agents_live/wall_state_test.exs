@@ -229,6 +229,21 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       end
     end
 
+    # A tile renders its ages and its mark when it is sent, and the panel beside it
+    # renders them at each event of its agent.
+    test "a broadcast sends every tile of the agent that reported, and no other agent's",
+         %{owner: owner, board: board} do
+      [reporting, other] = for _ <- 1..2, do: held(owner, board, "Runner")
+      held(owner, board, "Codex")
+      wall = owner |> page() |> settled()
+      payload = %{signal(reporting) | board_id: board.id}
+
+      sent = wall |> Activity.apply_payload(payload) |> inserts()
+
+      assert sent |> Enum.map(&elem(&1, 0)) |> Enum.uniq() |> Enum.sort() ==
+               Enum.sort(["wall-tile-#{reporting.id}", "wall-tile-#{other.id}"])
+    end
+
     # Codex went past the Silent threshold since the last tick. A broadcast moves
     # only the agent that reported.
     test "another agent's broadcast leaves an agent that just went Silent to the tick",

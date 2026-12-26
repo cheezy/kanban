@@ -80,6 +80,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   attr :stats, :map, required: true
   attr :latest_activity, :list, required: true, doc: "`Kanban.Agents.latest_activity/3`"
   attr :panel, :map, default: nil, doc: "the open panel, of `Kanban.Agents.LivePanel.build/3`"
+  attr :tick, :any, default: nil, doc: "changes on every tick, so the panel's ages move on"
   attr :selected_agent, :any, default: nil, doc: "the `{name, owner_key}` of the open panel"
   attr :marked_tile, :string, default: nil, doc: "`WallState.marked_tile/1`"
   attr :owner_board_ids, :any, default: nil, doc: "the boards the viewer owns, as a MapSet"
@@ -196,7 +197,12 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
               class={["min-w-0 outline-none", side_width(), @panel && "wall-panel-in-view"]}
               style="flex: 1 1 300px;"
             >
-              <.side_panel :if={@panel} panel={@panel} owner_board_ids={@owner_board_ids} />
+              <.side_panel
+                :if={@panel}
+                panel={@panel}
+                tick={@tick}
+                owner_board_ids={@owner_board_ids}
+              />
               <LatestActivity.latest_activity :if={!@panel} entries={@latest_activity} />
             </div>
           </div>
@@ -247,6 +253,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   defp side_width, do: "@min-[1160px]/wall:min-w-[420px] @min-[1400px]/wall:min-w-[520px]"
 
   attr :panel, :map, required: true
+  attr :tick, :any, required: true
   attr :owner_board_ids, :any, required: true
 
   # The id names the agent, so opening another agent's panel puts a new element
@@ -278,6 +285,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
       </button>
       <LiveAgentPanel.live_agent_panel
         panel={@panel}
+        tick={@tick}
         show_live_link
         show_apps={false}
         owner_board_ids={@owner_board_ids}

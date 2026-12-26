@@ -191,6 +191,7 @@ defmodule KanbanWeb.AgentsLive.Live do
         <LiveAgentPanel.live_agent_panel
           :if={@content != nil and @live_action == :show}
           panel={@content}
+          tick={@tick_timer}
           expanded_sections={@expanded_sections}
           on_toggle="toggle_section"
           apps_view={@apps_view}

@@ -31,7 +31,8 @@ defmodule KanbanWeb.SignalLightTest do
           {:active, "●", "Active"},
           {:quiet, "◐", "Quiet"},
           {:silent, "○", "Silent"},
-          {:failed, "✕", "Failed"}
+          {:failed, "✕", "Failed"},
+          {:waiting_for_you, "◆", "Waiting for you"}
         ] do
       test "#{state} has its icon, visible word and accessible name" do
         html = render_light(state: unquote(state))
@@ -62,8 +63,10 @@ defmodule KanbanWeb.SignalLightTest do
       assert render_light(state: :silent) =~ "var(--ink-2)"
       assert render_light(state: :silent) =~ "var(--surface-2)"
       assert render_light(state: :failed) =~ "var(--st-blocked-soft)"
+      assert render_light(state: :waiting_for_you) =~ "var(--st-ready-soft)"
+      assert render_light(state: :waiting_for_you) =~ "color: var(--st-ready);"
 
-      for state <- [:active, :quiet, :silent, :failed] do
+      for state <- [:active, :quiet, :silent, :failed, :waiting_for_you] do
         refute render_light(state: state) =~ "opacity"
       end
     end
@@ -170,6 +173,7 @@ defmodule KanbanWeb.SignalLightTest do
       assert SignalLight.state_label(:quiet) == "Quiet"
       assert SignalLight.state_label(:silent) == "Silent"
       assert SignalLight.state_label(:failed) == "Failed"
+      assert SignalLight.state_label(:waiting_for_you) == "Waiting for you"
     end
   end
 
@@ -178,7 +182,7 @@ defmodule KanbanWeb.SignalLightTest do
       test "every state renders in #{locale}, with and without an age and a task" do
         Gettext.put_locale(KanbanWeb.Gettext, unquote(locale))
 
-        for state <- [:active, :quiet, :silent, :failed],
+        for state <- [:active, :quiet, :silent, :failed, :waiting_for_you],
             at <- [nil, ago(8), ago(7200)] do
           html = render_light(state: state, at: at)
 

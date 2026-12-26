@@ -262,6 +262,46 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       assert Map.keys(after_events["data"]) == Map.keys(before["data"])
     end
 
+    # The page shows such an agent as Waiting for you (W3376). The apps in the stores
+    # know no such state, so the answer keeps the ones they know.
+    test "GET /api/me/agents gives a waiting agent a signal from the released contract", ctx do
+      now = DateTime.utc_now()
+      claimed_at = now |> DateTime.add(-3, :hour) |> DateTime.truncate(:second)
+
+      waiting =
+        ctx.cols["Doing"]
+        |> task_fixture(%{title: "Asks its user"})
+        |> claim_task_fixture("Claude", ctx.user, %{
+          claimed_at: claimed_at,
+          claim_expires_at: DateTime.add(claimed_at, 4, :hour),
+          last_signal_at: DateTime.add(now, -2, :hour)
+        })
+
+      get = fn -> ctx.phone |> api_get("/api/me/agents") |> json_response(200) end
+      assert %{"data" => %{"agents" => [silent]}} = get.()
+
+      waiting
+      |> Ecto.Changeset.change(
+        user_wait_kind: :permission,
+        user_wait_started_at: DateTime.add(now, -2, :hour)
+      )
+      |> Repo.update!()
+
+      # The page has the wait, and the answer does not.
+      assert [%{signal: :waiting_for_you}] = Kanban.Agents.list_agents(scope: ctx.scope)
+      assert %{"data" => %{"agents" => [agent]}} = body = get.()
+
+      assert silent["stuck"] == true
+      assert agent == %{silent | "stuck" => false}
+      assert agent["status"] == "working"
+      assert [task] = agent["current_tasks"]
+      assert task |> Map.keys() |> Enum.sort() == ~w(claimed_at column identifier title)
+
+      spec = "priv/openapi/stride-api.json" |> File.read!() |> Jason.decode!()
+      assert_schema(spec, agent, "MeAgent")
+      refute inspect(body) =~ ~r/user_wait|waiting_for_you|permission/
+    end
+
     test "an idle agent has empty current_tasks and via", ctx do
       agent_task(ctx.cols["Done"], %{}) |> complete!()
 

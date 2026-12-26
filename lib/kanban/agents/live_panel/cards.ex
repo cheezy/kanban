@@ -24,9 +24,9 @@ defmodule Kanban.Agents.LivePanel.Cards do
   @typedoc """
   One card to build: the roster's projected `task`, the claim to show as a
   `Tracker.window/0`, whether that claim has `ended`, and the `actor` that
-  holds or held it, which may be a subagent's name. `waiting_since` and
-  `failed` are the roster's own for a current task; a replay leaves them out
-  and takes them from its events.
+  holds or held it, which may be a subagent's name. `waiting_since`,
+  `failed` and `user_wait` are the roster's own for a current task; a replay
+  leaves them out: `failed` then comes from its events, and it waits for no one.
   """
   @type entry :: %{
           required(:task) => map(),
@@ -60,7 +60,8 @@ defmodule Kanban.Agents.LivePanel.Cards do
           source: :events | :workflow_steps,
           live_reporting: boolean(),
           waiting_since: DateTime.t() | nil,
-          failed: boolean()
+          failed: boolean(),
+          user_wait: map() | nil
         }
 
   @typedoc "What `read/3` read: the tasks' details by task id and their goals by goal id."
@@ -177,6 +178,7 @@ defmodule Kanban.Agents.LivePanel.Cards do
   defp past_fields(log, {claimed_at, _until}) do
     %{
       waiting_since: nil,
+      user_wait: nil,
       failed: log |> Steps.latest_hook_outcome(claimed_at) |> Liveness.failed?()
     }
   end

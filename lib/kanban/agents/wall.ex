@@ -30,11 +30,12 @@ defmodule Kanban.Agents.Wall do
   An item is in one of two groups, by its task's state alone. `need` says what a
   tile of the first one waits for:
 
-    * `:needs_you`: a failed hook (`:failure`), a task's and a goal's together, the
-      goal's counted from its last attempt, then a Silent task (`:silence`; a
-      legacy agent's Stuck task counts as Silent, as
-      `Kanban.Agents.Roster.live_order/2` does), then a task waiting for review
-      (`:review`), longest waiting first.
+    * `:needs_you`: a task whose agent waits for its user (`:answer`), longest
+      waiting first, since nothing goes on until the user acts, then a failed
+      hook (`:failure`), a task's and a goal's together, the goal's counted from
+      its last attempt, then a Silent task (`:silence`; a legacy agent's Stuck task
+      counts as Silent, as `Kanban.Agents.Roster.live_order/2` does), then a task
+      waiting for review (`:review`), longest waiting first.
     * `:working`: Active and Quiet tasks, longest in the current step first, then
       sessions between tasks, newest signal first, then any other tile: a task that
       stays in Review after its reviewer decided.
@@ -67,7 +68,7 @@ defmodule Kanban.Agents.Wall do
   @type group :: :needs_you | :working
 
   @typedoc "What a tile under Needs you waits for; nil under Working."
-  @type need :: :failure | :silence | :review | nil
+  @type need :: :answer | :failure | :silence | :review | nil
 
   @typedoc "One wall tile; its `id` is the task's id and is stable across refreshes."
   @type tile :: %{
@@ -96,7 +97,8 @@ defmodule Kanban.Agents.Wall do
           failed: boolean(),
           stuck: boolean(),
           signal: atom() | nil,
-          last_signal_at: DateTime.t() | nil
+          last_signal_at: DateTime.t() | nil,
+          user_wait: map() | nil
         }
 
   @typedoc "One live session between tasks; `activity` is what it runs, when the plugin said."
@@ -258,7 +260,8 @@ defmodule Kanban.Agents.Wall do
       failed: Map.get(entry, :failed, false),
       stuck: Map.get(entry, :stuck, false),
       signal: Map.get(entry, :signal),
-      last_signal_at: Map.get(entry, :last_signal_at)
+      last_signal_at: Map.get(entry, :last_signal_at),
+      user_wait: Map.get(entry, :user_wait)
     }
   end
 
@@ -287,6 +290,7 @@ defmodule Kanban.Agents.Wall do
 
   # Without `awaiting_review` (an entry read with no step states) a task in Review
   # counts as waiting.
+  defp need(%{signal: :waiting_for_you}), do: :answer
   defp need(%{failed: true}), do: :failure
   defp need(%{signal: :failed}), do: :failure
   defp need(%{signal: :silent}), do: :silence
@@ -301,17 +305,19 @@ defmodule Kanban.Agents.Wall do
   defp sort_key(tile), do: {rank(tile), time_key(tile), tile.name, tile.owner_key, tile.id}
 
   # Every rank of Needs you comes before every rank of Working.
-  defp rank(%{need: :failure}), do: 0
-  defp rank(%{need: :silence}), do: 1
-  defp rank(%{need: :review}), do: 2
-  defp rank(%{kind: :session}), do: 4
-  defp rank(%{column: :doing}), do: 3
-  defp rank(_tile), do: 5
+  defp rank(%{need: :answer}), do: 0
+  defp rank(%{need: :failure}), do: 1
+  defp rank(%{need: :silence}), do: 2
+  defp rank(%{need: :review}), do: 3
+  defp rank(%{kind: :session}), do: 5
+  defp rank(%{column: :doing}), do: 4
+  defp rank(_tile), do: 6
 
-  # The second the tile's clock started, so the longest comes first: the step's
-  # start (else the claim) for a task in Doing, the wait's start (else the claim)
-  # for one in Review. Never the seconds since then: two tasks of one second would
-  # change places as the time passes. A goal's clock started at its last attempt. A
+  # The second the tile's clock started, so the longest comes first: the wait's
+  # start for a task whose agent waits for its user, the step's start (else the
+  # claim) for any other task in Doing, the wait's start (else the claim) for one
+  # in Review. Never the seconds since then: two tasks of one second would change
+  # places as the time passes. A goal's clock started at its last attempt. A
   # session has only its last signal, and the newest comes first.
   defp time_key(%{kind: :session, last_signal_at: at}), do: -DateTime.to_unix(at, :microsecond)
 
@@ -322,6 +328,7 @@ defmodule Kanban.Agents.Wall do
     end
   end
 
+  defp since(%{need: :answer, user_wait: %{started_at: at}}), do: at
   defp since(%{kind: :goal} = tile), do: tile.last_attempt_at
   defp since(%{column: :review} = tile), do: tile.waiting_since || tile.claimed_at
   defp since(tile), do: tile.step_started_at || tile.claimed_at

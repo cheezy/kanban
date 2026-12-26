@@ -230,7 +230,7 @@ defmodule Kanban.Agents.LivePanel do
   or for an agent that never sent any, it comes from the task's
   `workflow_steps` (`Kanban.Agents.LivePanel.Tracker`). When the agent still
   holds the task, the tracker can still have a current step; its
-  `waiting_since` is always nil here.
+  `waiting_since` and `user_wait` are always nil here.
   """
   @spec replay(Scope.t() | nil, identity(), integer() | String.t(), keyword()) ::
           {:ok, Cards.card()} | :not_found
@@ -388,16 +388,20 @@ defmodule Kanban.Agents.LivePanel do
 
   defp task_id({task, _ref}), do: task.id
 
-  defp entries(agent, held, %{starts: starts}),
-    do: Enum.map(held, &current_entry(&1, identity(agent), starts))
+  # The wait for the user is the roster's own (`current_tasks`), so a card and the
+  # header's light, and the tile on the wall, agree.
+  defp entries(agent, held, %{starts: starts}) do
+    waits = Map.new(agent.current_tasks, &{&1.id, Map.get(&1, :user_wait)})
+    Enum.map(held, &current_entry(&1, identity(agent), starts, waits))
+  end
 
-  defp current_entry({task, ref}, identity, starts) do
+  defp current_entry({task, ref}, identity, starts, waits) do
     %{
       task: task,
       window: {claim_start(task, starts), nil},
       ended: false,
       actor: Claims.holder_name(task, identity),
-      fields: Map.take(ref, [:waiting_since, :failed])
+      fields: ref |> Map.take([:waiting_since, :failed]) |> Map.put(:user_wait, waits[task.id])
     }
   end
 

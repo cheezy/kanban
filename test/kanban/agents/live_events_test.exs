@@ -181,19 +181,20 @@ defmodule Kanban.Agents.LiveEventsTest do
       [start] = report(ctx, ctx.task, [wait.("started"), step("planner", "started")])
 
       held = fn sets ->
-        for task <- sets.roster_tasks, do: Map.take(task, [:claim_expires_at, :user_wait_kind])
+        for task <- sets.roster_tasks,
+            do: Map.take(task, [:claim_expires_at, :user_wait_kind, :user_wait_started_at])
       end
 
       held_now = fn -> ctx |> sets() |> held.() end
       waiting = apply_all(before, [start])
       assert held.(waiting) == held_now.()
-      assert [%{user_wait_kind: :question}] = held.(waiting)
+      assert [%{user_wait_kind: :question, user_wait_started_at: %DateTime{}}] = held.(waiting)
 
       [ended] = report(ctx, ctx.task, [wait.("finished"), step("planner", "finished")])
       assert DateTime.before?(ended.signal.claim_expires_at, start.signal.claim_expires_at)
       assert before |> apply_all([start, ended]) |> held.() == held_now.()
       assert before |> apply_all([ended, start]) |> held.() == held_now.()
-      assert [%{user_wait_kind: nil}] = held_now.()
+      assert [%{user_wait_kind: nil, user_wait_started_at: nil}] = held_now.()
     end
 
     test "an event of a task claimed since, or of no task, changes nothing", ctx do

@@ -87,6 +87,29 @@ defmodule KanbanWeb.AgentsLive.WallGroupsTest do
     {:ok, _} = team.owner |> Scope.for_user() |> AgentActivity.record_events(held, params)
   end
 
+  # `task`'s agent starts or ends a wait for its user, or sends another report.
+  defp send_events(team, task, agent, events) do
+    params = %{"claim_id" => task.claim_id, "agent_name" => agent, "events" => events}
+    held = Task |> Repo.get!(task.id) |> Repo.preload(:column)
+    {:ok, _} = team.owner |> Scope.for_user() |> AgentActivity.record_events(held, params)
+  end
+
+  defp ask(team, task, agent, kind \\ "permission"),
+    do:
+      send_events(team, task, agent, [
+        %{"step" => "user_wait", "state" => "started", "kind" => kind}
+      ])
+
+  defp answered(team, task, agent),
+    do: send_events(team, task, agent, [%{"step" => "user_wait", "state" => "finished"}])
+
+  # The page has taken the event and will read the data again; do it now.
+  defp reload_now(view) do
+    assert :sys.get_state(view.pid).socket.assigns.refresh_scheduled?
+    send(view.pid, :refresh_agents_data)
+    render(view)
+  end
+
   defp wall(conn, path \\ @wall) do
     {:ok, view, _html} = live(conn, path)
     view
@@ -352,6 +375,113 @@ defmodule KanbanWeb.AgentsLive.WallGroupsTest do
     end
   end
 
+  describe "a task whose agent waits for its user" do
+    test "the tile moves to Needs you and back without a reload", ctx do
+      asking = claim(ctx.team, "Codex")
+      # Edge case: one agent with a waiting task and a working one.
+      staying = claim(ctx.team, "Codex")
+      failed = claim(ctx.team, "Failed")
+      report(ctx.team, failed, "Failed", "failed")
+      view = wall(ctx.conn)
+      press(view, "##{id(asking)} > [data-wall-open-panel]")
+      assert group(view, @needs_you) == [id(failed)]
+      assert needs_you(view) == 1
+
+      ask(ctx.team, asking, "Codex")
+      reload_now(view)
+
+      assert groups(view) == {[id(asking), id(failed)], [id(staying)]}
+      assert needs_you(view) == 2
+      tile = "##{id(asking)}"
+      assert has_element?(view, "#{tile} [data-signal=waiting_for_you]", "Waiting for you")
+      assert has_element?(view, "#{tile} [data-user-wait]", "Needs permission")
+      assert has_element?(view, "#{tile} [data-user-wait-age]", "just now")
+      assert has_element?(view, "#{tile} [data-wall-action=panel]", "Check on it")
+      assert view |> all("#{@panel} [data-user-wait]") |> Enum.count() == 1
+      assert has_element?(view, "#{@panel} [data-user-wait]", "Needs permission")
+
+      answered(ctx.team, asking, "Codex")
+      reload_now(view)
+
+      assert {[only], working} = groups(view)
+      assert only == id(failed)
+      assert Enum.sort(working) == Enum.sort([id(asking), id(staying)])
+      assert needs_you(view) == 1
+      refute has_element?(view, "[data-user-wait]")
+    end
+
+    test "a second question changes the reason and keeps the tile and its time", ctx do
+      [first, second] = for agent <- ["Abe", "Zed"], do: claim(ctx.team, agent)
+      ask(ctx.team, second, "Zed")
+      ask(ctx.team, first, "Abe")
+      minute = DateTime.add(DateTime.utc_now(), -70)
+      set(second, user_wait_started_at: minute)
+      view = wall(ctx.conn)
+      assert groups(view) == {[id(second), id(first)], []}
+
+      ask(ctx.team, second, "Zed", "question")
+      reload_now(view)
+
+      assert groups(view) == {[id(second), id(first)], []}
+      assert has_element?(view, "##{id(second)} [data-user-wait-reason]", "Asked a question")
+      assert has_element?(view, "##{id(second)} [data-user-wait-age]", "1m ago")
+    end
+
+    test "a heartbeat during the wait leaves the tile where it is", ctx do
+      asking = claim(ctx.team, "Codex")
+      staying = claim(ctx.team)
+      ask(ctx.team, asking, "Codex")
+      view = wall(ctx.conn)
+      where = {[id(asking)], [id(staying)]}
+      assert groups(view) == where
+
+      send_events(ctx.team, asking, "Codex", [%{"step" => "heartbeat"}])
+      assert groups(view) == where
+
+      # Nor does a step it reports, the tick after them, or a load.
+      send_events(ctx.team, asking, "Codex", [%{"step" => "reviewer", "state" => "started"}])
+      assert groups(view) == where
+
+      for message <- [:tick, :refresh_agents_data] do
+        send(view.pid, message)
+        assert groups(view) == where
+        assert has_element?(view, "##{id(asking)} [data-user-wait]", "Needs permission")
+      end
+    end
+
+    test "a load with waits runs as many queries as one without", ctx do
+      tasks = for agent <- ["Abe", "Zed"], do: claim(ctx.team, agent)
+      view = wall(ctx.conn)
+      load = fn -> count_queries(view, fn -> send(view.pid, :refresh_agents_data) end) end
+      without = load.()
+      assert without > 0
+
+      for {task, agent} <- Enum.zip(tasks, ["Abe", "Zed"]), do: ask(ctx.team, task, agent)
+      assert load.() == without
+      assert needs_you(view) == 2
+    end
+
+    # Only a board the viewer can see, and only the one chosen.
+    test "a wait on another board counts only for who sees that board", ctx do
+      other = team(ctx.user)
+      hidden = team(user_fixture())
+
+      for {team, agent} <- [{other, "Other"}, {hidden, "Hidden"}],
+          do: ask(team, claim(team, agent), agent)
+
+      asking = claim(ctx.team)
+      ask(ctx.team, asking, @agent)
+
+      view = wall(ctx.conn)
+      assert needs_you(view) == 2
+      refute render(view) =~ "Hidden"
+
+      view = wall(ctx.conn, "#{@wall}?board_id=#{ctx.team.board.id}")
+      assert group(view, @needs_you) == [id(asking)]
+      assert needs_you(view) == 1
+    end
+  end
+
   describe "the button of a tile" do
     test "See the failure opens the panel, and a second press leaves it open", ctx do
       opened = [:kanban, :agents_live, :panel_opened]
@@ -388,6 +518,34 @@ defmodule KanbanWeb.AgentsLive.WallGroupsTest do
 
       assert has_element?(view, @panel, "Codex")
       assert view |> all("[data-selected=true]") |> LazyHTML.attribute("id") == [id(silent)]
+    end
+
+    test "one tile stays marked when another task of the open panel's agent moves", ctx do
+      [chosen | others] = for _ <- 1..3, do: claim(ctx.team, "Codex")
+      view = wall(ctx.conn)
+      press(view, "##{id(chosen)} > [data-wall-open-panel]")
+      {:ok, _archived} = Tasks.archive_task(chosen)
+      reload_now(view)
+
+      [first, last] = group(view, @working)
+      assert marked(view) == {[first], [first]}
+      moving = Enum.find(others, &(id(&1) == last))
+
+      # The failed hook moves it before the marked tile, and the new run back again.
+      report(ctx.team, moving, "Codex", "failed")
+      assert groups(view) == {[last], [first]}
+      assert marked(view) == {[last], [last]}
+
+      report(ctx.team, moving, "Codex", "started", 2)
+      assert {[], working} = groups(view)
+      assert marked(view) == {[hd(working)], [hd(working)]}
+    end
+
+    # The tiles marked as selected, and the ones that say their panel is open.
+    defp marked(view) do
+      open = "[data-wall-tile]:has(> [data-wall-open-panel][aria-expanded=true])"
+      ids = &(view |> all(&1) |> LazyHTML.attribute("id"))
+      {ids.("[data-wall-tile][data-selected=true]"), ids.(open)}
     end
 
     test "The Review button opens /review with the tile's task selected", ctx do

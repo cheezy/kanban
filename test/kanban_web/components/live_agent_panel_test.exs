@@ -87,7 +87,8 @@ defmodule KanbanWeb.LiveAgentPanelTest do
         source: :events,
         live_reporting: true,
         waiting_since: nil,
-        failed: false
+        failed: false,
+        user_wait: nil
       },
       Map.new(attrs)
     )
@@ -263,7 +264,13 @@ defmodule KanbanWeb.LiveAgentPanelTest do
 
   describe "header signal light (W3296)" do
     test "shows the light of each state beside the Last signal pill, with no age" do
-      for {state, word} <- [active: "Active", quiet: "Quiet", silent: "Silent", failed: "Failed"] do
+      for {state, word} <- [
+            active: "Active",
+            quiet: "Quiet",
+            silent: "Silent",
+            failed: "Failed",
+            waiting_for_you: "Waiting for you"
+          ] do
         html = render(panel(header: header(signal: state)))
 
         assert count(html, "[data-signal-light]") == 1
@@ -293,7 +300,7 @@ defmodule KanbanWeb.LiveAgentPanelTest do
       assert count(legacy, "[data-live-panel-stuck]") == 1
       assert text(legacy, "[data-live-panel-stuck]") == "Stuck"
 
-      for signal <- [:active, :quiet, :silent, :failed] do
+      for signal <- [:active, :quiet, :silent, :failed, :waiting_for_you] do
         html = render(panel(header: header(stuck: true, signal: signal)))
         assert count(html, "[data-live-panel-stuck]") == 0
         assert count(html, "[data-signal-light]") == 1
@@ -312,7 +319,7 @@ defmodule KanbanWeb.LiveAgentPanelTest do
       assert count(with_signal, "[data-agent-failed]") == 0
       assert text(with_signal, "[data-signal-light-label]") == "Failed"
 
-      for signal <- [nil, :active, :quiet, :silent] do
+      for signal <- [nil, :active, :quiet, :silent, :waiting_for_you] do
         html = render(panel(header: header(failed: true, signal: signal)))
         assert count(html, "[data-agent-failed]") == 1
       end
@@ -323,12 +330,35 @@ defmodule KanbanWeb.LiveAgentPanelTest do
     test "renders every state, stuck and failed in every locale" do
       for locale <- @locales do
         in_locale(locale, fn ->
-          for signal <- [nil, :active, :quiet, :silent, :failed] do
+          for signal <- [nil, :active, :quiet, :silent, :failed, :waiting_for_you] do
             html = render(panel(header: header(signal: signal, stuck: true, failed: true)))
             assert count(html, "[data-live-agent-panel]") == 1
           end
         end)
       end
+    end
+  end
+
+  describe "a card whose agent waits for its user" do
+    @wait "[data-user-wait]"
+
+    defp waiting(attrs \\ []) do
+      wait = %{kind: :question, started_at: ago(240)}
+      card([], [user_wait: wait] ++ attrs)
+    end
+
+    test "has the light and says for what and since when" do
+      html = render(panel(cards: [waiting()]))
+
+      assert text(html, "#{@wait} [data-signal-light-label]") == "Waiting for you"
+      assert text(html, "#{@wait} [data-user-wait-reason]") == "Asked a question"
+      assert text(html, "#{@wait} [data-user-wait-age]") == "4m ago"
+      assert text(html, "#{@wait} [data-user-wait-hint]") == "Answer where the agent runs."
+    end
+
+    test "is the only card with the line, and a card with no wait has none" do
+      assert count(render(panel(cards: [card()])), @wait) == 0
+      assert count(render(panel(cards: [waiting(), card(id: 9)])), @wait) == 1
     end
   end
 

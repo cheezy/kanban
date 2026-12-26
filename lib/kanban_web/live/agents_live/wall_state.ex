@@ -26,7 +26,9 @@ defmodule KanbanWeb.AgentsLive.WallState do
   together, so a tile is never in two groups. The tick sends the unchanged tiles
   again too,
   each where it is: a tile renders its ages from the clock, so one that is not
-  sent keeps the times it showed. A broadcast moves only the agent that reported,
+  sent keeps the times it showed. A broadcast sends the unchanged tiles of the agent
+  that reported again as well, so their times agree with its open panel and one of
+  them carries the panel's mark. A broadcast moves only that agent,
   and the tick moves every agent and drops a session between
   tasks that has gone Silent. The status filter applies to the tiles and never
   to the counts or the latest activity: a tile is shown while its agent is in the
@@ -223,28 +225,29 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   defp add_activity(socket, _payload), do: socket
 
-  defp move_tiles(%{assigns: %{task_sets: sets} = assigns} = socket, payload) do
+  defp move_tiles(%{assigns: %{task_sets: sets}} = socket, payload) do
     case LiveRoster.apply_event(sets, payload) do
-      ^sets ->
-        socket
-
-      updated ->
-        reporting = {payload.name, payload.owner_key}
-        held = assigns.agents ++ assigns.older_idle_agents
-        agents = Filters.recompute_agent(held, updated, reporting, assigns.timezone)
-
-        socket
-        |> assign(:task_sets, updated)
-        |> assign_agents(agents)
-        |> show(tiles(%{assigns | agents: agents, task_sets: updated}))
+      ^sets -> socket
+      updated -> move_agent(socket, updated, Filters.identity(payload))
     end
   end
+
+  defp move_agent(%{assigns: assigns} = socket, sets, reporting) do
+    held = assigns.agents ++ assigns.older_idle_agents
+    agents = Filters.recompute_agent(held, sets, reporting, assigns.timezone)
+    new = tiles(%{assigns | agents: agents, task_sets: sets})
+    unchanged = Enum.filter(new, &(Filters.identity(&1) == reporting and shown?(&1, assigns)))
+
+    socket |> assign(:task_sets, sets) |> assign_agents(agents) |> show(new, unchanged)
+  end
+
+  defp shown?(tile, %{wall_tiles: tiles}), do: tile in tiles
 
   @doc "The socket with the signals and the times worked out again from the sets it holds."
   def refresh(%{assigns: %{task_sets: sets, timezone: timezone} = assigns} = socket) do
     agents = Filters.recompute_signals(sets, timezone)
     new = tiles(%{assigns | agents: agents})
-    unchanged = Enum.filter(new, &(&1 in assigns.wall_tiles))
+    unchanged = Enum.filter(new, &shown?(&1, assigns))
 
     socket |> assign_agents(agents) |> show(new, unchanged)
   end
@@ -295,7 +298,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
   # Shows `new` in place of the tiles shown now, sending only what differs and the
   # `unchanged` tiles whose times have to move on. A group that is sent whole has
   # them already.
-  defp show(%{assigns: %{wall_tiles: old}} = socket, new, unchanged \\ []) do
+  defp show(%{assigns: %{wall_tiles: old}} = socket, new, unchanged) do
     ops = diff(old, new)
 
     Enum.reduce(ops ++ again(ops, unchanged), assign(socket, :wall_tiles, new), &send_op/2)

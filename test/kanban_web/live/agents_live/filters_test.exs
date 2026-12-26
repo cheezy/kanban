@@ -28,6 +28,8 @@ defmodule KanbanWeb.AgentsLive.FiltersTest do
   # One agent in each status, and one that reports nothing in none of them.
   defp agents do
     [
+      # A failed hook on the task it waits with: only the wait counts.
+      agent("asks", signal: :waiting_for_you, failed: true),
       agent("active", signal: :active),
       agent("quiet", signal: :quiet),
       agent("silent", signal: :silent),
@@ -42,11 +44,13 @@ defmodule KanbanWeb.AgentsLive.FiltersTest do
   defp names(agents), do: Enum.map(agents, & &1.name)
 
   describe "parse_status/1" do
-    test "Filters.parse_status accepts only Active, Quiet, Silent, Failed hook, Between tasks, Waiting and Idle" do
-      accepted = ~w(active quiet silent failed_hook between_tasks waiting idle)
+    test "Filters.parse_status accepts only Waiting for you, Active, Quiet, Silent, Failed hook, Between tasks, Waiting and Idle" do
+      accepted =
+        ~w(waiting_for_you active quiet silent failed_hook between_tasks waiting idle)
 
       assert Enum.map(accepted, &Filters.parse_status/1) ==
-               [:active, :quiet, :silent, :failed_hook, :between_tasks, :waiting, :idle]
+               [:waiting_for_you, :active, :quiet, :silent, :failed_hook] ++
+                 [:between_tasks, :waiting, :idle]
 
       assert Filters.statuses() == Enum.map(accepted, &Filters.parse_status/1)
     end
@@ -85,6 +89,7 @@ defmodule KanbanWeb.AgentsLive.FiltersTest do
       kept = Map.new(Filters.statuses(), &{&1, names(Filters.filter_agents(agents(), &1))})
 
       assert kept == %{
+               waiting_for_you: ["asks"],
                active: ["active"],
                quiet: ["quiet"],
                silent: ["silent"],

@@ -395,6 +395,75 @@ defmodule Kanban.Agents.RosterSignalTest do
     end
   end
 
+  describe "a task whose agent waits for its user (W3376)" do
+    @kinds_and_none [nil | @kinds]
+
+    defp waiting(ctx, kind, attrs \\ %{}) do
+      ctx.doing
+      |> task_fixture()
+      |> claim_task_fixture(
+        "Runner",
+        ctx.user,
+        Map.merge(
+          %{
+            claimed_at: minutes_ago(180),
+            claim_expires_at: minutes_ago(-60),
+            last_signal_at: minutes_ago(120),
+            user_wait_kind: kind,
+            user_wait_started_at: DateTime.add(DateTime.utc_now(), -120, :minute)
+          },
+          attrs
+        )
+      )
+    end
+
+    defp entry_of(agent, task), do: Enum.find(agent.current_tasks, &(&1.id == task.id))
+
+    test "carries the wait, whose light is the agent's worst beside any other", ctx do
+      task = waiting(ctx, :permission)
+
+      for kind <- @kinds_and_none do
+        other = kind && make(kind, ctx)
+        outcomes = if kind == :failed, do: failed_outcome(other), else: %{}
+        runner = ctx.scope |> roster(outcomes) |> agent("Runner")
+
+        assert {kind, runner.signal, runner.stuck} ==
+                 {kind, :waiting_for_you, kind == :silent}
+
+        entry = entry_of(runner, task)
+        assert entry.signal == :waiting_for_you
+        assert entry.user_wait == %{kind: :permission, started_at: task.user_wait_started_at}
+        if other, do: assert(entry_of(runner, other).user_wait == nil)
+        if other, do: Repo.delete!(other)
+      end
+    end
+
+    # Edge case: a failed hook and a wait on one task.
+    test "a failed hook on the waiting task stays on the agent beside the wait", ctx do
+      task = waiting(ctx, :question)
+      runner = ctx.scope |> roster(failed_outcome(task)) |> agent("Runner")
+
+      assert %Agent{signal: :waiting_for_you, failed: true, stuck: false} = runner
+      assert %{failed: true, signal: :waiting_for_you} = entry_of(runner, task)
+    end
+
+    # Edge case: the claim ran out while the agent waited.
+    test "has neither the light nor the wait once its claim ran out", ctx do
+      task = waiting(ctx, :question, %{claim_expires_at: minutes_ago(1)})
+      runner = ctx.scope |> roster() |> agent("Runner")
+
+      assert %Agent{signal: :silent, stuck: true} = runner
+      assert %{signal: :silent, user_wait: nil} = entry_of(runner, task)
+    end
+
+    test "a wait with no signal at all has the light, and no time of a signal", ctx do
+      task = waiting(ctx, :question, %{last_signal_at: nil})
+      runner = ctx.scope |> roster() |> agent("Runner")
+
+      assert %{signal: :waiting_for_you, last_signal_at: nil} = entry_of(runner, task)
+    end
+  end
+
   describe "a subagent's task rolled up to its parent" do
     test "carries its own signal beside the parent's", ctx do
       own = make(:active, ctx, "P")

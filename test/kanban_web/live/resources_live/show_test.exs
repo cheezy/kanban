@@ -49,7 +49,8 @@ defmodule KanbanWeb.ResourcesLive.ShowTest do
         assert html =~ "No live reporting - update the Stride plugin", locale
         assert html =~ "each tile shows the task&#39;s last hook outcome", locale
         assert html =~ "the top of <strong>Needs you</strong> until a newer attempt", locale
-        assert html =~ "comes first: tasks with a failed hook", locale
+        assert html =~ "comes first: tasks whose agent waits for its user", locale
+        assert html =~ "then tasks with a failed hook", locale
         refute html =~ "Why Targets Are at Risk", locale
       end
     end

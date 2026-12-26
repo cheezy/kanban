@@ -640,28 +640,73 @@ defmodule Kanban.AgentActivity.LivenessTest do
       )
     end
 
-    test "a waiting task is never Silent, however old its last signal" do
-      for minutes <- [31, 60, 239],
-          do: assert(state(waiting(minutes_ago(minutes))) == :quiet)
+    test "a waiting task waits for you, however old or new its last signal" do
+      for signal <- [ago(0), ago(30), minutes_ago(31), minutes_ago(239)],
+          do: assert(state(waiting(signal)) == :waiting_for_you)
     end
 
-    test "a waiting task with a fresh signal is Active" do
-      assert state(waiting(ago(30))) == :active
-    end
-
-    test "a failed hook outranks a wait" do
+    # Edge case: a failed hook and a wait on one task.
+    test "a task that failed a hook and waits counts as waiting" do
       failed = %{last_hook_outcome: outcome("failed")}
-      assert state(waiting(minutes_ago(60), failed)) == :failed
+      assert state(waiting(minutes_ago(60), failed)) == :waiting_for_you
+
+      # The wait's end shows the failure again.
+      over = Map.put(failed, :user_wait_kind, nil)
+      assert state(waiting(minutes_ago(60), over)) == :failed
     end
 
-    test "a wait outlasts neither its claim nor its end" do
+    test "a task with no wait keeps the light it had" do
+      for {signal, light} <- [
+            {ago(30), :active},
+            {minutes_ago(10), :quiet},
+            {minutes_ago(60), :silent},
+            {@claimed_at, nil}
+          ] do
+        over = %{user_wait_kind: nil, user_wait_started_at: nil}
+        assert state(waiting(signal, over)) == light
+        assert state(doing(signal)) == light
+      end
+    end
+
+    # Edge case: the claim ran out while the agent waited.
+    test "a task whose claim ran out is no longer shown as waiting" do
       ran_out = %{claim_expires_at: ~U[2026-12-19 11:59:59Z]}
       assert state(waiting(minutes_ago(60), ran_out)) == :silent
-      assert state(waiting(minutes_ago(60), %{user_wait_kind: nil})) == :silent
+      assert state(waiting(ago(30), ran_out)) == :active
+      assert minutes_ago(60) |> waiting(ran_out) |> Liveness.user_wait(@now) == nil
+
+      # The claim's last second still counts.
+      last = %{claim_expires_at: ~U[2026-12-19 12:00:00Z]}
+      assert state(waiting(minutes_ago(60), last)) == :waiting_for_you
     end
 
-    test "a wait does not stand in for the claim's first heartbeat" do
-      assert state(waiting(@claimed_at)) == nil
+    # Edge case: a wait that starts as soon as the agent has the task.
+    test "a wait in the claim's own second, or with no signal at all, shows" do
+      assert state(waiting(@claimed_at)) == :waiting_for_you
+      assert state(waiting(nil)) == :waiting_for_you
+    end
+
+    test "a wait left on a task in Review gives neither the light nor a wait" do
+      left = 10 |> minutes_ago() |> waiting() |> Map.put(:column, %{name: "Review"})
+
+      assert state(left) == :quiet
+      assert Liveness.user_wait(left, @now) == nil
+    end
+  end
+
+  describe "user_wait/2" do
+    @started ~U[2026-12-19 11:55:00Z]
+
+    test "gives the kind and the start of a wait that is on, and nothing else" do
+      for kind <- [:permission, :question, :sometime_later] do
+        task = waiting(ago(0), %{user_wait_kind: kind, user_wait_started_at: @started})
+        assert Liveness.user_wait(task, @now) == %{kind: kind, started_at: @started}
+      end
+    end
+
+    test "is nil with no wait, and has no start for a map without one" do
+      assert 0 |> ago() |> doing() |> Liveness.user_wait(@now) == nil
+      assert 0 |> ago() |> waiting() |> Liveness.user_wait(@now) |> Map.fetch!(:started_at) == nil
     end
   end
 
