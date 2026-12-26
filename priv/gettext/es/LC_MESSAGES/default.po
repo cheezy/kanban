@@ -550,18 +550,18 @@ msgstr "de"
 msgid "to"
 msgstr "a"
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Add Comment"
 msgstr "Agregar Comentario"
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Add a comment"
 msgstr "Agregar un comentario"
 
 #: lib/kanban_web/live/org_live/sso.html.heex
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Adding..."
 msgstr "Agregando..."
@@ -577,7 +577,7 @@ msgstr "Comentario agregado exitosamente"
 msgid "Comments"
 msgstr "Comentarios"
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Write your comment here..."
 msgstr "Escribe tu comentario aquí..."
@@ -1795,6 +1795,7 @@ msgstr "tema:evento"
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/scim.html.heex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #: lib/kanban_web/live/workspace_live/tokens_card.ex
 #, elixir-autogen, elixir-format
 msgid "Dismiss"
@@ -3132,6 +3133,7 @@ msgid "Task not found on this board"
 msgstr "Tarea no encontrada en este tablero"
 
 #: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "You must be a board member to comment on this task"
 msgstr "Debes ser miembro del tablero para comentar en esta tarea"
@@ -8976,6 +8978,7 @@ msgid "Edit"
 msgstr "Editar"
 
 #: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "This comment no longer exists"
 msgstr "Este comentario ya no existe"
@@ -13476,7 +13479,7 @@ msgstr "Abrir la vista previa de %{name}"
 msgid "Preview of %{name}"
 msgstr "Vista previa de %{name}"
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #: lib/kanban_web/live/task_live/form/attachment_staging.ex
 #, elixir-autogen, elixir-format
 msgid "Attach files"
@@ -13495,6 +13498,7 @@ msgid "unnamed file"
 msgstr "archivo sin nombre"
 
 #: lib/kanban_web/live/board_live/board_events.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "This task was deleted."
 msgstr "Esta tarea se eliminó."
@@ -22440,3 +22444,38 @@ msgstr "El agente espera a su usuario."
 #, elixir-autogen, elixir-format
 msgid "The agent needs permission to go on with this task."
 msgstr "El agente necesita permiso para seguir con esta tarea."
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Files that were not sent: %{files}"
+msgstr "Archivos que no se enviaron: %{files}"
+
+#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#, elixir-autogen, elixir-format
+msgid "Save or cancel the comment you are editing first."
+msgstr "Primero guarda o cancela el comentario que estás editando."
+
+#: lib/kanban_web/live/task_live/form_component.html.heex
+#, elixir-autogen, elixir-format
+msgid "You have an unsaved comment below. Finish it or clear it, then save the task."
+msgstr "Tienes un comentario sin guardar más abajo. Termínalo o bórralo y luego guarda la tarea."
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your change to the comment was not saved. You can still copy its text."
+msgstr "Tu cambio en el comentario no se guardó. Aún puedes copiar el texto."
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your comment was not sent. You can still copy its text."
+msgstr "Tu comentario no se envió. Aún puedes copiar el texto."
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your unsaved change"
+msgstr "Tu cambio sin guardar"
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your unsent comment"
+msgstr "Tu comentario sin enviar"

@@ -550,18 +550,18 @@ msgstr ""
 msgid "to"
 msgstr ""
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Add Comment"
 msgstr ""
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Add a comment"
 msgstr ""
 
 #: lib/kanban_web/live/org_live/sso.html.heex
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Adding..."
 msgstr ""
@@ -577,7 +577,7 @@ msgstr ""
 msgid "Comments"
 msgstr ""
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Write your comment here..."
 msgstr ""
@@ -1795,6 +1795,7 @@ msgstr ""
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/scim.html.heex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #: lib/kanban_web/live/workspace_live/tokens_card.ex
 #, elixir-autogen, elixir-format
 msgid "Dismiss"
@@ -3132,6 +3133,7 @@ msgid "Task not found on this board"
 msgstr ""
 
 #: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "You must be a board member to comment on this task"
 msgstr ""
@@ -8892,6 +8894,7 @@ msgid "Edit"
 msgstr ""
 
 #: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "This comment no longer exists"
 msgstr ""
@@ -13392,7 +13395,7 @@ msgstr ""
 msgid "Preview of %{name}"
 msgstr ""
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #: lib/kanban_web/live/task_live/form/attachment_staging.ex
 #, elixir-autogen, elixir-format
 msgid "Attach files"
@@ -13411,6 +13414,7 @@ msgid "unnamed file"
 msgstr ""
 
 #: lib/kanban_web/live/board_live/board_events.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "This task was deleted."
 msgstr ""
@@ -22355,4 +22359,39 @@ msgstr ""
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
 msgid "The agent needs permission to go on with this task."
+msgstr ""
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Files that were not sent: %{files}"
+msgstr ""
+
+#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#, elixir-autogen, elixir-format
+msgid "Save or cancel the comment you are editing first."
+msgstr ""
+
+#: lib/kanban_web/live/task_live/form_component.html.heex
+#, elixir-autogen, elixir-format
+msgid "You have an unsaved comment below. Finish it or clear it, then save the task."
+msgstr ""
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your change to the comment was not saved. You can still copy its text."
+msgstr ""
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your comment was not sent. You can still copy its text."
+msgstr ""
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your unsaved change"
+msgstr ""
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your unsent comment"
 msgstr ""

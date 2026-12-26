@@ -550,18 +550,18 @@ msgstr "から"
 msgid "to"
 msgstr "へ"
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Add Comment"
 msgstr "コメントを追加"
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Add a comment"
 msgstr "コメントを追加"
 
 #: lib/kanban_web/live/org_live/sso.html.heex
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Adding..."
 msgstr "追加中..."
@@ -577,7 +577,7 @@ msgstr "コメントが正常に追加されました"
 msgid "Comments"
 msgstr "コメント"
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Write your comment here..."
 msgstr "ここにコメントを入力..."
@@ -1795,6 +1795,7 @@ msgstr "topic:event"
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/scim.html.heex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #: lib/kanban_web/live/workspace_live/tokens_card.ex
 #, elixir-autogen, elixir-format
 msgid "Dismiss"
@@ -3129,6 +3130,7 @@ msgid "Task not found on this board"
 msgstr "このボードにタスクが見つかりません"
 
 #: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "You must be a board member to comment on this task"
 msgstr "このタスクにコメントするにはボードメンバーである必要があります"
@@ -8916,6 +8918,7 @@ msgid "Edit"
 msgstr "編集"
 
 #: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "This comment no longer exists"
 msgstr "このコメントはもう存在しません"
@@ -13410,7 +13413,7 @@ msgstr "%{name} のプレビューを開く"
 msgid "Preview of %{name}"
 msgstr "%{name} のプレビュー"
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #: lib/kanban_web/live/task_live/form/attachment_staging.ex
 #, elixir-autogen, elixir-format
 msgid "Attach files"
@@ -13428,6 +13431,7 @@ msgid "unnamed file"
 msgstr "名前のないファイル"
 
 #: lib/kanban_web/live/board_live/board_events.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "This task was deleted."
 msgstr "このタスクは削除されました。"
@@ -22287,3 +22291,38 @@ msgstr "エージェントがユーザーを待っています。"
 #, elixir-autogen, elixir-format
 msgid "The agent needs permission to go on with this task."
 msgstr "エージェントがこのタスクを続けるには許可が必要です。"
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Files that were not sent: %{files}"
+msgstr "送信されなかったファイル: %{files}"
+
+#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#, elixir-autogen, elixir-format
+msgid "Save or cancel the comment you are editing first."
+msgstr "先に編集中のコメントを保存するかキャンセルしてください。"
+
+#: lib/kanban_web/live/task_live/form_component.html.heex
+#, elixir-autogen, elixir-format
+msgid "You have an unsaved comment below. Finish it or clear it, then save the task."
+msgstr "下に保存していないコメントがあります。コメントを完了するか消去してから、タスクを保存してください。"
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your change to the comment was not saved. You can still copy its text."
+msgstr "コメントの変更は保存されませんでした。テキストはまだコピーできます。"
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your comment was not sent. You can still copy its text."
+msgstr "コメントは送信されませんでした。テキストはまだコピーできます。"
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your unsaved change"
+msgstr "保存されていない変更"
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your unsent comment"
+msgstr "未送信のコメント"

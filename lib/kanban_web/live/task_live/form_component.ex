@@ -24,6 +24,9 @@ defmodule KanbanWeb.TaskLive.FormComponent do
 
   @field_events FieldEvents.events()
 
+  @impl true
+  def mount(socket), do: {:ok, assign(socket, unsaved_comment?: false, save_held?: false)}
+
   # The board's labels changed while the form was open (sent by
   # KanbanWeb.BoardLive.BoardEvents); only the label picker is rebuilt.
   @impl true
@@ -36,6 +39,12 @@ defmodule KanbanWeb.TaskLive.FormComponent do
     do:
       {:ok,
        socket |> TelemetryLock.assign_locked(board) |> AttachmentStaging.allow(board, action)}
+
+  # The comment thread below the form holds something unsaved, or no longer does
+  # (KanbanWeb.TaskLive.CommentThreadComponent). Each save attempt that it holds
+  # back is explained until then.
+  def update(%{unsaved_comment?: unsaved?}, socket),
+    do: {:ok, assign(socket, unsaved_comment?: unsaved?, save_held?: false)}
 
   # A re-render of the hosting LiveView (a flash, for example) can re-send the
   # same task. Rebuilding the form from it would throw away what the user has
@@ -144,6 +153,11 @@ defmodule KanbanWeb.TaskLive.FormComponent do
      |> maybe_assign_technical_details_raw(raw)
      |> assign_form(changeset)}
   end
+
+  # A save closes the form and the comment thread below it, and would drop the
+  # comment being written there without a word.
+  def handle_event("save", _params, %{assigns: %{unsaved_comment?: true}} = socket),
+    do: {:noreply, assign(socket, :save_held?, true)}
 
   # The create/edit itself, from the D110 modify check on, is
   # KanbanWeb.TaskLive.Form.Save.

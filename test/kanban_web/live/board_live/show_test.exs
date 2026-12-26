@@ -3583,6 +3583,38 @@ defmodule KanbanWeb.BoardLive.ShowTest do
       refute has_element?(view, "#board-filter-clear")
     end
 
+    # The URL correction is a patch, which closes an open task view.
+    test "dropping a deleted filter leaves an open task view and its comment alone", ctx do
+      member = user_fixture()
+      {:ok, _} = Kanban.Boards.add_user_to_board(ctx.board, member, :modify, ctx.user)
+      label = Kanban.LabelsFixtures.label_fixture(ctx.board, %{name: "Frontend"})
+      scope = Kanban.Accounts.Scope.for_user(ctx.user)
+
+      for {query, delete} <- [
+            {"label=#{label.id}", fn -> Kanban.Labels.delete_label(scope, label) end},
+            {"assignee=#{member.id}",
+             fn -> Kanban.Boards.remove_user_from_board(ctx.board, member, ctx.user) end}
+          ] do
+        {:ok, view, _html} = live(ctx.conn, "/boards/#{ctx.board.id}?#{query}")
+        refute card?(view, ctx.beta)
+        render_hook(view, "view_task", %{"id" => to_string(ctx.alpha.id)})
+        # The view opens a moment after the click.
+        :timer.sleep(200)
+        composer = "#comment-thread-view-#{ctx.alpha.id}-composer"
+
+        view
+        |> element(composer)
+        |> render_change(%{"task_comment" => %{"content" => "Half a thought"}})
+
+        {:ok, _} = delete.()
+        _ = render(view)
+
+        assert card?(view, ctx.beta)
+        refute has_element?(view, "#board-filter-clear")
+        assert has_element?(view, composer <> " textarea", "Half a thought")
+      end
+    end
+
     test "removing the member the board is filtered by drops the filter and fixes the URL",
          ctx do
       member = user_fixture()

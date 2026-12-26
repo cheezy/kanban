@@ -465,6 +465,15 @@
       >
         {gettext("Save Task")}
       </.button>
+      <p
+        :if={@save_held? and @unsaved_comment?}
+        id="task-form-unsaved-comment"
+        role="alert"
+        class="text-sm"
+        style="color: var(--st-blocked);"
+      >
+        {gettext("You have an unsaved comment below. Finish it or clear it, then save the task.")}
+      </p>
     </div>
   </.form>
 
@@ -604,6 +613,7 @@
         id={KanbanWeb.TaskLive.CommentThreadComponent.dom_id(:form, @task.id)}
         task_id={@task.id}
         current_scope={@current_scope}
+        host_form={@myself}
       />
     </div>
   <% end %>

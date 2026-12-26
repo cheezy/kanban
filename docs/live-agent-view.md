@@ -253,6 +253,8 @@ When you release a claim that belongs to another member, Stride writes an entry 
 
 **Comment on task** opens the task's own comment thread, the same one the task's page shows. Your comment appears on both. If you close it with a comment you have not added, it asks before it discards your text.
 
+When the task is deleted while you write, the comment cannot be sent. The dialog stays open, says that the task was deleted, and shows your text so that you can copy it, with the names of the files you had chosen. The new text of a comment you were editing is kept in the same way, also when only that comment was deleted. If you lose access to the task's board, the dialog closes.
+
 A comment is not a message to the agent. Nothing is sent to it and its work is not interrupted. An agent sees comments only when its workflow reads them, through [GET /api/tasks/:id/comments](api/get_tasks_id_comments.md). To stop an agent, release its task.
 
 ### Mark as finished
