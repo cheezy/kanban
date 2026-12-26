@@ -10,25 +10,35 @@ defmodule Kanban.Agents.UpNext do
   several boards the tasks are put in one list by the same order: priority, then
   position, then id.
 
+  Only AI optimized boards count (D535): no agent can connect to another board, so its
+  tasks are in neither list. The setting is read with the tasks each time.
+
   A goal, a task marked for a person and an archived task are in neither list, nor is a
   task whose claim still runs. A task assigned to a person is ready, and its row says to
-  whom, since only that person's agents can take it.
+  whom, since only that person's agents can take it. One that nobody's agents can take is
+  in neither list: its person is disabled or may no longer change the board, or it is
+  assigned to nobody on a board where no enabled person may change tasks (D535). Such a
+  task in progress still holds its files. Disabling or enabling an account causes no read
+  of its own, so an open page shows it at the next one.
 
   A read takes two queries whatever the number of boards and tasks: the tasks in
   progress, whose files no other task can have, and the tasks in Ready. When one of the
   rows shown waits for another task, a third reads those tasks' titles.
   """
 
-  import Ecto.Query, only: [from: 2, where: 3]
+  import Ecto.Query, only: [from: 2, join: 5, subquery: 1, where: 3]
 
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
+  alias Kanban.Boards.Assignable
+  alias Kanban.Boards.Board
   alias Kanban.Columns
   alias Kanban.Columns.Column
   alias Kanban.Queries.BoardScope
   alias Kanban.Repo
   alias Kanban.Tasks.AgentQueries
   alias Kanban.Tasks.Task
+  alias Kanban.Workspaces.Policy
 
   @limit 3
   @row_keys [:id, :identifier, :title, :type, :priority, :board_id, :assigned_to]
@@ -74,19 +84,24 @@ defmodule Kanban.Agents.UpNext do
   def limit, do: @limit
 
   @doc """
-  The card over the boards `scope`'s user can see, or the one of them that `board_id`
-  names. A scope without a user has none.
+  The card over the AI optimized boards `scope`'s user can see, or the one of them that
+  `board_id` names. It is empty when there is no such board. A scope without a user has
+  no card.
   """
   @spec read(Scope.t() | nil, integer() | nil) :: t() | nil
   def read(scope, board_id \\ nil)
 
   def read(%Scope{user: %User{}} = scope, board_id) do
-    restrict = &(&1 |> BoardScope.apply_board_scope(scope) |> on_board(board_id))
+    restrict =
+      &(&1
+        |> BoardScope.apply_board_scope(scope)
+        |> on_ai_optimized_boards()
+        |> on_board(board_id))
 
     # In this order, as when a task is handed out: a task claimed between the two reads
     # is then in neither, and never in conflict with itself.
     held = AgentQueries.held_tasks(restrict)
-    rows = AgentQueries.ready_rows(restrict)
+    rows = AgentQueries.ready_rows(restrict, &with_a_taker(&1, scope))
 
     rows
     |> lists(held, restrict)
@@ -158,6 +173,27 @@ defmodule Kanban.Agents.UpNext do
   defp holds_files?(%{status: status}, column) do
     status == :in_progress and
       (Columns.named?(column, "Doing") or Columns.named?(column, "Review"))
+  end
+
+  # The only boards an agent can connect to (`Kanban.ApiTokens` refuses the others).
+  defp on_ai_optimized_boards(query) do
+    join(query, :inner, [column: c], b in Board, on: b.id == c.board_id and b.ai_optimized_board)
+  end
+
+  # The tasks with somebody whose agents may take them: the person a task is assigned to,
+  # or anyone who may be assigned on its board.
+  defp with_a_taker(query, scope) do
+    takers = scope.user.id |> Policy.accessible_board_ids() |> Assignable.board_assignees()
+    boards = from(a in subquery(takers), select: a.board_id)
+
+    from([t, column: c] in query,
+      left_join: a in subquery(takers),
+      as: :taker,
+      on: a.board_id == c.board_id and a.user_id == t.assigned_to_id,
+      where:
+        not is_nil(a.user_id) or
+          (is_nil(t.assigned_to_id) and c.board_id in subquery(boards))
+    )
   end
 
   defp on_board(query, nil), do: query

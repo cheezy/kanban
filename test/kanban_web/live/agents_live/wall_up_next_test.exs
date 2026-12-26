@@ -12,11 +12,13 @@ defmodule KanbanWeb.AgentsLive.WallUpNextTest do
 
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
+  import Kanban.ColumnsFixtures
   import Kanban.TasksFixtures
   import Kanban.TelemetryHelpers
   import Phoenix.LiveViewTest
 
   alias Kanban.Agents
+  alias Kanban.ApiTokens
   alias Kanban.Columns
   alias Kanban.Repo
   alias Kanban.Tasks
@@ -282,6 +284,94 @@ defmodule KanbanWeb.AgentsLive.WallUpNextTest do
       render(view)
       assert reads_of_ready() == 1
     end
+  end
+
+  describe "which boards count" do
+    # Edge case: the board filter picks a board that is not AI optimized.
+    test "up next: filtering to such a board shows the empty state", ctx do
+      plain = plain_team(ctx.user)
+      ready_task(plain, "W701")
+      ready_task(ctx.team, "W702")
+      view = wall(ctx.conn)
+      assert ready(view) == ["W702"]
+
+      render_patch(view, "/agents?board_id=#{plain.board.id}")
+      assert {ready(view), blocked(view)} == {[], []}
+      assert has_element?(view, "[data-up-next-none]", "Nothing is ready to start.")
+      refute has_element?(view, "[data-up-next-nobody]")
+    end
+
+    # Edge case: the setting changes while the page is open. Nothing in Stride changes
+    # it after a board is created, so the row is changed here, and an edit of a task
+    # makes the page read again.
+    test "up next: turning the setting on or off updates the open page", ctx do
+      plain = plain_team(ctx.user)
+      task = task_fixture(plain.cols["Ready"])
+      view = wall(ctx.conn)
+      assert ready(view) == []
+
+      board = set_ai_optimized(plain.board, true)
+      {:ok, task} = Tasks.update_task(task, %{title: "Turned on"})
+      assert ready(view) == [task.identifier]
+      assert has_element?(view, "[data-up-next-task=#{task.identifier}]", "Turned on")
+
+      set_ai_optimized(board, false)
+      {:ok, _task} = Tasks.update_task(task, %{title: "Turned off"})
+      assert ready(view) == []
+    end
+
+    test "Agents page: the card matches the API's next task across both kinds of board", ctx do
+      two = team(ctx.user)
+      plain = plain_team(ctx.user)
+      ready_task(plain, "W701", %{priority: :critical})
+      ready_task(ctx.team, "W702", %{priority: :low})
+      ready_task(two, "W703", %{priority: :high})
+
+      assert api_next(ctx.team) == {200, "W702"}
+      assert api_next(two) == {200, "W703"}
+      # No agent can connect to this board, so nothing on it is ever handed out.
+      assert api_next(plain) == {401, nil}
+
+      view = wall(ctx.conn)
+      assert ready(view) == ["W703", "W702"]
+      assert has_element?(view, "#wall-up-next-ready", "2 tasks are ready to start")
+
+      for team <- [ctx.team, two, plain] do
+        render_patch(view, "/agents?board_id=#{team.board.id}")
+        {_status, next} = api_next(team)
+        assert {team.board.id, ready(view)} == {team.board.id, List.wrap(next)}
+      end
+    end
+  end
+
+  # A board that is not AI optimized, with a Ready column.
+  defp plain_team(owner) do
+    board = board_fixture(owner)
+    %{owner: owner, board: board, cols: %{"Ready" => column_fixture(board, %{name: "Ready"})}}
+  end
+
+  # Boards number their tasks alike, so a task gets an identifier no other board has.
+  defp ready_task(team, identifier, attrs \\ %{}) do
+    team.cols["Ready"]
+    |> task_fixture(attrs)
+    |> Ecto.Changeset.change(identifier: identifier)
+    |> Repo.update!()
+  end
+
+  defp set_ai_optimized(board, value),
+    do: board |> Ecto.Changeset.change(ai_optimized_board: value) |> Repo.update!()
+
+  # What `GET /api/tasks/next` answers an agent with a token for the team's board.
+  defp api_next(%{owner: owner, board: board}) do
+    {:ok, {_token, plain_text}} = ApiTokens.create_api_token(owner, board, %{"name" => "Next"})
+
+    conn =
+      build_conn()
+      |> put_req_header("accept", "application/json")
+      |> put_req_header("authorization", "Bearer #{plain_text}")
+      |> get(~p"/api/tasks/next")
+
+    {conn.status, json_response(conn, conn.status)["data"]["identifier"]}
   end
 
   # How many times the tasks in Ready were read for the card.

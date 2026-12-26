@@ -71,7 +71,7 @@ defmodule Kanban.Tasks.InterventionTransactions do
       check_assignee_on_board(repo, goal, new_assigned_to_id)
     end)
     |> Multi.run(:candidates, fn repo, _changes -> {:ok, read_candidates(repo, goal)} end)
-    |> commit(goal, :assigned_to_id, item_changeset, history)
+    |> commit(goal, :assigned_to_id, fn _changes -> {item_changeset, history} end)
   end
 
   @doc """
@@ -89,7 +89,7 @@ defmodule Kanban.Tasks.InterventionTransactions do
 
     Multi.new()
     |> Multi.run(:candidates, fn repo, _changes -> {:ok, read_candidates(repo, goal)} end)
-    |> commit(goal, :priority, item_changeset, history)
+    |> commit(goal, :priority, fn _changes -> {item_changeset, history} end)
   end
 
   @doc """
@@ -103,20 +103,23 @@ defmodule Kanban.Tasks.InterventionTransactions do
   under the same `FOR UPDATE` re-read, partition, changeset + history reduce and
   finalize as the forward writes. The goal is always restored; a listed child
   claimed since falls into `:skipped`, and one moved out of a not-started column
-  is left out. There is no assignee board-membership check: the prior value is a
-  known-good historical state being reverted to, not a fresh off-board
-  assignment. History is recorded for each restored task.
+  is left out. A prior assignee who may no longer be assigned on the goal's board
+  (`Kanban.Boards.Assignable`), because they left it, became read-only or were
+  disabled since, is not put back: that task becomes unassigned (D535). That is
+  checked inside the transaction, once the children are locked. History is recorded
+  for each restored task.
   """
   @spec undo(Task.t(), [integer()], :assigned_to_id | :priority, priors()) ::
           result() | {:error, Ecto.Changeset.t()}
   def undo(%Task{} = goal, child_ids, field, priors) do
-    {item_changeset, history} = undo_changeset_and_history(field, priors)
-
     Multi.new()
     |> Multi.run(:candidates, fn repo, _changes ->
       {:ok, read_moved_children(repo, goal, child_ids)}
     end)
-    |> commit(goal, field, item_changeset, history)
+    |> Multi.run(:restorable, fn repo, _changes ->
+      {:ok, restorable_priors(repo, field, goal, priors)}
+    end)
+    |> commit(goal, field, &undo_changeset_and_history(field, &1.restorable))
   end
 
   @doc """
@@ -140,11 +143,13 @@ defmodule Kanban.Tasks.InterventionTransactions do
 
   # The rest of every write, after its step has locked the candidate children: the
   # goal's own row, locked after them as its update always was, then the changes.
-  defp commit(multi, goal, field, item_changeset, history) do
+  # `writes` gives the changeset and history functions from the steps before.
+  defp commit(multi, goal, field, writes) do
     multi
     |> Multi.run(:goal_before, fn repo, _changes -> {:ok, lock_goal(repo, goal)} end)
-    |> Multi.merge(fn %{candidates: candidates, goal_before: goal_before} ->
+    |> Multi.merge(fn %{candidates: candidates, goal_before: goal_before} = changes ->
       {eligible, _skipped} = partition_candidates(candidates)
+      {item_changeset, history} = writes.(changes)
       changes_multi(goal_before, eligible, item_changeset, history)
     end)
     |> Repo.transaction()
@@ -160,6 +165,17 @@ defmodule Kanban.Tasks.InterventionTransactions do
     goal
     |> not_started_children_query()
     |> repo.all()
+  end
+
+  # The priors, with nobody in place of each person who may no longer be assigned.
+  defp restorable_priors(_repo, :priority, _goal, priors), do: priors
+
+  defp restorable_priors(repo, :assigned_to_id, goal, priors) do
+    board_id = board_id(goal)
+    user_ids = priors |> Map.values() |> Enum.reject(&is_nil/1) |> Enum.uniq()
+    lost = Enum.reject(user_ids, &Assignable.member?(repo, board_id, &1))
+
+    Map.new(priors, fn {task_id, user_id} -> {task_id, if(user_id not in lost, do: user_id)} end)
   end
 
   defp undo_changeset_and_history(:assigned_to_id, priors) do

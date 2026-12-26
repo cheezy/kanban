@@ -7,7 +7,7 @@ defmodule Kanban.Boards.AssignableTest do
   """
   use Kanban.DataCase, async: true
 
-  import Ecto.Query, only: [where: 3]
+  import Ecto.Query, only: [from: 2, where: 3]
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
@@ -72,6 +72,45 @@ defmodule Kanban.Boards.AssignableTest do
     test "refuses disabled accounts, with or without a row", ctx do
       refute Assignable.member?(ctx.board.id, disable!(ctx.org_admin).id)
       refute Assignable.member?(ctx.board.id, disable!(ctx.owner).id)
+    end
+  end
+
+  describe "board_assignees/1" do
+    defp pairs(boards) do
+      ids = Enum.map(boards, & &1.id)
+
+      from(b in Board, where: b.id in ^ids, select: %{board_id: b.id})
+      |> Assignable.board_assignees()
+      |> Repo.all()
+      |> Enum.map(&{&1.board_id, &1.user_id})
+      |> Enum.sort()
+    end
+
+    test "names each person member?/3 accepts once, on the given boards only", ctx do
+      {:ok, _} = Boards.add_user_to_board(ctx.board, ctx.org_admin, :modify, ctx.owner)
+      reader = user_fixture()
+      organization_member_fixture(ctx.organization, reader)
+      {:ok, _} = Boards.add_user_to_board(ctx.board, reader, :read_only, ctx.owner)
+      other_owner = user_fixture()
+      other = board_fixture(other_owner)
+      mine = Enum.sort([{ctx.board.id, ctx.owner.id}, {ctx.board.id, ctx.org_admin.id}])
+
+      assert pairs([ctx.board]) == mine
+      assert pairs([ctx.board, other]) == Enum.sort([{other.id, other_owner.id} | mine])
+      assert pairs([]) == []
+    end
+
+    test "names an org-admin without a row, and no ordinary Organization member", ctx do
+      organization_member_fixture(ctx.organization, user_fixture())
+      assert {ctx.board.id, ctx.org_admin.id} in pairs([ctx.board])
+      assert length(pairs([ctx.board])) == 2
+    end
+
+    test "leaves out disabled accounts, with or without a row", ctx do
+      disable!(ctx.owner)
+      assert pairs([ctx.board]) == [{ctx.board.id, ctx.org_admin.id}]
+      disable!(ctx.org_admin)
+      assert pairs([ctx.board]) == []
     end
   end
 

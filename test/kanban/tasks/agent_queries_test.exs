@@ -594,7 +594,7 @@ defmodule Kanban.Tasks.AgentQueriesTest do
   end
 
   # The rules the Up next card shares with the hand-out (W3372).
-  describe "ready_rows/1, held_tasks/1 and conflicting_task/2" do
+  describe "ready_rows/2, held_tasks/1 and conflicting_task/2" do
     setup do
       user = user_fixture()
       board = ai_optimized_board_fixture(user)
@@ -615,6 +615,18 @@ defmodule Kanban.Tasks.AgentQueriesTest do
       assert [row] = ctx.board |> on_board() |> AgentQueries.ready_rows()
       assert {row.id, row.unmet, row.blocked?} == {task.id, ["W999", open.identifier], false}
       assert AgentQueries.get_next_task([], ctx.board.id) == nil
+    end
+
+    test "the second limit is on the rows and not on the completed tasks", ctx do
+      done = ready_task(ctx.cols["Done"], ctx.user, "low")
+      done |> Ecto.Changeset.change(status: :completed) |> Repo.update!()
+      [left_out, task] = for _ <- 1..2, do: ready_task(ctx.cols["Ready"], ctx.user, "low")
+      task |> Ecto.Changeset.change(dependencies: [done.identifier]) |> Repo.update!()
+
+      only_task = &where(&1, [t], t.id == ^task.id)
+      assert [row] = ctx.board |> on_board() |> AgentQueries.ready_rows(only_task)
+      assert {row.id, row.unmet} == {task.id, []}
+      refute row.id == left_out.id
     end
 
     test "held tasks are those in progress in Doing or Review, and hold their files", ctx do

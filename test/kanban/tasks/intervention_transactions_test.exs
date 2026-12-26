@@ -149,8 +149,9 @@ defmodule Kanban.Tasks.InterventionTransactionsTest do
                InterventionTransactions.undo(goal, [], :assigned_to_id, %{goal.id => nil})
     end
 
-    test "restores a prior assignee who is no longer on the board, with no membership check",
+    test "unassigns the goal and a child whose prior assignee is no longer on the board (D535)",
          %{cols: cols, goal: goal, member: member} do
+      goal = assign!(goal, member)
       off_board = user_fixture()
       child = cols["Backlog"] |> task_fixture(%{parent_id: goal.id}) |> assign!(member)
       priors = %{goal.id => off_board.id, child.id => off_board.id}
@@ -158,8 +159,8 @@ defmodule Kanban.Tasks.InterventionTransactionsTest do
       assert {:ok, %{moved: [_, _], skipped: []}} =
                InterventionTransactions.undo(goal, [child.id], :assigned_to_id, priors)
 
-      assert reload(goal).assigned_to_id == off_board.id
-      assert reload(child).assigned_to_id == off_board.id
+      assert reload(goal).assigned_to_id == nil
+      assert reload(child).assigned_to_id == nil
     end
 
     test "passes a failed write's changeset through and rolls back", %{cols: cols, goal: goal} do

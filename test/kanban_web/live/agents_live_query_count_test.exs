@@ -25,6 +25,7 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
 
   alias Kanban.Agents.LivePanel
   alias Kanban.Agents.LiveRoster
+  alias Kanban.Columns
   alias Kanban.Tasks
 
   setup [:register_and_log_in_user]
@@ -505,24 +506,25 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
            end) == 0
   end
 
-  # A board with a task in Doing, `ready` tasks that can start, `waiting` ones that
-  # wait for the one in Doing, and one that shares a file with it.
+  # An AI optimized board with a task in Doing, `ready` tasks that can start, `waiting`
+  # ones that wait for the one in Doing, and one that shares a file with it.
   defp seed_up_next(user, ready, waiting) do
-    board = board_fixture(user)
-    column = column_fixture(board, %{name: "Ready"})
+    %{"Ready" => column, "Doing" => doing} = ai_board_columns(user)
     file = %{key_files: [%{file_path: "lib/shared.ex", position: 0}]}
-
-    held =
-      board
-      |> column_fixture(%{name: "Doing"})
-      |> task_fixture(file)
-      |> change_task(status: :in_progress)
+    held = doing |> task_fixture(file) |> change_task(status: :in_progress)
 
     for _ <- 1..waiting//1,
         do: column |> task_fixture() |> change_task(dependencies: [held.identifier])
 
     for _ <- 1..ready, do: task_fixture(column)
     task_fixture(column, file)
+  end
+
+  defp ai_board_columns(user) do
+    user
+    |> ai_optimized_board_fixture()
+    |> Columns.list_columns()
+    |> Map.new(&{&1.name, &1})
   end
 
   defp change_task(task, changes),

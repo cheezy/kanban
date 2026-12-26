@@ -10,7 +10,7 @@ defmodule Kanban.Tasks.AgentQueries do
   the dependencies and the shared files) are written once, here. `get_next_task/4`
   and `get_specific_task_for_claim/4` apply them to one board. The Up next card of the
   Agents page (`Kanban.Agents.UpNext`) reads them over several boards, through
-  `ready_rows/1`, `held_tasks/1` and `conflicting_task/2`.
+  `ready_rows/2`, `held_tasks/1` and `conflicting_task/2`.
   """
 
   import Ecto.Query, warn: false
@@ -172,13 +172,16 @@ defmodule Kanban.Tasks.AgentQueries do
   tests: `unmet`, the dependencies not completed on the task's own board, in the order
   the task lists them, and `blocked?`, whether its status is Blocked. The last test is
   `conflicting_task/2`, with the held tasks of the row's board.
+
+  `restrict` limits the completed tasks too. `restrict_ready` limits the rows alone.
   """
-  @spec ready_rows(restrict()) :: [map()]
-  def ready_rows(restrict) do
+  @spec ready_rows(restrict(), restrict()) :: [map()]
+  def ready_rows(restrict, restrict_ready \\ &Function.identity/1) do
     completed = completed_identifiers(restrict)
 
     restrict
     |> ready_tasks()
+    |> restrict_ready.()
     |> where(^dynamic([t], t.status == :blocked or ^claimable()))
     |> agent_order()
     |> join(:left, [t], u in assoc(t, :assigned_to), as: :assignee)

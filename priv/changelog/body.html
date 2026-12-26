@@ -775,6 +775,26 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>Up next leaves out boards that agents cannot work on.</strong>
+              The <strong>Up next</strong> card on the Agents page listed and
+              counted tasks on boards that are not AI optimized. Agents cannot
+              connect to those boards, so nobody would ever take the tasks. The
+              card now covers AI optimized boards only, and says
+              <em>Nothing is ready to start.</em> when you choose another board.
+              It also leaves out a task assigned to someone whose account is
+              disabled or who may no longer change the board, and the tasks of a
+              board where nobody is left who may. What agents are given has not
+              changed.
+            </li>
+            <li>
+              <strong>Undoing a goal reassignment no longer assigns tasks to
+              someone who lost access.</strong> When a person was removed from
+              the board, made read-only or disabled within the seconds that
+              <strong>Undo</strong> is offered, undoing gave them their tasks
+              back, and no agent could take those. Such a task is now left
+              unassigned.
+            </li>
+            <li>
               <strong>A comment you were writing is not lost when its task is
               deleted.</strong> When somebody deleted a task while you were
               writing a comment on it, sending the comment removed your text. A

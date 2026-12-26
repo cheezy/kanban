@@ -263,7 +263,8 @@ defmodule Kanban.Tasks.Interventions do
   one that was skipped originally) is never affected. Only ids still on a
   Backlog/Ready column with status `:open` are restored (the goal itself is
   always restored); any that were claimed/moved since are surfaced in `:skipped`.
-  Assignment history is recorded for each restored task. Gated by
+  A task whose prior assignee may no longer be assigned on the board becomes
+  unassigned instead. Assignment history is recorded for each restored task. Gated by
   `can_intervene?/2`; the caller supplies the authoritative server-side snapshot.
 
   Returns `{:ok, %{moved: restored, skipped: unrestorable}}` or
