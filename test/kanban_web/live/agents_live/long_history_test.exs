@@ -7,6 +7,7 @@ defmodule KanbanWeb.AgentsLive.LongHistoryTest do
   # Not async: it counts the calls made in any process.
   use KanbanWeb.ConnCase, async: false
 
+  import Ecto.Query, only: [from: 2]
   import Kanban.AgentActivityFixtures
   import Kanban.BoardsFixtures
   import Kanban.TasksFixtures
@@ -29,10 +30,10 @@ defmodule KanbanWeb.AgentsLive.LongHistoryTest do
 
   setup :register_and_log_in_user
 
-  # Finished tasks as copies of one, which is much faster than a fixture for each.
-  defp finish_tasks(column, user) do
+  # Finished tasks as copies of one, which is much faster than a fixture for each. The
+  # newest was finished 5 minutes before `now` and each other 5 minutes before the next.
+  defp finish_tasks(column, user, now \\ NaiveDateTime.utc_now(:second)) do
     base = column |> task_fixture() |> Map.take(Task.__schema__(:fields)) |> Map.delete(:id)
-    now = NaiveDateTime.utc_now(:second)
 
     for numbers <- Enum.chunk_every(1..@finished, 500) do
       rows = Enum.map(numbers, &finished(base, &1, NaiveDateTime.add(now, -&1 * 300), user))
@@ -125,5 +126,81 @@ defmodule KanbanWeb.AgentsLive.LongHistoryTest do
     # twice more by a tick within the time limit.
     assert calls[updates] in 1..div(@events, 10)
     assert calls[derived] <= calls[updates] + 2
+  end
+
+  # What a new load of the page shows: today's four counts, the tasks finished today, how
+  # many agents are idle and the line of the older ones. And how many queries it took.
+  defp shown(conn) do
+    {{:ok, view, _html}, queries} = count_queries(fn -> live(conn, ~p"/agents") end)
+    page = view |> render() |> LazyHTML.from_document()
+    selectors = ["[data-wall-today] dd", "[data-wall-idle] h2", "#wall-idle-older-toggle"]
+
+    rows =
+      page |> LazyHTML.query("[data-finished-task]") |> LazyHTML.attribute("data-finished-task")
+
+    {Enum.flat_map(selectors, &texts(page, &1)), rows, queries}
+  end
+
+  defp texts(page, selector) do
+    for node <- LazyHTML.query(page, selector),
+        do: node |> LazyHTML.text() |> String.split() |> Enum.join(" ")
+  end
+
+  defp count_queries(fun) do
+    counter = :counters.new(1, [])
+    id = "d527-queries-#{System.unique_integer([:positive])}"
+    count = fn _event, _measurements, _metadata, _config -> :counters.add(counter, 1, 1) end
+    :telemetry.attach(id, [:kanban, :repo, :query], count, nil)
+
+    try do
+      result = fun.()
+      {result, :counters.get(counter, 1)}
+    after
+      :telemetry.detach(id)
+    end
+  end
+
+  defp finish(column, agent, user, days_ago) do
+    at = :second |> DateTime.utc_now() |> DateTime.add(-days_ago, :day)
+
+    column
+    |> task_fixture()
+    |> Ecto.Changeset.change(
+      status: :completed,
+      inserted_at: DateTime.to_naive(at),
+      completed_at: at,
+      completed_by_agent: agent,
+      completed_by_id: user.id
+    )
+    |> Repo.update!()
+  end
+
+  @tag timeout: 120_000
+  test "Agents page: finished counts are the same before and after 5,000 other tasks are updated",
+       %{conn: conn, user: user} do
+    board = ai_optimized_board_fixture(user)
+    cols = board |> Columns.list_columns() |> Map.new(&{&1.name, &1})
+    today = for agent <- ["Early", "Early", "Late"], do: finish(cols["Done"], agent, user, 0)
+    older = finish(cols["Done"], "Older", user, 10)
+    kept = Enum.map([older | today], & &1.id)
+
+    long_ago = :second |> NaiveDateTime.utc_now() |> NaiveDateTime.add(-60, :day)
+    finish_tasks(cols["Done"], user, long_ago)
+    others = from(t in Task, where: t.id not in ^kept)
+    completed_at = DateTime.from_naive!(long_ago, "Etc/UTC")
+    Repo.update_all(others, set: [inserted_at: long_ago, completed_at: completed_at])
+
+    {texts, rows, queries} = shown(conn)
+    # Created, claimed, completed and approved today.
+    assert texts == ["3", "0", "3", "0", "Idle · 2", "Show 1 not seen in 24 hours"]
+    assert Enum.sort(rows) == today |> Enum.map(& &1.identifier) |> Enum.sort()
+
+    # As a bulk archive does.
+    later = :second |> NaiveDateTime.utc_now() |> NaiveDateTime.add(60)
+    archived = [updated_at: later, archived_at: DateTime.utc_now(:second)]
+    assert {count, _} = Repo.update_all(others, set: archived)
+    assert count > @finished
+
+    assert shown(conn) == {texts, rows, queries}
   end
 end

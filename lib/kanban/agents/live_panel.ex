@@ -135,7 +135,7 @@ defmodule Kanban.Agents.LivePanel do
   `last_completed` is the agent's newest completed task, only when it holds
   none. `earlier_today` lists what it completed today in the viewer's
   `:timezone` (an option, `"Etc/UTC"` by default), newest first; a task it
-  holds is never in it. Both read the roster's capped set of recent tasks.
+  holds is never in it. Both read the roster's tasks (`Kanban.Agents.ShownTasks`).
 
   A caller that already read the roster's sets passes them as `:sets`, and the
   panel covers what they hold: the result of `LiveRoster.fetch/2` for this same

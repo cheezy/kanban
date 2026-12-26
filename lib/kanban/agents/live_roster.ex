@@ -29,10 +29,10 @@ defmodule Kanban.Agents.LiveRoster do
   @typedoc """
   What one load reads:
 
-    * `tasks` - the most recently updated tasks, up to
-      `Kanban.Agents.fetch_tasks/1`'s cap;
+    * `tasks` - what `Kanban.Agents.fetch_tasks/1` loads: what the page must always
+      show and the most recently updated tasks (`Kanban.Agents.ShownTasks`);
     * `roster_tasks` - those and every live claim (W3170), so an agent working
-      a task outside the capped set still shows as working;
+      a task outside the limits of that set still shows as working;
     * `sessions` - the live sessions between tasks (W3257);
     * `claims` - each held task's current claim and its events, for its
       current step (W3270) and latest hook outcome (W3278).

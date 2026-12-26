@@ -170,6 +170,8 @@ The wall updates live. A step or hook event changes its tile without a reload, c
 
 Every 15 seconds the signal lights, the counts, the idle agents, the tasks finished today and every elapsed time on the tiles move on from what the page has already read, so a light can turn without a new event. The panel's times move on too, among them how long an agent has waited for you. A task that goes **Silent** moves to **Needs you** then.
 
+On a very large board the page does not read every task there ever was. It always reads the tasks agents hold, those finished in the last 8 days, those created, claimed or approved today, and each agent's latest task from the last 14 days, up to 5,000 of each kind. So archiving or moving thousands of other tasks changes none of the counts and hides no idle agent. Beside those it reads the 5,000 tasks that changed last. What looks further back than that covers only the tasks it read: an agent's success rate, older entries in the latest activity, and the last completed task and subagent names an agent shows from work more than 14 days old.
+
 When the page cannot read the data, it says *Agent data could not be refreshed just now. Showing the last available data.* and keeps what it showed, without anything of a board you no longer have access to. It then tries again by itself: 2 to 3 seconds after the first failure, and about twice as long after each further one in a row, up to 60 to 90 seconds. A change on one of your boards still makes it read a quarter of a second later, without waiting for the next try. The message goes once a read works, and you don't have to reload the page. An agent you select before then opens no panel, so select it again afterwards.
 
 ### An agent's panel

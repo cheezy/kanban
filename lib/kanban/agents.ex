@@ -14,8 +14,8 @@ defmodule Kanban.Agents do
   boundary, that delegate the shared task set and counters back here:
 
     * `Kanban.Agents.Queries` — the scoped task fetch/projection
-      (`fetch_tasks/1`, `fetch_target_bridged_tasks/1`) and the window/cap
-      query helpers, re-exported through the delegates below.
+      (`fetch_tasks/1`, `fetch_target_bridged_tasks/1`), re-exported through the
+      delegates below. `Kanban.Agents.ShownTasks` decides which tasks it loads.
     * `Kanban.Agents.Roster` — the agent roster (status, stuck/dormant flags,
       per-agent throughput), incl. the stuck/dormant classification rules.
     * `Kanban.Agents.Metrics` — fleet-level aggregate rollups.

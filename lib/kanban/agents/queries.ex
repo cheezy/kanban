@@ -5,10 +5,11 @@ defmodule Kanban.Agents.Queries do
 
   This module owns the four board-scoped, goal-excluded projected reads —
   `fetch_tasks/1` (the shared roster/events/header set),
-  `fetch_current_claims/1` (the tasks agents hold now, independent of the
-  row cap), `fetch_task/2` (one task, for `Kanban.Agents.LivePanel`) and
+  `fetch_current_claims/1` (the tasks agents hold now, with a cap of its own),
+  `fetch_task/2` (one task, for `Kanban.Agents.LivePanel`) and
   `fetch_target_bridged_tasks/1` (the delivery-rollup bridge
-  set) — along with the cap and board query helpers.
+  set) — along with the board query helpers. Which tasks `fetch_tasks/1` loads is
+  decided in `Kanban.Agents.ShownTasks`.
 
   `Kanban.Agents` re-exports the set reads via thin delegates, so callers keep using the
   `Kanban.Agents` public API unchanged. The reads return lightweight projected
@@ -20,23 +21,13 @@ defmodule Kanban.Agents.Queries do
 
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
+  alias Kanban.Agents.ShownTasks
   alias Kanban.Columns
   alias Kanban.Columns.Column
   alias Kanban.Queries.BoardScope
   alias Kanban.Repo
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskClaim
-
-  # Hard ceiling on the roster/events/header task fetch. The fetch has no time
-  # filter, so it is bounded to this many most-recently-updated rows so the
-  # /agents load can never issue an unbounded full-history `Repo.all` (the D122 statement-timeout failure mode, which D122 fixed only
-  # for the DeliveryRollup path — not this roster fetch). 5000 is generous
-  # enough that no realistic single-workspace live/today aggregate is truncated
-  # (the roster's dormant-agent tail is already collapsed into a separate
-  # group), while keeping the ordered index scan bounded well under the DB
-  # statement timeout. Overridable via the `:max_tasks` opt (used by tests to
-  # exercise the cap without seeding thousands of rows).
-  @default_task_cap 5000
 
   @doc false
   # Exposed (not part of the documented API) so the derivation sibling modules
@@ -60,14 +51,25 @@ defmodule Kanban.Agents.Queries do
   #   * `:scope`      - `Kanban.Accounts.Scope` for board-membership scoping (as before)
   #   * `:board_id`   - integer board id to restrict the fetch to one board, or
   #                     `nil` (default) for every board the scope allows
-  #   * `:max_tasks`  - the row cap (default 5000; tests lower it)
-  # There is no time window: the set is the most recently updated rows up to
-  # the cap (W3180 removed the /agents time-range menu and its options).
+  #   * `:max_tasks`, `:max_per_rule` - the caps of `Kanban.Agents.ShownTasks`
+  #                     (default 5000 each; tests lower them)
+  # Which tasks: what the page must always show, whatever was updated since, and
+  # the most recently updated tasks up to a cap (`Kanban.Agents.ShownTasks`). Every
+  # part is bounded, so the load can never be an unbounded full-history read (the
+  # D122 statement timeout). Each task comes once, the last updated first, then by
+  # id because `updated_at` has one-second precision and tied rows would otherwise
+  # come back in any order. ONE query.
   def fetch_tasks(opts) do
+    shown =
+      opts
+      |> visible_task_query()
+      |> filter_by_board(Keyword.get(opts, :board_id))
+      |> ShownTasks.ids(opts)
+
     opts
     |> scoped_task_query()
-    |> filter_by_board(Keyword.get(opts, :board_id))
-    |> apply_cap(opts)
+    |> join(:inner, [t], s in subquery(shown), on: s.id == t.id)
+    |> order_by([t], desc: t.updated_at, desc: t.id)
     |> select_projection()
     |> Repo.all()
     |> Enum.map(&reshape_fetched_task/1)
@@ -82,9 +84,9 @@ defmodule Kanban.Agents.Queries do
   @doc false
   # The tasks an agent holds right now: unarchived, non-goal tasks in a Doing
   # or Review column with a non-nil `claimed_by_agent`, in the same projected
-  # shape as `fetch_tasks/1`. It does not share the row cap of `fetch_tasks/1`,
-  # so an agent working a task last updated before the capped set's oldest row
-  # still shows as working (W3170). Scoped like `fetch_tasks/1`
+  # shape as `fetch_tasks/1`, so an agent working one shows as working (W3170).
+  # `fetch_tasks/1` loads the held tasks itself since D527, so at the default caps
+  # this adds only a task claimed between the two reads. Scoped like `fetch_tasks/1`
   # (`:scope` through `BoardScope`, optional `:board_id`), in ONE query.
   def fetch_current_claims(opts) do
     opts
@@ -115,16 +117,22 @@ defmodule Kanban.Agents.Queries do
     end
   end
 
-  # The board-scoped, goal-excluded base the projected reads share: one
-  # unconditional column join under the :column binding (the scope filter
-  # reuses it via apply_board_scope/2), plus a left join per owner
-  # association, so the column name and every owner resolve in a SINGLE query
-  # — no Repo.preload and no per-association batch.
-  defp scoped_task_query(opts) do
+  # The one board access rule of every read here: the tasks, goals left out, on the
+  # boards the scope may see, with one unconditional column join under the :column
+  # binding, which the scope filter reuses.
+  defp visible_task_query(opts) do
     from(t in Task, as: :task)
     |> where([t], t.type != ^:goal)
     |> join(:inner, [t], c in assoc(t, :column), as: :column)
     |> BoardScope.apply_board_scope(Keyword.get(opts, :scope))
+  end
+
+  # The base the projected reads share: the visible tasks plus a left join per owner
+  # association, so the column name and every owner resolve in a SINGLE query
+  # — no Repo.preload and no per-association batch.
+  defp scoped_task_query(opts) do
+    opts
+    |> visible_task_query()
     |> join(:left, [t], cb in assoc(t, :created_by), as: :created_by)
     |> join(:left, [t], cpb in assoc(t, :completed_by), as: :completed_by)
     |> join(:left, [t], at in assoc(t, :assigned_to), as: :assigned_to)
@@ -137,7 +145,7 @@ defmodule Kanban.Agents.Queries do
   # `claim_recorded_at` is the latest claim to the microsecond, from the claim
   # history, as `claimed_at` holds whole seconds: nil for a task never claimed.
   # It outlives the claim, so read it only with a `claimed_at` of its second.
-  # In the select and not a join, so it is looked up only for the capped rows.
+  # In the select and not a join, so it is looked up only for the rows loaded.
   defp select_projection(query) do
     latest_claim =
       from(c in TaskClaim, where: c.task_id == parent_as(:task).id, select: max(c.claimed_at))
@@ -292,20 +300,4 @@ defmodule Kanban.Agents.Queries do
   end
 
   defp filter_by_board(query, _board_id), do: query
-
-  # Bound the fetch to at most `:max_tasks` (default `@default_task_cap`) rows,
-  # ordered by `updated_at` descending, then by id because `updated_at` has
-  # one-second precision and tied rows would otherwise come back in any order,
-  # so the most-recent activity is always
-  # retained, so the roster fetch can never scan the entire board history. Ordering by `updated_at` keeps the cap
-  # activity-relevant (dropping only the oldest dormant tail) and is served by
-  # the `tasks(updated_at)` index. Consumers (`Roster`, `Metrics`)
-  # re-sort in Elixir, so the DB ordering does not constrain their output shape.
-  defp apply_cap(query, opts) do
-    cap = Keyword.get(opts, :max_tasks, @default_task_cap)
-
-    query
-    |> order_by([t], desc: t.updated_at, desc: t.id)
-    |> limit(^cap)
-  end
 end
