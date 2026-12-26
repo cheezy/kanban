@@ -6,7 +6,7 @@ defmodule KanbanWeb.AgentsLive.Components.Wall do
   (`KanbanWeb.AgentsLive.Components.StatusPills`), then the tiles,
   `KanbanWeb.WallTile`, one per claimed task, one per session between tasks and one
   per goal whose after-goal step failed, in the groups and the order of
-  `Kanban.Agents.Wall.tiles/5`: Needs you, then Working. Each group is a responsive
+  `Kanban.Agents.Wall.tiles/4`: Needs you, then Working. Each group is a responsive
   grid under its heading, and one with no tile shows no heading. The idle agents are
   below them (`KanbanWeb.AgentsLive.Components.IdleStrip`), then the tasks finished today
   (`KanbanWeb.AgentsLive.Components.FinishedToday`) and the tasks waiting in Ready

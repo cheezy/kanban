@@ -145,23 +145,22 @@ defmodule Kanban.Agents do
   `Kanban.Agents.LiveRoster` claims for the eight-step strips, and the
   `Kanban.Targets.goal_targets/2` map for the goal and target a tile names. It
   runs no query: the claims and the agents' sessions come from the one read
-  `/agents` already makes. See `Kanban.Agents.Wall.tiles/5`.
+  `/agents` already makes. See `Kanban.Agents.Wall.tiles/4`.
   """
   @spec wall_tiles(
           [Agent.t()],
-          DateTime.t(),
           %{integer() => map()},
           %{integer() => Targets.goal_target()},
           [FailedGoals.t()]
         ) :: [Wall.tile() | Wall.session_item() | Wall.goal_item()]
-  defdelegate wall_tiles(agents, now, claims \\ %{}, goal_targets \\ %{}, failed_goals \\ []),
+  defdelegate wall_tiles(agents, claims \\ %{}, goal_targets \\ %{}, failed_goals \\ []),
     to: Wall,
     as: :tiles
 
   @doc """
   How many of the agents' tasks need the user: a failed hook, a silent or stuck task,
   or a task waiting for review, and every goal of `failed_goals`. The tiles of
-  `wall_tiles/5` in the group `:needs_you`, so give it the same agents and goals.
+  `wall_tiles/4` in the group `:needs_you`, so give it the same agents and goals.
   It runs no query.
   """
   @spec needs_you_count([Agent.t()], [FailedGoals.t()]) :: non_neg_integer()

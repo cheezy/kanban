@@ -435,6 +435,22 @@ defmodule Kanban.Agents.UpNextTest do
       for task <- [holder, listed], do: assert(UpNext.changed_by?(card, sent(task)))
     end
 
+    test "a task of another board with the identifier of one it waits for does not", ctx do
+      dependency = task_fixture(ctx.cols["Backlog"])
+      waiting(ctx, dependency)
+      two = team(ctx.user)
+      twin = task_fixture(two.cols["Backlog"])
+      assert twin.identifier == dependency.identifier
+
+      card = UpNext.read(ctx.scope, ctx.board.id)
+      every = UpNext.read(ctx.scope)
+
+      refute UpNext.changed_by?(card, sent(twin))
+      assert UpNext.changed_by?(card, sent(dependency))
+      assert UpNext.changed_by?(card, %{sent(twin) | column: nil})
+      assert UpNext.changed_by?(every, sent(twin))
+    end
+
     test "a task that came to Ready changes it, and one that came to Doing with something in Ready",
          ctx do
       empty = UpNext.read(ctx.scope)

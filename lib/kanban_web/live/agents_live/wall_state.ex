@@ -5,7 +5,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   `load/2` reads the wall from the one task fetch of a load: the agents and the
   sets they came from, the counts of the stat cards, and the tiles of
-  `Kanban.Agents.wall_tiles/5`, in one stream for each of their two groups. The
+  `Kanban.Agents.wall_tiles/4`, in one stream for each of their two groups. The
   counts are `KanbanWeb.AgentsLive.DataLoader.count_assigns/3`
   and `Kanban.Agents.needs_you_count/2`, over every agent of the page. It also reads
   the goals whose after-goal step failed (`Kanban.Agents.failed_goals/2`), the
@@ -191,8 +191,8 @@ defmodule KanbanWeb.AgentsLive.WallState do
     do: UpNext.changed_by?(up_next, column)
 
   def changed_by?(%{failed_goals: failed_goals, up_next: up_next} = assigns, task) do
-    FailedGoals.changed_by?(failed_goals, task) or UpNext.changed_by?(up_next, task) or
-      finished_changed?(assigns, task)
+    FailedGoals.changed_by?(failed_goals, task, assigns.board_id) or
+      UpNext.changed_by?(up_next, task) or finished_changed?(assigns, task)
   end
 
   # A status saved in the edit form sends no agent event (D524).
@@ -361,7 +361,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
     agents
     |> Filters.filter_agents(status)
-    |> Agents.wall_tiles(DateTime.utc_now(), sets.claims, goal_targets, failed_goals)
+    |> Agents.wall_tiles(sets.claims, goal_targets, failed_goals)
     |> Filters.filter_tiles(status)
   end
 

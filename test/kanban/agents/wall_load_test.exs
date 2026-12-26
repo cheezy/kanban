@@ -63,15 +63,14 @@ defmodule Kanban.Agents.WallLoadTest do
   defp wall(scope) do
     sets = LiveRoster.fetch(scope)
     agents = LiveRoster.agents(sets, "Etc/UTC")
-    now = DateTime.utc_now()
 
-    {Agents.wall_tiles(agents, now, sets.claims), agents, sets, now}
+    {Agents.wall_tiles(agents, sets.claims), agents, sets}
   end
 
   test "one held task gives one tile with an eight-segment strip", ctx do
     [task] = hold(ctx.doing, "Runner", ctx.user, 1)
 
-    assert {[tile], _agents, _sets, _now} = wall(ctx.scope)
+    assert {[tile], _agents, _sets} = wall(ctx.scope)
 
     assert %{id: id, name: "Runner", column: :doing, identifier: identifier} = tile
     assert id == task.id
@@ -82,11 +81,11 @@ defmodule Kanban.Agents.WallLoadTest do
 
   test "the queries do not grow with the number of held tasks", ctx do
     hold(ctx.doing, "Runner", ctx.user, 1)
-    {{one, _, _, _}, queries_for_one} = count_queries(fn -> wall(ctx.scope) end)
+    {{one, _, _}, queries_for_one} = count_queries(fn -> wall(ctx.scope) end)
 
     hold(ctx.doing, "Runner", ctx.user, 3)
     hold(ctx.review, "Writer", ctx.user, 2)
-    {{six, _, _, _}, queries_for_six} = count_queries(fn -> wall(ctx.scope) end)
+    {{six, _, _}, queries_for_six} = count_queries(fn -> wall(ctx.scope) end)
 
     assert length(one) == 1
     assert length(six) == 6
@@ -97,9 +96,9 @@ defmodule Kanban.Agents.WallLoadTest do
     hold(ctx.doing, "Runner", ctx.user, 2)
     hold(ctx.review, "Writer", ctx.user, 2)
 
-    {_tiles, agents, sets, now} = wall(ctx.scope)
+    {_tiles, agents, sets} = wall(ctx.scope)
 
-    assert {tiles, 0} = count_queries(fn -> Agents.wall_tiles(agents, now, sets.claims) end)
+    assert {tiles, 0} = count_queries(fn -> Agents.wall_tiles(agents, sets.claims) end)
     assert length(tiles) == 4
   end
 
@@ -107,7 +106,7 @@ defmodule Kanban.Agents.WallLoadTest do
     hold(ctx.doing, "Runner", ctx.user, 1)
     hold(ctx.review, "Runner", ctx.user, 1)
 
-    assert {[first, second], _, _, _} = wall(ctx.scope)
+    assert {[first, second], _, _} = wall(ctx.scope)
 
     assert {first.name, second.name} == {"Runner", "Runner"}
     assert Enum.sort([first.column, second.column]) == [:doing, :review]
@@ -122,22 +121,22 @@ defmodule Kanban.Agents.WallLoadTest do
     other_column = column_fixture(other_board, %{name: "Doing"})
     hold(other_column, "Stranger", other, 2)
 
-    assert {tiles, _, _, _} = wall(ctx.scope)
+    assert {tiles, _, _} = wall(ctx.scope)
     assert Enum.map(tiles, & &1.name) == ["Runner"]
 
-    assert {other_tiles, _, _, _} = wall(Scope.for_user(other))
+    assert {other_tiles, _, _} = wall(Scope.for_user(other))
     assert Enum.map(other_tiles, & &1.name) == ["Stranger", "Stranger"]
   end
 
   test "a viewer with no boards gets no tiles", _ctx do
-    assert {[], _, _, _} = wall(Scope.for_user(user_fixture()))
+    assert {[], _, _} = wall(Scope.for_user(user_fixture()))
   end
 
   test "a subagent's claim is a tile of its parent, with via naming the subagent", ctx do
     ctx.doing |> task_fixture() |> claim_task_fixture("Parent (runner)", ctx.user)
     ctx.doing |> task_fixture() |> claim_task_fixture("Parent", ctx.user)
 
-    assert {tiles, _, _, _} = wall(ctx.scope)
+    assert {tiles, _, _} = wall(ctx.scope)
 
     assert tiles |> Enum.map(&{&1.name, &1.via}) |> Enum.sort() ==
              [{"Parent", nil}, {"Parent", "runner"}]

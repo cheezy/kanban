@@ -775,6 +775,17 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>The Agents page uses much less data while agents
+              work.</strong> Each step an agent reported sent the tile of every
+              other agent with a running step to your browser again: 328 KB for
+              60 tiles. The page now sends only the tiles of the agent that
+              reported, about 11 KB however many agents are at work, and sends
+              nothing until there is something to show. When you choose one
+              board, what agents do on your other boards no longer makes the
+              page read and send everything again. The times on the tiles still
+              move on every 15 seconds.
+            </li>
+            <li>
               <strong>A claimed task keeps its files when someone saves it as
               Open or Blocked.</strong> While an agent works on a task, no other
               agent is given a task that shares a key file with it. That stopped

@@ -90,7 +90,6 @@ defmodule Kanban.Agents.Wall do
           claimed_at: DateTime.t() | nil,
           step: String.t() | nil,
           step_started_at: DateTime.t() | nil,
-          time_in_step: non_neg_integer() | nil,
           waiting_since: DateTime.t() | nil,
           live_reporting: boolean(),
           steps: [segment()],
@@ -158,26 +157,27 @@ defmodule Kanban.Agents.Wall do
   `Kanban.AgentActivity.held_claims/2`; without it every strip is pending.
   `goal_targets` is the `%{goal_id => goal_target}` map of
   `Kanban.Targets.goal_targets/2`; without it no tile names a goal or a target.
-  `now` is a `DateTime`.
+
+  A tile holds when a thing started and never how long ago that was: the page compares
+  the tiles with the ones it shows and sends each one that differs.
   """
   @spec tiles(
           [Agent.t()],
-          DateTime.t(),
           %{optional(integer()) => map()},
           %{optional(integer()) => Targets.goal_target()},
           [FailedGoals.t()]
         ) :: [tile() | session_item() | goal_item()]
-  def tiles(agents, %DateTime{} = now, claims \\ %{}, goal_targets \\ %{}, failed_goals \\ []) do
+  def tiles(agents, claims \\ %{}, goal_targets \\ %{}, failed_goals \\ []) do
     failed_goals
     |> Enum.map(&goal_item/1)
-    |> Enum.concat(agent_items(agents, now, claims, goal_targets))
+    |> Enum.concat(agent_items(agents, claims, goal_targets))
     |> Enum.sort_by(&sort_key/1)
     |> Enum.uniq_by(& &1.id)
   end
 
   @doc """
   How many tasks of `agents` and `failed_goals` are under Needs you: the tiles
-  `tiles/5` puts in that group, each task once.
+  `tiles/4` puts in that group, each task once.
   """
   @spec needs_you_count([Agent.t()], [FailedGoals.t()]) :: non_neg_integer()
   def needs_you_count(agents, failed_goals \\ []) do
@@ -203,16 +203,12 @@ defmodule Kanban.Agents.Wall do
     })
   end
 
-  defp agent_items(agents, now, claims, goal_targets) do
-    Enum.flat_map(
-      agents,
-      &(task_tiles(&1, now, claims, goal_targets) ++ session_items(&1))
-    )
-  end
+  defp agent_items(agents, claims, goal_targets),
+    do: Enum.flat_map(agents, &(task_tiles(&1, claims, goal_targets) ++ session_items(&1)))
 
-  defp task_tiles(agent, now, claims, goal_targets) do
+  defp task_tiles(agent, claims, goal_targets) do
     for entry <- agent.current_tasks,
-        do: agent |> tile(entry, claims, now) |> name_goal(goal_targets)
+        do: agent |> tile(entry, claims) |> name_goal(goal_targets)
   end
 
   defp session_items(agent) do
@@ -231,9 +227,8 @@ defmodule Kanban.Agents.Wall do
     end
   end
 
-  defp tile(agent, entry, claims, now) do
+  defp tile(agent, entry, claims) do
     id = Map.get(entry, :id)
-    step_started_at = Map.get(entry, :step_started_at)
     need = need(entry)
 
     %{
@@ -252,8 +247,7 @@ defmodule Kanban.Agents.Wall do
       parent_id: Map.get(entry, :parent_id),
       claimed_at: Map.get(entry, :claimed_at),
       step: Map.get(entry, :step),
-      step_started_at: step_started_at,
-      time_in_step: time_in_step(step_started_at, now),
+      step_started_at: Map.get(entry, :step_started_at),
       waiting_since: Map.get(entry, :waiting_since),
       live_reporting: Map.get(entry, :live_reporting, false),
       steps: strip(Map.get(claims, id)),
@@ -268,11 +262,6 @@ defmodule Kanban.Agents.Wall do
 
   defp name_goal(%{parent_id: goal_id} = tile, goal_targets),
     do: Map.put(tile, :goal_target, Map.get(goal_targets, goal_id))
-
-  defp time_in_step(%DateTime{} = started_at, now),
-    do: max(DateTime.diff(now, started_at, :second), 0)
-
-  defp time_in_step(nil, _now), do: nil
 
   defp strip(nil), do: Enum.map(@strip, fn {segment, _step} -> pending(segment) end)
 

@@ -165,9 +165,16 @@ defmodule Kanban.Agents.UpNext do
     do: up_next.board_id in [nil, column.board_id] and Columns.named?(column, "Ready")
 
   def changed_by?(up_next, %Task{} = task) do
-    task.id in up_next.task_ids or task.identifier in up_next.dependencies or
+    task.id in up_next.task_ids or
+      (task.identifier in up_next.dependencies and not elsewhere?(up_next, task)) or
       comes_in?(up_next, task)
   end
+
+  # Boards number their tasks alike, so another board can have the same identifier.
+  defp elsewhere?(%{board_id: shown}, %Task{column: %Column{board_id: on}}),
+    do: shown not in [nil, on]
+
+  defp elsewhere?(_up_next, _task_without_its_column), do: false
 
   defp comes_in?(up_next, %Task{archived_at: nil, column: %Column{} = column} = task) do
     up_next.board_id in [nil, column.board_id] and

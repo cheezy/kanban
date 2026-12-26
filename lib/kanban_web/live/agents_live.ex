@@ -45,7 +45,8 @@ defmodule KanbanWeb.AgentsLive do
   events does not redrive the full Agents queries on every message. A DB
   timeout or missing bridge on the load path degrades gracefully (logs, keeps
   last-good/placeholder data) rather than crashing the LiveView (D125), and the
-  load is tried again, later after each failure in a row (`NextLoad`, D522).
+  load is tried again, later after each failure in a row (`NextLoad`, D522). While the
+  page shows one board, an agent event of another board causes no load (D537).
 
   Session broadcasts (`Kanban.Tasks.Broadcaster.broadcast_session_event/3`: a
   session between tasks started, ended by a claim, or swept) arrive as the same
@@ -337,21 +338,20 @@ defmodule KanbanWeb.AgentsLive do
     do: {:noreply, refresh_if_shown(socket, change)}
 
   # A column may have become the Ready one, or stopped being it.
-  def handle_info({Kanban.Columns, :columns_changed, _board_id}, socket),
-    do: {:noreply, maybe_schedule_refresh(socket)}
+  def handle_info({Kanban.Columns, :columns_changed, board_id}, socket),
+    do: {:noreply, refresh_on_board(socket, %{board_id: board_id})}
 
   # The archive of old completed tasks names none of them, and may hold such a goal.
-  def handle_info({Kanban.Tasks, :tasks_bulk_archived, _board_id}, socket),
-    do: {:noreply, maybe_schedule_refresh(socket)}
+  def handle_info({Kanban.Tasks, :tasks_bulk_archived, board_id}, socket),
+    do: {:noreply, refresh_on_board(socket, %{board_id: board_id})}
 
   # The step itself arrives as `{:agent_activity, _}`, so this one, which is for the
   # apps, causes no reload.
   def handle_info({:agent_event, %{kind: :step}}, socket), do: {:noreply, socket}
 
   @impl true
-  def handle_info({:agent_event, _payload}, socket) do
-    {:noreply, maybe_schedule_refresh(socket)}
-  end
+  def handle_info({:agent_event, payload}, socket),
+    do: {:noreply, refresh_on_board(socket, payload)}
 
   @impl true
   def handle_info(:refresh_agents_data, socket) do
@@ -388,6 +388,8 @@ defmodule KanbanWeb.AgentsLive do
   # Every other message on a board topic is ignored.
   def handle_info(_other, socket), do: {:noreply, socket}
 
+  # The wall is given only what it shows, never all the assigns, which differ with each
+  # event that waits: the browser would get a message for each one.
   @impl true
   def render(assigns) do
     ~H"""
@@ -425,7 +427,13 @@ defmodule KanbanWeb.AgentsLive do
           panel={@agent_panel}
           tick={@tick_timer}
           selected_agent={@selected_agent}
-          marked_tile={WallState.marked_tile(assigns)}
+          marked_tile={
+            WallState.marked_tile(%{
+              selected_agent: @selected_agent,
+              selected_tile: @selected_tile,
+              wall_tiles: @wall_tiles
+            })
+          }
           owner_board_ids={ReleaseActions.owner_board_ids(@boards)}
           writable_board_ids={FinishGoalActions.writable_board_ids(@boards)}
         />
@@ -451,12 +459,22 @@ defmodule KanbanWeb.AgentsLive do
     assign(socket, :refresh_scheduled?, true)
   end
 
+  # The page hears of every board the viewer can see. While it shows one, an
+  # agent event or a change of columns on another changes nothing it reads.
+  defp refresh_on_board(%{assigns: %{board_id: shown}} = socket, %{board_id: board_id})
+       when shown not in [nil, board_id],
+       do: socket
+
+  defp refresh_on_board(socket, _payload), do: maybe_schedule_refresh(socket)
+
   defp refresh_if_shown(%{assigns: assigns} = socket, task),
     do: if(WallState.changed_by?(assigns, task), do: maybe_schedule_refresh(socket), else: socket)
 
   # An after-goal outcome belongs to a goal, whose tile only a load brings or takes
   # away.
-  defp refresh_after_goal(socket, %{step: "after_goal"}), do: maybe_schedule_refresh(socket)
+  defp refresh_after_goal(socket, %{step: "after_goal"} = payload),
+    do: refresh_on_board(socket, payload)
+
   defp refresh_after_goal(socket, _payload), do: socket
 
   defp connected_count(socket) do
