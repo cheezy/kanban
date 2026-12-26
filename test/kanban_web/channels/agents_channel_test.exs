@@ -9,6 +9,7 @@ defmodule KanbanWeb.AgentsChannelTest do
   use KanbanWeb.ChannelCase, async: false
 
   import Kanban.AccountsFixtures
+  import Kanban.AgentWorkflowHelpers, only: [set_review_status: 3, valid_complete_params: 0]
   import Kanban.BoardsFixtures
   import Kanban.DevicesFixtures
   import Kanban.OrganizationsFixtures
@@ -24,6 +25,7 @@ defmodule KanbanWeb.AgentsChannelTest do
   alias Kanban.Notifications.Notification
   alias Kanban.Organizations
   alias Kanban.Repo
+  alias Kanban.Tasks.AgentWorkflow
   alias Kanban.Workspaces
   alias KanbanWeb.AgentsChannel
   alias KanbanWeb.API.Me.AgentJSON
@@ -278,6 +280,30 @@ defmodule KanbanWeb.AgentsChannelTest do
       payload =
         assert_agents_until(fn %{data: %{agents: agents}} ->
           match?([%{current_tasks: [_one]}], agents)
+        end)
+
+      assert payload == expected(ctx.scope)
+    end
+
+    test "a task that returns to Doing after a review is in Doing on an open channel", ctx do
+      task = task_fixture(ctx.cols["Ready"], %{needs_review: true})
+
+      {:ok, claimed, _hook} =
+        Kanban.Tasks.claim_next_task([], ctx.user, ctx.board.id, task.identifier, "Claude")
+
+      {:ok, completed, _hooks} =
+        AgentWorkflow.complete_task(claimed, ctx.user, valid_complete_params(), "Claude")
+
+      sent_back = set_review_status(completed, :changes_requested, ctx.user)
+
+      join!(ctx.device)
+      assert_push "agents", %{data: %{agents: [%{current_tasks: [%{column: :review}]}]}}
+
+      {:ok, _doing} = AgentWorkflow.mark_reviewed(sent_back, ctx.user)
+
+      payload =
+        assert_agents_until(fn %{data: %{agents: agents}} ->
+          match?([%{current_tasks: [%{column: :doing}]}], agents)
         end)
 
       assert payload == expected(ctx.scope)

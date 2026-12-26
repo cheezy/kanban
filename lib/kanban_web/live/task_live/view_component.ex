@@ -39,7 +39,23 @@ defmodule KanbanWeb.TaskLive.ViewComponent do
   alias KanbanWeb.TaskLive.CommentThreadComponent
   alias KanbanWeb.TaskLive.ImportedFromComponent
 
+  @doc "The component's DOM id for the task `task_id`."
+  def dom_id(task_id), do: "view-task-#{task_id}"
+
+  @doc """
+  Makes the open view of the task `task_id` read it again; one that is not open is
+  skipped. Call it from the LiveView process that hosts the component.
+  """
+  def refresh(task_id), do: send_update(__MODULE__, id: dom_id(task_id), refresh: true)
+
+  # Only the task is read again: what the caller passed, such as the viewer's rights,
+  # and the file the user has open stay.
   @impl true
+  def update(%{refresh: true}, socket) do
+    %{task_id: task_id, board_id: board_id} = socket.assigns
+    {:ok, put_task(socket, load_task_for_board(task_id, board_id))}
+  end
+
   def update(%{task_id: task_id} = assigns, socket) do
     expected_board_id = Map.get(assigns, :board_id)
     task = load_task_for_board(task_id, expected_board_id)
@@ -58,12 +74,17 @@ defmodule KanbanWeb.TaskLive.ViewComponent do
     {:ok,
      socket
      |> assign(incoming)
-     |> assign(:task, task)
-     |> ReviewReportPanel.track_view(task)
+     |> put_task(task)
      |> assign(:board_id, expected_board_id)
-     |> assign(:diffs_refused?, diffs_refused?(task))
      |> assign_caller_defaults(assigns)
      |> reset_or_keep_selection(same_task?)}
+  end
+
+  defp put_task(socket, task) do
+    socket
+    |> assign(:task, task)
+    |> ReviewReportPanel.track_view(task)
+    |> assign(:diffs_refused?, diffs_refused?(task))
   end
 
   # Callers may omit any of these; extracted from update/2 to keep it under the

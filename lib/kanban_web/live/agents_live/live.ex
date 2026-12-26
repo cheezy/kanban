@@ -39,7 +39,8 @@ defmodule KanbanWeb.AgentsLive.Live do
   `/agents`; any other `{:agent_event, _}` (a claim, a completion, a held task
   archived) reads the panel again, at most once per `@refresh_debounce_ms`. So does an edit
   that changes what the panel shows of a task or a goal, such as its title, which comes on
-  the board's topic (`KanbanWeb.AgentsLive.ShownEdits`). Every 15 seconds a
+  the board's topic (`KanbanWeb.AgentsLive.ShownEdits`), and a changed column or an
+  archive of old completed tasks, which name no task. Every 15 seconds a
   `:tick` (`KanbanWeb.AgentsLive.Tick`) moves the panel's light on without a
   query. A replay shows a past claim, follows neither and has no timer.
 
@@ -171,6 +172,15 @@ defmodule KanbanWeb.AgentsLive.Live do
   # The tasks of a bulk action, on the agents topic.
   def handle_info({:tasks_changed, tasks}, socket),
     do: {:noreply, refresh_if_shown(socket, tasks)}
+
+  # Neither names a task: a renamed column may be the one a shown task is in, and the
+  # archive of old completed tasks may hold one that Earlier today lists.
+  def handle_info({source, event, _board_id}, %{assigns: %{live_action: :show}} = socket)
+      when {source, event} in [
+             {Kanban.Columns, :columns_changed},
+             {Kanban.Tasks, :tasks_bulk_archived}
+           ],
+      do: {:noreply, schedule_refresh(socket)}
 
   def handle_info(message, socket)
       when is_tuple(message) and elem(message, 0) in @comment_sources,

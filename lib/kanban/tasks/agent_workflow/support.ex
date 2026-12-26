@@ -28,6 +28,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Support do
   alias Kanban.Tasks.Queries
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskTelemetry
+  alias Kanban.Telemetry.AfterCommit
   alias Kanban.Workspaces.Policy
 
   require Logger
@@ -115,23 +116,22 @@ defmodule Kanban.Tasks.AgentWorkflow.Support do
     if Keyword.get(opts, :forecast, true),
       do: Forecasts.Worker.enqueue_for_completed_task(updated_task)
 
-    Phoenix.PubSub.broadcast(
-      Kanban.PubSub,
-      "board:#{board_id}",
-      {:task_completed, updated_task}
-    )
-
-    # Also notify the board-scoped "agents:#{board_id}" topic so AgentsLive
-    # (/agents) refreshes live on completion for viewers of this board. The
-    # board-topic broadcast above stays untouched so the board LiveView contract
-    # is unchanged and the feed is not double-fired.
-    Broadcaster.broadcast_agent_event(updated_task, :task_completed, board_id)
+    # A review approval runs this inside its own transaction, so the open pages
+    # are told once that has committed: sooner, they would read the task as it was.
+    AfterCommit.defer(fn -> broadcast_completed(updated_task, board_id) end)
     Broadcaster.emit_webhook(updated_task, :task_completed, board_id, opts)
 
     Dependencies.unblock_dependent_tasks(updated_task.identifier, board_id)
     CompletionAnnouncement.announce_finished(updated_task)
 
     updated_task
+  end
+
+  # The agents topic is told as well as the board's, so that AgentsLive (/agents)
+  # refreshes on completion too.
+  defp broadcast_completed(task, board_id) do
+    Phoenix.PubSub.broadcast(Kanban.PubSub, "board:#{board_id}", {:task_completed, task})
+    Broadcaster.broadcast_agent_event(task, :task_completed, board_id)
   end
 
   # Schedules the back-compat Oban grace job whenever this completion

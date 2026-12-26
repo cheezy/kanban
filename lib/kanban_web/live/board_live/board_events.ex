@@ -5,7 +5,7 @@ defmodule KanbanWeb.BoardLive.BoardEvents do
   (`KanbanWeb.BoardLive.Params`) and hands every message it does not handle
   itself to `handle/2`.
 
-  Task changes reload the board's columns and cards, except while
+  Task changes reload the board's columns and cards and an open task view, except while
   `:skip_next_reload` is set (this view just saved the task itself). A label
   change reloads the cards too, since they render the label chips, refreshes
   the filter bar's options, and rebuilds an open task form's label picker; a
@@ -41,6 +41,7 @@ defmodule KanbanWeb.BoardLive.BoardEvents do
   alias KanbanWeb.TaskLive.AttachmentsComponent
   alias KanbanWeb.TaskLive.CommentThreadComponent
   alias KanbanWeb.TaskLive.FormComponent
+  alias KanbanWeb.TaskLive.ViewComponent
 
   @doc """
   Applies one board-topic message to the socket, returning `{:noreply, socket}`.
@@ -71,14 +72,17 @@ defmodule KanbanWeb.BoardLive.BoardEvents do
     end
   end
 
-  def handle({Kanban.Columns, :columns_changed, _board_id}, socket),
-    do: BoardState.reload_columns(socket)
+  def handle({Kanban.Columns, :columns_changed, _board_id}, socket) do
+    refresh_open_view(socket.assigns)
+    BoardState.reload_columns(socket)
+  end
 
-  def handle({Kanban.Tasks, :task_moved, task}, socket),
-    do: BoardState.handle_remote_task_move(socket, task)
+  def handle({Kanban.Tasks, :task_moved, task}, socket) do
+    refresh_open_view(socket.assigns)
+    BoardState.handle_remote_task_move(socket, task)
+  end
 
-  def handle({Kanban.Tasks, :task_created, _task}, socket),
-    do: BoardState.reload_board_data(socket)
+  def handle({Kanban.Tasks, :task_created, _task}, socket), do: reload_tasks(socket)
 
   # A deleted task takes its attachments and comments with it through the
   # cascade, which broadcasts nothing else, so a view or form still open on
@@ -87,8 +91,7 @@ defmodule KanbanWeb.BoardLive.BoardEvents do
     do: socket |> close_deleted_task(task) |> reload_unless_skipped()
 
   # An "archive old" run from the archive page takes its tasks off the board.
-  def handle({Kanban.Tasks, :tasks_bulk_archived, _board_id}, socket),
-    do: BoardState.reload_board_data(socket)
+  def handle({Kanban.Tasks, :tasks_bulk_archived, _board_id}, socket), do: reload_tasks(socket)
 
   def handle({Kanban.Tasks, event, _task}, socket)
       when event in [:task_updated, :task_status_changed, :task_reviewed],
@@ -96,14 +99,18 @@ defmodule KanbanWeb.BoardLive.BoardEvents do
 
   # The simple-format events the API paths broadcast.
   def handle({event, _task}, socket)
-      when event in [:task_updated, :task_moved_to_review, :task_completed],
-      do: BoardState.reload_board_data(socket)
+      when event in [
+             :task_updated,
+             :task_moved_to_review,
+             :task_completed,
+             :task_returned_to_doing
+           ],
+      do: reload_tasks(socket)
 
   # The board columns render no comments; the comment thread inside the task
   # view and task edit modals does, so forward the change to it. refresh/1
-  # targets the thread component directly (never ViewComponent, whose
-  # permission assigns a partial send_update would reset) and skips a thread
-  # that is not open. Deleting a comment deletes its files with no attachment
+  # targets the thread component directly, as the task itself has not changed,
+  # and skips a thread that is not open. Deleting a comment deletes its files with no attachment
   # broadcast of its own, and those files count toward the task's limit, so
   # the Attachments section recounts its room as well.
   def handle({Kanban.Tasks.Comments, :comment_changed, payload}, socket) do
@@ -195,10 +202,20 @@ defmodule KanbanWeb.BoardLive.BoardEvents do
   end
 
   defp reload_unless_skipped(socket) do
-    if socket.assigns[:skip_next_reload],
-      do: {:noreply, socket},
-      else: BoardState.reload_board_data(socket)
+    if socket.assigns[:skip_next_reload], do: {:noreply, socket}, else: reload_tasks(socket)
   end
+
+  defp reload_tasks(socket) do
+    refresh_open_view(socket.assigns)
+    BoardState.reload_board_data(socket)
+  end
+
+  # Whichever task changed: the view also shows the task's children and dependencies,
+  # and a bulk action names only the last of its tasks.
+  defp refresh_open_view(%{viewing_task_id: id}) when is_integer(id),
+    do: ViewComponent.refresh(id)
+
+  defp refresh_open_view(_assigns), do: :ok
 
   # An open members screen re-reads the board and its members, so a change made
   # elsewhere shows without a reload: moving the board into an Organization

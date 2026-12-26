@@ -185,7 +185,8 @@ defmodule Kanban.Tasks.Broadcaster do
   @doc """
   Tells the open `/agents` pages which tasks one bulk action changed, as
   `{:tasks_changed, tasks}` on the board's `"agents:\#{board_id}"` topic, so that they can
-  see whether the Up next card has to be read again. The board's own topic hears of the
+  see whether the Up next card has to be read again, and an open goal page whether one of
+  its tasks is among them. The board's own topic hears of the
   last task only (`Kanban.Tasks.BulkActions`), which is enough when it is the only one:
   fewer than two tasks send nothing. The apps' channels ignore this message.
   """

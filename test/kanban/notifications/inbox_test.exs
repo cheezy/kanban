@@ -6,7 +6,10 @@ defmodule Kanban.Notifications.InboxTest do
   use Kanban.DataCase, async: true
 
   import Kanban.AccountsFixtures
+  import Kanban.BoardsFixtures
+  import Kanban.ColumnsFixtures
   import Kanban.NotificationsFixtures
+  import Kanban.TasksFixtures
 
   alias Kanban.Accounts.Scope
   alias Kanban.Notifications.Broadcaster
@@ -139,6 +142,51 @@ defmodule Kanban.Notifications.InboxTest do
       assert is_nil(Repo.reload!(other).read_at)
 
       assert Inbox.mark_all_read(ctx.scope) == {:ok, 0}
+    end
+  end
+
+  describe "user_ids_for_tasks/1" do
+    test "names each user with an in-app row about the tasks once, read or not", ctx do
+      board = board_fixture(ctx.user)
+      column = column_fixture(board)
+      [task, other_task] = for _ <- 1..2, do: task_fixture(column)
+      [reader, hidden, elsewhere] = members = for _ <- 1..3, do: user_fixture()
+
+      for member <- members,
+          do: {:ok, _} = Kanban.Boards.add_user_to_board(board, member, :modify, ctx.user)
+
+      about = fn user, task ->
+        notification_fixture(user, %{
+          event_type: :review_requested,
+          board_id: column.board_id,
+          task_id: task.id
+        })
+      end
+
+      for _ <- 1..2, do: about.(ctx.user, task)
+      about.(reader, task) |> Ecto.Changeset.change(read_at: DateTime.utc_now()) |> Repo.update!()
+      about.(hidden, task) |> Ecto.Changeset.change(in_app: false) |> Repo.update!()
+      about.(elsewhere, other_task)
+
+      ids = [task.id] |> Inbox.user_ids_for_tasks() |> Enum.sort()
+      assert ids == Enum.sort([ctx.user.id, reader.id])
+      assert Inbox.user_ids_for_tasks([]) == []
+    end
+  end
+
+  describe "announce_unread/1" do
+    test "sends each user their own unread count and nobody else's", ctx do
+      other = user_fixture()
+      notifications!(ctx.user, 2)
+      notifications!(other, 1)
+      Broadcaster.subscribe(ctx.scope)
+
+      assert Inbox.announce_unread([other.id]) == :ok
+      refute_received {:notifications_read, _count}
+
+      assert Inbox.announce_unread([other.id, ctx.user.id]) == :ok
+      assert_received {:notifications_read, 2}
+      refute_received {:notifications_read, _count}
     end
   end
 end

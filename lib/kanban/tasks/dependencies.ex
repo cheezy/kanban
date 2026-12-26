@@ -14,6 +14,7 @@ defmodule Kanban.Tasks.Dependencies do
   alias Kanban.Repo
   alias Kanban.Tasks.GoalTelemetry
   alias Kanban.Tasks.Task
+  alias Kanban.Telemetry.AfterCommit
 
   @doc """
   Updates a task's blocked status based on its dependencies.
@@ -111,11 +112,11 @@ defmodule Kanban.Tasks.Dependencies do
 
   defp put_status(task, status) do
     with {:ok, updated_task} <- task |> Ecto.Changeset.change(%{status: status}) |> Repo.update() do
-      Phoenix.PubSub.broadcast(
-        Kanban.PubSub,
-        "board:#{task.column.board_id}",
-        {:task_updated, updated_task}
-      )
+      message = {:task_updated, updated_task}
+      topic = "board:#{task.column.board_id}"
+
+      # An approval unblocks inside its transaction, so this waits for the commit.
+      AfterCommit.defer(fn -> Phoenix.PubSub.broadcast(Kanban.PubSub, topic, message) end)
 
       {:ok, updated_task}
     end

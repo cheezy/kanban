@@ -116,8 +116,8 @@ defmodule Kanban.Notifications do
   Subscribers to `topic/1` receive:
 
     * `{:notification_created, %Notification{}}` for every newly inserted row
-    * `{:notifications_read, unread_count}` after `mark_read/2` or
-      `mark_all_read/1`
+    * `{:notifications_read, unread_count}` after `mark_read/2`,
+      `mark_all_read/1` or `announce_unread/1`
 
   ## Audit streaming security emails
 
@@ -261,6 +261,20 @@ defmodule Kanban.Notifications do
   """
   @spec mark_all_read(Scope.t()) :: {:ok, non_neg_integer()}
   defdelegate mark_all_read(scope), to: Inbox
+
+  @doc """
+  Lists the ids of the users with an in-app notification about one of the
+  tasks; see `Kanban.Notifications.Inbox.user_ids_for_tasks/1`.
+  """
+  @spec user_ids_for_tasks([integer()]) :: [integer()]
+  defdelegate user_ids_for_tasks(task_ids), to: Inbox
+
+  @doc """
+  Broadcasts each user's own unread count to them, after their notifications
+  went with a deleted task.
+  """
+  @spec announce_unread([integer()]) :: :ok
+  defdelegate announce_unread(user_ids), to: Inbox
 
   # -- other reads and stores ------------------------------------------------
 

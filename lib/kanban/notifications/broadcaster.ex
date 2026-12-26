@@ -4,7 +4,8 @@ defmodule Kanban.Notifications.Broadcaster do
 
   `Kanban.Notifications.Delivery` broadcasts `{:notification_created, n}` on
   it for every new in-app row, and `Kanban.Notifications.Inbox` broadcasts
-  `{:notifications_read, unread_count}` after a mark. Subscribers (the bell,
+  `{:notifications_read, unread_count}` after a mark, or after notifications
+  were deleted with their task. Subscribers (the bell,
   the inbox, the mobile channel) use `subscribe/1`.
   """
 
