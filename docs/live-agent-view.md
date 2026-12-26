@@ -243,6 +243,7 @@ Use it to take a task back from an agent, for example one that is **Silent** or 
 When you confirm:
 
 - The task goes back to Ready with nobody assigned, so it can be claimed again. A task that waits for an unfinished task is Blocked there and can be claimed once that task is completed. One that somebody set to Blocked by hand stays Blocked until its status is changed. A task that is no longer held in Doing is not released, and neither is one that was claimed again, or whose assignee was changed, while the confirmation was open. On `/agents`, the task's tile then shows who has it now. A message says that it was not released, and why it may not have been.
+- The task's goal leaves Doing too, unless another of its tasks is in progress there. It goes to the leftmost column that holds one of its tasks.
 - The agent is not interrupted. Its next signal is answered `409` with the code `claim_released`, which tells it that it no longer holds the task. If the task has already been claimed again, the code is `not_claim_holder`. The Stride plugin for Claude Code then tells the agent to stop work on the task.
 - An agent that sends no signals, such as one on an older plugin, is not told. It finds out when it tries to complete the task, which Stride refuses once the task is back in Ready.
 

@@ -31,6 +31,7 @@ defmodule Kanban.SCIM.Lifecycle do
   alias Kanban.SCIM.UserLink
   alias Kanban.SSO
   alias Kanban.SSO.DomainVerification
+  alias Kanban.Telemetry.AfterCommit
   alias Kanban.Workspaces.MembershipCascade
 
   @type sessions :: {:revoked | :live, [Kanban.Accounts.UserToken.t()]}
@@ -47,8 +48,8 @@ defmodule Kanban.SCIM.Lifecycle do
           {:ok, sessions()} | {:error, :last_org_admin | :not_found}
   def deprovision(%ScimToken{organization_id: organization_id} = token, %User{} = user, reason)
       when reason in [:deactivated, :deleted] do
-    fn -> deprovision_and_mark(organization_id, user, reason) end
-    |> Repo.transact()
+    fn -> Repo.transact(fn -> deprovision_and_mark(organization_id, user, reason) end) end
+    |> AfterCommit.after_commit()
     |> report(token, user, reason)
   end
 

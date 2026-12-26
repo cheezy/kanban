@@ -435,7 +435,7 @@ curl -X POST /api/tasks/:id/unclaim \
 2. **claimed_at** cleared to `null`
 3. **claim_expires_at** cleared to `null`
 4. **assigned_to_id** cleared to `null`
-5. **Task moves to the end of the Ready column**
+5. **Task moves to the end of the Ready column**. If it belongs to a goal and no other task of that goal is in progress in Doing, the goal moves to the leftmost column that holds one of its tasks
 6. **Task becomes immediately available** for other agents to claim, unless it is `blocked`, under the usual conditions in [Claiming Tasks](AI-WORKFLOW.md#claiming-tasks)
 7. **Notification** with your reason goes to you and to the task's creator
 8. **`task.unclaimed` webhook event** is sent for the board (see [webhooks.md](webhooks.md))

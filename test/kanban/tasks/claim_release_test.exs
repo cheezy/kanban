@@ -139,6 +139,40 @@ defmodule Kanban.Tasks.ClaimReleaseTest do
     assert move_rows(task) == []
   end
 
+  describe "the parent goal (D532)" do
+    # Two children of one goal in Doing, the goal with them, both held by `user`.
+    defp goal_in_doing(board, user) do
+      doing = column(board, "Doing")
+      goal = task_fixture(doing, %{type: :goal})
+      children = for _ <- 1..2, do: claimed_task(board, user, "Doing", parent_id: goal.id)
+      {goal, children}
+    end
+
+    test "goes back to Ready once all its tasks are released, after the commit", ctx do
+      {goal, _children} = goal_in_doing(ctx.board, ctx.agent)
+      doing_id = column(ctx.board, "Doing").id
+
+      assert {:ok, [_, _]} =
+               AfterCommit.after_commit(fn ->
+                 Repo.transaction(fn ->
+                   released = ClaimRelease.release(ctx.agent.id, [ctx.board.id])
+                   assert Repo.reload!(goal).column_id == doing_id
+                   released
+                 end)
+               end)
+
+      assert Repo.reload!(goal).column_id == column(ctx.board, "Ready").id
+    end
+
+    test "stays in Doing with a task another member holds", ctx do
+      {goal, [_mine, theirs]} = goal_in_doing(ctx.board, ctx.agent)
+      theirs |> Ecto.Changeset.change(assigned_to_id: ctx.owner.id) |> Repo.update!()
+
+      assert [_released] = ClaimRelease.release(ctx.agent.id, [ctx.board.id])
+      assert Repo.reload!(goal).column_id == column(ctx.board, "Doing").id
+    end
+  end
+
   describe "the claiming agent (W3168)" do
     test "ClaimRelease.move_to_ready clears both fields", ctx do
       task =

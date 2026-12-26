@@ -1,13 +1,21 @@
 defmodule Kanban.Tasks.GoalPlacementTest do
   use Kanban.DataCase
 
+  import ExUnit.CaptureLog
   import Kanban.AccountsFixtures
+  import Kanban.AgentWorkflowHelpers
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
   import Kanban.TasksFixtures
 
+  alias Kanban.Accounts.Scope
+  alias Kanban.Boards
+  alias Kanban.ColumnLockHelpers
+  alias Kanban.Notifications.Notification
   alias Kanban.Repo
+  alias Kanban.Tasks
   alias Kanban.Tasks.GoalPlacement
+  alias Kanban.Tasks.LockedGoalPlacement
   alias Kanban.Tasks.Task
 
   @old ~N[2020-01-01 00:00:00]
@@ -241,6 +249,169 @@ defmodule Kanban.Tasks.GoalPlacementTest do
 
       assert live_positions(ready) == [{below.id, 1}]
       assert Repo.reload!(below).updated_at == @old
+    end
+  end
+
+  describe "a goal whose task is released (D532)" do
+    setup :setup_board
+
+    # A goal with `count` tasks, all claimed, so it sits in Doing with them.
+    defp goal_in_doing(ctx, count, holder \\ nil) do
+      goal = create_open_task(ctx.ready, ctx.user, %{"type" => "goal"})
+      parent = %{"parent_id" => goal.id}
+      children = for _ <- 1..count, do: create_open_task(ctx.ready, ctx.user, parent)
+      claimed = Enum.map(children, &claim_for(&1, holder || ctx.user, ctx.board))
+
+      assert column_of(goal) == ctx.doing.id
+      {goal, claimed}
+    end
+
+    defp column_of(task), do: Repo.reload!(task).column_id
+
+    # Puts a row where the test needs it, without re-placing its goal.
+    defp put!(task, fields) do
+      from(t in Task, where: t.id == ^task.id) |> Repo.update_all(set: fields)
+      Repo.reload!(task)
+    end
+
+    test "unclaim: a goal with nothing left in progress leaves Doing", ctx do
+      {goal, [task]} = goal_in_doing(ctx, 1)
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{ctx.board.id}")
+
+      assert {:ok, released} = Tasks.unclaim_task(task, ctx.user)
+      assert released.column.id == ctx.ready.id
+
+      placed = Repo.reload!(goal)
+      assert placed.column_id == ctx.ready.id
+      assert placed.status == :open
+      # Above its task, as a drag places it, and the returned task says where it is.
+      assert placed.position < released.position
+      assert released.position == Repo.reload!(task).position
+
+      goal_id = goal.id
+      assert_receive {Kanban.Tasks, :task_moved, %Task{id: ^goal_id}}
+    end
+
+    test "owner release: the goal is placed the same way", ctx do
+      {:ok, _} = Boards.add_user_to_board(ctx.board, ctx.other, :modify, ctx.user)
+      {goal, [task]} = goal_in_doing(ctx, 1, ctx.other)
+
+      scope = Scope.for_user(ctx.user)
+      assert {:ok, _} = Tasks.release_task_as_owner(scope, task)
+      assert column_of(goal) == ctx.ready.id
+    end
+
+    test "unclaim: a goal with another task in progress stays", ctx do
+      {goal, [first, second]} = goal_in_doing(ctx, 2)
+
+      assert {:ok, _} = Tasks.unclaim_task(first, ctx.user)
+      assert column_of(goal) == ctx.doing.id
+
+      assert {:ok, _} = Tasks.unclaim_task(second, ctx.user)
+      assert column_of(goal) == ctx.ready.id
+    end
+
+    test "unclaim: a goal stays with a task held in Doing that is Blocked", ctx do
+      {goal, [first, second]} = goal_in_doing(ctx, 2)
+      put!(second, status: :blocked)
+
+      assert {:ok, _} = Tasks.unclaim_task(first, ctx.user)
+      assert column_of(goal) == ctx.doing.id
+    end
+
+    test "unclaim: a task with no goal is released as before", ctx do
+      task = ctx.ready |> create_open_task(ctx.user) |> claim_for(ctx.user, ctx.board)
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{ctx.board.id}")
+
+      assert {:ok, released} = Tasks.unclaim_task(task, ctx.user)
+
+      assert {released.status, released.column_id} == {:open, ctx.ready.id}
+      assert_receive {:task_updated, _}
+      refute_receive {Kanban.Tasks, :task_moved, _}, 50
+    end
+
+    test "unclaim: a partly finished goal is placed by the usual rule", ctx do
+      {goal, [task, finished]} = goal_in_doing(ctx, 2)
+      put!(finished, column_id: ctx.done.id, status: :completed, claimed_at: nil)
+
+      assert {:ok, _} = Tasks.unclaim_task(task, ctx.user)
+      assert column_of(goal) == ctx.ready.id
+    end
+
+    test "unclaim: a goal with a task further left goes to that task's column", ctx do
+      backlog = Kanban.Columns.get_column_by_name(ctx.board.id, "Backlog")
+      {goal, [task, waiting]} = goal_in_doing(ctx, 2)
+      put!(waiting, column_id: backlog.id, status: :open, claimed_at: nil)
+
+      assert {:ok, _} = Tasks.unclaim_task(task, ctx.user)
+      assert column_of(goal) == backlog.id
+    end
+
+    test "unclaim: a goal whose after_goal is pending goes back and starts nothing", ctx do
+      {goal, [task, finished]} = goal_in_doing(ctx, 2)
+      put!(finished, column_id: ctx.done.id, status: :completed, claimed_at: nil)
+      put!(goal, after_goal_status: :pending)
+
+      assert {:ok, _} = Tasks.unclaim_task(task, ctx.user)
+
+      placed = Repo.reload!(goal)
+      assert {placed.column_id, placed.status} == {ctx.ready.id, :open}
+      assert {placed.after_goal_status, placed.completed_at} == {:pending, nil}
+      refute goal_completed_notified?()
+    end
+
+    test "unclaim: releasing an archived task never completes its goal", ctx do
+      {goal, [task, finished]} = goal_in_doing(ctx, 2)
+      put!(finished, column_id: ctx.done.id, status: :completed, claimed_at: nil)
+      task = put!(task, archived_at: DateTime.utc_now(:second))
+
+      assert {:ok, _} = Tasks.unclaim_task(task, ctx.user)
+
+      kept = Repo.reload!(goal)
+      assert {kept.column_id, kept.status} == {ctx.doing.id, :open}
+      refute goal_completed_notified?()
+    end
+
+    # As a claim does (D373): a drag that holds a column of the goal makes the
+    # placement wait, and the release never skips it.
+    test "unclaim: the placement waits for the goal's columns", ctx do
+      {goal, [task]} = goal_in_doing(ctx, 1)
+      # The test's own claims locked Ready and Doing for the rest of the test.
+      ColumnLockHelpers.relocate!(goal.id, ctx.review.id)
+      holder = ColumnLockHelpers.hold_columns([ctx.review.id], 400)
+
+      {waited, released} = ColumnLockHelpers.timed(fn -> Tasks.unclaim_task(task, ctx.user) end)
+
+      assert {:ok, :held} = Elixir.Task.await(holder, 10_000)
+      assert {:ok, _} = released
+      assert waited >= 300
+      assert column_of(goal) == ctx.ready.id
+    end
+
+    test "a release whose goal is deleted meanwhile still succeeds", ctx do
+      {goal, [task]} = goal_in_doing(ctx, 1)
+      original = Application.get_env(:kanban, LockedGoalPlacement, [])
+      on_exit(fn -> Application.put_env(:kanban, LockedGoalPlacement, original) end)
+      delete_goal = fn _task -> Repo.delete!(goal) end
+      Application.put_env(:kanban, LockedGoalPlacement, after_column_read: delete_goal)
+
+      log = capture_log(fn -> assert {:ok, _} = Tasks.unclaim_task(task, ctx.user) end)
+
+      assert log =~ "Goal re-placement for task #{task.id} was skipped"
+    end
+
+    test "a database error while the goal is looked up is logged, not raised", ctx do
+      {_goal, [task]} = goal_in_doing(ctx, 1)
+      Repo.query!("SET LOCAL search_path TO pg_catalog")
+
+      log = capture_log(fn -> assert LockedGoalPlacement.place_after_release(task) == :ok end)
+
+      Repo.query!("SET LOCAL search_path TO public")
+      assert log =~ "Goal re-placement for task #{task.id} was skipped"
+    end
+
+    defp goal_completed_notified? do
+      Notification |> where([n], n.event_type == :goal_completed) |> Repo.exists?()
     end
   end
 

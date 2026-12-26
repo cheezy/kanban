@@ -32,6 +32,7 @@ defmodule Kanban.Organizations.MembershipWrites do
   alias Kanban.Organizations.OrganizationTelemetry
   alias Kanban.Repo
   alias Kanban.SCIM.UserLink
+  alias Kanban.Telemetry.AfterCommit
   alias Kanban.Workspaces.InvitationRevocation
   alias Kanban.Workspaces.MembershipCascade
 
@@ -149,8 +150,8 @@ defmodule Kanban.Organizations.MembershipWrites do
   @spec remove_org_admin(User.t(), integer(), User.t()) ::
           {:ok, OrganizationMember.t()} | {:error, :last_org_admin | :not_found}
   def remove_org_admin(%User{} = actor, organization_id, %User{} = user) do
-    fn -> remove_org_admin_locked(organization_id, user) end
-    |> Repo.transact()
+    fn -> Repo.transact(fn -> remove_org_admin_locked(organization_id, user) end) end
+    |> AfterCommit.after_commit()
     |> report_org_admin_removed(actor, user)
   end
 

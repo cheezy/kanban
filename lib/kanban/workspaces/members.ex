@@ -13,6 +13,7 @@ defmodule Kanban.Workspaces.Members do
   alias Kanban.Accounts.User
   alias Kanban.Organizations
   alias Kanban.Repo
+  alias Kanban.Telemetry.AfterCommit
   alias Kanban.Workspaces.InvitationRevocation
   alias Kanban.Workspaces.MembershipCascade
   alias Kanban.Workspaces.Workspace
@@ -126,8 +127,8 @@ defmodule Kanban.Workspaces.Members do
   def remove_member(%User{} = actor, workspace, %User{} = user) do
     with {:ok, workspace} <- fetch_managed_workspace(actor, workspace),
          {:ok, membership} <- fetch_membership(workspace, user) do
-      fn -> remove_membership(membership, workspace, user) end
-      |> Repo.transaction()
+      fn -> Repo.transaction(fn -> remove_membership(membership, workspace, user) end) end
+      |> AfterCommit.after_commit()
       |> notify_removed(user, actor)
     end
   end

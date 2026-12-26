@@ -60,7 +60,9 @@ defmodule Kanban.Workspaces.MembershipCascade do
   @doc """
   Deletes `user_id`'s board memberships, revokes their API tokens and
   unassigns their open tasks on every board in `workspace_ids`. Call it inside
-  a transaction.
+  a transaction wrapped in `Kanban.Telemetry.AfterCommit.after_commit/1`, which
+  `Kanban.Tasks.ClaimRelease` needs to place the released tasks' goals and send
+  its events once the removal has committed (D532).
 
   Returns `{board, board_user, revoked_count}` for each membership deleted, to
   pass to `notify/3` after commit. Tokens on boards where the user had no row

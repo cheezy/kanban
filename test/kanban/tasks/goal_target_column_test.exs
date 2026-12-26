@@ -134,6 +134,58 @@ defmodule Kanban.Tasks.GoalTargetColumnTest do
     end
   end
 
+  describe "work_in_doing?/1 (D532)" do
+    setup do
+      {_board, [ready, doing, review]} = board_with_columns(["Ready", " doing", "Review"])
+      goal = task_fixture(ready, %{title: "Goal", type: :goal})
+      child = task_fixture(ready, %{title: "Child", parent_id: goal.id})
+      %{doing: doing, review: review, goal: goal, child: child}
+    end
+
+    test "is true for a child in progress in Doing, claimed or dragged there", ctx do
+      now = DateTime.utc_now(:second)
+
+      for claimed_at <- [now, nil] do
+        put!(ctx.child, column_id: ctx.doing.id, status: :in_progress, claimed_at: claimed_at)
+        assert GoalTargetColumn.work_in_doing?(ctx.goal.id)
+      end
+    end
+
+    test "is true for a child held in Doing that somebody set to Blocked or Open", ctx do
+      now = DateTime.utc_now(:second)
+
+      for status <- [:blocked, :open] do
+        put!(ctx.child, column_id: ctx.doing.id, status: status, claimed_at: now)
+        assert GoalTargetColumn.work_in_doing?(ctx.goal.id)
+      end
+    end
+
+    test "is false for a child in Doing that nobody works on, or that is completed", ctx do
+      refute GoalTargetColumn.work_in_doing?(ctx.goal.id)
+
+      put!(ctx.child, column_id: ctx.doing.id, status: :blocked)
+      refute GoalTargetColumn.work_in_doing?(ctx.goal.id)
+
+      now = DateTime.utc_now(:second)
+      put!(ctx.child, status: :completed, claimed_at: now, completed_at: now)
+      refute GoalTargetColumn.work_in_doing?(ctx.goal.id)
+    end
+
+    test "ignores a child in Review, an archived one and one on another board", ctx do
+      now = DateTime.utc_now(:second)
+      put!(ctx.child, column_id: ctx.review.id, status: :in_progress, claimed_at: now)
+      refute GoalTargetColumn.work_in_doing?(ctx.goal.id)
+
+      put!(ctx.child, column_id: ctx.doing.id, archived_at: now)
+      refute GoalTargetColumn.work_in_doing?(ctx.goal.id)
+
+      {_other, [other_doing]} = board_with_columns(["Doing"])
+      stray = task_fixture(other_doing, %{title: "Stray"})
+      put!(stray, parent_id: ctx.goal.id, status: :in_progress, claimed_at: now)
+      refute GoalTargetColumn.work_in_doing?(ctx.goal.id)
+    end
+  end
+
   describe "find_done_column/1" do
     test "matches Done case-insensitively" do
       {_board, [ready, done]} = board_with_columns(["Ready", "DONE"])

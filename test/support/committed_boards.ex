@@ -18,6 +18,7 @@ defmodule Kanban.CommittedBoards do
   alias Kanban.Boards.Board
   alias Kanban.Boards.BoardUser
   alias Kanban.Columns.Column
+  alias Kanban.Notifications.Notification
   alias Kanban.Organizations.Organization
   alias Kanban.Organizations.OrganizationMember
   alias Kanban.Repo
@@ -93,6 +94,7 @@ defmodule Kanban.CommittedBoards do
     users = from(u in User, where: like(u.email, ^"committed-board-%-#{uniq}@example.com"))
     user_ids = users |> select([u], u.id) |> Repo.all()
 
+    delete_notification_jobs(user_ids)
     delete_boards(uniq)
     delete_workspaces(user_ids, uniq)
 
@@ -101,6 +103,17 @@ defmodule Kanban.CommittedBoards do
     Repo.update_all(users, set: [managed_by_organization_id: nil])
     from(o in Organization, where: o.name == ^committed_name(uniq)) |> Repo.delete_all()
     Repo.delete_all(users)
+  end
+
+  # A notification's email job outlives the notification, and a later test that
+  # drains the queue would run it. Runs first, while the notifications exist.
+  defp delete_notification_jobs(user_ids) do
+    ids = from(n in Notification, where: n.user_id in ^user_ids, select: n.id) |> Repo.all()
+
+    from(j in Oban.Job,
+      where: fragment("(?->>'notification_id')::bigint", j.args) in ^ids
+    )
+    |> Repo.delete_all()
   end
 
   defp delete_boards(uniq) do

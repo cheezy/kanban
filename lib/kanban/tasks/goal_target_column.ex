@@ -13,6 +13,7 @@ defmodule Kanban.Tasks.GoalTargetColumn do
   alias Kanban.Columns
   alias Kanban.Columns.Column
   alias Kanban.Repo
+  alias Kanban.Tasks.ClaimHolder
   alias Kanban.Tasks.Queries
   alias Kanban.Tasks.Task
 
@@ -88,6 +89,29 @@ defmodule Kanban.Tasks.GoalTargetColumn do
   def open_work?(goal_id, %Column{} = done_column) do
     children_data = live_children(goal_id, done_column.board_id)
     not all_children_in_done?(%{children_data: children_data}, done_column)
+  end
+
+  @doc """
+  Whether a live child of the goal `goal_id` is being worked on in Doing: in
+  progress there, or held there under another status, as a board owner could
+  release it (`Kanban.Tasks.ClaimHolder.releasable?/2`). Only children on the
+  goal's own board count, as in `resolve/1`.
+  """
+  @spec work_in_doing?(integer()) :: boolean()
+  def work_in_doing?(goal_id) do
+    from(t in Task,
+      join: c in assoc(t, :column),
+      as: :column,
+      join: g in Task,
+      on: g.id == t.parent_id,
+      join: gc in assoc(g, :column),
+      where: t.parent_id == ^goal_id and is_nil(t.archived_at),
+      where: c.board_id == gc.board_id,
+      where: ^Columns.name_matches(:column, "Doing"),
+      select: map(t, [:status, :claimed_at])
+    )
+    |> Repo.all()
+    |> Enum.any?(&(&1.status == :in_progress or ClaimHolder.releasable?(&1, "Doing")))
   end
 
   # Goal target column rules:

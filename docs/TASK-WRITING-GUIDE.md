@@ -230,6 +230,9 @@ See [POST /api/tasks/batch](api/post_tasks_batch.md) for complete documentation.
 - The goal sits in the leftmost column that holds one of its child tasks, so it
   moves on only when its last child leaves a column (archived children are not
   counted)
+- Releasing or unclaiming a task puts its goal in that column too, unless
+  another of the goal's tasks is in progress in Doing. The goal then stays where
+  it is until the next of its tasks moves
 - Goal positions itself BEFORE the first child task in the target column
 - Special case: when every child task is in Done or completed, the goal moves to
   Done. If the goal's `after_goal` hook has not yet reported success, the goal

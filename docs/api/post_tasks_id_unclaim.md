@@ -1,6 +1,6 @@
 # POST /api/tasks/:id/unclaim
 
-Unclaim a task that you previously claimed. This moves the task back to the Ready column and unassigns it. The move back to Ready is recorded in the task's history. The claim's stored agent name (`claimed_by_agent`) and `last_signal_at` are cleared, and the `/agents` page refreshes, so it stops showing the agent as working on the task. If a review sent the task back, `completed_by_agent` and `completed_by_id` of the refused completion are cleared too; the task's history keeps them.
+Unclaim a task that you previously claimed. This moves the task back to the Ready column and unassigns it. The move back to Ready is recorded in the task's history. If the task belongs to a goal and no other task of that goal is in progress in Doing, the goal moves to the leftmost column that holds one of its tasks. The claim's stored agent name (`claimed_by_agent`) and `last_signal_at` are cleared, and the `/agents` page refreshes, so it stops showing the agent as working on the task. If a review sent the task back, `completed_by_agent` and `completed_by_id` of the refused completion are cleared too; the task's history keeps them.
 
 ## Authentication
 

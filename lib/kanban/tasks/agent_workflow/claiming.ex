@@ -6,7 +6,9 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
   A claim records its move from Ready to Doing, and an unclaim its move back
   to Ready, as a `task_history` move row
   (`Kanban.Tasks.History.record_move/3`), inside the transaction that moves
-  the task, so a refused or failed move records nothing.
+  the task, so a refused or failed move records nothing. Both place the task's
+  parent goal once that transaction has committed, so the placement waits for
+  the column locks it needs in their order and holds none of the move's.
 
   `Kanban.Tasks.AgentWorkflow.OwnerRelease` reuses the unclaim's transaction
   and side effects (`perform_unclaim_transaction/2`, `after_unclaim/5`), so an
@@ -34,6 +36,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
   alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.Goals
   alias Kanban.Tasks.History
+  alias Kanban.Tasks.LockedGoalPlacement
   alias Kanban.Tasks.Positioning
   alias Kanban.Tasks.Queries
   alias Kanban.Tasks.Reopening
@@ -344,7 +347,12 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
   # path's own notification. Returns the released task, preloaded.
   @doc false
   def after_unclaim(updated_task, task, user, reason, notify) do
-    updated_task = Repo.preload(updated_task, [:column, :assigned_to, :created_by])
+    LockedGoalPlacement.place_after_release(updated_task)
+
+    updated_task =
+      updated_task
+      |> with_stored_position()
+      |> Repo.preload([:column, :assigned_to, :created_by])
 
     if reason do
       Logger.info("Task #{task.id} unclaimed by user #{user.id}. Reason: #{reason}")
@@ -361,6 +369,18 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
     Broadcaster.emit_webhook(updated_task, :task_unclaimed, task.column.board_id)
     TaskTelemetry.unclaimed(task, user.id, task.column.board_id, reason_given?(reason))
     updated_task
+  end
+
+  # A goal placed above its task in Ready moved the task down after it was read.
+  # A task that has left the column since keeps the position it was given.
+  defp with_stored_position(%Task{parent_id: nil} = task), do: task
+
+  defp with_stored_position(%Task{id: id, column_id: column_id} = task) do
+    stored =
+      from(t in Task, where: t.id == ^id and t.column_id == ^column_id, select: t.position)
+      |> Repo.one()
+
+    %{task | position: stored || task.position}
   end
 
   # Only whether a reason was given reaches telemetry, never the reason.

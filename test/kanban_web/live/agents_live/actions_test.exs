@@ -54,8 +54,9 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
     theirs
   end
 
-  defp claim(team) do
-    task = task_fixture(team.cols["Ready"], %{title: "Build the importer"})
+  defp claim(team, attrs \\ %{}) do
+    task =
+      task_fixture(team.cols["Ready"], Map.merge(%{title: "Build the importer"}, attrs))
 
     {:ok, claimed, _hook} =
       Tasks.claim_next_task([], team.owner, team.board.id, task.identifier, @agent)
@@ -511,6 +512,22 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
            end)
 
     assert eventually?(fn -> has_element?(board_view, ready, task.identifier) end)
+  end
+
+  test "Board page: the goal moves when its task is released from the Agents page",
+       %{conn: conn, team: team} do
+    goal = task_fixture(team.cols["Ready"], %{title: "Ship the importer", type: :goal})
+    task = claim(team, %{parent_id: goal.id})
+    {:ok, board_view, _html} = live(conn, ~p"/boards/#{team.board.id}")
+    in_column = &"#tasks-#{team.cols[&1].id} #task-#{goal.id}"
+
+    assert has_element?(board_view, in_column.("Doing"))
+    refute has_element?(board_view, in_column.("Ready"))
+
+    conn |> open(:wall, team) |> ask(task) |> confirm()
+
+    assert eventually?(fn -> has_element?(board_view, in_column.("Ready")) end)
+    refute has_element?(board_view, in_column.("Doing"))
   end
 
   test "a replay ignores a forged release", %{conn: conn, team: team} do
