@@ -55,11 +55,16 @@ defmodule Kanban.Tasks.ClaimHolder do
   @spec live?(Task.t(), DateTime.t()) :: boolean()
   def live?(%Task{} = task, now), do: held?(task) and not expired?(task, now)
 
-  # `claim_expires_at` is stored to the second, and the claim query frees a
-  # task only once `claim_expires_at < now`, so compare at that precision.
-  defp expired?(%Task{claim_expires_at: nil}, _now), do: false
+  @doc """
+  Whether the `claim_expires_at` second of `task` has passed at `now`. It is
+  stored to the second, and the claim query frees a task only once
+  `claim_expires_at < now`, so the two are compared at that precision. A task
+  with none has not expired.
+  """
+  @spec expired?(Task.t(), DateTime.t()) :: boolean()
+  def expired?(%Task{claim_expires_at: nil}, _now), do: false
 
-  defp expired?(%Task{claim_expires_at: %DateTime{} = expires_at}, now),
+  def expired?(%Task{claim_expires_at: %DateTime{} = expires_at}, now),
     do: DateTime.before?(expires_at, DateTime.truncate(now, :second))
 
   defp held?(%Task{assigned_to_id: nil}), do: false

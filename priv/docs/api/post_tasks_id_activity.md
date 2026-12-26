@@ -2,7 +2,7 @@
 
 Report activity on a task you hold the claim on. A report carries **heartbeats**, **workflow step events** and **hook outcomes**. A heartbeat is proof that the agent holding the claim is still working, so the apps and the `/agents` page do not show a working agent as Stuck on a long task: send one about once a minute while you work. A step event says that one of the workflow steps `claim`, `explorer`, `planner`, `implementation`, `reviewer`, `complete` or `review_gate` has `started`, `finished`, `failed` or was `skipped`, so the apps can show which step the agent is in. A hook outcome is a step event on one of the hook steps `before_doing`, `after_doing`, `before_review` or `after_review`: it says a hook run started, passed (`finished`), `failed` or timed out, and which attempt it was. A report can also say that the agent has stopped to wait for its user, and that the wait is over: see [Waiting for the user](#waiting-for-the-user).
 
-An accepted report moves the task's last-signal time to the moment the server received it, and moves the claim's expiry (`claim_expires_at`) to 60 minutes after that moment, the same duration a claim starts with. A claim therefore expires only after 60 minutes without a heartbeat; a claim whose holder never heartbeats expires 60 minutes after it was made, as before.
+An accepted report moves the task's last-signal time to the moment the server received it, and moves the claim's expiry (`claim_expires_at`) to 60 minutes after that moment, the same duration a claim starts with. While the agent waits for its user the claim lasts up to four hours instead: see [How long the claim is kept](#how-long-the-claim-is-kept). Otherwise a claim expires only after 60 minutes without a heartbeat; a claim whose holder never heartbeats expires 60 minutes after it was made, as before.
 
 Each step event and hook outcome is stored as an activity event of the task, in the same write that extends the claim, so a report refused with a `409` stores nothing. Heartbeats are never stored. A wait for the user is kept on the task itself, not as an activity event. Nothing else changes: no change to the task's `updated_at`, no board update and no history entry. A report that stored a step event or hook outcome, or that started, changed or ended a wait, refreshes open `/agents` pages.
 
@@ -87,6 +87,23 @@ A task has one wait at a time:
 - A wait is kept only while the task is in Doing. A report on a task in Review is accepted, and extends the claim, but stores no wait.
 
 These end a wait: a `finished` report, completing the task, unclaiming it or releasing its claim, a new claim, and any move out of Doing. A heartbeat or a step event does not end it, so keep sending heartbeats while you wait. When the claim expires, the wait no longer counts.
+
+#### How long the claim is kept
+
+A task is not given to another agent while yours waits for an answer, for up to four hours:
+
+| When | The claim expires (`claim_expires_at`) |
+|------|-------|
+| A wait starts | 4 hours after the server received the start |
+| During the wait: a heartbeat, a step event, a hook outcome or a second start | Unchanged, still 4 hours after the first start |
+| The wait ends and the claim is still held | 60 minutes after the end, even when that is earlier than before |
+| Another wait starts later | 4 hours after that start |
+
+After the four hours the claim runs out as any other does: the next report is answered `409 claim_expired`, and once the task is back in Ready it can be claimed. An agent that was closed while it waited therefore does not hold its task for good. An unclaim or a release during a wait frees the task at once.
+
+While the wait is on, the agent is neither **Silent** nor **Stuck** in the apps, however long it reports nothing, and its followers get no notice that it went silent. A failed hook still shows.
+
+`GET /api/tasks/:id` returns the claim's `claim_expires_at`.
 
 Send a wait in a report of its own. A server that does not know `user_wait` yet refuses the whole report with `422`, along with any other event in it.
 
@@ -205,12 +222,12 @@ The report does not come from the current claim holder, or the claim has expired
 }
 ```
 
-`claim_expired`: the claim's `claim_expires_at` has passed: no heartbeat arrived for 60 minutes. The report changes nothing, and the claim is not extended. Stop work on the task; another agent may claim it. A heartbeat received within the expiry second itself is still accepted, since the task is not yet free to claim, unless it is written after that second has passed.
+`claim_expired`: the claim's `claim_expires_at` has passed: no heartbeat arrived for 60 minutes, or the agent waited for its user for four hours. The report changes nothing, and the claim is not extended. Stop work on the task; another agent may claim it. A heartbeat received within the expiry second itself is still accepted, since the task is not yet free to claim, unless it is written after that second has passed.
 
 ```json
 {
   "error": "claim_expired",
-  "message": "The claim expired after 60 minutes without a heartbeat. Stop work on this task; another agent may claim it."
+  "message": "The claim has expired. Stop work on this task; another agent may claim it."
 }
 ```
 
@@ -259,7 +276,7 @@ Each API token may send 120 reports a minute. Over the limit the response carrie
 - Only the claim holder may report: a token of the user who claimed the task, with write access to the board, on a task in Doing or Review, naming the task's latest claim. The agent name is never part of the check.
 - Only `POST` is routed. `GET`, `PUT` and `DELETE` on this path answer `404`.
 - Step events, hook outcomes and waits for the user are write-only for agents: no endpoint returns them, or a stored `failed_command`, to an API token.
-- Each accepted heartbeat extends the claim to 60 minutes after it was received, in Doing and in Review. A heartbeat after the claim has expired gets `409 claim_expired` and extends nothing, and so does one received in the claim's last second but written after it. A task a review sends back to Doing gets a fresh 60 minutes from the return, so a review longer than the claim's hour never leaves the holder's heartbeats refused.
+- Each accepted heartbeat extends the claim to 60 minutes after it was received, in Doing and in Review, except during a wait for the user, when the claim ends [four hours after the wait started](#how-long-the-claim-is-kept). A heartbeat after the claim has expired gets `409 claim_expired` and extends nothing, and so does one received in the claim's last second but written after it. A task a review sends back to Doing gets a fresh 60 minutes from the return, so a review longer than the claim's hour never leaves the holder's heartbeats refused.
 - Only this endpoint answers `claim_expired`. [Completing the task](patch_tasks_id_complete.md#naming-your-claim) checks the claim, its expiry included, only when the completion names it with `claim_id`, and then answers `409 not_claim_holder` for every cause.
 - Any token of the claim holder's user is accepted, not only the token that made the claim.
 

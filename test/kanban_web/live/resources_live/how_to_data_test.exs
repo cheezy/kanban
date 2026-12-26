@@ -3084,7 +3084,9 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert agents =~ "agents without live reporting, such as one on an older plugin"
       assert agents =~ "hasn't moved for over an hour"
       assert agents =~ "A task waiting in Review is never Silent or Stuck"
-      assert roster =~ "Agents.doing?(task) and stale?(task, now)"
+
+      assert roster =~
+               "Agents.doing?(task) and not Liveness.waiting?(task, now) and stale?(task, now)"
 
       # The minutes are the defaults of the Stride server's configuration, and
       # only an agent that reports live is counted Silent or Failed hook.

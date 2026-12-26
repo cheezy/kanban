@@ -631,4 +631,55 @@ defmodule Kanban.AgentActivity.LivenessTest do
       assert Liveness.last_signal(%{}) == nil
     end
   end
+
+  describe "signal_state/3 while the agent waits for its user" do
+    defp waiting(last_signal_at, attrs \\ %{}) do
+      doing(
+        last_signal_at,
+        Map.merge(%{user_wait_kind: :question, claim_expires_at: ~U[2026-12-19 12:00:00Z]}, attrs)
+      )
+    end
+
+    test "a waiting task is never Silent, however old its last signal" do
+      for minutes <- [31, 60, 239],
+          do: assert(state(waiting(minutes_ago(minutes))) == :quiet)
+    end
+
+    test "a waiting task with a fresh signal is Active" do
+      assert state(waiting(ago(30))) == :active
+    end
+
+    test "a failed hook outranks a wait" do
+      failed = %{last_hook_outcome: outcome("failed")}
+      assert state(waiting(minutes_ago(60), failed)) == :failed
+    end
+
+    test "a wait outlasts neither its claim nor its end" do
+      ran_out = %{claim_expires_at: ~U[2026-12-19 11:59:59Z]}
+      assert state(waiting(minutes_ago(60), ran_out)) == :silent
+      assert state(waiting(minutes_ago(60), %{user_wait_kind: nil})) == :silent
+    end
+
+    test "a wait does not stand in for the claim's first heartbeat" do
+      assert state(waiting(@claimed_at)) == nil
+    end
+  end
+
+  describe "waiting?/2" do
+    test "holds through the claim's last second, for either kind of time" do
+      task = waiting(ago(0))
+
+      for last <- [@now, ~U[2026-12-19 12:00:00.900000Z]],
+          do: assert(Liveness.waiting?(task, last))
+
+      for later <- [NaiveDateTime.add(@now, 1), ~U[2026-12-19 12:00:01Z]],
+          do: refute(Liveness.waiting?(task, later))
+    end
+
+    test "is false with no wait stored or none known, and true for a claim with no end" do
+      refute Liveness.waiting?(%{}, @now)
+      refute 0 |> ago() |> waiting(%{user_wait_kind: nil}) |> Liveness.waiting?(@now)
+      assert 0 |> ago() |> waiting(%{claim_expires_at: nil}) |> Liveness.waiting?(@now)
+    end
+  end
 end

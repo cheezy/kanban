@@ -88,7 +88,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
           occurred_at: now
         },
         task,
-        %{last_signal_at: now, claim_expires_at: DateTime.add(now, 3600)}
+        %{last_signal_at: now, claim_expires_at: DateTime.add(now, 3600), user_wait: nil}
       )
     end
 
@@ -202,7 +202,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
           occurred_at: now
         },
         task,
-        %{last_signal_at: now, claim_expires_at: DateTime.add(now, 3600)}
+        %{last_signal_at: now, claim_expires_at: DateTime.add(now, 3600), user_wait: nil}
       )
     end
 

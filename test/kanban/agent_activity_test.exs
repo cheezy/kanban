@@ -788,6 +788,222 @@ defmodule Kanban.AgentActivityTest do
     end
   end
 
+  describe "record_events/4 the claim while the agent waits for the user" do
+    setup do
+      %{now: DateTime.utc_now()}
+    end
+
+    defp seconds(at, seconds), do: DateTime.add(at, seconds, :second)
+    defp to_second(at), do: DateTime.truncate(at, :second)
+    defp four_hours_after(at), do: at |> to_second() |> seconds(4 * 60 * 60)
+    defp an_hour_after(at), do: at |> to_second() |> seconds(60 * 60)
+    defp claim_end(ctx), do: fresh(ctx.task).claim_expires_at
+
+    # The seconds by which the claim ends later than an hour after the test began.
+    defp past_an_hour(ctx), do: ctx |> claim_end() |> DateTime.diff(an_hour_after(ctx.now))
+
+    # The wait started at `at`; the claim the setup made is still held.
+    defp start_at(ctx, at, kind \\ "question") do
+      assert {:ok, _} = record_at(ctx.owner, ctx.task, events(ctx, [started(kind)]), at)
+    end
+
+    # The claim query looks for a task in Ready.
+    defp put_in_ready(ctx) do
+      {1, _} =
+        from(t in Task, where: t.id == ^ctx.task.id)
+        |> Repo.update_all(set: [column_id: ctx.cols["Ready"].id])
+    end
+
+    defp claim_as(ctx, agent),
+      do: Tasks.claim_next_task([], ctx.owner, ctx.board.id, ctx.task.identifier, agent)
+
+    test "a waiting claim lasts four hours" do
+      assert Tasks.AgentWorkflow.waiting_claim_seconds() == 4 * 60 * 60
+    end
+
+    test "a waiting task is not handed out after 60 minutes", ctx do
+      an_hour_ago = seconds(ctx.now, -61 * 60)
+      start_at(ctx, an_hour_ago)
+      assert claim_end(ctx) == four_hours_after(an_hour_ago)
+
+      put_in_ready(ctx)
+      assert {:error, :no_tasks_available} = claim_as(ctx, "Other agent")
+      assert TaskClaim.latest_id(ctx.task.id) == ctx.claim_id
+    end
+
+    test "the claim holds at four hours and has run out one second later", ctx do
+      start_at(ctx, ctx.now)
+      last = four_hours_after(ctx.now)
+      assert claim_end(ctx) == last
+
+      report = &record_at(ctx.owner, ctx.task, heartbeat(ctx.claim_id), &1)
+      assert {:ok, _} = report.(last)
+      assert claim_end(ctx) == last
+      assert {:error, :claim_expired} = last |> seconds(1) |> report.()
+      assert claim_end(ctx) == last
+    end
+
+    test "an agent that never ends its wait loses the claim after four hours", ctx do
+      started_at = seconds(ctx.now, -(4 * 60 * 60 + 2))
+      start_at(ctx, started_at)
+      assert claim_end(ctx) == four_hours_after(started_at)
+
+      assert {:error, :claim_expired} = record_wait(ctx, [started("question")])
+      assert {:error, :claim_expired} = record_wait(ctx, [finished()])
+
+      put_in_ready(ctx)
+      assert {:ok, claimed, _} = claim_as(ctx, "Other agent")
+      assert claimed.claimed_by_agent == "Other agent"
+      assert wait_of(ctx.task) == {nil, nil}
+      assert {:error, :not_claim_holder} = record_wait(ctx, [started("question")])
+    end
+
+    test "a claim with no wait still runs out after 60 minutes", ctx do
+      report = &record_at(ctx.owner, ctx.task, heartbeat(ctx.claim_id), &1)
+      assert {:ok, _} = report.(ctx.now)
+
+      last = an_hour_after(ctx.now)
+      assert claim_end(ctx) == last
+      assert {:error, :claim_expired} = last |> seconds(1) |> report.()
+      assert claim_end(ctx) == last
+    end
+
+    test "a claim attempt while the wait ends gives the task to one agent only", ctx do
+      race = fn ->
+        [fn -> record_wait(ctx, [finished()]) end, fn -> claim_as(ctx, "Other agent") end]
+        |> Enum.map(&Elixir.Task.async/1)
+        |> Elixir.Task.await_many()
+      end
+
+      # The wait is on: the holder ends it and keeps the task.
+      start_at(ctx, seconds(ctx.now, -61 * 60))
+      assert [{:ok, _}, {:error, :no_tasks_available}] = race.()
+      assert TaskClaim.latest_id(ctx.task.id) == ctx.claim_id
+      assert past_an_hour(ctx) in 0..5
+
+      # The four hours have passed and the task is in Ready: the claim gets it,
+      # and the late end neither keeps the task nor moves the new claim's end.
+      start_at(ctx, seconds(ctx.now, -(4 * 60 * 60 + 2)))
+      put_in_ready(ctx)
+      assert [{:error, _}, {:ok, claimed, _}] = race.()
+      assert TaskClaim.latest_id(ctx.task.id) == claimed.claim_id
+      assert fresh(ctx.task).claimed_by_agent == "Other agent"
+      assert claim_end(ctx) == claimed.claim_expires_at
+    end
+
+    test "a heartbeat during a wait does not shorten the claim", ctx do
+      # So far into the wait that 60 minutes from now is past its four hours:
+      # nothing a helper reports may shorten the claim or push it on.
+      for {ago, name} <- [{60, "early"}, {210 * 60, "late"}],
+          event <- [%{"step" => "heartbeat"}, %{"step" => "explorer", "state" => "started"}] do
+        assert {:ok, _} = record_wait(ctx, [finished()])
+        started_at = seconds(ctx.now, -ago)
+        start_at(ctx, started_at)
+
+        assert {:ok, _} = record_wait(ctx, [event])
+        assert claim_end(ctx) == four_hours_after(started_at), name
+      end
+    end
+
+    test "a repeated start does not extend the four hours", ctx do
+      started_at = seconds(ctx.now, -210 * 60)
+      start_at(ctx, started_at)
+
+      for kind <- ["question", "question", "permission"], minutes <- [90, 0] do
+        start_at(ctx, seconds(ctx.now, -minutes * 60), kind)
+        assert claim_end(ctx) == four_hours_after(started_at)
+      end
+
+      # Nor at the last moment of the four hours.
+      last = four_hours_after(started_at)
+      start_at(ctx, last)
+      assert claim_end(ctx) == last
+    end
+
+    test "the end of a wait brings the claim back to 60 minutes from then", ctx do
+      for ago <- [1, 239 * 60] do
+        start_at(ctx, seconds(ctx.now, -ago))
+        assert {:ok, _} = record_at(ctx.owner, ctx.task, events(ctx, [finished()]), ctx.now)
+        assert claim_end(ctx) == an_hour_after(ctx.now)
+      end
+    end
+
+    test "an end with no wait on does not shorten the claim", ctx do
+      assert {:ok, _} = record_at(ctx.owner, ctx.task, heartbeat(ctx.claim_id), ctx.now)
+      earlier = seconds(ctx.now, -600)
+
+      for events <- [[finished()], [started("question"), finished()]] do
+        assert {:ok, _} = record_at(ctx.owner, ctx.task, events(ctx, events), earlier)
+        assert claim_end(ctx) == an_hour_after(ctx.now)
+      end
+    end
+
+    test "a second wait gets its own four hours", ctx do
+      start_at(ctx, seconds(ctx.now, -210 * 60))
+      later = seconds(ctx.now, -60)
+      assert {:ok, _} = record_at(ctx.owner, ctx.task, events(ctx, [finished()]), later)
+      start_at(ctx, ctx.now)
+      assert claim_end(ctx) == four_hours_after(ctx.now)
+    end
+
+    test "an end and a start in one report begin four new hours", ctx do
+      start_at(ctx, seconds(ctx.now, -210 * 60))
+      events = events(ctx, [finished(), started("permission")])
+      assert {:ok, _} = record_at(ctx.owner, ctx.task, events, ctx.now)
+      assert claim_end(ctx) == four_hours_after(ctx.now)
+    end
+
+    test "a wait stored with the claim's 60 minutes gets its four hours from the next heartbeat",
+         ctx do
+      start_at(ctx, ctx.now)
+      set_expiry(ctx.task, an_hour_after(ctx.now))
+      assert {:ok, _} = record(ctx.owner, ctx.task, heartbeat(ctx.claim_id))
+      assert claim_end(ctx) == four_hours_after(ctx.now)
+    end
+
+    test "a waiting report on a task in Review keeps the 60 minutes", ctx do
+      {:ok, _} = ctx.task |> fresh() |> Tasks.move_task(ctx.cols["Review"], 0)
+
+      assert {:ok, _} =
+               record_at(ctx.owner, ctx.task, events(ctx, [started("question")]), ctx.now)
+
+      assert past_an_hour(ctx) in 0..5
+    end
+
+    test "completing the task brings the claim back, from a task read before the wait", ctx do
+      before_wait = fresh(ctx.task)
+      start_at(ctx, seconds(ctx.now, -60))
+
+      assert {:ok, _, _} =
+               Tasks.complete_task(before_wait, ctx.owner, valid_complete_params(), "Test Agent")
+
+      assert wait_of(ctx.task) == {nil, nil}
+      assert past_an_hour(ctx) in 0..5
+    end
+
+    test "a released task can be claimed at once", ctx do
+      start_at(ctx, seconds(ctx.now, -60))
+      unclaim(ctx)
+      assert {claim_end(ctx), wait_of(ctx.task)} == {nil, {nil, nil}}
+
+      member = user_fixture()
+      {:ok, _} = Boards.add_user_to_board(ctx.board, member, :modify, ctx.owner)
+      {:ok, theirs, _} = Tasks.claim_next_task([], member, ctx.board.id, ctx.task.identifier)
+
+      theirs = %{ctx | owner: member, claim_id: theirs.claim_id}
+      start_at(theirs, seconds(ctx.now, -60))
+      assert claim_end(ctx) == ctx.now |> seconds(-60) |> four_hours_after()
+
+      # The board's owner releases it while the member's agent waits.
+      assert {:ok, _} =
+               ctx.owner |> Scope.for_user() |> Tasks.release_task_as_owner(fresh(ctx.task))
+
+      assert {:ok, claimed, _} = claim_as(ctx, "Other agent")
+      assert claimed.claimed_by_agent == "Other agent"
+      assert past_an_hour(ctx) in 0..5
+    end
+  end
+
   describe "TaskClaim.latest_id/1" do
     test "is nil for a task never claimed and the newest claim after a reclaim", ctx do
       assert TaskClaim.latest_id(task_fixture(ctx.cols["Ready"]).id) == nil

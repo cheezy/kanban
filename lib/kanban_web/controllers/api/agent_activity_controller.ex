@@ -20,7 +20,8 @@ defmodule KanbanWeb.API.AgentActivityController do
   (`404`), then the context's body validation (`422 invalid_event`) and
   claim-holder check (`409 not_claim_holder`, `claim_released` or
   `claim_expired`). An accepted report answers `202` with `{accepted: n,
-  directive: null}` and extends the claim 60 minutes.
+  directive: null}` and extends the claim 60 minutes, or keeps it for four hours
+  from the start of a wait for the user.
 
   For a session signal: its own per-token rate limit (surface
   `:agent_session`), the same board write access check, the body validation
@@ -160,8 +161,7 @@ defmodule KanbanWeb.API.AgentActivityController do
     |> put_status(:conflict)
     |> json(%{
       error: "claim_expired",
-      message:
-        "The claim expired after 60 minutes without a heartbeat. Stop work on this task; another agent may claim it."
+      message: "The claim has expired. Stop work on this task; another agent may claim it."
     })
   end
 

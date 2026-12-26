@@ -247,6 +247,28 @@ defmodule Kanban.AgentActivityBroadcastTest do
     end
   end
 
+  describe "the claim's end around a wait" do
+    test "a step's payload carries the end the task has, on either side of the wait's end", ctx do
+      wait = &%{"step" => "user_wait", "state" => &1, "kind" => "question"}
+
+      ends =
+        for events <- [
+              [wait.("started"), step("planner", "started")],
+              [step("planner", "finished")],
+              [wait.("finished"), step("reviewer", "started")]
+            ] do
+          assert {:ok, _} = report(ctx, ctx.task, events)
+          assert [%{signal: signal}] = payloads()
+          assert signal.claim_expires_at == fresh(ctx.task).claim_expires_at
+          DateTime.diff(signal.claim_expires_at, ctx.task.claimed_at)
+        end
+
+      assert [waiting, waiting, after_wait] = ends
+      assert waiting in 14_400..14_410
+      assert after_wait in 3600..3610
+    end
+  end
+
   describe "the task's name" do
     test "a payload carries its task's identifier and title", ctx do
       assert {:ok, _} = report(ctx, ctx.task, [step("planner", "started")])

@@ -175,6 +175,27 @@ defmodule Kanban.Agents.LiveEventsTest do
                before |> apply_all([first, second]) |> signals.()
     end
 
+    test "the claim's end comes back when a wait for the user ends, in any order", ctx do
+      wait = &%{"step" => "user_wait", "state" => &1, "kind" => "question"}
+      before = sets(ctx)
+      [start] = report(ctx, ctx.task, [wait.("started"), step("planner", "started")])
+
+      held = fn sets ->
+        for task <- sets.roster_tasks, do: Map.take(task, [:claim_expires_at, :user_wait_kind])
+      end
+
+      held_now = fn -> ctx |> sets() |> held.() end
+      waiting = apply_all(before, [start])
+      assert held.(waiting) == held_now.()
+      assert [%{user_wait_kind: :question}] = held.(waiting)
+
+      [ended] = report(ctx, ctx.task, [wait.("finished"), step("planner", "finished")])
+      assert DateTime.before?(ended.signal.claim_expires_at, start.signal.claim_expires_at)
+      assert before |> apply_all([start, ended]) |> held.() == held_now.()
+      assert before |> apply_all([ended, start]) |> held.() == held_now.()
+      assert [%{user_wait_kind: nil}] = held_now.()
+    end
+
     test "an event of a task claimed since, or of no task, changes nothing", ctx do
       before = sets(ctx)
       [payload] = report(ctx, claim(ctx), [step("planner", "started")])

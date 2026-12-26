@@ -326,7 +326,7 @@ On `/agents`, each tile shows the signal light of its task beside the agent's na
 - **Silent**: the last signal came more than 30 minutes ago. It shows only while the task is in Doing.
 - **Failed**: the task's latest hook failed or timed out and no newer attempt has started. Only an agent that reports live has this light.
 
-A task in Review is never **Silent**. When a task goes back from Review to Doing, by a review that asks for changes or by a move on the board, its agent gets the same 30 minutes from that move before it is **Silent**, however long the task waited for review. An agent whose plugin sends no signals has no light, so it is never **Silent** or **Failed** here. A failed hook on such an agent still shows on its tile and as **Failed** in the panel's header, without a light. See [Failed and Stuck](#failed-and-stuck).
+A task in Review is never **Silent**, and nor is a task whose agent reports that it waits for its user: however old its last signal gets, it stays **Quiet** for as long as the wait is on, up to four hours, and its followers get no notice. It still shows **Active** while its signals are fresh, and **Failed** when its latest hook failed. When a task goes back from Review to Doing, by a review that asks for changes or by a move on the board, its agent gets the same 30 minutes from that move before it is **Silent**, however long the task waited for review. An agent whose plugin sends no signals has no light, so it is never **Silent** or **Failed** here. A failed hook on such an agent still shows on its tile and as **Failed** in the panel's header, without a light. See [Failed and Stuck](#failed-and-stuck).
 
 The 2 and 30 minutes are the defaults of `active_minutes` and `silent_minutes`, and the 60 minutes of **Stuck** is the default of `stuck_minutes`, under `config :kanban, Kanban.Agents` in `config/config.exs`. They can be changed there.
 
@@ -346,7 +346,7 @@ An agent that reports live and has gone quiet for over 30 minutes (by default) i
 
 **Stuck** shows for an agent without live reporting that holds a task in Doing, after 60 minutes (by default) with no activity on the task. A move from Review back to Doing counts as activity. That is an agent on an older plugin, or one that has turned live reporting off before its claim. Its tile says *No live reporting - update the Stride plugin*.
 
-A task in Review is never **Stuck**. The mark goes away with the next signal, or when the task moves.
+A task in Review is never **Stuck**, nor is one whose agent reports that it waits for its user. The mark goes away with the next signal, or when the task moves.
 
 ## Activity
 

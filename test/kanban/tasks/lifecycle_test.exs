@@ -390,6 +390,22 @@ defmodule Kanban.Tasks.LifecycleTest do
       refute inspect(metadata) =~ "user_wait"
     end
 
+    test "moving it to another column brings the claim's end back", %{task: task} do
+      now = DateTime.utc_now(:second)
+
+      {1, _} =
+        from(t in Task, where: t.id == ^task.id)
+        |> Repo.update_all(
+          set: [claimed_at: now, claim_expires_at: DateTime.add(now, 4 * 60 * 60)]
+        )
+
+      board = Repo.get!(Kanban.Boards.Board, Repo.preload(task, :column).column.board_id)
+      other = column_fixture(board)
+      assert {:ok, _} = Tasks.update_task(task, %{column_id: other.id})
+      assert user_wait(task) == {nil, nil}
+      assert DateTime.diff(Repo.reload!(task).claim_expires_at, now) in 3600..3605
+    end
+
     test "another edit keeps it", %{task: task, at: at} do
       assert {:ok, _} = Tasks.update_task(task, %{title: "New title"})
       assert user_wait(task) == {:question, at}

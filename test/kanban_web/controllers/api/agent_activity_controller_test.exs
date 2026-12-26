@@ -552,6 +552,26 @@ defmodule KanbanWeb.API.AgentActivityControllerTest do
       assert wait_kind(ctx.task) == nil
     end
 
+    test "the claim's end in the response matches the stored one", ctx do
+      claim_end = fn ->
+        body = ctx.conn |> get(~p"/api/tasks/#{ctx.task.id}") |> json_response(200)
+        {:ok, told, 0} = DateTime.from_iso8601(body["data"]["claim_expires_at"])
+        task = Repo.get!(Task, ctx.task.id)
+        assert told == task.claim_expires_at
+        {told, task}
+      end
+
+      start = wait(ctx.claim_id, "started", %{"kind" => "question"})
+      assert ctx.conn |> report(ctx.task, start) |> json_response(202)
+      {told, task} = claim_end.()
+      started_at = DateTime.truncate(task.user_wait_started_at, :second)
+      assert DateTime.diff(told, started_at) == 4 * 60 * 60
+
+      assert ctx.conn |> report(ctx.task, wait(ctx.claim_id, "finished")) |> json_response(202)
+      {told, task} = claim_end.()
+      assert DateTime.diff(told, DateTime.truncate(task.last_signal_at, :second)) == 60 * 60
+    end
+
     test "with an unknown kind returns 422 invalid_event and stores nothing", ctx do
       body = wait(ctx.claim_id, "started", %{"kind" => "coffee"})
 

@@ -836,7 +836,7 @@ The plugin also tells Stride the agent is still working, so a long task keeps it
 
 **What it sends.** The `claim_id`, one `heartbeat` event, the agent name when it is at most 255 characters of letters, digits, spaces and `. _ : ( ) / + -`, and the plugin's name and version. Never the tool input, a hook command's output or task text. The post runs in the background with a 2-second limit and always exits 0, so it never slows, blocks or fails a tool call or a hook. It goes only to an `https` API URL, or `http` to `localhost` or `127.0.0.1`, because the token rides in every request. Failures are logged to `.stride/heartbeat.log` without the token, headers or response bodies.
 
-**What each accepted heartbeat changes.** The claim expires 60 minutes after the heartbeat, so it expires only after an hour without one, and the agent is Silent only after 30 minutes without one.
+**What each accepted heartbeat changes.** The claim expires 60 minutes after the heartbeat, so it expires only after an hour without one, and the agent is Silent only after 30 minutes without one. While you [wait for your user](api/post_tasks_id_activity.md#how-long-the-claim-is-kept), the claim instead ends four hours after the wait began, whatever you send, and the agent is not Silent.
 
 **When the server answers `409`.** The plugin stops sending heartbeats for that claim; a new claim, with a new `claim_id`, starts them again. For `not_claim_holder`, `claim_released` and `claim_expired`, it also hands the agent this fixed line once, after the next tool call that succeeds:
 
@@ -850,7 +850,7 @@ The message never blocks the tool call, and nothing from the server's response i
 |------|---------------|---------------------|
 | `not_claim_holder` | The `claim_id` is not the task's latest claim, or the claim belongs to another user | Stop work on the task and claim the next one |
 | `claim_released` | The task was unclaimed, released or finished | Stop work on the task and claim the next one |
-| `claim_expired` | No heartbeat for 60 minutes; the claim was not extended and another agent may claim the task | Stop work on the task and claim the next one |
+| `claim_expired` | No heartbeat for 60 minutes, or a wait for your user that passed four hours; the claim was not extended and another agent may claim the task | Stop work on the task and claim the next one |
 
 **Turning it off.** Set `STRIDE_LIVE_REPORTING` to `0`, `false`, `off` or `no` (any case), or add a line to `.stride.md`, outside a code fence, that reads exactly `live_reporting: off` (`false`, `no` and `0` work too, in any case). An indented line or one with anything after the value, such as a comment, is not read, and a line inside a fence is a hook command, not a setting. The plugin then sends no heartbeats. Turned off before a claim, Stride treats the agent as one on an older plugin for that claim: its claim expires 60 minutes after it was made, and it is Stuck after an hour with no activity. Turned off partway through a claim that has already sent a heartbeat, the claim expires 60 minutes after its last heartbeat and the agent is Silent 30 minutes after it. A stop message already waiting is still delivered.
 

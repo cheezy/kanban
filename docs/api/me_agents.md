@@ -119,8 +119,9 @@ still in `goals`.
   no activity when it has not (an agent on an older plugin). The claim itself
   is not a heartbeat, and neither is a heartbeat in the same second as the
   claim. A task returned to Doing from Review counts its silence from the
-  return, and a task in Review never makes an agent stuck. The key and its
-  meaning are unchanged. The web `/agents` page calls the same state
+  return, and a task in Review never makes an agent stuck. Nor does a task
+  whose agent [waits for its user](post_tasks_id_activity.md#waiting-for-the-user),
+  until its claim runs out. The key and its meaning are unchanged. The web `/agents` page calls the same state
   **Silent** for an agent that reports live, and **Stuck** only for one that
   does not (see [the signal light](../live-agent-view.md#the-signal-light)).
   The iPhone and Android apps show Stuck for both until they change in a later

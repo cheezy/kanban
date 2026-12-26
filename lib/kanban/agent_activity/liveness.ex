@@ -16,6 +16,8 @@ defmodule Kanban.AgentActivity.Liveness do
       write is not one.
     * `last_signal/1`: when a heartbeating task last showed life.
     * `failed?/1`: whether a hook outcome is Failed.
+    * `waiting?/2`: whether the agent waits for its user, so that its silence
+      counts neither as Silent nor as stuck.
   """
 
   alias Kanban.AgentActivity.Steps
@@ -34,10 +36,10 @@ defmodule Kanban.AgentActivity.Liveness do
   in UTC, with `thresholds` from `Kanban.Agents.signal_thresholds/0`.
 
   `task` is a task map with its `column` and, where it has them,
-  `claimed_at`, `last_signal_at`, `reviewed_at`, `returned_to_doing_at` and
-  `last_hook_outcome` (the latest hook outcome of the claim,
-  `Kanban.Agents.HookOutcome`). Any of those but `column` may be missing and
-  counts as nil. In order of precedence:
+  `claimed_at`, `last_signal_at`, `reviewed_at`, `returned_to_doing_at`,
+  `claim_expires_at`, `user_wait_kind` and `last_hook_outcome` (the latest hook
+  outcome of the claim, `Kanban.Agents.HookOutcome`). Any of those but `column`
+  may be missing and counts as nil. In order of precedence:
 
     * `nil`: the claim has sent no heartbeat (`heartbeat?/1`), as with a
       legacy agent, whatever its hooks did. It keeps the stuck threshold
@@ -46,11 +48,12 @@ defmodule Kanban.AgentActivity.Liveness do
       attempt has started (`failed?/1`), in Doing or Review.
     * `:silent`: only for a task in Doing, whose `last_signal/1` is more than
       `silent_minutes` old. A task in Review waits on a person and is never
-      silent.
+      silent, and nor is one whose agent waits for its user (`waiting?/2`).
     * `:active`: the last signal is less than `active_minutes` old, or later
       than `now`, as clock skew can make it.
     * `:quiet`: otherwise, from exactly `active_minutes` to exactly
-      `silent_minutes`.
+      `silent_minutes`, or for as long as the agent or the task waits on a
+      person.
   """
   @spec signal_state(map(), thresholds(), NaiveDateTime.t() | DateTime.t()) :: state() | nil
   def signal_state(task, thresholds, now) do
@@ -91,6 +94,24 @@ defmodule Kanban.AgentActivity.Liveness do
   end
 
   @doc """
+  Whether the agent of `task`, a task in Doing, waits for its user at `now`, by
+  the rule of `Kanban.AgentActivity.UserWait.current/2`: a wait is stored and the
+  claim's last second has not passed. Nothing clears a wait when its claim runs
+  out, so from then on the task is judged by its last signal again.
+  """
+  @spec waiting?(map(), NaiveDateTime.t() | DateTime.t()) :: boolean()
+  def waiting?(task, now) do
+    # A roster map or a `%Task{}`, and a map may lack either key.
+    expires_at = Map.get(task, :claim_expires_at)
+    Map.get(task, :user_wait_kind) != nil and claimed?(expires_at, now)
+  end
+
+  defp claimed?(nil, _now), do: true
+
+  defp claimed?(expires_at, now),
+    do: expires_at |> second() |> NaiveDateTime.compare(second(now)) != :lt
+
+  @doc """
   When a heartbeating task last showed life: its newest signal, its verdict
   (`reviewed_at`) or its last move from Review back to Doing
   (`returned_to_doing_at`), whichever is latest, so time spent waiting on a
@@ -110,7 +131,9 @@ defmodule Kanban.AgentActivity.Liveness do
   defp newest(stamps), do: Enum.max(stamps, NaiveDateTime)
 
   defp silent?(task, %{silent_minutes: minutes}, now),
-    do: Agents.doing?(task) and older_than?(last_signal(task), now, minutes)
+    do:
+      Agents.doing?(task) and not waiting?(task, now) and
+        older_than?(last_signal(task), now, minutes)
 
   defp older_than?(stamp, now, minutes),
     do: NaiveDateTime.compare(stamp, cutoff(now, minutes)) == :lt

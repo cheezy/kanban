@@ -74,8 +74,8 @@ defmodule Kanban.Agents.LiveRoster do
 
   @doc """
   `sets` with one `{:agent_activity, payload}` applied: the event joins its
-  task's claim, and the task's last signal and claim expiry move on as the
-  report moved them. An event for a task these sets do not hold changes
+  task's claim, and the task's last signal, claim expiry and wait for the user
+  become what the report made them. An event for a task these sets do not hold changes
   nothing.
   """
   @spec apply_event(sets(), ActivityPayload.t()) :: sets()
@@ -90,19 +90,23 @@ defmodule Kanban.Agents.LiveRoster do
 
   def apply_event(sets, _payload), do: sets
 
-  # A signal only ever moves forwards, as the report's own write does.
+  # The newest report wins, as events can arrive in any order. Its claim expiry
+  # can be the earlier one: a wait for the user that ends brings it back.
   defp signalled(%{id: id} = task, %{task_id: id, signal: %{} = signal}) do
-    %{
-      task
-      | last_signal_at: later(task.last_signal_at, signal.last_signal_at),
-        claim_expires_at: later(task.claim_expires_at, signal.claim_expires_at)
-    }
+    if newer?(task.last_signal_at, signal.last_signal_at),
+      do: task,
+      else: %{
+        task
+        | last_signal_at: signal.last_signal_at,
+          claim_expires_at: signal.claim_expires_at,
+          user_wait_kind: signal.user_wait && signal.user_wait.kind
+      }
   end
 
   defp signalled(task, _payload), do: task
 
-  defp later(nil, at), do: at
-  defp later(current, at), do: Enum.max([current, at], DateTime)
+  defp newer?(nil, _at), do: false
+  defp newer?(current, at), do: DateTime.after?(current, at)
 
   @doc """
   The agents people are shown: subagents rolled up under their parent (W3171),

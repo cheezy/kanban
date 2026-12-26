@@ -379,6 +379,40 @@ defmodule Kanban.Agents.RosterTest do
     end
   end
 
+  describe "stuck_task?/2 while the agent waits for its user" do
+    defp waiting(column, ctx, signal_minutes, claim_expires_at) do
+      column
+      |> task_fixture()
+      |> claim_task_fixture("Runner", ctx.user, %{
+        claimed_at: minutes_ago(230),
+        last_signal_at: minutes_ago(signal_minutes),
+        claim_expires_at: claim_expires_at,
+        user_wait_kind: :question,
+        user_wait_started_at: %{minutes_ago(signal_minutes) | microsecond: {0, 6}}
+      })
+      |> fetched(ctx.scope)
+    end
+
+    test "it is never stuck, with a heartbeat or without one", ctx do
+      # A signal in the claim's own minute is the claim's, not a heartbeat.
+      ten_minutes_on = minutes_ago(-10)
+
+      for minutes <- [200, 230] do
+        task = waiting(ctx.doing, ctx, minutes, ten_minutes_on)
+        refute Roster.stuck_task?(task)
+      end
+    end
+
+    test "it is stuck again once its claim has run out", ctx do
+      ends = minutes_ago(0)
+      task = waiting(ctx.doing, ctx, 200, ends)
+      last_second = DateTime.to_naive(ends)
+
+      refute Roster.stuck_task?(task, last_second)
+      assert Roster.stuck_task?(task, NaiveDateTime.add(last_second, 1))
+    end
+  end
+
   describe "heartbeat stuck rule (W3187)" do
     # A Doing task claimed `claimed` minutes ago whose claimer last signalled
     # `signal` (a DateTime) — later than the claim, so a heartbeat.

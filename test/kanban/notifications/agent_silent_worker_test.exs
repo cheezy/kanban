@@ -123,6 +123,26 @@ defmodule Kanban.Notifications.AgentSilentWorkerTest do
       assert rows() == []
     end
 
+    test "no silence notice is sent for a waiting task", ctx do
+      silent = ctx.threshold + 60
+      now = DateTime.truncate(ctx.now, :second)
+
+      task =
+        held_task(ctx, silent,
+          user_wait_kind: :permission,
+          user_wait_started_at: ago(ctx.now, silent),
+          claim_expires_at: now
+        )
+
+      assert listed(ctx) == []
+      assert :ok = sweep(ctx)
+      assert rows() == []
+
+      # Once its claim has run out it is Silent like any other.
+      update_task(task, claim_expires_at: DateTime.add(now, -1))
+      assert listed(ctx) == [task.id]
+    end
+
     test "never lists a task whose claim sent no heartbeat", ctx do
       task = held_task(ctx, ctx.threshold + 60)
       signal = %{ago(ctx.now, ctx.threshold + 60) | microsecond: {900_000, 6}}

@@ -361,7 +361,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
     |> Ecto.Changeset.put_change(:completion_reported_at, reported_at(asked_at))
     |> Ecto.Changeset.put_change(:review_requested_at, asked_at)
     |> reset_review_round()
-    |> UserWait.clear()
+    |> UserWait.clear_on_save()
   end
 
   # Now, or the review stamp when that runs a second ahead of the clock: the

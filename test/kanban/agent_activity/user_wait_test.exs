@@ -83,6 +83,19 @@ defmodule Kanban.AgentActivity.UserWaitTest do
     end
   end
 
+  describe "claim_end/2" do
+    test "is 60 minutes from now with no wait, to the second" do
+      assert UserWait.claim_end(nil, ~U[2026-03-01 12:00:00.900000Z]) == ~U[2026-03-01 13:00:00Z]
+    end
+
+    test "is four hours after the wait's start, whatever the time is" do
+      wait = %{kind: :question, started_at: ~U[2026-03-01 11:50:00.900000Z]}
+
+      for now <- [@earlier, @now, DateTime.add(@now, 1, :day)],
+          do: assert(UserWait.claim_end(wait, now) == ~U[2026-03-01 15:50:00Z])
+    end
+  end
+
   describe "current/2" do
     test "is the wait of a held task in Doing, whatever the column's case" do
       wait = %{kind: :question, started_at: @earlier}
@@ -126,12 +139,23 @@ defmodule Kanban.AgentActivity.UserWaitTest do
       assert changes.changes == %{user_wait_kind: nil, user_wait_started_at: nil}
     end
 
-    test "on_move/1 clears for every column but Doing" do
-      assert UserWait.on_move(%Column{name: " DOING"}) == %{}
+    test "ended/2 clears the wait and brings a held claim's end to an hour from then" do
+      four_hours_on = %{claim_expires_at: ~U[2026-03-01 15:50:00Z]}
+      claim_ends = ~U[2026-03-01 13:00:00Z]
 
-      for name <- ["Ready", "Review", "Done", "Backlog"] do
-        assert UserWait.on_move(%Column{name: name}) ==
-                 %{user_wait_kind: nil, user_wait_started_at: nil}
+      for attrs <- [%{}, four_hours_on, %{claim_expires_at: ~U[2026-03-01 12:00:00Z]}] do
+        assert attrs |> waiting_task() |> UserWait.ended(@now) ==
+                 UserWait.cleared() ++ [claim_expires_at: claim_ends]
+      end
+    end
+
+    test "ended/2 leaves the claim alone with no wait, no end, or one that ran out" do
+      for attrs <- [
+            %{user_wait_kind: nil, user_wait_started_at: nil},
+            %{claim_expires_at: nil},
+            %{claim_expires_at: ~U[2026-03-01 11:59:59Z]}
+          ] do
+        assert attrs |> waiting_task() |> UserWait.ended(@now) == UserWait.cleared()
       end
     end
 
@@ -145,6 +169,17 @@ defmodule Kanban.AgentActivity.UserWaitTest do
       assert prepared.(%{title: "New"}) == 0
       assert prepared.(%{status: :blocked}) == 0
       assert prepared.(%{}) == 0
+    end
+  end
+
+  describe "ClaimHolder.expired?/2" do
+    test "is true from the second after the claim's last, and never with no end" do
+      task = waiting_task(%{claim_expires_at: ~U[2026-03-01 12:00:00Z]})
+
+      refute ClaimHolder.expired?(task, @earlier)
+      refute ClaimHolder.expired?(task, ~U[2026-03-01 12:00:00.999999Z])
+      assert ClaimHolder.expired?(task, ~U[2026-03-01 12:00:01Z])
+      refute ClaimHolder.expired?(%{task | claim_expires_at: nil}, @now)
     end
   end
 

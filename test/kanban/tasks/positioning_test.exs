@@ -168,6 +168,51 @@ defmodule Kanban.Tasks.PositioningTest do
       assert user_wait(task) == {nil, nil}
     end
 
+    test "out of Doing brings the held claim's end back, from a task read before the wait",
+         %{board: board, task: task} do
+      now = DateTime.utc_now(:second)
+
+      for {name, position} <- [{"Ready", 2}, {"Review", 3}] do
+        expires_at = DateTime.add(now, 4 * 60 * 60)
+        doing = Repo.get!(Kanban.Columns.Column, task.column_id)
+
+        {1, _} =
+          from(t in Kanban.Tasks.Task, where: t.id == ^task.id)
+          |> Repo.update_all(
+            set: [
+              claimed_at: now,
+              claim_expires_at: expires_at,
+              user_wait_kind: :question,
+              user_wait_started_at: DateTime.utc_now()
+            ]
+          )
+
+        stale = %{task | user_wait_kind: nil, user_wait_started_at: nil, claim_expires_at: nil}
+        column = column_fixture(board, %{name: name, position: position})
+        assert {:ok, moved} = Kanban.Tasks.move_task(stale, column, 0)
+        assert user_wait(task) == {nil, nil}
+        assert DateTime.diff(Repo.reload!(task).claim_expires_at, now) in 3600..3605
+        assert {:ok, _} = Kanban.Tasks.move_task(moved, doing, 0)
+      end
+    end
+
+    test "out of Doing never brings back a claim that ran out", %{board: board, task: task} do
+      expired = DateTime.utc_now(:second) |> DateTime.add(-1)
+
+      task =
+        task
+        |> Ecto.Changeset.change(
+          claimed_at: DateTime.add(expired, -60),
+          claim_expires_at: expired
+        )
+        |> Repo.update!()
+
+      ready = column_fixture(board, %{name: "Ready", position: 2})
+      assert {:ok, _} = Kanban.Tasks.move_task(task, ready, 0)
+      assert user_wait(task) == {nil, nil}
+      assert Repo.reload!(task).claim_expires_at == expired
+    end
+
     test "inside Doing keeps it", %{doing: doing, task: task, at: at} do
       assert {:ok, _} = Kanban.Tasks.move_task(task, doing, 0)
       assert user_wait(task) == {:question, at}

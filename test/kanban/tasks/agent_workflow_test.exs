@@ -36,7 +36,9 @@ defmodule Kanban.Tasks.AgentWorkflowTest do
     # Where a viewer may decide reviews, for many boards in one query (W3360).
     {:reviewable_board_ids, 2},
     {:unclaim_task, 2},
-    {:unclaim_task, 3}
+    {:unclaim_task, 3},
+    # The claim's length while the agent waits for its user (W3375).
+    {:waiting_claim_seconds, 0}
   ]
 
   describe "public API" do

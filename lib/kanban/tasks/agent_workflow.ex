@@ -211,8 +211,17 @@ defmodule Kanban.Tasks.AgentWorkflow do
   Returns how long a claim lasts, in seconds (60 minutes): a claim's
   `claim_expires_at` is this long after the claim, and each heartbeat the
   claim holder sends (`Kanban.AgentActivity`) moves it to this long after the
-  heartbeat.
+  heartbeat. While the agent waits for its user, `waiting_claim_seconds/0`
+  counts instead.
   """
   @spec claim_duration_seconds() :: pos_integer()
   defdelegate claim_duration_seconds(), to: Claiming
+
+  @doc """
+  Returns how long a claim lasts from the start of a wait for the user, in
+  seconds (four hours). Nothing reported during the wait moves that end
+  (`Kanban.AgentActivity.UserWait`).
+  """
+  @spec waiting_claim_seconds() :: pos_integer()
+  defdelegate waiting_claim_seconds(), to: Claiming
 end

@@ -14,8 +14,9 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
 
   Not a public entry point. `Kanban.Tasks.AgentWorkflow` owns the public API,
   its defaults and its documentation, and delegates `claim_next_task/6`,
-  `unclaim_task/3` and `claim_duration_seconds/0` here with every argument;
-  callers outside the agent workflow call the facade, never this module.
+  `unclaim_task/3`, `claim_duration_seconds/0` and `waiting_claim_seconds/0`
+  here with every argument; callers outside the agent workflow call the facade,
+  never this module.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -43,8 +44,15 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
   # holder sends (`Kanban.AgentActivity`).
   @claim_duration_seconds 60 * 60
 
+  # How long a claim lasts from the start of a wait for the user
+  # (`Kanban.AgentActivity.UserWait`), whatever is reported during the wait.
+  @waiting_claim_seconds 4 * 60 * 60
+
   @doc false
   def claim_duration_seconds, do: @claim_duration_seconds
+
+  @doc false
+  def waiting_claim_seconds, do: @waiting_claim_seconds
 
   @doc false
   def claim_next_task(agent_capabilities, user, board_id, task_identifier, agent_name, claimed_by) do

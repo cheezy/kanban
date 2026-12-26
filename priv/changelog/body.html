@@ -504,6 +504,22 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>A task stays with its agent while the agent waits for
+              you.</strong> When an agent reports that it waits for its user
+              (<code>user_wait</code>,
+              <code>POST /api/tasks/:id/activity</code>), its claim is kept for
+              up to four hours from the start of the wait, so a task whose agent
+              asked you something is not given to another agent after 60
+              minutes. Nothing the agent sends during the wait moves the four
+              hours on. When the wait ends the claim has 60 minutes from then,
+              and after four hours it runs out as before. A waiting agent is not
+              <strong>Silent</strong> or <strong>Stuck</strong>, and sends no
+              silence notice. A claim with no wait still lasts 60 minutes. The
+              <code>409 claim_expired</code> message no longer names the 60
+              minutes. <code>docs/api/post_tasks_id_activity.md</code> has the
+              rules.
+            </li>
+            <li>
               <strong>OpenCode install steps for OpenCode 1 and 2.</strong> The
               OpenCode page under <code>/integrations</code>, the plugin picker
               shown after sign-up, the Resources guide on installing the Stride

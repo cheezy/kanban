@@ -9,7 +9,7 @@ defmodule Kanban.AgentActivity do
   server's receive time and its `claim_expires_at` to the claim duration
   (`Kanban.Tasks.AgentWorkflow.claim_duration_seconds/0`, 60 minutes) after
   that time, in one write, so a claim expires only after that long without a
-  signal.
+  signal, or four hours after the agent started to wait for its user.
 
   Each step event (`Kanban.AgentActivity.Report`) is stored as a
   `Kanban.AgentActivity.ActivityEvent` row with source `live`, in the same
@@ -28,7 +28,9 @@ defmodule Kanban.AgentActivity do
   A `user_wait` event starts or ends the agent's wait for its user
   (`Kanban.AgentActivity.UserWait`). It stores no row: the same write sets or
   clears the task's `user_wait_kind` and `user_wait_started_at`, and a report
-  without one never touches them.
+  without one never touches them. While the wait is on the claim ends four hours
+  after its start (`Kanban.Tasks.AgentWorkflow.waiting_claim_seconds/0`),
+  whatever else is reported; its end brings that back to 60 minutes.
 
   Nothing else is written: no `updated_at` bump, no task history and no board
   broadcast. After the commit each stored event, live or from a `*_result`
@@ -153,18 +155,18 @@ defmodule Kanban.AgentActivity do
   end
 
   defp touch_only(task, user, claim_id, now) do
-    with {:ok, wait} <- touch(task, user, claim_id, now, []),
-         do: {:ok, %{events: [], wait: wait, wait_changed?: false}}
+    with {:ok, signal} <- touch(task, user, claim_id, now, []),
+         do: {:ok, %{events: [], signal: signal, wait_changed?: false}}
   end
 
   defp store(task, user, report, now, rows) do
     Repo.transact(fn ->
       {wait_fields, wait_changed?} = UserWait.advance(task.id, report.events, now)
 
-      with {:ok, wait} <- touch(task, user, report.claim_id, now, wait_fields) do
+      with {:ok, signal} <- touch(task, user, report.claim_id, now, wait_fields) do
         {_count, events} = Repo.insert_all(ActivityEvent, rows, returning: true)
         ResultOutcomes.supersede(task.id, rows)
-        {:ok, %{events: events, wait: wait, wait_changed?: wait_changed?}}
+        {:ok, %{events: events, signal: signal, wait_changed?: wait_changed?}}
       end
     end)
   end
@@ -187,16 +189,11 @@ defmodule Kanban.AgentActivity do
   # Runs after the commit, so a page never hears of an event it cannot read.
   defp broadcast(_task, %{events: []}), do: :ok
 
-  defp broadcast(task, %{events: events, wait: wait}) do
+  defp broadcast(task, %{events: events, signal: signal}) do
     Broadcaster.broadcast_agent_event(task, :task_step_recorded, task.column.board_id)
 
     for event <- events do
-      signal = %{
-        last_signal_at: event.inserted_at,
-        claim_expires_at: claim_expires_at(event.inserted_at),
-        user_wait: wait
-      }
-
+      signal = Map.put(signal, :last_signal_at, event.inserted_at)
       event |> ActivityPayload.build(task, signal) |> Broadcaster.broadcast_agent_activity()
     end
 
@@ -387,7 +384,8 @@ defmodule Kanban.AgentActivity do
   # row. It extends the claim in the same statement that records the signal.
   # `update_all` sets neither `updated_at` nor anything a broadcast listens
   # to, and GREATEST keeps racing heartbeats from moving `last_signal_at` or
-  # `claim_expires_at` backwards.
+  # `claim_expires_at` backwards. Only a wait that ends brings the claim's end
+  # back.
   #
   # Two guards cover what the latest-claim subquery cannot see: it reads the
   # statement's snapshot, so a claim committed while this write waits on the
@@ -397,10 +395,10 @@ defmodule Kanban.AgentActivity do
   # sweep may already have reported the claim, extends nothing.
   #
   # `wait_fields` are `UserWait.advance/3`'s: none unless the report starts or
-  # ends a wait. Returns the wait the task has after the write.
+  # ends a wait. Returns the wait and the claim's end the task has after the
+  # write.
   defp touch(%Task{} = task, user, claim_id, now, wait_fields) do
     now_second = DateTime.truncate(now, :second)
-    expires_at = claim_expires_at(now)
 
     query =
       from(t in Task,
@@ -420,30 +418,46 @@ defmodule Kanban.AgentActivity do
             ^claim_id
           ),
         update: [
-          set: [
-            last_signal_at: fragment("GREATEST(?, ?)", t.last_signal_at, ^now),
-            claim_expires_at:
-              fragment(
-                "GREATEST(?, ?)",
-                t.claim_expires_at,
-                type(^expires_at, :utc_datetime)
-              )
-          ]
+          set: [last_signal_at: fragment("GREATEST(?, ?)", t.last_signal_at, ^now)]
         ],
         update: [set: ^wait_fields],
-        select: map(t, [:user_wait_kind, :user_wait_started_at])
+        select: map(t, [:claim_expires_at, :user_wait_kind, :user_wait_started_at])
       )
 
-    case Repo.update_all(query, []) do
-      {1, [row]} -> {:ok, UserWait.stored(row)}
-      {0, _} -> recheck(task, user, claim_id, now)
+    case query |> extend_claim(wait_fields, now) |> Repo.update_all([]) do
+      {1, [row]} ->
+        {:ok, %{claim_expires_at: row.claim_expires_at, user_wait: UserWait.stored(row)}}
+
+      {0, _} ->
+        recheck(task, user, claim_id, now)
     end
   end
 
-  defp claim_expires_at(now) do
-    now
-    |> DateTime.truncate(:second)
-    |> DateTime.add(AgentWorkflow.claim_duration_seconds(), :second)
+  # A report that starts, repeats or ends a wait brings the claim's end with it.
+  # For any other the row decides, as it is when the write gets its lock:
+  # `UserWait.claim_end/2`, in SQL.
+  defp extend_claim(query, wait_fields, now) do
+    if Keyword.has_key?(wait_fields, :claim_expires_at),
+      do: query,
+      else: extend_claim(query, now)
+  end
+
+  defp extend_claim(query, now) do
+    from(t in query,
+      update: [
+        set: [
+          claim_expires_at:
+            fragment(
+              "CASE WHEN ? IS NULL THEN GREATEST(?, ?) ELSE date_trunc('second', ?) + ? * interval '1 second' END",
+              t.user_wait_kind,
+              t.claim_expires_at,
+              type(^UserWait.claim_end(nil, now), :utc_datetime),
+              t.user_wait_started_at,
+              ^AgentWorkflow.waiting_claim_seconds()
+            )
+        ]
+      ]
+    )
   end
 
   # The claim changed between the check and the write: answer with what the

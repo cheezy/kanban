@@ -36,7 +36,8 @@ defmodule Kanban.Agents.Roster do
   when its most recent activity is older than the stuck threshold
   (60 minutes). Both thresholds come from config through
   `Kanban.Agents.signal_thresholds/0`. A task in Review is never stuck: the
-  agent is waiting on a human, not stalled. Reported as the independent
+  agent is waiting on a human, not stalled. Nor is one whose agent waits for its
+  user (`Kanban.AgentActivity.Liveness.waiting?/2`). Reported as the independent
   `Agent.stuck` boolean, orthogonal to `:working` / `:waiting` / `:idle`.
 
   ## Signal
@@ -397,16 +398,17 @@ defmodule Kanban.Agents.Roster do
 
   @doc """
   Whether one task is stuck before `now`, a UTC `NaiveDateTime` that defaults
-  to the wall clock. A task in Review is never stuck. A Doing task whose claim
-  has sent a heartbeat is stuck when its `last_signal_at` is older than the
-  silent threshold (30 minutes); one with no heartbeat when its most recent
-  activity is older than the stuck threshold (60 minutes). Both thresholds
-  come from `Kanban.Agents.signal_thresholds/0`. The rule that sets an agent's
-  `stuck` flag, for a reader that needs it task by task.
+  to the wall clock. A task in Review is never stuck, nor is one whose agent
+  waits for its user (`Kanban.AgentActivity.Liveness.waiting?/2`). A Doing task
+  whose claim has sent a heartbeat is stuck when its `last_signal_at` is older
+  than the silent threshold (30 minutes); one with no heartbeat when its most
+  recent activity is older than the stuck threshold (60 minutes). Both
+  thresholds come from `Kanban.Agents.signal_thresholds/0`. The rule that sets
+  an agent's `stuck` flag, for a reader that needs it task by task.
   """
   @spec stuck_task?(map(), NaiveDateTime.t()) :: boolean()
   def stuck_task?(task, now \\ now_naive()) do
-    Agents.doing?(task) and stale?(task, now)
+    Agents.doing?(task) and not Liveness.waiting?(task, now) and stale?(task, now)
   end
 
   defp stale?(task, now) do

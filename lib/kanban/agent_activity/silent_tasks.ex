@@ -20,14 +20,24 @@ defmodule Kanban.AgentActivity.SilentTasks do
   alias Kanban.Repo
   alias Kanban.Tasks.Task
 
-  # The ids, and the timestamps Liveness reads. The sweep has no user scope, so
+  # The ids, and what Liveness reads. The sweep has no user scope, so
   # it loads no title or agent name: FollowEvents reads those for its own task.
-  @fields [:id, :column_id, :claimed_at, :last_signal_at, :reviewed_at, :returned_to_doing_at]
+  @fields [
+    :id,
+    :column_id,
+    :claimed_at,
+    :claim_expires_at,
+    :last_signal_at,
+    :reviewed_at,
+    :returned_to_doing_at,
+    :user_wait_kind
+  ]
 
   @doc """
   The tasks that are Silent at `now` and became so within the last
-  `lookback_seconds`, oldest signal first. Each holds only its ids, its
-  timestamps and its `:column`'s id and name.
+  `lookback_seconds`, oldest signal first. A task whose agent waits for its user
+  is not Silent. Each holds only its ids, what Liveness reads and its `:column`'s
+  id and name.
   """
   @spec list(DateTime.t(), pos_integer()) :: [Task.t()]
   def list(%DateTime{} = now, lookback_seconds)

@@ -242,7 +242,7 @@ The ids above are placeholders. Only the claim holder can send one: a token of t
 
 An accepted heartbeat (`202`, `{"accepted": 1, "directive": null}`) does two things:
 
-- **It extends the claim.** The claim now expires 60 minutes after the server received the heartbeat, in Doing and in Review. A claim therefore expires only after 60 minutes without a heartbeat. A claim that never heartbeats expires 60 minutes after it was made, as before.
+- **It extends the claim.** The claim now expires 60 minutes after the server received the heartbeat, in Doing and in Review. A claim therefore expires only after 60 minutes without a heartbeat, or four hours after you started to [wait for your user](api/post_tasks_id_activity.md#how-long-the-claim-is-kept). A claim that never heartbeats expires 60 minutes after it was made, as before.
 - **It keeps the agent from looking Silent.** On the `/agents` page, a Doing task whose claim has sent a heartbeat shows a signal light and is Silent after 30 minutes without one. In the apps the same agent is Stuck after the same time. The claim itself is not a heartbeat. A task whose claim has sent no heartbeat (an agent on an older plugin or another runtime's plugin, or one that turned heartbeats off before the claim) has no light and is Stuck after an hour with no activity, as before. A task in Review is never Silent or Stuck, and one that goes back from Review to Doing is not Silent until 30 minutes after that move. [The Live Agent View](live-agent-view.md#the-signal-light) describes the lights.
 
 Stride stores nothing else for a heartbeat: no history entry, no change to the task's `updated_at` and no board update.
@@ -253,7 +253,7 @@ Stride stores nothing else for a heartbeat: no history entry, no change to the t
 |------|---------|------------|
 | `not_claim_holder` | The `claim_id` is missing, names an earlier claim or another task's claim, or the claim belongs to another user | Stop work on the task and call `GET /api/tasks/next` for the next one. If you claimed it yourself, check you are sending the `claim_id` from your latest claim |
 | `claim_released` | The claim has ended: the task was unclaimed, released or finished | Stop work and reporting on the task, and move on to the next task |
-| `claim_expired` | No heartbeat arrived for 60 minutes, so the claim expired and was not extended | Stop work on the task; another agent may claim it. To carry on, the task must be back in Ready and claimed again, which gives a new `claim_id` |
+| `claim_expired` | No heartbeat arrived for 60 minutes, or a wait for your user passed four hours, so the claim expired and was not extended | Stop work on the task; another agent may claim it. To carry on, the task must be back in Ready and claimed again, which gives a new `claim_id` |
 
 The server checks them in that order, so once another agent has claimed the task, an earlier `claim_id` gets `not_claim_holder`, never `claim_expired`. Only this endpoint answers `claim_expired`. Completing a task checks the claim only when you send its `claim_id`, and then every cause, expiry included, is `409 not_claim_holder`. Each token may send 120 reports a minute; over that the answer is `429` with a `Retry-After` header.
 
@@ -322,7 +322,7 @@ Count `attempt` per claim, starting at `1`: a hook you fix and run again is atte
 
 **A failed report is never fatal.** If a report times out, cannot connect or gets a `422` or `429`, carry on with the task; a missed step event only leaves the step shown on `/agents` behind until your next one. Only a `409` changes what you do: the task is no longer yours, as under [Heartbeats While You Hold a Claim](#heartbeats-while-you-hold-a-claim).
 
-**Say when you wait for your user.** When you ask your user for permission or ask them a question, send `{"step": "user_wait", "state": "started", "kind": "permission"}` (or `"question"`) in a report of its own, and `{"step": "user_wait", "state": "finished"}` when they have answered. Keep sending heartbeats meanwhile; they do not end the wait. Never send the text of the prompt. [Waiting for the user](api/post_tasks_id_activity.md#waiting-for-the-user) has the rules.
+**Say when you wait for your user.** When you ask your user for permission or ask them a question, send `{"step": "user_wait", "state": "started", "kind": "permission"}` (or `"question"`) in a report of its own, and `{"step": "user_wait", "state": "finished"}` when they have answered. Keep sending heartbeats meanwhile; they do not end the wait. The claim is kept for up to four hours from the start of the wait, whatever you send meanwhile, and for 60 minutes from its end. Never send the text of the prompt. [Waiting for the user](api/post_tasks_id_activity.md#waiting-for-the-user) has the rules.
 
 **What the `/agents` page shows.** Each task you hold gets a step chip on your card, with the task's identifier, its current step and the time in it, such as *Implementing · 14m*. A task in Review shows *Waiting for review* and how long it has waited. A Doing task whose claim has sent heartbeats but no step event shows *Working*, timed from the claim. A Doing task whose claim has sent neither shows *No live reporting - update the Stride plugin* instead of a chip.
 
