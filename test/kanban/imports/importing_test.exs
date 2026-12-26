@@ -49,6 +49,10 @@ defmodule Kanban.Imports.ImportingTest do
     }
   end
 
+  # The preview is read in the destination workspace.
+  defp preview(ctx),
+    do: Imports.preview(%Scope{user: ctx.admin.user, workspace: ctx.workspace}, ctx.run.id)
+
   describe "start_import/3" do
     test "moves the run to importing with every board waiting and one job each", ctx do
       Phoenix.PubSub.subscribe(Kanban.PubSub, "import_run:#{ctx.run.id}")
@@ -144,6 +148,37 @@ defmodule Kanban.Imports.ImportingTest do
       assert {:error, :not_importable} = Imports.start_import(ctx.admin, ctx.run)
       assert %{status: :fetched} = Repo.reload!(ctx.run)
       assert all_enqueued() == []
+    end
+
+    test "starts only while the run still has the preview that was shown", ctx do
+      {:ok, %{run: run, plan: plan}} = preview(ctx)
+      shown = %{plan: plan, mapping_version: run.mapping_version}
+
+      # The same plan, of an older mapping: a label's color is not in the plan.
+      newer = %{shown | mapping_version: run.mapping_version - 1}
+      assert {:error, :plan_changed} = Imports.start_import(ctx.admin, ctx.run, shown: newer)
+
+      # The same mapping, and an issue the page did not show.
+      stage_full_items(ctx.run, [jira_item("STRA-90", status: jira_status(:in_progress))])
+      assert {:error, :plan_changed} = Imports.start_import(ctx.admin, ctx.run, shown: shown)
+
+      assert %{status: :fetched} = Repo.reload!(ctx.run)
+      assert all_enqueued() == []
+
+      {:ok, %{plan: plan}} = preview(ctx)
+
+      assert {:ok, %Run{status: :importing}} =
+               Imports.start_import(ctx.admin, ctx.run, shown: %{shown | plan: plan})
+    end
+
+    test "a plan that became blocked is not importable, whatever was shown", ctx do
+      {:ok, %{plan: plan}} = preview(ctx)
+
+      from(s in StagedItem, where: s.run_id == ^ctx.run.id and s.key == "OPS-3")
+      |> Repo.update_all(set: [data: %{"broken" => true}])
+
+      assert {:error, :not_importable} =
+               Imports.start_import(ctx.admin, ctx.run, shown: %{plan: plan, mapping_version: 0})
     end
 
     test "a run with nothing staged is not started", ctx do

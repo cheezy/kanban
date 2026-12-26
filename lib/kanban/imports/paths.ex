@@ -27,7 +27,8 @@ defmodule Kanban.Imports.Paths do
   org-admin role at call time (`Kanban.Imports.reload/2`, then
   `Kanban.Imports.authorize/4` as `:choose_paths`), so `created_by_id` on
   the run grants nothing and someone demoted since the page opened is
-  refused with an `import_action_refused` audit row.
+  refused with an `import_action_refused` audit row. The run's other open pages
+  are told of each choice (`Kanban.Imports.Fetch.broadcast/1`).
 
   The reason is free text. It is stored on the run only; the
   `import_rewrite_left_in_jira` audit row that carries it as
@@ -40,6 +41,7 @@ defmodule Kanban.Imports.Paths do
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
   alias Kanban.Imports
+  alias Kanban.Imports.Fetch
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Rewrite.Split
   alias Kanban.Imports.Run
@@ -128,8 +130,15 @@ defmodule Kanban.Imports.Paths do
     end
   end
 
-  defp store_choice(run, id, choice),
-    do: Queries.update_fetched_options(run, &{:ok, put_left(&1, id, choice)})
+  defp store_choice(run, id, choice), do: store(run, &put_left(&1, id, choice))
+
+  # The run's other open pages are told, since the choice changes the preview.
+  defp store(run, change) do
+    with {:ok, chosen} <- Queries.update_fetched_options(run, &{:ok, change.(&1)}) do
+      Fetch.broadcast(chosen)
+      {:ok, chosen}
+    end
+  end
 
   # The reason is checked before the row, so a blank reason never loads the
   # staged items.
@@ -156,9 +165,8 @@ defmodule Kanban.Imports.Paths do
   @spec undo_leave(Scope.t() | nil, Run.t(), String.t(), keyword()) ::
           {:ok, Run.t()} | {:error, Imports.run_error() | :not_fetched}
   def undo_leave(scope, %Run{} = run, group, opts \\ []) when is_binary(group) do
-    with {:ok, _actor} <- authorize_choice(scope, run, opts) do
-      Queries.update_fetched_options(run, &{:ok, delete_left(&1, group)})
-    end
+    with {:ok, _actor} <- authorize_choice(scope, run, opts),
+         do: store(run, &delete_left(&1, group))
   end
 
   @doc """
@@ -174,7 +182,8 @@ defmodule Kanban.Imports.Paths do
   @doc """
   The rows of `run` for `staged_items`, its staged items (at least the
   fields `Kanban.Imports.Rewrite.Split` reads, and `data["title"]` for an
-  epic's title), with each row left in Jira read from the run's `options`.
+  epic's title), with each row left in Jira read from the run's `options`. A row
+  with nothing to rewrite, as a changed mapping can leave an epic, is not left.
   Pure: who left a row is given as `by_id` only, and `by_name` is nil. The
   Rewrite or import page and the preview both read their rows from here,
   so the two show the same epics.
@@ -214,7 +223,7 @@ defmodule Kanban.Imports.Paths do
       import: entry.import,
       rewrite: entry.rewrite,
       leavable?: leavable?(entry),
-      left_in_jira: left |> Map.get(id) |> with_by_name()
+      left_in_jira: if(leavable?(entry), do: left |> Map.get(id) |> with_by_name())
     }
   end
 

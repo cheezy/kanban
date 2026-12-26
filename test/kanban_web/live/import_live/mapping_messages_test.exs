@@ -1,0 +1,68 @@
+defmodule KanbanWeb.ImportLive.MappingMessagesTest do
+  use ExUnit.Case, async: true
+
+  alias Kanban.Imports.Mapping
+  alias KanbanWeb.ImportLive.MappingMessages
+
+  test "reason/1 says why, naming the value, for every reason there is" do
+    reasons = [
+      {:ready_column, "Shipped"},
+      {:unknown_column, "Shipped"},
+      {:goal_not_allowed, "Shipped", :sub_task},
+      {:goal_not_allowed, "Shipped", :has_parent},
+      {:epic_not_goal, "Shipped"},
+      {:unknown_type, "Shipped"},
+      {:unknown_priority, "Shipped"},
+      {:label_blank, "Shipped"},
+      {:label_too_long, "Shipped"},
+      {:label_unstorable, "Shipped"},
+      {:label_color, "Shipped"},
+      {:label_merged, "Shipped"},
+      {:label_taken, "Shipped", "other", "Other"},
+      {:label_loop, "Shipped", "Other"},
+      {:label_target_gone, "Shipped", "Other"},
+      {:label_clash, "Shipped"}
+    ]
+
+    messages = Enum.map(reasons, &MappingMessages.reason/1)
+
+    assert Enum.all?(messages, &(&1 =~ "Shipped"))
+    assert messages |> Enum.uniq() |> length() == length(reasons)
+    assert MappingMessages.reason({:label_taken, "a", "other", "Other"}) =~ "the label Other"
+    assert MappingMessages.reason({:label_too_long, "a"}) =~ "40 characters"
+    assert MappingMessages.reason(:unknown_value) =~ "Reload"
+  end
+
+  test "read_only/1 says why for every status but fetched" do
+    messages =
+      for status <- Kanban.Imports.Run.statuses(), status != :fetched, into: %{} do
+        {status, MappingMessages.read_only(status)}
+      end
+
+    assert messages.draft == messages.fetching
+    assert messages.fetching =~ "once the fetch has finished"
+    assert messages.cancelled =~ "cancelled"
+    assert messages.failed =~ "failed"
+
+    for status <- [:importing, :imported, :undone],
+        do: assert(messages[status] =~ "Import has been pressed")
+  end
+
+  test "every value a table can hold has a name" do
+    assert Enum.map(Mapping.columns(), &MappingMessages.column/1) == Mapping.columns()
+    assert Enum.map(Mapping.types(), &MappingMessages.type/1) == ["Work", "Defect", "Goal"]
+
+    assert Enum.map(Mapping.priorities(), &MappingMessages.priority/1) ==
+             ["Low", "Medium", "High", "Critical"]
+  end
+
+  test "category/1 and type_note/1 say nothing where there is nothing to say" do
+    categories = Enum.map(["todo", "in_progress", "review", "done"], &MappingMessages.category/1)
+    assert length(Enum.uniq(categories)) == 4
+    assert MappingMessages.category(nil) == nil
+
+    notes = Enum.map([:goal_only, :sub_task, :has_parent], &MappingMessages.type_note/1)
+    assert length(Enum.uniq(notes)) == 3
+    assert MappingMessages.type_note(:any) == nil
+  end
+end

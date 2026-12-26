@@ -23,6 +23,10 @@ defmodule Kanban.Imports.Run do
   `error` is the fixed code a failed run ended with (`Kanban.Imports.Fetch`),
   never text from Jira; `imported_at` is when it reached `imported`.
 
+  `mapping` holds what an org-admin changed on the Mapping page, nil until
+  the first change, and `mapping_version` counts those changes; only
+  `Kanban.Imports.MappingChoice` writes them.
+
   The run stores no credential, only `connection_id`. `workspace_id` and
   `created_by_id` are set by the caller, never cast from params, and
   `created_by_id` is recorded only and grants nothing (`Kanban.Imports.Policy`).
@@ -76,6 +80,8 @@ defmodule Kanban.Imports.Run do
     field :status, Ecto.Enum, values: @statuses, default: :draft
     field :scope, :map, default: %{}
     field :options, :map, default: %{}
+    field :mapping, :map
+    field :mapping_version, :integer, default: 0
     field :progress, :map, default: %{}
     field :page_token, :string
     field :last_fetched_at, :utc_datetime

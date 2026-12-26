@@ -8,11 +8,15 @@ defmodule Kanban.Imports.Mapping.Closed do
   `reason/1` reads the resolution (`Kanban.Imports.Mapping.Resolution`), and
   `closed_ids/4` picks those issues out of a run. Only one whose task is
   written as completed counts, so a resolution left on a reopened issue
-  changes nothing. **An epic counts only when nothing alive is under it**: no
-  imported issue that is not itself closed this way, and no not-started work
-  left to rewrite. Archiving a goal in Stride archives the tasks under it
-  with the goal's reason (`Kanban.Tasks.Archiving`), so a goal that still
-  holds work stays on the board, done children included.
+  changes nothing. That holds too when the mapping puts the status it was
+  reopened into, or moved on to, in Done: it was finished there after Jira
+  resolved it, so the old resolution says nothing about that work.
+
+  **An epic counts only when nothing alive is under it**: no imported issue
+  that is not itself closed this way, and no not-started work left to rewrite.
+  Archiving a goal in Stride archives the tasks under it with the goal's reason
+  (`Kanban.Tasks.Archiving`), so a goal that still holds work stays on the
+  board, done children included.
 
   The run's choice of done work then decides (section 6.2): under **All**
   they are written and archived (`put_archive/4`); otherwise they are not
@@ -77,10 +81,21 @@ defmodule Kanban.Imports.Mapping.Closed do
   # The ids of the items closed without being done, whatever is under them.
   defp resolved_undone(items, results) do
     for {item, result} <- Enum.zip(items, results),
-        completed?(result) and reason(item) != nil,
+        completed?(result) and reason(item) != nil and not leftover?(item, result),
         into: MapSet.new(),
         do: item.external_id
   end
+
+  # A resolution from before the work was finished, on an issue Jira itself does
+  # not call done now (`Kanban.Imports.Mapping.Completion` gave the later time).
+  defp leftover?(%Item{status: %{category: :done}}, _result), do: false
+
+  defp leftover?(%Item{resolved_at: %DateTime{} = resolved_at}, %{
+         attrs: %{completed_at: %DateTime{} = completed_at}
+       }),
+       do: DateTime.after?(completed_at, resolved_at)
+
+  defp leftover?(_item, _result), do: false
 
   defp completed?(%{skip?: false, valid?: true, attrs: %{status: :completed}}), do: true
   defp completed?(_result), do: false

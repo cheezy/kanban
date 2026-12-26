@@ -11,10 +11,11 @@ defmodule Kanban.Imports.Planner do
        import** page shows, so the two pages count the same epics. Only the
        keys a row imports directly are mapped; not-started work is
        rewritten (or left in Jira), never imported field by field;
-    2. decodes those items (`Kanban.Imports.Item.Decoder`), proposes the
-       default mapping from them (`Kanban.Imports.Mapping.Defaults`; a run
-       has no saved mapping yet, so the writer must build it the same way)
-       and runs each through `Kanban.Imports.Mapping.Apply`. An issue closed
+    2. decodes those items (`Kanban.Imports.Item.Decoder`), lays the run's
+       saved mapping over the default one (`Kanban.Imports.Mapping.Overlay`),
+       gives the issues that become goals the kind of an epic
+       (`Kanban.Imports.Mapping.Promotion`) and runs each item through
+       `Kanban.Imports.Mapping.Apply`. An issue closed
        as won't do, cancelled or duplicate is marked to be archived when the
        run imports **all** done work, and taken out otherwise
        (`Kanban.Imports.Mapping.Closed`);
@@ -58,8 +59,9 @@ defmodule Kanban.Imports.Planner do
   alias Kanban.Imports.Mapping
   alias Kanban.Imports.Mapping.Apply
   alias Kanban.Imports.Mapping.Closed
-  alias Kanban.Imports.Mapping.Defaults
   alias Kanban.Imports.Mapping.Graph
+  alias Kanban.Imports.Mapping.Overlay
+  alias Kanban.Imports.Mapping.Promotion
   alias Kanban.Imports.Paths
   alias Kanban.Imports.Planner.CredentialScan
   alias Kanban.Imports.Run
@@ -181,10 +183,23 @@ defmodule Kanban.Imports.Planner do
     |> Map.merge(%{rows: rows, undecodable: undecodable})
   end
 
-  # Each item through the default mapping, then the issues closed without
+  @doc """
+  The items of `run` that Import writes directly, decoded from
+  `staged_items`, before any mapping: the ones the Mapping page lists. An
+  issue that cannot be decoded is left out; the preview reports it.
+  """
+  @spec imported_items(Run.t(), [StagedItem.t()]) :: [Item.t()]
+  def imported_items(%Run{} = run, staged_items) when is_list(staged_items) do
+    keys = run |> Paths.split_rows(staged_items) |> import_keys()
+    {items, _undecodable} = decode(staged_items, keys)
+    items
+  end
+
+  # Each item through the run's mapping, then the issues closed without
   # being done, then the graph over what is left.
   defp map_items(run, items, parents, rows) do
-    mapping = Defaults.from_items(items)
+    mapping = Overlay.build(items, run.mapping)
+    items = Promotion.promote(items, mapping)
     results = Enum.map(items, &Apply.apply(&1, mapping))
     closed = Closed.closed_ids(items, results, rows, parents)
 

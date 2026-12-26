@@ -16,6 +16,10 @@ defmodule Kanban.Imports.Mapping.Changelog do
   alias Kanban.Imports.Mapping
   alias Kanban.Imports.Mapping.Defaults
 
+  # The Stride statuses a mapped status can have. Any other is refused by
+  # `Kanban.Imports.Mapping.Apply`, so it says nothing.
+  @task_statuses ["open", "in_progress", "completed"]
+
   @typedoc "Which status of a change: the one left or the one entered."
   @type side :: :from | :to
 
@@ -43,6 +47,33 @@ defmodule Kanban.Imports.Mapping.Changelog do
   @doc "The category of `entry/3` as a string, or nil when it is not known."
   @spec category(Mapping.t(), Item.transition() | map(), side()) :: String.t() | nil
   def category(%Mapping{} = mapping, change, side), do: entry(mapping, change, side)["category"]
+
+  @doc """
+  Whether the status on `side` of `change` is done work under `mapping`, or nil
+  when nothing says. A status an org-admin moved to another column counts by
+  that column; one the mapping does not name counts by its Jira category.
+
+      iex> alias Kanban.Imports.Mapping
+      iex> change = %{to_id: "3", to: "Shipped", to_category: :in_progress}
+      iex> Kanban.Imports.Mapping.Changelog.done?(%Mapping{}, change, :to)
+      false
+      iex> mapping = %Mapping{statuses: %{"3" => %{"category" => "in_progress", "status" => "completed"}}}
+      iex> Kanban.Imports.Mapping.Changelog.done?(mapping, change, :to)
+      true
+      iex> Kanban.Imports.Mapping.Changelog.done?(%Mapping{}, %{to: "Gone"}, :to)
+      nil
+  """
+  @spec done?(Mapping.t(), Item.transition() | map(), side()) :: boolean() | nil
+  def done?(%Mapping{} = mapping, change, side),
+    do: mapping |> entry(change, side) |> done_entry?()
+
+  defp done_entry?(%{"category" => category, "status" => status})
+       when is_binary(category) and status in @task_statuses,
+       do: status == "completed"
+
+  defp done_entry?(%{"category" => category}) when is_binary(category), do: category == "done"
+  defp done_entry?(%{"status" => "completed"}), do: true
+  defp done_entry?(_unknown), do: nil
 
   defp status_key(change, :from),
     do: Defaults.status_key(%{id: change[:from_id], name: change[:from]})

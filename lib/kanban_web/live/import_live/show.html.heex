@@ -65,7 +65,7 @@
         id="import-run-fetched"
         style="margin: 10px 0 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
       >
-        {gettext("Everything chosen has been fetched from Jira. Mapping and import come next.")}
+        {gettext("Everything chosen has been fetched from Jira. Check these three before Import.")}
       </p>
 
       <p
@@ -78,6 +78,19 @@
           style="color: var(--color-primary);"
         >
           {gettext("Choose which epics are rewritten or left in Jira.")}
+        </.link>
+      </p>
+
+      <p
+        :if={@run.status == :fetched}
+        style="margin: 6px 0 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
+      >
+        <.link
+          navigate={~p"/imports/#{@run.id}/mapping"}
+          id="import-run-mapping-link"
+          style="color: var(--color-primary);"
+        >
+          {gettext("Choose what statuses, types, priorities and labels become.")}
         </.link>
       </p>
 

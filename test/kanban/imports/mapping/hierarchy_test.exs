@@ -9,6 +9,14 @@ defmodule Kanban.Imports.Mapping.HierarchyTest do
 
   defp index(items), do: Map.new(items, &{&1.external_id, &1})
 
+  test "can_be_goal?/1 is true only for an issue with no parent" do
+    assert "1" |> item(:issue) |> Hierarchy.can_be_goal?()
+    refute "1" |> item(:issue, "9") |> Hierarchy.can_be_goal?()
+
+    for kind <- [:epic, :subtask, :initiative],
+        do: refute("1" |> item(kind) |> Hierarchy.can_be_goal?())
+  end
+
   describe "goal_of/2" do
     test "a story's goal is its epic" do
       epic = item("1", :epic)

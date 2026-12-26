@@ -1,6 +1,7 @@
 defmodule Kanban.Imports.Rewrite.SplitTest do
   use ExUnit.Case, async: true
 
+  alias Kanban.Imports.Mapping
   alias Kanban.Imports.Rewrite.Split
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
@@ -311,6 +312,33 @@ defmodule Kanban.Imports.Rewrite.SplitTest do
 
       assert length(keys) == length(items)
       assert Enum.sort(keys) == items |> Enum.map(& &1.key) |> Enum.sort()
+    end
+
+    test "An issue closed without being done is live once its status leaves Done" do
+      closed = %{
+        "kind" => "issue",
+        "resolution" => "Won't Do",
+        "status" => %{"id" => "5", "name" => "Done"}
+      }
+
+      items = [
+        epic("A-1", "todo"),
+        item("A-2", "done", "issue", epic_key: "A-1", parent_key: "A-1", data: closed),
+        issue("A-3", "todo", "A-1")
+      ]
+
+      moved = fn key, column ->
+        stored = Mapping.to_stored(%Mapping{statuses: %{key => %{"column" => column}}})
+        Split.split(%{@run | mapping: stored}, items)
+      end
+
+      for entries <- [split(items), moved.("5", "Done"), moved.("9", "Review")] do
+        assert [%{path: :rewrite, import: ["A-2"], rewrite: ["A-1", "A-3"]}] = entries
+      end
+
+      # Open work now, so its epic comes along as its goal.
+      assert [%{path: :import_and_rewrite, import: ["A-1", "A-2"], rewrite: ["A-3"]}] =
+               moved.("5", "Review")
     end
 
     test "A missing or unknown category counts as not started" do

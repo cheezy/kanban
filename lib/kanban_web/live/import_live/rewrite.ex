@@ -44,6 +44,7 @@ defmodule KanbanWeb.ImportLive.Rewrite do
   alias Kanban.Imports
   alias Kanban.Imports.Paths
   alias Kanban.Imports.Review.View
+  alias KanbanWeb.ImportLive.Refusal
   alias KanbanWeb.ImportLive.RewriteList
   alias KanbanWeb.ImportLive.Scope
 
@@ -66,12 +67,7 @@ defmodule KanbanWeb.ImportLive.Rewrite do
     end
   end
 
-  defp mount_state(socket, _not_admin, _params) do
-    {:ok,
-     socket
-     |> put_flash(:error, gettext("Imports are run by an org-admin of this Organization."))
-     |> redirect(to: ~p"/imports")}
-  end
+  defp mount_state(socket, not_admin, _params), do: {:ok, Refusal.to_imports(socket, not_admin)}
 
   # Subscribed before the rewrite is read, so a change made in between, such as
   # a file's last copy, still reaches the page.

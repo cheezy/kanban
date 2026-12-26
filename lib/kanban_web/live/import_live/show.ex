@@ -49,6 +49,7 @@ defmodule KanbanWeb.ImportLive.Show do
 
   alias Kanban.Imports
   alias Kanban.Imports.Paths
+  alias KanbanWeb.ImportLive.Refusal
   alias KanbanWeb.ImportLive.RewriteList
 
   @impl true
@@ -72,12 +73,7 @@ defmodule KanbanWeb.ImportLive.Show do
     end
   end
 
-  defp mount_state(socket, _not_admin, _params) do
-    {:ok,
-     socket
-     |> put_flash(:error, gettext("Imports are run by an org-admin of this Organization."))
-     |> redirect(to: ~p"/imports")}
-  end
+  defp mount_state(socket, not_admin, _params), do: {:ok, Refusal.to_imports(socket, not_admin)}
 
   # Subscribed only once the run is loaded through get_run/2, which decides
   # who may see it.

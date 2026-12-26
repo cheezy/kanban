@@ -10,8 +10,10 @@ defmodule KanbanWeb.ImportLive.Preview do
   The plan is built by `Kanban.Imports.preview/2` (`Kanban.Imports.Planner`)
   in a task under `Kanban.TaskSupervisor` with `assign_async`, since a large
   run takes a while; the page shows a loading state until it arrives. It is
-  built only while the run is fetched, and again when the run's status
-  changes; the fetch's per-page progress broadcasts rebuild nothing.
+  built only while the run is fetched, and again when the run's status, its
+  mapping (`KanbanWeb.ImportLive.Mapping`) or what is left in Jira
+  (`KanbanWeb.ImportLive.Paths`) changes; the fetch's per-page progress
+  broadcasts rebuild nothing.
 
   Hidden behind the `:jira_import` flag like the other import pages; anyone
   but an org-admin who may import into the destination workspace is
@@ -23,7 +25,9 @@ defmodule KanbanWeb.ImportLive.Preview do
   `Kanban.Imports.start_import/3`, which builds the plan again on the server
   (a disabled button is only a hint to the browser) before moving the run to
   `importing` and enqueuing one job per board, then opens the run page,
-  which shows each board's progress. A second Import, from another tab,
+  which shows each board's progress. The plan on the page is passed along, and
+  when the new one differs nothing starts: the page says so and shows it, so
+  Import never writes a plan nobody saw. A second Import, from another tab,
   finds the run already moved and opens the run page too.
 
   **Link to Jira only**, off unless ticked, leaves every file of the import in
@@ -36,6 +40,7 @@ defmodule KanbanWeb.ImportLive.Preview do
 
   alias Kanban.Imports
   alias Kanban.Imports.Mapping
+  alias KanbanWeb.ImportLive.Refusal
 
   @impl true
   def mount(params, _session, socket) do
@@ -58,12 +63,7 @@ defmodule KanbanWeb.ImportLive.Preview do
     end
   end
 
-  defp mount_state(socket, _not_admin, _params) do
-    {:ok,
-     socket
-     |> put_flash(:error, gettext("Imports are run by an org-admin of this Organization."))
-     |> redirect(to: ~p"/imports")}
-  end
+  defp mount_state(socket, not_admin, _params), do: {:ok, Refusal.to_imports(socket, not_admin)}
 
   # Subscribed only once get_run/2 has found the run for this scope.
   defp show_run(socket, run) do
@@ -82,21 +82,27 @@ defmodule KanbanWeb.ImportLive.Preview do
     scope = socket.assigns.current_scope
 
     socket
-    |> cancel_async(:plan)
-    |> assign_async(:plan, fn -> async_plan(Imports.preview(scope, id)) end,
+    |> cancel_async([:plan, :plan_version])
+    |> assign_async([:plan, :plan_version], fn -> async_plan(Imports.preview(scope, id)) end,
       supervisor: Kanban.TaskSupervisor
     )
   end
 
-  defp load_plan(socket), do: socket |> cancel_async(:plan) |> assign(:plan, nil)
+  defp load_plan(socket),
+    do: socket |> cancel_async([:plan, :plan_version]) |> assign(plan: nil, plan_version: nil)
 
-  defp async_plan({:ok, %{plan: plan}}), do: {:ok, %{plan: plan}}
+  defp async_plan({:ok, %{run: run, plan: plan}}),
+    do: {:ok, %{plan: plan, plan_version: run.mapping_version}}
+
   defp async_plan({:error, reason}), do: {:error, reason}
 
   @impl true
   def handle_event("import", _params, socket) do
-    socket.assigns.current_scope
-    |> Imports.start_import(socket.assigns.run, surface: :live_view)
+    %{current_scope: scope, run: run, plan: plan, plan_version: version} = socket.assigns
+    shown = %{plan: plan && plan.result, mapping_version: version && version.result}
+
+    scope
+    |> Imports.start_import(run, surface: :live_view, shown: shown)
     |> imported(socket)
   end
 
@@ -110,7 +116,8 @@ defmodule KanbanWeb.ImportLive.Preview do
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
-  defp chosen({:ok, run}, socket), do: {:noreply, assign(socket, :run, run)}
+  # The stored run can carry a mapping saved since this page read it.
+  defp chosen({:ok, run}, socket), do: {:noreply, choice_changed(socket, run)}
   defp chosen({:error, :not_fetched}, socket), do: imported({:error, :stale}, socket)
 
   # Opened again, so that the box shows what is stored.
@@ -140,6 +147,18 @@ defmodule KanbanWeb.ImportLive.Preview do
      |> load_plan()}
   end
 
+  defp imported({:error, :plan_changed}, socket) do
+    {:noreply,
+     socket
+     |> put_flash(
+       :error,
+       gettext(
+         "Nothing was imported: the import has changed since this preview was built. Look at the new preview, then press Import again."
+       )
+     )
+     |> load_plan()}
+  end
+
   defp imported({:error, :workspace_archived}, socket),
     do: {:noreply, put_flash(socket, :error, gettext("This workspace is archived."))}
 
@@ -158,8 +177,8 @@ defmodule KanbanWeb.ImportLive.Preview do
   defp imported({:error, _hidden}, socket),
     do: {:noreply, refuse_hidden(socket)}
 
-  # The fetch broadcasts after every staged page. Only a change of status
-  # rebuilds the page; the run is re-read, so access is checked again.
+  # The fetch broadcasts after every staged page, which rebuilds nothing: here
+  # the status changed. The run is re-read, so access is checked again.
   @impl true
   def handle_info(
         {:import_run_updated, %{id: id, status: status}},
@@ -172,19 +191,29 @@ defmodule KanbanWeb.ImportLive.Preview do
     end
   end
 
-  # The choice about the files was made on another page: the plan holds.
+  # Another page changed a choice about the run. The one about the files leaves
+  # the plan as it is; a new mapping changes it, and so does what is left in
+  # Jira.
   def handle_info(
         {:import_run_updated, %{id: id}},
         %{assigns: %{run: %{id: id, status: :fetched}}} = socket
       ) do
     case Imports.get_run(socket.assigns.current_scope, id) do
-      {:ok, %{status: :fetched} = run} -> {:noreply, assign(socket, :run, run)}
+      {:ok, %{status: :fetched} = run} -> {:noreply, choice_changed(socket, run)}
       {:ok, _moved_on} -> {:noreply, socket}
       {:error, :not_found} -> {:noreply, missing_navigate(socket)}
     end
   end
 
   def handle_info(_message, socket), do: {:noreply, socket}
+
+  defp choice_changed(socket, run) do
+    same_plan? = plan_choices(run) == plan_choices(socket.assigns.run)
+    socket = assign(socket, :run, run)
+    if same_plan?, do: socket, else: load_plan(socket)
+  end
+
+  defp plan_choices(run), do: {run.mapping_version, Imports.left_choices(run)}
 
   defp missing(socket) do
     socket
@@ -219,7 +248,7 @@ defmodule KanbanWeb.ImportLive.Preview do
   defp group_name(%{epic_key: key}), do: key
 
   defp reason_label(:not_imported), do: gettext("the other issue is not imported")
-  defp reason_label(:not_a_task), do: gettext("an epic or initiative cannot be a dependency")
+  defp reason_label(:not_a_task), do: gettext("a goal or initiative cannot be a dependency")
   defp reason_label(:not_written), do: gettext("the other issue cannot be written")
   defp reason_label(:other_board), do: gettext("the issues land on different boards")
   defp reason_label(:self), do: gettext("the issue blocks itself")

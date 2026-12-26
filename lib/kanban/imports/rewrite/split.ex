@@ -26,7 +26,9 @@ defmodule Kanban.Imports.Rewrite.Split do
   it out or archives it, so a goal made only for it would be an open goal
   with no work, and the epic would never be offered for the rewrite. An
   entry whose directly imported issues are all like that has the path
-  `:rewrite`, though `import` still names them.
+  `:rewrite`, though `import` still names them. An issue in a done status the
+  run's mapping puts in another column is live whatever its resolution, since
+  the import writes it there as open work, which needs its goal.
 
   An issue belongs to the epic it names in `epic_key`. A sub-task names no
   epic: it belongs to its story's epic, when its story is staged and has one.
@@ -35,12 +37,15 @@ defmodule Kanban.Imports.Rewrite.Split do
   initiative, belongs to the no-epic group of its project, the project being
   the part of its key before the dash.
 
-  Split is a pure function. It reads only `run_id`, `key`, `status_category`,
-  `epic_key`, `parent_key`, `data["kind"]` and `data["resolution"]` of each
-  item, so a caller can load just those. Staged text is untrusted Jira text:
-  it is compared and sorted, never turned into an atom.
+  Split is a pure function. It reads only the run's id and `mapping`, and
+  `run_id`, `key`, `status_category`, `epic_key`, `parent_key`,
+  `data["kind"]`, `data["resolution"]` and `data["status"]` of each item, so a
+  caller can load just those. Staged text is untrusted Jira text: it is
+  compared and sorted, never turned into an atom.
   """
 
+  alias Kanban.Imports.Mapping.Defaults
+  alias Kanban.Imports.Mapping.Overlay
   alias Kanban.Imports.Mapping.Resolution
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
@@ -115,20 +120,39 @@ defmodule Kanban.Imports.Rewrite.Split do
       ]
   """
   @spec split(Run.t(), [StagedItem.t()]) :: [entry()]
-  def split(%Run{id: run_id}, items) when is_list(items) do
+  def split(%Run{id: run_id} = run, items) when is_list(items) do
     Enum.each(items, &check_item!(&1, run_id))
     by_key = Map.new(items, &{&1.key, &1})
 
     items
-    |> entries(by_key)
+    |> entries(by_key, run.mapping)
     |> Enum.sort_by(&entry_order/1)
   end
 
-  defp entries(items, by_key) do
+  defp entries(items, by_key, stored) do
+    closed = closed_keys(items, Overlay.read!(stored).statuses)
+
     items
     |> Enum.group_by(&group(&1, by_key))
-    |> Enum.map(&entry(&1, by_key))
+    |> Enum.map(&entry(&1, by_key, closed))
   end
+
+  # The keys of the issues closed without being done that the mapping still
+  # puts in Done. `changed` holds only the statuses an org-admin moved.
+  defp closed_keys(items, changed) do
+    for %StagedItem{status_category: "done", data: data} = item <- items,
+        Resolution.reason(data["resolution"]) != nil,
+        not moved_off_done?(data["status"], changed),
+        into: MapSet.new(),
+        do: item.key
+  end
+
+  defp moved_off_done?(%{} = status, changed) do
+    key = Defaults.status_key(%{id: status["id"], name: status["name"]})
+    match?(%{^key => %{"column" => column}} when column != "Done", changed)
+  end
+
+  defp moved_off_done?(_unknown, _changed), do: false
 
   defp check_item!(%StagedItem{run_id: run_id, key: key}, run_id) when is_binary(key), do: :ok
 
@@ -158,22 +182,21 @@ defmodule Kanban.Imports.Rewrite.Split do
 
   # -- paths ---------------------------------------------------------------------
 
-  defp entry({{:epic, epic_key}, members}, by_key) do
+  defp entry({{:epic, epic_key}, members}, by_key, closed) do
     {epics, issues} = Enum.split_with(members, &(&1.key == epic_key))
-    {imported, rewritten} = issues |> paths(by_key) |> place_epics(epics)
+    paths = issues |> paths(by_key) |> place_epics(epics, closed)
 
-    build(epic_key, project(epic_key), issues, imported, rewritten)
+    build(epic_key, project(epic_key), issues, paths, closed)
   end
 
-  defp entry({{:no_epic, project}, members}, by_key) do
-    {imported, rewritten} = paths(members, by_key)
-    build(nil, project, members, imported, rewritten)
-  end
+  defp entry({{:no_epic, project}, members}, by_key, closed),
+    do: build(nil, project, members, paths(members, by_key), closed)
 
   # {imported directly, rewritten}
   defp paths(issues, by_key), do: Enum.split_with(issues, &import?(&1, by_key))
 
-  defp place_epics(paths, epics), do: Enum.reduce(epics, paths, &place_epic/2)
+  defp place_epics(paths, epics, closed),
+    do: Enum.reduce(epics, paths, &place_epic(&1, &2, closed))
 
   defp import?(%StagedItem{status_category: category}, _by_key) when category in @imported,
     do: true
@@ -184,39 +207,36 @@ defmodule Kanban.Imports.Rewrite.Split do
   defp story_in_progress?(%StagedItem{status_category: category}), do: category in @in_progress
   defp story_in_progress?(nil), do: false
 
-  defp place_epic(epic, {imported, rewritten}) do
-    if epic.status_category in @imported or Enum.any?(imported, &live?/1) do
+  defp place_epic(epic, {imported, rewritten}, closed) do
+    if epic.status_category in @imported or Enum.any?(imported, &live?(&1, closed)) do
       {[epic | imported], rewritten}
     else
       {imported, [epic | rewritten]}
     end
   end
 
-  defp build(epic_key, project, issues, imported, rewritten) do
+  defp build(epic_key, project, issues, {imported, rewritten}, closed) do
     %{
       epic_key: epic_key,
       project: project,
-      path: path(imported, rewritten),
+      path: path(imported, rewritten, closed),
       import: sorted_keys(imported),
       rewrite: sorted_keys(rewritten),
       counts: counts(issues)
     }
   end
 
-  defp path(_imported, []), do: :import
+  defp path(_imported, [], _closed), do: :import
 
-  defp path(imported, _rewritten),
-    do: if(Enum.any?(imported, &kept?/1), do: :import_and_rewrite, else: :rewrite)
+  defp path(imported, _rewritten, closed),
+    do: if(Enum.any?(imported, &kept?(&1, closed)), do: :import_and_rewrite, else: :rewrite)
 
   # An imported epic is the entry's goal, whatever its own resolution: the
   # import keeps it while the entry has work to rewrite.
-  defp kept?(item), do: kind(item) == "epic" or live?(item)
+  defp kept?(item, closed), do: kind(item) == "epic" or live?(item, closed)
 
   # Not closed without being done.
-  defp live?(%StagedItem{status_category: "done", data: %{"resolution" => resolution}}),
-    do: is_nil(Resolution.reason(resolution))
-
-  defp live?(%StagedItem{}), do: true
+  defp live?(%StagedItem{key: key}, closed), do: key not in closed
 
   defp counts(issues) do
     Map.merge(%{not_started: 0, in_progress: 0, done: 0}, Enum.frequencies_by(issues, &bucket/1))

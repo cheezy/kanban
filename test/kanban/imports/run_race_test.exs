@@ -8,6 +8,10 @@ defmodule Kanban.Imports.RunRaceTest do
   run no longer `draft` and returns `{:error, :stale}`. A read-then-write
   would have read `draft` and overwritten the other session's move.
 
+  `Kanban.Imports.Queries.update_fetched_run/2` is shown the same way to lock
+  the run before it reads it: a change that waited sees the other session's
+  commit, so two saves of a run's mapping cannot both start from one version.
+
   The test sandbox never commits, so a second session cannot see sandboxed
   rows. This module therefore checks out unsandboxed connections and commits
   its fixtures for real, which is why it is not async. The workspace is
@@ -42,21 +46,10 @@ defmodule Kanban.Imports.RunRaceTest do
   end
 
   test "a transition waiting on another session's move is refused as stale", %{run: run} do
-    holder = hold_and_move(run.id, "fetching")
+    holder = hold_and_update(run.id, "status = 'fetching'")
+    transition = in_own_session(fn -> Queries.transition_run(run, :fetching) end)
 
-    transition =
-      Task.async(fn ->
-        :ok = Sandbox.checkout(Repo, sandbox: false)
-
-        Repo.checkout(fn ->
-          Repo.query!("SET lock_timeout = '5s'")
-          result = Queries.transition_run(run, :fetching)
-          Repo.query!("RESET lock_timeout")
-          result
-        end)
-      end)
-
-    await_run_lock_waiter()
+    await_run_lock_waiter("UPDATE \"import_runs\"%")
     send(holder.pid, :proceed)
     assert Task.await(holder) == :moved
 
@@ -64,9 +57,44 @@ defmodule Kanban.Imports.RunRaceTest do
     assert Repo.get!(Run, run.id).status == :fetching
   end
 
-  # A second session that locks run `run_id` FOR UPDATE, sets its status and
-  # commits once told to proceed.
-  defp hold_and_move(run_id, status) do
+  test "a change to a fetched run that waited sees what the other session saved", %{run: run} do
+    run = run |> Ecto.Changeset.change(status: :fetched) |> Repo.update!()
+    holder = hold_and_update(run.id, "mapping_version = 1")
+
+    # As Kanban.Imports.MappingChoice does: refused when the version moved on.
+    save =
+      in_own_session(fn ->
+        Queries.update_fetched_run(run, fn
+          %Run{mapping_version: 0} -> {:ok, [mapping_version: 1, mapping: %{"lost" => true}]}
+          %Run{mapping_version: version} -> {:error, {:saved_meanwhile, version}}
+        end)
+      end)
+
+    await_run_lock_waiter("SELECT%FROM \"import_runs\"%FOR UPDATE%")
+    send(holder.pid, :proceed)
+    assert Task.await(holder) == :moved
+
+    assert Task.await(save) == {:error, {:saved_meanwhile, 1}}
+    assert Repo.get!(Run, run.id).mapping == nil
+  end
+
+  # Runs `fun` in a task with a database session of its own.
+  defp in_own_session(fun) do
+    Task.async(fn ->
+      :ok = Sandbox.checkout(Repo, sandbox: false)
+
+      Repo.checkout(fn ->
+        Repo.query!("SET lock_timeout = '5s'")
+        result = fun.()
+        Repo.query!("RESET lock_timeout")
+        result
+      end)
+    end)
+  end
+
+  # A second session that locks run `run_id` FOR UPDATE, changes it by the SQL
+  # `set` and commits once told to proceed.
+  defp hold_and_update(run_id, set) do
     test_pid = self()
     conn = second_session()
 
@@ -77,10 +105,7 @@ defmodule Kanban.Imports.RunRaceTest do
             Postgrex.query!(c, "SET LOCAL lock_timeout = '5s'", [])
             Postgrex.query!(c, "SELECT id FROM import_runs WHERE id = $1 FOR UPDATE", [run_id])
 
-            Postgrex.query!(c, "UPDATE import_runs SET status = $2 WHERE id = $1", [
-              run_id,
-              status
-            ])
+            Postgrex.query!(c, "UPDATE import_runs SET #{set} WHERE id = $1", [run_id])
 
             send(test_pid, :holding)
             receive do: (:proceed -> :moved)
@@ -93,27 +118,29 @@ defmodule Kanban.Imports.RunRaceTest do
     holder
   end
 
-  defp await_run_lock_waiter(attempts \\ 500)
+  defp await_run_lock_waiter(query, attempts \\ 500)
 
-  defp await_run_lock_waiter(0), do: flunk("no session waited on the import_runs row lock")
+  defp await_run_lock_waiter(_query, 0),
+    do: flunk("no session waited on the import_runs row lock")
 
-  defp await_run_lock_waiter(attempts) do
-    if run_lock_waiters() >= 1 do
+  defp await_run_lock_waiter(query, attempts) do
+    if run_lock_waiters(query) >= 1 do
       :ok
     else
       Process.sleep(10)
-      await_run_lock_waiter(attempts - 1)
+      await_run_lock_waiter(query, attempts - 1)
     end
   end
 
-  # Only sessions waiting on a lock while updating import_runs, so lock waits
+  # Only sessions waiting on a lock with a query like `query`, so lock waits
   # from other tests running at the same time are not counted.
-  defp run_lock_waiters do
+  defp run_lock_waiters(query) do
     %{rows: [[count]]} =
       Repo.query!(
         "SELECT count(*) FROM pg_stat_activity " <>
           "WHERE datname = current_database() AND wait_event_type = 'Lock' " <>
-          "AND query LIKE 'UPDATE \"import_runs\"%'"
+          "AND query LIKE $1",
+        [query]
       )
 
     count

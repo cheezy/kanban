@@ -19,6 +19,15 @@
           "This is what Import will write, board by board. Nothing is written until Import is pressed."
         )}
       </p>
+      <p :if={@run.status == :fetched} style="margin: 8px 0 0; font-size: 13px;">
+        <.link
+          navigate={~p"/imports/#{@run.id}/mapping"}
+          id="preview-mapping-link"
+          style="color: var(--color-primary);"
+        >
+          {gettext("Choose what statuses, types, priorities and labels become.")}
+        </.link>
+      </p>
     </header>
 
     <div :if={@run.status != :fetched}>

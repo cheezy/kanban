@@ -44,6 +44,7 @@ msgstr " · Gestión de Tareas"
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/emails/digest_email.ex
 #: lib/kanban_web/live/goal_live/show.ex
+#: lib/kanban_web/live/import_live/mapping_messages.ex
 #: lib/kanban_web/live/import_live/preview.ex
 #: lib/kanban_web/task_tokens.ex
 #, elixir-autogen, elixir-format
@@ -206,6 +207,7 @@ msgstr "Tablero actualizado exitosamente"
 #: lib/kanban_web/live/board_live/settings_form_component.ex
 #: lib/kanban_web/live/board_live/show.html.heex
 #: lib/kanban_web/live/board_live/webhook_form.ex
+#: lib/kanban_web/live/import_live/mapping_parts.ex
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/org_live/archived_retention_card.ex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
@@ -256,6 +258,7 @@ msgstr "Comienza creando columnas para tu tablero."
 #: lib/kanban_web/live/board_live/form.html.heex
 #: lib/kanban_web/live/board_live/settings_form_component.ex
 #: lib/kanban_web/live/column_live/form_component.html.heex
+#: lib/kanban_web/live/import_live/mapping_parts.ex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/console.html.heex
 #: lib/kanban_web/live/program_live/form.html.heex
@@ -433,6 +436,7 @@ msgstr "Creado"
 #: lib/kanban_web/components/board_filter_bar.ex
 #: lib/kanban_web/components/review_report_panel.ex
 #: lib/kanban_web/live/agents_live/components/intervention_dialogs.ex
+#: lib/kanban_web/live/import_live/mapping_messages.ex
 #: lib/kanban_web/live/my_work_live.ex
 #: lib/kanban_web/live/task_live/form_component.html.heex
 #: lib/kanban_web/task_tokens.ex
@@ -441,6 +445,7 @@ msgid "Critical"
 msgstr "Crítico"
 
 #: lib/kanban_web/components/board_filter_bar.ex
+#: lib/kanban_web/live/import_live/mapping_messages.ex
 #: lib/kanban_web/live/issue_live/form_component.ex
 #: lib/kanban_web/live/task_live/components/child_tasks_section.ex
 #: lib/kanban_web/live/task_live/form_component.html.heex
@@ -457,6 +462,7 @@ msgstr "Error al mover tarea"
 
 #: lib/kanban_web/components/board_filter_bar.ex
 #: lib/kanban_web/live/agents_live/components/intervention_dialogs.ex
+#: lib/kanban_web/live/import_live/mapping_messages.ex
 #: lib/kanban_web/live/my_work_live.ex
 #: lib/kanban_web/live/task_live/form_component.html.heex
 #: lib/kanban_web/task_tokens.ex
@@ -466,6 +472,7 @@ msgstr "Alto"
 
 #: lib/kanban_web/components/board_filter_bar.ex
 #: lib/kanban_web/live/agents_live/components/intervention_dialogs.ex
+#: lib/kanban_web/live/import_live/mapping_messages.ex
 #: lib/kanban_web/live/my_work_live.ex
 #: lib/kanban_web/live/task_live/form_component.html.heex
 #: lib/kanban_web/task_tokens.ex
@@ -475,6 +482,7 @@ msgstr "Bajo"
 
 #: lib/kanban_web/components/board_filter_bar.ex
 #: lib/kanban_web/live/agents_live/components/intervention_dialogs.ex
+#: lib/kanban_web/live/import_live/mapping_messages.ex
 #: lib/kanban_web/live/my_work_live.ex
 #: lib/kanban_web/live/task_live/components/actual_vs_estimated_section.ex
 #: lib/kanban_web/live/task_live/form_component.html.heex
@@ -497,6 +505,7 @@ msgstr "Mis Tableros"
 
 #: lib/kanban_web/components/board_filter_bar.ex
 #: lib/kanban_web/components/task_metadata_grid.ex
+#: lib/kanban_web/live/import_live/mapping_parts.ex
 #: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #: lib/kanban_web/live/task_live/form_component.html.heex
@@ -529,6 +538,7 @@ msgid "WIP limit exceeded"
 msgstr "Límite WIP excedido"
 
 #: lib/kanban_web/components/board_filter_bar.ex
+#: lib/kanban_web/live/import_live/mapping_messages.ex
 #: lib/kanban_web/live/task_live/components/child_tasks_section.ex
 #: lib/kanban_web/live/task_live/form_component.html.heex
 #: lib/kanban_web/task_tokens.ex
@@ -777,6 +787,7 @@ msgstr "No hay historial disponible"
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
 #: lib/kanban_web/live/agents_live/components/status_pills.ex
 #: lib/kanban_web/live/board_live/webhook_views.ex
+#: lib/kanban_web/live/import_live/mapping_parts.ex
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
@@ -1853,6 +1864,7 @@ msgstr "Documentación completa de la API"
 #: lib/kanban_web/components/task_metadata_grid.ex
 #: lib/kanban_web/live/archive_live/index.html.heex
 #: lib/kanban_web/live/goal_live/show.ex
+#: lib/kanban_web/live/import_live/mapping_messages.ex
 #: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/components/child_tasks_section.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
@@ -2277,6 +2289,7 @@ msgstr "Volver al panel"
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/live/goal_live/show.ex
+#: lib/kanban_web/live/import_live/mapping_messages.ex
 #: lib/kanban_web/live/import_live/preview.ex
 #: lib/kanban_web/live/metrics_live/dashboard.html.heex
 #, elixir-autogen, elixir-format
@@ -2530,6 +2543,7 @@ msgstr "Análisis de cola y tiempo de espera"
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/emails/digest_email.ex
 #: lib/kanban_web/live/goal_live/show.ex
+#: lib/kanban_web/live/import_live/mapping_messages.ex
 #: lib/kanban_web/live/import_live/preview.ex
 #: lib/kanban_web/live/metrics_live/dashboard.html.heex
 #: lib/kanban_web/live/org_live/legal_hold_form.html.heex
@@ -3223,6 +3237,7 @@ msgstr "Diff, pruebas, aceptación, telemetría de hooks — un solo panel. Apru
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/emails/digest_email.ex
 #: lib/kanban_web/live/goal_live/show.ex
+#: lib/kanban_web/live/import_live/mapping_messages.ex
 #: lib/kanban_web/live/import_live/preview.ex
 #: lib/kanban_web/task_tokens.ex
 #, elixir-autogen, elixir-format
@@ -4492,6 +4507,7 @@ msgstr "Cerrar"
 #: lib/kanban_web/live/board_live/labels_manager_component.ex
 #: lib/kanban_web/live/board_live/settings_form_component.ex
 #: lib/kanban_web/live/board_live/webhook_form.ex
+#: lib/kanban_web/live/import_live/mapping_parts.ex
 #: lib/kanban_web/live/import_live/new.html.heex
 #: lib/kanban_web/live/import_live/scope.html.heex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
@@ -8971,6 +8987,7 @@ msgstr "¿Estás seguro de que quieres eliminar este comentario?"
 #: lib/kanban_web/live/admin/organization_live/show.html.heex
 #: lib/kanban_web/live/board_live/labels_manager_component.ex
 #: lib/kanban_web/live/board_live/webhook_views.ex
+#: lib/kanban_web/live/import_live/mapping_parts.ex
 #: lib/kanban_web/live/org_live/audit_streaming.html.heex
 #: lib/kanban_web/live/task_live/components/comment_row.ex
 #, elixir-autogen, elixir-format
@@ -9353,6 +9370,7 @@ msgid "Blue"
 msgstr "Azul"
 
 #: lib/kanban_web/live/board_live/labels_manager_component.ex
+#: lib/kanban_web/live/import_live/mapping_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Color"
 msgstr "Color"
@@ -9383,6 +9401,7 @@ msgid "Label name"
 msgstr "Nombre de la etiqueta"
 
 #: lib/kanban_web/live/board_live/labels_manager_component.ex
+#: lib/kanban_web/live/import_live/mapping_parts.ex
 #: lib/kanban_web/live/task_live/form/label_picker.ex
 #, elixir-autogen, elixir-format
 msgid "Labels"
@@ -11132,6 +11151,7 @@ msgstr "Revocado"
 msgid "The token could not be revoked. Please try again."
 msgstr "No se pudo revocar el token. Inténtalo de nuevo."
 
+#: lib/kanban_web/live/import_live/mapping.ex
 #: lib/kanban_web/live/import_live/preview.ex
 #: lib/kanban_web/live/import_live/scope.ex
 #: lib/kanban_web/live/import_live/show.ex
@@ -18882,6 +18902,7 @@ msgid "Import runs"
 msgstr "Ejecuciones de importación"
 
 #: lib/kanban_web/live/import_live/index.ex
+#: lib/kanban_web/live/import_live/mapping.ex
 #: lib/kanban_web/live/import_live/new.ex
 #: lib/kanban_web/live/import_live/paths.ex
 #: lib/kanban_web/live/import_live/preview.ex
@@ -18893,11 +18914,7 @@ msgid "Imports are not available."
 msgstr "Las importaciones no están disponibles."
 
 #: lib/kanban_web/live/import_live/index.html.heex
-#: lib/kanban_web/live/import_live/paths.ex
-#: lib/kanban_web/live/import_live/preview.ex
-#: lib/kanban_web/live/import_live/rewrite.ex
-#: lib/kanban_web/live/import_live/scope.ex
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/refusal.ex
 #, elixir-autogen, elixir-format
 msgid "Imports are run by an org-admin of this Organization."
 msgstr "Las importaciones las ejecuta un administrador de esta organización."
@@ -19221,6 +19238,7 @@ msgstr "Solo un administrador de la organización puede elegir qué importar."
 msgid "Projects"
 msgstr "Proyectos"
 
+#: lib/kanban_web/live/import_live/mapping_parts.ex
 #: lib/kanban_web/live/import_live/paths.html.heex
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/scope.html.heex
@@ -19234,6 +19252,7 @@ msgstr "Guardando…"
 msgid "Scope saved."
 msgstr "Selección guardada."
 
+#: lib/kanban_web/live/import_live/mapping.ex
 #: lib/kanban_web/live/import_live/paths.ex
 #: lib/kanban_web/live/import_live/preview.ex
 #: lib/kanban_web/live/import_live/scope.ex
@@ -19309,11 +19328,6 @@ msgstr "Elige qué importar y luego obténlo."
 #, elixir-autogen, elixir-format
 msgid "Choosing what to import"
 msgstr "Eligiendo qué importar"
-
-#: lib/kanban_web/live/import_live/show.html.heex
-#, elixir-autogen, elixir-format
-msgid "Everything chosen has been fetched from Jira. Mapping and import come next."
-msgstr "Se ha obtenido de Jira todo lo elegido. Luego vienen la asignación y la importación."
 
 #: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
@@ -19441,6 +19455,7 @@ msgstr[1] "%{count} sin empezar"
 msgid "%{project}: issues with no epic"
 msgstr "%{project}: incidencias sin épica"
 
+#: lib/kanban_web/live/import_live/mapping.html.heex
 #: lib/kanban_web/live/import_live/paths.html.heex
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #, elixir-autogen, elixir-format
@@ -19740,6 +19755,7 @@ msgstr "No se escribe nada en este tablero."
 msgid "Nothing would be imported or rewritten: every epic is left in Jira or nothing was fetched."
 msgstr "No se importaría ni reescribiría nada: todas las épicas se dejan en Jira o no se obtuvo nada."
 
+#: lib/kanban_web/live/import_live/mapping.html.heex
 #: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Preview what Import will write."
@@ -19775,15 +19791,11 @@ msgstr "No se pudo crear la vista previa. Recarga la página para intentarlo de 
 msgid "This is what Import will write, board by board. Nothing is written until Import is pressed."
 msgstr "Esto es lo que escribirá la importación, tablero por tablero. No se escribe nada hasta pulsar Importar."
 
+#: lib/kanban_web/live/import_live/mapping_parts.ex
 #: lib/kanban_web/live/import_live/preview.html.heex
 #, elixir-autogen, elixir-format
 msgid "Types"
 msgstr "Tipos"
-
-#: lib/kanban_web/live/import_live/preview.ex
-#, elixir-autogen, elixir-format
-msgid "an epic or initiative cannot be a dependency"
-msgstr "una épica o iniciativa no puede ser una dependencia"
 
 #: lib/kanban_web/live/import_live/preview.ex
 #, elixir-autogen, elixir-format
@@ -22489,3 +22501,367 @@ msgstr "Marcada como completada"
 #, elixir-autogen, elixir-format
 msgid "Marked as in progress"
 msgstr "Marcada como en progreso"
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} label"
+msgid_plural "%{count} labels"
+msgstr[0] "%{count} etiqueta"
+msgstr[1] "%{count} etiquetas"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} cannot be called that: the label %{other} already is."
+msgstr "%{name} no puede llamarse así: la etiqueta %{other} ya tiene ese nombre."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} cannot be merged into %{other}: that label is already merged into it."
+msgstr "%{name} no se puede combinar en %{other}: esa etiqueta ya está combinada en %{name}."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} cannot become a goal: its issues are sub-tasks, and a goal cannot be inside another issue."
+msgstr "%{name} no puede convertirse en objetivo: sus incidencias son subtareas, y un objetivo no puede estar dentro de otra incidencia."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} cannot become a goal: some of its issues are under an epic, and a goal cannot be inside a goal."
+msgstr "%{name} no puede convertirse en objetivo: algunas de sus incidencias están bajo una épica, y un objetivo no puede estar dentro de otro objetivo."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} cannot go to Ready: an agent could claim the work before anyone has looked at it. Choose Backlog instead."
+msgstr "%{name} no puede ir a «Listo»: un agente podría tomar el trabajo antes de que alguien lo haya revisado. Elige «Pendientes» en su lugar."
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} in Jira"
+msgstr "%{name} en Jira"
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} in Jira, merged into this label"
+msgstr "%{name} en Jira, combinada en esta etiqueta"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} is merged into another label. Separate it before you change it."
+msgstr "%{name} está combinada en otra etiqueta. Sepárala antes de cambiarla."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} must stay a goal: it is a type of epic, and its issues hold other issues."
+msgstr "%{name} debe seguir siendo un objetivo: es un tipo de épica, y sus incidencias contienen otras incidencias."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} needs a Stride priority."
+msgstr "%{name} necesita una prioridad de Stride."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} needs a Stride type."
+msgstr "%{name} necesita un tipo de Stride."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} needs a column of the board."
+msgstr "%{name} necesita una columna del tablero."
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "(not saved)"
+msgstr "(sin guardar)"
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Also holds %{names}"
+msgstr "También contiene %{names}"
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Any issue with sub-tasks and no epic above it becomes a goal, and its sub-tasks become the goal's tasks. Otherwise it stays a task beside them."
+msgstr "Toda incidencia con subtareas y sin una épica por encima se convierte en un objetivo, y sus subtareas pasan a ser las tareas del objetivo. De lo contrario, sigue siendo una tarea junto a ellas."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Choose a color for the label %{name}."
+msgstr "Elige un color para la etiqueta %{name}."
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Choose the column the issues in each Jira status go to."
+msgstr "Elige la columna a la que van las incidencias de cada estado de Jira."
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Choose the priority each Jira priority becomes."
+msgstr "Elige en qué prioridad se convierte cada prioridad de Jira."
+
+#: lib/kanban_web/live/import_live/mapping.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose what Jira's statuses, types, priorities and labels become. The preview shows a change as soon as it is saved."
+msgstr "Elige en qué se convierten los estados, tipos, prioridades y etiquetas de Jira. La vista previa muestra un cambio en cuanto se guarda."
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Choose what each Jira issue type becomes."
+msgstr "Elige en qué se convierte cada tipo de incidencia de Jira."
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose what statuses, types, priorities and labels become."
+msgstr "Elige en qué se convierten los estados, tipos, prioridades y etiquetas."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Done in Jira"
+msgstr "Hecho en Jira"
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Edit the label %{name}"
+msgstr "Editar la etiqueta %{name}"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Epics always become goals."
+msgstr "Las épicas siempre se convierten en objetivos."
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Everything chosen has been fetched from Jira. Check these three before Import."
+msgstr "Se ha obtenido de Jira todo lo elegido. Revisa estos tres puntos antes de importar."
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Find a label"
+msgstr "Buscar una etiqueta"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Give the label %{name} a name."
+msgstr "Ponle un nombre a la etiqueta %{name}."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "In progress in Jira"
+msgstr "En curso en Jira"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "In review in Jira"
+msgstr "En revisión en Jira"
+
+#: lib/kanban_web/live/import_live/mapping.html.heex
+#, elixir-autogen, elixir-format
+msgid "Load the new mapping"
+msgstr "Cargar la nueva asignación"
+
+#: lib/kanban_web/live/import_live/mapping.ex
+#: lib/kanban_web/live/import_live/mapping.html.heex
+#, elixir-autogen, elixir-format
+msgid "Mapping"
+msgstr "Asignación"
+
+#: lib/kanban_web/live/import_live/mapping.ex
+#, elixir-autogen, elixir-format
+msgid "Mapping saved."
+msgstr "Asignación guardada."
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Merge into %{name}"
+msgstr "Combinar en %{name}"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Not started in Jira"
+msgstr "Sin iniciar en Jira"
+
+#: lib/kanban_web/live/import_live/mapping.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can change the mapping."
+msgstr "Solo un administrador de la organización puede cambiar la asignación."
+
+#: lib/kanban_web/live/import_live/mapping.html.heex
+#, elixir-autogen, elixir-format
+msgid "Only the issues imported directly count here. Work that has not started is rewritten instead, so a value only it has is not listed."
+msgstr "Aquí solo cuentan las incidencias importadas directamente. El trabajo sin iniciar se reescribe en su lugar, así que un valor que solo tenga ese trabajo no aparece."
+
+#: lib/kanban_web/live/import_live/mapping.html.heex
+#, elixir-autogen, elixir-format
+msgid "Reading the fetched issues…"
+msgstr "Leyendo las incidencias obtenidas…"
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Ready is not offered: an agent could claim the work before anyone has looked at it."
+msgstr "«Listo» no se ofrece: un agente podría tomar el trabajo antes de que alguien lo haya revisado."
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Rename a label, choose its color, or give it another label's name to merge the two."
+msgstr "Cambia el nombre de una etiqueta, elige su color o ponle el nombre de otra etiqueta para combinar las dos."
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Separate"
+msgstr "Separar"
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Separate the label %{name}"
+msgstr "Separar la etiqueta %{name}"
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Showing the first %{shown} of %{found} labels. Search to find the others."
+msgstr "Se muestran las primeras %{shown} de %{found} etiquetas. Busca para encontrar las demás."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Some of these issues are under an epic, so they cannot become goals."
+msgstr "Algunas de estas incidencias están bajo una épica, así que no pueden convertirse en objetivos."
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Stories with sub-tasks become goals"
+msgstr "Las historias con subtareas se convierten en objetivos"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Sub-tasks cannot become goals."
+msgstr "Las subtareas no pueden convertirse en objetivos."
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The issues imported directly bring no labels."
+msgstr "Las incidencias importadas directamente no traen etiquetas."
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The issues imported directly have no priority."
+msgstr "Las incidencias importadas directamente no tienen prioridad."
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The issues imported directly have no status."
+msgstr "Las incidencias importadas directamente no tienen estado."
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The issues imported directly have no type."
+msgstr "Las incidencias importadas directamente no tienen tipo."
+
+#: lib/kanban_web/live/import_live/mapping.ex
+#, elixir-autogen, elixir-format
+msgid "The mapping can no longer be changed."
+msgstr "La asignación ya no se puede cambiar."
+
+#: lib/kanban_web/live/import_live/mapping.html.heex
+#, elixir-autogen, elixir-format
+msgid "The mapping could not be loaded. Reload the page to try again."
+msgstr "No se pudo cargar la asignación. Recarga la página para intentarlo de nuevo."
+
+#: lib/kanban_web/live/import_live/mapping.ex
+#, elixir-autogen, elixir-format
+msgid "The mapping was changed on another page. It is shown here now: change it again."
+msgstr "La asignación se cambió en otra página. Ahora se muestra aquí: vuelve a hacer tu cambio."
+
+#: lib/kanban_web/live/import_live/mapping.html.heex
+#, elixir-autogen, elixir-format
+msgid "The mapping was changed on another page. Load it to go on; what you have not saved here is dropped."
+msgstr "La asignación se cambió en otra página. Cárgala para continuar; lo que no hayas guardado aquí se pierde."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The new name for %{name} has characters that cannot be stored."
+msgstr "El nuevo nombre de %{name} tiene caracteres que no se pueden guardar."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The new name for %{name} is too long. Keep it to %{count} characters or fewer."
+msgstr "El nuevo nombre de %{name} es demasiado largo. Usa %{count} caracteres como máximo."
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "This import has %{count} such issue."
+msgid_plural "This import has %{count} such issues."
+msgstr[0] "Esta importación tiene %{count} incidencia así."
+msgstr[1] "Esta importación tiene %{count} incidencias así."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This page no longer matches the import. Reload it and try again."
+msgstr "Esta página ya no coincide con la importación. Recárgala e inténtalo de nuevo."
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Up to %{count} characters. Type another label's name to merge this one into it."
+msgstr "Hasta %{count} caracteres. Escribe el nombre de otra etiqueta para combinar esta en ella."
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "What to map"
+msgstr "Qué asignar"
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "a goal or initiative cannot be a dependency"
+msgstr "un objetivo o una iniciativa no puede ser una dependencia"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Import has been pressed, so the mapping can no longer be changed."
+msgstr "La importación ya se inició, así que la asignación ya no se puede cambiar."
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing was imported: the import has changed since this preview was built. Look at the new preview, then press Import again."
+msgstr "No se importó nada: la importación ha cambiado desde que se creó esta vista previa. Revisa la nueva vista previa y pulsa «Importar» otra vez."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The label %{name} is merged into %{target}, which this change removes. Separate it on the Labels tab first."
+msgstr "La etiqueta %{name} está combinada en %{target}, que este cambio elimina. Sepárala primero en la pestaña «Etiquetas»."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The mapping can be changed once the fetch has finished."
+msgstr "La asignación se podrá cambiar cuando termine la obtención."
+
+#: lib/kanban_web/live/import_live/mapping.ex
+#, elixir-autogen, elixir-format
+msgid "The mapping can no longer be changed. What you had not saved here was dropped."
+msgstr "La asignación ya no se puede cambiar. Se descartó lo que no habías guardado aquí."
+
+#: lib/kanban_web/live/import_live/mapping.ex
+#, elixir-autogen, elixir-format
+msgid "The mapping was being read again, so your last change may not be saved. Check it."
+msgstr "La asignación se estaba leyendo de nuevo, así que es posible que tu último cambio no se haya guardado. Compruébalo."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This change adds a label called %{name}, and another label already has that name. Rename that one on the Labels tab first."
+msgstr "Este cambio añade una etiqueta llamada %{name}, y otra etiqueta ya tiene ese nombre. Cambia primero el nombre de esa en la pestaña «Etiquetas»."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This import failed, so its mapping can no longer be changed."
+msgstr "Esta importación falló, así que su asignación ya no se puede cambiar."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This import was cancelled, so its mapping can no longer be changed."
+msgstr "Esta importación se canceló, así que su asignación ya no se puede cambiar."
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgctxt "Jira"
+msgid "%{count} issue"
+msgid_plural "%{count} issues"
+msgstr[0] "%{count} incidencia"
+msgstr[1] "%{count} incidencias"

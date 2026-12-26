@@ -94,6 +94,29 @@ defmodule Kanban.Imports.Mapping.ClosedTest do
       assert Closed.closed_ids(items, results, [], []) == MapSet.new()
     end
 
+    test "a resolution from before the work was finished says nothing about it" do
+      resolved_at = ~U[2026-10-05 10:00:00Z]
+      finished_at = ~U[2026-10-06 10:00:00Z]
+      overrides = [resolution: "Won't Do", resolved_at: resolved_at]
+
+      # In a status the mapping counts as Done, and Jira does not.
+      reopened = jira_item("PROJ-1", [status: jira_status(:in_progress)] ++ overrides)
+      # Still done in Jira, so its resolution holds.
+      done = jira_item("PROJ-2", [status: jira_status(:done)] ++ overrides)
+
+      closed_ids = fn completed_at ->
+        attrs = %{status: :completed, completed_at: completed_at}
+        items = [reopened, done]
+
+        items
+        |> Closed.closed_ids(Enum.map(items, &result(&1, %{attrs: attrs})), [], [])
+        |> keys()
+      end
+
+      assert closed_ids.(finished_at) == ["PROJ-2"]
+      assert closed_ids.(resolved_at) == ["PROJ-1", "PROJ-2"]
+    end
+
     test "an epic counts when nothing alive is under it" do
       epic = closed_epic("PROJ-1", "Cancelled")
 

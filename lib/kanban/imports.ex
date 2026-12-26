@@ -6,7 +6,7 @@ defmodule Kanban.Imports do
   import pages, workers and rewrite API call only this module, which
   delegates to the focused modules beside it (`Kanban.Imports.Page`,
   `Kanban.Imports.Scoping`, `Kanban.Imports.Fetch`, `Kanban.Imports.Paths`,
-  `Kanban.Imports.Importing`, `Kanban.Imports.Rewrites`,
+  `Kanban.Imports.MappingChoice`, `Kanban.Imports.Importing`, `Kanban.Imports.Rewrites`,
   `Kanban.Imports.Review`, `Kanban.Imports.Attachments.Retry`,
   `Kanban.Imports.Undo`). Each action
   that starts or advances an import checks `authorize/4` first: the
@@ -28,6 +28,9 @@ defmodule Kanban.Imports do
   alias Kanban.Imports.Fetch
   alias Kanban.Imports.FileChoice
   alias Kanban.Imports.Importing
+  alias Kanban.Imports.Mapping.Overview
+  alias Kanban.Imports.Mapping.Validation
+  alias Kanban.Imports.MappingChoice
   alias Kanban.Imports.Page
   alias Kanban.Imports.Paths
   alias Kanban.Imports.Planner
@@ -141,10 +144,24 @@ defmodule Kanban.Imports do
           {:ok, Run.t()} | {:error, run_error() | :not_fetched}
   defdelegate undo_leave(scope, run, group, opts \\ []), to: Paths
 
+  @doc "See `Kanban.Imports.Paths.left_choices/1`."
+  @spec left_choices(Run.t()) :: %{String.t() => map()}
+  defdelegate left_choices(run), to: Paths
+
   @doc "See `Kanban.Imports.FileChoice.choose/4`."
   @spec choose_files(Scope.t() | nil, Run.t(), FileChoice.choice(), keyword()) ::
           {:ok, Run.t()} | {:error, run_error() | :not_fetched}
   defdelegate choose_files(scope, run, choice, opts \\ []), to: FileChoice, as: :choose
+
+  @doc "See `Kanban.Imports.MappingChoice.load/2`."
+  @spec load_mapping(Scope.t() | nil, integer()) ::
+          {:ok, %{run: Run.t(), overview: Overview.t() | nil}} | {:error, :not_found}
+  defdelegate load_mapping(scope, run_id), to: MappingChoice, as: :load
+
+  @doc "See `Kanban.Imports.MappingChoice.save/5`."
+  @spec save_mapping(Scope.t() | nil, Run.t(), integer(), Validation.change(), keyword()) ::
+          {:ok, Run.t()} | {:error, MappingChoice.error()}
+  defdelegate save_mapping(scope, run, version, change, opts \\ []), to: MappingChoice, as: :save
 
   @doc "See `Kanban.Imports.FileChoice.link_only?/1`."
   @spec link_only?(Run.t()) :: boolean()
@@ -157,7 +174,7 @@ defmodule Kanban.Imports do
 
   @doc "See `Kanban.Imports.Importing.start_import/3`."
   @spec start_import(Scope.t() | nil, Run.t(), keyword()) ::
-          {:ok, Run.t()} | {:error, run_error() | :not_importable}
+          {:ok, Run.t()} | {:error, run_error() | :not_importable | :plan_changed}
   defdelegate start_import(scope, run, opts \\ []), to: Importing
 
   @doc "See `Kanban.Imports.Importing.board_entries/1`."

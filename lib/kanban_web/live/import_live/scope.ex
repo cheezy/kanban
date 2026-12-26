@@ -44,6 +44,7 @@ defmodule KanbanWeb.ImportLive.Scope do
   use KanbanWeb, :live_view
 
   alias Kanban.Imports
+  alias KanbanWeb.ImportLive.Refusal
   alias KanbanWeb.ImportLive.ScopeLists
   alias KanbanWeb.ImportLive.ScopeMessages
   alias KanbanWeb.ImportLive.ScopeParts
@@ -74,12 +75,7 @@ defmodule KanbanWeb.ImportLive.Scope do
     end
   end
 
-  defp mount_state(socket, _not_admin, _params) do
-    {:ok,
-     socket
-     |> put_flash(:error, gettext("Imports are run by an org-admin of this Organization."))
-     |> redirect(to: ~p"/imports")}
-  end
+  defp mount_state(socket, not_admin, _params), do: {:ok, Refusal.to_imports(socket, not_admin)}
 
   defp assign_run(socket, run) do
     saved = Imports.Scope.chosen(run.scope)

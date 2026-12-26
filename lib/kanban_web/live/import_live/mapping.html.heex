@@ -1,0 +1,111 @@
+<Layouts.app flash={@flash} current_scope={@current_scope} active={:imports}>
+  <div id="import-mapping-page" class="stride-screen px-4 pb-6 pt-5 md:px-7 md:pb-7">
+    <header style="padding-bottom: 14px;">
+      <.link
+        navigate={~p"/imports/#{@run.id}"}
+        id="back-to-run"
+        style="font-size: 13px; color: var(--ink-2);"
+      >
+        {gettext("Back to the import")}
+      </.link>
+      <h1
+        id="import-mapping-title"
+        style="margin: 8px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -0.025em; color: var(--ink);"
+      >
+        {gettext("Mapping")}
+      </h1>
+      <p style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); max-width: 720px; text-wrap: pretty; line-height: 1.55;">
+        {gettext(
+          "Choose what Jira's statuses, types, priorities and labels become. The preview shows a change as soon as it is saved."
+        )}
+      </p>
+      <p
+        :if={@run.status == :fetched}
+        id="mapping-direct-only"
+        style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); max-width: 720px; text-wrap: pretty; line-height: 1.55;"
+      >
+        {gettext(
+          "Only the issues imported directly count here. Work that has not started is rewritten instead, so a value only it has is not listed."
+        )}
+      </p>
+      <p :if={@run.status == :fetched} style="margin: 8px 0 0; font-size: 13px;">
+        <.link
+          navigate={~p"/imports/#{@run.id}/preview"}
+          id="mapping-preview-link"
+          style="color: var(--color-primary);"
+        >
+          {gettext("Preview what Import will write.")}
+        </.link>
+      </p>
+    </header>
+
+    <p
+      :if={@run.status != :fetched}
+      id="mapping-read-only"
+      role="status"
+      style="margin: 0; font-size: 13px; font-weight: 600; color: var(--ink); max-width: 720px; line-height: 1.55;"
+    >
+      {MappingMessages.read_only(@run.status)}
+    </p>
+
+    <p
+      :if={@run.status == :fetched and is_nil(@overview) and @loading?}
+      id="mapping-loading"
+      role="status"
+      style="margin: 0; font-size: 13px; color: var(--ink-2);"
+    >
+      {gettext("Reading the fetched issues…")}
+    </p>
+
+    <p
+      :if={@failed?}
+      id="mapping-failed"
+      role="alert"
+      style="margin: 0; font-size: 13px; color: var(--st-blocked); line-height: 1.55;"
+    >
+      {gettext("The mapping could not be loaded. Reload the page to try again.")}
+    </p>
+
+    <div :if={@overview}>
+      <div
+        :if={@changed_elsewhere?}
+        id="mapping-changed"
+        role="alert"
+        style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 18px; margin-bottom: 14px; max-width: 720px;"
+      >
+        <p style="margin: 0; flex: 1 1 280px; font-size: 13px; color: var(--ink); line-height: 1.55;">
+          {gettext(
+            "The mapping was changed on another page. Load it to go on; what you have not saved here is dropped."
+          )}
+        </p>
+        <.button type="button" id="mapping-reload" phx-click="reload">
+          {gettext("Load the new mapping")}
+        </.button>
+      </div>
+
+      <MappingParts.tabs run_id={@run.id} tab={@tab} drafts={@drafts} />
+
+      <MappingParts.table_form
+        :if={@tab != :labels}
+        tab={@tab}
+        overview={@overview}
+        version={@version}
+        drafts={Map.get(@drafts, @tab, %{})}
+        errors={@errors}
+        loading={@loading?}
+      />
+      <MappingParts.labels
+        :if={@tab == :labels}
+        labels={@labels}
+        found={@found}
+        total={length(@overview.labels)}
+        query={@query}
+        editing={@editing}
+        label_form={@label_form}
+        merge_into={@merge_into}
+        errors={@errors}
+        loading={@loading?}
+      />
+    </div>
+  </div>
+</Layouts.app>

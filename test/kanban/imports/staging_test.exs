@@ -7,6 +7,8 @@ defmodule Kanban.Imports.StagingTest do
   import Kanban.WorkspacesFixtures
 
   alias Kanban.Imports.Item
+  alias Kanban.Imports.Mapping.Overview
+  alias Kanban.Imports.Planner
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
   alias Kanban.Imports.Staging
@@ -341,6 +343,42 @@ defmodule Kanban.Imports.StagingTest do
       assert Enum.all?(items, &(&1.run_id == run.id))
       assert hd(items).data == item("1").data
     end
+  end
+
+  describe "mapping_items/1" do
+    test "leaves out the large parts of an issue, and lists the same mapping", %{run: run} do
+      stage_full_items(run, [
+        jira_item("PROJ-1",
+          body: "Long",
+          status: jira_status(:in_progress),
+          labels: ["api"],
+          comments: [jira_comment("Hello", ~U[2026-10-01 09:00:00Z])],
+          links: [jira_blocks("PROJ-2")],
+          transitions: [jira_move(:todo, :in_progress, ~U[2026-10-01 09:00:00Z])]
+        ),
+        jira_epic("PROJ-2", jira_status(:done))
+      ])
+
+      items = Staging.mapping_items(run)
+      full = Staging.plan_items(run)
+
+      assert Enum.map(items, & &1.key) == ["PROJ-1", "PROJ-2"]
+
+      for {item, whole} <- Enum.zip(items, full) do
+        left_out = Map.keys(whole.data) -- Map.keys(item.data)
+
+        assert Enum.sort(left_out) ==
+                 ~w(attachments body comments hidden_file_ids hidden_file_marks links transitions)
+
+        assert %{item | data: nil, __meta__: nil} == %{whole | data: nil, __meta__: nil}
+      end
+
+      assert overview(run, items) == overview(run, full)
+      assert overview(run, items).items == 2
+    end
+
+    defp overview(run, staged),
+      do: run |> Planner.imported_items(staged) |> Overview.build(nil)
   end
 
   describe "items_data/2" do

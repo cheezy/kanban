@@ -10,10 +10,12 @@ defmodule KanbanWeb.ImportLive.PreviewTest do
   import Kanban.OrganizationsFixtures
   import Kanban.WorkspacesFixtures
 
+  alias Kanban.Accounts.Scope
   alias Kanban.FeatureFlags
   alias Kanban.Imports
   alias Kanban.Imports.Fetch
   alias Kanban.Imports.Item
+  alias Kanban.Imports.Mapping
   alias Kanban.Imports.Workers.ImportWorker
   alias Kanban.Organizations.OrganizationMember
   alias Kanban.Repo
@@ -115,6 +117,15 @@ defmodule KanbanWeb.ImportLive.PreviewTest do
     {:ok, view, _html} = live(logged_in(ctx, ctx.org_admin), ~p"/imports/#{ctx.run.id}/preview")
     render_async(view, 2_000)
     view
+  end
+
+  # A mapping saved on another page, with its broadcast still on the way.
+  defp map_doing_to_review(run) do
+    mapping = %Mapping{statuses: %{"3" => %{"column" => "Review"}}}
+
+    run
+    |> Ecto.Changeset.change(mapping: Mapping.to_stored(mapping), mapping_version: 1)
+    |> Repo.update!()
   end
 
   describe "the plan" do
@@ -246,6 +257,21 @@ defmodule KanbanWeb.ImportLive.PreviewTest do
       assert has_element?(view, "#preview-board-OPS .board-tasks", "1 task")
     end
 
+    test "work left in Jira, or put back, on another page is shown", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+      scope = Scope.for_user(ctx.org_admin)
+      assert has_element?(view, "#preview-board-STRA .board-rewrite [data-group=STRA-1]")
+
+      {:ok, _run} = Imports.leave_in_jira(scope, ctx.run, "STRA-1", "Later")
+      render_async(view, 2_000)
+      assert has_element?(view, "#preview-board-STRA .board-left [data-group=STRA-1]")
+
+      {:ok, _run} = Imports.undo_leave(scope, ctx.run, "STRA-1")
+      render_async(view, 2_000)
+      assert has_element?(view, "#preview-board-STRA .board-rewrite [data-group=STRA-1]")
+    end
+
     @tag :capture_log
     test "a plan that cannot be built keeps Import disabled", ctx do
       stage_full_items(ctx.run, items())
@@ -334,6 +360,24 @@ defmodule KanbanWeb.ImportLive.PreviewTest do
       assert all_enqueued(worker: ImportWorker) == []
     end
 
+    test "Import never writes a mapping the page has not shown", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+      map_doing_to_review(ctx.run)
+
+      view |> element("#import-button") |> render_click()
+      assert render(view) =~ "Nothing was imported"
+      assert %{status: :fetched} = Repo.reload!(ctx.run)
+      assert all_enqueued(worker: ImportWorker) == []
+
+      # The new plan is shown, and that one is imported.
+      render_async(view, 2_000)
+      assert has_element?(view, "#preview-board-STRA [data-column=Review]", "Review 1")
+      view |> element("#import-button") |> render_click()
+      assert_redirect(view, ~p"/imports/#{ctx.run.id}")
+      assert %{status: :importing} = Repo.reload!(ctx.run)
+    end
+
     test "a member's click is refused", ctx do
       stage_full_items(ctx.run, items())
       view = open_page(ctx)
@@ -393,6 +437,17 @@ defmodule KanbanWeb.ImportLive.PreviewTest do
       Repo.delete!(ctx.run)
       Fetch.broadcast(ctx.run)
       assert_redirect(view, ~p"/imports")
+    end
+
+    test "a choice that finds a newer mapping shows its plan", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+      map_doing_to_review(ctx.run)
+
+      tick(view, true)
+      render_async(view, 2_000)
+      assert has_element?(view, "#preview-link-only[checked]")
+      assert has_element?(view, "#preview-board-STRA [data-column=Review]", "Review 1")
     end
 
     test "Import keeps the choice, and no plan is built again for it", ctx do

@@ -30,6 +30,11 @@ defmodule Kanban.Imports.Mapping.Defaults do
     done: %{"column" => "Done", "status" => "completed"}
   }
 
+  # The status that goes with each column, whatever the Jira category.
+  @column_statuses Map.new(@status_targets, fn {_category, target} ->
+                     {target["column"], target["status"]}
+                   end)
+
   @unknown_status_target %{"column" => "Backlog", "status" => "open"}
 
   @categories Map.keys(@status_targets)
@@ -55,7 +60,7 @@ defmodule Kanban.Imports.Mapping.Defaults do
 
   @open_sprint_states ["active", "future"]
 
-  @label_max_length 40
+  @label_max_length Mapping.label_max_length()
 
   @doc """
   The default mapping for `items`: a status, type and priority entry for
@@ -76,11 +81,19 @@ defmodule Kanban.Imports.Mapping.Defaults do
     }
   end
 
-  defp default_labels(items) do
-    rules = Mapping.default_label_rules()
+  defp default_labels(items),
+    do: labels_for(items, Mapping.default_label_rules(), fn _item -> nil end)
 
+  @doc """
+  The merged labels `items` bring (`merge_labels/1`). `column_of` gives the
+  column an item lands in, which decides its `jira-status:` label, or nil for
+  its status's default column.
+  """
+  @spec labels_for([Item.t()], map() | nil, (Item.t() -> String.t() | nil)) ::
+          %{String.t() => %{String.t() => term()}}
+  def labels_for(items, label_rules, column_of) when is_list(items) do
     items
-    |> Enum.flat_map(&label_names(&1, rules))
+    |> Enum.flat_map(&label_names(&1, label_rules, column_of.(&1)))
     |> merge_labels()
   end
 
@@ -103,6 +116,15 @@ defmodule Kanban.Imports.Mapping.Defaults do
   @spec status_target(Item.category() | nil) :: %{String.t() => String.t()}
   def status_target(category) when category in @categories, do: @status_targets[category]
   def status_target(_category), do: @unknown_status_target
+
+  @doc """
+  The Stride status of a task in `column`, so that the two always agree.
+
+      iex> Kanban.Imports.Mapping.Defaults.status_for_column("Review")
+      "in_progress"
+  """
+  @spec status_for_column(String.t()) :: String.t()
+  def status_for_column(column), do: Map.fetch!(@column_statuses, column)
 
   @doc "A status category as a string, or nil when it is not a known one."
   @spec category_string(Item.category() | nil) :: String.t() | nil
@@ -236,10 +258,22 @@ defmodule Kanban.Imports.Mapping.Defaults do
     |> Enum.reduce(%{}, &merge_label/2)
   end
 
-  @doc "True when a label name can be stored and is not blank."
+  @doc """
+  True when a label name can be stored and shows something once it is shortened
+  (`Kanban.ChangesetText.visible?/1`), as Stride requires of a label.
+
+      iex> Kanban.Imports.Mapping.Defaults.usable_label?("Backend")
+      true
+      iex> Kanban.Imports.Mapping.Defaults.usable_label?("\\u200B")
+      false
+  """
   @spec usable_label?(term()) :: boolean()
-  def usable_label?(name),
-    do: is_binary(name) and ChangesetText.storable?(name) and String.trim(name) != ""
+  def usable_label?(name) do
+    is_binary(name) and ChangesetText.storable?(name) and
+      name |> kept_name() |> ChangesetText.visible?()
+  end
+
+  defp kept_name(name), do: name |> String.trim() |> Mapping.shorten_label()
 
   defp merge_label(name, labels) do
     key = Mapping.label_key(name)
@@ -251,7 +285,7 @@ defmodule Kanban.Imports.Mapping.Defaults do
   end
 
   defp new_label(name) do
-    kept = name |> String.trim() |> Mapping.shorten_label()
+    kept = kept_name(name)
     %{"name" => kept, "color" => label_color(kept), "merged" => []}
   end
 

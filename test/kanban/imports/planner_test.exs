@@ -118,6 +118,13 @@ defmodule Kanban.Imports.PlannerTest do
   defp replace(items, key, fun),
     do: Enum.map(items, &if(&1.external_key == key, do: fun.(&1), else: &1))
 
+  test "imported_items/2 gives the items Import writes directly, and none that is rewritten" do
+    items = Planner.imported_items(run(), staged(run(), fixture_items()))
+
+    assert items |> Enum.map(& &1.external_key) |> Enum.sort() ==
+             ~w(OPS-3 STRA-10 STRA-11 STRA-13 STRA-20 STRA-21 STRA-30)
+  end
+
   describe "plan/2" do
     test "plan/2 counts the fixture run" do
       plan = plan(run(), fixture_items())

@@ -109,14 +109,25 @@ defmodule Kanban.Imports.PathsTest do
   end
 
   describe "Staging.split_items/1" do
-    test "loads only what Split reads, keeping kind, resolution and title", ctx do
+    test "loads only what Split reads, keeping kind, resolution, status and title", ctx do
+      stage_full_items(ctx.run, [jira_item("STRA-40", status: jira_status(:done))])
       items = Staging.split_items(ctx.run)
 
-      assert length(items) == length(@specs)
+      assert length(items) == length(@specs) + 1
       epic = Enum.find(items, &(&1.key == "STRA-1"))
-      assert epic.data == %{"kind" => "epic", "resolution" => nil, "title" => "Billing"}
+
+      assert epic.data == %{
+               "kind" => "epic",
+               "resolution" => nil,
+               "status" => nil,
+               "title" => "Billing"
+             }
+
       assert epic.run_id == ctx.run.id
       assert Enum.find(items, &(&1.key == "STRA-11")).status_category == "in_progress"
+
+      assert %{"id" => "5", "name" => "Done"} =
+               Enum.find(items, &(&1.key == "STRA-40")).data["status"]
     end
   end
 
@@ -294,6 +305,21 @@ defmodule Kanban.Imports.PathsTest do
     end
   end
 
+  test "the run's other open pages are told of each choice, and of nothing refused", ctx do
+    :ok = Imports.subscribe_run(ctx.admin_page_scope, ctx.run.id)
+    id = ctx.run.id
+
+    {:ok, _run} = Imports.leave_in_jira(ctx.admin_scope, ctx.run, "STRA-1", "One")
+    assert_receive {:import_run_updated, %{id: ^id}}
+
+    {:ok, _run} = Imports.undo_leave(ctx.admin_scope, ctx.run, "STRA-1")
+    assert_receive {:import_run_updated, %{id: ^id}}
+
+    {:error, :unknown_group} = Imports.leave_in_jira(ctx.admin_scope, ctx.run, "STRA-20", "One")
+    {:error, :forbidden} = Imports.undo_leave(ctx.member_scope, ctx.run, "STRA-1")
+    refute_receive {:import_run_updated, _}, 50
+  end
+
   describe "undo_leave/3" do
     test "puts a row back and keeps the others", ctx do
       {:ok, _run} = Imports.leave_in_jira(ctx.admin_scope, ctx.run, "STRA-1", "One")
@@ -338,6 +364,16 @@ defmodule Kanban.Imports.PathsTest do
 
       entries = Split.split(run, Staging.split_items(run))
       assert Enum.map(rows, & &1.import) == Enum.map(entries, & &1.import)
+    end
+
+    test "a row with nothing left to rewrite is not left in Jira", ctx do
+      choice = %{"reason" => "Later", "by_id" => ctx.admin.id, "at" => "2026-12-13T10:00:00Z"}
+      left = %{"STRA-10" => choice, "STRA-20" => choice}
+      run = %{ctx.run | options: %{"left_in_jira" => left}}
+
+      rows = run |> Paths.split_rows(Staging.split_items(run)) |> Map.new(&{&1.id, &1})
+      assert rows["STRA-10"].left_in_jira.reason == "Later"
+      assert rows["STRA-20"].left_in_jira == nil
     end
   end
 

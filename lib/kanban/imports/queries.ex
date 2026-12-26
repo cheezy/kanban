@@ -160,33 +160,39 @@ defmodule Kanban.Imports.Queries do
 
   @doc """
   Changes the `options` of a `fetched` run with `fun`, which gets the stored
-  options and returns `{:ok, options}` or `{:error, reason}`.
-
-  In one transaction it takes the share lock on the workspace row (refusing
-  an archived workspace), then locks the run row, so two changes to the same
-  run's options run one after the other and neither is lost. Returns
-  `{:ok, run}`, `{:error, :stale}` when the run is gone, `{:error,
-  :not_fetched}` when it is no longer `fetched`, `{:error,
-  :workspace_archived}`, or `fun`'s error.
+  options and returns `{:ok, options}` or `{:error, reason}`. Locks and
+  returns as `update_fetched_run/2` does.
   """
   @spec update_fetched_options(Run.t(), (map() -> {:ok, map()} | {:error, term()})) ::
           {:ok, Run.t()} | {:error, term()}
-  def update_fetched_options(%Run{id: id, workspace_id: workspace_id}, fun)
-      when is_function(fun, 1) do
-    Repo.transact(fn ->
-      with :ok <- lock_live_workspace(workspace_id),
-           {:ok, run} <- locked_fetched_run(workspace_id, id) do
-        change_options(run, fun)
-      end
+  def update_fetched_options(%Run{} = run, fun) when is_function(fun, 1) do
+    update_fetched_run(run, fn locked ->
+      with {:ok, options} <- fun.(locked.options || %{}), do: {:ok, [options: options]}
     end)
   end
 
-  defp change_options(%Run{} = run, fun) do
-    with {:ok, options} <- fun.(run.options || %{}) do
-      run
-      |> Ecto.Changeset.change(options: options)
-      |> Repo.update()
-    end
+  @doc """
+  Changes a `fetched` run with `fun`, which gets the run as it is now and
+  returns `{:ok, changes}`, a keyword list of fields (`[]` to change
+  nothing), or `{:error, reason}`.
+
+  In one transaction it takes the share lock on the workspace row (refusing
+  an archived workspace), then locks the run row, so two changes to the same
+  run happen one after the other and neither is lost. Returns `{:ok, run}`,
+  `{:error, :stale}` when the run is gone, `{:error, :not_fetched}` when it is
+  no longer `fetched`, `{:error, :workspace_archived}`, or `fun`'s error.
+  """
+  @spec update_fetched_run(Run.t(), (Run.t() -> {:ok, keyword()} | {:error, term()})) ::
+          {:ok, Run.t()} | {:error, term()}
+  def update_fetched_run(%Run{id: id, workspace_id: workspace_id}, fun)
+      when is_function(fun, 1) do
+    Repo.transact(fn ->
+      with :ok <- lock_live_workspace(workspace_id),
+           {:ok, run} <- locked_fetched_run(workspace_id, id),
+           {:ok, changes} <- fun.(run) do
+        run |> Ecto.Changeset.change(changes) |> Repo.update()
+      end
+    end)
   end
 
   defp locked_fetched_run(workspace_id, run_id) do

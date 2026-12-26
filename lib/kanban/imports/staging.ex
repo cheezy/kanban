@@ -34,6 +34,17 @@ defmodule Kanban.Imports.Staging do
   # eleven columns a row.
   @chunk_size 1_000
 
+  # The parts of an issue `mapping_items/1` leaves out.
+  @large_data_keys [
+    "body",
+    "comments",
+    "attachments",
+    "links",
+    "transitions",
+    "hidden_file_ids",
+    "hidden_file_marks"
+  ]
+
   @replaced_fields [
     :key,
     :issue_type,
@@ -137,7 +148,7 @@ defmodule Kanban.Imports.Staging do
   @doc """
   `run`'s staged items with only what `Kanban.Imports.Rewrite.Split` reads:
   `key`, `status_category`, `epic_key`, `parent_key`, and `kind`,
-  `resolution` and `title` from `data`, which is never loaded whole (staging
+  `resolution`, `status` and `title` from `data`, which is never loaded whole (staging
   can hold 500 MB). Items with no key are left out, since Split has nothing to
   place them by. The title and the resolution are untrusted Jira text.
   """
@@ -152,6 +163,7 @@ defmodule Kanban.Imports.Staging do
       parent_key: s.parent_key,
       kind: fragment("?->>'kind'", s.data),
       resolution: fragment("?->>'resolution'", s.data),
+      status: fragment("?->'status'", s.data),
       title: fragment("?->>'title'", s.data)
     })
     |> Repo.all()
@@ -165,7 +177,12 @@ defmodule Kanban.Imports.Staging do
       status_category: row.status_category,
       epic_key: row.epic_key,
       parent_key: row.parent_key,
-      data: %{"kind" => row.kind, "resolution" => row.resolution, "title" => row.title}
+      data: %{
+        "kind" => row.kind,
+        "resolution" => row.resolution,
+        "status" => row.status,
+        "title" => row.title
+      }
     }
   end
 
@@ -194,6 +211,30 @@ defmodule Kanban.Imports.Staging do
         :data
       ])
     )
+    |> Repo.all()
+  end
+
+  @doc """
+  `run`'s staged items as `plan_items/1` gives them, but without the large
+  parts of `data` the Mapping page never reads: the description, the
+  comments, the files, the links and the history. The page builds its lists
+  from them, and a save checks against them. The data is untrusted Jira text.
+  """
+  @spec mapping_items(Run.t()) :: [StagedItem.t()]
+  def mapping_items(%Run{id: run_id}) do
+    StagedItem
+    |> where([s], s.run_id == ^run_id and not is_nil(s.key))
+    |> order_by([s], asc: s.id)
+    |> select([s], %StagedItem{
+      id: s.id,
+      run_id: s.run_id,
+      external_id: s.external_id,
+      key: s.key,
+      status_category: s.status_category,
+      epic_key: s.epic_key,
+      parent_key: s.parent_key,
+      data: fragment("? - ?::text[]", s.data, ^@large_data_keys)
+    })
     |> Repo.all()
   end
 

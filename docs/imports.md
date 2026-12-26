@@ -181,7 +181,9 @@ The 90 days are fixed when the fetch starts. Jira reads the date in your Jira
 profile's time zone, so work done up to about two days earlier can come too.
 When Jira has no resolution date for a done issue, its task takes the date of
 its last move to a done status. So does an issue that was reopened after its
-resolution date and then closed again.
+resolution date and then closed again. When the [mapping](#check-the-mapping)
+moves a status into or out of Done, a task is completed on the day its issue
+entered a status that counts as Done, if that was after Jira's date.
 
 An issue counts as closed without being done when its Jira resolution is
 Won't Do, Won't Fix, Declined, Cannot Reproduce, Cancelled or Duplicate; any
@@ -196,7 +198,9 @@ started, stays on the board when the fetch brings it: always under **All done
 work**, and under the default when it was closed in those 90 days. Otherwise
 the epic is not fetched, and its open issues come without a goal. A
 not-started epic whose finished issues were all closed this way does not
-become an empty goal: it is rewritten, or left in Jira.
+become an empty goal: it is rewritten, or left in Jira. An issue that Jira
+reopened, and that the mapping counts as done all the same, was finished later,
+so its old resolution is ignored.
 
 Metrics and forecasts count imported done work on the day it was completed in
 Jira. Metrics show it at once, in the period they are set to. Forecasts use
@@ -234,6 +238,38 @@ and worklogs, it leaves out every file of that issue. It can only know of restri
 that the Jira account you connected with can read. The text to be rewritten
 goes to your team's agent and its model provider.
 
+### Check the mapping
+
+**Mapping**, linked from the run page and from the preview, shows what each
+Jira value of the work imported directly becomes. Every value starts with a
+default, so you can skip the page when the preview looks right. It has four
+tabs:
+
+- **Status**: the column each status goes to, Backlog, Doing, Review or Done.
+  Ready is not offered, because an agent could claim the work before anyone
+  has looked at it.
+- **Types**: whether each issue type becomes work, a defect or a goal. Epics
+  always become goals. A type can become a goal only when none of its issues
+  is a sub-task or under an epic, since a goal cannot be inside another.
+  **Stories with sub-tasks become goals** turns each issue that has imported
+  sub-tasks and no epic above it into a goal holding them.
+- **Priority**: the Stride priority each Jira priority becomes.
+- **Labels**: each label's name and color. Give a label the name of another
+  one to merge the two. **Separate** takes a label out again, with its name from
+  Jira: a name or color you gave it before the merge is not kept.
+
+A status whose name is not its column's brings a label with that name, such as
+`jira-status: QA Testing`, so moving a status can add or remove a label. A move
+that would undo a merge you made, or bring a second label of one name, is
+refused until you change the label.
+
+Choose **Save** on each tab you change. A change that is refused says why, and
+nothing of it is saved. An open preview shows a saved change at once. When
+somebody else saves the mapping while you have picks you have not saved, the
+page says so and does not overwrite their change. The mapping can be changed
+until **Import** is chosen. It applies to the work imported directly, not to
+the work being rewritten.
+
 ### 5. Preview and Import
 
 **Preview** shows, per board, the goals and tasks Import will write, the
@@ -241,7 +277,9 @@ columns they land in, the epics rewritten and left in Jira, the Jira links
 that cannot become dependencies, and any text that looks like a credential in
 work imported directly. Anything listed under **Fix these before Import**
 must be fixed first. Choose **Import**. Each board is written whole or not at
-all, and the run page updates as they finish.
+all, and the run page updates as they finish. If somebody changed the mapping
+or what is left in Jira after your preview was built, nothing is imported: the
+page says so and shows the new preview, and you choose **Import** again.
 
 Import copies the files attached in Jira. To copy none, tick **Link to Jira
 only** before you choose **Import**. The choice is saved as you tick it, holds
@@ -430,8 +468,7 @@ does not yet:
 - rewrite with any agent runtime other than Claude Code;
 - connect to Jira Data Center or sign in with OAuth: Jira Cloud with a
   classic API token only;
-- offer a mapping page, custom field mapping or **Invite** for unmatched
-  people;
+- offer custom field mapping or **Invite** for unmatched people;
 - discard a draft, rebuild a bundle or download all the Jira data;
 - re-sync with Jira, finish a migration or mark issues moved to Stride.
 

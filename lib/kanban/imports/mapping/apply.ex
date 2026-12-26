@@ -133,7 +133,7 @@ defmodule Kanban.Imports.Mapping.Apply do
     }
   end
 
-  defp put_status(draft, %Item{status: status}, %Mapping{statuses: statuses}) do
+  defp put_status(draft, %Item{status: status} = item, %Mapping{statuses: statuses}) do
     category = category(status)
     default = Defaults.status_target(category)
     entry = status_entry(statuses, Defaults.status_key(status)) || default
@@ -142,7 +142,15 @@ defmodule Kanban.Imports.Mapping.Apply do
     |> warn_unknown_status(category)
     |> put_column(entry["column"], default["column"])
     |> put_attr(:status, entry["status"] || default["status"])
+    |> drop_goal_review(item)
   end
+
+  # A goal's column follows its children, so its own status gives it no review
+  # to wait for, in a column it may never be in.
+  defp drop_goal_review(draft, %Item{kind: :epic}),
+    do: %{draft | attrs: Map.drop(draft.attrs, [:needs_review, :review_status])}
+
+  defp drop_goal_review(draft, _item), do: draft
 
   defp category(%{category: category}), do: category
   defp category(_status), do: nil
@@ -193,10 +201,17 @@ defmodule Kanban.Imports.Mapping.Apply do
     name = priority_name(item)
 
     draft
-    |> put_attr(:type, lookup(mapping.types, item.source_type) || Defaults.type_for(item))
+    |> put_attr(:type, type(item, lookup(mapping.types, item.source_type)))
     |> put_attr(:priority, lookup(mapping.priorities, name) || Defaults.priority_for(name))
     |> put_attr(:complexity, Defaults.complexity_for(item, mapping.complexity))
   end
+
+  # Section 11.4 keeps the two levels: an epic is always a goal, and nothing
+  # else is. A type mapped to goal has already given the issues that can be one
+  # the kind of an epic (`Kanban.Imports.Mapping.Promotion`).
+  defp type(%Item{kind: :epic} = item, _mapped), do: Defaults.type_for(item)
+  defp type(%Item{} = item, mapped) when mapped in [nil, "goal"], do: Defaults.type_for(item)
+  defp type(%Item{}, mapped), do: mapped
 
   defp priority_name(%Item{priority: %{name: name}}), do: name
   defp priority_name(%Item{}), do: nil
@@ -265,13 +280,16 @@ defmodule Kanban.Imports.Mapping.Apply do
     |> refuse_labels(refused)
   end
 
+  # Unique again once mapped: two Jira labels may be merged into one.
   defp to_labels(names, labels) do
     names
     |> Enum.uniq_by(&Mapping.label_key/1)
     |> Enum.map(&label(&1, labels))
+    |> Enum.uniq_by(&Mapping.label_key(&1.name))
   end
 
-  defp blank?(name), do: String.valid?(name) and String.trim(name) == ""
+  # Nothing to show, so nothing is lost: not reported as refused.
+  defp blank?(name), do: String.valid?(name) and not ChangesetText.visible?(name)
 
   defp label(name, labels) do
     case labels do

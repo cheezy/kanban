@@ -182,6 +182,25 @@ defmodule Kanban.Imports.Mapping.ApplyTest do
       end
     end
 
+    test "a goal waits for no review of its own" do
+      review = status("Code Review", :review)
+      assert %{needs_review: true, review_status: :pending} = run(item(status: review)).attrs
+
+      goal = run(item(kind: :epic, source_type: "Epic", status: review))
+      assert goal.valid?
+      assert %{type: :goal, needs_review: false, review_status: nil} = goal.attrs
+    end
+
+    test "an epic is always a goal, and a type mapped to goal makes nothing else one" do
+      epic = item(kind: :epic, source_type: "Epic")
+      assert run(epic, %Mapping{types: %{"Epic" => "work"}}).attrs.type == :goal
+
+      goals = %Mapping{types: %{"Story" => "goal", "Bug" => "goal"}}
+      assert run(item(parent_external_id: "1"), goals).attrs.type == :work
+      assert run(item(source_type: "Bug", kind: :subtask), goals).attrs.type == :defect
+      assert run(item(), %Mapping{types: %{"Story" => "defect"}}).attrs.type == :defect
+    end
+
     test "an initiative is skipped, never a task" do
       result = run(item(kind: :initiative, source_type: "Initiative"))
 
@@ -303,6 +322,14 @@ defmodule Kanban.Imports.Mapping.ApplyTest do
       assert run(Enum.at(items, 2), mapping).labels == [%{name: "Backend", color: "gray"}]
     end
 
+    test "two labels mapped to one name are on the task once" do
+      entry = %{"name" => "Server", "color" => "teal"}
+      mapping = %Mapping{labels: %{"api" => entry, "backend" => %{entry | "name" => "server "}}}
+
+      assert run(item(labels: ["api", "Backend"]), mapping).labels ==
+               [%{name: "Server", color: "teal"}]
+    end
+
     test "names over 40 characters are shortened in codepoints, then merged" do
       long = String.duplicate("é", 45)
       other = String.duplicate("É", 41)
@@ -352,6 +379,19 @@ defmodule Kanban.Imports.Mapping.ApplyTest do
 
       it = item(status: status("QA", :review))
       assert run(it, %Mapping{label_rules: %{"jira-status" => false}}).labels == []
+    end
+
+    test "a label with nothing to show is left out, without a warning" do
+      result = run(item(labels: ["\u200B", "  ", "api"]))
+      assert result.labels == [%{name: "api", color: "gray"}]
+      assert result.valid?
+      assert result.warnings == []
+    end
+
+    test "names that differ only by a dotted capital I are one label" do
+      it = item(labels: ["istanbul", "İstanbul"])
+      assert run(it).labels == [%{name: "istanbul", color: "gray"}]
+      assert it |> List.wrap() |> Defaults.from_items() |> Map.get(:labels) |> map_size() == 1
     end
 
     test "the jira-status: label compares with the column the mapping chose" do

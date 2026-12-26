@@ -6,8 +6,14 @@ defmodule Kanban.Imports.Mapping do
 
   A mapping is versioned JSON. Every table holds string keys and plain
   values, so it survives a `jsonb` round trip unchanged (`to_stored/1` and
-  `new/1`). `Kanban.Imports.Run` has no `mapping` column yet: the task that
-  stores a run's mapping adds it (section 17). The tables are:
+  `new/1`). `version` is the version of this format, not a count of changes:
+  that is the run's `mapping_version`.
+
+  A run stores only what an org-admin changed on the Mapping page
+  (`import_runs.mapping`), in the same tables but with only the changed
+  entries (`Kanban.Imports.Mapping.Edit`).
+  `Kanban.Imports.Mapping.Overlay.build/2` lays it over the defaults, which
+  gives the whole mapping described here. The tables are:
 
     * `statuses` - a Jira status (keyed by its id, or its name when it has
       none) to `%{"name", "category", "column", "status"}`
@@ -21,6 +27,8 @@ defmodule Kanban.Imports.Mapping do
       kept one
     * `label_rules` - which rule labels (`component:`, `release:`,
       `sprint:`, `jira-status:`, `initiative:`, `blocked`) are added
+    * `stories_as_goals` - whether an issue with sub-tasks and no epic
+      above it becomes a goal holding them (section 10.2), off by default
 
   `Kanban.Imports.Mapping.Defaults.from_items/1` builds the default mapping
   and `Kanban.Imports.Mapping.Apply.apply/2` applies one to an item.
@@ -42,6 +50,10 @@ defmodule Kanban.Imports.Mapping do
   # Ready is deliberately absent (section 10.3).
   @columns ["Backlog", "Doing", "Review", "Done"]
 
+  @types ["work", "defect", "goal"]
+
+  @priorities ["low", "medium", "high", "critical"]
+
   @label_max_length 40
 
   @default_complexity %{
@@ -58,7 +70,16 @@ defmodule Kanban.Imports.Mapping do
     "blocked" => true
   }
 
-  @fields [:version, :statuses, :types, :priorities, :complexity, :labels, :label_rules]
+  @fields [
+    :version,
+    :statuses,
+    :types,
+    :priorities,
+    :complexity,
+    :labels,
+    :label_rules,
+    :stories_as_goals
+  ]
 
   @type t :: %__MODULE__{
           version: pos_integer(),
@@ -67,7 +88,8 @@ defmodule Kanban.Imports.Mapping do
           priorities: %{String.t() => String.t()},
           complexity: %{String.t() => %{String.t() => number()}},
           labels: %{String.t() => %{String.t() => term()}},
-          label_rules: %{String.t() => boolean()}
+          label_rules: %{String.t() => boolean()},
+          stories_as_goals: boolean()
         }
 
   @primary_key false
@@ -79,6 +101,7 @@ defmodule Kanban.Imports.Mapping do
     field :complexity, :map, default: @default_complexity
     field :labels, :map, default: %{}
     field :label_rules, :map, default: @default_label_rules
+    field :stories_as_goals, :boolean, default: false
   end
 
   @doc "The mapping format version this module writes and reads."
@@ -95,6 +118,18 @@ defmodule Kanban.Imports.Mapping do
   @spec columns() :: [String.t()]
   def columns, do: @columns
 
+  @doc "The Stride types a Jira issue type can become, `goal` within the two levels only."
+  @spec types() :: [String.t()]
+  def types, do: @types
+
+  @doc "The Stride priorities a Jira priority can become, lowest first."
+  @spec priorities() :: [String.t()]
+  def priorities, do: @priorities
+
+  @doc "The longest label name Stride keeps, in codepoints."
+  @spec label_max_length() :: pos_integer()
+  def label_max_length, do: @label_max_length
+
   @doc "The default complexity thresholds of section 10.5 (a day is 8 hours)."
   @spec default_complexity() :: %{String.t() => %{String.t() => number()}}
   def default_complexity, do: @default_complexity
@@ -105,8 +140,8 @@ defmodule Kanban.Imports.Mapping do
 
   @doc """
   The changeset of a stored mapping. Every table must be present and the
-  version must be one this module reads. Deeper checks of the tables belong
-  to the mapping page's validation.
+  version must be one this module reads. What an org-admin may put in the
+  tables is checked by `Kanban.Imports.Mapping.Validation`.
   """
   @spec changeset(map()) :: Ecto.Changeset.t()
   def changeset(attrs) when is_map(attrs) do
@@ -137,14 +172,21 @@ defmodule Kanban.Imports.Mapping do
   @doc """
   The key labels are merged on (section 10.6): the name trimmed, shortened
   (`shorten_label/1`) and lowercased, which is how Stride keeps label names
-  unique on a board.
+  unique on a board. PostgreSQL lowers a dotted capital İ to a plain `i`, where
+  Elixir leaves a combining dot, so that dot is dropped.
 
       iex> Kanban.Imports.Mapping.label_key("  Backend ")
       "backend"
+      iex> Kanban.Imports.Mapping.label_key("İstanbul")
+      "istanbul"
   """
   @spec label_key(String.t()) :: String.t()
   def label_key(name) when is_binary(name) do
-    name |> String.trim() |> shorten_label() |> String.downcase()
+    name
+    |> String.trim()
+    |> shorten_label()
+    |> String.downcase()
+    |> String.replace("i\u0307", "i")
   end
 
   @doc """

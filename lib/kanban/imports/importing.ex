@@ -13,7 +13,10 @@ defmodule Kanban.Imports.Importing do
   progress entry per destination board, and enqueues one
   `Kanban.Imports.Workers.ImportWorker` per board with the run's id and the
   board's container key only. A job is never enqueued for a run that did not
-  move, and a run never moves without its jobs. Of two Import clicks, the
+  move, and a run never moves without its jobs. The page passes the preview it
+  shows, and a run whose mapping or plan is no longer that one is not moved
+  (`{:error, :plan_changed}`), so nothing is written that nobody was shown. Of
+  two Import clicks, the
   second finds the run already moved and gets `{:error, :stale}`. A project
   whose every not-started group was left in Jira, with nothing else to
   write, gets no board and so no rewrites; in the same transaction each of
@@ -98,6 +101,9 @@ defmodule Kanban.Imports.Importing do
   @type result ::
           {:ok, Writer.summary() | :already_written} | {:error, term()} | {:fail, String.t()}
 
+  @typedoc "A preview as it was shown: its plan, and the version of the mapping behind it."
+  @type shown :: %{plan: Planner.t(), mapping_version: non_neg_integer()}
+
   @doc "The fixed codes a failed board's `error` can hold."
   @spec board_error_codes() :: [String.t()]
   def board_error_codes, do: @board_error_codes
@@ -107,17 +113,19 @@ defmodule Kanban.Imports.Importing do
 
   Returns `{:ok, run}` with the run now `importing`, `{:error,
   :not_importable}` when the plan has a blocking error or no board to
-  write, or a run error (`t:Kanban.Imports.run_error/0`):
-  `:invalid_transition` for a run that is not fetched, `:stale` when
-  another request started it first, or `:workspace_archived`. Options:
-  `:surface` (default `:context`).
+  write, `{:error, :plan_changed}` when it is not the one shown, or a run
+  error (`t:Kanban.Imports.run_error/0`): `:invalid_transition` for a run that
+  is not fetched, `:stale` when another request started it first, or
+  `:workspace_archived`. Options: `:surface` (default `:context`) and `:shown`,
+  the preview the person was shown (`t:shown/0`); without it nothing is
+  compared.
   """
   @spec start_import(Scope.t() | nil, Run.t(), keyword()) ::
-          {:ok, Run.t()} | {:error, Imports.run_error() | :not_importable}
+          {:ok, Run.t()} | {:error, Imports.run_error() | :not_importable | :plan_changed}
   def start_import(scope, %Run{} = run, opts \\ []) do
     with :ok <- fetched(run),
          {:ok, workspace} <- rights(scope, run, opts),
-         {:ok, moved} <- in_transaction(fn -> begin_import(run, workspace) end) do
+         {:ok, moved} <- in_transaction(fn -> begin_import(run, workspace, opts) end) do
       Fetch.broadcast(moved)
       {:ok, moved}
     end
@@ -139,14 +147,30 @@ defmodule Kanban.Imports.Importing do
 
   # The plan is built under the run's lock, so a Leave in Jira saved on
   # another page cannot change it between the plan and the move.
-  defp begin_import(run, workspace) do
+  defp begin_import(run, workspace, opts) do
     with {:ok, locked} <- lock_unmoved(run),
-         {:ok, plan, keys} <- board_keys(locked),
+         {:ok, plan, keys} <- plan_to_write(locked, opts[:shown]),
          {:ok, moved} <- move_and_enqueue(locked, keys),
          :ok <- audit_unwritten_left(moved, plan, workspace) do
       {:ok, moved}
     end
   end
+
+  defp plan_to_write(run, shown) do
+    with {:ok, plan, keys} <- board_keys(run),
+         :ok <- as_shown(shown, run, plan) do
+      {:ok, plan, keys}
+    end
+  end
+
+  # The mapping's version is compared too: a label's new name changes what is
+  # written, but not the plan.
+  defp as_shown(nil, _run, _plan), do: :ok
+
+  defp as_shown(%{mapping_version: version, plan: plan}, %Run{mapping_version: version}, plan),
+    do: :ok
+
+  defp as_shown(_older, _run, _plan), do: {:error, :plan_changed}
 
   defp move_and_enqueue(locked, keys) do
     with {:ok, moved} <-

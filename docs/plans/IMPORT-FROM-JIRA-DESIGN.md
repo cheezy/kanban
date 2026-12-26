@@ -553,7 +553,7 @@ the rewrite adds its tasks to that goal at sign-off.
 | Not started, and its parent story (if it is a sub-task) not started | Rewritten |
 | Not started sub-task of a story that is in progress or in review | Imported directly with its story. It is part of the plan of the person doing the story, so it is not reworded under them |
 | In progress, in review | Imported directly |
-| Done, won't do, cancelled, duplicate | Imported directly, per [§6.2](#62-completed-and-cancelled-work) |
+| Done, won't do, cancelled, duplicate | Imported directly, per [§6.2](#62-completed-and-cancelled-work). One closed without being done does not bring its not-started epic along as a goal, unless the mapping puts its status in another column than Done, which makes it open work |
 
 The bundle for a split epic also carries the started and done issues, marked
 **context only**, so the agent knows what is already built or being built and
@@ -1016,7 +1016,7 @@ mapping page.
 | Resolution *Duplicate* on a resolved issue | archived `:duplicate` + `duplicate_of_id`, or `:wontdo` | One rule, in [§13.2](#132-what-happens-to-each-kind-of-item). A *duplicates* link on an open issue is a relation ([§10.7](#107-dependencies-and-other-relations)) |
 | `comment` | task comments | [§14.2](#142-comments) |
 | `created` | `inserted_at` | Kept, so ages stay true. No changeset casts `inserted_at`, so it is set on the struct before the changeset ([§14.6](#146-how-jira-times-are-written)) |
-| `resolutiondate` | `completed_at` | Required when status is completed (existing rule). When Jira has none, which can happen only in a custom workflow whose Done transition sets no resolution (the default workflows always set one, checked 2026-12-11), the time of the last changelog move into a *Done*-category status is used, then `updated`, and the task is listed under *repaired*. A resolution date from before the issue was reopened and closed again is repaired the same way, to the last move into *Done*: otherwise the task would be completed before it was claimed |
+| `resolutiondate` | `completed_at` | Required when status is completed (existing rule). When Jira has none, which can happen only in a custom workflow whose Done transition sets no resolution (the default workflows always set one, checked 2026-12-11), the time of the last changelog move into a *Done*-category status is used, then `updated`, and the task is listed under *repaired*. A resolution date from before the issue was reopened and closed again is repaired the same way, to the last move into *Done*: otherwise the task would be completed before it was claimed. A status counts as done by the column the mapping gives it, so when the mapping moves one into or out of Done, the move that finished the work is used if it came after Jira's date |
 | Changelog: the first move into an *In Progress*-category status | `claimed_at` | On done, in-review and in-progress tasks, so imported work counts in the AI board's cycle and wait times. None when the issue never moved into *In Progress* ([§14.4](#144-history)) |
 | `updated` | stored on the import link | Used by re-sync; the task's own `updated_at` is the import time |
 | Browse URL | import link | Shown as **Imported from** |
@@ -1110,7 +1110,7 @@ so every Jira status maps to one of its five columns. The defaults:
 | *To Do* category, status named *Backlog* or in the board's backlog | Backlog | `open` | |
 | Any other *To Do* category status (*To Do*, *Selected for Development*, *Open*) | **Backlog** | `open` | Never Ready: see below. Not-started work is rewritten ([§6A](#6a-rewrite-or-import-epic-by-epic)), so this row applies only to the not-started sub-tasks of started stories |
 | *In Progress* category | Doing | `in_progress` | [§13](#13-work-already-in-progress) |
-| An *In Progress* category status whose name contains the whole word *review*, *QA*, *testing* or *verify* | Review | `in_progress` | Name rule is editable; `needs_review: true`, `review_status: :pending`. The rule never applies to a *To Do* or *Done* status, so *QA Done* stays Done and *Ready for QA* stays in Backlog. The mapping page shows each status's resulting column |
+| An *In Progress* category status whose name contains the whole word *review*, *QA*, *testing* or *verify* | Review | `in_progress` | Name rule is editable; `needs_review: true`, `review_status: :pending`. The rule never applies to a *To Do* or *Done* status, so *QA Done* stays Done and *Ready for QA* stays in Backlog. The mapping page shows each status's resulting column. A goal gets neither review field, since its column follows its children |
 | *Done* category with a "done" resolution (*Done*, *Fixed*, *Resolved*, or none) | Done | `completed` | `completed_at` falls back when Jira has no resolution date ([§9.1](#91-standard-jira-fields)) |
 | *Done* category with *Won't Do*, *Won't Fix*, *Cannot Reproduce*, *Declined*, *Cancelled* | Done column, archived | `completed` | [§13.2](#132-what-happens-to-each-kind-of-item) |
 | *Done* category with resolution *Duplicate* | Done column, archived `:duplicate` or `:wontdo` | `completed` | [§13.2](#132-what-happens-to-each-kind-of-item). A *duplicates* link on an issue that is not resolved does not archive it |
@@ -1416,6 +1416,7 @@ left in Jira are not kept in Stride at all; the report lists them by key under
 | Cancelled | Done column, archived `:cancelled` | `archive_note` as above | |
 | Resolved as *Duplicate*, original imported **on the same board** | Done column, archived `:duplicate` | `duplicate_of_id` = the imported original | The archive changeset requires `duplicate_of_id` with `:duplicate`, and the original has no id until it is written. So the duplicate is inserted unarchived in the first pass and archived through the archive changeset in the second pass. The preview validates it against the staged original's key |
 | Resolved as *Duplicate*, original not imported, or on another board | Done column, archived `:wontdo` | `archive_note` = *Imported: duplicate of PAY-12*, or *Imported: duplicate of PAY-12 (W12 on Payments)* | `duplicate_of_id` on another board is refused by the workspace importer, so a later export would not import again |
+| One of the resolutions above on an issue *Jira* does not call done, in a status the mapping puts in Done | Done, not archived | `completed_at` = the move that finished it ([§9.1](#91-standard-jira-fields)) | The resolution is from before the issue was reopened, so it says nothing about the later work |
 | A closed epic with open children | placed by its children | the epic's own `status` | Not archived ([§6.2](#62-completed-and-cancelled-work)) |
 | A status named *Blocked*, or a *Flagged* issue | the column of its category | `status` per category | Stride's `:blocked` status is not taken from Jira, because Stride sets it from dependencies ([§10.7](#107-dependencies-and-other-relations)). The blocking issue becomes a dependency where possible, and the label `blocked` is added |
 
@@ -2624,7 +2625,8 @@ The existing **code** that changes is listed in [§16.1](#161-modules).
 | `source` | string | |
 | `status` | string | [§4](#4-the-import-at-a-glance) states, moved only by compare-and-set |
 | `scope` | jsonb | Projects or boards, epics, filters, JQL, closed-work choice, with relative dates frozen to absolute ones at the first fetch |
-| `mapping` | jsonb | `Kanban.Imports.Mapping`, versioned |
+| `mapping` | jsonb | `Kanban.Imports.Mapping` in its stored form, whose `"version"` is the version of that format. Holds only what an org-admin changed on the Mapping page; everything else is worked out from the staged issues each time. Nil until the first change |
+| `mapping_version` | integer, default 0 | Goes up by one with each saved change of `mapping`. A save names the version its page showed and is refused when another save came first |
 | `options` | jsonb | One-board-or-many, **Rewrite without files**, **Link to Jira only** (`"files": "link_only"`, [§14.3](#143-attachments)), and the epics and groups left in Jira, each with its reason, the user who chose it and when ([§6A.2](#6a2-the-choice-and-the-recommendation)) |
 | `cursor` | jsonb | Fetch resume point (`nextPageToken`) |
 | `progress` | jsonb | `%{phase, done, total}` |

@@ -790,10 +790,14 @@ defmodule KanbanWeb.Router do
       # The Rewrite page (W3091) redirects the same way, loads the rewrite
       # through Kanban.Imports.rewrite_page/3 (get_run/2 first), and every
       # tick, drop, leave-out and Send back re-reads the org-admin role.
+      # The Mapping page (W3205) redirects the same way, loads the run with
+      # get_run/2, and every save re-reads the org-admin role through
+      # Kanban.Imports.save_mapping/5.
       live "/imports", ImportLive.Index, :index
       live "/imports/new", ImportLive.New, :new
       live "/imports/:id/scope", ImportLive.Scope, :scope
       live "/imports/:id/paths", ImportLive.Paths, :paths
+      live "/imports/:id/mapping", ImportLive.Mapping, :mapping
       live "/imports/:id/preview", ImportLive.Preview, :preview
       live "/imports/:id/rewrites/:rewrite_id", ImportLive.Rewrite, :rewrite
       live "/imports/:id", ImportLive.Show, :show

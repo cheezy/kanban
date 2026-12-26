@@ -16,6 +16,15 @@ defmodule Kanban.Imports.Mapping.Hierarchy do
   alias Kanban.Imports.Item
 
   @doc """
+  Whether `item` could be a goal without breaking Stride's two levels: a
+  standard issue with no parent. A goal inside a goal is refused, and a
+  sub-task always has a parent.
+  """
+  @spec can_be_goal?(Item.t()) :: boolean()
+  def can_be_goal?(%Item{kind: :issue, parent_external_id: nil}), do: true
+  def can_be_goal?(%Item{}), do: false
+
+  @doc """
   The `external_id` of the epic above `item`, given every item by its
   `external_id`: its parent when that is an epic, else the epic above its
   parent. `nil` when there is none, when a parent is not among the items,
