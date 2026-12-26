@@ -243,6 +243,7 @@ defmodule KanbanWeb.AgentsLive do
     {board_id, status} = filters(params, boards)
 
     %{
+      page_title: gettext("Agents"),
       selected_agent: nil,
       selected_tile: nil,
       refresh_scheduled?: false,
