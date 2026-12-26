@@ -24,7 +24,7 @@ Add the plugin to your project's `opencode.json` or global `~/.config/opencode/o
 
 V1 ignores `plugins`, so use the key for the version you run. OpenCode installs the plugin at its next start and keeps the copy under `~/.cache/opencode/`. See [OpenCode's plugins docs](https://opencode.ai/docs/plugins/), written for V2, for details.
 
-> **npm package status:** The `opencode-stride` npm package is not currently published. Use the `github:cheezy/stride-opencode` reference above. If you need pinning, add a ref: `github:cheezy/stride-opencode#v1.53.0` (branch, tag, or commit SHA). Both V1 and V2 install the reference with and without a tag. V2 needs 1.53.0 or newer.
+> **npm package status:** The `opencode-stride` npm package is not currently published. Use the `github:cheezy/stride-opencode` reference above. If you need pinning, add a ref: `github:cheezy/stride-opencode#v1.54.0` (branch, tag, or commit SHA). Both V1 and V2 install the reference with and without a tag. V2 needs 1.53.0 or newer.
 
 Alternatively, if you prefer not to auto-install, clone the repo anywhere and name the clone's folder by absolute path, under the same key as above:
 
@@ -68,7 +68,7 @@ cp /tmp/stride-opencode/agents/*.md .opencode/agents/
 cp /tmp/stride-opencode/commands/*.md .opencode/commands/
 ```
 
-If you pinned the plugin to a tag, clone the same one: add `--branch v1.53.0` to `git clone`.
+If you pinned the plugin to a tag, clone the same one: add `--branch v1.54.0` to `git clone`.
 
 Then copy `AGENTS.md`, which tells the main agent how to work with Stride. **This replaces the file:** if your project has its own `AGENTS.md`, add this text to it instead.
 
@@ -101,7 +101,7 @@ Restart OpenCode in the project; V2 keeps a background server, so run `opencode 
 printenv STRIDE_HOOKS_ACTIVE
 ```
 
-It prints the plugin's version, such as `1.53.0`, when the hooks are running (or `unknown`, when the plugin cannot read its own version). If it prints nothing, OpenCode did not load the plugin or still uses an older copy of it, which never sets this variable: [update the plugin](#updating-an-existing-install), or see [Plugin not loading](#plugin-not-loading). It works only inside OpenCode, not in a terminal of your own.
+It prints the plugin's version, such as `1.54.0`, when the hooks are running (or `unknown`, when the plugin cannot read its own version). If it prints nothing, OpenCode did not load the plugin or still uses an older copy of it, which never sets this variable: [update the plugin](#updating-an-existing-install), or see [Plugin not loading](#plugin-not-loading). It works only inside OpenCode, not in a terminal of your own.
 
 ### Updating an existing install
 
@@ -118,7 +118,7 @@ Where no hook ran, a task could be completed without your `## after_doing` comma
 
 To update:
 
-1. **Update the plugin.** If you pinned a tag, change it to `#v1.53.0`. Otherwise remove OpenCode's copy, and it installs the current one at its next start:
+1. **Update the plugin.** If you pinned a tag, change it to `#v1.54.0`. Otherwise remove OpenCode's copy, and it installs the current one at its next start:
    - V1: `rm -rf ~/.cache/opencode/packages/github:cheezy/stride-opencode`
    - V2: `rm -rf ~/.cache/opencode/npm/git-stride-opencode-[0-9a-f]*`. `opencode plugin update` did not update the plugin when we tried it in 2.6.7.
 
