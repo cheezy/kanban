@@ -309,6 +309,8 @@ A time is written as *<1s*, *41s* or *3m 12s*. A dash means Stride does not know
 
 Stride works out **Implement** for itself: it starts when **Plan** or **Explore** ends and ends when the next step starts. The time it shows is worked out from those two, not sent by the agent. A hook that ran more than once shows only its latest attempt here. **Hooks** lists them all. When nothing has been recorded it says *No steps recorded yet.*
 
+A task that goes back from Review to Doing, by a review that asks for changes or by a move on the board, starts a new round of work under the same claim. The step shown as **Running** is always one of the latest round, with its own time. Until the agent reports a step in that round nothing is running, and the task's tile says **Working** with the time since the claim. A step the new round has not reached keeps its result from the round before, until the task is completed again: the steps the agent names in that completion then replace those results. A `before_review` that is still running when the task goes back belongs to the round before. An event counts in the round of the time the agent gave it. One sent without a time counts from when Stride received it, so a late one of those counts in the new round.
+
 ## Hooks
 
 **Hooks** lists every run of the four hooks: `before_doing`, `after_doing`, `before_review` and `after_review`. Each row has the hook's name and its attempt, such as `after_doing #2`, its state and how long it took.
@@ -322,7 +324,7 @@ Stride works out **Implement** for itself: it starts when **Plan** or **Explore*
 | **Skipped** | The hook was skipped. |
 | **No result reported** | The hook started and never reported an end. |
 
-Rows are in the order the hooks ran, oldest first. Each attempt is its own row. The plugin counts attempts for each claim, so a hook that you fix and run again is `#2`. A result that came from the claim or completion itself has no `#`. When there are none it says *No hooks have run yet.*
+Rows are in the order the hooks ran, oldest first. Each attempt is its own row. The plugin counts attempts for each claim, so a hook that you fix and run again is `#2`. A result that came from the claim or completion itself has no `#`. A task that went back to Doing for changes lists the hooks of every round. When there are none it says *No hooks have run yet.*
 
 ## The failing command
 
@@ -358,7 +360,7 @@ The [status buttons](#the-status-buttons) narrow `/agents` to one status. Waitin
 
 ## Failed and Stuck
 
-**Failed** shows when the newest hook run of the agent's current claim failed or timed out and no newer run has started. It is a mark, not a status: an agent that is **Failed** and holds a task in Doing still counts as Working. It goes away when any newer run of any hook starts, or when the claim ends because the task is completed, released or claimed again. On `/agents`, the task's tile moves to **Needs you**, before every task but the ones whose agents wait for you.
+**Failed** shows when the newest hook run of the agent's current claim failed or timed out and no newer run has started. It is a mark, not a status: an agent that is **Failed** and holds a task in Doing still counts as Working. It goes away when any newer run of any hook starts, when the task goes back from Review to Doing, or when the claim ends because the task is completed, released or claimed again. On `/agents`, the task's tile moves to **Needs you**, before every task but the ones whose agents wait for you.
 
 The signal light and the Failed hook count and status of `/agents` need an agent that reports live. A hook that failed on an agent without live reporting still shows on its tile and as **Failed** in the panel's header, and the tile still moves to **Needs you**, but the agent has no light and is not in the Failed hook count or status.
 

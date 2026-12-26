@@ -752,8 +752,31 @@ defmodule Kanban.Agents.WallTest do
       %{step: step, state: state, occurred_at: ago(seconds_ago), attempt: 1, id: seconds_ago}
     end
 
+    @held_task %{
+      status: :in_progress,
+      column: %{name: "Doing"},
+      needs_review: false,
+      review_requested_at: nil,
+      reviewed_at: nil,
+      completed_at: nil,
+      returned_to_doing_at: nil,
+      workflow_steps: []
+    }
+
     defp claim(events, attrs \\ %{}),
-      do: Map.merge(%{claim_at: @claim_at, needs_review: false, events: events}, attrs)
+      do: Map.merge(%{claim_at: @claim_at, events: events, task: @held_task}, attrs)
+
+    test "a task in Review is submitted, whether or not an event said so" do
+      in_review =
+        Map.merge(@held_task, %{column: %{name: "Review"}, review_requested_at: ago(10)})
+
+      reviewing = [event("reviewer", "started", 600)]
+
+      statuses =
+        %{1 => claim(reviewing, %{task: in_review})} |> strip() |> Map.new()
+
+      assert %{"review" => :done, "complete" => :done} = statuses
+    end
 
     defp strip(claims, id \\ 1) do
       [tile] = Wall.tiles([agent("Opus", [in_step(id, 5)])], @now, claims)
@@ -797,7 +820,8 @@ defmodule Kanban.Agents.WallTest do
     test "the review gate, before_review and after_review are not segments" do
       events = [event("before_review", "finished", 100), event("review_gate", "started", 50)]
 
-      assert claim(events, %{needs_review: true}) |> then(&strip(%{1 => &1})) |> length() == 8
+      claim = claim(events, %{task: %{@held_task | needs_review: true}})
+      assert %{1 => claim} |> strip() |> Enum.map(&elem(&1, 0)) == @names
     end
 
     test "the claim segment is done once the claim is made, and the rest are pending" do

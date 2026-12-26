@@ -775,6 +775,22 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>The real step shows while an agent reworks a task sent back
+              for changes.</strong> After a review asked for changes and the task
+              went back to Doing, its tile, the panel and the agent's page said
+              <strong>Review gate</strong> for the whole second round, with a time
+              counted from the first, and a hook that was running said
+              <strong>No result reported</strong>. They now show the step the agent
+              is in and its own time, and no step until the agent reports one. The
+              steps, hooks and results of the first round stay listed. The same
+              goes for a third round, and for a task moved back by hand. An open
+              page now also follows a task that goes back to Doing, and a hook that
+              failed before the review no longer keeps the agent
+              <strong>Failed</strong> afterwards. For a task in Review, the strip on
+              the tile now shows the same steps as the panel, where it could say
+              <strong>Review</strong> was still running.
+            </li>
+            <li>
               <strong>Today's finished tasks stay on the Agents page on very large
               boards.</strong> The page read the 5,000 tasks that changed last.
               When that many others changed later, for example when old tasks were

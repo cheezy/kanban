@@ -60,6 +60,7 @@ defmodule Kanban.Agents.LatestActivity do
 
   alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.AgentActivity.LatestEvents
+  alias Kanban.AgentActivity.Steps.Rounds
   alias Kanban.Agents
   alias Kanban.Agents.Claims
   alias Kanban.Agents.Rollup
@@ -72,6 +73,8 @@ defmodule Kanban.Agents.LatestActivity do
   @outcome_states ~w(finished failed)
   @steps_before ~w(before_doing explorer planner implementation reviewer after_doing)
   @reported_with_completion ~w(after_doing before_review)
+  # A time after every listed event's, however far ahead an agent's clock is.
+  @after_all ~U[9999-12-31 23:59:59.999999Z]
   @ranks %{complete: 0, review: 1, event: 2, claim: 3}
 
   @type kind :: :claim | :event | :review | :complete
@@ -133,12 +136,14 @@ defmodule Kanban.Agents.LatestActivity do
 
   A hook run has one outcome, as the store keeps it
   (`Kanban.AgentActivity.ResultOutcomes`): a live outcome replaces the one from
-  a `*_result` payload in the same claim, and such an outcome is not added
-  beside a live one. The store accepts an outcome only for the current claim, so
+  a `*_result` payload in the same round of work, and such an outcome is not added
+  beside a live one. The store accepts an outcome only for the current round, so
   only the listed one's time is checked: the event's own is the agent's clock.
-  `tasks` are the loaded tasks, read for the start of the claim and for the
-  order; for a task not among them every listed outcome counts as the current
-  claim's, and each event sorts by its own time.
+  `tasks` are the loaded tasks, read for the round (the claim and the last return
+  from Review to Doing, `Kanban.AgentActivity.Steps.Rounds`) and for the order; for a
+  task not among them
+  every listed outcome counts as the current round's, and each event sorts by its
+  own time.
   """
   @spec add([entry()], ActivityPayload.t(), [map()]) :: [entry()]
   def add(entries, payload, tasks) do
@@ -150,12 +155,12 @@ defmodule Kanban.Agents.LatestActivity do
   end
 
   defp put(entries, entry, tasks) do
-    since = claim_start(tasks, entry.task_id)
-    {current, earlier} = Enum.split_with(entries, &in_claim?(&1, since))
+    round = round_now(entries, entry, tasks)
+    replaced = for listed <- round, replaces?(entry, listed), do: listed.id
 
-    if Enum.any?(current, &replaces?(&1, entry)),
+    if Enum.any?(round, &replaces?(&1, entry)),
       do: entries,
-      else: newest([entry | earlier] ++ Enum.reject(current, &replaces?(entry, &1)), tasks)
+      else: newest([entry | Enum.reject(entries, &(&1.id in replaced))], tasks)
   end
 
   defp listed?(%{state: "skipped"}), do: false
@@ -172,11 +177,22 @@ defmodule Kanban.Agents.LatestActivity do
 
   defp replaces?(_live, _result), do: false
 
-  defp in_claim?(_entry, nil), do: true
-  defp in_claim?(%{at: at}, since), do: not DateTime.before?(at, since)
+  # The listed steps of the round that `entry`, the last event stored, is in.
+  defp round_now(entries, %{task_id: task_id, step: step}, tasks) do
+    task = Enum.find(tasks, %{claimed_at: nil, returned_to_doing_at: nil}, &(&1.id == task_id))
 
-  defp claim_start(tasks, task_id),
-    do: Enum.find_value(tasks, &(&1.id == task_id && &1.claimed_at))
+    steps =
+      for %{task_id: ^task_id, step: listed} = entry <- entries,
+          listed != nil,
+          do: Map.put(entry, :occurred_at, entry.at)
+
+    Rounds.beside(
+      steps,
+      %{step: step, occurred_at: @after_all},
+      task.claimed_at,
+      task.returned_to_doing_at
+    )
+  end
 
   defp newest(entries, tasks) do
     by_id = Map.new(tasks, &{&1.id, &1})

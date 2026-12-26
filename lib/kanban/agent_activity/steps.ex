@@ -28,22 +28,34 @@ defmodule Kanban.AgentActivity.Steps do
     * Once a later step has been reached, an earlier step still reported as
       running is shown as done; at most one step is `:current`.
 
+  Rounds: a task sent back from Review to Doing keeps its claim and starts a new
+  round of work at its `returned_to_doing_at`, which callers pass as the option
+  `returned_at` (`Kanban.AgentActivity.Steps.Rounds`).
+
+    * Each round is read by the rules above from its own events alone, so only
+      the latest round can have a `:current` step, and none has until the agent
+      reports something in it.
+    * A step the latest round has not reached keeps its result from the rounds
+      before it, and a step still running when the task came back is done.
+
   Hook outcomes (design sections 10.1 and 11.3):
 
-    * The latest hook outcome is the newest event of the claim from one of
+    * The latest hook outcome is the newest event of the latest round from one of
       `ActivityEvent.hook_steps/0`, a `started` event included, so a retry
       that has started replaces the failure before it. Events of one report
       can share an instant; then the later hook wins, then the later attempt,
       then a terminal event over its own start.
     * A task is Failed when that outcome failed or timed out: nothing newer
-      has started. Outcomes of an earlier claim never count.
+      has started. Outcomes of an earlier claim or round never count.
 
   Hook list (design section 7.4): `hooks/3` keeps every attempt of every hook
-  of the claim as its own row, where the tracker shows only the latest.
+  of the claim, in every round, as its own row, where the tracker shows only the
+  latest.
   """
 
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.Steps.HookRuns
+  alias Kanban.AgentActivity.Steps.Rounds
   alias Kanban.AgentActivity.Steps.Step
 
   @terminal %{"finished" => :done, "failed" => :failed, "skipped" => :skipped}
@@ -56,7 +68,9 @@ defmodule Kanban.AgentActivity.Steps do
   Options: `needs_review` (default `false`) keeps the review gate and
   `after_review` even before either has an event. `ended` (default `false`)
   is for a claim that is over: no step is `:current`, and one still reported
-  as running is shown as done. Returns an empty list when `claimed_at` is nil.
+  as running is shown as done. `returned_at` is when the task last went back
+  from Review to Doing, which starts a new round when it is in the claim.
+  Returns an empty list when `claimed_at` is nil.
   """
   @spec build([map()], DateTime.t() | nil, keyword()) :: [Step.t()]
   def build(events, claimed_at, opts \\ [])
@@ -64,16 +78,43 @@ defmodule Kanban.AgentActivity.Steps do
   def build(_events, nil, _opts), do: []
 
   def build(events, %DateTime{} = claimed_at, opts) do
-    grouped = group_claim_events(events, claimed_at)
+    {earlier, latest} = Rounds.split(events, claimed_at, opts[:returned_at])
+    latest_steps = round_steps(latest, Keyword.get(opts, :ended, false))
+
+    earlier
+    |> Enum.map(&round_steps(&1, true))
+    |> with_latest(latest_steps)
+    |> mark_claim(claimed_at)
+    |> omit_review(Enum.concat([latest | earlier]), Keyword.get(opts, :needs_review, false))
+  end
+
+  # The rounds' steps as one list, the newest result of each step kept.
+  defp with_latest(earlier, latest) do
+    Enum.reduce(earlier ++ [latest], fn steps, before ->
+      Enum.zip_with(steps, before, &latest_or_earlier/2)
+    end)
+  end
+
+  # The steps of one round, from its own events.
+  defp round_steps(events, ended) do
+    grouped = Enum.group_by(events, &Map.get(&1, :step))
 
     ActivityEvent.steps()
     |> Enum.map(&resolve(&1, Map.get(grouped, &1, [])))
-    |> mark_claim(claimed_at)
     |> infer("implementation", ["planner", "explorer"], grouped)
     |> infer("review_gate", ["before_review"], grouped)
-    |> omit_review(grouped, Keyword.get(opts, :needs_review, false))
-    |> settle(Keyword.get(opts, :ended, false))
+    |> settle(ended)
   end
+
+  # A step the latest round only implies, with no start, says less than the
+  # result an earlier round has for it.
+  defp latest_or_earlier(%Step{status: :pending}, earlier), do: earlier
+
+  defp latest_or_earlier(%Step{inferred: true, started_at: nil}, %Step{status: status} = earlier)
+       when status != :pending,
+       do: earlier
+
+  defp latest_or_earlier(latest, _earlier), do: latest
 
   @doc """
   The current step and when it started, or nil when no step is running.
@@ -107,15 +148,20 @@ defmodule Kanban.AgentActivity.Steps do
   The newest hook outcome of the claim that started at `claimed_at`, or nil
   when the claim has no hook event or `claimed_at` is nil. Never carries the
   event's `reason`. Of one hook it is the last run's, as `hooks/3` lists them.
-  """
-  @spec latest_hook_outcome([map()], DateTime.t() | nil) :: hook_outcome() | nil
-  def latest_hook_outcome(_events, nil), do: nil
 
-  def latest_hook_outcome(events, %DateTime{} = claimed_at) do
-    events
-    |> Enum.filter(
-      &(in_claim?(&1, claimed_at) and Map.get(&1, :step) in ActivityEvent.hook_steps())
-    )
+  With `build/3`'s option `returned_at` only the latest round counts: a task sent
+  back to Doing has no outcome until a hook runs again.
+  """
+  @spec latest_hook_outcome([map()], DateTime.t() | nil, keyword()) :: hook_outcome() | nil
+  def latest_hook_outcome(events, claimed_at, opts \\ [])
+
+  def latest_hook_outcome(_events, nil, _opts), do: nil
+
+  def latest_hook_outcome(events, %DateTime{} = claimed_at, opts) do
+    {_earlier, latest} = Rounds.split(events, claimed_at, opts[:returned_at])
+
+    latest
+    |> Enum.filter(&(Map.get(&1, :step) in ActivityEvent.hook_steps()))
     |> case do
       [] -> nil
       hook_events -> hook_events |> newest_run_event() |> hook_outcome()
@@ -157,12 +203,21 @@ defmodule Kanban.AgentActivity.Steps do
 
   def hooks(events, %DateTime{} = claimed_at, opts) do
     current = current_name(events, claimed_at, opts)
-    grouped = group_claim_events(events, claimed_at)
+    {earlier, latest} = Rounds.split(events, claimed_at, opts[:returned_at])
 
-    ActivityEvent.hook_steps()
-    |> Enum.flat_map(&hook_runs(&1, Map.get(grouped, &1, []), current))
-    |> Enum.sort_by(&elem(&1, 0))
-    |> Enum.map(&elem(&1, 1))
+    earlier
+    |> Enum.flat_map(&round_hooks(&1, nil))
+    |> Enum.concat(round_hooks(latest, current))
+    |> oldest_first()
+  end
+
+  defp oldest_first(runs),
+    do: runs |> Enum.sort_by(&elem(&1, 0)) |> Enum.map(&elem(&1, 1))
+
+  # Grouped by round, since an agent can count its attempts from 1 again.
+  defp round_hooks(events, current) do
+    grouped = Enum.group_by(events, &Map.get(&1, :step))
+    Enum.flat_map(ActivityEvent.hook_steps(), &hook_runs(&1, Map.get(grouped, &1, []), current))
   end
 
   defp current_name(events, claimed_at, opts) do
@@ -224,19 +279,6 @@ defmodule Kanban.AgentActivity.Steps do
       failed_command: Map.get(event, :failed_command),
       timed_out: Map.get(event, :reason_code) == "timed_out"
     }
-  end
-
-  defp group_claim_events(events, claimed_at) do
-    events
-    |> Enum.filter(&in_claim?(&1, claimed_at))
-    |> Enum.group_by(&Map.get(&1, :step))
-  end
-
-  defp in_claim?(event, claimed_at) do
-    case Map.get(event, :occurred_at) do
-      %DateTime{} = at -> DateTime.compare(at, claimed_at) != :lt
-      _other -> false
-    end
   end
 
   # One step from its own events: a hook's latest run, or any other step's
@@ -347,10 +389,10 @@ defmodule Kanban.AgentActivity.Steps do
     end
   end
 
-  defp omit_review(steps, _grouped, true), do: steps
+  defp omit_review(steps, _events, true), do: steps
 
-  defp omit_review(steps, grouped, _needs_review) do
-    case Enum.any?(@review_steps, &Map.has_key?(grouped, &1)) do
+  defp omit_review(steps, events, _needs_review) do
+    case Enum.any?(events, &(Map.get(&1, :step) in @review_steps)) do
       true -> steps
       false -> Enum.reject(steps, &(&1.name in @review_steps))
     end
@@ -358,7 +400,7 @@ defmodule Kanban.AgentActivity.Steps do
 
   # The furthest reached step is the only one that can be current; a running
   # step before it has been left behind and is shown as done.
-  # After the claim has ended, none can.
+  # After the claim, or the round, has ended, none can.
   defp settle(steps, ended) do
     furthest = if !ended, do: steps |> Enum.map(& &1.status) |> last_reached_index()
 

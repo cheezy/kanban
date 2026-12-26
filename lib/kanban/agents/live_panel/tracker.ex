@@ -13,17 +13,24 @@ defmodule Kanban.Agents.LivePanel.Tracker do
   completes the task, then fill the steps no event reported (design section
   19): every step for an agent on a plugin that sends no events, or whose
   events the 30-day retention has removed. A step an event reported always
-  wins. `source` says which of the two the tracker rests on.
+  wins, unless the task was sent back and submitted again since: the last
+  submission then says more than an event of an earlier round. `source` says
+  which of the two the tracker rests on.
 
   `workflow_steps` belong to the claim the task was completed in, so they are
   used only when the task was submitted inside the window, and never while the
   task is back in Doing for changes.
+
+  A return from Review to Doing inside the window starts a new round of the same
+  claim (`Kanban.AgentActivity.Steps`): the step shown as running is that round's,
+  and the earlier rounds' results, hook runs and events stay listed.
   """
 
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.AgentActivity.Redactor
   alias Kanban.AgentActivity.Steps
+  alias Kanban.AgentActivity.Steps.Rounds
   alias Kanban.AgentActivity.Steps.Step
   alias Kanban.Agents
 
@@ -47,6 +54,8 @@ defmodule Kanban.Agents.LivePanel.Tracker do
   # 0 for it: that is "not measured", not "instant".
   @unmeasured_at_zero ~w(after_doing before_review)
   @review_steps ~w(review_gate after_review)
+  # The steps the task's own columns record.
+  @column_steps ~w(complete review_gate)
 
   @type window :: {DateTime.t() | nil, DateTime.t() | nil}
 
@@ -68,9 +77,10 @@ defmodule Kanban.Agents.LivePanel.Tracker do
   """
   @spec build(map(), [ActivityEvent.t() | ActivityPayload.t()], window(), boolean()) :: t()
   def build(task, events, {from, _until} = window, ended) do
-    opts = [needs_review: task.needs_review == true, ended: ended]
+    returned_at = returned_at(task, window)
+    opts = [needs_review: task.needs_review == true, ended: ended, returned_at: returned_at]
     log = events |> Enum.filter(&in_window?(&1.occurred_at, window)) |> sort_events()
-    claim = claim(task, window, ended)
+    claim = claim(task, window, ended, log)
     steps = log |> Steps.build(from, opts) |> complete_steps(task, claim)
 
     %{
@@ -81,16 +91,46 @@ defmodule Kanban.Agents.LivePanel.Tracker do
     }
   end
 
+  @doc """
+  When `task` last went back from Review to Doing inside `window`, or nil. The task
+  keeps only its last return, which can belong to another claim.
+  """
+  @spec returned_at(map(), window()) :: DateTime.t() | nil
+  def returned_at(task, window) do
+    at = Map.get(task, :returned_to_doing_at)
+    if at != nil and in_window?(at, window), do: at
+  end
+
   # What the task's own columns say of the claim: whether the task was submitted
-  # in it, the entries submitted then, and whether its review is still awaited.
-  defp claim(task, window, ended) do
+  # in it, the entries submitted then, whether its review is still awaited, and
+  # when it was submitted again after a return, the time of that round's first event.
+  defp claim(task, {from, _until} = window, ended, log) do
     submitted = submitted_in?(task, window)
+    returned_at = returned_at(task, window)
 
     %{
       submitted: submitted,
       entries: if(submitted, do: entries(task.workflow_steps), else: %{}),
-      gate_open: not ended and Agents.in_review?(task)
+      gate_open: not ended and Agents.in_review?(task),
+      resubmitted_from:
+        if(resubmitted?(task.review_requested_at, returned_at),
+          do: first_event_at(log, from, returned_at)
+        )
     }
+  end
+
+  # The stamp is stored to the second, so one of the return's own second is after it.
+  defp resubmitted?(%DateTime{} = submitted_at, %DateTime{} = returned_at),
+    do: not DateTime.before?(submitted_at, DateTime.truncate(returned_at, :second))
+
+  defp resubmitted?(_submitted_at, _returned_at), do: false
+
+  # When the latest round's first event was; with none, a time after every event.
+  defp first_event_at(log, from, returned_at) do
+    case Rounds.split(log, from, returned_at) do
+      {_earlier, [first | _]} -> first.occurred_at
+      {_earlier, []} -> ~U[9999-12-31 23:59:59.999999Z]
+    end
   end
 
   # The task's own columns can close a step no event ended, so a hook runs only
@@ -183,7 +223,24 @@ defmodule Kanban.Agents.LivePanel.Tracker do
     do: Enum.map(steps, &fill(&1, Map.get(entries, &1.name)))
 
   defp complete_steps(steps, task, claim) do
-    steps |> fill_steps(claim.entries, task) |> Enum.map(&close(&1, task, claim)) |> settle()
+    steps
+    |> Enum.map(&renew(&1, claim))
+    |> fill_steps(claim.entries, task)
+    |> Enum.map(&close(&1, task, claim))
+    |> settle(steps)
+  end
+
+  # A step last reached in an earlier round says nothing of the submission since,
+  # where that submission names the step or the task's own columns record it.
+  defp renew(step, %{resubmitted_from: nil}), do: step
+
+  defp renew(step, %{resubmitted_from: from, entries: entries}) do
+    resubmitted = step.name in @column_steps or is_map_key(entries, step.name)
+    at = step.ended_at || step.started_at
+
+    if resubmitted and at != nil and DateTime.before?(at, from),
+      do: %Step{name: step.name, status: :pending},
+      else: step
   end
 
   defp unreached_steps(task) do
@@ -228,13 +285,20 @@ defmodule Kanban.Agents.LivePanel.Tracker do
   defp close_gate(step, _task, _gate_open), do: step
 
   # Filling a later step leaves an earlier one that never reported its end
-  # behind: as in Steps, only the furthest step can be current.
-  defp settle(steps) do
-    furthest = steps |> Enum.reverse() |> Enum.find(&(&1.status != :pending))
+  # behind. Steps has already settled the ones it was given (`reported`), where a
+  # later step can be done from an earlier round.
+  defp settle(steps, reported) do
+    filled = for step <- steps, step.status != :pending, step not in reported, do: step.name
 
-    Enum.map(steps, fn
-      %Step{status: :current} = step when step != furthest -> %{step | status: :done}
-      step -> step
+    steps
+    |> Enum.reverse()
+    |> Enum.map_reduce(false, fn step, passed ->
+      {leave_behind(step, passed), passed or step.name in filled}
     end)
+    |> elem(0)
+    |> Enum.reverse()
   end
+
+  defp leave_behind(%Step{status: :current} = step, true), do: %{step | status: :done}
+  defp leave_behind(step, _passed), do: step
 end

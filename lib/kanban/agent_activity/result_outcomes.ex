@@ -25,12 +25,14 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
 
   The payloads carry no attempt number, so a task hook's payload outcome is
   skipped when a live outcome (source `live`, state `finished` or `failed`)
-  for that hook was stored during the current claim, that is at or after the
-  task's latest claim (`Kanban.Tasks.TaskClaim`). The check runs under a row
-  lock on the task, the same row `Kanban.AgentActivity` locks when it stores
-  a live report, so the two writes run one after the other. A live outcome
+  for that hook was stored in the same round of work of the task's latest claim
+  (`Kanban.Tasks.TaskClaim`). A return from Review to Doing starts a round, and
+  `Kanban.AgentActivity.Steps.Rounds` says which round an outcome is in, so the
+  outcomes of the other rounds are kept. The check runs
+  under a row lock on the task, the same row `Kanban.AgentActivity` locks when it
+  stores a live report, so the two writes run one after the other. A live outcome
   stored after a payload outcome removes it (`supersede/2`), so either order
-  leaves one outcome per hook. Under the same lock, an outcome whose task was
+  leaves one outcome per hook and round. Under the same lock, an outcome whose task was
   claimed again since it was read is skipped: it is not the current claim's.
 
   An `after_goal` report is stored on the goal, which has no claim, so no
@@ -73,6 +75,7 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.AgentActivity.Redactor
   alias Kanban.AgentActivity.ReportTelemetry
+  alias Kanban.AgentActivity.Steps.Rounds
   alias Kanban.Columns.Column
   alias Kanban.Notifications.Events
   alias Kanban.Repo
@@ -128,7 +131,7 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   @doc """
   Removes `task_id`'s payload outcomes made redundant by the live `rows`
   just stored: for each hook with a finished or failed live row, the
-  payload outcomes of that hook stored during the current claim. Run it in
+  payload outcomes of that hook stored during the current round. Run it in
   the transaction that stored the rows. Returns the number removed.
   """
   @spec supersede(integer(), [map()]) :: non_neg_integer()
@@ -138,15 +141,8 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
         0
 
       hooks ->
-        since = claim_since(task_id)
-
-        {count, _} =
-          from(e in ActivityEvent,
-            where: e.task_id == ^task_id and e.source == @source and e.step in ^hooks,
-            where: e.inserted_at >= ^since
-          )
-          |> Repo.delete_all()
-
+        ids = for %{source: @source, id: id} <- round_outcomes(task_id, hooks), do: id
+        {count, _} = from(e in ActivityEvent, where: e.id in ^ids) |> Repo.delete_all()
         count
     end
   end
@@ -304,21 +300,39 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   defp claimed_since?(task), do: TaskClaim.id_of(task) != TaskClaim.latest_id(task.id)
 
   defp live_outcome?(task_id, hook) do
-    since = claim_since(task_id)
-
-    from(e in ActivityEvent,
-      where: e.task_id == ^task_id and e.step == ^hook and e.source == "live",
-      where: e.state in @outcome_states and e.inserted_at >= ^since
-    )
-    |> Repo.exists?()
+    task_id
+    |> round_outcomes([hook])
+    |> Enum.any?(&(&1.source == "live" and &1.state in @outcome_states))
   end
 
-  # The start of the current claim: the task's latest claim, or the epoch
-  # for a task never claimed, so every live outcome counts.
-  defp claim_since(task_id) do
-    case TaskClaim.latest_claims([task_id]) do
-      %{^task_id => %DateTime{} = claimed_at} -> claimed_at
-      _none -> ~U[1970-01-01 00:00:00.000000Z]
-    end
+  # The events stored so far of each of `hooks`, in the round an outcome of that
+  # hook stored now belongs to. Their time is when they were stored, as the agent's
+  # clock can be wrong. A task that was never claimed has one round.
+  defp round_outcomes(task_id, hooks) do
+    claimed_at = TaskClaim.latest_claims([task_id])[task_id]
+
+    returned_at =
+      from(t in Task, where: t.id == ^task_id, select: t.returned_to_doing_at) |> Repo.one()
+
+    events =
+      from(e in ActivityEvent,
+        where: e.task_id == ^task_id,
+        where: e.inserted_at >= ^(claimed_at || ~U[1970-01-01 00:00:00.000000Z]),
+        select: %{
+          id: e.id,
+          step: e.step,
+          state: e.state,
+          source: e.source,
+          occurred_at: e.inserted_at
+        }
+      )
+      |> Repo.all()
+
+    now = DateTime.utc_now()
+
+    for hook <- hooks,
+        event <- Rounds.beside(events, %{step: hook, occurred_at: now}, claimed_at, returned_at),
+        event.step == hook,
+        do: event
   end
 end

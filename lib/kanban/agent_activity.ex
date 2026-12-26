@@ -20,8 +20,8 @@ defmodule Kanban.AgentActivity do
   otherwise the receive time is stored and `clock_skew` is true. A hook step
   event is a hook outcome and also stores its `attempt` and, when it failed,
   its `failed_command`, and removes any outcome of that hook stored from a
-  `*_result` payload during the current claim (`record_result_outcome/4`),
-  so a hook has one outcome. Every `reason` and `failed_command` passes through
+  `*_result` payload in the same round of work (`record_result_outcome/4`),
+  so a hook has one outcome a round. Every `reason` and `failed_command` passes through
   `Kanban.AgentActivity.Redactor` before it is stored or broadcast, and a
   redaction raises the Redactor's audit event (task id and kinds only).
 
@@ -103,7 +103,7 @@ defmodule Kanban.AgentActivity do
 
   @write_access [:owner, :modify]
   # The columns of a held-claim row that describe the claim, not its event.
-  @claim_keys [:task_id, :needs_review, :claim_at]
+  @claim_keys [:task_id, :needs_review, :claim_at, :returned_at, :task]
 
   @type error ::
           :not_authorized_write
@@ -221,7 +221,7 @@ defmodule Kanban.AgentActivity do
   complete, mark_reviewed or after_goal request, as one event with source
   `result_payload`, taking only its exit status, duration and a redacted
   `failed_command`, never its output. Skipped when a live outcome for that
-  hook was stored during the current claim. Best effort: an error is logged
+  hook was stored in the same round of work. Best effort: an error is logged
   and returned, never raised. See `Kanban.AgentActivity.ResultOutcomes`.
   """
   @spec record_result_outcome(Task.t(), String.t(), term(), keyword()) ::
@@ -250,7 +250,9 @@ defmodule Kanban.AgentActivity do
 
   Only the current claim's events count: those at or after the latest
   claim's time (`Kanban.Tasks.TaskClaim`), so a reclaimed task does not show
-  the earlier claim's step or failure. `Kanban.AgentActivity.HeldClaim`
+  the earlier claim's step or failure. The claim carries when the task last went
+  back from Review to Doing (`returned_at`), which starts a new round of the same
+  claim. `Kanban.AgentActivity.HeldClaim`
   derives the step and the hook outcome. One query however many tasks and
   boards, and none for an empty list or a scope with no user. The
   `failed_command` returned is the stored, already redacted text; no reason
@@ -276,14 +278,16 @@ defmodule Kanban.AgentActivity do
     |> Map.new(fn {task_id, rows} -> {task_id, held_claim(rows)} end)
   end
 
-  defp held_claim([%{claim_at: claim_at, needs_review: needs_review} | _] = rows) do
+  defp held_claim([row | _] = rows) do
     events = rows |> Enum.reject(&is_nil(&1.id)) |> Enum.map(&Map.drop(&1, @claim_keys))
-    %{claim_at: claim_at, needs_review: needs_review, events: events}
+    row |> Map.take([:claim_at, :needs_review, :returned_at, :task]) |> Map.put(:events, events)
   end
 
   # One row per held task and current-claim event (a single row with a nil
   # event id for a task with none), oldest first. The event join compares each
   # task's own claim time, so another task's earlier claim never widens it.
+  # `task` is what `Kanban.Agents.LivePanel.Tracker` reads of it; its
+  # `workflow_steps` are only on the task's first row, the one `held_claim/1` takes.
   defp held_claim_events(ids) do
     from(t in Task,
       join: c in assoc(t, :column),
@@ -296,10 +300,23 @@ defmodule Kanban.AgentActivity do
       where: t.status != :completed,
       where: ^Columns.name_matches(:column, ClaimHolder.claimed_columns()),
       order_by: [t.id, e.occurred_at, e.id],
+      windows: [rows: [partition_by: t.id, order_by: [e.occurred_at, e.id]]],
       select: %{
         task_id: t.id,
+        task: %{
+          status: t.status,
+          column: %{name: c.name},
+          needs_review: t.needs_review,
+          review_requested_at: t.review_requested_at,
+          reviewed_at: t.reviewed_at,
+          completed_at: t.completed_at,
+          returned_to_doing_at: t.returned_to_doing_at,
+          workflow_steps:
+            fragment("CASE WHEN ? = 1 THEN ? END", over(row_number(), :rows), t.workflow_steps)
+        },
         needs_review: t.needs_review,
         claim_at: type(coalesce(lc.claimed_at, t.claimed_at), :utc_datetime_usec),
+        returned_at: t.returned_to_doing_at,
         id: e.id,
         source: e.source,
         step: e.step,

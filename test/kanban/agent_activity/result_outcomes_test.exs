@@ -411,6 +411,58 @@ defmodule Kanban.AgentActivity.ResultOutcomesTest do
       assert %{step: "before_review", source: "live", state: "failed"} = live_row
     end
 
+    # D529: a task sent back from Review keeps its claim and starts a new round.
+    test "a live outcome of an earlier round does not suppress the payload outcome", ctx do
+      assert {:ok, _} = live(ctx, [live_outcome("after_doing", "finished")])
+      send_back(ctx.task)
+
+      assert {:ok, :recorded} =
+               ctx.task
+               |> fresh()
+               |> AgentActivity.record_result_outcome("after_doing", result(0))
+
+      assert [%{source: "live"}, %{source: "result_payload"}] = rows(ctx.task)
+    end
+
+    test "a live outcome keeps the payload outcome of an earlier round", ctx do
+      assert {:ok, :recorded} =
+               AgentActivity.record_result_outcome(ctx.task, "after_doing", result(0))
+
+      send_back(ctx.task)
+
+      assert {:ok, _} = live(ctx, [live_outcome("after_doing", "finished")])
+      assert [%{source: "result_payload"}, %{source: "live"}] = rows(ctx.task)
+
+      # The round's own payload outcome still gives way to the live one.
+      assert {:ok, :skipped} =
+               ctx.task
+               |> fresh()
+               |> AgentActivity.record_result_outcome("after_doing", result(0))
+    end
+
+    test "a live before_review that ends after the return removes its payload outcome", ctx do
+      record = fn hook ->
+        ctx.task |> fresh() |> AgentActivity.record_result_outcome(hook, result(0))
+      end
+
+      for hook <- ["after_doing", "before_review"], do: assert({:ok, :recorded} = record.(hook))
+      send_back(ctx.task)
+
+      assert {:ok, _} = live(ctx, [live_outcome("before_review", "finished")])
+
+      assert [%{step: "after_doing"}, %{step: "before_review", source: "live"}] = rows(ctx.task)
+
+      # The second round's own outcomes are still recorded.
+      for hook <- ["after_doing", "before_review"], do: assert({:ok, :recorded} = record.(hook))
+      assert length(rows(ctx.task)) == 4
+    end
+
+    defp send_back(task) do
+      Task
+      |> where([t], t.id == ^task.id)
+      |> Repo.update_all(set: [returned_to_doing_at: DateTime.utc_now()])
+    end
+
     test "AgentActivity.record_result_outcome emits hook_outcome_recorded with source result_payload",
          ctx do
       attach_telemetry([@hook_event])

@@ -102,8 +102,9 @@ defmodule Kanban.Tasks.Broadcaster do
   or changed the agent's wait for its user (`Kanban.AgentActivity.UserWait`).
 
   `:claimed_task_changed` (kind `:change`) says that a claimed task was
-  archived, unarchived, deleted or moved to another column by hand, which can
-  add it to or take it off what an agent is shown to hold. It is sent only for
+  archived, unarchived, deleted, moved to another column by hand or sent back to
+  Doing by a review, which can add it to or take it off what an agent is shown to
+  hold, or start a new round of its work. It is sent only for
   a task with a claim recorded, or one with an agent's completion from before it was
   reopened (`Kanban.Tasks.Reopening` clears that claim, D525); an ordinary edit
   (`:task_updated`) sends nothing here, or every edit would reload every open

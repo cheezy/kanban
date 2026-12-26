@@ -207,6 +207,28 @@ defmodule Kanban.Tasks.AgentWorkflow.ReviewTest do
       assert Repo.reload!(done_task).returned_to_doing_at == nil
     end
 
+    # D529: without it an open agent page goes on showing the task in Review.
+    test "a return to Doing tells the open agent pages", ctx do
+      for verdict <- [:changes_requested, :rejected] do
+        claimed =
+          ctx.ready
+          |> create_open_task(ctx.user, %{"needs_review" => true})
+          |> claim_for(ctx.user, ctx.board)
+
+        {:ok, completed, _} =
+          AgentWorkflow.complete_task(claimed, ctx.user, valid_complete_params(), "Claude")
+
+        task = completed |> Repo.preload([:column]) |> set_review_status(verdict, ctx.user)
+        topic = "agents:#{ctx.board.id}"
+        Phoenix.PubSub.subscribe(Kanban.PubSub, topic)
+        assert {:ok, _doing_task} = AgentWorkflow.mark_reviewed(task, ctx.user)
+
+        task_id = task.id
+        assert_receive {:agent_event, %{kind: :change, task_id: ^task_id}}
+        Phoenix.PubSub.unsubscribe(Kanban.PubSub, topic)
+      end
+    end
+
     test "rejected moves the task back to Doing", ctx do
       task = set_review_status(ctx.in_review_task, :rejected, ctx.user)
 

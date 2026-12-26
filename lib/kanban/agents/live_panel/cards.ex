@@ -127,7 +127,7 @@ defmodule Kanban.Agents.LivePanel.Cards do
     }
     |> Map.merge(goal || %{goal: nil, target: nil})
     |> Map.merge(tracker)
-    |> Map.merge(entry[:fields] || past_fields(tracker.log, window))
+    |> Map.merge(entry[:fields] || past_fields(task, tracker.log, window))
   end
 
   # A held claim that lost its assignee can no longer report, and the roster
@@ -175,11 +175,13 @@ defmodule Kanban.Agents.LivePanel.Cards do
   defp running_step?(task, tracker),
     do: Agents.doing?(task) and Enum.any?(tracker.steps, &(&1.status == :current))
 
-  defp past_fields(log, {claimed_at, _until}) do
+  defp past_fields(task, log, {claimed_at, _until} = window) do
+    opts = [returned_at: Tracker.returned_at(task, window)]
+
     %{
       waiting_since: nil,
       user_wait: nil,
-      failed: log |> Steps.latest_hook_outcome(claimed_at) |> Liveness.failed?()
+      failed: log |> Steps.latest_hook_outcome(claimed_at, opts) |> Liveness.failed?()
     }
   end
 end

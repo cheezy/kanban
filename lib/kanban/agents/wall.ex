@@ -48,17 +48,18 @@ defmodule Kanban.Agents.Wall do
 
   ## The strip
 
-  Eight segments, from `Kanban.AgentActivity.Steps.build/3`'s steps: claim,
-  before_doing, explore, plan, implement, review, after_doing and complete.
+  Eight segments, from the steps `Kanban.Agents.LivePanel.Tracker` gives the panel,
+  so the two agree on a submitted task: claim, before_doing, explore, plan,
+  implement, review, after_doing and complete.
   A task whose claim is not in the claims (unclaimed or moved between the
   roster read and the claims read) still gets its tile, with every segment
   pending.
   """
 
-  alias Kanban.AgentActivity.Steps
   alias Kanban.Agents
   alias Kanban.Agents.Agent
   alias Kanban.Agents.FailedGoals
+  alias Kanban.Agents.LivePanel.Tracker
   alias Kanban.Targets
 
   @typedoc "One segment of a tile's strip."
@@ -275,11 +276,9 @@ defmodule Kanban.Agents.Wall do
 
   defp strip(nil), do: Enum.map(@strip, fn {segment, _step} -> pending(segment) end)
 
-  defp strip(%{claim_at: claim_at, events: events} = claim) do
-    statuses =
-      events
-      |> Steps.build(claim_at, needs_review: Map.get(claim, :needs_review) == true)
-      |> Map.new(&{&1.name, &1.status})
+  defp strip(%{claim_at: claim_at, events: events, task: task}) do
+    %{steps: steps} = Tracker.build(task, events, {claim_at, nil}, false)
+    statuses = Map.new(steps, &{&1.name, &1.status})
 
     Enum.map(@strip, fn {segment, step} ->
       %{name: segment, status: Map.get(statuses, step, :pending)}
