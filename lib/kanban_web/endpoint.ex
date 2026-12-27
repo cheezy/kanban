@@ -18,8 +18,26 @@ defmodule KanbanWeb.Endpoint do
     secure: Application.compile_env(:kanban, :session_cookie_secure, false)
   ]
 
+  # The websocket is compressed (W3387): a refresh of a full Agents page goes
+  # from about 290 KB to 7 KB, for about 300 KB of memory a connection.
+  #
+  # Bandit lets a message grow 25 times when it is unpacked, before anyone has
+  # signed in. The size limit keeps that at the 10 MB a message could be before;
+  # config.exs has the same limit for a message sent in parts.
+  #
+  # Compressed sizes can give a secret away when it shares a connection with text
+  # an attacker chooses (CRIME, BREACH). Pages send a CSRF token, typed passwords,
+  # and API, workspace and SCIM tokens, signing secrets and two-factor codes. We
+  # accept that: an attacker has to get text in front of this person and also watch
+  # their network traffic, and only text within 32 KB of the secret counts. The
+  # CSRF token stays the same while a page is open, so guesses can add up, but it
+  # is new on the next load and useless without the SameSite=Lax session cookie.
   socket "/live", Phoenix.LiveView.Socket,
-    websocket: [connect_info: [session: @session_options, user_agent: true, peer_data: true]],
+    websocket: [
+      compress: true,
+      max_frame_size: 400_000,
+      connect_info: [session: @session_options, user_agent: true, peer_data: true]
+    ],
     longpoll: [connect_info: [session: @session_options, user_agent: true, peer_data: true]]
 
   # The Stride app's live-updates socket (W2765, design §7.7). It connects

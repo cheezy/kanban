@@ -41,6 +41,9 @@ config :kanban, :plans_enforced, false
 config :kanban, KanbanWeb.Endpoint,
   url: [host: "localhost"],
   adapter: Bandit.PhoenixAdapter,
+  # The limit of a websocket message sent in parts, the same as `/live` has for a
+  # whole one (KanbanWeb.Endpoint). Phoenix takes this one only for the server.
+  http: [websocket_options: [max_fragmented_message_size: 400_000]],
   render_errors: [
     formats: [
       html: KanbanWeb.ErrorHTML,

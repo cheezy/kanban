@@ -115,7 +115,10 @@ defmodule KanbanWeb.TaskLive.AttachmentUploads do
       accept: accept(),
       max_file_size: Limits.max_file_bytes(),
       max_entries: Limits.max_files_per_task(),
-      auto_upload: true
+      auto_upload: true,
+      # The live connection is compressed, and the server refuses a message over
+      # 32 KB that unpacks to more than 25 times its size, as a repetitive log does.
+      chunk_size: 32_000
     ]
 
     allow_upload(socket, name, Keyword.merge(defaults, opts))
