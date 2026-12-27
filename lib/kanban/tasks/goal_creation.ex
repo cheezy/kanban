@@ -23,6 +23,7 @@ defmodule Kanban.Tasks.GoalCreation do
   alias Kanban.Tasks.CreationSupport
   alias Kanban.Tasks.DbErrors
   alias Kanban.Tasks.Dependencies
+  alias Kanban.Tasks.DoneCreation
   alias Kanban.Tasks.Identifiers
   alias Kanban.Tasks.Positioning
   alias Kanban.Tasks.Task
@@ -37,6 +38,8 @@ defmodule Kanban.Tasks.GoalCreation do
   child of type `goal` returns `{:error, {:child_task, index}, changeset}` with
   an error on `:type`, a child with a non-empty `tasks` list the same shape with
   an error on `:tasks`, and nothing is written (D354).
+
+  In a Done column the goal and every child are stored completed (D523).
   """
   def create_goal_with_tasks(column, goal_attrs, child_tasks_attrs \\ []) do
     do_create_goal_with_tasks(column, goal_attrs, child_tasks_attrs, &Task.changeset/2)
@@ -51,15 +54,24 @@ defmodule Kanban.Tasks.GoalCreation do
 
   `opts` takes `:before_broadcast`, called with the goal and its child tasks
   before any `:task_created` is broadcast (see `api_create_task/3`).
+
+  A Done column is refused as `{:error, :column, changeset}` with a `:column_id`
+  error, and nothing is created (`Kanban.Tasks.DoneCreation`, D523).
   """
   def api_create_goal_with_tasks(column, goal_attrs, child_tasks_attrs \\ [], opts \\ []) do
-    do_create_goal_with_tasks(
-      column,
-      goal_attrs,
-      child_tasks_attrs,
-      &Task.api_create_changeset/2,
-      opts
-    )
+    case DoneCreation.check_api(column) do
+      :ok ->
+        do_create_goal_with_tasks(
+          column,
+          goal_attrs,
+          child_tasks_attrs,
+          &Task.api_create_changeset/2,
+          opts
+        )
+
+      {:error, changeset} ->
+        {:error, :column, changeset}
+    end
   end
 
   defp do_create_goal_with_tasks(column, goal_attrs, child_tasks_attrs, changeset_fn, opts \\ []) do
@@ -98,6 +110,7 @@ defmodule Kanban.Tasks.GoalCreation do
     |> CreationSupport.new_task()
     |> changeset_fn.(attrs)
     |> Dependencies.validate_dependencies_exist()
+    |> DoneCreation.complete(column)
   end
 
   # A goal holds only work and defect tasks, one level deep (D354). A child of
@@ -177,6 +190,7 @@ defmodule Kanban.Tasks.GoalCreation do
       |> CreationSupport.new_task()
       |> changeset_fn.(child_attrs_with_parent)
       |> Dependencies.validate_dependencies_exist(prep.child_ids)
+      |> DoneCreation.complete(column)
     end)
     |> Ecto.Multi.insert(history_key, fn changes ->
       child_task = Map.get(changes, task_key)

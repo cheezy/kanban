@@ -204,10 +204,13 @@ defmodule Kanban.Reviews.ReviewCommit do
 
     # Forced, not cast: the caller's struct can predate a diff uploaded since
     # it was loaded, and a cast of `[]` over a struct already holding `[]`
-    # writes nothing, leaving that later diff on the decided task.
+    # writes nothing, leaving that later diff on the decided task. The notes
+    # likewise: an approval has none, and those of an earlier request for
+    # changes must not read as its own (D525).
     task
     |> Task.changeset(attrs)
     |> Ecto.Changeset.force_change(:changed_files, [])
+    |> Ecto.Changeset.force_change(:review_notes, base_attrs[:review_notes])
     |> Repo.update()
   end
 

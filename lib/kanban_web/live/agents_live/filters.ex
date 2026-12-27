@@ -6,7 +6,7 @@ defmodule KanbanWeb.AgentsLive.Filters do
   Holds the allow-list parsers for the board and the status, the query a control
   patches to (`query/2`), the status filter of the agents (`filter_agents/2`) and of
   their tiles (`filter_tiles/2`), the agents as they stand now
-  (`recompute_signals/2`) or with one of them moved on (`recompute_agent/4`), the
+  (`recompute_signals/2`) or with some of them moved on (`recompute_agents/4`), the
   idle agents too old for the page (`fold_idle/2`), and the toggle behind agent
   selection. Every function works in memory, with no socket and no DB access.
   """
@@ -116,31 +116,34 @@ defmodule KanbanWeb.AgentsLive.Filters do
   """
   @spec recompute_signals(LiveRoster.sets(), String.t()) :: [Agent.t()]
   def recompute_signals(task_sets, timezone),
-    do: task_sets |> roster(timezone) |> Agents.live_order(DateTime.utc_now())
+    do:
+      task_sets
+      |> current()
+      |> LiveRoster.agents(timezone)
+      |> Agents.live_order(DateTime.utc_now())
 
-  # The roster of the sets without the sessions that have gone Silent since the
-  # sets were read, which a load would no longer read.
-  defp roster(task_sets, timezone) do
-    sessions = Sessions.drop_silent(task_sets.sessions, DateTime.utc_now())
-    LiveRoster.agents(%{task_sets | sessions: sessions}, timezone)
-  end
+  # The sets without the sessions that have gone Silent since they were read, which a
+  # load would no longer read.
+  defp current(task_sets),
+    do: %{task_sets | sessions: Sessions.drop_silent(task_sets.sessions, DateTime.utc_now())}
 
   @doc """
-  `agents` with only the agent of `identity` (its name and owner key) worked out
-  again from the sets, in the live order; unchanged when the sets hold no such
-  agent. A broadcast moves only the agent that reported, and time moves the others
-  on the tick.
+  `agents` with only the agents of `identities` (a name and an owner key each) worked
+  out again from their own tasks in the sets (`Kanban.Agents.LiveRoster.agents/3`), in
+  the live order; unchanged when the sets hold none of them. Broadcasts move only the
+  agents that reported, and time moves the others on the tick.
   """
-  @spec recompute_agent([Agent.t()], LiveRoster.sets(), {String.t(), String.t()}, String.t()) ::
+  @spec recompute_agents([Agent.t()], LiveRoster.sets(), [LiveRoster.identity()], String.t()) ::
           [Agent.t()]
-  def recompute_agent(agents, task_sets, identity, timezone) do
-    case task_sets |> roster(timezone) |> Enum.find(&(identity(&1) == identity)) do
-      nil ->
+  def recompute_agents(agents, task_sets, identities, timezone) do
+    case task_sets |> current() |> LiveRoster.agents(timezone, identities) do
+      [] ->
         agents
 
-      agent ->
-        others = Enum.reject(agents, &(identity(&1) == identity))
-        Agents.live_order([agent | others], DateTime.utc_now())
+      moved ->
+        replaced = Enum.map(moved, &identity/1)
+        others = Enum.reject(agents, &(identity(&1) in replaced))
+        Agents.live_order(moved ++ others, DateTime.utc_now())
     end
   end
 

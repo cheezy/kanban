@@ -75,10 +75,11 @@ defmodule Kanban.Tasks.MyWork do
     )
   end
 
-  # A blocked task keeps its :blocked status when it is moved into a Done column
-  # (`Kanban.Tasks.Positioning.determine_status_for_column/2`), so the status
-  # filter alone would keep listing it. Only the known name "Done" puts a column
-  # in the :done stage (`Kanban.Columns.Stage`), so the name decides here too.
+  # A move into a Done column completes a task, but one can sit there without: a
+  # blocked task moved there before D523, or a task whose column was renamed to
+  # Done. The status filter alone would keep listing it. Only the known name
+  # "Done" puts a column in the :done stage (`Kanban.Columns.Stage`), so the
+  # name decides here too.
   defp exclude_done_columns(query) do
     where(
       query,

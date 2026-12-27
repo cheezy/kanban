@@ -262,6 +262,9 @@ defmodule KanbanWeb.AgentsLive.FiltersTest do
       %{sets | tasks: age.(sets.tasks), roster_tasks: age.(sets.roster_tasks)}
     end
 
+    defp identity(agents, name),
+      do: agents |> Enum.find(&(&1.name == name)) |> Filters.identity()
+
     defp signals(sets),
       do: sets |> Filters.recompute_signals(@zone) |> Map.new(&{&1.name, &1.signal})
 
@@ -345,19 +348,45 @@ defmodule KanbanWeb.AgentsLive.FiltersTest do
       assert Filters.recompute_signals(LiveRoster.empty(), @zone) == []
     end
 
-    test "recompute_agent/4 moves only the agent of the identity, and nobody for one not there",
+    test "recompute_agents/4 moves only the agents of the identities, and nobody for one not there",
          ctx do
+      for name <- ~w(One Two Three), do: claim(ctx, name, 0)
+      sets = sets(ctx)
+      agents = Filters.recompute_signals(sets, @zone)
+      [one, three] = for name <- ~w(One Three), do: identity(agents, name)
+
+      moved = Filters.recompute_agents(agents, later(sets, 600), [one, three], @zone)
+
+      assert Map.new(moved, &{&1.name, &1.signal}) ==
+               %{"One" => :quiet, "Two" => :active, "Three" => :quiet}
+
+      assert length(moved) == 3
+      assert moved == Agents.live_order(moved, DateTime.utc_now())
+
+      nobody = [{"One", "nobody"}]
+      assert Filters.recompute_agents(agents, later(sets, 600), nobody, @zone) == agents
+    end
+
+    test "recompute_agent: reads only the changed agent's tasks", ctx do
       claim(ctx, "One", 0)
       claim(ctx, "Two", 0)
       sets = sets(ctx)
       agents = Filters.recompute_signals(sets, @zone)
-      identity = agents |> Enum.find(&(&1.name == "One")) |> Filters.identity()
 
-      moved = Filters.recompute_agent(agents, later(sets, 600), identity, @zone)
-      assert Map.new(moved, &{&1.name, &1.signal}) == %{"One" => :quiet, "Two" => :active}
-      assert moved == Agents.live_order(moved, DateTime.utc_now())
+      # Working out any agent from the other one's task raises.
+      unreadable =
+        update_in(sets.roster_tasks, fn tasks ->
+          Enum.map(tasks, fn task ->
+            if task.claimed_by_agent == "Two",
+              do: %{task | claimed_at: :unreadable, last_signal_at: :unreadable},
+              else: task
+          end)
+        end)
 
-      assert Filters.recompute_agent(agents, later(sets, 600), {"One", "nobody"}, @zone) == agents
+      assert_raise FunctionClauseError, fn -> Filters.recompute_signals(unreadable, @zone) end
+
+      moved = Filters.recompute_agents(agents, unreadable, [identity(agents, "One")], @zone)
+      assert Enum.sort_by(moved, & &1.name) == Enum.sort_by(agents, & &1.name)
     end
   end
 end

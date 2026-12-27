@@ -149,8 +149,9 @@ defmodule Kanban.Tasks.InterventionTransactionsTest do
                InterventionTransactions.undo(goal, [], :assigned_to_id, %{goal.id => nil})
     end
 
-    test "restores a prior assignee who is no longer on the board, with no membership check",
+    test "unassigns the goal and a child whose prior assignee is no longer on the board (D535)",
          %{cols: cols, goal: goal, member: member} do
+      goal = assign!(goal, member)
       off_board = user_fixture()
       child = cols["Backlog"] |> task_fixture(%{parent_id: goal.id}) |> assign!(member)
       priors = %{goal.id => off_board.id, child.id => off_board.id}
@@ -158,8 +159,8 @@ defmodule Kanban.Tasks.InterventionTransactionsTest do
       assert {:ok, %{moved: [_, _], skipped: []}} =
                InterventionTransactions.undo(goal, [child.id], :assigned_to_id, priors)
 
-      assert reload(goal).assigned_to_id == off_board.id
-      assert reload(child).assigned_to_id == off_board.id
+      assert reload(goal).assigned_to_id == nil
+      assert reload(child).assigned_to_id == nil
     end
 
     test "passes a failed write's changeset through and rolls back", %{cols: cols, goal: goal} do
@@ -238,6 +239,20 @@ defmodule Kanban.Tasks.InterventionTransactionsTest do
       assert_receive {Kanban.Tasks, :task_updated, %Task{id: ^goal_id}}
       assert assignment_to(goal.id) == [member.id]
     end
+
+    test "changes the goal as it is now, whatever the caller's struct says", ctx do
+      %{cols: cols, goal: goal, member: member, owner: owner} = ctx
+      stale = assign!(goal, member)
+      stale |> reload() |> assign!(owner)
+      child = cols["Backlog"] |> task_fixture(%{parent_id: goal.id}) |> assign!(owner)
+
+      assert {:ok, %{moved: [_, _], priors: priors}} =
+               InterventionTransactions.reassign(stale, member.id)
+
+      assert reload(goal).assigned_to_id == member.id
+      assert assignment_to(goal.id) == [member.id]
+      assert priors == %{goal.id => owner.id, child.id => owner.id}
+    end
   end
 
   describe "reprioritize/2" do
@@ -270,6 +285,23 @@ defmodule Kanban.Tasks.InterventionTransactionsTest do
 
       assert reload(claimed).priority == :low
       assert reload(doing).priority == :low
+    end
+
+    test "changes the goal as it is now and gives the priorities it replaced", %{
+      cols: cols,
+      goal: goal
+    } do
+      stale = set_priority!(goal, :critical)
+      stale |> reload() |> set_priority!(:low)
+      child = task_fixture(cols["Backlog"], %{parent_id: goal.id, priority: :high})
+      cols["Backlog"] |> task_fixture(%{parent_id: goal.id}) |> claim!()
+
+      assert {:ok, %{moved: [_, _], skipped: [_], priors: priors}} =
+               InterventionTransactions.reprioritize(stale, :critical)
+
+      assert reload(goal).priority == :critical
+      assert priority_changes_to(goal.id) == ["critical"]
+      assert priors == %{goal.id => :low, child.id => :high}
     end
 
     test "passes a failed write's changeset through and rolls back", %{cols: cols, goal: goal} do

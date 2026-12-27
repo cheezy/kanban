@@ -100,6 +100,20 @@ defmodule Kanban.Agents.TaskStepTest do
       assert %{step: "planner", step_started_at: %DateTime{}} = states[second.id]
     end
 
+    # D529: the claim goes on, with a new round of work.
+    test "steps: a hand move from Review to Doing starts a round too", ctx do
+      held = claim(ctx)
+      report(ctx, held, [{"reviewer", "started"}])
+      {:ok, _} = held |> fresh() |> Tasks.move_task(ctx.cols["Review"], 0)
+      {:ok, _} = held |> fresh() |> Tasks.move_task(ctx.cols["Doing"], 0)
+
+      state = fn -> held_states(ctx.scope, roster_tasks(ctx.scope))[held.id] end
+      assert state.() == %{step: nil, step_started_at: nil}
+
+      report(ctx, held, [{"explorer", "started"}])
+      assert %{step: "explorer", step_started_at: %DateTime{}} = state.()
+    end
+
     test "a held task with no step event maps to a nil step", ctx do
       held = claim(ctx)
 

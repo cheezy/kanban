@@ -775,6 +775,399 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>The Agents page has its own browser title.</strong>
+              Its tab only said <strong>Stride</strong>, or kept the name of
+              the agent's page you came from. It now says
+              <strong>Agents</strong>, in your language.
+            </li>
+            <li>
+              <strong>Open pages follow a task that leaves Review.</strong>
+              When an agent took a task back to Doing after a review, an open
+              board started again from scratch. It now just moves the card and
+              leaves an open task form alone. A board also moves the card of a
+              task that someone approves, where it could leave it in Review. A task you have open on its board now follows
+              its moves between columns and the edits other people make to it.
+              A goal's page follows a bulk action on several tasks even when
+              the last of them belongs to another goal, and an agent's own
+              page follows a renamed column and the archive of old completed
+              tasks.
+            </li>
+            <li>
+              <strong>The notification bell no longer counts a deleted
+              task.</strong> Deleting a task deletes its notifications, but open
+              pages kept counting them in the bell and kept them in the
+              notifications list until you loaded the page again. Both now
+              follow at once.
+            </li>
+            <li>
+              <strong>The Agents page shows a task's new title at
+              once.</strong> When someone renamed a task an agent was working
+              on and nothing was waiting in Ready, its tile kept the old title
+              until something else refreshed the page. The tile, the agent's
+              open panel, the <strong>Finished today</strong> list and the
+              agent's own page now follow such an edit within a second,
+              whatever is in Ready. So do a new or a deleted goal, a new
+              assignee, a finished task that someone reopens in its form and
+              every other detail of a task they show. An edit of something
+              they don't show, such as the description, makes the Agents
+              page read the data again only while a task is in Ready,
+              because <strong>Up next</strong> then depends on every task
+              an agent holds.
+            </li>
+            <li>
+              <strong>The Agents page uses much less data while agents
+              work.</strong> Each step an agent reported sent the tile of every
+              other agent with a running step to your browser again: 328 KB for
+              60 tiles. The page now sends only the tiles of the agent that
+              reported, about 11 KB however many agents are at work, and sends
+              nothing until there is something to show. When you choose one
+              board, what agents do on your other boards no longer makes the
+              page read and send everything again. The times on the tiles still
+              move on every 15 seconds.
+            </li>
+            <li>
+              <strong>A claimed task keeps its files when someone saves it as
+              Open or Blocked.</strong> While an agent works on a task, no other
+              agent is given a task that shares a key file with it. That stopped
+              as soon as someone saved the claimed task as Open or Blocked in the
+              task form, so a second agent could start on the same files. The
+              task now keeps its files until it is completed or released, or its
+              claim expires, both for the tasks agents are given and on the
+              <strong>Up next</strong> card.
+            </li>
+            <li>
+              <strong>Up next shows a task in Ready that has the wrong
+              status.</strong> Agents never take a task in Ready that someone
+              saved as In Progress or Completed in the task form, and the
+              <strong>Up next</strong> card on the Agents page did not show it
+              either, so it waited without anyone being told. The card now lists
+              it with the tasks that cannot start yet, with the reason
+              <em>Marked as in progress</em> or <em>Marked as completed</em>,
+              translated in all seven languages. It counts as ready again once
+              its status is set back to Open. Agents are still not given such a
+              task.
+            </li>
+            <li>
+              <strong>Up next leaves out boards that agents cannot work on.</strong>
+              The <strong>Up next</strong> card on the Agents page listed and
+              counted tasks on boards that are not AI optimized. Agents cannot
+              connect to those boards, so nobody would ever take the tasks. The
+              card now covers AI optimized boards only, and says
+              <em>Nothing is ready to start.</em> when you choose another board.
+              It also leaves out a task assigned to someone whose account is
+              disabled or who may no longer change the board, and the tasks of a
+              board where nobody is left who may. What agents are given has not
+              changed.
+            </li>
+            <li>
+              <strong>Undoing a goal reassignment no longer assigns tasks to
+              someone who lost access.</strong> When a person was removed from
+              the board, made read-only or disabled within the seconds that
+              <strong>Undo</strong> is offered, undoing gave them their tasks
+              back, and no agent could take those. Such a task is now left
+              unassigned.
+            </li>
+            <li>
+              <strong>A comment you were writing is not lost when its task is
+              deleted.</strong> When somebody deleted a task while you were
+              writing a comment on it, sending the comment removed your text. A
+              comment that is still open now says that the task was deleted and
+              shows your text so that you can copy it, with the names of the
+              files that were not sent. The same goes when you are removed from a
+              public board while a task is open there, and for the new text of a
+              comment you were editing when the task or the comment itself was
+              deleted. A private board you are removed from still closes, and so
+              does the comment dialog on the Agents page. A task open on its
+              board still closes when it is deleted. Text not sent by then is
+              lost. The messages are translated in all seven languages.
+            </li>
+            <li>
+              <strong>Other ways a comment being written was lost.</strong>
+              Deleting the label, or removing the member, that a board was
+              filtered by closed the task you had open and dropped your comment;
+              the task now stays open. Pressing <strong>Edit</strong> on a second
+              comment dropped the changes to the first; Stride now asks you to
+              save or cancel those first. Saving a task's edit form dropped a
+              comment written below it; the task is now saved only once that
+              comment is added or cleared, and a message says so.
+            </li>
+            <li>
+              <strong>Release task appears as soon as you become an
+              org-admin.</strong> A board member who was made an org-admin while
+              the Agents page or an agent's own page was open could release the
+              tasks on the Organization's boards, but saw
+              <strong>Release task</strong> only after a reload. The button now
+              appears on both pages at once, and goes when the person stops being
+              an org-admin. <strong>Mark as finished</strong> on a goal's tile
+              appears the same way for a read-only member, about a quarter of a
+              second later.
+            </li>
+            <li>
+              <strong>The sidebar follows the org-admin role without a
+              reload.</strong> When someone became an org-admin, or stopped being
+              one, the pages they had open kept the old sidebar: a new org-admin
+              saw no <strong>Organization</strong> link and no workspaces of the
+              Organization in the switcher, and a former one kept a link that
+              Stride refused. Open pages now show both as the role changes. The
+              notification bell's lock still changes on the next page.
+            </li>
+            <li>
+              <strong>A goal leaves Doing when its last task in progress is
+              released.</strong> Claiming a goal's only open task moves the goal
+              to Doing with it. When the agent gave the task back, the board's
+              owner released it, or the person who held it lost access to the
+              board, the task went back to Ready and the goal stayed in Doing,
+              although nobody was working on it. The goal now goes back too, to
+              the column a drag of the task would put it in, and open boards show
+              the move. A goal with another task in progress in Doing stays there.
+            </li>
+            <li>
+              <strong>A release no longer takes a task from a person it was given
+              to in the meantime.</strong> When a task in Doing was assigned to
+              someone else while its board's owner had
+              <strong>Release task</strong> open on the Agents page, confirming
+              took the task from the new person, although the confirmation named
+              the earlier agent. The task now stays where it is, and the message
+              says that it was claimed again or its assignee was changed. The same
+              goes for a task whose assignee was removed. The task's tile then
+              shows who has it now. The message is translated in all seven
+              languages.
+            </li>
+            <li>
+              <strong>Marking a goal as finished no longer closes work you have
+              not checked.</strong> When the after-goal step was reported again,
+              or another of the goal's tasks was finished, while
+              <strong>Mark as finished</strong> was open on the Agents page,
+              confirming closed the goal all the same. The goal now stays open and
+              a message says why, so you can check the new work and press the
+              button again. The message is translated in all seven languages.
+            </li>
+            <li>
+              <strong>Reassigning or reprioritizing a goal works on the goal as it
+              is now.</strong> When a goal was changed while its
+              <strong>Reassign</strong> or <strong>Reprioritize</strong> dialog
+              was open on a target's page, confirming could report success and
+              leave the goal as it was, and <strong>Undo</strong> could give the
+              goal or its tasks an older owner or priority, or fail. The change
+              now always reaches the goal, and <strong>Undo</strong> restores what
+              each task had just before it.
+            </li>
+            <li>
+              <strong>The comment dialog no longer asks about an edit you have
+              saved.</strong> After you pressed <strong>Close</strong> in
+              <strong>Comment on task</strong> on the Agents page with an edit
+              open, the question whether to discard your unsaved comment stayed
+              when you saved the edit. It now goes once nothing is unsaved.
+            </li>
+            <li>
+              <strong>The real step shows while an agent reworks a task sent back
+              for changes.</strong> After a review asked for changes and the task
+              went back to Doing, its tile, the panel and the agent's page said
+              <strong>Review gate</strong> for the whole second round, with a time
+              counted from the first, and a hook that was running said
+              <strong>No result reported</strong>. They now show the step the agent
+              is in and its own time, and no step until the agent reports one. The
+              steps, hooks and results of the first round stay listed. The same
+              goes for a third round, and for a task moved back by hand. An open
+              page now also follows a task that goes back to Doing, and a hook that
+              failed before the review no longer keeps the agent
+              <strong>Failed</strong> afterwards. For a task in Review, the strip on
+              the tile now shows the same steps as the panel, where it could say
+              <strong>Review</strong> was still running.
+            </li>
+            <li>
+              <strong>Today's finished tasks stay on the Agents page on very large
+              boards.</strong> The page read the 5,000 tasks that changed last.
+              When that many others changed later, for example when old tasks were
+              archived in bulk, the tasks finished today, their count and the idle
+              agents disappeared, though nothing had happened to them. The page
+              now always reads the tasks agents hold, those finished in the last 8
+              days, those created, claimed or approved today, and each agent's
+              latest task from the last 14 days, whatever changed since. Each of
+              these has its own limit, so the page still loads quickly. An agent's
+              own page and the agents list in the Stride apps do the same. An
+              agent is also listed now when every task it finished was planned by
+              another person's agent of the same name.
+            </li>
+            <li>
+              <strong>The Agents page keeps up when many agents report at
+              once.</strong> On boards with thousands of finished tasks, each step
+              an agent reported made the page work out every agent again. When
+              several agents reported many steps, the page fell further and further
+              behind. Steps and hook results that arrive close together are now
+              shown in one update, about a fifth of a second after the first of
+              them, and only the agents that reported are worked out again. An
+              agent's own page does the same.
+            </li>
+            <li>
+              <strong>A Blocked task that an agent holds can be released.</strong>
+              When a task in Doing was Blocked, the panel on the Agents page had
+              no <strong>Release task</strong> button for its board's owner, and
+              a release was refused with a message that the task was no longer
+              held, which was not true. An owner can now release it like any task
+              held in Doing. It goes back to Ready with nobody assigned, stays
+              Blocked while a task it depends on is unfinished, and can be claimed
+              once they are all done. A task that somebody set to Blocked by hand
+              stays Blocked until its status is changed. A held task that somebody
+              set to Open can be released the same way.
+              <code>POST /api/tasks/:id/unclaim</code> accepts such a task from
+              the agent that holds it too. A task that is released while a task it
+              depends on is unfinished is now Blocked in Ready, where it used to
+              be Open although nobody could claim it.
+            </li>
+            <li>
+              <strong>The message for a task that was not released is
+              true.</strong> When an agent moved its task to Review, or somebody
+              archived the task, while its owner confirmed
+              <strong>Release task</strong> on the Agents page, the page said
+              that the task was no longer held, although the agent still held it.
+              When the task had been deleted, the page told the board's owner
+              that only a board owner can release it. The messages now say that
+              the task was not released and what may have happened to it. They are
+              translated in all seven languages.
+            </li>
+            <li>
+              <strong>A hook result names the agent that ran the hook when a
+              task changes agents.</strong> When one agent finished a task, a
+              reviewer asked for changes and another agent then claimed it, the
+              new agent's <code>before_doing</code> result was stored under the
+              first agent's name. <strong>Latest activity</strong> on the Agents
+              page showed it that way, and the first agent's
+              <em>Earlier task</em> page could show the second agent's work. The
+              results of <code>before_doing</code>, <code>after_doing</code> and
+              <code>before_review</code> that come with a claim or a completion
+              now name the agent that holds the claim, and the result of
+              <code>after_review</code> names the agent that completed the task.
+              Results stored before this change keep the name they were stored
+              with.
+            </li>
+            <li>
+              <strong>A task sent back by a review no longer stays in the name of
+              an agent that gave it up.</strong> When a reviewer asked for
+              changes and the agent then released the task, a person who finished
+              it by hand finished it in that agent's name, also after another
+              agent had taken it over. The task, <strong>Finished today</strong>
+              and the metrics all credited the first agent, and
+              <strong>Latest activity</strong> could say that it had moved the
+              task to Review. Releasing such a task, or claiming a task that has
+              an earlier completion, now clears who completed it, and the task's
+              <strong>History</strong> keeps it. The verdict and the reviewer's
+              notes stay for whoever works on the task next. Tasks finished this
+              way before this change keep the name they have.
+            </li>
+            <li>
+              <strong>A reopened task no longer names its earlier agent and
+              review.</strong> A completed task that was moved out of Done, or
+              given another status in its edit form, and then moved to Done by
+              hand still named the agent that had completed it the first time,
+              and could still say <strong>Approved</strong> although nobody had
+              reviewed the new work. Reopening a task or a goal now clears who
+              completed it, the review's verdict, reviewer and time, and the
+              finished claim, and the next completion records its own. The
+              task's <strong>History</strong> keeps the first completion and its
+              review: it now has an entry for each. The reviewer's notes, the
+              completion's summary and the reports stay on the task until an
+              agent completes it again, which clears those it does not send. A
+              task a reviewer sends back for changes keeps its review, and
+              approving it later clears the notes of that request.
+              <strong>Latest activity</strong> on the Agents page no longer says
+              that the next agent moved the task to Review before it claimed it.
+              Tasks reopened
+              before this change keep the old agent and review until an agent
+              completes them again, or until they are completed and reopened
+              once more.
+            </li>
+            <li>
+              <strong>A task reopened in the edit form loses its completion
+              time.</strong> Changing a completed task back to Open, In
+              Progress or Blocked in the edit form kept the time it had been
+              completed at. The Agents page went on listing it under
+              <strong>Finished today</strong>, and when it was really completed
+              the old date stayed, also in the metrics. The time is now cleared
+              with the status, and completing the task again records the new
+              time. Saving a completed task without changing its status keeps
+              its time. Tasks reopened this way before this change keep their
+              old time until their status is changed in the form or they are
+              moved to a column other than Done.
+            </li>
+            <li>
+              <strong>A goal follows a status changed in a task's edit
+              form.</strong> Reopening a task of a finished goal in its edit
+              form left the goal, and its delivery target, complete. The goal is
+              now reopened too, and completed again with a new time once all its
+              tasks are completed. Completing a goal's last open task in the
+              form now moves the goal to Done, as moving that task to Done does.
+              A goal that is reopened while it stays in Done is no longer listed
+              under <strong>Completed Goals</strong> in the metrics.
+            </li>
+            <li>
+              <strong>An open Agents page follows a status changed in the edit
+              form.</strong> <strong>Finished today</strong> and its count kept
+              showing a task that was reopened in its edit form, and left out one
+              that was completed there, until something else changed. The page now
+              updates by itself.
+            </li>
+            <li>
+              <strong>A blocked task moved to Done is completed.</strong>
+              Dragging a blocked task to Done, or moving it there with others
+              from the board, left it Blocked without a completion time, so it
+              was missing from <strong>Finished today</strong> on the Agents
+              page and the tasks waiting for it could not be claimed. It is now
+              completed like any other task moved to Done, also when it still
+              waits for another task itself, and the tasks waiting only for it
+              are unblocked. A blocked task moved to any other column stays
+              Blocked, as before. A task that was moved to Done while blocked
+              before this change is completed when you move it out of Done and
+              back.
+            </li>
+            <li>
+              <strong>Saving an edit form no longer reopens a task finished in
+              the meantime.</strong> Changing a task's dependencies in a form
+              that was opened before someone moved the task to Done could put
+              the task back to In Progress while it stayed in Done. It now
+              stays completed.
+            </li>
+            <li>
+              <strong>A new task can be saved as Completed.</strong> The New
+              task form offered the status Completed and then refused it
+              without saying why. The task is now created with the time of
+              saving as its completion time, as the edit form already did.
+            </li>
+            <li>
+              <strong>A task created in Done is completed.</strong> A task or
+              goal created straight into the Done column on the website was
+              stored Open without a completion time. It is now completed at the
+              time of saving, like a task moved to Done, and its goal follows.
+              The API refuses such a create instead:
+              <code>POST /api/tasks</code> and
+              <code>POST /api/tasks/batch</code> return 422 with a message that
+              says what to do, and create nothing, so an agent claims and
+              completes its work and its hooks run.
+              <code>docs/api/post_tasks.md</code> describes it.
+            </li>
+            <li>
+              <strong>The Agents page tries again by itself when it could not
+              read its data.</strong> After a short database fault the Agents
+              page (<code>/agents</code>) stayed out of date, with a message
+              that its data could not be refreshed, until something changed on
+              one of your boards. It now tries again after 2 to 3 seconds and
+              waits longer after each further failure, up to 60 to 90 seconds.
+              The message goes once the data is read. Selecting an agent or
+              choosing another board during the fault no longer empties the
+              page, hides the message or closes an idle agent's panel.
+              <code>docs/live-agent-view.md</code> describes it.
+            </li>
+            <li>
+              <strong>The Agents page no longer follows a board you lost while
+              it was opening.</strong> If you were removed from a board in the
+              moment the Agents page (<code>/agents</code>) or an agent's live
+              page was opening, the open page could go on receiving that board's
+              activity, on the Agents page with the text of a failed command,
+              until you reloaded it. Both pages now check your boards again once
+              they are listening, so a board you lost meanwhile is not followed
+              and nothing of it is shown.
+            </li>
+            <li>
               <strong>A goal whose <code>after_goal</code> hook failed stays
               open.</strong> Five minutes after a goal's last task was
               finished, Stride marked its <code>after_goal</code> hook as

@@ -46,6 +46,37 @@ defmodule Kanban.Boards.Assignable do
   end
 
   @doc """
+  The rule of `member?/3` for several boards, as a query to join in a larger read: one
+  `%{board_id: id, user_id: id}` for each person who may be assigned a task on each
+  board. `boards` is a query of `%{board_id: id}` rows, such as
+  `Kanban.Workspaces.Policy.accessible_board_ids/1`.
+  """
+  @spec board_assignees(Ecto.Query.t()) :: Ecto.Query.t()
+  def board_assignees(boards) do
+    org_admins =
+      from(b in Board,
+        join: shown in subquery(boards),
+        on: shown.board_id == b.id,
+        join: w in assoc(b, :workspace),
+        join: m in OrganizationMember,
+        on: m.organization_id == w.organization_id and m.role == ^:org_admin,
+        join: u in User,
+        on: u.id == m.user_id and is_nil(u.disabled_at),
+        select: %{board_id: b.id, user_id: u.id}
+      )
+
+    from(bu in BoardUser,
+      join: shown in subquery(boards),
+      on: shown.board_id == bu.board_id,
+      join: u in User,
+      on: u.id == bu.user_id and is_nil(u.disabled_at),
+      where: bu.access in [:owner, :modify],
+      select: %{board_id: bu.board_id, user_id: u.id},
+      union: ^org_admins
+    )
+  end
+
+  @doc """
   The enabled org-admins of the board's Organization who hold no `:owner` or
   `:modify` row on it (no row, or a read-only one), ordered by id. Empty for a
   board in a personal workspace.

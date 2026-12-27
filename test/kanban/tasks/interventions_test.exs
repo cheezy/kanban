@@ -156,6 +156,16 @@ defmodule Kanban.Tasks.InterventionsTest do
       assert task_assigned_rows() == []
     end
 
+    test "whether the assignee is new is asked of the goal as it is now", ctx do
+      ctx.goal |> Ecto.Changeset.change(assigned_to_id: ctx.assignee.id) |> Repo.update!()
+
+      # `ctx.goal` still says nobody.
+      assert {:ok, _} =
+               Interventions.reassign_goal_unstarted(ctx.scope, ctx.goal, ctx.assignee.id)
+
+      assert task_assigned_rows() == []
+    end
+
     test "on a custom board, a child in the column before Doing counts as not started", ctx do
       board = board_fixture(ctx.owner)
       {:ok, _} = Boards.add_user_to_board(board, ctx.assignee, :modify, ctx.owner)
@@ -702,6 +712,68 @@ defmodule Kanban.Tasks.InterventionsTest do
       assert length(moved) == 2
       assert reload(goal).assigned_to_id == nil
       assert reload(child).assigned_to_id == original.id
+    end
+
+    test "leaves a task unassigned when its prior owner may no longer be assigned", ctx do
+      %{cols: cols, goal: goal, assignee: assignee, original: original, scope: scope} = ctx
+      {:ok, board} = Boards.get_board(cols["Ready"].board_id, ctx.owner)
+
+      lost =
+        for change <- [:removed, :read_only, :disabled] do
+          user = user_fixture()
+          {:ok, _} = Boards.add_user_to_board(board, user, :modify, ctx.owner)
+          child = task_fixture(cols["Ready"], %{parent_id: goal.id, assigned_to_id: assignee.id})
+          {change, user, child}
+        end
+
+      kept = task_fixture(cols["Ready"], %{parent_id: goal.id, assigned_to_id: assignee.id})
+      for {change, user, _child} <- lost, do: lose_access(change, board, user, ctx.owner)
+
+      restorations = [
+        %{id: goal.id, prior: nil},
+        %{id: kept.id, prior: original.id}
+        | for({_change, user, child} <- lost, do: %{id: child.id, prior: user.id})
+      ]
+
+      assert {:ok, %{moved: moved, skipped: []}} =
+               Interventions.undo_reassignment(scope, reload(goal), restorations)
+
+      assert length(moved) == 5
+      assert reload(kept).assigned_to_id == original.id
+
+      for {change, _user, child} <- lost,
+          do: assert({change, reload(child).assigned_to_id} == {change, nil})
+    end
+
+    test "checks the prior owner once the tasks are locked", ctx do
+      %{cols: cols, goal: goal, original: original, scope: scope} = ctx
+      child = task_fixture(cols["Ready"], %{parent_id: goal.id})
+      goal = reload(goal)
+      attach_telemetry([:kanban, :repo, :query])
+
+      restorations = [%{id: goal.id, prior: nil}, %{id: child.id, prior: original.id}]
+      assert {:ok, _result} = Interventions.undo_reassignment(scope, goal, restorations)
+
+      after_lock = Enum.drop_while(queries(), &(not (&1 =~ "FOR UPDATE")))
+      assert Enum.any?(after_lock, &(&1 =~ ~s(SELECT TRUE FROM "users")))
+    end
+
+    defp queries do
+      receive do
+        {:telemetry_event, _event, _measurements, %{query: query}} -> [query | queries()]
+      after
+        0 -> []
+      end
+    end
+
+    defp lose_access(:removed, board, user, owner),
+      do: {:ok, _} = Boards.remove_user_from_board(board, user, owner)
+
+    defp lose_access(:read_only, board, user, owner),
+      do: {:ok, _} = Boards.update_user_access(board, user, :read_only, owner)
+
+    defp lose_access(:disabled, _board, user, _owner) do
+      user |> Ecto.Changeset.change(disabled_at: DateTime.utc_now(:second)) |> Repo.update!()
     end
 
     test "touches only the ids in the restoration set", ctx do

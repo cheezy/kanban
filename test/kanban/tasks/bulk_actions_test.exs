@@ -303,6 +303,64 @@ defmodule Kanban.Tasks.BulkActionsTest do
       refute_receive {:telemetry_event, [:kanban, :task, :unblocked], _, _}
     end
 
+    # Edge case (D523): several tasks are moved in bulk, some blocked.
+    test "bulk move: blocked and open tasks into Done are all completed",
+         %{scope: scope, board: board, todo: todo, done: done} do
+      open = task_fixture(todo)
+      left_behind = task_fixture(todo)
+      # One waits for a task of the same move, the other for one left behind.
+      blocked = blocked_on(todo, [open.identifier])
+      also_blocked = blocked_on(todo, [left_behind.identifier])
+      moved = [open, blocked, also_blocked]
+      dependent = blocked_on(todo, Enum.map(moved, & &1.identifier))
+      attach_telemetry([:kanban, :task, :unblocked])
+
+      assert {:ok, %{count: 3}} =
+               BulkActions.move(scope, board, Enum.map(moved, & &1.id), done.id)
+
+      for task <- Enum.map(moved, &reload/1) do
+        assert task.status == :completed
+        assert DateTime.diff(DateTime.utc_now(), task.completed_at, :second) in 0..5
+      end
+
+      assert reload(dependent).status == :open
+      dependent_id = dependent.id
+
+      assert_receive {:telemetry_event, [:kanban, :task, :unblocked], _,
+                      %{task_id: ^dependent_id}}
+
+      refute_receive {:telemetry_event, [:kanban, :task, :unblocked], _, _}
+    end
+
+    # D525
+    test "bulk move: completed tasks moved out of Done lose their completion and review",
+         %{owner: owner, scope: scope, board: board, todo: todo, done: done} do
+      tasks =
+        for agent <- ["Claude", "Codex"] do
+          done
+          |> task_fixture()
+          |> Ecto.Changeset.change(
+            status: :completed,
+            completed_at: DateTime.utc_now(:second),
+            completed_by_agent: agent,
+            review_status: :approved,
+            reviewed_by_id: owner.id
+          )
+          |> Repo.update!()
+        end
+
+      assert {:ok, %{count: 2}} =
+               BulkActions.move(scope, board, Enum.map(tasks, & &1.id), todo.id)
+
+      for task <- tasks do
+        assert %{status: :open, completed_by_agent: nil, review_status: nil} = reload(task)
+        assert [agent] = for(%{type: :completion} = row <- histories(task), do: row.agent_name)
+        assert agent == task.completed_by_agent
+      end
+    end
+
+    defp histories(task), do: Tasks.get_task_with_history!(task.id).task_histories
+
     test "a dependent waiting on a task left behind stays blocked",
          %{scope: scope, board: board, todo: todo, done: done} do
       a = task_fixture(todo)

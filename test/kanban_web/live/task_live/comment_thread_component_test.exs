@@ -3,6 +3,7 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponentTest do
   # enforcement on.
   use KanbanWeb.ConnCase, async: false
 
+  import Ecto.Query, only: [from: 2, where: 2]
   import Phoenix.LiveViewTest
   import Kanban.AccountsFixtures
   import Kanban.AttachmentsFixtures
@@ -1246,6 +1247,294 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponentTest do
           "-comment-#{comment.id}-attachments-attachment-#{attachment.id}"
 
       assert view |> element(file) |> render() =~ "notes.txt"
+    end
+  end
+
+  describe "a comment that can no longer be sent" do
+    setup [:register_and_log_in_user]
+
+    setup %{conn: conn, user: user} do
+      {board, task} = board_with_task(user)
+
+      {:ok, _} =
+        user |> Scope.for_user() |> Tasks.create_comment(task, %{"content" => "Older comment"})
+
+      %{board: board, task: task, view: open_task_view(conn, board, task)}
+    end
+
+    defp unsent(task), do: thread(task) <> "-unsent"
+    defp unsent_text(task), do: unsent(task) <> "-text[readonly]"
+
+    defp type(view, task, content) do
+      view
+      |> element(composer(task))
+      |> render_change(%{"task_comment" => %{"content" => content}})
+    end
+
+    # Deletes the task with no broadcast, on which the board would close its view.
+    defp delete_unheard(task), do: Repo.delete!(task)
+
+    # What a comment or file broadcast does to an open thread.
+    defp reload(view, task) do
+      Phoenix.LiveView.send_update(view.pid, CommentThreadComponent,
+        id: CommentThreadComponent.dom_id(:view, task.id),
+        refresh: true
+      )
+
+      render(view)
+    end
+
+    defp leave_board(board, user) do
+      membership =
+        from bu in Boards.BoardUser, where: bu.board_id == ^board.id and bu.user_id == ^user.id
+
+      Repo.delete_all(membership)
+    end
+
+    test "create: a deleted task keeps the text in the box", %{view: view, task: task} do
+      delete_unheard(task)
+      post_comment(view, composer(task), "\nHard to write again")
+
+      assert render(view) =~ "Task not found"
+      assert has_element?(view, unsent(task) <> " [role='alert']", "This task was deleted.")
+      assert has_element?(view, unsent(task), "Your comment was not sent.")
+      assert has_element?(view, unsent_text(task), "Hard to write again")
+
+      # Nothing left to send with, and nothing of the task in the thread.
+      refute has_element?(view, composer(task))
+      refute has_element?(view, thread(task) <> " button")
+      refute view |> element(thread(task)) |> render() =~ "Older comment"
+
+      reload(view, task)
+      assert has_element?(view, unsent_text(task), "Hard to write again")
+    end
+
+    test "create: a saved comment empties the box", %{view: view, task: task} do
+      type(view, task, "Ship it")
+      assert has_element?(view, composer(task) <> " textarea", "Ship it")
+
+      post_comment(view, composer(task), "Ship it")
+
+      assert has_element?(view, thread(task) <> " [data-comment]", "Ship it")
+      assert has_element?(view, composer(task) <> " textarea")
+      refute has_element?(view, composer(task) <> " textarea", "Ship it")
+      refute has_element?(view, unsent(task))
+    end
+
+    test "create: a deleted task keeps the chosen files or says they were not sent",
+         %{view: view, task: task} do
+      stage(view, composer(task), [notes(), %{notes() | name: "more\u202Etxt.txt"}])
+      delete_unheard(task)
+      post_comment(view, composer(task), "See the notes")
+
+      assert has_element?(view, unsent_text(task), "See the notes")
+
+      assert has_element?(
+               view,
+               unsent(task),
+               "Files that were not sent: notes.txt, " <>
+                 AttachmentUploads.display_name("more\u202Etxt.txt")
+             )
+
+      assert Repo.aggregate(TaskAttachment, :count) == 0
+    end
+
+    test "create: lost access keeps the text", %{conn: conn, user: user} do
+      owner = user_fixture()
+      {board, task} = board_with_task(owner)
+      {:ok, board} = Boards.update_board(board, %{read_only: true}, owner)
+      {:ok, _} = Boards.add_user_to_board(board, user, :modify, owner)
+      view = open_task_view(conn, board, task)
+
+      leave_board(board, user)
+      post_comment(view, composer(task), "Hard to write again")
+
+      assert render(view) =~ "You must be a board member to comment on this task"
+      assert has_element?(view, composer(task) <> " textarea", "Hard to write again")
+
+      # A public board stays open, and the thread is read again without them.
+      reload(view, task)
+      refute has_element?(view, composer(task))
+      assert has_element?(view, unsent(task), "You must be a board member to comment")
+      assert has_element?(view, unsent_text(task), "Hard to write again")
+
+      # Back on the board, they can send it after all.
+      {:ok, _} = Boards.add_user_to_board(board, user, :modify, owner)
+      reload(view, task)
+      refute has_element?(view, unsent(task))
+      assert has_element?(view, composer(task) <> " textarea", "Hard to write again")
+      assert TaskComment |> where(task_id: ^task.id) |> Repo.aggregate(:count) == 0
+    end
+
+    test "task deleted while text is unsent keeps the text", %{view: view, task: task} do
+      type(view, task, "Half a thought")
+      delete_unheard(task)
+      reload(view, task)
+
+      assert has_element?(view, unsent_text(task), "Half a thought")
+      refute has_element?(view, composer(task))
+      refute view |> element(thread(task)) |> render() =~ "Older comment"
+    end
+
+    defp open_edit(view, task, comment) do
+      view
+      |> element(row(task, comment) <> ~s( button[phx-click="edit_comment"]))
+      |> render_click()
+    end
+
+    defp edit_form(task, comment), do: thread(task) <> "-edit-#{comment.id}"
+
+    defp type_edit(view, task, comment, content) do
+      open_edit(view, task, comment)
+
+      view
+      |> element(edit_form(task, comment))
+      |> render_change(%{"task_comment" => %{"content" => content}})
+    end
+
+    defp unsent_edit(task), do: unsent(task) <> "-edit"
+    defp unsent_edit_text(task), do: unsent_edit(task) <> "-text[readonly]"
+
+    test "an edit whose comment is deleted elsewhere keeps its text until it is dismissed",
+         %{view: view, user: user, task: task} do
+      [comment] = Repo.all(TaskComment)
+      type(view, task, "A new comment")
+      type_edit(view, task, comment, "Rewritten")
+
+      # Another comment changes nothing for the open edit.
+      scope = Scope.for_user(user)
+      {:ok, _} = Tasks.create_comment(scope, task, %{"content" => "Another"})
+      _ = render(view)
+      assert has_element?(view, edit_form(task, comment) <> " textarea", "Rewritten")
+
+      {:ok, _} = Tasks.delete_comment(scope, comment)
+      _ = render(view)
+
+      assert has_element?(view, unsent_edit(task), "This comment no longer exists")
+      assert has_element?(view, unsent_edit_text(task), "Rewritten")
+      assert has_element?(view, composer(task) <> " textarea", "A new comment")
+
+      view |> element(unsent_edit(task) <> " button") |> render_click()
+      refute has_element?(view, unsent_edit(task))
+      assert has_element?(view, composer(task) <> " textarea", "A new comment")
+    end
+
+    test "saving an edit of a deleted comment or task keeps the submitted text",
+         %{conn: conn, user: user, board: board, task: task} do
+      for {gone, message} <- [
+            comment: "This comment no longer exists",
+            task: "This task was deleted."
+          ] do
+        {:ok, comment} =
+          user |> Scope.for_user() |> Tasks.create_comment(task, %{"content" => "Mine"})
+
+        view = open_task_view(conn, board, task)
+        open_edit(view, task, comment)
+        gone_record = if gone == :task, do: task, else: comment
+        Repo.delete!(gone_record)
+
+        view
+        |> element(edit_form(task, comment))
+        |> render_submit(%{"task_comment" => %{"content" => "Rewritten"}})
+
+        assert has_element?(view, unsent_edit(task), message)
+        assert has_element?(view, unsent_edit_text(task), "Rewritten")
+      end
+    end
+
+    test "saving an edit after losing access keeps the text", %{conn: conn, user: user} do
+      owner = user_fixture()
+      {board, task} = board_with_task(owner)
+      {:ok, board} = Boards.update_board(board, %{read_only: true}, owner)
+      {:ok, _} = Boards.add_user_to_board(board, user, :modify, owner)
+
+      {:ok, comment} =
+        user |> Scope.for_user() |> Tasks.create_comment(task, %{"content" => "Mine"})
+
+      view = open_task_view(conn, board, task)
+      open_edit(view, task, comment)
+      leave_board(board, user)
+
+      view
+      |> element(edit_form(task, comment))
+      |> render_submit(%{"task_comment" => %{"content" => "Rewritten"}})
+
+      assert has_element?(view, unsent_edit(task), "You must be a board member to comment")
+      assert has_element?(view, unsent_edit_text(task), "Rewritten")
+      assert Repo.reload!(comment).content == "Mine"
+    end
+
+    test "Edit on a second comment waits while the first edit has a changed text",
+         %{view: view, user: user, task: task} do
+      [first] = Repo.all(TaskComment)
+
+      {:ok, second} =
+        user |> Scope.for_user() |> Tasks.create_comment(task, %{"content" => "Second"})
+
+      _ = render(view)
+      type_edit(view, task, first, "Rewritten")
+      open_edit(view, task, second)
+
+      assert render(view) =~ "Save or cancel the comment you are editing first."
+      assert has_element?(view, edit_form(task, first) <> " textarea", "Rewritten")
+      refute has_element?(view, edit_form(task, second))
+
+      # With nothing changed there is nothing to lose.
+      view
+      |> element(edit_form(task, first))
+      |> render_change(%{"task_comment" => %{"content" => "Older comment"}})
+
+      open_edit(view, task, second)
+      assert has_element?(view, edit_form(task, second))
+    end
+
+    test "saving the task form waits for an unsaved comment below it",
+         %{conn: conn, board: board, task: task} do
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/tasks/#{task}/edit")
+      composer = "#" <> CommentThreadComponent.dom_id(:form, task.id) <> "-composer"
+      warning = "#task-form-unsaved-comment[role='alert']"
+      save = fn -> view |> form("#task-form", task: %{title: "Renamed"}) |> render_submit() end
+
+      view
+      |> element(composer)
+      |> render_change(%{"task_comment" => %{"content" => "Why I renamed it"}})
+
+      refute has_element?(view, warning)
+      save.()
+
+      assert has_element?(view, warning, "You have an unsaved comment below.")
+      assert has_element?(view, composer <> " textarea", "Why I renamed it")
+      refute Repo.reload!(task).title == "Renamed"
+
+      post_comment(view, composer, "Why I renamed it")
+      _ = render(view)
+      refute has_element?(view, warning)
+      save.()
+
+      assert_patch(view, ~p"/boards/#{board}")
+      assert Repo.reload!(task).title == "Renamed"
+      assert Repo.get_by(TaskComment, content: "Why I renamed it")
+    end
+
+    test "with nothing written it only says why there is no composer",
+         %{view: view, task: task} do
+      delete_unheard(task)
+      reload(view, task)
+
+      assert has_element?(view, unsent(task), "This task was deleted.")
+      refute has_element?(view, unsent(task), "Your comment was not sent.")
+      refute has_element?(view, unsent(task) <> " textarea")
+    end
+
+    test "a viewer who never had a composer gets no unsent box", %{conn: conn, task: task} do
+      stranger = user_fixture()
+      Repo.update_all(Boards.Board, set: [read_only: true])
+      board = Repo.preload(task, column: :board).column.board
+      view = conn |> log_in_user(stranger) |> open_task_view(board, task)
+
+      assert has_element?(view, thread(task) <> " [data-comment]", "Older comment")
+      refute has_element?(view, composer(task))
+      refute has_element?(view, unsent(task))
     end
   end
 

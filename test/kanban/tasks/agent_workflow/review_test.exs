@@ -5,12 +5,22 @@ defmodule Kanban.Tasks.AgentWorkflow.ReviewTest do
   with every test moved unchanged.
   """
   use Kanban.DataCase, async: true
+  use Oban.Testing, repo: Kanban.Repo
 
+  import Kanban.AccountsFixtures
+  import Kanban.AgentSessionsFixtures
   import Kanban.AgentWorkflowHelpers
+  import Kanban.WebhooksFixtures
 
   alias Kanban.Repo
   alias Kanban.Tasks.AgentWorkflow
   alias Kanban.Tasks.Task
+  alias Kanban.Webhooks.DeliveryWorker
+  alias Kanban.Webhooks.Endpoint
+  alias Phoenix.PubSub
+
+  # The agent `Kanban.AgentWorkflowHelpers.claim_for/3` claims for.
+  @agent "Test Agent"
 
   describe "mark_reviewed/2" do
     setup ctx do
@@ -205,6 +215,111 @@ defmodule Kanban.Tasks.AgentWorkflow.ReviewTest do
 
       assert {:ok, done_task, _hooks} = AgentWorkflow.mark_reviewed(approved, ctx.user)
       assert Repo.reload!(done_task).returned_to_doing_at == nil
+    end
+
+    # D529: without it an open agent page goes on showing the task in Review.
+    test "return to Doing: the agents topic hears of it", ctx do
+      for verdict <- [:changes_requested, :rejected] do
+        claimed =
+          ctx.ready
+          |> create_open_task(ctx.user, %{"needs_review" => true})
+          |> claim_for(ctx.user, ctx.board)
+
+        {:ok, completed, _} =
+          AgentWorkflow.complete_task(claimed, ctx.user, valid_complete_params(), "Claude")
+
+        task = completed |> Repo.preload([:column]) |> set_review_status(verdict, ctx.user)
+        topic = "agents:#{ctx.board.id}"
+        Phoenix.PubSub.subscribe(Kanban.PubSub, topic)
+        assert {:ok, _doing_task} = AgentWorkflow.mark_reviewed(task, ctx.user)
+
+        task_id = task.id
+        assert_receive {:agent_event, %{kind: :change, task_id: ^task_id}}
+        Phoenix.PubSub.unsubscribe(Kanban.PubSub, topic)
+      end
+    end
+
+    test "return to Doing: open pages hear of it once when a session also ends", ctx do
+      ctx.user |> session_token_fixture(ctx.board) |> live_session_fixture(%{agent_name: @agent})
+      task = set_review_status(ctx.in_review_task, :changes_requested, ctx.user)
+      follow_everything(ctx.board)
+
+      assert {:ok, _doing_task} = AgentWorkflow.mark_reviewed(task, ctx.user)
+
+      assert sent() == %{
+               agents: [{:session_ended, nil}, {:change, task.id}],
+               board: [{:task_returned_to_doing, task.id}],
+               webhooks: ["task.moved"]
+             }
+    end
+
+    # Edge case: the task is approved instead.
+    test "mark reviewed: an approval sends what it sends today", ctx do
+      task = set_review_status(ctx.in_review_task, :approved, ctx.user)
+      follow_everything(ctx.board)
+
+      assert {:ok, _done_task, _hooks} = AgentWorkflow.mark_reviewed(task, ctx.user)
+
+      assert sent() == %{
+               agents: [{:complete, task.id}],
+               board: [{:task_completed, task.id}],
+               webhooks: ["task.completed"]
+             }
+    end
+
+    # Edge case: the return is refused.
+    test "return to Doing: a refused return sends nothing", ctx do
+      reader = user_fixture()
+      Kanban.Boards.add_user_to_board(ctx.board, reader, :read_only, ctx.user)
+      undecided = ctx.in_review_task
+      pending = %{undecided | review_status: :pending}
+      sent_back = set_review_status(undecided, :changes_requested, ctx.user)
+      in_ready = %{sent_back | column: ctx.ready, column_id: ctx.ready.id}
+      follow_everything(ctx.board)
+
+      for {task, user, reason} <- [
+            {sent_back, ctx.other, :not_authorized},
+            {sent_back, reader, :not_authorized},
+            {in_ready, ctx.user, :invalid_column},
+            {undecided, ctx.user, :review_not_performed},
+            {pending, ctx.user, :invalid_review_status}
+          ] do
+        assert {:error, ^reason} = AgentWorkflow.mark_reviewed(task, user)
+        assert {reason, sent()} == {reason, %{agents: [], board: [], webhooks: []}}
+      end
+
+      ctx.doing |> Ecto.Changeset.change(name: "Building") |> Repo.update!()
+      assert {:error, :column_not_found} = AgentWorkflow.mark_reviewed(sent_back, ctx.user)
+      assert sent() == %{agents: [], board: [], webhooks: []}
+    end
+
+    # Subscribes to the topics of `board` and gives it a webhook for every event.
+    defp follow_everything(board) do
+      webhook_endpoint_fixture(board, event_types: Endpoint.event_types())
+
+      for topic <- ["agents", "board"],
+          do: PubSub.subscribe(Kanban.PubSub, "#{topic}:#{board.id}")
+    end
+
+    # What was sent since `follow_everything/1`. A broadcast is delivered before it
+    # returns, so there is nothing to wait for.
+    defp sent do
+      webhooks = for job <- all_enqueued(worker: DeliveryWorker), do: job.args["event"]
+      messages = messages()
+
+      %{
+        agents: for({:agent_event, %{kind: kind, task_id: id}} <- messages, do: {kind, id}),
+        board: for({event, %Task{id: id}} <- messages, do: {event, id}),
+        webhooks: webhooks
+      }
+    end
+
+    defp messages do
+      receive do
+        message -> [message | messages()]
+      after
+        0 -> []
+      end
     end
 
     test "rejected moves the task back to Doing", ctx do

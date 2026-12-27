@@ -277,12 +277,27 @@ defmodule Kanban.Metrics.TaskQueriesTest do
 
     test "returns goals sitting in a column named done even without completed_at", %{board: board} do
       done_column = column_fixture(board, %{name: "Done"})
-      goal = task_fixture(done_column, %{type: :goal})
+      goal = goal_without_time(done_column, :completed)
 
       assert [row] = TaskQueries.get_completed_goals(board.id, time_range: :all_time)
       assert row.identifier == goal.identifier
       # completed_at falls back to updated_at via coalesce, so it is never nil.
       refute is_nil(row.completed_at)
+    end
+
+    # D524: it was listed, with the day it was reopened as its completion.
+    test "a goal reopened in Done is not a completed goal", %{board: board} do
+      done_column = column_fixture(board, %{name: "Done"})
+      for status <- [:open, :in_progress, :blocked], do: goal_without_time(done_column, status)
+
+      assert TaskQueries.get_completed_goals(board.id, time_range: :all_time) == []
+    end
+
+    defp goal_without_time(column, status) do
+      column
+      |> task_fixture(%{type: :goal})
+      |> Ecto.Changeset.change(status: status, completed_at: nil)
+      |> Repo.update!()
     end
 
     test "an imported goal in a Done column counts only with its own completed_at", %{
@@ -307,8 +322,8 @@ defmodule Kanban.Metrics.TaskQueriesTest do
 
     test "returns goals sitting in a Done column that is padded", %{board: board} do
       done_column = column_fixture(board, %{name: " DONE\t"})
-      goal = task_fixture(done_column, %{type: :goal})
-      _elsewhere = task_fixture(column_fixture(board, %{name: "Done soon"}), %{type: :goal})
+      goal = goal_without_time(done_column, :completed)
+      _elsewhere = goal_without_time(column_fixture(board, %{name: "Done soon"}), :completed)
 
       assert [row] = TaskQueries.get_completed_goals(board.id, time_range: :all_time)
       assert row.identifier == goal.identifier

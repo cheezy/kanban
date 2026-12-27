@@ -17,6 +17,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   import Kanban.BoardsFixtures
   import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
+  import KanbanWeb.AgentsLiveHelpers, only: [show_events: 1]
   import Phoenix.LiveViewTest
 
   alias Kanban.Accounts.Scope
@@ -94,9 +95,10 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
   defp assigns(view), do: :sys.get_state(view.pid).socket.assigns
 
+  # The tiles, as `all/2` reads the page: once the events sent so far are applied.
   defp tile_ids(view) do
     view
-    |> render()
+    |> show_events()
     |> LazyHTML.from_document()
     |> LazyHTML.query(@tiles)
     |> Enum.map(&(&1 |> LazyHTML.attribute("id") |> List.first()))
@@ -134,7 +136,8 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
   defp age_task(task, _minutes), do: task
 
-  @clocks [:last_signal_at, :claimed_at, :review_requested_at, :waiting_since, :step_started_at]
+  @clocks [:last_signal_at, :claimed_at, :review_requested_at, :waiting_since, :step_started_at] ++
+            [:claim_at, :occurred_at]
 
   # A minute passes on the page, with the tiles it shows no different from the
   # ones it works out next: only what a tile renders from the clock is behind.
@@ -142,11 +145,23 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   defp pass_a_minute(view) do
     :sys.replace_state(view.pid, fn state ->
       update_in(state.socket.assigns, fn assigns ->
-        sets = assigns.task_sets
-        sets = %{sets | tasks: back(sets.tasks), roster_tasks: back(sets.roster_tasks)}
-        %{assigns | task_sets: sets, wall_tiles: back(assigns.wall_tiles)}
+        # A broadcast works out only the agents that reported and keeps the others.
+        agents = Enum.map(assigns.agents, &%{&1 | current_tasks: back(&1.current_tasks)})
+        sets = back_sets(assigns.task_sets)
+        %{assigns | task_sets: sets, agents: agents, wall_tiles: back(assigns.wall_tiles)}
       end)
     end)
+  end
+
+  defp back_sets(sets) do
+    claims = Map.new(sets.claims, fn {id, claim} -> {id, back_claim(claim)} end)
+    %{sets | tasks: back(sets.tasks), roster_tasks: back(sets.roster_tasks), claims: claims}
+  end
+
+  # A running step's start is the time of its event.
+  defp back_claim(claim) do
+    [claim] = back([%{claim | events: back(claim.events)}])
+    claim
   end
 
   defp back(items), do: Enum.map(items, &Enum.reduce(@clocks, &1, fn key, i -> back(i, key) end))
@@ -171,7 +186,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     )
   end
 
-  # The queries `view` itself runs while `fun` does, up to its next render.
+  # The queries `view` itself runs while `fun` does and it applies the events of `fun`.
   defp queries_of(view, fun) do
     test = self()
     ref = make_ref()
@@ -188,7 +203,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     )
 
     fun.()
-    render(view)
+    show_events(view)
     :telemetry.detach(id)
     drain(ref, [])
   end
@@ -199,6 +214,67 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     after
       0 -> sources
     end
+  end
+
+  # What `view` sends its browser while `fun` runs and it applies the events of `fun`.
+  defp sent_by(%{pid: pid} = view, fun) do
+    :erlang.trace(pid, true, [:send])
+    fun.()
+    show_events(view)
+    :erlang.trace(pid, false, [:send])
+    ref = :erlang.trace_delivered(pid)
+    assert_receive {:trace_delivered, ^pid, ^ref}
+    diffs(pid, [])
+  end
+
+  defp diffs(pid, payloads) do
+    receive do
+      {:trace, ^pid, :send, %{event: "diff", payload: payload}, _to} ->
+        diffs(pid, [payload | payloads])
+    after
+      0 -> payloads
+    end
+  end
+
+  # The ids of the tasks whose tile is in what was sent.
+  defp tiles_in(payloads) do
+    ~r/wall-tile-(\d+)/
+    |> Regex.scan(inspect(payloads, limit: :infinity, printable_limit: :infinity))
+    |> Enum.map(fn [_match, id] -> String.to_integer(id) end)
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
+
+  # A goal whose tasks are done and whose after-goal step has not been reported.
+  defp waiting_goal(team) do
+    team.cols["Doing"]
+    |> task_fixture(%{type: :goal})
+    |> Ecto.Changeset.change(after_goal_status: :pending)
+    |> Repo.update!()
+  end
+
+  defp attempt, do: %{"exit_code" => 0, "reported_at" => DateTime.to_iso8601(DateTime.utc_now())}
+
+  # A failed after-goal step on the board of `task`: the page reads its step and its board.
+  defp after_goal(team, task),
+    do: %{stored(team, task, 1, "after_doing", "failed") | step: "after_goal"}
+
+  # Claims of `count` agents of their own, each with a running step unless `events` say
+  # otherwise.
+  defp others(team, count, events \\ [step("implementation", "started")]) do
+    for n <- 1..count do
+      agent = "Agent #{n}"
+      held = claim(team, agent)
+      if events != [], do: report(team, held, events, agent)
+      held
+    end
+  end
+
+  # The page, a minute after it was opened, so a value that follows the clock differs.
+  defp open_a_minute_ago(conn) do
+    {:ok, view, _html} = live(conn, ~p"/agents")
+    pass_a_minute(view)
+    view
   end
 
   # What the wall component takes for a viewer with no boards.
@@ -219,7 +295,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   end
 
   defp all(view, selector),
-    do: view |> render() |> LazyHTML.from_document() |> LazyHTML.query(selector)
+    do: view |> show_events() |> LazyHTML.from_document() |> LazyHTML.query(selector)
 
   defp marker(node, name), do: node |> LazyHTML.attribute(name) |> List.first()
 
@@ -573,6 +649,142 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     end
   end
 
+  # D537: a tile held the seconds its step had run, so each event sent every tile with a
+  # running step again.
+  describe "what one update sends" do
+    test "a step event sends the tile of the agent that reported and no other",
+         %{conn: conn, team: team, task: task} do
+      others(team, 3)
+      view = open_a_minute_ago(conn)
+
+      sent = sent_by(view, fn -> report(team, task, [step("planner", "started")]) end)
+
+      assert tiles_in(sent) == [task.id]
+      assert has_element?(view, "#{tile(task)} [data-agent-step-chip][data-step=planner]")
+    end
+
+    # Edge case: an agent has no running step.
+    test "a step event sends no tile of an agent with no running step",
+         %{conn: conn, team: team, task: task} do
+      others(team, 2, [])
+      others(team, 1, [step("explorer", "started"), step("explorer", "finished")])
+      view = open_a_minute_ago(conn)
+
+      sent = sent_by(view, fn -> report(team, task, [step("planner", "started")]) end)
+
+      assert tiles_in(sent) == [task.id]
+    end
+
+    # Edge case: two agents change together.
+    test "both changed tiles are sent and no others",
+         %{conn: conn, team: team, task: task} do
+      [first | _rest] = others(team, 3)
+      view = open_a_minute_ago(conn)
+
+      sent =
+        sent_by(view, fn ->
+          report(team, task, [step("planner", "started")])
+          report(team, first, [step("implementation", "finished")], "Agent 1")
+        end)
+
+      assert tiles_in(sent) == Enum.sort([task.id, first.id])
+      assert has_element?(view, "#{tile(task)} [data-agent-step-chip][data-step=planner]")
+      assert has_element?(view, "#{tile(first)} li[data-step=implement][data-status=done]")
+    end
+
+    test "Agents page: the message for one step event does not grow with the number of tiles",
+         %{conn: conn, team: team, task: task} do
+      # Enough claims to fill the latest activity, so both pages show as many entries.
+      others(team, 10)
+      few = open_a_minute_ago(conn)
+      small = size(sent_by(few, fn -> report(team, task, [step("planner", "started")]) end))
+
+      others(team, 10)
+      many = open_a_minute_ago(conn)
+      large = size(sent_by(many, fn -> report(team, task, [step("planner", "finished")]) end))
+
+      assert length(assigns(many).wall_tiles) == length(assigns(few).wall_tiles) + 10
+      # Ten more tiles would more than double it.
+      assert_in_delta large, small, small / 4
+    end
+
+    test "an event sends nothing until the page applies it",
+         %{conn: conn, team: team, task: task} do
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
+      sent = sent_by(view, fn -> report(team, task, [step("planner", "started")]) end)
+
+      assert [_the_update] = sent
+      assert tiles_in(sent) == [task.id]
+    end
+
+    # Found by the exploratory session of D537: each of these read everything again and
+    # sent every tile of the board shown.
+    test "with a board chosen, what agents do on another board sends and reads nothing",
+         %{conn: conn, team: team, task: task} do
+      other = team(team.owner)
+      held = claim(other, "Codex")
+      token = session_token_fixture(other.owner, other.board)
+      after_goal = after_goal(other, held)
+      goal = waiting_goal(other)
+      {:ok, view, _html} = live(conn, ~p"/agents?#{[board_id: team.board.id]}")
+
+      changes = [
+        fn -> claim(other, "Another") end,
+        fn -> signal_session(token) end,
+        fn -> Broadcaster.broadcast_agent_activity(after_goal) end,
+        fn -> {:ok, _goal} = Tasks.report_after_goal(goal, attempt()) end,
+        fn -> send(view.pid, {Kanban.Columns, :columns_changed, other.board.id}) end,
+        fn -> send(view.pid, {Tasks, :tasks_bulk_archived, other.board.id}) end
+      ]
+
+      for change <- changes do
+        assert sent_by(view, change) == []
+        refute assigns(view).refresh_scheduled?
+      end
+
+      assert tile_ids(view) == ["wall-tile-#{task.id}"]
+    end
+
+    test "with a board chosen, each of those on that board reads the page again",
+         %{conn: conn, team: team, task: task} do
+      token = session_token_fixture(team.owner, team.board)
+      after_goal = after_goal(team, task)
+      goal = waiting_goal(team)
+
+      for change <- [
+            fn _view -> claim(team, "Another") end,
+            fn _view -> signal_session(token) end,
+            fn _view -> Broadcaster.broadcast_agent_activity(after_goal) end,
+            fn _view -> {:ok, _goal} = Tasks.report_after_goal(goal, attempt()) end,
+            &send(&1.pid, {Kanban.Columns, :columns_changed, team.board.id}),
+            &send(&1.pid, {Tasks, :tasks_bulk_archived, team.board.id})
+          ] do
+        {:ok, view, _html} = live(conn, ~p"/agents?#{[board_id: team.board.id]}")
+        change.(view)
+        assert assigns(view).refresh_scheduled?
+      end
+    end
+
+    # Edge case: the regular refresh passes a minute.
+    test "tick: shown times still move on", %{conn: conn, team: team, task: task} do
+      [other] = others(team, 1)
+      report(team, task, [step("planner", "started")])
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
+      times = for held <- [task, other], do: "#{tile(held)} [data-agent-step-time]"
+      for time <- times, do: refute(has_element?(view, time, "1m"))
+
+      pass_a_minute(view)
+      sent = sent_by(view, fn -> send(view.pid, :tick) end)
+
+      assert tiles_in(sent) == Enum.sort([task.id, other.id])
+      for time <- times, do: assert(has_element?(view, time, "1m"))
+    end
+  end
+
+  defp size(payloads), do: payloads |> Jason.encode!() |> byte_size()
+
   describe "live tiles" do
     test "an agent_activity broadcast updates one tile with no query",
          %{conn: conn, team: team, task: task} do
@@ -610,6 +822,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
           ],
           do: Broadcaster.broadcast_agent_activity(payload)
 
+      show_events(view)
       assert has_element?(view, ~s(#{tile(task)} li[data-step=plan][data-status=done]))
       refute has_element?(view, "#{tile(task)} [data-state-icon=running]")
     end
@@ -621,7 +834,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
       send(view.pid, {:agent_activity, %{payload | board_id: -1}})
 
-      assert render(view) == before
+      assert show_events(view) == before
     end
 
     test "two tabs both follow one broadcast", %{conn: conn, team: team, task: task} do
@@ -630,9 +843,10 @@ defmodule KanbanWeb.AgentsLive.WallTest do
 
       report(team, task, [step("planner", "started")])
 
-      for view <- [first, second],
-          do:
-            assert(has_element?(view, "#{tile(task)} [data-agent-step-chip][data-step=planner]"))
+      for view <- [first, second] do
+        show_events(view)
+        assert has_element?(view, "#{tile(task)} [data-agent-step-chip][data-step=planner]")
+      end
     end
 
     test "the tick moves a tile's light from Active to Quiet with no query",
@@ -716,6 +930,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       refute has_element?(view, step_chip)
 
       report(team, task, [step("implementation", "started")])
+      show_events(view)
       assert has_element?(view, "#{tile(task)}[data-signal=active]")
       assert has_element?(view, step_chip)
 

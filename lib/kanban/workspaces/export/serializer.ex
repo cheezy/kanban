@@ -196,6 +196,8 @@ defmodule Kanban.Workspaces.Export.Serializer do
       :to_column,
       :from_priority,
       :to_priority,
+      :agent_name,
+      :review_status,
       :from_user_id,
       :to_user_id,
       :inserted_at

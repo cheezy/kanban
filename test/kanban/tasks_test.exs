@@ -2187,7 +2187,7 @@ defmodule Kanban.TasksTest do
       assert moved_task.status == :blocked
     end
 
-    test "preserves :blocked status even in Done column" do
+    test "completes a :blocked task moved to the Done column (D523)" do
       user = user_fixture()
       board = board_fixture(user)
       ready_column = column_fixture(board, %{name: "Ready"})
@@ -2196,11 +2196,9 @@ defmodule Kanban.TasksTest do
       # Create a blocked task
       task = task_fixture(ready_column, %{title: "Blocked Task", status: :blocked})
 
-      # Move blocked task to Done - should stay blocked (unusual but valid)
       assert {:ok, moved_task} = Tasks.move_task(task, done_column, 0)
-      assert moved_task.status == :blocked
-      # Should still clear completed_at for blocked tasks
-      assert moved_task.completed_at == nil
+      assert moved_task.status == :completed
+      assert moved_task.completed_at
     end
   end
 

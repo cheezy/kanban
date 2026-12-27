@@ -7,7 +7,9 @@ defmodule Kanban.Tasks.Deletion do
   refuses either one keeps both (`docs/plans/RETENTION-AND-LEGAL-HOLD-DESIGN.md`
   §6.3, §7.2). Reordering, broadcasts and telemetry run only after the
   deletes commit. Deleting a claimed task also sends a `:change` agent event, so
-  open agent pages stop showing it.
+  open agent pages stop showing it. The notifications about a deleted task go with
+  it, so everyone who had one is sent their new unread count. A goal that waits in Done for the deleted
+  child alone is completed (`Kanban.Tasks.GoalStatus.follow_removal/1`, D524).
   """
 
   import Ecto.Query, only: [where: 3, select: 3]
@@ -15,9 +17,11 @@ defmodule Kanban.Tasks.Deletion do
   alias Kanban.Accounts.User
   alias Kanban.Columns.Column
   alias Kanban.LegalHolds.Enforcement
+  alias Kanban.Notifications
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.Dependencies
+  alias Kanban.Tasks.GoalStatus
   alias Kanban.Tasks.Positioning
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskTelemetry
@@ -36,8 +40,9 @@ defmodule Kanban.Tasks.Deletion do
     ctx = %{user_id: user_id, entity_type: :task, entity_id: task.id, board_id: board_id(task)}
 
     case Enforcement.guard(ctx, fn -> delete_with_goal(task) end) do
-      {:ok, {deleted, goal}} ->
+      {:ok, {deleted, goal, notified}} ->
         after_delete(deleted, goal)
+        Notifications.announce_unread(notified)
         {:ok, deleted}
 
       error ->
@@ -49,9 +54,13 @@ defmodule Kanban.Tasks.Deletion do
     if Dependencies.get_dependent_tasks(task) != [] do
       {:error, :has_dependents}
     else
+      # The goal may be kept; its users then only hear their unchanged count.
+      ids = Enum.reject([task.id, task.parent_id], &is_nil/1)
+      notified = Notifications.user_ids_for_tasks(ids)
+
       with {:ok, deleted} <- Repo.delete(task),
            {:ok, goal} <- delete_goal_if_no_children(task.parent_id) do
-        {:ok, {deleted, goal}}
+        {:ok, {deleted, goal, notified}}
       end
     end
   end
@@ -82,6 +91,7 @@ defmodule Kanban.Tasks.Deletion do
     # `deleted` still holds its claim, so the agent event names its agent.
     Broadcaster.broadcast_task_change(deleted, :task_deleted, agent_event: :claimed_task_changed)
     TaskTelemetry.deleted(deleted)
+    GoalStatus.follow_removal(deleted)
 
     if goal do
       Positioning.reorder_after_deletion(goal)

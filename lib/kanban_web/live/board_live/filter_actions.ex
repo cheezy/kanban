@@ -143,7 +143,13 @@ defmodule KanbanWeb.BoardLive.FilterActions do
   Replaces the board URL with one carrying the current filters, on the board
   view itself. Inside a modal the URL is left alone: the modal's close link is
   built from the current filters, so closing it lands on the corrected URL.
+
+  With a task's view open the URL is left alone too, since a patch of the board
+  closes the view, and a comment being written there would be lost. The next
+  filter change replaces it, and `assign_filters/3` drops the id it still names.
   """
+  def sync_url(%{assigns: %{viewing_task_id: id}} = socket) when not is_nil(id), do: socket
+
   def sync_url(%{assigns: %{live_action: :show}} = socket),
     do:
       push_patch(socket,

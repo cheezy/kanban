@@ -3,12 +3,15 @@ defmodule KanbanWeb.AgentsLive.Activity do
   Moves `KanbanWeb.AgentsLive` on without a query, when an event arrives and as
   time passes.
 
-  `apply_payload/2` applies one `{:agent_activity, payload}` broadcast
-  (`Kanban.AgentActivity.ActivityPayload`): `KanbanWeb.AgentsLive.WallState` moves
-  the tiles, the counts and the latest activity on, and the open panel follows
-  through `Kanban.Agents.LivePanel.apply_events/2`.
+  `apply_payloads/2` applies the `{:agent_activity, payload}` broadcasts
+  (`Kanban.AgentActivity.ActivityPayload`) that `KanbanWeb.AgentsLive.WaitingEvents`
+  gathered, in one update: `KanbanWeb.AgentsLive.WallState` moves the tiles, the
+  counts and the latest activity on, and the open panel follows through
+  `Kanban.Agents.LivePanel.apply_events/2`. The page then shows what it would after
+  applying them one at a time.
 
-  A payload is applied only when its board is one the page is subscribed to.
+  A payload is applied only when its board is one the page is subscribed to now, so not
+  when the viewer lost the board while the payload waited.
   One for a task the sets do not hold, such as a task claimed since the last
   load or one deleted since, moves no tile or count: the claim's own
   `{:agent_event, _}` reloads the page. Its event still joins the latest activity.
@@ -28,12 +31,13 @@ defmodule KanbanWeb.AgentsLive.Activity do
   alias KanbanWeb.AgentsLive.WallState
   alias Phoenix.LiveView.Socket
 
-  @doc "The socket with `payload` applied, or unchanged when it is not for this page."
-  @spec apply_payload(Socket.t(), ActivityPayload.t()) :: Socket.t()
-  def apply_payload(%{assigns: assigns} = socket, payload) do
-    if Enum.any?(assigns.boards, &(&1.id == payload.board_id)),
-      do: socket |> WallState.apply_payload(payload) |> apply_to_panel(payload),
-      else: socket
+  @doc "The socket with those of `payloads` applied that are for this page, in their order."
+  @spec apply_payloads(Socket.t(), [ActivityPayload.t()]) :: Socket.t()
+  def apply_payloads(%{assigns: %{boards: boards}} = socket, payloads) do
+    board_ids = Enum.map(boards, & &1.id)
+    visible = Enum.filter(payloads, &(&1.board_id in board_ids))
+
+    socket |> WallState.apply_payloads(visible) |> apply_to_panel(visible)
   end
 
   @doc """
@@ -45,8 +49,8 @@ defmodule KanbanWeb.AgentsLive.Activity do
     socket |> WallState.refresh() |> update(:agent_panel, &(&1 && LivePanel.refresh(&1)))
   end
 
-  defp apply_to_panel(%{assigns: %{agent_panel: nil}} = socket, _payload), do: socket
+  defp apply_to_panel(%{assigns: %{agent_panel: nil}} = socket, _payloads), do: socket
 
-  defp apply_to_panel(%{assigns: %{agent_panel: panel}} = socket, payload),
-    do: assign(socket, :agent_panel, LivePanel.apply_events(panel, [payload]))
+  defp apply_to_panel(%{assigns: %{agent_panel: panel}} = socket, payloads),
+    do: assign(socket, :agent_panel, LivePanel.apply_events(panel, payloads))
 end

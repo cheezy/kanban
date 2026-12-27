@@ -6,7 +6,9 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
   A claim records its move from Ready to Doing, and an unclaim its move back
   to Ready, as a `task_history` move row
   (`Kanban.Tasks.History.record_move/3`), inside the transaction that moves
-  the task, so a refused or failed move records nothing.
+  the task, so a refused or failed move records nothing. Both place the task's
+  parent goal once that transaction has committed, so the placement waits for
+  the column locks it needs in their order and holds none of the move's.
 
   `Kanban.Tasks.AgentWorkflow.OwnerRelease` reuses the unclaim's transaction
   and side effects (`perform_unclaim_transaction/2`, `after_unclaim/5`), so an
@@ -30,10 +32,14 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
   alias Kanban.Tasks.AgentQueries
   alias Kanban.Tasks.AgentWorkflow.Support
   alias Kanban.Tasks.Broadcaster
+  alias Kanban.Tasks.ClaimHolder
+  alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.Goals
   alias Kanban.Tasks.History
+  alias Kanban.Tasks.LockedGoalPlacement
   alias Kanban.Tasks.Positioning
   alias Kanban.Tasks.Queries
+  alias Kanban.Tasks.Reopening
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskClaim
   alias Kanban.Tasks.TaskTelemetry
@@ -143,21 +149,9 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
           where: is_nil(t.assigned_to_id) or t.assigned_to_id == ^user.id
         )
 
-      case Repo.update_all(
-             update_query,
-             set:
-               [
-                 status: :in_progress,
-                 claimed_at: now,
-                 claim_expires_at: claim.expires_at,
-                 claimed_by_agent: claim.claimed_by,
-                 last_signal_at: now,
-                 assigned_to_id: user.id,
-                 column_id: doing_column.id,
-                 position: next_position,
-                 updated_at: now
-               ] ++ UserWait.cleared()
-           ) do
+      placed = [column_id: doing_column.id, position: next_position]
+
+      case Repo.update_all(update_query, set: placed ++ claimed_fields(task, user, claim)) do
         {1, _} ->
           # Claim history outlives the claim, so a later reader can tell this
           # claim happened even after an unclaim or a release clears it.
@@ -170,6 +164,24 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
           Repo.rollback(claim_zero_row_reason(task.id, user.id))
       end
     end)
+  end
+
+  # What the claim sets on the row. An earlier completion is cleared and written to
+  # the task's history, so this runs inside the claim's transaction.
+  defp claimed_fields(task, user, claim) do
+    given_up = Reopening.take_over(task)
+
+    held = [
+      status: :in_progress,
+      claimed_at: claim.now,
+      claim_expires_at: claim.expires_at,
+      claimed_by_agent: claim.claimed_by,
+      last_signal_at: claim.now,
+      assigned_to_id: user.id,
+      updated_at: claim.now
+    ]
+
+    held ++ UserWait.cleared() ++ Map.to_list(given_up)
   end
 
   # The claimed task carries its claim's id (the virtual `claim_id`), so the
@@ -232,8 +244,18 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
     end
   end
 
+  # The API's unclaim has one answer for a task no longer held as it was read,
+  # whatever changed.
   @doc false
   def unclaim_task(task, user, reason) do
+    with {:error, :claim_changed} <- unclaim_own(task, user, reason),
+         do: {:error, :not_claimed}
+  end
+
+  # The unclaim itself, for the owner release too, which tells its caller that
+  # the claim changed.
+  @doc false
+  def unclaim_own(task, user, reason) do
     task = Repo.preload(task, [:column, :assigned_to])
 
     case unclaim_refusal(task, user, reason) do
@@ -256,7 +278,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
 
   defp unclaim_refusal(task, user, reason) do
     cond do
-      task.status != :in_progress ->
+      not unclaimable?(task) ->
         {:error, :not_claimed}
 
       task.assigned_to_id != user.id ->
@@ -276,42 +298,47 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
     end
   end
 
+  # The edit form can set a held task to Blocked or Open, and tasks nobody holds
+  # have those statuses too, so its claim and column decide (D530).
+  defp unclaimable?(%Task{status: :in_progress}), do: true
+  defp unclaimable?(%Task{} = task), do: ClaimHolder.held?(task)
+
   # The move itself, shared by `unclaim_task/3` and
   # `Kanban.Tasks.AgentWorkflow.OwnerRelease`, which do their own authorization
   # first. `task` carries its `:column`; a task no longer held as it was read
-  # rolls back with `:not_claimed`.
+  # rolls back with the reason of `Support.check_claim_under_lock/1`.
   @doc false
   def perform_unclaim_transaction(task, ready_column) do
     Repo.transaction(fn ->
       next_position = Positioning.get_next_position_locked(ready_column)
 
-      if not Support.claim_unchanged_under_lock?(task), do: Repo.rollback(:not_claimed)
-
-      changeset =
-        task
-        |> Ecto.Changeset.change(%{
-          status: :open,
-          claimed_at: nil,
-          claim_expires_at: nil,
-          claimed_by_agent: nil,
-          last_signal_at: nil,
-          assigned_to_id: nil,
-          column_id: ready_column.id,
-          position: next_position
-        })
-        |> UserWait.clear()
-
-      case Repo.update(changeset) do
-        {:ok, updated_task} ->
-          # Recorded as the claim records its move to Doing: the task history
-          # shows it and the app's in_column_since reads it.
-          History.record_move(updated_task, task.column, ready_column)
-          updated_task
-
-        {:error, changeset} ->
-          Repo.rollback(changeset)
+      with :ok <- Support.check_claim_under_lock(task),
+           {:ok, updated_task} <-
+             task |> unclaimed(ready_column, next_position) |> Repo.update() do
+        # Recorded as the claim records its move to Doing: the task history
+        # shows it and the app's in_column_since reads it.
+        History.record_move(updated_task, task.column, ready_column)
+        updated_task
+      else
+        {:error, reason} -> Repo.rollback(reason)
       end
     end)
+  end
+
+  defp unclaimed(task, ready_column, position) do
+    task
+    |> Ecto.Changeset.change(Reopening.give_up(task))
+    |> Ecto.Changeset.change(%{
+      status: Dependencies.status_when_released(task, ready_column),
+      claimed_at: nil,
+      claim_expires_at: nil,
+      claimed_by_agent: nil,
+      last_signal_at: nil,
+      assigned_to_id: nil,
+      column_id: ready_column.id,
+      position: position
+    })
+    |> UserWait.clear()
   end
 
   # The after-commit side effects of an unclaim, shared with the owner release.
@@ -320,7 +347,12 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
   # path's own notification. Returns the released task, preloaded.
   @doc false
   def after_unclaim(updated_task, task, user, reason, notify) do
-    updated_task = Repo.preload(updated_task, [:column, :assigned_to, :created_by])
+    LockedGoalPlacement.place_after_release(updated_task)
+
+    updated_task =
+      updated_task
+      |> with_stored_position()
+      |> Repo.preload([:column, :assigned_to, :created_by])
 
     if reason do
       Logger.info("Task #{task.id} unclaimed by user #{user.id}. Reason: #{reason}")
@@ -337,6 +369,18 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
     Broadcaster.emit_webhook(updated_task, :task_unclaimed, task.column.board_id)
     TaskTelemetry.unclaimed(task, user.id, task.column.board_id, reason_given?(reason))
     updated_task
+  end
+
+  # A goal placed above its task in Ready moved the task down after it was read.
+  # A task that has left the column since keeps the position it was given.
+  defp with_stored_position(%Task{parent_id: nil} = task), do: task
+
+  defp with_stored_position(%Task{id: id, column_id: column_id} = task) do
+    stored =
+      from(t in Task, where: t.id == ^id and t.column_id == ^column_id, select: t.position)
+      |> Repo.one()
+
+    %{task | position: stored || task.position}
   end
 
   # Only whether a reason was given reaches telemetry, never the reason.

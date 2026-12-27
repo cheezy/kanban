@@ -7,7 +7,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
   cards (W3339), for the viewer's boards and day. And the
   entries of its Latest activity panel (W3341). And the cards of sessions between
   tasks (W3342). And the agents of its idle strip (W3343). And the goal and target
-  its tiles name (W3344).
+  its tiles name (W3344). And which edits of a task make the page read again (D538).
   """
   use Kanban.DataCase, async: true
 
@@ -24,9 +24,11 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
   alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.AgentActivity.Sessions
   alias Kanban.Agents.Agent
+  alias Kanban.Agents.LivePanel
   alias Kanban.Agents.LiveRoster
   alias Kanban.Boards
   alias Kanban.Columns
+  alias Kanban.Schemas.Task.KeyFile
   alias Kanban.Targets
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
@@ -39,6 +41,10 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
   alias Phoenix.LiveView.Socket
 
   defp tile(id, step \\ "claim", group \\ :working), do: %{id: id, step: step, group: group}
+
+  # One broadcast on the wall alone, and on the page, which checks its board first.
+  defp broadcast(socket, payload), do: WallState.apply_payloads(socket, [payload])
+  defp page_broadcast(socket, payload), do: Activity.apply_payloads(socket, [payload])
 
   describe "a tile's signal changes while a status is chosen" do
     # One claimed task whose last signal, 10 minutes ago, makes its agent Quiet.
@@ -114,7 +120,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       wall = wall(sets, :quiet)
       assert shown(wall) == [task.id]
 
-      moved = WallState.apply_payload(wall, signal(task))
+      moved = broadcast(wall, signal(task))
 
       assert shown(moved) == []
       assert moved.assigns.status == :quiet
@@ -124,7 +130,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       wall = wall(sets, :active)
       assert shown(wall) == []
 
-      assert wall |> WallState.apply_payload(signal(task)) |> shown() == [task.id]
+      assert wall |> broadcast(signal(task)) |> shown() == [task.id]
     end
 
     test "the tick takes the tile out once its signal is too old", %{task: task, sets: sets} do
@@ -219,7 +225,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       yesterday = fn task -> %{task | inserted_at: ago(2 * 86_400)} end
 
       for step <- [
-            &Activity.apply_payload(&1, %{failed_hook(runner) | board_id: board.id}),
+            &page_broadcast(&1, %{failed_hook(runner) | board_id: board.id}),
             &(&1 |> silence(runner) |> Activity.recompute())
           ] do
         moved = wall |> alter(:tasks, yesterday) |> then(step)
@@ -238,7 +244,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       wall = owner |> page() |> settled()
       payload = %{signal(reporting) | board_id: board.id}
 
-      sent = wall |> Activity.apply_payload(payload) |> inserts()
+      sent = wall |> Activity.apply_payloads([payload]) |> inserts()
 
       assert sent |> Enum.map(&elem(&1, 0)) |> Enum.uniq() |> Enum.sort() ==
                Enum.sort(["wall-tile-#{reporting.id}", "wall-tile-#{other.id}"])
@@ -252,7 +258,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       codex = held(owner, board, "Codex")
       payload = %{failed_hook(runner) | board_id: board.id}
 
-      wall = owner |> page() |> silence(codex) |> Activity.apply_payload(payload)
+      wall = owner |> page() |> silence(codex) |> page_broadcast(payload)
       assert %{failed_hook: 1, silent: 0} = wall.assigns.fleet_health
 
       wall = Activity.recompute(wall)
@@ -265,7 +271,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       strips = &Enum.map(&1.assigns.wall_tiles, fn tile -> tile.steps end)
 
       wall = page(owner)
-      moved = WallState.apply_payload(wall, failed_hook(task))
+      moved = broadcast(wall, failed_hook(task))
 
       assert strips.(moved) != strips.(wall)
       assert strips.(moved) == moved |> WallState.refresh() |> strips.()
@@ -303,10 +309,10 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       ticked = wall |> silence(task) |> WallState.refresh()
       assert signals.(ticked) == %{working: 1, silent: 1, failed_hook: 0}
 
-      assert ticked |> WallState.apply_payload(failed_hook(task)) |> signals.() ==
+      assert ticked |> broadcast(failed_hook(task)) |> signals.() ==
                %{working: 1, silent: 0, failed_hook: 1}
 
-      failed = WallState.apply_payload(wall, failed_hook(task))
+      failed = broadcast(wall, failed_hook(task))
       assert signals.(failed) == %{working: 1, silent: 0, failed_hook: 1}
 
       assert failed |> silence(task) |> WallState.refresh() |> signals.() ==
@@ -370,7 +376,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       # The one that has not reloaded still shows the agent, once, and an event of
       # the new task neither hides it nor adds a second card.
       assert shown_kinds(reloaded) == [task: "Codex"]
-      late = WallState.apply_payload(late, failed_hook(task))
+      late = broadcast(late, failed_hook(task))
       assert shown_kinds(late) == [session: "Codex"]
 
       # Both show the same once both have read the change.
@@ -397,7 +403,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       wall = page(owner)
       assert shown_kinds(wall) == [task: "Codex", session: "Codex"]
 
-      moved = wall |> silence_sessions() |> WallState.apply_payload(failed_hook(task))
+      moved = wall |> silence_sessions() |> broadcast(failed_hook(task))
       assert shown_kinds(moved) == [task: "Codex"]
     end
 
@@ -523,7 +529,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       payload = %{report | board_id: board.id}
       assert payload.name == "Cursor"
 
-      wall = Activity.apply_payload(wall, payload)
+      wall = page_broadcast(wall, payload)
 
       assert Enum.map(wall.assigns.agents, & &1.name) == ["Runner"]
       assert {idle(wall), older(wall)} == {[], ["Cursor"]}
@@ -539,7 +545,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
 
       for move <- [
             &DataLoader.load_agents_data/1,
-            &WallState.apply_payload(&1, failed_hook(runner)),
+            &broadcast(&1, failed_hook(runner)),
             &WallState.refresh/1
           ] do
         moved = move.(open)
@@ -628,7 +634,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
 
       silent = wall |> Phoenix.Component.assign(:status, :silent) |> WallState.stream_tiles()
       assert idle(silent) == ["Codex"]
-      assert wall |> WallState.apply_payload(failed_hook(runner)) |> idle() == ["Codex"]
+      assert wall |> broadcast(failed_hook(runner)) |> idle() == ["Codex"]
       assert wall |> WallState.refresh() |> idle() == ["Codex"]
     end
 
@@ -738,7 +744,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
 
       {moved, queries} =
         queries(fn ->
-          failed = WallState.apply_payload(wall, failed_hook(ctx.task))
+          failed = broadcast(wall, failed_hook(ctx.task))
           ticked = WallState.refresh(failed)
 
           chosen =
@@ -786,7 +792,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       wall = page(ctx.owner)
       {:ok, _} = Tasks.delete_task(ctx.goal, ctx.owner)
 
-      assert wall |> WallState.apply_payload(failed_hook(ctx.task)) |> named() ==
+      assert wall |> broadcast(failed_hook(ctx.task)) |> named() ==
                %{ctx.task.id => {ctx.goal.identifier, "Q4 Launch"}}
 
       assert wall |> DataLoader.load_agents_data() |> named() == %{ctx.task.id => nil}
@@ -847,7 +853,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       assert happened(wall) ==
                [{task.id, :event, "explorer"}, {task.id, :claim, nil}]
 
-      moved = WallState.apply_payload(wall, payload(task, 5, "planner", "started"))
+      moved = broadcast(wall, payload(task, 5, "planner", "started"))
       assert hd(happened(moved)) == {task.id, :event, "planner"}
       assert tl(entries(moved)) == entries(wall)
     end
@@ -857,7 +863,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
          %{owner: owner, board: board, task: task} do
       wall = page(owner)
       other = held(owner, board, "Codex")
-      moved = WallState.apply_payload(wall, payload(other, 5, "planner", "started"))
+      moved = broadcast(wall, payload(other, 5, "planner", "started"))
 
       assert hd(happened(moved)) == {other.id, :event, "planner"}
       assert shown(moved) == [task.id]
@@ -873,10 +879,10 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       assert length(entries(all)) == 3
       assert happened(one) == [{task.id, :claim, nil}]
 
-      assert one |> Activity.apply_payload(event) |> entries() == entries(one)
+      assert one |> page_broadcast(event) |> entries() == entries(one)
 
       mine = payload(task, 4, "planner", "started")
-      assert one |> Activity.apply_payload(mine) |> entries() |> length() == 2
+      assert one |> page_broadcast(mine) |> entries() |> length() == 2
     end
 
     test "a tick and a change of status leave the entries as they were",
@@ -905,7 +911,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       ]
 
       apply_all = fn wall, payloads ->
-        Enum.reduce(payloads, wall, &Activity.apply_payload(&2, &1))
+        Enum.reduce(payloads, wall, &page_broadcast(&2, &1))
       end
 
       one = apply_all.(one, payloads)
@@ -943,7 +949,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       boards = Boards.list_boards(viewer)
       late = payload(gone, 1, "planner", "finished")
       after_loss = Phoenix.Component.assign(reloaded, :boards, boards)
-      assert after_loss |> Activity.apply_payload(late) |> tasks.() == [stays.id]
+      assert after_loss |> page_broadcast(late) |> tasks.() == [stays.id]
     end
 
     test "a deleted task's entries stay until the reload and then go",
@@ -1063,6 +1069,241 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
 
       assert WallState.groups([tile(1, "a", :needs_you), tile(2), tile(3)]) ==
                [:needs_you, :working]
+    end
+  end
+
+  # D538. Nothing is in Ready, so the Up next card watches no task.
+  describe "changed_by?/2 of an edited task" do
+    setup do
+      owner = user_fixture()
+      board = ai_optimized_board_fixture(owner)
+      task = owner |> held(board, "Runner") |> as_sent()
+      assigns = page(owner).assigns
+      assert MapSet.size(assigns.up_next.task_ids) == 0
+      cols = board |> Columns.list_columns() |> Map.new(&{&1.name, &1})
+
+      %{owner: owner, cols: cols, task: task, assigns: assigns}
+    end
+
+    # As a broadcast carries a task: read again, with its column.
+    defp as_sent(task), do: Task |> Repo.get!(task.id) |> Repo.preload(:column)
+
+    defp edit(task, attrs) do
+      {:ok, _task} = task |> as_sent() |> Tasks.update_task(attrs)
+      as_sent(task)
+    end
+
+    defp with_panel(assigns, owner, name \\ "Runner") do
+      identity = {name, to_string(owner.id)}
+      {:ok, panel} = owner |> Scope.for_user() |> LivePanel.build(identity)
+      %{assigns | agent_panel: panel}
+    end
+
+    test "changed_by?: an edited held task counts when Ready is empty", ctx do
+      renamed = edit(ctx.task, %{title: "Another title"})
+
+      assert WallState.changed_by?(ctx.assigns, renamed)
+      # A bulk action sends its tasks together.
+      assert WallState.changed_by?(ctx.assigns, [ctx.task, renamed])
+    end
+
+    test "changed_by?: an edited task that is not on the page does not count", ctx do
+      other = task_fixture(ctx.cols["Backlog"])
+
+      refute WallState.changed_by?(ctx.assigns, edit(other, %{title: "Another title"}))
+      refute WallState.changed_by?(ctx.assigns, [ctx.task, as_sent(other)])
+    end
+
+    test "changed_by?: any field the tile shows counts", ctx do
+      shown = [
+        title: "Another title",
+        identifier: "W999999",
+        type: :goal,
+        status: :blocked,
+        parent_id: -1,
+        needs_review: not ctx.task.needs_review,
+        review_status: :changes_requested,
+        archived_at: DateTime.utc_now(:second),
+        created_by_agent: "Another agent",
+        completed_by_agent: "Another agent",
+        assigned_to_id: nil,
+        column: ctx.cols["Review"]
+      ]
+
+      for {field, value} <- shown do
+        assert WallState.changed_by?(ctx.assigns, Map.put(ctx.task, field, value)),
+               "a new #{field} is not counted"
+      end
+
+      assert WallState.changed_by?(ctx.assigns, Ecto.put_meta(ctx.task, state: :deleted))
+    end
+
+    test "changed_by?: an unassigned held task that gets an assignee counts", ctx do
+      %{owner: owner, task: task} = ctx
+      free = %{task | assigned_to_id: nil}
+
+      rows =
+        for row <- ctx.assigns.task_sets.roster_tasks, do: %{row | assigned_to: nil}
+
+      %{assigns: assigns} = put_in(ctx.assigns.task_sets.roster_tasks, rows)
+
+      refute WallState.changed_by?(assigns, free)
+      assert WallState.changed_by?(assigns, %{free | assigned_to_id: owner.id})
+    end
+
+    # Edge case: the task's priority changes instead.
+    test "changed_by?: an edit of what the page does not show does not count", ctx do
+      assigns = with_panel(ctx.assigns, ctx.owner)
+      refute WallState.changed_by?(assigns, ctx.task)
+
+      edited = edit(ctx.task, %{priority: :critical, description: "More to read"})
+      refute WallState.changed_by?(assigns, edited)
+    end
+
+    # Edge case: the task's goal changes instead.
+    test "changed_by?: a held task given another goal counts", ctx do
+      goal = task_fixture(ctx.cols["Backlog"], %{type: :goal})
+      assert WallState.changed_by?(ctx.assigns, edit(ctx.task, %{parent_id: goal.id}))
+    end
+
+    test "changed_by?: a task sent without its column goes by its other fields", ctx do
+      bare = Repo.get!(Task, ctx.task.id)
+
+      refute WallState.changed_by?(ctx.assigns, bare)
+      assert WallState.changed_by?(ctx.assigns, %{bare | title: "Another title"})
+    end
+
+    # Edge case: the edit arrives just after the task left Doing.
+    test "changed_by?: an edit to a task no longer held does not put the tile back", ctx do
+      {:ok, moved} = Tasks.move_task(ctx.task, ctx.cols["Backlog"], 0)
+      assert WallState.changed_by?(ctx.assigns, as_sent(moved))
+
+      page = page(ctx.owner)
+      assert page.assigns.wall_tiles == []
+
+      renamed = edit(moved, %{title: "Another title"})
+      refute WallState.changed_by?(page.assigns, renamed)
+
+      # The page that had not read the move yet reads both together.
+      assert WallState.changed_by?(ctx.assigns, renamed)
+      assert page(ctx.owner).assigns.wall_tiles == []
+    end
+
+    test "changed_by?: what only the panel shows of a task counts while it is open", ctx do
+      edits = [
+        %{ctx.task | complexity: :large},
+        %{ctx.task | key_files: [%KeyFile{file_path: "lib/a.ex", position: 0}]}
+      ]
+
+      open = with_panel(ctx.assigns, ctx.owner)
+
+      for edited <- edits do
+        refute WallState.changed_by?(ctx.assigns, edited)
+        assert WallState.changed_by?(open, edited)
+      end
+    end
+
+    test "changed_by?: a renamed goal counts while the open panel names it", ctx do
+      goal = task_fixture(ctx.cols["Backlog"], %{type: :goal})
+      edit(ctx.task, %{parent_id: goal.id})
+      assigns = page(ctx.owner).assigns
+      open = with_panel(assigns, ctx.owner)
+      refute WallState.changed_by?(open, as_sent(goal))
+
+      renamed = edit(goal, %{title: "Another goal"})
+      assert WallState.changed_by?(open, renamed)
+      refute WallState.changed_by?(assigns, renamed)
+    end
+
+    test "changed_by?: a renamed task the open panel lists as finished counts", ctx do
+      # It is on the panel alone, as the last one completed.
+      finished_yesterday(ctx)
+      assigns = page(ctx.owner).assigns
+      assert assigns.finished_today == []
+      open = with_panel(assigns, ctx.owner)
+      refute WallState.changed_by?(open, as_sent(ctx.task))
+
+      renamed = edit(ctx.task, %{title: "Another title"})
+      assert WallState.changed_by?(open, renamed)
+      refute WallState.changed_by?(assigns, renamed)
+
+      # Its time spent shows beside it.
+      spent = %{as_sent(ctx.task) | title: ctx.task.title, time_spent_minutes: 77}
+      assert WallState.changed_by?(open, spent)
+      refute WallState.changed_by?(assigns, spent)
+    end
+
+    # The agent's totals and the latest activity count it, however long ago it was.
+    test "changed_by?: an agent's finished task counts when it is reopened or needs a review",
+         ctx do
+      finished_yesterday(ctx)
+      assigns = page(ctx.owner).assigns
+      finished = as_sent(ctx.task)
+      refute WallState.changed_by?(assigns, finished)
+
+      for change <- [%{status: :open}, %{needs_review: true}],
+          do: assert(WallState.changed_by?(assigns, Map.merge(finished, change)))
+
+      reopened = edit(ctx.task, %{status: :open})
+      after_it = page(ctx.owner).assigns
+      refute WallState.changed_by?(after_it, reopened)
+    end
+
+    test "changed_by?: a task no agent worked on does not count when it is reopened", ctx do
+      finished_yesterday(ctx, completed_by_agent: nil, claimed_by_agent: nil)
+      assigns = page(ctx.owner).assigns
+
+      refute WallState.changed_by?(assigns, %{as_sent(ctx.task) | status: :open})
+    end
+
+    test "changed_by?: a deleted goal counts while a tile names it", ctx do
+      goal = task_fixture(ctx.cols["Backlog"], %{type: :goal})
+      scope = Scope.for_user(ctx.owner)
+      {:ok, _} = Targets.assign_goal(scope, goal, delivery_target_fixture(ctx.owner))
+      edit(ctx.task, %{parent_id: goal.id})
+      assigns = page(ctx.owner).assigns
+      goal = as_sent(goal)
+
+      refute WallState.changed_by?(assigns, %{goal | title: "Another goal"})
+      assert WallState.changed_by?(assigns, Ecto.put_meta(goal, state: :deleted))
+    end
+
+    test "changed_by?: a claimed task the open panel has no card for counts", ctx do
+      open = with_panel(ctx.assigns, ctx.owner)
+      # The panel of an agent that holds nothing any more.
+      bare = %{ctx.assigns | agents: [], agent_panel: LivePanel.not_working(open.agent_panel)}
+
+      assert WallState.changed_by?(bare, ctx.task)
+      # Another person's agent of the same name, and nobody's.
+      refute WallState.changed_by?(bare, %{ctx.task | assigned_to_id: user_fixture().id})
+      refute WallState.changed_by?(bare, %{ctx.task | assigned_to_id: nil})
+      refute WallState.changed_by?(bare, Ecto.put_meta(ctx.task, state: :deleted))
+      refute WallState.changed_by?(bare, Repo.get!(Task, ctx.task.id))
+    end
+
+    # The panel has no card for it, and no load would bring one.
+    test "changed_by?: a task the panel's agent holds on another board than the chosen one does not count",
+         ctx do
+      open = with_panel(ctx.assigns, ctx.owner)
+      bare = %{open | agents: [], agent_panel: LivePanel.not_working(open.agent_panel)}
+      board_id = ctx.task.column.board_id
+
+      refute WallState.changed_by?(%{bare | board_id: board_id + 1}, ctx.task)
+      assert WallState.changed_by?(%{bare | board_id: board_id}, ctx.task)
+    end
+
+    defp finished_yesterday(%{owner: owner, cols: cols, task: task}, changes \\ []) do
+      done = [
+        column_id: cols["Done"].id,
+        status: :completed,
+        completed_at: :second |> DateTime.utc_now() |> DateTime.add(-1, :day),
+        completed_by_agent: "Runner",
+        completed_by_id: owner.id
+      ]
+
+      Task
+      |> where([t], t.id == ^task.id)
+      |> Repo.update_all(set: Keyword.merge(done, changes))
     end
   end
 end

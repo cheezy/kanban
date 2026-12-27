@@ -5,7 +5,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   `load/2` reads the wall from the one task fetch of a load: the agents and the
   sets they came from, the counts of the stat cards, and the tiles of
-  `Kanban.Agents.wall_tiles/5`, in one stream for each of their two groups. The
+  `Kanban.Agents.wall_tiles/4`, in one stream for each of their two groups. The
   counts are `KanbanWeb.AgentsLive.DataLoader.count_assigns/3`
   and `Kanban.Agents.needs_you_count/2`, over every agent of the page. It also reads
   the goals whose after-goal step failed (`Kanban.Agents.failed_goals/2`), the
@@ -18,17 +18,18 @@ defmodule KanbanWeb.AgentsLive.WallState do
   for review. The Up next card (`Kanban.Agents.UpNext.read/2`) takes two more, or three
   while a task it shows waits for another one.
 
-  `apply_payload/2` and `refresh/1` move the wall on with no query: one
-  `{:agent_activity, _}` broadcast, or the passing of time on the 15-second tick.
+  `apply_payloads/2` and `refresh/1` move the wall on with no query: the
+  `{:agent_activity, _}` broadcasts gathered over a short time
+  (`KanbanWeb.AgentsLive.WaitingEvents`), or the passing of time on the 15-second tick.
   Both work the counts out again, compare the tiles with the ones shown and send
   only the tiles that changed; a tile whose sort position changed is deleted and
   inserted again at its new place, which can be in the other group. Both go out
   together, so a tile is never in two groups. The tick sends the unchanged tiles
   again too,
   each where it is: a tile renders its ages from the clock, so one that is not
-  sent keeps the times it showed. A broadcast sends the unchanged tiles of the agent
-  that reported again as well, so their times agree with its open panel and one of
-  them carries the panel's mark. A broadcast moves only that agent,
+  sent keeps the times it showed. Broadcasts send the unchanged tiles of the agents
+  that reported again as well, so their times agree with the open panel and one of
+  them carries the panel's mark. Broadcasts move only those agents,
   and the tick moves every agent and drops a session between
   tasks that has gone Silent. The status filter applies to the tiles and never
   to the counts or the latest activity: a tile is shown while its agent is in the
@@ -61,7 +62,8 @@ defmodule KanbanWeb.AgentsLive.WallState do
   The Up next card is the page's as well, and only a load changes its tasks. It is nil
   until the first one, so the page never says that nothing is ready before it has
   looked. `changed_by?/2` says which changes need a load: no agent event reports an
-  unclaimed task that is moved, reordered, edited, archived or unblocked.
+  unclaimed task that is moved, reordered, edited, archived or unblocked, a task
+  completed or reopened in its edit form, or a new title of a task an agent holds.
 
   A broadcast's event also joins the latest activity when its board is shown,
   whether or not the wall holds its task. Otherwise only a load changes the
@@ -86,7 +88,9 @@ defmodule KanbanWeb.AgentsLive.WallState do
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
   alias KanbanWeb.AgentsLive.PanelSelection
+  alias KanbanWeb.AgentsLive.ShownEdits
   alias KanbanWeb.WallTile
+  alias Phoenix.LiveView.Socket
 
   # The groups of `Kanban.Agents.Wall` in their order, each with its stream.
   @streams [needs_you: :needs_you_tiles, working: :working_tiles]
@@ -138,9 +142,48 @@ defmodule KanbanWeb.AgentsLive.WallState do
   end
 
   @doc """
+  The socket with only what it holds of the boards `board_ids`, without a query: for a
+  viewer who lost a board when the load that follows fails.
+
+  An entry of the latest activity names no board, so it stays only when its task or its
+  goal does. The Up next card's counts say nothing of the boards they are of, so the card
+  stays only when it is of one board that does, and otherwise goes until the next load.
+  So do the goals and targets the tiles name: they say no board, and a task's goal can be
+  on another one. The review rights are read only for the tiles that stay.
+  """
+  @spec keep_boards(Socket.t(), MapSet.t(integer())) :: Socket.t()
+  def keep_boards(%{assigns: %{task_sets: sets, timezone: timezone}} = socket, board_ids) do
+    sets = LiveRoster.keep_boards(sets, board_ids)
+
+    socket
+    |> assign(task_sets: sets, goal_targets: %{})
+    |> assign(:failed_goals, goals_on(socket.assigns.failed_goals, board_ids))
+    |> assign(:up_next, up_next_on(socket.assigns.up_next, board_ids))
+    |> keep_activity()
+    |> assign_agents(Filters.recompute_signals(sets, timezone))
+    |> PanelSelection.keep_boards(board_ids)
+    |> stream_tiles()
+  end
+
+  # The entries of the tasks and the goals that stay.
+  defp keep_activity(%{assigns: %{task_sets: sets, failed_goals: goals}} = socket) do
+    ids = MapSet.new(sets.roster_tasks ++ goals, & &1.id)
+    update(socket, :latest_activity, fn entries -> Enum.filter(entries, &(&1.task_id in ids)) end)
+  end
+
+  defp goals_on(goals, board_ids), do: Enum.filter(goals, &(&1.board_id in board_ids))
+
+  defp up_next_on(%{board_id: board_id} = up_next, board_ids),
+    do: if(board_id in board_ids, do: up_next)
+
+  defp up_next_on(nil, _board_ids), do: nil
+
+  @doc """
   Whether a change needs a load: one to a task, or to any of several, that can change the
-  tile of a goal whose after-goal step failed or the Up next card, or a new order of a
-  column's tasks that can change the card.
+  tile of a goal whose after-goal step failed or the Up next card, that puts the task
+  on Finished today or takes it off, or that changes what the page shows of a task it
+  holds (`KanbanWeb.AgentsLive.ShownEdits`), or a new order of a column's tasks that can
+  change the card.
   """
   @spec changed_by?(map(), Task.t() | [Task.t()] | Column.t()) :: boolean()
   def changed_by?(assigns, tasks) when is_list(tasks),
@@ -149,8 +192,23 @@ defmodule KanbanWeb.AgentsLive.WallState do
   def changed_by?(%{up_next: up_next}, %Column{} = column),
     do: UpNext.changed_by?(up_next, column)
 
-  def changed_by?(%{failed_goals: failed_goals, up_next: up_next}, task),
-    do: FailedGoals.changed_by?(failed_goals, task) or UpNext.changed_by?(up_next, task)
+  def changed_by?(%{failed_goals: failed_goals, up_next: up_next} = assigns, task) do
+    FailedGoals.changed_by?(failed_goals, task, assigns.board_id) or
+      UpNext.changed_by?(up_next, task) or finished_changed?(assigns, task) or
+      ShownEdits.on_wall?(assigns, task)
+  end
+
+  # A status saved in the edit form sends no agent event (D524).
+  defp finished_changed?(%{finished_today: rows} = assigns, task),
+    do: Enum.any?(rows, &(&1.id == task.id)) != finished_today?(assigns, task)
+
+  # The list never holds a goal.
+  defp finished_today?(_assigns, %{type: :goal}), do: false
+
+  defp finished_today?(%{board_id: shown, timezone: timezone}, %{column: %Column{} = on} = task),
+    do: shown in [nil, on.board_id] and Metrics.completed_today([task], timezone) != []
+
+  defp finished_today?(_assigns, _task_without_its_column), do: false
 
   # The target of every task the page's agents hold, whatever the status, so a
   # change of status needs no lookup.
@@ -208,13 +266,13 @@ defmodule KanbanWeb.AgentsLive.WallState do
   end
 
   @doc """
-  The socket with one broadcast applied: its event joins the latest activity, and
-  the tiles and the counts move when the wall holds its task. The caller has
-  checked that the viewer can see its board
-  (`KanbanWeb.AgentsLive.Activity.apply_payload/2`).
+  The socket with broadcasts applied, in the order they arrived: each event joins the
+  latest activity, and the tiles and the counts move once for all of them when the wall
+  holds a task of theirs. The caller has checked that the viewer can see their boards
+  (`KanbanWeb.AgentsLive.Activity.apply_payloads/2`).
   """
-  def apply_payload(socket, payload),
-    do: socket |> add_activity(payload) |> move_tiles(payload)
+  def apply_payloads(socket, payloads),
+    do: payloads |> Enum.reduce(socket, &add_activity(&2, &1)) |> move_tiles(payloads)
 
   # The page hears of every board the viewer can see, also while it shows one.
   defp add_activity(%{assigns: %{board_id: shown} = assigns} = socket, %{board_id: id} = payload)
@@ -225,23 +283,38 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   defp add_activity(socket, _payload), do: socket
 
-  defp move_tiles(%{assigns: %{task_sets: sets}} = socket, payload) do
-    case LiveRoster.apply_event(sets, payload) do
-      ^sets -> socket
-      updated -> move_agent(socket, updated, Filters.identity(payload))
+  defp move_tiles(%{assigns: %{task_sets: sets}} = socket, payloads) do
+    case Enum.filter(payloads, &is_map_key(sets.claims, &1.task_id)) do
+      [] -> socket
+      held -> socket |> apply_events(held) |> move_agents(identities(held))
     end
   end
 
-  defp move_agent(%{assigns: assigns} = socket, sets, reporting) do
-    held = assigns.agents ++ assigns.older_idle_agents
-    agents = Filters.recompute_agent(held, sets, reporting, assigns.timezone)
-    new = tiles(%{assigns | agents: agents, task_sets: sets})
-    unchanged = Enum.filter(new, &(Filters.identity(&1) == reporting and shown?(&1, assigns)))
+  defp apply_events(socket, held) do
+    update(socket, :task_sets, fn sets ->
+      Enum.reduce(held, sets, &LiveRoster.apply_event(&2, &1))
+    end)
+  end
 
-    socket |> assign(:task_sets, sets) |> assign_agents(agents) |> show(new, unchanged)
+  defp identities(held), do: held |> Enum.map(&Filters.identity/1) |> Enum.uniq()
+
+  defp move_agents(%{assigns: assigns} = socket, reporting) do
+    agents = reported(assigns, assigns.task_sets, reporting)
+    new = tiles(%{assigns | agents: agents})
+    unchanged = Enum.filter(new, &(Filters.identity(&1) in reporting and shown?(&1, assigns)))
+
+    socket |> assign_agents(agents) |> show(new, unchanged)
   end
 
   defp shown?(tile, %{wall_tiles: tiles}), do: tile in tiles
+
+  # Only the agents that reported are worked out again, all of them together: one at a
+  # time, agents of many people that share a name would each work out all of that name's
+  # tasks.
+  defp reported(assigns, sets, reporting) do
+    held = assigns.agents ++ assigns.older_idle_agents
+    Filters.recompute_agents(held, sets, reporting, assigns.timezone)
+  end
 
   @doc "The socket with the signals and the times worked out again from the sets it holds."
   def refresh(%{assigns: %{task_sets: sets, timezone: timezone} = assigns} = socket) do
@@ -291,7 +364,7 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
     agents
     |> Filters.filter_agents(status)
-    |> Agents.wall_tiles(DateTime.utc_now(), sets.claims, goal_targets, failed_goals)
+    |> Agents.wall_tiles(sets.claims, goal_targets, failed_goals)
     |> Filters.filter_tiles(status)
   end
 

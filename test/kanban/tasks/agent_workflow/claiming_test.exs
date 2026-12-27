@@ -259,6 +259,76 @@ defmodule Kanban.Tasks.AgentWorkflow.ClaimingTest do
       assert {:error, :not_claimed} = AgentWorkflow.unclaim_task(task, ctx.user)
     end
 
+    test "releases a blocked task its assignee holds, in Doing and in Review (D530)", ctx do
+      dependency = create_open_task(ctx.ready, ctx.user)
+
+      for column <- [ctx.doing, ctx.review] do
+        held =
+          ctx.ready
+          |> create_open_task(ctx.user)
+          |> claim_for(ctx.user, ctx.board)
+          |> Ecto.Changeset.change(
+            status: :blocked,
+            dependencies: [dependency.identifier],
+            column_id: column.id
+          )
+          |> Repo.update!()
+
+        held = Repo.get!(Task, held.id)
+
+        assert {:error, :not_authorized} = AgentWorkflow.unclaim_task(held, ctx.other)
+        assert {:ok, unclaimed} = AgentWorkflow.unclaim_task(held, ctx.user)
+
+        assert unclaimed.status == :blocked
+        assert unclaimed.column_id == ctx.ready.id
+        assert unclaimed.claimed_at == nil
+        assert unclaimed.assigned_to_id == nil
+      end
+    end
+
+    test "releases a held task whose status somebody set to Open (D530)", ctx do
+      claimed = ctx.ready |> create_open_task(ctx.user) |> claim_for(ctx.user, ctx.board)
+      held = claimed |> Ecto.Changeset.change(status: :open) |> Repo.update!()
+
+      assert {:ok, unclaimed} = AgentWorkflow.unclaim_task(held, ctx.user)
+      assert unclaimed.status == :open
+      assert unclaimed.column_id == ctx.ready.id
+      assert unclaimed.claimed_at == nil
+    end
+
+    test "refuses a blocked or open task its assignee does not hold (D530)", ctx do
+      claimed = ctx.ready |> create_open_task(ctx.user) |> claim_for(ctx.user, ctx.board)
+
+      for status <- [:blocked, :open],
+          fields <- [[claimed_at: nil], [column_id: ctx.ready.id]] do
+        task =
+          Task
+          |> Repo.get!(claimed.id)
+          |> Ecto.Changeset.change([
+            {:status, status},
+            {:claimed_at, claimed.claimed_at},
+            {:column_id, ctx.doing.id} | fields
+          ])
+          |> Repo.update!()
+
+        assert {:error, :not_claimed} = AgentWorkflow.unclaim_task(task, ctx.user)
+        assert Repo.get!(Task, task.id).assigned_to_id == ctx.user.id
+      end
+    end
+
+    test "an in-progress task that waits for a dependency becomes Blocked (D530)", ctx do
+      dependency = create_open_task(ctx.ready, ctx.user)
+
+      claimed =
+        ctx.ready
+        |> create_open_task(ctx.user)
+        |> claim_for(ctx.user, ctx.board)
+        |> Ecto.Changeset.change(dependencies: [dependency.identifier])
+        |> Repo.update!()
+
+      assert {:ok, %Task{status: :blocked}} = AgentWorkflow.unclaim_task(claimed, ctx.user)
+    end
+
     test "returns {:error, :not_authorized} when called by a different user", ctx do
       task = create_open_task(ctx.ready, ctx.user)
       claimed = claim_for(task, ctx.user, ctx.board)

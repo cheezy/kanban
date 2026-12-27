@@ -47,6 +47,7 @@ defmodule Kanban.Agents.LivePanel.Cards do
             complexity: atom() | nil,
             key_file_count: non_neg_integer(),
             needs_review: boolean(),
+            assigned_to_id: integer() | nil,
             claimed_at: DateTime.t() | nil,
             claim_expires_at: DateTime.t() | nil,
             completed_at: DateTime.t() | nil
@@ -127,7 +128,7 @@ defmodule Kanban.Agents.LivePanel.Cards do
     }
     |> Map.merge(goal || %{goal: nil, target: nil})
     |> Map.merge(tracker)
-    |> Map.merge(entry[:fields] || past_fields(tracker.log, window))
+    |> Map.merge(entry[:fields] || past_fields(task, tracker.log, window))
   end
 
   # A held claim that lost its assignee can no longer report, and the roster
@@ -138,7 +139,8 @@ defmodule Kanban.Agents.LivePanel.Cards do
     task |> Map.merge(detail) |> Tracker.build(events, entry.window, ended)
   end
 
-  # The expiry is the live claim's, so a past claim has none to show.
+  # The expiry is the live claim's, so a past claim has none to show. The
+  # assignee is who holds the task now; the Release dialog confirms it (D531).
   defp task_fields(task, detail, %{window: {claimed_at, _until}, ended: ended}) do
     %{
       id: task.id,
@@ -150,6 +152,7 @@ defmodule Kanban.Agents.LivePanel.Cards do
       complexity: detail.complexity,
       key_file_count: detail.key_file_count,
       needs_review: task.needs_review == true,
+      assigned_to_id: task.assigned_to && task.assigned_to.id,
       claimed_at: claimed_at,
       claim_expires_at: if(ended, do: nil, else: task.claim_expires_at),
       completed_at: task.completed_at
@@ -175,11 +178,13 @@ defmodule Kanban.Agents.LivePanel.Cards do
   defp running_step?(task, tracker),
     do: Agents.doing?(task) and Enum.any?(tracker.steps, &(&1.status == :current))
 
-  defp past_fields(log, {claimed_at, _until}) do
+  defp past_fields(task, log, {claimed_at, _until} = window) do
+    opts = [returned_at: Tracker.returned_at(task, window)]
+
     %{
       waiting_since: nil,
       user_wait: nil,
-      failed: log |> Steps.latest_hook_outcome(claimed_at) |> Liveness.failed?()
+      failed: log |> Steps.latest_hook_outcome(claimed_at, opts) |> Liveness.failed?()
     }
   end
 end

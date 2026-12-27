@@ -11,22 +11,27 @@ defmodule Kanban.Tasks.ClaimRelease do
   `completed_at` empty, unarchived. Without this it would stay in Doing,
   assigned to nobody once the caller clears the assignee, and neither its
   board's owner nor an agent could unclaim or claim it until the claim
-  expired. Each one is moved exactly as `Kanban.Tasks.unclaim_task/3` moves
-  it: open, unclaimed and unassigned, with `claimed_by_agent`, `last_signal_at`
-  and the agent's wait for its user (`Kanban.AgentActivity.UserWait`) cleared,
-  at the end of its board's Ready column, with the move recorded in its task
-  history.
+  expired. Each one is moved as `Kanban.Tasks.unclaim_task/3` moves it:
+  unclaimed and unassigned, with `claimed_by_agent`, `last_signal_at` and the
+  agent's wait for its user (`Kanban.AgentActivity.UserWait`) cleared, at the end
+  of its board's Ready column, with the move recorded in its task history. A completion a review refused is cleared too
+  (`Kanban.Tasks.Reopening.give_up/1`). The status differs in one case: it is
+  always `:open` here, where an unclaim writes `:blocked` while a task it depends
+  on is unfinished. The claim query checks the dependencies itself, so such an
+  open task still cannot be claimed.
   A task on a board with no Ready column is left where it is, for the caller
   to unassign.
 
   Run it inside the caller's transaction, before the caller clears the user's
   remaining assignments. Every caller broadcasts
   `{Kanban.Boards, :members_changed, board_id}` after commit, which makes open
-  board pages reload their tasks. The only thing it sends itself is one
-  `:release` agent event per released task
+  board pages reload their tasks. For each released task it re-places the parent
+  goal, as an unclaim does
+  (`Kanban.Tasks.LockedGoalPlacement.place_after_release/1`), which announces a
+  goal that moves, and sends one `:release` agent event
   (`Kanban.Tasks.Broadcaster.broadcast_agent_event/3`), so `/agents` and the
-  `me:agents` channel stop showing the agent as working. It is passed to
-  `Kanban.Telemetry.AfterCommit.defer/2`, so it waits for the commit when the
+  `me:agents` channel stop showing the agent as working. Both are passed to
+  `Kanban.Telemetry.AfterCommit.defer/2`, so they wait for the commit when the
   caller wraps its transaction in `AfterCommit.after_commit/1`. No
   `task_unclaimed` notification or webhook is emitted, because the user did
   not unclaim.
@@ -40,7 +45,9 @@ defmodule Kanban.Tasks.ClaimRelease do
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.ColumnLocks
   alias Kanban.Tasks.History
+  alias Kanban.Tasks.LockedGoalPlacement
   alias Kanban.Tasks.Positioning
+  alias Kanban.Tasks.Reopening
   alias Kanban.Tasks.Task
   alias Kanban.Telemetry.AfterCommit
 
@@ -114,6 +121,7 @@ defmodule Kanban.Tasks.ClaimRelease do
   defp move_to_ready(task, column, ready) do
     released =
       task
+      |> Ecto.Changeset.change(Reopening.give_up(task))
       |> Ecto.Changeset.change(%{
         status: :open,
         claimed_at: nil,
@@ -132,6 +140,7 @@ defmodule Kanban.Tasks.ClaimRelease do
     # `task` is the row before the release cleared it, so the event names the
     # agent that held the claim.
     AfterCommit.defer(fn ->
+      LockedGoalPlacement.place_after_release(released)
       Broadcaster.broadcast_agent_event(task, :task_released, column.board_id)
     end)
 

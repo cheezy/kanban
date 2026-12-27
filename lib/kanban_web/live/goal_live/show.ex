@@ -12,7 +12,7 @@ defmodule KanbanWeb.GoalLive.Show do
   matching the contract that `BoardLive.Show.handle_board_not_found/1`
   uses for every other scope-protected board route.
 
-  Once connected, the page follows its board's PubSub topic through
+  Once connected, the page follows its board's PubSub topics through
   `KanbanWeb.GoalLive.LiveUpdates` and reloads when the goal or one of its
   children changes (D457).
   """

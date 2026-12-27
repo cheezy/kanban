@@ -18,6 +18,10 @@ defmodule KanbanWeb.GoalLive.LiveUpdates do
   sends the viewer to the board with a flash. Every other message on the
   topic (labels, comments, attachments, field visibility, changes to tasks
   outside the goal) is ignored.
+
+  A bulk action names only its last task on that topic, so the page also
+  follows `"agents:<id>"`, for the `{:tasks_changed, tasks}` that names them all.
+  The other messages there are ignored.
   """
   use Gettext, backend: KanbanWeb.Gettext
   use KanbanWeb, :verified_routes
@@ -30,8 +34,7 @@ defmodule KanbanWeb.GoalLive.LiveUpdates do
   @refresh_delay_ms 100
 
   # The `{event, task}` shapes the agent API paths broadcast (claim, unclaim,
-  # dependencies, completion, review). `:task_returned_to_doing` has no
-  # handler on the board page, but it moves a child, so the goal page needs it.
+  # dependencies, completion, review).
   @simple_task_events [
     :task_updated,
     :task_moved_to_review,
@@ -40,11 +43,12 @@ defmodule KanbanWeb.GoalLive.LiveUpdates do
   ]
 
   @doc """
-  Subscribes the socket to the board's topic when it is connected (never on
+  Subscribes the socket to the board's two topics when it is connected (never on
   the static render) and sets the assigns `handle/2` relies on.
   """
   def subscribe(socket, board_id) do
-    if connected?(socket), do: Phoenix.PubSub.subscribe(Kanban.PubSub, topic(board_id))
+    if connected?(socket),
+      do: for(topic <- topics(board_id), do: Phoenix.PubSub.subscribe(Kanban.PubSub, topic))
 
     socket
     |> assign(:refresh_scheduled?, false)
@@ -69,6 +73,13 @@ defmodule KanbanWeb.GoalLive.LiveUpdates do
 
   def handle({event, task}, socket) when event in @simple_task_events,
     do: refresh_if_affected(socket, task)
+
+  # The tasks of a bulk action, on the agents topic.
+  def handle({:tasks_changed, tasks}, socket) do
+    if Enum.any?(tasks, &affects_goal?(socket.assigns, &1)),
+      do: schedule_refresh(socket),
+      else: socket
+  end
 
   def handle({Kanban.Columns, :columns_changed, _board_id}, socket),
     do: schedule_refresh(socket)
@@ -140,7 +151,9 @@ defmodule KanbanWeb.GoalLive.LiveUpdates do
   end
 
   defp leave(socket) do
-    Phoenix.PubSub.unsubscribe(Kanban.PubSub, topic(socket.assigns.board.id))
+    for topic <- topics(socket.assigns.board.id),
+        do: Phoenix.PubSub.unsubscribe(Kanban.PubSub, topic)
+
     assign(socket, :goal_gone?, true)
   end
 
@@ -149,5 +162,5 @@ defmodule KanbanWeb.GoalLive.LiveUpdates do
 
   defp shown_child?(_view, _id), do: false
 
-  defp topic(board_id), do: "board:#{board_id}"
+  defp topics(board_id), do: ["board:#{board_id}", "agents:#{board_id}"]
 end

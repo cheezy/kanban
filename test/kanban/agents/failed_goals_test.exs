@@ -13,6 +13,7 @@ defmodule Kanban.Agents.FailedGoalsTest do
   alias Kanban.Agents
   alias Kanban.Agents.FailedGoals
   alias Kanban.Columns
+  alias Kanban.Columns.Column
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
 
@@ -217,6 +218,27 @@ defmodule Kanban.Agents.FailedGoalsTest do
     end
   end
 
+  describe "progress/1" do
+    test "gives the attempts and the last task as the list does", ctx do
+      goal = waiting_goal(ctx)
+      child(ctx, goal, 60, %{})
+      last = child(ctx, goal, 5, %{})
+      goal = goal |> report(1) |> report(2)
+
+      assert [listed] = FailedGoals.list(ctx.scope)
+      assert FailedGoals.progress(goal) == %{attempts: 2, last_task_id: last.id}
+      assert FailedGoals.progress(goal) == Map.take(listed, [:attempts, :last_task_id])
+    end
+
+    test "a goal with no stored attempts and no task has one attempt and no last task", ctx do
+      goal = ctx |> failed_goal() |> set(after_goal_attempts: [])
+
+      assert [listed] = FailedGoals.list(ctx.scope)
+      assert FailedGoals.progress(goal) == %{attempts: 1, last_task_id: nil}
+      assert FailedGoals.progress(goal) == Map.take(listed, [:attempts, :last_task_id])
+    end
+  end
+
   describe "changed_by?/2" do
     @goals [%{id: 7, last_task_id: 9}, %{id: 8, last_task_id: nil}]
 
@@ -229,6 +251,22 @@ defmodule Kanban.Agents.FailedGoalsTest do
     test "a task of a listed goal, or the last one just taken off it, changes them" do
       assert FailedGoals.changed_by?(@goals, %Task{id: 1, parent_id: 8})
       assert FailedGoals.changed_by?(@goals, %Task{id: 9, parent_id: nil})
+    end
+
+    test "with the goals of one board, an attempt on another changes only a listed goal" do
+      attempted = fn id, board_id ->
+        %Task{id: id, after_goal_result: %{}, column: %Column{board_id: board_id}}
+      end
+
+      refute FailedGoals.changed_by?(@goals, attempted.(1, 2), 3)
+      assert FailedGoals.changed_by?(@goals, attempted.(1, 3), 3)
+      assert FailedGoals.changed_by?(@goals, attempted.(1, 2), nil)
+      # A listed goal that has just moved to the other board.
+      assert FailedGoals.changed_by?(@goals, attempted.(7, 2), 3)
+      # A task of a listed goal, which older data can have on another board.
+      assert FailedGoals.changed_by?(@goals, %{attempted.(1, 2) | parent_id: 8}, 3)
+      # Without its column nobody can tell the board, so the goals are read again.
+      assert FailedGoals.changed_by?(@goals, %Task{id: 1, after_goal_result: %{}}, 3)
     end
 
     test "any other task changes nothing" do

@@ -550,18 +550,18 @@ msgstr "de"
 msgid "to"
 msgstr "a"
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Add Comment"
 msgstr "Agregar Comentario"
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Add a comment"
 msgstr "Agregar un comentario"
 
 #: lib/kanban_web/live/org_live/sso.html.heex
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Adding..."
 msgstr "Agregando..."
@@ -577,7 +577,7 @@ msgstr "Comentario agregado exitosamente"
 msgid "Comments"
 msgstr "Comentarios"
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Write your comment here..."
 msgstr "Escribe tu comentario aquí..."
@@ -1120,6 +1120,7 @@ msgstr "Agregar paso de verificación"
 msgid "Agent"
 msgstr "Agente"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/agents_live/components/finished_today.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #: lib/kanban_web/notification_labels.ex
@@ -1156,6 +1157,7 @@ msgstr "No se pueden editar columnas en los tableros optimizados para IA"
 msgid "Cannot reorder columns on AI optimized boards"
 msgstr "No se pueden reordenar columnas en los tableros optimizados para IA"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #, elixir-autogen, elixir-format
 msgid "Changes Requested"
@@ -1204,6 +1206,7 @@ msgstr "Completado por agente"
 msgid "Completed at"
 msgstr "Completado el"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/agents_live/components/finished_today.ex
 #: lib/kanban_web/live/task_live/components/completion_section.ex
 #, elixir-autogen, elixir-format
@@ -1410,6 +1413,7 @@ msgstr "Pendiente"
 msgid "Pitfalls"
 msgstr "Errores comunes"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/org_live/audit_stream_destination_view.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #, elixir-autogen, elixir-format
@@ -1444,6 +1448,7 @@ msgstr "Estado de revisión"
 msgid "Reviewed at"
 msgstr "Revisado el"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #, elixir-autogen, elixir-format
 msgid "Reviewed by"
@@ -1790,6 +1795,7 @@ msgstr "tema:evento"
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/scim.html.heex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #: lib/kanban_web/live/workspace_live/tokens_card.ex
 #, elixir-autogen, elixir-format
 msgid "Dismiss"
@@ -3127,6 +3133,7 @@ msgid "Task not found on this board"
 msgstr "Tarea no encontrada en este tablero"
 
 #: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "You must be a board member to comment on this task"
 msgstr "Debes ser miembro del tablero para comentar en esta tarea"
@@ -8971,6 +8978,7 @@ msgid "Edit"
 msgstr "Editar"
 
 #: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "This comment no longer exists"
 msgstr "Este comentario ya no existe"
@@ -13471,7 +13479,7 @@ msgstr "Abrir la vista previa de %{name}"
 msgid "Preview of %{name}"
 msgstr "Vista previa de %{name}"
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #: lib/kanban_web/live/task_live/form/attachment_staging.ex
 #, elixir-autogen, elixir-format
 msgid "Attach files"
@@ -13490,6 +13498,7 @@ msgid "unnamed file"
 msgstr "archivo sin nombre"
 
 #: lib/kanban_web/live/board_live/board_events.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "This task was deleted."
 msgstr "Esta tarea se eliminó."
@@ -21337,8 +21346,8 @@ msgstr "Agente: %{name}"
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "Only a board owner can release this task."
-msgstr "Solo un propietario del tablero puede liberar esta tarea."
+msgid "The task was not released. It may have been deleted, or you are not an owner of its board."
+msgstr "La tarea no se liberó. Puede que se haya eliminado o que no seas propietario de su tablero."
 
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
@@ -21362,8 +21371,8 @@ msgstr "La tarea vuelve a Listo y se indica al agente que se detenga en su próx
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "The task is no longer held, so it was not released."
-msgstr "La tarea ya no está reclamada, así que no se liberó."
+msgid "The task was not released. It may have been moved, finished or archived."
+msgstr "La tarea no se liberó. Puede que se haya movido, terminado o archivado."
 
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
@@ -21487,8 +21496,8 @@ msgstr "Este agente no tiene actividad que puedas ver ahora mismo, así que no s
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "The task was claimed again in the meantime, so it was not released."
-msgstr "La tarea se reclamó de nuevo entretanto, así que no se liberó."
+msgid "The task was claimed again or its assignee was changed in the meantime, so it was not released."
+msgstr "Entretanto, la tarea se reclamó de nuevo o cambió la persona asignada, así que no se liberó."
 
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
@@ -22264,6 +22273,11 @@ msgstr "No se pudo marcar el objetivo como terminado."
 msgid "The goal has unfinished tasks, so it was not marked as finished."
 msgstr "El objetivo tiene tareas sin terminar, así que no se marcó como terminado."
 
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The goal's after-goal step was reported again or another of its tasks was finished in the meantime, so it was not marked as finished."
+msgstr "Entretanto, se informó de nuevo del paso after-goal del objetivo o se terminó otra de sus tareas, así que no se marcó como terminado."
+
 #: lib/kanban_web/live/agents_live/components/finish_goal_dialog.ex
 #, elixir-autogen, elixir-format
 msgid "The goal moves to Done, and its record shows that you closed it."
@@ -22430,3 +22444,48 @@ msgstr "El agente espera a su usuario."
 #, elixir-autogen, elixir-format
 msgid "The agent needs permission to go on with this task."
 msgstr "El agente necesita permiso para seguir con esta tarea."
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Files that were not sent: %{files}"
+msgstr "Archivos que no se enviaron: %{files}"
+
+#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#, elixir-autogen, elixir-format
+msgid "Save or cancel the comment you are editing first."
+msgstr "Primero guarda o cancela el comentario que estás editando."
+
+#: lib/kanban_web/live/task_live/form_component.html.heex
+#, elixir-autogen, elixir-format
+msgid "You have an unsaved comment below. Finish it or clear it, then save the task."
+msgstr "Tienes un comentario sin guardar más abajo. Termínalo o bórralo y luego guarda la tarea."
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your change to the comment was not saved. You can still copy its text."
+msgstr "Tu cambio en el comentario no se guardó. Aún puedes copiar el texto."
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your comment was not sent. You can still copy its text."
+msgstr "Tu comentario no se envió. Aún puedes copiar el texto."
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your unsaved change"
+msgstr "Tu cambio sin guardar"
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your unsent comment"
+msgstr "Tu comentario sin enviar"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Marked as completed"
+msgstr "Marcada como completada"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Marked as in progress"
+msgstr "Marcada como en progreso"

@@ -63,6 +63,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   alias Kanban.Tasks.GoalTelemetry
   alias Kanban.Tasks.History
   alias Kanban.Tasks.Positioning
+  alias Kanban.Tasks.Reopening
   alias Kanban.Tasks.ReviewStamp
   alias Kanban.Tasks.SecurityConsiderationsScan
   alias Kanban.Tasks.TaskTelemetry
@@ -355,6 +356,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
 
     task
     |> reported_changeset(params)
+    |> Reopening.forget_earlier_report()
     |> Ecto.Changeset.put_change(:column_id, review_column.id)
     |> Ecto.Changeset.put_change(:position, next_position)
     |> Ecto.Changeset.put_change(:completed_by_id, user.id)
@@ -382,7 +384,9 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   # findings channel alongside the required one-line `:completion_summary`, and
   # was previously dropped silently because `cast/3` ignores unknown keys. It
   # stays out of `validate_required/2` below: omitting it must leave the stored
-  # value untouched rather than fail or blank the field.
+  # value untouched rather than fail or blank the field. Only the first
+  # completion of a reopened task, or of one released from Review and claimed
+  # again, clears it (`Reopening.forget_earlier_report/1`).
   defp reported_changeset(task, params) do
     task
     |> Ecto.Changeset.cast(params, [

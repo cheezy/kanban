@@ -24,6 +24,7 @@ defmodule Kanban.Agents.FailedGoals do
 
   `finishing_agent/1` answers the same for one goal, so that
   `Kanban.Notifications.FollowEvents` tells the followers of the agent the page names.
+  `progress/1` answers for one goal how many attempts it had and which task was last.
   """
 
   import Ecto.Query
@@ -34,6 +35,7 @@ defmodule Kanban.Agents.FailedGoals do
   alias Kanban.AgentFollows
   alias Kanban.Agents
   alias Kanban.Agents.Rollup
+  alias Kanban.Columns.Column
   alias Kanban.Queries.BoardScope
   alias Kanban.Repo
   alias Kanban.Tasks.AfterGoalAttempt
@@ -81,13 +83,26 @@ defmodule Kanban.Agents.FailedGoals do
   Whether a change to `task` can change `goals`, a list `list/2` returned, so that it
   has to be read again: `task` had an after-goal attempt, as a goal or before it was
   made a task, or it is a task of one of `goals` or the one completed last there,
-  which a change may just have taken off its goal.
+  which a change may just have taken off its goal. When `goals` are those of one board,
+  `board_id`, an attempt of a task on another board changes them only when it is one of
+  them, which has left the board, or a task of one.
   """
-  @spec changed_by?([t()], Task.t()) :: boolean()
-  def changed_by?(_goals, %Task{after_goal_result: %{}}), do: true
+  @spec changed_by?([t()], Task.t(), integer() | nil) :: boolean()
+  def changed_by?(goals, task, board_id \\ nil)
 
-  def changed_by?(goals, %Task{id: id, parent_id: parent_id}),
-    do: Enum.any?(goals, &(&1.id == parent_id or &1.last_task_id == id))
+  def changed_by?(
+        goals,
+        %Task{after_goal_result: %{}, column: %Column{board_id: on}} = task,
+        shown
+      )
+      when shown not in [nil, on],
+      do: listed?(goals, task)
+
+  def changed_by?(_goals, %Task{after_goal_result: %{}}, _board_id), do: true
+  def changed_by?(goals, task, _board_id), do: listed?(goals, task)
+
+  defp listed?(goals, %Task{id: id, parent_id: parent_id}),
+    do: Enum.any?(goals, &(&1.id in [id, parent_id] or &1.last_task_id == id))
 
   @doc """
   The identity of the agent that finished goal `goal_id`, the one `list/2` names, as
@@ -95,7 +110,20 @@ defmodule Kanban.Agents.FailedGoals do
   applies no access rule, so the caller decides who may hear of it.
   """
   @spec finishing_agent(integer()) :: AgentFollows.identity() | nil
-  def finishing_agent(goal_id) do
+  def finishing_agent(goal_id), do: goal_id |> last_child() |> agent_identity()
+
+  @doc """
+  How far `goal` has got, as `list/2` gives it: its `attempts` and its
+  `last_task_id`. `Kanban.Tasks.FailedGoalFinish` compares it with what a person
+  saw. Like `finishing_agent/1` it applies no access rule.
+  """
+  @spec progress(Task.t()) :: %{attempts: pos_integer(), last_task_id: integer() | nil}
+  def progress(%Task{id: id, after_goal_attempts: attempts}) do
+    child = last_child(id)
+    %{attempts: max(length(attempts || []), 1), last_task_id: child && child.id}
+  end
+
+  defp last_child(goal_id) do
     from(g in Task,
       as: :goal,
       join: c in assoc(g, :column),
@@ -103,9 +131,12 @@ defmodule Kanban.Agents.FailedGoals do
       where: g.id == ^goal_id
     )
     |> with_last_child()
-    |> select([child: child], %{agent: child.agent, owner_id: child.completed_by_id})
+    |> select([child: child], %{
+      id: child.id,
+      agent: child.agent,
+      owner_id: child.completed_by_id
+    })
     |> Repo.one()
-    |> agent_identity()
   end
 
   defp agent_identity(%{agent: name, owner_id: owner_id}) when is_binary(name) do

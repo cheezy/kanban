@@ -3,6 +3,7 @@ defmodule Kanban.AgentActivity.ResultOutcomesTest do
   use Kanban.DataCase, async: false
 
   import Kanban.AccountsFixtures
+  import Kanban.AgentWorkflowHelpers, only: [set_review_status: 3, valid_complete_params: 0]
   import Kanban.BoardsFixtures
   import Kanban.TasksFixtures
   import Kanban.TelemetryHelpers
@@ -11,8 +12,11 @@ defmodule Kanban.AgentActivity.ResultOutcomesTest do
   alias Kanban.AgentActivity
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.ResultOutcomes
+  alias Kanban.AgentFollows.AgentFollow
   alias Kanban.Agents.TaskStep
+  alias Kanban.Boards
   alias Kanban.Columns
+  alias Kanban.Notifications.Notification
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskClaim
@@ -64,6 +68,166 @@ defmodule Kanban.AgentActivity.ResultOutcomesTest do
     goal
     |> Ecto.Changeset.change(after_goal_attempts: attempts)
     |> Repo.update!()
+  end
+
+  # A new task that "First Agent" finished, for which changes were requested and
+  # whose claim was then released, so it is back in Ready.
+  defp sent_back_task(ctx) do
+    task = claim(ctx, task_fixture(ctx.cols["Ready"], %{needs_review: true}), "First Agent")
+    completed = complete(ctx, task, "First Agent")
+
+    {:ok, returned} =
+      completed
+      |> set_review_status(:changes_requested, ctx.owner)
+      |> Tasks.mark_reviewed(ctx.owner)
+
+    {:ok, _task} = Tasks.unclaim_task(returned, ctx.owner)
+    fresh(task)
+  end
+
+  defp claim(ctx, task, agent) do
+    {:ok, claimed, _hook} =
+      Tasks.claim_next_task([], ctx.owner, ctx.board.id, task.identifier, agent)
+
+    claimed
+  end
+
+  # A claim clears an earlier completion (`Kanban.Tasks.Reopening.take_over/1`). A
+  # task claimed before that rule still carries one.
+  defp completed_before(task),
+    do: %{task | completed_by_agent: "First Agent", completed_by_id: task.assigned_to_id}
+
+  defp complete(ctx, task, agent) do
+    params = Map.put(valid_complete_params(), "completed_by_agent", agent)
+    {:ok, completed, _hooks} = task |> fresh() |> Tasks.complete_task(ctx.owner, params, agent)
+    completed
+  end
+
+  defp record!(task, hook, exit_code \\ 0) do
+    assert {:ok, :recorded} = AgentActivity.record_result_outcome(task, hook, result(exit_code))
+    task |> rows() |> List.last()
+  end
+
+  defp follower(ctx, agent) do
+    user = user_fixture()
+    {:ok, _} = Boards.add_user_to_board(ctx.board, user, :read_only, ctx.owner)
+
+    Repo.insert!(%AgentFollow{
+      user_id: user.id,
+      agent_name: agent,
+      owner_key: Integer.to_string(ctx.owner.id)
+    })
+
+    user
+  end
+
+  defp hook_failures_told(user) do
+    Notification
+    |> where([n], n.user_id == ^user.id and n.event_type == :agent_hook_failed)
+    |> Repo.aggregate(:count)
+  end
+
+  describe "the agent an outcome names" do
+    test "claim outcome: a second agent's before_doing carries its own name", ctx do
+      task = claim(ctx, sent_back_task(ctx), "Second Agent")
+
+      for task <- [task, completed_before(task)] do
+        assert %{agent_name: "Second Agent", owner_id: owner_id} = record!(task, "before_doing")
+        assert owner_id == ctx.owner.id
+      end
+    end
+
+    test "claim outcome: the same agent's second claim keeps its name", ctx do
+      task = claim(ctx, sent_back_task(ctx), "First Agent")
+
+      for task <- [task, completed_before(task)] do
+        assert %{agent_name: "First Agent"} = record!(task, "before_doing")
+      end
+    end
+
+    test "claim outcome: a claim with no agent name does not borrow the earlier one", ctx do
+      released = sent_back_task(ctx)
+
+      {:ok, task, _hook} =
+        Tasks.claim_next_task([], ctx.owner, ctx.board.id, released.identifier)
+
+      assert %{agent_name: "Unknown"} = record!(task, "before_doing")
+      assert %{agent_name: "Unknown"} = record!(completed_before(task), "before_doing")
+    end
+
+    test "claim outcome: a failed before_doing notifies the claiming agent's followers only",
+         ctx do
+      first = follower(ctx, "First Agent")
+      second = follower(ctx, "Second Agent")
+      task = claim(ctx, sent_back_task(ctx), "Second Agent")
+
+      assert %{state: "failed", agent_name: "Second Agent"} =
+               record!(completed_before(task), "before_doing", 1)
+
+      assert hook_failures_told(second) == 1
+      assert hook_failures_told(first) == 0
+    end
+
+    test "completion outcome: after_doing and before_review name the claim's agent", ctx do
+      task = claim(ctx, sent_back_task(ctx), "Second Agent")
+      completed = complete(ctx, task, "Closing Agent")
+
+      for hook <- ["after_doing", "before_review"] do
+        assert %{step: ^hook, agent_name: "Second Agent"} = record!(completed, hook)
+      end
+    end
+
+    test "completion outcome: with no claim left, the completing agent and its owner are named",
+         ctx do
+      closer = user_fixture()
+
+      task = %{
+        fresh(ctx.task)
+        | claimed_by_agent: nil,
+          completed_by_agent: "Closing Agent",
+          completed_by_id: closer.id
+      }
+
+      for hook <- ["after_doing", "before_review"] do
+        assert %{agent_name: "Closing Agent", owner_id: owner_id} = record!(task, hook)
+        assert owner_id == closer.id
+      end
+    end
+
+    test "review outcome: after_review names the completing agent", ctx do
+      closer = user_fixture()
+      task = claim(ctx, sent_back_task(ctx), "Second Agent")
+
+      {:ok, done, _hooks} =
+        ctx
+        |> complete(task, "Closing Agent")
+        |> Ecto.Changeset.change(completed_by_id: closer.id)
+        |> Repo.update!()
+        |> set_review_status(:approved, ctx.owner)
+        |> Tasks.mark_reviewed(ctx.owner)
+
+      assert %{claimed_by_agent: "Second Agent"} = done
+      assert %{agent_name: "Closing Agent", owner_id: owner_id} = record!(done, "after_review")
+      assert owner_id == closer.id
+    end
+
+    test "review outcome: after_review names the claim's agent when no agent completed the task",
+         ctx do
+      task = claim(ctx, task_fixture(ctx.cols["Ready"]), "Second Agent")
+
+      assert %{agent_name: "Second Agent", owner_id: owner_id} = record!(task, "after_review")
+      assert owner_id == ctx.owner.id
+    end
+
+    test "a task no agent claimed or completed names nobody, for the person it is assigned to",
+         ctx do
+      task = task_fixture(ctx.cols["Review"], %{assigned_to_id: ctx.owner.id})
+
+      for hook <- ["before_review", "after_review"] do
+        assert %{agent_name: nil, owner_id: owner_id} = record!(task, hook)
+        assert owner_id == ctx.owner.id
+      end
+    end
   end
 
   describe "record_result_outcome/4 for task hooks" do
@@ -245,6 +409,58 @@ defmodule Kanban.AgentActivity.ResultOutcomesTest do
 
       assert [%{step: "before_doing", source: "result_payload"}, live_row] = rows(ctx.task)
       assert %{step: "before_review", source: "live", state: "failed"} = live_row
+    end
+
+    # D529: a task sent back from Review keeps its claim and starts a new round.
+    test "a live outcome of an earlier round does not suppress the payload outcome", ctx do
+      assert {:ok, _} = live(ctx, [live_outcome("after_doing", "finished")])
+      send_back(ctx.task)
+
+      assert {:ok, :recorded} =
+               ctx.task
+               |> fresh()
+               |> AgentActivity.record_result_outcome("after_doing", result(0))
+
+      assert [%{source: "live"}, %{source: "result_payload"}] = rows(ctx.task)
+    end
+
+    test "a live outcome keeps the payload outcome of an earlier round", ctx do
+      assert {:ok, :recorded} =
+               AgentActivity.record_result_outcome(ctx.task, "after_doing", result(0))
+
+      send_back(ctx.task)
+
+      assert {:ok, _} = live(ctx, [live_outcome("after_doing", "finished")])
+      assert [%{source: "result_payload"}, %{source: "live"}] = rows(ctx.task)
+
+      # The round's own payload outcome still gives way to the live one.
+      assert {:ok, :skipped} =
+               ctx.task
+               |> fresh()
+               |> AgentActivity.record_result_outcome("after_doing", result(0))
+    end
+
+    test "a live before_review that ends after the return removes its payload outcome", ctx do
+      record = fn hook ->
+        ctx.task |> fresh() |> AgentActivity.record_result_outcome(hook, result(0))
+      end
+
+      for hook <- ["after_doing", "before_review"], do: assert({:ok, :recorded} = record.(hook))
+      send_back(ctx.task)
+
+      assert {:ok, _} = live(ctx, [live_outcome("before_review", "finished")])
+
+      assert [%{step: "after_doing"}, %{step: "before_review", source: "live"}] = rows(ctx.task)
+
+      # The second round's own outcomes are still recorded.
+      for hook <- ["after_doing", "before_review"], do: assert({:ok, :recorded} = record.(hook))
+      assert length(rows(ctx.task)) == 4
+    end
+
+    defp send_back(task) do
+      Task
+      |> where([t], t.id == ^task.id)
+      |> Repo.update_all(set: [returned_to_doing_at: DateTime.utc_now()])
     end
 
     test "AgentActivity.record_result_outcome emits hook_outcome_recorded with source result_payload",

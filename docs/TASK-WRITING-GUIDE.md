@@ -20,7 +20,9 @@ This guide helps create clear, actionable tasks that AI agents (and human develo
 `column_id` goes into the board's Backlog column when the board has one,
 otherwise into Ready. Agents only claim from Ready, so a task that lands in
 Backlog waits for a human to review it and move it to Ready. A request that
-names a `column_id` on the same board puts the task in that column instead.
+names a `column_id` on the same board puts the task in that column instead,
+except the Done column, which is refused with `422` and creates nothing: create
+the task in an earlier column, then claim and complete it.
 
 Every `POST /api/tasks` body wraps the task in a `task` key. A body without it
 is rejected with `422` and nothing is created.
@@ -228,6 +230,9 @@ See [POST /api/tasks/batch](api/post_tasks_batch.md) for complete documentation.
 - The goal sits in the leftmost column that holds one of its child tasks, so it
   moves on only when its last child leaves a column (archived children are not
   counted)
+- Releasing or unclaiming a task puts its goal in that column too, unless
+  another of the goal's tasks is in progress in Doing. The goal then stays where
+  it is until the next of its tasks moves
 - Goal positions itself BEFORE the first child task in the target column
 - Special case: when every child task is in Done or completed, the goal moves to
   Done. If the goal's `after_goal` hook has not yet reported success, the goal
@@ -430,7 +435,7 @@ This gives you:
 
 **Why critical:** Prevents merge conflicts by ensuring only one task modifies a file at a time.
 
-- `GET /api/tasks/next` and a claim without an `identifier` skip a Ready task whose `key_files` overlap a task in progress in Doing or Review
+- `GET /api/tasks/next` and a claim without an `identifier` skip a Ready task whose `key_files` overlap a task in progress in Doing or Review. A task there that someone saved as Open or Blocked counts too while an agent's claim on it still runs
 - If Task A is modifying `lib/auth.ex` and is in Doing or Review, Task B that also lists `lib/auth.ex` is not offered until Task A completes. A claim that names Task B with `identifier` does not run this check
 - **Specify key_files whenever possible**, even if it's an educated guess based on the task description
 - Better to specify approximately than to omit entirely

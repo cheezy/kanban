@@ -390,6 +390,8 @@ defmodule KanbanWeb.API.ErrorDocs do
       # its after_goal result, sent while creating a goal, sent for a task in the
       # Done column, or a goal the task's own dependencies wait for.
       "parent_goal" => "#{@docs_base_url}/TASK-WRITING-GUIDE.md#adding-tasks-to-existing-goals",
+      # (D523) A create in the Done column.
+      "column_id" => "#{@docs_base_url}/api/post_tasks.md#unprocessable-entity-422",
       "required_capabilities" => "#{@docs_base_url}/AGENT-CAPABILITIES.md",
       "complexity" => "#{@docs_base_url}/TASK-WRITING-GUIDE.md#complexity---size-estimate",
       "priority" => "#{@docs_base_url}/TASK-WRITING-GUIDE.md#priority---order-of-work",

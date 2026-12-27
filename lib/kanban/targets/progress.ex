@@ -46,7 +46,7 @@ defmodule Kanban.Targets.Progress do
   as complete, with one addition (D485): an archived goal counts only when it
   actually finished — status `:completed`, or children that all completed
   (abandoned ones aside) — never on its archive reason alone, and never on a
-  `completed_at` stamp a reopen can leave behind.
+  `completed_at` stamp, which a reopen before D524 left behind.
 
   ## Time injection
 
@@ -659,8 +659,8 @@ defmodule Kanban.Targets.Progress do
   # So such an archive counts only when the goal itself shows it finished: its
   # own status (the clause above), or children that all completed (the D124
   # shape: finished children, goal status never flipped). A completed_at stamp
-  # is deliberately NOT evidence: reopening a goal through `Tasks.update_task/3`
-  # leaves the stamp behind, so it would let a reopened, unfinished goal read
+  # is deliberately NOT evidence: a goal reopened through `Tasks.update_task/3`
+  # before D524 kept its stamp, so it would let a reopened, unfinished goal read
   # complete. The children test reads every child, not just the credited ones:
   # the cascade stamps an open child :completed and `GoalCounts.credited?/1`
   # then drops it, so testing only the credited children would let one finished

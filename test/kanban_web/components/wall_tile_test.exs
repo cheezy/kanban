@@ -39,7 +39,6 @@ defmodule KanbanWeb.WallTileTest do
         claimed_at: DateTime.add(@now, -3_600),
         step: "implementation",
         step_started_at: DateTime.add(@now, -840),
-        time_in_step: 840,
         waiting_since: nil,
         live_reporting: true,
         steps:

@@ -62,6 +62,9 @@ defmodule KanbanWeb.AgentsLive.CommentActions do
     {:noreply, confirming(socket, false)}
   end
 
+  def handle_info({CommentThreadComponent, {:drafts_saved, _task_id}}, socket),
+    do: {:noreply, confirming(socket, false)}
+
   def handle_info({CommentThreadComponent, {:close_requested, thread_id, unsaved?}}, socket) do
     {:noreply, close_requested(socket, thread_id, unsaved?)}
   end

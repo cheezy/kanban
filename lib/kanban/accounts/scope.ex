@@ -34,7 +34,9 @@ defmodule Kanban.Accounts.Scope do
   with its Organization preloaded (without the contact fields), or `nil` when the
   user belongs to no Organization. `KanbanWeb.UserAuth` loads it for every
   controller request and LiveView mount; scopes built elsewhere (API requests,
-  background jobs) leave it `nil`.
+  background jobs) leave it `nil`. `KanbanWeb.OrganizationRoleOnMount` reads it and
+  the workspaces again when the user becomes an org-admin, or stops being one, while a
+  page is open.
 
   `notifications_locked` is true while paid plans are enforced and the user
   belongs to no Organization (`Kanban.Plans.membership_unlocked?/1`).

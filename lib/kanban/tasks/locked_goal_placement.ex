@@ -10,7 +10,8 @@ defmodule Kanban.Tasks.LockedGoalPlacement do
   is the locked entry point, reached through
   `Kanban.Tasks.Goals.update_parent_goal_position_locked/2`, for every caller
   except `Kanban.Tasks.Positioning`, which already holds the locks and calls
-  `Kanban.Tasks.Goals.update_parent_goal_position/4` directly.
+  `Kanban.Tasks.Goals.update_parent_goal_position/4` directly. A release calls
+  `place_after_release/1` here instead.
 
   Extracted from `Kanban.Tasks.Goals` to keep that module under the size cap.
   `Kanban.Tasks.GoalTargetColumn` decides where the goal belongs, this module
@@ -22,6 +23,7 @@ defmodule Kanban.Tasks.LockedGoalPlacement do
   alias Kanban.Tasks.ColumnLocks
   alias Kanban.Tasks.GoalPlacement
   alias Kanban.Tasks.GoalTargetColumn
+  alias Kanban.Tasks.Task
 
   require Logger
 
@@ -37,9 +39,9 @@ defmodule Kanban.Tasks.LockedGoalPlacement do
   (`Kanban.Tasks.ColumnLocks`), then read again under the locks. If they
   changed meanwhile, the attempt writes nothing and is retried, up to
   `:max_placement_attempts` (default 3), after which the goal stays where it
-  was. Outside a transaction, a database or connection error is logged
-  rather than raised, so a re-placement after a committed claim or
-  completion never becomes an API error.
+  was. Outside a transaction, a database or connection error, or a goal
+  deleted meanwhile, is logged rather than raised, so a re-placement after a
+  committed claim or completion never becomes an API error.
 
   Inside a caller's transaction (an approval in `Kanban.Reviews` re-places
   the goal inside its own) there is one attempt, and it never waits: the
@@ -73,6 +75,29 @@ defmodule Kanban.Tasks.LockedGoalPlacement do
     end
   end
 
+  @doc """
+  Re-places the parent goal of `released`, a task whose claim was just taken
+  away and which is back in Ready (D532). `place/2` chooses the column, as
+  after a drag, but only once no other child of the goal is being worked on in
+  Doing (`Kanban.Tasks.GoalTargetColumn.work_in_doing?/1`): the goal stays in
+  Doing with that child, where `place/2` alone would move it back.
+
+  Call it once the release has committed, so that of two tasks released at once
+  the later one sees both back in Ready. An archived task does not count for its
+  goal, so its release moves nothing. A database error, or a goal deleted
+  meanwhile, is logged, so what the caller still has to announce about its
+  release is never lost. Always returns `:ok`.
+  """
+  @spec place_after_release(Task.t()) :: :ok
+  def place_after_release(%Task{parent_id: goal_id, archived_at: nil} = released)
+      when not is_nil(goal_id) do
+    skip_on_database_error(released, fn ->
+      if GoalTargetColumn.work_in_doing?(goal_id), do: :ok, else: place(released)
+    end)
+  end
+
+  def place_after_release(%Task{}), do: :ok
+
   defp place_unheld(moving_task) do
     config = Application.get_env(:kanban, __MODULE__, [])
     # Test seam, unset outside tests: runs where a concurrent writer would land.
@@ -82,14 +107,16 @@ defmodule Kanban.Tasks.LockedGoalPlacement do
       attempt(moving_task, seam, 1)
     else
       attempts = Keyword.get(config, :max_placement_attempts, @default_max_placement_attempts)
-      attempt_outside_transaction(moving_task, seam, attempts)
+      skip_on_database_error(moving_task, fn -> attempt(moving_task, seam, attempts) end)
     end
   end
 
-  defp attempt_outside_transaction(moving_task, seam, attempts) do
-    attempt(moving_task, seam, attempts)
+  # For a placement outside a transaction. `Ecto.NoResultsError` is a goal
+  # deleted while its placement was under way.
+  defp skip_on_database_error(moving_task, placement) do
+    placement.()
   rescue
-    error in [Postgrex.Error, DBConnection.ConnectionError] ->
+    error in [Postgrex.Error, DBConnection.ConnectionError, Ecto.NoResultsError] ->
       Logger.warning(
         "Goal re-placement for task #{moving_task.id} was skipped: #{Exception.message(error)}"
       )

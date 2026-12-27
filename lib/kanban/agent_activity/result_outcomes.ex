@@ -25,17 +25,36 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
 
   The payloads carry no attempt number, so a task hook's payload outcome is
   skipped when a live outcome (source `live`, state `finished` or `failed`)
-  for that hook was stored during the current claim, that is at or after the
-  task's latest claim (`Kanban.Tasks.TaskClaim`). The check runs under a row
-  lock on the task, the same row `Kanban.AgentActivity` locks when it stores
-  a live report, so the two writes run one after the other. A live outcome
+  for that hook was stored in the same round of work of the task's latest claim
+  (`Kanban.Tasks.TaskClaim`). A return from Review to Doing starts a round, and
+  `Kanban.AgentActivity.Steps.Rounds` says which round an outcome is in, so the
+  outcomes of the other rounds are kept. The check runs
+  under a row lock on the task, the same row `Kanban.AgentActivity` locks when it
+  stores a live report, so the two writes run one after the other. A live outcome
   stored after a payload outcome removes it (`supersede/2`), so either order
-  leaves one outcome per hook. Under the same lock, an outcome whose task was
+  leaves one outcome per hook and round. Under the same lock, an outcome whose task was
   claimed again since it was read is skipped: it is not the current claim's.
 
   An `after_goal` report is stored on the goal, which has no claim, so no
   claim check runs. Its `attempt` is the goal's 1-based attempt count, and a
   partial unique index keeps two reports of the same attempt to one row.
+
+  ## Who an outcome names
+
+  The agent that ran the hook, with the person it worked for (`owner_id`):
+
+    * `before_doing`, `after_doing` and `before_review` belong to a claim, so
+      they name the agent that holds it, `claimed_by_agent`, for `assigned_to_id`.
+      A task sent back by a review still names the agent of the earlier
+      completion, which may be another one. Only a task completed with no claim
+      left, as after a reopening (`Kanban.Tasks.Reopening`), names its completer.
+    * `after_review` runs after the completion, when the claim may be gone, so it
+      names the agent that completed the task, `completed_by_agent`, for
+      `completed_by_id`, and else the claim's.
+    * `after_goal` follows the rule of `after_review`. A goal is not claimed or
+      completed by an agent, so its outcome normally names nobody.
+
+  The name is for display and decides no access.
 
   Recording is best effort: an error is logged and returned, never raised,
   so it cannot fail the request that carried the payload. Each stored row
@@ -56,6 +75,7 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.AgentActivity.Redactor
   alias Kanban.AgentActivity.ReportTelemetry
+  alias Kanban.AgentActivity.Steps.Rounds
   alias Kanban.Columns.Column
   alias Kanban.Notifications.Events
   alias Kanban.Repo
@@ -69,6 +89,7 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   @source "result_payload"
   @outcome_states ["finished", "failed"]
   @task_hooks ActivityEvent.hook_steps()
+  @claim_hooks @task_hooks -- ["after_review"]
   @goal_hook "after_goal"
   @attempt_index "(task_id, step, attempt) WHERE source = 'result_payload' AND attempt IS NOT NULL"
 
@@ -110,7 +131,7 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   @doc """
   Removes `task_id`'s payload outcomes made redundant by the live `rows`
   just stored: for each hook with a finished or failed live row, the
-  payload outcomes of that hook stored during the current claim. Run it in
+  payload outcomes of that hook stored during the current round. Run it in
   the transaction that stored the rows. Returns the number removed.
   """
   @spec supersede(integer(), [map()]) :: non_neg_integer()
@@ -120,15 +141,8 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
         0
 
       hooks ->
-        since = claim_since(task_id)
-
-        {count, _} =
-          from(e in ActivityEvent,
-            where: e.task_id == ^task_id and e.source == @source and e.step in ^hooks,
-            where: e.inserted_at >= ^since
-          )
-          |> Repo.delete_all()
-
+        ids = for %{source: @source, id: id} <- round_outcomes(task_id, hooks), do: id
+        {count, _} = from(e in ActivityEvent, where: e.id in ^ids) |> Repo.delete_all()
         count
     end
   end
@@ -238,9 +252,11 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   defp notify_failure(_event, _task), do: :ok
 
   defp changeset(task, hook, outcome, opts) do
-    %ActivityEvent{task_id: task.id, board_id: board_id(task), owner_id: task.assigned_to_id}
+    {agent_name, owner_id} = agent(task, hook)
+
+    %ActivityEvent{task_id: task.id, board_id: board_id(task), owner_id: owner_id}
     |> ActivityEvent.changeset(%{
-      agent_name: task.completed_by_agent || task.claimed_by_agent,
+      agent_name: agent_name,
       step: hook,
       state: outcome.state,
       reason_code: outcome.reason_code,
@@ -251,6 +267,24 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
       occurred_at: Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
     })
   end
+
+  # The name and owner of the agent that ran `hook`: see "Who an outcome names".
+  defp agent(task, hook) do
+    named =
+      if hook in @claim_hooks,
+        do: claimer(task) || completer(task),
+        else: completer(task) || claimer(task)
+
+    named || {nil, task.assigned_to_id}
+  end
+
+  defp claimer(%Task{claimed_by_agent: nil}), do: nil
+  defp claimer(%Task{} = task), do: {task.claimed_by_agent, task.assigned_to_id}
+
+  defp completer(%Task{completed_by_agent: nil}), do: nil
+
+  defp completer(%Task{} = task),
+    do: {task.completed_by_agent, task.completed_by_id || task.assigned_to_id}
 
   defp board_id(%Task{column: %Column{board_id: board_id}}), do: board_id
 
@@ -266,21 +300,39 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   defp claimed_since?(task), do: TaskClaim.id_of(task) != TaskClaim.latest_id(task.id)
 
   defp live_outcome?(task_id, hook) do
-    since = claim_since(task_id)
-
-    from(e in ActivityEvent,
-      where: e.task_id == ^task_id and e.step == ^hook and e.source == "live",
-      where: e.state in @outcome_states and e.inserted_at >= ^since
-    )
-    |> Repo.exists?()
+    task_id
+    |> round_outcomes([hook])
+    |> Enum.any?(&(&1.source == "live" and &1.state in @outcome_states))
   end
 
-  # The start of the current claim: the task's latest claim, or the epoch
-  # for a task never claimed, so every live outcome counts.
-  defp claim_since(task_id) do
-    case TaskClaim.latest_claims([task_id]) do
-      %{^task_id => %DateTime{} = claimed_at} -> claimed_at
-      _none -> ~U[1970-01-01 00:00:00.000000Z]
-    end
+  # The events stored so far of each of `hooks`, in the round an outcome of that
+  # hook stored now belongs to. Their time is when they were stored, as the agent's
+  # clock can be wrong. A task that was never claimed has one round.
+  defp round_outcomes(task_id, hooks) do
+    claimed_at = TaskClaim.latest_claims([task_id])[task_id]
+
+    returned_at =
+      from(t in Task, where: t.id == ^task_id, select: t.returned_to_doing_at) |> Repo.one()
+
+    events =
+      from(e in ActivityEvent,
+        where: e.task_id == ^task_id,
+        where: e.inserted_at >= ^(claimed_at || ~U[1970-01-01 00:00:00.000000Z]),
+        select: %{
+          id: e.id,
+          step: e.step,
+          state: e.state,
+          source: e.source,
+          occurred_at: e.inserted_at
+        }
+      )
+      |> Repo.all()
+
+    now = DateTime.utc_now()
+
+    for hook <- hooks,
+        event <- Rounds.beside(events, %{step: hook, occurred_at: now}, claimed_at, returned_at),
+        event.step == hook,
+        do: event
   end
 end

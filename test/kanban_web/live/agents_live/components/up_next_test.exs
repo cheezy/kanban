@@ -117,6 +117,8 @@ defmodule KanbanWeb.AgentsLive.Components.UpNextTest do
           {{:waiting_for, other}, "Waiting for W9 First"},
           {:waiting_for_missing, "Waiting for a task that is no longer on the board"},
           {:blocked, "Marked as blocked"},
+          {:in_progress, "Marked as in progress"},
+          {:completed, "Marked as completed"},
           {{:shares_files, other}, "Shares files with W9 First, which is in progress"}
         ] do
       html = render(blocked: [row(1, reason: reason)])
@@ -161,6 +163,27 @@ defmodule KanbanWeb.AgentsLive.Components.UpNextTest do
     assert count(html, "[aria-live], [role=status], [role=alert]") == 0
   end
 
+  # Edge case: every locale has the reason (D536).
+  test "the new reason is translated in every web locale" do
+    shown =
+      for locale <- @locales, into: %{} do
+        Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+          html = render(blocked: [row(1, reason: :in_progress), row(2, reason: :completed)])
+          {locale, html |> all("[data-up-next-reason]") |> Enum.map(&squish(LazyHTML.text(&1)))}
+        end)
+      end
+
+    assert shown == %{
+             "en" => ["Marked as in progress", "Marked as completed"],
+             "de" => ["Als in Bearbeitung markiert", "Als abgeschlossen markiert"],
+             "es" => ["Marcada como en progreso", "Marcada como completada"],
+             "fr" => ["Marquée comme en cours", "Marquée comme terminée"],
+             "ja" => ["進行中に設定されています", "完了に設定されています"],
+             "pt" => ["Marcada como em progresso", "Marcada como concluída"],
+             "zh" => ["已标记为进行中", "已标记为已完成"]
+           }
+  end
+
   test "every text is translated in every language" do
     card = [
       ready: [row(1, assigned_to: %{name: "Ada", email: nil})],
@@ -171,6 +194,8 @@ defmodule KanbanWeb.AgentsLive.Components.UpNextTest do
                   {:waiting_for, %{identifier: "W9", title: "X"}},
                   :waiting_for_missing,
                   :blocked,
+                  :in_progress,
+                  :completed,
                   {:shares_files, %{identifier: "W9", title: "X"}}
                 ],
                 2

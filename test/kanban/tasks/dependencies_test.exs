@@ -212,6 +212,38 @@ defmodule Kanban.Tasks.DependenciesTest do
     end
   end
 
+  describe "status_when_released/2 (D530)" do
+    setup %{board: board} do
+      ready = column_fixture(board, %{name: "Ready"})
+      %{ready: ready, doing: column_fixture(board, %{name: "Doing"})}
+    end
+
+    test "is :blocked while a dependency is unfinished, and :open once all are done", ctx do
+      done = set_status(task_fixture(ctx.ready), :completed)
+      dep = task_fixture(ctx.ready)
+      task = set_deps(task_fixture(ctx.doing), [done.identifier, dep.identifier])
+
+      for {dep_status, released} <- [open: :blocked, completed: :open],
+          status <- [:in_progress, :blocked] do
+        Task |> Repo.get!(dep.id) |> set_status(dep_status)
+        assert Dependencies.status_when_released(%{task | status: status}, ctx.ready) == released
+      end
+
+      # It only reads: the row keeps the status it had.
+      assert Repo.get!(Task, task.id).status == task.status
+    end
+
+    test "keeps a task with no dependencies :blocked when somebody set that by hand", ctx do
+      task = task_fixture(ctx.doing)
+
+      for {status, released} <- [in_progress: :open, blocked: :blocked],
+          dependencies <- [nil, []] do
+        task = %{task | status: status, dependencies: dependencies}
+        assert Dependencies.status_when_released(task, ctx.ready) == released
+      end
+    end
+  end
+
   describe "waits_for?/3 (W3311)" do
     setup %{column: column} do
       %{awaited: task_fixture(column, %{type: :goal})}

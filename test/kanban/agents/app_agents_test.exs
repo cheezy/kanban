@@ -162,7 +162,7 @@ defmodule Kanban.Agents.AppAgentsTest do
     # Completed after its task is added, which would otherwise reopen it.
     done = task_fixture(ctx.cols["Done"], %{type: :goal})
     agent_task(ctx.cols["Review"], %{parent_id: done.id})
-    done |> Ecto.Changeset.change(status: :completed) |> Repo.update!()
+    done |> Repo.reload!() |> Ecto.Changeset.change(status: :completed) |> Repo.update!()
 
     archived = task_fixture(ctx.cols["Backlog"], %{type: :goal}) |> archive!()
     agent_task(ctx.cols["Doing"], %{parent_id: archived.id})
@@ -265,7 +265,7 @@ defmodule Kanban.Agents.AppAgentsTest do
       assert {working_on_tab(ctx.scope), agents_working(ctx.scope)} == {1, 1}
     end
 
-    test "counts a claim the capped task fetch drops, as /agents does", ctx do
+    test "counts a claim the capped task fetch drops", ctx do
       old = DateTime.utc_now(:second) |> DateTime.add(-30, :day) |> DateTime.to_naive()
 
       ctx.cols["Doing"]
@@ -274,13 +274,16 @@ defmodule Kanban.Agents.AppAgentsTest do
       |> Ecto.Changeset.change(updated_at: old)
       |> Repo.update!()
 
-      # A newer task fills the one-row fetch, so only the claims read finds Claude's.
+      # A newer task fills the one-row fetch, which here loads nothing by the rules of
+      # `Kanban.Agents.ShownTasks`, so only the claims read finds Claude's.
       agent_task(ctx.cols["Done"], %{created_by_agent: "Codex"})
+      opts = [max_tasks: 1, max_per_rule: 0]
+      assert [%{created_by_agent: "Codex"}] = Agents.fetch_tasks([scope: ctx.scope] ++ opts)
 
-      assert Agents.working_count_for_app(ctx.scope, max_tasks: 1) == 1
+      assert Agents.working_count_for_app(ctx.scope, opts) == 1
 
       assert Enum.count(
-               Agents.list_agents_for_app(ctx.scope, max_tasks: 1).agents,
+               Agents.list_agents_for_app(ctx.scope, opts).agents,
                &(&1.status == :working)
              ) == 1
     end

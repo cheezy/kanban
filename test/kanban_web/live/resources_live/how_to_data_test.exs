@@ -3051,7 +3051,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert File.read!("lib/kanban/notifications.ex") =~
                "drops every event on a board that\n  is not paid"
 
-      assert interventions =~ "when new_id != old_id do"
+      assert interventions =~ "if goal.assigned_to_id != Map.fetch!(priors, goal.id),"
 
       assert File.read!("lib/kanban/notifications/events.ex") =~
                "defp emit_task_assigned(%Task{assigned_to_id: id}, %{id: id}), do: :ok"
@@ -3178,8 +3178,8 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert planning =~ "Only when there's no estimate does Stride fall back to the calendar"
       refute planning =~ "because a goal has stalled"
       refute agents =~ "**At-risk**"
-      assert roster =~ "@dormant_threshold_days 14"
-      assert agents =~ "no activity for 14 days"
+      assert roster =~ "@dormant_threshold_days Kanban.Agents.ShownTasks.idle_days()"
+      assert agents =~ "no activity for #{Kanban.Agents.ShownTasks.idle_days()} days"
 
       assert agents =~
                "An idle agent leaves the strip below the tiles #{Kanban.Agents.idle_hours()} hours after its last activity"

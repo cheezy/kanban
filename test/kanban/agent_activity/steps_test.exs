@@ -486,6 +486,184 @@ defmodule Kanban.AgentActivity.StepsTest do
     end
   end
 
+  # A task sent back from Review keeps its claim. D529.
+  describe "a second round of one claim" do
+    @returned_at DateTime.add(@claimed_at, 1_000)
+    @second [needs_review: true, returned_at: @returned_at]
+
+    defp first_round, do: full_workflow()
+    defp current(events, opts \\ @second), do: Steps.current(events, @claimed_at, opts)
+    defp second(events, opts \\ @second), do: Steps.build(events, @claimed_at, opts)
+
+    test "steps: a step reported after a return to Doing is the current one" do
+      events = first_round() ++ [ev(1_100, "explorer", "started")]
+      assert current(events) == {"explorer", at(1_100)}
+
+      events = events ++ [ev(1_200, "explorer", "finished")]
+      assert current(events) == {"implementation", at(1_200)}
+
+      events = events ++ [ev(1_300, "reviewer", "started")]
+      assert current(events) == {"reviewer", at(1_300)}
+      assert %{duration_ms: 100_000} = events |> second() |> step("implementation")
+
+      events = events ++ [ev(1_400, "after_doing", "started", %{attempt: 2})]
+      assert current(events) == {"after_doing", at(1_400)}
+      assert events |> second() |> Enum.count(&(&1.status == :current)) == 1
+    end
+
+    test "steps: the review gate of the second round starts at its own before_review" do
+      events =
+        first_round() ++
+          [ev(1_500, "complete", "finished"), ev(1_510, "before_review", "finished")]
+
+      assert current(events) == {"review_gate", at(1_510)}
+    end
+
+    test "steps: a running hook in the second round is Running" do
+      # Counted on from the first round, from 1 again, or not at all.
+      for attempt <- [2, 1, nil] do
+        events = first_round() ++ [ev(1_100, "after_doing", "started", %{attempt: attempt})]
+        runs = Steps.hooks(events, @claimed_at, @second)
+
+        assert [
+                 %{hook: "before_doing", running: false},
+                 %{hook: "after_doing", state: "finished", running: false},
+                 %{hook: "before_review", state: "finished", running: false},
+                 %{hook: "after_doing", state: "started", running: true, attempt: ^attempt}
+               ] = runs
+      end
+    end
+
+    test "steps: the first round's results are kept" do
+      first = Steps.build(first_round(), @claimed_at, needs_review: true)
+      events = first_round() ++ [ev(1_300, "reviewer", "started")]
+      steps = second(events)
+
+      for name <- ~w(claim before_doing explorer planner implementation after_doing complete) do
+        assert step(steps, name) == step(first, name), name
+      end
+
+      assert %Step{status: :current, started_at: started} = step(steps, "reviewer")
+      assert started == at(1_300)
+
+      runs = Steps.hooks(first_round(), @claimed_at)
+      assert Steps.hooks(events, @claimed_at, @second) == runs
+    end
+
+    test "steps: a return with no new events shows no current step" do
+      assert {"review_gate", _at} = current(first_round(), needs_review: true)
+      assert current(first_round()) == nil
+
+      gate = first_round() |> second() |> step("review_gate")
+      assert gate.status == :done
+      refute first_round() |> hooks(@second) |> Enum.any?(& &1.running)
+    end
+
+    test "steps: only the latest round decides the current step" do
+      second_round = [
+        ev(1_100, "reviewer", "started"),
+        ev(1_200, "after_doing", "finished", %{attempt: 2}),
+        ev(1_300, "before_review", "finished", %{attempt: 2})
+      ]
+
+      third = [needs_review: true, returned_at: at(2_000)]
+      events = first_round() ++ second_round
+
+      assert current(events) == {"review_gate", at(1_300)}
+      assert current(events, third) == nil
+
+      events = events ++ [ev(2_100, "planner", "started")]
+      assert current(events, third) == {"planner", at(2_100)}
+
+      after_doing = for %{hook: "after_doing"} = run <- hooks(events, third), do: run.attempt
+      assert after_doing == [1, 2]
+    end
+
+    test "steps: a third round keeps the two before it apart" do
+      third = [needs_review: true, returned_at: at(2_000)]
+
+      # An agent that reports no hook run sends outcomes with no attempt number, and
+      # one that lost its place counts from 1 again.
+      for attempt <- [nil, 1] do
+        round = fn from ->
+          [
+            ev(from, "explorer", "started"),
+            ev(from + 10, "explorer", "finished"),
+            ev(from + 50, "before_review", "finished", %{attempt: attempt})
+          ]
+        end
+
+        events = round.(100) ++ round.(1_100)
+        runs = hooks(events, third)
+        assert Enum.map(runs, & &1.ended_at) == [at(150), at(1_150)]
+
+        # The step's own time in the second round, not the time across both.
+        explorer = events |> second(third) |> step("explorer")
+        assert %{status: :done, duration_ms: 10_000} = explorer
+        assert explorer.started_at == at(1_100)
+      end
+    end
+
+    defp hooks(events, opts), do: Steps.hooks(events, @claimed_at, opts)
+
+    test "steps: a late event of an earlier round does not become current" do
+      late = ev(990, "before_review", "started", %{attempt: 2})
+      assert current(first_round() ++ [late]) == nil
+
+      working = ev(1_100, "explorer", "started")
+      assert current(first_round() ++ [working, late]) == {"explorer", at(1_100)}
+      runs = hooks(first_round() ++ [working, late], @second)
+      refute Enum.any?(runs, & &1.running)
+    end
+
+    test "steps: an after_review about the first round does not hide the second round's step" do
+      after_review = ev(1_001, "after_review", "started", %{attempt: 1})
+      assert current(first_round() ++ [after_review]) == nil
+
+      events = first_round() ++ [after_review, ev(1_100, "explorer", "started")]
+      assert current(events) == {"explorer", at(1_100)}
+
+      submitted = [
+        ev(1_200, "before_review", "finished"),
+        ev(1_300, "after_review", "started", %{attempt: 2})
+      ]
+
+      assert current(events ++ submitted) == {"after_review", at(1_300)}
+    end
+
+    test "steps: a return from before the claim starts no round" do
+      after_review = [ev(100, "after_review", "started")]
+
+      for returned_at <- [at(-5), at(0), nil] do
+        opts = [needs_review: true, returned_at: returned_at]
+        assert current(first_round(), opts) == {"review_gate", at(80)}
+        assert current(after_review, opts) == {"after_review", at(100)}
+      end
+    end
+
+    test "steps: a first-round failure is not the second round's outcome" do
+      failed = first_round() ++ [ev(90, "before_review", "failed", %{attempt: 2})]
+      assert %{state: "failed"} = Steps.latest_hook_outcome(failed, @claimed_at)
+      assert Steps.latest_hook_outcome(failed, @claimed_at, @second) == nil
+
+      again = failed ++ [ev(1_100, "after_doing", "failed", %{attempt: 2})]
+
+      assert %{hook: "after_doing", state: "failed"} =
+               Steps.latest_hook_outcome(again, @claimed_at, @second)
+    end
+
+    test "steps: an ended claim shows each step's last result and no current one" do
+      events =
+        first_round() ++
+          [ev(1_100, "reviewer", "started"), ev(1_160, "reviewer", "finished")]
+
+      steps = second(events, [ended: true] ++ @second)
+      assert %{status: :done, duration_ms: 60_000} = step(steps, "reviewer")
+      assert %{status: :done, duration_ms: 8_000} = step(steps, "explorer")
+      refute Enum.any?(steps, &(&1.status == :current))
+    end
+  end
+
   describe "vocabulary" do
     test "Steps names agree with WorkflowSteps.canonical_step_names" do
       canonical = WorkflowSteps.canonical_step_names()

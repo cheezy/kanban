@@ -21,7 +21,9 @@ defmodule Kanban.Tasks.GoalPlacement do
     * Every other caller goes through
       `Kanban.Tasks.Goals.update_parent_goal_position_locked/2`, which locks
       the goal's columns (`goal_column_ids/1`) and its target column the
-      same way, or checks that its caller already holds them.
+      same way, or checks that its caller already holds them. A release goes
+      through `Kanban.Tasks.LockedGoalPlacement.place_after_release/1`, which
+      takes the same locks.
   """
 
   import Ecto.Query, warn: false
@@ -31,6 +33,7 @@ defmodule Kanban.Tasks.GoalPlacement do
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.Queries
+  alias Kanban.Tasks.Reopening
   alias Kanban.Tasks.Task
 
   require Logger
@@ -214,7 +217,11 @@ defmodule Kanban.Tasks.GoalPlacement do
           updated_at: now
         ]
       else
-        [position: target_position, completed_at: nil, status: :open, updated_at: now]
+        parent_goal
+        |> Reopening.reopen(:open)
+        |> Map.merge(%{position: target_position, completed_at: nil, status: :open})
+        |> Map.put(:updated_at, now)
+        |> Map.to_list()
       end
 
     Task

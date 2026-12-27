@@ -74,7 +74,7 @@ defmodule Kanban.AgentActivity.Liveness do
   end
 
   @doc """
-  True when `outcome` (from `Kanban.AgentActivity.Steps.latest_hook_outcome/2`)
+  True when `outcome` (from `Kanban.AgentActivity.Steps.latest_hook_outcome/3`)
   failed or timed out, so no newer attempt of any hook has started. A newer
   attempt that is running, and no outcome at all, are not failed.
   """

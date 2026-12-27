@@ -390,6 +390,20 @@ with its 0-based position in that goal's `tasks`:
 }
 ```
 
+A board whose default column is Done, because it has no Backlog or Ready column
+and Done is its first column. The API never creates finished work, so the batch
+is refused at index 0 and no goal is created:
+
+```json
+{
+  "error": "Failed to create goal at index 0",
+  "index": 0,
+  "details": {
+    "column_id": ["is the Done column, because the board has no Backlog or Ready column and Done is its first column; add a Backlog column to the board, or create each goal with POST /api/tasks and the column_id of another column"]
+  }
+}
+```
+
 Column WIP limits are not checked by this endpoint. Every entry creates a
 `goal`, goals are exempt from WIP limits, and child tasks are not checked
 against the target column's limit when they are created, so a full column never

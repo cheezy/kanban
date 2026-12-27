@@ -5812,6 +5812,24 @@ defmodule KanbanWeb.API.TaskControllerTest do
       assert response["claim_expires_at"] == nil
     end
 
+    test "releases a Blocked task its agent holds, and answers it Blocked (D530)", %{
+      conn: conn,
+      claimed_task: task,
+      ready_column: ready_column
+    } do
+      {:ok, dependency} = Tasks.create_task(ready_column, %{"title" => "Waited for"})
+
+      task
+      |> Ecto.Changeset.change(status: :blocked, dependencies: [dependency.identifier])
+      |> Repo.update!()
+
+      response = conn |> post(~p"/api/tasks/#{task.id}/unclaim") |> json_response(200)
+
+      assert response["data"]["status"] == "blocked"
+      assert response["data"]["column_id"] == ready_column.id
+      assert response["data"]["assigned_to_id"] == nil
+    end
+
     test "POST /api/tasks/:id/unclaim clears it and broadcasts an agent event (W3168)", %{
       conn: conn,
       board: board,
@@ -8226,6 +8244,36 @@ defmodule KanbanWeb.API.TaskControllerTest do
       response = json_response(conn, 200)["data"]
 
       assert response["title"] == "Safe Task"
+    end
+
+    # D536: the agent goes on with a task that somebody saves as Open or Blocked.
+    test "GET /api/tasks/next skips the files of a claimed task saved as Open or Blocked", %{
+      conn: conn,
+      ready_column: ready_column,
+      in_progress_task: in_progress_task,
+      user: user
+    } do
+      {:ok, second} =
+        Tasks.create_task(ready_column, %{
+          "title" => "Second Task",
+          "status" => "open",
+          "key_files" => [
+            %{"file_path" => "lib/kanban/tasks.ex", "note" => "Same file", "position" => 1}
+          ],
+          "created_by_id" => user.id
+        })
+
+      held =
+        for status <- ["blocked", "open"], reduce: in_progress_task do
+          task ->
+            {:ok, task} = Tasks.update_task(task, %{"status" => status})
+            assert conn |> get(~p"/api/tasks/next") |> json_response(404)
+            task
+        end
+
+      {:ok, _task} = Tasks.update_task(held, %{"status" => "completed"})
+      response = conn |> get(~p"/api/tasks/next") |> json_response(200)
+      assert response["data"]["id"] == second.id
     end
 
     test "POST /api/tasks/claim skips tasks with conflicting key files", %{

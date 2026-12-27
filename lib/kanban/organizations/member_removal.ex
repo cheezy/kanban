@@ -40,6 +40,7 @@ defmodule Kanban.Organizations.MemberRemoval do
   alias Kanban.Organizations.OrganizationMember
   alias Kanban.Organizations.OrganizationTelemetry
   alias Kanban.Repo
+  alias Kanban.Telemetry.AfterCommit
   alias Kanban.Workspaces.InvitationRevocation
   alias Kanban.Workspaces.MembershipCascade
 
@@ -81,8 +82,8 @@ defmodule Kanban.Organizations.MemberRemoval do
         {:error, :not_found}
 
       user_id ->
-        fn -> remove_locked(actor, organization_id, user_id) end
-        |> Repo.transaction()
+        fn -> Repo.transaction(fn -> remove_locked(actor, organization_id, user_id) end) end
+        |> AfterCommit.after_commit()
         |> report(actor)
     end
   end

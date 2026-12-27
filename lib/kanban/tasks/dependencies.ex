@@ -14,6 +14,7 @@ defmodule Kanban.Tasks.Dependencies do
   alias Kanban.Repo
   alias Kanban.Tasks.GoalTelemetry
   alias Kanban.Tasks.Task
+  alias Kanban.Telemetry.AfterCommit
 
   @doc """
   Updates a task's blocked status based on its dependencies.
@@ -40,9 +41,15 @@ defmodule Kanban.Tasks.Dependencies do
   Unlike `update_task_blocking_status/1`, this unblocks a blocked task whose
   dependencies the edit cleared: nothing it waits for can complete later and do
   so. A status set in the same edit stands then.
+
+  The edit may have loaded the task before another person moved it, so its status
+  and column are read again first: a task completed meanwhile stays completed
+  (D523).
   """
   @spec settle_after_edit(Task.t(), Ecto.Changeset.t()) :: Task.t()
   def settle_after_edit(%Task{} = task, %Ecto.Changeset{changes: changes}) do
+    task = with_stored_state(task)
+
     result =
       if task.status == :blocked and task.dependencies in [nil, []] and
            not Map.has_key?(changes, :status),
@@ -55,9 +62,37 @@ defmodule Kanban.Tasks.Dependencies do
     end
   end
 
+  defp with_stored_state(task) do
+    stored =
+      Task
+      |> where([t], t.id == ^task.id)
+      |> select([t], map(t, [:status, :completed_at, :column_id, :position]))
+      |> Repo.one!()
+
+    task |> Map.merge(stored) |> Repo.preload(:column, force: true)
+  end
+
   defp unblock(task) do
     task = Repo.preload(task, [:column])
     put_status(task, unblocked_status(task))
+  end
+
+  @doc """
+  The status of `task` once its claim is given up and it lies in `column`, its
+  board's Ready column (D530): :blocked while a dependency is unfinished, :open
+  otherwise. A blocked task with no dependencies stays blocked, since somebody
+  set that by hand.
+
+  Only reads, so the release can call it inside its own transaction.
+  """
+  @spec status_when_released(Task.t(), Column.t()) :: :open | :blocked
+  def status_when_released(%Task{} = task, %Column{} = column) do
+    status = if task.status == :blocked, do: :blocked, else: :open
+
+    case task.dependencies || [] do
+      [] -> status
+      dependencies -> status_under(%{task | status: status, column: column}, dependencies)
+    end
   end
 
   defp status_under(%Task{status: :completed}, _dependencies), do: :completed
@@ -77,11 +112,11 @@ defmodule Kanban.Tasks.Dependencies do
 
   defp put_status(task, status) do
     with {:ok, updated_task} <- task |> Ecto.Changeset.change(%{status: status}) |> Repo.update() do
-      Phoenix.PubSub.broadcast(
-        Kanban.PubSub,
-        "board:#{task.column.board_id}",
-        {:task_updated, updated_task}
-      )
+      message = {:task_updated, updated_task}
+      topic = "board:#{task.column.board_id}"
+
+      # An approval unblocks inside its transaction, so this waits for the commit.
+      AfterCommit.defer(fn -> Phoenix.PubSub.broadcast(Kanban.PubSub, topic, message) end)
 
       {:ok, updated_task}
     end
@@ -118,11 +153,10 @@ defmodule Kanban.Tasks.Dependencies do
   @doc """
   Unblocks the dependents of a task that a move into a Done-stage column has
   just completed (D499), and those of its parent goal when the same move
-  completed the goal too.
+  completed the goal too. An edit that completes a task does the same (D524).
 
   Board drags and bulk moves write the status with `Repo.update_all/2`, so the
-  changeset hook in `Kanban.Tasks.Lifecycle` that calls
-  `unblock_dependent_tasks/2` never runs for them. Call this once the move's
+  changeset hook in `Kanban.Tasks.Lifecycle` never runs for them. Call this once the move's
   transaction has committed, never inside it: the dependents' updates would
   widen the column locks the move holds.
   """

@@ -18,7 +18,9 @@ defmodule Kanban.Tasks.AgentWorkflow.OwnerReleaseTest do
   alias Kanban.Notifications.Notification
   alias Kanban.Repo
   alias Kanban.Tasks
+  alias Kanban.Tasks.AgentQueries
   alias Kanban.Tasks.AgentWorkflow
+  alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskClaim
   alias Kanban.Webhooks.DeliveryWorker
@@ -257,11 +259,10 @@ defmodule Kanban.Tasks.AgentWorkflow.OwnerReleaseTest do
       assert Repo.get!(Task, own.id).assigned_to_id == ctx.user.id
     end
 
-    test "refuses a blocked, completed or archived task as not_claimed", ctx do
+    test "refuses a completed or archived task as not_claimed", ctx do
       now = DateTime.truncate(DateTime.utc_now(), :second)
 
       for fields <- [
-            [status: :blocked],
             [status: :completed, completed_at: now],
             [archived_at: now]
           ] do
@@ -291,6 +292,239 @@ defmodule Kanban.Tasks.AgentWorkflow.OwnerReleaseTest do
 
       assert {:error, :column_not_found} = Tasks.release_task_as_owner(ctx.owner_scope, own)
       assert Repo.get!(Task, own.id).assigned_to_id == ctx.user.id
+    end
+  end
+
+  describe "release_task_as_owner/2 of a blocked task (D530)" do
+    setup ctx do
+      %{dependency: create_open_task(ctx.ready, ctx.user)}
+    end
+
+    defp block(task, dependencies \\ []) do
+      identifiers = Enum.map(dependencies, & &1.identifier)
+      set_fields(task, status: :blocked, dependencies: identifiers)
+    end
+
+    defp set_fields(task, fields),
+      do: Task |> where([t], t.id == ^task.id) |> Repo.update_all(set: fields)
+
+    defp next_task(ctx), do: AgentQueries.get_next_task([], ctx.board.id, ctx.user.id)
+
+    test "release: a blocked task held in Doing goes to Ready", ctx do
+      block(ctx.claimed, [ctx.dependency])
+
+      assert {:ok, released} = release(ctx)
+
+      task = stored(ctx)
+      assert released.status == :blocked
+      assert task.status == :blocked
+      assert task.column_id == ctx.ready.id
+      assert task.assigned_to_id == nil
+      assert task.claimed_at == nil
+      assert task.claim_expires_at == nil
+      assert task.claimed_by_agent == nil
+      assert task.last_signal_at == nil
+      assert [_event] = released_audit()
+      assert next_task(ctx).id == ctx.dependency.id
+
+      # The dependency's completion unblocks it, as it does any task in Ready.
+      set_fields(ctx.dependency, status: :completed, column_id: ctx.done.id)
+      Dependencies.unblock_dependent_tasks(ctx.dependency.identifier, ctx.board.id)
+      assert stored(ctx).status == :open
+      assert next_task(ctx).id == ctx.claimed.id
+    end
+
+    test "release: a blocked task whose dependencies are done becomes claimable", ctx do
+      set_fields(ctx.dependency, status: :completed, column_id: ctx.done.id)
+      block(ctx.claimed, [ctx.dependency])
+
+      assert {:ok, %Task{status: :open}} = release(ctx)
+      assert next_task(ctx).id == ctx.claimed.id
+    end
+
+    test "release: a task whose dependencies finished while it was held becomes claimable",
+         ctx do
+      block(ctx.claimed, [ctx.dependency])
+      set_fields(ctx.dependency, status: :completed, column_id: ctx.done.id)
+      Dependencies.unblock_dependent_tasks(ctx.dependency.identifier, ctx.board.id)
+      assert_still_claimed(ctx)
+
+      assert {:ok, %Task{status: :open}} = release(ctx)
+      assert next_task(ctx).id == ctx.claimed.id
+    end
+
+    test "release: a task somebody set to Blocked by hand stays Blocked", ctx do
+      block(ctx.claimed)
+
+      assert {:ok, %Task{status: :blocked}} = release(ctx)
+      assert stored(ctx).column_id == ctx.ready.id
+    end
+
+    test "release: a blocked task nobody holds is refused", ctx do
+      block(ctx.claimed, [ctx.dependency])
+      set_fields(ctx.claimed, claimed_at: nil, assigned_to_id: nil, claimed_by_agent: nil)
+
+      assert {:error, :not_claimed} = release(ctx)
+      assert stored(ctx).status == :blocked
+      assert stored(ctx).column_id == ctx.doing.id
+      assert_nothing_recorded()
+    end
+
+    test "releases the owner's own blocked task", ctx do
+      own = ctx.ready |> create_open_task(ctx.user) |> claim_for(ctx.user, ctx.board)
+      block(own, [ctx.dependency])
+
+      assert {:ok, released} = Tasks.release_task_as_owner(ctx.owner_scope, own)
+
+      assert released.status == :blocked
+      assert released.column_id == ctx.ready.id
+      assert released.assigned_to_id == nil
+      assert released_audit() == []
+    end
+
+    test "tells a member who is not the owner nothing", ctx do
+      block(ctx.claimed, [ctx.dependency])
+
+      for user <- [ctx.other, member(ctx, :read_only), user_fixture()] do
+        assert {:error, :not_authorized} = release_by(user, ctx.claimed)
+      end
+
+      assert stored(ctx).assigned_to_id == ctx.other.id
+    end
+
+    test "clears the completion a review refused", ctx do
+      block(ctx.claimed, [ctx.dependency])
+
+      set_fields(ctx.claimed,
+        review_status: :changes_requested,
+        completed_by_id: ctx.other.id,
+        completed_by_agent: "Test Agent"
+      )
+
+      assert {:ok, %Task{status: :blocked}} = release(ctx)
+      assert stored(ctx).completed_by_id == nil
+      assert stored(ctx).completed_by_agent == nil
+      assert stored(ctx).review_status == :changes_requested
+    end
+  end
+
+  # The claim as the live panel's card shows it.
+  defp shown(task) do
+    %{
+      claimed_at: TaskClaim.latest_claims([task.id])[task.id],
+      assigned_to_id: task.assigned_to_id
+    }
+  end
+
+  describe "release_task_as_owner/3 of a task whose assignee changed (D531)" do
+    # As the task's edit form does it: the claim time stays.
+    defp assign_to(task, user_id) do
+      {:ok, updated} =
+        Task |> Repo.get!(task.id) |> Tasks.update_task(%{"assigned_to_id" => user_id})
+
+      assert updated.claimed_at == task.claimed_at
+      updated
+    end
+
+    defp release_shown(ctx, shown, task \\ nil),
+      do: Tasks.release_task_as_owner(ctx.owner_scope, task || ctx.claimed, shown)
+
+    # Reassigns as a concurrent writer would, after the release read the task.
+    defp reassign_under_lock(ctx, task, user_id) do
+      ColumnLockHelpers.on_column_lock(ctx.ready.id, fn ->
+        Task |> where([t], t.id == ^task.id) |> Repo.update_all(set: [assigned_to_id: user_id])
+      end)
+    end
+
+    test "release: an unchanged claim and assignee is released", ctx do
+      assert {:ok, %Task{status: :open}} = release_shown(ctx, shown(ctx.claimed))
+      assert stored(ctx).assigned_to_id == nil
+      assert [_event] = released_audit()
+    end
+
+    test "release: a changed assignee is refused", ctx do
+      shown = shown(ctx.claimed)
+      new_holder = member(ctx, :modify)
+      assign_to(ctx.claimed, new_holder.id)
+      before = stored(ctx)
+
+      assert {:error, :claim_changed} = release_shown(ctx, shown)
+      assert stored(ctx) == before
+      assert before.assigned_to_id == new_holder.id
+      assert_nothing_recorded()
+
+      # Only the owner is told that the holder changed.
+      assert {:error, :not_authorized} =
+               new_holder |> Scope.for_user() |> Tasks.release_task_as_owner(ctx.claimed, shown)
+    end
+
+    test "release: a task given to the owner is refused when another holder was shown", ctx do
+      shown = shown(ctx.claimed)
+      assign_to(ctx.claimed, ctx.user.id)
+
+      assert {:error, :claim_changed} = release_shown(ctx, shown)
+      assert stored(ctx).assigned_to_id == ctx.user.id
+      assert_nothing_recorded()
+    end
+
+    test "release: a removed assignee is refused as changed", ctx do
+      shown = shown(ctx.claimed)
+      assign_to(ctx.claimed, nil)
+
+      assert {:error, :claim_changed} = release_shown(ctx, shown)
+      assert stored(ctx).column_id == ctx.doing.id
+      assert_nothing_recorded()
+    end
+
+    test "release: nobody shown is a claim of its own, not an unchecked one", ctx do
+      nobody = %{shown(ctx.claimed) | assigned_to_id: nil}
+
+      assert {:error, :claim_changed} = release_shown(ctx, nobody)
+      assert_still_claimed(ctx)
+
+      assign_to(ctx.claimed, nil)
+      assert {:ok, %Task{status: :open}} = release_shown(ctx, nobody)
+    end
+
+    test "release: a confirmation of no claim releases nothing", ctx do
+      none = %{claimed_at: nil, assigned_to_id: ctx.other.id}
+
+      assert {:error, :claim_changed} = release_shown(ctx, none)
+      assert_still_claimed(ctx)
+    end
+
+    test "release: an assignee changed back to the same person is released", ctx do
+      shown = shown(ctx.claimed)
+      assign_to(ctx.claimed, member(ctx, :modify).id)
+      assign_to(ctx.claimed, ctx.other.id)
+
+      assert {:ok, %Task{status: :open}} = release_shown(ctx, shown)
+    end
+
+    test "release: an assignee changed under the lock is refused", ctx do
+      new_holder = member(ctx, :modify)
+      reassign_under_lock(ctx, ctx.claimed, new_holder.id)
+
+      assert {:error, :claim_changed} = release_shown(ctx, shown(ctx.claimed))
+      assert stored(ctx).column_id == ctx.doing.id
+      assert stored(ctx).status == :in_progress
+      assert_nothing_recorded()
+    end
+
+    test "release: the owner's own task given away under the lock is refused", ctx do
+      own = ctx.ready |> create_open_task(ctx.user) |> claim_for(ctx.user, ctx.board)
+      reassign_under_lock(ctx, own, ctx.other.id)
+
+      assert {:error, :claim_changed} = release_shown(ctx, shown(own), own)
+      assert Repo.get!(Task, own.id).column_id == ctx.doing.id
+      assert_nothing_recorded()
+    end
+
+    test "an unclaim whose assignee changed under the lock still answers not_claimed", ctx do
+      reassign_under_lock(ctx, ctx.claimed, member(ctx, :modify).id)
+
+      assert {:error, :not_claimed} = Tasks.unclaim_task(ctx.claimed, ctx.other)
+      assert stored(ctx).column_id == ctx.doing.id
     end
   end
 
@@ -349,8 +583,8 @@ defmodule Kanban.Tasks.AgentWorkflow.OwnerReleaseTest do
     end
 
     test "refuses a task held under another claim than the one confirmed", ctx do
-      shown = TaskClaim.latest_claims([ctx.claimed.id])[ctx.claimed.id]
-      earlier = DateTime.add(shown, -1, :microsecond)
+      shown = shown(ctx.claimed)
+      earlier = %{shown | claimed_at: DateTime.add(shown.claimed_at, -1, :microsecond)}
 
       assert {:error, :claim_changed} =
                Tasks.release_task_as_owner(ctx.owner_scope, ctx.claimed, earlier)

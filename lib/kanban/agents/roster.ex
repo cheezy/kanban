@@ -92,7 +92,7 @@ defmodule Kanban.Agents.Roster do
 
   # An agent whose most recent activity is older than this many days is
   # classified as dormant.
-  @dormant_threshold_days 14
+  @dormant_threshold_days Kanban.Agents.ShownTasks.idle_days()
 
   @doc """
   Builds the agent roster from an already-fetched task list, ordered by most
@@ -202,28 +202,25 @@ defmodule Kanban.Agents.Roster do
   end
 
   defp task_identities(task) do
-    [task.created_by_agent, task.completed_by_agent]
-    |> Enum.reject(&is_nil/1)
-    |> Enum.uniq()
-    |> Enum.map(fn name ->
-      owner = owner_for_task_name(task, name)
-      {name, Agents.owner_key_for_owner(owner)}
+    [{task.created_by_agent, task.created_by}, {task.completed_by_agent, task.completed_by}]
+    |> Enum.reject(&is_nil(elem(&1, 0)))
+    |> Enum.map(fn {name, person} ->
+      {name, person |> Agents.to_owner_map() |> Agents.owner_key_for_owner()}
     end)
+    |> Enum.uniq()
+    |> drop_unowned_twin()
     |> add_claimer(Claims.claimer_identity(task))
   end
 
   defp add_claimer(identities, nil), do: identities
   defp add_claimer(identities, claimer), do: [claimer | identities]
 
-  # The human owner for a given agent name on a single task: prefer the creator
-  # when this name created the task, fall back to the completer. This keeps a
-  # task whose created/completed agent name matches but whose owner resolves on
-  # only one side a SINGLE identity (not a phantom "none" split).
-  defp owner_for_task_name(task, name) do
-    created = task.created_by_agent == name && Agents.to_owner_map(task.created_by)
-    completed = task.completed_by_agent == name && Agents.to_owner_map(task.completed_by)
-    (is_map(created) && created) || (is_map(completed) && completed) || nil
-  end
+  # A task one name both created and completed is two agents when two people own
+  # them (D527), but a SINGLE one when the owner resolves on only one side (not
+  # a phantom "none" split).
+  defp drop_unowned_twin([{name, "none"}, {name, _key} = owned]), do: [owned]
+  defp drop_unowned_twin([{name, _key} = owned, {name, "none"}]), do: [owned]
+  defp drop_unowned_twin(identities), do: identities
 
   # `via` names the members other than the entry itself, so the per-identity
   # roster, where each entry is its own only member, carries none.

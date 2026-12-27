@@ -43,16 +43,29 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
     * `task_id` — the task whose comments to show.
     * `current_scope` — the viewer's scope; `nil` renders read-only.
     * `opening` — optional; a new value starts with an empty draft.
+    * `host_form` — optional; the `@myself` of the task form around the thread.
+
+  ## A text that can no longer be sent
+
+  The composer and the edit form send their text as it is typed. When the task
+  or the edited comment is deleted, or the viewer leaves the board, a thread
+  that stays open shows the viewer's own text to copy and the reason, and
+  nothing of a deleted task (see `KanbanWeb.TaskLive.CommentDrafts`). Another
+  edit does not open while the open one has a changed text.
+
+  The task form closes when it is saved, and the thread below it with it, so
+  the thread tells `host_form` whether it holds something unsaved through
+  `send_update/2` with `unsaved_comment?`.
 
   ## The live agent panel host
 
-  The `:agent_panel` host is a dialog that must not lose a draft unasked, so
-  there the composer and the edit form also send their text as it is typed.
+  The `:agent_panel` host is a dialog that must not lose a draft unasked.
   Its Close controls send `request_close` to this component, which answers
   with `{CommentThreadComponent, {:close_requested, id, unsaved?}}` (see
-  `KanbanWeb.TaskLive.CommentDrafts`), and a saved comment sends
-  `{CommentThreadComponent, {:comment_created, task_id}}`. The other hosts
-  get neither message.
+  `KanbanWeb.TaskLive.CommentDrafts`). A new comment sends
+  `{CommentThreadComponent, {:comment_created, task_id}}`, and a saved edit
+  that leaves nothing unsaved sends `{:drafts_saved, task_id}` the same way.
+  The other hosts get none of them.
 
   The thread does not authorize reading for the `:view` and `:form` hosts: they
   must show it only to a member of the task's board. For the `:agent_panel`
@@ -79,9 +92,9 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   alias KanbanWeb.TaskLive.AttachmentUploads
   alias KanbanWeb.TaskLive.CommentAttachments
   alias KanbanWeb.TaskLive.CommentDrafts
-  alias KanbanWeb.TaskLive.Components.AttachmentItems
+  alias KanbanWeb.TaskLive.CommentEditing
+  alias KanbanWeb.TaskLive.Components.CommentComposer
   alias KanbanWeb.TaskLive.Components.CommentRow
-  alias KanbanWeb.TaskLive.Components.MentionField
 
   @hosts [:view, :form, :agent_panel]
 
@@ -128,30 +141,20 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
       Map.get(socket.assigns, :task_id) == task_id and
         Map.get(socket.assigns, :opening) == opening
 
-    {:ok,
-     socket
-     |> assign(:id, id)
-     |> assign(:task_id, task_id)
-     |> assign(:current_scope, Map.get(assigns, :current_scope))
-     |> assign(:opening, opening)
-     |> assign(:agent_panel?, id == dom_id(:agent_panel, task_id))
-     |> reset_or_keep_drafts(same_draft?)
-     |> load_thread()}
-  end
+    socket =
+      assign(socket,
+        id: id,
+        task_id: task_id,
+        current_scope: Map.get(assigns, :current_scope),
+        opening: opening,
+        agent_panel?: id == dom_id(:agent_panel, task_id),
+        host_form: Map.get(assigns, :host_form)
+      )
 
-  # A re-render for the same task and opening must not wipe a draft or an open edit.
-  defp reset_or_keep_drafts(socket, true) do
-    socket
-    |> assign_new(:comment_form, fn -> new_comment_form(socket.assigns.id) end)
-    |> assign_new(:editing_id, fn -> nil end)
-    |> assign_new(:edit_form, fn -> nil end)
-  end
+    # A re-render for the same task and opening must not wipe a draft or an open edit.
+    socket = if same_draft?, do: socket, else: CommentDrafts.reset(socket)
 
-  defp reset_or_keep_drafts(socket, false) do
-    socket
-    |> CommentDrafts.cancel_staged()
-    |> assign(:comment_form, new_comment_form(socket.assigns.id))
-    |> clear_editing()
+    {:ok, load_thread(socket)}
   end
 
   @impl true
@@ -163,52 +166,34 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
 
     scope
     |> Decisions.acted_on(act, fn -> Tasks.create_comment(scope, task_ref(socket), params) end)
-    |> handle_create_result(socket)
+    |> handle_create_result(CommentDrafts.put(socket, params))
   end
 
   @impl true
   def handle_event("edit_comment", %{"id" => raw_id}, socket) do
-    case find_entry(socket, raw_id) do
-      %{can_edit: true, comment: comment} ->
-        {:noreply,
-         socket
-         |> assign(:editing_id, comment.id)
-         |> assign(:edit_form, edit_form(TaskComment.changeset(comment, %{}), socket, comment.id))}
-
-      _not_editable ->
-        {:noreply, socket}
+    case CommentEditing.find_entry(socket.assigns, raw_id) do
+      %{can_edit: true, comment: comment} -> {:noreply, open_edit(socket, comment)}
+      _not_editable -> {:noreply, socket}
     end
   end
 
   @impl true
-  def handle_event("cancel_edit", _params, socket), do: {:noreply, clear_editing(socket)}
-
-  # The file input needs a phx-change; the draft stays in the browser, except
-  # in the agent panel, which has to know whether there is one.
-  @impl true
-  def handle_event(
-        "validate",
-        %{"task_comment" => params},
-        %{assigns: %{agent_panel?: true}} = socket
-      )
-      when is_map(params) do
-    changeset = TaskComment.changeset(%TaskComment{}, params)
-    {:noreply, assign(socket, :comment_form, comment_form(changeset, socket.assigns.id))}
-  end
-
-  def handle_event("validate", _params, socket), do: {:noreply, socket}
+  def handle_event("cancel_edit", _params, socket),
+    do: {:noreply, socket |> CommentEditing.close() |> CommentDrafts.report_unsaved()}
 
   @impl true
-  def handle_event("validate_edit", %{"task_comment" => params}, socket) when is_map(params) do
-    case editing_entry(socket) do
-      %{comment: comment} ->
-        changeset = TaskComment.changeset(comment, params)
-        {:noreply, assign(socket, :edit_form, edit_form(changeset, socket, comment.id))}
+  def handle_event("dismiss_edit", _params, socket),
+    do: {:noreply, socket |> CommentDrafts.discard_edit() |> CommentDrafts.report_unsaved()}
 
-      nil ->
-        {:noreply, socket}
-    end
-  end
+  # Both texts are kept here as they are typed, so that they outlive their form
+  # when it goes, and so that the hosts know whether there is one.
+  @impl true
+  def handle_event("validate", %{"task_comment" => params}, socket) when is_map(params),
+    do: {:noreply, socket |> CommentDrafts.put(params) |> CommentDrafts.report_unsaved()}
+
+  @impl true
+  def handle_event("validate_edit", %{"task_comment" => params}, socket) when is_map(params),
+    do: {:noreply, socket |> CommentEditing.put(params) |> CommentDrafts.report_unsaved()}
 
   # The agent panel's dialog asks before it closes.
   @impl true
@@ -220,7 +205,8 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
 
   @impl true
   def handle_event("cancel-upload", %{"ref" => ref}, socket) when is_binary(ref),
-    do: {:noreply, CommentAttachments.cancel_entry(socket, ref)}
+    do:
+      {:noreply, socket |> CommentAttachments.cancel_entry(ref) |> CommentDrafts.report_unsaved()}
 
   # The attachment must be on the comment the viewer is editing, which only
   # its author can (CommentAttachments.find_removable/2); the plan and
@@ -247,7 +233,7 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
       editing_id ->
         socket.assigns.current_scope
         |> Tasks.update_comment(%TaskComment{id: editing_id}, params)
-        |> handle_save_result(socket, editing_id)
+        |> handle_save_result(CommentEditing.put(socket, params))
     end
   end
 
@@ -255,7 +241,7 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   # it is decided by Tasks.delete_comment/2, not by which buttons rendered.
   @impl true
   def handle_event("delete_comment", %{"id" => raw_id}, socket) do
-    case find_entry(socket, raw_id) do
+    case CommentEditing.find_entry(socket.assigns, raw_id) do
       %{comment: comment} ->
         socket.assigns.current_scope
         |> Tasks.delete_comment(comment)
@@ -299,11 +285,11 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   # visible rows; the browser is told to bring it into view (see app.js).
   defp handle_create_result({:ok, comment}, socket) do
     {socket, failed} = CommentAttachments.store(socket, comment)
-    notify_created(socket)
+    notify_panel(socket, :comment_created)
 
     {:noreply,
      socket
-     |> assign(:comment_form, new_comment_form(socket.assigns.id))
+     |> CommentDrafts.put(%{})
      |> load_thread()
      |> push_event("comment-thread:scroll-to", %{id: comment_dom_id(socket.assigns.id, comment)})
      |> notify_flash(:info, gettext("Comment added successfully"))
@@ -311,8 +297,10 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   end
 
   defp handle_create_result({:error, %Ecto.Changeset{} = changeset}, socket),
-    do: {:noreply, assign(socket, :comment_form, comment_form(changeset, socket.assigns.id))}
+    do: {:noreply, CommentDrafts.put_changeset(socket, changeset)}
 
+  # The text stays in both refusals below: the submitted text is already the
+  # draft, and a reload that finds no composer to show keeps it to be copied.
   defp handle_create_result({:error, :unauthorized}, socket) do
     {:noreply,
      notify_flash(socket, :error, gettext("You must be a board member to comment on this task"))}
@@ -321,17 +309,17 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   defp handle_create_result({:error, :not_found}, socket),
     do: {:noreply, socket |> load_thread() |> notify_flash(:error, gettext("Task not found"))}
 
-  defp handle_save_result({:ok, _comment}, socket, _editing_id),
-    do: {:noreply, socket |> clear_editing() |> load_thread()}
+  defp handle_save_result({:ok, _comment}, socket) do
+    socket = socket |> CommentEditing.close() |> load_thread()
+    if not CommentDrafts.dirty?(socket.assigns), do: notify_panel(socket, :drafts_saved)
+    {:noreply, socket}
+  end
 
-  defp handle_save_result({:error, %Ecto.Changeset{} = changeset}, socket, editing_id),
-    do: {:noreply, assign(socket, :edit_form, edit_form(changeset, socket, editing_id))}
+  defp handle_save_result({:error, %Ecto.Changeset{} = changeset}, socket),
+    do: {:noreply, CommentEditing.put_changeset(socket, changeset)}
 
-  defp handle_save_result({:error, :not_found}, socket, _editing_id),
-    do: {:noreply, comment_gone(socket)}
-
-  defp handle_save_result({:error, :unauthorized}, socket, _editing_id),
-    do: {:noreply, not_allowed(socket)}
+  defp handle_save_result({:error, :not_found}, socket), do: {:noreply, comment_gone(socket)}
+  defp handle_save_result({:error, :unauthorized}, socket), do: {:noreply, not_allowed(socket)}
 
   defp handle_delete_result({:ok, _comment}, socket), do: {:noreply, load_thread(socket)}
   defp handle_delete_result({:error, :not_found}, socket), do: {:noreply, comment_gone(socket)}
@@ -340,10 +328,10 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   defp handle_delete_result({:error, :legal_hold}, socket),
     do: {:noreply, removal_refused(socket, :legal_hold)}
 
-  defp notify_created(%{assigns: %{agent_panel?: true, task_id: task_id}}),
-    do: send(self(), {__MODULE__, {:comment_created, task_id}})
+  defp notify_panel(%{assigns: %{agent_panel?: true, task_id: task_id}}, saved),
+    do: send(self(), {__MODULE__, {saved, task_id}})
 
-  defp notify_created(_socket), do: :ok
+  defp notify_panel(_socket, _saved), do: :ok
 
   defp notify_failed_files(socket, nil), do: socket
   defp notify_failed_files(socket, message), do: notify_flash(socket, :error, message)
@@ -366,16 +354,16 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   defp removal_refused(socket, reason),
     do: socket |> load_thread() |> notify_flash(:error, AttachmentUploads.error_message(reason))
 
+  # The load closes the open edit when it is what can no longer be saved, and
+  # keeps its text to be copied.
   defp comment_gone(socket) do
     socket
-    |> clear_editing()
     |> load_thread()
     |> notify_flash(:error, gettext("This comment no longer exists"))
   end
 
   defp not_allowed(socket) do
     socket
-    |> clear_editing()
     |> load_thread()
     |> notify_flash(:error, gettext("You are not allowed to change this comment"))
   end
@@ -389,10 +377,24 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   end
 
   defp load_thread(socket) do
+    before = CommentDrafts.before_load(socket.assigns)
+    result = Tasks.list_comment_thread(socket.assigns.current_scope, task_ref(socket))
+
     socket
-    |> assign_thread(Tasks.list_comment_thread(socket.assigns.current_scope, task_ref(socket)))
+    |> assign_thread(result)
     |> assign_attachments()
     |> CommentAttachments.sync_upload()
+    |> CommentDrafts.keep_unsent(before, result)
+    |> CommentDrafts.report_unsaved()
+  end
+
+  # The open edit's changed text would be lost to the next one.
+  defp open_edit(socket, comment) do
+    message = gettext("Save or cancel the comment you are editing first.")
+
+    if CommentEditing.changed?(socket.assigns),
+      do: notify_flash(socket, :error, message),
+      else: CommentEditing.open(socket, comment)
   end
 
   # Any member may comment, so a viewer who may not is off the board. The
@@ -409,51 +411,19 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   defp assign_thread(socket, {:ok, %{board_id: board_id, can_comment: can, entries: entries}}) do
     socket
     |> assign(board_id: board_id, can_comment: can, entries: entries)
-    |> keep_editing_if_still_editable()
+    |> CommentEditing.close_unless_editable()
   end
 
-  defp assign_thread(socket, {:error, :not_found}),
-    do: socket |> assign(board_id: nil, can_comment: false, entries: []) |> clear_editing()
+  defp assign_thread(socket, {:error, :not_found}) do
+    socket
+    |> assign(board_id: nil, can_comment: false, entries: [])
+    |> CommentEditing.close()
+  end
 
   defp assign_attachments(%{assigns: %{current_scope: scope, board_id: board_id}} = socket),
     do: assign(socket, CommentAttachments.load(scope, task_ref(socket), board_id))
 
-  defp keep_editing_if_still_editable(%{assigns: %{editing_id: nil}} = socket), do: socket
-
-  defp keep_editing_if_still_editable(socket) do
-    editing_id = socket.assigns.editing_id
-
-    if Enum.any?(socket.assigns.entries, &(&1.comment.id == editing_id and &1.can_edit)),
-      do: socket,
-      else: clear_editing(socket)
-  end
-
-  defp clear_editing(socket) do
-    socket
-    |> assign(:editing_id, nil)
-    |> assign(:edit_form, nil)
-  end
-
-  defp find_entry(socket, raw_id) when is_binary(raw_id) do
-    case Integer.parse(raw_id) do
-      {id, ""} -> Enum.find(socket.assigns.entries, &(&1.comment.id == id))
-      _invalid -> nil
-    end
-  end
-
-  defp find_entry(_socket, _raw_id), do: nil
-
-  defp editing_entry(%{assigns: %{editing_id: id, entries: entries}}),
-    do: Enum.find(entries, &(&1.comment.id == id))
-
   defp task_ref(socket), do: %Task{id: socket.assigns.task_id}
-
-  defp new_comment_form(id), do: comment_form(TaskComment.changeset(%TaskComment{}, %{}), id)
-
-  defp comment_form(changeset, id), do: to_form(changeset, id: "#{id}-composer")
-
-  defp edit_form(changeset, socket, comment_id),
-    do: to_form(changeset, id: "#{socket.assigns.id}-edit-#{comment_id}")
 
   @impl true
   def render(assigns) do
@@ -486,84 +456,35 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
           attachments={Map.get(@comment_attachments, entry.comment.id, [])}
           moderate={@moderates_files?}
           held={@board_held?}
-          on_change={@agent_panel? && "validate_edit"}
         />
       </div>
 
-      <.form
-        :let={f}
+      <CommentComposer.composer
         :if={@can_comment}
-        for={@comment_form}
-        id={"#{@id}-composer"}
-        phx-target={@myself}
-        phx-change={(@can_attach? || @agent_panel?) && "validate"}
-        phx-submit="add_comment"
-        style="margin-top: 16px;"
-      >
-        <MentionField.mention_textarea
-          field={f[:content]}
-          label={gettext("Add a comment")}
-          placeholder={gettext("Write your comment here...")}
-        />
-        <div :if={@can_attach? && @uploads[:comment_attachments]} style="margin-top: 8px;">
-          <p
-            :if={@attach_room == 0}
-            id={"#{@id}-attach-full"}
-            style="margin: 0; padding: 10px 12px; border: 1px dashed var(--line-input); border-radius: 8px; font-size: 12.5px; color: var(--ink-2);"
-          >
-            {AttachmentUploads.full_message()}
-          </p>
-          <label
-            :if={@attach_room > 0}
-            for={@uploads.comment_attachments.ref}
-            phx-drop-target={@uploads.comment_attachments.ref}
-            class="bg-base-100"
-            style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px dashed var(--line-input); border-radius: 8px; cursor: pointer; font-size: 12.5px; color: var(--ink-2);"
-          >
-            <.icon name="hero-paper-clip" class="w-4 h-4" />
-            <span>{gettext("Attach files")}</span>
-            <.live_file_input upload={@uploads.comment_attachments} class="sr-only" />
-          </label>
-          <AttachmentItems.upload_entries upload={@uploads.comment_attachments} target={@myself} />
-          <p
-            :if={message = AttachmentUploads.blocked_message(attach_blocker(assigns))}
-            id={"#{@id}-attach-blocked"}
-            class="upload-error"
-            role="status"
-            style="margin: 8px 0 0; font-size: 12px; color: var(--st-blocked);"
-          >
-            {message}
-          </p>
-        </div>
-        <div :if={@attach_locked?} style="margin-top: 8px;">
-          <KanbanWeb.LockedFeature.locked_feature
-            feature={:attachments}
-            variant={:inline}
-            id={"#{@id}-attach-lock"}
-          />
-        </div>
-        <div style="margin-top: 8px;">
-          <.button
-            type="submit"
-            disabled={not is_nil(attach_blocker(assigns))}
-            phx-disable-with={gettext("Adding...")}
-          >
-            {gettext("Add Comment")}
-          </.button>
-        </div>
-      </.form>
+        thread_id={@id}
+        form={@comment_form}
+        target={@myself}
+        upload={if @can_attach?, do: @uploads.comment_attachments}
+        attach_room={@attach_room}
+        attach_locked?={@attach_locked?}
+      />
+      <CommentComposer.unsent
+        :if={@unsent}
+        thread_id={@id}
+        reason={@unsent}
+        text={CommentDrafts.text(@comment_form)}
+        files={CommentDrafts.file_names(assigns)}
+      />
+      <CommentComposer.unsent_edit
+        :if={@unsent_edit}
+        thread_id={@id}
+        reason={@unsent_edit.reason}
+        text={@unsent_edit.text}
+        target={@myself}
+      />
     </section>
     """
   end
-
-  # LiveView's client drops the post while a staged file has an error, and
-  # files past the task's room would be refused after the comment exists, so
-  # Add Comment waits and the composer says why (see
-  # AttachmentUploads.store_blocker/2). A thread without the upload has none.
-  defp attach_blocker(%{can_attach?: true, uploads: %{comment_attachments: upload}} = assigns),
-    do: AttachmentUploads.store_blocker(upload, assigns.attach_room)
-
-  defp attach_blocker(_assigns), do: nil
 
   defp count_label([]), do: nil
   defp count_label(entries), do: entries |> length() |> Integer.to_string()

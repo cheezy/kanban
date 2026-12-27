@@ -53,7 +53,6 @@ defmodule KanbanWeb.TaskLive.Components.CommentRow do
   attr :attachments, :list, default: []
   attr :moderate, :boolean, default: false
   attr :held, :boolean, default: false
-  attr :on_change, :any, default: nil, doc: "the edit form's phx-change event, or none"
 
   def comment_row(assigns) do
     comment = assigns.entry.comment
@@ -154,7 +153,7 @@ defmodule KanbanWeb.TaskLive.Components.CommentRow do
           id={"#{@dom_prefix}-edit-#{@comment.id}"}
           phx-target={@target}
           phx-submit="save_comment"
-          phx-change={@on_change}
+          phx-change="validate_edit"
           style="margin-top: 6px;"
         >
           <MentionField.mention_textarea field={f[:content]} />

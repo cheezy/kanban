@@ -689,7 +689,10 @@ defmodule Kanban.Agents.RosterSignalTest do
 
       ctx.done
       |> task_fixture(%{created_by_agent: "Dormant"})
-      |> Ecto.Changeset.change(%{inserted_at: old})
+      |> Ecto.Changeset.change(%{
+        inserted_at: old,
+        completed_at: DateTime.from_naive!(old, "Etc/UTC")
+      })
       |> Repo.update!()
     end
 

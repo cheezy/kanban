@@ -23,7 +23,7 @@ defmodule KanbanWeb.LiveAgentPanel.Actions do
   """
   use KanbanWeb, :html
 
-  alias Kanban.Columns
+  alias Kanban.Tasks.ClaimHolder
   alias KanbanWeb.DelayedModal
   alias KanbanWeb.TaskLive.CommentThreadComponent
 
@@ -237,7 +237,7 @@ defmodule KanbanWeb.LiveAgentPanel.Actions do
   defp releasable?(_card, nil), do: false
 
   defp releasable?(%{task: task}, owner_board_ids) do
-    MapSet.member?(owner_board_ids, task.board_id) and task.status == :in_progress and
-      task.claimed_at != nil and Columns.named?(%{name: task.column}, "Doing")
+    MapSet.member?(owner_board_ids, task.board_id) and
+      ClaimHolder.releasable?(task, task.column)
   end
 end

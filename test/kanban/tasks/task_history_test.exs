@@ -13,6 +13,20 @@ defmodule Kanban.Tasks.TaskHistoryTest do
   alias Kanban.Tasks.TaskHistory
 
   describe "changeset/2" do
+    # D525: the outcome rows a reopening writes.
+    test "a completion and a review hold their own fields and no move or priority" do
+      changeset = &TaskHistory.changeset(%TaskHistory{}, Map.put(&1, :task_id, 1))
+
+      assert changeset.(%{type: :completion, agent_name: "Claude"}).valid?
+      assert changeset.(%{type: :review, review_status: :approved, from_user_id: 1}).valid?
+
+      refute changeset.(%{type: :review}).valid?
+      refute changeset.(%{type: :review, review_status: :pending}).valid?
+      refute changeset.(%{type: :completion, agent_name: String.duplicate("é", 256)}).valid?
+      refute changeset.(%{type: :completion, from_column: "Doing"}).valid?
+      refute changeset.(%{type: :completion, to_priority: "high"}).valid?
+    end
+
     test "refuses column and priority names over 255 characters" do
       too_long = String.duplicate("é", 256)
 

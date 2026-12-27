@@ -4,8 +4,15 @@ defmodule KanbanWeb.LiveAgentPanel.ActionsTest do
   use Kanban.DataCase, async: true
   use Gettext, backend: KanbanWeb.Gettext
 
+  import Ecto.Query, only: [where: 3]
+  import Kanban.AgentWorkflowHelpers
   import Phoenix.LiveViewTest, only: [render_component: 2]
 
+  alias Kanban.Accounts.Scope
+  alias Kanban.Columns
+  alias Kanban.Repo
+  alias Kanban.Tasks
+  alias Kanban.Tasks.Task
   alias KanbanWeb.LiveAgentPanel.Actions
 
   @locales ~w(de es fr ja pt zh)
@@ -83,15 +90,64 @@ defmodule KanbanWeb.LiveAgentPanel.ActionsTest do
     end
 
     test "hides Release task for a task the server would refuse" do
-      for task <- [[column: "Review"], [claimed_at: nil], [status: :blocked]] do
+      for task <- [[column: "Review"], [claimed_at: nil], [status: :completed]] do
         assert texts(actions(card(task), MapSet.new([55])), "button") == []
       end
+    end
+
+    test "button: shown for a blocked task held in Doing" do
+      html = actions(card(status: :blocked), MapSet.new([55]))
+
+      assert texts(html, @release) == ["Release task"]
+      assert texts(actions(card(status: :blocked), MapSet.new([56])), @release) == []
     end
 
     test "offers Release task in a Doing column however its name is cased" do
       html = actions(card(column: " doing "), MapSet.new([55]))
 
       assert texts(html, @release) == ["Release task"]
+    end
+  end
+
+  describe "actions/1 and release_task_as_owner/2 (D530)" do
+    setup :setup_board
+
+    setup ctx do
+      task = create_open_task(ctx.ready, ctx.user)
+      %{claimed: claim_for(task, ctx.user, ctx.board), scope: Scope.for_user(ctx.user)}
+    end
+
+    test "button and release agree for every status and column", ctx do
+      claimed_at = ctx.claimed.claimed_at
+
+      offered =
+        for column <- Columns.list_columns(ctx.board),
+            status <- Ecto.Enum.values(Task, :status),
+            claimed_at <- [claimed_at, nil] do
+          state = [status: status, column_id: column.id, claimed_at: claimed_at]
+          held = [{:assigned_to_id, ctx.user.id} | state]
+          Task |> where([t], t.id == ^ctx.claimed.id) |> Repo.update_all(set: held)
+
+          shown = [
+            board_id: ctx.board.id,
+            column: column.name,
+            status: status,
+            claimed_at: claimed_at
+          ]
+
+          button = texts(actions(card(shown), MapSet.new([ctx.board.id])), @release)
+          release = Tasks.release_task_as_owner(ctx.scope, ctx.claimed)
+
+          assert button != [] == match?({:ok, _task}, release), inspect(shown)
+          if button == [], do: assert(release == {:error, :not_claimed})
+          if button != [], do: {column.name, status, claimed_at != nil}
+        end
+
+      assert offered |> Enum.reject(&is_nil/1) |> Enum.sort() == [
+               {"Doing", :blocked, true},
+               {"Doing", :in_progress, true},
+               {"Doing", :open, true}
+             ]
     end
   end
 

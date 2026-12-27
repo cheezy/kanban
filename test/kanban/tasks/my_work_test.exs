@@ -98,7 +98,7 @@ defmodule Kanban.Tasks.MyWorkTest do
       assert listed == MapSet.new([open.id, in_progress.id, blocked.id])
     end
 
-    test "excludes a blocked task moved into a Done column", %{
+    test "excludes a task in a Done column that is still blocked", %{
       user: user,
       scope: scope,
       board: board,
@@ -106,11 +106,8 @@ defmodule Kanban.Tasks.MyWorkTest do
     } do
       done = column_fixture(board, %{name: "Done"})
       kept = assigned_task(column, user)
-      blocked = assigned_task(column, user)
-      set_status(blocked, :blocked)
-
-      {:ok, moved} = Task |> Repo.get!(blocked.id) |> Tasks.move_task(done, 0)
-      assert moved.status == :blocked
+      # A move completes it since D523; one moved there before is still blocked.
+      done |> assigned_task(user) |> set_status(:blocked)
 
       assert ids(MyWork.list_assigned_tasks(scope)) == [kept.id]
     end

@@ -80,6 +80,9 @@ defmodule Kanban.AgentsTest do
       backdate_updated_at(middle, days_ago_naive(2))
       backdate_updated_at(oldest, days_ago_naive(3))
 
+      # Not created today either, as such a task is loaded beside the cap (D527).
+      Repo.update_all(Tasks.Task, set: [inserted_at: days_ago_naive(4)])
+
       ids =
         scope
         |> then(&Agents.fetch_tasks(scope: &1, max_tasks: 2))
@@ -92,7 +95,7 @@ defmodule Kanban.AgentsTest do
 
     test "the cap applies even without a max_tasks override, ordered most-recent-first (D125)",
          %{column: column, scope: scope} do
-      # The default @default_task_cap is far larger than the test data, so all
+      # The default cap (`Kanban.Agents.ShownTasks`) is far larger than the test data, so all
       # rows return — but always in updated_at-desc order, proving the ORDER BY
       # that makes the cap activity-relevant is applied on the default path too.
       older = task_fixture(column)
@@ -558,7 +561,7 @@ defmodule Kanban.AgentsTest do
         |> Tasks.update_task(%{
           created_by_agent: "Claude",
           completed_by_agent: "Claude",
-          completed_at: DateTime.utc_now() |> DateTime.truncate(:second),
+          claimed_at: DateTime.utc_now() |> DateTime.truncate(:second),
           status: :in_progress,
           needs_review: true
         })
@@ -1177,7 +1180,7 @@ defmodule Kanban.AgentsTest do
           created_by_agent: "Claude",
           completed_by_agent: "Claude",
           status: :in_progress,
-          completed_at: ago(90),
+          claimed_at: ago(90),
           needs_review: true
         })
 
@@ -1297,7 +1300,7 @@ defmodule Kanban.AgentsTest do
           created_by_agent: "Reviewer",
           completed_by_agent: "Reviewer",
           status: :in_progress,
-          completed_at: ago(5),
+          claimed_at: ago(5),
           needs_review: true
         })
 
@@ -1728,6 +1731,46 @@ defmodule Kanban.AgentsTest do
 
       assert claude_a.today == 2
       assert claude_b.today == 1
+    end
+
+    test "a task one person's agent created and another's same-named agent completed lists both",
+         %{column: column, user: user_a} do
+      user_b = user_fixture()
+
+      {:ok, _} =
+        column
+        |> task_fixture()
+        |> Tasks.update_task(%{
+          created_by_agent: "Claude",
+          created_by_id: user_a.id,
+          completed_by_agent: "Claude",
+          completed_by_id: user_b.id,
+          completed_at: DateTime.utc_now(:second),
+          status: :completed
+        })
+
+      assert Agents.list_agents() |> Enum.map(&{&1.name, &1.owner_key}) |> Enum.sort() ==
+               Enum.sort(for u <- [user_a, user_b], do: {"Claude", Integer.to_string(u.id)})
+    end
+
+    test "a task whose owner is known on only one side is one agent",
+         %{column: column, user: user} do
+      for side <- [:created_by_id, :completed_by_id] do
+        {:ok, _} =
+          column
+          |> task_fixture()
+          |> Tasks.update_task(%{
+            :created_by_agent => "Agent #{side}",
+            :completed_by_agent => "Agent #{side}",
+            :completed_at => DateTime.utc_now(:second),
+            :status => :completed,
+            side => user.id
+          })
+      end
+
+      agents = Agents.list_agents()
+      assert length(agents) == 2
+      assert Enum.all?(agents, &(&1.owner_key == Integer.to_string(user.id)))
     end
 
     test "same-named agents with no resolvable owner collapse to one 'none' identity",

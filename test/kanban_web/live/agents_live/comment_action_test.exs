@@ -99,6 +99,26 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
     view
   end
 
+  # Opens the edit of `comment` and types `content` without saving it.
+  defp edit(view, task, comment, content) do
+    click(view, ~s(#{thread(task)} button[phx-click="edit_comment"]))
+
+    view
+    |> element("#{thread(task)}-edit-#{comment.id}")
+    |> render_change(%{"task_comment" => %{"content" => content}})
+
+    view
+  end
+
+  defp save_edit(view, task, comment, content) do
+    view
+    |> element("#{thread(task)}-edit-#{comment.id}")
+    |> render_submit(%{"task_comment" => %{"content" => content}})
+
+    render(view)
+    view
+  end
+
   # The thread answers with a message to the page, which the next render shows.
   defp close(view) do
     view |> element("[data-comment-close]") |> render_click()
@@ -266,6 +286,33 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
         assert has_element?(view, @prompt)
       end
 
+      test "saving an edit takes the question away once nothing is unsaved", %{
+        conn: conn,
+        team: team
+      } do
+        task = claim(team)
+        comment = comment!(team.owner, task, "Original")
+        view = conn |> open(@host, team) |> ask(task)
+        TelemetryHelpers.attach_telemetry(@taken)
+
+        view |> edit(task, comment, "Rewritten") |> close()
+        assert has_element?(view, @prompt)
+
+        save_edit(view, task, comment, "Rewritten")
+
+        refute has_element?(view, @prompt)
+        assert has_element?(view, @dialog)
+        assert [%TaskComment{content: "Rewritten"}] = comments(task)
+        # It is not a new comment.
+        refute_received {:telemetry_event, @taken, _, _}
+
+        # A new comment still being written keeps the question.
+        view |> type(task, "Half a thought") |> edit(task, comment, "Again") |> close()
+        save_edit(view, task, comment, "Again")
+
+        assert has_element?(view, @prompt)
+      end
+
       test "asks before discarding a staged file", %{conn: conn, team: team} do
         task = claim(team)
         view = conn |> open(@host, team) |> ask(task)
@@ -336,6 +383,57 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
         assert has_element?(view, composer(task) <> " textarea", "Before you go")
         submit(view, task, "Before you go")
         assert [%TaskComment{}] = comments(task)
+      end
+
+      test "Agents page: a comment on a task deleted in another session keeps its text", %{
+        conn: conn,
+        team: team
+      } do
+        task = claim(team)
+        comment!(team.owner, task, "Older comment")
+        view = conn |> open(@host, team) |> ask(task) |> type(task, "Hard to write")
+
+        {:ok, _deleted} =
+          task.id |> Tasks.get_task!() |> Tasks.delete_task(user_fixture())
+
+        submit(view, task, "Hard to write again")
+
+        unsent = thread(task) <> "-unsent"
+        assert render(view) =~ "Task not found"
+        assert has_element?(view, unsent, "This task was deleted.")
+        assert has_element?(view, unsent <> " textarea[readonly]", "Hard to write again")
+        refute has_element?(view, composer(task))
+        refute render(view) =~ "Older comment"
+
+        # The page reloads after the deletion, and the dialog stays.
+        send(view.pid, if(@host == :page, do: :refresh, else: :refresh_agents_data))
+        render(view)
+        assert has_element?(view, unsent <> " textarea", "Hard to write again")
+
+        # The text on screen is asked about like any draft.
+        close(view)
+        assert has_element?(view, @prompt)
+        assert has_element?(view, unsent <> " textarea", "Hard to write again")
+        click(view, "[data-comment-discard]")
+        refute has_element?(view, @dialog)
+      end
+
+      test "an edit of a comment deleted elsewhere keeps its text and is asked about", %{
+        conn: conn,
+        team: team
+      } do
+        task = claim(team)
+        comment = comment!(team.owner, task, "Original")
+        view = conn |> open(@host, team) |> ask(task) |> edit(task, comment, "Rewritten")
+
+        {:ok, _} = team.owner |> Scope.for_user() |> Tasks.delete_comment(comment)
+
+        kept = thread(task) <> "-unsent-edit"
+        assert eventually?(fn -> has_element?(view, kept <> " textarea", "Rewritten") end)
+        assert has_element?(view, kept, "This comment no longer exists")
+
+        close(view)
+        assert has_element?(view, @prompt)
       end
 
       test "closes the dialog of a member removed from the board", %{conn: conn, user: user} do
@@ -419,6 +517,7 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
     submit(view, task, "Let me in")
 
     assert render(view) =~ "You must be a board member to comment on this task"
+    assert has_element?(view, composer(task) <> " textarea", "Let me in")
     assert comments(task) == []
   end
 

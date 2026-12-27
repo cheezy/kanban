@@ -37,6 +37,9 @@ defmodule KanbanWeb.TaskLive.Form.Save do
   them. An archive date decides when the retention purge deletes a task, and a
   duplicate's original is kept with it, so a crafted form submission must not
   choose either.
+
+  A submitted completion time is dropped as well (`drop_completed_at/1`): the
+  server sets it.
   """
   use Gettext, backend: KanbanWeb.Gettext
 
@@ -63,7 +66,11 @@ defmodule KanbanWeb.TaskLive.Form.Save do
     if modify_authorized?(socket) do
       do_save_task(
         socket,
-        task_params |> drop_review_fields() |> drop_created_via() |> drop_archive_fields()
+        task_params
+        |> drop_review_fields()
+        |> drop_created_via()
+        |> drop_archive_fields()
+        |> drop_completed_at()
       )
     else
       {:noreply,
@@ -164,8 +171,11 @@ defmodule KanbanWeb.TaskLive.Form.Save do
   # new task under another board's goal or assign a non-member.
   defp create_scoped_task(socket, column, task_params) do
     case RelationalScopes.validate(task_params, socket.assigns.board, socket.assigns.task) do
-      :ok -> create_task_in_column(socket, column, task_params)
-      {:error, field, message} -> reject_with_scope_error(socket, task_params, field, message)
+      :ok ->
+        create_task_in_column(socket, column, stamp_completed(task_params))
+
+      {:error, field, message} ->
+        reject_with_scope_error(socket, task_params, field, message)
     end
   end
 
@@ -182,7 +192,7 @@ defmodule KanbanWeb.TaskLive.Form.Save do
   end
 
   defp perform_task_update(socket, task_params) do
-    task_params = prepare_task_update_params(socket, task_params)
+    task_params = drop_identifier(task_params)
     cascade_count = TaskParams.compute_cascade_count(socket.assigns.task, task_params)
 
     case save_task_update(socket, task_params) do
@@ -223,11 +233,7 @@ defmodule KanbanWeb.TaskLive.Form.Save do
   # The identifier is server-owned: the form has no input for it, and a crafted
   # save carrying another task's identifier would give two tasks one
   # identifier, which no database index prevents (D354).
-  defp prepare_task_update_params(socket, task_params) do
-    task_params
-    |> Map.drop(["identifier", :identifier])
-    |> maybe_add_completed_at(socket.assigns.task)
-  end
+  defp drop_identifier(task_params), do: Map.drop(task_params, ["identifier", :identifier])
 
   defp create_task_in_column(socket, column, task_params) do
     case Tasks.create_task(column, task_params) do
@@ -305,20 +311,22 @@ defmodule KanbanWeb.TaskLive.Form.Save do
   def drop_archive_fields(task_params) when is_map(task_params),
     do: Map.drop(task_params, @archive_field_keys)
 
-  @doc false
-  def maybe_add_completed_at(task_params, task) do
-    # Strip any client-supplied completion timestamp unconditionally — the
-    # server's `DateTime.utc_now/0` is the only authority. Cycle-time metrics
-    # depend on this being honest.
-    task_params = Map.drop(task_params, ["completed_at"])
-    status = task_params["status"]
+  @doc """
+  Drops `completed_at` (as a string or atom key) from form params. The server's
+  clock is the only authority for it, which the cycle-time metrics depend on:
+  an edit gets it from `Kanban.Tasks.CompletionTime`, and a new task saved as
+  completed from this module.
+  """
+  @spec drop_completed_at(map()) :: map()
+  def drop_completed_at(task_params) when is_map(task_params),
+    do: Map.drop(task_params, ["completed_at", :completed_at])
 
-    if (status == "completed" || status == :completed) && is_nil(task.completed_at) do
-      Map.put(task_params, "completed_at", DateTime.utc_now() |> DateTime.truncate(:second))
-    else
-      task_params
-    end
-  end
+  # `Kanban.Tasks.create_task/2` refuses a completed task without a time.
+  defp stamp_completed(%{"status" => status} = task_params)
+       when status in ["completed", :completed],
+       do: Map.put(task_params, "completed_at", DateTime.utc_now(:second))
+
+  defp stamp_completed(task_params), do: task_params
 
   # D110: the task create/edit save path is a modify action. Board access is
   # verified authoritatively here (current_scope + board -> Boards.can_modify?)

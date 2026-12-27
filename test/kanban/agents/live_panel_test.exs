@@ -180,7 +180,7 @@ defmodule Kanban.Agents.LivePanelTest do
 
   @card_keys ~w(failed goal hooks live_reporting log source steps target task user_wait
                 via waiting_since)a
-  @task_keys ~w(board_id claim_expires_at claimed_at column complexity completed_at id identifier
+  @task_keys ~w(assigned_to_id board_id claim_expires_at claimed_at column complexity completed_at id identifier
                 key_file_count needs_review title status)a
 
   defp assert_whole(card) do
@@ -276,6 +276,7 @@ defmodule Kanban.Agents.LivePanelTest do
       assert DateTime.truncate(card.task.claimed_at, :second) == task.claimed_at
 
       assert card.task.board_id == ctx.board.id
+      assert card.task.assigned_to_id == ctx.owner.id
 
       assert card.goal == %{
                id: goal.id,

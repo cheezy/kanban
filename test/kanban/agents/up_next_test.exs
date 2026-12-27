@@ -7,12 +7,16 @@ defmodule Kanban.Agents.UpNextTest do
 
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
+  import Kanban.ColumnsFixtures
+  import Kanban.OrganizationsFixtures
   import Kanban.TasksFixtures
 
   alias Kanban.Accounts.Scope
   alias Kanban.Agents.UpNext
+  alias Kanban.Boards
   alias Kanban.Columns
   alias Kanban.Tasks
+  alias Kanban.Tasks.AgentQueries
   alias Kanban.Tasks.Task
 
   @shared [%{file_path: "lib/kanban/shared.ex", position: 0}]
@@ -25,6 +29,28 @@ defmodule Kanban.Agents.UpNextTest do
   defp team(user) do
     board = ai_optimized_board_fixture(user)
     %{user: user, board: board, cols: board |> Columns.list_columns() |> Map.new(&{&1.name, &1})}
+  end
+
+  # A board that is not AI optimized, with the columns an agent's work goes through.
+  defp plain_team(user) do
+    board = board_fixture(user)
+    cols = Map.new(["Ready", "Doing"], &{&1, column_fixture(board, %{name: &1})})
+    %{user: user, board: board, cols: cols}
+  end
+
+  # Another person on the team's board.
+  defp member(team, access) do
+    user = user_fixture()
+    {:ok, _} = Boards.add_user_to_board(team.board, user, access, team.user)
+    user
+  end
+
+  # What is handed out to an agent of the team's owner that has every capability.
+  defp next_id(team) do
+    case AgentQueries.get_next_task([], team.board.id, team.user.id) do
+      nil -> nil
+      task -> task.id
+    end
   end
 
   defp ready(team, attrs \\ %{}), do: task_fixture(team.cols["Ready"], attrs)
@@ -280,6 +306,108 @@ defmodule Kanban.Agents.UpNextTest do
       assert [%{reason: :waiting_for_missing}] = card.blocked
     end
 
+    test "up next: a board that is not AI optimized is left out of the lists and counts", ctx do
+      plain = plain_team(ctx.user)
+      ready(plain, %{priority: :critical})
+      waiting(plain, held(plain), %{priority: :critical})
+      first = ready(ctx)
+      last = waiting(ctx, first)
+
+      card = UpNext.read(ctx.scope)
+
+      assert {ids(card.ready), card.ready_count} == {[first.id], 1}
+      assert {ids(card.blocked), card.blocked_count} == {[last.id], 1}
+      assert card.task_ids == MapSet.new([first.id, last.id])
+
+      # Nothing but the board's setting keeps its tasks out.
+      set(plain.board, %{ai_optimized_board: true})
+      card = UpNext.read(ctx.scope)
+      assert {card.ready_count, card.blocked_count} == {2, 2}
+    end
+
+    # Edge case: the person has no AI optimized board.
+    test "up next: with no AI optimized board the card is empty" do
+      user = user_fixture()
+      plain = plain_team(user)
+      ready(plain)
+      waiting(plain, held(plain))
+
+      assert user |> Scope.for_user() |> UpNext.read() == %{
+               board_id: nil,
+               ready_count: 0,
+               ready: [],
+               blocked_count: 0,
+               blocked: [],
+               task_ids: MapSet.new(),
+               dependencies: MapSet.new()
+             }
+    end
+
+    test "a task assigned to a disabled account is on neither list, and the next is shown", ctx do
+      member = member(ctx, :modify)
+      theirs = ready(ctx, %{assigned_to_id: member.id, priority: :critical})
+      waiting(ctx, theirs, %{assigned_to_id: member.id})
+      mine = ready(ctx)
+      assert ids(UpNext.read(ctx.scope).ready) == [theirs.id, mine.id]
+
+      set(member, %{disabled_at: DateTime.utc_now(:second)})
+      card = UpNext.read(ctx.scope)
+
+      assert {ids(card.ready), card.ready_count, card.blocked_count} == {[mine.id], 1, 0}
+      assert next_id(ctx) == mine.id
+    end
+
+    test "a task assigned to someone who may not change the board is on neither list", ctx do
+      ready(ctx, %{assigned_to_id: member(ctx, :read_only).id})
+      ready(ctx, %{assigned_to_id: user_fixture().id})
+
+      assert UpNext.read(ctx.scope).ready_count == 0
+      assert next_id(ctx) == nil
+    end
+
+    test "a disabled person's work in progress holds files, and their finished work is done",
+         ctx do
+      member = member(ctx, :modify)
+      held(ctx, "Doing", %{assigned_to_id: member.id})
+
+      done =
+        ctx.cols["Done"]
+        |> task_fixture(%{assigned_to_id: member.id})
+        |> set(%{status: :completed})
+
+      set(member, %{disabled_at: DateTime.utc_now(:second)})
+      sharing = ready(ctx, %{key_files: @shared})
+      free = ready(ctx) |> set(%{dependencies: [done.identifier]})
+
+      card = UpNext.read(ctx.scope)
+
+      assert ids(card.ready) == [free.id]
+      assert [%{reason: {:shares_files, _task}} = row] = card.blocked
+      assert row.id == sharing.id
+    end
+
+    test "a board whose only writer is disabled has nothing to start", ctx do
+      reader = ctx |> member(:read_only) |> Scope.for_user()
+      task = ready(ctx)
+      assert ids(UpNext.read(reader).ready) == [task.id]
+
+      set(ctx.user, %{disabled_at: DateTime.utc_now(:second)})
+      assert %{ready_count: 0, blocked_count: 0} = UpNext.read(reader)
+    end
+
+    test "an org-admin's agents can take the tasks of a board with no other writer", ctx do
+      organization = organization_fixture()
+      admin = user_fixture()
+      organization_member_fixture(organization, admin, :org_admin)
+      move_board_to_organization(ctx.board, organization)
+      nobodys = ready(ctx)
+      admins = ready(ctx, %{assigned_to_id: admin.id})
+      set(ctx.user, %{disabled_at: DateTime.utc_now(:second)})
+
+      card = admin |> Scope.for_user() |> UpNext.read()
+      assert ids(card.ready) == [nobodys.id, admins.id]
+    end
+
     test "a scope without a user has no card", ctx do
       ready(ctx)
       assert UpNext.read(nil) == nil
@@ -305,6 +433,22 @@ defmodule Kanban.Agents.UpNextTest do
       {:ok, _moved} = Tasks.move_task(listed, ctx.cols["Backlog"], 0)
       {:ok, _moved} = Tasks.move_task(holder, ctx.cols["Done"], 0)
       for task <- [holder, listed], do: assert(UpNext.changed_by?(card, sent(task)))
+    end
+
+    test "a task of another board with the identifier of one it waits for does not", ctx do
+      dependency = task_fixture(ctx.cols["Backlog"])
+      waiting(ctx, dependency)
+      two = team(ctx.user)
+      twin = task_fixture(two.cols["Backlog"])
+      assert twin.identifier == dependency.identifier
+
+      card = UpNext.read(ctx.scope, ctx.board.id)
+      every = UpNext.read(ctx.scope)
+
+      refute UpNext.changed_by?(card, sent(twin))
+      assert UpNext.changed_by?(card, sent(dependency))
+      assert UpNext.changed_by?(card, %{sent(twin) | column: nil})
+      assert UpNext.changed_by?(every, sent(twin))
     end
 
     test "a task that came to Ready changes it, and one that came to Doing with something in Ready",

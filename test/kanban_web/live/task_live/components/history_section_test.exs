@@ -21,6 +21,28 @@ defmodule KanbanWeb.TaskLive.Components.HistorySectionTest do
     end
   end
 
+  # D525
+  test "a completion and a review show the agent and the verdict" do
+    entry = %{from_user: nil, agent_name: nil, inserted_at: ~N[2026-05-15 09:30:00]}
+
+    assigns = %{
+      histories: [
+        Map.merge(entry, %{type: :review, review_status: :approved}),
+        Map.merge(entry, %{type: :completion, agent_name: "Claude"})
+      ]
+    }
+
+    html =
+      rendered_to_string(~H"""
+      <HistorySection.history_section histories={@histories} />
+      """)
+
+    assert html =~ "Approved"
+    assert html =~ "Claude"
+    assert html =~ "hero-eye"
+    assert html =~ "hero-check-circle"
+  end
+
   describe "history_section/1 — creation event" do
     test "renders the Created label and the green plus-circle icon" do
       assigns = %{

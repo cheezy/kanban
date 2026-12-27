@@ -714,7 +714,7 @@ nothing. Every event measures `count: 1`.
 | `[:kanban, :goal, :after_goal_failed]` | `goal_id`, `board_id`, `exit_code` | `Kanban.Tasks.Goals.record_after_goal_failure/2`; also measures `duration_ms` |
 | `[:kanban, :goal, :grace_window_scheduled]` | `goal_id`, `board_id` | `Kanban.AfterGoal.schedule_grace_window/1`; also measures `grace_window_ms` |
 | `[:kanban, :goal, :grace_window_expired]` | `goal_id`, `board_id` | `Kanban.Tasks.Goals.promote_after_grace_window/2`, when `Kanban.AfterGoal.GraceWorker` moves a pending goal no agent has reported on to Done |
-| `[:kanban, :goal, :manually_closed]` | `goal_id`, `board_id`, `actor_user_id` | `Kanban.Tasks.FailedGoalFinish.finish/2`, when a person marks a goal as finished after its `after_goal` hook failed |
+| `[:kanban, :goal, :manually_closed]` | `goal_id`, `board_id`, `actor_user_id` | `Kanban.Tasks.FailedGoalFinish.finish/3`, when a person marks a goal as finished after its `after_goal` hook failed |
 | `[:kanban, :goal, :reassigned]` | `goal_id`, `board_id`, `actor_user_id`, `assigned_to_id` | `Kanban.Tasks.Interventions.reassign_goal_unstarted/3` |
 | `[:kanban, :goal, :reprioritized]` | `goal_id`, `board_id`, `actor_user_id`, `priority` | `Kanban.Tasks.Interventions.reprioritize_goal_unstarted/3` |
 | `[:kanban, :goal, :reassignment_undone]` | `goal_id`, `board_id`, `actor_user_id` | `Kanban.Tasks.Interventions.undo_reassignment/3` |

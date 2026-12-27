@@ -10,9 +10,11 @@ defmodule KanbanWeb.API.TaskResultOutcomesTest do
 
   import Ecto.Query
   import Kanban.AccountsFixtures
+  import Kanban.AgentWorkflowHelpers, only: [set_review_status: 3]
   import Kanban.BoardsFixtures
   import Kanban.TasksFixtures
   import Kanban.TelemetryHelpers
+  import Phoenix.LiveViewTest
 
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.ApiTokens
@@ -226,6 +228,66 @@ defmodule KanbanWeb.API.TaskResultOutcomesTest do
       assert conn.status == 422
       assert ["before_doing"] = task.id |> payload_rows() |> Enum.map(& &1.step)
     end
+  end
+
+  describe "a task that a second agent takes over after a review round" do
+    test "API: claim by a second agent after a review round gives one agent's name in Latest activity",
+         ctx do
+      {task, _claim_id} = claim(ctx, %{needs_review: true})
+
+      ctx.conn
+      |> patch(
+        ~p"/api/tasks/#{task.id}/complete",
+        complete_params(%{"agent_name" => "Test Agent"})
+      )
+      |> json_response(200)
+
+      # A minute before the next claim, as a review takes longer than one second.
+      requested_at = :second |> DateTime.utc_now() |> DateTime.add(-60)
+
+      Kanban.Tasks.Task
+      |> Repo.get!(task.id)
+      |> Ecto.Changeset.change(review_requested_at: requested_at)
+      |> Repo.update!()
+      |> set_review_status(:changes_requested, ctx.user)
+
+      ctx.conn
+      |> patch(~p"/api/tasks/#{task.id}/mark_reviewed", %{"after_review_result" => result(0)})
+      |> json_response(200)
+
+      ctx.conn |> post(~p"/api/tasks/#{task.id}/unclaim", %{}) |> json_response(200)
+
+      ctx.conn
+      |> post(~p"/api/tasks/claim", %{
+        "identifier" => task.identifier,
+        "agent_name" => "Second Agent",
+        "before_doing_result" => result(0)
+      })
+      |> json_response(200)
+
+      assert %{step: "before_doing", agent_name: "Second Agent"} =
+               task.id |> rows() |> List.last()
+
+      {:ok, view, _html} = build_conn() |> log_in_user(ctx.user) |> live(~p"/agents")
+
+      entries =
+        view
+        |> element("[data-wall-latest-activity]")
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("[data-latest-entry]")
+        |> Enum.group_by(&entry_text(&1, "agent"), &entry_text(&1, "text"))
+
+      # Sorted: entries of one second can come in either order.
+      assert Enum.sort(entries["Second Agent"]) ==
+               ["Claimed #{task.identifier}", "before_doing passed on #{task.identifier}"]
+
+      assert "before_doing passed on #{task.identifier}" in entries["Test Agent"]
+      assert entries |> Map.keys() |> Enum.sort() == ["Second Agent", "Test Agent"]
+    end
+
+    defp entry_text(entry, part),
+      do: entry |> LazyHTML.query("[data-entry-#{part}]") |> LazyHTML.text() |> String.trim()
   end
 
   describe "PATCH /api/tasks/:id/mark_reviewed" do

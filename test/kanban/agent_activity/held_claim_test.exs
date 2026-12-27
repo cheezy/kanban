@@ -71,6 +71,75 @@ defmodule Kanban.AgentActivity.HeldClaimTest do
     end
   end
 
+  describe "a second round of the claim" do
+    defp second_round(events),
+      do: events |> claim() |> Map.put(:returned_at, DateTime.add(@base, 100))
+
+    test "keeps the first round's outcomes beside the second's, in either order" do
+      result = event(1, 10, "after_doing", "finished", %{source: "result_payload"})
+      live = event(2, 110, "after_doing", "finished", %{attempt: 1})
+      assert [result] |> second_round() |> HeldClaim.add_event(live) |> kept() == [1, 2]
+
+      live = event(1, 10, "after_doing", "finished", %{attempt: 1})
+      result = event(2, 110, "after_doing", "finished", %{source: "result_payload"})
+      assert [live] |> second_round() |> HeldClaim.add_event(result) |> kept() == [1, 2]
+    end
+
+    test "a before_review that ends after the return replaces its result from before it" do
+      result = event(1, 90, "before_review", "finished", %{source: "result_payload"})
+      live = event(2, 105, "before_review", "finished", %{attempt: 1})
+      claim = [result] |> second_round() |> HeldClaim.add_event(live)
+      assert kept(claim) == [2]
+
+      # The second round's own result is still kept.
+      work = event(3, 110, "after_doing", "finished", %{attempt: 2})
+      result = event(4, 120, "before_review", "finished", %{source: "result_payload"})
+      claim = claim |> HeldClaim.add_event(work) |> HeldClaim.add_event(result)
+      assert kept(claim) == [2, 3, 4]
+    end
+
+    test "still keeps one outcome of a hook in one round" do
+      for at <- [10, 110] do
+        result = event(1, at, "after_doing", "finished", %{source: "result_payload"})
+        live = event(2, at + 1, "after_doing", "finished", %{attempt: 1})
+        assert [result] |> second_round() |> HeldClaim.add_event(live) |> kept() == [2]
+        assert [live] |> second_round() |> HeldClaim.add_event(result) |> kept() == [2]
+      end
+    end
+
+    test "derives the step and the failure from the second round" do
+      claim =
+        second_round([
+          event(1, 10, "explorer", "started"),
+          event(2, 50, "before_review", "failed", %{attempt: 1})
+        ])
+
+      assert HeldClaim.step_state(claim) == %{step: nil, step_started_at: nil}
+      assert HeldClaim.hook_outcome(claim) == nil
+
+      claim = HeldClaim.add_event(claim, event(3, 120, "after_doing", "failed", %{attempt: 1}))
+      assert %{failed: true} = HeldClaim.hook_outcome(claim)
+
+      claim = HeldClaim.add_event(claim, event(4, 130, "after_doing", "started", %{attempt: 2}))
+      assert %{step: "after_doing", step_started_at: at} = HeldClaim.step_state(claim)
+      assert at == DateTime.add(@base, 130)
+      assert %{failed: false} = HeldClaim.hook_outcome(claim)
+    end
+
+    defp kept(claim), do: ids(claim.events)
+  end
+
+  describe "step_opts/1" do
+    test "are the claim's review and return, with neither known by default" do
+      returned_at = DateTime.add(@base, 100)
+
+      assert HeldClaim.step_opts(%{needs_review: true, returned_at: returned_at}) ==
+               [needs_review: true, returned_at: returned_at]
+
+      assert HeldClaim.step_opts(%{needs_review: nil}) == [needs_review: false, returned_at: nil]
+    end
+  end
+
   describe "add_event/2" do
     test "ignores an event from before the claim" do
       claim = claim([])

@@ -5,12 +5,14 @@ defmodule Kanban.Notifications.FollowEvents do
   `Kanban.Notifications.Events`, whose rules they share: they run after the
   write has committed, never raise and always return `:ok`.
 
-  The agent is the task's claimer, its `claimed_by_agent` and `assigned_to_id`,
-  which a completed task keeps. `Kanban.AgentFollows.followers_of/1` names the
-  followers and `notify/3` drops those who are not members of the task's
-  board. The title is the task's identifier and title, with anything shaped
-  like a credential redacted; no failing command, reason or other agent text is
-  copied anywhere, only the hook's name, in metadata.
+  The agent is the task's claimer, its `claimed_by_agent` and
+  `assigned_to_id`, which a completed task keeps, or its completer when it has
+  no claim, as when an agent finishes a reopened task without claiming it
+  again. `Kanban.AgentFollows.followers_of/1` names the followers and
+  `notify/3` drops those who are not members of the task's board. The title is
+  the task's identifier and title, with anything shaped like a credential
+  redacted; no failing command, reason or other agent text is copied anywhere,
+  only the hook's name, in metadata.
 
   A goal has no claimer. When its after-goal step fails, the agent is the one that
   completed its last task (`Kanban.Agents.FailedGoals.finishing_agent/1`), and the
@@ -198,7 +200,7 @@ defmodule Kanban.Notifications.FollowEvents do
           "started_at" => DateTime.to_iso8601(wait.started_at)
         }
 
-        extra = Map.merge(%{metadata: metadata}, agent_path(claimer(task)))
+        extra = Map.merge(%{metadata: metadata}, agent_path(agent(task)))
         notify_for_claim(:agent_waiting, task, "#{unix_us(wait.started_at)}", extra)
       end
     end)
@@ -220,7 +222,7 @@ defmodule Kanban.Notifications.FollowEvents do
   end
 
   defp notify_followers(type, task, dedupe_key, extra),
-    do: notify_recipients(type, task, task |> claimer() |> followers(), dedupe_key, extra)
+    do: notify_recipients(type, task, task |> agent() |> followers(), dedupe_key, extra)
 
   defp notify_recipients(_type, _task, [], _dedupe_key, _extra), do: :ok
 
@@ -244,10 +246,16 @@ defmodule Kanban.Notifications.FollowEvents do
 
   # Claims.claimer_identity/1 is nil for a Done task, so the identity is built
   # here from the same two fields.
-  defp claimer(%Task{claimed_by_agent: name, assigned_to_id: owner_id}) when is_binary(name),
-    do: {name, Agents.owner_key_for_owner(owner_id && %{id: owner_id})}
+  defp agent(%Task{claimed_by_agent: name, assigned_to_id: owner_id}) when is_binary(name),
+    do: identity(name, owner_id)
 
-  defp claimer(_task), do: nil
+  defp agent(%Task{completed_by_agent: name, completed_by_id: owner_id}) when is_binary(name),
+    do: identity(name, owner_id)
+
+  defp agent(_task), do: nil
+
+  defp identity(name, owner_id),
+    do: {name, Agents.owner_key_for_owner(owner_id && %{id: owner_id})}
 
   defp followers(nil), do: []
   defp followers(identity), do: identity |> AgentFollows.followers_of() |> id_recipients()

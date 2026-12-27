@@ -232,6 +232,19 @@ defmodule Kanban.Agents.LatestActivityTest do
                LatestActivity.merge([], [dragged])
     end
 
+    # D525: a reopened task keeps review_requested_at, but not its completer.
+    test "a move to Review from before the claim is not credited to the claimer" do
+      for needs_review <- [true, false] do
+        reclaimed =
+          task(needs_review: needs_review, review_requested_at: at(5), claimed_at: at(20))
+
+        assert [%{kind: :claim, name: @agent}] = LatestActivity.merge([], [reclaimed])
+
+        submitted = %{reclaimed | review_requested_at: at(20)}
+        assert [] |> LatestActivity.merge([submitted]) |> ids() == [{:review, 1}, {:claim, 1}]
+      end
+    end
+
     test "a review and a completion name the completer, a claim the claimer" do
       done =
         task(
@@ -493,7 +506,8 @@ defmodule Kanban.Agents.LatestActivityTest do
     end
 
     test "merge/2 keeps a later claim's events above an earlier move to Review" do
-      again = in_review(claimed_at: at(20))
+      # Only the completer is named for a move from before the claim (D525).
+      again = in_review(claimed_at: at(20), completed_by_agent: @agent, completed_by: owner(7))
       rows = [outcome(20, 11.4, "result_payload"), outcome(21, 30, "result_payload")]
 
       assert merged(rows, [again]) == [{:event, 21}, {:claim, 1}, {:review, 1}, {:event, 20}]
@@ -618,6 +632,24 @@ defmodule Kanban.Agents.LatestActivityTest do
       assert [outcome(10, 5, "live"), outcome(11, 15, "result_payload")]
              |> add_all(tasks)
              |> ids() == events([11, 10])
+    end
+
+    test "both stay when one is from before the task was sent back to Doing" do
+      tasks = [task(claimed_at: at(0), returned_to_doing_at: at(10))]
+
+      for {first, second} <- [{"result_payload", "live"}, {"live", "result_payload"}] do
+        assert [outcome(10, 5, first), outcome(11, 15, second)] |> add_all(tasks) |> ids() ==
+                 events([11, 10])
+      end
+    end
+
+    test "are one entry for a before_review that ends after the return" do
+      tasks = [task(claimed_at: at(0), returned_to_doing_at: at(10))]
+      hook = %{step: "before_review"}
+
+      assert [outcome(10, 5, "result_payload", hook), outcome(11, 15, "live", hook)]
+             |> add_all(tasks)
+             |> ids() == events([11])
     end
 
     test "are one entry when the agent's clock puts the live one before the claim" do

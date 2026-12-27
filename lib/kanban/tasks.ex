@@ -219,7 +219,7 @@ defmodule Kanban.Tasks do
   def unclaim_task(task, user, reason \\ nil),
     do: AgentWorkflow.unclaim_task(task, user, reason)
 
-  defdelegate release_task_as_owner(scope, task, claimed_at \\ nil), to: AgentWorkflow
+  defdelegate release_task_as_owner(scope, task, confirmed \\ nil), to: AgentWorkflow
 
   def complete_task(task, user, params, agent_name \\ "Unknown"),
     do: AgentWorkflow.complete_task(task, user, params, agent_name)
@@ -256,9 +256,9 @@ defmodule Kanban.Tasks do
 
   @doc """
   Closes a goal whose after-goal step failed, for the person of `scope`. See
-  `Kanban.Tasks.FailedGoalFinish.finish/2`.
+  `Kanban.Tasks.FailedGoalFinish.finish/3`.
   """
-  defdelegate finish_failed_goal(scope, goal_id), to: FailedGoalFinish, as: :finish
+  defdelegate finish_failed_goal(scope, goal_id, shown \\ nil), to: FailedGoalFinish, as: :finish
 
   # ── Intervention delegations ───────────────────────────────────────
 

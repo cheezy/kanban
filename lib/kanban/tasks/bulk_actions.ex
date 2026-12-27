@@ -284,27 +284,28 @@ defmodule Kanban.Tasks.BulkActions do
       &Positioning.move_task_unchecked(&1, column, ColumnRenumbering.live_count(column))
     )
     |> to_summary(tasks)
-    |> with_completed(ordered)
+    |> with_before(ordered)
   end
 
-  # The tasks this move completed: read under the column locks before the
-  # move (`fetch_tasks/4` runs after `lock_board_columns/1`), so a task already
-  # completed, or a blocked one that stays blocked in Done, is not among them.
-  defp with_completed({:ok, summary}, before) do
-    completed =
-      before
-      |> Enum.zip(summary.changed)
-      |> Enum.filter(fn {old, new} -> old.status != :completed and new.status == :completed end)
-      |> Enum.map(fn {_old, new} -> new end)
+  # What the move changed, from the tasks read under the column locks before it
+  # (`fetch_tasks/4` runs after `lock_board_columns/1`): the tasks it completed,
+  # which leaves out one already completed, and the moved tasks with the claims
+  # they had, for the agent events.
+  defp with_before({:ok, summary}, before) do
+    moves = Enum.zip(before, summary.changed)
+    completed = for {old, new} <- moves, newly_completed?(old, new), do: new
+    held = for {old, new} <- moves, do: Broadcaster.with_claim_of(new, old)
 
-    {:ok, Map.put(summary, :completed, completed)}
+    {:ok, Map.merge(summary, %{completed: completed, held: held})}
   end
 
-  defp with_completed(error, _before), do: error
+  defp with_before(error, _before), do: error
+
+  defp newly_completed?(old, new), do: old.status != :completed and new.status == :completed
 
   defp after_move(summary, board) do
     emit_webhooks(summary, board, :task_moved)
-    emit_agent_events(summary, board)
+    emit_agent_events(summary.held, board)
     Enum.each(summary.completed, &Dependencies.unblock_after_move(&1, board.id))
     Enum.each(summary.completed, &CompletionAnnouncement.announce_finished/1)
   end
@@ -393,7 +394,7 @@ defmodule Kanban.Tasks.BulkActions do
   defp after_archive(summary, board) do
     emit_archive_telemetry(summary)
     emit_webhooks(summary, board, :task_updated)
-    emit_agent_events(summary, board)
+    emit_agent_events(summary.changed, board)
   end
 
   # One webhook event per changed task; the single board broadcast below
@@ -402,12 +403,8 @@ defmodule Kanban.Tasks.BulkActions do
   defp emit_webhooks(summary, board, event),
     do: Enum.each(summary.changed, &Broadcaster.emit_webhook(&1, event, board.id))
 
-  defp emit_agent_events(summary, board) do
-    Enum.each(
-      summary.changed,
-      &Broadcaster.broadcast_agent_event(&1, :claimed_task_changed, board.id)
-    )
-  end
+  defp emit_agent_events(tasks, board),
+    do: Enum.each(tasks, &Broadcaster.broadcast_agent_event(&1, :claimed_task_changed, board.id))
 
   defp emit_archive_telemetry(summary), do: Enum.each(summary.changed, &archive_event/1)
 

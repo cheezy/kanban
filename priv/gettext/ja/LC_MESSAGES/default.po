@@ -550,18 +550,18 @@ msgstr "から"
 msgid "to"
 msgstr "へ"
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Add Comment"
 msgstr "コメントを追加"
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Add a comment"
 msgstr "コメントを追加"
 
 #: lib/kanban_web/live/org_live/sso.html.heex
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Adding..."
 msgstr "追加中..."
@@ -577,7 +577,7 @@ msgstr "コメントが正常に追加されました"
 msgid "Comments"
 msgstr "コメント"
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "Write your comment here..."
 msgstr "ここにコメントを入力..."
@@ -1120,6 +1120,7 @@ msgstr "検証手順を追加"
 msgid "Agent"
 msgstr "エージェント"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/agents_live/components/finished_today.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #: lib/kanban_web/notification_labels.ex
@@ -1156,6 +1157,7 @@ msgstr "AI最適化ボードでは列を編集できません"
 msgid "Cannot reorder columns on AI optimized boards"
 msgstr "AI最適化ボードでは列を並び替えできません"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #, elixir-autogen, elixir-format
 msgid "Changes Requested"
@@ -1204,6 +1206,7 @@ msgstr "完了したエージェント"
 msgid "Completed at"
 msgstr "完了日時"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/agents_live/components/finished_today.ex
 #: lib/kanban_web/live/task_live/components/completion_section.ex
 #, elixir-autogen, elixir-format
@@ -1410,6 +1413,7 @@ msgstr "保留中"
 msgid "Pitfalls"
 msgstr "落とし穴"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/org_live/audit_stream_destination_view.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #, elixir-autogen, elixir-format
@@ -1444,6 +1448,7 @@ msgstr "レビュー状態"
 msgid "Reviewed at"
 msgstr "レビュー日時"
 
+#: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #, elixir-autogen, elixir-format
 msgid "Reviewed by"
@@ -1790,6 +1795,7 @@ msgstr "topic:event"
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/scim.html.heex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #: lib/kanban_web/live/workspace_live/tokens_card.ex
 #, elixir-autogen, elixir-format
 msgid "Dismiss"
@@ -3124,6 +3130,7 @@ msgid "Task not found on this board"
 msgstr "このボードにタスクが見つかりません"
 
 #: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "You must be a board member to comment on this task"
 msgstr "このタスクにコメントするにはボードメンバーである必要があります"
@@ -8911,6 +8918,7 @@ msgid "Edit"
 msgstr "編集"
 
 #: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "This comment no longer exists"
 msgstr "このコメントはもう存在しません"
@@ -13405,7 +13413,7 @@ msgstr "%{name} のプレビューを開く"
 msgid "Preview of %{name}"
 msgstr "%{name} のプレビュー"
 
-#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #: lib/kanban_web/live/task_live/form/attachment_staging.ex
 #, elixir-autogen, elixir-format
 msgid "Attach files"
@@ -13423,6 +13431,7 @@ msgid "unnamed file"
 msgstr "名前のないファイル"
 
 #: lib/kanban_web/live/board_live/board_events.ex
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "This task was deleted."
 msgstr "このタスクは削除されました。"
@@ -21196,8 +21205,8 @@ msgstr "エージェント: %{name}"
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "Only a board owner can release this task."
-msgstr "このタスクを解放できるのはボードの所有者のみです。"
+msgid "The task was not released. It may have been deleted, or you are not an owner of its board."
+msgstr "タスクは解放されませんでした。タスクが削除されたか、あなたがそのボードの所有者ではない可能性があります。"
 
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
@@ -21221,8 +21230,8 @@ msgstr "タスクは Ready に戻り、エージェントは次のシグナル�
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "The task is no longer held, so it was not released."
-msgstr "タスクはすでに保持されていないため、解放されませんでした。"
+msgid "The task was not released. It may have been moved, finished or archived."
+msgstr "タスクは解放されませんでした。タスクが移動、完了、またはアーカイブされた可能性があります。"
 
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
@@ -21346,8 +21355,8 @@ msgstr "このエージェントには現在表示できるアクティビティ
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
-msgid "The task was claimed again in the meantime, so it was not released."
-msgstr "その間にタスクが再度クレームされたため、解放されませんでした。"
+msgid "The task was claimed again or its assignee was changed in the meantime, so it was not released."
+msgstr "その間にタスクが再度クレームされたか、担当者が変更されたため、解放されませんでした。"
 
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
@@ -22113,6 +22122,11 @@ msgstr "ゴールを完了としてマークできませんでした。"
 msgid "The goal has unfinished tasks, so it was not marked as finished."
 msgstr "ゴールに未完了のタスクがあるため、完了としてマークされませんでした。"
 
+#: lib/kanban_web/live/agents_live/finish_goal_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The goal's after-goal step was reported again or another of its tasks was finished in the meantime, so it was not marked as finished."
+msgstr "その間にゴールの after-goal ステップが再度報告されたか、別のタスクが完了したため、ゴールは完了としてマークされませんでした。"
+
 #: lib/kanban_web/live/agents_live/components/finish_goal_dialog.ex
 #, elixir-autogen, elixir-format
 msgid "The goal moves to Done, and its record shows that you closed it."
@@ -22277,3 +22291,48 @@ msgstr "エージェントがユーザーを待っています。"
 #, elixir-autogen, elixir-format
 msgid "The agent needs permission to go on with this task."
 msgstr "エージェントがこのタスクを続けるには許可が必要です。"
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Files that were not sent: %{files}"
+msgstr "送信されなかったファイル: %{files}"
+
+#: lib/kanban_web/live/task_live/comment_thread_component.ex
+#, elixir-autogen, elixir-format
+msgid "Save or cancel the comment you are editing first."
+msgstr "先に編集中のコメントを保存するかキャンセルしてください。"
+
+#: lib/kanban_web/live/task_live/form_component.html.heex
+#, elixir-autogen, elixir-format
+msgid "You have an unsaved comment below. Finish it or clear it, then save the task."
+msgstr "下に保存していないコメントがあります。コメントを完了するか消去してから、タスクを保存してください。"
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your change to the comment was not saved. You can still copy its text."
+msgstr "コメントの変更は保存されませんでした。テキストはまだコピーできます。"
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your comment was not sent. You can still copy its text."
+msgstr "コメントは送信されませんでした。テキストはまだコピーできます。"
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your unsaved change"
+msgstr "保存されていない変更"
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Your unsent comment"
+msgstr "未送信のコメント"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Marked as completed"
+msgstr "完了に設定されています"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Marked as in progress"
+msgstr "進行中に設定されています"

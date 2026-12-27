@@ -25,11 +25,22 @@ defmodule KanbanWeb.AgentsLive.Live do
   agent with no work left to show does not end a live view while the viewer
   still sees the board that changed.
 
-  A live view (`:show`) also follows the `"agents:ID"` topic of those boards,
+  A live view (`:show`) also listens on the viewer's `Kanban.Boards.AccessSignal`
+  topic (D533). A gain re-reads their boards and never ends the page. When they own
+  other boards than before, as after they became an org-admin, the buttons follow
+  without another read of the panel. A new board reads the panel again, debounced,
+  since the agent may work there too. A gain that changes neither does nothing. A
+  replay offers no action, so it does not listen.
+
+  A live view also follows the `"agents:ID"` topic of those boards,
   and stops following a board the viewer loses. A step or hook outcome
-  (`{:agent_activity, payload}`) is applied to the panel without a query, as on
+  (`{:agent_activity, payload}`) is applied to the panel without a query, together with
+  the others that arrive close to it (`KanbanWeb.AgentsLive.WaitingEvents`), as on
   `/agents`; any other `{:agent_event, _}` (a claim, a completion, a held task
-  archived) reads the panel again, at most once per `@refresh_debounce_ms`. Every 15 seconds a
+  archived) reads the panel again, at most once per `@refresh_debounce_ms`. So does an edit
+  that changes what the panel shows of a task or a goal, such as its title, which comes on
+  the board's topic (`KanbanWeb.AgentsLive.ShownEdits`), and a changed column or an
+  archive of old completed tasks, which name no task. Every 15 seconds a
   `:tick` (`KanbanWeb.AgentsLive.Tick`) moves the panel's light on without a
   query. A replay shows a past claim, follows neither and has no timer.
 
@@ -45,13 +56,17 @@ defmodule KanbanWeb.AgentsLive.Live do
 
   alias Kanban.Agents.LivePanel
   alias Kanban.Boards
+  alias Kanban.Boards.AccessSignal
+  alias Kanban.Tasks.Task
   alias KanbanWeb.AgentKey
   alias KanbanWeb.AgentsLive.AppsView
   alias KanbanWeb.AgentsLive.CommentActions
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.FollowActions
   alias KanbanWeb.AgentsLive.ReleaseActions
+  alias KanbanWeb.AgentsLive.ShownEdits
   alias KanbanWeb.AgentsLive.Tick
+  alias KanbanWeb.AgentsLive.WaitingEvents
   alias KanbanWeb.LiveAgentPanel
   alias KanbanWeb.LiveAgentPanel.Actions
 
@@ -120,10 +135,18 @@ defmodule KanbanWeb.AgentsLive.Live do
     end
   end
 
-  def handle_info({:agent_activity, payload}, %{assigns: %{content: %{} = panel}} = socket) do
-    if follows?(socket, payload.board_id),
-      do: {:noreply, assign(socket, content: LivePanel.apply_events(panel, [payload]))},
-      else: {:noreply, socket}
+  # The ids are only a wake-up: what the viewer gained, if anything, is read.
+  def handle_info({Kanban.Boards, :access_gained, _board_ids}, socket),
+    do: {:noreply, socket |> subscribe_boards() |> show_gain(socket.assigns)}
+
+  def handle_info({:agent_activity, payload}, %{assigns: %{live_action: :show}} = socket),
+    do: {:noreply, WaitingEvents.add(socket, payload)}
+
+  # Whether the viewer sees an event's board is asked now, not when the event came.
+  def handle_info(:apply_events, %{assigns: %{content: %{} = panel}} = socket) do
+    {payloads, socket} = WaitingEvents.take(socket)
+    visible = Enum.filter(payloads, &follows?(socket, &1.board_id))
+    {:noreply, assign(socket, content: LivePanel.apply_events(panel, visible))}
   end
 
   # The step itself arrives as `{:agent_activity, _}`; what the apps are shown
@@ -131,16 +154,33 @@ defmodule KanbanWeb.AgentsLive.Live do
   def handle_info({:agent_event, %{kind: :step}}, %{assigns: %{apps_view: nil}} = socket),
     do: {:noreply, socket}
 
-  def handle_info({:agent_event, _payload}, %{assigns: %{refresh_scheduled?: false}} = socket) do
-    Process.send_after(self(), :refresh, @refresh_debounce_ms)
-    {:noreply, assign(socket, refresh_scheduled?: true)}
-  end
+  def handle_info({:agent_event, _payload}, socket), do: {:noreply, schedule_refresh(socket)}
 
   def handle_info(:tick, %{assigns: %{content: %{} = panel}} = socket),
     do: {:noreply, socket |> assign(content: LivePanel.refresh(panel)) |> Tick.schedule()}
 
   def handle_info(:refresh, socket),
     do: {:noreply, socket |> assign(refresh_scheduled?: false) |> reload()}
+
+  # An ordinary edit sends no agent event, so it comes only on the board's topic (D538).
+  def handle_info({Kanban.Tasks, _event, %Task{} = task}, socket),
+    do: {:noreply, refresh_if_shown(socket, [task])}
+
+  def handle_info({:task_updated, %Task{} = task}, socket),
+    do: {:noreply, refresh_if_shown(socket, [task])}
+
+  # The tasks of a bulk action, on the agents topic.
+  def handle_info({:tasks_changed, tasks}, socket),
+    do: {:noreply, refresh_if_shown(socket, tasks)}
+
+  # Neither names a task: a renamed column may be the one a shown task is in, and the
+  # archive of old completed tasks may hold one that Earlier today lists.
+  def handle_info({source, event, _board_id}, %{assigns: %{live_action: :show}} = socket)
+      when {source, event} in [
+             {Kanban.Columns, :columns_changed},
+             {Kanban.Tasks, :tasks_bulk_archived}
+           ],
+      do: {:noreply, schedule_refresh(socket)}
 
   def handle_info(message, socket)
       when is_tuple(message) and elem(message, 0) in @comment_sources,
@@ -223,6 +263,9 @@ defmodule KanbanWeb.AgentsLive.Live do
 
   # Subscribes before it reads, so an access change in between is not missed.
   defp open(socket, agent_key) do
+    if socket.assigns.live_action == :show,
+      do: AccessSignal.subscribe(socket.assigns.current_scope)
+
     with {:ok, identity} <- AgentKey.decode(agent_key),
          {:ok, socket} <- socket |> assign(identity: identity) |> subscribe_boards() |> load() do
       Kanban.Telemetry.emit([:kanban, :agents_live, :panel_opened], %{count: 1}, %{
@@ -279,20 +322,59 @@ defmodule KanbanWeb.AgentsLive.Live do
 
   # Follows the boards the viewer can see now; a board already followed is not
   # subscribed to twice. A lost board's topic is kept, as its messages only
-  # make the page read itself again through the scope.
+  # make the page read itself again through the scope. That topic tells of a loss, so
+  # after a new one the boards are read again: one lost before it was followed is then
+  # not among them (D521).
   defp subscribe_boards(socket) do
     boards = Boards.list_boards(socket.assigns.current_scope.user)
     visible = MapSet.new(boards, & &1.id)
     followed = socket.assigns.board_ids
 
-    for id <- MapSet.difference(visible, followed) do
-      Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{id}")
-    end
+    socket =
+      socket
+      |> follow_boards(visible)
+      |> follow_agents(visible)
+      |> assign(owner_board_ids: ReleaseActions.owner_board_ids(boards))
 
-    socket
-    |> follow_agents(visible)
-    |> assign(board_ids: MapSet.union(followed, visible))
-    |> assign(owner_board_ids: ReleaseActions.owner_board_ids(boards))
+    if MapSet.subset?(visible, followed), do: socket, else: subscribe_boards(socket)
+  end
+
+  # After a gain, with the assigns from before it. The panel holds no right, so only a
+  # change of the boards themselves needs it read again.
+  defp show_gain(%{assigns: assigns} = socket, before) do
+    cond do
+      not MapSet.equal?(assigns.visible_ids, before.visible_ids) ->
+        socket |> sync_dialogs() |> schedule_refresh()
+
+      not MapSet.equal?(assigns.owner_board_ids, before.owner_board_ids) ->
+        sync_dialogs(socket)
+
+      true ->
+        socket
+    end
+  end
+
+  # A replay's content is one card of the past, which follows nothing.
+  defp refresh_if_shown(%{assigns: %{live_action: :show} = assigns} = socket, tasks) do
+    if Enum.any?(tasks, &ShownEdits.on_panel?(assigns.content, &1, assigns.visible_ids)),
+      do: schedule_refresh(socket),
+      else: socket
+  end
+
+  defp refresh_if_shown(socket, _tasks), do: socket
+
+  defp schedule_refresh(%{assigns: %{refresh_scheduled?: true}} = socket), do: socket
+
+  defp schedule_refresh(socket) do
+    Process.send_after(self(), :refresh, @refresh_debounce_ms)
+    assign(socket, refresh_scheduled?: true)
+  end
+
+  defp follow_boards(%{assigns: %{board_ids: followed}} = socket, visible) do
+    for id <- MapSet.difference(visible, followed),
+        do: Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{id}")
+
+    assign(socket, board_ids: MapSet.union(followed, visible))
   end
 
   # A lost board's agents topic is left, since its messages carry the event.

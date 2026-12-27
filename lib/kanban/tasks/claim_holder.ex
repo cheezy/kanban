@@ -2,7 +2,8 @@ defmodule Kanban.Tasks.ClaimHolder do
   @moduledoc """
   Whether a user still holds the claim a request names: the one check behind an
   activity report (`Kanban.AgentActivity`) and a completion that names its
-  claim (`Kanban.Tasks.AgentWorkflow.NamedClaim`).
+  claim (`Kanban.Tasks.AgentWorkflow.NamedClaim`). Also which claimed task can be
+  released.
 
   A claim is named by the `claim_id` its claim response returned
   (`Kanban.Tasks.TaskClaim`). The user alone cannot tell two agents of one
@@ -56,6 +57,31 @@ defmodule Kanban.Tasks.ClaimHolder do
   def live?(%Task{} = task, now), do: held?(task) and not expired?(task, now)
 
   @doc """
+  Whether `task`, unarchived and in the column named `column_name`, is one a board
+  owner can release: claimed, in Doing and not completed. The task's edit form can
+  set a held task to Blocked or Open, and it is held all the same. The release
+  (`Kanban.Tasks.AgentWorkflow.OwnerRelease`) and the live panel's button
+  (`KanbanWeb.LiveAgentPanel.Actions`) both ask this, so they cannot disagree
+  (D530).
+  """
+  @spec releasable?(%{status: atom(), claimed_at: DateTime.t() | nil}, String.t()) :: boolean()
+  def releasable?(%{claimed_at: nil}, _column_name), do: false
+  def releasable?(%{status: :completed}, _column_name), do: false
+  def releasable?(%{}, column_name), do: Columns.named?(%{name: column_name}, "Doing")
+
+  @doc """
+  Whether somebody holds `task`: assigned, claimed, not completed, and in Doing
+  or Review. Needs its `:column` loaded.
+  """
+  @spec held?(Task.t()) :: boolean()
+  def held?(%Task{assigned_to_id: nil}), do: false
+  def held?(%Task{claimed_at: nil}), do: false
+  def held?(%Task{status: :completed}), do: false
+
+  def held?(%Task{column: %Column{name: name}}),
+    do: Columns.normalize_name(name) in @claimed_columns
+
+  @doc """
   Whether the `claim_expires_at` second of `task` has passed at `now`. It is
   stored to the second, and the claim query frees a task only once
   `claim_expires_at < now`, so the two are compared at that precision. A task
@@ -66,11 +92,4 @@ defmodule Kanban.Tasks.ClaimHolder do
 
   def expired?(%Task{claim_expires_at: %DateTime{} = expires_at}, now),
     do: DateTime.before?(expires_at, DateTime.truncate(now, :second))
-
-  defp held?(%Task{assigned_to_id: nil}), do: false
-  defp held?(%Task{claimed_at: nil}), do: false
-  defp held?(%Task{status: :completed}), do: false
-
-  defp held?(%Task{column: %Column{name: name}}),
-    do: Columns.normalize_name(name) in @claimed_columns
 end

@@ -285,6 +285,9 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
           {:task_returned_to_doing, updated_task}
         )
 
+        # The open agent pages read the task again: it is in Doing, in a new
+        # round of its claim, as after a move by hand.
+        Broadcaster.broadcast_agent_event(updated_task, :claimed_task_changed, board_id)
         Broadcaster.emit_webhook(updated_task, :task_returned_to_doing, board_id, opts)
 
         {:ok, updated_task}

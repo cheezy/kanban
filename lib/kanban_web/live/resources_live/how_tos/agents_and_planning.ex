@@ -224,7 +224,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
           %{
             title: "Undo",
             content:
-              "After a change, a message at the bottom of the page says **Goal reassigned.** or **Goal reprioritized.** and offers **Undo** for 8 seconds. Undo puts each task back the way it was, except a task that has been claimed or has moved on since.\n\nYou can't undo a change once the 8 seconds are up, after you make another change, or after you reload or leave the page. If you've lost the right to step in, Stride says **You are no longer allowed to undo this change.**",
+              "After a change, a message at the bottom of the page says **Goal reassigned.** or **Goal reprioritized.** and offers **Undo** for 8 seconds. Undo puts each task back the way it was, except a task that has been claimed or has moved on since. If the person a task was assigned to can no longer work on the board, the task comes back unassigned.\n\nYou can't undo a change once the 8 seconds are up, after you make another change, or after you reload or leave the page. If you've lost the right to step in, Stride says **You are no longer allowed to undo this change.**",
             image: nil
           },
           %{

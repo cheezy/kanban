@@ -225,7 +225,8 @@ Candidates are then ordered:
 2. **Position in the Ready column**, top first, for tasks of equal priority
 
 The first candidate in that order whose `key_files` do not overlap a task in
-progress in Doing or Review is returned. The same rules, with examples, are in
+progress in Doing or Review, or one saved there as Open or Blocked while an
+agent's claim on it still runs, is returned. The same rules, with examples, are in
 [How the next task is chosen](../AGENT-CAPABILITIES.md#how-the-next-task-is-chosen).
 
 ## Available Capabilities
@@ -246,7 +247,7 @@ A task's `required_capabilities` accepts only the 16 values listed in
 - This endpoint does NOT claim the task - it only shows what's available
 - Use `POST /api/tasks/claim` to actually claim a task
 - Without `response_view=slim`, the response includes ALL task fields (same as GET /api/tasks/:id)
-- A Ready task whose `key_files` (files being modified) overlap a task in progress in Doing or Review is skipped. A claim that names a task with `identifier` does not run this check
+- A Ready task whose `key_files` (files being modified) overlap a task in progress in Doing or Review is skipped. A task there that someone saved as Open or Blocked counts too while an agent's claim on it still runs. A claim that names a task with `identifier` does not run this check
 - Claims expire after 60 minutes without a heartbeat, or four hours after the agent began to [wait for its user](post_tasks_id_activity.md#how-long-the-claim-is-kept), if the task is not completed. An expired claim stays in Doing until it is unclaimed or moved back to Ready
 
 ## See Also

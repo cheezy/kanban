@@ -20,6 +20,7 @@ defmodule KanbanWeb.AgentsLive.PanelSelection do
   alias Kanban.Agents.LiveRoster
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
+  alias KanbanWeb.AgentsLive.NextLoad
   alias KanbanWeb.AgentsLive.WallState
   alias Phoenix.LiveView.Socket
 
@@ -53,12 +54,23 @@ defmodule KanbanWeb.AgentsLive.PanelSelection do
   defp mark(%{assigns: %{selected_agent: identity}} = socket, tile),
     do: socket |> assign(:selected_tile, tile) |> WallState.refresh_tiles([identity])
 
+  # A panel that cannot be read does not open: the page keeps what it shows, says so and
+  # tries its load again (D522).
   defp open(socket, identity, tile) do
     socket
     |> assign(:selected_tile, tile)
     |> show(identity)
     |> tap(&emit_opened/1)
+  rescue
+    error in [DBConnection.ConnectionError, Postgrex.Error] ->
+      socket |> DataLoader.keep_last_data(error) |> try_again()
   end
+
+  # A load that failed before has its retry waiting, which a click never puts off.
+  defp try_again(%{assigns: %{load_failures: 0}} = socket),
+    do: socket |> assign(:load_failures, 1) |> NextLoad.schedule()
+
+  defp try_again(socket), do: socket
 
   @doc "The socket with no agent selected and no panel."
   @spec close(Socket.t()) :: Socket.t()
@@ -71,8 +83,8 @@ defmodule KanbanWeb.AgentsLive.PanelSelection do
   An agent that has left the page, because its last task was taken away or its
   session ended, keeps its panel, without the task, as on its own page. One whose
   tasks are on a board the page no longer shows, lost or filtered out, has its panel
-  closed. A panel with no task names no board, so
-  `DataLoader.drop_released_panel/1` takes it off before this runs.
+  closed. A panel with no task names no board, so after a change of the page's boards
+  `DataLoader.load_agents_data/1` takes it off before this runs.
   """
   @spec load(Socket.t(), LiveRoster.sets()) :: Socket.t()
   def load(%{assigns: %{agent_panel: before}} = socket, task_sets) do
@@ -88,6 +100,32 @@ defmodule KanbanWeb.AgentsLive.PanelSelection do
       true ->
         assign(socket, selected_agent: nil)
     end
+  end
+
+  @doc """
+  The open panel with only what it holds of the boards `board_ids`, without a query. It
+  closes when its agent is on none of them.
+  """
+  @spec keep_boards(Socket.t(), MapSet.t(integer())) :: Socket.t()
+  def keep_boards(%{assigns: assigns} = socket, board_ids) do
+    assign(socket, panel_on(assigns.agent_panel, assigns.selected_agent, board_ids))
+  end
+
+  defp panel_on(nil, _identity, _board_ids), do: [agent_panel: nil, selected_agent: nil]
+
+  defp panel_on(%{source: source} = panel, identity, board_ids) do
+    sets = LiveRoster.keep_boards(source.sets, board_ids)
+    agents = LiveRoster.agents(sets, source.timezone)
+
+    if Enum.any?(agents, &(Filters.identity(&1) == identity)),
+      do: [agent_panel: LivePanel.refresh(%{panel | source: source_on(source, sets, board_ids)})],
+      else: panel_on(nil, identity, board_ids)
+  end
+
+  # A task's goal can be on another board than the task, so its cards' goals go too.
+  defp source_on(%{cards: cards} = source, sets, board_ids) do
+    goals = Map.filter(cards.goals, fn {_id, %{goal: goal}} -> goal.board_id in board_ids end)
+    %{source | sets: sets, cards: %{cards | goals: goals}}
   end
 
   defp still_shown?(%{cards: cards}, assigns),

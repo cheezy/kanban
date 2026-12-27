@@ -2,12 +2,19 @@ defmodule Kanban.Tasks.TaskHistory do
   use Ecto.Schema
   import Ecto.Changeset
 
+  @types [:creation, :move, :priority_change, :assignment, :completion, :review]
+
   schema "task_history" do
-    field :type, Ecto.Enum, values: [:creation, :move, :priority_change, :assignment]
+    field :type, Ecto.Enum, values: @types
     field :from_column, :string
     field :to_column, :string
     field :from_priority, :string
     field :to_priority, :string
+    # A `:completion` row's agent and a `:review` row's verdict
+    # (`Kanban.Tasks.Reopening`). `from_user` is the person who completed or
+    # reviewed the task.
+    field :agent_name, :string
+    field :review_status, Ecto.Enum, values: [:approved, :changes_requested, :rejected]
 
     belongs_to :task, Kanban.Tasks.Task
     belongs_to :from_user, Kanban.Accounts.User
@@ -25,6 +32,8 @@ defmodule Kanban.Tasks.TaskHistory do
       :to_column,
       :from_priority,
       :to_priority,
+      :agent_name,
+      :review_status,
       :from_user_id,
       :to_user_id,
       :task_id
@@ -33,18 +42,25 @@ defmodule Kanban.Tasks.TaskHistory do
       :from_column,
       :to_column,
       :from_priority,
-      :to_priority
+      :to_priority,
+      :agent_name
     ])
     |> validate_required([:type, :task_id])
-    |> validate_text_lengths([:from_column, :to_column, :from_priority, :to_priority])
-    |> validate_inclusion(:type, [:creation, :move, :priority_change, :assignment])
+    |> validate_text_lengths([
+      :from_column,
+      :to_column,
+      :from_priority,
+      :to_priority,
+      :agent_name
+    ])
+    |> validate_inclusion(:type, @types)
     |> validate_history_fields()
     |> foreign_key_constraint(:task_id)
     |> foreign_key_constraint(:from_user_id)
     |> foreign_key_constraint(:to_user_id)
   end
 
-  # The four columns are varchar(255); a longer value raised at the database.
+  # The five columns are varchar(255); a longer value raised at the database.
   defp validate_text_lengths(changeset, fields) do
     Enum.reduce(fields, changeset, &validate_length(&2, &1, max: 255, count: :codepoints))
   end
@@ -65,10 +81,13 @@ defmodule Kanban.Tasks.TaskHistory do
         |> validate_no_column_fields()
         |> validate_no_user_fields()
 
-      :assignment ->
+      type when type in [:assignment, :completion] ->
+        validate_only_user_fields(changeset)
+
+      :review ->
         changeset
-        |> validate_no_column_fields()
-        |> validate_no_priority_fields()
+        |> validate_required([:review_status])
+        |> validate_only_user_fields()
 
       :creation ->
         validate_creation_has_no_fields(changeset)
@@ -77,6 +96,9 @@ defmodule Kanban.Tasks.TaskHistory do
         changeset
     end
   end
+
+  defp validate_only_user_fields(changeset),
+    do: changeset |> validate_no_column_fields() |> validate_no_priority_fields()
 
   defp validate_creation_has_no_fields(changeset) do
     from_column = get_field(changeset, :from_column)

@@ -187,16 +187,11 @@ defmodule KanbanWeb.AgentsLive.Interventions do
     end
   end
 
-  # The pre-write goal + preview children still carry each task's original owner,
-  # so they seed the per-task undo snapshot (matched by id against the moved set).
-  defp reassign_succeeded(socket, goal, %{moved: moved, skipped: skipped}, reload) do
-    restorations =
-      intervention_restorations([goal | socket.assigns.reassign.children], moved, :assigned_to_id)
-
+  defp reassign_succeeded(socket, goal, %{moved: moved, skipped: skipped} = result, reload) do
     socket
     |> assign(:reassign, nil)
     |> put_flash(:info, reassign_flash(moved, skipped))
-    |> arm_undo(:reassign, goal, restorations)
+    |> arm_undo(:reassign, goal, result)
     |> reload.()
   end
 
@@ -290,17 +285,11 @@ defmodule KanbanWeb.AgentsLive.Interventions do
     end
   end
 
-  # The pre-write goal + preview children still carry each task's original
-  # priority, so they seed the per-task undo snapshot (matched by id to the moved
-  # set).
-  defp reprioritize_succeeded(socket, goal, %{moved: moved, skipped: skipped}, reload) do
-    restorations =
-      intervention_restorations([goal | socket.assigns.reprioritize.children], moved, :priority)
-
+  defp reprioritize_succeeded(socket, goal, %{moved: moved, skipped: skipped} = result, reload) do
     socket
     |> assign(:reprioritize, nil)
     |> put_flash(:info, reprioritize_flash(moved, skipped))
-    |> arm_undo(:reprioritize, goal, restorations)
+    |> arm_undo(:reprioritize, goal, result)
     |> reload.()
   end
 
@@ -350,22 +339,16 @@ defmodule KanbanWeb.AgentsLive.Interventions do
     moved_msg <> " " <> skipped_msg
   end
 
-  # Builds the per-task undo snapshot from the pre-write goal + preview children
-  # (which still carry each task's ORIGINAL value) matched by id against the set
-  # the op actually moved, so the undo restores each task to *its own* prior
-  # `field` value — not one flattened goal-level value.
-  defp intervention_restorations(prior_tasks, moved, field) do
-    prior_by_id = Map.new(prior_tasks, &{&1.id, Map.fetch!(&1, field)})
+  # Snapshots, for each task the op moved, its id, its identifier and the value
+  # the op replaced, and schedules the bounded-window clear. The value comes from
+  # the write, never from the dialog, whose goal and children may have changed
+  # since it opened (D531). A fresh token per arming lets the timed clear ignore
+  # snapshots superseded by a later intervention.
+  defp arm_undo(socket, op, goal, %{moved: moved, priors: priors}) do
+    restorations =
+      for task <- moved,
+          do: %{id: task.id, identifier: task.identifier, prior: Map.fetch!(priors, task.id)}
 
-    Enum.map(moved, fn task ->
-      %{id: task.id, identifier: task.identifier, prior: Map.get(prior_by_id, task.id)}
-    end)
-  end
-
-  # Snapshots the per-task restorations (id + identifier + that task's own prior
-  # value) and schedules the bounded-window clear. A fresh token per arming lets
-  # the timed clear ignore snapshots superseded by a later intervention.
-  defp arm_undo(socket, op, goal, restorations) do
     token = make_ref()
     Process.send_after(self(), {:clear_undo, token}, undo_window_ms())
 
@@ -383,10 +366,7 @@ defmodule KanbanWeb.AgentsLive.Interventions do
   @doc false
   def commit_undo(socket, %{op: op, goal_id: goal_id, restorations: restorations}, reload) do
     scope = socket.assigns.current_scope
-    # Re-read the goal fresh: the snapshot's struct holds the pre-intervention
-    # field value, so building the revert changeset from it would be an empty
-    # (no-op) change. The fresh row carries the intervention's new value, so
-    # setting it back to its prior is a real update.
+    # The snapshot holds the goal's id only; the op authorizes on the goal's row.
     goal = Tasks.get_task!(goal_id)
 
     case undo_op(op, scope, goal, restorations) do

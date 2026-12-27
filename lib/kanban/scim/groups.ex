@@ -33,6 +33,7 @@ defmodule Kanban.SCIM.Groups do
   alias Kanban.SCIM.ListParams
   alias Kanban.SCIM.Patch
   alias Kanban.SCIM.ScimToken
+  alias Kanban.Telemetry.AfterCommit
   alias Kanban.Workspaces.InvitationRevocation
   alias Kanban.Workspaces.MembershipCascade
   alias Kanban.Workspaces.Workspace
@@ -217,8 +218,10 @@ defmodule Kanban.SCIM.Groups do
     invitations =
       Enum.map(to_remove, &InvitationRevocation.addressed_to(&1, {:workspace, workspace.id}))
 
-    fn -> change_membership(token, workspace, {to_add, to_remove}, invitations) end
-    |> Repo.transact()
+    change = fn -> change_membership(token, workspace, {to_add, to_remove}, invitations) end
+
+    fn -> Repo.transact(change) end
+    |> AfterCommit.after_commit()
     |> report(token, workspace)
   end
 

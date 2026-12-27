@@ -133,8 +133,8 @@ defmodule Kanban.Tasks.ParentGoal do
     end
   end
 
-  # Both are read because they can differ: a goal created straight into Done
-  # keeps the status open.
+  # Both are read because they can differ: renaming a column to Done leaves the
+  # status of its goals open.
   defp done?(goal),
     do: goal.status == :completed or Stage.known_stage(goal.column.name) == :done
 

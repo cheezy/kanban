@@ -33,7 +33,7 @@ In all of these cases you land on `/agents` with the message *Agent activity not
 - The agent is dormant (live page only) or the name is a subagent's.
 - The agent never held the task in a replay address.
 
-A dormant agent's past tasks can still be replayed. If you lose access to a board while its panel is open, the panel drops that board at once. If you can see none of the agent's other boards, it closes and you go to `/agents`. **As the apps see it** also needs a plan with access to the Stride apps.
+A dormant agent's past tasks can still be replayed. If you lose access to a board while its panel is open, the agent's own page drops that board at once, and the panel beside the wall drops it with the rest of the wall, about a quarter of a second later. If you can see none of the agent's other boards, it closes and you go to `/agents`. **As the apps see it** also needs a plan with access to the Stride apps.
 
 ## Wall view
 
@@ -129,7 +129,7 @@ An older agent's own page still opens, and the Stride apps still list it, until 
 **Finished today** lists the tasks that **Completed** counts on the second card, the newest first, so it holds the tasks completed since midnight in your timezone. Each row has:
 
 - The task's identifier and title.
-- Who completed it. A row completed by an agent opens the [replay](#where-it-opens) of that task. A row completed by a person names the person and opens nothing. It says *A person* when the task was moved to Done by hand, as the completion then records nobody.
+- Who completed it. A row completed by an agent opens the [replay](#where-it-opens) of that task. A row completed by a person names the person and opens nothing. It says *A person* when the task was moved to Done by hand, as the completion then records nobody. That includes a task an agent had completed before and someone reopened: the task's history names that agent and its review, and the row no longer does. It also includes a task that a review sent back and its agent then released.
 - The time from the claim to the completion. For a task that was reviewed, that includes the wait for the review. It is left out when the task has no claim time, or one that is not before its completion.
 - How it ended: **Approved**, **No review needed** or **Waiting for review**. It is left out when the last review asked for changes or rejected the work.
 
@@ -139,7 +139,7 @@ A task in Review usually isn't listed, because its completion time is set when t
 
 ### Up next
 
-**Up next** shows what agents can take from the Ready column of the boards the wall shows, by the same rules Stride uses when an agent asks for its next task. Goals and tasks marked for a person are never on it, and neither are archived tasks.
+**Up next** shows what agents can take from the Ready column of the boards the wall shows, by the same rules Stride uses when an agent asks for its next task. Only AI optimized boards count, because agents cannot connect to any other board: tasks on another board are neither listed nor counted, and choosing such a board in the board menu shows an empty card. A task that nobody's agents can take is left out in the same way. That is a task assigned to a person whose account is disabled or who may no longer change the board: assign it to someone else, or to nobody, to bring it back. It is also an unassigned task on a board where nobody with an enabled account may change tasks: it comes back once someone may. When an account is disabled or enabled, an open page shows it the next time it reads the card. Goals and tasks marked for a person are never on it, and neither are archived tasks.
 
 First it says how many tasks are ready to start, as in *4 tasks are ready to start*, and lists the next 3 in the order agents take them: by priority, then by position in the column. An agent asks for a task on one board, so on **All boards** the tasks of several boards share one list in that order, and of two with the same priority and position the older one comes first. A task that was claimed counts as ready again once its claim has expired while it is still in Ready. The list doesn't look at what an agent can do: an agent without a capability the task requires is given the next one.
 
@@ -150,7 +150,8 @@ Then it says how many tasks in Ready cannot start yet, as in *2 tasks in Ready c
 - *Waiting for* and the task it waits for. When it waits for several, the first one that isn't done is named.
 - *Waiting for a task that is no longer on the board*, when the task it waits for was deleted. Remove that dependency to let the task start.
 - *Marked as blocked*, when its status is Blocked and it waits for no other task.
-- *Shares files with* a task in Doing or Review, *which is in progress*. It can start when that task is done.
+- *Marked as in progress*, when someone saved it with the status In Progress but no agent has claimed it, or *Marked as completed*, when someone saved it with the status Completed. This is the reason even if the task waits for another one too, because finishing that one would not help. Agents never take such a task: set its status to Open in the task form, or move the task to the column it belongs in.
+- *Shares files with* a task in Doing or Review, *which is in progress*. It can start when that task is done. A claimed task that someone saves as Open or Blocked still counts as in progress until its claim expires.
 
 Each row has the task's identifier, title and priority, and names the person it is assigned to, if any. It opens the task's page, or the board with the task found on it if you may only read that board. With nothing in Ready the card says *Nothing is ready to start.* When every task there has to wait, it says *No task can start yet.*
 
@@ -166,9 +167,13 @@ Each entry has its time, the agent and the task, or the goal for `after_goal`, h
 
 ### How the wall updates
 
-The wall updates live. A step or hook event changes its tile without a reload, can move it to the other group, and joins the latest activity. The times on that agent's other tiles move on with it. A claim, a move to Review, a completion, a claimed task that someone archives, restores, deletes or moves to another column, a session that starts or ends, and an after-goal attempt of a goal make the page read the data again. So does the start or the end of a wait for the user, and any later change to a goal whose after-goal step was tried, such as archiving or deleting it, or to a task of a goal that has a tile, so the goal's tile comes and goes without a reload. A change that can alter [Up next](#up-next) does too: one to a task in Ready or to the order of the tasks there, to a task that one waits for or shares files with, or to the board's columns. The tiles, the counts, the idle agents, the tasks finished today, the tasks that are up next and the latest activity then follow together. A claim that expires while its task is still in Ready changes nothing by itself, so that task joins **Up next** the next time the page reads the data. The card of a session between tasks goes when the session claims a task, ends or sends no signal for as long as makes a claim **Silent**.
+The wall updates live. A step or hook event changes its tile without a reload, can move it to the other group, and joins the latest activity. It shows about a fifth of a second after it arrives, together with every other one that arrived in that time, so the page keeps up when many agents report at once. The times on that agent's other tiles move on with it. A claim, a move to Review, a completion, a claimed task that someone archives, restores, deletes or moves to another column, a finished task that someone reopens by moving it, a session that starts or ends, and an after-goal attempt of a goal make the page read the data again. So does the start or the end of a wait for the user, and any later change to a goal whose after-goal step was tried, such as archiving or deleting it, or to a task of a goal that has a tile, so the goal's tile comes and goes without a reload. A change that can alter [Up next](#up-next) does too: one to a task in Ready or to the order of the tasks there, to a task that one waits for or shares files with, or to the board's columns. So does a status saved in a task's edit form that puts the task on [Finished today](#finished-today) or takes it off, and any edit that changes what the page shows of a task an agent holds, or of one on **Finished today**: its title, its goal, its status or who it is assigned to, for example. A task an agent finished earlier does the same when its edit form reopens it. An edit of what the page does not show, such as the description or the priority of a task in Doing, does not, unless a task is in Ready: **Up next** then depends on every task an agent holds. The tiles, the counts, the idle agents, the tasks finished today, the tasks that are up next and the latest activity then follow together. While you have one board chosen in the board menu, what agents do on your other boards does not make the page read the data again. A claim that expires while its task is still in Ready changes nothing by itself, so that task joins **Up next** the next time the page reads the data. The card of a session between tasks goes when the session claims a task, ends or sends no signal for as long as makes a claim **Silent**.
 
 Every 15 seconds the signal lights, the counts, the idle agents, the tasks finished today and every elapsed time on the tiles move on from what the page has already read, so a light can turn without a new event. The panel's times move on too, among them how long an agent has waited for you. A task that goes **Silent** moves to **Needs you** then.
+
+On a very large board the page does not read every task there ever was. It always reads the tasks agents hold, those finished in the last 8 days, those created, claimed or approved today, and each agent's latest task from the last 14 days, up to 5,000 of each kind. So archiving or moving thousands of other tasks changes none of the counts and hides no idle agent. Beside those it reads the 5,000 tasks that changed last. What looks further back than that covers only the tasks it read: an agent's success rate, older entries in the latest activity, and the last completed task and subagent names an agent shows from work more than 14 days old.
+
+When the page cannot read the data, it says *Agent data could not be refreshed just now. Showing the last available data.* and keeps what it showed, without anything of a board you no longer have access to. It then tries again by itself: 2 to 3 seconds after the first failure, and about twice as long after each further one in a row, up to 60 to 90 seconds. A change on one of your boards still makes it read a quarter of a second later, without waiting for the next try. The message goes once a read works, and you don't have to reload the page. An agent you select before then opens no panel, so select it again afterwards.
 
 ### An agent's panel
 
@@ -228,7 +233,7 @@ You can do three things from the live panel, on `/agents` and on the agent's own
 
 | Action | Who can use it | Where it is |
 | --- | --- | --- |
-| **Release task** | An owner of the task's board. An org-admin of the board's Organization counts as an owner. | On the card of a task in Doing |
+| **Release task** | An owner of the task's board. An org-admin of the board's Organization counts as an owner. | On the card of a task in Doing, also one that is Blocked |
 | **Comment on task** | Any member of the task's board, read-only members included, and an org-admin of the board's Organization | On the card of a task in Doing or Review |
 | **Follow** | Anyone who can see the panel, on every plan | In the header |
 
@@ -238,7 +243,8 @@ Use it to take a task back from an agent, for example one that is **Silent** or 
 
 When you confirm:
 
-- The task goes back to Ready with nobody assigned, so it can be claimed again. A task that is no longer held in Doing is not released, and neither is one that was claimed again while the confirmation was open. A message says so.
+- The task goes back to Ready with nobody assigned, so it can be claimed again. A task that waits for an unfinished task is Blocked there and can be claimed once that task is completed. One that somebody set to Blocked by hand stays Blocked until its status is changed. A task that is no longer held in Doing is not released, and neither is one that was claimed again, or whose assignee was changed, while the confirmation was open. On `/agents`, the task's tile then shows who has it now. A message says that it was not released, and why it may not have been.
+- The task's goal leaves Doing too, unless another of its tasks is in progress there. It goes to the leftmost column that holds one of its tasks.
 - The agent is not interrupted. Its next signal is answered `409` with the code `claim_released`, which tells it that it no longer holds the task. If the task has already been claimed again, the code is `not_claim_holder`. The Stride plugin for Claude Code then tells the agent to stop work on the task.
 - An agent that sends no signals, such as one on an older plugin, is not told. It finds out when it tries to complete the task, which Stride refuses once the task is back in Ready.
 
@@ -247,6 +253,8 @@ When you release a claim that belongs to another member, Stride writes an entry 
 ### Comment on task
 
 **Comment on task** opens the task's own comment thread, the same one the task's page shows. Your comment appears on both. If you close it with a comment you have not added, it asks before it discards your text.
+
+When the task is deleted while you write, the comment cannot be sent. The dialog stays open, says that the task was deleted, and shows your text so that you can copy it, with the names of the files you had chosen. The new text of a comment you were editing is kept in the same way, also when only that comment was deleted. If you lose access to the task's board, the dialog closes.
 
 A comment is not a message to the agent. Nothing is sent to it and its work is not interrupted. An agent sees comments only when its workflow reads them, through [GET /api/tasks/:id/comments](api/get_tasks_id_comments.md). To stop an agent, release its task.
 
@@ -263,7 +271,7 @@ When you confirm:
 - The goal moves to Done and its tile goes. A goal that someone already moved to Done by hand stays where it is, and its tile goes too.
 - The goal's list of after-goal attempts gets an entry with your user id and the time. It has no exit code and no duration, because no hook ran. The failed attempts stay in the list.
 
-Stride checks your access and the goal again at that moment. It changes nothing, and a message says so, when you may no longer change the board, when the goal no longer waits on a failed attempt because an agent or someone else has finished it, or when the goal has a task that is not done.
+Stride checks your access and the goal again at that moment. It changes nothing, and a message says so, when you may no longer change the board, when the goal no longer waits on a failed attempt because an agent or someone else has finished it, or when the goal has a task that is not done. The same goes when, while the confirmation was open, the after-goal step was reported again or another of the goal's tasks was finished: check that work too, then press the button again.
 
 ### Follow
 
@@ -305,6 +313,8 @@ A time is written as *<1s*, *41s* or *3m 12s*. A dash means Stride does not know
 
 Stride works out **Implement** for itself: it starts when **Plan** or **Explore** ends and ends when the next step starts. The time it shows is worked out from those two, not sent by the agent. A hook that ran more than once shows only its latest attempt here. **Hooks** lists them all. When nothing has been recorded it says *No steps recorded yet.*
 
+A task that goes back from Review to Doing, by a review that asks for changes or by a move on the board, starts a new round of work under the same claim. The step shown as **Running** is always one of the latest round, with its own time. Until the agent reports a step in that round nothing is running, and the task's tile says **Working** with the time since the claim. A step the new round has not reached keeps its result from the round before, until the task is completed again: the steps the agent names in that completion then replace those results. A `before_review` that is still running when the task goes back belongs to the round before. An event counts in the round of the time the agent gave it. One sent without a time counts from when Stride received it, so a late one of those counts in the new round.
+
 ## Hooks
 
 **Hooks** lists every run of the four hooks: `before_doing`, `after_doing`, `before_review` and `after_review`. Each row has the hook's name and its attempt, such as `after_doing #2`, its state and how long it took.
@@ -318,7 +328,7 @@ Stride works out **Implement** for itself: it starts when **Plan** or **Explore*
 | **Skipped** | The hook was skipped. |
 | **No result reported** | The hook started and never reported an end. |
 
-Rows are in the order the hooks ran, oldest first. Each attempt is its own row. The plugin counts attempts for each claim, so a hook that you fix and run again is `#2`. A result that came from the claim or completion itself has no `#`. When there are none it says *No hooks have run yet.*
+Rows are in the order the hooks ran, oldest first. Each attempt is its own row. The plugin counts attempts for each claim, so a hook that you fix and run again is `#2`. A result that came from the claim or completion itself has no `#`. A task that went back to Doing for changes lists the hooks of every round. When there are none it says *No hooks have run yet.*
 
 ## The failing command
 
@@ -354,7 +364,7 @@ The [status buttons](#the-status-buttons) narrow `/agents` to one status. Waitin
 
 ## Failed and Stuck
 
-**Failed** shows when the newest hook run of the agent's current claim failed or timed out and no newer run has started. It is a mark, not a status: an agent that is **Failed** and holds a task in Doing still counts as Working. It goes away when any newer run of any hook starts, or when the claim ends because the task is completed, released or claimed again. On `/agents`, the task's tile moves to **Needs you**, before every task but the ones whose agents wait for you.
+**Failed** shows when the newest hook run of the agent's current claim failed or timed out and no newer run has started. It is a mark, not a status: an agent that is **Failed** and holds a task in Doing still counts as Working. It goes away when any newer run of any hook starts, when the task goes back from Review to Doing, or when the claim ends because the task is completed, released or claimed again. On `/agents`, the task's tile moves to **Needs you**, before every task but the ones whose agents wait for you.
 
 The signal light and the Failed hook count and status of `/agents` need an agent that reports live. A hook that failed on an agent without live reporting still shows on its tile and as **Failed** in the panel's header, and the tile still moves to **Needs you**, but the agent has no light and is not in the Failed hook count or status.
 
@@ -419,7 +429,7 @@ The panel does not tell you to update the plugin. The tile on `/agents` does.
 
 ## Live updates
 
-Both pages follow every board you can see. A step or hook event adds its row without a reload. A claim or a completion makes the page read the agent again after a quarter of a second. So does a claimed task that someone archives, restores, deletes or moves to another column. A change to your board access does the same. An agent whose only task is taken away by hand stays on its own page, and in the panel beside the wall, without the task. A replay follows nothing. Heartbeats do not move the panel. Every 15 seconds `/agents` and the agent's page move the light, the last signal and the elapsed times on, and `/agents` moves its counts, without reading the data again. A replay does not tick. The [Wall view](#wall-view) follows the same events and the same 15-second timer.
+Both pages follow every board you can see. A step or hook event adds its row without a reload, about a fifth of a second after it arrives. Those that arrive in that time are added together. A claim or a completion makes the page read the agent again after a quarter of a second. So does a claimed task that someone archives, restores, deletes or moves to another column, and an edit that changes what the page shows of a task, such as a new title. So do a changed column and the archive of old completed tasks. A change to your board access does the same on `/agents`, so a board you lost leaves it about a quarter of a second later, while the agent's own page reads again at once. When you become an org-admin, **Release task** appears on both pages without a reload, and it goes when you stop being one. An agent whose only task is taken away by hand stays on its own page, and in the panel beside the wall, without the task. A replay follows nothing. Heartbeats do not move the panel. Every 15 seconds `/agents` and the agent's page move the light, the last signal and the elapsed times on, and `/agents` moves its counts, without reading the data again. A replay does not tick. The [Wall view](#wall-view) follows the same events and the same 15-second timer. Only `/agents` tries a failed read again by itself: see [How the wall updates](#how-the-wall-updates).
 
 ## How long it is kept
 

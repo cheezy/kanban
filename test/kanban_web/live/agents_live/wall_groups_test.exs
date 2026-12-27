@@ -16,6 +16,7 @@ defmodule KanbanWeb.AgentsLive.WallGroupsTest do
   import Kanban.AgentSessionsFixtures
   import Kanban.BoardsFixtures
   import Kanban.TasksFixtures
+  import KanbanWeb.AgentsLiveHelpers, only: [show_events: 1]
   import Phoenix.LiveViewTest
 
   alias Kanban.Accounts.Scope
@@ -115,8 +116,9 @@ defmodule KanbanWeb.AgentsLive.WallGroupsTest do
     view
   end
 
+  # What the page shows once the events sent so far are applied.
   defp all(view, selector),
-    do: view |> render() |> LazyHTML.from_document() |> LazyHTML.query(selector)
+    do: view |> show_events() |> LazyHTML.from_document() |> LazyHTML.query(selector)
 
   # The DOM ids of a group's tiles, in order.
   defp group(view, group),
@@ -170,7 +172,7 @@ defmodule KanbanWeb.AgentsLive.WallGroupsTest do
 
     try do
       fun.()
-      render(view)
+      show_events(view)
       :counters.get(seen, 1)
     after
       :telemetry.detach(id)

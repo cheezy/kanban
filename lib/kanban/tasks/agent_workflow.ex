@@ -102,7 +102,9 @@ defmodule Kanban.Tasks.AgentWorkflow do
         )
 
   @doc """
-  Releases a claimed task back to the "open" status and "Ready" column.
+  Releases a claimed task that is not completed back to the "Ready" column.
+  Its status becomes "open", or "blocked" while it waits for a dependency
+  (`Kanban.Tasks.Dependencies.status_when_released/2`).
 
   Clears claimed_at, claim_expires_at, assigned_to, claimed_by_agent and
   last_signal_at, and sends an `:unclaim` agent event. The claim's
@@ -124,22 +126,24 @@ defmodule Kanban.Tasks.AgentWorkflow do
   and its side effects are those of `unclaim_task/3`. Releasing another
   member's claim also writes a `task_released_by_owner` audit row and tells
   the assignee the board owner released it; an owner releasing their own
-  claim goes through `unclaim_task/3`, with no audit row.
+  claim does an ordinary unclaim, with no audit row.
 
   A task in Review is refused, although its status is still `:in_progress`:
   only a task held in Doing is released.
 
-  `claimed_at` is the time of the claim the owner was shown, as the live
-  panel's cards hold it. A task claimed again since is then refused, so
-  confirming the release of one agent does not release the next. `nil`, the
-  default, releases whatever claim the task has.
+  `confirmed` is the claim the owner was shown, as the live panel's cards hold
+  it: a map with its `:claimed_at` and `:assigned_to_id`, which is nil when
+  nobody was assigned. A task claimed again, or given to someone else, since is
+  then refused, so confirming the release of one holder does not release the
+  next. `nil`, the default, releases whatever claim the task has.
 
   Returns `{:ok, task}`, `{:error, :not_authorized}` (not this board's owner,
   or no such task, so existence is not revealed), `{:error, :not_claimed}`
-  (not held in Doing), `{:error, :claim_changed}` (held under another claim)
+  (not held in Doing), `{:error, :claim_changed}` (held under another
+  claim, or by another assignee, than the one confirmed or first read)
   or `{:error, :column_not_found}` (no Ready column).
   """
-  defdelegate release_task_as_owner(scope, task, claimed_at \\ nil), to: OwnerRelease
+  defdelegate release_task_as_owner(scope, task, confirmed \\ nil), to: OwnerRelease
 
   @doc """
   Completes a task by moving it to the Review column with completion summary.

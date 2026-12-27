@@ -110,7 +110,7 @@ Unclaiming is the only way to hand the task back: a claim expires after 60 minut
 - `reason` (string, optional but strongly recommended) - Why you're unclaiming. A value that is not a string is ignored. The reason is not stored on the task: it goes to the application log and to the unclaim notification
 
 **Preconditions**:
-- The task's status is `in_progress`
+- The task is claimed: its status is `in_progress`, or it is `blocked` or `open` and you hold its claim in Doing or Review
 - You are its assignee: the user your API token belongs to is the one who claimed it
 - That user still has owner or modify access to the board
 
@@ -431,12 +431,12 @@ curl -X POST /api/tasks/:id/unclaim \
 
 ### What Happens
 
-1. **Task status** changes from `in_progress` → `open`
+1. **Task status** changes to `open`, or to `blocked` while a task it depends on is not completed. It becomes `open` once they all are. A task that a person set to Blocked, with no dependencies, stays `blocked`
 2. **claimed_at** cleared to `null`
 3. **claim_expires_at** cleared to `null`
 4. **assigned_to_id** cleared to `null`
-5. **Task moves to the end of the Ready column**
-6. **Task becomes immediately available** for other agents to claim, under the usual conditions in [Claiming Tasks](AI-WORKFLOW.md#claiming-tasks)
+5. **Task moves to the end of the Ready column**. If it belongs to a goal and no other task of that goal is in progress in Doing, the goal moves to the leftmost column that holds one of its tasks
+6. **Task becomes immediately available** for other agents to claim, unless it is `blocked`, under the usual conditions in [Claiming Tasks](AI-WORKFLOW.md#claiming-tasks)
 7. **Notification** with your reason goes to you and to the task's creator
 8. **`task.unclaimed` webhook event** is sent for the board (see [webhooks.md](webhooks.md))
 

@@ -4,9 +4,10 @@ defmodule Kanban.Notifications.Inbox do
   unread count, and mark read.
 
   Every function goes through `Kanban.Notifications.Visibility.query/1`, so
-  it only ever touches the scoped user's visible in-app rows. Each mark
-  broadcasts `{:notifications_read, unread_count}` on the user's topic
-  (`Kanban.Notifications.Broadcaster`).
+  it only ever touches the scoped user's visible in-app rows, except
+  `user_ids_for_tasks/1`, which returns user ids only. Each mark, and
+  `announce_unread/1`, broadcasts `{:notifications_read, unread_count}` on the
+  user's topic (`Kanban.Notifications.Broadcaster`).
   """
 
   import Ecto.Query, warn: false
@@ -94,6 +95,35 @@ defmodule Kanban.Notifications.Inbox do
 
     Broadcaster.broadcast(user_id, {:notifications_read, unread_count(scope)})
     NotificationTelemetry.all_read({:ok, count}, user_id)
+  end
+
+  @doc """
+  Lists the ids of the users with an in-app notification about one of the
+  tasks, read or unread. Deleting a task deletes its notifications, so call it
+  before the delete, and `announce_unread/1` after.
+  """
+  @spec user_ids_for_tasks([integer()]) :: [integer()]
+  def user_ids_for_tasks(task_ids) when is_list(task_ids) do
+    from(n in Notification,
+      where: n.task_id in ^task_ids and n.in_app == true,
+      distinct: true,
+      select: n.user_id
+    )
+    |> Repo.all()
+  end
+
+  @doc """
+  Broadcasts each user's own unread count to them, after a change that marked
+  nothing read, such as the deletion of notifications with their task.
+  """
+  @spec announce_unread([integer()]) :: :ok
+  def announce_unread(user_ids) when is_list(user_ids) do
+    for id <- user_ids do
+      count = %User{id: id} |> Scope.for_user() |> unread_count()
+      Broadcaster.broadcast(id, {:notifications_read, count})
+    end
+
+    :ok
   end
 
   defp get_visible(scope, id) do

@@ -5,6 +5,8 @@ defmodule KanbanWeb.TaskLive.Components.HistorySection do
   """
   use KanbanWeb, :html
 
+  alias KanbanWeb.TaskActivityLog
+
   attr :histories, :list, required: true
 
   def history_section(assigns) do
@@ -32,6 +34,10 @@ defmodule KanbanWeb.TaskLive.Components.HistorySection do
                     />
                   <% :assignment -> %>
                     <.icon name="hero-user-circle" class="w-4 h-4 text-[var(--stride-violet)]" />
+                  <% :completion -> %>
+                    <.icon name="hero-check-circle" class="w-4 h-4 text-[var(--st-done)]" />
+                  <% :review -> %>
+                    <.icon name="hero-eye" class="w-4 h-4 text-[var(--stride-violet)]" />
                 <% end %>
               </div>
               <div class="flex-1">
@@ -72,6 +78,8 @@ defmodule KanbanWeb.TaskLive.Components.HistorySection do
                             {history_user_name(history.to_user)}
                           </span>
                       <% end %>
+                    <% type when type in [:completion, :review] -> %>
+                      <TaskActivityLog.outcome entry={history} />
                   <% end %>
                 </p>
                 <p class="text-xs text-base-content opacity-60">

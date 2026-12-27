@@ -17,10 +17,13 @@ defmodule Kanban.Tasks.Lifecycle do
   alias Kanban.Tasks.Assignees
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.ChangedFilesRetention
+  alias Kanban.Tasks.CompletionTime
   alias Kanban.Tasks.DbErrors
   alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.Goals
+  alias Kanban.Tasks.GoalStatus
   alias Kanban.Tasks.History
+  alias Kanban.Tasks.Reopening
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskHistory
   alias Kanban.Tasks.TaskTelemetry
@@ -53,6 +56,10 @@ defmodule Kanban.Tasks.Lifecycle do
   A saved change emits `[:kanban, :task, :updated]` with `source: :ui` once
   the write has committed (once for a goal, never per cascaded child).
 
+  A new status sets or clears the completion time (`Kanban.Tasks.CompletionTime`),
+  and the parent goal follows it (`Kanban.Tasks.GoalStatus`). One that reopens a
+  completed task also clears its completion and review (`Kanban.Tasks.Reopening`).
+
   Changing the assignee to a disabled account returns an error changeset on
   `:assigned_to_id` and writes nothing (`Kanban.Tasks.Assignees`). Keeping an
   assignee who was disabled later, or clearing the assignee, still saves.
@@ -75,10 +82,11 @@ defmodule Kanban.Tasks.Lifecycle do
 
   defp edit_changeset(task, attrs) do
     task
-    |> Task.changeset(attrs)
+    |> CompletionTime.changeset(attrs)
     |> Assignees.validate_enabled_assignee()
     |> ChangedFilesRetention.on_move_to_done()
     |> UserWait.clear_on_edit()
+    |> Reopening.on_update()
     |> validate_dependencies()
   end
 
@@ -301,13 +309,12 @@ defmodule Kanban.Tasks.Lifecycle do
       recalculate_moved_task_parent_goals(task, updated_task)
     end
 
+    if Map.has_key?(changeset.changes, :status), do: GoalStatus.follow_child(updated_task)
+
     if Map.has_key?(changeset.changes, :status) && updated_task.status == :completed do
       updated_task = Repo.preload(updated_task, :column)
 
-      Dependencies.unblock_dependent_tasks(
-        updated_task.identifier,
-        updated_task.column.board_id
-      )
+      Dependencies.unblock_after_move(updated_task, updated_task.column.board_id)
 
       updated_task
     else

@@ -71,8 +71,8 @@ defmodule Kanban.Agents.AppAgents do
   The person's agents and the open goals they work on, as `t:t/0`. Options:
   `:timezone` (default `"Etc/UTC"`), the zone the roster's "today" and "last
   7 days" counts are taken in, as `/agents` takes them in the viewer's, and
-  `:max_tasks`, the cap on the task fetch (`Kanban.Agents.fetch_tasks/1`'s
-  default when absent). A live claim the capped fetch leaves out still counts:
+  `:max_tasks` and `:max_per_rule`, the caps on the tasks it reads
+  (`Kanban.Agents.ShownTasks`). A live claim the task fetch leaves out still counts:
   the claims are read separately and merged in.
 
   A scope with no user sees no agents: the task fetch is only ever made for a
@@ -134,7 +134,7 @@ defmodule Kanban.Agents.AppAgents do
 
     tasks =
       [scope: scope, timezone: timezone]
-      |> Keyword.merge(Keyword.take(opts, [:max_tasks]))
+      |> Keyword.merge(Keyword.take(opts, [:max_tasks, :max_per_rule]))
       |> Agents.fetch_tasks()
       |> Agents.merge_current_claims(claims)
 

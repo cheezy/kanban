@@ -1,6 +1,6 @@
 # POST /api/tasks/:id/unclaim
 
-Unclaim a task that you previously claimed. This moves the task back to the Ready column and unassigns it. The move back to Ready is recorded in the task's history. The claim's stored agent name (`claimed_by_agent`) and `last_signal_at` are cleared, and the `/agents` page refreshes, so it stops showing the agent as working on the task.
+Unclaim a task that you previously claimed. This moves the task back to the Ready column and unassigns it. The move back to Ready is recorded in the task's history. If the task belongs to a goal and no other task of that goal is in progress in Doing, the goal moves to the leftmost column that holds one of its tasks. The claim's stored agent name (`claimed_by_agent`) and `last_signal_at` are cleared, and the `/agents` page refreshes, so it stops showing the agent as working on the task. If a review sent the task back, `completed_by_agent` and `completed_by_id` of the refused completion are cleared too; the task's history keeps them.
 
 ## Authentication
 
@@ -160,8 +160,9 @@ Unclaim a task when you:
 
 - You can only unclaim tasks that you claimed
 - The task is moved from Doing column back to Ready column
-- Task status changes from `in_progress` back to `open`
-- The task becomes available for other agents to claim
+- A task you hold can be unclaimed whatever its status, unless it is completed. A person can set a held task to `blocked` or `open`
+- Task status changes to `open`, or to `blocked` while a task it depends on is not completed. A task that a person set to Blocked, with no dependencies, stays `blocked`
+- An `open` task becomes available for other agents to claim. A `blocked` one becomes available when the last task it depends on is completed, or when a person changes its status
 - Providing a reason tells the people notified why the task was unclaimed
 - The unclaim reason is **not** stored on the task or in its history. The server
   writes it to its log, and it becomes the text of the task-unclaimed

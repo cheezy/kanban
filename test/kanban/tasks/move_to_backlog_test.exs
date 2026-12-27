@@ -148,6 +148,24 @@ defmodule Kanban.Tasks.MoveToBacklogTest do
           do: assert({row.user_wait_kind, row.user_wait_started_at} == {nil, nil})
     end
 
+    test "a completion a review refused is cleared with the expired claim", ctx do
+      task =
+        ctx.task
+        |> expire!(60)
+        |> Ecto.Changeset.change(
+          completed_by_agent: "Agent A",
+          completed_by_id: ctx.user.id,
+          review_status: :changes_requested
+        )
+        |> Repo.update!()
+
+      assert {:ok, %{moved: true, task: moved}} =
+               Tasks.move_to_backlog(ctx.scope, ctx.board, task)
+
+      assert %{completed_by_agent: nil, completed_by_id: nil} = moved
+      assert %{completed_by_agent: nil, completed_by_id: nil} = Repo.reload!(task)
+    end
+
     test "MoveToBacklog expired-claim release clears both fields and sends :release", ctx do
       task = expire!(ctx.task, 60)
       task_id = task.id
