@@ -87,7 +87,8 @@ defmodule Kanban.Reviews do
   id) so the reviewer surfaces the most stale work at the top of the queue;
   editing a pending task does not move it. `:column` and the column's
   `:board` are preloaded so the queue UI can render the board chip without
-  N+1 lookups.
+  N+1 lookups. A task whose board is deleted between its read and the
+  preloads is left out, since its column or board is then `nil` (D554).
 
   ## Options
 
@@ -106,6 +107,7 @@ defmodule Kanban.Reviews do
     )
     |> preload([t], [:completed_by, column: :board])
     |> Repo.all()
+    |> Enum.filter(&match?(%Task{column: %{board: %{}}}, &1))
   end
 
   @doc """

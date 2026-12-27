@@ -124,6 +124,11 @@ defmodule KanbanWeb.MeChannel do
   of them, and stores the ids in `:board_ids`. A channel that needs more than
   one topic per board passes every prefix in one call, since the second of
   two calls would find `:board_ids` already current and subscribe nothing.
+
+  A board's own topic tells that it was lost, so the channel misses that signal
+  for a loss between the read and the subscription, and would stay subscribed.
+  Each time a board is new, the boards are therefore read again, until a read
+  brings no new one (D554), as `KanbanWeb.AgentsLive.BoardTopics.follow/2` does.
   """
   @spec sync_boards(Socket.t(), String.t() | [String.t()]) :: Socket.t()
   def sync_boards(%Socket{} = socket, prefix) when is_binary(prefix),
@@ -134,22 +139,22 @@ defmodule KanbanWeb.MeChannel do
         prefixes
       )
       when is_list(prefixes) do
-    wanted = scope |> Boards.list_app_board_ids() |> MapSet.new()
-    lost = MapSet.difference(current, wanted)
+    wanted = board_ids(scope)
     gained = MapSet.difference(wanted, current)
 
-    Enum.each(prefixes, fn prefix ->
-      each_topic(lost, prefix, &Phoenix.PubSub.unsubscribe/2)
-      each_topic(gained, prefix, &Phoenix.PubSub.subscribe/2)
-    end)
+    each_topic(MapSet.difference(current, wanted), prefixes, &Phoenix.PubSub.unsubscribe/2)
+    each_topic(gained, prefixes, &Phoenix.PubSub.subscribe/2)
 
-    assign(socket, :board_ids, wanted)
+    socket = assign(socket, :board_ids, wanted)
+    if Enum.empty?(gained), do: socket, else: sync_boards(socket, prefixes)
   end
 
-  defp each_topic(ids, prefix, fun),
-    do: Enum.each(ids, &fun.(Kanban.PubSub, board_topic(prefix, &1)))
+  defp board_ids(scope), do: scope |> Boards.list_app_board_ids() |> MapSet.new()
 
-  defp board_topic(prefix, id), do: "#{prefix}:#{id}"
+  defp each_topic(ids, prefixes, fun) do
+    for id <- ids, prefix <- prefixes, do: fun.(Kanban.PubSub, "#{prefix}:#{id}")
+    :ok
+  end
 
   @doc """
   Subscribes the channel process to the person's notification topic

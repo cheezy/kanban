@@ -272,7 +272,45 @@ defmodule Kanban.ReviewsTest do
       assert %Kanban.Columns.Column{} = task.column
       assert %Kanban.Boards.Board{} = task.column.board
     end
+
+    for {read, source} <- [{"the task", "tasks"}, {"its column", "columns"}] do
+      test "leaves out a task whose board is deleted right after #{read} is read",
+           %{user: user, column: column} do
+        lost_board = board_fixture(user)
+        lost = lost_board |> column_fixture(%{name: "Review"}) |> pending_task!()
+        kept = pending_task!(column)
+
+        assert Reviews.list_pending_reviews() |> Enum.map(& &1.id) |> Enum.sort() == [
+                 lost.id,
+                 kept.id
+               ]
+
+        after_read(unquote(source), fn -> {:ok, _} = Boards.delete_board(lost_board, user) end)
+
+        assert [%{id: id}] = Reviews.list_pending_reviews()
+        assert id == kept.id
+        assert_received :changed
+      end
+    end
   end
+
+  # Runs `change` once, right after the next read of `source` and before the next step.
+  # A handler that raises is only logged, so the test asserts the `:changed` message.
+  defp after_read(source, change) do
+    id = make_ref()
+    config = %{id: id, source: source, change: change, test: self()}
+    :ok = :telemetry.attach(id, [:kanban, :repo, :query], &__MODULE__.on_read/4, config)
+    on_exit(fn -> :telemetry.detach(id) end)
+  end
+
+  @doc false
+  def on_read(_event, _measurements, %{source: source}, %{source: source} = config) do
+    :telemetry.detach(config.id)
+    config.change.()
+    send(config.test, :changed)
+  end
+
+  def on_read(_event, _measurements, _metadata, _config), do: :ok
 
   describe "pending_review?/1" do
     test "agrees with list_pending_reviews/1 over every condition", %{

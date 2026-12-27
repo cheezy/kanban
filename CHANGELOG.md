@@ -74,6 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A board deleted at the wrong moment no longer stops the apps' live updates.** When a board with a task waiting for review was deleted just as the app's Now list was being built, the app lost its live connection and showed the deleted board's review until it connected again. Stride now leaves that review out.
 - **Closing a dialog keeps your place on the page.** Closing the **Release task** dialog with Escape or its close button put the keyboard focus on the agent's tile instead of the button, and closing a dialog on a board, such as **Edit task**, put it nowhere. However you close a dialog, the focus now goes back to what opened it. After a release, whose button is gone, it goes to the panel's column or the agent's page.
 - **Three more dialogs work better by keyboard.** Escape in an attachment's preview closes only the preview, not the task dialog behind it. **Keep editing** in an agent's comment dialog puts the focus back in your text. The **Date range** dialog of the archive has a name for screen readers, closes with Escape, and returns the focus to its button after **Apply** or **Clear**.
 - **A comment edited in two tabs no longer loses the first change.** When the same comment was open for editing in two tabs, the second **Save** replaced the first one without a word. Stride now keeps your text in the box, shows the newer text above it, and replaces it only when you click **Save** again.
