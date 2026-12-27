@@ -36,6 +36,32 @@ defmodule Kanban.Agents.ClaimsTest do
     held |> Claims.held_refs(states, outcomes) |> Enum.map(&elem(&1, 1))
   end
 
+  describe "held_unclaimed?/1 and agents_work?/1 (D540)" do
+    test "unclaimed work of an agent in Doing or Review is held, archived or not" do
+      made = task(%{claimed_by_agent: nil, type: :work})
+      completed = %{made | created_by_agent: nil, completed_by_agent: "Runner"}
+
+      for task <- [made, completed, %{made | archived_at: ~U[2026-01-01 10:00:00Z]}],
+          column <- ["Doing", "Review"],
+          do: assert(Claims.held_unclaimed?(%{task | column: %{name: column}}))
+    end
+
+    test "a claim, another column, a goal and a person's own work are not" do
+      made = task(%{claimed_by_agent: nil, type: :work})
+
+      for attrs <- [
+            %{claimed_by_agent: "Runner"},
+            %{column: %{name: "Ready"}},
+            %{column: %{name: "Done"}},
+            %{type: :goal},
+            %{created_by_agent: nil}
+          ],
+          do: refute(made |> Map.merge(attrs) |> Claims.held_unclaimed?())
+
+      refute Claims.agents_work?(%{made | created_by_agent: nil})
+    end
+  end
+
   describe "held_refs/3 entry id and via (W3299)" do
     test "an entry carries its task's id" do
       held = [task(%{id: 41, identifier: "W1"}), task(%{id: 42, identifier: "W2"})]

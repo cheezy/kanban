@@ -58,6 +58,24 @@ defmodule Kanban.Agents.Claims do
   end
 
   @doc """
+  Whether an agent is shown to hold a task that nobody has claimed: unclaimed work in
+  Doing or Review that an agent created or completed, the fallback of `holds?/2`. The
+  task needs its `column` loaded. Archived work counts too, so that a change which
+  archives or restores such a task can be told apart from one that shows nowhere.
+  """
+  @spec held_unclaimed?(map()) :: boolean()
+  def held_unclaimed?(%{type: :goal}), do: false
+
+  def held_unclaimed?(task) do
+    task.claimed_by_agent == nil and agents_work?(task) and
+      (Agents.doing?(task) or Agents.in_review?(task))
+  end
+
+  @doc "Whether an agent created or completed a task."
+  @spec agents_work?(map()) :: boolean()
+  def agents_work?(task), do: (task.created_by_agent || task.completed_by_agent) != nil
+
+  @doc """
   Whether an identity created or completed a task, the owner matching on that
   side: the attribution rule from before claims, and the fallback for a task
   with no live claim.

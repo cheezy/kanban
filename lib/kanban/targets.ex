@@ -45,6 +45,7 @@ defmodule Kanban.Targets do
   import Ecto.Query, warn: false
 
   alias Kanban.Accounts.Scope
+  alias Kanban.Agents.NameChanges
   alias Kanban.Boards
   alias Kanban.Repo
   alias Kanban.Targets.DeliveryTarget
@@ -261,10 +262,7 @@ defmodule Kanban.Targets do
 
       user ->
         if owner?(target, user) do
-          target
-          |> DeliveryTarget.changeset(attrs)
-          |> Repo.update()
-          |> TargetTelemetry.updated(target)
+          target |> DeliveryTarget.changeset(attrs) |> save() |> TargetTelemetry.updated(target)
         else
           {:error, :not_authorized}
         end
@@ -303,7 +301,7 @@ defmodule Kanban.Targets do
          :complete <- Progress.derive_target_status(scope, target) do
       target
       |> DeliveryTarget.archive_changeset(%{archived_at: DateTime.utc_now()})
-      |> Repo.update()
+      |> save()
       |> TargetTelemetry.archived(target)
     else
       {:error, :not_found} -> {:error, :not_found}
@@ -327,10 +325,13 @@ defmodule Kanban.Targets do
     with {:ok, target} <- get_owned_target(scope, id) do
       target
       |> DeliveryTarget.archive_changeset(%{archived_at: nil})
-      |> Repo.update()
+      |> save()
       |> TargetTelemetry.unarchived(target)
     end
   end
+
+  # The open agent pages show the target of a held task's goal.
+  defp save(changeset), do: changeset |> Repo.update() |> NameChanges.target_updated(changeset)
 
   @doc """
   Attaches `goal` to `target` by setting `goal.target_id`.

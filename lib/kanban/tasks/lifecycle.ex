@@ -372,7 +372,10 @@ defmodule Kanban.Tasks.Lifecycle do
 
         Enum.each(children, fn child ->
           updated_child = Map.fetch!(changes, {:child, child.id})
-          Broadcaster.broadcast_task_change(updated_child, :task_updated)
+
+          Broadcaster.broadcast_task_change(updated_child, :task_updated,
+            agent_event: :claimed_task_changed
+          )
         end)
 
         {:ok, updated_goal}

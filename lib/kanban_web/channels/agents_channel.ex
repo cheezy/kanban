@@ -13,9 +13,12 @@ defmodule KanbanWeb.AgentsChannel do
   full roster and goal progress.
 
   An `{:agent_event, _}` on a board's agents topic (a task created, claimed,
-  completed or reviewed, or a claimed task archived, unarchived, deleted or
-  moved to another column), a `{Kanban.Boards, :members_changed, board_id}`
-  broadcast on its board topic, a `board_access_changed` notification, or a
+  completed or reviewed, or a claimed task archived, unarchived, deleted, moved
+  to another column, or given a new assignee, review setting, status or goal; or a
+  goal given a new status), a `{Kanban.Agents, :owner_renamed, board_id}` there
+  (`Kanban.Agents.NameChanges`), a
+  `{Kanban.Boards, :members_changed, board_id}` broadcast on its board topic, a
+  `board_access_changed` notification, or a
   `{Kanban.Boards, :access_gained, board_ids}` signal naming a board the
   channel does not cover yet (`Kanban.Boards.AccessSignal`, D466: every
   gain, one that sends no notification included, such as a board moved into
@@ -70,6 +73,9 @@ defmodule KanbanWeb.AgentsChannel do
   end
 
   def handle_info({:agent_event, _event}, socket),
+    do: {:noreply, MeChannel.request_rebuild(socket)}
+
+  def handle_info({Kanban.Agents, :owner_renamed, _board_id}, socket),
     do: {:noreply, MeChannel.request_rebuild(socket)}
 
   def handle_info(:session_silent, socket),

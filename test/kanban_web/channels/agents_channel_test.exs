@@ -309,6 +309,63 @@ defmodule KanbanWeb.AgentsChannelTest do
       assert payload == expected(ctx.scope)
     end
 
+    # D540: the channel hears the agents topic alone, not the board's own.
+    test "a held task given to another person leaves its old holder on an open channel", ctx do
+      task = task_fixture(ctx.cols["Ready"])
+
+      {:ok, claimed, _hook} =
+        Kanban.Tasks.claim_next_task([], ctx.user, ctx.board.id, task.identifier, "Claude")
+
+      colleague = user_fixture()
+      {:ok, _} = Boards.add_user_to_board(ctx.board, colleague, :modify, ctx.user)
+
+      join!(ctx.device)
+      assert_push "agents", %{data: %{agents: [%{current_tasks: [_held]}]}} = before
+      assert before == expected(ctx.scope)
+
+      {:ok, _} = Kanban.Tasks.update_task(claimed, %{assigned_to_id: colleague.id})
+
+      payload = assert_agents_until(&(&1 != before))
+      assert payload == expected(ctx.scope)
+    end
+
+    # D540: the next three were found by its exploratory session.
+    test "a task an agent made enters and leaves an open channel with Doing", ctx do
+      task = agent_task(ctx.cols["Backlog"], %{created_by_id: ctx.user.id})
+      join!(ctx.device)
+      assert_push "agents", before
+      refute match?(%{data: %{agents: [%{current_tasks: [_held]}]}}, before)
+
+      {:ok, moved} = Kanban.Tasks.move_task(task, ctx.cols["Doing"], 0)
+      held = assert_agents_until(&match?(%{data: %{agents: [%{current_tasks: [_held]}]}}, &1))
+      assert held == expected(ctx.scope)
+
+      {:ok, _} = Kanban.Tasks.delete_task(moved, ctx.user)
+      assert assert_agents_until(&(&1 != held)) == expected(ctx.scope)
+    end
+
+    test "a goal completed in its edit form leaves an open channel", ctx do
+      goal = task_fixture(ctx.cols["Backlog"], %{type: :goal})
+      agent_task(ctx.cols["Doing"], %{created_by_id: ctx.user.id, parent_id: goal.id})
+      join!(ctx.device)
+      assert_push "agents", %{data: %{goals: [%{identifier: _}]}}
+
+      {:ok, _} = goal |> Repo.reload!() |> Kanban.Tasks.update_task(%{status: :completed})
+      payload = assert_agents_until(&match?(%{data: %{goals: []}}, &1))
+      assert payload == expected(ctx.scope)
+    end
+
+    test "a renamed owner has the new name on an open channel", ctx do
+      agent_task(ctx.cols["Doing"], %{created_by_id: ctx.user.id})
+      join!(ctx.device)
+      assert_push "agents", before
+
+      {:ok, _} = Kanban.Accounts.update_user_name(ctx.user, %{name: "Renamed Person"})
+      payload = assert_agents_until(&(&1 != before))
+      assert payload == expected(ctx.scope)
+      assert %{data: %{agents: [%{owner: %{name: "Renamed Person"}}]}} = payload
+    end
+
     test "the roster is taken in the device's time zone", ctx do
       # A completion that falls on today in one of UTC and the device's zone
       # and on yesterday in the other, so the zone changes the "today" count.

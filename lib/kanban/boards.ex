@@ -23,6 +23,7 @@ defmodule Kanban.Boards do
 
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
+  alias Kanban.Agents.NameChanges
   alias Kanban.Boards.AppBoards
   alias Kanban.Boards.Assignable
   alias Kanban.Boards.Board
@@ -274,6 +275,7 @@ defmodule Kanban.Boards do
       changeset
       |> Repo.update()
       |> BoardTelemetry.updated(changeset, user)
+      |> NameChanges.board_renamed(changeset)
     else
       {:error, :unauthorized}
     end

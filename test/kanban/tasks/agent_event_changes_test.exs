@@ -1,8 +1,9 @@
 defmodule Kanban.Tasks.AgentEventChangesTest do
   @moduledoc """
   The `:change` agent event (D507): archiving, unarchiving, deleting or moving a
-  claimed task by hand tells the open agent pages, once and only on the task's
-  own board. Every other change to a task sends none.
+  claimed task by hand, or editing its assignee, review setting, status or goal
+  (D540), tells the open agent pages, once and only on the task's own board. Every
+  other change to a task sends none.
   """
   # Not async: the bulk actions are a paid feature, read from the global
   # :plans_enforced environment that other tests switch on.
@@ -13,6 +14,7 @@ defmodule Kanban.Tasks.AgentEventChangesTest do
   import Kanban.BoardsFixtures
   import Kanban.TasksFixtures
 
+  alias Kanban.Boards
   alias Kanban.Columns
   alias Kanban.Tasks
   alias Kanban.Tasks.Broadcaster
@@ -134,6 +136,200 @@ defmodule Kanban.Tasks.AgentEventChangesTest do
       assert change.board_id == ctx.board.id
       assert %DateTime{} = change.at
     end
+  end
+
+  describe "an edit of who holds a claimed task or who must act on it (D540)" do
+    setup ctx do
+      %{colleague: user_fixture(), goal: task_fixture(ctx.cols["Backlog"], %{type: :goal})}
+    end
+
+    test "update: a new assignee on a held task is announced to the agents pages", ctx do
+      agent_events()
+      {:ok, _} = Tasks.update_task(ctx.task, %{assigned_to_id: ctx.colleague.id})
+      assert changes(agent_events()) == [{:change, ctx.task.id, @agent}]
+    end
+
+    test "update: clearing Needs Review is announced", ctx do
+      task = claimed(ctx.cols, ctx.user, %{needs_review: true})
+      agent_events()
+
+      {:ok, task} = Tasks.update_task(task, %{needs_review: false})
+      assert changes(agent_events()) == [{:change, task.id, @agent}]
+
+      {:ok, _} = Tasks.api_update_task(task, %{"needs_review" => true})
+      assert changes(agent_events()) == [{:change, task.id, @agent}]
+    end
+
+    test "update: a new goal and no goal are each announced", ctx do
+      agent_events()
+
+      for goal_id <- [ctx.goal.id, nil] do
+        {:ok, _} = ctx.task |> Repo.reload!() |> Tasks.update_task(%{parent_id: goal_id})
+        assert changes(agent_events()) == [{:change, ctx.task.id, @agent}]
+      end
+    end
+
+    test "update: a status set to Open is announced, also when it clears the claim", ctx do
+      agent_events()
+      {:ok, _} = Tasks.update_task(ctx.task, %{status: :open})
+      assert changes(agent_events()) == [{:change, ctx.task.id, @agent}]
+
+      {:ok, done} = ctx.cols |> claimed(ctx.user) |> Tasks.move_task(ctx.cols["Done"], 0)
+      agent_events()
+      {:ok, reopened} = Tasks.update_task(done, %{status: :open})
+      assert reopened.claimed_by_agent == nil
+      assert changes(agent_events()) == [{:change, done.id, @agent}]
+    end
+
+    test "update: one save is announced once", ctx do
+      agent_events()
+
+      attrs = %{
+        assigned_to_id: ctx.colleague.id,
+        needs_review: true,
+        parent_id: ctx.goal.id,
+        status: :open,
+        title: "Another title"
+      }
+
+      {:ok, _} = Tasks.update_task(ctx.task, attrs)
+      assert changes(agent_events()) == [{:change, ctx.task.id, @agent}]
+    end
+
+    test "update: the same edit on a task nobody holds is not announced", ctx do
+      task = task_fixture(ctx.cols["Doing"])
+      agent_events()
+
+      attrs = %{assigned_to_id: ctx.colleague.id, needs_review: true, parent_id: ctx.goal.id}
+      {:ok, _} = Tasks.update_task(task, attrs)
+      assert agent_events() == []
+    end
+
+    test "update: a description edit is not announced", ctx do
+      agent_events()
+
+      {:ok, _} =
+        Tasks.update_task(ctx.task, %{description: "More to read", priority: :critical})
+
+      assert agent_events() == []
+    end
+
+    test "a goal's new assignee is announced for each held task it passes to", ctx do
+      held = claimed(ctx.cols, ctx.user, %{parent_id: ctx.goal.id})
+      _unclaimed = task_fixture(ctx.cols["Ready"], %{parent_id: ctx.goal.id})
+      goal = Repo.reload!(ctx.goal)
+      agent_events()
+
+      {:ok, _} = Tasks.update_task(goal, %{assigned_to_id: ctx.colleague.id})
+      assert Repo.reload!(held).assigned_to_id == ctx.colleague.id
+      assert changes(agent_events()) == [{:change, held.id, @agent}]
+    end
+  end
+
+  # Found by the exploratory session of D540.
+  test "a held task that its dependencies block and unblock sends an event each time", ctx do
+    held = ctx.cols["Ready"] |> task_fixture() |> claim_task_fixture(@agent, ctx.user)
+    unclaimed = task_fixture(ctx.cols["Ready"])
+    waited_for = task_fixture(ctx.cols["Doing"])
+    agent_events()
+
+    for task <- [held, unclaimed],
+        do: {:ok, _} = Tasks.update_task(task, %{dependencies: [waited_for.identifier]})
+
+    assert Repo.reload!(held).status == :blocked
+    assert changes(agent_events()) == [{:change, held.id, @agent}]
+
+    {:ok, _} = Tasks.move_task(waited_for, ctx.cols["Done"], 0)
+    assert Repo.reload!(held).status != :blocked
+    assert changes(agent_events()) == [{:change, held.id, @agent}]
+  end
+
+  # An agent is shown to hold a task it made that lies in Doing or Review, also when
+  # nobody claimed it (`Kanban.Agents.Claims.holds?/2`).
+  describe "a task an agent made and nobody claimed (D540)" do
+    setup ctx do
+      agent_events()
+      %{made: task_fixture(ctx.cols["Backlog"], %{created_by_agent: @agent})}
+    end
+
+    defp drag(task, column) do
+      {:ok, moved} = task |> Repo.reload!() |> Tasks.move_task(column, 0)
+      moved
+    end
+
+    test "moving it into or out of Doing and Review by hand sends an event", ctx do
+      agent_events()
+
+      for column <- ["Doing", "Review", "Backlog", "Review", "Done"] do
+        drag(ctx.made, ctx.cols[column])
+        assert changes(agent_events()) == [{:change, ctx.made.id, @agent}], column
+      end
+    end
+
+    test "a bulk move into and out of Doing sends an event", ctx do
+      agent_events()
+
+      for column <- ["Doing", "Backlog"] do
+        {:ok, %{count: 1}} =
+          BulkActions.move(ctx.scope, ctx.board, [ctx.made.id], ctx.cols[column].id)
+
+        assert changes(agent_events()) == [{:change, ctx.made.id, @agent}], column
+      end
+    end
+
+    test "archiving, restoring and deleting it in Doing each send an event", ctx do
+      task = drag(ctx.made, ctx.cols["Doing"])
+      agent_events()
+
+      {:ok, archived} = Tasks.archive_task(task)
+      assert changes(agent_events()) == [{:change, task.id, @agent}]
+      {:ok, restored} = Tasks.unarchive_task(archived)
+      assert changes(agent_events()) == [{:change, task.id, @agent}]
+      {:ok, _} = Tasks.delete_task(restored, ctx.user)
+      assert changes(agent_events()) == [{:change, task.id, @agent}]
+    end
+
+    # Nothing shows who made a task that waits, so the pages have nothing to read.
+    test "outside Doing and Review its changes send none", ctx do
+      agent_events()
+      task = drag(ctx.made, ctx.cols["Ready"])
+      {:ok, task} = Tasks.update_task(task, %{needs_review: true})
+      {:ok, archived} = Tasks.archive_task(task)
+      {:ok, _} = Tasks.delete_task(archived, ctx.user)
+      assert agent_events() == []
+    end
+
+    test "an edit of a goal it made in Doing sends none", ctx do
+      goal = task_fixture(ctx.cols["Doing"], %{type: :goal, created_by_agent: @agent})
+      agent_events()
+      {:ok, _} = Tasks.update_task(goal, %{needs_review: true})
+      assert agent_events() == []
+    end
+  end
+
+  test "a new status of a goal sends one agent event, a new title none", ctx do
+    goal = task_fixture(ctx.cols["Backlog"], %{type: :goal})
+    agent_events()
+
+    {:ok, goal} = Tasks.update_task(goal, %{title: "Another title"})
+    assert agent_events() == []
+
+    {:ok, _} = Tasks.update_task(goal, %{status: :completed})
+    assert changes(agent_events()) == [{:change, goal.id, nil}]
+  end
+
+  test "a bulk assignment sends one agent event for each claimed task it changed", ctx do
+    second = claimed(ctx.cols, ctx.user)
+    unclaimed = task_fixture(ctx.cols["Ready"])
+    colleague = user_fixture()
+    {:ok, _} = Boards.add_user_to_board(ctx.board, colleague, :modify, ctx.user)
+    agent_events()
+
+    ids = [ctx.task.id, second.id, unclaimed.id]
+    {:ok, %{count: 3}} = BulkActions.assign(ctx.scope, ctx.board, ids, colleague.id)
+
+    assert agent_events() |> changes() |> Enum.sort() ==
+             Enum.sort([{:change, ctx.task.id, @agent}, {:change, second.id, @agent}])
   end
 
   describe "a change that sends none" do

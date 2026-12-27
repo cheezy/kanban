@@ -10,6 +10,7 @@ defmodule KanbanWeb.SCIM.UserControllerTest do
   import Kanban.OrganizationsFixtures
   import Kanban.SCIMFixtures
   import Kanban.SSOFixtures
+  import Kanban.TasksFixtures
 
   alias Kanban.Accounts
   alias Kanban.ApiTokens
@@ -136,6 +137,22 @@ defmodule KanbanWeb.SCIM.UserControllerTest do
 
     assert replaced["displayName"] == "Grace Hopper"
     assert replaced["externalId"] == "ext-9"
+  end
+
+  test "a new name from the identity provider reaches the open agent pages (D540)", ctx do
+    created =
+      scim_json(post(ctx.conn, ~p"/scim/v2/Users", %{"userName" => email(ctx.domain)}), 201)
+
+    board = user_fixture() |> ai_optimized_board_fixture()
+    [column | _rest] = Kanban.Columns.list_columns(board)
+    task_fixture(column, %{assigned_to_id: String.to_integer(created["id"])})
+    Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{board.id}")
+
+    body = %{"userName" => created["userName"], "displayName" => "Grace Hopper"}
+    scim_json(put(ctx.conn, ~p"/scim/v2/Users/#{created["id"]}", body), 200)
+
+    board_id = board.id
+    assert_receive {Kanban.Agents, :owner_renamed, ^board_id}
   end
 
   test "a deprovisioned user's board API token stops working", ctx do

@@ -62,8 +62,8 @@ defmodule KanbanWeb.AgentsLive.WallState do
   The Up next card is the page's as well, and only a load changes its tasks. It is nil
   until the first one, so the page never says that nothing is ready before it has
   looked. `changed_by?/2` says which changes need a load: no agent event reports an
-  unclaimed task that is moved, reordered, edited, archived or unblocked, a task
-  completed or reopened in its edit form, or a new title of a task an agent holds.
+  unclaimed task that is moved, reordered, edited, archived, unblocked, or completed or
+  reopened in its edit form, or a new title of a task an agent holds.
 
   A broadcast's event also joins the latest activity when its board is shown,
   whether or not the wall holds its task. Otherwise only a load changes the
@@ -198,7 +198,8 @@ defmodule KanbanWeb.AgentsLive.WallState do
       ShownEdits.on_wall?(assigns, task)
   end
 
-  # A status saved in the edit form sends no agent event (D524).
+  # A status saved in the edit form of a task no agent is shown to hold sends no agent
+  # event (D524).
   defp finished_changed?(%{finished_today: rows} = assigns, task),
     do: Enum.any?(rows, &(&1.id == task.id)) != finished_today?(assigns, task)
 

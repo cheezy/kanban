@@ -348,6 +348,15 @@ defmodule KanbanWeb.AgentsLive do
   def handle_info({Kanban.Tasks, :tasks_bulk_archived, board_id}, socket),
     do: {:noreply, refresh_on_board(socket, %{board_id: board_id})}
 
+  # What the page names beside the tasks (`Kanban.Agents.NameChanges`): a board in the
+  # menu, or a tile's owner or target.
+  def handle_info({Kanban.Agents, :board_renamed, _board_id}, socket),
+    do: {:noreply, sync_boards(socket, read_boards(socket))}
+
+  def handle_info({Kanban.Agents, event, board_id}, socket)
+      when event in [:owner_renamed, :target_changed],
+      do: {:noreply, refresh_on_board(socket, %{board_id: board_id})}
+
   # The step itself arrives as `{:agent_activity, _}`, so this one, which is for the
   # apps, causes no reload.
   def handle_info({:agent_event, %{kind: :step}}, socket), do: {:noreply, socket}

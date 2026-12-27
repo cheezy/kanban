@@ -156,6 +156,11 @@ defmodule KanbanWeb.AgentsLive.Live do
 
   def handle_info({:agent_event, _payload}, socket), do: {:noreply, schedule_refresh(socket)}
 
+  # The panel names the agent's owner and the target of a goal, but no board.
+  def handle_info({Kanban.Agents, event, _board_id}, socket)
+      when event in [:owner_renamed, :target_changed],
+      do: {:noreply, schedule_refresh(socket)}
+
   def handle_info(:tick, %{assigns: %{content: %{} = panel}} = socket),
     do: {:noreply, socket |> assign(content: LivePanel.refresh(panel)) |> Tick.schedule()}
 

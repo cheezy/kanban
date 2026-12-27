@@ -15,6 +15,7 @@ defmodule KanbanWeb.AgentsLive.HeldTaskEditTest do
   import Kanban.TasksFixtures
   import Phoenix.LiveViewTest
 
+  alias Kanban.Accounts
   alias Kanban.Accounts.Scope
   alias Kanban.Boards
   alias Kanban.Columns
@@ -290,6 +291,179 @@ defmodule KanbanWeb.AgentsLive.HeldTaskEditTest do
 
       edit(task, %{title: @new_title})
       refute reads_again?(view)
+    end
+  end
+
+  # Who holds a task, or who must act on it, changes in an ordinary edit (D540).
+  describe "an edit of the assignee, the review setting, the status or the goal" do
+    setup %{team: team} do
+      colleague = user_fixture(%{name: "Grace Hopper"})
+      {:ok, _} = Boards.add_user_to_board(team.board, colleague, :modify, team.owner)
+      %{colleague: colleague}
+    end
+
+    defp in_review(team, task) do
+      Task
+      |> where([t], t.id == ^task.id)
+      |> Repo.update_all(
+        set: [column_id: team.cols["Review"].id, needs_review: true, completed_by_agent: @agent]
+      )
+    end
+
+    # What the page shows of its tiles, without the times.
+    defp tiles(view) do
+      for tile <-
+            view |> render() |> LazyHTML.from_document() |> LazyHTML.query("[data-wall-tile]"),
+          do: {LazyHTML.attribute(tile, "id"), LazyHTML.attribute(tile, "aria-label")}
+    end
+
+    test "Task form: a new assignee in one session changes the open wall in another",
+         %{conn: conn, team: team, task: task, colleague: colleague} do
+      session =
+        build_conn()
+        |> log_in_user(colleague)
+        |> open(~p"/boards/#{team.board}/tasks/#{task}/edit")
+
+      wall = open(conn)
+      own = open(conn, own_page(team))
+      refute has_element?(wall, tile(task), "Grace Hopper")
+      assert has_element?(own, @panel_task, task.title)
+
+      session
+      |> form("#task-form", task: %{assigned_to_id: colleague.id})
+      |> render_submit()
+
+      follow(wall)
+      assert has_element?(wall, tile(task), "Grace Hopper")
+      follow(own, :refresh)
+      refute has_element?(own, @panel_task)
+    end
+
+    test "clearing Needs Review takes a task in Review out of Needs you",
+         %{conn: conn, team: team, task: task} do
+      in_review(team, task)
+      wall = open(conn)
+      own = open(conn, own_page(team))
+      assert has_element?(wall, "#wall-needs-you #{tile(task)}")
+
+      edit(task, %{needs_review: false})
+      follow(wall)
+      refute has_element?(wall, "#wall-needs-you #{tile(task)}")
+      follow(own, :refresh)
+    end
+
+    test "a status set to Open and a new goal are followed by both pages",
+         %{conn: conn, team: team, task: task} do
+      goal = task_fixture(team.cols["Backlog"], %{type: :goal})
+
+      for attrs <- [%{status: :open}, %{parent_id: goal.id}] do
+        wall = open(conn)
+        own = open(conn, own_page(team))
+        edit(task, attrs)
+        follow(wall)
+        follow(own, :refresh)
+        assert tiles(wall) == tiles(open(conn))
+      end
+    end
+
+    # Edge case: the new assignee's agents are not visible to the viewer.
+    test "a viewer sees only what a fresh page would show them",
+         %{team: team, task: task, colleague: colleague} do
+      hidden = colleague |> team() |> claim()
+      viewer = user_fixture()
+      {:ok, _} = Boards.add_user_to_board(team.board, viewer, :read_only, team.owner)
+      conn = build_conn() |> log_in_user(viewer)
+      wall = open(conn)
+
+      edit(task, %{assigned_to_id: colleague.id})
+      follow(wall)
+
+      assert has_element?(wall, tile(task), "Grace Hopper")
+      refute has_element?(wall, tile(hidden))
+      assert tiles(wall) == tiles(open(conn))
+    end
+  end
+
+  # Found by the exploratory session of D540.
+  describe "a change of what is shown beside a held task" do
+    defp text(view), do: view |> render() |> LazyHTML.from_document() |> LazyHTML.text()
+
+    test "both pages show a task an agent made that is moved to Doing",
+         %{conn: conn, user: user, team: team} do
+      made =
+        task_fixture(team.cols["Backlog"], %{created_by_agent: @agent, created_by_id: user.id})
+
+      wall = open(conn)
+      own = open(conn, own_page(team))
+      refute has_element?(wall, tile(made))
+
+      {:ok, _} = Tasks.move_task(made, team.cols["Doing"], 0)
+      follow(wall)
+      assert has_element?(wall, tile(made))
+      follow(own, :refresh)
+      assert has_element?(own, @panel_task, made.title)
+    end
+
+    test "both pages show the owner's new name", %{conn: conn, user: user, team: team} do
+      # A new board makes the pages read again too, so it is there before they open.
+      empty = team(user).board
+      wall = open(conn)
+      own = open(conn, own_page(team))
+      other = open(conn, ~p"/agents?board_id=#{empty.id}")
+
+      {:ok, _} = Accounts.update_user_name(user, %{name: "Renamed Person"})
+      follow(wall)
+      follow(own, :refresh)
+      for view <- [wall, own], do: assert(text(view) =~ "Renamed Person")
+      refute reads_again?(other)
+    end
+
+    test "both pages follow the target of the task's goal",
+         %{conn: conn, team: team, task: task} do
+      scope = Scope.for_user(team.owner)
+      goal = task_fixture(team.cols["Backlog"], %{type: :goal})
+      target = delivery_target_fixture(team.owner, %{name: "Spring release"})
+      Task |> where([t], t.id == ^task.id) |> Repo.update_all(set: [parent_id: goal.id])
+      wall = open(conn)
+      own = open(conn, own_page(team))
+      wall_target = "#{tile(task)} [data-wall-tile-target]"
+      own_target = "[data-live-panel-target]"
+
+      both = fn check ->
+        follow(wall)
+        follow(own, :refresh)
+        check.(wall, wall_target)
+        check.(own, own_target)
+      end
+
+      {:ok, goal} = Targets.assign_goal(scope, goal, target)
+      both.(&assert(has_element?(&1, &2, "Spring release")))
+
+      {:ok, target} = Targets.update_target(scope, target, %{name: "Summer release"})
+      both.(&assert(has_element?(&1, &2, "Summer release")))
+
+      {:ok, target} = Targets.update_target(scope, target, %{target_date: ~D[2020-01-01]})
+      both.(fn _view, _target -> :ok end)
+      assert has_element?(own, "[data-live-panel-target-status=missed]")
+
+      {:ok, _} = Targets.update_target(scope, target, %{description: "Not shown here"})
+      refute reads_again?(wall)
+
+      {:ok, _} = Targets.unassign_goal(scope, goal)
+      both.(&refute(has_element?(&1, &2)))
+    end
+
+    test "the wall shows a board's new name", %{conn: conn, team: team} do
+      wall = open(conn)
+      {:ok, _} = Boards.update_board(team.board, %{name: "Renamed board"}, team.owner)
+      assert text(wall) =~ "Renamed board"
+      refute text(wall) =~ team.board.name
+    end
+
+    test "a board's new description reads nothing again", %{conn: conn, team: team} do
+      wall = open(conn)
+      {:ok, _} = Boards.update_board(team.board, %{description: "More to read"}, team.owner)
+      refute reads_again?(wall)
     end
   end
 

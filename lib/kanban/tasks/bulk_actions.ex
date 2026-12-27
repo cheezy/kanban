@@ -34,8 +34,8 @@ defmodule Kanban.Tasks.BulkActions do
   The writes then run in one `Ecto.Multi`, so an action succeeds or fails as
   a whole. When it changed anything, exactly one `:task_updated` broadcast is
   sent on the board's topic after the transaction commits — never one per
-  task. A move or an archive also sends one `:change` agent event per claimed
-  task it changed (`Kanban.Tasks.Broadcaster.broadcast_agent_event/3`), which
+  task. A move, an assign or an archive also sends one `:change` agent event per
+  claimed task it changed (`Kanban.Tasks.Broadcaster.broadcast_agent_event/3`), which
   open agent pages coalesce into one reload. A move, an assign or an archive
   that changed two or more tasks also names them to the open `/agents` pages
   (`Broadcaster.broadcast_tasks_changed/1`). Nothing is broadcast on failure,
@@ -289,14 +289,13 @@ defmodule Kanban.Tasks.BulkActions do
 
   # What the move changed, from the tasks read under the column locks before it
   # (`fetch_tasks/4` runs after `lock_board_columns/1`): the tasks it completed,
-  # which leaves out one already completed, and the moved tasks with the claims
-  # they had, for the agent events.
+  # which leaves out one already completed, and each moved task as it was before and
+  # after, for the agent events.
   defp with_before({:ok, summary}, before) do
     moves = Enum.zip(before, summary.changed)
     completed = for {old, new} <- moves, newly_completed?(old, new), do: new
-    held = for {old, new} <- moves, do: Broadcaster.with_claim_of(new, old)
 
-    {:ok, Map.merge(summary, %{completed: completed, held: held})}
+    {:ok, Map.merge(summary, %{completed: completed, moves: moves})}
   end
 
   defp with_before(error, _before), do: error
@@ -305,7 +304,7 @@ defmodule Kanban.Tasks.BulkActions do
 
   defp after_move(summary, board) do
     emit_webhooks(summary, board, :task_moved)
-    emit_agent_events(summary.held, board)
+    for {old, new} <- summary.moves, do: Broadcaster.broadcast_held_change(new, old, board.id)
     Enum.each(summary.completed, &Dependencies.unblock_after_move(&1, board.id))
     Enum.each(summary.completed, &CompletionAnnouncement.announce_finished/1)
   end
@@ -389,6 +388,7 @@ defmodule Kanban.Tasks.BulkActions do
   defp notify_assigned(summary, user, board) do
     Enum.each(summary.changed, &Events.task_assigned(&1, user))
     emit_webhooks(summary, board, :task_updated)
+    emit_agent_events(summary.changed, board)
   end
 
   defp after_archive(summary, board) do

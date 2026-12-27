@@ -12,6 +12,7 @@ defmodule Kanban.Tasks.Dependencies do
   alias Kanban.Columns.Column
   alias Kanban.Columns.Stage
   alias Kanban.Repo
+  alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.GoalTelemetry
   alias Kanban.Tasks.Task
   alias Kanban.Telemetry.AfterCommit
@@ -112,11 +113,14 @@ defmodule Kanban.Tasks.Dependencies do
 
   defp put_status(task, status) do
     with {:ok, updated_task} <- task |> Ecto.Changeset.change(%{status: status}) |> Repo.update() do
-      message = {:task_updated, updated_task}
-      topic = "board:#{task.column.board_id}"
+      board_id = task.column.board_id
 
       # An approval unblocks inside its transaction, so this waits for the commit.
-      AfterCommit.defer(fn -> Phoenix.PubSub.broadcast(Kanban.PubSub, topic, message) end)
+      AfterCommit.defer(fn ->
+        message = {:task_updated, updated_task}
+        Phoenix.PubSub.broadcast(Kanban.PubSub, "board:#{board_id}", message)
+        Broadcaster.broadcast_agent_event(updated_task, :claimed_task_changed, board_id)
+      end)
 
       {:ok, updated_task}
     end

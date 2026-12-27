@@ -21,6 +21,7 @@ defmodule Kanban.SCIM.Users do
 
   alias Kanban.Accounts
   alias Kanban.Accounts.User
+  alias Kanban.Agents.NameChanges
   alias Kanban.AuditLog
   alias Kanban.Organizations.OrganizationMember
   alias Kanban.Repo
@@ -350,7 +351,7 @@ defmodule Kanban.SCIM.Users do
   defp update_name(nil), do: []
 
   defp update_name(%Ecto.Changeset{} = changeset) do
-    {:ok, _user} = Repo.update(changeset)
+    {:ok, _user} = changeset |> Repo.update() |> NameChanges.owner_renamed(changeset)
     [:name]
   end
 

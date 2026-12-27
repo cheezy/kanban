@@ -23,6 +23,7 @@ defmodule Kanban.Accounts do
   alias Kanban.Accounts.UserNotifier
   alias Kanban.Accounts.UserTelemetry
   alias Kanban.Accounts.UserToken
+  alias Kanban.Agents.NameChanges
   alias Kanban.Telemetry.AfterCommit
   alias Kanban.Workspaces
 
@@ -218,6 +219,7 @@ defmodule Kanban.Accounts do
     changeset
     |> Repo.update()
     |> UserTelemetry.name_changed(changeset)
+    |> NameChanges.owner_renamed(changeset)
   end
 
   @doc """

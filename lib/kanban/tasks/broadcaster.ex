@@ -8,6 +8,8 @@ defmodule Kanban.Tasks.Broadcaster do
   """
 
   alias Kanban.AgentActivity.ActivityPayload
+  alias Kanban.Agents.Claims
+  alias Kanban.Agents.NameChanges
   alias Kanban.Columns.Column
   alias Kanban.Repo
   alias Kanban.Tasks.Task
@@ -31,7 +33,7 @@ defmodule Kanban.Tasks.Broadcaster do
   (`broadcast_agent_event/3`). `opts[:agent_event]` names another event for
   that topic alone: archiving, unarchiving, deleting or moving a task passes
   `:claimed_task_changed`. `opts[:claim_of]` is the task before a change that
-  may have cleared its claim (`with_claim_of/2`).
+  may have cleared its claim or moved it (`broadcast_held_change/3`).
   """
   def broadcast_task_change(%Task{} = task, event, opts \\ []) do
     task_with_column = Repo.preload(task, [:column, :created_by, :completed_by, :reviewed_by])
@@ -49,9 +51,7 @@ defmodule Kanban.Tasks.Broadcaster do
         {Kanban.Tasks, event, task_with_column}
       )
 
-      task_with_column
-      |> with_claim_of(Keyword.get(opts, :claim_of, task))
-      |> broadcast_agent_event(Keyword.get(opts, :agent_event, event), board_id)
+      tell_agents_topic(task_with_column, event, board_id, opts)
 
       emit_webhook(task_with_column, event, board_id, opts)
 
@@ -62,6 +62,16 @@ defmodule Kanban.Tasks.Broadcaster do
       )
     else
       Logger.warning("Cannot broadcast #{event} for task #{task.id} - no column found")
+    end
+  end
+
+  defp tell_agents_topic(task, event, board_id, opts) do
+    case Keyword.get(opts, :agent_event, event) do
+      :claimed_task_changed ->
+        broadcast_held_change(task, Keyword.get(opts, :claim_of, task), board_id)
+
+      agent_event ->
+        broadcast_agent_event(task, agent_event, board_id)
     end
   end
 
@@ -102,22 +112,55 @@ defmodule Kanban.Tasks.Broadcaster do
   or changed the agent's wait for its user (`Kanban.AgentActivity.UserWait`).
 
   `:claimed_task_changed` (kind `:change`) says that a claimed task was
-  archived, unarchived, deleted, moved to another column by hand or sent back to
-  Doing by a review, which can add it to or take it off what an agent is shown to
-  hold, or start a new round of its work. It is sent only for
-  a task with a claim recorded, or one with an agent's completion from before it was
-  reopened (`Kanban.Tasks.Reopening` clears that claim, D525); an ordinary edit
-  (`:task_updated`) sends nothing here, or every edit would reload every open
-  agent page.
+  archived, unarchived, deleted, moved to another column by hand, sent back to
+  Doing by a review, edited in its assignee, review setting, status or goal
+  (`broadcast_task_update/3`, D540), or blocked or unblocked by its dependencies
+  (`Kanban.Tasks.Dependencies`). Each can add it to or take it off what an agent
+  is shown to hold, start a new round of its work, or change who must act on it. It is
+  sent only for a task with a claim recorded, for one with an agent's completion from
+  before it was reopened (`Kanban.Tasks.Reopening` clears that claim, D525), or for one
+  an agent is shown to hold without a claim (`Kanban.Agents.Claims.held_unclaimed?/1`).
+  An edit of any other field, such as the title, sends nothing here, or every edit
+  would reload every open agent page.
+
+  `:goal_status_changed` (kind `:change`) says that an edit gave a goal a new status,
+  which can take it off the apps' list of open goals.
   """
   def broadcast_agent_event(
-        %Task{claimed_at: nil, claimed_by_agent: nil, completion_summary: nil},
+        %Task{claimed_at: nil, claimed_by_agent: nil, completion_summary: nil} = task,
         :claimed_task_changed,
-        _board_id
-      ),
-      do: :ok
+        board_id
+      ) do
+    if held_unclaimed?(task),
+      do: send_agent_event(task, :claimed_task_changed, board_id),
+      else: :ok
+  end
 
-  def broadcast_agent_event(%Task{} = task, event, board_id) do
+  def broadcast_agent_event(%Task{} = task, event, board_id),
+    do: send_agent_event(task, event, board_id)
+
+  @doc """
+  Sends `:claimed_task_changed` for a change of `before` into `task`, when either was held:
+  a move can take an unclaimed task out of what an agent is shown to hold, and a reopening
+  clears the claim, which the event still names.
+  """
+  @spec broadcast_held_change(Task.t(), Task.t(), integer()) :: :ok | {:error, term()}
+  def broadcast_held_change(%Task{} = task, %Task{} = before, board_id) do
+    task = with_claim_of(task, before)
+
+    if task.claimed_by_agent == nil and held_unclaimed?(before),
+      do: send_agent_event(task, :claimed_task_changed, board_id),
+      else: broadcast_agent_event(task, :claimed_task_changed, board_id)
+  end
+
+  # The column is read only for work of an agent, and when the loaded one is another.
+  defp held_unclaimed?(task),
+    do: Claims.agents_work?(task) and task |> with_column() |> Claims.held_unclaimed?()
+
+  defp with_column(%Task{column: %Column{id: id}, column_id: id} = task), do: task
+  defp with_column(%Task{} = task), do: Repo.preload(task, :column, force: true)
+
+  defp send_agent_event(task, event, board_id) do
     case agent_event_kind(event) do
       nil ->
         :ok
@@ -135,15 +178,12 @@ defmodule Kanban.Tasks.Broadcaster do
     end
   end
 
-  @doc """
-  `task` with the claim `before` had, when a change has cleared its own, so that
-  the event about a reopened task still names the agent that held it.
-  """
-  @spec with_claim_of(Task.t(), Task.t()) :: Task.t()
-  def with_claim_of(%Task{claimed_at: nil, claimed_by_agent: nil} = task, %Task{} = before),
+  # `task` with the claim `before` had, when the change cleared its own, so that the
+  # event about a reopened task still names the agent that held it.
+  defp with_claim_of(%Task{claimed_at: nil, claimed_by_agent: nil} = task, before),
     do: %{task | claimed_at: before.claimed_at, claimed_by_agent: before.claimed_by_agent}
 
-  def with_claim_of(%Task{} = task, %Task{}), do: task
+  defp with_claim_of(task, _before), do: task
 
   @doc """
   Broadcasts one stored activity event to the board-scoped
@@ -215,6 +255,7 @@ defmodule Kanban.Tasks.Broadcaster do
   defp agent_event_kind(:task_released), do: :release
   defp agent_event_kind(:task_step_recorded), do: :step
   defp agent_event_kind(:claimed_task_changed), do: :change
+  defp agent_event_kind(:goal_status_changed), do: :change
   defp agent_event_kind(:user_wait_changed), do: :user_wait
   defp agent_event_kind(_), do: nil
 
@@ -252,10 +293,37 @@ defmodule Kanban.Tasks.Broadcaster do
   emits no webhook: saving the task form unedited, or with only its labels
   changed (they are saved separately), changed nothing a receiver can see.
   `opts` are passed to `broadcast_task_change/3`.
+
+  An update that the agents topic would not hear of by itself goes there as
+  `:claimed_task_changed` when it changed a claimed task's assignee, review
+  setting, status or goal (`broadcast_agent_event/3`), and as `:goal_status_changed`
+  when it changed a goal's status. A goal's new target is reported too
+  (`Kanban.Agents.NameChanges`).
   """
   def broadcast_task_update(%Task{} = task, %Ecto.Changeset{} = changeset, opts \\ []) do
     opts = if changeset.changes == %{}, do: Keyword.put(opts, :webhook, false), else: opts
-    broadcast_task_change(task, classify_task_update_event(changeset), opts)
+    event = classify_task_update_event(changeset)
+    broadcast_task_change(task, event, held_change_opts(event, changeset) ++ opts)
+    if is_map_key(changeset.changes, :target_id), do: broadcast_new_target(task)
+    :ok
+  end
+
+  defp broadcast_new_target(task) do
+    case Repo.preload(task, :column) do
+      %{column: %Column{board_id: board_id}} -> NameChanges.goal_retargeted(board_id)
+      _task_without_a_column -> :ok
+    end
+  end
+
+  @held_change_fields [:assigned_to_id, :needs_review, :status, :parent_id]
+
+  defp held_change_opts(:task_status_changed, %{data: %Task{type: :goal}}),
+    do: [agent_event: :goal_status_changed]
+
+  defp held_change_opts(event, %{changes: changes, data: before}) do
+    if agent_event_kind(event) == nil and Enum.any?(@held_change_fields, &is_map_key(changes, &1)),
+      do: [agent_event: :claimed_task_changed, claim_of: before],
+      else: []
   end
 
   defp classify_task_update_event(changeset) do
