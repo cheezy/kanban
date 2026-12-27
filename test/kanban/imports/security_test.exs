@@ -76,6 +76,8 @@ defmodule Kanban.Imports.SecurityTest do
     import_draft_submitted: @common ++ [:run_id, :rewrite_id, :token_id, :task_count],
     import_rewrite_signed_off: @common ++ [:run_id, :rewrite_id, :dropped_count],
     import_rewrite_sent_back: @common ++ [:run_id, :rewrite_id, :dropped_count],
+    import_rewrite_rebuilt: @common ++ [:run_id, :rewrite_id],
+    import_rewrite_draft_discarded: @common ++ [:run_id, :rewrite_id],
     import_rewrite_left_in_jira: @common ++ [:run_id, :rewrite_id],
     import_action_refused: @common ++ [:run_id, :action]
   }

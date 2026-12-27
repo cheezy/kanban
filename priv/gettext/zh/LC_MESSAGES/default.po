@@ -20087,7 +20087,7 @@ msgstr "Jira 经办人"
 msgid "Jira issues"
 msgstr "Jira 事项"
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Keep it to %{count} characters or fewer."
 msgstr "不能超过 %{count} 个字符。"
@@ -20220,7 +20220,7 @@ msgstr "审阅草稿"
 msgid "Review the draft of %{name}"
 msgstr "审阅 %{name} 的草稿"
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Say why."
 msgstr "请说明原因。"
@@ -20315,7 +20315,7 @@ msgstr "还没有草稿。"
 msgid "These are the agent's own claims. Stride cannot check them: they clear no warning and replace no tick."
 msgstr "这些是代理自己的说法。Stride 无法核实：它们不会消除任何警告，也不能代替任何勾选。"
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This draft changed since you opened it. It is shown as it is now."
 msgstr "此草稿在你打开后已更改，现显示其最新状态。"
@@ -20325,7 +20325,7 @@ msgstr "此草稿在你打开后已更改，现显示其最新状态。"
 msgid "This is exactly what agents will read once the draft is signed off. Read every field, and tick each Jira issue once you have read it beside the tasks that cite it."
 msgstr "草稿签核后，代理读到的正是这些内容。请阅读每个字段，并在对照引用它的任务读完每个 Jira 事项后勾选它。"
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This text cannot be saved. Remove any odd characters."
 msgstr "此文本无法保存，请删除异常字符。"
@@ -20345,25 +20345,10 @@ msgstr "警告"
 msgid "Why is it dropped?"
 msgstr "为什么舍弃？"
 
-#: lib/kanban_web/live/import_live/rewrite_parts.ex
-#, elixir-autogen, elixir-format
-msgid "You marked %{id} dropped: %{reason}"
-msgstr "你已将 %{id} 标记为舍弃：%{reason}"
-
-#: lib/kanban_web/live/import_live/rewrite_parts.ex
-#, elixir-autogen, elixir-format
-msgid "You marked it dropped: %{reason}"
-msgstr "你已将其标记为舍弃：%{reason}"
-
 #: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
 msgid "by the agent: %{reason}"
 msgstr "由代理：%{reason}"
-
-#: lib/kanban_web/live/import_live/rewrite_report.ex
-#, elixir-autogen, elixir-format
-msgid "by you: %{reason}"
-msgstr "由你：%{reason}"
 
 #: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
@@ -20398,7 +20383,7 @@ msgid "%{count} line cited"
 msgid_plural "%{count} lines cited"
 msgstr[0] "引用了 %{count} 行"
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Every task is left out, so there is nothing to sign off."
 msgstr "所有任务都被排除，因此没有可签核的内容。"
@@ -20434,37 +20419,37 @@ msgstr[0] "已签核。已将 %{count} 个任务写入看板的 Backlog。"
 msgid "Signing off…"
 msgstr "正在签核…"
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Some Jira text is not covered. Cover or drop it before signing off."
 msgstr "部分 Jira 文本未被覆盖。请在签核前覆盖或放弃它。"
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Task %{number} cannot be written: %{errors}"
 msgstr "无法写入任务 %{number}：%{errors}"
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The board has no Backlog column to write the tasks to."
 msgstr "看板没有可写入任务的 Backlog 列。"
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The goal cannot be written: %{errors}"
 msgstr "无法写入目标：%{errors}"
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The goal this epic's tasks belong to is no longer on the board."
 msgstr "此史诗的任务所属的目标已不在看板上。"
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Tick every Jira issue and cover or drop every key before signing off."
 msgstr "签核前请勾选每个 Jira 问题，并覆盖或放弃每个键。"
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Tick every Jira issue before signing off."
 msgstr "签核前请勾选每个 Jira 问题。"
@@ -23089,3 +23074,80 @@ msgstr "较新的文本"
 #, elixir-autogen, elixir-format
 msgid "This comment was changed after you opened it, so your text was not saved."
 msgstr "此评论在您打开后已被更改，因此您的文本未保存。"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "An org-admin marked %{id} dropped: %{reason}"
+msgstr "组织管理员已将 %{id} 标记为舍弃：%{reason}"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "An org-admin marked it dropped: %{reason}"
+msgstr "组织管理员已将其标记为舍弃：%{reason}"
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Task %{number} cites only Jira issues that are no longer part of this rewrite. Leave the task out, or send the draft back."
+msgstr "任务 %{number} 引用的 Jira 问题都已不属于此重写。请排除该任务，或退回草稿。"
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle is being built. Nothing can be changed here until it is ready."
+msgstr "正在生成包。在它准备好之前，这里无法做任何更改。"
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle is ready."
+msgstr "包已准备好。"
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle is ready. Check the issues and what is uncovered before you sign off."
+msgstr "包已准备好。签核前请检查这些问题以及未覆盖的内容。"
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle was built again. Check the issues and what is uncovered before you act."
+msgstr "包已重新生成。操作前请检查这些问题以及未覆盖的内容。"
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The draft changed after you wrote this note, so it was not sent. Read the draft as it is now, then send the note again."
+msgstr "你写下此备注后草稿已更改，因此备注未发送。请阅读草稿的最新内容，然后重新发送备注。"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "There is no draft, so there is no coverage to show."
+msgstr "没有草稿，因此没有可显示的覆盖情况。"
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This draft was sent back or discarded by someone else."
+msgstr "此草稿已被其他人退回或放弃。"
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This rewrite was closed by someone else."
+msgstr "此重写已被其他人关闭。"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Your note was not sent:"
+msgstr "你的备注未发送："
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "by an org-admin: %{reason}"
+msgstr "由组织管理员：%{reason}"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira rewrite bundle rebuilt"
+msgstr "已重新生成 Jira 重写包"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira rewrite draft discarded"
+msgstr "已放弃 Jira 重写草稿"

@@ -8,8 +8,8 @@ defmodule Kanban.Imports do
   `Kanban.Imports.Scoping`, `Kanban.Imports.Fetch`, `Kanban.Imports.Paths`,
   `Kanban.Imports.MappingChoice`, `Kanban.Imports.People.Invites`,
   `Kanban.Imports.Importing`, `Kanban.Imports.Rewrites`,
-  `Kanban.Imports.Review`, `Kanban.Imports.Attachments.Retry`,
-  `Kanban.Imports.Undo`). Each action
+  `Kanban.Imports.Review`, `Kanban.Imports.Rebuild`,
+  `Kanban.Imports.Attachments.Retry`, `Kanban.Imports.Undo`). Each action
   that starts or advances an import checks `authorize/4` first: the
   `:jira_import` flag, then the plan gate on the destination workspace, then
   the caller's org-admin role, read at the moment of use
@@ -39,6 +39,7 @@ defmodule Kanban.Imports do
   alias Kanban.Imports.Planner
   alias Kanban.Imports.Policy
   alias Kanban.Imports.Queries
+  alias Kanban.Imports.Rebuild
   alias Kanban.Imports.Report
   alias Kanban.Imports.Review
   alias Kanban.Imports.Rewrite
@@ -245,6 +246,16 @@ defmodule Kanban.Imports do
   @spec send_back(Scope.t() | nil, Rewrite.t(), term(), keyword()) ::
           {:ok, Rewrite.t()} | {:error, Review.error()}
   defdelegate send_back(scope, rewrite, note, opts \\ []), to: Review
+
+  @doc "See `Kanban.Imports.Review.discard_draft/3`."
+  @spec discard_draft(Scope.t() | nil, Rewrite.t(), keyword()) ::
+          {:ok, Rewrite.t()} | {:error, Review.error()}
+  defdelegate discard_draft(scope, rewrite, opts \\ []), to: Review
+
+  @doc "See `Kanban.Imports.Rebuild.rebuild/3`."
+  @spec rebuild_rewrite(Scope.t() | nil, Rewrite.t(), keyword()) ::
+          {:ok, Rewrite.t()} | {:error, Rebuild.error()}
+  defdelegate rebuild_rewrite(scope, rewrite, opts \\ []), to: Rebuild, as: :rebuild
 
   @doc "See `Kanban.Imports.Review.retry_files/3`."
   @spec retry_files(Scope.t() | nil, Rewrite.t(), keyword()) ::

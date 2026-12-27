@@ -575,7 +575,13 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
 
     refute has_element?(view, "#drop-modal")
     refute has_element?(view, "#rewrite-uncovered li[data-key=PAY-3]")
-    assert has_element?(view, "#rewrite-dropped li[data-by=person]", "Done in Jira already")
+
+    assert has_element?(
+             view,
+             "#rewrite-dropped li[data-by=person]",
+             "by an org-admin: Done in Jira already"
+           )
+
     assert [%{"key" => "PAY-3", "reason" => "Done in Jira already"}] = review(ctx)["dropped"]
   end
 
@@ -612,6 +618,11 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
     assert has_element?(view, "#rewrite-read-only", "until the agent sends a new draft")
     refute has_element?(view, "#send-back-form")
     assert has_element?(view, "#leave-rewrite")
+
+    # No draft, so nothing is covered, uncovered, merged or split either.
+    assert has_element?(view, "#rewrite-coverage", "There is no draft, so there is no coverage")
+    refute has_element?(view, "#rewrite-uncovered")
+    refute has_element?(view, "#rewrite-merges")
   end
 
   test "a rewrite left in Jira is shown as closed", ctx do
@@ -701,6 +712,7 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
       leave_elsewhere(ctx)
 
       assert has_element?(view, "#rewrite-read-only", "This rewrite is closed.")
+      assert render(view) =~ "This rewrite was closed by someone else."
       refute render(view) =~ "This rewrite can no longer be left in Jira."
     end
 
@@ -719,7 +731,7 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
       leave_elsewhere(ctx)
 
       refute has_element?(view, "#drop-modal")
-      assert render(view) =~ "This draft changed since you opened it."
+      assert render(view) =~ "This rewrite was closed by someone else."
     end
   end
 
@@ -828,8 +840,8 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
       refute has_element?(view, "#sign-off[disabled]")
       assert has_element?(view, "#sign-off-hint", "exactly as shown here")
 
-      assert view |> element("#sign-off-version") |> render() =~
-               ~s(value="#{Repo.reload!(ctx.rewrite).draft_sha256}")
+      %{draft_sha256: draft, bundle_sha256: bundle} = Repo.reload!(ctx.rewrite)
+      assert view |> element("#sign-off-version") |> render() =~ ~s(value="#{draft}:#{bundle}")
 
       # Leaving every task out disables it again.
       view |> element("#leave-out-0") |> render_click()
@@ -840,9 +852,9 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
     test "a sign off sent while the draft is not signable writes nothing", ctx do
       ctx = signable_ctx(ctx)
       view = open_page(ctx)
-      version = Repo.reload!(ctx.rewrite).draft_sha256
+      %{draft_sha256: draft, bundle_sha256: bundle} = Repo.reload!(ctx.rewrite)
 
-      render_submit(view, "sign_off", %{"sign_off" => %{"draft_sha256" => version}})
+      render_submit(view, "sign_off", %{"sign_off" => %{"version" => "#{draft}:#{bundle}"}})
 
       assert render(view) =~ "Tick every Jira issue and cover or drop every key"
       assert Repo.reload!(ctx.rewrite).status == :drafted
@@ -872,7 +884,7 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
       tick_all(ctx)
       drop_uncovered(ctx)
 
-      render_submit(view, "sign_off", %{"sign_off" => %{"draft_sha256" => "an-older-draft"}})
+      render_submit(view, "sign_off", %{"sign_off" => %{"version" => "an-older-draft"}})
 
       assert render(view) =~ "This draft changed since you opened it."
       assert Repo.reload!(ctx.rewrite).status == :drafted

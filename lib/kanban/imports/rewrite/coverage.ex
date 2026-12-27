@@ -5,7 +5,8 @@ defmodule Kanban.Imports.Rewrite.Coverage do
   and decision 22): what Stride itself works out from the coverage map of a
   validated draft (`Kanban.Imports.Rewrite.Draft`) and the bundle the draft
   is checked against. It runs when the draft is received
-  (`Kanban.Imports.RewriteDrafts`) and again at sign-off
+  (`Kanban.Imports.RewriteDrafts`), when the bundle of a drafted rewrite is
+  built again (`Kanban.Imports.Rewrite.KeptDraft`) and at sign-off
   (`Kanban.Imports.Rewrite.Writer.Plan`), against the bundle stored then.
 
   `compute/3` reports:

@@ -20125,7 +20125,7 @@ msgstr ""
 msgid "Jira issues"
 msgstr ""
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Keep it to %{count} characters or fewer."
 msgstr ""
@@ -20258,7 +20258,7 @@ msgstr ""
 msgid "Review the draft of %{name}"
 msgstr ""
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Say why."
 msgstr ""
@@ -20353,7 +20353,7 @@ msgstr ""
 msgid "These are the agent's own claims. Stride cannot check them: they clear no warning and replace no tick."
 msgstr ""
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This draft changed since you opened it. It is shown as it is now."
 msgstr ""
@@ -20363,7 +20363,7 @@ msgstr ""
 msgid "This is exactly what agents will read once the draft is signed off. Read every field, and tick each Jira issue once you have read it beside the tasks that cite it."
 msgstr ""
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This text cannot be saved. Remove any odd characters."
 msgstr ""
@@ -20383,24 +20383,9 @@ msgstr ""
 msgid "Why is it dropped?"
 msgstr ""
 
-#: lib/kanban_web/live/import_live/rewrite_parts.ex
-#, elixir-autogen, elixir-format
-msgid "You marked %{id} dropped: %{reason}"
-msgstr ""
-
-#: lib/kanban_web/live/import_live/rewrite_parts.ex
-#, elixir-autogen, elixir-format
-msgid "You marked it dropped: %{reason}"
-msgstr ""
-
 #: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
 msgid "by the agent: %{reason}"
-msgstr ""
-
-#: lib/kanban_web/live/import_live/rewrite_report.ex
-#, elixir-autogen, elixir-format
-msgid "by you: %{reason}"
 msgstr ""
 
 #: lib/kanban_web/live/import_live/rewrite_report.ex
@@ -20437,7 +20422,7 @@ msgid_plural "%{count} lines cited"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Every task is left out, so there is nothing to sign off."
 msgstr ""
@@ -20474,37 +20459,37 @@ msgstr[1] ""
 msgid "Signing off…"
 msgstr ""
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Some Jira text is not covered. Cover or drop it before signing off."
 msgstr ""
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Task %{number} cannot be written: %{errors}"
 msgstr ""
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The board has no Backlog column to write the tasks to."
 msgstr ""
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The goal cannot be written: %{errors}"
 msgstr ""
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The goal this epic's tasks belong to is no longer on the board."
 msgstr ""
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Tick every Jira issue and cover or drop every key before signing off."
 msgstr ""
 
-#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Tick every Jira issue before signing off."
 msgstr ""
@@ -23166,4 +23151,81 @@ msgstr ""
 #: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
 msgid "This comment was changed after you opened it, so your text was not saved."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "An org-admin marked %{id} dropped: %{reason}"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "An org-admin marked it dropped: %{reason}"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Task %{number} cites only Jira issues that are no longer part of this rewrite. Leave the task out, or send the draft back."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle is being built. Nothing can be changed here until it is ready."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle is ready."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle is ready. Check the issues and what is uncovered before you sign off."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle was built again. Check the issues and what is uncovered before you act."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The draft changed after you wrote this note, so it was not sent. Read the draft as it is now, then send the note again."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "There is no draft, so there is no coverage to show."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This draft was sent back or discarded by someone else."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This rewrite was closed by someone else."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Your note was not sent:"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "by an org-admin: %{reason}"
+msgstr ""
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira rewrite bundle rebuilt"
+msgstr ""
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira rewrite draft discarded"
 msgstr ""

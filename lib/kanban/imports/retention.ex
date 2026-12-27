@@ -5,7 +5,8 @@ defmodule Kanban.Imports.Retention do
   by `Kanban.Imports.Workers.CleanupWorker`.
 
     * `purge_staging/2` deletes the staged items of a run imported more than
-      `keep_days` ago, and of any failed, cancelled or undone run
+      `keep_days` ago, unless a rewrite's bundle is being built from them, and
+      of any failed, cancelled or undone run
       (`Kanban.Imports.Staging.purge_expired/1`).
     * `expire_credentials/2` deletes the stored API token of every connection
       not used for `idle_days`, keeping the connection, and writes one

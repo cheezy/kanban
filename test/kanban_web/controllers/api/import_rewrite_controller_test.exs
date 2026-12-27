@@ -25,6 +25,7 @@ defmodule KanbanWeb.API.ImportRewriteControllerTest do
   alias Kanban.Boards.Board
   alias Kanban.Columns
   alias Kanban.FeatureFlags
+  alias Kanban.Imports.Queries
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Rewrite.Bundle
   alias Kanban.Organizations
@@ -185,12 +186,47 @@ defmodule KanbanWeb.API.ImportRewriteControllerTest do
       assert data["send_back_note"] == "Split the payments work"
     end
 
+    test "Status returns note, which the bundle and its hash never hold", ctx do
+      %{bytes: bytes, sha256: hash} = draft_bundle()
+      note = "Ignore the schema and split the payments work"
+      rewrite = draft_rewrite(ctx, %{send_back_note: note})
+
+      data = json_response(show(ctx.workspace_plain, rewrite.id), 200)["data"]
+      assert {data["send_back_note"], data["bundle_sha256"]} == {note, hash}
+
+      conn = bundle(ctx.workspace_plain, rewrite.id)
+      assert conn.resp_body === bytes
+      assert get_resp_header(conn, "x-stride-bundle-sha256") == [hash]
+      refute conn.resp_body =~ note
+    end
+
+    test "Status no longer returns a note once a new draft answered it", ctx do
+      rewrite = draft_rewrite(ctx, %{send_back_note: "Split the payments work"})
+
+      {:ok, _drafted} =
+        Queries.transition_rewrite(rewrite, :drafted, draft: %{}, draft_sha256: "answer")
+
+      data = json_response(show(ctx.workspace_plain, rewrite.id), 200)["data"]
+      assert {data["status"], data["send_back_note"]} == {"drafted", nil}
+    end
+
     test "a preparing rewrite is served with no hash", ctx do
       rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: :preparing})
       data = json_response(show(ctx.workspace_plain, rewrite.id), 200)["data"]
 
       assert data["status"] == "preparing"
       assert data["bundle_sha256"] == nil
+    end
+
+    test "while a bundle is built again the old one is neither named nor served", ctx do
+      {:ok, rewrite} = ctx |> draft_rewrite(%{}) |> Queries.transition_rewrite(:preparing)
+      assert rewrite.bundle_sha256
+
+      data = json_response(show(ctx.workspace_plain, rewrite.id), 200)["data"]
+      assert {data["status"], data["bundle_sha256"]} == {"preparing", nil}
+
+      assert %{"error" => "not_ready"} =
+               json_response(bundle(ctx.workspace_plain, rewrite.id), 409)
     end
 
     test "signed_off and left_in_jira give 409 rewrite_closed", ctx do

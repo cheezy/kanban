@@ -32,6 +32,12 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
   the last attempt the bundle is frozen without it. No transaction is open
   while a file is downloaded or stored.
 
+  A rewrite whose bundle is built again (`Kanban.Imports.Rebuild`) still
+  holds the one it had. When its issues are gone from staging, cannot be read
+  or no longer need a rewrite, it returns to that bundle
+  (`Kanban.Imports.Rewrite.Freeze.keep_bundle/1`). One that never had a
+  bundle stays `preparing` and is logged.
+
   Names, keys and addresses come from Jira: none is logged.
   """
 
@@ -102,14 +108,24 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
         {:ok, :skipped, @none}
 
       {:ok, run, rewrite, access} ->
-        run |> Freeze.load(rewrite) |> copy(run, rewrite, access, opts)
+        run |> load(rewrite) |> copy(run, rewrite, access, opts)
+    end
+  end
+
+  # A mapping changed since Rebuild was pressed can leave nothing to rewrite:
+  # Rebuild would refuse that, so the bundle there is stays.
+  defp load(run, %Rewrite{bundle_json: held} = rewrite) do
+    case Freeze.load(run, rewrite) do
+      {:ok, %{rewrite: []}} when is_binary(held) -> {:error, :nothing_to_rewrite}
+      loaded -> loaded
     end
   end
 
   @doc """
   Freezes the rewrite with what it holds, every other file listed with the
   reason it was not to be copied, or as failed: for a job that crashed on its
-  last attempt, so that its rewrite is not left `preparing`. Nothing happens
+  last attempt, so that its rewrite is not left `preparing`. One whose issues
+  cannot be read returns to the bundle it had, if it had one. Nothing happens
   to one that has moved on.
   """
   @spec give_up(integer(), integer()) :: result()
@@ -121,19 +137,36 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
   end
 
   defp freeze_held(run, rewrite) do
-    with {:ok, group} <- Freeze.load(run, rewrite),
+    with {:ok, group} <- load(run, rewrite),
          :ok <- Freeze.freeze(rewrite, group, plan(group, run).refused) do
       Review.broadcast_updated(rewrite)
     else
       :moved -> :ok
-      {:error, code} -> {:error, code}
+      {:error, code} -> keep_bundle(rewrite, code)
+    end
+  end
+
+  # `{:error, code}` when it has no bundle to return to, and stays preparing.
+  defp keep_bundle(rewrite, code) do
+    case Freeze.keep_bundle(rewrite) do
+      :ok ->
+        Freeze.log_failure(rewrite, code, "kept the bundle it had")
+        Review.broadcast_updated(rewrite)
+
+      :moved ->
+        :ok
+
+      {:error, _reason} ->
+        Freeze.log_failure(rewrite, code)
+        {:error, code}
     end
   end
 
   @doc """
   Enqueues the copy again for every rewrite left `preparing` for an hour
-  before `now` whose run is still held in staging: its job was lost, killed
-  on its last attempt or never enqueued. A rewrite whose job still waits
+  before `now` whose run is still held in staging, or which has an older
+  bundle to return to: its job was lost, killed on its last attempt or never
+  enqueued. A rewrite whose job still waits
   gets no second one, and a second one beside a running job copies nothing
   twice. For the daily `Kanban.Imports.Workers.CleanupWorker`. Returns how
   many it enqueued.
@@ -141,6 +174,7 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
   @spec requeue_stranded(DateTime.t()) :: non_neg_integer()
   def requeue_stranded(%DateTime{} = now) do
     cutoff = DateTime.add(now, -@stranded_after_s)
+    staged = from(s in StagedItem, where: s.run_id == parent_as(:rewrite).run_id)
 
     from(r in Rewrite,
       as: :rewrite,
@@ -148,7 +182,7 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
       on: run.id == r.run_id,
       where: r.status == :preparing and r.updated_at <= ^cutoff,
       where: run.status in [:importing, :imported],
-      where: exists(from(s in StagedItem, where: s.run_id == parent_as(:rewrite).run_id)),
+      where: not is_nil(r.bundle_sha256) or exists(staged),
       select: struct(r, [:id, :run_id])
     )
     |> Repo.all()
@@ -183,9 +217,9 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
 
   # -- one pass over the files ------------------------------------------------------
 
-  # Nothing another attempt could change: the rewrite stays preparing, logged.
+  # Nothing another attempt could change, so the job does not try again.
   defp copy({:error, code}, _run, rewrite, _access, _opts) do
-    Freeze.log_failure(rewrite, code)
+    _kept_or_left = keep_bundle(rewrite, code)
     {:ok, :failed, %{@none | board_id: rewrite.board_id}}
   end
 

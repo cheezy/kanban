@@ -36,11 +36,13 @@ defmodule KanbanWeb.ImportLive.RewriteParts do
   @doc """
   A draft task (or the goal, `index` nil) as its card, then every
   agent-facing field in full, the issues it cites and the reviewer's
-  findings on it. `editable` shows the **Leave out** toggle.
+  findings on it. `editable` shows the **Leave out** toggle, which sends
+  `version`, the draft and bundle shown.
   """
   attr :task, :map, required: true
   attr :task_count, :integer, required: true
   attr :editable, :boolean, default: false
+  attr :version, :string, default: nil
 
   def task_block(assigns) do
     ~H"""
@@ -86,6 +88,7 @@ defmodule KanbanWeb.ImportLive.RewriteParts do
               phx-click="leave_out"
               phx-value-index={@task.index}
               phx-value-left_out="true"
+              phx-value-version={@version}
             >
               {gettext("Leave out")}
             </.button>
@@ -96,6 +99,7 @@ defmodule KanbanWeb.ImportLive.RewriteParts do
               phx-click="leave_out"
               phx-value-index={@task.index}
               phx-value-left_out="false"
+              phx-value-version={@version}
             >
               {gettext("Put back")}
             </.button>
@@ -337,10 +341,12 @@ defmodule KanbanWeb.ImportLive.RewriteParts do
 
   @doc """
   A Jira issue of the bundle with its text, the tasks that cite it, its
-  assignee and, when `editable`, its **Reviewed** tick.
+  assignee and, when `editable`, its **Reviewed** tick, which sends
+  `version`, the draft and bundle shown.
   """
   attr :issue, :map, required: true
   attr :editable, :boolean, default: false
+  attr :version, :string, default: nil
 
   def issue_block(assigns) do
     assigns = assign(assigns, :dom_id, Paths.dom_id(assigns.issue.key || ""))
@@ -409,6 +415,7 @@ defmodule KanbanWeb.ImportLive.RewriteParts do
           phx-click="tick"
           phx-value-key={@issue.key}
           phx-value-reviewed={to_string(!@issue.ticked?)}
+          phx-value-version={@version}
           style="border-color: var(--line-input);"
         />
         {gettext("Reviewed")}
@@ -450,10 +457,10 @@ defmodule KanbanWeb.ImportLive.RewriteParts do
   defp maps(value), do: value |> List.wrap() |> Enum.filter(&is_map/1)
 
   defp drop_text(%{"id" => nil, "reason" => reason}),
-    do: gettext("You marked it dropped: %{reason}", reason: reason)
+    do: gettext("An org-admin marked it dropped: %{reason}", reason: reason)
 
   defp drop_text(%{"id" => id, "reason" => reason}),
-    do: gettext("You marked %{id} dropped: %{reason}", id: id, reason: reason)
+    do: gettext("An org-admin marked %{id} dropped: %{reason}", id: id, reason: reason)
 
   @doc "One of the reviewer's findings: its kind, the task and key it names, and its detail."
   attr :finding, :map, required: true

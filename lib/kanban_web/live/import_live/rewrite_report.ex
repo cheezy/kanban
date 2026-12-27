@@ -74,11 +74,31 @@ defmodule KanbanWeb.ImportLive.RewriteReport do
   @doc """
   The coverage report: covered, uncovered (with **Mark dropped** when
   `editable`), dropped with a reason, drops without one, unknown citations,
-  files the model never saw, warnings, and merges and splits.
+  files the model never saw, warnings, and merges and splits. Without a draft
+  (`drafted` false) it says only that. **Mark dropped** sends `version`, the
+  draft and bundle shown.
   """
   attr :coverage, :map, required: true
   attr :held_out, :list, required: true
+  attr :drafted, :boolean, default: true
   attr :editable, :boolean, default: false
+  attr :version, :string, default: nil
+
+  def coverage_report(%{drafted: false} = assigns) do
+    ~H"""
+    <section id="rewrite-coverage" aria-labelledby="rewrite-coverage-title" style={section_style()}>
+      <h2
+        id="rewrite-coverage-title"
+        style="margin: 0; font-size: 15px; font-weight: 600; color: var(--ink);"
+      >
+        {gettext("Coverage")}
+      </h2>
+      <p style="margin: 8px 0 0; font-size: 13px; color: var(--ink);">
+        {gettext("There is no draft, so there is no coverage to show.")}
+      </p>
+    </section>
+    """
+  end
 
   def coverage_report(assigns) do
     ~H"""
@@ -109,6 +129,7 @@ defmodule KanbanWeb.ImportLive.RewriteReport do
             id={"drop-#{Paths.dom_id(key)}"}
             phx-click="open_drop"
             phx-value-key={key}
+            phx-value-version={@version}
           >
             {gettext("Mark dropped")}
           </.button>
@@ -127,6 +148,7 @@ defmodule KanbanWeb.ImportLive.RewriteReport do
             phx-click="open_drop"
             phx-value-key={id["key"]}
             phx-value-id={id["id"]}
+            phx-value-version={@version}
           >
             {gettext("Mark dropped")}
           </.button>
@@ -239,8 +261,9 @@ defmodule KanbanWeb.ImportLive.RewriteReport do
 
   defp drop_name(drop), do: drop["key"]
 
+  # The mark does not say which org-admin made it.
   defp dropped_by(%{"by" => "person", "reason" => reason}),
-    do: gettext("by you: %{reason}", reason: reason)
+    do: gettext("by an org-admin: %{reason}", reason: reason)
 
   defp dropped_by(%{"reason" => reason}), do: gettext("by the agent: %{reason}", reason: reason)
 

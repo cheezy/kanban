@@ -64,10 +64,30 @@
       role="status"
       style="margin: 16px 0 0; font-size: 13px; color: var(--ink); max-width: 760px; line-height: 1.55;"
     >
-      {if KanbanWeb.ImportLive.RewriteList.open?(@page.status) or @page.status == :preparing,
-        do: gettext("Nothing can be changed here until the agent sends a new draft."),
-        else: gettext("This rewrite is closed. Its draft can no longer be changed.")}
+      {cond do
+        @page.status == :preparing ->
+          KanbanWeb.ImportLive.RewriteMessages.building()
+
+        KanbanWeb.ImportLive.RewriteList.open?(@page.status) ->
+          gettext("Nothing can be changed here until the agent sends a new draft.")
+
+        true ->
+          gettext("This rewrite is closed. Its draft can no longer be changed.")
+      end}
     </p>
+
+    <div
+      :if={@page.status != :drafted and @note_version}
+      id="rewrite-unsent-note"
+      style={KanbanWeb.ImportLive.RewriteParts.section_style() <> " max-width: 760px;"}
+    >
+      <p style="margin: 0; font-size: 13px; font-weight: 600; color: var(--ink);">
+        {gettext("Your note was not sent:")}
+      </p>
+      <p style="margin: 6px 0 0; font-size: 13px; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere;">
+        {@send_back_form[:note].value}
+      </p>
+    </div>
 
     <KanbanWeb.ImportLive.RewriteReport.waiting_files files={@page.waiting_files} />
 
@@ -111,6 +131,7 @@
           task={task}
           task_count={length(@page.tasks)}
           editable={@page.status == :drafted}
+          version={KanbanWeb.ImportLive.RewriteMessages.version(@page.rewrite)}
         />
       </section>
 
@@ -141,13 +162,16 @@
             :key={issue.key}
             issue={issue}
             editable={@page.status == :drafted}
+            version={KanbanWeb.ImportLive.RewriteMessages.version(@page.rewrite)}
           />
         </section>
 
         <KanbanWeb.ImportLive.RewriteReport.coverage_report
           coverage={@page.coverage}
           held_out={@page.held_out}
+          drafted={@page.goal != nil or @page.tasks != []}
           editable={@page.status == :drafted}
+          version={KanbanWeb.ImportLive.RewriteMessages.version(@page.rewrite)}
         />
 
         <KanbanWeb.ImportLive.RewriteReport.findings_panel findings={@page.findings} />
@@ -198,13 +222,21 @@
         :if={@page.status == :drafted}
         for={@send_back_form}
         id="send-back-form"
+        phx-change="note"
         phx-submit="send_back"
         style="margin-top: 10px; display: flex; flex-direction: column; gap: 10px;"
       >
+        <input
+          type="hidden"
+          name="send_back[version]"
+          id="send-back-version"
+          value={KanbanWeb.ImportLive.RewriteMessages.version(@page.rewrite)}
+        />
         <.input
           field={@send_back_form[:note]}
           type="textarea"
           id="send-back-note"
+          phx-debounce="300"
           label={gettext("Note for the agent")}
           maxlength={Kanban.Imports.Paths.reason_max()}
           rows="3"
@@ -235,9 +267,9 @@
       >
         <input
           type="hidden"
-          name="sign_off[draft_sha256]"
+          name="sign_off[version]"
           id="sign-off-version"
-          value={@page.rewrite.draft_sha256}
+          value={KanbanWeb.ImportLive.RewriteMessages.version(@page.rewrite)}
         />
         <p
           id="sign-off-hint"

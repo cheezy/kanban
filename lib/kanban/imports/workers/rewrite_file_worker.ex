@@ -6,8 +6,10 @@ defmodule Kanban.Imports.Workers.RewriteFileWorker do
   the `imports` queue.
 
   Enqueued with `enqueue/1` by `Kanban.Imports.Rewrite.Freeze` once the
-  board is written, one job per rewrite that has a file to copy, with the
-  run's and the rewrite's ids and nothing else. Each attempt is one
+  board is written, one job per rewrite that has a file to copy, and by
+  `Kanban.Imports.Rebuild` for a rewrite whose bundle is built again, with a
+  file to copy or not. The job has the run's and the rewrite's ids and
+  nothing else. Each attempt is one
   `Kanban.Imports.Rewrite.FileCopy.run/3`, which reads the rest from the
   database, re-checks the run's creator before every file, and is where the
   copying is described.

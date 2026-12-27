@@ -24,6 +24,7 @@ defmodule Kanban.Imports.Workers.RewriteFileWorkerTest do
   alias Kanban.FeatureFlags
   alias Kanban.Imports
   alias Kanban.Imports.Connection
+  alias Kanban.Imports.Queries
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Rewrite.FileCopy
   alias Kanban.Imports.Rewrite.Freeze
@@ -730,6 +731,17 @@ defmodule Kanban.Imports.Workers.RewriteFileWorkerTest do
       Repo.delete_all(Oban.Job)
       Repo.delete_all(Kanban.Imports.StagedItem)
       assert FileCopy.requeue_stranded(later) == 0
+    end
+
+    test "enqueues one with an older bundle to return to, its staging gone", ctx do
+      rewrite = written(ctx, [])
+      {:ok, _} = Queries.transition_rewrite(rewrite, :preparing)
+      Repo.delete_all(Kanban.Imports.StagedItem)
+      later = DateTime.utc_now(:second) |> DateTime.add(2, :hour)
+
+      assert FileCopy.requeue_stranded(later) == 1
+      capture_log(fn -> assert :ok = perform(rewrite) end)
+      assert Repo.reload!(rewrite).status == :pending
     end
   end
 end

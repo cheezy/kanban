@@ -19,9 +19,9 @@ defmodule Kanban.Imports.RewriteDrafts do
     2. computes the coverage report with
        `Kanban.Imports.Rewrite.Coverage.compute/3` against the stored bundle;
     3. in one transaction, locks the rewrite row, refuses it when it closed
-       (`:rewrite_closed`) or its bundle changed (`:stale_bundle`) since the
-       checks, moves it to `drafted` (from `pending`, or `drafted` for a
-       redraft) and writes the `import_draft_submitted` audit row with the
+       (`:rewrite_closed`), its bundle is being built again (`:not_ready`) or
+       its bundle changed (`:stale_bundle`) since the checks, moves it to
+       `drafted` (from `pending`, or `drafted` for a redraft) and writes the `import_draft_submitted` audit row with the
        token's row id. Two drafts of one rewrite at once are taken one after
        the other, the second as a redraft; a draft that loses to a sign-off
        or Leave in Jira gets `:rewrite_closed`.
@@ -77,6 +77,7 @@ defmodule Kanban.Imports.RewriteDrafts do
           | :stale_bundle
           | :rewrite_closed
           | :run_not_imported
+          | :not_ready
           | {:invalid_draft, [Draft.error()]}
 
   @doc """
@@ -198,7 +199,7 @@ defmodule Kanban.Imports.RewriteDrafts do
   defp body_sha256(params), do: params |> Jason.encode!() |> Rewrite.sha256_hex()
 
   # Under the row lock, the rewrite is read again: a sign-off, a Leave in
-  # Jira or a new bundle since the checks wins over this draft.
+  # Jira, a Rebuild or a new bundle since the checks wins over this draft.
   defp store(%{rewrite: checked} = access, changes, task_count) do
     with {:ok, locked} <- lock(checked),
          {:ok, moved} <- move(locked, changes) do
@@ -219,6 +220,7 @@ defmodule Kanban.Imports.RewriteDrafts do
     cond do
       Rewrite.final?(status) -> {:error, :rewrite_closed}
       not run_imported?(locked) -> {:error, :run_not_imported}
+      status == :preparing -> {:error, :not_ready}
       locked.bundle_sha256 != checked_sha256 -> {:error, :stale_bundle}
       true -> {:ok, locked}
     end

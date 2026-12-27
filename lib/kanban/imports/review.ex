@@ -5,9 +5,11 @@ defmodule Kanban.Imports.Review do
   21.2): the page view (`rewrite_page/3`, built by
   `Kanban.Imports.Review.View`), a **Reviewed** tick per Jira issue
   (`tick/5`), **Mark dropped** for an uncovered key or source id with a
-  reason (`mark_dropped/6`), **Leave out** a task (`leave_out_task/5`) and
-  **Send back** with a note (`send_back/4`). **Leave in Jira** is
-  `Kanban.Imports.leave_rewrite_in_jira/5`. Once the rewrite is signed off,
+  reason (`mark_dropped/6`), **Leave out** a task (`leave_out_task/5`),
+  **Send back** with a note (`send_back/4`) and **Discard draft**
+  (`discard_draft/3`). **Leave in Jira** is
+  `Kanban.Imports.leave_rewrite_in_jira/5` and **Rebuild bundle**
+  `Kanban.Imports.rebuild_rewrite/3`. Once the rewrite is signed off,
   **Retry files** (`retry_files/3`) copies the files still waiting for their
   tasks now rather than at the daily attempt.
 
@@ -22,7 +24,8 @@ defmodule Kanban.Imports.Review do
   made on: a redraft replaces the coverage. Each action takes the rewrite
   the page loaded and, in one transaction, locks the row and refuses with
   `{:error, :stale}` unless it is still `drafted` with the same
-  `draft_sha256`, so a mark is never put on a draft the person did not see
+  `draft_sha256` and `bundle_sha256`, so a mark is never put on a draft, or
+  on the text of an issue, the person did not see
   (`retry_files/3`, which marks nothing, needs a signed-off one instead).
   Under the lock the marks are read again and the change is applied to
   them, so two org-admins ticking at once both keep their ticks. A change
@@ -35,7 +38,8 @@ defmodule Kanban.Imports.Review do
   (the Jira keys the person marked dropped) stays in the row and the log
   line and never reaches telemetry (`Kanban.AuditLog`), and emits
   `[:kanban, :import, :rewrite_decided]` (`Kanban.Imports.RewriteEvents`)
-  once it commits.
+  once it commits. Discard draft makes the same move without the draft,
+  writes `import_rewrite_draft_discarded` and emits the same event.
 
   Every key, id and reason is untrusted text: compared as strings and
   stored, never turned into an atom.
@@ -60,8 +64,9 @@ defmodule Kanban.Imports.Review do
 
   @typedoc """
   Why an action was refused: a run error (`t:Kanban.Imports.run_error/0`:
-  a refusal, `:invalid_transition`, or `:stale` when the rewrite moved or
-  was redrafted since the page loaded it), a reason or note that is blank,
+  a refusal, `:invalid_transition`, or `:stale` when the rewrite moved, was
+  redrafted or had its bundle built again since the page loaded it), a reason
+  or note that is blank,
   too long or cannot be stored, or a key, id or task index the draft does
   not hold (`:unknown_target`).
   """
@@ -186,6 +191,26 @@ defmodule Kanban.Imports.Review do
   end
 
   @doc """
+  Deletes the draft of `seen`, with its coverage, the person's marks and the
+  note of an earlier Send back: the rewrite returns to `pending` with its
+  bundle as it is, for the agent to draft from the start. Writes the
+  `import_rewrite_draft_discarded` audit row. Options: `:surface` (default
+  `:context`).
+  """
+  @spec discard_draft(Scope.t() | nil, Rewrite.t(), keyword()) ::
+          {:ok, Rewrite.t()} | {:error, error()}
+  def discard_draft(scope, %Rewrite{} = seen, opts \\ []) do
+    act(scope, seen, opts, fn locked, actor, workspace ->
+      with {:ok, moved} <- Queries.transition_rewrite(locked, :pending, discard_draft: true) do
+        :ok = audit_discarded(moved, workspace, actor)
+        :ok = RewriteEvents.decided(locked, :discarded)
+        :ok = broadcast_updated(moved)
+        {:ok, moved}
+      end
+    end)
+  end
+
+  @doc """
   Copies the files of `seen` that are not on all their tasks yet now
   (`Kanban.Imports.Rewrite.TaskFiles.retry/3`): those the board's plan or a
   limit refused are tried again under the plan and limits as they are then.
@@ -238,17 +263,20 @@ defmodule Kanban.Imports.Review do
   @doc """
   The rewrite `seen` of `run` as it is now, locked `FOR UPDATE`, inside the
   caller's transaction: `{:ok, locked}` while it is still `drafted` with the
-  `draft_sha256` the person saw, else `{:error, :stale}` (it moved, was
-  redrafted, or is gone with its board). Used here and by
+  `draft_sha256` and the `bundle_sha256` the person saw, else
+  `{:error, :stale}` (it moved, was redrafted, its bundle was built again, or
+  it is gone with its board). Used here and by
   `Kanban.Imports.Rewrite.Writer`.
   """
   @spec lock(Run.t(), Rewrite.t()) :: {:ok, Rewrite.t()} | {:error, :stale}
-  def lock(%Run{id: run_id}, %Rewrite{id: id, draft_sha256: seen_sha256}) do
+  def lock(%Run{id: run_id}, %Rewrite{id: id} = seen) do
+    %Rewrite{draft_sha256: seen_draft, bundle_sha256: seen_bundle} = seen
+
     from(r in Rewrite, where: r.id == ^id and r.run_id == ^run_id, lock: "FOR UPDATE")
     |> Repo.one()
     |> case do
-      %Rewrite{status: :drafted, draft_sha256: ^seen_sha256} = locked
-      when is_binary(seen_sha256) ->
+      %Rewrite{status: :drafted, draft_sha256: ^seen_draft, bundle_sha256: ^seen_bundle} = locked
+      when is_binary(seen_draft) ->
         {:ok, locked}
 
       _moved ->
@@ -357,11 +385,22 @@ defmodule Kanban.Imports.Review do
     )
   end
 
+  defp audit_discarded(moved, workspace, actor) do
+    AuditLog.event(:import_rewrite_draft_discarded,
+      user_id: actor.id,
+      organization_id: workspace.organization_id,
+      workspace_id: workspace.id,
+      run_id: moved.run_id,
+      rewrite_id: moved.id
+    )
+  end
+
   @doc """
   Broadcasts `{:import_rewrite_updated, %{id: id}}` for `rewrite` on its
   run's topic, held back until the enclosing `Kanban.Telemetry.AfterCommit`
-  transaction commits. Called here and when an agent's draft is stored
-  (`Kanban.Imports.RewriteDrafts`), so an open Rewrite page loads it again.
+  transaction commits. Called here, when an agent's draft is stored
+  (`Kanban.Imports.RewriteDrafts`) and when a bundle is built again
+  (`Kanban.Imports.Rebuild`), so an open Rewrite page loads it again.
   """
   @spec broadcast_updated(Rewrite.t()) :: :ok
   def broadcast_updated(%Rewrite{id: id, run_id: run_id}) do

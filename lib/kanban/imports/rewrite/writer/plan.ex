@@ -13,6 +13,10 @@ defmodule Kanban.Imports.Rewrite.Writer.Plan do
       tasks left out) some key or source id is still uncovered;
     * `:unticked`: an issue of the bundle is not ticked as reviewed;
     * `:nothing_to_write`: every task is left out;
+    * `{:issues_gone, index}`: the bundle was built again since the draft was
+      written (`stale`), and a kept task cites only issues it no longer
+      holds, so the task would be written from nothing the person can read.
+      It can be left out, or the draft sent back;
     * `{:invalid_task, index, changeset}`: a kept task depends on a task left
       out, or the dependencies, with the Jira *blocks* links between kept
       tasks, make a cycle. The rewrite stays `drafted` and the page shows
@@ -93,6 +97,7 @@ defmodule Kanban.Imports.Rewrite.Writer.Plan do
           :uncovered
           | :unticked
           | :nothing_to_write
+          | {:issues_gone, index()}
           | {:invalid_task, index(), Changeset.t()}
 
   @doc """
@@ -104,7 +109,7 @@ defmodule Kanban.Imports.Rewrite.Writer.Plan do
 
     with :ok <- check_covered(inputs),
          :ok <- check_ticked(inputs),
-         {:ok, kept} <- kept(inputs),
+         {:ok, kept} <- kept_and_held(rewrite, inputs),
          {:ok, dependencies} <- dependencies(inputs, kept) do
       {:ok, plan(inputs, kept, dependencies)}
     end
@@ -182,12 +187,34 @@ defmodule Kanban.Imports.Rewrite.Writer.Plan do
     if keys -- review["ticks"] == [], do: :ok, else: {:error, :unticked}
   end
 
+  defp kept_and_held(rewrite, inputs) do
+    with {:ok, kept} <- kept(inputs),
+         :ok <- check_issues_held(rewrite, inputs, kept),
+         do: {:ok, kept}
+  end
+
   defp kept(%{tasks: tasks, left_out: left_out}) do
     case Enum.to_list(0..(length(tasks) - 1)//1) -- left_out do
       [] -> {:error, :nothing_to_write}
       kept -> {:ok, kept}
     end
   end
+
+  # A task that cites nothing is the person's to judge, as in any draft.
+  defp check_issues_held(%Rewrite{stale: true}, inputs, kept) do
+    held = MapSet.new(inputs.items, & &1["key"])
+    covers = covers_by_task(inputs.coverage_map)
+
+    case Enum.find(kept, &gone?(Map.get(covers, &1, []), held)) do
+      nil -> :ok
+      index -> {:error, {:issues_gone, index}}
+    end
+  end
+
+  defp check_issues_held(_rewrite, _inputs, _kept), do: :ok
+
+  defp gone?([], _held), do: false
+  defp gone?(covers, held), do: not Enum.any?(covers, &MapSet.member?(held, &1["key"]))
 
   # -- dependencies --------------------------------------------------------------
 

@@ -2,6 +2,8 @@ defmodule Kanban.Imports.StagingTest do
   # The staging limit is global application env.
   use Kanban.DataCase, async: false
 
+  import Kanban.AccountsFixtures
+  import Kanban.BoardsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.WorkspacesFixtures
@@ -9,6 +11,7 @@ defmodule Kanban.Imports.StagingTest do
   alias Kanban.Imports.Item
   alias Kanban.Imports.Mapping.Overview
   alias Kanban.Imports.Planner
+  alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
   alias Kanban.Imports.Staging
@@ -228,6 +231,35 @@ defmodule Kanban.Imports.StagingTest do
 
       for run <- purged, do: assert(staged(run) == [])
       for run <- kept, do: assert([_row] = staged(run))
+    end
+
+    test "keeps an old run's items only while a rewrite's bundle is being built",
+         %{workspace: workspace} do
+      cutoff = ~U[2026-12-01 00:00:00Z]
+      board = ai_optimized_board_fixture(user_fixture())
+      now = DateTime.utc_now(:second)
+
+      [building, stuck, pending, undone] =
+        for {run_status, status, moved_at} <- [
+              {:imported, :preparing, now},
+              {:imported, :preparing, DateTime.add(now, -3, :day)},
+              {:imported, :pending, now},
+              {:undone, :preparing, now}
+            ] do
+          run = staged_run(workspace, %{status: run_status, imported_at: cutoff})
+          rewrite = rewrite_fixture(run, board, %{status: status})
+
+          Rewrite
+          |> where([r], r.id == ^rewrite.id)
+          |> Repo.update_all(set: [updated_at: moved_at])
+
+          run
+        end
+
+      assert Staging.purge_expired(cutoff) == 3
+
+      assert [_row] = staged(building)
+      for run <- [stuck, pending, undone], do: assert(staged(run) == [])
     end
   end
 

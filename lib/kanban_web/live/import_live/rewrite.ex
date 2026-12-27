@@ -16,15 +16,12 @@ defmodule KanbanWeb.ImportLive.Rewrite do
   **Leave out** a task, **Mark dropped** an uncovered key or source id with a
   reason, **Send back** the draft with a note, or **Leave in Jira** with a
   reason. There is no tick-all: each issue is ticked after reading it.
-  **Discard draft** is not offered: the rewrite's state table has no such
-  move yet (it arrives with Phase 1b), and Send back already returns the
-  rewrite to the agent.
+  **Discard draft** (`Kanban.Imports.discard_draft/3`) and **Rebuild bundle**
+  (`Kanban.Imports.rebuild_rewrite/3`) are not offered here.
 
   **Sign off** is enabled only once every Jira issue is ticked, nothing is
   left uncovered and at least one task is kept
-  (`Kanban.Imports.Review.View.signable?/1`). Its form carries the draft
-  version the page shows (`draft_sha256`): a version that is no longer the
-  one loaded is refused as stale. The sign-off itself
+  (`Kanban.Imports.Review.View.signable?/1`). The sign-off itself
   (`Kanban.Imports.sign_off/3`) re-reads the role and checks everything
   again, writes the tasks to the board's Backlog and returns to the run.
 
@@ -37,16 +34,25 @@ defmodule KanbanWeb.ImportLive.Rewrite do
   rewrite again, as does a change of the run while files wait for their tasks.
   A dialog that closes because the rewrite moved on says why. Every Jira and
   agent value is shown escaped.
+
+  Every tick, **Leave out**, **Mark dropped**, **Send back** and **Sign off**
+  carries the version of the draft and bundle the browser was showing
+  (`KanbanWeb.ImportLive.RewriteMessages.version/1`), and one from an older
+  version is refused, so it never lands on content the person has not seen.
+  A page that changes while it is open, by another org-admin, a new draft or
+  a bundle built again, says what happened. A note typed for **Send back** is
+  kept through all of that: it is shown while it cannot be sent, and one
+  begun on an older version is sent only when the person sends it again.
   """
   use KanbanWeb, :live_view
 
   import KanbanWeb.ImportLive.RewriteParts
 
   alias Kanban.Imports
-  alias Kanban.Imports.Paths
   alias Kanban.Imports.Review.View
   alias KanbanWeb.ImportLive.Refusal
   alias KanbanWeb.ImportLive.RewriteList
+  alias KanbanWeb.ImportLive.RewriteMessages
   alias KanbanWeb.ImportLive.RunMessages
   alias KanbanWeb.ImportLive.Scope
 
@@ -88,43 +94,19 @@ defmodule KanbanWeb.ImportLive.Rewrite do
     |> assign(page_title: gettext("Review the draft"), page: page)
     |> close_drop()
     |> close_leave()
-    |> assign(send_back_form: note_form(), send_back_error: nil, sign_off_error: nil)
+    |> assign(sign_off_error: nil)
+    |> clear_note()
   end
 
   # -- events ----------------------------------------------------------------------
 
+  # These buttons carry the version the browser showed when they were pressed,
+  # which the page may have replaced meanwhile.
   @impl true
-  def handle_event("tick", %{"key" => key, "reviewed" => reviewed}, socket)
-      when is_binary(key) do
-    case boolean(reviewed) do
-      {:ok, reviewed?} ->
-        socket.assigns.current_scope
-        |> Imports.tick(rewrite(socket), key, reviewed?, surface: :live_view)
-        |> acted(socket, :mark)
-
-      :error ->
-        {:noreply, socket}
-    end
-  end
-
-  def handle_event("leave_out", %{"index" => index, "left_out" => left_out}, socket)
-      when is_binary(index) do
-    with {index, ""} <- Integer.parse(index),
-         {:ok, left_out?} <- boolean(left_out) do
-      socket.assigns.current_scope
-      |> Imports.leave_out_task(rewrite(socket), index, left_out?, surface: :live_view)
-      |> acted(socket, :mark)
-    else
-      _invalid -> {:noreply, socket}
-    end
-  end
-
-  def handle_event("open_drop", %{"key" => key} = params, socket) when is_binary(key) do
-    id = if is_binary(params["id"]) and params["id"] != "", do: params["id"]
-
-    if droppable?(socket.assigns.page, key, id),
-      do: {:noreply, assign(socket, dropping: %{key: key, id: id}, drop_error: nil)},
-      else: {:noreply, socket}
+  def handle_event(event, params, socket) when event in ~w(tick leave_out open_drop) do
+    if params["version"] == shown_version(socket),
+      do: mark(event, params, socket),
+      else: acted({:error, :stale}, socket, :mark)
   end
 
   def handle_event("cancel_drop", _params, socket), do: {:noreply, close_drop(socket)}
@@ -137,20 +119,37 @@ defmodule KanbanWeb.ImportLive.Rewrite do
     |> acted(socket, {:drop, reason})
   end
 
+  # The typed note is kept, with the version it was begun on.
+  def handle_event("note", params, socket) do
+    note = submitted(params, "send_back", "note")
+    begun_on = socket.assigns.note_version || submitted(params, "send_back", "version")
+    {:noreply, put_note(socket, note, begun_on)}
+  end
+
   def handle_event("send_back", params, socket) do
     note = submitted(params, "send_back", "note")
+    shown = shown_version(socket)
 
-    socket.assigns.current_scope
-    |> Imports.send_back(rewrite(socket), note, surface: :live_view)
-    |> acted(socket, {:send_back, note})
+    cond do
+      submitted(params, "send_back", "version") != shown ->
+        acted({:error, :stale}, socket, {:send_back, note})
+
+      socket.assigns.note_version not in [nil, shown] ->
+        {:noreply, keep_note(socket, note, RewriteMessages.note_outdated())}
+
+      true ->
+        socket.assigns.current_scope
+        |> Imports.send_back(rewrite(socket), note, surface: :live_view)
+        |> acted(socket, {:send_back, note})
+    end
   end
 
   def handle_event("sign_off", params, socket) do
     %{current_scope: scope, page: page} = socket.assigns
-    version = submitted(params, "sign_off", "draft_sha256")
+    version = submitted(params, "sign_off", "version")
 
     cond do
-      version != page.rewrite.draft_sha256 -> acted({:error, :stale}, socket, :sign_off)
+      version != shown_version(socket) -> acted({:error, :stale}, socket, :sign_off)
       not View.signable?(page) -> signed({:error, :not_signable}, socket)
       true -> scope |> Imports.sign_off(page.rewrite, surface: :live_view) |> signed(socket)
     end
@@ -183,6 +182,42 @@ defmodule KanbanWeb.ImportLive.Rewrite do
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
+  defp mark("tick", %{"key" => key, "reviewed" => reviewed}, socket) when is_binary(key) do
+    case boolean(reviewed) do
+      {:ok, reviewed?} ->
+        socket.assigns.current_scope
+        |> Imports.tick(rewrite(socket), key, reviewed?, surface: :live_view)
+        |> acted(socket, :mark)
+
+      :error ->
+        {:noreply, socket}
+    end
+  end
+
+  defp mark("leave_out", %{"index" => index, "left_out" => left_out}, socket)
+       when is_binary(index) do
+    with {index, ""} <- Integer.parse(index),
+         {:ok, left_out?} <- boolean(left_out) do
+      socket.assigns.current_scope
+      |> Imports.leave_out_task(rewrite(socket), index, left_out?, surface: :live_view)
+      |> acted(socket, :leave_out)
+    else
+      _invalid -> {:noreply, socket}
+    end
+  end
+
+  # Any change of version closes the dialog, so what it submits is about the
+  # version it was opened on.
+  defp mark("open_drop", %{"key" => key} = params, socket) when is_binary(key) do
+    id = if is_binary(params["id"]) and params["id"] != "", do: params["id"]
+
+    if droppable?(socket.assigns.page, key, id),
+      do: {:noreply, assign(socket, dropping: %{key: key, id: id}, drop_error: nil)},
+      else: {:noreply, socket}
+  end
+
+  defp mark(_event, _params, socket), do: {:noreply, socket}
+
   # -- messages --------------------------------------------------------------------
 
   @impl true
@@ -209,36 +244,45 @@ defmodule KanbanWeb.ImportLive.Rewrite do
   defp acted({:ok, _rewrite}, socket, {:send_back, _note}) do
     {:noreply,
      socket
-     |> assign(send_back_form: note_form(), send_back_error: nil)
+     |> clear_note()
      |> put_flash(
        :info,
        gettext("Sent back. The agent gets your note the next time the command runs.")
      )
-     |> reload()}
+     |> reload(:own_move)}
   end
+
+  # The error at Sign off may be about the task just left out.
+  defp acted({:ok, _rewrite}, socket, :leave_out),
+    do: {:noreply, socket |> assign(sign_off_error: nil) |> reload()}
 
   defp acted({:ok, _rewrite}, socket, :mark), do: {:noreply, reload(socket)}
 
   defp acted({:error, reason}, socket, {:drop, typed})
-       when reason in [:reason_required, :reason_too_long, :invalid_changes],
-       do:
-         {:noreply, assign(socket, drop_error: text_error(reason), drop_form: reason_form(typed))}
-
-  defp acted({:error, reason}, socket, {:send_back, typed})
        when reason in [:reason_required, :reason_too_long, :invalid_changes] do
-    {:noreply,
-     assign(socket, send_back_error: text_error(reason), send_back_form: note_form(typed))}
+    error = RewriteMessages.text_error(reason)
+    {:noreply, assign(socket, drop_error: error, drop_form: reason_form(typed))}
   end
 
+  defp acted({:error, reason}, socket, {:send_back, typed})
+       when reason in [:reason_required, :reason_too_long, :invalid_changes],
+       do: {:noreply, keep_note(socket, typed, RewriteMessages.text_error(reason))}
+
   # The draft changed, was sent back or closed since the page loaded it, or
-  # names something it no longer holds: show it as it is now.
-  defp acted({:error, reason}, socket, _action)
+  # names something it no longer holds: show it as it is now. The note, which
+  # was not sent, is kept.
+  defp acted({:error, reason}, socket, action)
        when reason in [:stale, :unknown_target, :invalid_transition, :not_found] do
-    {:noreply,
-     socket
-     |> close_drop()
-     |> put_flash(:error, draft_changed())
-     |> reload()}
+    socket =
+      socket
+      |> put_flash(:error, RewriteMessages.draft_changed())
+      |> reload()
+      |> close_drop()
+
+    case action do
+      {:send_back, typed} -> {:noreply, keep_note(socket, typed, nil)}
+      _other -> {:noreply, socket}
+    end
   end
 
   defp acted({:error, :forbidden}, socket, _action), do: {:noreply, refuse_role(socket)}
@@ -267,15 +311,18 @@ defmodule KanbanWeb.ImportLive.Rewrite do
   end
 
   defp signed({:error, {:invalid_task, which, %Ecto.Changeset{} = changeset}}, socket),
-    do: {:noreply, assign(socket, sign_off_error: invalid_task_error(which, changeset))}
+    do: {:noreply, assign(socket, sign_off_error: RewriteMessages.invalid_task(which, changeset))}
+
+  defp signed({:error, {:issues_gone, index}}, socket),
+    do: {:noreply, assign(socket, sign_off_error: RewriteMessages.issues_gone(index))}
 
   defp signed({:error, reason}, socket)
        when reason in [:not_signable, :uncovered, :unticked, :nothing_to_write] do
-    {:noreply, socket |> put_flash(:error, refusal_text(reason)) |> reload()}
+    {:noreply, socket |> put_flash(:error, RewriteMessages.refusal_text(reason)) |> reload()}
   end
 
   defp signed({:error, reason}, socket) when reason in [:goal_missing, :no_backlog_column],
-    do: {:noreply, put_flash(socket, :error, refusal_text(reason))}
+    do: {:noreply, put_flash(socket, :error, RewriteMessages.refusal_text(reason))}
 
   defp signed(error, socket), do: acted(error, socket, :sign_off)
 
@@ -293,17 +340,17 @@ defmodule KanbanWeb.ImportLive.Rewrite do
 
   defp left({:error, reason}, socket, typed)
        when reason in [:reason_required, :reason_too_long] do
-    {:noreply,
-     assign(socket, leave_error: text_error(reason), leave_form: reason_form(typed, :leave))}
+    error = RewriteMessages.text_error(reason)
+    {:noreply, assign(socket, leave_error: error, leave_form: reason_form(typed, :leave))}
   end
 
   defp left({:error, reason}, socket, _reason)
        when reason in [:stale, :invalid_transition, :not_found, :invalid_changes] do
     {:noreply,
      socket
-     |> close_leave()
      |> put_flash(:error, RunMessages.leave_too_late())
-     |> reload()}
+     |> reload()
+     |> close_leave()}
   end
 
   defp left({:error, :forbidden}, socket, _reason), do: {:noreply, refuse_role(socket)}
@@ -342,14 +389,16 @@ defmodule KanbanWeb.ImportLive.Rewrite do
   # -- state -----------------------------------------------------------------------
 
   defp rewrite(socket), do: socket.assigns.page.rewrite
+  defp shown_version(socket), do: socket |> rewrite() |> RewriteMessages.version()
 
-  # Loads the rewrite again, so access is checked again too.
-  defp reload(socket) do
-    %{current_scope: scope, page: %{rewrite: rewrite}} = socket.assigns
+  # Loads the rewrite again, so access is checked again too. What changed is
+  # said, unless this page moved it (`:own_move`).
+  defp reload(socket, by \\ :anyone) do
+    %{current_scope: scope, page: %{rewrite: rewrite} = before} = socket.assigns
 
     case Imports.rewrite_page(scope, rewrite.run_id, rewrite.id) do
       {:ok, page} ->
-        socket |> assign(:page, page) |> close_dialogs_if_closed(page)
+        socket |> assign(:page, page) |> say_moved(before, by) |> close_outdated(before)
 
       # Mounting again says why: the role, the flag or the rewrite is gone.
       {:error, :not_found} ->
@@ -357,26 +406,39 @@ defmodule KanbanWeb.ImportLive.Rewrite do
     end
   end
 
-  # A dialog the rewrite's new status closes says why.
-  defp close_dialogs_if_closed(socket, %{status: :drafted}), do: socket
+  defp say_moved(socket, _before, :own_move), do: socket
 
-  defp close_dialogs_if_closed(%{assigns: %{dropping: %{}}} = socket, page) do
-    socket
-    |> close_drop()
-    |> put_flash(:error, draft_changed())
-    |> close_dialogs_if_closed(page)
+  defp say_moved(%{assigns: %{page: page, leaving: leaving?}} = socket, before, :anyone) do
+    case RewriteMessages.moved(before, page, leaving?) do
+      nil -> socket
+      {kind, message} -> socket |> clear_flash() |> put_flash(kind, message)
+    end
   end
 
-  defp close_dialogs_if_closed(%{assigns: %{leaving: true}} = socket, %{status: status}) do
-    if RewriteList.open?(status),
-      do: socket,
-      else: socket |> close_leave() |> put_flash(:error, RunMessages.leave_too_late())
+  # What was open about the version shown before does not stay for another.
+  defp close_outdated(%{assigns: %{page: page}} = socket, before) do
+    socket =
+      if {page.status, RewriteMessages.version(page.rewrite)} ==
+           {before.status, RewriteMessages.version(before.rewrite)},
+         do: socket,
+         else: socket |> close_drop() |> assign(sign_off_error: nil)
+
+    if RewriteList.open?(page.status), do: socket, else: close_leave(socket)
   end
 
-  defp close_dialogs_if_closed(socket, _page), do: socket
+  defp clear_note(socket),
+    do: assign(socket, send_back_form: note_form(), send_back_error: nil, note_version: nil)
 
-  defp draft_changed,
-    do: gettext("This draft changed since you opened it. It is shown as it is now.")
+  # The note is now one for the version shown: sending it again sends it.
+  defp keep_note(socket, note, error) do
+    socket |> put_note(note, shown_version(socket)) |> assign(send_back_error: error)
+  end
+
+  # A blank note is none, so it has no version either.
+  defp put_note(socket, note, version) do
+    version = if String.trim(note || "") != "", do: version
+    assign(socket, send_back_form: note_form(note), note_version: version)
+  end
 
   defp droppable?(page, key, nil), do: key in page.coverage.uncovered["keys"]
 
@@ -423,53 +485,6 @@ defmodule KanbanWeb.ImportLive.Rewrite do
   defp boolean("true"), do: {:ok, true}
   defp boolean("false"), do: {:ok, false}
   defp boolean(_value), do: :error
-
-  defp text_error(:reason_required), do: gettext("Say why.")
-
-  defp text_error(:reason_too_long),
-    do: gettext("Keep it to %{count} characters or fewer.", count: Paths.reason_max())
-
-  defp text_error(:invalid_changes),
-    do: gettext("This text cannot be saved. Remove any odd characters.")
-
-  defp refusal_text(:not_signable),
-    do: gettext("Tick every Jira issue and cover or drop every key before signing off.")
-
-  defp refusal_text(:unticked), do: gettext("Tick every Jira issue before signing off.")
-
-  defp refusal_text(:uncovered),
-    do: gettext("Some Jira text is not covered. Cover or drop it before signing off.")
-
-  defp refusal_text(:nothing_to_write),
-    do: gettext("Every task is left out, so there is nothing to sign off.")
-
-  defp refusal_text(:goal_missing),
-    do: gettext("The goal this epic's tasks belong to is no longer on the board.")
-
-  defp refusal_text(:no_backlog_column),
-    do: gettext("The board has no Backlog column to write the tasks to.")
-
-  # Only the changeset's own messages are shown, never the agent's values.
-  defp invalid_task_error(which, changeset) do
-    errors =
-      changeset
-      |> Ecto.Changeset.traverse_errors(&translate_error/1)
-      |> Enum.map_join("; ", &field_errors/1)
-
-    case which do
-      index when is_integer(index) ->
-        gettext("Task %{number} cannot be written: %{errors}", number: index + 1, errors: errors)
-
-      _goal ->
-        gettext("The goal cannot be written: %{errors}", errors: errors)
-    end
-  end
-
-  # An embed's errors come back nested: name the field only.
-  defp field_errors({field, [message | _rest] = messages}) when is_binary(message),
-    do: "#{field}: #{Enum.join(messages, ", ")}"
-
-  defp field_errors({field, _nested}), do: to_string(field)
 
   defp missing(socket, params) do
     to =

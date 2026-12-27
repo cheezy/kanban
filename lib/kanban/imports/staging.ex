@@ -24,6 +24,7 @@ defmodule Kanban.Imports.Staging do
 
   alias Kanban.Imports.HiddenFiles
   alias Kanban.Imports.Item
+  alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
   alias Kanban.Repo
@@ -116,16 +117,29 @@ defmodule Kanban.Imports.Staging do
   `undone` run (those purge their own staging as they settle; this catches
   what a crash left). Returns how many rows it deleted.
 
-  Section 17 also keeps a run's staging while one of its boards has failed or
-  a rewrite is open; those tables arrive with the tasks that write them, and
-  this rule gains the guard then.
+  An imported run past the cutoff keeps its items while one of its rewrites
+  is having its bundle built (`preparing`, moved there in the last two days),
+  so a purge between a Rebuild and its job does not take the issues the
+  bundle is built from. Two days cover the job's retries; a rewrite stuck
+  for longer keeps nothing.
   """
   @spec purge_expired(DateTime.t()) :: non_neg_integer()
   def purge_expired(%DateTime{} = imported_cutoff) do
+    building_since = DateTime.add(DateTime.utc_now(), -2, :day)
+
+    building =
+      from(w in Rewrite,
+        where:
+          w.run_id == parent_as(:run).id and w.status == :preparing and
+            w.updated_at > ^building_since
+      )
+
     expired_runs =
       from(r in Run,
+        as: :run,
         where:
-          (r.status == :imported and r.imported_at <= ^imported_cutoff) or
+          (r.status == :imported and r.imported_at <= ^imported_cutoff and
+             not exists(building)) or
             r.status in [:failed, :cancelled, :undone],
         select: r.id
       )

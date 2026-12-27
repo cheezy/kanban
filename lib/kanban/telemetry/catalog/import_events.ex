@@ -42,9 +42,9 @@ defmodule Kanban.Telemetry.Catalog.ImportEvents do
   `[:kanban, :import, :rewrite_decided]` are emitted by
   `Kanban.Imports.RewriteEvents`: one for each draft an agent submits
   (`:accepted` or `:refused`), one for each decision a person makes on a
-  rewrite (`:signed_off`, `:sent_back` or `:left_in_jira`). They carry ids,
-  the source and the outcome, never a Jira key, a title, a note or a reason,
-  and are persisted because they are rare. The design's `attempt`
+  rewrite (`:signed_off`, `:sent_back`, `:discarded` or `:left_in_jira`). They
+  carry ids, the source and the outcome, never a Jira key, a title, a note or
+  a reason, and are persisted because they are rare. The design's `attempt`
   measurement is not sent: nothing stored counts a rewrite's drafts.
 
   `[:kanban, :import, :run_undone]` is emitted by `Kanban.Imports.Undo` once
@@ -116,7 +116,7 @@ defmodule Kanban.Telemetry.Catalog.ImportEvents do
       measurements: [:count, :tasks, :dropped, :left_out, :hours_since_draft],
       metadata: [:source, :run_id, :rewrite_id, :outcome],
       description:
-        "An org-admin decided on a Jira import rewrite. outcome is :signed_off (its tasks were written to the board's Backlog), :sent_back (back to the agent with a note) or :left_in_jira; tasks counts the draft's tasks, dropped the keys and source ids marked dropped, left_out the tasks left out, and hours_since_draft the hours since the draft arrived (absent when there was none). No Jira key, title, note or reason is sent.",
+        "An org-admin decided on a Jira import rewrite. outcome is :signed_off (its tasks were written to the board's Backlog), :sent_back (back to the agent with a note), :discarded (its draft deleted, back to the agent) or :left_in_jira; tasks counts the draft's tasks, dropped the keys and source ids marked dropped, left_out the tasks left out, and hours_since_draft the hours since the draft arrived (absent when there was none). No Jira key, title, note or reason is sent.",
       legacy: false,
       metrics: [counter: :count],
       persist: true,

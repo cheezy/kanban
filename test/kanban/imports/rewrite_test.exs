@@ -53,14 +53,17 @@ defmodule Kanban.Imports.RewriteTest do
       assert Rewrite.statuses() == [:preparing, :pending, :drafted, :signed_off, :left_in_jira]
     end
 
-    test "has the MVP section 4 edges, each named by a Policy action" do
+    test "has the section 4 edges up to Phase 1b, each named by a Policy action" do
       assert Rewrite.transitions() == [
                {:drafted, :drafted, :rewrite_api},
                {:drafted, :left_in_jira, :sign_off},
                {:drafted, :pending, :sign_off},
+               {:drafted, :preparing, :sign_off},
                {:drafted, :signed_off, :sign_off},
                {:pending, :drafted, :rewrite_api},
                {:pending, :left_in_jira, :sign_off},
+               {:pending, :preparing, :sign_off},
+               {:preparing, :drafted, :import},
                {:preparing, :pending, :import}
              ]
 
@@ -171,6 +174,154 @@ defmodule Kanban.Imports.RewriteTest do
       assert %Rewrite{status: :pending, signed_off_by_id: nil} = Repo.get!(Rewrite, rewrite.id)
     end
 
+    test "preparing to pending drops the stale mark and keeps a sent-back draft", %{
+      run: run,
+      board: board
+    } do
+      rewrite =
+        rewrite_fixture(run, board,
+          draft: %{"tasks" => []},
+          draft_sha256: "sent-back",
+          coverage: %{"old" => true},
+          send_back_note: "Split it",
+          stale: true
+        )
+
+      assert {:ok, %Rewrite{status: :pending, stale: false} = moved} =
+               Queries.transition_rewrite(rewrite, :pending,
+                 bundle_json: @bundle,
+                 mapping_version: 3,
+                 coverage: %{"new" => true}
+               )
+
+      assert {moved.draft, moved.draft_sha256} == {rewrite.draft, "sent-back"}
+      assert moved.coverage == %{"new" => true}
+      assert moved.send_back_note == "Split it"
+    end
+
+    test "preparing to drafted freezes the bundle and keeps the draft", %{run: run, board: board} do
+      drafted_at = ~U[2026-01-02 03:04:05Z]
+
+      rewrite =
+        rewrite_fixture(run, board,
+          draft: %{"tasks" => []},
+          draft_sha256: "kept",
+          drafted_by_agent: "Claude",
+          drafted_at: drafted_at,
+          stale: true
+        )
+
+      changes = [
+        bundle_json: @bundle,
+        mapping_version: 3,
+        coverage: %{"new" => true},
+        stale: true,
+        draft: %{"forged" => true}
+      ]
+
+      assert {:ok, %Rewrite{status: :drafted, stale: true} = moved} =
+               Queries.transition_rewrite(rewrite, :drafted, changes)
+
+      assert moved.bundle_json == @bundle
+      assert moved.bundle_sha256 == Rewrite.sha256_hex(@bundle)
+      assert moved.bundle_mapping_version == 3
+      assert %DateTime{} = moved.bundle_ready_at
+      assert moved.coverage == %{"new" => true}
+
+      assert {moved.draft, moved.draft_sha256, moved.drafted_by_agent, moved.drafted_at} ==
+               {rewrite.draft, "kept", "Claude", drafted_at}
+    end
+
+    test "preparing to drafted takes the caller's stale mark", %{run: run, board: board} do
+      rewrite = rewrite_fixture(run, board, draft: %{}, draft_sha256: "kept", stale: true)
+      changes = [bundle_json: @bundle, mapping_version: 3, coverage: %{}, stale: false]
+
+      assert {:ok, %Rewrite{status: :drafted, stale: false}} =
+               Queries.transition_rewrite(rewrite, :drafted, changes)
+    end
+
+    for {from, stale?} <- [pending: false, drafted: true] do
+      test "Rebuild from #{from} keeps all it holds, the bundle too", %{run: run, board: board} do
+        rewrite =
+          rewrite_fixture(run, board, status: unquote(from), send_back_note: "Split it")
+
+        assert {:ok, %Rewrite{status: :preparing} = moved} =
+                 Queries.transition_rewrite(rewrite, :preparing)
+
+        assert moved.bundle_json
+        assert moved.stale == unquote(stale?)
+
+        for field <- [
+              :bundle_json,
+              :bundle_sha256,
+              :bundle_ready_at,
+              :draft,
+              :draft_sha256,
+              :coverage,
+              :drafted_at,
+              :send_back_note
+            ],
+            do: assert(Map.fetch!(moved, field) == Map.fetch!(rewrite, field))
+
+        assert Queries.transition_rewrite(rewrite, :preparing) == {:error, :stale}
+      end
+    end
+
+    test "Discard deletes the draft and its note and keeps the bundle", %{run: run, board: board} do
+      rewrite =
+        rewrite_fixture(run, board,
+          status: :drafted,
+          drafted_by_agent: "Claude",
+          drafted_with: "stride-rewrite 1.0",
+          send_back_note: "Split it",
+          stale: true
+        )
+
+      assert {:ok, %Rewrite{status: :pending, stale: false} = moved} =
+               Queries.transition_rewrite(rewrite, :pending, discard_draft: true)
+
+      for field <- [
+            :draft,
+            :draft_sha256,
+            :coverage,
+            :drafted_by_agent,
+            :drafted_with,
+            :drafted_at,
+            :send_back_note
+          ],
+          do: assert(Map.fetch!(moved, field) == nil, "#{field} was kept")
+
+      assert {moved.bundle_json, moved.bundle_sha256, moved.bundle_ready_at} ==
+               {rewrite.bundle_json, rewrite.bundle_sha256, rewrite.bundle_ready_at}
+    end
+
+    for from <- [:pending, :drafted] do
+      test "a draft from #{from} answers the note, so it is cleared", %{run: run, board: board} do
+        rewrite =
+          rewrite_fixture(run, board, status: unquote(from), send_back_note: "Split it")
+
+        assert {:ok, %Rewrite{status: :drafted, send_back_note: nil}} =
+                 Queries.transition_rewrite(rewrite, :drafted, draft: %{}, draft_sha256: "new")
+      end
+    end
+
+    for {to, changes} <- [
+          drafted: [draft: Macro.escape(%{}), draft_sha256: "new"],
+          pending: [send_back_note: "Again"],
+          left_in_jira: [left_in_jira_reason: "Stays in Jira"]
+        ] do
+      test "a move from drafted to #{to} drops the stale mark", %{
+        run: run,
+        board: board,
+        user: user
+      } do
+        rewrite = rewrite_fixture(run, board, status: :drafted, stale: true)
+
+        assert {:ok, %Rewrite{status: unquote(to), stale: false}} =
+                 Queries.transition_rewrite(rewrite, unquote(to), [by: user] ++ unquote(changes))
+      end
+    end
+
     test "drafted to signed_off stamps the signer", %{run: run, board: board, user: user} do
       rewrite = rewrite_fixture(run, board, status: :drafted)
 
@@ -235,7 +386,8 @@ defmodule Kanban.Imports.RewriteTest do
             status: unquote(from),
             goal_id: goal.id,
             epic_external_id: "10001",
-            epic_external_key: "PAY-1"
+            epic_external_key: "PAY-1",
+            send_back_note: "Split PAY-1"
           )
 
         assert rewrite.bundle_json
@@ -253,7 +405,8 @@ defmodule Kanban.Imports.RewriteTest do
                  bundle_sha256: nil,
                  draft: nil,
                  draft_sha256: nil,
-                 coverage: nil
+                 coverage: nil,
+                 send_back_note: nil
                } = left
 
         assert left.left_in_jira_reason == "Billing keeps this in Jira"
@@ -331,12 +484,11 @@ defmodule Kanban.Imports.RewriteTest do
       user: user
     } do
       for {from, to} <- [
-            {:preparing, :drafted},
+            {:preparing, :preparing},
             {:preparing, :left_in_jira},
             {:preparing, :signed_off},
-            {:pending, :signed_off},
-            {:pending, :preparing},
-            {:drafted, :preparing}
+            {:pending, :pending},
+            {:pending, :signed_off}
           ] do
         rewrite = rewrite_fixture(run, board, status: from)
 

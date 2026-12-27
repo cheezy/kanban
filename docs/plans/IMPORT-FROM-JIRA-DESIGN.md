@@ -242,6 +242,7 @@ Each epic or no-epic group with not-started work has its own rewrite state, stor
 preparing → pending → drafted → signed_off   (the tasks are written at sign-off)
                          │
                          └──► pending         (draft discarded, or sent back with a note)
+pending / drafted → preparing                 (the bundle is built again; a draft is kept)
 pending / drafted → left_in_jira              (the epic stays in Jira; nothing is written)
 ```
 
@@ -249,12 +250,13 @@ pending / drafted → left_in_jira              (the epic stays in Jira; nothing
 |---|---|---|---|---|
 | (none) | **Import** writes the board | Stride | `preparing` | The source files are still being copied ([§16.3](#163-pipeline)) |
 | (none) | **Import** writes the board, for an epic marked **Leave in Jira** on the **Rewrite or import** page | Stride | `left_in_jira` | No bundle is built and no file is copied. The reason is the one given on the page |
-| `preparing` | Every file copied or failed | Stride | `pending`, or `drafted` when a draft from before a re-sync rebuild is kept (marked stale) | The bundle is frozen and hashed |
+| `preparing` | Every file copied or failed | Stride | `pending`, or `drafted` for a rewrite that was `drafted` when its bundle was built again | The bundle is frozen and hashed. A kept draft's coverage is worked out again against it, and the draft is marked stale if it was written from another bundle. A rebuild that cannot finish (the staged items are gone, cannot be read or hold nothing left to rewrite) returns the rewrite to the bundle, marks and state it had, still showing **Rebuild needed** |
 | `pending`, `drafted` | Re-sync rebuilds the bundle (Phase 3) | Stride | `preparing` | A draft is kept and marked stale |
-| `pending`, `drafted` | `POST …/draft` accepted | The agent, through the API | `drafted` | A new draft replaces the old one |
-| `drafted` | **Send back**, or **Discard draft** | An org-admin | `pending` | |
+| `pending`, `drafted` | `POST …/draft` accepted | The agent, through the API | `drafted` | A new draft replaces the old one, and clears the note it was sent back with |
+| `drafted` | **Send back**, with a note | An org-admin | `pending` | The draft is kept, and the note is served by `GET …/import_rewrites/:id` until the next draft. It is never part of the bundle |
+| `drafted` | **Discard draft** | An org-admin | `pending` | The draft, its coverage, the person's marks and any note are deleted. The bundle stays as it is |
 | `drafted` | **Sign off** | An org-admin | `signed_off` | Only the draft the signer saw, with nothing uncovered ([§6A.7](#6a7-sign-off)) |
-| `pending`, `drafted` | **Rebuild bundle** | An org-admin | `preparing` | Offered when the mapping has changed since the bundle was built. The bundle is built again from the staged items, a draft is kept and marked stale, and the bundle endpoint answers `409 not_ready` until it is frozen again |
+| `pending`, `drafted` | **Rebuild bundle** | An org-admin | `preparing` | Offered when the mapping has changed since the bundle was built. The bundle is built again from the staged items, and refused, with nothing changed, when they are gone, cannot be read or hold nothing left to rewrite. A draft is kept: a `drafted` rewrite returns to `drafted` with it marked stale, and a `pending` one that was sent back returns to `pending` with its draft and note. Every **Reviewed** tick is cleared, because the issues may read differently, unless the new bundle is byte for byte the old one. The bundle and draft endpoints answer `409 not_ready` until the bundle is frozen again |
 | `pending`, `drafted` | **Leave in Jira**, with a reason, after a confirmation that names the epic's not-started issues | An org-admin | `left_in_jira` | Writes nothing. The epic's not-started issues stay in Jira and are listed in the report with the reason. The started work already on the board stays. In the same transaction the bundle, draft and coverage are cleared, keeping only the keys, and the rewrite's source files are queued for deletion through the blob tombstones, so nothing of the work left in Jira stays in Stride or counts against the quota |
 
 `signed_off` and `left_in_jira` are final. All the rewrite API endpoints
@@ -809,9 +811,13 @@ in Jira, or fixed and rewritten.
   lines that changed. A stale draft ([§13.5](#135-re-sync-when-the-team-keeps-working-in-jira))
   cannot be signed off until every new or changed id is covered or dropped.
 - **The draft the signer saw.** The sign-off form carries the draft's id and
-  the hash of its bytes. If the stored draft changed after the page loaded,
-  for example because the agent submitted again, sign-off is refused and the
-  page shows the new draft.
+  the hash of its bytes, and the hash of the bundle it was shown beside. If
+  either changed after the page loaded, for example because the agent
+  submitted again or the bundle was built again, sign-off is refused and the
+  page shows what is stored now.
+- **No task for issues that are gone.** After **Rebuild bundle** a kept task
+  can cite only issues the new bundle no longer holds. Sign-off names it and is
+  refused until the task is left out.
 
 If the sign-off transaction fails (a task the changeset now refuses, a
 dependency that no longer resolves), nothing is written, the rewrite stays
@@ -846,10 +852,11 @@ tried again every day; **Retry files** there enqueues the copy at once. Once eve
 through the blob tombstones. The **Written from** panel still lists every
 source file with its Jira link.
 
-**Rebuild bundle** builds the bundle from the staged items, which are kept
-while any rewrite of the run is open ([§17](#17-database-changes)). If the
-staged items are gone, the issues are fetched again from Jira, which needs the
-stored credential.
+**Rebuild bundle** builds the bundle from the staged items
+([§17](#17-database-changes)). If they are gone it is refused, and the rewrite
+keeps the bundle it has; the same holds when they go while the job that builds
+the bundle is waiting. Fetching the issues again from Jira for it, which
+needs the stored credential, is not built.
 
 Writing at sign-off, rather than when the agent submits, is what keeps a bad
 draft off the board. The API has no delete and no reparenting, so a draft
@@ -2679,9 +2686,11 @@ board's transaction, so a retried job finds it and writes nothing
 ([§16.4](#164-idempotency)). A failed board's row is written in its own
 transaction after the rollback.
 
-**`import_staged_items`** (purged 14 days after the run is imported, but never
-while any board of the run is failed or any rewrite is `preparing`, `pending`
-or `drafted`; always purged at finish, cancel or failure)
+**`import_staged_items`** (purged 14 days after the run is imported; always
+purged at finish, cancel or failure). As built, a purge waits only for a
+rewrite that went to `preparing` in the last two days. Keeping the rows while
+any board of the run is failed or any rewrite is `pending` or `drafted` is not
+built.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -2702,8 +2711,9 @@ transaction, after locking the run's row, so two pages of one run are
 checked one after the other.
 
 **Retry this board** and **Rebuild bundle** read these rows, never a
-capped bundle item. If the rows are ever gone, the issues are fetched again
-from Jira, which needs the stored credential.
+capped bundle item. If the rows are gone, **Rebuild bundle** is refused;
+fetching the issues again from Jira, which needs the stored credential, is
+not built.
 
 **`import_task_links`** (permanent)
 
@@ -2742,11 +2752,11 @@ Index: unique `(board_id, source, source_site, external_id)`; index on
 | `bundle_sha256` | string | Of `bundle_json`; a draft must name it |
 | `bundle_ready_at` | utc_datetime | When the bundle was frozen and the rewrite left `preparing` |
 | `bundle_mapping_version` | integer, default 0 | The run's `mapping_version` the bundle was built with. While the rewrite is `pending` or `drafted` and the run is at another version, the run page says **Rebuild needed** |
-| `stale` | boolean | Set when re-sync rebuilt the bundle after the draft was submitted |
+| `stale` | boolean | Set while a drafted rewrite's bundle is built again (**Rebuild bundle**, or re-sync), and kept with the draft when the new bundle is not the one it was written from. A new draft clears it |
 | `draft` | jsonb | The submitted goal and tasks, with the per-file download results |
 | `draft_sha256` | string | Of the draft as submitted; the sign-off form must name it ([§6A.7](#6a7-sign-off)) |
 | `coverage` | jsonb | Coverage map, computed report and warnings, reviewer findings as reported, the keys, ids and files marked dropped or confirmed by the person signing, and the issues ticked as reviewed |
-| `send_back_note` | string | Shown to the agent on the next bundle fetch |
+| `send_back_note` | string | Served to the agent by the status endpoint, `GET /api/import_rewrites/:id`, never in the bundle, whose bytes and hash it leaves alone. The next draft, **Discard draft** and **Leave in Jira** clear it |
 | `drafted_by_agent` | string | The agent name sent with the draft |
 | `drafted_with` | string | The import plugin variant and version that drafted it ([§16A](#16a-the-agent-side-plugin-stride-import)), so an audit can tell which drafter and reviewer rules applied |
 | `signed_off_by_id` | references `users`, on delete nilify | |
@@ -2984,7 +2994,7 @@ copied where their own limits allow ([§14.3](#143-attachments)).
 | **A draft is hostile or wrong** | Validated by the task changesets and the dependency checks without inserting, capped in size, checked against the current bundle hash, and written only when an org-admin signs off the exact draft they saw. No API call can write a rewrite to a board |
 | **The rewrite API is used by the wrong token** | Only a token for the destination workspace or board, whose creator is still an enabled org-admin, can read a bundle or submit a draft; any other gets a uniform `404`. Every bundle fetch and draft submission is audited with the token's id, and every endpoint is rate-limited per token ([§16.6](#166-the-rewrite-api)) |
 | **Who sees what** | [§19](#19-permissions-and-plans). Unmapped data follows the task's visibility, with Jira email addresses and account ids removed ([§12](#12-data-that-does-not-map)); the run, its report and its staged data are visible only to org-admins, through the run page |
-| **Retention** | Staging purged 14 days after import, but kept while a board has failed or a rewrite is open, and always purged at finish ([§17](#17-database-changes)); the report kept with the run; import links kept with their tasks; bundles and source links of signed-off rewrites kept with their board, even once a task is deleted; drafts, bundles and source files of a rewrite left in Jira deleted when it is left, keeping only its keys and reason; rewrite source files deleted once copied onto their tasks, and at finish, through the blob tombstones. A rewrite kept `pending` keeps the run's staged items too, and Phase 1 has no Finish, so the run page shows how long the staged data has been kept and offers **Leave in Jira** for each pending rewrite |
+| **Retention** | Staging purged 14 days after import, waiting only for a bundle being built, and always purged at finish ([§17](#17-database-changes)); the report kept with the run; import links kept with their tasks; bundles and source links of signed-off rewrites kept with their board, even once a task is deleted; drafts, bundles and source files of a rewrite left in Jira deleted when it is left, keeping only its keys and reason; rewrite source files deleted once copied onto their tasks, and at finish, through the blob tombstones. A rewrite kept `pending` does not keep the run's staged items: once they are gone its bundle cannot be built again. Phase 1 has no Finish, so the run page offers **Leave in Jira** for each pending rewrite |
 | **Load on Stride and on Jira** | One running fetch per workspace; a second is queued. Only one of import, retry, re-sync and undo runs per run ([§16.3](#163-pipeline)). The adapter keeps to Jira's limits by snoozing on `429` |
 
 ---
@@ -3016,7 +3026,7 @@ is not on that list, so the rewrite decision is carried as `outcome`.
 | `[:kanban, :import, :run_finished]` (Phase 3) | event | `count`, `days_open`, `resyncs` | `source`, `run_id` | `counter: :count`; persisted; `source` |
 | `[:kanban, :import, :run_undone]` | event | `count`, `boards`, `tasks` | `source`, `run_id` | `counter: :count`; persisted; `source` |
 | `[:kanban, :import, :rewrite_drafted]` | event | `count`, `tasks`, `issues`, `uncovered`, `warnings`, `attempt` | `source`, `run_id`, `rewrite_id`, `outcome` (`accepted`, `refused`) | `counter: :count`; persisted; `outcome` |
-| `[:kanban, :import, :rewrite_decided]` | event | `count`, `tasks`, `dropped`, `left_out`, `hours_since_draft` | `source`, `run_id`, `rewrite_id`, `outcome` (`signed_off`, `sent_back`, `left_in_jira`) | `counter: :count`; persisted; `outcome` |
+| `[:kanban, :import, :rewrite_decided]` | event | `count`, `tasks`, `dropped`, `left_out`, `hours_since_draft` | `source`, `run_id`, `rewrite_id`, `outcome` (`signed_off`, `sent_back`, `discarded`, `left_in_jira`) | `counter: :count`; persisted; `outcome` |
 
 The decision events are persisted because they are rare and need a signed-in
 org-admin or a valid token; the spans are not. No site URL, account, issue
@@ -3048,6 +3058,8 @@ acted, or no user for the automatic credential expiry.
 | `import_rewrite_file_downloaded` | `user_id`, `run_id`, `rewrite_id`, `file_id`, `token_id` | A source file is served |
 | `import_draft_submitted` | `user_id`, `run_id`, `rewrite_id`, `token_id`, `task_count` | A draft is accepted |
 | `import_rewrite_signed_off`, `import_rewrite_sent_back`, `import_rewrite_left_in_jira` | `user_id`, `run_id`, `rewrite_id`, `dropped_count`, `dropped_issues` (and `left_in_jira_reason` for `import_rewrite_left_in_jira`) | The person's decision on a rewrite. An epic left in Jira on the **Rewrite or import** page writes its `import_rewrite_left_in_jira` row when **Import** creates the rewrite, with the user who chose it |
+| `import_rewrite_rebuilt` | `user_id`, `run_id`, `rewrite_id` | **Rebuild bundle** |
+| `import_rewrite_draft_discarded` | `user_id`, `run_id`, `rewrite_id` | **Discard draft** |
 | `import_action_refused` | `user_id`, `organization_id`, `workspace_id`, `run_id`, `action` | An import action refused because the person is not, or is no longer, an org-admin; `action` is the fixed name from `Kanban.Imports.Policy.actions/0` |
 
 **Jira keys never reach telemetry.** `AuditLog.event/2` also emits every event
@@ -3109,10 +3121,10 @@ Kept as `import_runs.report` and downloadable as JSON and CSV:
 | Attachments | Each rule of [§14.3](#143-attachments): plan gate, allow-list, magic bytes, size, the per-task limit, quota; a body larger than Jira reported; `redirect: false`, a redirect treated as an error, and `UrlGuard` with pinning on every download; uploader from people matching; comment matching by the media node's `alt`, compared exactly with the attachment's file name; a file referenced only from a restricted comment skipped; a retried job copies nothing twice; a failed file leaves a link | DataCase with `Req.Test` Jira stubs and the local storage adapter in `tmp/test_attachments` |
 | Rewrite files | Copied into `import_rewrite_files` with the same rules and the pending-tombstone steps; counted in `Usage`; a due tombstone for a live source file not deleted by the cleanup worker; the eight-key bundle entries; the file download endpoint's headers, 404s and rate limit; copied onto every task the coverage map names after sign-off; blobs tombstoned after copy, at finish and on undo | DataCase, ConnCase |
 | Rewrite split | Each row of [§6A.2](#6a2-the-choice-and-the-recommendation) and [§6A.3](#6a3-epics-already-in-progress), each quality signal, every epic and group with not-started work rewritten unless left in Jira, no field-by-field path for a not-started issue, **Leave in Jira** refused without a reason and refused after sign-off | Unit tests on `Rewrite.Split` and `Rewrite.Signals` with hand-built items |
-| Bundle | Rewritten and context-only items, restricted issues left out, credential-shaped issues listed as held out, the 64 KB cap, the stored bytes hashing to the stored hash, `409 not_ready` while `preparing`, **Rebuild bundle** after a mapping change (back to `preparing`, the draft kept and marked stale), and **Leave in Jira** clearing the bundle, draft and source files | Unit tests on `Rewrite.Bundle` |
+| Bundle | Rewritten and context-only items, restricted issues left out, credential-shaped issues listed as held out, the 64 KB cap, the stored bytes hashing to the stored hash, `409 not_ready` while `preparing`, **Rebuild bundle** after a mapping change (back to `preparing`, the draft kept and marked stale), a rebuild that cannot finish returning to the old bundle, and **Leave in Jira** clearing the bundle, draft and source files | Unit tests on `Rewrite.Bundle` |
 | Source ids | An id unchanged when another line is added before it, changed when its own text changes, repeated text numbered; paragraph ids for description and comment prose | Unit tests on `Rewrite.SourceIds` |
 | Draft and coverage | A valid draft, an invalid task, an out-of-range and a self dependency, a cycle within the draft and one formed with Jira links, an uncovered key, an uncovered id, a dropped key without a reason, a merge and a split, each computed warning, a file cited but never downloaded, a held-out issue uncovered, a stale hash, a draft after sign-off or after **Leave in Jira** | Unit tests on `Rewrite.Draft` and `Rewrite.Coverage`; controller tests for each refusal in [§16.6](#166-the-rewrite-api) |
-| Sign-off writer | One transaction; tasks under a new goal, and under the existing goal of a split epic; dependencies from the draft and from Jira links; source links; no broadcast or notification; a double sign-off writes once; sign-off refused while anything is uncovered or unticked, when the draft changed since the page loaded, and for a stale draft until new ids are covered; a failed transaction leaves the rewrite `drafted` | DataCase, `refute_enqueued` |
+| Sign-off writer | One transaction; tasks under a new goal, and under the existing goal of a split epic; dependencies from the draft and from Jira links; source links; no broadcast or notification; a double sign-off writes once; sign-off refused while anything is uncovered or unticked, when the draft changed since the page loaded, for a stale draft until new ids are covered, and for a kept task whose cited issues all left the rebuilt bundle until it is left out; a failed transaction leaves the rewrite `drafted` | DataCase, `refute_enqueued` |
 | Rewrite API | Token reach (board, workspace, another board), the token's creator no longer an org-admin, a workspace token with no board header, run state, size cap, rate limits, an audit event per bundle fetch and draft | `KanbanWeb.ConnCase` |
 | People | Email match, case, hidden email, disabled user, user outside the Organization, app accounts; in a personal workspace only the importer matched; Invite sending a workspace invitation, and queuing past the hourly limit | Mirrors the workspace importer's user tests |
 | Permissions | Every import action refused for a workspace member and allowed for an org-admin; a run's creator refused after losing org-admin or leaving the Organization | DataCase and `Phoenix.LiveViewTest` |

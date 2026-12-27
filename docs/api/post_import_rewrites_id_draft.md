@@ -224,6 +224,11 @@ The rewrite is `preparing`: its bundle is still being built. Run again later:
 }
 ```
 
+This also happens while a person has the bundle built again. Wait until
+[GET /api/import_rewrites/:id](get_import_rewrites_id.md) gives a
+`bundle_sha256` again. If it is the one you drafted from, send the same draft
+again; if not, fetch the new bundle and draft from it.
+
 The import run is not `imported`: an import is in progress or the run was
 undone. Stop working on this id and say why:
 

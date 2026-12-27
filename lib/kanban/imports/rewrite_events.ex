@@ -8,7 +8,7 @@ defmodule Kanban.Imports.RewriteEvents do
       draft an agent submits, with `outcome` `:accepted` or `:refused`;
     * `[:kanban, :import, :rewrite_decided]` (`decided/3`), once for each
       decision a person makes on a rewrite, with `outcome` `:signed_off`,
-      `:sent_back` or `:left_in_jira`.
+      `:sent_back`, `:discarded` or `:left_in_jira`.
 
   Both carry the `source` (`:jira_cloud`), the `run_id`, the `rewrite_id`
   and the `outcome`, and counts as measurements: never a Jira key, a title,
@@ -57,9 +57,13 @@ defmodule Kanban.Imports.RewriteEvents do
   the rewrite was drafted, the hours from `drafted_at` to `now`. Returns
   `:ok`.
   """
-  @spec decided(Rewrite.t(), :signed_off | :sent_back | :left_in_jira, DateTime.t()) :: :ok
+  @spec decided(
+          Rewrite.t(),
+          :signed_off | :sent_back | :discarded | :left_in_jira,
+          DateTime.t()
+        ) :: :ok
   def decided(%Rewrite{} = rewrite, outcome, now \\ DateTime.utc_now())
-      when outcome in [:signed_off, :sent_back, :left_in_jira] do
+      when outcome in [:signed_off, :sent_back, :discarded, :left_in_jira] do
     review = View.review(rewrite.coverage)
 
     measurements =

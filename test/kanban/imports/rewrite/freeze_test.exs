@@ -138,6 +138,59 @@ defmodule Kanban.Imports.Rewrite.FreezeTest do
       assert Freeze.freeze_board(ctx.run, ctx.board.id) == %{frozen: 0, copying: 0, failed: 0}
       assert Freeze.freeze(stale, group) == :moved
     end
+
+    # STRA-50, holding a draft that says it was written from `bundle_sha256`.
+    defp with_draft(ctx, attrs) do
+      ctx.run
+      |> rewrite("STRA-50")
+      |> Ecto.Changeset.change(%{
+        draft: %{"tasks" => [], "bundle_sha256" => "old"},
+        draft_sha256: "kept",
+        coverage: %{"review" => %{"ticks" => ["STRA-51"]}}
+      })
+      |> Ecto.Changeset.change(attrs)
+      |> Repo.update!()
+    end
+
+    test "returns a rewrite rebuilt while drafted to drafted, stale", ctx do
+      rewrite = with_draft(ctx, stale: true)
+      {:ok, group} = Freeze.load(ctx.run, rewrite)
+
+      assert :ok = Freeze.freeze(rewrite, group)
+
+      frozen = rewrite(ctx.run, "STRA-50")
+      assert %{status: :drafted, stale: true, draft_sha256: "kept"} = frozen
+      assert frozen.draft == rewrite.draft
+      assert frozen.bundle_sha256 == Rewrite.sha256_hex(frozen.bundle_json)
+      assert frozen.coverage["report"]["uncovered"]["keys"] == ["STRA-50", "STRA-51"]
+      assert frozen.coverage["review"]["ticks"] == []
+    end
+
+    test "returns one rebuilt while pending to pending, with its sent-back draft", ctx do
+      rewrite = with_draft(ctx, send_back_note: "Split it")
+      {:ok, group} = Freeze.load(ctx.run, rewrite)
+
+      assert :ok = Freeze.freeze(rewrite, group)
+
+      frozen = rewrite(ctx.run, "STRA-50")
+
+      assert %{status: :pending, stale: false, draft_sha256: "kept", send_back_note: "Split it"} =
+               frozen
+
+      assert frozen.coverage["report"]["uncovered"]["keys"] == ["STRA-50", "STRA-51"]
+    end
+
+    test "reads the row under the lock, not as the caller held it", ctx do
+      held = rewrite(ctx.run, "STRA-50")
+      {:ok, group} = Freeze.load(ctx.run, held)
+      with_draft(ctx, stale: true)
+
+      assert :ok = Freeze.freeze(held, group)
+      assert %{status: :drafted, stale: true} = rewrite(ctx.run, "STRA-50")
+
+      # Frozen by another attempt: nothing is left to do.
+      assert Freeze.freeze(held, group) == :moved
+    end
   end
 
   describe "freeze_board/2: a rewrite with files" do

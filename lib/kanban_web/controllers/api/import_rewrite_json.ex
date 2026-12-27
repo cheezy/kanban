@@ -18,19 +18,23 @@ defmodule KanbanWeb.API.ImportRewriteJSON do
 
   @doc """
   The rendered fields of one rewrite: its status, the bundle's SHA-256 (`nil`
-  while it is `preparing`), the destination board, the goal of a split epic
-  and any note from Send back.
+  while it is `preparing`, also when it still holds the bundle that is being
+  replaced), the destination board, the goal of a split epic and the note
+  from Send back until the next draft answers it.
   """
   def rewrite(%Rewrite{board: %Board{} = board} = rewrite) do
     %{
       id: rewrite.id,
       status: rewrite.status,
-      bundle_sha256: rewrite.bundle_sha256,
+      bundle_sha256: served_sha256(rewrite),
       board: %{id: board.id, name: board.name},
       goal: goal(rewrite.goal),
       send_back_note: rewrite.send_back_note
     }
   end
+
+  defp served_sha256(%Rewrite{status: :preparing}), do: nil
+  defp served_sha256(%Rewrite{bundle_sha256: sha256}), do: sha256
 
   defp goal(%Task{} = goal), do: %{id: goal.id, identifier: goal.identifier}
   defp goal(_none), do: nil

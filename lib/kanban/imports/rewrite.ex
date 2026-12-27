@@ -13,28 +13,45 @@ defmodule Kanban.Imports.Rewrite do
   draft, so a sign-off of the draft before it is stale too. `signed_off` and
   `left_in_jira` are final.
 
-  The edges are the section 4 moves the MVP uses: the bundle is ready
+  The edges are the section 4 moves up to Phase 1b: the bundle is ready
   (`preparing` to `pending`), an agent drafts or redrafts (`pending` or
-  `drafted` to `drafted`), a reviewer sends the draft back (`drafted` to
-  `pending`) or signs it off (`drafted` to `signed_off`), and a reviewer
-  leaves the epic in Jira (`pending` or `drafted` to `left_in_jira`). Rebuild
-  bundle and Discard draft (Phase 1b) and the re-sync moves (Phase 3) are
-  added with those features. A rewrite starts in `preparing`, or in
+  `drafted` to `drafted`), a reviewer sends the draft back or discards it
+  (`drafted` to `pending`) or signs it off (`drafted` to `signed_off`), a
+  reviewer leaves the epic in Jira (`pending` or `drafted` to
+  `left_in_jira`), and a reviewer has the bundle built again (`pending` or
+  `drafted` to `preparing`), after which a rewrite that was drafted returns
+  to `drafted` with its draft (`preparing` to `drafted`). The re-sync moves
+  (Phase 3) are added with that feature. A rewrite starts in `preparing`, or in
   `left_in_jira` when Leave in Jira was chosen before import
   (`create_changeset/2`, `left_in_jira_changeset/2`). Each edge names the
   `Kanban.Imports.Policy` action it is checked as.
 
   `transition_changes/4` builds what each move writes. Leave in Jira clears
-  the bundle, the draft and the coverage in the same update and keeps the
-  keys, the reason, who and when; the database refuses a `left_in_jira` row
-  that still holds any of them. The source files the rewrite holds are
+  the bundle, the draft, the coverage and the note of a Send back in the same
+  update and keeps the keys, the reason, who and when; the database refuses a
+  `left_in_jira` row that still holds a bundle, a draft or coverage. The
+  source files the rewrite holds are
   deleted by its caller, `Kanban.Imports.Rewrites.leave_rewrite_in_jira/5`, in
   the same transaction.
 
   `bundle_json` is the exact bytes that were hashed into `bundle_sha256`
   (computed here, never taken from the caller). `bundle_mapping_version` is
   the run's `mapping_version` it was built with, so a bundle whose mapping
-  has changed since is known (`rebuild_needed?/3`). `bundle_json`, `draft`,
+  has changed since is known (`rebuild_needed?/3`). A rewrite whose bundle is
+  being built again keeps the bundle it had until the new one replaces it, so
+  a rebuild that cannot finish can go back to it
+  (`Kanban.Imports.Rewrite.Freeze.keep_bundle/1`). While it is `preparing`
+  that old bundle is never served and never drafted against.
+
+  `stale` says the draft was written from a bundle that has been built again
+  since with other content. Rebuilding a drafted rewrite sets it, so while the
+  rewrite is `preparing` it also says where the frozen bundle returns it to:
+  `drafted` when set, `pending` when not. It is there to be shown. What it
+  refuses is a sign-off that would write a task cited only to issues the new
+  bundle no longer holds (`Kanban.Imports.Rewrite.Writer.Plan`); new source
+  ids are refused by the coverage worked out against the new bundle, until
+  every one is covered or dropped. A new draft clears it, and the note of an
+  earlier Send back, which it answers. `bundle_json`, `draft`,
   `coverage`, `send_back_note` and `left_in_jira_reason` hold untrusted Jira
   data or free text and are redacted from inspect output. `run_id`,
   `board_id`, `goal_id` and the people are set by the caller, never cast
@@ -61,6 +78,9 @@ defmodule Kanban.Imports.Rewrite do
   # {from, to} => the Policy action the move is authorized as.
   @edges %{
     {:preparing, :pending} => :import,
+    {:preparing, :drafted} => :import,
+    {:pending, :preparing} => :sign_off,
+    {:drafted, :preparing} => :sign_off,
     {:pending, :drafted} => :rewrite_api,
     {:drafted, :drafted} => :rewrite_api,
     {:drafted, :pending} => :sign_off,
@@ -72,7 +92,25 @@ defmodule Kanban.Imports.Rewrite do
   @final [:signed_off, :left_in_jira]
 
   # What Leave in Jira clears, in the same update.
-  @cleared_on_leave [:bundle_json, :bundle_sha256, :draft, :draft_sha256, :coverage]
+  @cleared_on_leave [
+    :bundle_json,
+    :bundle_sha256,
+    :draft,
+    :draft_sha256,
+    :coverage,
+    :send_back_note
+  ]
+
+  # What Discard draft clears: the draft, and all that was about it.
+  @cleared_on_discard [
+    :draft,
+    :draft_sha256,
+    :coverage,
+    :drafted_by_agent,
+    :drafted_with,
+    :drafted_at,
+    :send_back_note
+  ]
 
   schema "import_rewrites" do
     belongs_to :run, Run
@@ -90,6 +128,7 @@ defmodule Kanban.Imports.Rewrite do
     field :draft, :map, redact: true
     field :draft_sha256, :string
     field :coverage, :map, redact: true
+    field :stale, :boolean, default: false
     field :drafted_by_agent, :string
     field :drafted_with, :string
     field :drafted_at, :utc_datetime
@@ -166,17 +205,26 @@ defmodule Kanban.Imports.Rewrite do
 
     * `preparing` to `pending` needs `:bundle_json` and `:mapping_version`,
       the run's when the bundle was built, and stores the bundle's hash and
-      `bundle_ready_at` too.
-    * to `drafted` needs `:draft` (a map) and `:draft_sha256`, and may set
-      `:coverage`, `:drafted_by_agent` and `:drafted_with`; a redraft
-      replaces all five. Stamps `drafted_at`.
-    * `drafted` to `pending` (Send back) may set `:send_back_note`; the
-      draft is kept.
+      `bundle_ready_at` too. `:coverage` is that of a draft sent back before
+      the bundle was built again, and nil without one.
+    * `preparing` to `drafted` stores the bundle the same way, and needs
+      `:coverage`, the kept draft's against the new bundle, and `:stale`.
+    * to `preparing` (Rebuild bundle) takes nothing: it keeps the bundle, the
+      draft, its coverage and the note, and sets `stale` when the rewrite was
+      `drafted`.
+    * `pending` or `drafted` to `drafted` needs `:draft` (a map) and
+      `:draft_sha256`, and may set `:coverage`, `:drafted_by_agent` and
+      `:drafted_with`; a redraft replaces all five. Stamps `drafted_at` and
+      clears `stale` and the note, which the new draft answers.
+    * `drafted` to `pending` with `discard_draft: true` (Discard draft)
+      deletes the draft with its coverage, who drafted it and when, and the
+      note, which was about that draft. Without it (Send back) it may set
+      `:send_back_note`, and the draft is kept. Both clear `stale`.
     * to `signed_off` needs `by: %User{}`, stored as `signed_off_by_id`, and
       stamps `signed_off_at`.
     * to `left_in_jira` needs `by: %User{}` and a `:left_in_jira_reason` that
-      shows, stamps `left_in_jira_at` and clears the bundle, the draft and
-      the coverage.
+      shows, stamps `left_in_jira_at` and clears the bundle, the draft, the
+      coverage and the note.
 
   Returns `{:error, :invalid_transition}` for a move not in the table
   (every move out of a final state), `{:error, :reason_required}` for a
@@ -200,16 +248,14 @@ defmodule Kanban.Imports.Rewrite do
     end
   end
 
-  defp edge_changes(:preparing, :pending, changes, now) do
-    bundle = fetch_binary!(changes, :bundle_json)
+  defp edge_changes(from, :preparing, _changes, _now), do: {:ok, [stale: from == :drafted]}
 
-    {:ok,
-     [
-       bundle_json: bundle,
-       bundle_sha256: sha256_hex(bundle),
-       bundle_ready_at: now,
-       bundle_mapping_version: fetch_integer!(changes, :mapping_version)
-     ]}
+  defp edge_changes(:preparing, :pending, changes, now),
+    do: {:ok, frozen(changes, now) ++ [coverage: Keyword.get(changes, :coverage), stale: false]}
+
+  defp edge_changes(:preparing, :drafted, changes, now) do
+    kept = [coverage: fetch_map!(changes, :coverage), stale: Keyword.fetch!(changes, :stale)]
+    {:ok, frozen(changes, now) ++ kept}
   end
 
   defp edge_changes(_from, :drafted, changes, now) do
@@ -220,12 +266,17 @@ defmodule Kanban.Imports.Rewrite do
        coverage: Keyword.get(changes, :coverage),
        drafted_by_agent: Keyword.get(changes, :drafted_by_agent),
        drafted_with: Keyword.get(changes, :drafted_with),
-       drafted_at: now
+       drafted_at: now,
+       send_back_note: nil,
+       stale: false
      ]}
   end
 
-  defp edge_changes(:drafted, :pending, changes, _now),
-    do: {:ok, [send_back_note: Keyword.get(changes, :send_back_note)]}
+  defp edge_changes(:drafted, :pending, changes, _now) do
+    if Keyword.get(changes, :discard_draft, false),
+      do: {:ok, [stale: false] ++ cleared(@cleared_on_discard)},
+      else: {:ok, [stale: false, send_back_note: Keyword.get(changes, :send_back_note)]}
+  end
 
   defp edge_changes(:drafted, :signed_off, changes, now),
     do: {:ok, [signed_off_by_id: fetch_user_id!(changes), signed_off_at: now]}
@@ -236,10 +287,24 @@ defmodule Kanban.Imports.Rewrite do
        [
          left_in_jira_reason: reason,
          left_in_jira_by_id: fetch_user_id!(changes),
-         left_in_jira_at: now
-       ] ++ Enum.map(@cleared_on_leave, &{&1, nil})}
+         left_in_jira_at: now,
+         stale: false
+       ] ++ cleared(@cleared_on_leave)}
     end
   end
+
+  defp frozen(changes, now) do
+    bundle = fetch_binary!(changes, :bundle_json)
+
+    [
+      bundle_json: bundle,
+      bundle_sha256: sha256_hex(bundle),
+      bundle_ready_at: now,
+      bundle_mapping_version: fetch_integer!(changes, :mapping_version)
+    ]
+  end
+
+  defp cleared(fields), do: Enum.map(fields, &{&1, nil})
 
   defp leave_reason(reason) when is_binary(reason) do
     cond do

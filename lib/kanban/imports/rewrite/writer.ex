@@ -13,12 +13,12 @@ defmodule Kanban.Imports.Rewrite.Writer do
        rewrite's source files (`Kanban.Imports.AccountLocks`), since step 7
        writes to several of those files, which an account deletion clears in
        an order of its own. Then it locks the rewrite row and refuses with
-       `:stale` unless it is still `drafted` with the draft the page loaded
-       (`draft_sha256`;
+       `:stale` unless it is still `drafted` with the draft and the bundle the
+       page loaded (`draft_sha256` and `bundle_sha256`;
        `Kanban.Imports.Review.lock/2`). A rewrite already signed off, a
-       redraft since the page loaded, and a board deleted since (the
-       rewrite goes with it) are all `:stale`, so a double sign-off writes
-       once;
+       redraft or a rebuilt bundle since the page loaded, and a board deleted
+       since (the rewrite goes with it) are all `:stale`, so a double sign-off
+       writes once;
     2. works out what to write (`Kanban.Imports.Rewrite.Writer.Plan`):
        coverage computed again against the bundle stored now, with the
        person's marks, must leave nothing uncovered (`:uncovered`), every

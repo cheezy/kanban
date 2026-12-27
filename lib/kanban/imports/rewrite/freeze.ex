@@ -35,6 +35,13 @@ defmodule Kanban.Imports.Rewrite.Freeze do
   nothing here raises for it or rolls the board back. One another attempt
   already moved is left as it is.
 
+  Rebuild bundle (`Kanban.Imports.Rebuild`) returns a rewrite to `preparing`
+  and always enqueues that job, which reads the group again (`load/2`) and
+  freezes it with `freeze/3` whether or not it has a file to copy. The
+  rewrite still holds its old bundle meanwhile, and `keep_bundle/1` returns
+  it to that one when no new bundle can be built, so a rebuild never leaves
+  it `preparing`.
+
   Every staged string is untrusted Jira text: none is logged.
   """
 
@@ -46,6 +53,7 @@ defmodule Kanban.Imports.Rewrite.Freeze do
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Rewrite.Bundle
+  alias Kanban.Imports.Rewrite.KeptDraft
   alias Kanban.Imports.Rewrite.SourceFiles
   alias Kanban.Imports.RewriteFile
   alias Kanban.Imports.Run
@@ -175,9 +183,14 @@ defmodule Kanban.Imports.Rewrite.Freeze do
   holds now, and moves it from `preparing` to `pending`. `reasons` says why
   each file that was to be copied was not, by its Jira attachment id.
 
-  The held files are read and the rewrite is moved under its row's lock,
-  which storing a file for it needs too, so the bundle lists every file the
-  rewrite will ever hold.
+  A rewrite whose bundle is built again may hold a draft: its coverage is
+  worked out against the new bundle in the same update
+  (`Kanban.Imports.Rewrite.KeptDraft`), and one that was `drafted` when
+  Rebuild was pressed (`stale`) returns to `drafted` instead.
+
+  The row and the held files are read and the rewrite is moved under its
+  row's lock, which storing a file for it needs too, so the bundle lists
+  every file the rewrite holds for it.
 
   Returns `:ok`, `:moved` when there was nothing left to freeze (another
   attempt froze it, or it is gone), or `{:error, code}`.
@@ -185,25 +198,63 @@ defmodule Kanban.Imports.Rewrite.Freeze do
   @spec freeze(Rewrite.t(), group(), %{optional(String.t()) => SourceFiles.reason()}) ::
           :ok | :moved | {:error, atom()}
   def freeze(%Rewrite{} = rewrite, group, reasons \\ %{}) do
-    case Repo.transact(fn -> freeze_locked(rewrite, group, reasons) end) do
-      {:ok, _pending} -> :ok
+    while_preparing(rewrite, fn locked ->
+      sources = %{rewrite_id: locked.id, stored: stored(locked), reasons: reasons}
+      %{bytes: bytes} = Bundle.build(group.rewrite, group.context, sources)
+      store_bundle(locked, bytes, group.mapping_version)
+    end)
+  end
+
+  @doc """
+  Returns `rewrite` from `preparing` to the bundle it held before Rebuild was
+  pressed, byte for byte, with the mapping version that one was built with:
+  for a job that cannot build a new one. It is `drafted` or `pending` again,
+  as it was, with the draft and the person's marks.
+
+  Returns `:ok`, `:moved` when it is no longer `preparing`, or
+  `{:error, :no_bundle}` when it never had a bundle, and so stays as it is.
+  """
+  @spec keep_bundle(Rewrite.t()) :: :ok | :moved | {:error, atom()}
+  def keep_bundle(%Rewrite{} = rewrite) do
+    while_preparing(rewrite, fn
+      %Rewrite{bundle_json: bytes, bundle_mapping_version: version} = locked
+      when is_binary(bytes) ->
+        store_bundle(locked, bytes, version)
+
+      _never_frozen ->
+        {:error, :no_bundle}
+    end)
+  end
+
+  defp while_preparing(%Rewrite{id: id}, fun) do
+    query = from(r in Rewrite, where: r.id == ^id, lock: "FOR NO KEY UPDATE")
+
+    Repo.transact(fn ->
+      case Repo.one(query) do
+        %Rewrite{status: :preparing} = locked -> fun.(locked)
+        _moved_or_gone -> {:error, :stale}
+      end
+    end)
+    |> case do
+      {:ok, _frozen} -> :ok
       {:error, :stale} -> :moved
       {:error, reason} -> {:error, reason}
     end
   end
 
-  defp freeze_locked(%Rewrite{id: id} = rewrite, group, reasons) do
-    from(r in Rewrite, where: r.id == ^id, lock: "FOR NO KEY UPDATE", select: r.id)
-    |> Repo.one()
+  defp store_bundle(locked, bytes, mapping_version) do
+    bundle = [bundle_json: bytes, mapping_version: mapping_version]
 
-    sources = %{rewrite_id: id, stored: stored(rewrite), reasons: reasons}
-    %{bytes: bytes} = Bundle.build(group.rewrite, group.context, sources)
-
-    Queries.transition_rewrite(rewrite, :pending,
-      bundle_json: bytes,
-      mapping_version: group.mapping_version
+    Queries.transition_rewrite(
+      locked,
+      frozen_to(locked),
+      bundle ++ KeptDraft.changes(locked, bytes)
     )
   end
+
+  # Rebuild sets stale on a drafted rewrite only, which always has a draft.
+  defp frozen_to(%Rewrite{stale: true, draft: %{}}), do: :drafted
+  defp frozen_to(%Rewrite{}), do: :pending
 
   @doc "The files `rewrite` holds, by their Jira attachment id."
   @spec stored(Rewrite.t()) :: %{optional(String.t()) => RewriteFile.t()}
@@ -213,12 +264,14 @@ defmodule Kanban.Imports.Rewrite.Freeze do
     |> Map.new(&{&1.external_id, &1})
   end
 
-  @doc "Logs that `rewrite` stays `preparing`, by its ids and a fixed code."
-  @spec log_failure(Rewrite.t(), atom()) :: :ok
-  def log_failure(%Rewrite{} = rewrite, code) when is_atom(code) do
-    Logger.warning(
-      "Jira import run #{rewrite.run_id}: rewrite #{rewrite.id} left preparing: #{code}"
-    )
+  @doc """
+  Logs why `rewrite` got no new bundle, by its ids and a fixed code, and what
+  became of it: left `preparing`, or returned to the bundle it had.
+  """
+  @spec log_failure(Rewrite.t(), atom(), String.t()) :: :ok
+  def log_failure(%Rewrite{} = rewrite, code, state \\ "left preparing")
+      when is_atom(code) and is_binary(state) do
+    Logger.warning("Jira import run #{rewrite.run_id}: rewrite #{rewrite.id} #{state}: #{code}")
   end
 
   defp rows(run, items), do: run |> Paths.split_rows(items) |> Map.new(&{&1.id, &1})
