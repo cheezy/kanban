@@ -186,6 +186,31 @@ defmodule Kanban.Imports.ReportTest do
              ]
     end
 
+    test "a restricted issue kept from the agent is listed once, whatever its group came to",
+         ctx do
+      %{run: run} = full_run(ctx)
+      refute Report.build(run).restricted?
+      assert Report.build(run).restricted_not_sent == []
+
+      stage_items(run, [
+        %{key: "PAY-3", restricted: true},
+        %{key: "PAY-14", epic_key: "PAY-10", parent_key: "PAY-10", restricted: true},
+        %{key: "OPS-3", restricted: true},
+        %{key: "ENG-2", restricted: true},
+        %{key: "PAY-4", status_category: "in_progress", restricted: true}
+      ])
+
+      report = Report.build(%{run | scope: %{"restricted" => true}})
+
+      assert report.restricted?
+      assert Enum.sort(report.restricted_not_sent) == ~w(ENG-2 OPS-3 PAY-14 PAY-3)
+      assert report.counts.restricted_not_sent == 4
+      assert report.counts |> Map.values() |> Enum.sum() == report.total
+      # One that started is imported like any other.
+      assert outcomes(report)["PAY-4"] == :not_written
+      assert report.not_written == ["PAY-2", "PAY-4"]
+    end
+
     test "Left in Jira rows show the reason, who and when", ctx do
       %{run: run, left_at: left_at} = full_run(ctx)
       report = Report.build(run)
@@ -249,6 +274,28 @@ defmodule Kanban.Imports.ReportTest do
 
       assert outcomes(report) == %{"OPS-1" => :failed, "OPS-2" => :left_in_jira}
       assert report.failures == [%{board: "OPS", error: "not_allowed", keys: ["OPS-1"]}]
+    end
+
+    test "a Leave in Jira whose row has nothing left to leave is not reported", ctx do
+      later = left_option(ctx.admin.id, "Later", DateTime.utc_now(:second))
+
+      run =
+        run_fixture(ctx.workspace, %{
+          status: :imported,
+          scope: %{"restricted" => true},
+          options: %{"left_in_jira" => %{"PAY-1" => later, "PAY-3" => later, "PAY-9" => later}}
+        })
+
+      # PAY-1 has started since, all of PAY-3 is held, and PAY-9 is not staged.
+      stage_items(run, [
+        %{key: "PAY-1", kind: "epic", status_category: "in_progress"},
+        %{key: "PAY-2", epic_key: "PAY-1", status_category: "in_progress"},
+        %{key: "PAY-3", kind: "epic", restricted: true}
+      ])
+
+      report = Report.build(run)
+      assert Enum.map(report.left_in_jira, & &1.group_key) == ["PAY-9"]
+      assert report.restricted_not_sent == ["PAY-3"]
     end
 
     test "a key whose board is still being written is writing", ctx do

@@ -28,8 +28,9 @@ defmodule Kanban.Imports.Planner do
        goals, the dropped links, the
        epics to rewrite and those left in Jira, the credential-shaped text
        found by `Kanban.Imports.Planner.CredentialScan` in the work imported
-       directly and by `Kanban.Imports.Rewrite.Bundle.credential_warnings/1` in
-       the issues to rewrite, and the blocking errors, and picks the board's sample cards
+       directly and by `Kanban.Imports.Rewrite.Bundle.credential_warnings/2` in
+       the issues to rewrite, the restricted issues kept from the agent, and
+       the blocking errors, and picks the board's sample cards
        (`Kanban.Imports.Planner.Samples`).
 
   A **blocking error** stops Import until it is fixed:
@@ -70,6 +71,7 @@ defmodule Kanban.Imports.Planner do
   alias Kanban.Imports.Paths
   alias Kanban.Imports.Planner.CredentialScan
   alias Kanban.Imports.Planner.Samples
+  alias Kanban.Imports.RestrictedOptIn
   alias Kanban.Imports.Rewrite.Bundle
   alias Kanban.Imports.Rewrite.Split
   alias Kanban.Imports.Run
@@ -105,6 +107,8 @@ defmodule Kanban.Imports.Planner do
   its tasks and goals that Import archives, so the board does not show them.
   `credential_warnings` are about the work imported directly, and `held_out`
   about the issues to rewrite that the agent would not be sent.
+  `restricted_held` has the keys of the restricted issues Import neither
+  imports nor sends (`Kanban.Imports.RestrictedOptIn`).
   """
   @type board :: %{
           project: String.t(),
@@ -118,6 +122,7 @@ defmodule Kanban.Imports.Planner do
           left_in_jira: [group()],
           credential_warnings: [CredentialScan.warning()],
           held_out: [CredentialScan.warning()],
+          restricted_held: [String.t()],
           blocking_errors: [blocking_error()],
           samples: [Samples.sample()],
           empty?: boolean()
@@ -181,7 +186,7 @@ defmodule Kanban.Imports.Planner do
     mapped = map_run(run, staged_items)
     # Blocked as the writer sets it (section 10.7), for the sample cards.
     results = Graph.put_blocked(mapped.results, mapped.dependencies.dependencies)
-    held_out = held_out(mapped.rows, staged_items)
+    held_out = held_out(run, mapped.rows, staged_items)
     boards = boards(Enum.zip(mapped.items, results), mapped, held_out)
 
     finish(run, boards, mapped.undecodable ++ nothing_to_import(boards))
@@ -377,19 +382,18 @@ defmodule Kanban.Imports.Planner do
   defp board(project, by_board, samples) do
     pairs = Map.get(by_board.pairs, project, [])
     written = Enum.filter(pairs, fn {_item, result} -> written?(result) end)
-    {rewrite, left} = by_board.rows |> Map.get(project, []) |> groups()
+    unwritten = by_board.rows |> Map.get(project, []) |> unwritten()
 
     written
     |> counts()
     |> Map.merge(problems(project, pairs))
+    |> Map.merge(unwritten)
     |> Map.merge(%{
       project: project,
       samples: Samples.pick(written, samples),
       dropped_links: Map.get(by_board.dropped, project, []),
-      rewrite: rewrite,
-      left_in_jira: left,
       held_out: Map.get(by_board.held_out, project, []),
-      empty?: written == [] and rewrite == []
+      empty?: written == [] and unwritten.rewrite == []
     })
   end
 
@@ -417,22 +421,27 @@ defmodule Kanban.Imports.Planner do
 
   defp archived(written), do: Enum.count(written, fn {_item, result} -> result.archive != nil end)
 
-  # The epics and groups rewritten, and those left in Jira.
-  defp groups(rows) do
-    {for(row <- rows, rewritten?(row), do: group(row)),
-     for(row <- rows, row.left_in_jira, do: group(row))}
+  # The epics and groups rewritten, those left in Jira, and the restricted
+  # issues kept from the agent.
+  defp unwritten(rows) do
+    %{
+      rewrite: for(row <- rows, rewritten?(row), do: group(row)),
+      left_in_jira: for(row <- rows, row.left_in_jira, do: group(row)),
+      restricted_held: Enum.flat_map(rows, & &1.restricted_held)
+    }
   end
 
   defp rewritten?(row), do: row.leavable? and is_nil(row.left_in_jira)
 
   # By board, the credential-shaped text that would hold an issue out of its
   # rewrite. An issue that cannot be decoded is left to the rewrite.
-  defp held_out(rows, staged_items) do
+  defp held_out(run, rows, staged_items) do
     boards = rewritten_boards(rows)
+    opts = [restricted?: RestrictedOptIn.rewrite?(run)]
 
     staged_items
     |> sorted_items(boards)
-    |> Enum.flat_map(&Bundle.credential_warnings/1)
+    |> Enum.flat_map(&Bundle.credential_warnings(&1, opts))
     |> Enum.group_by(&boards[&1.key])
   end
 

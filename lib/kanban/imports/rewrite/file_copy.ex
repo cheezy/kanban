@@ -49,7 +49,6 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Review
   alias Kanban.Imports.Rewrite
-  alias Kanban.Imports.Rewrite.Bundle
   alias Kanban.Imports.Rewrite.Freeze
   alias Kanban.Imports.Rewrite.SourceFiles
   alias Kanban.Imports.Run
@@ -246,7 +245,7 @@ defmodule Kanban.Imports.Rewrite.FileCopy do
     |> settle(group, sources, opts)
   end
 
-  defp plan(group, run), do: group.rewrite |> Bundle.sent_items() |> SourceFiles.plan(run)
+  defp plan(group, run), do: group |> Freeze.sent_items() |> SourceFiles.plan(run)
 
   defp not_held(sources, rewrite) do
     held = Freeze.stored(rewrite)

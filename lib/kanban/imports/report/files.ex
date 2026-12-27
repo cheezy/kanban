@@ -31,8 +31,8 @@ defmodule Kanban.Imports.Report.Files do
     5. `:board_deleted` when its issue's board was deleted since, and with it
        what says where the file went;
     6. `:not_imported` otherwise: its issue was left in Jira, dropped, held
-       out or never written, or its tasks were deleted, so there is none to
-       hold it.
+       out, restricted and kept from the agent, or never written, or its tasks
+       were deleted, so there is none to hold it.
 
   A bundle lists the files it holds without their Jira ids. They are in the
   order of the issue's staged files, less those it lists as not copied, so

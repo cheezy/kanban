@@ -61,7 +61,7 @@ Jira:
 | Work closed as won't do, cancelled or duplicate | Imported into Done and archived there with the reason, when you import **all** done work. Otherwise it stays in Jira |
 | Work in a status named Blocked, or flagged in Jira | Imported like other work in its state, with the label `blocked` |
 | Done work the scope leaves out | Stays in Jira |
-| Issues with a Jira security level | Never fetched |
+| Restricted issues, those with a Jira security level | Never fetched, unless you [choose to import them](#restricted-issues) |
 
 Nothing the import writes goes into Ready. Moving work to Ready stays a
 person's decision.
@@ -152,7 +152,28 @@ work choice below is added to it, so it cannot bring in work that choice leaves
 out. An `ORDER BY` is dropped, and a query may have up to 10,000 characters. The query is sent only to your Jira site and kept
 with the run.
 
-Issues with a security level are never imported, whichever tab is used.
+#### Restricted issues
+
+An issue with a security level in Jira, or one restricted to some roles with
+**Restrict to** in a team-managed project, is skipped, whichever tab is used.
+To import such issues, tick **Import issues with a security level too**. When
+you save, the page says about how many there are and asks you to confirm,
+because everyone on the destination board will be able to read them, whoever
+can see them in Jira. A confirmation holds for the choice you saved: change it
+and save again, and you are asked again. Untick the box and save to skip them
+again, until the fetch starts.
+
+The number comes from a Jira query on the security level, which may leave out
+issues restricted with **Restrict to**, so more can be imported than it says.
+Only issues that the Jira account you connected with can see are imported.
+Restricted comments are always skipped.
+
+This does not send any of their text to an agent. Restricted issues that are
+started or done are imported directly, and so is a not-started sub-task of a
+started story. For the rest there is a second choice, in
+[Rewrite or import](#4-rewrite-or-import).
+
+#### How much is fetched
 
 The page shows about how many issues the choice fetches, the done work
 included. One import can fetch at most 20,000. Above that the page warns you and
@@ -264,6 +285,18 @@ under a name only one file has), or could not read all of an issue's comments
 and worklogs, it leaves out every file of that issue. It can only know of restricted comments
 that the Jira account you connected with can read. The text to be rewritten
 goes to your team's agent and its model provider.
+
+When you imported [restricted issues](#restricted-issues), those to be
+rewritten are kept from the agent. They are not imported, and the report lists
+them under **Left in Jira**. To have them rewritten, choose **Let the agent
+rewrite them** and confirm: their text and files then go to the agent and its
+model provider, and everyone on the board can read the tasks written from
+them. The choice covers the issues the confirmation counts: one that joins
+them later, as when you change the mapping, is kept from the agent until you
+choose again. **Take back** undoes the whole choice until you import. Restricted issues that
+are started or done are never sent, not even as background to an epic. An issue
+that is sent can still name the key of a restricted one, as its link, its
+sub-task or in another field, but not its title.
 
 ### Check the mapping
 
@@ -461,6 +494,7 @@ of these outcomes:
 | Held out of a rewrite | Held out of an open rewrite for text that looks like a credential |
 | Dropped with a reason | Dropped whole in a signed-off rewrite, by the agent or by the person signing off, with the reason |
 | Left in Jira | In an epic or rewrite left in Jira |
+| Restricted, not sent to the agent | A restricted issue that had not started, in an import that did not let the agent have it. Nothing was written for it. Listed only while Stride keeps the fetched issues |
 | On a board that failed | On a board that could not be written |
 | On a board deleted since | Its board was deleted after the import. A task moved to another board before then is still there |
 | Being written | On a board that is still being written |
@@ -470,8 +504,10 @@ The report also lists the work
 left in Jira with the reason, who chose it and when, and the people the
 issues name who match no Stride user, by display name only. Somebody whose
 Jira issues were imported unassigned stays on that list after joining, since
-Import does not assign them afterwards. Restricted issues are never fetched, so
-the report notes them rather than counting them.
+Import does not assign them afterwards. Restricted issues are not fetched unless
+you chose to import them, so the report notes them rather than counting them.
+When you did, they are counted like any other, and those not sent to the agent
+are listed by key.
 
 When the issues have files, **Files** counts each one once too:
 
@@ -527,9 +563,14 @@ page. The work already imported for that epic stays.
   that are open reload, and that is all. **Invite** is the exception: it sends
   one email to the address you chose.
 - Every step is recorded in the Organization audit log as an `import_` event:
-  the connection saved or deleted, the run started, imported or undone, the
-  bundle fetched, a source file downloaded, the draft submitted, each rewrite signed off or left in
-  Jira, and every action refused because the person is not an org-admin.
+  the connection saved or deleted, the run started, imported or undone, each of
+  the two choices about restricted issues when it is allowed, with the number of
+  issues, the bundle fetched, a source file downloaded, the draft submitted, each rewrite signed off or left in
+  Jira, and every action refused because the person is not an org-admin. A
+  background job uses the rights of the person who created the import, so when
+  they stop being an org-admin the refusal names them, whoever pressed the
+  button; `surface` is then `oban`. A choice about restricted issues that
+  cannot be recorded is not saved.
 - The Jira token is stored encrypted and never returned by any page or API.
 - Import only data you are allowed to move into Stride. The pilot is meant
   for Organizations that have agreed to it.

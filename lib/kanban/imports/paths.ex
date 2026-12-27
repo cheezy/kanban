@@ -11,7 +11,8 @@ defmodule Kanban.Imports.Paths do
   not-started keys that would be rewritten. While the run is `fetched` it also
   gives each row's quality signals (`Kanban.Imports.Rewrite.Signals`).
   Not-started work is never imported directly; an org-admin may only leave it
-  in Jira.
+  in Jira. Restricted issues that have not started are neither, until an
+  org-admin lets the agent have them (`Kanban.Imports.RestrictedOptIn`).
 
   `leave_in_jira/5` records that choice for one row, with a required reason,
   the user who made it and when, in the run's `options` under
@@ -45,6 +46,7 @@ defmodule Kanban.Imports.Paths do
   alias Kanban.Imports
   alias Kanban.Imports.Fetch
   alias Kanban.Imports.Queries
+  alias Kanban.Imports.RestrictedOptIn
   alias Kanban.Imports.Rewrite.Signals
   alias Kanban.Imports.Rewrite.Split
   alias Kanban.Imports.Run
@@ -60,7 +62,8 @@ defmodule Kanban.Imports.Paths do
   @typedoc """
   What the page shows for one epic or no-epic group. Its `path` is `:closed`
   only when nothing of the row is written: a run that imports all closed work
-  writes it, archived, so the path is `:import`.
+  writes it, archived, so the path is `:import`. `restricted_held` has the
+  restricted issues kept from the agent, which no path writes.
   """
   @type row :: %{
           id: String.t(),
@@ -71,15 +74,20 @@ defmodule Kanban.Imports.Paths do
           counts: Split.counts(),
           import: [String.t()],
           rewrite: [String.t()],
+          restricted_held: [String.t()],
           leavable?: boolean(),
           left_in_jira: left() | nil
         }
 
-  @typedoc "A run with its rows, and the quality signals of each row that has any, by row id."
+  @typedoc """
+  A run with its rows, the quality signals of each row that has any, by row id,
+  and what is chosen about its restricted issues.
+  """
   @type page :: %{
           run: Run.t(),
           rows: [row()],
-          signals: %{String.t() => Signals.counts()}
+          signals: %{String.t() => Signals.counts()},
+          restricted: %{held: [String.t()], allowed: RestrictedOptIn.rewrite_choice() | nil}
         }
 
   @typedoc "A row left in Jira: the reason, who chose it and when."
@@ -111,7 +119,8 @@ defmodule Kanban.Imports.Paths do
   `Kanban.Imports.Rewrite.Split.split/2`, and the quality signals of their
   not-started issues (`Kanban.Imports.Rewrite.Signals`) by row id. The signals
   help choose what to leave in Jira, so they are read only while that choice is
-  open: `signals` is empty for a run that is not `fetched`.
+  open: `signals` is empty for a run that is not `fetched`. `restricted` is
+  `Kanban.Imports.RestrictedOptIn.summary/2`.
   `{:error, :not_found}` for anyone who cannot import into the scope's
   destination workspace (`Kanban.Imports.get_run/2`). Writes nothing.
   """
@@ -121,7 +130,14 @@ defmodule Kanban.Imports.Paths do
     with {:ok, run} <- Imports.get_run(scope, run_id) do
       items = Staging.split_items(run)
       rows = run |> split_rows(items) |> with_names()
-      {:ok, %{run: run, rows: rows, signals: signals(run, rows, items)}}
+
+      {:ok,
+       %{
+         run: run,
+         rows: rows,
+         signals: signals(run, rows, items),
+         restricted: RestrictedOptIn.summary(run, rows)
+       }}
     end
   end
 
@@ -201,7 +217,7 @@ defmodule Kanban.Imports.Paths do
           {:ok, Run.t()} | {:error, Imports.run_error() | :not_fetched}
   def undo_leave(scope, %Run{} = run, group, opts \\ []) when is_binary(group) do
     with {:ok, _actor} <- authorize_choice(scope, run, opts),
-         do: store(run, &delete_left(&1, group))
+         do: store(run, &put_back(&1, [group]))
   end
 
   @doc """
@@ -261,6 +277,7 @@ defmodule Kanban.Imports.Paths do
       counts: entry.counts,
       import: entry.import,
       rewrite: entry.rewrite,
+      restricted_held: entry.restricted_held,
       leavable?: leavable?(entry),
       left_in_jira: if(leavable?(entry), do: left |> Map.get(id) |> with_by_name())
     }
@@ -288,11 +305,19 @@ defmodule Kanban.Imports.Paths do
         is_binary(id),
         is_binary(reason),
         into: %{} do
-      {id, %{reason: reason, by_id: integer(choice["by_id"]), at: datetime(choice["at"])}}
+      {id, choice |> read_choice() |> Map.put(:reason, reason)}
     end
   end
 
   def left_choices(_run), do: %{}
+
+  @doc """
+  Who made a choice stored in a run's `options`, and when: its `"by_id"` and
+  `"at"`, each nil when it is not what this app stores.
+  """
+  @spec read_choice(map()) :: %{by_id: integer() | nil, at: DateTime.t() | nil}
+  def read_choice(%{} = choice),
+    do: %{by_id: integer(choice["by_id"]), at: datetime(choice["at"])}
 
   defp with_by_name(nil), do: nil
   defp with_by_name(left), do: Map.put(left, :by_name, nil)
@@ -389,9 +414,14 @@ defmodule Kanban.Imports.Paths do
     Map.put(options, @options_key, left)
   end
 
-  defp delete_left(options, id) do
-    case Map.get(options, @options_key) do
-      %{} = left -> Map.put(options, @options_key, Map.delete(left, id))
+  @doc """
+  The `options` of a run with the rows `ids` no longer left in Jira; ids that
+  are not left change nothing. Pure, for a change that another module stores.
+  """
+  @spec put_back(map(), [String.t()]) :: map()
+  def put_back(options, ids) when is_map(options) and is_list(ids) do
+    case options do
+      %{@options_key => %{} = left} -> %{options | @options_key => Map.drop(left, ids)}
       _none -> options
     end
   end

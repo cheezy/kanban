@@ -178,6 +178,13 @@
               · {group_name(group)} ({issue_count(group.issues)})
             </span>
           </dd>
+
+          <dt :if={board.restricted_held != []} style="color: var(--ink-2);">
+            {gettext("Restricted, not sent to the agent")}
+          </dt>
+          <dd :if={board.restricted_held != []} class="board-restricted" style="margin: 0;">
+            {issue_count(length(board.restricted_held))}
+          </dd>
         </dl>
 
         <PreviewSamples.samples

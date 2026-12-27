@@ -356,6 +356,33 @@ defmodule Kanban.Imports.Rewrite.BundleTest do
       refute bundle.bytes =~ "Secret plan"
     end
 
+    test "one to rewrite goes in once the run lets the agent have it, background never does" do
+      items = [jira_item("PAY-1"), jira_item("PAY-2", restricted?: true, title: "Secret plan")]
+      done = [jira_item("PAY-3", restricted?: true, status: jira_status(:done))]
+      bundle = Bundle.build(items, done, nil, restricted?: true)
+
+      assert item_keys(bundle) == ["PAY-1", "PAY-2"]
+      assert bundle.bytes =~ "Secret plan"
+      assert item_keys(bundle, "context_items") == []
+      refute bundle.bytes =~ "PAY-3"
+
+      assert [%{external_key: "PAY-1"}, %{external_key: "PAY-2"}] =
+               Bundle.sent_items(items, restricted?: true)
+
+      assert [%{external_key: "PAY-1"}] = Bundle.sent_items(items, [])
+    end
+
+    test "one with a credential is held out, and warned about only when it would be sent" do
+      item = jira_item("PAY-2", restricted?: true, title: "Use #{github_token()}")
+
+      assert Bundle.credential_warnings(item, []) == []
+
+      assert Bundle.credential_warnings(item, restricted?: true) ==
+               [%{key: "PAY-2", field: :title, name: nil}]
+
+      assert Bundle.build([item], [], nil, restricted?: true).held_out == ["PAY-2"]
+    end
+
     test "a restricted comment is left out" do
       # A restricted comment's text is never fetched; one that somehow kept
       # it is left out all the same.

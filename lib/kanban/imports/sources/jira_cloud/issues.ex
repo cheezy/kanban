@@ -19,7 +19,8 @@ defmodule Kanban.Imports.Sources.JiraCloud.Issues do
   for one purpose: which attachments a restricted comment points at, or may,
   is decided again once they are read. A comment that was not read counts as
   one that may point at any file of its issue. An issue with a security level
-  is left out, as the JQL already asks.
+  is left out, as the JQL already asks, unless the scope opted in to those
+  (`Kanban.Imports.Scope.restricted?/1`).
 
   Requests go through `Kanban.Imports.Sources.JiraCloud.Client`, so a `429`
   from any of them comes back as `{:error, {:retry_after, seconds}}` and no
@@ -46,8 +47,11 @@ defmodule Kanban.Imports.Sources.JiraCloud.Issues do
   # The field catalogue, the priorities and the statuses.
   @plan_calls 3
 
-  @typedoc "What every page of one fetch job needs, from `plan/3`."
-  @type plan :: %{jql: String.t(), context: Normalize.context()}
+  @typedoc """
+  What every page of one fetch job needs, from `plan/3`. `restricted?` says
+  whether issues with a security level are kept.
+  """
+  @type plan :: %{jql: String.t(), context: Normalize.context(), restricted?: boolean()}
 
   @typedoc "Requests made and comments read for one page, for telemetry."
   @type stats :: %{api_calls: non_neg_integer(), comments: non_neg_integer()}
@@ -65,14 +69,18 @@ defmodule Kanban.Imports.Sources.JiraCloud.Issues do
   def plan(%Connection{} = conn, stored_scope, opts \\ []) do
     with {:ok, jql} <- Scope.to_jql(stored_scope),
          {:ok, context} <- context(conn) do
-      conn |> maybe_count(jql, opts[:count?] == true) |> planned(jql, context)
+      plan = %{
+        jql: jql <> " ORDER BY key ASC",
+        context: context,
+        restricted?: Scope.restricted?(stored_scope)
+      }
+
+      conn |> maybe_count(jql, opts[:count?] == true) |> planned(plan)
     end
   end
 
-  defp planned({:ok, total, calls}, jql, context),
-    do: {:ok, %{jql: jql <> " ORDER BY key ASC", context: context}, total, @plan_calls + calls}
-
-  defp planned({:error, _reason} = error, _jql, _context), do: error
+  defp planned({:ok, total, calls}, plan), do: {:ok, plan, total, @plan_calls + calls}
+  defp planned({:error, _reason} = error, _plan), do: error
 
   @doc """
   Reads the page after `token` (nil for the first) and normalises its
@@ -87,7 +95,7 @@ defmodule Kanban.Imports.Sources.JiraCloud.Issues do
           {:ok, [Item.t()], String.t() | nil, stats()} | {:error, term()}
   def page(%Connection{} = conn, plan, token) do
     with {:ok, issues, next} <- search(conn, plan.jql, token),
-         {:ok, items, stats} <- items(conn, issues, plan.context) do
+         {:ok, items, stats} <- items(conn, issues, plan) do
       {:ok, items, next, add_calls(stats, 1)}
     end
   end
@@ -149,17 +157,17 @@ defmodule Kanban.Imports.Sources.JiraCloud.Issues do
   defp maybe_token(body, nil), do: body
   defp maybe_token(body, token), do: Map.put(body, "nextPageToken", token)
 
-  defp items(conn, issues, context) do
+  defp items(conn, issues, plan) do
     issues
     |> Enum.reduce_while(
       {:ok, [], %{api_calls: 0, comments: 0}},
-      &add_item(conn, context, &1, &2)
+      &add_item(conn, plan, &1, &2)
     )
     |> reverse_items()
   end
 
-  defp add_item(conn, context, issue, {:ok, items, stats}) do
-    conn |> item(issue, context) |> collect(items, stats)
+  defp add_item(conn, plan, issue, {:ok, items, stats}) do
+    conn |> item(issue, plan) |> collect(items, stats)
   end
 
   defp collect({:ok, nil, calls}, items, stats),
@@ -179,11 +187,11 @@ defmodule Kanban.Imports.Sources.JiraCloud.Issues do
 
   defp add_calls(stats, calls), do: %{stats | api_calls: stats.api_calls + calls}
 
-  # A restricted issue is not imported (section 20), so it is dropped here
-  # whatever the query said.
-  defp item(conn, issue, context) do
+  # A restricted issue is not imported without the opt-in (section 20), so it
+  # is dropped here whatever the query said.
+  defp item(conn, issue, %{context: context, restricted?: keep?}) do
     case Normalize.issue(issue, context) do
-      {:ok, %Item{restricted?: true}} -> {:ok, nil, 0}
+      {:ok, %Item{restricted?: true}} when not keep? -> {:ok, nil, 0}
       {:ok, %Item{} = item} -> complete(conn, issue, item, context)
       {:error, _reason} = error -> error
     end

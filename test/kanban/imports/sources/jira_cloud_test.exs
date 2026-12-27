@@ -266,7 +266,27 @@ defmodule Kanban.Imports.Sources.JiraCloudTest do
                search_pages()[pages[nil]["nextPageToken"]]["nextPageToken"]
              ]
 
-      assert Enum.all?(searches, &(&1["fields"] == ["summary", "status", "issuetype"]))
+      fields = ["summary", "status", "issuetype", "security", "issuerestriction"]
+      assert Enum.all?(searches, &(&1["fields"] == fields))
+    end
+
+    # The query on `level` does not cover Restrict to in a team-managed project.
+    test "a restricted epic Jira gives all the same is not offered" do
+      restriction = %{"issuerestrictions" => %{"projectrole" => [%{"id" => "10002"}]}}
+
+      issues = [
+        epic_issue("STRA-1"),
+        put_in(epic_issue("STRA-2"), ["fields", "issuerestriction"], restriction),
+        put_in(epic_issue("STRA-3"), ["fields", "security"], %{"id" => "10000"})
+      ]
+
+      stub_jira(fn
+        "POST", @search_path, _body -> %{"issues" => issues, "isLast" => true}
+        "POST", @count_path, _body -> %{"count" => 1}
+      end)
+
+      assert {:ok, [%{key: "STRA-1"}]} = JiraCloud.list_epics(connection(), ["STRA"])
+      assert [_one] = for({"POST", @count_path, _body} <- requests(), do: :count)
     end
 
     test "sorts by the number after the dash, not as text" do

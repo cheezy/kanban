@@ -60,6 +60,8 @@
       </p>
     </section>
 
+    <PathsRestricted.section restricted={@restricted} editable?={@editable?} />
+
     <section
       id="paths-rows"
       aria-labelledby="paths-rows-title"
@@ -137,6 +139,7 @@
             >
               {KanbanWeb.ImportLive.Paths.path_label(row)}
             </p>
+            <PathsRestricted.row_note count={length(row.restricted_held)} />
             <div :if={row.left_in_jira} class="path-left" style="margin-top: 4px;">
               <p style="margin: 0; font-size: 12.5px; color: var(--ink); line-height: 1.5; overflow-wrap: anywhere;">
                 {gettext("Reason: %{reason}", reason: row.left_in_jira.reason)}
@@ -171,6 +174,12 @@
         </li>
       </ul>
     </section>
+
+    <PathsRestricted.confirm
+      :if={@confirming_restricted?}
+      keys={@restricted.held}
+      changed?={@restricted_changed?}
+    />
 
     <.modal
       :if={@confirming}

@@ -243,7 +243,38 @@ defmodule KanbanWeb.ImportLive.ShowTest do
       end
 
       assert has_element?(view, "#import-report-people-none")
-      assert has_element?(view, "#import-report-restricted")
+      assert has_element?(view, "#import-report-restricted", "were not fetched")
+      refute has_element?(view, "#import-report-restricted-not-sent")
+    end
+
+    test "the report of an import with restricted issues lists those the agent was not sent",
+         ctx do
+      scope = Map.put(ctx.run.scope, "restricted", true)
+      stage_full_items(ctx.run, [jira_item("STRA-90", restricted?: true)])
+      run = start_import(%{ctx | run: update_run(ctx.run, scope: scope)})
+      assert :ok = perform_board(run, "STRA")
+      view = open_page(ctx)
+
+      assert has_element?(
+               view,
+               "#import-report-left #import-report-restricted-not-sent",
+               "STRA-90"
+             )
+
+      assert has_element?(view, "#import-report-count-restricted_not_sent[data-count='1']")
+      assert has_element?(view, "#import-report-restricted", "was set to include")
+      # Nobody left work in Jira, so that text is not there.
+      refute has_element?(view, "#import-report-left > ul")
+      refute has_element?(view, "#import-report-restricted-purged")
+
+      # Once the fetched issues are gone it says they are not listed any more.
+      Repo.delete_all(StagedItem)
+      view = open_page(ctx)
+      assert has_element?(view, "#import-report-purged")
+      assert has_element?(view, "#import-report-restricted-purged", "no longer listed")
+
+      update_run(run, scope: Map.delete(scope, "restricted"))
+      refute has_element?(open_page(ctx), "#import-report-restricted-purged")
     end
 
     test "the report counts the issues of a board deleted since on their own", ctx do

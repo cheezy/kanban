@@ -146,12 +146,14 @@ defmodule Kanban.Imports.Mapping.ClosedTest do
       assert closed_keys([epic, subtask]) == ["PROJ-1"]
     end
 
-    test "an epic with not-started work, rewritten or left in Jira, does not count" do
+    test "an epic with not-started work, rewritten, left in Jira or held, does not count" do
       items = [closed_epic("PROJ-1", "Cancelled")]
+      row = %{epic_key: "PROJ-1", rewrite: [], restricted_held: []}
 
-      assert closed_keys(items, [%{epic_key: "PROJ-1", rewrite: ["PROJ-2"]}]) == []
-      assert closed_keys(items, [%{epic_key: "PROJ-1", rewrite: []}]) == ["PROJ-1"]
-      assert closed_keys(items, [%{epic_key: nil, rewrite: ["PROJ-9"]}]) == ["PROJ-1"]
+      assert closed_keys(items, [%{row | rewrite: ["PROJ-2"]}]) == []
+      assert closed_keys(items, [%{row | restricted_held: ["PROJ-2"]}]) == []
+      assert closed_keys(items, [row]) == ["PROJ-1"]
+      assert closed_keys(items, [%{row | epic_key: nil, rewrite: ["PROJ-9"]}]) == ["PROJ-1"]
     end
   end
 

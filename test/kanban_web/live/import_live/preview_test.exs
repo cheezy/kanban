@@ -324,6 +324,27 @@ defmodule KanbanWeb.ImportLive.PreviewTest do
       assert has_element?(view, "#preview-board-STRA .board-rewrite [data-group=STRA-1]")
     end
 
+    test "restricted issues kept from the agent are counted, until it may have them", ctx do
+      scope = Map.put(ctx.run.scope, "restricted", true)
+      ctx = %{ctx | run: ctx.run |> Ecto.Changeset.change(scope: scope) |> Repo.update!()}
+      stage_full_items(ctx.run, items() ++ [item("STRA-20", restricted?: true)])
+      view = open_page(ctx)
+
+      assert has_element?(view, "#preview-board-STRA .board-restricted", "1 issue")
+      refute has_element?(view, "#preview-board-OPS .board-restricted")
+
+      # Chosen on the Rewrite or import page, open in another tab.
+      admin = Scope.for_user(ctx.org_admin)
+      {:ok, _run} = Imports.allow_restricted_rewrite(admin, ctx.run, ["STRA-20"])
+      render_async(view, 2_000)
+      refute has_element?(view, "#preview-board-STRA .board-restricted")
+      assert has_element?(view, "#preview-board-STRA .board-rewrite [data-group='no_epic:STRA']")
+
+      {:ok, _run} = Imports.keep_restricted_out(admin, ctx.run)
+      render_async(view, 2_000)
+      assert has_element?(view, "#preview-board-STRA .board-restricted", "1 issue")
+    end
+
     @tag :capture_log
     test "a plan that cannot be built keeps Import disabled", ctx do
       stage_full_items(ctx.run, items())

@@ -14,6 +14,7 @@ defmodule KanbanWeb.ImportLive.PathsTest do
   alias Kanban.Imports.Rewrite.Signals
   alias Kanban.Organizations
   alias Kanban.Repo
+  alias KanbanWeb.ImportLive.PathsRestricted
 
   @specs [
     %{key: "STRA-1", kind: "epic", title: "Billing"},
@@ -367,6 +368,203 @@ defmodule KanbanWeb.ImportLive.PathsTest do
       Gettext.with_locale(KanbanWeb.Gettext, "en", fn ->
         for count <- [1, 2], do: KanbanWeb.ImportLive.Paths.signal_text({signal, count})
       end)
+    end
+  end
+
+  describe "restricted issues" do
+    # Restricted: one more issue of the not-started epic STRA-1, the started
+    # epic's STRA-13, and STRA-41, all there is of the epic STRA-40.
+    defp opted_in(ctx) do
+      stage_items(ctx.run, [
+        %{key: "STRA-4", epic_key: "STRA-1", restricted: true},
+        %{key: "STRA-13", epic_key: "STRA-10", status_category: "in_progress", restricted: true},
+        %{key: "STRA-41", epic_key: "STRA-40", restricted: true}
+      ])
+
+      update_run(ctx.run, scope: Map.put(ctx.run.scope, "restricted", true))
+    end
+
+    defp rewrite_choice(run), do: Repo.reload!(run).options["restricted_rewrite"]
+
+    test "are kept from the agent until it is let have them, and can be taken back", ctx do
+      opted_in(ctx)
+      view = open_page(ctx)
+
+      assert has_element?(view, "#paths-restricted-held", "2 restricted issues that have not")
+      refute has_element?(view, "#paths-restricted-allowed")
+      refute has_element?(view, "#keep-restricted-out")
+      assert has_element?(view, "#path-STRA-1 .path-restricted", "1 restricted issue is not sent")
+      refute has_element?(view, "#path-STRA-10 .path-restricted")
+      assert has_element?(view, "#path-STRA-40 .path-action", "Not imported: restricted")
+
+      view |> element("#allow-restricted") |> render_click()
+      assert has_element?(view, "#allow-restricted-warning", "text and files of 2 restricted")
+      assert has_element?(view, "#allow-restricted-warning", "model provider")
+      assert has_element?(view, "#allow-restricted-issues li", "STRA-4")
+      assert has_element?(view, "#allow-restricted-issues li", "STRA-41")
+      refute has_element?(view, "#allow-restricted-issues li", "STRA-13")
+      refute has_element?(view, "#allow-restricted-more")
+
+      view |> element("#cancel-allow-restricted") |> render_click()
+      refute has_element?(view, "#allow-restricted-modal")
+      assert rewrite_choice(ctx.run) == nil
+
+      view |> element("#allow-restricted") |> render_click()
+      view |> element("#confirm-allow-restricted") |> render_click()
+      refute has_element?(view, "#allow-restricted-modal")
+      assert render(view) =~ "Restricted issues will be rewritten."
+      assert has_element?(view, "#paths-restricted[data-allowed=true]")
+      assert has_element?(view, "#paths-restricted-allowed", "Ana Admin let 2")
+      refute has_element?(view, "#paths-restricted-held")
+      refute has_element?(view, "#allow-restricted")
+      refute has_element?(view, ".path-restricted")
+      assert has_element?(view, "#path-STRA-40 .path-action", "Rewrite")
+      assert %{"keys" => ["STRA-4", "STRA-41"]} = rewrite_choice(ctx.run)
+
+      view |> element("#keep-restricted-out") |> render_click()
+      assert render(view) =~ "Restricted issues are kept away from the agent."
+      assert has_element?(view, "#allow-restricted")
+      assert rewrite_choice(ctx.run) == nil
+    end
+
+    test "one that joins after the choice is held, and can be let go to the agent too", ctx do
+      opted_in(ctx)
+      view = open_page(ctx)
+      view |> element("#allow-restricted") |> render_click()
+      view |> element("#confirm-allow-restricted") |> render_click()
+
+      stage_items(ctx.run, [%{key: "STRA-5", epic_key: "STRA-1", restricted: true}])
+      ctx.run |> Repo.reload!() |> Fetch.broadcast()
+
+      assert has_element?(view, "#paths-restricted-allowed", "Ana Admin let 2")
+      assert has_element?(view, "#paths-restricted-held", "1 restricted issue that has not")
+      assert has_element?(view, "#keep-restricted-out")
+
+      view |> element("#allow-restricted") |> render_click()
+      assert has_element?(view, "#allow-restricted-warning", "text and files of 1 restricted")
+      assert has_element?(view, "#allow-restricted-issues li", "STRA-5")
+      refute has_element?(view, "#allow-restricted-changed")
+      view |> element("#confirm-allow-restricted") |> render_click()
+
+      assert %{"keys" => ["STRA-4", "STRA-41", "STRA-5"]} = rewrite_choice(ctx.run)
+      assert has_element?(view, "#paths-restricted-allowed", "Ana Admin let 3")
+      refute has_element?(view, "#paths-restricted-held")
+    end
+
+    test "a confirmation whose list has changed saves nothing, and asks again", ctx do
+      opted_in(ctx)
+      view = open_page(ctx)
+      view |> element("#allow-restricted") |> render_click()
+
+      # Without a broadcast, only confirming finds out.
+      stage_items(ctx.run, [%{key: "STRA-5", epic_key: "STRA-1", restricted: true}])
+      view |> element("#confirm-allow-restricted") |> render_click()
+
+      assert rewrite_choice(ctx.run) == nil
+      assert has_element?(view, "#allow-restricted-modal [role=alert]", "has changed")
+      assert has_element?(view, "#allow-restricted-issues li", "STRA-5")
+
+      # With one, the open confirmation says so before it is pressed.
+      view |> element("#cancel-allow-restricted") |> render_click()
+      view |> element("#allow-restricted") |> render_click()
+      refute has_element?(view, "#allow-restricted-changed")
+      stage_items(ctx.run, [%{key: "STRA-6", epic_key: "STRA-1", restricted: true}])
+      ctx.run |> Repo.reload!() |> Fetch.broadcast()
+      assert has_element?(view, "#allow-restricted-changed")
+      # It stays until the dialog closes, whatever else is told.
+      ctx.run |> Repo.reload!() |> Fetch.broadcast()
+      assert has_element?(view, "#allow-restricted-changed")
+
+      view |> element("#confirm-allow-restricted") |> render_click()
+      refute has_element?(view, "#allow-restricted-modal")
+      assert %{"keys" => ["STRA-4", "STRA-41", "STRA-5", "STRA-6"]} = rewrite_choice(ctx.run)
+    end
+
+    @tag :capture_log
+    test "a choice the audit log cannot record is not saved, and says so", ctx do
+      opted_in(ctx)
+      view = open_page(ctx)
+      view |> element("#allow-restricted") |> render_click()
+      refuse_opt_in_audit_rows()
+
+      view |> element("#confirm-allow-restricted") |> render_click()
+      refute has_element?(view, "#allow-restricted-modal")
+      assert has_element?(view, "#flash-error", "could not be recorded in the audit log")
+      assert rewrite_choice(ctx.run) == nil
+    end
+
+    test "are not mentioned in a run without any, and a forged event does nothing", ctx do
+      view = open_page(ctx)
+      refute has_element?(view, "#paths-restricted")
+
+      for event <- ~w(confirm_restricted allow_restricted cancel_restricted) do
+        render_hook(view, event, %{})
+        refute has_element?(view, "#allow-restricted-modal"), event
+        assert rewrite_choice(ctx.run) == nil
+      end
+    end
+
+    test "are not sent by an event that skips the confirmation", ctx do
+      opted_in(ctx)
+      view = open_page(ctx)
+
+      render_hook(view, "allow_restricted", %{})
+      assert rewrite_choice(ctx.run) == nil
+      assert has_element?(view, "#allow-restricted")
+    end
+
+    test "past the choice the section only says what was chosen", ctx do
+      run = opted_in(ctx)
+      view = open_page(ctx)
+      view |> element("#allow-restricted") |> render_click()
+      run |> update_run(status: :importing) |> Fetch.broadcast()
+
+      refute has_element?(view, "#allow-restricted-modal")
+      assert has_element?(view, "#paths-restricted-held", "2 restricted issues")
+      refute has_element?(view, "#allow-restricted")
+      render_hook(view, "keep_restricted_out", %{})
+      assert has_element?(view, "#paths-restricted")
+    end
+
+    test "confirming on a run that moved on without a broadcast saves nothing", ctx do
+      opted_in(ctx)
+      view = open_page(ctx)
+      view |> element("#allow-restricted") |> render_click()
+      update_run(ctx.run, status: :cancelled)
+
+      view |> element("#confirm-allow-restricted") |> render_click()
+      assert render(view) =~ "This choice can no longer be changed."
+      assert rewrite_choice(ctx.run) == nil
+    end
+
+    test "an org-admin demoted while the confirmation is open is refused", ctx do
+      opted_in(ctx)
+      view = open_page(ctx)
+      view |> element("#allow-restricted") |> render_click()
+
+      ctx.org_admin
+      |> Organizations.get_membership()
+      |> Ecto.Changeset.change(role: :member)
+      |> Repo.update!()
+
+      workspace_member_fixture(ctx.workspace, ctx.org_admin, :member)
+
+      view |> element("#confirm-allow-restricted") |> render_click()
+      assert assert_redirect(view, "/imports")["error"] =~ "Only an org-admin"
+      assert rewrite_choice(ctx.run) == nil
+    end
+
+    test "allowed_text/1 names who chose it when that is known" do
+      choice = %{by_id: 1, by_name: "Ana", at: ~U[2026-12-27 10:00:00Z], issue_count: 1}
+      assert PathsRestricted.allowed_text(choice) =~ "Ana let 1 restricted issue go"
+
+      for unknown <- [%{choice | by_name: nil}, %{choice | at: nil}] do
+        text = PathsRestricted.allowed_text(unknown)
+        assert text =~ "1 restricted issue goes to your team's agent"
+        refute text =~ "Ana"
+      end
+
+      assert PathsRestricted.allowed_text(%{choice | issue_count: 0}) =~ "so none is sent"
     end
   end
 

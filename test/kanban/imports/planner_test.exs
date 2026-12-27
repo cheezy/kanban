@@ -274,6 +274,35 @@ defmodule Kanban.Imports.PlannerTest do
       assert Enum.all?(plan(run(), items).boards, &(&1.held_out == []))
     end
 
+    test "a restricted issue is neither counted nor warned about until the agent may have it" do
+      secret = &%{&1 | restricted?: true, body: "token #{token()}"}
+      items = replace(fixture_items(), "STRA-2", secret)
+      plain = plan(run(), fixture_items())
+
+      held = plan(run(), items)
+      assert board(held, "STRA").restricted_held == ["STRA-2"]
+      assert board(held, "STRA").held_out == []
+      assert board(held, "OPS").restricted_held == []
+
+      allowed = %{
+        "left_in_jira" => %{"OPS-1" => @left},
+        "restricted_rewrite" => %{"by_id" => 1, "keys" => ["STRA-2"]}
+      }
+
+      sent = plan(run(scope: %{"restricted" => true}, options: allowed), items)
+      assert board(sent, "STRA").restricted_held == []
+      assert [%{key: "STRA-2", field: :description}] = board(sent, "STRA").held_out
+      assert board(sent, "STRA").rewrite == board(plain, "STRA").rewrite
+      refute board(held, "STRA").rewrite == board(plain, "STRA").rewrite
+    end
+
+    test "a run with only restricted issues that have not started has nothing to import" do
+      plan = plan(run(options: %{}), [item("STRA-1", restricted?: true)])
+
+      assert [%{empty?: true, restricted_held: ["STRA-1"]}] = plan.boards
+      assert [%{code: :nothing_to_import}] = plan.blocking_errors
+    end
+
     test "a run where every epic is left in Jira has nothing to import" do
       left = %{"STRA-1" => @left, "OPS-1" => @left}
 

@@ -13,7 +13,8 @@ defmodule Kanban.Imports.Mapping.Closed do
   resolved it, so the old resolution says nothing about that work.
 
   **An epic counts only when nothing alive is under it**: no imported issue
-  that is not itself closed this way, and no not-started work left to rewrite.
+  that is not itself closed this way, and no not-started work, whether it is
+  rewritten, left in Jira or restricted and kept from the agent.
   Archiving a goal in Stride archives the tasks under it with the goal's reason
   (`Kanban.Tasks.Archiving`), so a goal that still holds work stays on the
   board, done children included.
@@ -75,7 +76,7 @@ defmodule Kanban.Imports.Mapping.Closed do
 
     closed
     |> MapSet.difference(epics_over(alive, parents ++ items))
-    |> MapSet.difference(epics_to_rewrite(items, rows))
+    |> MapSet.difference(epics_with_open_work(items, rows))
   end
 
   # The ids of the items closed without being done, whatever is under them.
@@ -106,9 +107,10 @@ defmodule Kanban.Imports.Mapping.Closed do
     MapSet.new(children, &Hierarchy.goal_of(&1, by_id))
   end
 
-  # The ids of the epics with not-started work, to rewrite or left in Jira.
-  defp epics_to_rewrite(items, rows) do
-    keys = for %{rewrite: [_ | _], epic_key: key} <- rows, do: key
+  # The ids of the epics with not-started work: to rewrite, left in Jira, or
+  # restricted and kept from the agent.
+  defp epics_with_open_work(items, rows) do
+    keys = for row <- rows, row.rewrite != [] or row.restricted_held != [], do: row.epic_key
 
     for %Item{kind: :epic} = epic <- items,
         epic.external_key in keys,

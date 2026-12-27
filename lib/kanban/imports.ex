@@ -41,6 +41,7 @@ defmodule Kanban.Imports do
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Rebuild
   alias Kanban.Imports.Report
+  alias Kanban.Imports.RestrictedOptIn
   alias Kanban.Imports.Review
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Rewrites
@@ -481,6 +482,14 @@ defmodule Kanban.Imports do
 
   @doc "See `Kanban.Imports.Scoping.save_scope/4`."
   defdelegate save_scope(scope, run, attrs, opts \\ []), to: Scoping
+
+  @doc "See `Kanban.Imports.RestrictedOptIn.allow_rewrite/4`."
+  defdelegate allow_restricted_rewrite(scope, run, keys, opts \\ []),
+    to: RestrictedOptIn,
+    as: :allow_rewrite
+
+  @doc "See `Kanban.Imports.RestrictedOptIn.keep_out/3`."
+  defdelegate keep_restricted_out(scope, run, opts \\ []), to: RestrictedOptIn, as: :keep_out
 
   @doc "See `Kanban.Imports.Scoping.list_projects/3`."
   defdelegate list_scope_projects(scope, run, opts \\ []), to: Scoping, as: :list_projects

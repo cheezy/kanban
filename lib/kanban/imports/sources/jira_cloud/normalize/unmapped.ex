@@ -19,9 +19,19 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Unmapped do
       (section 15), so a user inside a custom field or a worklog keeps its
       account id and name but not its address.
 
+  Another issue inside a value (a sub-task, a *Parent Link*, an epic, one an
+  issue picker holds) keeps only its id and key. Jira puts its title there too,
+  and it may be restricted, or left out of the import, while this one is not. An
+  issue is an object with an issue key, or with a `summary` in its `fields`.
+
+  `issuerestriction`, who a *Restrict to* issue is limited to, is not kept:
+  `Kanban.Imports.Item`'s `restricted?` says all the import needs.
+
   Nesting deeper than 64 levels is cut off and replaced with `nil`, so a
   hostile document cannot make the walk arbitrarily deep.
   """
+
+  alias Kanban.Imports.Sources.JiraCloud
 
   @mapped_fields ~w(summary description issuetype status resolution priority
     labels components fixVersions assignee reporter creator parent security
@@ -29,7 +39,7 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Unmapped do
     timeoriginalestimate project)
   @dropped_fields ~w(watches votes lastViewed aggregateprogress
     aggregatetimeestimate aggregatetimeoriginalestimate aggregatetimespent
-    progress workratio)
+    progress workratio issuerestriction)
   @restricted_text ~w(comment body)
   @max_depth 64
 
@@ -72,6 +82,7 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Unmapped do
 
   defp scrub(%{} = map, depth) do
     map
+    |> own()
     |> Map.delete("emailAddress")
     |> drop_restricted_text()
     |> Map.new(fn {key, value} -> {key, scrub(value, depth + 1)} end)
@@ -79,6 +90,13 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Unmapped do
 
   defp scrub(list, depth) when is_list(list), do: Enum.map(list, &scrub(&1, depth + 1))
   defp scrub(value, _depth), do: value
+
+  # Of another issue, only which one it is.
+  defp own(map), do: if(issue?(map), do: Map.take(map, ["id", "key"]), else: map)
+
+  defp issue?(%{"fields" => %{"summary" => _title}}), do: true
+  defp issue?(%{"key" => key}), do: JiraCloud.issue_key?(key)
+  defp issue?(_map), do: false
 
   defp drop_restricted_text(%{"visibility" => %{}} = map), do: Map.drop(map, @restricted_text)
   defp drop_restricted_text(%{"jsdPublic" => false} = map), do: Map.drop(map, @restricted_text)

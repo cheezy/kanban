@@ -111,7 +111,7 @@ defmodule Kanban.Imports.Rewrite.SourceFiles do
 
   @doc """
   The plan for `items`: the ones a rewrite's bundle sends
-  (`Kanban.Imports.Rewrite.Bundle.sent_items/1`), or one imported issue.
+  (`Kanban.Imports.Rewrite.Bundle.sent_items/2`), or one imported issue.
   """
   @spec plan([Item.t()]) :: plan()
   def plan(items) when is_list(items) do

@@ -18,6 +18,14 @@ defmodule Kanban.Imports.Rewrite.Split do
       is not started and is rewritten. There is no direct import of work not
       known to have started.
 
+  An issue with a Jira security level is imported directly like any other: the
+  run fetched it only because the importer opted in to importing those. One
+  that would be rewritten is **held** (`restricted_held`) unless the run also
+  opted in to sending that very issue to the agent
+  (`Kanban.Imports.RestrictedOptIn.rewrite_keys/1`): it is neither imported nor
+  rewritten, and the report lists it. An entry that holds nothing else has the
+  path `:held`.
+
   The epic's own row goes where its goal comes from: it is imported when it is
   itself started or done, or when any **live** issue of the epic is imported
   (the import then creates the goal from the epic), and it is rewritten
@@ -37,14 +45,16 @@ defmodule Kanban.Imports.Rewrite.Split do
   initiative, belongs to the no-epic group of its project, the project being
   the part of its key before the dash.
 
-  Split is a pure function. It reads only the run's id and `mapping`, and
-  `run_id`, `key`, `status_category`, `epic_key`, `parent_key`,
-  `data["kind"]`, `data["resolution"]` and `data["status"]` of each item, and
+  Split is a pure function. It reads only the run's id, `mapping`, `scope` and
+  `options`, and `run_id`, `key`, `status_category`, `epic_key`, `parent_key`,
+  `data["kind"]`, `data["resolution"]`, `data["status"]` and
+  `data["restricted?"]` of each item, and
   `data["resolved_at"]` and `data["transitions"]` of one with a resolution that
   is not done in Jira, so a caller can load just those. Staged text is untrusted
   Jira text: it is compared and sorted, never turned into an atom.
   """
 
+  alias Kanban.Imports.RestrictedOptIn
   alias Kanban.Imports.Rewrite.ClosedKeys
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
@@ -60,9 +70,13 @@ defmodule Kanban.Imports.Rewrite.Split do
   `:import`, or `:import_and_rewrite` when it holds both. Issues closed
   without being done do not make a `:rewrite` an `:import_and_rewrite`. An
   entry with nothing to rewrite that holds only such issues, its epic
-  included, is `:closed`: the import leaves all of it out or archives it.
+  included, is `:closed`: the import leaves all of it out or archives it. One
+  that also holds restricted issues kept from the agent is `:import` when it has
+  its epic, which stays on the board as it does over any open work
+  (`Kanban.Imports.Mapping.Closed`). One that holds only such restricted issues
+  is `:held`.
   """
-  @type path :: :rewrite | :import | :import_and_rewrite | :closed
+  @type path :: :rewrite | :import | :import_and_rewrite | :closed | :held
 
   @typedoc """
   The issues an entry holds by status category, the epic's own row left out.
@@ -76,7 +90,9 @@ defmodule Kanban.Imports.Rewrite.Split do
 
   @typedoc """
   One epic (`epic_key` set) or one project's issues with no epic (`epic_key`
-  nil), with the keys imported directly and the keys rewritten.
+  nil), with the keys imported directly, the keys rewritten, and the keys of
+  the restricted issues kept from the agent, which are neither. `counts` has
+  all three.
   """
   @type entry :: %{
           epic_key: String.t() | nil,
@@ -84,6 +100,7 @@ defmodule Kanban.Imports.Rewrite.Split do
           path: path(),
           import: [String.t()],
           rewrite: [String.t()],
+          restricted_held: [String.t()],
           counts: counts()
         }
 
@@ -116,6 +133,7 @@ defmodule Kanban.Imports.Rewrite.Split do
           path: :import_and_rewrite,
           import: ["PROJ-1", "PROJ-2"],
           rewrite: ["PROJ-3"],
+          restricted_held: [],
           counts: %{not_started: 1, in_progress: 1, done: 0}
         }
       ]
@@ -123,14 +141,16 @@ defmodule Kanban.Imports.Rewrite.Split do
   @spec split(Run.t(), [StagedItem.t()]) :: [entry()]
   def split(%Run{id: run_id} = run, items) when is_list(items) do
     Enum.each(items, &check_item!(&1, run_id))
-    by_key = Map.new(items, &{&1.key, &1})
+    allowed = RestrictedOptIn.rewrite_keys(run)
 
     items
-    |> entries(by_key, run.mapping)
+    |> entries(run.mapping)
+    |> Enum.map(&build(&1, allowed))
     |> Enum.sort_by(&entry_order/1)
   end
 
-  defp entries(items, by_key, stored) do
+  defp entries(items, stored) do
+    by_key = Map.new(items, &{&1.key, &1})
     imported = Enum.filter(items, &import?(&1, by_key))
     closed = ClosedKeys.closed_keys(items, imported, stored)
 
@@ -171,11 +191,11 @@ defmodule Kanban.Imports.Rewrite.Split do
     {epics, issues} = Enum.split_with(members, &(&1.key == epic_key))
     paths = issues |> paths(by_key) |> place_epics(epics, closed)
 
-    build(epic_key, project(epic_key), issues, paths, closed)
+    {epic_key, project(epic_key), issues, paths, closed}
   end
 
   defp entry({{:no_epic, project}, members}, by_key, closed),
-    do: build(nil, project, members, paths(members, by_key), closed)
+    do: {nil, project, members, paths(members, by_key), closed}
 
   # {imported directly, rewritten}
   defp paths(issues, by_key), do: Enum.split_with(issues, &import?(&1, by_key))
@@ -200,25 +220,41 @@ defmodule Kanban.Imports.Rewrite.Split do
     end
   end
 
-  defp build(epic_key, project, issues, {imported, rewritten}, closed) do
+  # The restricted issues are taken out last, so they place the epic as any
+  # other issue does.
+  defp build({epic_key, project, issues, {imported, not_started}, closed}, allowed) do
+    {held, rewritten} = Enum.split_with(not_started, &held?(&1, allowed))
+
     %{
       epic_key: epic_key,
       project: project,
-      path: path(imported, rewritten, closed),
+      path: path(imported, rewritten, held, closed),
       import: sorted_keys(imported),
       rewrite: sorted_keys(rewritten),
+      restricted_held: sorted_keys(held),
       counts: counts(issues)
     }
   end
 
-  defp path(imported, [], closed),
+  # A restricted issue the importer did not let the agent have.
+  defp held?(%StagedItem{key: key, data: %{"restricted?" => true}}, allowed),
+    do: not MapSet.member?(allowed, key)
+
+  defp held?(_item, _allowed), do: false
+
+  defp path([], [], _held, _closed), do: :held
+
+  defp path(imported, [], [], closed),
     do: if(Enum.any?(imported, &live?(&1, closed)), do: :import, else: :closed)
 
-  defp path(imported, _rewritten, closed),
+  defp path(imported, [], _held, closed),
+    do: if(Enum.any?(imported, &kept?(&1, closed)), do: :import, else: :closed)
+
+  defp path(imported, _rewritten, _held, closed),
     do: if(Enum.any?(imported, &kept?(&1, closed)), do: :import_and_rewrite, else: :rewrite)
 
   # An imported epic is the entry's goal, whatever its own resolution: the
-  # import keeps it while the entry has work to rewrite.
+  # import keeps it while the entry has work to rewrite or held from the agent.
   defp kept?(item, closed), do: kind(item) == "epic" or live?(item, closed)
 
   # Not closed without being done.

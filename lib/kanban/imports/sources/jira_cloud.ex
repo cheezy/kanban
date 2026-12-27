@@ -20,8 +20,8 @@ defmodule Kanban.Imports.Sources.JiraCloud do
   types is `Kanban.Imports.Scope`'s to wrap and
   `Kanban.Imports.Sources.JiraCloud.JqlCheck`'s to ask Jira about. Issues with a security
   level set (restricted issues) are left out of every list and open count, and
-  counted on their own by `restricted_count/2`: the MVP always skips them
-  (section 20).
+  counted on their own by `restricted_count/2`: an import skips them unless its
+  scope opts in (section 20).
   """
 
   @behaviour Kanban.Imports.Source
@@ -29,6 +29,7 @@ defmodule Kanban.Imports.Sources.JiraCloud do
   alias Kanban.Imports.Connection
   alias Kanban.Imports.Sources.JiraCloud.Boards
   alias Kanban.Imports.Sources.JiraCloud.Client
+  alias Kanban.Imports.Sources.JiraCloud.Normalize
 
   # Jira project keys start with a letter and hold capitals, digits and
   # underscores (at least two characters, at most 255).
@@ -184,9 +185,9 @@ defmodule Kanban.Imports.Sources.JiraCloud do
   defdelegate list_filters(conn), to: Boards
 
   @doc """
-  How many issues in the given projects have a security level set. The MVP
-  never imports them; the Scope page shows the count so the importer knows
-  what is left out.
+  How many issues in the given projects have a security level set. The Scope
+  page shows the count, so the importer knows what is left out without the
+  opt-in. An issue limited with *Restrict to* may not be in it.
 
   Keys are checked as in `list_epics/2`; `[]` is `{:ok, 0}` with nothing
   sent.
@@ -211,12 +212,12 @@ defmodule Kanban.Imports.Sources.JiraCloud do
 
   @doc """
   The JQL every open count here (`list_projects/1`, `list_epics/2`,
-  `list_boards/1` and `list_filters/1`) ends with, and the fetch's query
-  (`Kanban.Imports.Scope.to_jql/1`) when the scope asks for no done work: open
-  work (status category not Done) that is not restricted (no security level).
-  `restricted_count/2` counts the opposite and does not use it. One
-  definition, so the Scope page's open counts match the open work that is
-  fetched.
+  `list_boards/1` and `list_filters/1`) ends with: open work (status category
+  not Done) that is not restricted (no security level). The fetch's query
+  (`Kanban.Imports.Scope.to_jql/1`) writes the same two clauses itself when the
+  scope asks for no done work and has not opted in to restricted issues, so a
+  change here needs the same change there. `restricted_count/2` counts the
+  restricted ones, open or done.
   """
   @spec open_and_unrestricted() :: String.t()
   def open_and_unrestricted, do: @open_and_unrestricted
@@ -314,7 +315,7 @@ defmodule Kanban.Imports.Sources.JiraCloud do
     jql = "#{in_projects(keys)} AND issuetype = Epic AND level is EMPTY ORDER BY key ASC"
 
     with {:ok, issues} <- search(conn, jql, nil, [], 1),
-         {:ok, epics} <- map_all(Enum.filter(issues, &epic?/1), &normalize_epic/1) do
+         {:ok, epics} <- map_all(Enum.filter(issues, &open_epic?/1), &normalize_epic/1) do
       {:ok, sort_epics(epics)}
     end
   end
@@ -342,7 +343,7 @@ defmodule Kanban.Imports.Sources.JiraCloud do
   defp search_request(conn, jql, token) do
     body = %{
       "jql" => jql,
-      "fields" => ["summary", "status", "issuetype"],
+      "fields" => ["summary", "status", "issuetype", "security", "issuerestriction"],
       "maxResults" => @search_page_size
     }
 
@@ -370,8 +371,11 @@ defmodule Kanban.Imports.Sources.JiraCloud do
 
   def search_page(_answer, _token), do: {:error, :invalid_response}
 
-  # The JQL asks for epics; the hierarchy level keeps anything else out
-  # whatever the site calls its epic type.
+  # The JQL asks for epics without a security level. The hierarchy level keeps
+  # anything else out whatever the site calls its epic type, and the fetch's own
+  # rule leaves out one limited with *Restrict to*, which JQL cannot ask about.
+  defp open_epic?(issue), do: epic?(issue) and not Normalize.restricted?(issue["fields"])
+
   defp epic?(%{"fields" => %{"issuetype" => %{"hierarchyLevel" => 1}}}), do: true
   defp epic?(_issue), do: false
 

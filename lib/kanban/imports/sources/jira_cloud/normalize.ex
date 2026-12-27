@@ -24,8 +24,10 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize do
     * `parent_external_id` is the epic of an issue, or the parent of a
       sub-task. A sub-task's epic is not on the sub-task: it is its
       parent's parent;
-    * an issue with a security level set is `restricted?`, and so is a
-      comment with a visibility or a service-desk internal note, and a file
+    * an issue with a security level set is `restricted?`, and so is one with
+      an entry in `issuerestriction`, the *Restrict to* field of a
+      team-managed project, where a query on `level` cannot be relied on; so
+      is a comment with a visibility or a service-desk internal note, and a file
       only such a comment points at
       (`Kanban.Imports.Sources.JiraCloud.Normalize.Files`);
     * every time is converted to UTC with its offset applied
@@ -157,9 +159,30 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize do
       container_ref: ctx.container_ref || project_key(key),
       kind: kind(fields["issuetype"]),
       source_type: name(fields["issuetype"]),
-      restricted?: is_map(fields["security"])
+      restricted?: restricted?(fields)
     }
   end
+
+  @doc """
+  Whether only some people may see the issue with these raw `fields`: it has a
+  security level, or an entry in `issuerestriction` (see the module
+  documentation). A value in a shape not known here counts as a restriction, so
+  a change in Jira's answer cannot open an issue.
+  """
+  @spec restricted?(map()) :: boolean()
+  def restricted?(%{} = fields),
+    do: fields["security"] != nil or restricted_to?(fields["issuerestriction"])
+
+  # An issue nobody restricted has an empty map in `issuerestrictions`.
+  # `shouldDisplay` only says whether Jira shows the field.
+  defp restricted_to?(%{} = restriction),
+    do: restriction |> Map.delete("shouldDisplay") |> filled?()
+
+  defp restricted_to?(restriction), do: filled?(restriction)
+
+  defp filled?(%{} = map), do: map |> Map.values() |> Enum.any?(&filled?/1)
+  defp filled?(list) when is_list(list), do: Enum.any?(list, &filled?/1)
+  defp filled?(value), do: value not in [nil, "", false]
 
   defp project_key(key), do: String.replace(key, ~r/-[0-9]+\z/, "")
 

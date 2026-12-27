@@ -19162,7 +19162,7 @@ msgid_plural "%{count} open issues"
 msgstr[0] "%{count} item aberto"
 msgstr[1] "%{count} itens abertos"
 
-#: lib/kanban_web/live/import_live/scope.html.heex
+#: lib/kanban_web/live/import_live/scope_restricted.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} restricted issue in the chosen projects is skipped: issues with a security level are not imported."
 msgid_plural "%{count} restricted issues in the chosen projects are skipped: issues with a security level are not imported."
@@ -19226,8 +19226,10 @@ msgstr "Projetos"
 
 #: lib/kanban_web/live/import_live/mapping_parts.ex
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/paths_restricted.ex
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/scope.html.heex
+#: lib/kanban_web/live/import_live/scope_restricted.ex
 #: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Saving…"
@@ -19603,6 +19605,7 @@ msgstr "Por que este trabalho fica no Jira?"
 
 #: lib/kanban_web/live/import_live/files_section.ex
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/paths_restricted.ex
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/show.html.heex
 #: lib/kanban_web/live/task_live/imported_from_component.ex
@@ -20637,11 +20640,6 @@ msgstr "Itens deste quadro"
 
 #: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
-msgid "Issues with a Jira security level are never fetched. They stay in Jira and are not counted here."
-msgstr "Itens com nível de segurança do Jira nunca são obtidos. Eles ficam no Jira e não são contados aqui."
-
-#: lib/kanban_web/live/import_live/report_section.ex
-#, elixir-autogen, elixir-format
 msgid "Left by %{name}"
 msgstr "Deixado por %{name}"
 
@@ -20670,7 +20668,9 @@ msgstr "Em um quadro que falhou"
 msgid "People not matched"
 msgstr "Pessoas não associadas"
 
+#: lib/kanban_web/live/import_live/paths_restricted.ex
 #: lib/kanban_web/live/import_live/report_section.ex
+#: lib/kanban_web/live/import_live/scope_restricted.ex
 #, elixir-autogen, elixir-format
 msgid "Restricted issues"
 msgstr "Itens restritos"
@@ -21944,7 +21944,7 @@ msgstr "Um quadro traz todos os itens que o seu filtro guardado encontra, que po
 msgid "Boards that cannot be used"
 msgstr "Quadros que não podem ser usados"
 
-#: lib/kanban_web/live/import_live/scope.html.heex
+#: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Checking the query with Jira…"
 msgstr "A verificar a consulta com o Jira…"
@@ -22058,7 +22058,7 @@ msgstr "A escolha mudou enquanto era guardada. Guarde-a novamente."
 msgid "The counts beside each choice are of open issues only."
 msgstr "As contagens ao lado de cada escolha são só de itens abertos."
 
-#: lib/kanban_web/live/import_live/scope.html.heex
+#: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The fetch starts when the issues are counted."
 msgstr "A obtenção começa quando os itens estiverem contados."
@@ -22135,11 +22135,6 @@ msgstr "Esta conta do Jira não tem filtros que possam ser usados."
 #, elixir-autogen, elixir-format
 msgid "Type a query first."
 msgstr "Escreva primeiro uma consulta."
-
-#: lib/kanban_web/live/import_live/scope.html.heex
-#, elixir-autogen, elixir-format
-msgid "Issues with a security level are never imported."
-msgstr "Os itens com um nível de segurança nunca são importados."
 
 #: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
@@ -23291,3 +23286,214 @@ msgstr "Pacote de reescrita do Jira recriado"
 msgctxt "audit action"
 msgid "Jira rewrite draft discarded"
 msgstr "Rascunho de reescrita do Jira descartado"
+
+#: lib/kanban_web/live/import_live/scope_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} issue in the chosen projects has a security level. It is imported if it is part of this choice."
+msgid_plural "%{count} issues in the chosen projects have a security level. Those that are part of this choice are imported."
+msgstr[0] "%{count} item nos projetos escolhidos tem um nível de segurança. Ele é importado se fizer parte desta escolha."
+msgstr[1] "%{count} itens nos projetos escolhidos têm um nível de segurança. Os que fazem parte desta escolha são importados."
+
+#: lib/kanban_web/live/import_live/paths_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} restricted issue goes to your team's agent and its model provider."
+msgid_plural "%{count} restricted issues go to your team's agent and its model provider."
+msgstr[0] "%{count} item restrito vai para o agente da sua equipe e o provedor do modelo dele."
+msgstr[1] "%{count} itens restritos vão para o agente da sua equipe e o provedor do modelo dele."
+
+#: lib/kanban_web/live/import_live/paths_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} restricted issue is not sent to the agent"
+msgid_plural "%{count} restricted issues are not sent to the agent"
+msgstr[0] "%{count} item restrito não é enviado ao agente"
+msgstr[1] "%{count} itens restritos não são enviados ao agente"
+
+#: lib/kanban_web/live/import_live/paths_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} restricted issue that has not started is not imported and not sent to the agent. The report lists it under Left in Jira."
+msgid_plural "%{count} restricted issues that have not started are not imported and not sent to the agent. The report lists them under Left in Jira."
+msgstr[0] "%{count} item restrito que não começou não é importado nem enviado ao agente. O relatório o lista em “Deixado no Jira”."
+msgstr[1] "%{count} itens restritos que não começaram não são importados nem enviados ao agente. O relatório os lista em “Deixado no Jira”."
+
+#: lib/kanban_web/live/import_live/paths_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} let %{count} restricted issue go to your team's agent and its model provider on %{time}."
+msgid_plural "%{name} let %{count} restricted issues go to your team's agent and its model provider on %{time}."
+msgstr[0] "%{name} permitiu em %{time} que %{count} item restrito vá para o agente da sua equipe e o provedor do modelo dele."
+msgstr[1] "%{name} permitiu em %{time} que %{count} itens restritos vão para o agente da sua equipe e o provedor do modelo dele."
+
+#: lib/kanban_web/live/import_live/scope_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "About %{count} issue in this choice has a security level in Jira. After Import, everyone on the destination board will be able to read it."
+msgid_plural "About %{count} issues in this choice have a security level in Jira. After Import, everyone on the destination board will be able to read them."
+msgstr[0] "Cerca de %{count} item desta escolha tem um nível de segurança no Jira. Depois da importação, todos no quadro de destino poderão lê-lo."
+msgstr[1] "Cerca de %{count} itens desta escolha têm um nível de segurança no Jira. Depois da importação, todos no quadro de destino poderão lê-los."
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Counting the restricted issues in Jira…"
+msgstr "A contar os itens restritos no Jira…"
+
+#: lib/kanban_web/live/import_live/scope_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "Everyone on the destination board will be able to read them, whoever can see them in Jira. Restricted comments are still skipped."
+msgstr "Todos no quadro de destino poderão lê-los, seja quem for que os veja no Jira. Comentários restritos continuam sendo ignorados."
+
+#: lib/kanban_web/live/import_live/scope_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "Import issues with a security level too"
+msgstr "Importar também itens com um nível de segurança"
+
+#: lib/kanban_web/live/import_live/scope_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "Import restricted issues?"
+msgstr "Importar itens restritos?"
+
+#: lib/kanban_web/live/import_live/scope_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "Import them too"
+msgstr "Importá-los também"
+
+#: lib/kanban_web/live/import_live/scope_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "Issues limited with Restrict to in a team-managed project are imported too, and Jira's count can leave them out."
+msgstr "Itens limitados a certas funções com “Restrict to” em um projeto gerenciado pela equipe também são importados, e a contagem do Jira pode não incluí-los."
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Issues with a Jira security level were not fetched. They stay in Jira and are not counted here."
+msgstr "Itens com um nível de segurança do Jira não foram buscados. Eles ficam no Jira e não são contados aqui."
+
+#: lib/kanban_web/live/import_live/scope_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "Issues with a security level are imported too."
+msgstr "Itens com um nível de segurança também são importados."
+
+#: lib/kanban_web/live/import_live/scope_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "Issues with a security level are skipped, unless you choose below to import them."
+msgstr "Itens com um nível de segurança são ignorados, a menos que você escolha abaixo importá-los."
+
+#: lib/kanban_web/live/import_live/scope_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "Issues with a security level are skipped."
+msgstr "Itens com um nível de segurança são ignorados."
+
+#: lib/kanban_web/live/import_live/scope_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "Keep skipping them"
+msgstr "Continuar ignorando"
+
+#: lib/kanban_web/live/import_live/paths_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "Keep them out"
+msgstr "Não enviar"
+
+#: lib/kanban_web/live/import_live/paths_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "Let the agent rewrite restricted issues?"
+msgstr "Deixar o agente reescrever itens restritos?"
+
+#: lib/kanban_web/live/import_live/paths_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "Let the agent rewrite them"
+msgstr "Deixar o agente reescrevê-los"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Not imported: restricted, not sent to the agent"
+msgstr "Não importado: restrito, não enviado ao agente"
+
+#: lib/kanban_web/live/import_live/paths_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "Restricted comments and their files are never sent, nor are restricted issues that are started or done. You can take this back until Import is pressed."
+msgstr "Comentários restritos e os arquivos deles nunca são enviados, nem itens restritos já começados ou concluídos. Você pode desfazer isto até que Importar seja pressionado."
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Restricted issues are kept away from the agent."
+msgstr "Itens restritos não são enviados ao agente."
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Restricted issues not sent"
+msgstr "Itens restritos não enviados"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Restricted issues that were kept from the agent, if there were any, are no longer listed. They stay in Jira."
+msgstr "Os itens restritos que não foram enviados ao agente, se houve algum, não são mais listados. Eles permanecem no Jira."
+
+#: lib/kanban_web/live/import_live/paths_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "Restricted issues to send"
+msgstr "Itens restritos a enviar"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Restricted issues will be rewritten."
+msgstr "Itens restritos serão reescritos."
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Restricted, not sent to the agent"
+msgstr "Restrito, não enviado ao agente"
+
+#: lib/kanban_web/live/import_live/paths_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "Send them to the agent"
+msgstr "Enviar ao agente"
+
+#: lib/kanban_web/live/import_live/paths_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "Some restricted issues may go to your team's agent and its model provider, but none of them is among the work to rewrite now, so none is sent."
+msgstr "Alguns itens restritos podem ir para o agente da sua equipe e o provedor do modelo dele, mas nenhum deles está agora no trabalho a reescrever, portanto nenhum é enviado."
+
+#: lib/kanban_web/live/import_live/paths_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "Take back"
+msgstr "Desfazer"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "The counts beside each choice are of open issues without a security level."
+msgstr "As contagens ao lado de cada escolha são de itens abertos sem nível de segurança."
+
+#: lib/kanban_web/live/import_live/paths_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "The list of restricted issues has changed. Nothing was saved. Check it and confirm again."
+msgstr "A lista de itens restritos mudou. Nada foi salvo. Confira a lista e confirme novamente."
+
+#: lib/kanban_web/live/import_live/paths_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "The text and files of %{count} restricted issue will go to your team's agent and its model provider. Everyone on the destination board will be able to read the tasks written from it."
+msgid_plural "The text and files of %{count} restricted issues will go to your team's agent and its model provider. Everyone on the destination board will be able to read the tasks written from them."
+msgstr[0] "O texto e os arquivos de %{count} item restrito vão para o agente da sua equipe e o provedor do modelo dele. Todos no quadro de destino poderão ler as tarefas escritas a partir dele."
+msgstr[1] "O texto e os arquivos de %{count} itens restritos vão para o agente da sua equipe e o provedor do modelo dele. Todos no quadro de destino poderão ler as tarefas escritas a partir deles."
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "These issues have a security level and had not started. Nothing was written for them. They stay in Jira."
+msgstr "Estes itens têm um nível de segurança e não tinham começado. Nada foi gravado para eles. Eles ficam no Jira."
+
+#: lib/kanban_web/live/import_live/scope_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This choice could not be recorded in the audit log, so it was not saved. Please try again."
+msgstr "Esta escolha não pôde ser registrada no log de auditoria, por isso não foi salva. Tente novamente."
+
+#: lib/kanban_web/live/import_live/scope_restricted.ex
+#, elixir-autogen, elixir-format
+msgid "This does not send work that has not started to the agent. You choose that separately, on the Rewrite or import page."
+msgstr "Isto não envia ao agente o trabalho que não começou. Você escolhe isso à parte, na página “Reescrever ou importar”."
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "This import was set to include issues with a Jira security level. Restricted comments were skipped."
+msgstr "Esta importação foi definida para incluir itens com um nível de segurança do Jira. Comentários restritos foram ignorados."
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Restricted Jira issues allowed"
+msgstr "Itens restritos do Jira permitidos"

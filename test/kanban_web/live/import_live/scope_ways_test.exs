@@ -614,6 +614,26 @@ defmodule KanbanWeb.ImportLive.ScopeWaysTest do
       assert %Run{status: :draft, scope: %{"jql" => "a = 1"}} = stored(ctx)
     end
 
+    test "a choice changed while its restricted issues are counted is not asked about", ctx do
+      stub_jira()
+      view = open_page(ctx)
+      change(view, %{"projects" => ["", "STRA"], "restricted" => "true"})
+
+      stub_jira(%{}, [@count_path])
+      view |> form("#scope-form") |> render_submit(%{"intent" => "save"})
+      assert_receive {:held, @count_path, saving}
+      assert has_element?(view, "#scope-working", "Counting the restricted issues")
+
+      view |> form("#scope-form", %{"scope" => %{"closed_work" => "all"}}) |> render_change()
+      assert_receive {:held, @count_path, counting}
+      for pid <- [saving, counting], do: send(pid, :answer)
+      settle(view)
+
+      assert render(view) =~ "The choice changed while it was being saved."
+      refute has_element?(view, "#confirm-restricted-modal")
+      assert stored(ctx).scope == %{}
+    end
+
     test "a form sent again after a reconnect brings back the tab and the text", ctx do
       stub_jira()
       {:ok, view, _html} = live(ctx.conn, ~p"/imports/#{ctx.run.id}/scope")

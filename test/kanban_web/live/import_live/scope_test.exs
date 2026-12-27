@@ -25,7 +25,9 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
     ~s|parent = "STRB-3" AND #{@open}| => 5,
     ~s|parent = "STRA-1" AND #{@open}| => 2,
     ~s|project in ("STRB") AND level is not EMPTY| => 3,
-    ~s|project in ("STRA", "STRB") AND level is not EMPTY| => 4
+    ~s|project in ("STRA", "STRB") AND level is not EMPTY| => 4,
+    ~s|(project in ("STRB")) AND level is not EMPTY| => 6,
+    ~s|(project in ("STRA", "STRB")) AND level is not EMPTY| => 9
   }
 
   defp switch(conn, workspace) do
@@ -569,6 +571,170 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
 
       refute has_element?(view, "#scope-projects-error")
       assert has_element?(view, "#scope-project-STRA", "7 open issues")
+    end
+  end
+
+  describe "restricted issues" do
+    @chosen_all %{"projects" => ["STRB"], "epics" => [], "closed_work" => "all"}
+
+    # Ticks STRB, all of its done work and the restricted issues.
+    defp choose_restricted(view, projects \\ ["STRB"]) do
+      view
+      |> element("#scope-form")
+      |> render_change(%{
+        "scope" => %{"projects" => projects, "closed_work" => "all", "restricted" => "true"}
+      })
+
+      render_async(view)
+    end
+
+    defp stored_scope(ctx), do: Repo.get!(Run, ctx.run.id).scope
+
+    test "Scope page opt-in with confirmation", ctx do
+      stub_jira()
+      view = open_page(ctx)
+      assert render(view) =~ "are skipped, unless you choose below to import them"
+      refute has_element?(view, "#scope-restricted-choice[checked]")
+      assert has_element?(view, "#scope-restricted-note", "Everyone on the destination board")
+
+      choose_restricted(view)
+      assert has_element?(view, "#scope-restricted-choice[checked]")
+      assert has_element?(view, "#scope-restricted", "are imported")
+      assert has_element?(view, "#scope-counts-note", "without a security level")
+      refute has_element?(view, "#scope-total")
+
+      submit(view)
+      assert has_element?(view, "#confirm-restricted-modal")
+      assert has_element?(view, "#confirm-restricted-warning", "About 6 issues in this choice")
+
+      assert has_element?(
+               view,
+               "#confirm-restricted-warning",
+               "everyone on the destination board"
+             )
+
+      # Jira does not count those of a team-managed project.
+      for id <- ~w(confirm-restricted-uncounted scope-restricted-note) do
+        assert has_element?(view, "##{id}", "Issues limited with Restrict to"), id
+      end
+
+      assert stored_scope(ctx) == %{}
+
+      # Refusing it unticks the box and saves nothing.
+      view |> element("#cancel-restricted") |> render_click()
+      render_async(view)
+      refute has_element?(view, "#confirm-restricted-modal")
+      refute has_element?(view, "#scope-restricted-choice[checked]")
+      assert has_element?(view, "#scope-total")
+      assert stored_scope(ctx) == %{}
+
+      choose_restricted(view)
+      submit(view)
+      view |> element("#confirm-restricted") |> render_click()
+      render_async(view)
+
+      refute has_element?(view, "#confirm-restricted-modal")
+      assert render(view) =~ "Scope saved."
+      assert stored_scope(ctx) == Map.put(@chosen_all, "restricted", true)
+
+      # The same choice is not asked about again.
+      submit(view)
+      refute has_element?(view, "#confirm-restricted-modal")
+      assert render(view) =~ "Scope saved."
+    end
+
+    test "Save and fetch goes on to the fetch once it is confirmed", ctx do
+      stub_jira()
+      view = open_page(ctx)
+      choose_restricted(view)
+
+      view |> element("#scope-form") |> render_submit(%{"intent" => "fetch"})
+      render_async(view)
+      assert has_element?(view, "#confirm-restricted-modal")
+      assert Repo.get!(Run, ctx.run.id).status == :draft
+
+      view |> element("#confirm-restricted") |> render_click()
+      assert_redirect(view, ~p"/imports/#{ctx.run.id}")
+      assert %Run{status: :fetching, scope: %{"restricted" => true}} = Repo.get!(Run, ctx.run.id)
+    end
+
+    test "changing the choice closes the confirmation, and a forged one saves nothing", ctx do
+      stub_jira()
+      view = open_page(ctx)
+      choose_restricted(view)
+      render_hook(view, "confirm_restricted", %{})
+      render_hook(view, "cancel_restricted", %{})
+      assert has_element?(view, "#scope-restricted-choice[checked]")
+
+      submit(view)
+      choose_restricted(view, ["STRA", "STRB"])
+      refute has_element?(view, "#confirm-restricted-modal")
+      render_hook(view, "confirm_restricted", %{})
+      render_async(view)
+      assert stored_scope(ctx) == %{}
+
+      submit(view)
+      assert has_element?(view, "#confirm-restricted-warning", "About 9 issues")
+    end
+
+    test "a failed count is told, and nothing is saved", ctx do
+      stub_jira()
+      view = open_page(ctx)
+      choose_restricted(view)
+      Req.Test.stub(Client, &Plug.Conn.send_resp(&1, 401, "{}"))
+
+      submit(view)
+      refute has_element?(view, "#confirm-restricted-modal")
+      assert has_element?(view, "#flash-error")
+      assert stored_scope(ctx) == %{}
+    end
+
+    @tag :capture_log
+    test "a choice the audit log cannot record is not saved, and says so", ctx do
+      stub_jira()
+      view = open_page(ctx)
+      choose_restricted(view)
+      submit(view)
+      refuse_opt_in_audit_rows()
+
+      view |> element("#confirm-restricted") |> render_click()
+      render_async(view)
+      assert has_element?(view, "#flash-error", "could not be recorded in the audit log")
+      assert stored_scope(ctx) == %{}
+    end
+
+    test "an org-admin demoted while the confirmation is open is refused", ctx do
+      stub_jira()
+      view = open_page(ctx)
+      choose_restricted(view)
+      submit(view)
+
+      ctx.org_admin
+      |> Organizations.get_membership()
+      |> Ecto.Changeset.change(role: :member)
+      |> Repo.update!()
+
+      workspace_member_fixture(ctx.workspace, ctx.org_admin, :member)
+
+      view |> element("#confirm-restricted") |> render_click()
+      assert_redirect(view, ~p"/imports")
+      assert stored_scope(ctx) == %{}
+    end
+
+    test "a run past its draft says which it is, and offers no choice", ctx do
+      stub_jira()
+
+      for {scope, note} <- [
+            {@chosen_all, "Issues with a security level are skipped."},
+            {Map.put(@chosen_all, "restricted", true),
+             "Issues with a security level are imported too."}
+          ] do
+        attrs = %{connection_id: ctx.connection.id, status: :fetching, scope: scope}
+        view = open_page(ctx, run_fixture(ctx.workspace, attrs))
+
+        assert render(view) =~ note
+        refute has_element?(view, "#scope-restricted-choice")
+      end
     end
   end
 

@@ -10,7 +10,8 @@ defmodule KanbanWeb.ImportLive.ScopeSelectionTest do
     boards: [],
     filters: [],
     jql: "",
-    closed_work: "recent"
+    closed_work: "recent",
+    restricted: false
   }
 
   @boards [
@@ -69,6 +70,15 @@ defmodule KanbanWeb.ImportLive.ScopeSelectionTest do
       end
 
       assert ScopeSelection.from_params(page, %{}) == page.chosen
+    end
+
+    test "takes the restricted choice as ticked or not, and nothing else for it" do
+      assert sent(assigns(), %{"restricted" => "true"}).restricted
+      refute sent(assigns(%{restricted: true}), %{"restricted" => "false"}).restricted
+
+      for chosen <- [true, false], scope <- [%{}, %{"restricted" => ["true"]}] do
+        assert sent(assigns(%{restricted: chosen}), scope).restricted == chosen
+      end
     end
 
     test "trims the query, so a space added to it is no change" do
@@ -195,6 +205,17 @@ defmodule KanbanWeb.ImportLive.ScopeSelectionTest do
   end
 
   describe "attrs/1" do
+    test "has the restricted opt-in only when it is chosen" do
+      for by <- ~w(projects boards filters jql) do
+        lists = %{boards: [], filters: []}
+        on = %{by: by, restricted: true} |> assigns(lists) |> ScopeSelection.attrs()
+        off = %{by: by} |> assigns(lists) |> ScopeSelection.attrs()
+
+        assert on == Map.put(off, :restricted, true)
+        refute Map.has_key?(off, :restricted)
+      end
+    end
+
     test "holds only the chosen way's choice, as the page listed it" do
       chosen = %{projects: ["STRA"], epics: ["STRA-1"], boards: ["8"], filters: ["9"], jql: "q"}
       filter = %{id: "9", name: "Bugs", open_count: 1}

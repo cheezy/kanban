@@ -3,11 +3,11 @@ defmodule KanbanWeb.ImportLive.ReportSection do
   The run page's import report (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`,
   section 21.3, the MVP subset): how many fetched issues ended in each
   outcome, the destination boards with links, the work left in Jira with
-  the reason, who chose it and when, the issues held out of a rewrite or
-  dropped with a reason, the boards that failed with their issues, the
-  issues not written, where each Jira file ended
-  (`KanbanWeb.ImportLive.FilesSection`), a note on restricted issues, and the
-  people the issues name who match no Stride user.
+  the reason, who chose it and when, the restricted issues not sent to the
+  agent, the issues held out of a rewrite or dropped with a reason, the
+  boards that failed with their issues, the issues not written, where each
+  Jira file ended (`KanbanWeb.ImportLive.FilesSection`), a note on restricted
+  issues, and the people the issues name who match no Stride user.
 
   Rendering only: `KanbanWeb.ImportLive.Show` loads the report
   (`Kanban.Imports.run_report/2`, a `t:Kanban.Imports.Report.t/0`). Keys,
@@ -71,6 +71,15 @@ defmodule KanbanWeb.ImportLive.ReportSection do
           "The fetched issues are no longer kept, so they and their files are not counted one by one. The boards and the work left in Jira are still listed."
         )}
       </p>
+      <p
+        :if={!@report.staged? and @report.restricted?}
+        id="import-report-restricted-purged"
+        style={@note_style}
+      >
+        {gettext(
+          "Restricted issues that were kept from the agent, if there were any, are no longer listed. They stay in Jira."
+        )}
+      </p>
 
       <ul
         :if={@shown_counts != []}
@@ -118,12 +127,15 @@ defmodule KanbanWeb.ImportLive.ReportSection do
         </ul>
       </div>
 
-      <div :if={@report.left_in_jira != []} id="import-report-left">
+      <div
+        :if={@report.left_in_jira != [] or @report.restricted_not_sent != []}
+        id="import-report-left"
+      >
         <h3 style={@h3_style}>{gettext("Left in Jira")}</h3>
-        <p style={@note_style}>
+        <p :if={@report.left_in_jira != []} style={@note_style}>
           {gettext("Nothing was written for these issues. They stay in Jira.")}
         </p>
-        <ul style={@list_style}>
+        <ul :if={@report.left_in_jira != []} style={@list_style}>
           <li
             :for={left <- @report.left_in_jira}
             :key={left.group_key}
@@ -150,6 +162,18 @@ defmodule KanbanWeb.ImportLive.ReportSection do
             <.keys :if={left.keys != []} keys={left.keys} label={gettext("Issues left in Jira")} />
           </li>
         </ul>
+        <div :if={@report.restricted_not_sent != []} id="import-report-restricted-not-sent">
+          <h4 style={@h3_style}>{outcome_label(:restricted_not_sent)}</h4>
+          <p style={@note_style}>
+            {gettext(
+              "These issues have a security level and had not started. Nothing was written for them. They stay in Jira."
+            )}
+          </p>
+          <.keys
+            keys={@report.restricted_not_sent}
+            label={gettext("Restricted issues not sent")}
+          />
+        </div>
       </div>
 
       <div :if={@report.held_out != []} id="import-report-held-out">
@@ -221,9 +245,15 @@ defmodule KanbanWeb.ImportLive.ReportSection do
       <div id="import-report-restricted">
         <h3 style={@h3_style}>{gettext("Restricted issues")}</h3>
         <p style={@note_style}>
-          {gettext(
-            "Issues with a Jira security level are never fetched. They stay in Jira and are not counted here."
-          )}
+          {if @report.restricted?,
+            do:
+              gettext(
+                "This import was set to include issues with a Jira security level. Restricted comments were skipped."
+              ),
+            else:
+              gettext(
+                "Issues with a Jira security level were not fetched. They stay in Jira and are not counted here."
+              )}
         </p>
       </div>
 
@@ -273,6 +303,7 @@ defmodule KanbanWeb.ImportLive.ReportSection do
   def outcome_label(:held_out), do: gettext("Held out of a rewrite")
   def outcome_label(:dropped), do: gettext("Dropped with a reason")
   def outcome_label(:left_in_jira), do: gettext("Left in Jira")
+  def outcome_label(:restricted_not_sent), do: gettext("Restricted, not sent to the agent")
   def outcome_label(:failed), do: gettext("On a board that failed")
   def outcome_label(:board_deleted), do: gettext("On a board deleted since")
   def outcome_label(:writing), do: gettext("Being written")

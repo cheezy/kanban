@@ -82,12 +82,13 @@ defmodule Kanban.Imports.Report.Sources do
   @spec load(Run.t()) :: t()
   def load(%Run{} = run) do
     rewrites = rewrites(run)
-    left_choices = Paths.left_choices(run)
+    rows = Paths.split_rows(run, Staging.split_items(run))
+    left_choices = run |> Paths.left_choices() |> in_force(rows)
 
     run
     |> source_links()
     |> Map.merge(%{
-      rows: Paths.split_rows(run, Staging.split_items(run)),
+      rows: rows,
       boards: boards(run),
       task_link_keys: task_link_keys(run),
       rewrites: rewrites,
@@ -95,6 +96,14 @@ defmodule Kanban.Imports.Report.Sources do
       names: names(rewrites, left_choices),
       unmatched_people: UnmatchedPeople.list(run)
     })
+  end
+
+  # The page's rows decide which stored choices count: one whose row has nothing
+  # left to leave is not carried out. A choice whose row is no longer staged is
+  # kept.
+  defp in_force(left_choices, rows) do
+    lapsed = for %{left_in_jira: nil, id: id} <- rows, do: id
+    Map.drop(left_choices, lapsed)
   end
 
   # -- boards -------------------------------------------------------------------

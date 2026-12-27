@@ -44,6 +44,7 @@ defmodule KanbanWeb.ImportLive.Preview do
 
   alias Kanban.Imports
   alias Kanban.Imports.Mapping
+  alias Kanban.Imports.RestrictedOptIn
   alias KanbanWeb.ImportLive.PreviewSamples
   alias KanbanWeb.ImportLive.Refusal
   alias KanbanWeb.ImportLive.RunUpdates
@@ -229,7 +230,7 @@ defmodule KanbanWeb.ImportLive.Preview do
   end
 
   # The choice about the files leaves the plan as it is; a new mapping changes
-  # it, and so does what is left in Jira.
+  # it, and so do what is left in Jira and what the agent may have.
   defp refresh_plan(%{assigns: %{run: %{status: :fetched} = run}} = socket) do
     if built_from?(socket.assigns.built_from, plan_choices(run)),
       do: socket,
@@ -245,8 +246,13 @@ defmodule KanbanWeb.ImportLive.Preview do
   defp built_from?(%{loading: nil, failed: nil, result: choices}, choices), do: true
   defp built_from?(_built_from, _choices), do: false
 
-  defp plan_choices(run),
-    do: %{mapping_version: run.mapping_version, left_in_jira: Imports.left_choices(run)}
+  defp plan_choices(run) do
+    %{
+      mapping_version: run.mapping_version,
+      left_in_jira: Imports.left_choices(run),
+      restricted_rewrite: RestrictedOptIn.rewrite_keys(run)
+    }
+  end
 
   defp missing(socket) do
     socket

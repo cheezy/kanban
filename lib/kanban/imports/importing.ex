@@ -152,9 +152,9 @@ defmodule Kanban.Imports.Importing do
   # gets by default, so start_import/3 sets no timeout, like the board's write.
   defp begin_import(run, workspace, opts) do
     with {:ok, locked} <- lock_unmoved(run),
-         {:ok, plan, keys} <- plan_to_write(locked, opts[:shown]),
-         {:ok, moved} <- move_and_enqueue(locked, keys),
-         :ok <- audit_unwritten_left(moved, plan, workspace) do
+         {:ok, planned} <- plan_to_write(locked, opts[:shown]),
+         {:ok, moved} <- move_and_enqueue(locked, planned),
+         :ok <- audit_unwritten_left(moved, planned, workspace) do
       {:ok, moved}
     end
   end
@@ -162,7 +162,7 @@ defmodule Kanban.Imports.Importing do
   defp plan_to_write(run, shown) do
     with {:ok, plan, keys} <- board_keys(run),
          :ok <- as_shown(shown, run, plan) do
-      {:ok, plan, keys}
+      {:ok, {plan, keys}}
     end
   end
 
@@ -175,19 +175,28 @@ defmodule Kanban.Imports.Importing do
 
   defp as_shown(_older, _run, _plan), do: {:error, :plan_changed}
 
-  defp move_and_enqueue(locked, keys) do
-    with {:ok, moved} <-
-           Queries.transition_run(locked, :importing, progress: importing(locked, keys)),
+  defp move_and_enqueue(locked, {plan, keys}) do
+    changes = [progress: importing(locked, keys), options: without_lapsed(locked, plan)]
+
+    with {:ok, moved} <- Queries.transition_run(locked, :importing, changes),
          :ok <- enqueue(moved, keys) do
       {:ok, moved}
     end
+  end
+
+  # A Leave in Jira whose row has nothing left to leave, as a changed mapping
+  # can make it, is dropped: once staging is purged the report could not tell
+  # it from one that was carried out.
+  defp without_lapsed(run, plan) do
+    left = for board <- plan.boards, group <- board.left_in_jira, do: group.id
+    Paths.put_back(run.options, Map.keys(Paths.left_choices(run)) -- left)
   end
 
   # A project whose every not-started group was left in Jira, with no
   # started or done work, is an empty board that is never written, so the
   # writer never creates its rewrites nor their audit rows. Its choices are
   # audited here instead, with the user who made each, and no rewrite_id.
-  defp audit_unwritten_left(run, plan, workspace) do
+  defp audit_unwritten_left(run, {plan, _keys}, workspace) do
     empty = for %{empty?: true, left_in_jira: [_ | _], project: key} <- plan.boards, do: key
 
     left =

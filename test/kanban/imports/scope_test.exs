@@ -83,6 +83,65 @@ defmodule Kanban.Imports.ScopeTest do
     end
   end
 
+  describe "the restricted opt-in" do
+    @plain %{"projects" => ["STRA"], "epics" => [], "closed_since" => "2026-09-25"}
+
+    test "asks Jira for the restricted issues too, whatever the done work" do
+      for closed_work <- ~w(none recent all) do
+        plain = Map.put(@plain, "closed_work", closed_work)
+        {:ok, skipping} = Scope.to_jql(plain)
+        assert String.ends_with?(skipping, " AND level is EMPTY"), closed_work
+
+        {:ok, both} = plain |> Map.put("restricted", true) |> Scope.to_jql()
+        assert both == String.replace_suffix(skipping, " AND level is EMPTY", "")
+        refute both =~ "level"
+      end
+    end
+
+    test "restricted_jql/1 asks for only those, opted in or not" do
+      for closed_work <- ~w(none recent all) do
+        plain = Map.put(@plain, "closed_work", closed_work)
+        {:ok, skipping} = Scope.to_jql(plain)
+        only = String.replace_suffix(skipping, "level is EMPTY", "level is not EMPTY")
+
+        assert Scope.restricted_jql(plain) == {:ok, only}
+        assert plain |> Map.put("restricted", true) |> Scope.restricted_jql() == {:ok, only}
+      end
+
+      assert Scope.restricted_jql(%{}) == {:error, :invalid_scope}
+      assert Scope.restricted_jql(nil) == {:error, :invalid_scope}
+    end
+
+    test "any other stored value skips them, or gives no query" do
+      skipping = {:ok, ~s|(project in ("STRA")) AND #{@open}|}
+
+      for {value, query} <- [
+            {false, skipping},
+            {"true", skipping},
+            {nil, skipping},
+            {1, {:error, :invalid_scope}},
+            {%{}, {:error, :invalid_scope}}
+          ] do
+        scope = @plain |> Map.put("closed_work", "none") |> Map.put("restricted", value)
+        refute Scope.restricted?(scope)
+        assert Scope.to_jql(scope) == query
+      end
+
+      refute Scope.restricted?(nil)
+      assert Scope.restricted?(%{"restricted" => true})
+    end
+
+    test "new/1 stores it only when it is on" do
+      assert {:ok, %{"restricted" => true}} =
+               Scope.new(%{"projects" => ["STRA"], "restricted" => "true"})
+
+      for off <- [%{}, %{"restricted" => false}, %{"restricted" => nil}] do
+        assert {:ok, stored} = %{"projects" => ["STRA"]} |> Map.merge(off) |> Scope.new()
+        refute Map.has_key?(stored, "restricted")
+      end
+    end
+  end
+
   describe "Scope validation" do
     test "refuses an empty selection" do
       for attrs <- [%{}, %{"projects" => []}, %{"projects" => nil}, %{projects: [], epics: []}] do
@@ -132,8 +191,15 @@ defmodule Kanban.Imports.ScopeTest do
       boards: [],
       filters: [],
       jql: "",
-      closed_work: "recent"
+      closed_work: "recent",
+      restricted: false
     }
+
+    test "reads the restricted opt-in only as this module stores it" do
+      stored = %{"projects" => ["STRA"], "epics" => [], "closed_work" => "recent"}
+      assert %{restricted: true} = stored |> Map.put("restricted", true) |> Scope.chosen()
+      assert %{restricted: false} = stored |> Map.put("restricted", "true") |> Scope.chosen()
+    end
 
     test "reads a stored scope's keys, and anything else as no choice" do
       assert Scope.chosen(%{"projects" => ["STRA"], "epics" => ["STRA-1"]}) ==

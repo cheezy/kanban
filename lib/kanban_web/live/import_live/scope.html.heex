@@ -39,7 +39,7 @@
         style="margin: 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
       >
         <span :if={@draft?}>{gettext("Only what is chosen in the open tab is imported.")}</span>
-        {gettext("Issues with a security level are never imported.")}
+        {ScopeRestricted.note(%{draft?: @draft?, restricted: @chosen.restricted})}
       </p>
       <p
         :if={@chosen.by == "projects"}
@@ -334,10 +334,17 @@
         >
           {gettext("Done work is imported as it is and never rewritten.")}
           <span :if={@draft? and @chosen.by != "jql"} id="scope-counts-note">
-            {gettext("The counts beside each choice are of open issues only.")}
+            {if @chosen.restricted,
+              do:
+                gettext(
+                  "The counts beside each choice are of open issues without a security level."
+                ),
+              else: gettext("The counts beside each choice are of open issues only.")}
           </span>
         </p>
       </section>
+
+      <ScopeRestricted.choice :if={@draft?} chosen={@chosen.restricted} />
 
       <section
         :if={@draft?}
@@ -345,8 +352,9 @@
         aria-label={gettext("Summary")}
         style="background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; max-width: 720px;"
       >
+        <%!-- It leaves restricted issues out, so it is not shown with them. --%>
         <p
-          :if={@chosen.by == "projects"}
+          :if={@chosen.by == "projects" and !@chosen.restricted}
           id="scope-total"
           role="status"
           aria-live="polite"
@@ -364,17 +372,11 @@
           )}
         </p>
         <ScopeParts.total total={@total} />
-        <p
+        <ScopeRestricted.count
           :if={@chosen.by == "projects" and is_integer(@restricted_count)}
-          id="scope-restricted"
-          style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
-        >
-          {ngettext(
-            "%{count} restricted issue in the chosen projects is skipped: issues with a security level are not imported.",
-            "%{count} restricted issues in the chosen projects are skipped: issues with a security level are not imported.",
-            @restricted_count
-          )}
-        </p>
+          count={@restricted_count}
+          chosen={@chosen.restricted}
+        />
 
         <p
           :if={@saving or @fetch_waiting}
@@ -382,9 +384,7 @@
           role="status"
           style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
         >
-          {if @saving,
-            do: gettext("Checking the query with Jira…"),
-            else: gettext("The fetch starts when the issues are counted.")}
+          {ScopeMessages.working(@saving, @chosen.by)}
         </p>
         <p
           :if={@fetch_off}
@@ -420,5 +420,7 @@
         </div>
       </section>
     </.form>
+
+    <ScopeRestricted.confirm :if={@confirming} count={@confirming.confirmation.issue_count} />
   </div>
 </Layouts.app>

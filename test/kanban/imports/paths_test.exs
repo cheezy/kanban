@@ -109,17 +109,24 @@ defmodule Kanban.Imports.PathsTest do
   end
 
   describe "Staging.split_items/1" do
-    test "loads only what Split reads: kind, resolution and its time, status and title", ctx do
-      stage_full_items(ctx.run, [jira_item("STRA-40", status: jira_status(:done))])
+    test "loads only what Split reads: kind, resolution and its time, status, title and restriction",
+         ctx do
+      stage_full_items(ctx.run, [
+        jira_item("STRA-40", status: jira_status(:done)),
+        jira_item("STRA-41", restricted?: true)
+      ])
+
       items = Staging.split_items(ctx.run)
 
-      assert length(items) == length(@specs) + 1
+      assert length(items) == length(@specs) + 2
+      assert Enum.find(items, &(&1.key == "STRA-41")).data["restricted?"] == true
       epic = Enum.find(items, &(&1.key == "STRA-1"))
 
       assert epic.data == %{
                "kind" => "epic",
                "resolution" => nil,
                "resolved_at" => nil,
+               "restricted?" => false,
                "status" => nil,
                "title" => "Billing",
                "transitions" => nil
@@ -493,6 +500,29 @@ defmodule Kanban.Imports.PathsTest do
 
       left = %{"STRA-1" => %{"by_id" => 1}, "STRA-2" => %{"reason" => 5, "by_id" => 1}}
       assert Paths.left_choices(%{run | options: %{"left_in_jira" => left}}) == %{}
+    end
+  end
+
+  describe "put_back/2" do
+    test "drops the rows' choices and keeps every other option" do
+      left = %{"STRA-1" => %{"reason" => "Later"}, "STRA-2" => %{"reason" => "Never"}}
+      options = %{"left_in_jira" => left, "link_only" => true}
+
+      assert Paths.put_back(options, ["STRA-1", "STRA-9"]) ==
+               %{options | "left_in_jira" => Map.delete(left, "STRA-1")}
+
+      assert Paths.put_back(options, []) == options
+      assert Paths.put_back(%{}, ["STRA-1"]) == %{}
+    end
+  end
+
+  describe "read_choice/1" do
+    test "reads who and when, each nil when it is not what is stored" do
+      stored = %{"by_id" => 7, "at" => "2026-12-27T10:00:00Z", "reason" => "Later"}
+      assert Paths.read_choice(stored) == %{by_id: 7, at: ~U[2026-12-27 10:00:00Z]}
+
+      for odd <- [%{}, %{"by_id" => "7", "at" => "soon"}, %{"by_id" => nil, "at" => 5}],
+          do: assert(Paths.read_choice(odd) == %{by_id: nil, at: nil})
     end
   end
 

@@ -21,9 +21,11 @@ defmodule Kanban.Imports.Report do
   so once it is gone the report has no issues or files to count, and says so through
   `staged?`; the boards, failures and work left in Jira still show.
 
-  Restricted issues (with a Jira security level) are never fetched and no
-  count of them is kept, so the page says so in a fixed note rather than
-  counting them.
+  Without the importer's opt-in, restricted issues (with a Jira security
+  level) are never fetched and no count of them is kept, so the page says so
+  in a fixed note rather than counting them. With it (`restricted?`) they are
+  counted like any other, and those kept from the agent
+  (`Kanban.Imports.RestrictedOptIn`) are listed in `restricted_not_sent`.
 
   `run_report/2` reads the run through `Kanban.Imports.get_run/2`, which
   re-reads the caller's org-admin role at call time, so only an org-admin
@@ -64,6 +66,8 @@ defmodule Kanban.Imports.Report do
           issues: [Classify.issue()],
           boards: [Sources.board()],
           left_in_jira: [left()],
+          restricted?: boolean(),
+          restricted_not_sent: [String.t()],
           held_out: [%{key: String.t(), group: String.t()}],
           dropped: [%{key: String.t(), group: String.t(), reason: String.t(), by: atom()}],
           failures: [%{board: String.t(), error: String.t() | nil, keys: [String.t()]}],
@@ -107,6 +111,7 @@ defmodule Kanban.Imports.Report do
         counts: counts(by_outcome),
         issues: issues,
         boards: sources.boards,
+        restricted?: Imports.Scope.restricted?(run.scope),
         files: Files.build(run, sources, issues),
         unmatched_people: sources.unmatched_people
       },
@@ -120,12 +125,16 @@ defmodule Kanban.Imports.Report do
   defp lists(sources, by_outcome) do
     %{
       left_in_jira: left_in_jira(sources, outcome(by_outcome, :left_in_jira)),
+      restricted_not_sent: outcome_keys(by_outcome, :restricted_not_sent),
       held_out: by_outcome |> outcome(:held_out) |> Enum.map(&Map.take(&1, [:key, :group])),
       dropped: dropped(sources, outcome(by_outcome, :dropped)),
       failures: failures(sources, outcome(by_outcome, :failed)),
-      not_written: by_outcome |> outcome(:not_written) |> Enum.map(& &1.key)
+      not_written: outcome_keys(by_outcome, :not_written)
     }
   end
+
+  defp outcome_keys(by_outcome, outcome),
+    do: by_outcome |> outcome(outcome) |> Enum.map(& &1.key)
 
   defp outcome(by_outcome, outcome), do: Map.get(by_outcome, outcome, [])
 

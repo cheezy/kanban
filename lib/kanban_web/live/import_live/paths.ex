@@ -19,6 +19,13 @@ defmodule KanbanWeb.ImportLive.Paths do
   (`Kanban.Imports.Rewrite.FileCopy`), as a note on the page says; the choice
   to leave them in Jira is on the Preview page.
 
+  Restricted issues that have not started are kept from the agent until an
+  org-admin lets it have them, after a confirmation that says where their text
+  goes (`KanbanWeb.ImportLive.PathsRestricted`,
+  `Kanban.Imports.allow_restricted_rewrite/4`); that can be taken back until
+  Import is pressed. The confirmation covers the issues it lists, so when they
+  have changed it says so and asks again.
+
   Hidden behind the `:jira_import` flag like the other import pages. Anyone
   but an org-admin who may import into the destination workspace is
   redirected on mount, and the run is loaded through
@@ -33,9 +40,11 @@ defmodule KanbanWeb.ImportLive.Paths do
   alias Kanban.Imports
   alias Kanban.Imports.Paths
   alias Kanban.Imports.Rewrite.Signals
+  alias KanbanWeb.ImportLive.PathsRestricted
   alias KanbanWeb.ImportLive.Refusal
   alias KanbanWeb.ImportLive.RewriteList
   alias KanbanWeb.ImportLive.RunUpdates
+  alias KanbanWeb.ImportLive.ScopeMessages
 
   # The confirmation names at most this many issues, then "and N more".
   @confirm_list_max 50
@@ -78,10 +87,25 @@ defmodule KanbanWeb.ImportLive.Paths do
     |> assign_paths(paths)
   end
 
-  defp assign_paths(socket, %{run: run, rows: rows, signals: signals}) do
+  defp assign_paths(socket, %{run: run, rows: rows, signals: signals, restricted: restricted}) do
     socket
     |> assign(run: run, rows: rows, signals: signals, editable?: run.status == :fetched)
+    |> assign_restricted(restricted)
     |> keep_confirming()
+  end
+
+  # Its confirmation stays open only while there is something to confirm, and
+  # says when that is no longer what it opened with.
+  defp assign_restricted(%{assigns: assigns} = socket, restricted) do
+    confirming? = assigns.confirming_restricted? and assigns.editable? and restricted.held != []
+
+    assign(socket,
+      restricted: restricted,
+      confirming_restricted?: confirming?,
+      restricted_changed?:
+        confirming? and
+          (assigns.restricted_changed? or assigns.restricted.held != restricted.held)
+    )
   end
 
   # A confirmation stays open only while its row can still be left.
@@ -132,6 +156,29 @@ defmodule KanbanWeb.ImportLive.Paths do
     |> saved(socket, gettext("Put back. The issues left in Jira will be rewritten."), nil)
   end
 
+  def handle_event(
+        "confirm_restricted",
+        _params,
+        %{assigns: %{editable?: true, restricted: %{held: [_ | _]}}} = socket
+      ),
+      do: {:noreply, assign(socket, :confirming_restricted?, true)}
+
+  def handle_event("cancel_restricted", _params, socket),
+    do: {:noreply, close_confirmation(socket)}
+
+  def handle_event("allow_restricted", _params, %{assigns: assigns} = socket)
+      when assigns.confirming_restricted? do
+    assigns.current_scope
+    |> Imports.allow_restricted_rewrite(assigns.run, assigns.restricted.held, surface: :live_view)
+    |> saved(socket, gettext("Restricted issues will be rewritten."), nil)
+  end
+
+  def handle_event("keep_restricted_out", _params, %{assigns: %{editable?: true}} = socket) do
+    socket.assigns.current_scope
+    |> Imports.keep_restricted_out(socket.assigns.run, surface: :live_view)
+    |> saved(socket, gettext("Restricted issues are kept away from the agent."), nil)
+  end
+
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   @impl true
@@ -163,9 +210,24 @@ defmodule KanbanWeb.ImportLive.Paths do
   defp saved({:error, {:plan_required, :imports}}, socket, _message, _reason),
     do: {:noreply, push_navigate(socket, to: ~p"/imports")}
 
+  # Other issues are held now than the confirmation listed: it stays open with
+  # the new list.
+  defp saved({:error, :unconfirmed}, socket, _message, _reason),
+    do: {:noreply, socket |> assign(:restricted_changed?, true) |> reload()}
+
+  defp saved({:error, :not_recorded}, socket, _message, _reason) do
+    {:noreply, socket |> close_confirmation() |> put_flash(:error, ScopeMessages.not_recorded())}
+  end
+
   # The run or the row has moved on: show it as it is now.
   defp saved({:error, reason}, socket, _message, _reason)
-       when reason in [:not_fetched, :stale, :unknown_group, :workspace_archived] do
+       when reason in [
+              :not_fetched,
+              :stale,
+              :unknown_group,
+              :nothing_restricted,
+              :workspace_archived
+            ] do
     {:noreply,
      socket
      |> close_confirmation()
@@ -203,6 +265,8 @@ defmodule KanbanWeb.ImportLive.Paths do
   defp close_confirmation(socket) do
     assign(socket,
       confirming: nil,
+      confirming_restricted?: false,
+      restricted_changed?: false,
       confirm_shown: [],
       confirm_more: 0,
       leave_error: nil,
@@ -283,6 +347,9 @@ defmodule KanbanWeb.ImportLive.Paths do
   def path_label(%{path: :closed}),
     do: gettext("Not imported: closed in Jira without being done")
 
+  def path_label(%{path: :held}),
+    do: gettext("Not imported: restricted, not sent to the agent")
+
   @doc """
   The issues a row's signals count. They can be fewer than its not-started
   ones: a not-started sub-task of a started story is imported with it. An epic
@@ -291,7 +358,7 @@ defmodule KanbanWeb.ImportLive.Paths do
   @spec signals_label(Paths.row()) :: String.t()
   def signals_label(row) do
     cond do
-      Signals.epic_alone?(row) ->
+      Signals.epic_alone?(row) and row.restricted_held == [] ->
         gettext("The epic has no issues that are not started, so this is about the epic itself:")
 
       row.left_in_jira ->

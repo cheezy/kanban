@@ -5,8 +5,11 @@ defmodule Kanban.Imports.Report.Classify do
   `Kanban.Imports.Report.Sources.load/1` loaded.
 
   The keys come from the run's split rows, where each key is in exactly one
-  list (`import` or `rewrite`) of exactly one row, and each key is classified
-  once, by the first rule that matches.
+  list (`import`, `rewrite` or `restricted_held`) of exactly one row, and each
+  key is classified once, by the first rule that matches.
+
+  A restricted issue kept from the agent (`row.restricted_held`) is always
+  `:restricted_not_sent`: Import never writes it.
 
   A key imported directly (`row.import`) is:
 
@@ -50,6 +53,7 @@ defmodule Kanban.Imports.Report.Classify do
     :held_out,
     :dropped,
     :left_in_jira,
+    :restricted_not_sent,
     :failed,
     :board_deleted,
     :writing,
@@ -64,6 +68,7 @@ defmodule Kanban.Imports.Report.Classify do
           | :held_out
           | :dropped
           | :left_in_jira
+          | :restricted_not_sent
           | :failed
           | :board_deleted
           | :writing
@@ -91,12 +96,16 @@ defmodule Kanban.Imports.Report.Classify do
     rewrite = Map.get(sources.rewrites, row.id)
     left = Map.get(sources.left_choices, row.id)
 
-    Enum.map(row.import, &issue(&1, row, imported(&1, board, sources))) ++
-      Enum.map(row.rewrite, &issue(&1, row, rewritten(&1, rewrite, left, board, sources)))
+    issues(row, :import, &imported(&1, board, sources)) ++
+      issues(row, :rewrite, &rewritten(&1, rewrite, left, board, sources)) ++
+      issues(row, :restricted_held, fn _key -> :restricted_not_sent end)
   end
 
-  defp issue(key, row, outcome),
-    do: %{key: key, outcome: outcome, group: row.id, project: row.project}
+  # The issues of one of the row's lists, each with its outcome.
+  defp issues(row, list, outcome) do
+    for key <- Map.fetch!(row, list),
+        do: %{key: key, outcome: outcome.(key), group: row.id, project: row.project}
+  end
 
   defp imported(key, board, sources) do
     if MapSet.member?(sources.task_link_keys, key), do: :imported, else: from_board(board)

@@ -23,6 +23,9 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Activity do
   alias Kanban.Imports.Sources.JiraCloud.Normalize.Values
   alias Kanban.Imports.Text.Adf
 
+  # A changelog's ids and names, in lower case, for who may see the issue.
+  @restriction_fields ["security", "security level", "issuerestriction", "restrict to"]
+
   @doc """
   Normalises a list of Jira comments, keeping their order.
   """
@@ -53,7 +56,8 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Activity do
   `to_id` its raw values (a status id, for a status change). `categories` maps
   a status id to its category, which a status change gets for the status it
   leaves and the one it enters; another field's change has none, since its raw
-  values are not status ids.
+  values are not status ids. A change of who may see the issue (its security
+  level or *Restrict to*) is left out: it names what the issue is restricted to.
   """
   @spec transitions(term(), %{optional(String.t()) => Item.category()}) :: [Item.transition()]
   def transitions(histories, categories) when is_list(histories) do
@@ -125,10 +129,19 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Activity do
   end
 
   defp history_items(items) when is_list(items) do
-    items |> Enum.filter(&is_map/1) |> Enum.with_index()
+    items
+    |> Enum.filter(&is_map/1)
+    |> Enum.reject(&restriction_change?/1)
+    |> Enum.with_index()
   end
 
   defp history_items(_items), do: []
+
+  defp restriction_change?(item) do
+    Enum.any?(["fieldId", "field"], fn name ->
+      (Values.string(item[name]) || "") |> String.downcase() |> then(&(&1 in @restriction_fields))
+    end)
+  end
 
   defp transition(item, at, actor) do
     %{

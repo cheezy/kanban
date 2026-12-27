@@ -8,8 +8,8 @@ defmodule KanbanWeb.ImportLive.Scope do
   box. Only the open tab's choice is saved; what the others hold is kept while
   the page is open. Projects, epics, boards and filters are shown with their
   count of open issues, and the count of restricted issues in the chosen
-  projects says how many are skipped. A select says how much done work comes
-  too: none, the last 90 days (the default) or all.
+  projects says how many are skipped, or may be imported. A select says how
+  much done work comes too: none, the last 90 days (the default) or all.
 
   Each change is counted again by Jira, the done work included
   (`Kanban.Imports.scope_total/4`). That is where typed JQL is checked first,
@@ -26,6 +26,11 @@ defmodule KanbanWeb.ImportLive.Scope do
   (`KanbanWeb.ImportLive.Show`), which shows its progress. Changing the choice
   in the meantime calls the fetch off, and so does another window that saves
   another choice on the run; the page says so.
+
+  A checkbox imports restricted issues too. Such a choice is saved only after a
+  confirmation (`KanbanWeb.ImportLive.ScopeRestricted`) that counts them and
+  says who will read them; it is held on the server, and confirming saves the
+  choice it was opened for. Refusing it unticks the box.
 
   Hidden behind the `:jira_import` flag like the other import pages. Anyone
   but an org-admin who may import into the destination workspace is
@@ -48,6 +53,7 @@ defmodule KanbanWeb.ImportLive.Scope do
   alias KanbanWeb.ImportLive.ScopeLists
   alias KanbanWeb.ImportLive.ScopeMessages
   alias KanbanWeb.ImportLive.ScopeParts
+  alias KanbanWeb.ImportLive.ScopeRestricted
   alias KanbanWeb.ImportLive.ScopeSelection
 
   @impl true
@@ -90,7 +96,7 @@ defmodule KanbanWeb.ImportLive.Scope do
     |> assign(lists: %{boards: ScopeLists.empty(), filters: ScopeLists.empty()})
     |> assign(total: nil, total_for: nil, jql_refusal: nil)
     |> assign(saving: false, fetch_waiting: false, fetch_off: false)
-    |> assign(dropped: nothing_dropped())
+    |> assign(confirming: nil, dropped: nothing_dropped())
   end
 
   defp nothing_dropped, do: %{projects: [], boards: [], filters: []}
@@ -118,6 +124,23 @@ defmodule KanbanWeb.ImportLive.Scope do
         |> assign(:fetch_off, false)
         |> save(params["intent"] == "fetch"),
       else: {:noreply, socket}
+  end
+
+  def handle_event(
+        "confirm_restricted",
+        _params,
+        %{assigns: %{draft?: true, saving: false, confirming: %{} = confirming}} = socket
+      ) do
+    socket
+    |> assign(:confirming, nil)
+    |> save(confirming.attrs, confirming.fetch?, confirmed: confirming.confirmation)
+  end
+
+  def handle_event("cancel_restricted", _params, %{assigns: %{confirming: %{}}} = socket) do
+    {:noreply,
+     socket
+     |> assign(confirming: nil, chosen: %{socket.assigns.chosen | restricted: false})
+     |> maybe_count()}
   end
 
   def handle_event("retry_projects", _params, %{assigns: %{draft?: true}} = socket),
@@ -254,10 +277,10 @@ defmodule KanbanWeb.ImportLive.Scope do
   defp choose(socket, params) do
     chosen = ScopeSelection.from_params(socket.assigns, params)
 
-    # An error shown so far is about an earlier choice.
+    # An error or a confirmation shown so far is about an earlier choice.
     socket
     |> clear_flash(:error)
-    |> assign(:chosen, chosen)
+    |> assign(chosen: chosen, confirming: nil)
     |> ScopeLists.load_open()
     |> ScopeLists.refresh_details(chosen.projects)
     |> maybe_count()
@@ -338,24 +361,26 @@ defmodule KanbanWeb.ImportLive.Scope do
 
   # -- saving and fetching -----------------------------------------------------
 
-  # Typed JQL is checked with Jira before it is saved, so it saves in a task.
-  defp save(%{assigns: %{chosen: %{by: "jql"}} = assigns} = socket, fetch?) do
-    %{current_scope: scope, run: run} = assigns
-    attrs = ScopeSelection.attrs(assigns)
-    opts = source_opts()
+  defp save(socket, fetch?), do: save(socket, ScopeSelection.attrs(socket.assigns), fetch?, [])
 
-    {:noreply,
-     socket
-     |> assign(:saving, true)
-     |> start_async(:save, fn ->
-       {attrs, fetch?, Imports.save_scope(scope, run, attrs, opts)}
-     end)}
+  defp save(%{assigns: %{current_scope: scope, run: run}} = socket, attrs, fetch?, opts) do
+    opts = opts ++ source_opts()
+
+    if asks_jira?(attrs) do
+      {:noreply,
+       socket
+       |> assign(:saving, true)
+       |> start_async(:save, fn ->
+         {attrs, fetch?, Imports.save_scope(scope, run, attrs, opts)}
+       end)}
+    else
+      saved(socket, attrs, fetch?, Imports.save_scope(scope, run, attrs, opts))
+    end
   end
 
-  defp save(%{assigns: %{current_scope: scope, run: run} = assigns} = socket, fetch?) do
-    attrs = ScopeSelection.attrs(assigns)
-    saved(socket, attrs, fetch?, Imports.save_scope(scope, run, attrs, source_opts()))
-  end
+  # Typed JQL is checked with Jira before it is saved, and restricted issues
+  # are counted there, so such a choice saves in a task.
+  defp asks_jira?(attrs), do: attrs.by == "jql" or is_map_key(attrs, :restricted)
 
   # The run holds what was saved. When the page has moved on since, neither the
   # count nor an error of Jira's is about what it shows now, so nothing is
@@ -369,13 +394,20 @@ defmodule KanbanWeb.ImportLive.Scope do
   defp saved_current(socket, fetch?, {:ok, run}),
     do: {:noreply, socket |> hold(run) |> recount() |> after_save(fetch?)}
 
+  defp saved_current(socket, fetch?, {:error, {:confirm_restricted, confirmation}}) do
+    attrs = ScopeSelection.attrs(socket.assigns)
+    confirming = %{attrs: attrs, fetch?: fetch?, confirmation: confirmation}
+    {:noreply, assign(socket, :confirming, confirming)}
+  end
+
   defp saved_current(socket, _fetch?, error), do: not_saved(error, socket)
 
   defp saved_earlier(socket, {:ok, run}),
     do: {:noreply, socket |> hold(run) |> changed_meanwhile()}
 
-  defp saved_earlier(socket, {:error, {kind, _reason}}) when kind in [:jql, :source],
-    do: {:noreply, changed_meanwhile(socket)}
+  defp saved_earlier(socket, {:error, {kind, _reason}})
+       when kind in [:jql, :source, :confirm_restricted],
+       do: {:noreply, changed_meanwhile(socket)}
 
   defp saved_earlier(socket, error), do: not_saved(error, socket)
 
@@ -457,6 +489,7 @@ defmodule KanbanWeb.ImportLive.Scope do
     [:projects, :details, :total, :boards, :filters]
     |> Enum.reduce(socket, &cancel_async(&2, &1))
     |> assign(run: run, draft?: false, details_loading: false, fetch_waiting: false)
+    |> assign(confirming: nil)
     |> assign(saved: saved, chosen: ScopeSelection.from_stored(saved))
   end
 

@@ -130,12 +130,23 @@ defmodule Kanban.Imports.Run do
   The changeset for a new run: the chosen connection and the run's scope and
   options. `status` starts at `draft`; `workspace_id` and `created_by_id` are
   set on the struct by the caller.
+
+  The two opt-ins for restricted issues are dropped from both: they are made
+  only through `Kanban.Imports.RestrictedOptIn`, which confirms and audits them.
   """
   @spec create_changeset(t(), map()) :: Ecto.Changeset.t()
   def create_changeset(%__MODULE__{} = run, attrs) do
     run
     |> cast(attrs, [:connection_id, :scope, :options])
+    |> update_change(:scope, &without(&1, "restricted"))
+    |> update_change(:options, &without(&1, "restricted_rewrite"))
     |> validate_required([:connection_id, :scope, :options])
     |> foreign_key_constraint(:connection_id)
   end
+
+  # A map key may still be an atom here; it is stored as a string.
+  defp without(%{} = map, key),
+    do: Map.reject(map, fn {name, _value} -> to_string(name) == key end)
+
+  defp without(other, _key), do: other
 end

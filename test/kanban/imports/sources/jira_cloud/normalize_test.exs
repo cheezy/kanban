@@ -382,12 +382,119 @@ defmodule Kanban.Imports.Sources.JiraCloud.NormalizeTest do
       assert kept_restricted["author"]["accountId"] == first["author"]["accountId"]
     end
 
+    test "a sub-task is kept by id and key, not by a title that may be restricted", %{ctx: ctx} do
+      raw = issue("search_jql_last_page", "STRB-2")
+      assert [%{"fields" => %{"summary" => title}}] = raw["fields"]["subtasks"]
+
+      item = normalize!(raw, ctx)
+
+      assert item.fields["subtasks"].value == [%{"id" => "10047", "key" => "STRB-3"}]
+      refute Jason.encode!(item.fields) =~ title
+
+      odd = normalize!(put_in(raw, ["fields", "subtasks"], ["x", %{"key" => "STRB-9"}]), ctx)
+      assert odd.fields["subtasks"].value == ["x", %{"key" => "STRB-9"}]
+    end
+
+    test "another issue inside any field is kept by id and key alone", %{ctx: ctx} do
+      raw = issue("search_jql_last_page", "STRB-2")
+      other = %{"id" => "10053", "key" => "STRB-7", "fields" => %{"summary" => "Secret title"}}
+
+      kept = fn value ->
+        normalize!(put_in(raw, ["fields", "customfield_1"], value), ctx).fields["customfield_1"].value
+      end
+
+      only = %{"id" => "10053", "key" => "STRB-7"}
+      assert kept.(other) == only
+      assert kept.([other]) == [only]
+      # Jira's Parent Link, and the epic of a team-managed project.
+      assert kept.(%{"data" => other, "shown" => true}) == %{"data" => only, "shown" => true}
+
+      assert kept.(%{
+               "id" => 10_053,
+               "key" => "STRB-7",
+               "name" => "Secret",
+               "summary" => "Secret"
+             }) ==
+               %{"id" => 10_053, "key" => "STRB-7"}
+
+      # One without a key Jira would give is still an issue.
+      assert other |> Map.delete("key") |> kept.() == %{"id" => "10053"}
+
+      # What only looks a little like one is kept.
+      for value <- [%{"key" => "high", "name" => "High"}, %{"fields" => ["summary"]}] do
+        assert kept.(value) == value
+      end
+    end
+
+    test "who an issue is restricted to is kept neither as a field nor as a change", %{ctx: ctx} do
+      histories = [
+        %{
+          "id" => "1",
+          "created" => "2026-01-01T10:00:00.000+0000",
+          "items" => [
+            %{"fieldId" => "security", "field" => "security", "toString" => "Board only"},
+            %{"field" => "Security Level", "toString" => "Board only"},
+            %{"fieldId" => "issuerestriction", "field" => "Restrict to", "toString" => "Legal"},
+            %{"fieldId" => "priority", "field" => "priority", "toString" => "High"}
+          ]
+        }
+      ]
+
+      assert histories |> Activity.transitions(%{}) |> Enum.map(& &1.field) == ["priority"]
+
+      raw = issue("search_jql_last_page", "STRB-2")
+      assert Map.has_key?(raw["fields"], "issuerestriction")
+      refute Map.has_key?(normalize!(raw, ctx).fields, "issuerestriction")
+    end
+
     test "an issue with a security level is restricted", %{ctx: ctx} do
       raw =
         issue("search_jql_page_2", "STRA-7")
         |> put_in(["fields", "security"], %{"id" => "10000", "name" => "Level 1"})
 
       assert normalize!(raw, ctx).restricted?
+    end
+
+    test "an issue restricted to roles in a team-managed project is restricted", %{ctx: ctx} do
+      raw = issue("search_jql_last_page", "STRB-2")
+      assert %{"issuerestrictions" => empty} = raw["fields"]["issuerestriction"]
+      assert empty == %{}
+      refute normalize!(raw, ctx).restricted?
+
+      restricted_to = fn restrictions ->
+        raw
+        |> put_in(["fields", "issuerestriction", "issuerestrictions"], restrictions)
+        |> normalize!(ctx)
+      end
+
+      assert restricted_to.(%{"projectrole" => [%{"id" => "10002"}]}).restricted?
+      refute restricted_to.(nil).restricted?
+    end
+
+    test "restricted?/1 takes a restriction in an unknown shape for a restriction" do
+      for open <-
+            [nil, %{}, [], "", %{"shouldDisplay" => true}, %{"issuerestrictions" => []}] ++
+              [%{"issuerestrictions" => %{"projectrole" => []}, "shouldDisplay" => false}] do
+        refute Normalize.restricted?(%{"issuerestriction" => open}), inspect(open)
+      end
+
+      for shut <- [
+            "Administrators",
+            ["10002"],
+            [%{"id" => "10002"}],
+            %{"roles" => ["10002"]},
+            %{"issuerestrictions" => ["10002"]},
+            %{"issuerestrictions" => %{}, "roles" => ["10002"], "shouldDisplay" => true}
+          ] do
+        assert Normalize.restricted?(%{"issuerestriction" => shut}), inspect(shut)
+      end
+
+      for level <- ["Level 1", 10_000, %{"id" => "10000"}, []] do
+        assert Normalize.restricted?(%{"security" => level}), inspect(level)
+      end
+
+      refute Normalize.restricted?(%{"security" => nil})
+      refute Normalize.restricted?(%{})
     end
   end
 

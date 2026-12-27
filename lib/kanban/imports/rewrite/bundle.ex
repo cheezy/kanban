@@ -15,8 +15,11 @@ defmodule Kanban.Imports.Rewrite.Bundle do
   Two kinds of item never reach the bundle's text:
 
     * A restricted issue (one with a Jira security level) is left out
-      entirely, key included, as section 20 skips it. Restricted comments
-      are left out of every item.
+      entirely, key included, as section 20 skips it. With `restricted?:
+      true`, for a run that opted in to it
+      (`Kanban.Imports.RestrictedOptIn.rewrite?/1`), one being rewritten is
+      sent like any other; a context-only one never is. Restricted comments
+      are left out of every item, whatever the run chose.
     * An issue whose text is credential-shaped, by the preview's scan
       (`Kanban.Imports.Planner.CredentialScan`) or by any string the item
       or its file list would send (`Kanban.Tasks.CredentialShapes`), is **held out**: only
@@ -70,6 +73,9 @@ defmodule Kanban.Imports.Rewrite.Bundle do
           truncated: [String.t()]
         }
 
+  @typedoc "`restricted?: true` lets the restricted issues being rewritten in."
+  @type option :: {:restricted?, boolean()}
+
   @doc """
   The bundle of an epic's `rewrite_items` and its `context_items`, with the
   files `sources` describes (`t:Kanban.Imports.Rewrite.Bundle.Files.sources/0`);
@@ -89,12 +95,17 @@ defmodule Kanban.Imports.Rewrite.Bundle do
       iex> sha256 == Kanban.Imports.Rewrite.sha256_hex(bytes)
       true
   """
-  @spec build([Item.t()], [Item.t()], Files.sources() | nil) :: t()
-  def build(rewrite_items, context_items, sources \\ nil)
+  @spec build([Item.t()], [Item.t()], Files.sources() | nil, [option()]) :: t()
+  def build(rewrite_items, context_items, sources \\ nil, opts \\ [])
       when is_list(rewrite_items) and is_list(context_items) do
-    {items, held_out} = section(rewrite_items, true)
-    {context, context_held_out} = section(context_items, false)
-    files = rewrite_items |> sent_items() |> Files.sections(sources)
+    sent = rewrite_items |> candidates(opts) |> section(true)
+    context = context_items |> candidates([]) |> section(false)
+    files = rewrite_items |> sent_items(opts) |> Files.sections(sources)
+
+    built(sent, context, files)
+  end
+
+  defp built({items, held_out}, {context, context_held_out}, files) do
     bytes = encode(items, context, {held_out, context_held_out}, files)
 
     %{
@@ -107,13 +118,14 @@ defmodule Kanban.Imports.Rewrite.Bundle do
   end
 
   @doc """
-  The items of `rewrite_items` a bundle sends, in key order: not restricted
-  and not held out. Only their files may be copied.
+  The items of `rewrite_items` a bundle built with the same `opts` sends, in
+  key order: not restricted, unless those are let in, and not held out. Only
+  their files may be copied.
   """
-  @spec sent_items([Item.t()]) :: [Item.t()]
-  def sent_items(rewrite_items) when is_list(rewrite_items) do
+  @spec sent_items([Item.t()], [option()]) :: [Item.t()]
+  def sent_items(rewrite_items, opts \\ []) when is_list(rewrite_items) do
     rewrite_items
-    |> candidates()
+    |> candidates(opts)
     |> Enum.reject(&held_out?(&1, Entry.build(&1, true)))
   end
 
@@ -145,22 +157,21 @@ defmodule Kanban.Imports.Rewrite.Bundle do
     |> Jason.encode!()
   end
 
-  # The capped entries of the items that are sent, and the keys held out,
+  # The capped entries of the candidates that are sent, and the keys held out,
   # both in key order.
-  defp section(items, hints?) do
-    {sent, held} =
-      items
-      |> candidates()
-      |> Enum.reduce({[], []}, &place(&1, &2, hints?))
+  defp section(candidates, hints?) do
+    {sent, held} = Enum.reduce(candidates, {[], []}, &place(&1, &2, hints?))
 
     {Enum.reverse(sent), Enum.reverse(held)}
   end
 
-  defp candidates(items) do
+  defp candidates(items, opts) do
     items
-    |> Enum.reject(& &1.restricted?)
+    |> Enum.reject(&(&1.restricted? and not restricted_allowed?(opts)))
     |> Enum.sort_by(&Split.key_order(&1.external_key))
   end
+
+  defp restricted_allowed?(opts), do: Keyword.get(opts, :restricted?, false) == true
 
   defp place(%Item{} = item, {sent, held}, hints?) do
     entry = Entry.build(item, hints?)
@@ -174,12 +185,15 @@ defmodule Kanban.Imports.Rewrite.Bundle do
   Why `item`, to be rewritten, would be held out of its bundle: a warning for
   each field with credential-shaped text, or one for `:other` when the text is
   only somewhere else in what the bundle sends, a file's name included. Empty
-  for an item that is sent, and for a restricted one, which no bundle names.
+  for an item that is sent, and for a restricted one, which no bundle names
+  unless `opts` lets those in.
   """
-  @spec credential_warnings(Item.t()) :: [CredentialScan.warning()]
-  def credential_warnings(%Item{restricted?: true}), do: []
+  @spec credential_warnings(Item.t(), [option()]) :: [CredentialScan.warning()]
+  def credential_warnings(%Item{} = item, opts \\ []) do
+    if item.restricted? and not restricted_allowed?(opts), do: [], else: warnings(item)
+  end
 
-  def credential_warnings(%Item{} = item) do
+  defp warnings(item) do
     case CredentialScan.scan(item, item.labels) do
       [] -> other_warnings(item)
       warnings -> warnings

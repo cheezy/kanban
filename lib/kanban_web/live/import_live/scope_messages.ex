@@ -26,7 +26,16 @@ defmodule KanbanWeb.ImportLive.ScopeMessages do
   def failure(:connection_not_found, _fallback),
     do: gettext("This import's Jira connection no longer exists. Start a new import.")
 
+  def failure(:not_recorded, _fallback), do: not_recorded()
   def failure(_refusal, _fallback), do: nil
+
+  @doc "The message when the audit row a choice needs could not be written."
+  @spec not_recorded() :: String.t()
+  def not_recorded do
+    gettext(
+      "This choice could not be recorded in the audit log, so it was not saved. Please try again."
+    )
+  end
 
   @doc "The message when a tab's list, or the chosen projects' epics, did not load."
   @spec load_failed(:projects | :epics | :boards | :filters) :: String.t()
@@ -53,6 +62,16 @@ defmodule KanbanWeb.ImportLive.ScopeMessages do
   @doc "The message when saving stopped before it answered."
   @spec not_saved() :: String.t()
   def not_saved, do: gettext("The scope could not be saved. Please try again.")
+
+  @doc """
+  What the page is waiting for: Jira's answer to a save (`saving?`), about the
+  query or about the restricted issues of another choice, or else the count a
+  fetch starts after.
+  """
+  @spec working(boolean(), String.t()) :: String.t()
+  def working(true, "jql"), do: gettext("Checking the query with Jira…")
+  def working(true, _by), do: gettext("Counting the restricted issues in Jira…")
+  def working(false, _by), do: gettext("The fetch starts when the issues are counted.")
 
   @doc "The message when the choice was changed while an earlier one was being saved."
   @spec changed_meanwhile() :: String.t()

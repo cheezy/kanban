@@ -148,6 +148,9 @@ defmodule KanbanWeb.AuditLogActions do
   def action_label("import_run_started"),
     do: pgettext("audit action", "Jira import fetch started")
 
+  def action_label("import_restricted_opted_in"),
+    do: pgettext("audit action", "Restricted Jira issues allowed")
+
   def action_label("import_run_imported"),
     do: pgettext("audit action", "Jira import written")
 

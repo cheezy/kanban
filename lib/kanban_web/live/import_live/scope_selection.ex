@@ -22,7 +22,8 @@ defmodule KanbanWeb.ImportLive.ScopeSelection do
 
   @typedoc """
   A choice: `by` (`Kanban.Imports.Scope.ways/0`), the keys or ids ticked under
-  each way, the text of the JQL box, and the done work.
+  each way, the text of the JQL box, the done work, and whether restricted
+  issues are imported too.
   """
   @type t :: %{
           by: String.t(),
@@ -31,7 +32,8 @@ defmodule KanbanWeb.ImportLive.ScopeSelection do
           boards: [String.t()],
           filters: [String.t()],
           jql: String.t(),
-          closed_work: String.t()
+          closed_work: String.t(),
+          restricted: boolean()
         }
 
   @doc """
@@ -120,7 +122,9 @@ defmodule KanbanWeb.ImportLive.ScopeSelection do
       # Trimmed, so that the box holds what Jira reads and the line and
       # character in Jira's messages are those of the box.
       jql: if(is_binary(sent["jql"]), do: String.trim(sent["jql"]), else: chosen.jql),
-      closed_work: offered(sent["closed_work"], Scope.closed_work_choices(), chosen.closed_work)
+      closed_work: offered(sent["closed_work"], Scope.closed_work_choices(), chosen.closed_work),
+      restricted:
+        offered(sent["restricted"], ["true", "false"], chosen.restricted) in ["true", true]
     }
   end
 
@@ -144,11 +148,16 @@ defmodule KanbanWeb.ImportLive.ScopeSelection do
   @doc """
   The choice as `Kanban.Imports.save_scope/4` and `scope_total/4` take it: only
   what the chosen way holds, a board or filter with the name and filter the
-  page listed for it, never what the browser sent.
+  page listed for it, never what the browser sent. `restricted` is there only
+  when it is chosen.
   """
   @spec attrs(map()) :: map()
-  def attrs(%{chosen: %{by: by, closed_work: closed_work} = chosen} = assigns),
-    do: chosen |> choice(assigns) |> Map.merge(%{by: by, closed_work: closed_work})
+  def attrs(%{chosen: %{by: by, closed_work: closed_work} = chosen} = assigns) do
+    chosen
+    |> choice(assigns)
+    |> Map.merge(%{by: by, closed_work: closed_work})
+    |> Map.merge(if chosen.restricted, do: %{restricted: true}, else: %{})
+  end
 
   defp choice(%{by: "projects"} = chosen, _assigns), do: Map.take(chosen, [:projects, :epics])
 

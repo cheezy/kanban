@@ -133,6 +133,30 @@ defmodule Kanban.Imports.ImportingTest do
       assert Kanban.AuditLog.list_events(action: "import_rewrite_left_in_jira") == []
     end
 
+    test "a Leave in Jira with nothing left to leave is dropped, and the others are kept", ctx do
+      stage_full_items(ctx.run, [
+        jira_epic("PAY-1", jira_status(:in_progress)),
+        jira_item("PAY-2", jira_under("PAY-1") ++ [status: jira_status(:in_progress)]),
+        jira_item("STRA-60")
+      ])
+
+      later = %{"reason" => "Later", "by_id" => nil}
+      left = %{"PAY-1" => later, "no_epic:STRA" => later}
+      options = %{"left_in_jira" => left, "link_only" => true}
+
+      run =
+        ctx.run
+        |> Ecto.Changeset.change(
+          options: options,
+          scope: %{"projects" => ["STRA", "OPS", "PAY"], "epics" => []}
+        )
+        |> Repo.update!()
+
+      assert {:ok, started} = Imports.start_import(ctx.admin, run)
+      assert started.options == %{options | "left_in_jira" => %{"no_epic:STRA" => later}}
+      assert Repo.reload!(started).options == started.options
+    end
+
     test "Two Import clicks in two tabs start one import", ctx do
       assert {:ok, _run} = Imports.start_import(ctx.admin, ctx.run)
       assert {:error, :stale} = Imports.start_import(ctx.admin, ctx.run)

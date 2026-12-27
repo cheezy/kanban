@@ -51,6 +51,7 @@ defmodule Kanban.Imports.Rewrite.Freeze do
   alias Kanban.Imports.Item.Decoder
   alias Kanban.Imports.Paths
   alias Kanban.Imports.Queries
+  alias Kanban.Imports.RestrictedOptIn
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Rewrite.Bundle
   alias Kanban.Imports.Rewrite.KeptDraft
@@ -75,12 +76,15 @@ defmodule Kanban.Imports.Rewrite.Freeze do
 
   @typedoc """
   The issues of one rewrite: those it rewrites, and its context, with the
-  `mapping_version` of the run they were split by.
+  `mapping_version` of the run they were split by, and whether the run lets
+  the agent have its restricted issues
+  (`Kanban.Imports.RestrictedOptIn.rewrite?/1`).
   """
   @type group :: %{
           rewrite: [Item.t()],
           context: [Item.t()],
-          mapping_version: non_neg_integer()
+          mapping_version: non_neg_integer(),
+          restricted?: boolean()
         }
 
   @none %{frozen: 0, copying: 0, failed: 0}
@@ -149,7 +153,7 @@ defmodule Kanban.Imports.Rewrite.Freeze do
   end
 
   defp freeze_or_copy(rewrite, run, group) do
-    case group.rewrite |> Bundle.sent_items() |> SourceFiles.plan(run) do
+    case group |> sent_items() |> SourceFiles.plan(run) do
       %{copy: [], refused: reasons} ->
         with :ok <- freeze(rewrite, group, reasons), do: :frozen
 
@@ -164,6 +168,14 @@ defmodule Kanban.Imports.Rewrite.Freeze do
       {:error, _reason} -> {:error, :copy_not_enqueued}
     end
   end
+
+  @doc """
+  The issues of `group` its bundle sends, the only ones whose files are copied
+  (`Kanban.Imports.Rewrite.Bundle.sent_items/2`).
+  """
+  @spec sent_items(group()) :: [Item.t()]
+  def sent_items(%{rewrite: items, restricted?: restricted?}),
+    do: Bundle.sent_items(items, restricted?: restricted?)
 
   @doc """
   The issues of `rewrite`, read from the staging of its `run`: only its own
@@ -200,7 +212,8 @@ defmodule Kanban.Imports.Rewrite.Freeze do
   def freeze(%Rewrite{} = rewrite, group, reasons \\ %{}) do
     while_preparing(rewrite, fn locked ->
       sources = %{rewrite_id: locked.id, stored: stored(locked), reasons: reasons}
-      %{bytes: bytes} = Bundle.build(group.rewrite, group.context, sources)
+      opts = [restricted?: group.restricted?]
+      %{bytes: bytes} = Bundle.build(group.rewrite, group.context, sources, opts)
       store_bundle(locked, bytes, group.mapping_version)
     end)
   end
@@ -283,14 +296,15 @@ defmodule Kanban.Imports.Rewrite.Freeze do
     end
   end
 
-  defp decode_group(%Run{mapping_version: version}, row, data, hidden) do
+  defp decode_group(%Run{mapping_version: version} = run, row, data, hidden) do
     with {:ok, rewrite_items} <- decode(row.rewrite, data),
          {:ok, context_items} <- decode(row.import, data) do
       {:ok,
        %{
          rewrite: Enum.map(rewrite_items, &SourceFiles.hide(&1, hidden)),
          context: Enum.map(context_items, &SourceFiles.hide(&1, hidden)),
-         mapping_version: version
+         mapping_version: version,
+         restricted?: RestrictedOptIn.rewrite?(run)
        }}
     end
   end

@@ -186,21 +186,40 @@ defmodule Kanban.Imports.Queries do
           {:ok, Run.t()} | {:error, term()}
   def update_fetched_run(%Run{id: id, workspace_id: workspace_id}, fun)
       when is_function(fun, 1) do
-    Repo.transact(fn ->
-      with :ok <- lock_live_workspace(workspace_id),
-           {:ok, run} <- locked_fetched_run(workspace_id, id),
-           {:ok, changes} <- fun.(run) do
-        run |> Ecto.Changeset.change(changes) |> Repo.update()
+    update_locked_run(workspace_id, fun, fn ->
+      case lock_run(workspace_id, id) do
+        %Run{status: :fetched} = run -> {:ok, run}
+        %Run{} -> {:error, :not_fetched}
+        nil -> {:error, :stale}
       end
     end)
   end
 
-  defp locked_fetched_run(workspace_id, run_id) do
-    case lock_run(workspace_id, run_id) do
-      %Run{status: :fetched} = run -> {:ok, run}
-      %Run{} -> {:error, :not_fetched}
-      nil -> {:error, :stale}
-    end
+  @doc """
+  Changes a `draft` run with `fun`, as `update_fetched_run/2` changes a
+  `fetched` one. `{:error, :not_draft}` when the run has left `draft` or is
+  gone, as from `update_draft_scope/2`.
+  """
+  @spec update_draft_run(Run.t(), (Run.t() -> {:ok, keyword()} | {:error, term()})) ::
+          {:ok, Run.t()} | {:error, term()}
+  def update_draft_run(%Run{id: id, workspace_id: workspace_id}, fun)
+      when is_function(fun, 1) do
+    update_locked_run(workspace_id, fun, fn ->
+      case lock_run(workspace_id, id) do
+        %Run{status: :draft} = run -> {:ok, run}
+        _moved_or_gone -> {:error, :not_draft}
+      end
+    end)
+  end
+
+  defp update_locked_run(workspace_id, fun, lock) do
+    Repo.transact(fn ->
+      with :ok <- lock_live_workspace(workspace_id),
+           {:ok, run} <- lock.(),
+           {:ok, changes} <- fun.(run) do
+        run |> Ecto.Changeset.change(changes) |> Repo.update()
+      end
+    end)
   end
 
   @doc """
@@ -242,9 +261,9 @@ defmodule Kanban.Imports.Queries do
   run (`Kanban.Imports.Run.settling?/1`) skips that check, so a run in an
   archived workspace can still fail or be cancelled. Entering `fetching`
   stamps `last_fetched_at`, and entering `imported` stamps `imported_at`.
-  `changes` may set `:error`, the fixed code a failed run ends with, and
-  `:progress`, the run's progress map, in the same update; any other key is
-  ignored.
+  `changes` may set `:error`, the fixed code a failed run ends with,
+  `:progress`, the run's progress map, and `:options` in the same update; any
+  other key is ignored.
 
   Returns `{:ok, run}`, `{:error, :invalid_transition}` for a move not in
   `Kanban.Imports.Run.transitions/0`, `{:error, :workspace_archived}`, or
@@ -256,7 +275,7 @@ defmodule Kanban.Imports.Queries do
     if Run.allowed?(from, to),
       do:
         Repo.transact(fn ->
-          compare_and_set(run, to, Keyword.take(changes, [:error, :progress]))
+          compare_and_set(run, to, Keyword.take(changes, [:error, :progress, :options]))
         end),
       else: {:error, :invalid_transition}
   end

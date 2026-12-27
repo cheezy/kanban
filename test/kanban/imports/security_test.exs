@@ -61,9 +61,8 @@ defmodule Kanban.Imports.SecurityTest do
     [:kanban, :import, :rewrite_decided] => {:event, [counter: :count], true, [:outcome]}
   }
 
-  # Section 21.2, the MVP subset, with the keys each declares:
-  # import_restricted_opted_in waits for the restricted-issue opt-ins
-  # (Phase 1b), and import_run_resynced and import_run_finished for Phase 3.
+  # Section 21.2, what is built, with the keys each declares:
+  # import_run_resynced and import_run_finished wait for Phase 3.
   @common [:user_id, :organization_id, :workspace_id]
   @mvp_actions %{
     import_connection_created: @common ++ [:connection_id],
@@ -71,6 +70,7 @@ defmodule Kanban.Imports.SecurityTest do
     import_run_started: @common ++ [:run_id],
     import_run_imported: @common ++ [:run_id, :board_count, :task_count],
     import_run_undone: @common ++ [:run_id, :board_count, :task_count],
+    import_restricted_opted_in: @common ++ [:run_id, :issue_count, :rewrite_allowed],
     import_bundle_fetched: @common ++ [:run_id, :rewrite_id, :token_id],
     import_rewrite_file_downloaded: @common ++ [:run_id, :rewrite_id, :file_id, :token_id],
     import_draft_submitted: @common ++ [:run_id, :rewrite_id, :token_id, :task_count],
@@ -79,7 +79,7 @@ defmodule Kanban.Imports.SecurityTest do
     import_rewrite_rebuilt: @common ++ [:run_id, :rewrite_id],
     import_rewrite_draft_discarded: @common ++ [:run_id, :rewrite_id],
     import_rewrite_left_in_jira: @common ++ [:run_id, :rewrite_id],
-    import_action_refused: @common ++ [:run_id, :action]
+    import_action_refused: @common ++ [:run_id, :action, :surface]
   }
 
   @translated_locales ~w(de es fr ja pt zh)

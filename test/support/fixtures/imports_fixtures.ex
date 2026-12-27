@@ -88,8 +88,8 @@ defmodule Kanban.ImportsFixtures do
   @doc """
   Stages issues for `run` straight through `Repo.insert_all/2`, as the fetch
   would. Each spec is a map with `:key` and optionally `:kind` (`"issue"` by
-  default), `:status_category` (`"todo"`), `:epic_key`, `:parent_key` and
-  `:title`. Returns the number of rows inserted.
+  default), `:status_category` (`"todo"`), `:epic_key`, `:parent_key`,
+  `:title` and `:restricted`. Returns the number of rows inserted.
   """
   def stage_items(%Run{id: run_id}, specs) when is_list(specs) do
     now = DateTime.utc_now(:second)
@@ -97,7 +97,12 @@ defmodule Kanban.ImportsFixtures do
     rows =
       Enum.map(specs, fn spec ->
         spec = Map.new(spec)
-        data = %{"kind" => Map.get(spec, :kind, "issue"), "title" => Map.get(spec, :title)}
+
+        data = %{
+          "kind" => Map.get(spec, :kind, "issue"),
+          "title" => Map.get(spec, :title),
+          "restricted?" => Map.get(spec, :restricted, false)
+        }
 
         %{
           run_id: run_id,
@@ -116,6 +121,25 @@ defmodule Kanban.ImportsFixtures do
 
     {count, _} = Repo.insert_all(StagedItem, rows)
     count
+  end
+
+  @doc """
+  Makes the database refuse every audit row of the opt-ins for restricted
+  issues, until the test's transaction is rolled back. It locks `audit_events`
+  that long, so use it only in a test module that is not async.
+  """
+  def refuse_opt_in_audit_rows do
+    Repo.query!("""
+    CREATE FUNCTION refuse_opt_in_audit_rows() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN RAISE EXCEPTION 'audit insert failed'; END
+    $$
+    """)
+
+    Repo.query!(
+      "CREATE TRIGGER refuse_opt_in_audit_rows BEFORE INSERT ON audit_events FOR EACH ROW " <>
+        "WHEN (NEW.action = 'import_restricted_opted_in') " <>
+        "EXECUTE FUNCTION refuse_opt_in_audit_rows()"
+    )
   end
 
   @doc """

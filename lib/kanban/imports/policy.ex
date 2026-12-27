@@ -18,7 +18,8 @@ defmodule Kanban.Imports.Policy do
        workspace: `{:error, {:plan_required, :imports}}`, which emits
        `[:kanban, :plan, :feature_refused]`.
     3. The role. A refusal writes the `import_action_refused` audit event
-       with the action's fixed name, and returns `{:error, :forbidden}`.
+       with the fixed names of the action and of the `:surface` it came from,
+       and returns `{:error, :forbidden}`.
 
   `can_import?/2` asks the same three questions with no side effects, for
   deciding what to show. The flag only hides and never grants: the plan gate
@@ -26,7 +27,10 @@ defmodule Kanban.Imports.Policy do
 
   Workers and the rewrite API have no signed-in user; they pass the scope of
   the run's creator (`Scope.for_user(creator)`), so a run stops when its
-  creator loses the role (`docs/feature-flags.md`).
+  creator loses the role (`docs/feature-flags.md`). The audit row of such a stop
+  names the creator, who may have done nothing: another org-admin can have
+  pressed Fetch. Its `surface` is `"oban"`, which tells it from a person's own
+  attempt.
 
   The decision trusts the `%Workspace{}` it is given, so callers pass one
   loaded from the database by the target's id, never one built from request
@@ -89,9 +93,9 @@ defmodule Kanban.Imports.Policy do
   Returns `:ok` when the scope may perform `action` on an import into
   `workspace`, checking the flag, then the plan gate, then the role.
 
-  Options: `:surface`, the entry point for the plan gate's telemetry (one of
-  `Kanban.Plans.surfaces/0`, default `:context`), and `:run_id`, recorded on
-  the audit row when the action is on a run.
+  Options: `:surface`, the entry point, for the plan gate's telemetry and the
+  audit row (one of `Kanban.Plans.surfaces/0`, default `:context`), and
+  `:run_id`, recorded on the audit row when the action is on a run.
 
   Raises `ArgumentError` for an action outside `actions/0`, or a `:run_id`
   that is not an integer or nil.
@@ -114,7 +118,7 @@ defmodule Kanban.Imports.Policy do
         :ok
 
       true ->
-        refuse(scope, workspace, action, run_id)
+        refuse(scope, workspace, action, run_id: run_id, surface: surface)
     end
   end
 
@@ -123,15 +127,16 @@ defmodule Kanban.Imports.Policy do
 
   defp org_admin?(_scope, _workspace), do: false
 
-  defp refuse(scope, workspace, action, run_id) do
-    :ok =
-      AuditLog.event(:import_action_refused,
-        user_id: user_id(scope),
-        organization_id: workspace.organization_id,
-        workspace_id: workspace.id,
-        run_id: run_id,
-        action: Atom.to_string(action)
-      )
+  defp refuse(scope, workspace, action, where) do
+    who = [
+      user_id: user_id(scope),
+      organization_id: workspace.organization_id,
+      workspace_id: workspace.id,
+      action: Atom.to_string(action)
+    ]
+
+    where = Keyword.update!(where, :surface, &Atom.to_string/1)
+    :ok = AuditLog.event(:import_action_refused, who ++ where)
 
     {:error, :forbidden}
   end

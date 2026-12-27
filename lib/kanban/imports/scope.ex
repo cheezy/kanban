@@ -23,8 +23,13 @@ defmodule Kanban.Imports.Scope do
   them, so choosing an epic narrows its project.
 
   Whatever is chosen, and however, the query is `(the choice) AND the run's
-  rules`: the done work below, and never an issue with a security level set
-  (restricted issues, which are always skipped).
+  rules`: the done work below, and no issue with a security level set
+  (a restricted issue) unless the importer opted in to importing those.
+
+  That opt-in is `restricted`, stored as `"restricted" => true` and not at all
+  when it is off, so a scope saved without it reads and asks Jira exactly what
+  it did before the choice existed. It only lets the issues be imported; what
+  may go to the agent is another choice (`Kanban.Imports.RestrictedOptIn`).
 
   `closed_work` says which work in the Done status category comes too:
 
@@ -60,7 +65,7 @@ defmodule Kanban.Imports.Scope do
   alias Kanban.Imports.Sources.JiraCloud
 
   @typedoc "A validated scope, as a run stores it."
-  @type stored :: %{String.t() => [String.t()] | [ref()] | String.t()}
+  @type stored :: %{String.t() => [String.t()] | [ref()] | String.t() | true}
 
   @typedoc """
   A chosen board (`"id"`, `"name"` and its `"filter_id"`) or saved filter
@@ -73,6 +78,9 @@ defmodule Kanban.Imports.Scope do
 
   @closed_work ~w(none recent all)
   @default_closed_work "recent"
+
+  # Stored only when the importer opted in to restricted issues.
+  @restricted_key "restricted"
 
   # The window of "recent", in days (the design's decision 9).
   @recent_days 90
@@ -94,11 +102,13 @@ defmodule Kanban.Imports.Scope do
     field :filters, {:array, :map}, default: []
     field :jql, :string
     field :closed_work, :string, default: @default_closed_work
+    field :restricted, :boolean, default: false
   end
 
   @doc """
   The changeset of a selection: `by` (`"projects"` when not given), the choice
-  of that way, and `closed_work`, `"recent"` when not given.
+  of that way, `closed_work`, `"recent"` when not given, and `restricted`,
+  false when not given.
 
   At least one project, board or filter must be chosen. Project and epic keys
   are deduplicated and sorted, must match their Jira patterns, and every epic
@@ -111,7 +121,7 @@ defmodule Kanban.Imports.Scope do
   @spec changeset(map()) :: Ecto.Changeset.t()
   def changeset(attrs) when is_map(attrs) do
     %__MODULE__{}
-    |> cast(attrs, [:projects, :epics, :boards, :filters, :jql])
+    |> cast(attrs, [:projects, :epics, :boards, :filters, :jql, :restricted])
     # A blank choice is refused like any other unknown one, not read as the
     # default.
     |> cast(attrs, [:by, :closed_work], empty_values: [])
@@ -136,9 +146,24 @@ defmodule Kanban.Imports.Scope do
   @spec new(map()) :: {:ok, stored()} | {:error, Ecto.Changeset.t()}
   def new(attrs) when is_map(attrs) do
     with {:ok, scope} <- apply_action(changeset(attrs), :validate) do
-      {:ok, scope |> chosen_as_stored() |> Map.put("closed_work", scope.closed_work)}
+      {:ok,
+       scope
+       |> chosen_as_stored()
+       |> Map.put("closed_work", scope.closed_work)
+       |> put_restricted(scope.restricted)}
     end
   end
+
+  defp put_restricted(stored, true), do: Map.put(stored, @restricted_key, true)
+  defp put_restricted(stored, _off), do: stored
+
+  @doc """
+  Whether a stored scope opted in to importing issues with a security level.
+  Only the value `new/1` stores counts, so anything else skips them.
+  """
+  @spec restricted?(term()) :: boolean()
+  def restricted?(%{@restricted_key => true}), do: true
+  def restricted?(_scope), do: false
 
   defp chosen_as_stored(%{by: "projects"} = scope),
     do: %{"projects" => scope.projects, "epics" => scope.epics}
@@ -173,11 +198,12 @@ defmodule Kanban.Imports.Scope do
 
   @doc """
   The JQL for a stored scope: the choice in parentheses, then the done work
-  `closed_work` lets in, and always `level is EMPTY`. The choice is the
-  projects without a chosen epic, then the chosen epics and the issues under
-  them, joined with `OR`; or the filters of the chosen boards or the chosen
-  filters, by id; or the typed JQL. No `ORDER BY`, so the query can be
-  combined with other clauses.
+  `closed_work` lets in, and `level is EMPTY` unless the scope opted in to
+  restricted issues (`restricted?/1`). The choice is the projects without a
+  chosen epic, then the chosen epics and the issues under them, joined with
+  `OR`; or the filters of the chosen boards or the chosen filters, by id; or
+  the typed JQL. No `ORDER BY`, so the query can be combined with other
+  clauses.
 
   A `"recent"` scope that `freeze/2` has not fixed yet gets the window it
   would have now. The scope is validated again (it may come back from the
@@ -185,14 +211,34 @@ defmodule Kanban.Imports.Scope do
   a date, gives `{:error, :invalid_scope}`.
   """
   @spec to_jql(term()) :: {:ok, String.t()} | {:error, :invalid_scope}
-  def to_jql(%{"by" => _way} = stored), do: stored_jql(stored)
-  def to_jql(%{"projects" => _projects, "epics" => _epics} = stored), do: stored_jql(stored)
-  def to_jql(_scope), do: {:error, :invalid_scope}
+  def to_jql(stored), do: jql(stored, if(!restricted?(stored), do: "level is EMPTY"))
 
-  defp stored_jql(stored) do
+  @doc """
+  The JQL of only the restricted issues a stored scope would bring if it
+  opted in, whether or not it has: the same choice and done work, with
+  `level is not EMPTY`. For telling the importer how many there are.
+  """
+  @spec restricted_jql(term()) :: {:ok, String.t()} | {:error, :invalid_scope}
+  def restricted_jql(stored), do: jql(stored, "level is not EMPTY")
+
+  defp jql(%{"by" => _way} = stored, level), do: stored_jql(stored, level)
+
+  defp jql(%{"projects" => _projects, "epics" => _epics} = stored, level),
+    do: stored_jql(stored, level)
+
+  defp jql(_scope, _level), do: {:error, :invalid_scope}
+
+  defp stored_jql(stored, level) do
     with {:ok, scope} <- stored |> Map.put_new("closed_work", "none") |> new(),
          {:ok, since} <- closed_since(stored) do
-      {:ok, "(#{choice_clause(scope)}) AND #{closed_work_clause(scope["closed_work"], since)}"}
+      {:ok,
+       [
+         "(#{choice_clause(scope)})",
+         closed_work_clause(scope["closed_work"], since),
+         level
+       ]
+       |> Enum.reject(&is_nil/1)
+       |> Enum.join(" AND ")}
     else
       {:error, _reason} -> {:error, :invalid_scope}
     end
@@ -201,10 +247,11 @@ defmodule Kanban.Imports.Scope do
   @doc """
   The choice a stored scope holds, for showing it again: `by`, the project and
   epic keys, the boards and filters (`t:ref/0`), the typed `jql` (`""` when
-  there is none) and `closed_work`. A key or a board that is not what this
-  module stores is left out. A scope nobody has saved yet reads as the default
-  `closed_work`; a saved one without a known choice reads as `"none"`, as
-  `to_jql/1` reads one saved before the choice existed.
+  there is none), `closed_work` and `restricted` (`restricted?/1`). A key or a
+  board that is not what this module stores is left out. A scope nobody has
+  saved yet reads as the default `closed_work`; a saved one without a known
+  choice reads as `"none"`, as `to_jql/1` reads one saved before the choice
+  existed.
   """
   @spec chosen(term()) :: %{
           by: String.t(),
@@ -213,21 +260,30 @@ defmodule Kanban.Imports.Scope do
           boards: [ref()],
           filters: [ref()],
           jql: String.t(),
-          closed_work: String.t()
+          closed_work: String.t(),
+          restricted: boolean()
         }
   def chosen(scope) when is_map(scope) do
-    %{
+    scope
+    |> chosen_work()
+    |> Map.merge(%{
       by: chosen_way(scope["by"]),
+      closed_work: chosen_closed_work(scope),
+      restricted: restricted?(scope)
+    })
+  end
+
+  def chosen(_scope), do: chosen(%{})
+
+  defp chosen_work(scope) do
+    %{
       projects: strings(scope["projects"]),
       epics: strings(scope["epics"]),
       boards: refs(scope["boards"], :boards),
       filters: refs(scope["filters"], :filters),
-      jql: chosen_jql(scope["jql"]),
-      closed_work: chosen_closed_work(scope)
+      jql: chosen_jql(scope["jql"])
     }
   end
-
-  def chosen(_scope), do: chosen(%{})
 
   defp chosen_way(way) when way in @ways, do: way
   defp chosen_way(_unknown), do: @default_way
@@ -370,8 +426,9 @@ defmodule Kanban.Imports.Scope do
     "filter in (#{Enum.join(ids, ", ")})"
   end
 
-  defp closed_work_clause("none", _since), do: JiraCloud.open_and_unrestricted()
-  defp closed_work_clause("all", _since), do: "level is EMPTY"
+  # nil when all of it comes.
+  defp closed_work_clause("none", _since), do: "statusCategory != Done"
+  defp closed_work_clause("all", _since), do: nil
 
   # An issue with no resolution date has no `resolved` to compare, so it is
   # placed by when it moved into the Done category.
@@ -379,7 +436,7 @@ defmodule Kanban.Imports.Scope do
     date = ~s("#{Date.to_iso8601(since)}")
 
     "(statusCategory != Done OR resolved >= #{date} OR " <>
-      "(resolved is EMPTY AND statusCategoryChangedDate >= #{date})) AND level is EMPTY"
+      "(resolved is EMPTY AND statusCategoryChangedDate >= #{date}))"
   end
 
   defp closed_since(%{"closed_since" => since}) when is_binary(since),

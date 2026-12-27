@@ -30,7 +30,7 @@ defmodule Kanban.Imports.Planner.CredentialScan do
   text. `name` is for `:custom` alone: the custom field's name, or its id when it
   has none or the name looks like a credential itself. `:other` is only for an
   issue to rewrite, whose bundle holds more than the fields scanned here
-  (`Kanban.Imports.Rewrite.Bundle.credential_warnings/1`).
+  (`Kanban.Imports.Rewrite.Bundle.credential_warnings/2`).
   """
   @type warning :: %{
           key: String.t(),

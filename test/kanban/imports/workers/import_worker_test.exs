@@ -257,6 +257,7 @@ defmodule Kanban.Imports.Workers.ImportWorkerTest do
       assert [refused] = AuditLog.list_events([action: "import_action_refused"], order: :asc)
       assert refused.metadata["action"] == "import"
       assert refused.metadata["run_id"] == run.id
+      assert refused.metadata["surface"] == "oban"
     end
 
     test "the flag turned off fails the board", ctx do

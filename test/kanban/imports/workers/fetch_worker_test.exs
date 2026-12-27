@@ -390,6 +390,9 @@ defmodule Kanban.Imports.Workers.FetchWorkerTest do
       assert [refused] = AuditLog.list_events([action: "import_action_refused"], order: :asc)
       assert refused.metadata["action"] == "fetch"
       assert refused.metadata["run_id"] == ctx.run.id
+      # The creator, who may have pressed nothing: the surface says it was a job.
+      assert refused.metadata["user_id"] == ctx.admin.id
+      assert refused.metadata["surface"] == "oban"
     end
 
     test "a run with no creator fails rather than staying fetching", ctx do

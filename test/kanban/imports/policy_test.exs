@@ -153,9 +153,13 @@ defmodule Kanban.Imports.PolicyTest do
                "action" => "undo",
                "organization_id" => ctx.organization.id,
                "run_id" => 42,
+               "surface" => "context",
                "user_id" => member.id,
                "workspace_id" => ctx.workspace.id
              }
+
+      member |> with_flag() |> Policy.authorize(ctx.workspace, :undo, surface: :live_view)
+      assert ["context", "live_view"] = Enum.sort(for r <- refusals(), do: r.metadata["surface"])
     end
 
     test "emits the catalogued audit telemetry", ctx do

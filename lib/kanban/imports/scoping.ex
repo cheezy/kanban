@@ -24,6 +24,7 @@ defmodule Kanban.Imports.Scoping do
   alias Kanban.Accounts
   alias Kanban.Imports
   alias Kanban.Imports.Queries
+  alias Kanban.Imports.RestrictedOptIn
   alias Kanban.Imports.Run
   alias Kanban.Imports.Scope
   alias Kanban.Imports.Sources.JiraCloud
@@ -57,26 +58,59 @@ defmodule Kanban.Imports.Scoping do
   refuses it: `{:error, {:jql, reason}}`
   (`t:Kanban.Imports.Sources.JiraCloud.JqlCheck.refusal/0`), with Jira's
   messages in the language of `opts[:locale]`. Any other choice sends no
-  request. The scope is written only while the run is still `draft`.
+  request, unless it opts in to restricted issues. The scope is written only
+  while the run is still `draft`.
+
+  A choice that opts in to restricted issues (`Kanban.Imports.Scope.restricted?/1`)
+  and is not the one the run already holds has to be confirmed first
+  (`Kanban.Imports.RestrictedOptIn.save/4`). Nothing is saved, and
+  `{:error, {:confirm_restricted, confirmation}}` says what to confirm: the
+  scope, and about how many restricted issues Jira says it brings. The same
+  call with `confirmed: confirmation` then saves it and writes the audit row.
+  When Jira cannot count them, nothing is saved either.
 
   Returns `{:ok, run}`, `{:error, changeset}` for an invalid selection,
   `{:error, :not_draft}`, `{:error, :workspace_archived}`, a refusal
-  (`t:Kanban.Imports.run_error/0`), or, for typed JQL, an error as for
-  `list_projects/3`. Options: `:surface` (default `:context`) and `:locale`
-  (default `"en"`).
+  (`t:Kanban.Imports.run_error/0`), or, for a choice Jira is asked about, an
+  error as for `list_projects/3`. Options: `:surface` (default `:context`),
+  `:locale` (default `"en"`) and `:confirmed`.
   """
   @spec save_scope(Accounts.Scope.t() | nil, Run.t(), map(), keyword()) ::
           {:ok, Run.t()}
-          | {:error, Changeset.t() | JqlCheck.refusal() | source_error() | :not_draft}
+          | {:error,
+             Changeset.t()
+             | JqlCheck.refusal()
+             | source_error()
+             | :not_draft
+             | {:confirm_restricted, RestrictedOptIn.confirmation()}}
   def save_scope(scope, %Run{} = run, attrs, opts \\ []) when is_map(attrs) do
     with {:ok, stored} <- with_rights(scope, run, opts, &checked(&1, run, attrs, opts)),
          do: store(scope, run, stored, opts)
   end
 
   # Jira can take a while to check the choice, so the role is read again.
-  defp store(scope, run, stored, opts),
-    do:
-      with_rights(scope, run, opts, fn _workspace -> Queries.update_draft_scope(run, stored) end)
+  defp store(scope, run, stored, opts) do
+    with_rights(scope, run, opts, fn workspace ->
+      if Scope.restricted?(stored),
+        do: store_restricted(workspace, run, stored, {scope.user, opts[:confirmed]}),
+        else: Queries.update_draft_scope(run, stored)
+    end)
+  end
+
+  defp store_restricted(workspace, run, stored, {actor, confirmed}) do
+    case RestrictedOptIn.save(run, stored, {actor, workspace}, confirmed) do
+      {:error, :unconfirmed} -> to_confirm(workspace, run, stored)
+      result -> result
+    end
+  end
+
+  defp to_confirm(workspace, run, stored) do
+    with {:ok, connection} <- run_connection(workspace, run),
+         {:ok, jql} <- Scope.restricted_jql(stored),
+         {:ok, count} <- connection |> JiraCloud.approximate_count(jql) |> source_result() do
+      {:error, {:confirm_restricted, %{scope: stored, issue_count: count}}}
+    end
+  end
 
   @doc """
   The Jira projects the run's connection can read, each with its count of
@@ -116,7 +150,8 @@ defmodule Kanban.Imports.Scoping do
 
   @doc """
   What the Scope page shows for the chosen projects: their epics with open
-  counts, and how many of their issues are restricted (always skipped).
+  counts, and how many of their issues are restricted (skipped, unless the
+  importer opts in to them).
   Returns `{:ok, %{epics: epics, restricted_count: count}}`, or an error as
   for `list_projects/3` (a key that is not a project key gives
   `{:source, :invalid_key}`, and nothing is sent).
