@@ -78,6 +78,36 @@ defmodule Kanban.Imports.Mapping.OverviewTest do
     assert labels["api"].merged == []
   end
 
+  test "a label that looks like it holds a credential is marked, whatever it was cut to" do
+    # Built at run time, so no literal token is in the source.
+    token = "ghp_" <> String.duplicate("a", 20)
+    long = "deploy key for staging and more " <> token
+    doing = [status: jira_status(:in_progress)]
+    items = [jira_item("STRA-1", doing ++ [labels: [token, long, "api"]])]
+
+    labels = fn tables ->
+      Map.new(
+        Overview.build(items, Mapping.to_stored(struct!(Mapping, tables))).labels,
+        &{&1.jira_name, &1}
+      )
+    end
+
+    rows = labels.(%{})
+    assert %{secret?: true, secret_jira?: true} = rows[token]
+    assert %{secret?: false, secret_jira?: false} = rows["api"]
+
+    # The other was cut inside the credential.
+    assert [cut] = for({name, %{secret?: true}} <- rows, name != token, do: name)
+    assert String.starts_with?(long, cut) and cut != long
+
+    renamed = labels.(%{labels: %{Mapping.label_key(token) => %{"name" => "Deploy"}}})
+    assert %{name: "Deploy", secret?: false, secret_jira?: true} = renamed[token]
+
+    merged = labels.(%{labels: %{Mapping.label_key(token) => %{"into" => "api"}}})
+    assert merged["api"].merged == [nil]
+    assert %{secret?: false, secret_jira?: true} = merged[token]
+  end
+
   test "counts the stories that could become goals, and says whether they do" do
     assert build().stories == %{on?: false, count: 1}
     assert build(%{stories_as_goals: true}).stories == %{on?: true, count: 1}

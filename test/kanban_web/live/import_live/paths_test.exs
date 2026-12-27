@@ -7,9 +7,11 @@ defmodule KanbanWeb.ImportLive.PathsTest do
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.WorkspacesFixtures
+  import KanbanWeb.PageReads
 
   alias Kanban.FeatureFlags
   alias Kanban.Imports.Fetch
+  alias Kanban.Imports.Rewrite.Signals
   alias Kanban.Organizations
   alias Kanban.Repo
 
@@ -73,7 +75,8 @@ defmodule KanbanWeb.ImportLive.PathsTest do
     test "Paths page shows the split and confirms Leave in Jira", ctx do
       view = open_page(ctx)
 
-      assert has_element?(view, "#paths-always-rewritten", "always rewritten")
+      assert has_element?(view, "#paths-always-rewritten", "is rewritten, not imported")
+      assert has_element?(view, "#paths-always-rewritten", "exception is a sub-task of a started")
       assert has_element?(view, "#paths-provider-note", "model provider")
       assert has_element?(view, "#paths-files-note", "After Import, Stride copies the files")
 
@@ -192,7 +195,219 @@ defmodule KanbanWeb.ImportLive.PathsTest do
     end
   end
 
+  describe "what a row says" do
+    test "an epic closed without being done is not imported, unless all closed work is", ctx do
+      cancelled = [resolution: "Won't Do"]
+      done = jira_status(:done)
+
+      stage_full_items(ctx.run, [
+        jira_epic("BIG-1", done, [title: "Dropped"] ++ cancelled),
+        jira_item("BIG-2", [status: done] ++ cancelled ++ jira_under("BIG-1"))
+      ])
+
+      view = open_page(ctx)
+      assert has_element?(view, "#path-BIG-1 .path-action", "Not imported: closed in Jira")
+      assert has_element?(view, "#path-STRA-20 .path-action", "Import")
+      refute has_element?(view, "#leave-BIG-1")
+
+      update_run(ctx.run, scope: Map.put(ctx.run.scope, "closed_work", "all"))
+      view = open_page(ctx)
+      refute has_element?(view, "#path-BIG-1 .path-action", "Not imported")
+      assert has_element?(view, "#path-BIG-1 .path-action", "Import")
+    end
+
+    test "an epic's title that looks like a credential is hidden, also when leaving it", ctx do
+      # Built at run time, so no literal token is in the source.
+      token = "ghp_" <> String.duplicate("a", 20)
+      stage_items(ctx.run, [%{key: "BIG-1", kind: "epic", title: "Rotate #{token}"}])
+
+      view = open_page(ctx)
+      hidden = "BIG-1 (title hidden: it looks like it holds a credential)"
+      assert has_element?(view, "#path-BIG-1 .path-name", hidden)
+      refute render(view) =~ token
+
+      view |> element("#leave-BIG-1") |> render_click()
+      assert has_element?(view, "#leave-in-jira-form")
+      assert render(view) =~ hidden
+      refute render(view) =~ token
+    end
+  end
+
+  describe "the signals" do
+    test "Paths page shows signals beside each row's counts", ctx do
+      update_run(ctx.run, last_fetched_at: ~U[2026-12-01 12:00:00Z])
+
+      stage_full_items(ctx.run, [
+        jira_epic("BIG-1", jira_status(:todo), title: "Reports"),
+        jira_item("BIG-2",
+          title: "Export",
+          updated_at: ~U[2026-01-01 12:00:00Z],
+          parent_external_key: "BIG-1",
+          parent_kind: :epic
+        ),
+        jira_item("BIG-3", estimate: 3, parent_external_key: "BIG-1", parent_kind: :epic),
+        jira_epic("BIG-4", jira_status(:todo), title: "Complete"),
+        jira_item("BIG-5",
+          title: "Export!",
+          body: String.duplicate("word ", 30) <> "\n\n## Acceptance criteria\n\n- Exports",
+          estimate: 1,
+          parent_external_key: "BIG-4",
+          parent_kind: :epic
+        )
+      ])
+
+      view = open_page(ctx)
+      signal = &"#path-BIG-1 .path-signals [data-signal=#{&1}]"
+
+      assert has_element?(view, "#paths-signals-note", "where the issues to rewrite are thin")
+      assert has_element?(view, "#path-BIG-1 .path-signals", "Of the issues to rewrite:")
+
+      assert has_element?(
+               view,
+               signal.("thin_description"),
+               "2 have no description, or one under 100 characters"
+             )
+
+      assert has_element?(view, signal.("no_acceptance_criteria"), "2 have no acceptance")
+      assert has_element?(view, signal.("stale"), "1 has not been updated in Jira for 180 days")
+      assert has_element?(view, signal.("no_estimate"), "1 has no estimate")
+
+      assert has_element?(
+               view,
+               signal.("repeated_title"),
+               "1 has nearly the same title as an issue in another epic or group"
+             )
+
+      assert view |> element("#path-BIG-4 .path-signals ul") |> render() =~ "repeated_title"
+      refute has_element?(view, "#path-BIG-4 [data-signal=no_estimate]")
+    end
+
+    test "an epic with nothing to rewrite, or nothing thin, shows none", ctx do
+      stage_full_items(ctx.run, [
+        jira_epic("BIG-1", jira_status(:todo), title: "Complete"),
+        jira_item("BIG-2",
+          body: String.duplicate("word ", 30) <> "\n\n- [ ] Exports",
+          estimate: 1,
+          parent_external_key: "BIG-1",
+          parent_kind: :epic
+        )
+      ])
+
+      view = open_page(ctx)
+
+      assert has_element?(view, "#path-STRA-1 .path-signals")
+      refute has_element?(view, "#path-STRA-20 .path-signals")
+      refute has_element?(view, "#path-BIG-1 .path-signals")
+    end
+
+    test "they stay on a row left in Jira, and go once the choice is closed", ctx do
+      view = open_page(ctx)
+
+      view |> element("#leave-STRA-1") |> render_click()
+      view |> form("#leave-in-jira-form", leave: %{reason: "Later"}) |> render_submit()
+
+      assert has_element?(
+               view,
+               "#path-STRA-1[data-left=true] .path-signals",
+               "Of the issues that stay in Jira:"
+             )
+
+      ctx.run |> update_run(status: :importing) |> Fetch.broadcast()
+
+      assert has_element?(view, "#path-STRA-1")
+      refute has_element?(view, ".path-signals")
+      refute has_element?(view, "#paths-signals-note")
+    end
+
+    test "an epic with nothing else to rewrite shows its own, and many sub-tasks count", ctx do
+      stage_full_items(ctx.run, [
+        jira_epic("BIG-1", jira_status(:todo), title: "Alone"),
+        jira_epic("BIG-2", jira_status(:todo), title: "Split up"),
+        jira_item("BIG-3", [title: "Story"] ++ jira_under("BIG-2"))
+        | for(n <- 4..8, do: jira_item("BIG-#{n}", jira_subtask_of("BIG-3")))
+      ])
+
+      view = open_page(ctx)
+      alone = "#path-BIG-1 .path-signals"
+
+      assert has_element?(view, alone, "so this is about the epic itself:")
+      assert has_element?(view, "#{alone} [data-signal=thin_description]", "1 has no description")
+      assert has_element?(view, "#path-BIG-2 .path-signals", "Of the issues to rewrite:")
+
+      assert has_element?(
+               view,
+               "#path-BIG-2 [data-signal=many_sub_tasks]",
+               "1 has 5 sub-tasks or more"
+             )
+
+      # Left in Jira, it is still about the epic itself.
+      view |> element("#leave-BIG-1") |> render_click()
+      view |> form("#leave-in-jira-form", leave: %{reason: "Later"}) |> render_submit()
+      assert has_element?(view, "#path-BIG-1[data-left=true] .path-signals", "the epic itself:")
+    end
+
+    test "every signal is worded in every language" do
+      for locale <- Gettext.known_locales(KanbanWeb.Gettext) do
+        Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+          texts =
+            for signal <- Signals.signals(), count <- [1, 2] do
+              text = KanbanWeb.ImportLive.Paths.signal_text({signal, count})
+              refute text =~ "%{", "#{locale}: #{text}"
+              {signal, text}
+            end
+
+          if locale != "en" do
+            for {signal, text} <- texts, do: refute(text in english(signal), "#{locale}: #{text}")
+          end
+        end)
+      end
+    end
+
+    defp english(signal) do
+      Gettext.with_locale(KanbanWeb.Gettext, "en", fn ->
+        for count <- [1, 2], do: KanbanWeb.ImportLive.Paths.signal_text({signal, count})
+      end)
+    end
+  end
+
   describe "rights and state" do
+    test "a choice made elsewhere while the page loads is not missed", ctx do
+      left = %{"STRA-1" => %{"reason" => "Later", "by_id" => ctx.org_admin.id, "at" => nil}}
+
+      after_page_reads("import_staged_items", fn ->
+        ctx.run |> update_run(options: %{"left_in_jira" => left}) |> Fetch.broadcast()
+      end)
+
+      view = open_page(ctx)
+      assert_received {:page_read, "import_staged_items"}
+      assert has_element?(view, "#path-STRA-1[data-left=true]")
+    end
+
+    # On a large run one read takes a second or more.
+    test "several changes that wait are read at once, and so is the page's own", ctx do
+      view = open_page(ctx)
+      reads = &count_page_reads(view.pid, "import_staged_items", &1)
+
+      once = reads.(fn -> Fetch.broadcast(ctx.run) end)
+      assert once > 0
+
+      burst =
+        reads.(fn ->
+          :sys.suspend(view.pid)
+          for _change <- 1..5, do: Fetch.broadcast(ctx.run)
+          :sys.resume(view.pid)
+        end)
+
+      assert burst == once
+
+      left = %{"STRA-1" => %{"reason" => "Later", "by_id" => ctx.org_admin.id, "at" => nil}}
+      ctx.run |> update_run(options: %{"left_in_jira" => left}) |> Fetch.broadcast()
+      assert has_element?(view, "#put-back-STRA-1")
+
+      assert reads.(fn -> view |> element("#put-back-STRA-1") |> render_click() end) == once
+      assert has_element?(view, "#leave-STRA-1")
+    end
+
     test "an org-admin demoted while the confirmation is open is refused", ctx do
       view = open_page(ctx)
       view |> element("#leave-STRA-1") |> render_click()

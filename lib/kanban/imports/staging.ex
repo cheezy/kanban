@@ -199,6 +199,44 @@ defmodule Kanban.Imports.Staging do
   end
 
   @doc """
+  What `fun` returns for each not-started issue of `run`, by key. `fun` gets
+  the parts of `data` that `Kanban.Imports.Rewrite.Signals` reads: `"body"`,
+  `"updated_at"`, `"estimate"` and `"time_estimate_seconds"`. The issues are
+  streamed, so the descriptions are never all in memory. An issue with no known
+  category is not started, as in Split. The data is untrusted Jira text.
+  """
+  @spec map_not_started(Run.t(), (map() -> result)) :: %{String.t() => result}
+        when result: term()
+  def map_not_started(%Run{id: run_id}, fun) when is_function(fun, 1) do
+    query =
+      from(s in StagedItem,
+        where: s.run_id == ^run_id and not is_nil(s.key),
+        where:
+          is_nil(s.status_category) or s.status_category not in ["in_progress", "review", "done"],
+        select:
+          {s.key,
+           %{
+             "body" => fragment("?->>'body'", s.data),
+             "updated_at" => fragment("?->>'updated_at'", s.data),
+             "estimate" => fragment("?->'estimate'", s.data),
+             "time_estimate_seconds" => fragment("?->'time_estimate_seconds'", s.data)
+           }}
+      )
+
+    # `fun` runs inside the transaction, so a run near the staging limit may
+    # hold it for longer than the 15 seconds a transaction gets by default.
+    {:ok, results} =
+      Repo.transact(
+        fn ->
+          {:ok, query |> Repo.stream() |> Map.new(fn {key, data} -> {key, fun.(data)} end)}
+        end,
+        timeout: to_timeout(minute: 1)
+      )
+
+    results
+  end
+
+  @doc """
   `run`'s staged items with their whole `data`, for
   `Kanban.Imports.Planner`, ordered by id. Items with no key are left out,
   as in `split_items/1`. This loads every staged issue in full (up to the

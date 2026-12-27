@@ -46,9 +46,10 @@ defmodule KanbanWeb.ImportLive.Preview do
   alias Kanban.Imports.Mapping
   alias KanbanWeb.ImportLive.PreviewSamples
   alias KanbanWeb.ImportLive.Refusal
+  alias KanbanWeb.ImportLive.RunUpdates
 
   # What the plan's task builds, all assigned together.
-  @plan_keys [:plan, :plan_version, :source_site]
+  @plan_keys [:plan, :built_from, :source_site]
 
   @impl true
   def mount(params, _session, socket) do
@@ -64,7 +65,7 @@ defmodule KanbanWeb.ImportLive.Preview do
 
   defp mount_state(socket, :admin, params) do
     with {:ok, id} <- KanbanWeb.ImportLive.Scope.parse_id(params["id"]),
-         {:ok, run} <- Imports.get_run(socket.assigns.current_scope, id) do
+         {:ok, run} <- load(socket, id) do
       {:ok, show_run(socket, run)}
     else
       _missing -> {:ok, missing(socket)}
@@ -73,10 +74,15 @@ defmodule KanbanWeb.ImportLive.Preview do
 
   defp mount_state(socket, not_admin, _params), do: {:ok, Refusal.to_imports(socket, not_admin)}
 
-  # Subscribed only once get_run/2 has found the run for this scope.
-  defp show_run(socket, run) do
-    if connected?(socket), do: Imports.subscribe_run(socket.assigns.current_scope, run.id)
+  # Subscribed before the run is read, so a change made in between still
+  # reaches the page. subscribe_run/2 checks the scope itself.
+  defp load(socket, id) do
+    scope = socket.assigns.current_scope
+    if connected?(socket), do: Imports.subscribe_run(scope, id)
+    Imports.get_run(scope, id)
+  end
 
+  defp show_run(socket, run) do
     socket
     |> assign(page_title: gettext("Preview"), run: run)
     |> load_plan()
@@ -97,11 +103,10 @@ defmodule KanbanWeb.ImportLive.Preview do
   end
 
   defp load_plan(socket),
-    do:
-      socket |> cancel_async(@plan_keys) |> assign(plan: nil, plan_version: nil, source_site: nil)
+    do: socket |> cancel_async(@plan_keys) |> assign(plan: nil, built_from: nil, source_site: nil)
 
   defp async_plan({:ok, %{run: run, plan: plan, source_site: site}}),
-    do: {:ok, %{plan: plan, plan_version: run.mapping_version, source_site: site}}
+    do: {:ok, %{plan: plan, built_from: plan_choices(run), source_site: site}}
 
   defp async_plan({:error, reason}), do: {:error, reason}
 
@@ -121,8 +126,9 @@ defmodule KanbanWeb.ImportLive.Preview do
   end
 
   def handle_event("import", _params, socket) do
-    %{current_scope: scope, run: run, plan: plan, plan_version: version} = socket.assigns
-    shown = %{plan: plan && plan.result, mapping_version: version && version.result}
+    %{current_scope: scope, run: run, plan: plan, built_from: built_from} = socket.assigns
+    choices = built_from && built_from.result
+    shown = %{plan: plan && plan.result, mapping_version: choices && choices.mapping_version}
 
     scope
     |> Imports.start_import(run, surface: :live_view, shown: shown)
@@ -140,7 +146,7 @@ defmodule KanbanWeb.ImportLive.Preview do
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   # The stored run can carry a mapping saved since this page read it.
-  defp chosen({:ok, run}, socket), do: {:noreply, choice_changed(socket, run)}
+  defp chosen({:ok, _run}, socket), do: {:noreply, refresh(socket)}
   defp chosen({:error, :not_fetched}, socket), do: imported({:error, :stale}, socket)
 
   # Opened again, so that the box shows what is stored.
@@ -200,43 +206,47 @@ defmodule KanbanWeb.ImportLive.Preview do
   defp imported({:error, _hidden}, socket),
     do: {:noreply, refuse_hidden(socket)}
 
-  # The fetch broadcasts after every staged page, which rebuilds nothing: here
-  # the status changed. The run is re-read, so access is checked again.
+  # The run's status changed, or a choice about the fetched run. The fetch
+  # broadcasts after every staged page too, which changes nothing here.
   @impl true
   def handle_info(
         {:import_run_updated, %{id: id, status: status}},
         %{assigns: %{run: %{id: id, status: current}}} = socket
       )
-      when status != current do
-    case Imports.get_run(socket.assigns.current_scope, id) do
-      {:ok, run} -> {:noreply, socket |> assign(:run, run) |> load_plan()}
-      {:error, :not_found} -> {:noreply, missing_navigate(socket)}
-    end
-  end
-
-  # Another page changed a choice about the run. The one about the files leaves
-  # the plan as it is; a new mapping changes it, and so does what is left in
-  # Jira.
-  def handle_info(
-        {:import_run_updated, %{id: id}},
-        %{assigns: %{run: %{id: id, status: :fetched}}} = socket
-      ) do
-    case Imports.get_run(socket.assigns.current_scope, id) do
-      {:ok, %{status: :fetched} = run} -> {:noreply, choice_changed(socket, run)}
-      {:ok, _moved_on} -> {:noreply, socket}
-      {:error, :not_found} -> {:noreply, missing_navigate(socket)}
-    end
-  end
+      when status != current or current == :fetched,
+      do: {:noreply, refresh(socket)}
 
   def handle_info(_message, socket), do: {:noreply, socket}
 
-  defp choice_changed(socket, run) do
-    same_plan? = plan_choices(run) == plan_choices(socket.assigns.run)
-    socket = assign(socket, :run, run)
-    if same_plan?, do: socket, else: load_plan(socket)
+  # The run is read again, so access is checked again.
+  defp refresh(%{assigns: %{current_scope: scope, run: %{id: id}}} = socket) do
+    RunUpdates.drop_waiting(id)
+
+    case Imports.get_run(scope, id) do
+      {:ok, run} -> socket |> assign(:run, run) |> refresh_plan()
+      {:error, :not_found} -> missing_navigate(socket)
+    end
   end
 
-  defp plan_choices(run), do: {run.mapping_version, Imports.left_choices(run)}
+  # The choice about the files leaves the plan as it is; a new mapping changes
+  # it, and so does what is left in Jira.
+  defp refresh_plan(%{assigns: %{run: %{status: :fetched} = run}} = socket) do
+    if built_from?(socket.assigns.built_from, plan_choices(run)),
+      do: socket,
+      else: load_plan(socket)
+  end
+
+  defp refresh_plan(socket), do: load_plan(socket)
+
+  # Compared with the run the plan was built from, not the one the page read
+  # last: a choice made and put back meanwhile looks unchanged to the page. What
+  # a build still running has read is not known, so it is started again, and so is
+  # one that failed, which still holds what the plan before it was built from.
+  defp built_from?(%{loading: nil, failed: nil, result: choices}, choices), do: true
+  defp built_from?(_built_from, _choices), do: false
+
+  defp plan_choices(run),
+    do: %{mapping_version: run.mapping_version, left_in_jira: Imports.left_choices(run)}
 
   defp missing(socket) do
     socket
@@ -270,6 +280,8 @@ defmodule KanbanWeb.ImportLive.Preview do
 
   defp group_name(%{epic_key: key}), do: key
 
+  defp issue_count(count), do: pngettext("Jira", "%{count} issue", "%{count} issues", count)
+
   defp reason_label(:not_imported), do: gettext("the other issue is not imported")
   defp reason_label(:not_a_task), do: gettext("a goal or initiative cannot be a dependency")
   defp reason_label(:not_written), do: gettext("the other issue cannot be written")
@@ -302,6 +314,11 @@ defmodule KanbanWeb.ImportLive.Preview do
         key: key,
         field: name
       )
+
+  # Only an issue to rewrite: something else its bundle would send.
+  defp credential_text(%{key: key, field: :other}),
+    do:
+      gettext("%{key}: a file name or another field looks like it holds a credential.", key: key)
 
   defp error_text(%{code: :undecodable, key: key}),
     do: gettext("%{key} could not be read from the fetched data. Fetch again.", key: key)

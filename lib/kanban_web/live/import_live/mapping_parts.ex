@@ -340,22 +340,42 @@ defmodule KanbanWeb.ImportLive.MappingParts do
   attr :loading, :boolean, required: true
   attr :editing, :boolean, required: true
 
+  # A name that looks like it holds a credential is hidden, as it is on the
+  # preview's sample cards.
   defp label_row(assigns) do
+    assigns =
+      assign(assigns,
+        name: label_name(assigns.label),
+        jira_name: shown(assigns.label.jira_name, assigns.label.secret_jira?)
+      )
+
     ~H"""
     <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px;">
       <div style="min-width: 0; flex: 1 1 260px;">
-        <LabelChip.label_chip name={@label.name} color={@label.color} />
+        <LabelChip.label_chip
+          name={if @label.secret?, do: gettext("Label hidden"), else: @label.name}
+          color={@label.color}
+        />
         <p style="margin: 4px 0 0; font-size: 12.5px; color: var(--ink-2); line-height: 1.5; overflow-wrap: anywhere;">
           {issue_count(@label.count)}
           <span :if={@label.into} class="mapping-label-into">
-            · {gettext("%{name} in Jira, merged into this label", name: @label.jira_name)}
+            · {gettext("%{name} in Jira, merged into this label", name: @jira_name)}
           </span>
           <span :if={is_nil(@label.into) and @label.name != @label.jira_name}>
-            · {gettext("%{name} in Jira", name: @label.jira_name)}
+            · {gettext("%{name} in Jira", name: @jira_name)}
           </span>
           <span :if={@label.merged != []} class="mapping-label-merged">
-            · {gettext("Also holds %{names}", names: Enum.join(@label.merged, ", "))}
+            · {gettext("Also holds %{names}", names: merged_names(@label.merged))}
           </span>
+        </p>
+        <p
+          :if={@label.secret?}
+          class="mapping-label-secret"
+          style="margin: 4px 0 0; font-size: 12.5px; color: var(--ink); line-height: 1.5;"
+        >
+          {gettext(
+            "The name looks like it holds a credential. Import writes it as it stands unless you give the label another name."
+          )}
         </p>
       </div>
       <.button
@@ -365,7 +385,7 @@ defmodule KanbanWeb.ImportLive.MappingParts do
         phx-click="edit_label"
         phx-value-id={@label.id}
         disabled={@loading}
-        aria-label={gettext("Edit the label %{name}", name: @label.name)}
+        aria-label={gettext("Edit the label %{name}", name: @name)}
       >
         {gettext("Edit")}
       </.button>
@@ -376,13 +396,20 @@ defmodule KanbanWeb.ImportLive.MappingParts do
         phx-click="separate_label"
         phx-value-id={@label.id}
         disabled={@loading}
-        aria-label={gettext("Separate the label %{name}", name: @label.jira_name)}
+        aria-label={gettext("Separate the label %{name}", name: @jira_name)}
       >
         {gettext("Separate")}
       </.button>
     </div>
     """
   end
+
+  defp label_name(label), do: shown(label.name, label.secret?)
+
+  defp merged_names(names), do: Enum.map_join(names, ", ", &shown(&1, is_nil(&1)))
+
+  defp shown(_name, true), do: MappingMessages.hidden_name()
+  defp shown(name, false), do: name
 
   attr :form, :map, required: true
   attr :merge_into, :map, required: true
@@ -439,7 +466,7 @@ defmodule KanbanWeb.ImportLive.MappingParts do
             phx-click="merge_label"
             phx-disable-with={gettext("Saving…")}
           >
-            {gettext("Merge into %{name}", name: @merge_into.name)}
+            {gettext("Merge into %{name}", name: label_name(@merge_into))}
           </.button>
           <.button
             id="mapping-label-save"

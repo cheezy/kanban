@@ -11,6 +11,31 @@ defmodule KanbanWeb.ImportLive.MappingMessages do
   alias Kanban.Imports.People
   alias Kanban.Imports.People.Invites
   alias Kanban.Imports.Run
+  alias Kanban.Tasks.CredentialShapes
+
+  @doc """
+  `reason/1` with every name that is in `hidden`, or looks like it holds a
+  credential itself, replaced by `hidden_name/0`.
+  """
+  @spec reason(Validation.reason(), [String.t()]) :: String.t()
+  def reason(reason, _hidden) when is_atom(reason), do: reason(reason)
+
+  def reason(reason, hidden) when is_tuple(reason) and is_list(hidden) do
+    reason
+    |> Tuple.to_list()
+    |> Enum.map(&shown_part(&1, hidden))
+    |> List.to_tuple()
+    |> reason()
+  end
+
+  defp shown_part(name, hidden) when is_binary(name),
+    do: if(name in hidden or CredentialShapes.match?(name), do: hidden_name(), else: name)
+
+  defp shown_part(code, _hidden), do: code
+
+  @doc "What a sentence shows for a label whose name is hidden."
+  @spec hidden_name() :: String.t()
+  def hidden_name, do: gettext("(hidden)")
 
   @doc "Why `Kanban.Imports.save_mapping/5` refused a value."
   @spec reason(Validation.reason()) :: String.t()

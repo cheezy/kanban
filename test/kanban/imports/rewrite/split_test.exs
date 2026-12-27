@@ -218,13 +218,14 @@ defmodule Kanban.Imports.Rewrite.SplitTest do
     test "an epic that is itself started or done is imported as before" do
       cancelled = %{"kind" => "epic", "resolution" => "Cancelled"}
 
-      # The last one is itself cancelled: with work to rewrite it stays the goal.
-      for epic <- [
-            epic("A-1", "in_progress"),
-            epic("A-1", "done"),
-            %{epic("A-1", "done") | data: cancelled}
+      # The last one is itself cancelled: with work to rewrite it stays the goal,
+      # and with none Import writes nothing of it.
+      for {epic, path} <- [
+            {epic("A-1", "in_progress"), :import},
+            {epic("A-1", "done"), :import},
+            {%{epic("A-1", "done") | data: cancelled}, :closed}
           ] do
-        assert [%{path: :import, import: ["A-1", "A-2"], rewrite: []}] =
+        assert [%{path: ^path, import: ["A-1", "A-2"], rewrite: []}] =
                  split([epic, closed("A-2", "A-1")])
 
         assert [%{path: :import_and_rewrite, import: ["A-1", "A-2"], rewrite: ["A-3"]}] =
@@ -236,7 +237,10 @@ defmodule Kanban.Imports.Rewrite.SplitTest do
       assert [%{path: :rewrite, import: ["A-1"], rewrite: ["A-2"]}] =
                split([closed("A-1", nil), issue("A-2", "todo")])
 
-      assert [%{path: :import, import: ["A-1"], rewrite: []}] = split([closed("A-1", nil)])
+      assert [%{path: :closed, import: ["A-1"], rewrite: []}] = split([closed("A-1", nil)])
+
+      assert [%{path: :import, import: ["A-1", "A-2"], rewrite: []}] =
+               split([closed("A-1", nil), closed("A-2", nil, "Fixed")])
     end
   end
 

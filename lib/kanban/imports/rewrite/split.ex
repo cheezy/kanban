@@ -58,9 +58,11 @@ defmodule Kanban.Imports.Rewrite.Split do
   @typedoc """
   What happens to an epic or a no-epic group: only `:rewrite`, only
   `:import`, or `:import_and_rewrite` when it holds both. Issues closed
-  without being done do not make a `:rewrite` an `:import_and_rewrite`.
+  without being done do not make a `:rewrite` an `:import_and_rewrite`. An
+  entry with nothing to rewrite that holds only such issues, its epic
+  included, is `:closed`: the import leaves all of it out or archives it.
   """
-  @type path :: :rewrite | :import | :import_and_rewrite
+  @type path :: :rewrite | :import | :import_and_rewrite | :closed
 
   @typedoc """
   The issues an entry holds by status category, the epic's own row left out.
@@ -209,7 +211,8 @@ defmodule Kanban.Imports.Rewrite.Split do
     }
   end
 
-  defp path(_imported, [], _closed), do: :import
+  defp path(imported, [], closed),
+    do: if(Enum.any?(imported, &live?(&1, closed)), do: :import, else: :closed)
 
   defp path(imported, _rewritten, closed),
     do: if(Enum.any?(imported, &kept?(&1, closed)), do: :import_and_rewrite, else: :rewrite)

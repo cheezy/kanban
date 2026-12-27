@@ -105,6 +105,27 @@ defmodule KanbanWeb.ImportLive.MappingFormTest do
     assert MappingForm.label_edited?("gone", %{"name" => name, "color" => color}, overview())
   end
 
+  test "a hidden name is not put in the editor, and an untouched editor is not an edit" do
+    # Built at run time, so no literal token is in the source.
+    token = "ghp_" <> String.duplicate("a", 20)
+
+    overview =
+      Overview.build(
+        [jira_item("PROJ-1", status: jira_status(:in_progress), labels: [token, "api"])],
+        nil
+      )
+
+    secret = Enum.find(overview.labels, & &1.secret?)
+    assert %{name: "", color: color} = MappingForm.label_values(secret)
+
+    assert %{name: "api"} =
+             "api" |> id() |> MappingForm.label(overview) |> MappingForm.label_values()
+
+    refute MappingForm.label_edited?(secret.id, %{"name" => "", "color" => color}, overview)
+    assert MappingForm.label_edited?(secret.id, %{"name" => "x", "color" => color}, overview)
+    assert MappingForm.hidden_names(overview) == [token]
+  end
+
   test "query/2 reads what a search form sent, whatever its shape" do
     assert MappingForm.query(%{"search" => %{"query" => "api"}}, "search") == "api"
 

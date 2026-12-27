@@ -381,6 +381,60 @@ defmodule Kanban.Imports.StagingTest do
       do: run |> Planner.imported_items(staged) |> Overview.build(nil)
   end
 
+  describe "map_not_started/2" do
+    test "gives the function what the signals read of each not-started issue", ctx do
+      stage_full_items(ctx.run, [
+        jira_item("PROJ-1",
+          body: "Long",
+          estimate: 3,
+          time_estimate_seconds: 3600,
+          updated_at: ~U[2026-10-02 09:00:00Z],
+          comments: [jira_comment("Hello", ~U[2026-10-01 09:00:00Z])]
+        ),
+        jira_item("PROJ-2"),
+        jira_item("PROJ-3", status: nil)
+      ])
+
+      read = Staging.map_not_started(ctx.run, & &1)
+
+      assert Map.keys(read) == ["PROJ-1", "PROJ-2", "PROJ-3"]
+
+      assert read["PROJ-1"] == %{
+               "body" => "Long",
+               "updated_at" => "2026-10-02T09:00:00Z",
+               "estimate" => 3,
+               "time_estimate_seconds" => 3600
+             }
+
+      assert read["PROJ-2"] ==
+               %{
+                 "body" => nil,
+                 "updated_at" => nil,
+                 "estimate" => nil,
+                 "time_estimate_seconds" => nil
+               }
+    end
+
+    test "leaves out started and done issues, ones with no key and other runs'", ctx do
+      stage_items(ctx.run, [
+        %{key: "PROJ-1"},
+        %{key: "PROJ-2", status_category: "in_progress"},
+        %{key: "PROJ-3", status_category: "review"},
+        %{key: "PROJ-4", status_category: "done"}
+      ])
+
+      {:ok, _} = Staging.upsert_page(ctx.run, [item("5", %{key: nil, status_category: "todo"})])
+      other = run_fixture(ctx.workspace, %{status: :fetching})
+      stage_items(other, [%{key: "PROJ-9"}])
+
+      assert Staging.map_not_started(ctx.run, fn _data -> :read end) == %{"PROJ-1" => :read}
+    end
+
+    test "is empty for a run with nothing staged", %{run: run} do
+      assert Staging.map_not_started(run, & &1) == %{}
+    end
+  end
+
   describe "items_data/2" do
     test "maps the named keys of the run to their whole data", ctx do
       {:ok, _} = Staging.upsert_page(ctx.run, [item("1"), item("2")])

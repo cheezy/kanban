@@ -6,9 +6,11 @@ defmodule KanbanWeb.ImportLive.Paths do
 
   One row per epic and one per project's issues with no epic, as
   `Kanban.Imports.Rewrite.Split` splits the run's staged items, with the
-  not-started, started and done counts and what will happen to the row.
-  Not-started work is always rewritten, never imported field by field; an
-  org-admin may instead choose **Leave in Jira** for a row, with a required
+  not-started, started and done counts and what will happen to the row. Until
+  Import is pressed, a row also says how thin its issues to rewrite are in
+  Jira (`Kanban.Imports.Rewrite.Signals`): counts only, never their text.
+  Not-started work is rewritten, not imported field by field, except a
+  sub-task of a started story; an org-admin may instead choose **Leave in Jira** for a row, with a required
   reason, after a confirmation that names the not-started issues staying in
   Jira. The choice, who made it and when are stored in the run's `options`
   (`Kanban.Imports.leave_in_jira/5`) and can be put back
@@ -30,7 +32,10 @@ defmodule KanbanWeb.ImportLive.Paths do
 
   alias Kanban.Imports
   alias Kanban.Imports.Paths
+  alias Kanban.Imports.Rewrite.Signals
   alias KanbanWeb.ImportLive.Refusal
+  alias KanbanWeb.ImportLive.RewriteList
+  alias KanbanWeb.ImportLive.RunUpdates
 
   # The confirmation names at most this many issues, then "and N more".
   @confirm_list_max 50
@@ -49,7 +54,7 @@ defmodule KanbanWeb.ImportLive.Paths do
 
   defp mount_state(socket, :admin, params) do
     with {:ok, id} <- KanbanWeb.ImportLive.Scope.parse_id(params["id"]),
-         {:ok, paths} <- Imports.list_paths(socket.assigns.current_scope, id) do
+         {:ok, paths} <- load(socket, id) do
       {:ok, show_paths(socket, paths)}
     else
       _missing -> {:ok, missing(socket)}
@@ -58,20 +63,24 @@ defmodule KanbanWeb.ImportLive.Paths do
 
   defp mount_state(socket, not_admin, _params), do: {:ok, Refusal.to_imports(socket, not_admin)}
 
-  # Subscribed only once the run is loaded through list_paths/2, which
-  # decides who may see it.
-  defp show_paths(socket, %{run: run} = paths) do
-    if connected?(socket), do: Imports.subscribe_run(socket.assigns.current_scope, run.id)
+  # Subscribed before the rows are read, so a change made in between still
+  # reaches the page. subscribe_run/2 checks the scope itself.
+  defp load(socket, id) do
+    scope = socket.assigns.current_scope
+    if connected?(socket), do: Imports.subscribe_run(scope, id)
+    Imports.list_paths(scope, id)
+  end
 
+  defp show_paths(socket, paths) do
     socket
     |> assign(:page_title, gettext("Rewrite or import"))
     |> close_confirmation()
     |> assign_paths(paths)
   end
 
-  defp assign_paths(socket, %{run: run, rows: rows}) do
+  defp assign_paths(socket, %{run: run, rows: rows, signals: signals}) do
     socket
-    |> assign(run: run, rows: rows, editable?: run.status == :fetched)
+    |> assign(run: run, rows: rows, signals: signals, editable?: run.status == :fetched)
     |> keep_confirming()
   end
 
@@ -107,7 +116,11 @@ defmodule KanbanWeb.ImportLive.Paths do
 
     scope
     |> Imports.leave_in_jira(run, group, reason, surface: :live_view)
-    |> saved(socket, gettext("Left in Jira. Its not-started work will not be imported."), reason)
+    |> saved(
+      socket,
+      gettext("Left in Jira. The issues that were to be rewritten will not be imported."),
+      reason
+    )
   end
 
   def handle_event("put_back", %{"group" => group}, %{assigns: %{editable?: true}} = socket)
@@ -116,7 +129,7 @@ defmodule KanbanWeb.ImportLive.Paths do
 
     scope
     |> Imports.undo_leave(run, group, surface: :live_view)
-    |> saved(socket, gettext("Put back. Its not-started work will be rewritten."), nil)
+    |> saved(socket, gettext("Put back. The issues left in Jira will be rewritten."), nil)
   end
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
@@ -164,8 +177,10 @@ defmodule KanbanWeb.ImportLive.Paths do
   # of reach.
   defp saved({:error, _hidden}, socket, _message, _reason), do: {:noreply, refuse_hidden(socket)}
 
-  defp reload(socket) do
-    case Imports.list_paths(socket.assigns.current_scope, socket.assigns.run.id) do
+  defp reload(%{assigns: %{current_scope: scope, run: %{id: id}}} = socket) do
+    RunUpdates.drop_waiting(id)
+
+    case Imports.list_paths(scope, id) do
       {:ok, paths} -> assign_paths(socket, paths)
       {:error, :not_found} -> missing_navigate(socket)
     end
@@ -250,13 +265,7 @@ defmodule KanbanWeb.ImportLive.Paths do
 
   @doc "The row's name: the epic's key and title, or the project's no-epic group."
   @spec row_name(Paths.row()) :: String.t()
-  def row_name(%{epic_key: nil, project: project}),
-    do: gettext("%{project}: issues with no epic", project: project)
-
-  def row_name(%{epic_key: key, epic_title: title}) when is_binary(title) and title != "",
-    do: "#{key} #{title}"
-
-  def row_name(%{epic_key: key}), do: key
+  def row_name(row), do: RewriteList.rewrite_name(row)
 
   @doc "What will happen to the row."
   @spec path_label(Paths.row()) :: String.t()
@@ -270,6 +279,76 @@ defmodule KanbanWeb.ImportLive.Paths do
     do: gettext("Import started work, rewrite the rest")
 
   def path_label(%{path: :import}), do: gettext("Import")
+
+  def path_label(%{path: :closed}),
+    do: gettext("Not imported: closed in Jira without being done")
+
+  @doc """
+  The issues a row's signals count. They can be fewer than its not-started
+  ones: a not-started sub-task of a started story is imported with it. An epic
+  that has only itself to rewrite says so.
+  """
+  @spec signals_label(Paths.row()) :: String.t()
+  def signals_label(row) do
+    cond do
+      Signals.epic_alone?(row) ->
+        gettext("The epic has no issues that are not started, so this is about the epic itself:")
+
+      row.left_in_jira ->
+        gettext("Of the issues that stay in Jira:")
+
+      true ->
+        gettext("Of the issues to rewrite:")
+    end
+  end
+
+  @doc "How many of the issues `signals_label/1` names have a quality signal."
+  @spec signal_text({Signals.signal(), pos_integer()}) :: String.t()
+  def signal_text({:thin_description, count}) do
+    ngettext(
+      "%{count} has no description, or one under %{length} characters",
+      "%{count} have no description, or one under %{length} characters",
+      count,
+      length: Signals.min_description_length()
+    )
+  end
+
+  def signal_text({:no_acceptance_criteria, count}) do
+    ngettext(
+      "%{count} has no acceptance criteria in its description",
+      "%{count} have no acceptance criteria in their descriptions",
+      count
+    )
+  end
+
+  def signal_text({:stale, count}) do
+    ngettext(
+      "%{count} has not been updated in Jira for %{days} days or more",
+      "%{count} have not been updated in Jira for %{days} days or more",
+      count,
+      days: Signals.stale_days()
+    )
+  end
+
+  def signal_text({:no_estimate, count}),
+    do: ngettext("%{count} has no estimate", "%{count} have no estimate", count)
+
+  def signal_text({:repeated_title, count}) do
+    ngettext(
+      "%{count} has nearly the same title as an issue in another epic or group",
+      "%{count} have nearly the same title as an issue in another epic or group",
+      count
+    )
+  end
+
+  def signal_text({:many_sub_tasks, count}) do
+    ngettext(
+      "%{count} has %{limit} sub-tasks or more",
+      "%{count} have %{limit} sub-tasks or more",
+      count,
+      limit: Signals.many_sub_tasks()
+    )
+  end
 
   @doc "Who left the row in Jira and when."
   @spec left_by(Paths.left()) :: String.t()

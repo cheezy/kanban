@@ -20,6 +20,7 @@ defmodule Kanban.Imports.Mapping.Overview do
   alias Kanban.Imports.Mapping.Overlay
   alias Kanban.Imports.Mapping.Promotion
   alias Kanban.Imports.Mapping.Validation
+  alias Kanban.Imports.Planner.CredentialScan
 
   # Hexadecimal digits of the key's hash: enough that two values of one run
   # never share an id.
@@ -61,7 +62,10 @@ defmodule Kanban.Imports.Mapping.Overview do
   @typedoc """
   A label. `jira_name` is its own name, `name` and `color` what is written.
   `into` is the row id of the label it was merged into, or nil, and `merged` the
-  Jira names of the labels merged into this one.
+  Jira names of the labels merged into this one. `secret?` and `secret_jira?` say
+  that `name` and `jira_name` look like they hold a credential
+  (`Kanban.Imports.Planner.CredentialScan.secret_name?/2`), so the page hides
+  them. Such a name is nil in `merged`.
   """
   @type label_row :: %{
           id: String.t(),
@@ -71,8 +75,10 @@ defmodule Kanban.Imports.Mapping.Overview do
           color: String.t(),
           count: non_neg_integer(),
           into: String.t() | nil,
-          merged: [String.t()],
-          changed?: boolean()
+          merged: [String.t() | nil],
+          changed?: boolean(),
+          secret?: boolean(),
+          secret_jira?: boolean()
         }
 
   @type t :: %{
@@ -208,12 +214,24 @@ defmodule Kanban.Imports.Mapping.Overview do
 
   defp labels(items, mapping, defaults) do
     counts = label_counts(items, mapping)
-    merged = merged_names(mapping.labels)
+    sources = CredentialScan.secret_sources(items)
+    merged = merged_names(mapping.labels, sources)
 
     mapping.labels
-    |> Enum.map(&label_row(&1, defaults.labels))
-    |> Enum.map(&with_label_usage(&1, counts, merged))
+    |> Enum.map(fn label ->
+      label
+      |> label_row(defaults.labels)
+      |> with_label_usage(counts, merged)
+      |> with_secrets(sources)
+    end)
     |> Enum.sort_by(&{sort_name(&1.jira_name), &1.key})
+  end
+
+  defp with_secrets(row, sources) do
+    Map.merge(row, %{
+      secret?: CredentialScan.secret_name?(row.name, sources),
+      secret_jira?: CredentialScan.secret_name?(row.jira_name, sources)
+    })
   end
 
   defp with_label_usage(row, counts, merged) do
@@ -237,13 +255,16 @@ defmodule Kanban.Imports.Mapping.Overview do
   defp look(entry), do: Map.take(entry, ["name", "color"])
 
   # The Jira names of the labels merged into each label, by its key.
-  defp merged_names(labels) do
+  defp merged_names(labels, sources) do
     names = for {_key, %{"into" => into, "jira_name" => name}} <- labels, do: {into, name}
 
     names
     |> Enum.sort_by(fn {_into, name} -> sort_name(name) end)
-    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Enum.group_by(&elem(&1, 0), &shown_name(elem(&1, 1), sources))
   end
+
+  defp shown_name(name, sources),
+    do: if(CredentialScan.secret_name?(name, sources), do: nil, else: name)
 
   defp label_counts(items, mapping),
     do: Enum.reduce(items, %{}, &count_labels(&1, mapping, &2))

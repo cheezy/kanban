@@ -19324,13 +19324,11 @@ msgid_plural "%{count} in progress"
 msgstr[0] "%{count} 个进行中"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
-#: lib/kanban_web/live/import_live/preview.html.heex
 #, elixir-autogen, elixir-format
 msgid "%{count} not started"
 msgid_plural "%{count} not started"
 msgstr[0] "%{count} 个未开始"
 
-#: lib/kanban_web/live/import_live/paths.ex
 #: lib/kanban_web/live/import_live/preview.ex
 #: lib/kanban_web/live/import_live/rewrite_list.ex
 #, elixir-autogen, elixir-format
@@ -19424,13 +19422,6 @@ msgid "Left in Jira"
 msgstr "已留在 Jira 中"
 
 #: lib/kanban_web/live/import_live/paths.ex
-#: lib/kanban_web/live/import_live/rewrite.ex
-#: lib/kanban_web/live/import_live/show.ex
-#, elixir-autogen, elixir-format
-msgid "Left in Jira. Its not-started work will not be imported."
-msgstr "已留在 Jira 中。其未开始的工作不会导入。"
-
-#: lib/kanban_web/live/import_live/paths.ex
 #, elixir-autogen, elixir-format
 msgid "Left on %{time}"
 msgstr "于 %{time} 留下"
@@ -19455,11 +19446,6 @@ msgstr "只有组织管理员可以选择要重写的内容。"
 #, elixir-autogen, elixir-format
 msgid "Put back"
 msgstr "撤回"
-
-#: lib/kanban_web/live/import_live/paths.ex
-#, elixir-autogen, elixir-format
-msgid "Put back. Its not-started work will be rewritten."
-msgstr "已撤回。其未开始的工作将被重写。"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
 #, elixir-autogen, elixir-format
@@ -19510,11 +19496,6 @@ msgstr "此选择已无法更改。"
 #, elixir-autogen, elixir-format
 msgid "Why does this work stay in Jira?"
 msgstr "为什么此工作留在 Jira 中？"
-
-#: lib/kanban_web/live/import_live/paths.html.heex
-#, elixir-autogen, elixir-format
-msgid "Work that has not started is always rewritten, never imported field by field: a copy would arrive with the fields an agent needs left empty. You can leave it in Jira instead."
-msgstr "未开始的工作总是会被重写，绝不会逐字段导入：直接复制会使代理所需的字段为空。你也可以改为将其留在 Jira 中。"
 
 #: lib/kanban_web/live/import_live/files_section.ex
 #: lib/kanban_web/live/import_live/paths.html.heex
@@ -22704,6 +22685,7 @@ msgstr "此导入已取消，因此其映射已无法更改。"
 
 #: lib/kanban_web/live/import_live/mapping_parts.ex
 #: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#: lib/kanban_web/live/import_live/preview.ex
 #, elixir-autogen, elixir-format
 msgctxt "Jira"
 msgid "%{count} issue"
@@ -22903,6 +22885,7 @@ msgstr "%{key}：某个标签似乎包含凭据。"
 msgid "Its epic %{key} becomes a goal on the board %{project}, so this task has no goal."
 msgstr "其史诗 %{key} 会成为看板 %{project} 上的目标，因此此任务没有目标。"
 
+#: lib/kanban_web/live/import_live/mapping_parts.ex
 #: lib/kanban_web/live/import_live/preview_samples.ex
 #, elixir-autogen, elixir-format
 msgid "Label hidden"
@@ -22917,3 +22900,111 @@ msgstr "未导入任何内容：新的预览仍在生成中。请在其显示后
 #, elixir-autogen, elixir-format
 msgid "The import has changed. This preview is outdated, and the new one is being built. Import is possible once it is here."
 msgstr "导入内容已发生变化。此预览已过时，正在生成新的预览。新预览显示后即可导入。"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} has nearly the same title as an issue in another epic or group"
+msgid_plural "%{count} have nearly the same title as an issue in another epic or group"
+msgstr[0] "%{count} 个与其他史诗或分组中的事项标题几乎相同"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} has no acceptance criteria in its description"
+msgid_plural "%{count} have no acceptance criteria in their descriptions"
+msgstr[0] "%{count} 个的描述中没有验收标准"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} has no description, or one under %{length} characters"
+msgid_plural "%{count} have no description, or one under %{length} characters"
+msgstr[0] "%{count} 个没有描述，或描述少于 %{length} 个字符"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} has no estimate"
+msgid_plural "%{count} have no estimate"
+msgstr[0] "%{count} 个没有估算"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} has not been updated in Jira for %{days} days or more"
+msgid_plural "%{count} have not been updated in Jira for %{days} days or more"
+msgstr[0] "%{count} 个在 Jira 中已有 %{days} 天或更久没有更新"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Each epic and group shows where the issues to rewrite are thin in Jira. Those rewrites need the most review, and work nobody has touched in a long time may be better left in Jira."
+msgstr "每个史诗和分组都会显示要重写的事项在 Jira 中哪些地方信息不足。这些重写最需要仔细审核；而长期无人处理的工作，留在 Jira 中可能更好。"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Of the issues that stay in Jira:"
+msgstr "在留在 Jira 中的事项中："
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Of the issues to rewrite:"
+msgstr "在要重写的事项中："
+
+#: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Left in Jira. The issues that were to be rewritten will not be imported."
+msgstr "已留在 Jira 中。原本要重写的事项不会导入。"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Put back. The issues left in Jira will be rewritten."
+msgstr "已撤回。留在 Jira 中的事项将被重写。"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Work that has not started is rewritten, not imported field by field: a copy would arrive with the fields an agent needs left empty. You can leave it in Jira instead. The one exception is a sub-task of a started story, which is imported with the story."
+msgstr "未开始的工作会被重写，而不是逐字段导入：直接复制会使代理所需的字段为空。你也可以改为将其留在 Jira 中。唯一的例外是已开始的故事的子任务，它会随故事一起导入。"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} has %{limit} sub-tasks or more"
+msgid_plural "%{count} have %{limit} sub-tasks or more"
+msgstr[0] "%{count} 个有 %{limit} 个或更多子任务"
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "%{key} (title hidden: it looks like it holds a credential)"
+msgstr "%{key}（标题已隐藏：似乎包含凭据）"
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "%{key}: a file name or another field looks like it holds a credential."
+msgstr "%{key}：某个文件名或其他字段似乎包含凭据。"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "(hidden)"
+msgstr "（已隐藏）"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Issues to rewrite that the agent will not see"
+msgstr "代理看不到的待重写的事项"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Not imported: closed in Jira without being done"
+msgstr "不导入：在 Jira 中未完成即关闭"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "The epic has no issues that are not started, so this is about the epic itself:"
+msgstr "该史诗没有未开始的事项，因此以下内容针对史诗本身："
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The name looks like it holds a credential. Import writes it as it stands unless you give the label another name."
+msgstr "该名称似乎包含凭据。除非你为标签另取名称，否则导入时会原样写入。"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Their text looks like it holds a credential. Remove it in Jira and fetch again. Otherwise the agent rewrites the epic without them, and somebody has to drop each one with a reason before sign-off."
+msgstr "它们的文本似乎包含凭据。请在 Jira 中删除后重新获取。否则代理会在不含这些事项的情况下重写史诗，并且在签核前必须有人逐一注明理由将其剔除。"

@@ -19439,14 +19439,12 @@ msgstr[0] "%{count} en curso"
 msgstr[1] "%{count} en curso"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
-#: lib/kanban_web/live/import_live/preview.html.heex
 #, elixir-autogen, elixir-format
 msgid "%{count} not started"
 msgid_plural "%{count} not started"
 msgstr[0] "%{count} sin empezar"
 msgstr[1] "%{count} sin empezar"
 
-#: lib/kanban_web/live/import_live/paths.ex
 #: lib/kanban_web/live/import_live/preview.ex
 #: lib/kanban_web/live/import_live/rewrite_list.ex
 #, elixir-autogen, elixir-format
@@ -19540,13 +19538,6 @@ msgid "Left in Jira"
 msgstr "Dejado en Jira"
 
 #: lib/kanban_web/live/import_live/paths.ex
-#: lib/kanban_web/live/import_live/rewrite.ex
-#: lib/kanban_web/live/import_live/show.ex
-#, elixir-autogen, elixir-format
-msgid "Left in Jira. Its not-started work will not be imported."
-msgstr "Dejado en Jira. Su trabajo sin empezar no se importará."
-
-#: lib/kanban_web/live/import_live/paths.ex
 #, elixir-autogen, elixir-format
 msgid "Left on %{time}"
 msgstr "Dejado el %{time}"
@@ -19571,11 +19562,6 @@ msgstr "Solo un administrador de la organización puede elegir qué se reescribe
 #, elixir-autogen, elixir-format
 msgid "Put back"
 msgstr "Deshacer"
-
-#: lib/kanban_web/live/import_live/paths.ex
-#, elixir-autogen, elixir-format
-msgid "Put back. Its not-started work will be rewritten."
-msgstr "Deshecho. Su trabajo sin empezar se reescribirá."
 
 #: lib/kanban_web/live/import_live/paths.html.heex
 #, elixir-autogen, elixir-format
@@ -19626,11 +19612,6 @@ msgstr "Esta opción ya no se puede cambiar."
 #, elixir-autogen, elixir-format
 msgid "Why does this work stay in Jira?"
 msgstr "¿Por qué se queda este trabajo en Jira?"
-
-#: lib/kanban_web/live/import_live/paths.html.heex
-#, elixir-autogen, elixir-format
-msgid "Work that has not started is always rewritten, never imported field by field: a copy would arrive with the fields an agent needs left empty. You can leave it in Jira instead."
-msgstr "El trabajo sin empezar siempre se reescribe, nunca se importa campo a campo: una copia llegaría con vacíos los campos que necesita un agente. Puedes dejarlo en Jira en su lugar."
 
 #: lib/kanban_web/live/import_live/files_section.ex
 #: lib/kanban_web/live/import_live/paths.html.heex
@@ -22856,6 +22837,7 @@ msgstr "Esta importación se canceló, así que su asignación ya no se puede ca
 
 #: lib/kanban_web/live/import_live/mapping_parts.ex
 #: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#: lib/kanban_web/live/import_live/preview.ex
 #, elixir-autogen, elixir-format
 msgctxt "Jira"
 msgid "%{count} issue"
@@ -23059,6 +23041,7 @@ msgstr "%{key}: una etiqueta parece contener una credencial."
 msgid "Its epic %{key} becomes a goal on the board %{project}, so this task has no goal."
 msgstr "Su épica %{key} se convierte en un objetivo del tablero %{project}, así que esta tarea no tiene objetivo."
 
+#: lib/kanban_web/live/import_live/mapping_parts.ex
 #: lib/kanban_web/live/import_live/preview_samples.ex
 #, elixir-autogen, elixir-format
 msgid "Label hidden"
@@ -23073,3 +23056,117 @@ msgstr "No se importó nada: la nueva vista previa todavía se está creando. Re
 #, elixir-autogen, elixir-format
 msgid "The import has changed. This preview is outdated, and the new one is being built. Import is possible once it is here."
 msgstr "La importación ha cambiado. Esta vista previa está desactualizada y se está creando la nueva. Podrás importar cuando aparezca."
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} has nearly the same title as an issue in another epic or group"
+msgid_plural "%{count} have nearly the same title as an issue in another epic or group"
+msgstr[0] "%{count} tiene casi el mismo título que una incidencia de otra épica u otro grupo"
+msgstr[1] "%{count} tienen casi el mismo título que una incidencia de otra épica u otro grupo"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} has no acceptance criteria in its description"
+msgid_plural "%{count} have no acceptance criteria in their descriptions"
+msgstr[0] "%{count} no tiene criterios de aceptación en su descripción"
+msgstr[1] "%{count} no tienen criterios de aceptación en su descripción"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} has no description, or one under %{length} characters"
+msgid_plural "%{count} have no description, or one under %{length} characters"
+msgstr[0] "%{count} no tiene descripción, o tiene una de menos de %{length} caracteres"
+msgstr[1] "%{count} no tienen descripción, o tienen una de menos de %{length} caracteres"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} has no estimate"
+msgid_plural "%{count} have no estimate"
+msgstr[0] "%{count} no tiene estimación"
+msgstr[1] "%{count} no tienen estimación"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} has not been updated in Jira for %{days} days or more"
+msgid_plural "%{count} have not been updated in Jira for %{days} days or more"
+msgstr[0] "%{count} no se ha actualizado en Jira desde hace %{days} días o más"
+msgstr[1] "%{count} no se han actualizado en Jira desde hace %{days} días o más"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Each epic and group shows where the issues to rewrite are thin in Jira. Those rewrites need the most review, and work nobody has touched in a long time may be better left in Jira."
+msgstr "Cada épica y cada grupo muestra dónde tienen poco detalle en Jira las incidencias que se van a reescribir. Esas reescrituras son las que más revisión necesitan, y quizá sea mejor dejar en Jira el trabajo que nadie ha tocado en mucho tiempo."
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Of the issues that stay in Jira:"
+msgstr "De las incidencias que se quedan en Jira:"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Of the issues to rewrite:"
+msgstr "De las incidencias que se van a reescribir:"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Left in Jira. The issues that were to be rewritten will not be imported."
+msgstr "Dejado en Jira. Las incidencias que se iban a reescribir no se importarán."
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Put back. The issues left in Jira will be rewritten."
+msgstr "Deshecho. Las incidencias dejadas en Jira se reescribirán."
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Work that has not started is rewritten, not imported field by field: a copy would arrive with the fields an agent needs left empty. You can leave it in Jira instead. The one exception is a sub-task of a started story, which is imported with the story."
+msgstr "El trabajo sin empezar se reescribe, no se importa campo a campo: una copia llegaría con vacíos los campos que necesita un agente. Puedes dejarlo en Jira en su lugar. La única excepción es una subtarea de una historia empezada, que se importa con la historia."
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} has %{limit} sub-tasks or more"
+msgid_plural "%{count} have %{limit} sub-tasks or more"
+msgstr[0] "%{count} tiene %{limit} subtareas o más"
+msgstr[1] "%{count} tienen %{limit} subtareas o más"
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "%{key} (title hidden: it looks like it holds a credential)"
+msgstr "%{key} (título oculto: parece contener una credencial)"
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "%{key}: a file name or another field looks like it holds a credential."
+msgstr "%{key}: el nombre de un archivo u otro campo parece contener una credencial."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "(hidden)"
+msgstr "(oculta)"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Issues to rewrite that the agent will not see"
+msgstr "Incidencias por reescribir que el agente no verá"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Not imported: closed in Jira without being done"
+msgstr "No se importa: cerrado en Jira sin haberse hecho"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "The epic has no issues that are not started, so this is about the epic itself:"
+msgstr "La épica no tiene incidencias sin empezar, así que esto trata de la propia épica:"
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The name looks like it holds a credential. Import writes it as it stands unless you give the label another name."
+msgstr "El nombre parece contener una credencial. La importación lo escribe tal cual, salvo que le des otro nombre a la etiqueta."
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Their text looks like it holds a credential. Remove it in Jira and fetch again. Otherwise the agent rewrites the epic without them, and somebody has to drop each one with a reason before sign-off."
+msgstr "Su texto parece contener una credencial. Elimínala en Jira y vuelve a obtener los datos. De lo contrario, el agente reescribe la épica sin ellas y alguien tiene que descartar cada una con un motivo antes de la aprobación."

@@ -9,6 +9,7 @@ defmodule KanbanWeb.ImportLive.PreviewTest do
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.WorkspacesFixtures
+  import KanbanWeb.PageReads
 
   alias Kanban.Accounts.Scope
   alias Kanban.FeatureFlags
@@ -119,6 +120,8 @@ defmodule KanbanWeb.ImportLive.PreviewTest do
     view
   end
 
+  defp scope(ctx), do: %Scope{user: ctx.org_admin, workspace: ctx.workspace}
+
   # A mapping saved on another page, with its broadcast still on the way.
   defp map_doing_to_review(run) do
     mapping = %Mapping{statuses: %{"3" => %{"column" => "Review"}}}
@@ -177,14 +180,9 @@ defmodule KanbanWeb.ImportLive.PreviewTest do
       assert has_element?(view, "#preview-board-STRA .board-dropped li", "STRA-11 blocks STRA-12")
       assert has_element?(view, "#preview-board-STRA .board-dropped li", "not imported")
 
-      # OPS: its epic is left in Jira and named with its not-started count.
+      # OPS: its epic is left in Jira and named with how many issues stay there.
       assert has_element?(view, "#preview-board-OPS .board-tasks", "1 task")
-
-      assert has_element?(
-               view,
-               "#preview-board-OPS .board-left [data-group=OPS-1]",
-               "1 not started"
-             )
+      assert has_element?(view, "#preview-board-OPS .board-left [data-group=OPS-1]", "(1 issue)")
 
       # The credential warning names the issue and field, never the value.
       assert has_element?(
@@ -197,6 +195,37 @@ defmodule KanbanWeb.ImportLive.PreviewTest do
 
       assert has_element?(view, "#import-button[data-importable=true]")
       refute has_element?(view, "#import-button[disabled]")
+    end
+
+    test "an issue to rewrite that looks like it holds a credential is listed apart", ctx do
+      file = %{
+        external_id: "1",
+        url: "https://jira.example/1",
+        size: 3,
+        mime_type: "text/plain",
+        restricted?: false,
+        filename: token()
+      }
+
+      stage_full_items(
+        ctx.run,
+        items() ++
+          [
+            item("STRA-3", [title: "Use #{token()}"] ++ under("STRA-1")),
+            item("STRA-4", [attachments: [file]] ++ under("STRA-1"))
+          ]
+      )
+
+      view = open_page(ctx)
+      list = "#preview-board-STRA .board-held-out li"
+
+      assert has_element?(view, "#preview-board-STRA h3", "that the agent will not see")
+      assert has_element?(view, list, "STRA-3: the title looks like it holds a credential.")
+      assert has_element?(view, list, "STRA-4: a file name or another field looks like")
+      refute has_element?(view, "#preview-board-STRA .board-credentials li", "STRA-3")
+      refute has_element?(view, "#preview-board-OPS .board-held-out")
+      refute render(view) =~ token()
+      assert has_element?(view, "#import-button[data-importable=true]")
     end
 
     test "A blocking error disables Import", ctx do
@@ -311,6 +340,68 @@ defmodule KanbanWeb.ImportLive.PreviewTest do
       refute has_element?(view, "#preview-board-STRA")
     end
 
+    test "a sub-task imported with its started story is not counted as rewritten", ctx do
+      subtask = item("STRA-13", jira_subtask_of("STRA-11"))
+      stage_full_items(ctx.run, [subtask | items()])
+      view = open_page(ctx)
+
+      group = "[data-group=STRA-10]"
+      assert has_element?(view, "#preview-board-STRA .board-tasks [data-column=Backlog]", "1")
+      assert has_element?(view, "#preview-board-STRA .board-rewrite #{group}", "(1 issue)")
+
+      {:ok, _run} = ctx |> scope() |> Imports.leave_in_jira(ctx.run, "STRA-10", "Later", [])
+      render_async(view, 2_000)
+      assert has_element?(view, "#preview-board-STRA .board-left #{group}", "(1 issue)")
+    end
+
+    # The choice about the files is not in the plan, which is built later and so
+    # would show any other choice anyway.
+    test "a choice made while the page loads is not missed", ctx do
+      stage_full_items(ctx.run, items())
+
+      after_page_reads("import_runs", fn ->
+        {:ok, _run} = ctx |> scope() |> Imports.choose_files(ctx.run, :link_only, [])
+      end)
+
+      view = open_page(ctx)
+      assert_received {:page_read, "import_runs"}
+      assert has_element?(view, "#preview-link-only[checked]")
+    end
+
+    # Between the page's reads the choice is made and put back, so to the page
+    # nothing changed, but the build has read it in between.
+    test "a choice made and put back during a build is not left in the plan", ctx do
+      stage_full_items(ctx.run, items())
+      %{pid: page} = view = open_page(ctx)
+      paused = make_ref()
+      test = self()
+
+      after_page_reads("import_runs", fn ->
+        # As :sys.suspend/1 asks it, which the page itself cannot call.
+        send(page, {:system, {test, paused}, :suspend})
+        {:ok, _run} = ctx |> scope() |> Imports.leave_in_jira(ctx.run, "STRA-1", "Later", [])
+      end)
+
+      hold_next_build(view)
+      ctx.run |> map_doing_to_review() |> Fetch.broadcast()
+      assert_receive {^paused, :ok}, 2_000
+      assert_receive {:build_held, builder}, 2_000
+
+      left = Repo.reload!(ctx.run)
+      assert %{"STRA-1" => _choice} = left.options["left_in_jira"]
+      {:ok, _run} = ctx |> scope() |> Imports.undo_leave(left, "STRA-1", [])
+
+      built = Process.monitor(builder)
+      send(builder, :build)
+      assert_receive {:DOWN, ^built, :process, _pid, _reason}, 2_000
+      :sys.resume(page)
+      render_async(view, 2_000)
+
+      assert has_element?(view, "#preview-board-STRA [data-column=Review]", "Review 1")
+      assert has_element?(view, "#preview-board-STRA .board-rewrite [data-group=STRA-1]")
+      refute has_element?(view, "#preview-board-STRA .board-left [data-group=STRA-1]")
+    end
+
     test "while a plan is built again the page says so, and a press leaves the build alone",
          ctx do
       stage_full_items(ctx.run, items())
@@ -342,6 +433,48 @@ defmodule KanbanWeb.ImportLive.PreviewTest do
 
       view |> element("#import-button[data-importable=true]") |> render_click()
       assert_redirect(view, ~p"/imports/#{ctx.run.id}")
+    end
+
+    test "several changes that wait are read at once", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+      reads = &count_page_reads(view.pid, "import_runs", &1)
+
+      once = reads.(fn -> Fetch.broadcast(ctx.run) end)
+      assert once > 0
+
+      burst =
+        reads.(fn ->
+          :sys.suspend(view.pid)
+          for _change <- 1..5, do: Fetch.broadcast(ctx.run)
+          :sys.resume(view.pid)
+        end)
+
+      assert burst == once
+    end
+
+    @tag :capture_log
+    test "a failed plan is built again when the choice goes back to the one before", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+      set_data = "UPDATE import_staged_items SET data = $2 WHERE run_id = $1 AND key = 'OPS-3'"
+
+      %{rows: [[data]]} =
+        Repo.query!(
+          "SELECT data FROM import_staged_items WHERE run_id = $1 AND key = 'OPS-3'",
+          [ctx.run.id]
+        )
+
+      Repo.query!(set_data, [ctx.run.id, [1]])
+      {:ok, left} = ctx |> scope() |> Imports.leave_in_jira(ctx.run, "STRA-1", "Later", [])
+      render_async(view, 2_000)
+      assert has_element?(view, "#preview-failed")
+
+      Repo.query!(set_data, [ctx.run.id, data])
+      {:ok, _run} = ctx |> scope() |> Imports.undo_leave(left, "STRA-1", [])
+      render_async(view, 2_000)
+      refute has_element?(view, "#preview-failed")
+      assert has_element?(view, "#preview-board-STRA .board-rewrite [data-group=STRA-1]")
     end
 
     @tag :capture_log

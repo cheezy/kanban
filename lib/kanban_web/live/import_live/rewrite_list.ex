@@ -16,6 +16,7 @@ defmodule KanbanWeb.ImportLive.RewriteList do
   use KanbanWeb, :html
 
   alias Kanban.Imports.AgentCommands
+  alias Kanban.Tasks.CredentialShapes
 
   # The states an agent can (re)draft and a reviewer can leave in Jira.
   @open_statuses [:pending, :drafted]
@@ -152,13 +153,20 @@ defmodule KanbanWeb.ImportLive.RewriteList do
     """
   end
 
-  @doc "The name of a rewrite: its epic's key and title, or its project's no-epic group."
+  @doc """
+  The name of a rewrite, or of a row of the Rewrite or import page: its epic's
+  key and title, or its project's no-epic group. A title that looks like it holds
+  a credential is hidden, as it is on the preview's sample cards.
+  """
   @spec rewrite_name(map()) :: String.t()
   def rewrite_name(%{epic_key: nil, project: project}) when is_binary(project),
     do: gettext("%{project}: issues with no epic", project: project)
 
-  def rewrite_name(%{epic_key: key, epic_title: title}) when is_binary(title) and title != "",
-    do: "#{key} #{title}"
+  def rewrite_name(%{epic_key: key, epic_title: title}) when is_binary(title) and title != "" do
+    if CredentialShapes.match?(title),
+      do: gettext("%{key} (title hidden: it looks like it holds a credential)", key: key),
+      else: "#{key} #{title}"
+  end
 
   def rewrite_name(%{epic_key: key}) when is_binary(key), do: key
   def rewrite_name(%{group_key: group_key}), do: group_key

@@ -33,6 +33,9 @@ defmodule Kanban.Imports.Rewrite.Bundle.Entry do
   alias Kanban.Imports.Rewrite.SourceIds
   alias Kanban.Tasks.CredentialShapes
 
+  # The most text `credential_text?/1` checks in one go.
+  @joined_bytes 1_000_000
+
   @typedoc """
   A part `Kanban.Imports.Rewrite.Bundle.Cap` can drop: its reference (a
   transition's index, a field's id or a comment's id), the value it is
@@ -106,7 +109,28 @@ defmodule Kanban.Imports.Rewrite.Bundle.Entry do
   a match never spans two values.
   """
   @spec credential_text?(t()) :: boolean()
-  def credential_text?(entry), do: entry |> to_json() |> text_match?()
+  def credential_text?(entry) do
+    json = to_json(entry)
+    json |> strings() |> Enum.intersperse("\n") |> maybe_match?() and text_match?(json)
+  end
+
+  # All at once first, which is much cheaper: a string that matches on its own
+  # also matches on a line of its own, and most entries hold none. A long entry
+  # is left to the check of each string, since a pattern raises when it has to
+  # read on across some millions of characters.
+  defp maybe_match?(lines),
+    do: IO.iodata_length(lines) > @joined_bytes or lines |> IO.iodata_to_binary() |> text_match?()
+
+  defp strings(text) when is_binary(text), do: [text]
+  defp strings(%OrderedObject{values: pairs}), do: Enum.flat_map(pairs, &pair_strings/1)
+  defp strings(values) when is_list(values), do: Enum.flat_map(values, &strings/1)
+
+  defp strings(map) when is_map(map) and not is_struct(map),
+    do: Enum.flat_map(map, &pair_strings/1)
+
+  defp strings(_value), do: []
+
+  defp pair_strings({key, value}), do: strings(key) ++ strings(value)
 
   defp text_match?(text) when is_binary(text), do: CredentialShapes.match?(text)
 

@@ -163,11 +163,7 @@
           <dd class="board-rewrite" style="margin: 0; overflow-wrap: anywhere;">
             {ngettext("%{count} epic or group", "%{count} epics or groups", length(board.rewrite))}
             <span :for={group <- board.rewrite} :key={group.id} data-group={group.id}>
-              · {group_name(group)} ({ngettext(
-                "%{count} not started",
-                "%{count} not started",
-                group.not_started
-              )})
+              · {group_name(group)} ({issue_count(group.issues)})
             </span>
           </dd>
 
@@ -179,11 +175,7 @@
               length(board.left_in_jira)
             )}
             <span :for={group <- board.left_in_jira} :key={group.id} data-group={group.id}>
-              · {group_name(group)} ({ngettext(
-                "%{count} not started",
-                "%{count} not started",
-                group.not_started
-              )})
+              · {group_name(group)} ({issue_count(group.issues)})
             </span>
           </dd>
         </dl>
@@ -225,6 +217,25 @@
             style="margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--ink); line-height: 1.5;"
           >
             <li :for={warning <- board.credential_warnings} style="overflow-wrap: anywhere;">
+              {credential_text(warning)}
+            </li>
+          </ul>
+        </div>
+
+        <div :if={board.held_out != []} style="margin-top: 12px;">
+          <h3 style="margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--ink);">
+            {gettext("Issues to rewrite that the agent will not see")}
+          </h3>
+          <p style="margin: 0 0 4px; font-size: 12.5px; color: var(--ink-2); line-height: 1.5;">
+            {gettext(
+              "Their text looks like it holds a credential. Remove it in Jira and fetch again. Otherwise the agent rewrites the epic without them, and somebody has to drop each one with a reason before sign-off."
+            )}
+          </p>
+          <ul
+            class="board-held-out"
+            style="margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--ink); line-height: 1.5;"
+          >
+            <li :for={warning <- board.held_out} style="overflow-wrap: anywhere;">
               {credential_text(warning)}
             </li>
           </ul>

@@ -66,7 +66,7 @@ defmodule KanbanWeb.ImportLive.Mapping do
 
   defp mount_state(socket, :admin, params) do
     with {:ok, id} <- KanbanWeb.ImportLive.Scope.parse_id(params["id"]),
-         {:ok, run} <- Imports.get_run(socket.assigns.current_scope, id) do
+         {:ok, run} <- open_run(socket, id) do
       {:ok, show_run(socket, run)}
     else
       _missing -> {:ok, missing(socket)}
@@ -75,10 +75,15 @@ defmodule KanbanWeb.ImportLive.Mapping do
 
   defp mount_state(socket, not_admin, _params), do: {:ok, Refusal.to_imports(socket, not_admin)}
 
-  # Subscribed only once get_run/2 has found the run for this scope.
-  defp show_run(socket, run) do
-    if connected?(socket), do: Imports.subscribe_run(socket.assigns.current_scope, run.id)
+  # Subscribed before the run is read, so a change made in between still
+  # reaches the page. subscribe_run/2 checks the scope itself.
+  defp open_run(socket, id) do
+    scope = socket.assigns.current_scope
+    if connected?(socket), do: Imports.subscribe_run(scope, id)
+    Imports.get_run(scope, id)
+  end
 
+  defp show_run(socket, run) do
     socket
     |> assign(
       page_title: gettext("Mapping"),
@@ -326,9 +331,11 @@ defmodule KanbanWeb.ImportLive.Mapping do
   end
 
   defp saved({:error, {:refused, reasons}}, socket) do
+    hidden = MappingForm.hidden_names(socket.assigns.overview)
+
     {:noreply,
      assign(socket,
-       errors: Enum.map(reasons, &MappingMessages.reason/1),
+       errors: Enum.map(reasons, &MappingMessages.reason(&1, hidden)),
        merge_into: merge_target(reasons, socket.assigns)
      )}
   end
@@ -456,7 +463,7 @@ defmodule KanbanWeb.ImportLive.Mapping do
   defp open_editor(socket, label) do
     socket
     |> leave_editor()
-    |> assign(editing: label.id, label_form: label_form(label))
+    |> assign(editing: label.id, label_form: label |> MappingForm.label_values() |> label_form())
   end
 
   # Closes the editor from elsewhere on the page. Cancel closes it too, but

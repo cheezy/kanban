@@ -216,9 +216,36 @@ step.
 The **Rewrite or import** page lists each epic, and each project's issues
 with no epic, with how many issues are started and not started. For each one
 whose not-started work would be rewritten, you can choose **Leave in Jira**
-instead and say why. Its not-started work is then not imported, and the
-report lists it with your reason. **Put back** undoes the choice until you
-import.
+instead and say why. The issues to rewrite are then not imported, and the
+report lists them with your reason. **Put back** undoes the choice until you
+import. A not-started sub-task of a started story is not one of them: it is
+imported with the story either way, so an epic can show more issues as not
+started than it has to rewrite.
+
+An epic or group whose issues were all closed in Jira as won't do, cancelled or
+duplicate, the epic included, says **Not imported: closed in Jira without being
+done**, unless you chose to import all closed work.
+
+To help you choose, the page counts, for each epic or group, the issues to
+rewrite that need the most care. The epic itself is counted only when it has no
+not-started issues, and the page then says that the counts are about the epic:
+
+- they have no description, or one under 100 characters. Pictures, attached
+  files, web addresses and the lines of a table do not count towards the 100;
+- their description has no acceptance criteria: no checklist, and no
+  *Acceptance criteria*, *AC* or *Definition of done* heading. Stride looks for
+  those English headings only, so criteria under a heading in another language,
+  or in a Jira field of their own, are not found;
+- they had not been updated in Jira for 180 days or more when they were
+  fetched;
+- they have no story points and no time estimate;
+- their title has the same words and numbers as an issue in another epic or
+  group;
+- they have five sub-tasks or more, so the work is already split up in Jira.
+
+Where these counts are high, read the rewrite with more care, or leave the work
+in Jira. An epic with none of them shows no such list, and the lists go away
+once you press Import.
 
 After Import, Stride copies the attached files of the issues to rewrite, so
 they stay with the rewrite, unless you choose
@@ -256,7 +283,9 @@ tabs:
 - **Priority**: the Stride priority each Jira priority becomes.
 - **Labels**: each label's name and color. Give a label the name of another
   one to merge the two. **Separate** undoes the merge: the label has the name,
-  the color and the labels merged into it that it had before.
+  the color and the labels merged into it that it had before. A label that looks
+  like it holds a credential is hidden, though Import writes it as it stands
+  unless you give it another name.
 - **People**: the people the fetched issues name who match nobody in your
   Organization. See [Invite unmatched people](#invite-unmatched-people).
 
@@ -304,8 +333,11 @@ Jira and is not verified, so whoever holds that mailbox can accept.
 
 **Preview** shows, per board, the goals and tasks Import will write, the
 columns they land in, how many of them Import archives, the epics rewritten and
-left in Jira, the Jira links that cannot become dependencies, and any text that
-looks like a credential in work imported directly. Anything listed under **Fix
+left in Jira with how many issues that is in each, the Jira links that cannot
+become dependencies, and any text that looks like a credential. Work imported
+directly brings that text along. An issue to be rewritten is kept from the agent
+because of it (see [Rewrite with Claude Code](#6-rewrite-with-claude-code)), so
+remove the text in Jira and fetch again before you import. Anything listed under **Fix
 these before Import** must be fixed first. Choose **Import**. Each board is
 written whole or not at all, and the run page updates as they finish. If
 somebody changes the mapping or what is left in Jira while your preview is open,
@@ -314,11 +346,13 @@ the page says that it is outdated and builds a new one, and you can choose
 
 Each board also shows up to twelve **sample cards**: the first task of each type
 in each column, goals included, drawn as the board will draw them and each
-linked to its Jira issue. Use them to check that your
+linked to its Jira issue. Work to be rewritten has none, since its tasks are
+not written yet. Use the cards to check that your
 [mapping](#check-the-mapping) does what you meant. A sample card shows no
 assignee, because Import matches people when it writes the board, and a goal's
 card leaves its description out. A title or a label that looks like it holds a
-credential is hidden on the card, though Import writes it as it stands. A task
+credential is hidden on the card, though Import writes it as it stands. The
+title of such an epic is hidden on the other import pages too. A task
 whose epic becomes a goal on another board has no goal, and its card says so.
 
 Import copies the files attached in Jira. To copy none, tick **Link to Jira
@@ -374,7 +408,8 @@ reaches a board until you sign it off.
 
 An issue whose text looks like it holds a credential is **held out** of the
 bundle: the agent never sees it, and the rewrite counts it as uncovered until
-someone drops it with a reason.
+someone drops it with a reason. The preview lists these issues before you
+import, each with the field to look at.
 
 ### 7. Review and sign off
 

@@ -13,7 +13,9 @@ defmodule Kanban.Imports.Planner.CredentialScan do
   Import shortens a long title and a long label, which can cut a credential in
   two and leave a part that no longer has its shape. `secret_title?/2` and
   `secret_label?/2` therefore check Jira's whole text too. The preview's sample
-  cards (`Kanban.Imports.Planner.Samples`) hide what they find.
+  cards (`Kanban.Imports.Planner.Samples`) hide what they find, and the Mapping
+  page's labels (`Kanban.Imports.Mapping.Overview`), which belong to many issues,
+  use `secret_name?/2`.
   """
 
   alias Kanban.Imports.Item
@@ -25,11 +27,14 @@ defmodule Kanban.Imports.Planner.CredentialScan do
 
   @typedoc """
   One warning: the issue's key and the field that holds credential-shaped
-  text. `name` is the custom field's name (or id) for `:custom`, else nil.
+  text. `name` is for `:custom` alone: the custom field's name, or its id when it
+  has none or the name looks like a credential itself. `:other` is only for an
+  issue to rewrite, whose bundle holds more than the fields scanned here
+  (`Kanban.Imports.Rewrite.Bundle.credential_warnings/1`).
   """
   @type warning :: %{
           key: String.t(),
-          field: :title | :description | :comments | :labels | :custom,
+          field: :title | :description | :comments | :labels | :custom | :other,
           name: String.t() | nil
         }
 
@@ -60,13 +65,45 @@ defmodule Kanban.Imports.Planner.CredentialScan do
   """
   @spec secret_label?(Item.t(), String.t()) :: boolean()
   def secret_label?(%Item{} = item, name) when is_binary(name),
-    do: credential?(name) or item |> label_sources() |> Enum.any?(&made_from?(name, &1))
+    do: secret_name?(name, label_sources(item))
+
+  @doc """
+  The Jira names in `items` that a label can be made of and that look like they
+  hold a credential, once each, for `secret_name?/2`.
+  """
+  @spec secret_sources([Item.t()]) :: [String.t()]
+  def secret_sources(items) when is_list(items),
+    do: items |> Enum.flat_map(&label_sources/1) |> Enum.uniq() |> Enum.filter(&credential?/1)
+
+  @doc """
+  True when the label name `name` looks like it holds a credential, or was cut
+  from one of the Jira names `sources` that does.
+  """
+  @spec secret_name?(String.t(), [String.t()]) :: boolean()
+  def secret_name?(name, sources) when is_binary(name) and is_list(sources),
+    do: credential?(name) or Enum.any?(sources, &made_from?(name, &1))
 
   # Compared as the mapping compares labels: a label takes the first spelling in
-  # the run, which can be another issue's, in another case.
+  # the run, which can be another issue's, in another case. A label made from a
+  # Jira name ends in as much of that name as fits, so one given another name on
+  # the Mapping page, or only alike at the start, is not made from it.
   defp made_from?(name, source) do
-    credential?(source) and
-      name |> Mapping.label_key() |> String.contains?(start_key(source))
+    credential?(source) and cut_from?(Mapping.label_key(name), Mapping.label_key(source), source)
+  end
+
+  defp cut_from?(key, source_key, source) do
+    key
+    |> ends_from(start_key(source))
+    |> Enum.any?(&String.starts_with?(source_key, &1))
+  end
+
+  # The ends of `key` from each place `start` is found, without the ellipsis a
+  # cut rule label ends in.
+  defp ends_from(key, start) do
+    key = String.trim_trailing(key, "…")
+
+    for {at, _length} <- :binary.matches(key, start),
+        do: binary_part(key, at, byte_size(key) - at)
   end
 
   defp start_key(source),
@@ -108,8 +145,11 @@ defmodule Kanban.Imports.Planner.CredentialScan do
     fields
     |> Enum.sort_by(fn {id, _field} -> id end)
     |> Enum.filter(fn {_id, field} -> value_match?(field.value, @max_depth) end)
-    |> Enum.map(fn {id, field} -> %{key: key, field: :custom, name: field.name || id} end)
+    |> Enum.map(fn {id, field} -> %{key: key, field: :custom, name: shown_name(field, id)} end)
   end
+
+  # A field can be named after the secret it holds.
+  defp shown_name(%{name: name}, id), do: if(name && !credential?(name), do: name, else: id)
 
   defp credential?(text), do: CredentialShapes.match?(text)
 

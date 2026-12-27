@@ -19321,13 +19321,11 @@ msgid_plural "%{count} in progress"
 msgstr[0] "進行中 %{count}件"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
-#: lib/kanban_web/live/import_live/preview.html.heex
 #, elixir-autogen, elixir-format
 msgid "%{count} not started"
 msgid_plural "%{count} not started"
 msgstr[0] "未着手 %{count}件"
 
-#: lib/kanban_web/live/import_live/paths.ex
 #: lib/kanban_web/live/import_live/preview.ex
 #: lib/kanban_web/live/import_live/rewrite_list.ex
 #, elixir-autogen, elixir-format
@@ -19421,13 +19419,6 @@ msgid "Left in Jira"
 msgstr "Jira に残す設定済み"
 
 #: lib/kanban_web/live/import_live/paths.ex
-#: lib/kanban_web/live/import_live/rewrite.ex
-#: lib/kanban_web/live/import_live/show.ex
-#, elixir-autogen, elixir-format
-msgid "Left in Jira. Its not-started work will not be imported."
-msgstr "Jira に残しました。未着手の作業はインポートされません。"
-
-#: lib/kanban_web/live/import_live/paths.ex
 #, elixir-autogen, elixir-format
 msgid "Left on %{time}"
 msgstr "%{time} に残しました"
@@ -19452,11 +19443,6 @@ msgstr "書き直す対象を選べるのは組織管理者だけです。"
 #, elixir-autogen, elixir-format
 msgid "Put back"
 msgstr "元に戻す"
-
-#: lib/kanban_web/live/import_live/paths.ex
-#, elixir-autogen, elixir-format
-msgid "Put back. Its not-started work will be rewritten."
-msgstr "元に戻しました。未着手の作業は書き直されます。"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
 #, elixir-autogen, elixir-format
@@ -19507,11 +19493,6 @@ msgstr "この選択はもう変更できません。"
 #, elixir-autogen, elixir-format
 msgid "Why does this work stay in Jira?"
 msgstr "この作業を Jira に残す理由"
-
-#: lib/kanban_web/live/import_live/paths.html.heex
-#, elixir-autogen, elixir-format
-msgid "Work that has not started is always rewritten, never imported field by field: a copy would arrive with the fields an agent needs left empty. You can leave it in Jira instead."
-msgstr "未着手の作業は常に書き直され、フィールドごとにインポートされることはありません。そのままコピーすると、エージェントが必要とするフィールドが空のまま届くためです。代わりに Jira に残すこともできます。"
 
 #: lib/kanban_web/live/import_live/files_section.ex
 #: lib/kanban_web/live/import_live/paths.html.heex
@@ -22701,6 +22682,7 @@ msgstr "このインポートはキャンセルされたため、マッピング
 
 #: lib/kanban_web/live/import_live/mapping_parts.ex
 #: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#: lib/kanban_web/live/import_live/preview.ex
 #, elixir-autogen, elixir-format
 msgctxt "Jira"
 msgid "%{count} issue"
@@ -22900,6 +22882,7 @@ msgstr "%{key}: ラベルに認証情報が含まれているようです。"
 msgid "Its epic %{key} becomes a goal on the board %{project}, so this task has no goal."
 msgstr "エピック %{key} はボード %{project} のゴールになるため、このタスクにはゴールがありません。"
 
+#: lib/kanban_web/live/import_live/mapping_parts.ex
 #: lib/kanban_web/live/import_live/preview_samples.ex
 #, elixir-autogen, elixir-format
 msgid "Label hidden"
@@ -22914,3 +22897,111 @@ msgstr "何もインポートされていません。新しいプレビューは
 #, elixir-autogen, elixir-format
 msgid "The import has changed. This preview is outdated, and the new one is being built. Import is possible once it is here."
 msgstr "インポートの内容が変わりました。このプレビューは古く、新しいプレビューを作成中です。表示されたらインポートできます。"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} has nearly the same title as an issue in another epic or group"
+msgid_plural "%{count} have nearly the same title as an issue in another epic or group"
+msgstr[0] "%{count}件は、別のエピックまたはグループの課題とほぼ同じタイトルです"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} has no acceptance criteria in its description"
+msgid_plural "%{count} have no acceptance criteria in their descriptions"
+msgstr[0] "%{count}件は、説明に受け入れ基準がありません"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} has no description, or one under %{length} characters"
+msgid_plural "%{count} have no description, or one under %{length} characters"
+msgstr[0] "%{count}件は、説明がないか、%{length}文字未満です"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} has no estimate"
+msgid_plural "%{count} have no estimate"
+msgstr[0] "%{count}件は、見積もりがありません"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} has not been updated in Jira for %{days} days or more"
+msgid_plural "%{count} have not been updated in Jira for %{days} days or more"
+msgstr[0] "%{count}件は、Jira で%{days}日以上更新されていません"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Each epic and group shows where the issues to rewrite are thin in Jira. Those rewrites need the most review, and work nobody has touched in a long time may be better left in Jira."
+msgstr "エピックとグループごとに、書き直す課題の情報が Jira で足りないところを示します。その書き直しは特に念入りな確認が必要です。長い間誰も触れていない作業は、Jira に残すほうがよい場合もあります。"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Of the issues that stay in Jira:"
+msgstr "Jira に残る課題のうち:"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Of the issues to rewrite:"
+msgstr "書き直す課題のうち:"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Left in Jira. The issues that were to be rewritten will not be imported."
+msgstr "Jira に残しました。書き直す予定だった課題はインポートされません。"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Put back. The issues left in Jira will be rewritten."
+msgstr "元に戻しました。Jira に残した課題は書き直されます。"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Work that has not started is rewritten, not imported field by field: a copy would arrive with the fields an agent needs left empty. You can leave it in Jira instead. The one exception is a sub-task of a started story, which is imported with the story."
+msgstr "未着手の作業は書き直され、フィールドごとにインポートされることはありません。そのままコピーすると、エージェントが必要とするフィールドが空のまま届くためです。代わりに Jira に残すこともできます。例外は着手済みのストーリーのサブタスクだけで、ストーリーと一緒にインポートされます。"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} has %{limit} sub-tasks or more"
+msgid_plural "%{count} have %{limit} sub-tasks or more"
+msgstr[0] "%{count}件は、サブタスクが%{limit}件以上あります"
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "%{key} (title hidden: it looks like it holds a credential)"
+msgstr "%{key}（タイトル非表示: 認証情報が含まれているようです）"
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "%{key}: a file name or another field looks like it holds a credential."
+msgstr "%{key}: ファイル名または別のフィールドに認証情報が含まれているようです。"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "(hidden)"
+msgstr "（非表示）"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Issues to rewrite that the agent will not see"
+msgstr "エージェントに表示されない書き直し対象の課題"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Not imported: closed in Jira without being done"
+msgstr "インポートされません: Jira で完了せずにクローズされました"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "The epic has no issues that are not started, so this is about the epic itself:"
+msgstr "このエピックには未着手の課題がないため、以下はエピック自体についてのものです:"
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The name looks like it holds a credential. Import writes it as it stands unless you give the label another name."
+msgstr "名前に認証情報が含まれているようです。ラベルに別の名前を付けない限り、インポートではそのまま書き込まれます。"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Their text looks like it holds a credential. Remove it in Jira and fetch again. Otherwise the agent rewrites the epic without them, and somebody has to drop each one with a reason before sign-off."
+msgstr "テキストに認証情報が含まれているようです。Jira で削除してから、もう一度取得してください。そのままにすると、エージェントはこれらを除いてエピックを書き直し、承認の前に誰かが 1 件ずつ理由を付けて除外する必要があります。"

@@ -124,6 +124,36 @@ defmodule Kanban.Imports.Planner.CredentialScanTest do
         assert [%{field: :labels}] = CredentialScan.scan(item, [label])
       end
     end
+
+    test "a label given another name, or only alike at the start, is not one cut from it" do
+      for {jira, label} <- [
+            {"Use key #{token()}", "Use key vault"},
+            {"platform-#{token()}", "platform-api"}
+          ] do
+        item = item(labels: [jira])
+
+        refute CredentialScan.secret_label?(item, label), label
+        assert CredentialScan.scan(item, [label]) == []
+      end
+    end
+  end
+
+  test "secret_sources/1 and secret_name?/2 judge a label that belongs to many issues" do
+    secret = long_name()
+    items = [item(labels: ["fine", secret]), item(labels: [secret])]
+
+    assert CredentialScan.secret_sources(items) == [secret]
+    assert CredentialScan.secret_sources([]) == []
+
+    assert CredentialScan.secret_name?(secret, [])
+    cut = cut(secret)
+    assert CredentialScan.secret_name?(cut, [secret])
+    refute CredentialScan.secret_name?(cut, [])
+    refute CredentialScan.secret_name?("fine", [secret])
+  end
+
+  test "a custom field named after a credential is warned about by its id" do
+    assert [%{field: :custom, name: "f"}] = scan_field("Token #{token()}", token())
   end
 
   test "secret_title?/2 checks the task's title and the whole Jira title" do

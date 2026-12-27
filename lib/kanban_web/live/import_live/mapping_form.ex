@@ -104,6 +104,23 @@ defmodule KanbanWeb.ImportLive.MappingForm do
   @spec label(term(), Overview.t()) :: Overview.label_row() | nil
   def label(id, overview), do: Enum.find(overview.labels, &(&1.id == id))
 
+  @doc """
+  The name and colour a label's editor opens with. A hidden name is not filled
+  in, so its label is given a new one.
+  """
+  @spec label_values(Overview.label_row()) :: %{name: String.t(), color: String.t()}
+  def label_values(%{secret?: true, color: color}), do: %{name: "", color: color}
+  def label_values(%{name: name, color: color}), do: %{name: name, color: color}
+
+  @doc "The label names of `overview` that the page hides, for its messages."
+  @spec hidden_names(Overview.t()) :: [String.t()]
+  def hidden_names(overview) do
+    for label <- overview.labels,
+        {name, true} <- [{label.name, label.secret?}, {label.jira_name, label.secret_jira?}],
+        uniq: true,
+        do: name
+  end
+
   @doc "The name and colour a label form sent, with an empty string for any other shape."
   @spec label_params(term()) :: %{name: String.t(), color: String.t()}
   def label_params(%{} = params),
@@ -115,14 +132,14 @@ defmodule KanbanWeb.ImportLive.MappingForm do
   defp string(_value), do: ""
 
   @doc """
-  Whether a label form's `params` differ from the name and colour the label with
-  `id` has. A label that is gone counts as edited.
+  Whether a label form's `params` differ from what the editor of the label with
+  `id` opens with (`label_values/1`). A label that is gone counts as edited.
   """
   @spec label_edited?(term(), map(), Overview.t()) :: boolean()
   def label_edited?(id, params, overview) do
     case label(id, overview) do
-      %{name: name, color: color} -> label_params(params) != %{name: name, color: color}
       nil -> true
+      label -> label_params(params) != label_values(label)
     end
   end
 

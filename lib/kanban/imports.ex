@@ -133,8 +133,7 @@ defmodule Kanban.Imports do
   defdelegate cancel_run(scope, run, opts \\ []), to: Fetch
 
   @doc "See `Kanban.Imports.Paths.list_paths/2`."
-  @spec list_paths(Scope.t() | nil, integer()) ::
-          {:ok, %{run: Run.t(), rows: [Paths.row()]}} | {:error, :not_found}
+  @spec list_paths(Scope.t() | nil, integer()) :: {:ok, Paths.page()} | {:error, :not_found}
   defdelegate list_paths(scope, run_id), to: Paths
 
   @doc "See `Kanban.Imports.Paths.leave_in_jira/5`."

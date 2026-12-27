@@ -33,6 +33,21 @@ defmodule KanbanWeb.ImportLive.MappingMessagesTest do
     assert MappingMessages.reason(:unknown_value) =~ "Reload"
   end
 
+  test "reason/2 hides the names the page hides, and any that looks like a credential" do
+    # Built at run time, so no literal token is in the source.
+    token = "ghp_" <> String.duplicate("a", 20)
+    hidden = [token, "deploy ghp_aa"]
+
+    message = MappingMessages.reason({:label_taken, token, "key", "deploy ghp_aa"}, hidden)
+    assert message == "(hidden) cannot be called that: the label (hidden) already is."
+
+    assert MappingMessages.reason({:label_clash, token}, []) =~ "a label called (hidden)"
+    assert MappingMessages.reason({:label_loop, "api", "Web"}, hidden) =~ "api cannot be merged"
+
+    assert MappingMessages.reason(:unknown_value, hidden) ==
+             MappingMessages.reason(:unknown_value)
+  end
+
   test "read_only/1 says why for every status but fetched" do
     messages =
       for status <- Kanban.Imports.Run.statuses(), status != :fetched, into: %{} do

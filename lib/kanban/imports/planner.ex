@@ -27,8 +27,9 @@ defmodule Kanban.Imports.Planner do
        the write places it, section 10.2), the tasks by column and by type, the
        goals, the dropped links, the
        epics to rewrite and those left in Jira, the credential-shaped text
-       found by `Kanban.Imports.Planner.CredentialScan`, and the blocking
-       errors, and picks the board's sample cards
+       found by `Kanban.Imports.Planner.CredentialScan` in the work imported
+       directly and by `Kanban.Imports.Rewrite.Bundle.credential_warnings/1` in
+       the issues to rewrite, and the blocking errors, and picks the board's sample cards
        (`Kanban.Imports.Planner.Samples`).
 
   A **blocking error** stops Import until it is fixed:
@@ -69,20 +70,23 @@ defmodule Kanban.Imports.Planner do
   alias Kanban.Imports.Paths
   alias Kanban.Imports.Planner.CredentialScan
   alias Kanban.Imports.Planner.Samples
+  alias Kanban.Imports.Rewrite.Bundle
+  alias Kanban.Imports.Rewrite.Split
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
   alias Kanban.Imports.Staging
   alias Kanban.Repo
 
   @typedoc """
-  An epic or no-epic group, with its not-started issue count as the
-  Rewrite or import page shows it (the epic's own row left out).
+  An epic or no-epic group, with how many of its issues are rewritten or left
+  in Jira, the epic itself not counted. The Rewrite or import page can show
+  more as not started: a not-started sub-task of a started story is imported.
   """
   @type group :: %{
           id: String.t(),
           epic_key: String.t() | nil,
           project: String.t(),
-          not_started: non_neg_integer()
+          issues: non_neg_integer()
         }
 
   @typedoc """
@@ -99,6 +103,8 @@ defmodule Kanban.Imports.Planner do
   @typedoc """
   What Import would write to one destination board. `archived` counts those of
   its tasks and goals that Import archives, so the board does not show them.
+  `credential_warnings` are about the work imported directly, and `held_out`
+  about the issues to rewrite that the agent would not be sent.
   """
   @type board :: %{
           project: String.t(),
@@ -111,6 +117,7 @@ defmodule Kanban.Imports.Planner do
           rewrite: [group()],
           left_in_jira: [group()],
           credential_warnings: [CredentialScan.warning()],
+          held_out: [CredentialScan.warning()],
           blocking_errors: [blocking_error()],
           samples: [Samples.sample()],
           empty?: boolean()
@@ -174,7 +181,8 @@ defmodule Kanban.Imports.Planner do
     mapped = map_run(run, staged_items)
     # Blocked as the writer sets it (section 10.7), for the sample cards.
     results = Graph.put_blocked(mapped.results, mapped.dependencies.dependencies)
-    boards = boards(Enum.zip(mapped.items, results), mapped)
+    held_out = held_out(mapped.rows, staged_items)
+    boards = boards(Enum.zip(mapped.items, results), mapped, held_out)
 
     finish(run, boards, mapped.undecodable ++ nothing_to_import(boards))
   end
@@ -336,8 +344,8 @@ defmodule Kanban.Imports.Planner do
 
   # One board per project that has an item to map or a row on the Rewrite
   # or import page.
-  defp boards(pairs, mapped) do
-    by_board = by_board(pairs, mapped)
+  defp boards(pairs, mapped, held_out) do
+    by_board = pairs |> by_board(mapped) |> Map.put(:held_out, held_out)
     samples = Samples.context(mapped, &board_of/1)
 
     (Map.keys(by_board.pairs) ++ Map.keys(by_board.rows))
@@ -380,6 +388,7 @@ defmodule Kanban.Imports.Planner do
       dropped_links: Map.get(by_board.dropped, project, []),
       rewrite: rewrite,
       left_in_jira: left,
+      held_out: Map.get(by_board.held_out, project, []),
       empty?: written == [] and rewrite == []
     })
   end
@@ -410,8 +419,31 @@ defmodule Kanban.Imports.Planner do
 
   # The epics and groups rewritten, and those left in Jira.
   defp groups(rows) do
-    {for(row <- rows, row.leavable? and is_nil(row.left_in_jira), do: group(row)),
+    {for(row <- rows, rewritten?(row), do: group(row)),
      for(row <- rows, row.left_in_jira, do: group(row))}
+  end
+
+  defp rewritten?(row), do: row.leavable? and is_nil(row.left_in_jira)
+
+  # By board, the credential-shaped text that would hold an issue out of its
+  # rewrite. An issue that cannot be decoded is left to the rewrite.
+  defp held_out(rows, staged_items) do
+    boards = rewritten_boards(rows)
+
+    staged_items
+    |> sorted_items(boards)
+    |> Enum.flat_map(&Bundle.credential_warnings/1)
+    |> Enum.group_by(&boards[&1.key])
+  end
+
+  defp sorted_items(staged_items, boards) do
+    {items, _undecodable} = decode(staged_items, MapSet.new(boards, &elem(&1, 0)))
+    Enum.sort_by(items, &Split.key_order(&1.external_key))
+  end
+
+  # The board's project of each issue to rewrite, by key.
+  defp rewritten_boards(rows) do
+    for row <- rows, rewritten?(row), key <- row.rewrite, into: %{}, do: {key, row.project}
   end
 
   defp credential_warnings(pairs),
@@ -442,7 +474,7 @@ defmodule Kanban.Imports.Planner do
       id: row.id,
       epic_key: row.epic_key,
       project: row.project,
-      not_started: row.counts.not_started
+      issues: row.rewrite |> List.delete(row.epic_key) |> length()
     }
 
   defp invalid_errors({item, %{skip?: false, valid?: false, warnings: warnings}}, project) do

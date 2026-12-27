@@ -6,6 +6,7 @@ defmodule KanbanWeb.ImportLive.MappingTest do
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.WorkspacesFixtures
+  import KanbanWeb.PageReads
   import Phoenix.LiveViewTest
 
   alias Kanban.Accounts.Scope
@@ -242,6 +243,57 @@ defmodule KanbanWeb.ImportLive.MappingTest do
       refute has_element?(view, "#mapping-label-#{id("api-team")}[data-into]")
     end
 
+    test "a label that looks like a credential is hidden everywhere on the page", ctx do
+      # Built at run time, so no literal token is in the source. Import cuts the
+      # name inside the token, so the label alone no longer looks like one.
+      name = "deploy key for staging ghp_" <> String.duplicate("a", 20)
+      token = String.slice(name, 0, 40)
+      doing = jira_status(:in_progress)
+      stage_full_items(ctx.run, [jira_item("STRA-20", status: doing, labels: [name])])
+
+      view = open_page(ctx, "labels")
+      row = "#mapping-label-#{id(token)}"
+      hidden = fn -> refute render(view) =~ "ghp_" end
+
+      assert has_element?(view, "#{row} [data-label-chip]", "Label hidden")
+
+      assert has_element?(
+               view,
+               "#{row} .mapping-label-secret",
+               "looks like it holds a credential"
+             )
+
+      assert has_element?(view, "#{row} button[aria-label='Edit the label (hidden)']")
+      hidden.()
+
+      # Its editor asks for a new name, and leaving it untouched loses nothing.
+      edit(view, token)
+      assert has_element?(view, "#mapping-label-form")
+      hidden.()
+      edit(view, "backend")
+      refute render(view) =~ "Your label change was not saved."
+      view |> element("#mapping-label-cancel") |> render_click()
+
+      # Another label cannot take its name; the message and the offer hide it.
+      rename(view, "backend", token)
+      assert has_element?(view, "#mapping-errors", "the label (hidden) already is")
+      assert has_element?(view, "#mapping-label-merge", "Merge into (hidden)")
+      view |> element("#mapping-label-merge") |> render_click()
+      loaded(view)
+      assert has_element?(view, "#{row} [data-label-chip]", "Label hidden")
+      hidden.()
+
+      view |> element("#mapping-label-separate-#{id("backend")}") |> render_click()
+      loaded(view)
+
+      # Given another name it is written clean, and only Jira's name is hidden.
+      rename(view, token, "Deploy")
+      assert has_element?(view, "#{row} [data-label-chip]", "Deploy")
+      assert has_element?(view, row, "(hidden) in Jira")
+      refute has_element?(view, "#{row} .mapping-label-secret")
+      hidden.()
+    end
+
     test "a refused Separate offers no merge for the label being edited", ctx do
       view = ctx |> open_page("labels") |> rename("api-team", "Backend")
       view |> element("#mapping-label-merge") |> render_click()
@@ -362,6 +414,18 @@ defmodule KanbanWeb.ImportLive.MappingTest do
   end
 
   describe "rights and other pages" do
+    test "a fetch that finishes while the page loads is not missed", ctx do
+      run = ctx.run |> Ecto.Changeset.change(status: :fetching) |> Repo.update!()
+
+      after_page_reads("import_runs", fn ->
+        run |> Ecto.Changeset.change(status: :fetched) |> Repo.update!() |> Fetch.broadcast()
+      end)
+
+      view = open_page(ctx)
+      assert_received {:page_read, "import_runs"}
+      assert has_element?(view, "#mapping-row-#{id("7")}")
+    end
+
     test "an org-admin demoted while editing is refused and nothing is stored", ctx do
       view = ctx |> open_page() |> pick("7", "Review")
       demote(ctx)

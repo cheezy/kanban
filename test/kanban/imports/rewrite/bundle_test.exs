@@ -392,6 +392,65 @@ defmodule Kanban.Imports.Rewrite.BundleTest do
       refute bundle.bytes =~ "Leaky title"
     end
 
+    test "credential_warnings/1 names a field for each issue that is held out" do
+      token = github_token()
+
+      component = jira_item("PAY-4", components: [%{external_id: "1", name: token}])
+
+      items = [
+        jira_item("PAY-1"),
+        jira_item("PAY-2", title: "Use #{token}", body: "use #{token}"),
+        jira_item("PAY-3", labels: [token]),
+        component
+      ]
+
+      assert Enum.map(items, &Bundle.credential_warnings/1) == [
+               [],
+               [
+                 %{key: "PAY-2", field: :title, name: nil},
+                 %{key: "PAY-2", field: :description, name: nil}
+               ],
+               [%{key: "PAY-3", field: :labels, name: nil}],
+               [%{key: "PAY-4", field: :other, name: nil}]
+             ]
+
+      # It agrees with the bundle, which never names a restricted issue.
+      assert Bundle.build(items, []).held_out == ["PAY-2", "PAY-3", "PAY-4"]
+      assert Bundle.credential_warnings(%{component | restricted?: true}) == []
+    end
+
+    test "credential_warnings/1 agrees with the bundle on a comment's author" do
+      comment = %{jira_comment("Fine", at(1)) | author: %{name: github_token()}}
+      sent = jira_item("PAY-1", comments: [comment])
+      # With no text the comment is not sent, and neither is its author.
+      unsent = jira_item("PAY-2", comments: [%{comment | body: nil}])
+
+      assert Bundle.credential_warnings(sent) == [%{key: "PAY-1", field: :other, name: nil}]
+      assert Bundle.credential_warnings(unsent) == []
+      assert Bundle.build([sent, unsent], []).held_out == ["PAY-1"]
+    end
+
+    test "two values next to each other are never read as one credential" do
+      value = String.duplicate("a1", 12)
+      split = jira_item("PAY-1", labels: ["password:", value])
+      whole = jira_item("PAY-2", labels: ["password: #{value}"])
+
+      assert Bundle.credential_warnings(split) == []
+      assert Bundle.build([split, whole], []).held_out == ["PAY-2"]
+    end
+
+    test "a key header in an issue with millions of characters of comments holds it out" do
+      # Together the comments are longer than the pattern can be read across.
+      text = "plain words " |> String.duplicate(2_700)
+      comments = for minute <- 1..160, do: jira_comment(text, at(minute))
+      header = Enum.join(["-----BEGIN", "PRIVATE", "KEY-----"], " ")
+
+      item = jira_item("PAY-1", labels: [header], comments: comments)
+
+      assert Bundle.build([item], []).held_out == ["PAY-1"]
+      assert Bundle.build([%{item | labels: []}], []).held_out == []
+    end
+
     test "an Atlassian API token holds its issue out" do
       bundle = Bundle.build([jira_item("PAY-1", body: "JIRA_TOKEN=#{atlassian_token()}")], [])
 

@@ -10,6 +10,7 @@ defmodule KanbanWeb.ImportLive.ShowTest do
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.WorkspacesFixtures
+  import KanbanWeb.PageReads
 
   alias Kanban.Accounts.Scope
   alias Kanban.Boards.Board
@@ -89,6 +90,16 @@ defmodule KanbanWeb.ImportLive.ShowTest do
   defp update_run(run, attrs), do: run |> Ecto.Changeset.change(attrs) |> Repo.update!()
 
   describe "the fetch" do
+    test "a fetch that finishes while the page loads is not missed", ctx do
+      after_page_reads("import_runs", fn ->
+        ctx.run |> update_run(status: :fetched) |> Fetch.broadcast()
+      end)
+
+      view = open_page(ctx)
+      assert_received {:page_read, "import_runs"}
+      refute has_element?(view, "#import-run-state", "Fetching from Jira")
+    end
+
     test "Run page shows progress from the PubSub broadcast and Cancel purges", ctx do
       stage_rows(ctx.run, 4)
       view = open_page(ctx)
@@ -467,7 +478,9 @@ defmodule KanbanWeb.ImportLive.ShowTest do
       refute has_element?(view, "#leave-rewrite-modal")
       assert has_element?(view, "#import-rewrite-#{pending.id}[data-status=left_in_jira]")
       refute has_element?(view, "#leave-rewrite-#{pending.id}")
-      assert render(view) =~ "Left in Jira. Its not-started work will not be imported."
+
+      assert render(view) =~
+               "Left in Jira. The issues that were to be rewritten will not be imported."
 
       left = "#import-report-left-#{pending.group_key}"
       assert has_element?(view, "#{left} .left-reason", "Owned by payments")

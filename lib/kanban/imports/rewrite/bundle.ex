@@ -170,6 +170,36 @@ defmodule Kanban.Imports.Rewrite.Bundle do
       else: {[Cap.fit(entry) | sent], held}
   end
 
+  @doc """
+  Why `item`, to be rewritten, would be held out of its bundle: a warning for
+  each field with credential-shaped text, or one for `:other` when the text is
+  only somewhere else in what the bundle sends, a file's name included. Empty
+  for an item that is sent, and for a restricted one, which no bundle names.
+  """
+  @spec credential_warnings(Item.t()) :: [CredentialScan.warning()]
+  def credential_warnings(%Item{restricted?: true}), do: []
+
+  def credential_warnings(%Item{} = item) do
+    case CredentialScan.scan(item, item.labels) do
+      [] -> other_warnings(item)
+      warnings -> warnings
+    end
+  end
+
+  # The description and the comments were scanned, whole, before this. An entry
+  # only splits them into paragraphs, which is most of what it costs to build.
+  defp other_warnings(item) do
+    item = %{item | body: nil, comments: Enum.map(item.comments, &without_text/1)}
+
+    if held_out?(item, Entry.build(item, true)),
+      do: [%{key: item.external_key, field: :other, name: nil}],
+      else: []
+  end
+
+  # A comment with no text at all is not sent, so its author is not either.
+  defp without_text(%{body: body} = comment) when is_binary(body), do: %{comment | body: ""}
+  defp without_text(comment), do: comment
+
   # Checked before the cap, so a credential in a part the cap would drop
   # still holds the issue out.
   defp held_out?(%Item{} = item, entry) do

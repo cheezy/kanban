@@ -70,7 +70,7 @@ defmodule KanbanWeb.ImportLive.Show do
 
   defp mount_state(socket, :admin, params) do
     with {:ok, id} <- KanbanWeb.ImportLive.Scope.parse_id(params["id"]),
-         {:ok, run} <- Imports.get_run(socket.assigns.current_scope, id) do
+         {:ok, run} <- load(socket, id) do
       {:ok, show_run(socket, run)}
     else
       _missing -> {:ok, missing(socket)}
@@ -79,11 +79,15 @@ defmodule KanbanWeb.ImportLive.Show do
 
   defp mount_state(socket, not_admin, _params), do: {:ok, Refusal.to_imports(socket, not_admin)}
 
-  # Subscribed only once the run is loaded through get_run/2, which decides
-  # who may see it.
-  defp show_run(socket, run) do
-    if connected?(socket), do: Imports.subscribe_run(socket.assigns.current_scope, run.id)
+  # Subscribed before the run is read, so a change made in between still
+  # reaches the page. subscribe_run/2 checks the scope itself.
+  defp load(socket, id) do
+    scope = socket.assigns.current_scope
+    if connected?(socket), do: Imports.subscribe_run(scope, id)
+    Imports.get_run(scope, id)
+  end
 
+  defp show_run(socket, run) do
     socket
     |> assign(:page_title, gettext("Jira import"))
     |> assign(:run, run)
@@ -281,7 +285,10 @@ defmodule KanbanWeb.ImportLive.Show do
     {:noreply,
      socket
      |> close_leave()
-     |> put_flash(:info, gettext("Left in Jira. Its not-started work will not be imported."))
+     |> put_flash(
+       :info,
+       gettext("Left in Jira. The issues that were to be rewritten will not be imported.")
+     )
      |> load_lists()}
   end
 

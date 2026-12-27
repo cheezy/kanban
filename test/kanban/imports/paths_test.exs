@@ -150,6 +150,22 @@ defmodule Kanban.Imports.PathsTest do
       assert Enum.all?(rows, &is_nil(&1.left_in_jira))
     end
 
+    test "a row closed without being done is written only when all closed work is", ctx do
+      cancelled = [status: jira_status(:done), resolution: "Won't Do"]
+      stage_full_items(ctx.run, [jira_item("BIG-1", cancelled)])
+
+      path = fn choice ->
+        scope = Map.put(ctx.run.scope, "closed_work", choice)
+        run = ctx.run |> Ecto.Changeset.change(scope: scope) |> Repo.update!()
+        {:ok, %{rows: rows}} = Imports.list_paths(ctx.admin_page_scope, run.id)
+        row = Enum.find(rows, &(&1.id == "no_epic:BIG"))
+        {row.path, row.leavable?}
+      end
+
+      assert path.("recent") == {:closed, false}
+      assert path.("all") == {:import, false}
+    end
+
     test "is not found for a member", ctx do
       member_scope = page_scope(ctx.member, ctx.workspace)
       assert Imports.list_paths(member_scope, ctx.run.id) == {:error, :not_found}
@@ -164,6 +180,88 @@ defmodule Kanban.Imports.PathsTest do
                row.left_in_jira
 
       assert by_id == ctx.admin.id
+    end
+
+    test "gives the signals of each row's not-started issues, as of the fetch", ctx do
+      run = with_fetch_time(ctx.run, ~U[2026-06-30 12:00:00Z])
+
+      stage_full_items(run, [
+        jira_epic("BIG-1", jira_status(:todo)),
+        # Not updated for 180 days when it was fetched, and one day short of it.
+        complete_item("BIG-2", updated_at: ~U[2026-01-01 12:00:00Z]),
+        complete_item("BIG-3", updated_at: ~U[2026-01-02 12:00:00Z]),
+        # Started, so it is imported as it is and only its title counts.
+        jira_item("BIG-4",
+          status: jira_status(:in_progress),
+          parent_external_key: "BIG-1",
+          parent_kind: :epic
+        ),
+        jira_epic("BIG-5", jira_status(:todo)),
+        jira_item("BIG-6",
+          title: "Big-4 issue",
+          parent_external_key: "BIG-5",
+          parent_kind: :epic
+        ),
+        jira_epic("BIG-7", jira_status(:todo)),
+        complete_item("BIG-8", parent_external_key: "BIG-7", updated_at: nil)
+      ])
+
+      {:ok, %{signals: signals}} = Imports.list_paths(ctx.admin_page_scope, run.id)
+
+      assert signals["BIG-1"] == [stale: 1]
+
+      assert signals["BIG-5"] ==
+               [thin_description: 1, no_acceptance_criteria: 1, no_estimate: 1, repeated_title: 1]
+
+      refute Map.has_key?(signals, "BIG-7")
+      refute Map.has_key?(signals, "STRA-20")
+    end
+
+    test "counts staleness from now when the run has no fetch time", ctx do
+      run = with_fetch_time(ctx.run, nil)
+      now = DateTime.utc_now(:second)
+      long_ago = DateTime.add(now, -181, :day)
+      recently = DateTime.add(now, -179, :day)
+
+      stage_full_items(run, [
+        jira_epic("BIG-1", jira_status(:todo)),
+        complete_item("BIG-2", updated_at: long_ago),
+        complete_item("BIG-3", updated_at: recently)
+      ])
+
+      {:ok, %{signals: signals}} = Imports.list_paths(ctx.admin_page_scope, run.id)
+      assert signals["BIG-1"] == [stale: 1]
+    end
+
+    test "gives no signals once the choice is closed", ctx do
+      {:ok, %{signals: open}} = Imports.list_paths(ctx.admin_page_scope, ctx.run.id)
+      assert Map.has_key?(open, "STRA-1")
+
+      with_status(ctx.run, :importing)
+
+      assert {:ok, %{signals: closed, rows: [_row | _rest]}} =
+               Imports.list_paths(ctx.admin_page_scope, ctx.run.id)
+
+      assert closed == %{}
+    end
+
+    defp with_fetch_time(run, at),
+      do: run |> Ecto.Changeset.change(last_fetched_at: at) |> Repo.update!()
+
+    # An issue of the epic BIG-1 that only its last update can be held against.
+    defp complete_item(key, overrides) do
+      jira_item(
+        key,
+        Keyword.merge(
+          [
+            body: String.duplicate("word ", 30) <> "\n\n## Acceptance criteria\n\n- Exports",
+            estimate: 3,
+            parent_external_key: "BIG-1",
+            parent_kind: :epic
+          ],
+          overrides
+        )
+      )
     end
   end
 

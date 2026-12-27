@@ -143,7 +143,8 @@ defmodule Kanban.Imports.PlannerTest do
       assert [%{blocker_key: "STRA-11", blocked_key: "STRA-12", reason: :not_imported}] =
                stra.dropped_links
 
-      assert Enum.map(stra.rewrite, &{&1.id, &1.not_started}) == [{"STRA-1", 2}, {"STRA-10", 2}]
+      # Not STRA-13, a not-started sub-task Import writes with its story.
+      assert Enum.map(stra.rewrite, &{&1.id, &1.issues}) == [{"STRA-1", 2}, {"STRA-10", 1}]
       assert stra.left_in_jira == []
       assert stra.credential_warnings == []
       assert stra.blocking_errors == []
@@ -161,7 +162,7 @@ defmodule Kanban.Imports.PlannerTest do
       assert ops.rewrite == []
 
       assert ops.left_in_jira == [
-               %{id: "OPS-1", epic_key: "OPS-1", project: "OPS", not_started: 1}
+               %{id: "OPS-1", epic_key: "OPS-1", project: "OPS", issues: 1}
              ]
 
       refute ops.empty?
@@ -228,10 +229,49 @@ defmodule Kanban.Imports.PlannerTest do
       assert plan.importable?
     end
 
-    test "credential-shaped text in a rewritten issue is not warned about" do
-      items = replace(fixture_items(), "STRA-2", &%{&1 | body: "token #{token()}"})
+    test "credential-shaped text in an issue to rewrite is warned about apart" do
+      file = %{
+        external_id: "1",
+        url: "https://jira.example/1",
+        size: 3,
+        mime_type: "text/plain",
+        restricted?: false,
+        filename: token()
+      }
 
-      assert Enum.all?(plan(run(), items).boards, &(&1.credential_warnings == []))
+      items =
+        fixture_items()
+        |> replace("STRA-12", &%{&1 | attachments: [file]})
+        |> replace("STRA-3", &%{&1 | labels: [token()], title: "Use #{token()}"})
+        |> replace("STRA-2", &%{&1 | body: "token #{token()}"})
+
+      plan = plan(run(), items)
+
+      assert Enum.all?(plan.boards, &(&1.credential_warnings == []))
+
+      assert board(plan, "STRA").held_out == [
+               %{key: "STRA-2", field: :description, name: nil},
+               %{key: "STRA-3", field: :title, name: nil},
+               %{key: "STRA-3", field: :labels, name: nil},
+               %{key: "STRA-12", field: :other, name: nil}
+             ]
+
+      refute inspect(plan) =~ token()
+      # A warning, not a blocking error.
+      assert plan.importable?
+    end
+
+    test "an issue no agent would be sent anyway is not warned about" do
+      secret = &%{&1 | body: "token #{token()}"}
+
+      items =
+        fixture_items()
+        # Left in Jira, restricted, and imported directly.
+        |> replace("OPS-2", secret)
+        |> replace("STRA-2", &%{secret.(&1) | restricted?: true})
+        |> replace("STRA-11", secret)
+
+      assert Enum.all?(plan(run(), items).boards, &(&1.held_out == []))
     end
 
     test "a run where every epic is left in Jira has nothing to import" do
@@ -532,13 +572,12 @@ defmodule Kanban.Imports.PlannerTest do
       {:ok, %{plan: plan}} = Imports.preview(ctx.admin_scope, ctx.run.id)
       {:ok, %{rows: rows}} = Imports.list_paths(ctx.admin_scope, ctx.run.id)
 
-      planned_rewrite = for b <- plan.boards, g <- b.rewrite, do: {g.id, g.not_started}
-      planned_left = for b <- plan.boards, g <- b.left_in_jira, do: {g.id, g.not_started}
+      planned_rewrite = for b <- plan.boards, g <- b.rewrite, do: {g.id, g.issues}
+      planned_left = for b <- plan.boards, g <- b.left_in_jira, do: {g.id, g.issues}
 
-      paths_rewrite =
-        for r <- rows, r.leavable?, is_nil(r.left_in_jira), do: {r.id, r.counts.not_started}
-
-      paths_left = for r <- rows, r.left_in_jira, do: {r.id, r.counts.not_started}
+      issues = &(&1.rewrite |> List.delete(&1.epic_key) |> length())
+      paths_rewrite = for r <- rows, r.leavable?, is_nil(r.left_in_jira), do: {r.id, issues.(r)}
+      paths_left = for r <- rows, r.left_in_jira, do: {r.id, issues.(r)}
 
       assert Enum.sort(planned_rewrite) == Enum.sort(paths_rewrite)
       assert Enum.sort(planned_left) == Enum.sort(paths_left)

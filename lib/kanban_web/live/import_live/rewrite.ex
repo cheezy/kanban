@@ -284,7 +284,10 @@ defmodule KanbanWeb.ImportLive.Rewrite do
     {:noreply,
      socket
      |> close_leave()
-     |> put_flash(:info, gettext("Left in Jira. Its not-started work will not be imported."))
+     |> put_flash(
+       :info,
+       gettext("Left in Jira. The issues that were to be rewritten will not be imported.")
+     )
      |> push_navigate(to: ~p"/imports/#{socket.assigns.page.rewrite.run_id}")}
   end
 

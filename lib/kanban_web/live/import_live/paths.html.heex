@@ -41,7 +41,7 @@
         style="margin: 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
       >
         {gettext(
-          "Work that has not started is always rewritten, never imported field by field: a copy would arrive with the fields an agent needs left empty. You can leave it in Jira instead."
+          "Work that has not started is rewritten, not imported field by field: a copy would arrive with the fields an agent needs left empty. You can leave it in Jira instead. The one exception is a sub-task of a started story, which is imported with the story."
         )}
       </p>
       <p
@@ -80,6 +80,16 @@
         {gettext("Nothing was fetched for this import.")}
       </p>
 
+      <p
+        :if={@signals != %{}}
+        id="paths-signals-note"
+        style="margin: 0 0 10px; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
+      >
+        {gettext(
+          "Each epic and group shows where the issues to rewrite are thin in Jira. Those rewrites need the most review, and work nobody has touched in a long time may be better left in Jira."
+        )}
+      </p>
+
       <ul
         :if={@rows != []}
         style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;"
@@ -109,6 +119,18 @@
                 row.counts.in_progress
               )} · {ngettext("%{count} done", "%{count} done", row.counts.done)}
             </p>
+            <div
+              :if={@signals[row.id]}
+              class="path-signals"
+              style="margin: 4px 0 0; font-size: 12.5px; color: var(--ink-2); line-height: 1.5; font-variant-numeric: tabular-nums;"
+            >
+              <p style="margin: 0;">{KanbanWeb.ImportLive.Paths.signals_label(row)}</p>
+              <ul style="list-style: disc; margin: 0; padding: 0 0 0 18px;">
+                <li :for={{signal, count} <- @signals[row.id]} :key={signal} data-signal={signal}>
+                  {KanbanWeb.ImportLive.Paths.signal_text({signal, count})}
+                </li>
+              </ul>
+            </div>
             <p
               class="path-action"
               style="margin: 4px 0 0; font-size: 13px; font-weight: 500; color: var(--ink);"

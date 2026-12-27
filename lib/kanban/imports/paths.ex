@@ -8,8 +8,10 @@ defmodule Kanban.Imports.Paths do
   needs, `Kanban.Imports.Staging.split_items/1`) and returns one row per
   entry of `Kanban.Imports.Rewrite.Split`: one per epic and one per
   project's issues with no epic, with the counts, the path and the
-  not-started keys that would be rewritten. Not-started work is never
-  imported directly; an org-admin may only leave it in Jira.
+  not-started keys that would be rewritten. While the run is `fetched` it also
+  gives each row's quality signals (`Kanban.Imports.Rewrite.Signals`).
+  Not-started work is never imported directly; an org-admin may only leave it
+  in Jira.
 
   `leave_in_jira/5` records that choice for one row, with a required reason,
   the user who made it and when, in the run's `options` under
@@ -43,6 +45,7 @@ defmodule Kanban.Imports.Paths do
   alias Kanban.Imports
   alias Kanban.Imports.Fetch
   alias Kanban.Imports.Queries
+  alias Kanban.Imports.Rewrite.Signals
   alias Kanban.Imports.Rewrite.Split
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
@@ -54,7 +57,11 @@ defmodule Kanban.Imports.Paths do
   # Long enough for a sentence or two of why; the audit log keeps up to 2,000.
   @reason_max 500
 
-  @typedoc "What the page shows for one epic or no-epic group."
+  @typedoc """
+  What the page shows for one epic or no-epic group. Its `path` is `:closed`
+  only when nothing of the row is written: a run that imports all closed work
+  writes it, archived, so the path is `:import`.
+  """
   @type row :: %{
           id: String.t(),
           epic_key: String.t() | nil,
@@ -66,6 +73,13 @@ defmodule Kanban.Imports.Paths do
           rewrite: [String.t()],
           leavable?: boolean(),
           left_in_jira: left() | nil
+        }
+
+  @typedoc "A run with its rows, and the quality signals of each row that has any, by row id."
+  @type page :: %{
+          run: Run.t(),
+          rows: [row()],
+          signals: %{String.t() => Signals.counts()}
         }
 
   @typedoc "A row left in Jira: the reason, who chose it and when."
@@ -94,16 +108,37 @@ defmodule Kanban.Imports.Paths do
 
   @doc """
   The run `run_id` with its rows, in the order of
-  `Kanban.Imports.Rewrite.Split.split/2`. `{:error, :not_found}` for anyone
-  who cannot import into the scope's destination workspace
-  (`Kanban.Imports.get_run/2`). Writes nothing.
+  `Kanban.Imports.Rewrite.Split.split/2`, and the quality signals of their
+  not-started issues (`Kanban.Imports.Rewrite.Signals`) by row id. The signals
+  help choose what to leave in Jira, so they are read only while that choice is
+  open: `signals` is empty for a run that is not `fetched`.
+  `{:error, :not_found}` for anyone who cannot import into the scope's
+  destination workspace (`Kanban.Imports.get_run/2`). Writes nothing.
   """
   @spec list_paths(Scope.t() | nil, integer()) ::
-          {:ok, %{run: Run.t(), rows: [row()]}} | {:error, :not_found}
+          {:ok, page()} | {:error, :not_found}
   def list_paths(scope, run_id) when is_integer(run_id) do
     with {:ok, run} <- Imports.get_run(scope, run_id) do
-      {:ok, %{run: run, rows: rows(run)}}
+      items = Staging.split_items(run)
+      rows = run |> split_rows(items) |> with_names()
+      {:ok, %{run: run, rows: rows, signals: signals(run, rows, items)}}
     end
+  end
+
+  # An issue's age is counted from the fetch, the last time Jira was asked.
+  defp signals(%Run{status: :fetched} = run, rows, items) do
+    as_of = run.last_fetched_at || DateTime.utc_now(:second)
+    issue_signals = Staging.map_not_started(run, &Signals.issue_signals(&1, as_of))
+    titles = Map.new(items, &{&1.key, &1.data["title"]})
+    Signals.by_row(rows, issue_signals, titles, sub_task_counts(items))
+  end
+
+  defp signals(_run, _rows, _items), do: %{}
+
+  defp sub_task_counts(items) do
+    items
+    |> Enum.filter(&(&1.data["kind"] == "subtask"))
+    |> Enum.frequencies_by(& &1.parent_key)
   end
 
   @doc """
@@ -192,15 +227,19 @@ defmodule Kanban.Imports.Paths do
   def split_rows(%Run{} = run, staged_items) when is_list(staged_items) do
     titles = epic_titles(staged_items)
     left = left_choices(run)
+    closed = closed_path(run)
 
     run
     |> Split.split(staged_items)
-    |> Enum.map(&row(&1, titles, left))
+    |> Enum.map(&row(&1, titles, left, closed))
   end
 
-  defp rows(run) do
-    rows = split_rows(run, Staging.split_items(run))
+  # Work closed without being done is written, archived, only when the run
+  # imports all closed work.
+  defp closed_path(run),
+    do: if(Imports.Scope.chosen(run.scope).closed_work == "all", do: :import, else: :closed)
 
+  defp with_names(rows) do
     names =
       rows
       |> Enum.flat_map(&List.wrap(&1.left_in_jira))
@@ -210,7 +249,7 @@ defmodule Kanban.Imports.Paths do
     Enum.map(rows, &with_name(&1, names))
   end
 
-  defp row(entry, titles, left) do
+  defp row(entry, titles, left, closed) do
     id = group_id(entry)
 
     %{
@@ -218,7 +257,7 @@ defmodule Kanban.Imports.Paths do
       epic_key: entry.epic_key,
       epic_title: entry.epic_key && Map.get(titles, entry.epic_key),
       project: entry.project,
-      path: entry.path,
+      path: if(entry.path == :closed, do: closed, else: entry.path),
       counts: entry.counts,
       import: entry.import,
       rewrite: entry.rewrite,
