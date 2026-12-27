@@ -381,9 +381,16 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     end
   end
 
-  # The target lookups of a load of the wall and of a live refresh of it.
+  # The target lookups of a load of the wall and of a live refresh of it. The first
+  # page is closed again, as in `count_load/1`; a caller that seeds more closes the
+  # second.
   defp wall_target_lookups(conn) do
-    load = count_goal_target_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents") end)
+    load =
+      count_goal_target_queries(fn ->
+        {:ok, view, _html} = live(conn, ~p"/agents")
+        GenServer.stop(view.pid)
+      end)
+
     {:ok, view, _html} = live(conn, ~p"/agents")
 
     refresh =
@@ -400,7 +407,8 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
   # it once for all the tiles.
   test "the wall runs one target lookup on a load", %{conn: conn, user: user} do
     seed_targeted_agents(user, 2)
-    assert {1, 1, _view} = wall_target_lookups(conn)
+    assert {1, 1, view} = wall_target_lookups(conn)
+    GenServer.stop(view.pid)
 
     # Three times the tiles still take one lookup.
     seed_targeted_agents(user, 4)

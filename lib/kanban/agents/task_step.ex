@@ -18,6 +18,8 @@ defmodule Kanban.Agents.TaskStep do
     * `awaiting_review`: whether a Review task still waits for a decision
       (`Kanban.Reviews.pending_review?/1`). One whose reviewer asked for changes
       stays in Review until its agent moves it, and waits for no one there.
+    * `changes_requested`: whether that is why a Review task waits for no one. One can
+      also be approved and not moved yet, or need no review.
 
   Only step names and times reach the roster, never a reason or a command.
   The fields reach the apps only in Phase 11 (section 13.4):
@@ -38,7 +40,8 @@ defmodule Kanban.Agents.TaskStep do
           step_started_at: DateTime.t() | nil,
           live_reporting: boolean(),
           waiting_since: DateTime.t() | nil,
-          awaiting_review: boolean()
+          awaiting_review: boolean(),
+          changes_requested: boolean()
         }
 
   @doc "Each held task's current step, keyed by task id."
@@ -59,7 +62,8 @@ defmodule Kanban.Agents.TaskStep do
       step_started_at: started_at,
       live_reporting: live_reporting?(task, step),
       waiting_since: nil,
-      awaiting_review: false
+      awaiting_review: false,
+      changes_requested: false
     }
   end
 
@@ -69,7 +73,8 @@ defmodule Kanban.Agents.TaskStep do
       step_started_at: nil,
       live_reporting: Liveness.heartbeat?(task),
       waiting_since: Reviews.waiting_since(task),
-      awaiting_review: Reviews.pending_review?(task)
+      awaiting_review: Reviews.pending_review?(task),
+      changes_requested: Map.get(task, :review_status) == :changes_requested
     }
   end
 

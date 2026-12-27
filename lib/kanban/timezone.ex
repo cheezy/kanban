@@ -82,6 +82,14 @@ defmodule Kanban.Timezone do
   end
 
   @doc """
+  The next midnight in `timezone` after `now`, as a UTC `DateTime`: when every
+  "today" of that zone starts again. An unknown zone falls back to UTC.
+  """
+  @spec next_local_midnight(String.t(), DateTime.t()) :: DateTime.t()
+  def next_local_midnight(timezone, %DateTime{} = now),
+    do: now |> local_date(timezone) |> Date.add(1) |> start_of_local_day(timezone)
+
+  @doc """
   The UTC `DateTime` of the last second (23:59:59) of `date` in `timezone` — the
   local day's end as an instant to compare against UTC-stored timestamps.
 

@@ -70,6 +70,20 @@ defmodule KanbanWeb.AgentsChannelTest do
     subscribe_and_join(socket, AgentsChannel, "me:agents")
   end
 
+  defp finish_now(task) do
+    task
+    |> Ecto.Changeset.change(status: :completed, completed_at: DateTime.utc_now(:second))
+    |> Repo.update!()
+  end
+
+  # What is left of the channel's timer, or nil when it has none.
+  defp remaining_ms(socket) do
+    case :sys.get_state(socket.channel_pid).assigns.rebuild_timer do
+      nil -> nil
+      timer -> Process.read_timer(timer)
+    end
+  end
+
   defp join!(device) do
     {:ok, _reply, socket} = join_result(device)
     socket
@@ -735,6 +749,32 @@ defmodule KanbanWeb.AgentsChannelTest do
       assert_push "agents", %{data: %{agents: []}}, 500
     end
 
+    test "the me:agents push goes back to the idle row when a session between tasks ends", ctx do
+      alias Kanban.AgentActivity.Sessions
+      alias Kanban.AgentSessionsFixtures
+
+      task_fixture(ctx.cols["Backlog"], %{
+        created_by_agent: "Claude",
+        created_by_id: ctx.user.id
+      })
+
+      join!(ctx.device)
+      assert_push "agents", %{data: %{agents: [idle]}}
+      assert %{status: :idle, current_task: nil, between_tasks: []} = idle
+
+      token = AgentSessionsFixtures.session_token_fixture(ctx.user, ctx.board)
+      session = %{agent_name: "Claude", activity: "after_goal"}
+      AgentSessionsFixtures.live_session_fixture(token, session)
+
+      assert_push "agents", %{data: %{agents: [between]}}, 500
+      assert between.status == :working
+      assert between.current_task == %{identifier: "Between tasks", title: "Running after_goal"}
+
+      assert {:ok, 1} = Sessions.end_for_token(token)
+      assert_push "agents", %{data: %{agents: [ended]}}, 500
+      assert %{status: :idle, current_task: nil, between_tasks: []} = ended
+    end
+
     test "a session ended on a claim schedules a rebuild and push", ctx do
       alias Kanban.AgentActivity.Sessions
 
@@ -749,6 +789,42 @@ defmodule KanbanWeb.AgentsChannelTest do
       assert {:ok, 1} = Sessions.end_for_token(token)
       assert pending?(socket)
       assert_push "agents", %{data: %{agents: []}}, 500
+    end
+
+    test "what was finished today leaves at midnight in the device's time zone", ctx do
+      ctx.device |> Ecto.Changeset.change(time_zone: "Asia/Tokyo") |> Repo.update!()
+      task = ctx.cols["Done"] |> agent_task(%{created_by_id: ctx.user.id}) |> finish_now()
+
+      socket = join!(ctx.device)
+      assert_push "agents", %{data: %{agents: [%{current_task: finished}]}}
+      assert finished == %{identifier: "Finished today", title: "1"}
+
+      # The timer runs until then.
+      now = DateTime.utc_now()
+      midnight = Kanban.Timezone.next_local_midnight("Asia/Tokyo", now)
+      left = DateTime.diff(midnight, now, :millisecond)
+      assert_in_delta remaining_ms(socket), left, 5_000
+
+      # The same as the day turning: the task was finished the day before.
+      yesterday = :second |> DateTime.utc_now() |> DateTime.add(-1, :day)
+      task |> Ecto.Changeset.change(completed_at: yesterday) |> Repo.update!()
+      send(socket.channel_pid, :time_passed)
+
+      assert_push "agents", %{data: %{agents: [%{current_task: nil, today: 0}]}}, 500
+      assert remaining_ms(socket) == nil
+    end
+
+    test "a session that goes silent before midnight sets the timer, not the day", ctx do
+      ctx.cols["Done"] |> agent_task(%{created_by_id: ctx.user.id}) |> finish_now()
+      token = Kanban.AgentSessionsFixtures.session_token_fixture(ctx.user, ctx.board)
+      silent_ms = Kanban.AgentSessionsFixtures.silent_seconds() * 1000
+      signal_at = DateTime.add(DateTime.utc_now(), -silent_ms + 60_000, :millisecond)
+      session = %{agent_name: "Claude"}
+      Kanban.AgentSessionsFixtures.live_session_fixture(token, session, now: signal_at)
+
+      socket = join!(ctx.device)
+      assert_push "agents", _payload
+      assert_in_delta remaining_ms(socket), 60_000, 5_000
     end
 
     test "a session that goes silent is pushed away with no broadcast", ctx do

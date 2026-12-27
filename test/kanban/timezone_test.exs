@@ -139,6 +139,27 @@ defmodule Kanban.TimezoneTest do
     end
   end
 
+  describe "next_local_midnight/2" do
+    test "is the start of the zone's next day, whatever the UTC day is" do
+      now = ~U[2026-06-21 23:30:00Z]
+
+      assert Timezone.next_local_midnight("Etc/UTC", now) == ~U[2026-06-22 00:00:00Z]
+      assert Timezone.next_local_midnight("America/Edmonton", now) == ~U[2026-06-22 06:00:00Z]
+      # Already the 22nd in Tokyo.
+      assert Timezone.next_local_midnight("Asia/Tokyo", now) == ~U[2026-06-22 15:00:00Z]
+    end
+
+    test "at midnight it is the next one" do
+      assert Timezone.next_local_midnight("Etc/UTC", ~U[2026-06-22 00:00:00Z]) ==
+               ~U[2026-06-23 00:00:00Z]
+    end
+
+    test "falls back to UTC for an unknown zone" do
+      assert Timezone.next_local_midnight("Not/ARealZone", ~U[2026-06-21 23:30:00Z]) ==
+               ~U[2026-06-22 00:00:00Z]
+    end
+  end
+
   describe "end_of_local_day/2" do
     test "returns the UTC instant of local end-of-day for a zone west of UTC" do
       # 23:59:59 Jun 21 in Edmonton (MDT, UTC-6) is 05:59:59 UTC on Jun 22.

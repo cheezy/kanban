@@ -136,7 +136,7 @@ still in `goals`.
   has one in Review and none in Doing, and `idle` otherwise. An agent with a
   live session between tasks (a signal within the Silent threshold and no
   claim) keeps its status but counts toward the working count, once for each
-  such session (the count also adds one for each task an agent holds in Doing), and an agent with only such a session is listed as `idle`.
+  such session (the count also adds one for each task an agent holds in Doing), and an agent with only such a session is listed as `idle`, or `working` for [an older app](#agents-with-no-task-in-doing).
 - `stuck` is `true` when one of its Doing tasks has stalled: 30 minutes with
   no heartbeat when the agent's current claim has sent one, or 60 minutes with
   no activity when it has not (an agent on an older plugin). The claim itself
@@ -162,7 +162,9 @@ still in `goals`.
   `dormant` is always `false` here. The field stays so older apps still
   decode the list.
 - `current_task` is its task in Doing, or `null`. An older app gets a
-  [text about the agent](#the-text-for-older-apps) in its `title`.
+  [text about the agent](#the-text-for-older-apps) in its `title`, and for some
+  agents with no task in Doing a
+  [text in place of `null`](#agents-with-no-task-in-doing).
 - `current_tasks` lists every task the agent holds in Doing or Review, Doing
   first and newest activity first within each, or `[]` when it is idle. Each
   item carries only `identifier`, `title`, `column` (`doing` or `review`) and
@@ -175,7 +177,7 @@ still in `goals`.
   `null` when it sent none, and
   `last_signal_at`, the ISO 8601 UTC time of its last signal. It never
   carries the session key, a token or a board. Such a session leaves
-  `status` unchanged and counts toward the working count (the
+  `status` unchanged, but for [an older app](#agents-with-no-task-in-doing), and counts toward the working count (the
   `agents_working` of [`GET /api/me/decisions`](me_decisions.md)), once for
   each session.
 - `today` and `last_7d` count the tasks it completed today and in the last 7
@@ -217,6 +219,30 @@ Doing shows the one that comes first on `/agents`, with its own `identifier`,
 and the text ends with ` · +2 more` for the others. An agent that does not
 report live keeps the plain title. The text is in the device's language, on one
 line, and holds no time (`KanbanWeb.API.Me.AgentRowText`).
+
+##### Agents with no task in Doing
+
+The same app shows next to nothing for an agent whose `current_task` is
+`null`, so for those versions it is the first of these:
+
+| `identifier` | `title` | When |
+|---|---|---|
+| `W2711` | `Waiting for review · Add the member table` | It has a task waiting for review: the one that has waited longest |
+| `W2711` | `Changes requested · Add the member table` | None waits, and a reviewer asked for changes on a task still in Review |
+| `W2711` | `Add the member table` | Its task in Review waits for nothing, such as an approved one that has not moved yet |
+| `Between tasks` | `Running after_review` | It has a live session between tasks: what the newest one runs, or `Working` when it named no activity |
+| `Finished today` | `3` | It is idle and its `today` is not 0 |
+
+` · +1 more` at the end counts its other tasks in the same state. With none of
+these, `current_task` stays `null`. The app prints `identifier` and `title`
+with ` · ` between them, so the last two put a phrase where the identifier is:
+it names no task.
+
+For those versions an agent between tasks also has the `status` `working`
+instead of `idle`, so its row does not say Idle while the working count
+includes it. The working count itself is the same for every version.
+
+##### Which apps get it
 
 It is a text for old versions and not a new meaning of the field: show it as it
 is and never parse it. From 1.1.0 on, `title` is the plain title, and

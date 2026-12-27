@@ -4870,6 +4870,7 @@ msgstr "Teststrategie"
 #: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
 #: lib/kanban_web/emails/digest_email.ex
 #: lib/kanban_web/live/agents_live/components/finished_today.ex
 #, elixir-autogen, elixir-format
@@ -4890,6 +4891,7 @@ msgstr "Workflow-Schritte"
 
 #: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
 #: lib/kanban_web/live/agents_live/components/wall.ex
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
@@ -5875,6 +5877,7 @@ msgstr "Änderungen angefordert"
 msgid "(no description)"
 msgstr "(keine Beschreibung)"
 
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
 #: lib/kanban_web/notification_labels.ex
 #: lib/kanban_web/review_report_helpers/tokens.ex
 #, elixir-autogen, elixir-format
@@ -20869,6 +20872,7 @@ msgid "After review"
 msgstr "Nach dem Review"
 
 #: lib/kanban_web/components/wall_tile.ex
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
 #: lib/kanban_web/live/agents_live/components/status_pills.ex
 #, elixir-autogen, elixir-format
 msgid "Between tasks"
@@ -21876,6 +21880,7 @@ msgstr "Prüfen"
 msgid "A person"
 msgstr "Eine Person"
 
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
 #: lib/kanban_web/live/agents_live/components/finished_today.ex
 #, elixir-autogen, elixir-format
 msgid "Finished today"
@@ -23640,3 +23645,9 @@ msgstr "Hat eine Frage an Sie"
 msgctxt "app agent row"
 msgid "Needs your permission"
 msgstr "Braucht Ihre Freigabe"
+
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
+#, elixir-autogen, elixir-format
+msgctxt "app agent row"
+msgid "Running %{activity}"
+msgstr "Führt %{activity} aus"

@@ -7,6 +7,7 @@ defmodule Kanban.Tasks.ColumnLocks do
   Backlog), `Kanban.Tasks.Creation` (a task created under a goal),
   `Kanban.Tasks.LockedGoalPlacement` (a goal re-placement, D373),
   `Kanban.Tasks.AfterGoalLock` (a goal's `after_goal` success, D519),
+  `Kanban.Tasks.AgentWorkflow.Completion` (a completion that goes on to Done),
   `Kanban.Tasks.Archiving` (a goal restored with its tasks, D552),
   `Kanban.Columns.delete_column/2` (a column delete, D456),
   `Kanban.Tasks.ClaimRelease` (a user's claims on every board),

@@ -31,7 +31,13 @@
               several tasks in Doing the row shows the most urgent one and ends
               with <em>+2 more</em>. The text is in the device's language. An
               agent on a plugin that does not report live keeps the plain
-              title. This is for app versions before 1.1.0;
+              title. An agent with no task in Doing has a text too:
+              <em>W2711 · Waiting for review · Add the member table</em> for
+              the task that has waited longest, <em>Changes requested</em> when
+              a reviewer sent it back,
+              <em>Between tasks · Running after_review</em>, now with the pill
+              Doing instead of Idle, and <em>Finished today · 3</em> for an idle
+              agent. This is for app versions before 1.1.0;
               <code>GET /api/me/agents</code> and the <code>me:agents</code>
               channel give later ones the plain title. A deployment changes the
               version with <code>STRIDE_IOS_LIVE_AGENTS_VERSION</code> and
@@ -821,6 +827,14 @@
             class="list-disc list-inside mb-4 ml-4 space-y-2 text-[13px] leading-relaxed"
             style="color: var(--ink-2);"
           >
+            <li>
+              <strong>A task that needs no review no longer passes through Review
+              for others to see.</strong>
+              Completing it moved it to Review and then to Done in two steps, so a
+              page or app that looked in between showed it waiting for review for a
+              moment. Both moves are now saved together. If the move to Done fails,
+              the task stays in Doing and can be completed again.
+            </li>
             <li>
               <strong>A board deleted at the wrong moment no longer stops the apps' live
               updates.</strong>

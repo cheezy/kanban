@@ -168,7 +168,8 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
   # (W490) — the same context primitive the auto-done /complete path uses
   # — so the after_goal-on-mark_reviewed wiring is not a fork (W491 pitfall
   # repeated here: do not duplicate the after_goal logic). Returns
-  # `{:ok, {tag, completed_goal_id}}`, as `run_auto_done_transaction/2` does.
+  # `{:ok, {tag, completed_goal_id}}`, the two that
+  # `Completion.move_on_to_done/2` answers with.
   defp run_move_to_done_transaction(task, user, done_column) do
     Repo.transaction(fn ->
       next_position = Positioning.get_next_position_locked(done_column)

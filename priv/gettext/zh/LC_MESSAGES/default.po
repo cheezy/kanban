@@ -4862,6 +4862,7 @@ msgstr "测试策略"
 #: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/components/live_agent_panel.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
 #: lib/kanban_web/emails/digest_email.ex
 #: lib/kanban_web/live/agents_live/components/finished_today.ex
 #, elixir-autogen, elixir-format
@@ -4882,6 +4883,7 @@ msgstr "工作流步骤"
 
 #: lib/kanban_web/components/agent_step_chip.ex
 #: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
 #: lib/kanban_web/live/agents_live/components/wall.ex
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
@@ -5861,6 +5863,7 @@ msgstr "已请求修改"
 msgid "(no description)"
 msgstr "（无描述）"
 
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
 #: lib/kanban_web/notification_labels.ex
 #: lib/kanban_web/review_report_helpers/tokens.ex
 #, elixir-autogen, elixir-format
@@ -20731,6 +20734,7 @@ msgid "After review"
 msgstr "审核后"
 
 #: lib/kanban_web/components/wall_tile.ex
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
 #: lib/kanban_web/live/agents_live/components/status_pills.ex
 #, elixir-autogen, elixir-format
 msgid "Between tasks"
@@ -21728,6 +21732,7 @@ msgstr "审查"
 msgid "A person"
 msgstr "某位成员"
 
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
 #: lib/kanban_web/live/agents_live/components/finished_today.ex
 #, elixir-autogen, elixir-format
 msgid "Finished today"
@@ -23466,3 +23471,9 @@ msgstr "有问题要问您"
 msgctxt "app agent row"
 msgid "Needs your permission"
 msgstr "需要您的授权"
+
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
+#, elixir-autogen, elixir-format
+msgctxt "app agent row"
+msgid "Running %{activity}"
+msgstr "正在运行 %{activity}"

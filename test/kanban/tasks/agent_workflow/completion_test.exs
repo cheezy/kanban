@@ -20,6 +20,15 @@ defmodule Kanban.Tasks.AgentWorkflow.CompletionTest do
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskTelemetry
 
+  # The column locks taken so far, in order.
+  defp locked_columns do
+    receive do
+      {:locked, [column_id]} -> [column_id | locked_columns()]
+    after
+      0 -> []
+    end
+  end
+
   describe "complete_task/4 — needs_review=true" do
     setup :setup_board
 
@@ -123,6 +132,101 @@ defmodule Kanban.Tasks.AgentWorkflow.CompletionTest do
                AgentWorkflow.complete_task(claimed, ctx.user, valid_complete_params(), "Claude")
 
       assert move_rows(task) == [{"Ready", "Doing"}, {"Doing", "Review"}, {"Review", "Done"}]
+    end
+
+    # W3414: the two moves were two saves, and a reader between them saw Review.
+    test "the task is in Done by the first word of its completion", ctx do
+      task = create_open_task(ctx.ready, ctx.user, %{"needs_review" => false})
+      claimed = claim_for(task, ctx.user, ctx.board)
+      test_pid = self()
+      handler_id = "in-done-#{System.unique_integer([:positive])}"
+
+      :telemetry.attach(
+        handler_id,
+        [:kanban, :task, :moved_to_review],
+        fn _event, _measurements, _metadata, _config ->
+          if self() == test_pid,
+            do: send(test_pid, {:seen, Repo.in_transaction?(), Repo.reload!(task).column_id})
+        end,
+        nil
+      )
+
+      on_exit(fn -> :telemetry.detach(handler_id) end)
+
+      assert {:ok, _final, _hooks} =
+               AgentWorkflow.complete_task(claimed, ctx.user, valid_complete_params(), "Claude")
+
+      assert_received {:seen, in_transaction?, column_id}
+      assert {in_transaction?, column_id} == {false, ctx.done.id}
+    end
+
+    test "a failed move to Done leaves the task in Doing with nothing stored, and a retry completes it",
+         ctx do
+      task = create_open_task(ctx.ready, ctx.user, %{"needs_review" => false})
+      claimed = claim_for(task, ctx.user, ctx.board)
+      complete = &AgentWorkflow.complete_task(&1, ctx.user, valid_complete_params(), "Claude")
+      never_done = "CONSTRAINT w3414_never_done"
+
+      Repo.query!("ALTER TABLE tasks ADD #{never_done} CHECK (status <> 'completed') NOT VALID")
+      assert_raise Ecto.ConstraintError, ~r/w3414_never_done/, fn -> complete.(claimed) end
+      Repo.query!("ALTER TABLE tasks DROP #{never_done}")
+
+      doing_id = ctx.doing.id
+
+      assert %{
+               column_id: ^doing_id,
+               status: :in_progress,
+               completion_summary: nil,
+               completion_reported_at: nil
+             } = Repo.reload!(task)
+
+      assert move_rows(task) == [{"Ready", "Doing"}]
+      assert {:ok, %{status: :completed}, _hooks} = complete.(claimed)
+    end
+
+    test "it takes the board's columns in ascending order, also when Done is older than Review",
+         ctx do
+      # Done gets the lower id of the two.
+      for {column, name} <- [{ctx.review, "Swap"}, {ctx.done, "Review"}, {ctx.review, "Done"}],
+          do: column |> Repo.reload!() |> Ecto.Changeset.change(name: name) |> Repo.update!()
+
+      task = create_open_task(ctx.ready, ctx.user, %{"needs_review" => false})
+      claimed = claim_for(task, ctx.user, ctx.board)
+      test_pid = self()
+      handler_id = "locks-#{System.unique_integer([:positive])}"
+
+      :telemetry.attach(
+        handler_id,
+        [:kanban, :repo, :query],
+        fn _event, _measurements, metadata, _config ->
+          if self() == test_pid and metadata.query =~ "pg_advisory_xact_lock",
+            do: send(test_pid, {:locked, metadata.params})
+        end,
+        nil
+      )
+
+      on_exit(fn -> :telemetry.detach(handler_id) end)
+
+      assert {:ok, final, _hooks} =
+               AgentWorkflow.complete_task(claimed, ctx.user, valid_complete_params(), "Claude")
+
+      assert final.column_id == ctx.review.id
+
+      board_columns = ctx.board |> Kanban.Columns.list_columns() |> Enum.map(& &1.id)
+      assert locked_columns() |> Enum.uniq() == Enum.sort(board_columns)
+    end
+
+    test "the goal of its last open task waits for after_goal in Review", ctx do
+      goal = create_open_task(ctx.doing, ctx.user, %{"type" => "goal"})
+      attrs = %{"needs_review" => false, "parent_id" => goal.id}
+      task = create_open_task(ctx.ready, ctx.user, attrs)
+      claimed = claim_for(task, ctx.user, ctx.board)
+
+      assert {:ok, _final, _hooks} =
+               AgentWorkflow.complete_task(claimed, ctx.user, valid_complete_params(), "Claude")
+
+      review_id = ctx.review.id
+      assert %{column_id: ^review_id, after_goal_status: :pending} = Repo.reload!(goal)
     end
 
     test "broadcasts {:agent_event, kind: :complete} to the agents topic", ctx do

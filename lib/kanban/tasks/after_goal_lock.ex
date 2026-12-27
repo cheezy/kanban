@@ -18,8 +18,10 @@ defmodule Kanban.Tasks.AfterGoalLock do
   Finishing the goal's last child locks the row first and places the goal
   after it (`Kanban.Tasks.LockedGoalPlacement`). An approval through
   `Kanban.Reviews` does both in its own transaction, so it still holds the row
-  and only tries the columns, never waiting for them. A completion or a
-  `mark_reviewed` through the API has committed, and released the row, before
+  and only tries the columns, never waiting for them. A completion without review
+  takes every column of its board first and places the goal before it locks the
+  row (W3414). A completion that waits for review, or a
+  `mark_reviewed` through the API, has committed, and released the row, before
   it places the goal, so it may wait for the columns.
   """
 

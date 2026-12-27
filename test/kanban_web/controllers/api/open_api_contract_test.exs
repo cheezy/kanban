@@ -2335,6 +2335,32 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       end
     end
 
+    test "the rows of agents with no task in Doing match the contract too",
+         %{spec: spec, overview: overview} do
+      [%{current_tasks: [task]} = agent] = overview.agents
+      idle = %{agent | status: :idle, current_task: nil, current_tasks: [], between_tasks: []}
+      session = %{activity: "after_review", last_signal_at: DateTime.utc_now()}
+      waiting = Map.merge(task, %{id: 1, column: :review})
+
+      agents = [
+        %{idle | status: :waiting, current_tasks: [waiting]},
+        %{idle | between_tasks: [session]},
+        %{idle | today: 3},
+        %{idle | today: 0}
+      ]
+
+      for version <- ["1.0.0", "1.1.0"] do
+        device = %{platform: :ios, app_version: version, locale: "en", user_id: 7}
+        body = AgentJSON.index(%{overview: %{overview | agents: agents}, device: device})
+        json = body |> Jason.encode!() |> Jason.decode!()
+        ref = %{"$ref" => "#/components/schemas/MeAgentsResponse"}
+
+        texts = Enum.reject(body.data.agents, &is_nil(&1.current_task))
+        assert length(texts) == if(version == "1.0.0", do: 3, else: 0)
+        assert KanbanWeb.OpenApiSchemaValidator.validate(json, ref, spec) == :ok
+      end
+    end
+
     test "the enums are the values the app can receive", %{spec: spec} do
       schemas = spec["components"]["schemas"]
 

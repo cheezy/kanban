@@ -19,6 +19,7 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
   alias Kanban.AgentFollows.AgentFollow
   alias Kanban.ApiTokens
   alias Kanban.Boards
+  alias Kanban.Columns
   alias Kanban.Notifications.Notification
   alias Kanban.Repo
   alias Kanban.Reviews
@@ -98,21 +99,29 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
 
   defp set(task, fields), do: Task |> where(id: ^task.id) |> Repo.update_all(set: fields)
 
-  # Completes a task whose move to Done fails, which leaves it in Review.
+  # A task whose move to Done failed before W3414, which left it in Review with its
+  # report stored and its followers not told. Both moves are one save now, so the
+  # row is put back by hand.
   defp fail_on_the_way_to_done(task, user) do
-    Repo.query!(
-      "ALTER TABLE tasks ADD CONSTRAINT d505_never_done CHECK (status <> 'completed') NOT VALID"
+    {:ok, done, _hooks} = complete(task, user)
+    review = Columns.get_column_by_name(done.column.board_id, "Review")
+
+    set(task,
+      status: :in_progress,
+      column_id: review.id,
+      completed_at: nil,
+      completion_announced_at: nil
     )
 
-    assert_raise Ecto.ConstraintError, ~r/d505_never_done/, fn -> complete(task, user) end
-    Repo.query!("ALTER TABLE tasks DROP CONSTRAINT d505_never_done")
+    Repo.delete_all(Notification)
 
     assert %Task{status: :in_progress, column: %{name: "Review"}} = fresh(task)
     assert rows(:agent_task_completed) == []
   end
 
-  # Runs `fun` once, right after the next move to Review in this process has
-  # committed: before the move to Done, or before the followers are told.
+  # Runs `fun` once, right after the next completion in this process has
+  # committed and before the followers are told. Telemetry swallows a failure in
+  # `fun`, so the test asserts that it was sent `:ran_in_between`.
   defp once_in_review(fun) do
     test_pid = self()
     handler_id = "once-in-review-#{System.unique_integer([:positive])}"
@@ -124,6 +133,7 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
         if self() == test_pid do
           :telemetry.detach(handler_id)
           fun.()
+          send(test_pid, :ran_in_between)
         end
       end,
       nil
@@ -605,15 +615,18 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
       assert length(rows(:agent_task_completed)) == 1
     end
 
-    test "a completion that reaches Done while another is on its way there notifies once", ctx do
+    test "a second completion before the followers are told is refused, and they are told once",
+         ctx do
       task = claimed_task(ctx, %{"needs_review" => false})
 
       once_in_review(fn ->
-        assert {:ok, %Task{status: :completed}, _hooks} = complete(fresh(task), ctx.user)
-        assert length(rows(:agent_task_completed)) == 1
+        assert {:error, :invalid_status} = complete(fresh(task), ctx.user)
+        assert {:error, :invalid_status} = complete(task, ctx.user)
+        assert rows(:agent_task_completed) == []
       end)
 
       assert {:ok, %Task{status: :completed}, _hooks} = complete(task, ctx.user)
+      assert_received :ran_in_between
       assert length(rows(:agent_task_completed)) == 1
     end
 
@@ -647,15 +660,23 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
       assert length(rows(:agent_task_completed)) == 2
     end
 
-    test "a task unclaimed on its way to Done still notifies the followers of its agent", ctx do
+    test "a task unclaimed before the followers are told still notifies those of its agent",
+         ctx do
       task = claimed_task(ctx, %{"needs_review" => false})
 
       once_in_review(fn ->
-        in_review = fresh(task)
-        assert {:ok, _task, _hooks} = AgentWorkflow.unclaim_task(in_review, ctx.user, "Stuck")
+        # What a release leaves of it.
+        set(task,
+          status: :open,
+          column_id: ctx.ready.id,
+          assigned_to_id: nil,
+          claimed_by_agent: nil,
+          completed_by_agent: nil
+        )
       end)
 
-      assert {:ok, %Task{status: :completed}, _hooks} = complete(task, ctx.user)
+      assert {:ok, _task, _hooks} = complete(task, ctx.user)
+      assert_received :ran_in_between
       assert [%Notification{user_id: user_id}] = rows(:agent_task_completed)
       assert user_id == ctx.follower.id
     end
@@ -669,6 +690,8 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
         capture_log([level: :warning], fn ->
           assert {:ok, _in_review, _hooks} = complete(task, ctx.user)
         end)
+
+      assert_received :ran_in_between
 
       assert rows(:agent_task_completed) == []
       assert log =~ "notification agent_task_completed not emitted for task #{task.id}"

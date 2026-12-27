@@ -115,7 +115,8 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
                "owner" => nil
              } = by_name["Claude"]
 
-      assert %{"status" => "idle", "current_task" => nil, "today" => 1} = by_name["Codex"]
+      assert %{"status" => "idle", "current_task" => finished, "today" => 1} = by_name["Codex"]
+      assert finished == %{"identifier" => "Finished today", "title" => "1"}
       assert {:ok, _at, 0} = DateTime.from_iso8601(by_name["Codex"]["last_active_at"])
 
       assert entry == %{
@@ -359,8 +360,42 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       assert %{"data" => %{"agents" => [agent]}} =
                ctx.phone |> api_get("/api/me/agents") |> json_response(200)
 
-      assert %{"status" => "idle", "current_task" => nil, "current_tasks" => [], "via" => []} =
-               agent
+      assert %{"status" => "idle", "current_tasks" => [], "via" => []} = agent
+    end
+
+    test "an archived review task is never shown", ctx do
+      ctx.cols["Review"]
+      |> task_fixture(%{title: "Put away", needs_review: true})
+      |> claim_task_fixture("Claude", ctx.user)
+      |> archive!()
+
+      assert %{"data" => %{"agents" => agents}} =
+               body = ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+      refute inspect(body) =~ "Put away"
+      assert Enum.all?(agents, &(&1["status"] == "idle"))
+    end
+
+    test "a waiting task is shown and one its reviewer sent back only without it", ctx do
+      review = fn title, attrs ->
+        ctx.cols["Review"]
+        |> task_fixture(%{title: title, needs_review: true})
+        |> claim_task_fixture("Claude", ctx.user, attrs)
+      end
+
+      shown = fn ->
+        body = ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+        assert %{"data" => %{"agents" => [%{"status" => "waiting"} = agent]}} = body
+        agent["current_task"]["title"]
+      end
+
+      now = DateTime.utc_now(:second)
+      review.("Sent back", %{review_status: :changes_requested})
+      assert shown.() == "Changes requested · Sent back"
+
+      review.("Newer", %{review_requested_at: DateTime.add(now, -1, :hour)})
+      review.("Older", %{review_requested_at: DateTime.add(now, -2, :hour)})
+      assert shown.() == "Waiting for review · Older · +1 more"
     end
 
     test "GET /api/me/agents reports stuck false for a long task with recent heartbeats", ctx do
@@ -561,7 +596,15 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       assert %{"data" => %{"agents" => [agent]}} = Jason.decode!(body)
 
       # Two sessions between tasks: newest first; status stays in its enum.
-      assert %{"name" => "Claude", "status" => "idle", "current_tasks" => []} = agent
+      # This old app is told that the agent works (W3414).
+      assert %{"name" => "Claude", "status" => "working", "current_tasks" => []} = agent
+
+      assert agent["current_task"] ==
+               %{"identifier" => "Between tasks", "title" => "Running after_review"}
+
+      # The working count is the same for every version: one for each session.
+      assert %{"data" => %{"summary" => %{"agents_working" => 2}}} =
+               ctx.phone |> api_get("/api/me/decisions") |> json_response(200)
 
       assert [
                %{"activity" => "after_review", "last_signal_at" => newer_at} = newer,

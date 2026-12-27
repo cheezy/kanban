@@ -247,4 +247,143 @@ defmodule KanbanWeb.API.Me.AgentRowTextTest do
       assert Gettext.get_locale(KanbanWeb.Gettext) == "fr"
     end
   end
+
+  # A task in Review as the roster has it, waiting since `hour` on one day.
+  defp review(id, hour, fields \\ %{}) do
+    Map.merge(
+      %{
+        id: id,
+        identifier: "W#{id}",
+        title: "Task #{id}",
+        column: :review,
+        claimed_at: @claimed,
+        waiting_since: DateTime.new!(~D[2026-06-01], Time.new!(hour, 0, 0)),
+        awaiting_review: true,
+        changes_requested: false,
+        failed: false,
+        signal: nil
+      },
+      fields
+    )
+  end
+
+  defp sent_back, do: %{awaiting_review: false, changes_requested: true}
+
+  defp session(activity), do: %{activity: activity, last_signal_at: @claimed}
+
+  # The row of an agent with no task in Doing.
+  defp idle_row(fields, locale \\ "en") do
+    %Agent{name: "Claude", owner_key: "7", status: :idle}
+    |> struct!(fields)
+    |> AgentRowText.current_task(reader(locale))
+  end
+
+  describe "current_task/2 for an agent with no task in Doing (W3414)" do
+    test "a waiting agent shows the task that has waited longest" do
+      assert idle_row(current_tasks: [review(1, 11), review(2, 10)]) ==
+               %{identifier: "W2", title: "Waiting for review · Task 2 · +1 more"}
+    end
+
+    test "a waiting agent with two reviews shows '+1 more'" do
+      assert %{title: "Waiting for review · Task 1"} = idle_row(current_tasks: [review(1, 10)])
+
+      assert %{title: "Waiting for review · Task 1 · +1 more"} =
+               idle_row(current_tasks: [review(1, 10), review(2, 11)])
+    end
+
+    test "a task whose reviewer asked for changes is shown only when none waits" do
+      tasks = [review(1, 9, sent_back()), review(2, 10)]
+
+      assert idle_row(current_tasks: tasks) ==
+               %{identifier: "W2", title: "Waiting for review · Task 2"}
+
+      assert idle_row(current_tasks: [review(1, 9, sent_back())]) ==
+               %{identifier: "W1", title: "Changes requested · Task 1"}
+    end
+
+    test "a decided task that nobody sent back has its plain title" do
+      assert idle_row(current_tasks: [review(1, 9, %{awaiting_review: false})]) ==
+               %{identifier: "W1", title: "Task 1"}
+    end
+
+    test "a waiting task whose hook failed still waits for review" do
+      failed = failed("before_review")
+
+      assert %{title: "Waiting for review · Task 1"} =
+               idle_row(current_tasks: [review(1, 10, failed)])
+    end
+
+    test "a task with no known wait counts from its claim, and one with neither is last" do
+      claimed = review(1, 9, %{waiting_since: nil, claimed_at: ~U[2026-06-01 09:30:00Z]})
+      unknown = review(2, 9, %{waiting_since: nil, claimed_at: nil})
+
+      assert %{identifier: "W1"} = idle_row(current_tasks: [unknown, review(3, 10), claimed])
+      assert %{identifier: "W3"} = idle_row(current_tasks: [unknown, review(3, 10)])
+    end
+
+    test "a review title with line breaks stays on one line" do
+      assert %{title: "Waiting for review · Add the table"} =
+               idle_row(current_tasks: [review(1, 10, %{title: "Add\nthe\u202E table"})])
+    end
+
+    test "an agent between tasks names its activity" do
+      assert idle_row(between_tasks: [session("after_review"), session("after_goal")]) ==
+               %{identifier: "Between tasks", title: "Running after_review"}
+
+      assert idle_row(between_tasks: [session("after_goal")]) ==
+               %{identifier: "Between tasks", title: "Running after_goal"}
+    end
+
+    test "a session with no activity reads as Working" do
+      assert idle_row(between_tasks: [session(nil)]) ==
+               %{identifier: "Between tasks", title: "Working"}
+    end
+
+    test "an agent waiting for review with a session between tasks keeps the review text" do
+      assert %{title: "Waiting for review · Task 1"} =
+               idle_row(
+                 current_tasks: [review(1, 10)],
+                 between_tasks: [session("after_review")],
+                 today: 2
+               )
+    end
+
+    test "an idle agent that finished three tasks today shows the count" do
+      assert idle_row(today: 3) == %{identifier: "Finished today", title: "3"}
+    end
+
+    test "an agent between tasks that finished some today shows the session" do
+      assert %{identifier: "Between tasks"} = idle_row(between_tasks: [session(nil)], today: 3)
+    end
+
+    test "an idle agent that finished none keeps current_task nil" do
+      assert idle_row(today: 0) == nil
+    end
+
+    for locale <- Gettext.known_locales(KanbanWeb.Gettext) -- ["en"] do
+      test "every shipped locale has a text for each of these rows: #{locale}" do
+        rows = [
+          [current_tasks: [review(1, 10)]],
+          [current_tasks: [review(1, 10, sent_back())]],
+          [between_tasks: [session("after_review")]],
+          [between_tasks: [session(nil)]],
+          [today: 3]
+        ]
+
+        parts = fn row, locale ->
+          %{identifier: identifier, title: title} = idle_row(row, locale)
+          [identifier | String.split(title, " · ")] -- ["W1", "Task 1", "3"]
+        end
+
+        english =
+          for row <- rows,
+              texts = parts.(row, unquote(locale)),
+              {text, en} <- Enum.zip(texts, parts.(row, "en")),
+              text == en,
+              do: en
+
+        assert english == []
+      end
+    end
+  end
 end

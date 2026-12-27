@@ -58,6 +58,48 @@ defmodule KanbanWeb.API.Me.AgentJSONTest do
     end
   end
 
+  describe "index/1 for an agent with no task in Doing (W3414)" do
+    @review %{
+      id: 2,
+      identifier: "W2",
+      title: "Check it",
+      column: :review,
+      claimed_at: ~U[2026-11-20 09:00:00Z],
+      awaiting_review: true
+    }
+    @session %{activity: "after_goal", last_signal_at: ~U[2026-11-20 10:00:00.000000Z]}
+
+    defp values(app_version, fields) do
+      agent = struct!(%Agent{name: "Claude", status: :idle}, fields)
+      device = %{platform: :ios, app_version: app_version, locale: "en", user_id: 7}
+      overview = %{agents: [agent], goals: []}
+      assert %{data: %{agents: [entry]}} = AgentJSON.index(%{overview: overview, device: device})
+      {entry.status, entry.current_task}
+    end
+
+    test "an app at the configured version gets nil and the unchanged status for all three" do
+      assert values("1.1.0", status: :waiting, current_tasks: [@review]) == {:waiting, nil}
+      assert values("1.1.0", between_tasks: [@session]) == {:idle, nil}
+      assert values("1.1.0", today: 3) == {:idle, nil}
+    end
+
+    test "an old version is told that an agent between tasks works" do
+      assert {:working, %{identifier: "Between tasks"}} =
+               values("1.0.0", between_tasks: [@session])
+    end
+
+    test "a session changes the status of no other agent" do
+      assert {:waiting, %{identifier: "W2"}} =
+               values("1.0.0",
+                 status: :waiting,
+                 current_tasks: [@review],
+                 between_tasks: [@session]
+               )
+
+      assert {:idle, %{identifier: "Finished today"}} = values("1.0.0", today: 3)
+    end
+  end
+
   describe "agent/1" do
     test "AgentJSON renders current_tasks for an agent with two claims" do
       doing = %{

@@ -1426,7 +1426,7 @@ Phase 11 of the live agent view ([`LIVE-AGENT-VIEW-DESIGN.md` §23](LIVE-AGENT-V
 - the heartbeat rule of Phase 5: an agent that sends heartbeats is flagged `stuck` only after 30 minutes without a signal, not 60 minutes after its newest timestamp;
 - Phase 6's count: `agents_working` includes sessions between tasks (`after_review`, `after_goal` or a retro).
 
-One gap remains until 1.1. An agent between tasks is counted in "Working now", but its row still shows Idle, because `status` keeps its existing values (`working`, `waiting`, `idle`) that the shipped apps decode.
+An agent between tasks is counted in "Working now". `status` keeps its existing values (`working`, `waiting`, `idle`) that the shipped apps decode, so for app versions below 1.1.0 the server sends `working` for such an agent, with the text *Between tasks* in its row (W3414). From 1.1 on it stays `idle`, and the app shows the session from `between_tasks`.
 
 **Contract changes.** All are additive, on `GET /api/me/agents` and the `me:agents` channel ([§7.7](#77-live-updates)). No key is removed or renamed, so a 1.0 app keeps working against a 1.1 server.
 

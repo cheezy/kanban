@@ -27,7 +27,7 @@ must be ticked.
 | `task.claimed` | An agent claims a task. |
 | `task.unclaimed` | A claim is released. |
 | `task.completed` | A task is completed, by an agent or by an approval in the review queue. |
-| `task.moved_to_review` | An agent completes a task, which moves it to the Review column. A task that does not need review then moves on to Done at once, so it also sends `task.completed`, and the two can arrive in either order. |
+| `task.moved_to_review` | An agent completes a task, which moves it to the Review column. A task that does not need review moves on to Done in the same step, so it also sends `task.completed`, and the two can arrive in either order. |
 | `task.reviewed` | A reviewer approves a task or requests changes. |
 | `task.deleted` | A task is deleted. |
 

@@ -41,10 +41,12 @@ defmodule KanbanWeb.AgentsChannel do
   `GET /api/me/agents` returns for the same device. It pushes only when that
   full state differs from the last one pushed, and never a partial diff.
 
-  After each push a timer asks for a rebuild when the first session between
-  tasks in the roster passes the Silent threshold
-  (`Kanban.AgentActivity.Sessions.next_silent_at/1`), so a session that goes
-  quiet leaves the app then, without waiting for the sweep's broadcast.
+  After each push a timer asks for a rebuild for two of the changes that come with
+  time alone: when the roster's first session between tasks passes the Silent
+  threshold (`Kanban.AgentActivity.Sessions.next_silent_at/1`), without waiting
+  for the sweep's broadcast, and at midnight in the device's time zone when an
+  agent finished a task today (W3414). Others, such as `stuck`, wait for the next
+  rebuild.
   """
   use KanbanWeb, :channel
 
@@ -53,11 +55,12 @@ defmodule KanbanWeb.AgentsChannel do
   alias Kanban.Agents.AppAgents
   alias Kanban.Notifications.Notification
   alias Kanban.Tasks.Task
+  alias Kanban.Timezone
   alias KanbanWeb.API.Me.AgentJSON
   alias KanbanWeb.MeChannel
 
   @topics ["agents", "board"]
-  @min_silent_delay_ms 1_000
+  @min_rebuild_delay_ms 1_000
 
   @impl true
   def join("me:agents", _params, socket), do: MeChannel.authorize_join(socket)
@@ -97,8 +100,8 @@ defmodule KanbanWeb.AgentsChannel do
   def handle_info({:tasks_changed, tasks}, socket),
     do: {:noreply, rebuild_for_goals(socket, tasks)}
 
-  def handle_info(:session_silent, socket),
-    do: {:noreply, socket |> assign(:silent_timer, nil) |> MeChannel.request_rebuild()}
+  def handle_info(:time_passed, socket),
+    do: {:noreply, socket |> assign(:rebuild_timer, nil) |> MeChannel.request_rebuild()}
 
   def handle_info({Kanban.Boards, :members_changed, _board_id}, socket),
     do: {:noreply, MeChannel.request_rebuild(socket)}
@@ -123,27 +126,35 @@ defmodule KanbanWeb.AgentsChannel do
   end
 
   defp push_agents(%{assigns: %{current_scope: scope, current_device: device}} = socket) do
+    # Before the read, so a midnight that passes during it is not missed.
+    midnight = Timezone.next_local_midnight(time_zone(device) || "Etc/UTC", DateTime.utc_now())
     overview = Agents.list_agents_for_app(scope, timezone: time_zone(device))
 
     socket
     |> assign(:goals, overview.goals)
     |> MeChannel.push_changed("agents", AgentJSON.index(%{overview: overview, device: device}))
-    |> schedule_silent_rebuild(Sessions.next_silent_at(overview.agents))
+    |> schedule_rebuild(next_change_at(overview.agents, midnight))
   end
 
-  # Replaces the timer for the moment the first session between tasks in the
-  # pushed roster passes the Silent threshold, when the channel rebuilds so the
-  # session leaves the app without waiting for the sweep.
-  defp schedule_silent_rebuild(socket, at) do
-    if ref = socket.assigns[:silent_timer], do: Process.cancel_timer(ref)
-    assign(socket, :silent_timer, silent_timer(at))
+  # When time alone next changes the roster, or nil.
+  defp next_change_at(agents, midnight) do
+    silent_at = Sessions.next_silent_at(agents)
+    midnight = if Enum.any?(agents, &(&1.today > 0)), do: midnight
+
+    [silent_at, midnight] |> Enum.reject(&is_nil/1) |> Enum.min(DateTime, fn -> nil end)
   end
 
-  defp silent_timer(nil), do: nil
+  # Replaces the timer of the last push.
+  defp schedule_rebuild(socket, at) do
+    if ref = socket.assigns[:rebuild_timer], do: Process.cancel_timer(ref)
+    assign(socket, :rebuild_timer, rebuild_timer(at))
+  end
 
-  defp silent_timer(at) do
-    delay = max(DateTime.diff(at, DateTime.utc_now(), :millisecond), @min_silent_delay_ms)
-    Process.send_after(self(), :session_silent, delay)
+  defp rebuild_timer(nil), do: nil
+
+  defp rebuild_timer(at) do
+    delay = max(DateTime.diff(at, DateTime.utc_now(), :millisecond), @min_rebuild_delay_ms)
+    Process.send_after(self(), :time_passed, delay)
   end
 
   defp time_zone(%{time_zone: zone}) when is_binary(zone), do: zone

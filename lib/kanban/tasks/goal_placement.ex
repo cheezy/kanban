@@ -268,7 +268,7 @@ defmodule Kanban.Tasks.GoalPlacement do
 
     # One all-or-nothing unit (D372): `Kanban.Tasks.Positioning` already runs
     # this inside its locked transaction, which this joins, but the agent
-    # workflow re-places a goal after its own transaction has committed, where
+    # workflow can re-place a goal after its own transaction has committed, where
     # a failure part-way would otherwise leave the goal parked at -999_999 and
     # its old column half closed up.
     {:ok, :placed} =

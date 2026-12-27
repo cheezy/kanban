@@ -69,7 +69,8 @@ defmodule Kanban.Agents.Agent do
   (`Kanban.Agents.Metrics.working_count_from/1`, which also counts one for each task
   the agent holds in Doing), is never idle or dormant,
   and keeps `status` `:idle`, because the apps decode `status` as a closed
-  enum of three values. A session's key, token and board never reach this
+  enum of three values; `KanbanWeb.API.Me.AgentJSON` sends `working` to the app versions
+  that show nothing else of the session. A session's key, token and board never reach this
   struct.
   """
 
@@ -132,6 +133,7 @@ defmodule Kanban.Agents.Agent do
               optional(:live_reporting) => boolean(),
               optional(:waiting_since) => DateTime.t() | nil,
               optional(:awaiting_review) => boolean(),
+              optional(:changes_requested) => boolean(),
               optional(:last_hook_outcome) => Kanban.AgentActivity.Steps.hook_outcome() | nil,
               optional(:failed) => boolean(),
               optional(:signal) => Kanban.AgentActivity.Liveness.state() | nil,

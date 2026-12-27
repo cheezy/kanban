@@ -7,9 +7,10 @@ defmodule Kanban.Tasks.CompletionAnnouncement do
   `completion_announced_at` is the record: a time once the task's last
   completion was announced, and nil while none was or the last one still has
   to be. A completion for new work sets it as it moves the task to Review, or
-  clears it when the task goes on to Done, where that move sets it. So one that
-  failed on its way to Done is still nil when it is retried, or when a person
-  finishes the task instead (`announce_finished/1`).
+  clears it when the task goes on to Done, where that move sets it. Before W3414
+  the two moves were saved apart, so a task that failed on its way to Done can
+  still be in Review with nil here. Completing it again, or a person finishing it
+  instead (`announce_finished/1`), then tells the followers.
 
   A task completed before the column existed counts as never announced, so
   completing it again while it waits in Review tells its followers once more.

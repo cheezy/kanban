@@ -20,7 +20,9 @@ defmodule KanbanWeb.API.Me.AgentJSON do
 
   An app version that shows nothing else of what an agent does gets its state in front of
   `current_task`'s title (`KanbanWeb.API.Me.AgentRowText`, W3413), in the device's
-  language. The keys are the same, and `current_tasks` always has the plain titles.
+  language. The keys are the same, and `current_tasks` always has the plain titles. For
+  such a version an idle agent with a session between tasks is `working`, as the count is
+  (W3414).
 
   An agent's owner is named by id and name only, never by email. A goal's
   after_goal attempt carries no output: no web page shows it (decision 9).
@@ -52,17 +54,16 @@ defmodule KanbanWeb.API.Me.AgentJSON do
 
   @doc """
   One agent of the roster. With a `reader`, its `current_task` has the agent's state in
-  front of the title, as `KanbanWeb.API.Me.AgentRowText.current_task/2` writes it.
+  front of the title, as `KanbanWeb.API.Me.AgentRowText.current_task/2` writes it, and an
+  agent between tasks is `working`.
   """
   def agent(%Agent{} = agent, reader \\ nil) do
     agent
-    |> Map.take([:name, :status, :stuck, :dormant, :today, :last_7d, :via])
+    |> Map.take([:name, :stuck, :dormant, :today, :last_7d, :via])
+    |> Map.merge(work(agent, reader))
     |> Map.merge(%{
       owner: owner(agent.owner),
-      last_active_at: utc(agent.last_active_at),
-      current_task: current_task(agent, reader),
-      current_tasks: Enum.map(agent.current_tasks, &held_task/1),
-      between_tasks: Enum.map(agent.between_tasks, &between_task/1)
+      last_active_at: utc(agent.last_active_at)
     })
   end
 
@@ -96,6 +97,19 @@ defmodule KanbanWeb.API.Me.AgentJSON do
 
   defp owner(%{id: id, name: name}), do: %{id: id, name: name}
   defp owner(_owner), do: nil
+
+  # What the agent does now. The first two depend on the reader's app version.
+  defp work(agent, reader) do
+    %{
+      status: status(agent, reader),
+      current_task: current_task(agent, reader),
+      current_tasks: Enum.map(agent.current_tasks, &held_task/1),
+      between_tasks: Enum.map(agent.between_tasks, &between_task/1)
+    }
+  end
+
+  defp status(%{status: :idle, between_tasks: [_ | _]}, %{}), do: :working
+  defp status(agent, _reader), do: agent.status
 
   defp current_task(agent, nil), do: named_task(agent.current_task)
   defp current_task(agent, reader), do: agent |> AgentRowText.current_task(reader) |> named_task()

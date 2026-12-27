@@ -220,7 +220,8 @@ defmodule Kanban.Agents.TaskStepTest do
                step_started_at: ~U[2026-01-01 10:40:00Z],
                live_reporting: true,
                waiting_since: nil,
-               awaiting_review: false
+               awaiting_review: false,
+               changes_requested: false
              }
     end
 
@@ -238,8 +239,24 @@ defmodule Kanban.Agents.TaskStepTest do
                  step_started_at: nil,
                  live_reporting: false,
                  waiting_since: ~U[2026-01-01 11:00:00Z],
-                 awaiting_review: false
+                 awaiting_review: false,
+                 changes_requested: false
                }
+    end
+
+    test "only a Review task its reviewer sent back has changes requested" do
+      sent_back? = fn status, column ->
+        %{needs_review: true, archived_at: nil, review_status: status}
+        |> held()
+        |> TaskStep.fields(column, %{})
+        |> Map.fetch!(:changes_requested)
+      end
+
+      assert sent_back?.(:changes_requested, :review)
+      refute sent_back?.(:approved, :review)
+      refute sent_back?.(:rejected, :review)
+      refute sent_back?.(nil, :review)
+      refute sent_back?.(:changes_requested, :doing)
     end
 
     test "a Review task awaits a decision until its reviewer makes one" do

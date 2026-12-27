@@ -632,7 +632,7 @@ The iOS and Android apps show the roster through `GET /api/me/agents` and the `m
 |---|---|
 | `agents` stays one entry per agent | The shipped iOS app keys a row by owner and name (`AgentRow.id`), so two entries with one name would collide. |
 | New `current_tasks` | Each with `identifier`, `title`, `via` (the subagent part of the claimer's name, or null), and with the live view `step`, `step_started_at`, `signal` and `last_signal_at`. `current_task` stays. |
-| Text for old versions (W3413) | An app version below 1.1.0 gets the agent's state in front of `current_task`'s title, in the device's language, since it shows nothing else of it. No key changes, and `current_tasks` keeps the plain titles. |
+| Text for old versions (W3413) | An app version below 1.1.0 gets the agent's state in front of `current_task`'s title, in the device's language, since it shows nothing else of it. No key changes, and `current_tasks` keeps the plain titles. An agent with no task in Doing gets a text too, and one between tasks gets `status` `working` (W3414). |
 | `stuck` stays | True when any current task is Silent (live-capable) or past the 60-minute rule (legacy). A new `signal` on the agent is its worst task's. |
 | `agents_working` | Counts claims and sessions between tasks ([§13.3](#133-roster-rules)). |
 | New `between_tasks` | On each agent: a list of its sessions between tasks, each with `activity` and `last_signal_at`. The session key is never sent to the apps. |

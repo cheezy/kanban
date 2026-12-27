@@ -89,6 +89,12 @@ longer includes the app after that change, the rebuild closes the channel
 instead. Other messages on the board's task topic, and other
 notifications, are ignored.
 
+The channel checks for two of the changes that come with time alone: a session
+between tasks that has gone silent, and midnight in the device's time zone when
+an agent had finished a task that day, so that `today` starts again. Others,
+such as `stuck`, or `last_7d` when nobody finished a task that day, come with
+the next push.
+
 Both channels also listen to the person's own board-access topic. A board
 the person gains is the one board whose topics the channel is not
 subscribed to yet, so the gains that send no `board_access_changed`
