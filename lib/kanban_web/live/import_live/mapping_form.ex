@@ -114,6 +114,18 @@ defmodule KanbanWeb.ImportLive.MappingForm do
   defp string(value) when is_binary(value), do: value
   defp string(_value), do: ""
 
+  @doc """
+  Whether a label form's `params` differ from the name and colour the label with
+  `id` has. A label that is gone counts as edited.
+  """
+  @spec label_edited?(term(), map(), Overview.t()) :: boolean()
+  def label_edited?(id, params, overview) do
+    case label(id, overview) do
+      %{name: name, color: color} -> label_params(params) != %{name: name, color: color}
+      nil -> true
+    end
+  end
+
   @doc "What a search form named `form` sent, with an empty string for any other shape."
   @spec query(term(), String.t()) :: String.t()
   def query(params, form) do

@@ -94,6 +94,17 @@ defmodule KanbanWeb.ImportLive.MappingFormTest do
     assert MappingForm.label_params("x") == %{name: "", color: ""}
   end
 
+  test "label_edited?/3 compares a form with what the label has" do
+    %{name: name, color: color} = "api" |> id() |> MappingForm.label(overview())
+    api = id("api")
+    edited? = &MappingForm.label_edited?(api, &1, overview())
+
+    refute edited?.(%{"name" => name, "color" => color})
+    assert edited?.(%{"name" => name <> "s", "color" => color})
+    assert edited?.(%{"name" => name, "color" => "red"})
+    assert MappingForm.label_edited?("gone", %{"name" => name, "color" => color}, overview())
+  end
+
   test "query/2 reads what a search form sent, whatever its shape" do
     assert MappingForm.query(%{"search" => %{"query" => "api"}}, "search") == "api"
 

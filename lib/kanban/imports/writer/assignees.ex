@@ -10,6 +10,7 @@ defmodule Kanban.Imports.Writer.Assignees do
       again. **Only somebody who passed is assigned anything**: `user_id/2`
       gives nobody for a person who was not matched or not added, and their
       tasks are written unassigned.
+    * `record_unassigned/4` keeps which issues those are, for the report.
 
   The names, addresses and account ids are untrusted Jira text: an address is
   only compared with those of members, and an account id is only a map key.
@@ -19,6 +20,7 @@ defmodule Kanban.Imports.Writer.Assignees do
   alias Kanban.Imports.Item
   alias Kanban.Imports.People
   alias Kanban.Imports.Run
+  alias Kanban.Imports.RunBoard
   alias Kanban.Imports.Writer.BoardPlan
   alias Kanban.Repo
   alias Kanban.Workspaces.Workspace
@@ -60,6 +62,23 @@ defmodule Kanban.Imports.Writer.Assignees do
     {:ok, %{added: added}} = People.add_to_board(repo, board_id, matches, importer_id)
 
     {:ok, Map.new(added, &{&1.person.account_id, &1.user_id})}
+  end
+
+  @doc """
+  Keeps on `run_board` which of `entries` have a Jira assignee that
+  `user_ids` gives nobody for, on `repo`. The import report reads them
+  (`Kanban.Imports.Report.UnmatchedPeople`): matching the people again would
+  say that somebody who joined later was assigned their work.
+  """
+  @spec record_unassigned(Ecto.Repo.t(), RunBoard.t(), [map()], user_ids()) ::
+          {:ok, RunBoard.t()} | {:error, Ecto.Changeset.t()}
+  def record_unassigned(repo, %RunBoard{} = run_board, entries, user_ids) do
+    ids =
+      for %{assignee: %{account_id: _id}} = entry <- entries,
+          user_id(entry, user_ids) == nil,
+          do: entry.external_id
+
+    run_board |> Ecto.Changeset.change(unassigned_ids: ids) |> repo.update()
   end
 
   @doc """

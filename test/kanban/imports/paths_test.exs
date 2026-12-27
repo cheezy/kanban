@@ -109,7 +109,7 @@ defmodule Kanban.Imports.PathsTest do
   end
 
   describe "Staging.split_items/1" do
-    test "loads only what Split reads, keeping kind, resolution, status and title", ctx do
+    test "loads only what Split reads: kind, resolution and its time, status and title", ctx do
       stage_full_items(ctx.run, [jira_item("STRA-40", status: jira_status(:done))])
       items = Staging.split_items(ctx.run)
 
@@ -119,8 +119,10 @@ defmodule Kanban.Imports.PathsTest do
       assert epic.data == %{
                "kind" => "epic",
                "resolution" => nil,
+               "resolved_at" => nil,
                "status" => nil,
-               "title" => "Billing"
+               "title" => "Billing",
+               "transitions" => nil
              }
 
       assert epic.run_id == ctx.run.id

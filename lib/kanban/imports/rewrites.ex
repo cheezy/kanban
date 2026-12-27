@@ -4,10 +4,11 @@ defmodule Kanban.Imports.Rewrites do
   (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 4, 6A.2, 18 and 21.2).
 
   `list_rewrites/3` lists a run's rewrites with what the page shows: the
-  state, the board, the epic, and the not-started keys a Leave in Jira
-  confirmation names. It reads only those columns, never the bundle, the
-  draft or a reason, and reads the run's staging only for groups the caller
-  does not already hold.
+  state, whether the mapping has changed since its bundle was built
+  (`Kanban.Imports.Rewrite.rebuild_needed?/3`), the board, the epic, and the
+  not-started keys a Leave in Jira confirmation names. It reads only those
+  columns, never the bundle, the draft or a reason, and reads the run's
+  staging only for groups the caller does not already hold.
 
   `leave_rewrite_in_jira/5` leaves a `pending` or `drafted` rewrite's epic in
   Jira. It re-reads the caller's org-admin role at call time
@@ -21,9 +22,10 @@ defmodule Kanban.Imports.Rewrites do
   (`Kanban.Imports.AccountLocks`), writes the `import_rewrite_left_in_jira`
   audit row, whose `left_in_jira_reason` stays in the row and never reaches
   telemetry (`Kanban.AuditLog`), deletes the source files the rewrite holds,
-  whose blobs go with them (`Kanban.Attachments.BlobDeletion`), and emits
-  `[:kanban, :import, :rewrite_decided]` (`Kanban.Imports.RewriteEvents`)
-  once it commits.
+  whose blobs go with them (`Kanban.Attachments.BlobDeletion`), and once it
+  commits emits `[:kanban, :import, :rewrite_decided]`
+  (`Kanban.Imports.RewriteEvents`) and tells the open pages of the run
+  (`Kanban.Imports.Review.broadcast_updated/1`).
 
   The epic keys and titles come from untrusted Jira text: they are shown,
   compared as strings and never turned into atoms.
@@ -38,6 +40,7 @@ defmodule Kanban.Imports.Rewrites do
   alias Kanban.Imports.AccountLocks
   alias Kanban.Imports.Paths
   alias Kanban.Imports.Queries
+  alias Kanban.Imports.Review
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.RewriteEvents
   alias Kanban.Imports.RewriteFile
@@ -50,6 +53,7 @@ defmodule Kanban.Imports.Rewrites do
   @type view :: %{
           id: integer(),
           status: Rewrite.status(),
+          rebuild_needed: boolean(),
           group_key: String.t(),
           epic_key: String.t() | nil,
           epic_title: String.t() | nil,
@@ -104,7 +108,7 @@ defmodule Kanban.Imports.Rewrites do
     end
   end
 
-  defp rewrites(%Run{id: run_id}) do
+  defp rewrites(%Run{id: run_id, mapping_version: version}) do
     from(r in Rewrite,
       join: b in Board,
       on: b.id == r.board_id,
@@ -113,6 +117,7 @@ defmodule Kanban.Imports.Rewrites do
       select: %{
         id: r.id,
         status: r.status,
+        bundle_mapping_version: r.bundle_mapping_version,
         group_key: r.group_key,
         epic_key: r.epic_external_key,
         board_id: r.board_id,
@@ -120,6 +125,13 @@ defmodule Kanban.Imports.Rewrites do
       }
     )
     |> Repo.all()
+    |> Enum.map(&put_rebuild_needed(&1, version))
+  end
+
+  defp put_rebuild_needed(rewrite, run_version) do
+    {bundle_version, rewrite} = Map.pop!(rewrite, :bundle_mapping_version)
+    needed? = Rewrite.rebuild_needed?(rewrite.status, bundle_version, run_version)
+    Map.put(rewrite, :rebuild_needed, needed?)
   end
 
   # Every rewrite's group: from `known` when it is there, the others from the
@@ -178,6 +190,7 @@ defmodule Kanban.Imports.Rewrites do
       :ok = audit_left(left, run, workspace, actor)
       :ok = delete_files(left)
       :ok = RewriteEvents.decided(rewrite, :left_in_jira)
+      :ok = Review.broadcast_updated(left)
       {:ok, left}
     end
   end

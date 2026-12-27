@@ -40,6 +40,11 @@ defmodule Kanban.Imports.RunBoardTest do
       assert run_board.error == nil
     end
 
+    test "leaves out the unassigned issues, which only the writer sets", %{run: run, board: board} do
+      attrs = %{container_key: "ACME", status: :written, unassigned_ids: ["10001"]}
+      assert {:ok, %RunBoard{unassigned_ids: nil}} = insert_run_board(run, board, attrs)
+    end
+
     test "records a failed board with its error code", %{run: run, board: board} do
       assert {:ok, run_board} =
                insert_run_board(run, board, %{

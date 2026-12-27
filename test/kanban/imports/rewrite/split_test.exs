@@ -341,6 +341,64 @@ defmodule Kanban.Imports.Rewrite.SplitTest do
                moved.("5", "Review")
     end
 
+    # An issue under the epic A-1 in the status 8, which Jira calls in progress.
+    defp declined(data) do
+      status = %{"id" => "8", "name" => "Declined", "category" => "in_progress"}
+      data = Map.merge(%{"kind" => "issue", "resolution" => "Won't Do", "status" => status}, data)
+      item("A-2", "in_progress", "issue", epic_key: "A-1", parent_key: "A-1", data: data)
+    end
+
+    defp split_with(items, column) do
+      stored = Mapping.to_stored(%Mapping{statuses: %{"8" => %{"column" => column}}})
+      Split.split(%{@run | mapping: stored}, items)
+    end
+
+    test "An issue closed without being done stops being live once its status goes to Done" do
+      for data <- [
+            %{},
+            %{"resolved_at" => "2026-10-05T10:00:00Z"},
+            %{"resolved_at" => "2026-10-05T10:00:00Z", "transitions" => nil}
+          ] do
+        items = [epic("A-1", "todo"), declined(data)]
+
+        assert [%{path: :rewrite, import: ["A-2"], rewrite: ["A-1"]}] = split_with(items, "Done")
+
+        for entries <- [split(items), split_with(items, "Review")] do
+          assert [%{path: :import, import: ["A-1", "A-2"], rewrite: []}] = entries
+        end
+      end
+
+      # Work that was done is live wherever it goes.
+      fixed = declined(%{"resolution" => "Fixed"})
+
+      assert [%{path: :import, import: ["A-1", "A-2"]}] =
+               split_with([epic("A-1", "todo"), fixed], "Done")
+    end
+
+    test "A resolution from before the issue was reopened does not close it" do
+      reopened = fn at ->
+        move = %{
+          "field" => "status",
+          "from" => "Done",
+          "from_id" => "5",
+          "from_category" => "done",
+          "to" => "Declined",
+          "to_id" => "8",
+          "to_category" => "in_progress",
+          "at" => at
+        }
+
+        declined(%{"resolved_at" => "2026-10-05T10:00:00Z", "transitions" => [move]})
+      end
+
+      later = [epic("A-1", "todo"), reopened.("2026-10-06T10:00:00Z")]
+      assert [%{path: :import, import: ["A-1", "A-2"]}] = split_with(later, "Done")
+
+      # It moved before it was resolved, so the resolution is about where it is.
+      earlier = [epic("A-1", "todo"), reopened.("2026-10-04T10:00:00Z")]
+      assert [%{path: :rewrite, rewrite: ["A-1"]}] = split_with(earlier, "Done")
+    end
+
     test "A missing or unknown category counts as not started" do
       entries =
         split([

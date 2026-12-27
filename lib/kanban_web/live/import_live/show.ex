@@ -36,16 +36,20 @@ defmodule KanbanWeb.ImportLive.Show do
   naming the boards it deletes with their task counts and what has changed
   on them in Stride, asking for the first board's name when anything has;
   then `Kanban.Imports.undo_run/3` re-reads the user and the role and undoes
-  it. A run that moves on while the dialog is open closes it.
+  it. A run or a rewrite that moves on while its dialog is open closes the
+  dialog, and the page says why.
 
   Hidden behind the `:jira_import` flag like the other import pages. Anyone
   but an org-admin who may import into the destination workspace is
   redirected on mount, and the run is loaded through
   `Kanban.Imports.get_run/2`, scoped to that workspace, before the page
-  subscribes to it. Cancel re-reads the user and the role first. A broadcast
-  carries the run's status, progress counts and error code only.
+  subscribes to it. Cancel re-reads the user and the role first. A broadcast is
+  only a sign that something changed: the page reads the run again, since the
+  jobs that send them can finish out of order.
   """
   use KanbanWeb, :live_view
+
+  import KanbanWeb.ImportLive.RunMessages
 
   alias Kanban.Imports
   alias Kanban.Imports.Paths
@@ -106,7 +110,7 @@ defmodule KanbanWeb.ImportLive.Show do
 
   # A run undone in another tab has no rewrites left to show.
   defp load_rewrites(socket),
-    do: socket |> assign(rewrites: [], rewrite_groups: %{}) |> close_leave()
+    do: socket |> assign(rewrites: [], rewrite_groups: %{}) |> keep_leaving()
 
   defp load_lists(socket), do: socket |> load_rewrites() |> load_report()
 
@@ -122,11 +126,12 @@ defmodule KanbanWeb.ImportLive.Show do
 
   defp load_report(socket), do: assign(socket, :report, nil)
 
-  # A rewrite being confirmed that has since moved on closes its dialog.
+  # A rewrite being confirmed that has since moved on closes its dialog, and
+  # says so.
   defp keep_leaving(%{assigns: %{leaving: %{id: id}}} = socket) do
     case find_open(socket, id) do
       {:ok, rewrite} -> assign(socket, :leaving, rewrite)
-      :error -> close_leave(socket)
+      :error -> socket |> close_leave() |> put_flash(:error, leave_too_late())
     end
   end
 
@@ -168,9 +173,12 @@ defmodule KanbanWeb.ImportLive.Show do
 
   defp undo_form(typed \\ nil), do: to_form(%{"confirm_name" => typed || ""}, as: :undo)
 
-  # A run that has moved on while its Undo dialog is open closes it.
-  defp keep_undoing(%{assigns: %{undoing: %{}, run: %{status: :imported}}} = socket), do: socket
-  defp keep_undoing(socket), do: close_undo(socket)
+  # A run that has moved on while its Undo dialog is open closes it, and says so.
+  defp keep_undoing(%{assigns: %{undoing: %{}, run: %{status: status}}} = socket)
+       when status != :imported,
+       do: socket |> close_undo() |> put_flash(:error, undo_too_late())
+
+  defp keep_undoing(socket), do: socket
 
   defp missing(socket) do
     socket
@@ -234,14 +242,11 @@ defmodule KanbanWeb.ImportLive.Show do
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
+  # Several jobs send these, so one can arrive after a later one: what it says
+  # is not shown, the run is read again.
   @impl true
-  def handle_info(
-        {:import_run_updated, %{id: id} = update},
-        %{assigns: %{run: %{id: id}}} = socket
-      ) do
-    run = Map.merge(socket.assigns.run, Map.take(update, [:status, :progress, :error]))
-    {:noreply, socket |> assign(:run, run) |> keep_undoing() |> load_lists()}
-  end
+  def handle_info({:import_run_updated, %{id: id}}, %{assigns: %{run: %{id: id}}} = socket),
+    do: {:noreply, show_current(socket)}
 
   # A rewrite's bundle is ready once its files are copied, after the import.
   def handle_info({:import_rewrite_updated, _update}, socket), do: {:noreply, load_lists(socket)}
@@ -301,7 +306,7 @@ defmodule KanbanWeb.ImportLive.Show do
     {:noreply,
      socket
      |> close_leave()
-     |> put_flash(:error, gettext("This rewrite can no longer be left in Jira."))
+     |> put_flash(:error, leave_too_late())
      |> load_lists()}
   end
 
@@ -354,7 +359,7 @@ defmodule KanbanWeb.ImportLive.Show do
   end
 
   defp undone({:error, reason}, socket, _typed) when reason in [:invalid_transition, :stale],
-    do: moved_on(socket, gettext("This import can no longer be undone."))
+    do: moved_on(socket, undo_too_late())
 
   defp undone({:error, :forbidden}, socket, _typed) do
     {:noreply,
@@ -403,24 +408,22 @@ defmodule KanbanWeb.ImportLive.Show do
   # of reach.
   defp retried({:error, _hidden}, socket), do: {:noreply, refuse_hidden(socket)}
 
-  # The run has moved on, or is gone: show it as it is now, with `message`.
-  defp moved_on(socket, message) do
+  # The run has moved on: show it as it is now, with `message`.
+  defp moved_on(socket, message),
+    do: {:noreply, socket |> close_undo() |> put_flash(:error, message) |> show_current()}
+
+  # Reads the run again, and with it whether this person may still see it.
+  defp show_current(socket) do
     %{current_scope: scope, run: run} = socket.assigns
 
     case Imports.get_run(scope, run.id) do
       {:ok, current} ->
-        {:noreply,
-         socket
-         |> close_undo()
-         |> assign(:run, current)
-         |> put_flash(:error, message)
-         |> load_lists()}
+        socket |> assign(:run, current) |> keep_undoing() |> load_lists()
 
       {:error, :not_found} ->
-        {:noreply,
-         socket
-         |> put_flash(:error, gettext("That import no longer exists."))
-         |> push_navigate(to: ~p"/imports")}
+        socket
+        |> put_flash(:error, gettext("That import no longer exists."))
+        |> push_navigate(to: ~p"/imports")
     end
   end
 
@@ -436,68 +439,6 @@ defmodule KanbanWeb.ImportLive.Show do
 
   defp reason_error(:reason_too_long),
     do: gettext("Keep the reason to %{count} characters or fewer.", count: Paths.reason_max())
-
-  @doc false
-  def cancellable?(%{status: status}), do: status in [:draft, :fetching, :fetched]
-
-  @doc false
-  def undoable?(%{status: status}), do: status == :imported
-
-  @doc false
-  def status_label(:draft), do: gettext("Choosing what to import")
-  def status_label(:fetching), do: gettext("Fetching from Jira")
-  def status_label(:fetched), do: gettext("Fetched")
-  def status_label(:importing), do: gettext("Importing")
-  def status_label(:imported), do: gettext("Imported")
-  def status_label(:failed), do: gettext("Failed")
-  def status_label(:cancelled), do: gettext("Cancelled")
-  def status_label(:undone), do: gettext("Undone")
-
-  @doc false
-  # Why a failed run failed, from its fixed error code.
-  def error_message("staging_limit"),
-    do:
-      gettext(
-        "The issues chosen are more than one import can hold. Start a new import and choose less, by project, epic or date."
-      )
-
-  def error_message(code) when code in ["unauthorized", "token_missing"],
-    do:
-      gettext(
-        "Jira did not accept the saved API token. Save a new token on the Connect page and start a new import."
-      )
-
-  def error_message("forbidden"),
-    do: gettext("The Jira account cannot read some of the chosen work.")
-
-  def error_message("invalid_query"),
-    do:
-      gettext(
-        "Jira refused the query for the chosen work. Something chosen may have been deleted or hidden in Jira. Start a new import and check the choice."
-      )
-
-  def error_message("connection_missing"),
-    do: gettext("This import's Jira connection was deleted. Start a new import.")
-
-  def error_message("not_allowed"),
-    do:
-      gettext(
-        "The person who started this import can no longer import into this workspace. An org-admin can start a new import."
-      )
-
-  def error_message("rate_limited"),
-    do: gettext("Jira kept asking Stride to slow down. Try again later.")
-
-  def error_message("workspace_archived"), do: gettext("This workspace is archived.")
-
-  def error_message("import_failed"),
-    do:
-      gettext(
-        "No board could be written. The reason for each board is listed below. Start a new import to try again."
-      )
-
-  def error_message(_code),
-    do: gettext("The fetch from Jira could not finish. Try again with a new import.")
 
   defp refuse_hidden(socket) do
     socket

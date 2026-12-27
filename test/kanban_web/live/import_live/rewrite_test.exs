@@ -686,6 +686,43 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
     assert has_element?(view, "#rewrite-progress", "1 of 3 Jira issues reviewed")
   end
 
+  describe "Who Else Is Watching: the rewrite left in Jira from another page" do
+    defp leave_elsewhere(ctx) do
+      other = open_page(ctx, ctx.other_admin)
+      other |> element("#leave-rewrite") |> render_click()
+      other |> form("#leave-rewrite-form", leave: %{reason: "Not ours"}) |> render_submit()
+      {_path, flash} = assert_redirect(other)
+      # Its own broadcast does not tell it that it was too late.
+      refute Map.has_key?(flash, "error")
+    end
+
+    test "is shown as closed here", ctx do
+      view = open_page(ctx)
+      leave_elsewhere(ctx)
+
+      assert has_element?(view, "#rewrite-read-only", "This rewrite is closed.")
+      refute render(view) =~ "This rewrite can no longer be left in Jira."
+    end
+
+    test "closes the Leave in Jira dialog here and says why", ctx do
+      view = open_page(ctx)
+      view |> element("#leave-rewrite") |> render_click()
+      leave_elsewhere(ctx)
+
+      refute has_element?(view, "#leave-rewrite-modal")
+      assert render(view) =~ "This rewrite can no longer be left in Jira."
+    end
+
+    test "closes the Mark dropped dialog here and says why", ctx do
+      view = open_page(ctx)
+      view |> element("#drop-PAY-3") |> render_click()
+      leave_elsewhere(ctx)
+
+      refute has_element?(view, "#drop-modal")
+      assert render(view) =~ "This draft changed since you opened it."
+    end
+  end
+
   defp redraft(ctx) do
     rewrite = Repo.reload!(ctx.rewrite)
 

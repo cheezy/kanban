@@ -365,7 +365,8 @@ defmodule Kanban.Attachments.RewriteFileTest do
       rewrite = rewrite_fixture(ctx.run, ctx.board, status: :preparing)
 
       after_put(fn _key ->
-        {:ok, _frozen} = Queries.transition_rewrite(rewrite, :pending, bundle_json: "{}")
+        {:ok, _frozen} =
+          Queries.transition_rewrite(rewrite, :pending, bundle_json: "{}", mapping_version: 0)
       end)
 
       assert {:error, :rewrite_closed} =

@@ -10,13 +10,17 @@ defmodule KanbanWeb.ImportLive.MappingPeople do
   during a load starts another one after it, so a burst of sent invitations
   neither piles up loads nor cuts one off.
 
+  Accepting, revoking or withdrawing an invitation, or making one in the
+  Workspace's settings, is no change of the run and tells it nothing. So the open
+  tab is also loaded every half a minute (`refresh/1`).
+
   A row is named by an id made from the Jira account id. The browser sends only
   that id, and `Kanban.Imports.invite_person/4` checks everything else again.
   """
   use Gettext, backend: KanbanWeb.Gettext
 
   import Phoenix.Component, only: [assign: 2, assign: 3]
-  import Phoenix.LiveView, only: [put_flash: 3, start_async: 4]
+  import Phoenix.LiveView, only: [connected?: 1, put_flash: 3, start_async: 4]
 
   alias Kanban.Imports
   alias Kanban.Imports.People.Invites
@@ -34,10 +38,26 @@ defmodule KanbanWeb.ImportLive.MappingPeople do
     :email_invalid
   ]
 
-  @doc "Gives the socket the tab's assigns, with nobody loaded."
+  @refresh_ms to_timeout(second: 30)
+
+  @doc """
+  Gives the socket the tab's assigns, with nobody loaded, and starts the page's
+  one `:refresh_people` timer. Call it once, on mount.
+  """
   @spec init(Socket.t()) :: Socket.t()
-  def init(socket),
-    do: assign(socket, people: nil, people_query: "", people_load: :idle, people_failed?: false)
+  def init(socket) do
+    if connected?(socket), do: refresh_later()
+    assign(socket, people: nil, people_query: "", people_load: :idle, people_failed?: false)
+  end
+
+  defp refresh_later, do: Process.send_after(self(), :refresh_people, @refresh_ms)
+
+  @doc "Loads the people again unless a load is running, on each `:refresh_people`."
+  @spec refresh(Socket.t()) :: Socket.t()
+  def refresh(socket) do
+    refresh_later()
+    if socket.assigns.people_load == :idle, do: open(socket), else: socket
+  end
 
   @doc "Loads the people when the People tab of a fetched run is open."
   @spec open(Socket.t()) :: Socket.t()

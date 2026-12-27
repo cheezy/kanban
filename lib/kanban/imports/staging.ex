@@ -148,9 +148,11 @@ defmodule Kanban.Imports.Staging do
   @doc """
   `run`'s staged items with only what `Kanban.Imports.Rewrite.Split` reads:
   `key`, `status_category`, `epic_key`, `parent_key`, and `kind`,
-  `resolution`, `status` and `title` from `data`, which is never loaded whole (staging
-  can hold 500 MB). Items with no key are left out, since Split has nothing to
-  place them by. The title and the resolution are untrusted Jira text.
+  `resolution`, `resolved_at`, `status` and `title` from `data`, which is never
+  loaded whole (staging can hold 500 MB). `transitions` comes only with an issue
+  that has a resolution and is not done in Jira, the only one Split reads it of.
+  Items with no key are left out, since Split has nothing to place them by. The
+  title and the resolution are untrusted Jira text.
   """
   @spec split_items(Run.t()) :: [StagedItem.t()]
   def split_items(%Run{id: run_id}) do
@@ -163,6 +165,14 @@ defmodule Kanban.Imports.Staging do
       parent_key: s.parent_key,
       kind: fragment("?->>'kind'", s.data),
       resolution: fragment("?->>'resolution'", s.data),
+      resolved_at: fragment("?->>'resolved_at'", s.data),
+      transitions:
+        fragment(
+          "CASE WHEN ?->>'resolution' IS NOT NULL AND ? IS DISTINCT FROM 'done' THEN ?->'transitions' END",
+          s.data,
+          s.status_category,
+          s.data
+        ),
       status: fragment("?->'status'", s.data),
       title: fragment("?->>'title'", s.data)
     })
@@ -180,6 +190,8 @@ defmodule Kanban.Imports.Staging do
       data: %{
         "kind" => row.kind,
         "resolution" => row.resolution,
+        "resolved_at" => row.resolved_at,
+        "transitions" => row.transitions,
         "status" => row.status,
         "title" => row.title
       }
@@ -217,7 +229,8 @@ defmodule Kanban.Imports.Staging do
   @doc """
   `run`'s staged items as `plan_items/1` gives them, but without the large
   parts of `data` the Mapping page never reads: the description, the
-  comments, the files, the links and the history. The page builds its lists
+  comments, the files, the links and the history, which stays only where
+  `split_items/1` has it, so both split alike. The page builds its lists
   from them, and a save checks against them. The data is untrusted Jira text.
   """
   @spec mapping_items(Run.t()) :: [StagedItem.t()]
@@ -233,7 +246,15 @@ defmodule Kanban.Imports.Staging do
       status_category: s.status_category,
       epic_key: s.epic_key,
       parent_key: s.parent_key,
-      data: fragment("? - ?::text[]", s.data, ^@large_data_keys)
+      data:
+        fragment(
+          "? - CASE WHEN ?->>'resolution' IS NOT NULL AND ? IS DISTINCT FROM 'done' THEN ?::text[] ELSE ?::text[] END",
+          s.data,
+          s.data,
+          s.status_category,
+          ^(@large_data_keys -- ["transitions"]),
+          ^@large_data_keys
+        )
     })
     |> Repo.all()
   end

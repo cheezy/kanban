@@ -6,7 +6,9 @@ defmodule KanbanWeb.ImportLive.RewriteList do
   command that runs it in the team's agent (`Kanban.Imports.AgentCommands`)
   and **Leave in Jira**; a `drafted` rewrite links to its Rewrite page
   (`KanbanWeb.ImportLive.Rewrite`), where the draft is reviewed, and a
-  `pending` one too, so a draft sent back stays readable. Rendering only: `KanbanWeb.ImportLive.Show` loads
+  `pending` one too, so a draft sent back stays readable. A rewrite whose
+  bundle was built with a mapping that has changed since says **Rebuild
+  needed**. Rendering only: `KanbanWeb.ImportLive.Show` loads
   the rewrites (`Kanban.Imports.list_rewrites/2`) and handles the events.
 
   The MVP offers Claude Code only, so there is no runtime picker yet.
@@ -97,6 +99,13 @@ defmodule KanbanWeb.ImportLive.RewriteList do
           </span>
           <span class="rewrite-status" style="color: var(--ink-2);">
             {status_label(rewrite.status)}
+          </span>
+          <span
+            :if={rewrite.rebuild_needed}
+            id={"rebuild-needed-#{rewrite.id}"}
+            style="font-weight: 600; color: var(--st-blocked);"
+          >
+            {gettext("Rebuild needed: the mapping has changed")}
           </span>
           <.link
             navigate={~p"/boards/#{rewrite.board_id}"}

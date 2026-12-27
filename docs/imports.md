@@ -423,9 +423,10 @@ of these outcomes:
 
 The report also lists the work
 left in Jira with the reason, who chose it and when, and the people the
-issues name who match no Stride user, by display name only. Restricted
-issues are never fetched, so the report notes them rather than counting
-them.
+issues name who match no Stride user, by display name only. Somebody whose
+Jira issues were imported unassigned stays on that list after joining, since
+Import does not assign them afterwards. Restricted issues are never fetched, so
+the report notes them rather than counting them.
 
 When the issues have files, **Files** counts each one once too:
 

@@ -65,8 +65,15 @@ defmodule Kanban.Imports.Rewrite.Freeze do
           failed: non_neg_integer()
         }
 
-  @typedoc "The issues of one rewrite: those it rewrites, and its context."
-  @type group :: %{rewrite: [Item.t()], context: [Item.t()]}
+  @typedoc """
+  The issues of one rewrite: those it rewrites, and its context, with the
+  `mapping_version` of the run they were split by.
+  """
+  @type group :: %{
+          rewrite: [Item.t()],
+          context: [Item.t()],
+          mapping_version: non_neg_integer()
+        }
 
   @none %{frozen: 0, copying: 0, failed: 0}
 
@@ -128,7 +135,7 @@ defmodule Kanban.Imports.Rewrite.Freeze do
 
   defp prepare(rewrite, run, rows, data, hidden) do
     with {:ok, row} <- fetch_row(rows, rewrite.group_key),
-         {:ok, group} <- decode_group(row, data, hidden) do
+         {:ok, group} <- decode_group(run, row, data, hidden) do
       freeze_or_copy(rewrite, run, group)
     end
   end
@@ -159,7 +166,7 @@ defmodule Kanban.Imports.Rewrite.Freeze do
   def load(%Run{} = run, %Rewrite{group_key: group_key}) do
     with {:ok, row} <- run |> rows(Staging.split_items(run)) |> fetch_row(group_key) do
       data = Staging.items_data(run, row.rewrite ++ row.import)
-      decode_group(row, data, Staging.hidden_files(run))
+      decode_group(run, row, data, Staging.hidden_files(run))
     end
   end
 
@@ -191,7 +198,11 @@ defmodule Kanban.Imports.Rewrite.Freeze do
 
     sources = %{rewrite_id: id, stored: stored(rewrite), reasons: reasons}
     %{bytes: bytes} = Bundle.build(group.rewrite, group.context, sources)
-    Queries.transition_rewrite(rewrite, :pending, bundle_json: bytes)
+
+    Queries.transition_rewrite(rewrite, :pending,
+      bundle_json: bytes,
+      mapping_version: group.mapping_version
+    )
   end
 
   @doc "The files `rewrite` holds, by their Jira attachment id."
@@ -219,13 +230,14 @@ defmodule Kanban.Imports.Rewrite.Freeze do
     end
   end
 
-  defp decode_group(row, data, hidden) do
+  defp decode_group(%Run{mapping_version: version}, row, data, hidden) do
     with {:ok, rewrite_items} <- decode(row.rewrite, data),
          {:ok, context_items} <- decode(row.import, data) do
       {:ok,
        %{
          rewrite: Enum.map(rewrite_items, &SourceFiles.hide(&1, hidden)),
-         context: Enum.map(context_items, &SourceFiles.hide(&1, hidden))
+         context: Enum.map(context_items, &SourceFiles.hide(&1, hidden)),
+         mapping_version: version
        }}
     end
   end

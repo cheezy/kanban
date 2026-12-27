@@ -52,7 +52,10 @@ defmodule Kanban.Imports.Rewrite.BundleTest do
       rewrite = rewrite_fixture(run, board_fixture(user_fixture()))
 
       assert {:ok, pending} =
-               Queries.transition_rewrite(rewrite, :pending, bundle_json: bundle.bytes)
+               Queries.transition_rewrite(rewrite, :pending,
+                 bundle_json: bundle.bytes,
+                 mapping_version: 0
+               )
 
       stored = Repo.reload!(pending)
 

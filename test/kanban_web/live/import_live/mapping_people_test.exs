@@ -16,8 +16,10 @@ defmodule KanbanWeb.ImportLive.MappingPeopleTest do
   alias Kanban.Imports.Mapping.Overview
   alias Kanban.Imports.Workers.InviteWorker
   alias Kanban.Organizations
+  alias Kanban.Organizations.Organization
   alias Kanban.Repo
   alias Kanban.Workspaces.Invitation
+  alias Kanban.Workspaces.Invitations
   alias KanbanWeb.ImportLive.MappingPeople
   alias Phoenix.LiveView.Socket
 
@@ -212,7 +214,24 @@ defmodule KanbanWeb.ImportLive.MappingPeopleTest do
     assert has_element?(view, "#flash-error", "The import has moved on, so nobody was invited.")
     assert has_element?(view, "#mapping-read-only")
     refute render(view) =~ "bea@example.com"
+    refute render(view) =~ "was dropped"
     assert jobs() == []
+  end
+
+  test "an invite after Import began says when picks on another tab went too", ctx do
+    %{id: doing} = status = jira_status(:in_progress)
+    stage_full_items(ctx.run, [jira_item("PROJ-9", status: status)])
+
+    view = open_page(ctx, "status")
+    picks = %{rows: %{Overview.row_id(doing) => "Review"}}
+    view |> form("#mapping-form", mapping: picks) |> render_change()
+    view |> element("#mapping-tab-people") |> render_click()
+    loaded(view)
+
+    ctx.run |> Ecto.Changeset.change(status: :importing) |> Repo.update!()
+    render_click(view, "invite", %{"id" => id("Bea")})
+
+    assert has_element?(view, "#flash-error", "so nobody was invited. What you had not saved")
   end
 
   test "events made up in the browser do nothing", ctx do
@@ -318,6 +337,62 @@ defmodule KanbanWeb.ImportLive.MappingPeopleTest do
     failed = MappingPeople.failed(changed)
     assert %{people_load: :idle, people_failed?: true} = failed.assigns
     assert %{people_load: :loading, people_failed?: false} = MappingPeople.open(failed).assigns
+  end
+
+  # What the page's own timer sends it every half a minute.
+  defp refresh(view) do
+    send(view.pid, :refresh_people)
+    loaded(view)
+  end
+
+  test "an open tab follows an invitation revoked, made in settings or accepted", ctx do
+    view = open_page(ctx)
+    click_invite(view, "Bea")
+    Oban.drain_queue(queue: :notifications)
+    assert view |> loaded() |> has_element?(row("Bea", "invited"))
+
+    {:ok, _revoked} = Invitations.revoke(ctx.admin, Repo.one!(Invitation).id)
+    assert view |> refresh() |> has_element?(row("Bea", "invitable"))
+
+    {:ok, _invitation} =
+      Invitations.invite_to_workspace(
+        ctx.admin,
+        ctx.workspace,
+        %{"email" => "bea@example.com", "role" => "guest"},
+        &"/invitations/#{&1}"
+      )
+
+    assert view |> refresh() |> has_element?(row("Bea", "invited"))
+
+    # What accepting it makes.
+    Organization
+    |> Repo.get!(ctx.workspace.organization_id)
+    |> organization_member_fixture(user_fixture(%{email: "bea@example.com"}))
+
+    refute view |> refresh() |> has_element?("#mapping-person-#{id("Bea")}")
+    assert has_element?(view, "#mapping-people-matched", "2 people are matched already.")
+  end
+
+  test "a refresh after the role was lost leaves the page", ctx do
+    view = open_page(ctx)
+    demote(ctx)
+    send(view.pid, :refresh_people)
+    assert_redirect(view, ~p"/imports", 2_000)
+  end
+
+  test "a refresh starts no second load and loads for no other tab", ctx do
+    socket =
+      %Socket{}
+      |> Phoenix.Component.assign(current_scope: nil, run: ctx.run, tab: :people)
+      |> MappingPeople.init()
+
+    loading = MappingPeople.refresh(socket)
+    assert loading.assigns.people_load == :loading
+    # Not :again: nothing says that anything changed.
+    assert MappingPeople.refresh(loading).assigns.people_load == :loading
+
+    elsewhere = socket |> Phoenix.Component.assign(:tab, :labels) |> MappingPeople.refresh()
+    assert elsewhere.assigns.people_load == :idle
   end
 
   test "only the People tab of a fetched run loads anybody", ctx do

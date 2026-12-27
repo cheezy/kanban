@@ -3,7 +3,7 @@ defmodule KanbanWeb.ImportLive.RunProgress do
   The run page's progress blocks (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`,
   sections 4 and 18): the fetch's progress bar and, once Import is pressed,
   each destination board with where it is. Rendering only:
-  `KanbanWeb.ImportLive.Show` loads the run and merges its broadcasts.
+  `KanbanWeb.ImportLive.Show` loads the run, again on each of its broadcasts.
   The import report (`KanbanWeb.ImportLive.ReportSection`) names boards the
   same way, through `board_status_label/1` and `board_error_message/1`.
   """

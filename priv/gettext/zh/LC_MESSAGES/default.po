@@ -5047,7 +5047,7 @@ msgstr "无法对任务请求更改。"
 msgid "oldest %{age}"
 msgstr "最早 %{age}"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #: lib/kanban_web/live/org_live/legal_holds_view.ex
 #: lib/kanban_web/task_tokens.ex
 #, elixir-autogen, elixir-format
@@ -9715,7 +9715,7 @@ msgstr "事件"
 #: lib/kanban_web/components/hooks_list.ex
 #: lib/kanban_web/components/step_tracker.ex
 #: lib/kanban_web/live/board_live/webhook_views.ex
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #: lib/kanban_web/live/workspace_live/exports.ex
 #, elixir-autogen, elixir-format
 msgid "Failed"
@@ -11087,6 +11087,7 @@ msgstr "无法撤销令牌。请重试。"
 
 #: lib/kanban_web/live/import_live/mapping.ex
 #: lib/kanban_web/live/import_live/preview.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #: lib/kanban_web/live/import_live/scope.ex
 #: lib/kanban_web/live/import_live/show.ex
 #: lib/kanban_web/live/workspace_live/tokens.ex
@@ -19207,7 +19208,7 @@ msgstr "正在取消…"
 msgid "Choose what to import, then fetch it."
 msgstr "选择要导入的内容，然后获取它。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Choosing what to import"
 msgstr "正在选择要导入的内容"
@@ -19217,12 +19218,12 @@ msgstr "正在选择要导入的内容"
 msgid "Fetch started %{time}"
 msgstr "获取开始于 %{time}"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Fetched"
 msgstr "已获取"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Fetching from Jira"
 msgstr "正在从 Jira 获取"
@@ -19238,12 +19239,12 @@ msgid "Import status"
 msgstr "导入状态"
 
 #: lib/kanban_web/live/import_live/report_section.ex
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Imported"
 msgstr "已导入"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Importing"
 msgstr "正在导入"
@@ -19253,12 +19254,12 @@ msgstr "正在导入"
 msgid "Issues fetched"
 msgstr "已获取的问题"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Jira did not accept the saved API token. Save a new token on the Connect page and start a new import."
 msgstr "Jira 未接受已保存的 API 令牌。请在连接页面保存新令牌，然后开始新的导入。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Jira kept asking Stride to slow down. Try again later."
 msgstr "Jira 多次要求 Stride 放慢速度。请稍后再试。"
@@ -19278,12 +19279,12 @@ msgstr "保存并获取"
 msgid "Starting…"
 msgstr "正在开始…"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The fetch from Jira could not finish. Try again with a new import."
 msgstr "无法完成从 Jira 的获取。请使用新的导入重试。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The person who started this import can no longer import into this workspace. An org-admin can start a new import."
 msgstr "启动此导入的人已无法再导入到此工作区。组织管理员可以开始新的导入。"
@@ -19293,12 +19294,12 @@ msgstr "启动此导入的人已无法再导入到此工作区。组织管理员
 msgid "This import can no longer be cancelled."
 msgstr "此导入已无法取消。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This import's Jira connection was deleted. Start a new import."
 msgstr "此导入的 Jira 连接已被删除。请开始新的导入。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Undone"
 msgstr "已撤销"
@@ -19721,7 +19722,7 @@ msgstr "已导入的看板"
 msgid "Each board is written whole or not at all. This page updates as they finish."
 msgstr "每个看板要么完整写入，要么完全不写入。完成后此页面会更新。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "No board could be written. The reason for each board is listed below. Start a new import to try again."
 msgstr "没有任何看板能够写入。每个看板的原因列在下方。请开始新的导入以重试。"
@@ -19909,8 +19910,7 @@ msgstr "重写"
 msgid "Signed off"
 msgstr "已批准"
 
-#: lib/kanban_web/live/import_live/rewrite.ex
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This rewrite can no longer be left in Jira."
 msgstr "此重写已无法再保留在 Jira 中。"
@@ -20604,11 +20604,6 @@ msgstr "已重写为任务"
 msgid "These issues hold text that looks like a credential, so the agent never saw them. Each must be dropped with a reason before its epic is signed off."
 msgstr "这些问题包含看起来像凭据的文本，因此代理从未看到它们。在签署其史诗之前，每个都必须附理由舍弃。"
 
-#: lib/kanban_web/live/import_live/report_section.ex
-#, elixir-autogen, elixir-format
-msgid "These people are named on the issues but match no Stride user here, so nothing is assigned to them."
-msgstr "这些人出现在问题中，但与此处的任何 Stride 用户都不匹配，因此不会给他们分配任何内容。"
-
 #: lib/kanban_web/live/import_live/files_section.ex
 #: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
@@ -20698,7 +20693,7 @@ msgstr "只有组织管理员可以撤销导入。"
 msgid "These boards are deleted with everything on them: their tasks, comments, files, labels, members, API tokens and webhook endpoints. Boards the import did not create are not touched. This cannot be reversed."
 msgstr "这些看板及其上的所有内容都将被删除：任务、评论、文件、标签、成员、API 令牌和 Webhook 端点。导入未创建的看板不受影响。此操作无法撤回。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This import can no longer be undone."
 msgstr "此导入已无法撤销。"
@@ -21936,7 +21931,7 @@ msgid "One import can fetch at most %{count} issue. Choose less, by project, epi
 msgid_plural "One import can fetch at most %{count} issues. Choose less, by project, epic or date, and import the rest separately."
 msgstr[0] "一次导入最多可获取 %{count} 个事项。请按项目、史诗或日期减少选择，其余部分另行导入。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The Jira account cannot read some of the chosen work."
 msgstr "该 Jira 账户无法读取部分所选工作。"
@@ -21971,7 +21966,7 @@ msgstr "事项统计完成后将开始获取。"
 msgid "The filters could not be loaded from Jira. Please try again."
 msgstr "无法从 Jira 加载筛选器。请重试。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The issues chosen are more than one import can hold. Start a new import and choose less, by project, epic or date."
 msgstr "所选事项超出了一次导入可容纳的数量。请开始新的导入，并按项目、史诗或日期减少选择。"
@@ -22088,7 +22083,7 @@ msgstr "无法从 Jira 加载史诗。请重试。"
 msgid "A chosen board has another filter in Jira now, so the boards are loaded again. Check the choice and save it again."
 msgstr "所选看板在 Jira 中现在使用另一个筛选器，因此将重新加载看板。请检查选择并重新保存。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Jira refused the query for the chosen work. Something chosen may have been deleted or hidden in Jira. Start a new import and check the choice."
 msgstr "Jira 拒绝了所选工作的查询。所选内容可能已在 Jira 中被删除或隐藏。请开始新的导入并检查选择。"
@@ -22849,3 +22844,23 @@ msgstr "邀请已加入发送队列。"
 #, elixir-autogen, elixir-format
 msgid "A new invitation link is being emailed. The earlier link no longer works."
 msgstr "正在通过电子邮件发送新的邀请链接。之前的链接已失效。"
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Rebuild needed: the mapping has changed"
+msgstr "需要重新构建：映射已更改"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The import has moved on, so nobody was invited. What you had not saved here was dropped."
+msgstr "导入已进入下一阶段，因此未邀请任何人。您在此处未保存的内容已被丢弃。"
+
+#: lib/kanban_web/live/import_live/mapping.ex
+#, elixir-autogen, elixir-format
+msgid "Your label change was not saved."
+msgstr "您的标签更改未保存。"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "These people are named on the issues but matched no Stride user here when the boards were written. Issues assigned to them in Jira were imported unassigned."
+msgstr "这些人出现在问题中，但在写入看板时与此处的任何 Stride 用户都不匹配。在 Jira 中分配给他们的问题已作为未分配导入。"

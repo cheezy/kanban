@@ -17,8 +17,9 @@ defmodule Kanban.Imports.Report.Sources do
       bundle;
     * `left_choices`: the rows left in Jira on the Rewrite or import page;
     * `names`: the display names of the Stride users who left work in Jira;
-    * `unmatched_people`: the people the issues name who match no Stride
-      user, by name, roles and issue count only.
+    * `unmatched_people`: the people the issues name who matched no Stride
+      user (`Kanban.Imports.Report.UnmatchedPeople`), by name, roles and
+      issue count only.
 
   Bundles, coverage and staged data are untrusted Jira text: they are
   decoded and compared, never logged, and never turned into atoms. No Jira
@@ -27,18 +28,16 @@ defmodule Kanban.Imports.Report.Sources do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Kanban.Accounts.User
   alias Kanban.Boards.Board
   alias Kanban.Imports.Importing
   alias Kanban.Imports.Paths
-  alias Kanban.Imports.People
+  alias Kanban.Imports.Report.UnmatchedPeople
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Run
   alias Kanban.Imports.SourceLink
   alias Kanban.Imports.Staging
   alias Kanban.Imports.TaskLink
   alias Kanban.Repo
-  alias Kanban.Workspaces.Workspace
 
   @open_statuses [:pending, :drafted]
 
@@ -67,9 +66,6 @@ defmodule Kanban.Imports.Report.Sources do
           error: String.t() | nil
         }
 
-  @typedoc "A person the issues name who matches no Stride user."
-  @type person :: %{name: String.t() | nil, roles: [People.role()], issues: pos_integer()}
-
   @type t :: %{
           rows: [Paths.row()],
           boards: [board()],
@@ -79,7 +75,7 @@ defmodule Kanban.Imports.Report.Sources do
           rewrites: %{String.t() => rewrite()},
           left_choices: %{String.t() => map()},
           names: %{integer() => String.t()},
-          unmatched_people: [person()]
+          unmatched_people: [UnmatchedPeople.person()]
         }
 
   @doc "Loads everything the report of `run` is built from."
@@ -97,7 +93,7 @@ defmodule Kanban.Imports.Report.Sources do
       rewrites: rewrites,
       left_choices: left_choices,
       names: names(rewrites, left_choices),
-      unmatched_people: unmatched_people(run)
+      unmatched_people: UnmatchedPeople.list(run)
     })
   end
 
@@ -220,22 +216,5 @@ defmodule Kanban.Imports.Report.Sources do
     |> Enum.concat(Map.values(left_choices))
     |> Enum.map(& &1.by_id)
     |> Paths.user_names()
-  end
-
-  defp unmatched_people(%Run{} = run) do
-    case Repo.get(Workspace, run.workspace_id) do
-      nil -> []
-      workspace -> unmatched_people(run, workspace)
-    end
-  end
-
-  defp unmatched_people(run, workspace) do
-    people = run |> Staging.people_items() |> People.collect()
-    importer = (is_integer(run.created_by_id) && Repo.get(User, run.created_by_id)) || %User{}
-
-    workspace
-    |> People.match(people, importer)
-    |> Map.fetch!(:unmatched)
-    |> Enum.map(&%{name: &1.name, roles: &1.roles, issues: &1.issues})
   end
 end

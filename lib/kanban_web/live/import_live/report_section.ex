@@ -234,7 +234,7 @@ defmodule KanbanWeb.ImportLive.ReportSection do
         </p>
         <p :if={@report.unmatched_people != []} style={@note_style}>
           {gettext(
-            "These people are named on the issues but match no Stride user here, so nothing is assigned to them."
+            "These people are named on the issues but matched no Stride user here when the boards were written. Issues assigned to them in Jira were imported unassigned."
           )}
         </p>
         <ul :if={@report.unmatched_people != []} id="import-report-people-list" style={@list_style}>

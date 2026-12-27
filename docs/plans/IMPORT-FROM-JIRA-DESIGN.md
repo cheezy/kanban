@@ -2633,7 +2633,7 @@ The existing **code** that changes is listed in [§16.1](#161-modules).
 | `status` | string | [§4](#4-the-import-at-a-glance) states, moved only by compare-and-set |
 | `scope` | jsonb | Projects or boards, epics, filters, JQL, closed-work choice, with relative dates frozen to absolute ones at the first fetch |
 | `mapping` | jsonb | `Kanban.Imports.Mapping` in its stored form, whose `"version"` is the version of that format. Holds only what an org-admin changed on the Mapping page; everything else is worked out from the staged issues each time. Nil until the first change |
-| `mapping_version` | integer, default 0 | Goes up by one with each saved change of `mapping`. A save names the version its page showed and is refused when another save came first |
+| `mapping_version` | integer, default 0 | Goes up by one with each saved change of `mapping`. A save names the version its page showed and is refused when another save came first. A save is accepted only while the run is `fetched`, so nothing raises it after Import yet |
 | `options` | jsonb | One-board-or-many, **Rewrite without files**, **Link to Jira only** (`"files": "link_only"`, [§14.3](#143-attachments)), and the epics and groups left in Jira, each with its reason, the user who chose it and when ([§6A.2](#6a2-the-choice-and-the-recommendation)) |
 | `cursor` | jsonb | Fetch resume point (`nextPageToken`) |
 | `progress` | jsonb | `%{phase, done, total}` |
@@ -2657,6 +2657,7 @@ The boards a run wrote are in `import_run_boards`, not in a column here.
 | `created` | boolean | `true` for a board the run created; `false` for an existing board it wrote into (Phase 3), which undo never deletes ([§13.7](#137-undo)) |
 | `status` | string | `written` or `failed` |
 | `error` | string | Short, redacted, for a failed board |
+| `unassigned_ids` | text[] | The Jira issue ids written unassigned although Jira has an assignee, because nobody here matched that person; null for a board written before the column. The report lists their assignees as not matched, also once they have joined |
 | timestamps | | |
 
 Index: unique `(run_id, container_key)`. It is the first row written in a
@@ -2726,6 +2727,7 @@ Index: unique `(board_id, source, source_site, external_id)`; index on
 | `bundle_json` | text | The bundle's exact bytes: the items being rewritten, the context-only items (each capped at 64 KB) and the held-out keys. Stored as text, not jsonb, because jsonb does not keep the bytes that were hashed |
 | `bundle_sha256` | string | Of `bundle_json`; a draft must name it |
 | `bundle_ready_at` | utc_datetime | When the bundle was frozen and the rewrite left `preparing` |
+| `bundle_mapping_version` | integer, default 0 | The run's `mapping_version` the bundle was built with. While the rewrite is `pending` or `drafted` and the run is at another version, the run page says **Rebuild needed** |
 | `stale` | boolean | Set when re-sync rebuilt the bundle after the draft was submitted |
 | `draft` | jsonb | The submitted goal and tasks, with the per-file download results |
 | `draft_sha256` | string | Of the draft as submitted; the sign-off form must name it ([§6A.7](#6a7-sign-off)) |

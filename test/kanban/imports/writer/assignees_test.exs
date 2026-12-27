@@ -8,6 +8,7 @@ defmodule Kanban.Imports.Writer.AssigneesTest do
 
   alias Kanban.Boards.BoardUser
   alias Kanban.Imports.Run
+  alias Kanban.Imports.RunBoard
   alias Kanban.Imports.Writer.Assignees
   alias Kanban.Imports.Writer.BoardPlan
   alias Kanban.Organizations.OrganizationMember
@@ -80,6 +81,29 @@ defmodule Kanban.Imports.Writer.AssigneesTest do
 
       assert user_ids == %{"acc-Ian" => ctx.importer.id}
       refute Repo.get_by(BoardUser, board_id: board.id, user_id: ctx.member.id)
+    end
+  end
+
+  describe "record_unassigned/4" do
+    test "keeps the issues whose Jira assignee is assigned nothing", ctx do
+      run = run_fixture(ctx.workspace)
+      board = Kanban.BoardsFixtures.board_fixture(ctx.importer)
+
+      run_board =
+        %RunBoard{run_id: run.id, board_id: board.id}
+        |> RunBoard.changeset(%{container_key: "PROJ", status: :written})
+        |> Repo.insert!()
+
+      entries = [
+        entry("PROJ-1", jira_person("Mia")),
+        entry("PROJ-2", jira_person("Ian")),
+        entry("PROJ-3", nil)
+      ]
+
+      user_ids = %{"acc-Ian" => ctx.importer.id}
+      assert {:ok, recorded} = Assignees.record_unassigned(Repo, run_board, entries, user_ids)
+      assert recorded.unassigned_ids == ["id-PROJ-1"]
+      assert Repo.reload!(run_board).unassigned_ids == ["id-PROJ-1"]
     end
   end
 end

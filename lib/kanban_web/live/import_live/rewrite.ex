@@ -33,9 +33,10 @@ defmodule KanbanWeb.ImportLive.Rewrite do
   on mount) and every action goes through `Kanban.Imports`, which re-reads
   the role and refuses a draft that changed since the page loaded it
   (`:stale`). The page listens on the run's topic, so a tick from another
-  tab or a new draft from the agent loads the rewrite again, as does a change
-  of the run while files wait for their tasks. Every Jira and agent value is
-  shown escaped.
+  tab, a new draft from the agent or a rewrite left in Jira elsewhere loads the
+  rewrite again, as does a change of the run while files wait for their tasks.
+  A dialog that closes because the rewrite moved on says why. Every Jira and
+  agent value is shown escaped.
   """
   use KanbanWeb, :live_view
 
@@ -46,6 +47,7 @@ defmodule KanbanWeb.ImportLive.Rewrite do
   alias Kanban.Imports.Review.View
   alias KanbanWeb.ImportLive.Refusal
   alias KanbanWeb.ImportLive.RewriteList
+  alias KanbanWeb.ImportLive.RunMessages
   alias KanbanWeb.ImportLive.Scope
 
   @impl true
@@ -235,10 +237,7 @@ defmodule KanbanWeb.ImportLive.Rewrite do
     {:noreply,
      socket
      |> close_drop()
-     |> put_flash(
-       :error,
-       gettext("This draft changed since you opened it. It is shown as it is now.")
-     )
+     |> put_flash(:error, draft_changed())
      |> reload()}
   end
 
@@ -280,9 +279,11 @@ defmodule KanbanWeb.ImportLive.Rewrite do
 
   defp signed(error, socket), do: acted(error, socket, :sign_off)
 
+  # Closed first: the page hears its own broadcast before it is left.
   defp left({:ok, _rewrite}, socket, _reason) do
     {:noreply,
      socket
+     |> close_leave()
      |> put_flash(:info, gettext("Left in Jira. Its not-started work will not be imported."))
      |> push_navigate(to: ~p"/imports/#{socket.assigns.page.rewrite.run_id}")}
   end
@@ -298,7 +299,7 @@ defmodule KanbanWeb.ImportLive.Rewrite do
     {:noreply,
      socket
      |> close_leave()
-     |> put_flash(:error, gettext("This rewrite can no longer be left in Jira."))
+     |> put_flash(:error, RunMessages.leave_too_late())
      |> reload()}
   end
 
@@ -353,12 +354,26 @@ defmodule KanbanWeb.ImportLive.Rewrite do
     end
   end
 
+  # A dialog the rewrite's new status closes says why.
   defp close_dialogs_if_closed(socket, %{status: :drafted}), do: socket
 
-  defp close_dialogs_if_closed(socket, %{status: status}) do
-    socket = close_drop(socket)
-    if RewriteList.open?(status), do: socket, else: close_leave(socket)
+  defp close_dialogs_if_closed(%{assigns: %{dropping: %{}}} = socket, page) do
+    socket
+    |> close_drop()
+    |> put_flash(:error, draft_changed())
+    |> close_dialogs_if_closed(page)
   end
+
+  defp close_dialogs_if_closed(%{assigns: %{leaving: true}} = socket, %{status: status}) do
+    if RewriteList.open?(status),
+      do: socket,
+      else: socket |> close_leave() |> put_flash(:error, RunMessages.leave_too_late())
+  end
+
+  defp close_dialogs_if_closed(socket, _page), do: socket
+
+  defp draft_changed,
+    do: gettext("This draft changed since you opened it. It is shown as it is now.")
 
   defp droppable?(page, key, nil), do: key in page.coverage.uncovered["keys"]
 

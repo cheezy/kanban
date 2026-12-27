@@ -21,8 +21,10 @@ defmodule Kanban.Imports.Writer do
        `{:ok, :already_written}` (`board_id` is required, so the row cannot
        come before the board);
     4. each matched assignee as a member of the board, checked again
-       (`Kanban.Imports.Writer.Assignees`), then the column locks, then the board's identifier lock, the order
-       `Kanban.Tasks.GoalCreation` takes them in;
+       (`Kanban.Imports.Writer.Assignees`), and on the row of step 3 the issues
+       whose Jira assignee is nobody here; then the column locks, then the
+       board's identifier lock, the order `Kanban.Tasks.GoalCreation` takes them
+       in;
     5. labels; then every goal and task's identifier, pre-generated (`G`,
        `W`, `D`) before any is inserted, so each task's dependencies are
        known as identifiers once the run's cycles are broken as the preview
@@ -220,7 +222,7 @@ defmodule Kanban.Imports.Writer do
   # -- the transaction -------------------------------------------------------
 
   # The steps after the board, in the order they run.
-  @steps [:run_board, :assignees, :locks, :labels, :identifiers, :goals, :tasks] ++
+  @steps [:run_board, :assignees, :unassigned, :locks, :labels, :identifiers, :goals, :tasks] ++
            [:duplicates, :task_labels, :comments, :history, :links, :rewrites]
 
   # The steps share `ctx`: the run, the plan, the connection source, the
@@ -239,6 +241,9 @@ defmodule Kanban.Imports.Writer do
 
   defp run_step(:assignees, repo, %{board: board}, ctx),
     do: Assignees.add_to_board(repo, board.id, ctx.matches, ctx.actor.id)
+
+  defp run_step(:unassigned, repo, %{run_board: run_board, assignees: user_ids}, ctx),
+    do: Assignees.record_unassigned(repo, run_board, entries(ctx.plan), user_ids)
 
   defp run_step(:locks, _repo, changes, _ctx), do: lock_columns(changes)
   defp run_step(:labels, repo, changes, ctx), do: insert_labels(repo, changes, ctx)
@@ -453,7 +458,7 @@ defmodule Kanban.Imports.Writer do
     {:ok,
      %{
        board: changes.board,
-       run_board: changes.run_board,
+       run_board: changes.unassigned,
        goals: map_size(changes.goals),
        tasks: map_size(changes.tasks),
        labels: map_size(changes.labels),

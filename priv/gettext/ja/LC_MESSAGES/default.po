@@ -5047,7 +5047,7 @@ msgstr "タスクに変更を依頼できませんでした。"
 msgid "oldest %{age}"
 msgstr "最古 %{age}"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #: lib/kanban_web/live/org_live/legal_holds_view.ex
 #: lib/kanban_web/task_tokens.ex
 #, elixir-autogen, elixir-format
@@ -9712,7 +9712,7 @@ msgstr "イベント"
 #: lib/kanban_web/components/hooks_list.ex
 #: lib/kanban_web/components/step_tracker.ex
 #: lib/kanban_web/live/board_live/webhook_views.ex
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #: lib/kanban_web/live/workspace_live/exports.ex
 #, elixir-autogen, elixir-format
 msgid "Failed"
@@ -11084,6 +11084,7 @@ msgstr "トークンを取り消せませんでした。もう一度お試しく
 
 #: lib/kanban_web/live/import_live/mapping.ex
 #: lib/kanban_web/live/import_live/preview.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #: lib/kanban_web/live/import_live/scope.ex
 #: lib/kanban_web/live/import_live/show.ex
 #: lib/kanban_web/live/workspace_live/tokens.ex
@@ -19204,7 +19205,7 @@ msgstr "キャンセル中…"
 msgid "Choose what to import, then fetch it."
 msgstr "インポートする内容を選択してから、取得してください。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Choosing what to import"
 msgstr "インポートする内容を選択中"
@@ -19214,12 +19215,12 @@ msgstr "インポートする内容を選択中"
 msgid "Fetch started %{time}"
 msgstr "取得開始：%{time}"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Fetched"
 msgstr "取得済み"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Fetching from Jira"
 msgstr "Jira から取得中"
@@ -19235,12 +19236,12 @@ msgid "Import status"
 msgstr "インポートの状態"
 
 #: lib/kanban_web/live/import_live/report_section.ex
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Imported"
 msgstr "インポート済み"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Importing"
 msgstr "インポート中"
@@ -19250,12 +19251,12 @@ msgstr "インポート中"
 msgid "Issues fetched"
 msgstr "取得済みの課題"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Jira did not accept the saved API token. Save a new token on the Connect page and start a new import."
 msgstr "Jira は保存された API トークンを受け付けませんでした。接続ページで新しいトークンを保存し、新しいインポートを開始してください。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Jira kept asking Stride to slow down. Try again later."
 msgstr "Jira から Stride に速度を落とすよう繰り返し要求されました。後でもう一度お試しください。"
@@ -19275,12 +19276,12 @@ msgstr "保存して取得"
 msgid "Starting…"
 msgstr "開始中…"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The fetch from Jira could not finish. Try again with a new import."
 msgstr "Jira からの取得を完了できませんでした。新しいインポートでもう一度お試しください。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The person who started this import can no longer import into this workspace. An org-admin can start a new import."
 msgstr "このインポートを開始したユーザーは、このワークスペースにインポートできなくなりました。組織管理者が新しいインポートを開始できます。"
@@ -19290,12 +19291,12 @@ msgstr "このインポートを開始したユーザーは、このワークス
 msgid "This import can no longer be cancelled."
 msgstr "このインポートはもうキャンセルできません。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This import's Jira connection was deleted. Start a new import."
 msgstr "このインポートの Jira 接続は削除されました。新しいインポートを開始してください。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Undone"
 msgstr "元に戻しました"
@@ -19718,7 +19719,7 @@ msgstr "インポート済みのボード"
 msgid "Each board is written whole or not at all. This page updates as they finish."
 msgstr "各ボードはすべて書き込まれるか、まったく書き込まれないかのどちらかです。完了するとこのページが更新されます。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "No board could be written. The reason for each board is listed below. Start a new import to try again."
 msgstr "どのボードも書き込めませんでした。各ボードの理由は下に記載されています。もう一度試すには新しいインポートを開始してください。"
@@ -19906,8 +19907,7 @@ msgstr "書き直し"
 msgid "Signed off"
 msgstr "承認済み"
 
-#: lib/kanban_web/live/import_live/rewrite.ex
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This rewrite can no longer be left in Jira."
 msgstr "この書き直しはもう Jira に残すことはできません。"
@@ -20601,11 +20601,6 @@ msgstr "タスクに書き直し"
 msgid "These issues hold text that looks like a credential, so the agent never saw them. Each must be dropped with a reason before its epic is signed off."
 msgstr "これらの課題には認証情報のようなテキストが含まれるため、エージェントには渡していません。エピックを承認する前に、それぞれ理由を付けて除外する必要があります。"
 
-#: lib/kanban_web/live/import_live/report_section.ex
-#, elixir-autogen, elixir-format
-msgid "These people are named on the issues but match no Stride user here, so nothing is assigned to them."
-msgstr "これらのユーザーは課題に登場しますが、ここの Stride ユーザーと一致しないため、何も割り当てられません。"
-
 #: lib/kanban_web/live/import_live/files_section.ex
 #: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
@@ -20695,7 +20690,7 @@ msgstr "インポートを取り消せるのは組織管理者だけです。"
 msgid "These boards are deleted with everything on them: their tasks, comments, files, labels, members, API tokens and webhook endpoints. Boards the import did not create are not touched. This cannot be reversed."
 msgstr "これらのボードは、タスク、コメント、ファイル、ラベル、メンバー、APIトークン、Webhookエンドポイントを含むすべての内容とともに削除されます。インポートが作成していないボードには影響しません。この操作は元に戻せません。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This import can no longer be undone."
 msgstr "このインポートはもう取り消せません。"
@@ -21933,7 +21928,7 @@ msgid "One import can fetch at most %{count} issue. Choose less, by project, epi
 msgid_plural "One import can fetch at most %{count} issues. Choose less, by project, epic or date, and import the rest separately."
 msgstr[0] "1 回のインポートで取得できる課題は最大 %{count} 件です。プロジェクト、エピック、日付で対象を減らし、残りは別にインポートしてください。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The Jira account cannot read some of the chosen work."
 msgstr "Jira アカウントは選択した作業の一部を読み取れません。"
@@ -21968,7 +21963,7 @@ msgstr "課題を数え終わると取得が始まります。"
 msgid "The filters could not be loaded from Jira. Please try again."
 msgstr "Jira からフィルターを読み込めませんでした。もう一度お試しください。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The issues chosen are more than one import can hold. Start a new import and choose less, by project, epic or date."
 msgstr "選択した課題は 1 回のインポートで扱える量を超えています。新しいインポートを開始し、プロジェクト、エピック、日付で対象を減らしてください。"
@@ -22085,7 +22080,7 @@ msgstr "Jira からエピックを読み込めませんでした。もう一度�
 msgid "A chosen board has another filter in Jira now, so the boards are loaded again. Check the choice and save it again."
 msgstr "選択したボードのフィルターが Jira で変更されたため、ボードを読み込み直します。選択内容を確認して、もう一度保存してください。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Jira refused the query for the chosen work. Something chosen may have been deleted or hidden in Jira. Start a new import and check the choice."
 msgstr "選択した作業のクエリが Jira に拒否されました。選択したものが Jira で削除されたか、非表示になっている可能性があります。新しいインポートを開始して、選択内容を確認してください。"
@@ -22846,3 +22841,23 @@ msgstr "招待を送信待ちに追加しました。"
 #, elixir-autogen, elixir-format
 msgid "A new invitation link is being emailed. The earlier link no longer works."
 msgstr "新しい招待リンクをメールで送信しています。以前のリンクは使えなくなりました。"
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Rebuild needed: the mapping has changed"
+msgstr "再構築が必要です：マッピングが変更されました"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The import has moved on, so nobody was invited. What you had not saved here was dropped."
+msgstr "インポートが先に進んだため、誰も招待されませんでした。ここで保存していなかった内容は破棄されました。"
+
+#: lib/kanban_web/live/import_live/mapping.ex
+#, elixir-autogen, elixir-format
+msgid "Your label change was not saved."
+msgstr "ラベルの変更は保存されませんでした。"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "These people are named on the issues but matched no Stride user here when the boards were written. Issues assigned to them in Jira were imported unassigned."
+msgstr "これらのユーザーは課題に登場しますが、ボードの書き込み時に、ここの Stride ユーザーと一致しませんでした。Jira でこれらのユーザーに割り当てられている課題は、担当者なしでインポートされました。"

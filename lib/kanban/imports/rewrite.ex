@@ -32,7 +32,9 @@ defmodule Kanban.Imports.Rewrite do
   the same transaction.
 
   `bundle_json` is the exact bytes that were hashed into `bundle_sha256`
-  (computed here, never taken from the caller). `bundle_json`, `draft`,
+  (computed here, never taken from the caller). `bundle_mapping_version` is
+  the run's `mapping_version` it was built with, so a bundle whose mapping
+  has changed since is known (`rebuild_needed?/3`). `bundle_json`, `draft`,
   `coverage`, `send_back_note` and `left_in_jira_reason` hold untrusted Jira
   data or free text and are redacted from inspect output. `run_id`,
   `board_id`, `goal_id` and the people are set by the caller, never cast
@@ -84,6 +86,7 @@ defmodule Kanban.Imports.Rewrite do
     field :bundle_json, :string, redact: true
     field :bundle_sha256, :string
     field :bundle_ready_at, :utc_datetime
+    field :bundle_mapping_version, :integer, default: 0
     field :draft, :map, redact: true
     field :draft_sha256, :string
     field :coverage, :map, redact: true
@@ -138,6 +141,19 @@ defmodule Kanban.Imports.Rewrite do
   @spec takes_files?(status()) :: boolean()
   def takes_files?(status), do: status == :preparing
 
+  @doc """
+  Whether a rewrite's bundle must be built again, because the mapping of its
+  run has changed since: the run is at another `mapping_version` than the
+  one the bundle was built with. Only a rewrite an agent can still draft has
+  a bundle to rebuild: a `preparing` one gets its bundle later, and a final
+  one is done with it.
+  """
+  @spec rebuild_needed?(status(), non_neg_integer(), non_neg_integer()) :: boolean()
+  def rebuild_needed?(status, bundle_version, run_version) when status in [:pending, :drafted],
+    do: bundle_version != run_version
+
+  def rebuild_needed?(_status, _bundle_version, _run_version), do: false
+
   @doc "The lowercase hex SHA-256 of `bytes`, as `bundle_sha256` stores it."
   @spec sha256_hex(binary()) :: String.t()
   def sha256_hex(bytes) when is_binary(bytes),
@@ -148,8 +164,9 @@ defmodule Kanban.Imports.Rewrite do
   for `Repo.update_all/2`, stamped with `now`. Only the keys the edge takes
   are read from `changes`; any other key is ignored.
 
-    * `preparing` to `pending` needs `:bundle_json`, and stores its hash and
-      `bundle_ready_at`.
+    * `preparing` to `pending` needs `:bundle_json` and `:mapping_version`,
+      the run's when the bundle was built, and stores the bundle's hash and
+      `bundle_ready_at` too.
     * to `drafted` needs `:draft` (a map) and `:draft_sha256`, and may set
       `:coverage`, `:drafted_by_agent` and `:drafted_with`; a redraft
       replaces all five. Stamps `drafted_at`.
@@ -185,7 +202,14 @@ defmodule Kanban.Imports.Rewrite do
 
   defp edge_changes(:preparing, :pending, changes, now) do
     bundle = fetch_binary!(changes, :bundle_json)
-    {:ok, [bundle_json: bundle, bundle_sha256: sha256_hex(bundle), bundle_ready_at: now]}
+
+    {:ok,
+     [
+       bundle_json: bundle,
+       bundle_sha256: sha256_hex(bundle),
+       bundle_ready_at: now,
+       bundle_mapping_version: fetch_integer!(changes, :mapping_version)
+     ]}
   end
 
   defp edge_changes(_from, :drafted, changes, now) do
@@ -231,6 +255,12 @@ defmodule Kanban.Imports.Rewrite do
   defp fetch_binary!(changes, key) do
     case Keyword.fetch!(changes, key) do
       value when is_binary(value) -> value
+    end
+  end
+
+  defp fetch_integer!(changes, key) do
+    case Keyword.fetch!(changes, key) do
+      value when is_integer(value) -> value
     end
   end
 

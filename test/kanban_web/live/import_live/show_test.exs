@@ -97,10 +97,8 @@ defmodule KanbanWeb.ImportLive.ShowTest do
       assert has_element?(view, "#import-run-started")
       assert has_element?(view, "#import-run-count", "0 issues fetched")
 
-      Fetch.broadcast(%{
-        ctx.run
-        | progress: %{"phase" => "issues", "done" => 4, "total" => 12, "pages" => 1}
-      })
+      progress = %{"phase" => "issues", "done" => 4, "total" => 12, "pages" => 1}
+      ctx.run |> update_run(progress: progress) |> Fetch.broadcast()
 
       assert has_element?(view, "#import-run-count", "4 of about 12 issues fetched")
       assert has_element?(view, "#import-run-progress [role=progressbar][aria-valuenow='33']")
@@ -117,11 +115,8 @@ defmodule KanbanWeb.ImportLive.ShowTest do
     test "the run moving to fetched is shown live", ctx do
       view = open_page(ctx)
 
-      Fetch.broadcast(%{
-        ctx.run
-        | status: :fetched,
-          progress: %{"phase" => "issues", "done" => 12, "total" => 12, "pages" => 2}
-      })
+      progress = %{"phase" => "issues", "done" => 12, "total" => 12, "pages" => 2}
+      ctx.run |> update_run(status: :fetched, progress: progress) |> Fetch.broadcast()
 
       assert has_element?(view, "#import-run-state", "Fetched")
       assert has_element?(view, "#import-run-fetched")
@@ -417,12 +412,37 @@ defmodule KanbanWeb.ImportLive.ShowTest do
       refute has_element?(view, "#rewrite-command-#{rewrite.id}")
 
       {:ok, pending} =
-        Queries.transition_rewrite(rewrite, :pending, bundle_json: ~s({"items":[]}))
+        Queries.transition_rewrite(rewrite, :pending,
+          bundle_json: ~s({"items":[]}),
+          mapping_version: 0
+        )
 
       Review.broadcast_updated(pending)
 
       assert has_element?(view, "#import-rewrite-#{rewrite.id}[data-status=pending]")
       assert has_element?(view, "#rewrite-command-#{rewrite.id}")
+    end
+
+    test "Run page shows the flag when the mapping changes, without a reload", ctx do
+      pending = rewrite(ctx, :pending)
+      signed_off = rewrite(ctx, :signed_off)
+      view = open_page(ctx)
+      refute has_element?(view, "#rebuild-needed-#{pending.id}")
+
+      # What a save of the mapping stores and broadcasts.
+      ctx.run |> update_run(mapping_version: 1) |> Fetch.broadcast()
+
+      assert has_element?(
+               view,
+               "#import-rewrite-#{pending.id} #rebuild-needed-#{pending.id}",
+               "Rebuild needed"
+             )
+
+      refute has_element?(view, "#rebuild-needed-#{signed_off.id}")
+
+      # Still open: it can be drafted and left in Jira as before.
+      assert has_element?(view, "#rewrite-command-#{pending.id}")
+      assert has_element?(view, "#leave-rewrite-#{pending.id}")
     end
 
     test "a run with no rewrite shows no list", ctx do
@@ -457,6 +477,45 @@ defmodule KanbanWeb.ImportLive.ShowTest do
       stored = Repo.reload!(pending)
       assert stored.status == :left_in_jira
       assert is_nil(stored.bundle_json)
+    end
+
+    test "Who Else Is Watching: a rewrite left in Jira elsewhere is shown as left here", ctx do
+      pending = rewrite(ctx, :pending)
+      view = open_page(ctx)
+      other = open_page(ctx)
+      assert has_element?(view, "#rewrite-command-#{pending.id}")
+
+      other |> element("#leave-rewrite-#{pending.id}") |> render_click()
+      other |> form("#leave-rewrite-form", leave: %{reason: "Not ours"}) |> render_submit()
+
+      assert has_element?(view, "#import-rewrite-#{pending.id}[data-status=left_in_jira]")
+      refute has_element?(view, "#rewrite-command-#{pending.id}")
+      # Nothing was open here, so there is nothing to explain.
+      refute render(view) =~ "This rewrite can no longer be left in Jira."
+      refute render(other) =~ "This rewrite can no longer be left in Jira."
+    end
+
+    test "a rewrite signed off elsewhere closes the confirmation and says why", ctx do
+      drafted = rewrite(ctx, :drafted)
+      view = open_page(ctx)
+      view |> element("#leave-rewrite-#{drafted.id}") |> render_click()
+
+      drafted |> Ecto.Changeset.change(status: :signed_off) |> Repo.update!()
+      :ok = Review.broadcast_updated(drafted)
+
+      refute has_element?(view, "#leave-rewrite-modal")
+      assert render(view) =~ "This rewrite can no longer be left in Jira."
+    end
+
+    test "a run undone elsewhere closes the confirmation and says why", ctx do
+      pending = rewrite(ctx, :pending)
+      view = open_page(ctx)
+      view |> element("#leave-rewrite-#{pending.id}") |> render_click()
+
+      ctx.run |> Repo.reload!() |> update_run(status: :undone) |> Fetch.broadcast()
+
+      refute has_element?(view, "#leave-rewrite-modal")
+      assert render(view) =~ "This rewrite can no longer be left in Jira."
     end
 
     test "Keep rewriting closes the confirmation and changes nothing", ctx do
@@ -643,6 +702,32 @@ defmodule KanbanWeb.ImportLive.ShowTest do
       assert has_element?(view, "#import-run-state[data-status=undone]")
       refute has_element?(view, "#undo-import-modal")
       refute has_element?(view, "#import-report")
+      assert render(view) =~ "This import can no longer be undone."
+    end
+
+    test "a broadcast from before the import finished changes neither state nor dialog", ctx do
+      view = open_page(ctx)
+      view |> element("#undo-import") |> render_click()
+
+      # An invitation job's broadcast that was slower than the board jobs.
+      Fetch.broadcast(%{ctx.run | status: :importing})
+
+      assert has_element?(view, "#import-run-state[data-status=imported]")
+      assert has_element?(view, "#undo-import-modal")
+    end
+
+    test "Change the Rights: a broadcast after a demotion leads away", ctx do
+      view = open_page(ctx)
+
+      ctx.org_admin
+      |> Kanban.Organizations.get_membership()
+      |> Ecto.Changeset.change(role: :member)
+      |> Repo.update!()
+
+      Fetch.broadcast(ctx.run)
+
+      flash = assert_redirect(view, "/imports")
+      assert flash["error"] =~ "That import no longer exists."
     end
   end
 

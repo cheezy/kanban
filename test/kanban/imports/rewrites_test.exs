@@ -208,6 +208,24 @@ defmodule Kanban.Imports.RewritesTest do
       assert measurements == %{count: 1, tasks: 0, dropped: 0, left_out: 0}
     end
 
+    test "tells the open pages of the run, but only when it was left", ctx do
+      signed_off = rewrite_fixture(ctx.run, ctx.board, %{status: :signed_off})
+      %{id: id} = rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: :pending})
+      :ok = ctx |> page_scope() |> Imports.subscribe_run(ctx.run.id)
+
+      for {rewrite_id, reason} <- [{signed_off.id, "Too late"}, {rewrite.id, " "}] do
+        assert {:error, _reason} =
+                 Imports.leave_rewrite_in_jira(ctx.admin_scope, ctx.run, rewrite_id, reason)
+      end
+
+      refute_received {:import_rewrite_updated, _update}
+
+      assert {:ok, _left} =
+               Imports.leave_rewrite_in_jira(ctx.admin_scope, ctx.run, rewrite.id, "Stale")
+
+      assert_received {:import_rewrite_updated, %{id: ^id}}
+    end
+
     test "leaves a drafted rewrite and clears its draft", ctx do
       rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: :drafted})
 

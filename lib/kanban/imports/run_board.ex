@@ -11,6 +11,11 @@ defmodule Kanban.Imports.RunBoard do
   `status` is `:written` or `:failed`; `error` is the short, redacted code a
   failed board ended with, never text from Jira. `run_id` and `board_id` are
   set by the caller, never cast from params.
+
+  `unassigned_ids` holds the Jira issue ids (`external_id`) written unassigned
+  although Jira has an assignee, since nobody here matched that person when the
+  board was written. `Kanban.Imports.Writer.Assignees` sets it; it is nil on a
+  board written before the column. It names issues, never people.
   """
 
   use Ecto.Schema
@@ -33,6 +38,7 @@ defmodule Kanban.Imports.RunBoard do
     field :container_key, :string
     field :status, Ecto.Enum, values: @statuses
     field :error, :string
+    field :unassigned_ids, {:array, :string}
 
     timestamps(type: :utc_datetime)
   end

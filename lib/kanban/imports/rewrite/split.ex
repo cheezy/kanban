@@ -21,14 +21,14 @@ defmodule Kanban.Imports.Rewrite.Split do
   The epic's own row goes where its goal comes from: it is imported when it is
   itself started or done, or when any **live** issue of the epic is imported
   (the import then creates the goal from the epic), and it is rewritten
-  otherwise. A done issue whose resolution says it was closed without being
-  done (`Kanban.Imports.Mapping.Resolution`) is not live: the import leaves
-  it out or archives it, so a goal made only for it would be an open goal
-  with no work, and the epic would never be offered for the rewrite. An
-  entry whose directly imported issues are all like that has the path
-  `:rewrite`, though `import` still names them. An issue in a done status the
-  run's mapping puts in another column is live whatever its resolution, since
-  the import writes it there as open work, which needs its goal.
+  otherwise. An issue the run's mapping puts in Done, but whose resolution says
+  it was closed without being done (`Kanban.Imports.Rewrite.ClosedKeys`), is
+  not live: the import leaves it out or archives it, so a goal made only for it
+  would be an open goal with no work, and the epic would never be offered for
+  the rewrite. An entry whose directly imported issues are all like that has the
+  path `:rewrite`, though `import` still names them. An issue the mapping puts in
+  another column is live whatever its resolution, since the import writes it
+  there as open work, which needs its goal.
 
   An issue belongs to the epic it names in `epic_key`. A sub-task names no
   epic: it belongs to its story's epic, when its story is staged and has one.
@@ -39,14 +39,13 @@ defmodule Kanban.Imports.Rewrite.Split do
 
   Split is a pure function. It reads only the run's id and `mapping`, and
   `run_id`, `key`, `status_category`, `epic_key`, `parent_key`,
-  `data["kind"]`, `data["resolution"]` and `data["status"]` of each item, so a
-  caller can load just those. Staged text is untrusted Jira text: it is
-  compared and sorted, never turned into an atom.
+  `data["kind"]`, `data["resolution"]` and `data["status"]` of each item, and
+  `data["resolved_at"]` and `data["transitions"]` of one with a resolution that
+  is not done in Jira, so a caller can load just those. Staged text is untrusted
+  Jira text: it is compared and sorted, never turned into an atom.
   """
 
-  alias Kanban.Imports.Mapping.Defaults
-  alias Kanban.Imports.Mapping.Overlay
-  alias Kanban.Imports.Mapping.Resolution
+  alias Kanban.Imports.Rewrite.ClosedKeys
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
 
@@ -130,29 +129,13 @@ defmodule Kanban.Imports.Rewrite.Split do
   end
 
   defp entries(items, by_key, stored) do
-    closed = closed_keys(items, Overlay.read!(stored).statuses)
+    imported = Enum.filter(items, &import?(&1, by_key))
+    closed = ClosedKeys.closed_keys(items, imported, stored)
 
     items
     |> Enum.group_by(&group(&1, by_key))
     |> Enum.map(&entry(&1, by_key, closed))
   end
-
-  # The keys of the issues closed without being done that the mapping still
-  # puts in Done. `changed` holds only the statuses an org-admin moved.
-  defp closed_keys(items, changed) do
-    for %StagedItem{status_category: "done", data: data} = item <- items,
-        Resolution.reason(data["resolution"]) != nil,
-        not moved_off_done?(data["status"], changed),
-        into: MapSet.new(),
-        do: item.key
-  end
-
-  defp moved_off_done?(%{} = status, changed) do
-    key = Defaults.status_key(%{id: status["id"], name: status["name"]})
-    match?(%{^key => %{"column" => column}} when column != "Done", changed)
-  end
-
-  defp moved_off_done?(_unknown, _changed), do: false
 
   defp check_item!(%StagedItem{run_id: run_id, key: key}, run_id) when is_binary(key), do: :ok
 

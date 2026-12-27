@@ -21,8 +21,10 @@ defmodule KanbanWeb.ImportLive.Mapping do
   on another page, this one loads it, unless something here is not saved yet:
   then it says so and leaves the picks alone, and a save is refused until the new
   mapping is loaded. A save that arrives while the lists are read again is not
-  made, and the page says that too. Once the run leaves `fetched` the page says
-  why the mapping can no longer be changed, and whether picks were dropped.
+  made, and the page says that too; what was picked then is kept. Once the run
+  leaves `fetched` the page says why the mapping can no longer be changed, and
+  whether picks were dropped. Leaving a label that is being edited, for another
+  tab, label or search, drops the edit and says so.
 
   The run is loaded again, and with it the caller's rights, before the page sends
   Jira names the browser may not have: on a search, an edit and another tab.
@@ -46,6 +48,9 @@ defmodule KanbanWeb.ImportLive.Mapping do
 
   # The most labels shown at once. The search finds the others.
   @label_limit 50
+
+  # The tabs with a table to pick in, saved as one form.
+  @tables [:status, :types, :priority]
 
   @impl true
   def mount(params, _session, socket) do
@@ -93,7 +98,7 @@ defmodule KanbanWeb.ImportLive.Mapping do
 
   @impl true
   def handle_params(params, _uri, socket) do
-    socket = socket |> assign(:tab, MappingForm.tab(params["tab"])) |> close_editor()
+    socket = socket |> assign(:tab, MappingForm.tab(params["tab"])) |> leave_editor()
 
     {:noreply,
      if(socket.assigns.overview,
@@ -192,15 +197,17 @@ defmodule KanbanWeb.ImportLive.Mapping do
   def handle_event("search_people", params, %{assigns: %{tab: :people}} = socket),
     do: {:noreply, with_rights(socket, &MappingPeople.search(params, &1))}
 
+  # A search only looks, so it does not wait either. The labels are searched
+  # again once the new lists are there.
+  def handle_event("search", params, socket) do
+    socket = socket |> assign(:query, MappingForm.query(params, "search")) |> leave_editor()
+    {:noreply, with_rights(socket, &assign_labels/1)}
+  end
+
   def handle_event(event, params, %{assigns: %{loading?: true}} = socket),
     do: {:noreply, not_saved(event, params, socket)}
 
   def handle_event("reload", _params, socket), do: {:noreply, start_over(socket)}
-
-  def handle_event("search", params, socket) do
-    socket = socket |> assign(:query, MappingForm.query(params, "search")) |> close_editor()
-    {:noreply, with_rights(socket, &assign_labels/1)}
-  end
 
   def handle_event(event, params, %{assigns: %{tab: :labels}} = socket),
     do: handle_label(event, params, socket)
@@ -230,18 +237,22 @@ defmodule KanbanWeb.ImportLive.Mapping do
   # A click that crossed the start of a load. The picks of a table are kept, to
   # be saved once the lists are back; a form of an older version was sent twice,
   # and its first save is why the lists are being read.
-  defp not_saved("save", %{"mapping" => %{} = params}, socket) do
-    with true <- MappingForm.version(params) == socket.assigns.version,
-         kept = put_drafts(socket, params),
-         true <- unsaved?(kept.assigns) do
-      put_not_saved(kept)
-    else
-      false -> socket
-    end
+  defp not_saved(event, %{"mapping" => %{} = params}, %{assigns: %{tab: tab}} = socket)
+       when event in ["save", "change"] and tab in @tables do
+    if MappingForm.version(params) == socket.assigns.version,
+      do: socket |> put_drafts(params) |> kept(event),
+      else: socket
   end
 
   defp not_saved("separate_label", _params, socket), do: put_not_saved(socket)
   defp not_saved(_event, _params, socket), do: socket
+
+  # Picking asks for no save. The page marks the pick as not saved, and says so
+  # once the lists are back if the mapping was changed elsewhere.
+  defp kept(socket, "save"),
+    do: if(unsaved?(socket.assigns), do: put_not_saved(socket), else: socket)
+
+  defp kept(socket, "change"), do: socket
 
   defp put_not_saved(socket) do
     put_flash(
@@ -282,7 +293,7 @@ defmodule KanbanWeb.ImportLive.Mapping do
   # An open editor is about another label: a refusal here must not offer to merge
   # that one.
   defp handle_label("separate_label", params, socket),
-    do: socket |> close_editor() |> save_label(params["id"], &{:separate_label, &1.key})
+    do: socket |> leave_editor() |> save_label(params["id"], &{:separate_label, &1.key})
 
   defp handle_label(_event, _params, socket), do: {:noreply, socket}
 
@@ -334,7 +345,12 @@ defmodule KanbanWeb.ImportLive.Mapping do
 
   # The run has moved on: show it as it is now.
   defp saved({:error, reason}, socket) when reason in [:not_fetched, :stale] do
-    socket = put_flash(socket, :error, gettext("The mapping can no longer be changed."))
+    message =
+      if unsaved?(socket.assigns),
+        do: dropped_message(),
+        else: gettext("The mapping can no longer be changed.")
+
+    socket = put_flash(socket, :error, message)
 
     case Imports.get_run(socket.assigns.current_scope, socket.assigns.run.id) do
       {:ok, run} -> {:noreply, socket |> assign(:run, run) |> start_over()}
@@ -361,8 +377,13 @@ defmodule KanbanWeb.ImportLive.Mapping do
 
   # The page reacts as to a refused save, with words about the invitation.
   defp not_invited(reason, socket) when reason in [:forbidden, :not_fetched, :stale] do
+    message =
+      if reason != :forbidden and unsaved?(socket.assigns),
+        do: MappingMessages.not_invited_and_dropped(),
+        else: MappingMessages.not_invited(reason)
+
     {:noreply, socket} = saved({:error, reason}, socket)
-    {:noreply, put_flash(socket, :error, MappingMessages.not_invited(reason))}
+    {:noreply, put_flash(socket, :error, message)}
   end
 
   defp not_invited(reason, socket), do: saved({:error, reason}, socket)
@@ -386,6 +407,7 @@ defmodule KanbanWeb.ImportLive.Mapping do
     end
   end
 
+  def handle_info(:refresh_people, socket), do: {:noreply, MappingPeople.refresh(socket)}
   def handle_info(_message, socket), do: {:noreply, socket}
 
   defp run_updated(%{assigns: %{run: run}} = socket, shown) do
@@ -433,8 +455,18 @@ defmodule KanbanWeb.ImportLive.Mapping do
 
   defp open_editor(socket, label) do
     socket
-    |> close_editor()
+    |> leave_editor()
     |> assign(editing: label.id, label_form: label_form(label))
+  end
+
+  # Closes the editor from elsewhere on the page. Cancel closes it too, but
+  # says itself that what was typed goes.
+  defp leave_editor(%{assigns: %{editing: id, label_form: form, overview: overview}} = socket) do
+    socket = close_editor(socket)
+
+    if is_binary(id) and MappingForm.label_edited?(id, form.params, overview),
+      do: put_flash(socket, :error, gettext("Your label change was not saved.")),
+      else: socket
   end
 
   defp close_editor(socket),

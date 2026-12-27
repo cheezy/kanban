@@ -28,7 +28,7 @@
         data-status={@run.status}
         style="margin: 0; font-size: 15px; font-weight: 600; color: var(--ink);"
       >
-        {KanbanWeb.ImportLive.Show.status_label(@run.status)}
+        {status_label(@run.status)}
       </p>
 
       <p
@@ -145,7 +145,7 @@
         role="alert"
         style="margin: 10px 0 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
       >
-        {KanbanWeb.ImportLive.Show.error_message(@run.error)}
+        {error_message(@run.error)}
       </p>
 
       <KanbanWeb.ImportLive.RunProgress.board_progress
@@ -153,7 +153,7 @@
         run={@run}
       />
 
-      <div :if={KanbanWeb.ImportLive.Show.cancellable?(@run)} style="margin-top: 14px;">
+      <div :if={cancellable?(@run)} style="margin-top: 14px;">
         <.button
           id="cancel-import"
           phx-click="cancel"
@@ -164,7 +164,7 @@
         </.button>
       </div>
 
-      <div :if={KanbanWeb.ImportLive.Show.undoable?(@run)} style="margin-top: 14px;">
+      <div :if={undoable?(@run)} style="margin-top: 14px;">
         <.button id="undo-import" phx-click="confirm_undo">
           {gettext("Undo import")}
         </.button>

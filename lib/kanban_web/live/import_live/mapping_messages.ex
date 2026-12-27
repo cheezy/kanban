@@ -189,4 +189,12 @@ defmodule KanbanWeb.ImportLive.MappingMessages do
 
   def not_invited(reason) when reason in [:not_fetched, :stale],
     do: gettext("The import has moved on, so nobody was invited.")
+
+  @doc "The same, when picks of the mapping that were not saved went with it."
+  @spec not_invited_and_dropped() :: String.t()
+  def not_invited_and_dropped do
+    gettext(
+      "The import has moved on, so nobody was invited. What you had not saved here was dropped."
+    )
+  end
 end

@@ -505,6 +505,60 @@ defmodule KanbanWeb.ImportLive.MappingTest do
       assert has_element?(view, "#mapping-value-#{id("7")} option[selected]", "Review")
     end
 
+    test "a pick made while the lists are read again is kept, and the change shown", ctx do
+      view = open_page(ctx)
+      hold_next_load(view)
+      save_elsewhere(ctx, %{"5" => "Review"})
+      assert_receive :load_held, 2_000
+
+      change = &%{"mapping" => %{"version" => &1, "rows" => %{id("7") => &2}}}
+      render_change(view, "change", change.("0", "Review"))
+      # From a form of another version, whose picks are about another mapping.
+      render_change(view, "change", change.("7", "Done"))
+
+      # The next save stops the held load and starts one that ends.
+      {:ok, _run} =
+        ctx |> scope() |> Imports.save_mapping(ctx.run, 1, {:types, %{"Bug" => "work"}, false})
+
+      loaded(view)
+      assert has_element?(view, "#mapping-value-#{id("7")} option[selected]", "Review")
+      assert has_element?(view, "#mapping-changed")
+      # Nobody asked for a save, so nobody is told that one was not made.
+      refute render(view) =~ "may not be saved"
+      assert stored(ctx).mapping_version == 2
+    end
+
+    for tab <- ~w(labels people) do
+      test "events made up on the #{tab} tab while the lists are read do nothing", ctx do
+        view = open_page(ctx, unquote(tab))
+        hold_next_load(view)
+        save_elsewhere(ctx, %{"5" => "Review"})
+        assert_receive :load_held, 2_000
+
+        params = %{"mapping" => %{"version" => "0", "rows" => %{"a" => "b"}}}
+        for event <- ~w(save change), do: render_click(view, event, params)
+        assert has_element?(view, "#mapping-tab-#{unquote(tab)}[aria-current=page]")
+      end
+    end
+
+    test "a label search typed while the lists are read again finds, then and after", ctx do
+      view = open_page(ctx, "labels")
+      hold_next_load(view)
+      save_elsewhere(ctx, %{"5" => "Review"})
+      assert_receive :load_held, 2_000
+
+      view |> form("#mapping-label-search", search: %{query: "api"}) |> render_change()
+      found = fn -> has_element?(view, "#mapping-label-#{id("api-team")}") end
+      other = fn -> has_element?(view, "#mapping-label-#{id("backend")}") end
+      assert {found.(), other.()} == {true, false}
+
+      {:ok, _run} =
+        ctx |> scope() |> Imports.save_mapping(ctx.run, 1, {:types, %{"Bug" => "work"}, false})
+
+      loaded(view)
+      assert {found.(), other.()} == {true, false}
+    end
+
     test "a Separate sent while the lists are read again is not dropped in silence", ctx do
       view = open_page(ctx, "labels")
       hold_next_load(view)
@@ -534,8 +588,53 @@ defmodule KanbanWeb.ImportLive.MappingTest do
 
       submit(view, %{rows: %{id("7") => "Done"}})
       assert render(view) =~ "The mapping can no longer be changed."
+      assert render(view) =~ "What you had not saved here was dropped."
       assert has_element?(view, "#mapping-read-only")
       assert stored(ctx).mapping == nil
+    end
+
+    test "a click on such a run says nothing was dropped when nothing was", ctx do
+      view = open_page(ctx, "labels")
+      ctx.run |> Ecto.Changeset.change(status: :importing) |> Repo.update!()
+
+      render_click(view, "separate_label", %{"id" => id("api-team")})
+      assert render(view) =~ "The mapping can no longer be changed."
+      refute render(view) =~ "was dropped"
+    end
+
+    test "leaving a label edit for something else says that it was not saved", ctx do
+      typed = fn view ->
+        edit(view, "api-team")
+
+        view
+        |> form("#mapping-label-form", label: %{name: "Platform", color: "gray"})
+        |> render_change()
+
+        view
+      end
+
+      leave = [
+        &(&1 |> element("#mapping-tab-types") |> render_click()),
+        &(&1 |> form("#mapping-label-search", search: %{query: "a"}) |> render_change()),
+        &edit(&1, "backend"),
+        &render_click(&1, "separate_label", %{"id" => id("backend")})
+      ]
+
+      for left <- leave do
+        view = ctx |> open_page("labels") |> typed.()
+        left.(view)
+        refute has_element?(view, "#mapping-label-form input[value=Platform]")
+        assert has_element?(view, "#flash-error", "Your label change was not saved.")
+
+        # An editor nothing was typed in has nothing to lose.
+        untouched = ctx |> open_page("labels") |> edit("api-team")
+        left.(untouched)
+        refute render(untouched) =~ "Your label change was not saved."
+      end
+
+      cancelled = ctx |> open_page("labels") |> typed.()
+      render_click(cancelled, "cancel_label", %{})
+      refute render(cancelled) =~ "Your label change was not saved."
     end
 
     test "a run deleted while the page is open sends it to the imports", ctx do

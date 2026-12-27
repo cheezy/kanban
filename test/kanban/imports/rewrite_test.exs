@@ -21,6 +21,7 @@ defmodule Kanban.Imports.RewriteTest do
     [
       by: user,
       bundle_json: @bundle,
+      mapping_version: 0,
       draft: %{"tasks" => [%{"title" => "New"}]},
       draft_sha256: Rewrite.sha256_hex("new draft"),
       coverage: %{"keys" => ["PAY-1"]},
@@ -83,16 +84,17 @@ defmodule Kanban.Imports.RewriteTest do
   describe "Queries.transition_rewrite/3" do
     test "preparing to pending", %{run: run, board: board} do
       rewrite = rewrite_fixture(run, board)
+      changes = [bundle_json: @bundle, mapping_version: 3]
 
       assert {:ok, %Rewrite{status: :pending} = moved} =
-               Queries.transition_rewrite(rewrite, :pending, bundle_json: @bundle)
+               Queries.transition_rewrite(rewrite, :pending, changes)
 
       assert moved.bundle_json == @bundle
       assert moved.bundle_sha256 == Rewrite.sha256_hex(@bundle)
+      assert moved.bundle_mapping_version == 3
       assert %DateTime{} = moved.bundle_ready_at
 
-      assert Queries.transition_rewrite(rewrite, :pending, bundle_json: @bundle) ==
-               {:error, :stale}
+      assert Queries.transition_rewrite(rewrite, :pending, changes) == {:error, :stale}
     end
 
     test "the bundle hash is computed, never taken from the caller", %{run: run, board: board} do
@@ -101,6 +103,7 @@ defmodule Kanban.Imports.RewriteTest do
       assert {:ok, moved} =
                Queries.transition_rewrite(rewrite, :pending,
                  bundle_json: @bundle,
+                 mapping_version: 0,
                  bundle_sha256: "forged"
                )
 
