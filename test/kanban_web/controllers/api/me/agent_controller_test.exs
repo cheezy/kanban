@@ -14,6 +14,7 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
   import Kanban.PlansHelpers
   import Kanban.TasksFixtures
   import Kanban.WorkspacesFixtures
+  import Phoenix.LiveViewTest, only: [live: 2, render: 1]
 
   alias Kanban.ApiTokens
   alias Kanban.Boards
@@ -134,9 +135,9 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
              }
     end
 
-    # The web page's tile for a goal whose after-goal step failed (W3369) is not the
-    # apps': such a goal, with no work left to do, adds nothing to the answer.
-    test "GET /api/me/agents returns the same body once a goal's after-goal step failed", ctx do
+    # The goal joins `goals` with `hook_failed` true, and nothing else in the answer
+    # changes (D553).
+    test "GET /api/me/agents adds only the goal once its after-goal step failed", ctx do
       agent_task(ctx.cols["Doing"], %{title: "Implement it"})
       goal = task_fixture(ctx.cols["Done"], %{type: :goal})
       goal = goal |> Ecto.Changeset.change(after_goal_status: :pending) |> Repo.update!()
@@ -147,9 +148,51 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       assert [%{id: failed}] = Kanban.Agents.failed_goals(ctx.scope)
       assert failed == goal.id
 
-      assert ctx.phone |> api_get("/api/me/agents") |> json_response(200) == before
+      body = ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+      assert %{"goals" => [%{"id" => ^failed} = listed]} = body["data"]
+      assert put_in(body, ["data", "goals"], []) == before
       assert before["data"] |> Map.keys() |> Enum.sort() == ["agents", "goals"]
       assert %{"agents" => [%{"status" => "working", "current_tasks" => [_one]}]} = before["data"]
+
+      # The keys the installed apps decode, no more and no fewer.
+      assert listed |> Map.keys() |> Enum.sort() ==
+               ~w(board_id counts hook_failed id identifier status title)
+    end
+
+    test "API and web page: the same failed goals on both", ctx do
+      second = ctx.user |> ai_optimized_board_fixture() |> columns()
+      foreign = user_fixture() |> ai_optimized_board_fixture() |> columns()
+
+      with_agent = failed_goal!(ctx.cols["Doing"])
+      agent_task(ctx.cols["Doing"], %{parent_id: with_agent.id})
+      # The edit form's Completed does not close the step, so the page keeps it.
+      set_completed = failed_goal!(ctx.cols["Doing"]) |> complete!()
+      failed = [with_agent, set_completed, failed_goal!(second["Doing"])]
+
+      failed_goal!(foreign["Doing"])
+      failed_goal!(ctx.cols["Doing"]) |> archive!()
+      attempted_goal!(ctx.cols["Doing"], %{"exit_code" => 0})
+      held = task_fixture(ctx.cols["Doing"], %{type: :goal})
+      agent_task(ctx.cols["Doing"], %{parent_id: held.id})
+
+      {:ok, view, _html} = build_conn() |> log_in_user(ctx.user) |> live(~p"/agents")
+
+      on_page =
+        view
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("[id^=wall-goal-][data-wall-goal]")
+        |> LazyHTML.attribute("id")
+
+      goals =
+        api_get(ctx.phone, "/api/me/agents") |> json_response(200) |> get_in(["data", "goals"])
+
+      in_api = for %{"hook_failed" => true, "id" => id} <- goals, do: "wall-goal-#{id}"
+
+      assert Enum.sort(on_page) == failed |> Enum.map(&"wall-goal-#{&1.id}") |> Enum.sort()
+      assert Enum.sort(in_api) == Enum.sort(on_page)
+      assert [%{"id" => id}] = Enum.reject(goals, & &1["hook_failed"])
+      assert id == held.id
     end
 
     # The web page's 24-hour limit (W3358) is not the apps'.

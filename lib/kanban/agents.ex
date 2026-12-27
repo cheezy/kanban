@@ -20,7 +20,7 @@ defmodule Kanban.Agents do
       per-agent throughput), incl. the stuck/dormant classification rules.
     * `Kanban.Agents.Metrics` — fleet-level aggregate rollups.
     * `Kanban.Agents.AppAgents` — the app's Agents tab: the roster and the
-      open goals its agents work on.
+      open goals its agents work on or whose after-goal step failed.
     * `Kanban.Agents.Wall` — one tile per claimed task, one item per session
       between tasks and one per goal whose after-goal step failed for the wall
       view, in the wall's sort order;
@@ -195,8 +195,8 @@ defmodule Kanban.Agents do
   defdelegate add_latest_activity(entries, payload, tasks), to: LatestActivity, as: :add
 
   @doc """
-  The app's Agents tab: the roster and the open goals its agents work on, for
-  the boards the plan unlocks. See `Kanban.Agents.AppAgents.overview/2`.
+  The app's Agents tab: the roster and the open goals its agents work on or whose
+  after-goal step failed, for the boards the plan unlocks. See `Kanban.Agents.AppAgents.overview/2`.
   """
   defdelegate list_agents_for_app(scope, opts \\ []), to: AppAgents, as: :overview
 

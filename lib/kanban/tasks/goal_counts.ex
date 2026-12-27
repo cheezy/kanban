@@ -70,6 +70,7 @@ defmodule Kanban.Tasks.GoalCounts do
       join: gc in assoc(g, :column),
       where: t.parent_id in ^goal_ids and c.board_id == gc.board_id,
       select: %{
+        id: t.id,
         parent_id: t.parent_id,
         status: t.status,
         archived_at: t.archived_at,

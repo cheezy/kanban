@@ -252,7 +252,8 @@ review" when it waits with no task, and "Last active 22 minutes ago" from
 `last_active_at`, which moves on by itself each minute; a time ahead of the
 device's clock reads as now. The contract carries no time on a task, no idle
 reason and no waiting task, so the row shows none of them. Under the agents,
-the open goals they work on show as goal cards with their progress and
+the open goals they work on, and the goals whose after-goal step failed
+(D553), show as goal cards with their progress and
 status pills for how many tasks wait on the person, how many are in progress
 and **Hook failed** when a goal's after_goal hook failed. The contract has no
 after_goal message and no waiting task id, so a card has no detail line. A

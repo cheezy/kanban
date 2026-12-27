@@ -228,7 +228,8 @@ defmodule Kanban.Tasks.Broadcaster do
   see whether the Up next card has to be read again, and an open goal page whether one of
   its tasks is among them. The board's own topic hears of the
   last task only (`Kanban.Tasks.BulkActions`), which is enough when it is the only one:
-  fewer than two tasks send nothing. The apps' channels ignore this message.
+  fewer than two tasks send nothing. The apps' `me:agents` channel reads it for the tasks
+  of the goals it lists (D553); their `me:inbox` channel ignores it.
   """
   @spec broadcast_tasks_changed([Task.t()]) :: :ok | {:error, term()}
   def broadcast_tasks_changed([_first, _second | _rest] = tasks) do

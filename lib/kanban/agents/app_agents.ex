@@ -28,8 +28,11 @@ defmodule Kanban.Agents.AppAgents do
     * `goals` — the open goals that have an agent on them now: the parents of
       the roster's unarchived tasks in Doing or Review, when the goal is
       neither archived nor completed and sits on one of those same boards.
-      Newest first. An archived task left in Doing or Review does not keep
-      its goal on the list.
+      An archived task left in Doing or Review does not keep its goal on the
+      list. With them, the goals whose after-goal step failed, which usually
+      have no agent on them any more (D553): the goals `/agents` shows under
+      Needs you (`Kanban.Agents.failed_goals/2`), less those on a board the
+      plan does not unlock. Each goal once, newest first.
 
   A goal's `counts` are its own tasks only. The goal tree counts
   (`Kanban.Tasks.Goals.get_task_tree/2`) include the goal itself
@@ -41,6 +44,8 @@ defmodule Kanban.Agents.AppAgents do
   columns, and with the blocked status. A goal with no tasks has every count
   at 0. The rule lives in `Kanban.Tasks.GoalCounts`, which the app's Goals
   list and Goal screen share. `hook_failed` is `Kanban.Tasks.AfterGoalAttempt.failed?/1`.
+  `task_ids` are the goal's tasks, archived ones included, for `goals_changed_by?/2`; the
+  answer leaves them out.
 
   Every query here is scoped to the boards the person can already see.
   """
@@ -62,13 +67,14 @@ defmodule Kanban.Agents.AppAgents do
           goal: Task.t(),
           board_id: integer(),
           counts: GoalCounts.counts(),
-          hook_failed: boolean()
+          hook_failed: boolean(),
+          task_ids: [integer()]
         }
 
   @type t :: %{agents: [Agent.t()], goals: [goal_entry()]}
 
   @doc """
-  The person's agents and the open goals they work on, as `t:t/0`. Options:
+  The person's agents and their goals (see the module doc), as `t:t/0`. Options:
   `:timezone` (default `"Etc/UTC"`), the zone the roster's "today" and "last
   7 days" counts are taken in, as `/agents` takes them in the viewer's, and
   `:max_tasks` and `:max_per_rule`, the caps on the tasks it reads
@@ -84,10 +90,22 @@ defmodule Kanban.Agents.AppAgents do
   def overview(%Scope{user: %User{}} = scope, opts) do
     {tasks, agents} = roster(scope, opts)
 
-    %{agents: agents, goals: goals(tasks)}
+    %{agents: agents, goals: goals(tasks, failed_goals(scope))}
   end
 
   def overview(_scope, _opts), do: %{agents: [], goals: []}
+
+  @doc """
+  Whether a change to `task` can change `goals`, the goals `overview/2` listed, so that
+  they have to be read again: `task` had an after-goal attempt, as a goal or before it was
+  made a task, or it is one of `goals`' tasks, which a change may just have taken off its
+  goal (D553).
+  """
+  @spec goals_changed_by?([goal_entry()], Task.t()) :: boolean()
+  def goals_changed_by?(_goals, %Task{after_goal_result: %{}}), do: true
+
+  def goals_changed_by?(goals, %Task{id: id, parent_id: parent_id}),
+    do: Enum.any?(goals, &(&1.goal.id == parent_id or id in &1.task_ids))
 
   @doc """
   The Working count for the app's Agents tab: the roster `overview/2` returns,
@@ -162,10 +180,17 @@ defmodule Kanban.Agents.AppAgents do
     {Enum.filter(tasks, on_unlocked), Enum.filter(sessions, on_unlocked)}
   end
 
-  defp goals(tasks) do
-    case goal_ids(tasks) do
-      [] -> []
-      goal_ids -> goal_ids |> open_goals(board_ids(tasks)) |> with_counts()
+  defp failed_goals(scope) do
+    failed = Agents.failed_goals(scope)
+    unlocked = failed |> board_ids() |> Plans.unlocked_board_ids(:mobile_app)
+
+    Enum.filter(failed, &MapSet.member?(unlocked, &1.board_id))
+  end
+
+  defp goals(tasks, failed) do
+    case {goal_ids(tasks), Enum.map(failed, & &1.id)} do
+      {[], []} -> []
+      {held, failed} -> held |> listed_goals(board_ids(tasks), failed) |> with_counts()
     end
   end
 
@@ -188,16 +213,18 @@ defmodule Kanban.Agents.AppAgents do
 
   defp live_child?(task), do: Agents.unarchived?(task) and not is_nil(task.parent_id)
 
-  defp board_ids(tasks), do: tasks |> Enum.map(& &1.board_id) |> Enum.uniq()
+  defp board_ids(on_boards), do: on_boards |> Enum.map(& &1.board_id) |> Enum.uniq()
 
-  # The goal must be on one of the boards the roster was read from, so a
-  # parent on any other board never appears.
-  defp open_goals(goal_ids, board_ids) do
+  # A goal an agent holds a task under must be open and on one of the boards
+  # the roster was read from, so a parent on any other board never appears.
+  # The failed goals are listed as the web page's own query gave them.
+  defp listed_goals(held_ids, board_ids, failed_ids) do
     from(g in Task,
       join: c in assoc(g, :column),
-      where: g.id in ^goal_ids and g.type == :goal,
-      where: c.board_id in ^board_ids,
-      where: is_nil(g.archived_at) and g.status != :completed,
+      where: g.type == :goal and is_nil(g.archived_at),
+      where:
+        g.id in ^failed_ids or
+          (g.id in ^held_ids and c.board_id in ^board_ids and g.status != :completed),
       order_by: [desc: g.inserted_at, desc: g.id],
       preload: [column: c]
     )
@@ -210,11 +237,14 @@ defmodule Kanban.Agents.AppAgents do
     children = goals |> Enum.map(& &1.id) |> GoalCounts.children_by_goal()
 
     Enum.map(goals, fn goal ->
+      tasks = Map.get(children, goal.id, [])
+
       %{
         goal: goal,
         board_id: goal.column.board_id,
-        counts: GoalCounts.counts(Map.get(children, goal.id, [])),
-        hook_failed: AfterGoalAttempt.failed?(goal)
+        counts: GoalCounts.counts(tasks),
+        hook_failed: AfterGoalAttempt.failed?(goal),
+        task_ids: Enum.map(tasks, & &1.id)
       }
     end)
   end

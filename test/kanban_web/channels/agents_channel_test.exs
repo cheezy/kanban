@@ -355,6 +355,78 @@ defmodule KanbanWeb.AgentsChannelTest do
       assert payload == expected(ctx.scope)
     end
 
+    test "a goal enters an open channel when its after-goal step fails and leaves when finished",
+         ctx do
+      goal =
+        ctx.cols["Doing"]
+        |> task_fixture(%{type: :goal})
+        |> Ecto.Changeset.change(after_goal_status: :pending)
+        |> Repo.update!()
+
+      join!(ctx.device)
+      assert_push "agents", %{data: %{goals: []}}
+
+      {:ok, _goal} = Kanban.Tasks.report_after_goal(goal, %{"exit_code" => 1})
+      payload = assert_agents_until(&match?(%{data: %{goals: [%{hook_failed: true}]}}, &1))
+      assert payload == expected(ctx.scope)
+
+      {:ok, _goal} = Kanban.Tasks.finish_failed_goal(ctx.scope, goal.id)
+      assert assert_agents_until(&match?(%{data: %{goals: []}}, &1)) == expected(ctx.scope)
+    end
+
+    test "a failed goal made a task leaves an open channel", ctx do
+      {goal, _tasks} = failed_goal_with_tasks(ctx)
+      join!(ctx.device)
+      assert_push "agents", %{data: %{goals: [_goal]}}
+
+      {:ok, _task} = Kanban.Tasks.update_task(goal, %{type: :work})
+      assert assert_agents_until(&match?(%{data: %{goals: []}}, &1)) == expected(ctx.scope)
+    end
+
+    test "a goal's counts follow a deleted task and one taken off it, on an open channel", ctx do
+      {_goal, [first, second, _third]} = failed_goal_with_tasks(ctx)
+      join!(ctx.device)
+      assert_push "agents", %{data: %{goals: [%{counts: %{total: 3}}]}}
+
+      {:ok, _task} = Kanban.Tasks.delete_task(first, ctx.user)
+      assert_agents_until(&match?(%{data: %{goals: [%{counts: %{total: 2}}]}}, &1))
+
+      {:ok, _task} = Kanban.Tasks.update_task(second, %{parent_id: nil})
+      payload = assert_agents_until(&match?(%{data: %{goals: [%{counts: %{total: 1}}]}}, &1))
+      assert payload == expected(ctx.scope)
+    end
+
+    test "a goal's counts follow a bulk change with one of its tasks first", ctx do
+      {_goal, [first | _rest]} = failed_goal_with_tasks(ctx)
+      other = task_fixture(ctx.cols["Backlog"])
+      join!(ctx.device)
+      assert_push "agents", %{data: %{goals: [%{counts: %{total: 3}}]}}
+
+      Repo.delete!(first)
+      Kanban.Tasks.Broadcaster.broadcast_tasks_changed([first, other])
+      assert_agents_until(&match?(%{data: %{goals: [%{counts: %{total: 2}}]}}, &1))
+    end
+
+    # Three done tasks that no agent claimed, so none sends an agent event when it changes.
+    defp failed_goal_with_tasks(ctx) do
+      goal =
+        ctx.cols["Doing"]
+        |> task_fixture(%{type: :goal})
+        |> Ecto.Changeset.change(after_goal_status: :pending)
+        |> Repo.update!()
+
+      tasks =
+        for _n <- 1..3 do
+          ctx.cols["Done"]
+          |> task_fixture(%{parent_id: goal.id})
+          |> Ecto.Changeset.change(status: :completed)
+          |> Repo.update!()
+        end
+
+      {:ok, goal} = Kanban.Tasks.report_after_goal(goal, %{"exit_code" => 1})
+      {goal, tasks}
+    end
+
     test "a renamed owner has the new name on an open channel", ctx do
       agent_task(ctx.cols["Doing"], %{created_by_id: ctx.user.id})
       join!(ctx.device)

@@ -11,9 +11,11 @@ defmodule Kanban.Agents.AppAgentsTest do
 
   alias Kanban.Accounts.Scope
   alias Kanban.Agents
+  alias Kanban.Agents.AppAgents
   alias Kanban.Columns
   alias Kanban.Decisions
   alias Kanban.Tasks
+  alias Kanban.Tasks.Task
 
   setup do
     user = user_fixture()
@@ -190,6 +192,114 @@ defmodule Kanban.Agents.AppAgentsTest do
     overview = Agents.list_agents_for_app(ctx.scope)
     assert entry(overview, goal).hook_failed
     refute entry(overview, other).hook_failed
+  end
+
+  describe "goals whose after-goal step failed (D553)" do
+    defp waiting_goal(cols) do
+      cols["Doing"]
+      |> task_fixture(%{type: :goal})
+      |> Ecto.Changeset.change(after_goal_status: :pending)
+      |> Repo.update!()
+    end
+
+    defp report(goal, exit_code) do
+      {:ok, goal} = Tasks.report_after_goal(goal, %{"exit_code" => exit_code})
+      goal
+    end
+
+    # Its one task is done, so no agent is on it any more.
+    defp failed_goal(cols) do
+      goal = waiting_goal(cols)
+      agent_task(cols["Done"], %{parent_id: goal.id}) |> complete!()
+      report(goal, 1)
+    end
+
+    defp listed(scope),
+      do:
+        for(
+          entry <- Agents.list_agents_for_app(scope).goals,
+          do: {entry.goal.id, entry.hook_failed}
+        )
+
+    test "me agents: a goal with a failed after-goal step is listed with no agent on it", ctx do
+      goal = failed_goal(ctx.cols)
+      waiting = waiting_goal(ctx.cols)
+      agent_task(ctx.cols["Done"], %{parent_id: waiting.id}) |> complete!()
+
+      assert [entry] = Agents.list_agents_for_app(ctx.scope).goals
+      assert {entry.goal.id, entry.hook_failed} == {goal.id, true}
+      assert entry.board_id == ctx.board.id
+      assert %{total: 1, completed: 1, doing: 0, review: 0} = entry.counts
+    end
+
+    test "me agents: the goal goes when the step passes", ctx do
+      goal = failed_goal(ctx.cols)
+      assert listed(ctx.scope) == [{goal.id, true}]
+
+      report(goal, 0)
+      assert listed(ctx.scope) == []
+    end
+
+    test "me agents: a goal finished by a person is not listed", ctx do
+      goal = failed_goal(ctx.cols)
+      assert listed(ctx.scope) == [{goal.id, true}]
+
+      assert {:ok, _goal} = Tasks.finish_failed_goal(ctx.scope, goal.id)
+      assert listed(ctx.scope) == []
+    end
+
+    test "me agents: a failed goal on another board is not listed", ctx do
+      foreign = user_fixture() |> ai_optimized_board_fixture() |> columns()
+      goal = failed_goal(foreign)
+
+      # The board has no agent of the person's on it, so nothing else hides the goal.
+      assert Tasks.AfterGoalAttempt.failed?(goal)
+      assert listed(ctx.scope) == []
+      assert listed(nil) == []
+    end
+
+    test "me agents: a goal that meets both rules is listed once", ctx do
+      goal = failed_goal(ctx.cols)
+      agent_task(ctx.cols["Doing"], %{parent_id: goal.id})
+
+      assert listed(ctx.scope) == [{goal.id, true}]
+    end
+
+    test "me agents: failed goals and held goals are one list, newest first", ctx do
+      ids =
+        for kind <- [:held, :failed, :held] do
+          goal = if kind == :failed, do: failed_goal(ctx.cols), else: held_goal(ctx.cols)
+          goal.id
+        end
+
+      assert ctx.scope |> listed() |> Enum.map(&elem(&1, 0)) == Enum.reverse(ids)
+    end
+
+    test "me agents: an archived failed goal is not listed", ctx do
+      ctx.cols |> failed_goal() |> archive!()
+      assert listed(ctx.scope) == []
+    end
+
+    test "goals_changed_by? an attempted goal, one made a task, and the goals' own tasks", ctx do
+      goal = failed_goal(ctx.cols)
+      goals = Agents.list_agents_for_app(ctx.scope).goals
+      assert [%{task_ids: [child_id]}] = goals
+      child = Repo.get!(Task, child_id)
+      other = task_fixture(ctx.cols["Doing"])
+
+      assert AppAgents.goals_changed_by?([], goal)
+      assert AppAgents.goals_changed_by?([], %{goal | type: :work})
+      assert AppAgents.goals_changed_by?(goals, %{child | parent_id: nil})
+      assert AppAgents.goals_changed_by?(goals, %{other | parent_id: goal.id})
+      refute AppAgents.goals_changed_by?(goals, other)
+      refute AppAgents.goals_changed_by?([], child)
+    end
+
+    defp held_goal(cols) do
+      goal = task_fixture(cols["Doing"], %{type: :goal})
+      agent_task(cols["Doing"], %{parent_id: goal.id})
+      goal
+    end
   end
 
   test "an agent on two boards is one agent", ctx do

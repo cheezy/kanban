@@ -15,8 +15,12 @@ defmodule KanbanWeb.AgentsChannel do
   An `{:agent_event, _}` on a board's agents topic (a task created, claimed,
   completed or reviewed, or a claimed task archived, unarchived, deleted, moved
   to another column, or given a new assignee, review setting, status or goal; or a
-  goal given a new status), a `{Kanban.Agents, :owner_renamed, board_id}` there
-  (`Kanban.Agents.NameChanges`), a
+  goal given a new status), the outcome of a goal's after-goal step there
+  (`{:agent_activity, _}`), a `{Kanban.Agents, :owner_renamed, board_id}` there
+  (`Kanban.Agents.NameChanges`), a change on its board topic to a goal whose
+  after-goal step was tried or to a task of a listed goal
+  (`Kanban.Agents.AppAgents.goals_changed_by?/2`), or a bulk action on several tasks with
+  such a one among them (`{:tasks_changed, _}`), a
   `{Kanban.Boards, :members_changed, board_id}` broadcast on its board topic, a
   `board_access_changed` notification, or a
   `{Kanban.Boards, :access_gained, board_ids}` signal naming a board the
@@ -24,7 +28,7 @@ defmodule KanbanWeb.AgentsChannel do
   gain, one that sends no notification included, such as a board moved into
   the person's Organization) asks for a rebuild, coalesced to one per second
   (`KanbanWeb.Coalescer`).
-  The board topic is subscribed for `members_changed` alone: it is the only
+  The board topic is subscribed for those goals and tasks and for `members_changed`, the only
   signal for an access loss that sends no notification, such as an org-admin
   removed from the Organization or a SCIM deprovisioning (D460). Every other
   message on it, and every other notification, is ignored. A rebuild first
@@ -46,7 +50,9 @@ defmodule KanbanWeb.AgentsChannel do
 
   alias Kanban.AgentActivity.Sessions
   alias Kanban.Agents
+  alias Kanban.Agents.AppAgents
   alias Kanban.Notifications.Notification
+  alias Kanban.Tasks.Task
   alias KanbanWeb.API.Me.AgentJSON
   alias KanbanWeb.MeChannel
 
@@ -78,6 +84,19 @@ defmodule KanbanWeb.AgentsChannel do
   def handle_info({Kanban.Agents, :owner_renamed, _board_id}, socket),
     do: {:noreply, MeChannel.request_rebuild(socket)}
 
+  # A failed after-goal step brings its goal in, and the goal's later changes, such as
+  # a step that passes or a person's Mark as finished, take it off again (D553).
+  def handle_info({:agent_activity, %{step: "after_goal"}}, socket),
+    do: {:noreply, MeChannel.request_rebuild(socket)}
+
+  # The tasks of the listed goals make their counts, and a task no agent held sends no
+  # agent event when it is deleted or taken off its goal.
+  def handle_info({Kanban.Tasks, _event, %Task{} = task}, socket),
+    do: {:noreply, rebuild_for_goals(socket, [task])}
+
+  def handle_info({:tasks_changed, tasks}, socket),
+    do: {:noreply, rebuild_for_goals(socket, tasks)}
+
   def handle_info(:session_silent, socket),
     do: {:noreply, socket |> assign(:silent_timer, nil) |> MeChannel.request_rebuild()}
 
@@ -95,10 +114,19 @@ defmodule KanbanWeb.AgentsChannel do
 
   def handle_info(_other, socket), do: {:noreply, socket}
 
+  defp rebuild_for_goals(socket, tasks) do
+    goals = Map.get(socket.assigns, :goals, [])
+
+    if Enum.any?(tasks, &AppAgents.goals_changed_by?(goals, &1)),
+      do: MeChannel.request_rebuild(socket),
+      else: socket
+  end
+
   defp push_agents(%{assigns: %{current_scope: scope, current_device: device}} = socket) do
     overview = Agents.list_agents_for_app(scope, timezone: time_zone(device))
 
     socket
+    |> assign(:goals, overview.goals)
     |> MeChannel.push_changed("agents", AgentJSON.index(%{overview: overview}))
     |> schedule_silent_rebuild(Sessions.next_silent_at(overview.agents))
   end

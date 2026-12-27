@@ -2,8 +2,8 @@
 
 The Stride mobile app's Agents tab
 ([design](../plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md), §6.10, §7.10,
-decision 9): the person's agents, the open goals they are working on, and a
-goal's last `after_goal` attempt.
+decision 9): the person's agents, the open goals they are working on or whose
+after-goal step failed, and a goal's last `after_goal` attempt.
 
 This is not an agent endpoint. Agents keep using the routes in the
 [API reference](README.md) with their API token.
@@ -33,7 +33,7 @@ are enforced, a person whose plan does not include the Stride app gets the
 
 ## GET /api/me/agents
 
-`200 OK` with the roster and the open goals its agents work on:
+`200 OK` with the roster and its [goals](#goals):
 
 ```json
 {
@@ -170,10 +170,19 @@ did, so `today`, `last_7d` and `last_active_at` count it, and so does
 
 ### goals
 
-The open goals that have an agent on them now: the goal of each roster task
-in Doing or Review that is not archived, when the goal is neither completed
-nor archived. An archived task left in Doing or Review does not keep its
-goal on the list. Newest first. The full list of goals is [GET /api/me/goals](me_goals.md).
+The goals that need attention now, each once, newest first:
+
+- the open goals that have an agent on them: the goal of each roster task
+  in Doing or Review that is not archived, when the goal is neither completed
+  nor archived. An archived task left in Doing or Review does not keep its
+  goal on the list;
+- the goals whose after-goal step failed, with or without an agent on them:
+  the ones the web page `/agents` shows under **Needs you**. The step runs when
+  the goal's last task is done, so usually no agent is left on the goal. The
+  goal stays on the list, with `hook_failed` `true`, until a later attempt
+  succeeds or a person marks the goal as finished.
+
+The full list of goals is [GET /api/me/goals](me_goals.md).
 
 `counts` are the goal's own tasks. The goal itself is never one of them: the
 web's goal tree counts it as one of its own tasks (`total` is 1 plus its

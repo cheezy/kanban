@@ -781,6 +781,17 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>The apps list a goal whose after-goal step
+              failed.</strong> The Agents tab of the iPhone and Android apps
+              listed only the goals an agent works on now. A goal's after-goal
+              step runs when its last task is done, so a goal with a failed
+              step was usually missing. It is now on the list, marked as
+              failed, until the step passes or someone marks the goal as
+              finished, as on the Agents page. <code>GET /api/me/agents</code>
+              returns these goals in <code>goals</code>, in the same shape as
+              before.
+            </li>
+            <li>
               <strong>The agent pages are easier to read by headings.</strong>
               The Earlier task page went from its own heading to a third-level
               one, so people who move by headings in a screen reader could think
