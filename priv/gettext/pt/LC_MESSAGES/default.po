@@ -23209,3 +23209,8 @@ msgstr "Alternar a visibilidade da senha"
 #, elixir-autogen, elixir-format
 msgid "New Task"
 msgstr "Nova tarefa"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Last attempt by %{name}"
+msgstr "Última tentativa de %{name}"

@@ -34,6 +34,26 @@ defmodule KanbanWeb.API.AgentAttributionTest do
     end
   end
 
+  describe "reporting_agent/2 (an after_goal report, D551)" do
+    test "the token's agent_model wins, prefixed ai_agent:" do
+      api_token = token(%{agent_model: "claude-x"})
+      assert AgentAttribution.reporting_agent(api_token, "Param") == "ai_agent:claude-x"
+      assert AgentAttribution.reporting_agent(api_token, nil) == "ai_agent:claude-x"
+    end
+
+    test "then the request's agent_name, sanitised" do
+      assert AgentAttribution.reporting_agent(token(), "Bad\nName") == "BadName"
+    end
+
+    test "nil without a usable name, never the remembered last_agent_name" do
+      api_token = token(%{last_agent_name: "Remembered"})
+      unusable = [nil, "", "   ", "Unknown", 42, %{"a" => 1}, "nul\0"]
+
+      assert Enum.reject(unusable, &(AgentAttribution.reporting_agent(api_token, &1) == nil)) ==
+               []
+    end
+  end
+
   describe "work_agent/2 (claim and completion, W3168)" do
     test "the token's agent_model wins, prefixed ai_agent:" do
       api_token = token(%{agent_model: "claude-x", last_agent_name: "Remembered"})

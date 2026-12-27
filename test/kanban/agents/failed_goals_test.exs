@@ -83,7 +83,8 @@ defmodule Kanban.Agents.FailedGoalsTest do
                last_task_id: last.id,
                agent: "Codex",
                owner_name: "Dana",
-               person: nil
+               person: nil,
+               finished_last_task: true
              }
 
       assert Agents.failed_goals(ctx.scope) == [found]
@@ -135,7 +136,8 @@ defmodule Kanban.Agents.FailedGoalsTest do
       goal = failed_goal(ctx)
       child(ctx, goal, 60, %{completed_by_id: ctx.user.id})
 
-      assert [%{person: "Dana", agent: nil, owner_name: nil}] = FailedGoals.list(ctx.scope)
+      assert [%{person: "Dana", agent: nil, owner_name: nil, finished_last_task: true}] =
+               FailedGoals.list(ctx.scope)
     end
 
     test "a goal whose finisher is not known names nobody", ctx do
@@ -176,6 +178,74 @@ defmodule Kanban.Agents.FailedGoalsTest do
       child(theirs, goal, 5, %{completed_by_agent: "Foreign", completed_by_id: theirs.user.id})
 
       assert [%{agent: nil, owner_name: nil, person: nil}] = FailedGoals.list(ctx.scope)
+    end
+  end
+
+  describe "list/2 the agent of the last attempt (D551)" do
+    test "keeps the attempt's agent when the goal gets more work after it", ctx do
+      goal = waiting_goal(ctx)
+      child(ctx, goal, 60, %{completed_by_agent: "Codex", completed_by_id: ctx.user.id})
+      goal = report(goal, 1)
+      last = child(ctx, goal, 5, %{completed_by_agent: "Gemini"})
+
+      assert [%{agent: "Codex", owner_name: "Dana", finished_last_task: false} = found] =
+               FailedGoals.list(ctx.scope)
+
+      assert found.last_task_id == last.id
+
+      report(goal, 1)
+
+      assert [%{agent: "Gemini", owner_name: nil, finished_last_task: true}] =
+               FailedGoals.list(ctx.scope)
+    end
+
+    test "names the agent that reported it, with its own owner", ctx do
+      goal = waiting_goal(ctx)
+      child(ctx, goal, 5, %{completed_by_agent: "Codex", completed_by_id: ctx.user.id})
+      robin = user_fixture(%{name: "Robin"})
+      attempt = %{"exit_code" => 1, "reported_at" => @reported_at}
+      {:ok, _goal} = Tasks.report_after_goal(goal, attempt, agent: {"Codex", robin.id})
+
+      assert [%{agent: "Codex", owner_name: "Robin", finished_last_task: false}] =
+               FailedGoals.list(ctx.scope)
+    end
+
+    test "names it when a person finished the last task", ctx do
+      goal = waiting_goal(ctx)
+      child(ctx, goal, 5, %{completed_by_id: ctx.user.id})
+      attempt = %{"exit_code" => 1, "reported_at" => @reported_at}
+      {:ok, _goal} = Tasks.report_after_goal(goal, attempt, agent: {"Codex", ctx.user.id})
+
+      assert [%{agent: "Codex", person: nil, finished_last_task: false}] =
+               FailedGoals.list(ctx.scope)
+    end
+
+    test "a subagent that reports counts as the parent that finished the last task", ctx do
+      goal = waiting_goal(ctx)
+      child(ctx, goal, 5, %{completed_by_agent: "Claude", completed_by_id: ctx.user.id})
+      attempt = %{"exit_code" => 1, "reported_at" => @reported_at}
+      reporter = {"Claude (stride:task-runner)", ctx.user.id}
+      {:ok, _goal} = Tasks.report_after_goal(goal, attempt, agent: reporter)
+
+      assert [%{agent: "Claude", finished_last_task: true}] = FailedGoals.list(ctx.scope)
+    end
+  end
+
+  describe "last_finisher/1" do
+    test "gives the recorded name and owner of the agent, not rolled up", ctx do
+      goal = waiting_goal(ctx)
+      name = "Claude (stride:task-runner)"
+      child(ctx, goal, 5, %{completed_by_agent: name, completed_by_id: ctx.user.id})
+
+      assert FailedGoals.last_finisher(goal.id) == {name, ctx.user.id}
+    end
+
+    test "is nil for a person and for a goal without a finished task", ctx do
+      by_person = waiting_goal(ctx)
+      child(ctx, by_person, 5, %{completed_by_id: ctx.user.id})
+
+      assert FailedGoals.last_finisher(by_person.id) == nil
+      assert FailedGoals.last_finisher(waiting_goal(ctx).id) == nil
     end
   end
 

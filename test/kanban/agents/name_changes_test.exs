@@ -142,6 +142,25 @@ defmodule Kanban.Agents.NameChangesTest do
     assert sent() == [{:owner_renamed, ctx.board.id}]
   end
 
+  test "a new user name goes to a board with an after-goal step their agent reported (D551)",
+       ctx do
+    {reported_on, column} = board(user_fixture())
+
+    goal =
+      column
+      |> task_fixture(%{type: :goal})
+      |> change(after_goal_status: :pending)
+      |> Repo.update!()
+
+    {:ok, _} =
+      Tasks.report_after_goal(goal, %{"exit_code" => 1}, agent: {"Claude", ctx.user.id})
+
+    sent()
+
+    {:ok, _} = Accounts.update_user_name(ctx.user, %{name: "Renamed Person"})
+    assert sent() == [{:owner_renamed, reported_on.id}]
+  end
+
   test "a target's name, date, archive and goals go to the boards of its goals", ctx do
     {second, second_column} = board(ctx.user)
     {_without_a_goal, _column} = board(ctx.user)

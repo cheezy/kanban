@@ -33,6 +33,7 @@ defmodule KanbanWeb.WallTileGoalTest do
         agent: "Claude Opus",
         owner_name: "Dana",
         person: nil,
+        finished_last_task: true,
         last_hook_outcome: %{
           hook: "after_goal",
           state: "failed",
@@ -116,6 +117,11 @@ defmodule KanbanWeb.WallTileGoalTest do
     assert count(render(%{agent: nil, owner_name: nil}), @finisher) == 0
   end
 
+  test "an agent that did not finish the last task is named for the last attempt" do
+    html = render(%{finished_last_task: false})
+    assert text(html, @finisher) == "Last attempt by Claude Opus · Operator Dana"
+  end
+
   test "one attempt is singular, and an attempt without a time shows none" do
     assert text(render(%{attempts: 1, last_attempt_at: nil}), @attempts) == "1 attempt"
   end
@@ -150,6 +156,7 @@ defmodule KanbanWeb.WallTileGoalTest do
           {locale,
            %{
              finisher: text(html, @finisher),
+             attempt_by: text(render(%{finished_last_task: false}), @finisher),
              attempts: text(html, "#{@attempts} > span:first-child"),
              last: text(html, "[data-wall-goal-last-attempt]"),
              action: text(html, "a"),
@@ -160,6 +167,7 @@ defmodule KanbanWeb.WallTileGoalTest do
 
     english = %{
       finisher: "Last task finished by",
+      attempt_by: "Last attempt by",
       attempts: "attempts",
       last: "last attempt",
       action: "Open goal",

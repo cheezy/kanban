@@ -25,6 +25,7 @@ defmodule Kanban.Agents.NameChanges do
 
   alias Ecto.Changeset
   alias Kanban.Accounts.User
+  alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.AgentSession
   alias Kanban.Boards.Board
   alias Kanban.Repo
@@ -35,7 +36,8 @@ defmodule Kanban.Agents.NameChanges do
   @doc """
   Reports a user's new name on each board where they or an agent of theirs can be shown:
   one with a task an agent made for them, that they or their agent completed or that is
-  assigned to them, or with a session of theirs. A user without a name is shown by their
+  assigned to them, with a session of theirs, or with a goal whose after-goal step an
+  agent of theirs reported. A user without a name is shown by their
   email (`Kanban.Agents.owner_label/1`), so for them a new email is reported too.
   """
   @spec owner_renamed(result, Changeset.t()) :: result when result: term()
@@ -71,7 +73,13 @@ defmodule Kanban.Agents.NameChanges do
 
     sessions = from(s in AgentSession, where: s.owner_id == ^id, select: s.board_id)
 
-    tasks |> union(^sessions) |> Repo.all()
+    reports =
+      from(e in ActivityEvent,
+        where: e.owner_id == ^id and e.step == "after_goal",
+        select: e.board_id
+      )
+
+    tasks |> union(^sessions) |> union(^reports) |> Repo.all()
   end
 
   @doc "Reports a new name or date of a target on the boards of its goals."

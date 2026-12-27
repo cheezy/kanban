@@ -243,8 +243,9 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     :counters.get(ref, 1)
   end
 
+  # The one query for the failed goals joins the same table, whatever is held (D551).
   defp held_claim_query?(%{source: "tasks", query: query}) when is_binary(query),
-    do: query =~ ~s(JOIN "agent_activity_events")
+    do: query =~ ~s(JOIN "agent_activity_events") and not (query =~ "after_goal_result")
 
   defp held_claim_query?(_metadata), do: false
 

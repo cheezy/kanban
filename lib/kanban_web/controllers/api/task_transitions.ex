@@ -23,6 +23,7 @@ defmodule KanbanWeb.API.TaskTransitions do
   alias Kanban.AgentActivity
   alias Kanban.Boards
   alias Kanban.Tasks
+  alias KanbanWeb.API.AgentAttribution
   alias KanbanWeb.API.TaskActions
   alias KanbanWeb.API.TaskErrors
 
@@ -224,10 +225,11 @@ defmodule KanbanWeb.API.TaskTransitions do
   end
 
   @doc """
-  Writes the after_goal `attempt` onto the goal and renders it, or the 422.
+  Writes the after_goal `attempt` onto the goal and renders it, or the 422. The
+  attempt's hook outcome names the agent the request names, if any.
   """
   def proceed_with_after_goal(conn, task, attempt) do
-    case Tasks.report_after_goal(task, attempt) do
+    case Tasks.report_after_goal(task, attempt, agent: reporting_agent(conn)) do
       {:ok, updated_goal} ->
         TaskActions.emit_telemetry(conn, :after_goal_reported, %{
           task_id: updated_goal.id,
@@ -241,5 +243,10 @@ defmodule KanbanWeb.API.TaskTransitions do
         |> put_status(:unprocessable_entity)
         |> render(:error, changeset: changeset)
     end
+  end
+
+  defp reporting_agent(%{assigns: assigns, params: params}) do
+    name = AgentAttribution.reporting_agent(assigns.api_token, params["agent_name"])
+    name && {name, assigns.current_user.id}
   end
 end

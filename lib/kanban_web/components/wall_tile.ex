@@ -20,7 +20,8 @@ defmodule KanbanWeb.WallTile do
   when it reads the data again, so that age counts from the last read.
 
   A goal whose after-goal step failed has a tile that names the goal instead of an
-  agent. Under its title are who finished its last task, the failed step with its
+  agent. Under its title are the agent of its last attempt, or who finished its last
+  task (`Kanban.Agents.FailedGoals`), the failed step with its
   command when one was reported, the number of attempts and the time of the last.
   No agent holds the goal, so its tile opens no panel and is never marked. Its
   controls are *Open goal*, a link to the goal's page, and *Mark as finished*, only
@@ -261,11 +262,12 @@ defmodule KanbanWeb.WallTile do
   attr :tile, :map, required: true
   attr :name, :string, required: true, doc: "an agent or a person, or nil"
 
-  # Who finished the goal's last task, with the owner of an agent.
+  # The agent of the goal's last attempt, or who finished its last task, with the
+  # owner of an agent.
   defp finisher(%{name: nil} = assigns), do: ~H""
 
   defp finisher(assigns) do
-    assigns = assign(assigns, :text, gettext("Last task finished by %{name}", name: assigns.name))
+    assigns = assign(assigns, :text, finisher_text(assigns.tile, assigns.name))
 
     ~H"""
     <p data-wall-goal-finisher title={@text} style={["margin: 0; color: var(--ink-3);", note_style()]}>
@@ -278,6 +280,11 @@ defmodule KanbanWeb.WallTile do
     </p>
     """
   end
+
+  defp finisher_text(%{finished_last_task: true}, name),
+    do: gettext("Last task finished by %{name}", name: name)
+
+  defp finisher_text(_tile, name), do: gettext("Last attempt by %{name}", name: name)
 
   attr :goal_target, :map, required: true, doc: "a `Kanban.Targets.goal_target/0`, or nil"
   attr :via, :string, required: true

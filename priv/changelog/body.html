@@ -781,6 +781,18 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>Latest activity names the agent of an after-goal
+              step.</strong> Every attempt of a goal's <code>after_goal</code>
+              hook was listed under <strong>Unknown</strong> on the Agents page.
+              A new attempt now names the agent that reported it or, when the
+              report names none, the agent that finished the goal's last task.
+              The goal's tile names the same agent, also when another agent
+              finishes more work after the failure. Attempts from before this
+              change stay as they were.
+              <code>PATCH /api/tasks/:id/after_goal</code> takes an optional
+              <code>agent_name</code>.
+            </li>
+            <li>
               <strong>The apps list a goal whose after-goal step
               failed.</strong> The Agents tab of the iPhone and Android apps
               listed only the goals an agent works on now. A goal's after-goal

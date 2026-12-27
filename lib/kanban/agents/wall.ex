@@ -134,6 +134,7 @@ defmodule Kanban.Agents.Wall do
           agent: String.t() | nil,
           owner_name: String.t() | nil,
           person: String.t() | nil,
+          finished_last_task: boolean(),
           last_hook_outcome: map()
         }
 

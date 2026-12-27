@@ -103,6 +103,24 @@ defmodule Kanban.AgentActivity.ResultOutcomesTest do
     completed
   end
 
+  # Another failed after_goal attempt of `goal`, reported through `Kanban.Tasks`.
+  defp report!(goal, opts \\ []) do
+    {:ok, goal} = goal |> fresh() |> Tasks.report_after_goal(result(1), opts)
+    goal
+  end
+
+  # A task of `goal` completed `ago` seconds ago.
+  defp finished_child(ctx, goal, ago, attrs) do
+    at = :second |> DateTime.utc_now() |> DateTime.add(-ago)
+
+    ctx.cols["Done"]
+    |> task_fixture(%{parent_id: goal.id})
+    |> Ecto.Changeset.change(Map.merge(%{status: :completed, completed_at: at}, attrs))
+    |> Repo.update!()
+  end
+
+  defp names(goal), do: goal |> rows() |> Enum.map(& &1.agent_name)
+
   defp record!(task, hook, exit_code \\ 0) do
     assert {:ok, :recorded} = AgentActivity.record_result_outcome(task, hook, result(exit_code))
     task |> rows() |> List.last()
@@ -575,6 +593,76 @@ defmodule Kanban.AgentActivity.ResultOutcomesTest do
       state = step_states(ctx.owner, [fresh(ctx.task), goal])
 
       refute Map.has_key?(state, goal.id)
+    end
+  end
+
+  describe "the agent an after_goal outcome names (D551)" do
+    setup ctx do
+      %{goal: goal_with_attempts(ctx, []), other: user_fixture()}
+    end
+
+    test "after_goal outcome: carries the last task's agent when the report names none", ctx do
+      finished_child(ctx, ctx.goal, 60, %{completed_by_agent: "Earlier"})
+      last = %{completed_by_agent: "Codex", completed_by_id: ctx.other.id}
+      finished_child(ctx, ctx.goal, 5, last)
+
+      report!(ctx.goal)
+
+      assert [%{agent_name: "Codex", owner_id: owner_id}] = rows(ctx.goal)
+      assert owner_id == ctx.other.id
+    end
+
+    test "after_goal outcome: carries the reporting agent's name when it is given", ctx do
+      finished_child(ctx, ctx.goal, 5, %{completed_by_agent: "Codex"})
+
+      report!(ctx.goal, agent: {"Claude", ctx.other.id})
+
+      assert [%{agent_name: "Claude", owner_id: owner_id}] = rows(ctx.goal)
+      assert owner_id == ctx.other.id
+    end
+
+    test "after_goal outcome: with no agent known it stays Unknown", ctx do
+      report!(ctx.goal)
+
+      assert names(ctx.goal) == [nil]
+      assert [%{name: "Unknown", step: "after_goal"}] = latest(ctx, ctx.goal)
+    end
+
+    test "after_goal outcome: names nobody when a person finished the last task", ctx do
+      finished_child(ctx, ctx.goal, 60, %{completed_by_agent: "Codex"})
+      finished_child(ctx, ctx.goal, 5, %{completed_by_id: ctx.other.id})
+
+      report!(ctx.goal)
+
+      assert names(ctx.goal) == [nil]
+    end
+
+    test "an earlier attempt keeps its own agent", ctx do
+      finished_child(ctx, ctx.goal, 60, %{completed_by_agent: "Codex"})
+      report!(ctx.goal)
+
+      finished_child(ctx, ctx.goal, 5, %{completed_by_agent: "Gemini"})
+      assert names(ctx.goal) == ["Codex"]
+
+      report!(ctx.goal)
+      assert names(ctx.goal) == ["Codex", "Gemini"]
+    end
+
+    test "after_goal outcome: each attempt names its own agent", ctx do
+      finished_child(ctx, ctx.goal, 5, %{completed_by_agent: "Codex"})
+
+      report!(ctx.goal, agent: {"Claude", ctx.owner.id})
+      report!(ctx.goal, agent: {"Gemini", ctx.other.id})
+
+      assert names(ctx.goal) == ["Claude", "Gemini"]
+      assert [%{name: "Gemini"}, %{name: "Claude"}] = latest(ctx, ctx.goal)
+    end
+
+    defp latest(ctx, goal) do
+      ctx.owner
+      |> Scope.for_user()
+      |> Kanban.Agents.latest_activity([])
+      |> Enum.filter(&(&1.task_id == goal.id))
     end
   end
 

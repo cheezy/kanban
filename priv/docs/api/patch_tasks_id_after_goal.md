@@ -40,19 +40,21 @@ parameter, as on every other task route (see [GET /api/boards](get_boards.md)).
 
 ### Body
 
-The three fields sit at the top level of the body. All three are required.
+The fields sit at the top level of the body. The first three are required.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `exit_code` | integer | Yes | The section's exit code. `0` means it succeeded; any other integer means it failed |
 | `output` | string | Yes | The section's output. May be `""`. It may not contain a NUL byte or invalid UTF-8 |
 | `duration_ms` | integer | Yes | How long the section ran, in milliseconds. `0` or more |
+| `agent_name` | string | No | The name of the agent that ran the section, the one you send with a claim. It is only shown, and decides no access. A name that is empty or not a string is ignored |
 
 ```json
 {
   "exit_code": 0,
   "output": "Pushed 4 commits to origin/main",
-  "duration_ms": 2140
+  "duration_ms": 2140,
+  "agent_name": "Claude Opus 5"
 }
 ```
 
@@ -66,6 +68,10 @@ Each stored report is also recorded as an `after_goal` hook outcome on the
 goal, numbered by its place in the attempt history: finished for exit code
 `0`, else failed, with `duration_ms`. The `output` is never part of the
 outcome. A refused report records nothing.
+
+The outcome names the agent that sent the report: the token's agent model when it
+has one, else `agent_name`. When the report names neither, it names the agent that
+completed the goal's last task, and nobody when a person completed it.
 
 ## What happens
 

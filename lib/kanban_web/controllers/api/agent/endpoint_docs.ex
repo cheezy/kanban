@@ -264,7 +264,7 @@ defmodule KanbanWeb.API.Agent.EndpointDocs do
           method: "PATCH",
           path: "/api/tasks/:id/after_goal",
           description:
-            "Report the result of a goal's after_goal hook, where :id is the goal. Body: exit_code, output, duration_ms. Exit code 0 moves the goal to Done; any other exit code is recorded and the goal stays where it is, so you can fix the problem and report again",
+            "Report the result of a goal's after_goal hook, where :id is the goal. Body: exit_code, output, duration_ms and optional agent_name. Exit code 0 moves the goal to Done; any other exit code is recorded and the goal stays where it is, so you can fix the problem and report again",
           required_parameters: ["exit_code", "output", "duration_ms"],
           returns_hooks: [],
           auth_required: true,

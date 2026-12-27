@@ -383,7 +383,7 @@ defmodule KanbanWeb.API.TaskController do
   Agent-result endpoint for the after_goal hook (W493 / G113).
 
   PATCH /api/tasks/:id/after_goal accepts `{exit_code, output, duration_ms}`
-  and writes the result onto the goal:
+  and an optional `agent_name`, which is only shown, and writes the result onto the goal:
 
     * `exit_code == 0` → flips `after_goal_status` to `:succeeded`,
       records the attempt, and promotes the goal to Done.

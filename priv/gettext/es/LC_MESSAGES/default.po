@@ -23231,3 +23231,8 @@ msgstr "Alternar la visibilidad de la contraseña"
 #, elixir-autogen, elixir-format
 msgid "New Task"
 msgstr "Nueva tarea"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Last attempt by %{name}"
+msgstr "Último intento de %{name}"

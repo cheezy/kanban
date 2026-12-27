@@ -15,15 +15,22 @@ defmodule Kanban.Agents.FailedGoals do
   is nil when the report named none, as `PATCH /api/tasks/:id/after_goal` does not
   take one.
 
-  ## Who finished the goal
+  ## Who a goal names
 
-  The one recorded on the completion of the goal's last task, that is the child
-  completed last on the goal's own board, archived or not. A subagent goes by its
-  parent's name (`Kanban.Agents.Rollup`). `person` is set only when no agent is
-  recorded, and both are nil for a task moved to Done by hand, which records nobody.
+  The agent stored with the last attempt, the one **Latest activity** names for it
+  (`Kanban.AgentActivity.ResultOutcomes`). When none is stored, as for an attempt
+  from before the names were, it is whoever finished the goal's last task: the one
+  recorded on the completion of the child completed last on the goal's own board,
+  archived or not. `finished_last_task` says whether the two are the same, which
+  they are not when another agent reported the attempt or finished more work since.
 
-  `finishing_agent/1` answers the same for one goal, so that
-  `Kanban.Notifications.FollowEvents` tells the followers of the agent the page names.
+  A subagent goes by its parent's name (`Kanban.Agents.Rollup`). `person` is set only
+  when no agent is recorded, and both are nil for a task moved to Done by hand, which
+  records nobody.
+
+  `finishing_agent/1` gives the agent that finished the last task of one goal, whose
+  followers `Kanban.Notifications.FollowEvents` tells, and `last_finisher/1` the same
+  as it is recorded.
   `progress/1` answers for one goal how many attempts it had and which task was last.
   """
 
@@ -44,7 +51,7 @@ defmodule Kanban.Agents.FailedGoals do
   @typedoc """
   One goal. `attempts` counts every report, and `last_attempt_at` is nil when the
   last one holds no time. `last_task_id` is the goal's task completed last, and
-  `agent` and `owner_name`, or `person`, name who finished it.
+  `agent` and `owner_name`, or `person`, are who the goal names (see above).
   """
   @type t :: %{
           id: integer(),
@@ -57,7 +64,8 @@ defmodule Kanban.Agents.FailedGoals do
           last_task_id: integer() | nil,
           agent: String.t() | nil,
           owner_name: String.t() | nil,
-          person: String.t() | nil
+          person: String.t() | nil,
+          finished_last_task: boolean()
         }
 
   @doc """
@@ -105,12 +113,25 @@ defmodule Kanban.Agents.FailedGoals do
     do: Enum.any?(goals, &(&1.id in [id, parent_id] or &1.last_task_id == id))
 
   @doc """
-  The identity of the agent that finished goal `goal_id`, the one `list/2` names, as
+  The identity of the agent that finished the last task of goal `goal_id`, as
   `Kanban.AgentFollows` takes it, or nil when a person or nobody is recorded. It
   applies no access rule, so the caller decides who may hear of it.
   """
   @spec finishing_agent(integer()) :: AgentFollows.identity() | nil
-  def finishing_agent(goal_id), do: goal_id |> last_child() |> agent_identity()
+  def finishing_agent(goal_id), do: goal_id |> last_finisher() |> agent_identity()
+
+  @doc """
+  The name and the owner's user id of the agent that finished the last task of goal
+  `goal_id`, as its completion records them, or nil when a person or nobody is
+  recorded. Like `finishing_agent/1` it applies no access rule.
+  """
+  @spec last_finisher(integer()) :: {String.t(), integer() | nil} | nil
+  def last_finisher(goal_id) do
+    case last_child(goal_id) do
+      %{agent: name, owner_id: owner_id} when is_binary(name) -> {name, owner_id}
+      _nobody -> nil
+    end
+  end
 
   @doc """
   How far `goal` has got, as `list/2` gives it: its `attempts` and its
@@ -139,12 +160,12 @@ defmodule Kanban.Agents.FailedGoals do
     |> Repo.one()
   end
 
-  defp agent_identity(%{agent: name, owner_id: owner_id}) when is_binary(name) do
+  defp agent_identity(nil), do: nil
+
+  defp agent_identity({name, owner_id}) do
     owner_key = Agents.owner_key_for_owner(owner_id && %{id: owner_id})
     Rollup.rolled_identity({name, owner_key})
   end
-
-  defp agent_identity(_nobody), do: nil
 
   defp on_board(query, nil), do: query
   defp on_board(query, board_id), do: where(query, [column: c], c.board_id == ^board_id)
@@ -181,6 +202,12 @@ defmodule Kanban.Agents.FailedGoals do
 
   defp select_row(query) do
     from([goal: g, column: c, child: child, finisher: u] in query,
+      left_join: e in ^last_outcome(),
+      on:
+        e.task_id == g.id and
+          e.attempt == fragment("greatest(cardinality(?), 1)", g.after_goal_attempts),
+      left_join: r in User,
+      on: r.id == e.owner_id,
       select: %{
         id: g.id,
         identifier: g.identifier,
@@ -190,24 +217,20 @@ defmodule Kanban.Agents.FailedGoals do
         exit_code: g.after_goal_result["exit_code"],
         reported_at: g.after_goal_result["reported_at"],
         attempts: fragment("greatest(cardinality(?), 1)", g.after_goal_attempts),
-        failed_command: subquery(last_command()),
+        failed_command: e.failed_command,
         last_task_id: child.id,
-        agent: child.agent,
-        owner: %{name: u.name, email: u.email}
+        finisher: %{agent: child.agent, owner_id: u.id, name: u.name, email: u.email},
+        reporter: %{agent: e.agent_name, owner_id: r.id, name: r.name, email: r.email}
       }
     )
   end
 
-  # The command of the goal's last attempt, never an earlier one's. At most one
-  # outcome is stored for an attempt (`Kanban.AgentActivity.ResultOutcomes`).
-  defp last_command do
+  # The outcomes of failed attempts, of which the row takes the last attempt's, never
+  # an earlier one's. At most one is stored for an attempt
+  # (`Kanban.AgentActivity.ResultOutcomes`).
+  defp last_outcome do
     from(e in ActivityEvent,
-      where: e.task_id == parent_as(:goal).id,
-      where: e.step == "after_goal" and e.source == "result_payload" and e.state == "failed",
-      where:
-        e.attempt ==
-          fragment("greatest(cardinality(?), 1)", parent_as(:goal).after_goal_attempts),
-      select: e.failed_command
+      where: e.step == "after_goal" and e.source == "result_payload" and e.state == "failed"
     )
   end
 
@@ -219,9 +242,9 @@ defmodule Kanban.Agents.FailedGoals do
       %{failed: true, reported_at: at} ->
         [
           row
-          |> Map.drop([:status, :exit_code, :reported_at, :owner])
+          |> Map.drop([:status, :exit_code, :reported_at, :finisher, :reporter])
           |> Map.put(:last_attempt_at, at)
-          |> Map.merge(finisher(row))
+          |> Map.merge(named(row.reporter, row.finisher))
         ]
 
       _not_failed ->
@@ -229,9 +252,21 @@ defmodule Kanban.Agents.FailedGoals do
     end
   end
 
-  defp finisher(%{agent: nil, owner: person}),
+  # Who the goal names: the agent of the attempt, else who finished the last task.
+  defp named(%{agent: nil}, finisher),
+    do: finisher |> who() |> Map.put(:finished_last_task, true)
+
+  defp named(reporter, finisher) do
+    same? = identity(reporter) == identity(finisher)
+    reporter |> who() |> Map.put(:finished_last_task, same?)
+  end
+
+  defp identity(%{agent: nil}), do: nil
+  defp identity(%{agent: name, owner_id: owner_id}), do: {Rollup.parent_name(name), owner_id}
+
+  defp who(%{agent: nil} = person),
     do: %{agent: nil, owner_name: nil, person: Agents.owner_label(person)}
 
-  defp finisher(%{agent: name, owner: owner}),
+  defp who(%{agent: name} = owner),
     do: %{agent: Rollup.parent_name(name), owner_name: Agents.owner_label(owner), person: nil}
 end

@@ -240,11 +240,12 @@ defmodule Kanban.Tasks do
 
   Every stored report is also recorded as an after_goal hook outcome on the
   goal, from its exit code and duration only, never its output
-  (`Kanban.AgentActivity.record_result_outcome/4`).
+  (`Kanban.AgentActivity.record_result_outcome/4`). `opts[:agent]` is the name and
+  the user id of the agent that sent the report, for display only.
   """
-  def report_after_goal(%Task{type: :goal} = goal, attempt) when is_map(attempt) do
+  def report_after_goal(%Task{type: :goal} = goal, attempt, opts \\ []) when is_map(attempt) do
     with {:ok, updated} = reported <- store_after_goal(goal, attempt) do
-      AgentActivity.record_result_outcome(updated, "after_goal", attempt)
+      AgentActivity.record_result_outcome(updated, "after_goal", attempt, opts)
       reported
     end
   end

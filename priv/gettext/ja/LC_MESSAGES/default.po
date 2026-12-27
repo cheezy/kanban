@@ -23066,3 +23066,8 @@ msgstr "パスワードの表示を切り替える"
 #, elixir-autogen, elixir-format
 msgid "New Task"
 msgstr "新しいタスク"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Last attempt by %{name}"
+msgstr "最後の試行：%{name}"

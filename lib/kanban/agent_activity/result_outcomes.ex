@@ -51,8 +51,12 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
     * `after_review` runs after the completion, when the claim may be gone, so it
       names the agent that completed the task, `completed_by_agent`, for
       `completed_by_id`, and else the claim's.
-    * `after_goal` follows the rule of `after_review`. A goal is not claimed or
-      completed by an agent, so its outcome normally names nobody.
+    * `after_goal` runs on a goal, which no agent claims or completes. It names
+      the agent that sent the report (`opts[:agent]`) or, when the report names
+      none, the one that finished the goal's last task
+      (`Kanban.Agents.FailedGoals.last_finisher/1`). With neither, as when a person
+      finished that task, it names nobody. The name stays with the attempt, so one
+      stored earlier keeps its own when the goal gets more work.
 
   The name is for display and decides no access.
 
@@ -76,6 +80,7 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   alias Kanban.AgentActivity.Redactor
   alias Kanban.AgentActivity.ReportTelemetry
   alias Kanban.AgentActivity.Steps.Rounds
+  alias Kanban.Agents.FailedGoals
   alias Kanban.Columns.Column
   alias Kanban.Notifications.Events
   alias Kanban.Repo
@@ -105,7 +110,8 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   the task claimed again since, or an attempt already recorded) or `{:error, reason}`, which is logged.
 
   `opts[:now]` is the time stored as `occurred_at` (default
-  `DateTime.utc_now/0`).
+  `DateTime.utc_now/0`). `opts[:agent]`, read for `after_goal` only, is the name
+  and the user id of the agent that sent the report, or nil when it named none.
   """
   @spec record(Task.t(), String.t(), term(), keyword()) :: result()
   def record(%Task{} = task, hook, payload, opts \\ [])
@@ -252,7 +258,7 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   defp notify_failure(_event, _task), do: :ok
 
   defp changeset(task, hook, outcome, opts) do
-    {agent_name, owner_id} = agent(task, hook)
+    {agent_name, owner_id} = agent(task, hook, opts)
 
     %ActivityEvent{task_id: task.id, board_id: board_id(task), owner_id: owner_id}
     |> ActivityEvent.changeset(%{
@@ -269,7 +275,10 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   end
 
   # The name and owner of the agent that ran `hook`: see "Who an outcome names".
-  defp agent(task, hook) do
+  defp agent(goal, @goal_hook, opts),
+    do: opts[:agent] || FailedGoals.last_finisher(goal.id) || {nil, goal.assigned_to_id}
+
+  defp agent(task, hook, _opts) do
     named =
       if hook in @claim_hooks,
         do: claimer(task) || completer(task),

@@ -43,6 +43,18 @@ defmodule KanbanWeb.API.AgentAttribution do
   end
 
   @doc """
+  The agent that a report made with `api_token` and the request's `agent_name`
+  names, as `work_agent/2` stores it, or `nil` when the request names none. The
+  token's remembered name is not used: another agent may have sent it.
+  """
+  @spec reporting_agent(map(), term()) :: String.t() | nil
+  def reporting_agent(%{agent_model: nil} = api_token, agent_name) do
+    if ApiTokens.usable_agent_name?(agent_name), do: work_agent(api_token, agent_name)
+  end
+
+  def reporting_agent(api_token, agent_name), do: work_agent(api_token, agent_name)
+
+  @doc """
   The agent a claim or a completion made with `api_token` and the request's
   `agent_name` is attributed to: the token's `agent_model` as
   `"ai_agent:<model>"`, else `agent_name`, else `"Unknown"`. The result is

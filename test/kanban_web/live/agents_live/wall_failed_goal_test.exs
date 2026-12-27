@@ -16,6 +16,7 @@ defmodule KanbanWeb.AgentsLive.WallFailedGoalTest do
   import Kanban.TasksFixtures
   import Phoenix.LiveViewTest
 
+  alias Kanban.ApiTokens
   alias Kanban.Columns
   alias Kanban.Repo
   alias Kanban.Tasks
@@ -105,6 +106,7 @@ defmodule KanbanWeb.AgentsLive.WallFailedGoalTest do
   end
 
   defp id(goal), do: "wall-goal-#{goal.id}"
+  defp finisher(goal), do: "##{id(goal)} [data-wall-goal-finisher]"
 
   describe "which goals have a tile" do
     test "a goal with a failed after-goal attempt is under Needs you", ctx do
@@ -197,7 +199,8 @@ defmodule KanbanWeb.AgentsLive.WallFailedGoalTest do
       assert stat(view, "needs_you") == 0
     end
 
-    test "the tile names the task finished before when the last one is taken off the goal", ctx do
+    test "the tile keeps its attempt's agent, and is read again when the last task is taken off",
+         ctx do
       goal = ctx.team |> waiting_goal() |> report(1)
 
       later =
@@ -211,12 +214,12 @@ defmodule KanbanWeb.AgentsLive.WallFailedGoalTest do
         |> Repo.update!()
 
       view = wall(ctx.conn)
-      assert has_element?(view, "##{id(goal)} [data-wall-goal-finisher]", "Codex")
+      assert has_element?(view, finisher(goal), "Last attempt by #{@agent}")
+      refute has_element?(view, "##{id(goal)}", "Codex")
 
       {:ok, _} = later.id |> Tasks.get_task!() |> Tasks.update_task(%{parent_id: nil})
       settle(view)
-      assert has_element?(view, "##{id(goal)} [data-wall-goal-finisher]", @agent)
-      refute has_element?(view, "##{id(goal)}", "Codex")
+      assert has_element?(view, finisher(goal), "Last task finished by #{@agent}")
     end
 
     test "the tile of a goal goes when old completed tasks are archived together", ctx do
@@ -301,6 +304,42 @@ defmodule KanbanWeb.AgentsLive.WallFailedGoalTest do
       settle(view)
       assert view |> all("[data-selected=true]") |> LazyHTML.attribute("id") == selected
       assert has_element?(view, "##{id(goal)}[data-selected=false]", "2 attempts")
+    end
+  end
+
+  describe "the agent of the last attempt (D551)" do
+    test "API: a failed after_goal report shows its agent in Latest activity and on the tile",
+         ctx do
+      goal = waiting_goal(ctx.team)
+      view = wall(ctx.conn)
+
+      api_report(ctx, goal, %{})
+      settle(view)
+      assert has_element?(view, finisher(goal), "Last task finished by #{@agent}")
+      assert latest_names(view) == [@agent]
+
+      api_report(ctx, goal, %{"agent_name" => "Codex"})
+      settle(view)
+      assert has_element?(view, finisher(goal), "Last attempt by Codex")
+      assert latest_names(view) == ["Codex", @agent]
+    end
+
+    defp latest_names(view) do
+      view
+      |> all("[data-latest-entry=failed] [data-entry-agent]")
+      |> Enum.map(&(&1 |> LazyHTML.text() |> String.trim()))
+    end
+
+    defp api_report(ctx, goal, attrs) do
+      {:ok, {_token, plain}} =
+        ApiTokens.create_api_token(ctx.team.owner, ctx.team.board, %{"name" => "Agent"})
+
+      body = Map.merge(%{"exit_code" => 1, "output" => "refused", "duration_ms" => 5}, attrs)
+
+      build_conn()
+      |> put_req_header("authorization", "Bearer #{plain}")
+      |> patch(~p"/api/tasks/#{goal.id}/after_goal", body)
+      |> json_response(200)
     end
   end
 

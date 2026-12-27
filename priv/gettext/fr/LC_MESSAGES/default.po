@@ -23186,3 +23186,8 @@ msgstr "Afficher ou masquer le mot de passe"
 #, elixir-autogen, elixir-format
 msgid "New Task"
 msgstr "Nouvelle tâche"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Last attempt by %{name}"
+msgstr "Dernière tentative de %{name}"

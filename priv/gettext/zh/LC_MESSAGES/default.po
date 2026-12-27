@@ -23069,3 +23069,8 @@ msgstr "切换密码可见性"
 #, elixir-autogen, elixir-format
 msgid "New Task"
 msgstr "新任务"
+
+#: lib/kanban_web/components/wall_tile.ex
+#, elixir-autogen, elixir-format
+msgid "Last attempt by %{name}"
+msgstr "最近一次尝试由 %{name} 进行"
