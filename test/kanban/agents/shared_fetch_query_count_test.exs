@@ -45,15 +45,18 @@ defmodule Kanban.Agents.SharedFetchQueryCountTest do
     %{scope: Scope.for_user(user), board: board}
   end
 
-  # Counts the Repo query telemetry events emitted while `fun` runs.
-  defp count_queries(fun) do
+  # Counts the Repo query telemetry events emitted while `fun` runs, or with `text`
+  # those whose SQL holds it.
+  defp count_queries(fun, text \\ "") do
     ref = :counters.new(1, [])
     handler_id = "qc-#{System.unique_integer([:positive])}"
 
     :telemetry.attach(
       handler_id,
       [:kanban, :repo, :query],
-      fn _event, _measurements, _metadata, _config -> :counters.add(ref, 1, 1) end,
+      fn _event, _measurements, metadata, _config ->
+        if metadata.query =~ text, do: :counters.add(ref, 1, 1)
+      end,
       nil
     )
 
@@ -125,5 +128,36 @@ defmodule Kanban.Agents.SharedFetchQueryCountTest do
 
     assert with_sessions == without + 1
     assert length(BetweenTasks.fetch(scope: scope)) == 3
+  end
+
+  # W3412: the apps' roster reads each held task's step and hook outcome. This is in the
+  # SQL of that read (`Kanban.AgentActivity.held_claims/2`) and of no other one here.
+  @claims_read "row_number()"
+
+  test "the roster reads the held claims in one query whatever the number of agents",
+       %{scope: scope, board: board} do
+    column = column_fixture(board, %{name: "Doing"})
+    hold = &(column |> task_fixture() |> claim_task_fixture(&1, scope.user))
+    overview = fn -> Agents.list_agents_for_app(scope) end
+
+    hold.("Agent 1")
+    one = count_queries(overview)
+    assert count_queries(overview, @claims_read) == 1
+
+    for n <- 2..5, do: hold.("Agent #{n}")
+    assert Enum.count(overview.().agents, &(&1.status == :working)) == 5
+
+    assert count_queries(overview, @claims_read) == 1
+    assert count_queries(overview) == one
+  end
+
+  test "the apps' Working count does not read the held claims' events",
+       %{scope: scope, board: board} do
+    column = column_fixture(board, %{name: "Doing"})
+    column |> task_fixture() |> claim_task_fixture("Agent 1", scope.user)
+
+    count = fn -> Agents.working_count_for_app(scope) end
+    assert count.() == 1
+    assert count_queries(count, @claims_read) == 0
   end
 end

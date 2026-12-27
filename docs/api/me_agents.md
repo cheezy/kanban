@@ -85,8 +85,31 @@ The agents the web page `/agents` is built from, worked out the same way
 board the person can see. The page shows them as tiles, one for each task an
 agent holds, and a strip of idle agents; this list has one entry for each agent. An agent is every name that created or completed
 one of those tasks, kept apart by the person who runs it, so an agent that
-works on two boards is one agent. Agents are ordered by their latest
-activity, newest first.
+works on two boards is one agent.
+
+Agents come in the order of the [tiles](../live-agent-view.md#the-tiles-and-cards)
+on `/agents`, so what needs a person is first
+(`Kanban.Agents.Wall.order_agents/1`):
+
+1. An agent that waits for its user, the longest waiting first.
+2. An agent whose latest hook failed on a task it holds, the longest in its
+   step first.
+3. An agent with a stalled task, **Silent** or **Stuck** on `/agents`, the
+   longest in its step first.
+4. An agent with a task waiting for review, the longest waiting first.
+5. An agent working on a task in Doing, the longest in its step first.
+6. An agent with a live session between tasks, the newest signal first.
+7. An agent whose task in Review waits for no decision, such as one a reviewer
+   sent back and the agent has not moved to Doing yet, the longest in Review
+   first.
+8. An idle agent, the newest activity first.
+
+An agent in more than one of these takes the first. A step counts from its
+start, or from the claim when no step is known, and a task in Review from when
+it went there. Equal agents come by name, then by owner, so the order is the
+same on every read until something changes. The response does not say that an
+agent waits for its user or that its hook failed, so the first two places have
+no key of their own.
 
 A subagent's work is rolled up under its parent agent, on `/agents` and here
 alike (`Kanban.Agents.list_rolled_up_agents_from/2`). A subagent is named

@@ -760,6 +760,118 @@ defmodule Kanban.Agents.WallTest do
     end
   end
 
+  describe "order_agents/1" do
+    defp names(agents), do: agents |> Wall.order_agents() |> Enum.map(& &1.name)
+
+    defp in_session(name, seconds),
+      do:
+        agent(name, [], %{
+          status: :idle,
+          between_tasks: [%{activity: nil, last_signal_at: ago(seconds)}]
+        })
+
+    defp idle(name, last_active_at),
+      do: agent(name, [], %{status: :idle, last_active_at: last_active_at})
+
+    defp in_review(id, seconds, attrs \\ %{}),
+      do:
+        entry(id, Map.merge(%{column: :review, waiting_since: ago(seconds), signal: nil}, attrs))
+
+    # One agent for each place in the order, named against it.
+    defp one_of_each do
+      [
+        agent("I waits", [waits(1, 10)]),
+        agent("H failed", [in_step(2, 10, %{failed: true, signal: :failed})]),
+        agent("G silent", [in_step(3, 10, %{signal: :silent})]),
+        agent("F review", [in_review(4, 10)]),
+        agent("E working", [in_step(5, 10)]),
+        in_session("D between", 10),
+        agent("C decided", [in_review(6, 10, %{awaiting_review: false})]),
+        idle("B idle", ~N[2026-06-01 11:59:59]),
+        idle("A never", nil)
+      ]
+    end
+
+    test "what needs a person comes first, then what runs, then idle agents" do
+      expected = Enum.map(one_of_each(), & &1.name)
+
+      assert names(one_of_each()) == expected
+      assert one_of_each() |> Enum.reverse() |> names() == expected
+    end
+
+    test "agents come in the order their first tiles have on the wall" do
+      agents =
+        [agent("Mixed", [in_step(7, 900), in_review(8, 900)]) | one_of_each()] |> Enum.reverse()
+
+      on_the_wall = agents |> Wall.tiles() |> Enum.map(& &1.name) |> Enum.uniq()
+
+      assert agents |> names() |> Enum.take(length(on_the_wall)) == on_the_wall
+    end
+
+    test "an agent in two groups takes the most urgent one and that item's time" do
+      both = agent("Both", [in_review(1, 9000), in_step(2, 10, %{signal: :silent})])
+      silent = agent("Silent longer", [in_step(3, 20, %{signal: :silent})])
+      review = agent("Review", [in_review(4, 9999)])
+
+      assert names([review, both, silent]) == ["Silent longer", "Both", "Review"]
+    end
+
+    test "in one group the longest comes first, and the newest signal between tasks" do
+      assert names([
+               agent("Shorter", [in_step(1, 10)]),
+               agent("No time", [entry(2, %{claimed_at: nil})]),
+               agent("Longer", [in_step(3, 20), in_step(4, 5)]),
+               in_session("Older signal", 20),
+               in_session("Newer signal", 10)
+             ]) == ["Longer", "Shorter", "No time", "Newer signal", "Older signal"]
+    end
+
+    test "idle agents come by newest activity, and one with no last activity is last" do
+      assert names([
+               idle("A never", nil),
+               idle("B older", ~N[2026-06-01 09:00:00]),
+               idle("C newer", ~N[2026-06-01 11:00:00])
+             ]) == ["C newer", "B older", "A never"]
+    end
+
+    test "idle agents last active in one second come by name, here and on the page" do
+      agents = [
+        idle("Zed", ~N[2026-06-01 11:59:50.900000]),
+        idle("Amy", ~N[2026-06-01 11:59:50.000000])
+      ]
+
+      assert names(agents) == ["Amy", "Zed"]
+
+      # Whichever part of a second `now` is in.
+      assert agents |> Agents.live_order(~U[2026-06-01 12:00:00Z]) |> Enum.map(& &1.name) ==
+               ["Amy", "Zed"]
+
+      assert agents |> Agents.live_order(~U[2026-06-01 12:00:00.500000Z]) |> Enum.map(& &1.name) ==
+               ["Amy", "Zed"]
+    end
+
+    test "two agents of one rank and one time break by name, then owner key" do
+      agents = [
+        agent("Zed", [in_step(1, 100)]),
+        agent("Abe", [in_step(2, 100)], %{owner_key: "20"}),
+        agent("Abe", [in_step(3, 100)], %{owner_key: "10"})
+      ]
+
+      expected = [{"Abe", "10"}, {"Abe", "20"}, {"Zed", "1"}]
+
+      assert agents |> Wall.order_agents() |> Enum.map(&{&1.name, &1.owner_key}) == expected
+
+      assert agents
+             |> Enum.reverse()
+             |> Wall.order_agents()
+             |> Enum.map(&{&1.name, &1.owner_key}) == expected
+    end
+
+    test "no agents give an empty list" do
+      assert Wall.order_agents([]) == []
+    end
+  end
+
   describe "tiles/2 eight-step strip" do
     @claim_at ~U[2026-06-01 11:00:00Z]
 

@@ -91,6 +91,36 @@ defmodule Kanban.Agents.LiveRosterTest do
       assert LiveRoster.keep_boards(sets, MapSet.new()) == LiveRoster.empty()
     end
 
+    test "agents on a board outside the plan add no claim data and are not listed", ctx do
+      locked = ai_optimized_board_fixture(ctx.owner)
+      locked_cols = locked |> Columns.list_columns() |> Map.new(&{&1.name, &1})
+
+      [open_task, _locked_task] =
+        for {cols, name} <- [{ctx.cols, "Open"}, {locked_cols, "Locked"}] do
+          held = hold(%{ctx | cols: cols}, name)
+          activity_event_fixture(held, %{step: "planner", state: "started", reason: nil})
+          held
+        end
+
+      # What the app roster does with the boards the plan unlocks.
+      sets =
+        %{LiveRoster.fetch(ctx.scope) | claims: %{}}
+        |> LiveRoster.keep_boards(MapSet.new([ctx.board.id]))
+        |> then(&LiveRoster.read_claims(ctx.scope, &1))
+
+      assert Map.keys(sets.claims) == [open_task.id]
+      assert [%{name: "Open"}] = LiveRoster.agents(sets, "Etc/UTC")
+    end
+
+    test "read_claims/2 gives no claim of a task the user cannot see", ctx do
+      hold(ctx, "P")
+      sets = LiveRoster.fetch(ctx.scope)
+
+      assert map_size(sets.claims) == 1
+      assert LiveRoster.read_claims(stranger_scope(), sets).claims == %{}
+      assert LiveRoster.read_claims(ctx.scope, LiveRoster.empty()) == LiveRoster.empty()
+    end
+
     test "empty/0 has no agents" do
       assert LiveRoster.agents(LiveRoster.empty(), "Etc/UTC") == []
     end

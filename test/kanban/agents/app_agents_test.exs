@@ -4,6 +4,7 @@ defmodule Kanban.Agents.AppAgentsTest do
   use Kanban.DataCase, async: false
 
   import Kanban.AccountsFixtures
+  import Kanban.AgentActivityFixtures
   import Kanban.AgentSessionsFixtures
   import Kanban.BoardsFixtures
   import Kanban.PlansHelpers
@@ -12,6 +13,7 @@ defmodule Kanban.Agents.AppAgentsTest do
   alias Kanban.Accounts.Scope
   alias Kanban.Agents
   alias Kanban.Agents.AppAgents
+  alias Kanban.Boards
   alias Kanban.Columns
   alias Kanban.Decisions
   alias Kanban.Tasks
@@ -97,21 +99,117 @@ defmodule Kanban.Agents.AppAgentsTest do
     assert stuck == %{"Signalling" => false, "Silent" => true}
   end
 
-  test "keeps the roster's recency order, not the /agents live ordering (W3182)", ctx do
-    agent_task(ctx.cols["Doing"], %{
-      created_by_agent: "Worker",
-      status: :in_progress,
-      claimed_at: :second |> DateTime.utc_now() |> DateTime.add(-600, :second)
-    })
+  describe "the order of the agents (W3412)" do
+    defp held!(ctx, name, column, attrs \\ %{}),
+      do:
+        ctx.cols[column]
+        |> task_fixture(%{needs_review: true})
+        |> claim_task_fixture(name, ctx.user, attrs)
 
-    agent_task(ctx.cols["Done"], %{created_by_agent: "Finisher"}) |> complete!()
+    defp minutes_ago(minutes),
+      do: :second |> DateTime.utc_now() |> DateTime.add(-minutes, :minute)
 
-    overview = Agents.list_agents_for_app(ctx.scope)
+    defp silent!(ctx, name),
+      do:
+        held!(ctx, name, "Doing", %{
+          claimed_at: minutes_ago(180),
+          last_signal_at: minutes_ago(45)
+        })
 
-    # The live ordering would put the working agent first; the app's Agents tab
-    # keeps the most recently active agent first.
-    assert Enum.map(overview.agents, &{&1.name, &1.status}) ==
-             [{"Finisher", :idle}, {"Worker", :working}]
+    defp failed_hook!(ctx, name) do
+      task = held!(ctx, name, "Doing")
+
+      activity_event_fixture(task, %{
+        step: "after_doing",
+        state: "failed",
+        source: "live",
+        attempt: 1,
+        reason: nil,
+        reason_code: nil,
+        failed_command: "mix test",
+        occurred_at: DateTime.add(task.claimed_at, 5, :second)
+      })
+    end
+
+    defp names(scope), do: Enum.map(Agents.list_agents_for_app(scope).agents, & &1.name)
+
+    test "overview/2 lists agents in the Wall's order: waiting for its user, failed hook, Silent, review, working, between tasks, idle",
+         ctx do
+      # Named against the order, and made in the reverse of it.
+      agent_task(ctx.cols["Done"], %{created_by_agent: "A idle"}) |> complete!()
+
+      ctx.user
+      |> session_token_fixture(ctx.board)
+      |> live_session_fixture(%{agent_name: "B between"})
+
+      held!(ctx, "C working", "Doing")
+      held!(ctx, "D review", "Review")
+      silent!(ctx, "E silent")
+      failed_hook!(ctx, "F failed")
+
+      held!(ctx, "G waiting", "Doing", %{
+        claim_expires_at: minutes_ago(-60),
+        user_wait_kind: :permission,
+        user_wait_started_at: DateTime.utc_now()
+      })
+
+      assert names(ctx.scope) == [
+               "G waiting",
+               "F failed",
+               "E silent",
+               "D review",
+               "C working",
+               "B between",
+               "A idle"
+             ]
+    end
+
+    test "an agent with a review task and a Silent Doing task sorts as Silent", ctx do
+      held!(ctx, "Review", "Review", %{claimed_at: minutes_ago(600)})
+      held!(ctx, "Two groups", "Review")
+      silent!(ctx, "Two groups")
+
+      assert names(ctx.scope) == ["Two groups", "Review"]
+    end
+
+    test "two agents of one rank and one time keep the same order on every read", ctx do
+      at = minutes_ago(5)
+      for name <- ["Zed", "Abe", "Mia"], do: held!(ctx, name, "Doing", %{claimed_at: at})
+
+      assert names(ctx.scope) == ["Abe", "Mia", "Zed"]
+      assert names(ctx.scope) == ["Abe", "Mia", "Zed"]
+    end
+
+    test "a failed step-event read raises as the other roster reads do and returns no partial roster",
+         ctx do
+      held!(ctx, "Claude", "Doing")
+      Repo.query!("ALTER TABLE agent_activity_events RENAME COLUMN duration_ms TO away")
+
+      # Of the reads here only the one of the step events selects this column. The Working
+      # count needs no step events, so it does not read them.
+      assert Agents.working_count_for_app(ctx.scope) == 1
+
+      assert_raise Postgrex.Error, ~r/duration_ms/, fn ->
+        Agents.list_agents_for_app(ctx.scope)
+      end
+    end
+
+    test "a person with no agents gets an empty list", ctx do
+      assert Agents.list_agents_for_app(ctx.scope).agents == []
+    end
+
+    test "the agents and claims of a board the person lost leave the list", ctx do
+      owner = user_fixture()
+      shared = ai_optimized_board_fixture(owner)
+      {:ok, _member} = Boards.add_user_to_board(shared, ctx.user, :modify, owner)
+
+      held!(ctx, "Mine", "Doing")
+      failed_hook!(%{ctx | cols: columns(shared), user: owner}, "Theirs")
+      assert names(ctx.scope) == ["Theirs", "Mine"]
+
+      {:ok, _member} = Boards.remove_user_from_board(shared, ctx.user, owner)
+      assert names(ctx.scope) == ["Mine"]
+    end
   end
 
   test "a goal's counts are its own tasks, never the goal itself", ctx do

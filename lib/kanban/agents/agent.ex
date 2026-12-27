@@ -15,14 +15,15 @@ defmodule Kanban.Agents.Agent do
   with its `claimed_at` (nil when its creator holds it without a claim) and its
   `parent_id`, the goal /agents names a delivery target from (W3181);
   `current_task` is the first Doing one, or nil. On the
-  `/agents` roster each `current_tasks` entry also carries its current step:
+  rosters of `/agents` and the apps each `current_tasks` entry also carries its current step:
   `step`, `step_started_at`, `live_reporting` and, in Review,
   `waiting_since` and `awaiting_review` (`Kanban.Agents.TaskStep`), and its
   latest hook outcome:
   `last_hook_outcome` and `failed` (`Kanban.Agents.HookOutcome`). The agent's
   own `failed` is true when any of its current tasks is failed; it is a state
   beside the status, not a status, so a failed agent in Doing still counts as
-  working. GET /api/me/agents does not return any of them until Phase 11.
+  working. GET /api/me/agents orders its agents by them
+  (`Kanban.Agents.Wall.order_agents/1`) and does not return any of them until Phase 11.
 
   `signal` is the light of the agent's live claims
   (`Kanban.AgentActivity.Liveness`, Live Agent View design section 10.1).

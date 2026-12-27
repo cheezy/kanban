@@ -546,6 +546,18 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>What needs you comes first in the apps' Agents tab.</strong>
+              The Stride apps now list your agents in the order of the tiles on
+              the Agents page (<code>/agents</code>): an agent that waits for
+              you, then a failed hook, a silent or stuck agent, a task waiting
+              for review, the agents that work, the ones between tasks and last
+              the idle ones. Until now the most recently active agent was first,
+              so the one that needed you could be far down the list. The new
+              order works in the version of the app you have.
+              <code>GET /api/me/agents</code> returns the agents in this order
+              with the same fields as before.
+            </li>
+            <li>
               <strong>
                 The Agents page fits more finished and upcoming tasks on the screen.
               </strong>

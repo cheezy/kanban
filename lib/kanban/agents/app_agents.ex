@@ -13,7 +13,10 @@ defmodule Kanban.Agents.AppAgents do
       on boards the plan does not
       unlock (`Kanban.Plans.unlocked_board_ids/1`), as the app's other
       cross-board lists leave them out (design §7.10, "Plans on cross-board
-      lists"). Like `/agents`, it rolls each subagent up under its parent
+      lists"). The agents are in the order of urgency of the wall on `/agents`
+      (`Kanban.Agents.Wall.order_agents/1`), so what needs a person comes first,
+      and for that order each held task's step and last hook outcome are read, in
+      one query. Like `/agents`, it rolls each subagent up under its parent
       agent, whose `via` names it (`Kanban.Agents.list_rolled_up_agents_from/2`,
       W3171), and leaves out dormant agents
       (`Kanban.Agents.displayed_roster/1`). An agent that works on two
@@ -57,6 +60,8 @@ defmodule Kanban.Agents.AppAgents do
   alias Kanban.Agents
   alias Kanban.Agents.Agent
   alias Kanban.Agents.BetweenTasks
+  alias Kanban.Agents.LiveRoster
+  alias Kanban.Agents.Wall
   alias Kanban.Plans
   alias Kanban.Repo
   alias Kanban.Tasks.AfterGoalAttempt
@@ -88,9 +93,10 @@ defmodule Kanban.Agents.AppAgents do
   def overview(scope, opts \\ [])
 
   def overview(%Scope{user: %User{}} = scope, opts) do
-    {tasks, agents} = roster(scope, opts)
+    sets = LiveRoster.read_claims(scope, sets(scope, opts))
+    agents = sets |> LiveRoster.agents(timezone(opts)) |> Wall.order_agents()
 
-    %{agents: agents, goals: goals(tasks, failed_goals(scope))}
+    %{agents: agents, goals: goals(sets.roster_tasks, failed_goals(scope))}
   end
 
   def overview(_scope, _opts), do: %{agents: [], goals: []}
@@ -114,14 +120,14 @@ defmodule Kanban.Agents.AppAgents do
   the agents listed), each live session between tasks counts one, a task in
   Review counts nothing, and a board the plan does not unlock counts nowhere.
   The decisions summary's `agents_working` is this number. Takes the same
-  options as `overview/2`; a scope with no user counts 0.
+  options as `overview/2`; a scope with no user counts 0. No order is needed here, so
+  the claims' steps and hook outcomes are not read.
   """
   @spec working_count(Scope.t() | nil, keyword()) :: non_neg_integer()
   def working_count(scope, opts \\ [])
 
   def working_count(%Scope{user: %User{}} = scope, opts) do
-    {_tasks, agents} = roster(scope, opts)
-    Agents.working_count_from(agents)
+    scope |> sets(opts) |> LiveRoster.agents(timezone(opts)) |> Agents.working_count_from()
   end
 
   def working_count(_scope, _opts), do: 0
@@ -137,48 +143,35 @@ defmodule Kanban.Agents.AppAgents do
           :ok | {:error, {:plan_required, :mobile_app}}
   def check_plan(scope, opts), do: Plans.check_user(scope, :mobile_app, opts)
 
-  # The one task set and roster both app surfaces read: the person's tasks,
+  # The one set of tasks and sessions both app surfaces build the roster from
+  # (`Kanban.Agents.LiveRoster.agents/2`, as `/agents` does): the person's tasks,
   # with the live claims merged as `/agents` merges them, less every task on a
   # board the plan does not unlock. Claims are merged before the plan filter,
   # so a claim on a locked board is dropped with the rest of that board.
   # The live sessions between tasks (`Kanban.Agents.BetweenTasks`) are read
-  # for the same boards and dropped on a locked board with its tasks, then
-  # merged before dormant agents are left out, so an agent with a live
-  # session is shown and counted.
-  defp roster(scope, opts) do
-    timezone = Keyword.get(opts, :timezone) || "Etc/UTC"
+  # for the same boards and dropped on a locked board with its tasks. The held
+  # claims' events are not read here, and `overview/2` reads them only for the
+  # tasks this leaves.
+  defp sets(scope, opts) do
     claims = Agents.fetch_current_claims(scope: scope)
     sessions = BetweenTasks.fetch(scope: scope)
 
     tasks =
-      [scope: scope, timezone: timezone]
+      [scope: scope, timezone: timezone(opts)]
       |> Keyword.merge(Keyword.take(opts, [:max_tasks, :max_per_rule]))
       |> Agents.fetch_tasks()
-      |> Agents.merge_current_claims(claims)
 
-    {tasks, sessions} = on_unlocked_boards(tasks, sessions)
+    roster_tasks = Agents.merge_current_claims(tasks, claims)
 
-    agents =
-      tasks
-      |> Agents.list_rolled_up_agents_from(timezone)
-      |> BetweenTasks.merge(sessions)
-      |> Agents.displayed_roster()
+    unlocked = (roster_tasks ++ sessions) |> board_ids() |> Plans.unlocked_board_ids(:mobile_app)
 
-    {tasks, agents}
+    LiveRoster.keep_boards(
+      %{tasks: tasks, roster_tasks: roster_tasks, sessions: sessions, claims: %{}},
+      unlocked
+    )
   end
 
-  defp on_unlocked_boards([], []), do: {[], []}
-
-  defp on_unlocked_boards(tasks, sessions) do
-    unlocked =
-      (tasks ++ sessions)
-      |> Enum.map(& &1.board_id)
-      |> Enum.uniq()
-      |> Plans.unlocked_board_ids(:mobile_app)
-
-    on_unlocked = &MapSet.member?(unlocked, &1.board_id)
-    {Enum.filter(tasks, on_unlocked), Enum.filter(sessions, on_unlocked)}
-  end
+  defp timezone(opts), do: Keyword.get(opts, :timezone) || "Etc/UTC"
 
   defp failed_goals(scope) do
     failed = Agents.failed_goals(scope)

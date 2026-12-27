@@ -43,6 +43,10 @@ defmodule Kanban.Agents.Wall do
   A task in more than one of these states takes the first. Ties break by agent
   name, owner key and the item's id, so the order is the same on every refresh.
 
+  `order_agents/1` puts agents, not tiles, in this order, each by its first item, for
+  the apps' Agents tab (`Kanban.Agents.AppAgents`), which lists agents. So the page and
+  the apps have one rule for what needs a person.
+
   A task without a claim can be held by two agents, the one that created it and the
   one that completed it. It gets the first of their tiles.
 
@@ -175,6 +179,34 @@ defmodule Kanban.Agents.Wall do
     |> Enum.sort_by(&sort_key/1)
     |> Enum.uniq_by(& &1.id)
   end
+
+  # After every rank of `rank/1`.
+  @idle_rank 7
+
+  @doc """
+  `agents` in the wall's order, each where the first of its own items stands, so an agent
+  in more than one state takes the most urgent. An agent with no item is idle and comes
+  after the others, the most recently active first, to the second as in
+  `Kanban.Agents.Roster.live_order/2`, and one with no activity last. Ties break by agent
+  name, then owner key.
+  """
+  @spec order_agents([Agent.t()]) :: [Agent.t()]
+  def order_agents(agents), do: Enum.sort_by(agents, &agent_sort_key/1)
+
+  defp agent_sort_key(agent) do
+    {rank, time} =
+      [agent]
+      |> agent_items(%{}, %{})
+      |> Enum.map(&{rank(&1), time_key(&1)})
+      |> Enum.min(fn -> {@idle_rank, idle_time_key(agent.last_active_at)} end)
+
+    {rank, time, agent.name, agent.owner_key}
+  end
+
+  defp idle_time_key(nil), do: nil
+
+  defp idle_time_key(%NaiveDateTime{} = at),
+    do: -(at |> DateTime.from_naive!("Etc/UTC") |> DateTime.to_unix(:second))
 
   @doc """
   How many tasks of `agents` and `failed_goals` are under Needs you: the tiles

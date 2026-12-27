@@ -17,6 +17,7 @@ defmodule KanbanWeb.AgentsChannelTest do
   import Kanban.TasksFixtures
   import Kanban.WorkspacesFixtures
 
+  alias Kanban.AgentActivity
   alias Kanban.Agents
   alias Kanban.Boards
   alias Kanban.Boards.AccessSignal
@@ -25,6 +26,7 @@ defmodule KanbanWeb.AgentsChannelTest do
   alias Kanban.Notifications.Notification
   alias Kanban.Organizations
   alias Kanban.Repo
+  alias Kanban.Tasks
   alias Kanban.Tasks.AgentWorkflow
   alias Kanban.Workspaces
   alias KanbanWeb.AgentsChannel
@@ -228,6 +230,33 @@ defmodule KanbanWeb.AgentsChannelTest do
                "Claude" => ["stride:task-runner"],
                "Claude Opus 5.5" => ["stride:task-runner"]
              }
+    end
+
+    test "GET /api/me/agents and the me:agents push return the same order", ctx do
+      now = DateTime.utc_now(:second)
+      agent_task(ctx.cols["Backlog"], %{created_by_agent: "A idle"})
+      ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("B working", ctx.user)
+
+      ctx.cols["Doing"]
+      |> task_fixture()
+      |> claim_task_fixture("C silent", ctx.user, %{
+        claimed_at: DateTime.add(now, -3, :hour),
+        last_signal_at: DateTime.add(now, -45, :minute)
+      })
+
+      join!(ctx.device)
+      assert_push "agents", payload
+
+      {_device, tokens} = device_with_tokens_fixture(ctx.scope, %{device_class: :phone})
+
+      %{"data" => %{"agents" => from_api}} =
+        Phoenix.ConnTest.build_conn()
+        |> Plug.Conn.put_req_header("authorization", "Bearer " <> tokens.access_token)
+        |> Phoenix.ConnTest.dispatch(KanbanWeb.Endpoint, :get, "/api/me/agents")
+        |> Phoenix.ConnTest.json_response(200)
+
+      assert agent_names(payload) == ["C silent", "B working", "A idle"]
+      assert Enum.map(from_api, & &1["name"]) == agent_names(payload)
     end
 
     test "me:agents channel payload equals the API entry", ctx do
@@ -553,6 +582,35 @@ defmodule KanbanWeb.AgentsChannelTest do
 
       payload = assert_agents_until(&("Codex" in agent_names(&1)))
       assert payload == expected(ctx.scope)
+    end
+
+    test "an agent whose hook fails moves up on an open channel", ctx do
+      claim = fn title ->
+        task = task_fixture(ctx.cols["Ready"], %{title: title})
+        {:ok, claimed, _hook} = Tasks.claim_next_task([], ctx.user, ctx.board.id, task.identifier)
+        claimed
+      end
+
+      first = claim.("First")
+      second = claim.("Second")
+
+      for {task, name} <- [{first, "First"}, {second, "Second"}] do
+        task |> Ecto.Changeset.change(claimed_by_agent: name) |> Repo.update!()
+      end
+
+      join!(ctx.device)
+      assert_push "agents", payload
+      assert agent_names(payload) == ["First", "Second"]
+
+      held = second.id |> Tasks.get_task!() |> Repo.preload(:column, force: true)
+
+      assert {:ok, _} =
+               AgentActivity.record_events(ctx.scope, held, %{
+                 "claim_id" => second.claim_id,
+                 "events" => [%{"step" => "before_doing", "state" => "failed", "attempt" => 1}]
+               })
+
+      assert_agents_until(&(agent_names(&1) == ["Second", "First"]))
     end
 
     test "an unchanged rebuild pushes nothing", ctx do

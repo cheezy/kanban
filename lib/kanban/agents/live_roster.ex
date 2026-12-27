@@ -75,15 +75,26 @@ defmodule Kanban.Agents.LiveRoster do
     tasks = Agents.fetch_tasks(scope: scope, board_id: board_id)
     claims = Agents.fetch_current_claims(scope: scope, board_id: board_id)
     sessions = BetweenTasks.fetch(scope: scope, board_id: board_id)
-    roster_tasks = Agents.merge_current_claims(tasks, claims)
 
-    %{
+    read_claims(scope, %{
       tasks: tasks,
-      roster_tasks: roster_tasks,
+      roster_tasks: Agents.merge_current_claims(tasks, claims),
       sessions: sessions,
-      claims: AgentActivity.held_claims(scope, Enum.filter(roster_tasks, &held?/1))
-    }
+      claims: %{}
+    })
   end
+
+  @doc """
+  `sets` with the claims of the held tasks in its `roster_tasks`, in one query however
+  many there are and none when no task is held. For a caller that builds its sets itself,
+  as `Kanban.Agents.AppAgents` does, and leaves out boards before it reads the claims.
+  """
+  @spec read_claims(Scope.t(), sets()) :: sets()
+  def read_claims(%Scope{} = scope, sets),
+    do: %{
+      sets
+      | claims: AgentActivity.held_claims(scope, Enum.filter(sets.roster_tasks, &held?/1))
+    }
 
   defp held?(task) do
     is_integer(task.id) and not is_nil(task.claimed_at) and Agents.unarchived?(task) and
