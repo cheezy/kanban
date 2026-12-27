@@ -21,6 +21,15 @@ defmodule Kanban.Tasks.Identifiers do
   @lock_namespace 1_000_000
 
   @doc """
+  The identifier numbered `number` for a task type: `identifier(:goal, 2)` is
+  `"G2"`. Pure. The first task of each type on a new board is number 1.
+  """
+  @spec identifier(:work | :defect | :goal, pos_integer()) :: String.t()
+  def identifier(task_type, number)
+      when task_type in [:work, :defect, :goal] and is_integer(number) and number > 0,
+      do: "#{get_task_type_prefix(task_type)}#{number}"
+
+  @doc """
   Generates the next sequential identifier for a task type within a board.
 
   Acquires a board-scoped advisory lock to prevent concurrent generation
@@ -33,7 +42,7 @@ defmodule Kanban.Tasks.Identifiers do
     acquire_lock(board_id)
 
     max_number = get_max_identifier_number(board_id, prefix)
-    "#{prefix}#{max_number + 1}"
+    identifier(task_type, max_number + 1)
   end
 
   @doc """
@@ -56,15 +65,9 @@ defmodule Kanban.Tasks.Identifiers do
       Enum.map_reduce(child_tasks_attrs, initial_counters, fn attrs, counters ->
         task_type = Map.get(attrs, :type, Map.get(attrs, "type", :work))
         task_type = normalize_task_type(task_type)
-        prefix = get_task_type_prefix(task_type)
+        new_count = Map.fetch!(counters, task_type) + 1
 
-        current_count = Map.get(counters, task_type)
-        new_count = current_count + 1
-        identifier = "#{prefix}#{new_count}"
-
-        updated_counters = Map.put(counters, task_type, new_count)
-
-        {identifier, updated_counters}
+        {identifier(task_type, new_count), Map.put(counters, task_type, new_count)}
       end)
 
     identifiers

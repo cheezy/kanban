@@ -32,6 +32,7 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponent do
   alias Kanban.Imports.Attachments.NotCopied
   alias Kanban.Imports.TaskLink.Display
   alias KanbanWeb.Duration
+  alias KanbanWeb.ImportedFromLine
   alias KanbanWeb.ImportLive.FileReasons
   alias KanbanWeb.TaskLive.AttachmentUploads
 
@@ -86,32 +87,11 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponent do
     ~H"""
     <div id={@id} data-imported-from>
       <%= if @link do %>
-        <p
-          data-imported-from-line
-          style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 6px 0 0; font-size: 12px; color: var(--ink-3);"
-        >
-          <.icon name="hero-arrow-down-tray" class="w-3 h-3 self-center" />
-          <span>{gettext("Imported from")}</span>
-          <a
-            :if={@browse_url}
-            href={@browse_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-imported-from-key
-            style="font-family: var(--font-mono); text-decoration: underline;"
-          >
-            {@link.key}
-          </a>
-          <span
-            :if={!@browse_url}
-            data-imported-from-key
-            style="font-family: var(--font-mono); color: var(--ink-2);"
-          >
-            {@link.key || gettext("Jira")}
-          </span>
-          <span aria-hidden="true">·</span>
-          <.local_time value={@link.inserted_at} style={:short_date} />
-        </p>
+        <ImportedFromLine.imported_from_line
+          key={@link.key}
+          url={@browse_url}
+          at={@link.inserted_at}
+        />
 
         <details
           :if={map_size(@link.unmapped) > 0}

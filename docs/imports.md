@@ -303,13 +303,23 @@ Jira and is not verified, so whoever holds that mailbox can accept.
 ### 5. Preview and Import
 
 **Preview** shows, per board, the goals and tasks Import will write, the
-columns they land in, the epics rewritten and left in Jira, the Jira links
-that cannot become dependencies, and any text that looks like a credential in
-work imported directly. Anything listed under **Fix these before Import**
-must be fixed first. Choose **Import**. Each board is written whole or not at
-all, and the run page updates as they finish. If somebody changed the mapping
-or what is left in Jira after your preview was built, nothing is imported: the
-page says so and shows the new preview, and you choose **Import** again.
+columns they land in, how many of them Import archives, the epics rewritten and
+left in Jira, the Jira links that cannot become dependencies, and any text that
+looks like a credential in work imported directly. Anything listed under **Fix
+these before Import** must be fixed first. Choose **Import**. Each board is
+written whole or not at all, and the run page updates as they finish. If
+somebody changes the mapping or what is left in Jira while your preview is open,
+the page says that it is outdated and builds a new one, and you can choose
+**Import** once that is shown. Nothing is imported from an outdated preview.
+
+Each board also shows up to twelve **sample cards**: the first task of each type
+in each column, goals included, drawn as the board will draw them and each
+linked to its Jira issue. Use them to check that your
+[mapping](#check-the-mapping) does what you meant. A sample card shows no
+assignee, because Import matches people when it writes the board, and a goal's
+card leaves its description out. A title or a label that looks like it holds a
+credential is hidden on the card, though Import writes it as it stands. A task
+whose epic becomes a goal on another board has no goal, and its card says so.
 
 Import copies the files attached in Jira. To copy none, tick **Link to Jira
 only** before you choose **Import**. The choice is saved as you tick it, holds

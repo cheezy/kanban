@@ -45,7 +45,7 @@ msgstr " · 任务管理"
 #: lib/kanban_web/emails/digest_email.ex
 #: lib/kanban_web/live/goal_live/show.ex
 #: lib/kanban_web/live/import_live/mapping_messages.ex
-#: lib/kanban_web/live/import_live/preview.ex
+#: lib/kanban_web/live/import_live/preview_samples.ex
 #: lib/kanban_web/task_tokens.ex
 #, elixir-autogen, elixir-format
 msgid "Done"
@@ -2288,7 +2288,7 @@ msgstr "返回仪表盘"
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/live/goal_live/show.ex
 #: lib/kanban_web/live/import_live/mapping_messages.ex
-#: lib/kanban_web/live/import_live/preview.ex
+#: lib/kanban_web/live/import_live/preview_samples.ex
 #: lib/kanban_web/live/metrics_live/dashboard.html.heex
 #, elixir-autogen, elixir-format
 msgid "Backlog"
@@ -2542,7 +2542,7 @@ msgstr "队列和等待时间分析"
 #: lib/kanban_web/emails/digest_email.ex
 #: lib/kanban_web/live/goal_live/show.ex
 #: lib/kanban_web/live/import_live/mapping_messages.ex
-#: lib/kanban_web/live/import_live/preview.ex
+#: lib/kanban_web/live/import_live/preview_samples.ex
 #: lib/kanban_web/live/metrics_live/dashboard.html.heex
 #: lib/kanban_web/live/org_live/legal_hold_form.html.heex
 #: lib/kanban_web/task_tokens.ex
@@ -3235,7 +3235,7 @@ msgstr "Diff、测试、验收、hook 遥测——同一面板。一键批准。
 #: lib/kanban_web/emails/digest_email.ex
 #: lib/kanban_web/live/goal_live/show.ex
 #: lib/kanban_web/live/import_live/mapping_messages.ex
-#: lib/kanban_web/live/import_live/preview.ex
+#: lib/kanban_web/live/import_live/preview_samples.ex
 #: lib/kanban_web/task_tokens.ex
 #, elixir-autogen, elixir-format
 msgid "Doing"
@@ -5124,6 +5124,7 @@ msgid "unknown"
 msgstr "未知"
 
 #: lib/kanban_web/live/archive_live/index.html.heex
+#: lib/kanban_web/live/import_live/preview.html.heex
 #: lib/kanban_web/task_tokens.ex
 #, elixir-autogen, elixir-format
 msgid "Archived"
@@ -19819,11 +19820,12 @@ msgstr "电子邮件地址和 Jira 账户 ID 已隐藏（%{marker}）。"
 msgid "Environment"
 msgstr "环境"
 
-#: lib/kanban_web/live/task_live/imported_from_component.ex
+#: lib/kanban_web/components/imported_from_line.ex
 #, elixir-autogen, elixir-format
 msgid "Imported from"
 msgstr "导入自"
 
+#: lib/kanban_web/components/imported_from_line.ex
 #: lib/kanban_web/live/task_live/imported_from_component.ex
 #, elixir-autogen, elixir-format
 msgid "Jira"
@@ -22864,3 +22866,54 @@ msgstr "您的标签更改未保存。"
 #, elixir-autogen, elixir-format
 msgid "These people are named on the issues but matched no Stride user here when the boards were written. Issues assigned to them in Jira were imported unassigned."
 msgstr "这些人出现在问题中，但在写入看板时与此处的任何 Stride 用户都不匹配。在 Jira 中分配给他们的问题已作为未分配导入。"
+
+#: lib/kanban_web/live/import_live/preview_samples.ex
+#, elixir-autogen, elixir-format
+msgid "Import archives this one, so the board will not show it."
+msgstr "导入时会归档此卡片，因此看板不会显示它。"
+
+#: lib/kanban_web/live/import_live/preview_samples.ex
+#, elixir-autogen, elixir-format
+msgid "Sample cards"
+msgstr "示例卡片"
+
+#: lib/kanban_web/live/import_live/preview_samples.ex
+#, elixir-autogen, elixir-format
+msgid "Title hidden: it looks like it holds a credential."
+msgstr "标题已隐藏：似乎包含凭据。"
+
+#: lib/kanban_web/live/import_live/preview_samples.ex
+#, elixir-autogen, elixir-format
+msgid "Up to %{max} cards as the board will show them: the first of each type in each column. People are matched during Import, so no card shows an assignee. A goal's description is left out too."
+msgstr "最多显示 %{max} 张卡片，与看板上的样子相同：每列中每种类型的第一张。人员在导入过程中匹配，因此卡片不显示负责人。目标的描述也不显示。"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} of these is archived by Import, so the board will not show it."
+msgid_plural "%{count} of these are archived by Import, so the board will not show them."
+msgstr[0] "其中 %{count} 项会在导入时归档，因此看板不会显示。"
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "%{key}: a label looks like it holds a credential."
+msgstr "%{key}：某个标签似乎包含凭据。"
+
+#: lib/kanban_web/live/import_live/preview_samples.ex
+#, elixir-autogen, elixir-format
+msgid "Its epic %{key} becomes a goal on the board %{project}, so this task has no goal."
+msgstr "其史诗 %{key} 会成为看板 %{project} 上的目标，因此此任务没有目标。"
+
+#: lib/kanban_web/live/import_live/preview_samples.ex
+#, elixir-autogen, elixir-format
+msgid "Label hidden"
+msgstr "标签已隐藏"
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing was imported: the new preview is still being built. Look at it once it is here, then press Import."
+msgstr "未导入任何内容：新的预览仍在生成中。请在其显示后查看，然后按“导入”。"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "The import has changed. This preview is outdated, and the new one is being built. Import is possible once it is here."
+msgstr "导入内容已发生变化。此预览已过时，正在生成新的预览。新预览显示后即可导入。"

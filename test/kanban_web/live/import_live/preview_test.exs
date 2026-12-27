@@ -128,6 +128,29 @@ defmodule KanbanWeb.ImportLive.PreviewTest do
     |> Repo.update!()
   end
 
+  # Stops the next task that builds a plan once it has read the run, until it
+  # is sent `:build`.
+  defp hold_next_build(view) do
+    handler = "hold-build-#{System.unique_integer([:positive])}"
+    config = %{handler: handler, test: self(), view: view.pid}
+    :ok = :telemetry.attach(handler, [:kanban, :repo, :query], &__MODULE__.hold_build/4, config)
+    on_exit(fn -> :telemetry.detach(handler) end)
+  end
+
+  @doc false
+  def hold_build(_event, _measurements, %{source: "import_runs"}, config) do
+    if self() not in [config.test, config.view] do
+      :telemetry.detach(config.handler)
+      send(config.test, {:build_held, self()})
+
+      receive do
+        :build -> :ok
+      end
+    end
+  end
+
+  def hold_build(_event, _measurements, _metadata, _config), do: :ok
+
   describe "the plan" do
     test "Preview page renders the plan and the Import button state", ctx do
       stage_full_items(ctx.run, items())
@@ -282,6 +305,58 @@ defmodule KanbanWeb.ImportLive.PreviewTest do
       )
 
       view = open_page(ctx)
+
+      assert has_element?(view, "#preview-failed", "could not be built")
+      assert has_element?(view, "#import-button[disabled]")
+      refute has_element?(view, "#preview-board-STRA")
+    end
+
+    test "while a plan is built again the page says so, and a press leaves the build alone",
+         ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+      refute has_element?(view, "#preview-rebuilding")
+
+      hold_next_build(view)
+      ctx.run |> map_doing_to_review() |> Fetch.broadcast()
+      assert_receive {:build_held, builder}, 2_000
+
+      # The outdated plan, marked, with Import disabled.
+      assert has_element?(view, "#preview-board-STRA [data-column=Review]", "Review 0")
+      assert has_element?(view, "#preview-rebuilding[role=status]", "This preview is outdated")
+
+      assert has_element?(
+               view,
+               "#import-button[disabled][data-importable=false][aria-describedby=preview-rebuilding]"
+             )
+
+      # A press already on its way when the page heard of the change.
+      assert render_hook(view, "import", %{}) =~ "the new preview is still being built"
+      assert Process.alive?(builder)
+      assert %{status: :fetched} = Repo.reload!(ctx.run)
+
+      send(builder, :build)
+      render_async(view, 2_000)
+      assert has_element?(view, "#preview-board-STRA [data-column=Review]", "Review 1")
+      refute has_element?(view, "#preview-rebuilding")
+
+      view |> element("#import-button[data-importable=true]") |> render_click()
+      assert_redirect(view, ~p"/imports/#{ctx.run.id}")
+    end
+
+    @tag :capture_log
+    test "a plan that cannot be built again is not shown any more", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+      assert has_element?(view, "#preview-board-STRA")
+
+      Repo.query!(
+        "UPDATE import_staged_items SET data = '[1]'::jsonb WHERE run_id = $1 AND key = 'OPS-3'",
+        [ctx.run.id]
+      )
+
+      ctx.run |> map_doing_to_review() |> Fetch.broadcast()
+      render_async(view, 2_000)
 
       assert has_element?(view, "#preview-failed", "could not be built")
       assert has_element?(view, "#import-button[disabled]")

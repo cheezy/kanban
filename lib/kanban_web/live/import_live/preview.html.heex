@@ -43,7 +43,7 @@
       </.button>
     </div>
 
-    <.async_result :let={plan} :if={@run.status == :fetched} assign={@plan}>
+    <.async_result :let={plan} :if={@run.status == :fetched} assign={current_plan(@plan)}>
       <:loading>
         <p
           id="preview-loading"
@@ -68,6 +68,17 @@
           {gettext("Import")}
         </.button>
       </:failed>
+
+      <p
+        :if={@plan.loading}
+        id="preview-rebuilding"
+        role="status"
+        style="margin: 0 0 16px; font-size: 13px; font-weight: 600; color: var(--ink); max-width: 720px; line-height: 1.55;"
+      >
+        {gettext(
+          "The import has changed. This preview is outdated, and the new one is being built. Import is possible once it is here."
+        )}
+      </p>
 
       <section
         :if={plan.blocking?}
@@ -120,7 +131,7 @@
               :for={column <- columns()}
               :key={column}
               data-column={column}
-            >{column_label(column)} {Map.get(board.by_column, column, 0)}<span :if={
+            >{PreviewSamples.column_label(column)} {Map.get(board.by_column, column, 0)}<span :if={
               column != List.last(columns())
             }> · </span></span>
           </dd>
@@ -137,6 +148,15 @@
           <dt style="color: var(--ink-2);">{gettext("Goals")}</dt>
           <dd class="board-goals" style="margin: 0;">
             {ngettext("%{count} goal", "%{count} goals", board.goals)}
+          </dd>
+
+          <dt :if={board.archived > 0} style="color: var(--ink-2);">{gettext("Archived")}</dt>
+          <dd :if={board.archived > 0} class="board-archived" style="margin: 0;">
+            {ngettext(
+              "%{count} of these is archived by Import, so the board will not show it.",
+              "%{count} of these are archived by Import, so the board will not show them.",
+              board.archived
+            )}
           </dd>
 
           <dt style="color: var(--ink-2);">{gettext("Rewritten")}</dt>
@@ -167,6 +187,12 @@
             </span>
           </dd>
         </dl>
+
+        <PreviewSamples.samples
+          id={"preview-samples-#{board_dom_id(board.project)}"}
+          samples={board.samples}
+          site={@source_site && @source_site.result}
+        />
 
         <div :if={board.dropped_links != []} style="margin-top: 12px;">
           <h3 style="margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--ink);">
@@ -246,8 +272,9 @@
         id="import-button"
         type="button"
         variant="primary"
-        disabled={not plan.importable?}
-        data-importable={to_string(plan.importable?)}
+        disabled={not plan.importable? or @plan.loading != nil}
+        data-importable={to_string(plan.importable? and @plan.loading == nil)}
+        aria-describedby={@plan.loading && "preview-rebuilding"}
         phx-click="import"
         phx-disable-with={gettext("Starting the import…")}
       >

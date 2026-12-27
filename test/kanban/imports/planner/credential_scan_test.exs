@@ -65,6 +65,79 @@ defmodule Kanban.Imports.Planner.CredentialScanTest do
     refute inspect(warnings) =~ atlassian
   end
 
+  describe "labels" do
+    # Long enough that Import's cut to 40 characters leaves no whole token.
+    defp long_name, do: "deploy key for staging #{token()}"
+    defp cut(name), do: String.slice(name, 0, 40)
+
+    test "a label the task gets is scanned, after the comments" do
+      item = item(labels: ["fine", token()], comments: [comment(token())])
+
+      assert CredentialScan.scan(item, ["fine", token()]) == [
+               %{key: "STRA-7", field: :comments, name: nil},
+               %{key: "STRA-7", field: :labels, name: nil}
+             ]
+
+      # Given another name on the Mapping page, it is not written.
+      assert [%{field: :comments}] = CredentialScan.scan(item, ["fine", "Deploy"])
+      assert [%{field: :comments}] = CredentialScan.scan(item)
+    end
+
+    test "a label cut from a name that holds a credential is found, whatever named it" do
+      name = long_name()
+
+      for {overrides, label} <- [
+            {[labels: [name]], cut(name)},
+            {[labels: ["  " <> name]], cut(name)},
+            {[components: [%{name: name}]], cut("component: " <> name)},
+            {[fix_versions: [%{name: name}]], cut("release: " <> name)},
+            {[sprint: %{name: name}], cut("sprint: " <> name)},
+            {[status: %{name: name}], cut("jira-status: " <> name)},
+            {[initiative: %{title: name}], "initiative: PLATFORM-12345 deploy k…"}
+          ] do
+        item = item(overrides)
+        # The label alone no longer looks like a credential.
+        plain = item([])
+        refute CredentialScan.secret_label?(plain, label)
+        assert {overrides, true} == {overrides, CredentialScan.secret_label?(item, label)}
+        assert [%{field: :labels}] = CredentialScan.scan(item, ["fine", label])
+        refute CredentialScan.secret_label?(item, "fine")
+      end
+    end
+
+    # A label takes the first spelling in the run, so another issue's can differ.
+    test "a cut label is found in whatever case this issue spells the name" do
+      secret = token()
+
+      for {jira, label} <- [
+            {"deploy key for staging #{secret}", "Deploy Key for staging #{secret}"},
+            {"DEPLOY KEY for staging #{secret}", "deploy key for staging #{secret}"},
+            {"istanbul key for staging #{secret}", "İstanbul key for staging #{secret}"}
+          ] do
+        item = item(labels: [jira])
+        label = cut(label)
+
+        plain = item([])
+
+        refute CredentialScan.secret_label?(plain, label)
+        assert {jira, true} == {jira, CredentialScan.secret_label?(item, label)}
+        assert [%{field: :labels}] = CredentialScan.scan(item, [label])
+      end
+    end
+  end
+
+  test "secret_title?/2 checks the task's title and the whole Jira title" do
+    long = String.duplicate("a", 250) <> " " <> token()
+
+    cut = String.slice(long, 0, 255)
+    secret? = fn jira, title -> [title: jira] |> item() |> CredentialScan.secret_title?(title) end
+
+    assert secret?.("Plain", token())
+    assert secret?.(long, cut)
+    refute secret?.("Plain", cut)
+    refute secret?.(nil, nil)
+  end
+
   test "a restricted comment is not scanned" do
     assert [comments: [comment(token(), true)]] |> item() |> CredentialScan.scan() == []
   end

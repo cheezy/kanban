@@ -374,7 +374,9 @@ defmodule Kanban.Imports.PlannerTest do
       assert mapped.goal_boards == %{"id-STRA-1" => "STRA"}
 
       # Archived tasks are written in Done, so the preview counts them there.
-      assert %{by_column: %{"Done" => 2}, goals: 1} = board(plan(run, closed_items()), "STRA")
+      # It says how many the board will not show: a goal and a task.
+      assert %{by_column: %{"Done" => 2}, goals: 1, archived: 2} =
+               board(plan(run, closed_items()), "STRA")
     end
 
     test "archived children on another board do not take a goal from its live work" do
@@ -504,6 +506,26 @@ defmodule Kanban.Imports.PlannerTest do
       assert plan == Planner.plan(ctx.run, Staging.plan_items(ctx.run))
       assert board(plan, "STRA").tasks == 4
       assert plan.importable?
+    end
+
+    test "gives the Jira site of the run's own connection, and nil without one", ctx do
+      assert {:ok, %{source_site: "https://acme.atlassian.net"}} =
+               Imports.preview(ctx.admin_scope, ctx.run.id)
+
+      # A connection of another workspace is never read.
+      other = connection_fixture(org_workspace_fixture(organization_fixture()), user_fixture())
+      ctx.run |> Ecto.Changeset.change(connection_id: other.id) |> Kanban.Repo.update!()
+      assert {:ok, %{source_site: nil}} = Imports.preview(ctx.admin_scope, ctx.run.id)
+
+      ctx.run
+      |> Ecto.Changeset.change()
+      |> Ecto.Changeset.force_change(:connection_id, nil)
+      |> Kanban.Repo.update!()
+
+      assert {:ok, %{source_site: nil, plan: plan}} =
+               Imports.preview(ctx.admin_scope, ctx.run.id)
+
+      assert board(plan, "STRA").samples != []
     end
 
     test "the preview and the Rewrite or import page show the same epics", ctx do

@@ -45,7 +45,7 @@ msgstr " · Aufgabenverwaltung"
 #: lib/kanban_web/emails/digest_email.ex
 #: lib/kanban_web/live/goal_live/show.ex
 #: lib/kanban_web/live/import_live/mapping_messages.ex
-#: lib/kanban_web/live/import_live/preview.ex
+#: lib/kanban_web/live/import_live/preview_samples.ex
 #: lib/kanban_web/task_tokens.ex
 #, elixir-autogen, elixir-format
 msgid "Done"
@@ -2290,7 +2290,7 @@ msgstr "Zurück zum Dashboard"
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/live/goal_live/show.ex
 #: lib/kanban_web/live/import_live/mapping_messages.ex
-#: lib/kanban_web/live/import_live/preview.ex
+#: lib/kanban_web/live/import_live/preview_samples.ex
 #: lib/kanban_web/live/metrics_live/dashboard.html.heex
 #, elixir-autogen, elixir-format
 msgid "Backlog"
@@ -2544,7 +2544,7 @@ msgstr "Warteschlangen- und Wartezeit-Analyse"
 #: lib/kanban_web/emails/digest_email.ex
 #: lib/kanban_web/live/goal_live/show.ex
 #: lib/kanban_web/live/import_live/mapping_messages.ex
-#: lib/kanban_web/live/import_live/preview.ex
+#: lib/kanban_web/live/import_live/preview_samples.ex
 #: lib/kanban_web/live/metrics_live/dashboard.html.heex
 #: lib/kanban_web/live/org_live/legal_hold_form.html.heex
 #: lib/kanban_web/task_tokens.ex
@@ -3238,7 +3238,7 @@ msgstr "Diff, Tests, Akzeptanz, Hook-Telemetrie — ein Fenster. Genehmigen mit 
 #: lib/kanban_web/emails/digest_email.ex
 #: lib/kanban_web/live/goal_live/show.ex
 #: lib/kanban_web/live/import_live/mapping_messages.ex
-#: lib/kanban_web/live/import_live/preview.ex
+#: lib/kanban_web/live/import_live/preview_samples.ex
 #: lib/kanban_web/task_tokens.ex
 #, elixir-autogen, elixir-format
 msgid "Doing"
@@ -5135,6 +5135,7 @@ msgid "unknown"
 msgstr "unbekannt"
 
 #: lib/kanban_web/live/archive_live/index.html.heex
+#: lib/kanban_web/live/import_live/preview.html.heex
 #: lib/kanban_web/task_tokens.ex
 #, elixir-autogen, elixir-format
 msgid "Archived"
@@ -19946,11 +19947,12 @@ msgstr "E-Mail-Adressen und Jira-Konto-IDs sind ausgeblendet (%{marker})."
 msgid "Environment"
 msgstr "Umgebung"
 
-#: lib/kanban_web/live/task_live/imported_from_component.ex
+#: lib/kanban_web/components/imported_from_line.ex
 #, elixir-autogen, elixir-format
 msgid "Imported from"
 msgstr "Importiert aus"
 
+#: lib/kanban_web/components/imported_from_line.ex
 #: lib/kanban_web/live/task_live/imported_from_component.ex
 #, elixir-autogen, elixir-format
 msgid "Jira"
@@ -23024,3 +23026,55 @@ msgstr "Ihre Label-Änderung wurde nicht gespeichert."
 #, elixir-autogen, elixir-format
 msgid "These people are named on the issues but matched no Stride user here when the boards were written. Issues assigned to them in Jira were imported unassigned."
 msgstr "Diese Personen werden in den Vorgängen genannt, passten aber zu keinem Stride-Benutzer hier, als die Boards geschrieben wurden. Vorgänge, die ihnen in Jira zugewiesen sind, wurden ohne Zuweisung importiert."
+
+#: lib/kanban_web/live/import_live/preview_samples.ex
+#, elixir-autogen, elixir-format
+msgid "Import archives this one, so the board will not show it."
+msgstr "Der Import archiviert diese Karte, daher zeigt das Board sie nicht an."
+
+#: lib/kanban_web/live/import_live/preview_samples.ex
+#, elixir-autogen, elixir-format
+msgid "Sample cards"
+msgstr "Beispielkarten"
+
+#: lib/kanban_web/live/import_live/preview_samples.ex
+#, elixir-autogen, elixir-format
+msgid "Title hidden: it looks like it holds a credential."
+msgstr "Titel ausgeblendet: Er scheint ein Zugangsdatum zu enthalten."
+
+#: lib/kanban_web/live/import_live/preview_samples.ex
+#, elixir-autogen, elixir-format
+msgid "Up to %{max} cards as the board will show them: the first of each type in each column. People are matched during Import, so no card shows an assignee. A goal's description is left out too."
+msgstr "Bis zu %{max} Karten, wie das Board sie anzeigen wird: die erste jedes Typs in jeder Spalte. Personen werden erst beim Import zugeordnet, daher zeigt keine Karte eine zugewiesene Person. Auch die Beschreibung eines Ziels fehlt hier."
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} of these is archived by Import, so the board will not show it."
+msgid_plural "%{count} of these are archived by Import, so the board will not show them."
+msgstr[0] "%{count} davon wird beim Import archiviert, daher zeigt das Board sie nicht an."
+msgstr[1] "%{count} davon werden beim Import archiviert, daher zeigt das Board sie nicht an."
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "%{key}: a label looks like it holds a credential."
+msgstr "%{key}: Ein Label scheint ein Zugangsdatum zu enthalten."
+
+#: lib/kanban_web/live/import_live/preview_samples.ex
+#, elixir-autogen, elixir-format
+msgid "Its epic %{key} becomes a goal on the board %{project}, so this task has no goal."
+msgstr "Das zugehörige Epic %{key} wird ein Ziel auf dem Board %{project}, daher hat diese Aufgabe kein Ziel."
+
+#: lib/kanban_web/live/import_live/preview_samples.ex
+#, elixir-autogen, elixir-format
+msgid "Label hidden"
+msgstr "Label ausgeblendet"
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing was imported: the new preview is still being built. Look at it once it is here, then press Import."
+msgstr "Es wurde nichts importiert: Die neue Vorschau wird noch erstellt. Sehen Sie sie sich an, sobald sie da ist, und klicken Sie dann auf „Importieren“."
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "The import has changed. This preview is outdated, and the new one is being built. Import is possible once it is here."
+msgstr "Der Import hat sich geändert. Diese Vorschau ist veraltet, und die neue wird gerade erstellt. Sobald sie da ist, können Sie importieren."

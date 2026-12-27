@@ -125,7 +125,8 @@ defmodule Kanban.Imports.Importing do
   def start_import(scope, %Run{} = run, opts \\ []) do
     with :ok <- fetched(run),
          {:ok, workspace} <- rights(scope, run, opts),
-         {:ok, moved} <- in_transaction(fn -> begin_import(run, workspace, opts) end) do
+         {:ok, moved} <-
+           in_transaction(fn -> begin_import(run, workspace, opts) end, timeout: :infinity) do
       Fetch.broadcast(moved)
       {:ok, moved}
     end
@@ -146,7 +147,9 @@ defmodule Kanban.Imports.Importing do
   end
 
   # The plan is built under the run's lock, so a Leave in Jira saved on
-  # another page cannot change it between the plan and the move.
+  # another page cannot change it between the plan and the move. A run at the
+  # staging limits can take longer to plan than the 15 seconds a transaction
+  # gets by default, so start_import/3 sets no timeout, like the board's write.
   defp begin_import(run, workspace, opts) do
     with {:ok, locked} <- lock_unmoved(run),
          {:ok, plan, keys} <- plan_to_write(locked, opts[:shown]),
@@ -164,7 +167,7 @@ defmodule Kanban.Imports.Importing do
   end
 
   # The mapping's version is compared too: a label's new name changes what is
-  # written, but not the plan.
+  # written, but the plan only when one of its sample cards carries the label.
   defp as_shown(nil, _run, _plan), do: :ok
 
   defp as_shown(%{mapping_version: version, plan: plan}, %Run{mapping_version: version}, plan),
@@ -499,5 +502,6 @@ defmodule Kanban.Imports.Importing do
 
   # Telemetry from the run's move waits for the commit, so a rolled-back
   # start emits nothing.
-  defp in_transaction(fun), do: AfterCommit.after_commit(fn -> Repo.transact(fun) end)
+  defp in_transaction(fun, opts \\ []),
+    do: AfterCommit.after_commit(fn -> Repo.transact(fun, opts) end)
 end

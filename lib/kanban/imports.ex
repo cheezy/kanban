@@ -182,7 +182,8 @@ defmodule Kanban.Imports do
 
   @doc "See `Kanban.Imports.Planner.preview/2`."
   @spec preview(Scope.t() | nil, integer()) ::
-          {:ok, %{run: Run.t(), plan: Planner.t()}} | {:error, :not_found}
+          {:ok, %{run: Run.t(), plan: Planner.t(), source_site: String.t() | nil}}
+          | {:error, :not_found}
   defdelegate preview(scope, run_id), to: Planner
 
   @doc "See `Kanban.Imports.Importing.start_import/3`."

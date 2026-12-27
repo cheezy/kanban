@@ -171,6 +171,26 @@ defmodule Kanban.Imports.ImportingTest do
                Imports.start_import(ctx.admin, ctx.run, shown: %{shown | plan: plan})
     end
 
+    # A run at the staging limits takes longer to plan than the 15 seconds a
+    # transaction gets by default. Waiting for that here would be too slow, so
+    # the option itself is checked, by tracing the call.
+    test "the transaction that builds the plan has no timeout", ctx do
+      task =
+        Task.async(fn ->
+          receive do
+            :start -> Imports.start_import(ctx.admin, ctx.run)
+          end
+        end)
+
+      :erlang.trace(task.pid, true, [:call])
+      :erlang.trace_pattern({Repo, :transact, 2}, true, [])
+      on_exit(fn -> :erlang.trace_pattern({Repo, :transact, 2}, false, []) end)
+
+      send(task.pid, :start)
+      assert {:ok, %Run{status: :importing}} = Task.await(task)
+      assert_received {:trace, _pid, :call, {Repo, :transact, [_fun, [timeout: :infinity]]}}
+    end
+
     test "a plan that became blocked is not importable, whatever was shown", ctx do
       {:ok, %{plan: plan}} = preview(ctx)
 

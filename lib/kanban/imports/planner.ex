@@ -28,7 +28,8 @@ defmodule Kanban.Imports.Planner do
        goals, the dropped links, the
        epics to rewrite and those left in Jira, the credential-shaped text
        found by `Kanban.Imports.Planner.CredentialScan`, and the blocking
-       errors.
+       errors, and picks the board's sample cards
+       (`Kanban.Imports.Planner.Samples`).
 
   A **blocking error** stops Import until it is fixed:
 
@@ -52,8 +53,11 @@ defmodule Kanban.Imports.Planner do
   Keys and project names stay strings, never atoms.
   """
 
+  import Ecto.Query, only: [from: 2]
+
   alias Kanban.Accounts.Scope
   alias Kanban.Imports
+  alias Kanban.Imports.Connection
   alias Kanban.Imports.Item
   alias Kanban.Imports.Item.Decoder
   alias Kanban.Imports.Mapping
@@ -64,9 +68,11 @@ defmodule Kanban.Imports.Planner do
   alias Kanban.Imports.Mapping.Promotion
   alias Kanban.Imports.Paths
   alias Kanban.Imports.Planner.CredentialScan
+  alias Kanban.Imports.Planner.Samples
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
   alias Kanban.Imports.Staging
+  alias Kanban.Repo
 
   @typedoc """
   An epic or no-epic group, with its not-started issue count as the
@@ -90,18 +96,23 @@ defmodule Kanban.Imports.Planner do
           field: String.t() | nil
         }
 
-  @typedoc "What Import would write to one destination board."
+  @typedoc """
+  What Import would write to one destination board. `archived` counts those of
+  its tasks and goals that Import archives, so the board does not show them.
+  """
   @type board :: %{
           project: String.t(),
           tasks: non_neg_integer(),
           by_column: %{String.t() => non_neg_integer()},
           by_type: %{work: non_neg_integer(), defect: non_neg_integer()},
           goals: non_neg_integer(),
+          archived: non_neg_integer(),
           dropped_links: [Graph.dropped()],
           rewrite: [group()],
           left_in_jira: [group()],
           credential_warnings: [CredentialScan.warning()],
           blocking_errors: [blocking_error()],
+          samples: [Samples.sample()],
           empty?: boolean()
         }
 
@@ -126,17 +137,32 @@ defmodule Kanban.Imports.Planner do
         }
 
   @doc """
-  The preview of the run `run_id`: `{:ok, %{run: run, plan: plan}}`, or
-  `{:error, :not_found}` for anyone who cannot import into the scope's
-  destination workspace (`Kanban.Imports.get_run/2`). Reads the whole of
-  staging (`Kanban.Imports.Staging.plan_items/1`) and writes nothing.
+  The preview of the run `run_id`: `{:ok, %{run: run, plan: plan,
+  source_site: site}}`, or `{:error, :not_found}` for anyone who cannot import
+  into the scope's destination workspace (`Kanban.Imports.get_run/2`). Reads
+  the whole of staging (`Kanban.Imports.Staging.plan_items/1`) and writes
+  nothing. `source_site` is the address of the Jira site, for the links of the
+  sample cards, or nil when the run's connection is gone.
   """
   @spec preview(Scope.t() | nil, integer()) ::
-          {:ok, %{run: Run.t(), plan: t()}} | {:error, :not_found}
+          {:ok, %{run: Run.t(), plan: t(), source_site: String.t() | nil}}
+          | {:error, :not_found}
   def preview(scope, run_id) when is_integer(run_id) do
     with {:ok, run} <- Imports.get_run(scope, run_id) do
-      {:ok, %{run: run, plan: plan(run, Staging.plan_items(run))}}
+      plan = plan(run, Staging.plan_items(run))
+      {:ok, %{run: run, plan: plan, source_site: source_site(run)}}
     end
+  end
+
+  # The address only: the connection's credential is never loaded.
+  defp source_site(%Run{connection_id: nil}), do: nil
+
+  defp source_site(%Run{connection_id: id, workspace_id: workspace_id}) do
+    from(c in Connection,
+      where: c.id == ^id and c.workspace_id == ^workspace_id,
+      select: c.site_url
+    )
+    |> Repo.one()
   end
 
   @doc """
@@ -146,8 +172,9 @@ defmodule Kanban.Imports.Planner do
   @spec plan(Run.t(), [StagedItem.t()]) :: t()
   def plan(%Run{} = run, staged_items) when is_list(staged_items) do
     mapped = map_run(run, staged_items)
-    pairs = Enum.zip(mapped.items, mapped.results)
-    boards = boards({pairs, mapped.dependencies.dropped, mapped.goal_boards}, mapped.rows)
+    # Blocked as the writer sets it (section 10.7), for the sample cards.
+    results = Graph.put_blocked(mapped.results, mapped.dependencies.dependencies)
+    boards = boards(Enum.zip(mapped.items, results), mapped)
 
     finish(run, boards, mapped.undecodable ++ nothing_to_import(boards))
   end
@@ -309,30 +336,24 @@ defmodule Kanban.Imports.Planner do
 
   # One board per project that has an item to map or a row on the Rewrite
   # or import page.
-  defp boards({pairs, dropped, goal_boards}, rows) do
-    by_board = by_board(pairs, dropped, goal_boards, rows)
+  defp boards(pairs, mapped) do
+    by_board = by_board(pairs, mapped)
+    samples = Samples.context(mapped, &board_of/1)
 
     (Map.keys(by_board.pairs) ++ Map.keys(by_board.rows))
     |> Enum.uniq()
     |> Enum.sort()
-    |> Enum.map(&board(&1, by_board))
+    |> Enum.map(&board(&1, by_board, samples))
   end
 
-  defp by_board(pairs, dropped, goal_boards, rows) do
+  defp by_board(pairs, mapped) do
+    placed = &placed_board(&1, mapped.goal_boards)
+
     %{
-      pairs: Enum.group_by(pairs, fn {item, _result} -> placed_board(item, goal_boards) end),
-      dropped: group_dropped(pairs, dropped),
-      rows: Enum.group_by(rows, & &1.project)
+      pairs: Enum.group_by(pairs, fn {item, _result} -> placed.(item) end),
+      dropped: group_dropped(pairs, mapped.dependencies.dropped),
+      rows: Enum.group_by(mapped.rows, & &1.project)
     }
-  end
-
-  defp board(project, by_board) do
-    board(
-      project,
-      Map.get(by_board.pairs, project, []),
-      Map.get(by_board.dropped, project, []),
-      Map.get(by_board.rows, project, [])
-    )
   end
 
   defp group_dropped(pairs, dropped) do
@@ -345,33 +366,47 @@ defmodule Kanban.Imports.Planner do
   defp dropped_board(link, board_by_id),
     do: Map.get(board_by_id, link.blocked_id) || Map.get(board_by_id, link.blocker_id)
 
-  defp board(project, pairs, dropped, rows) do
-    written = for {_item, result} <- pairs, written?(result), do: result
-    {rewrite, left} = groups(rows)
+  defp board(project, by_board, samples) do
+    pairs = Map.get(by_board.pairs, project, [])
+    written = Enum.filter(pairs, fn {_item, result} -> written?(result) end)
+    {rewrite, left} = by_board.rows |> Map.get(project, []) |> groups()
 
     written
     |> counts()
+    |> Map.merge(problems(project, pairs))
     |> Map.merge(%{
       project: project,
-      dropped_links: dropped,
+      samples: Samples.pick(written, samples),
+      dropped_links: Map.get(by_board.dropped, project, []),
       rewrite: rewrite,
       left_in_jira: left,
-      credential_warnings: credential_warnings(pairs),
-      blocking_errors: Enum.flat_map(pairs, &invalid_errors(&1, project)),
       empty?: written == [] and rewrite == []
     })
   end
 
+  defp problems(project, pairs) do
+    %{
+      credential_warnings: credential_warnings(pairs),
+      blocking_errors: Enum.flat_map(pairs, &invalid_errors(&1, project))
+    }
+  end
+
   defp counts(written) do
-    {goals, tasks} = Enum.split_with(written, &(&1.attrs[:type] == :goal))
+    {goals, tasks} =
+      written
+      |> Enum.map(fn {_item, result} -> result end)
+      |> Enum.split_with(&(&1.attrs[:type] == :goal))
 
     %{
       tasks: length(tasks),
       by_column: by_column(tasks),
       by_type: by_type(tasks),
-      goals: length(goals)
+      goals: length(goals),
+      archived: archived(written)
     }
   end
+
+  defp archived(written), do: Enum.count(written, fn {_item, result} -> result.archive != nil end)
 
   # The epics and groups rewritten, and those left in Jira.
   defp groups(rows) do
@@ -380,7 +415,10 @@ defmodule Kanban.Imports.Planner do
   end
 
   defp credential_warnings(pairs),
-    do: Enum.flat_map(pairs, fn {item, _result} -> CredentialScan.scan(item) end)
+    do:
+      Enum.flat_map(pairs, fn {item, result} ->
+        CredentialScan.scan(item, Enum.map(result.labels, & &1.name))
+      end)
 
   defp written?(%{skip?: false, valid?: true}), do: true
   defp written?(_result), do: false

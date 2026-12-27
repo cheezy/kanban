@@ -3,9 +3,10 @@ defmodule KanbanWeb.ImportLive.Preview do
   The **Preview** page (`/imports/:id/preview`) of a fetched Jira import run
   (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 16.3 and 18): per
   destination board, the tasks Import would write by column and type, the
-  goals, the dependency links it would drop, the epics rewritten and left
-  in Jira, credential-shaped text found in the issues, and the blocking
-  errors that keep **Import** disabled.
+  goals, a few sample cards (`KanbanWeb.ImportLive.PreviewSamples`), the
+  dependency links it would drop, the epics rewritten and left in Jira,
+  credential-shaped text found in the issues, and the blocking errors that
+  keep **Import** disabled.
 
   The plan is built by `Kanban.Imports.preview/2` (`Kanban.Imports.Planner`)
   in a task under `Kanban.TaskSupervisor` with `assign_async`, since a large
@@ -13,7 +14,10 @@ defmodule KanbanWeb.ImportLive.Preview do
   built only while the run is fetched, and again when the run's status, its
   mapping (`KanbanWeb.ImportLive.Mapping`) or what is left in Jira
   (`KanbanWeb.ImportLive.Paths`) changes; the fetch's per-page progress
-  broadcasts rebuild nothing.
+  broadcasts rebuild nothing. While it is built again the page keeps the
+  outdated plan, says so and keeps **Import** disabled, and a press that
+  was already on its way starts nothing and leaves the build running. A plan
+  that cannot be built again is not shown any more.
 
   Hidden behind the `:jira_import` flag like the other import pages; anyone
   but an org-admin who may import into the destination workspace is
@@ -40,7 +44,11 @@ defmodule KanbanWeb.ImportLive.Preview do
 
   alias Kanban.Imports
   alias Kanban.Imports.Mapping
+  alias KanbanWeb.ImportLive.PreviewSamples
   alias KanbanWeb.ImportLive.Refusal
+
+  # What the plan's task builds, all assigned together.
+  @plan_keys [:plan, :plan_version, :source_site]
 
   @impl true
   def mount(params, _session, socket) do
@@ -82,21 +90,36 @@ defmodule KanbanWeb.ImportLive.Preview do
     scope = socket.assigns.current_scope
 
     socket
-    |> cancel_async([:plan, :plan_version])
-    |> assign_async([:plan, :plan_version], fn -> async_plan(Imports.preview(scope, id)) end,
+    |> cancel_async(@plan_keys)
+    |> assign_async(@plan_keys, fn -> async_plan(Imports.preview(scope, id)) end,
       supervisor: Kanban.TaskSupervisor
     )
   end
 
   defp load_plan(socket),
-    do: socket |> cancel_async([:plan, :plan_version]) |> assign(plan: nil, plan_version: nil)
+    do:
+      socket |> cancel_async(@plan_keys) |> assign(plan: nil, plan_version: nil, source_site: nil)
 
-  defp async_plan({:ok, %{run: run, plan: plan}}),
-    do: {:ok, %{plan: plan, plan_version: run.mapping_version}}
+  defp async_plan({:ok, %{run: run, plan: plan, source_site: site}}),
+    do: {:ok, %{plan: plan, plan_version: run.mapping_version, source_site: site}}
 
   defp async_plan({:error, reason}), do: {:error, reason}
 
+  # Pressed before the page heard that its plan is outdated. Refusing it through
+  # start_import/3 would only start the build again.
   @impl true
+  def handle_event("import", _params, %{assigns: %{plan: %{loading: loading}}} = socket)
+      when loading != nil do
+    {:noreply,
+     put_flash(
+       socket,
+       :error,
+       gettext(
+         "Nothing was imported: the new preview is still being built. Look at it once it is here, then press Import."
+       )
+     )}
+  end
+
   def handle_event("import", _params, socket) do
     %{current_scope: scope, run: run, plan: plan, plan_version: version} = socket.assigns
     shown = %{plan: plan && plan.result, mapping_version: version && version.result}
@@ -237,10 +260,10 @@ defmodule KanbanWeb.ImportLive.Preview do
 
   defp columns, do: Mapping.columns()
 
-  defp column_label("Backlog"), do: gettext("Backlog")
-  defp column_label("Doing"), do: gettext("Doing")
-  defp column_label("Review"), do: gettext("Review")
-  defp column_label("Done"), do: gettext("Done")
+  # assign_async keeps the last plan when a later build fails. It is outdated,
+  # so the page shows the failure in its place.
+  defp current_plan(%{failed: failed} = plan) when failed != nil, do: %{plan | ok?: false}
+  defp current_plan(plan), do: plan
 
   defp group_name(%{epic_key: nil, project: project}),
     do: gettext("%{project}: issues with no epic", project: project)
@@ -269,6 +292,9 @@ defmodule KanbanWeb.ImportLive.Preview do
 
   defp credential_text(%{key: key, field: :comments}),
     do: gettext("%{key}: a comment looks like it holds a credential.", key: key)
+
+  defp credential_text(%{key: key, field: :labels}),
+    do: gettext("%{key}: a label looks like it holds a credential.", key: key)
 
   defp credential_text(%{key: key, field: :custom, name: name}),
     do:
