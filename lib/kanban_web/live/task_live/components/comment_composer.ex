@@ -11,6 +11,8 @@ defmodule KanbanWeb.TaskLive.Components.CommentComposer do
       the task.
     * `unsent_edit/1` does the same for the new text of an edit whose comment
       can no longer be changed.
+    * `newer_text/1` stands above an edit that was refused because the comment
+      was changed after the edit was opened.
   """
   use KanbanWeb, :html
 
@@ -160,6 +162,21 @@ defmodule KanbanWeb.TaskLive.Components.CommentComposer do
     """
   end
 
+  @doc """
+  Renders why an open edit was not saved, the comment's newer `text`, and that
+  saving again replaces it.
+  """
+  attr :id, :string, required: true
+  attr :text, :string, required: true
+
+  def newer_text(assigns) do
+    ~H"""
+    <.kept_text id={@id} reason={:changed} text={@text} label={gettext("Newer text")}>
+      <p>{gettext("Click Save again to replace the newer text with yours.")}</p>
+    </.kept_text>
+    """
+  end
+
   attr :id, :string, required: true
   attr :reason, :atom, required: true
   attr :text, :string, required: true
@@ -194,6 +211,10 @@ defmodule KanbanWeb.TaskLive.Components.CommentComposer do
   end
 
   defp reason(:comment_gone), do: gettext("This comment no longer exists")
+
+  defp reason(:changed),
+    do: gettext("This comment was changed after you opened it, so your text was not saved.")
+
   defp reason(:task_gone), do: gettext("This task was deleted.")
   defp reason(:no_access), do: gettext("You must be a board member to comment on this task")
 end

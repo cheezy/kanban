@@ -23074,3 +23074,18 @@ msgstr "新任务"
 #, elixir-autogen, elixir-format
 msgid "Last attempt by %{name}"
 msgstr "最近一次尝试由 %{name} 进行"
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Click Save again to replace the newer text with yours."
+msgstr "再次点击“保存”，即可用您的文本替换较新的文本。"
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Newer text"
+msgstr "较新的文本"
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "This comment was changed after you opened it, so your text was not saved."
+msgstr "此评论在您打开后已被更改，因此您的文本未保存。"

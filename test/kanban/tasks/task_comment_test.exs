@@ -362,6 +362,19 @@ defmodule Kanban.Tasks.TaskCommentTest do
     end
   end
 
+  describe "same_text?/2" do
+    test "tells texts apart by anything but their line breaks" do
+      assert TaskComment.same_text?("a\r\nb", "a\nb")
+      refute TaskComment.same_text?("a\nb", "a b")
+      refute TaskComment.same_text?("a", "a ")
+    end
+
+    test "takes no text as an empty one" do
+      assert TaskComment.same_text?(nil, "")
+      refute TaskComment.same_text?(nil, "a")
+    end
+  end
+
   defp insert_task do
     user = user_fixture()
     board = board_fixture(user)

@@ -79,7 +79,7 @@ defmodule Kanban.Tasks do
   def create_comment(scope, task, attrs, opts \\ []),
     do: Comments.create_comment(scope, task, attrs, opts)
 
-  defdelegate update_comment(scope, comment, attrs), to: Comments
+  defdelegate update_comment(scope, comment, attrs, opts \\ []), to: Comments
   defdelegate delete_comment(scope, comment), to: Comments
   defdelegate get_comment!(id), to: Comments
   defdelegate list_comments(task), to: Comments

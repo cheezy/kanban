@@ -18,6 +18,7 @@ defmodule KanbanWeb.TaskLive.Components.CommentRow do
   alias KanbanWeb.HoldNotice
   alias KanbanWeb.LocalTime
   alias KanbanWeb.TaskLive.Components.AttachmentItems
+  alias KanbanWeb.TaskLive.Components.CommentComposer
   alias KanbanWeb.TaskLive.Components.MentionField
   alias KanbanWeb.TimeAgo
 
@@ -48,6 +49,7 @@ defmodule KanbanWeb.TaskLive.Components.CommentRow do
   attr :entry, :map, required: true
   attr :editing, :boolean, default: false
   attr :edit_form, :any, default: nil
+  attr :edit_newer, :string, default: nil, doc: "the newer text a refused edit would replace"
   attr :target, :any, default: nil
   attr :dom_prefix, :string, default: "comment-thread"
   attr :attachments, :list, default: []
@@ -146,6 +148,11 @@ defmodule KanbanWeb.TaskLive.Components.CommentRow do
           </span>
         </div>
 
+        <CommentComposer.newer_text
+          :if={@editing && @edit_newer}
+          id={"#{@dom_prefix}-edit-#{@comment.id}-newer"}
+          text={@edit_newer}
+        />
         <.form
           :let={f}
           :if={@editing && @edit_form}

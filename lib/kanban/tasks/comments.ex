@@ -22,8 +22,10 @@ defmodule Kanban.Tasks.Comments do
   logged and never changes the save's result.
 
   Errors are `{:error, :unauthorized}` when the policy refuses,
-  `{:error, :not_found}` when the task or comment no longer exists, and
-  `{:error, %Ecto.Changeset{}}` when the content is invalid.
+  `{:error, :not_found}` when the task or comment no longer exists,
+  `{:error, %Ecto.Changeset{}}` when the content is invalid, and
+  `{:error, {:changed, comment}}` when an edit names the content it started
+  from and the comment no longer holds it.
   """
 
   import Ecto.Query, warn: false
@@ -84,11 +86,19 @@ defmodule Kanban.Tasks.Comments do
 
   On a board under a legal hold, the editor is recorded as who made the
   revision that keeps the earlier content (`Kanban.LegalHolds.Actor`).
+
+  Options:
+
+    * `:opened` — the content the editor started from. When the stored content
+      is no longer that and the new content differs from it, nothing is written
+      and the result is `{:error, {:changed, comment}}` with the stored comment.
+      Without it the edit replaces whatever is stored.
   """
-  def update_comment(scope, %TaskComment{id: id}, attrs) do
-    with {:ok, current, board_id} <- fetch_authorized(id, &CommentPolicy.can_edit?(scope, &1, &2)),
-         {:ok, updated} <- persist_update(scope_user(scope), current, attrs, board_id) do
-      after_write(scope, updated, current.mentioned_user_ids, board_id)
+  def update_comment(scope, %TaskComment{id: id}, attrs, opts \\ []) do
+    with {:ok, _read, board_id} <- fetch_authorized(id, &CommentPolicy.can_edit?(scope, &1, &2)),
+         {:ok, {updated, previous_ids}} <-
+           persist_update(scope, id, attrs, board_id, opts) do
+      after_write(scope, updated, previous_ids, board_id)
     end
   end
 
@@ -269,19 +279,49 @@ defmodule Kanban.Tasks.Comments do
   end
 
   # The write runs in its own transaction so the actor setting reaches the
-  # legal-hold revision trigger and ends with it.
-  defp persist_update(user, current, attrs, board_id) do
+  # legal-hold revision trigger and ends with it. The row is locked before it is
+  # compared with what the editor opened, so of two edits of one version only
+  # one is written: updated_at, in whole seconds, could not tell them apart.
+  defp persist_update(scope, id, attrs, board_id, opts) do
     Repo.transact(fn ->
-      :ok = Actor.put(user)
+      :ok = scope |> scope_user() |> Actor.put()
 
-      current
-      |> TaskComment.changeset(attrs)
-      |> put_mentions(board_id)
-      |> Ecto.Changeset.put_change(:edited_at, DateTime.utc_now() |> DateTime.truncate(:second))
-      |> Repo.update(stale_error_field: :id)
+      with {:ok, current} <- lock_comment(id),
+           changeset = TaskComment.changeset(current, attrs),
+           :ok <- check_opened(current, changeset, opts[:opened]),
+           {:ok, updated} <- write_update(changeset, board_id, current.mentioned_user_ids) do
+        {:ok, {updated, current.mentioned_user_ids}}
+      end
     end)
-    |> map_stale()
-    |> with_newly_mentioned(current.mentioned_user_ids)
+  end
+
+  defp lock_comment(id) do
+    TaskComment
+    |> where([c], c.id == ^id)
+    |> lock("FOR UPDATE")
+    |> Repo.one()
+    |> case do
+      nil -> {:error, :not_found}
+      comment -> {:ok, comment}
+    end
+  end
+
+  defp check_opened(_current, _changeset, nil), do: :ok
+
+  defp check_opened(%TaskComment{content: stored} = current, changeset, opened) do
+    new = Ecto.Changeset.get_field(changeset, :content)
+
+    if TaskComment.same_text?(stored, opened) or TaskComment.same_text?(stored, new),
+      do: :ok,
+      else: {:error, {:changed, current}}
+  end
+
+  defp write_update(changeset, board_id, previous_ids) do
+    changeset
+    |> put_mentions(board_id)
+    |> Ecto.Changeset.put_change(:edited_at, DateTime.utc_now() |> DateTime.truncate(:second))
+    |> Repo.update()
+    |> with_newly_mentioned(previous_ids)
   end
 
   # Only a valid changeset is worth a membership query; an invalid one is

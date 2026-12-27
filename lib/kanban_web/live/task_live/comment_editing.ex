@@ -4,19 +4,40 @@ defmodule KanbanWeb.TaskLive.CommentEditing do
   is being edited (`:editing_id`) and the form that holds its new text
   (`:edit_form`), kept as it is typed. At most one comment is edited at a time.
 
+  `:edit_opened` is the stored text the edit started from, read by the server.
+  A save is refused when the comment no longer holds it, since the same comment
+  may be edited in another tab; `:edit_newer` is then the text it holds, which
+  the thread shows and the next save replaces on purpose.
+
   Whether the viewer may edit a comment is read from the thread's loaded
   entries and is a hint only: `Kanban.Tasks.update_comment/3` decides again.
   """
   import Phoenix.Component, only: [assign: 2, to_form: 2]
 
+  alias Kanban.Tasks
   alias Kanban.Tasks.TaskComment
   alias Phoenix.LiveView.Socket
 
   @doc "Opens the edit of `comment` with its stored text."
   @spec open(Socket.t(), TaskComment.t()) :: Socket.t()
   def open(socket, comment) do
-    socket |> assign(editing_id: comment.id) |> put_changeset(TaskComment.changeset(comment, %{}))
+    socket
+    |> assign(editing_id: comment.id, edit_opened: comment.content, edit_newer: nil)
+    |> put_changeset(TaskComment.changeset(comment, %{}))
   end
+
+  @doc """
+  Saves `params` as the new text of the comment being edited, on condition that
+  it still holds the text the edit started from. Which comment and which text
+  come from the open edit, never from the client.
+  """
+  @spec save(map(), map()) :: {:ok, TaskComment.t()} | {:error, term()}
+  def save(%{editing_id: id, edit_opened: opened, current_scope: scope}, params),
+    do: Tasks.update_comment(scope, %TaskComment{id: id}, params, opened: opened)
+
+  @doc "Keeps the refused edit open over the `newer` text, which the next save replaces."
+  @spec put_newer(Socket.t(), String.t()) :: Socket.t()
+  def put_newer(socket, newer), do: assign(socket, edit_opened: newer, edit_newer: newer)
 
   @doc "Puts the typed or submitted `params` in the open edit; without one it does nothing."
   @spec put(Socket.t(), map()) :: Socket.t()
@@ -34,7 +55,8 @@ defmodule KanbanWeb.TaskLive.CommentEditing do
 
   @doc "Closes the edit."
   @spec close(Socket.t()) :: Socket.t()
-  def close(socket), do: assign(socket, editing_id: nil, edit_form: nil)
+  def close(socket),
+    do: assign(socket, editing_id: nil, edit_form: nil, edit_opened: nil, edit_newer: nil)
 
   @doc "The loaded entry of the comment a client named by `raw_id`, or `nil`."
   @spec find_entry(map(), term()) :: map() | nil
@@ -54,17 +76,12 @@ defmodule KanbanWeb.TaskLive.CommentEditing do
 
   def entry(_not_editing), do: nil
 
-  @doc "`true` when the open edit's text differs from the comment's stored text."
+  @doc "`true` when the open edit's text differs from the text it started from."
   @spec changed?(map()) :: boolean()
-  def changed?(assigns) do
-    case entry(assigns) do
-      %{comment: comment} ->
-        normalize(assigns.edit_form[:content].value) != normalize(comment.content)
+  def changed?(%{editing_id: id, edit_form: form, edit_opened: opened}) when is_integer(id),
+    do: not TaskComment.same_text?(form[:content].value, opened)
 
-      nil ->
-        false
-    end
-  end
+  def changed?(_not_editing), do: false
 
   @doc """
   Closes the edit after a load of the thread, unless its comment is still there
@@ -77,8 +94,4 @@ defmodule KanbanWeb.TaskLive.CommentEditing do
       _gone_or_refused -> close(socket)
     end
   end
-
-  # A browser sends a textarea's line breaks as CRLF.
-  defp normalize(text) when is_binary(text), do: String.replace(text, "\r\n", "\n")
-  defp normalize(_no_text), do: ""
 end

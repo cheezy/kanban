@@ -23152,3 +23152,18 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Last attempt by %{name}"
 msgstr "Last attempt by %{name}"
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Click Save again to replace the newer text with yours."
+msgstr ""
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "Newer text"
+msgstr ""
+
+#: lib/kanban_web/live/task_live/components/comment_composer.ex
+#, elixir-autogen, elixir-format
+msgid "This comment was changed after you opened it, so your text was not saved."
+msgstr ""

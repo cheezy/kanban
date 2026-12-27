@@ -1464,6 +1464,136 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponentTest do
       assert Repo.reload!(comment).content == "Mine"
     end
 
+    defp save_edit(view, task, comment, content) do
+      view
+      |> element(edit_form(task, comment))
+      |> render_submit(%{"task_comment" => %{"content" => content}})
+    end
+
+    defp newer(task, comment), do: edit_form(task, comment) <> "-newer"
+    defp newer_text(task, comment), do: newer(task, comment) <> "-text[readonly]"
+
+    defp save_elsewhere(user, comment, content) do
+      {:ok, _} =
+        user |> Scope.for_user() |> Tasks.update_comment(comment, %{"content" => content})
+    end
+
+    test "Two sessions editing one comment: the later save is told about the earlier one",
+         %{conn: conn, board: board, task: task, view: first} do
+      [comment] = Repo.all(TaskComment)
+      second = open_task_view(conn, board, task)
+      type_edit(first, task, comment, "From the first")
+      type_edit(second, task, comment, "From the second")
+
+      save_edit(first, task, comment, "From the first")
+      refute has_element?(first, edit_form(task, comment))
+
+      # The first save reaches the second tab, whose text stays as typed.
+      _ = render(second)
+      assert has_element?(second, edit_form(task, comment) <> " textarea", "From the second")
+      refute has_element?(second, newer(task, comment))
+
+      save_edit(second, task, comment, "From the second")
+      assert has_element?(second, newer(task, comment), "was changed after you opened it")
+      assert has_element?(second, newer_text(task, comment), "From the first")
+      assert Repo.reload!(comment).content == "From the first"
+    end
+
+    test "edit: saving an older version is refused and keeps the text",
+         %{view: view, user: user, task: task} do
+      [comment] = Repo.all(TaskComment)
+      open_edit(view, task, comment)
+      save_elsewhere(user, comment, "Newer")
+      save_edit(view, task, comment, "Mine")
+
+      assert has_element?(view, edit_form(task, comment) <> " textarea", "Mine")
+      assert has_element?(view, newer(task, comment) <> " [role=alert]", "Click Save again")
+      assert has_element?(view, newer_text(task, comment), "Newer")
+      assert Repo.reload!(comment).content == "Newer"
+
+      view |> element(edit_form(task, comment) <> " button", "Cancel") |> render_click()
+      refute has_element?(view, newer(task, comment))
+      open_edit(view, task, comment)
+      refute has_element?(view, newer(task, comment))
+      assert has_element?(view, edit_form(task, comment) <> " textarea", "Newer")
+    end
+
+    test "edit: saving again on purpose succeeds", %{view: view, user: user, task: task} do
+      [comment] = Repo.all(TaskComment)
+      open_edit(view, task, comment)
+      save_elsewhere(user, comment, "Newer")
+      save_edit(view, task, comment, "Mine")
+      save_edit(view, task, comment, "Mine")
+
+      refute has_element?(view, edit_form(task, comment))
+      refute has_element?(view, newer(task, comment))
+      assert Repo.reload!(comment).content == "Mine"
+    end
+
+    test "edit: saving again is refused once more over a text not yet shown",
+         %{view: view, user: user, task: task} do
+      [comment] = Repo.all(TaskComment)
+      open_edit(view, task, comment)
+      save_elsewhere(user, comment, "Newer")
+      save_edit(view, task, comment, "Mine")
+      save_elsewhere(user, comment, "Newest")
+      save_edit(view, task, comment, "Mine")
+
+      assert has_element?(view, newer_text(task, comment), "Newest")
+      assert Repo.reload!(comment).content == "Newest"
+    end
+
+    test "the newer text of one edit does not follow to the next one",
+         %{view: view, user: user, task: task} do
+      [first] = Repo.all(TaskComment)
+
+      {:ok, second} =
+        user |> Scope.for_user() |> Tasks.create_comment(task, %{"content" => "Second"})
+
+      open_edit(view, task, first)
+      save_elsewhere(user, first, "Newer")
+      save_edit(view, task, first, "Mine")
+
+      view
+      |> element(edit_form(task, first))
+      |> render_change(%{"task_comment" => %{"content" => "Newer"}})
+
+      open_edit(view, task, second)
+      assert has_element?(view, edit_form(task, second))
+      refute has_element?(view, newer(task, second))
+    end
+
+    test "edit: a deleted comment keeps today's message",
+         %{view: view, user: user, task: task} do
+      [comment] = Repo.all(TaskComment)
+      open_edit(view, task, comment)
+      save_elsewhere(user, comment, "Newer")
+      _ = render(view)
+      Repo.delete!(comment)
+      save_edit(view, task, comment, "Mine")
+
+      assert has_element?(view, unsent_edit(task), "This comment no longer exists")
+      assert has_element?(view, unsent_edit_text(task), "Mine")
+      refute has_element?(view, newer(task, comment))
+    end
+
+    test "an edit with nothing typed counts as unchanged after a save elsewhere",
+         %{view: view, user: user, task: task} do
+      [first] = Repo.all(TaskComment)
+
+      {:ok, second} =
+        user |> Scope.for_user() |> Tasks.create_comment(task, %{"content" => "Second"})
+
+      _ = render(view)
+      open_edit(view, task, first)
+      save_elsewhere(user, first, "Newer")
+      _ = render(view)
+      open_edit(view, task, second)
+
+      refute has_element?(view, edit_form(task, first))
+      assert has_element?(view, edit_form(task, second))
+    end
+
     test "Edit on a second comment waits while the first edit has a changed text",
          %{view: view, user: user, task: task} do
       [first] = Repo.all(TaskComment)

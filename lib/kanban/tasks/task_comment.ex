@@ -63,6 +63,15 @@ defmodule Kanban.Tasks.TaskComment do
   end
 
   @doc """
+  `true` when two texts of a comment are the same. A browser sends a textarea's
+  line breaks as CRLF, so those count as plain line breaks.
+  """
+  def same_text?(one, other), do: plain_breaks(one) == plain_breaks(other)
+
+  defp plain_breaks(text) when is_binary(text), do: String.replace(text, "\r\n", "\n")
+  defp plain_breaks(_no_text), do: ""
+
+  @doc """
   Puts the server-resolved `author_agent_name` on a create changeset and
   checks it fits the column (at most #{@agent_name_max_length} characters), so
   an over-long name is a changeset error rather than a database error. The

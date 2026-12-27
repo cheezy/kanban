@@ -151,7 +151,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.TaskDetails do
           %{
             title: "Editing and Deleting",
             content:
-              "Click **Edit** on your own comment, change it and click **Save**, or **Cancel**. Only the person who wrote a comment can edit it, and an edited comment says so.\n\nClick **Delete** to remove a comment. You can delete your own comments, and the board's owner can delete anyone's; an org-admin counts as the owner of their Organization's boards. Stride asks you to confirm, and a deleted comment can't be brought back. There's no time limit on either.",
+              "Click **Edit** on your own comment, change it and click **Save**, or **Cancel**. Only the person who wrote a comment can edit it, and an edited comment says so. If the comment was changed in another tab after you clicked **Edit**, Stride keeps your text in the box and shows the newer text above it; click **Save** again to replace it.\n\nClick **Delete** to remove a comment. You can delete your own comments, and the board's owner can delete anyone's; an org-admin counts as the owner of their Organization's boards. Stride asks you to confirm, and a deleted comment can't be brought back. There's no time limit on either.",
             image: "/images/resources/guides/commenting-and-mentioning-step-7.png",
             image_width: 708,
             image_height: 240

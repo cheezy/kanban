@@ -51,7 +51,9 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   or the edited comment is deleted, or the viewer leaves the board, a thread
   that stays open shows the viewer's own text to copy and the reason, and
   nothing of a deleted task (see `KanbanWeb.TaskLive.CommentDrafts`). Another
-  edit does not open while the open one has a changed text.
+  edit does not open while the open one has a changed text. An edit of a comment
+  that was saved elsewhere meanwhile is refused once, over the newer text (see
+  `KanbanWeb.TaskLive.CommentEditing`).
 
   The task form closes when it is saved, and the thread below it with it, so
   the thread tells `host_form` whether it holds something unsaved through
@@ -89,7 +91,6 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   alias Kanban.Decisions
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
-  alias Kanban.Tasks.TaskComment
   alias KanbanWeb.AgentsLive.ActionMessage
   alias KanbanWeb.SectionHead
   alias KanbanWeb.TaskLive.AttachmentUploads
@@ -243,9 +244,9 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
       nil ->
         {:noreply, socket}
 
-      editing_id ->
-        socket.assigns.current_scope
-        |> Tasks.update_comment(%TaskComment{id: editing_id}, params)
+      _editing_id ->
+        socket.assigns
+        |> CommentEditing.save(params)
         |> handle_save_result(CommentEditing.put(socket, params))
     end
   end
@@ -331,6 +332,12 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
 
   defp handle_save_result({:error, %Ecto.Changeset{} = changeset}, socket),
     do: {:noreply, socket |> tap(&notify_answered/1) |> CommentEditing.put_changeset(changeset)}
+
+  # The comment was saved elsewhere, such as in another tab. The typed text stays.
+  defp handle_save_result({:error, {:changed, comment}}, socket) do
+    notify_answered(socket)
+    {:noreply, socket |> CommentEditing.put_newer(comment.content) |> load_thread()}
+  end
 
   defp handle_save_result({:error, :not_found}, socket), do: {:noreply, comment_gone(socket)}
   defp handle_save_result({:error, :unauthorized}, socket), do: {:noreply, not_allowed(socket)}
@@ -474,6 +481,7 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
           entry={entry}
           editing={entry.comment.id == @editing_id}
           edit_form={@edit_form}
+          edit_newer={@edit_newer}
           target={@myself}
           dom_prefix={@id}
           attachments={Map.get(@comment_attachments, entry.comment.id, [])}

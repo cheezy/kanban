@@ -276,6 +276,74 @@ defmodule Kanban.Tasks.CommentsTest do
       assert {task_id, board_id} == {ctx.task.id, board.id}
     end
 
+    test "edit: two saves in one second do not both succeed",
+         %{reader: reader, comment: comment} do
+      save =
+        &(reader |> scope() |> Comments.update_comment(comment, %{"content" => &1}, opened: "v1"))
+
+      assert {:ok, %{content: "first"}} = save.("first")
+      assert {:error, {:changed, %TaskComment{content: "first"}}} = save.("second")
+      assert Repo.get!(TaskComment, comment.id).content == "first"
+    end
+
+    test "an edit saved between the read and the write is seen, under a row lock",
+         %{reader: reader, comment: comment} do
+      after_comment_read(fn ->
+        TaskComment
+        |> where([c], c.id == ^comment.id)
+        |> Repo.update_all(set: [content: "raced"])
+      end)
+
+      assert {:error, {:changed, %{content: "raced"}}} =
+               reader
+               |> scope()
+               |> Comments.update_comment(comment, %{"content" => "v2"}, opened: "v1")
+
+      assert Repo.get!(TaskComment, comment.id).content == "raced"
+      assert_received {:comment_read, first}
+      assert_received {:comment_read, second}
+      refute first =~ "FOR UPDATE"
+      assert second =~ "FOR UPDATE"
+    end
+
+    test "edit: an identical text is accepted", %{reader: reader, comment: comment} do
+      {:ok, _} = reader |> scope() |> Comments.update_comment(comment, %{"content" => "a\nb"})
+
+      assert {:ok, _} =
+               reader
+               |> scope()
+               |> Comments.update_comment(comment, %{"content" => "a\r\nb"}, opened: "v1")
+    end
+
+    test "a text opened with other line breaks is not a changed one",
+         %{reader: reader, comment: comment} do
+      {:ok, _} = reader |> scope() |> Comments.update_comment(comment, %{"content" => "a\r\nb"})
+
+      assert {:ok, %{content: "c"}} =
+               reader
+               |> scope()
+               |> Comments.update_comment(comment, %{"content" => "c"}, opened: "a\nb")
+    end
+
+    test "a refused edit broadcasts nothing", %{reader: reader, board: board} = ctx do
+      {:ok, _} = reader |> scope() |> Comments.update_comment(ctx.comment, %{"content" => "v2"})
+      subscribe(board)
+
+      {:error, {:changed, _}} =
+        reader
+        |> scope()
+        |> Comments.update_comment(ctx.comment, %{"content" => "v3"}, opened: "v1")
+
+      refute_received {Comments, :comment_changed, _}
+    end
+
+    test "the right to edit is checked before the version", %{user: owner, comment: comment} do
+      assert {:error, :unauthorized} =
+               owner
+               |> scope()
+               |> Comments.update_comment(comment, %{"content" => "x"}, opened: "old")
+    end
+
     test "is reachable through the Tasks facade", %{reader: reader, comment: comment} do
       assert {:ok, _} =
                reader |> scope() |> Tasks.update_comment(comment, %{"content" => "facade"})
@@ -1022,9 +1090,19 @@ defmodule Kanban.Tasks.CommentsTest do
 
   # Simulates a concurrent delete: the first task_comments SELECT this test
   # process runs (fetch_with_board/1) is followed at once by a delete of the
-  # row, so the context's later update/delete hits a stale entry.
+  # row, so a later update finds no row to lock and a later delete hits a stale
+  # entry.
   defp delete_after_comment_read(comment_id) do
+    after_comment_read(fn ->
+      TaskComment |> where([c], c.id == ^comment_id) |> Repo.delete_all()
+    end)
+  end
+
+  # Runs `fun` once, after the first read of a comment, and sends the test the
+  # text of that read and of each later one.
+  defp after_comment_read(fun) do
     test_pid = self()
+    ran = :counters.new(1, [])
     handler_id = "comments-race-#{System.unique_integer([:positive])}"
 
     :telemetry.attach(
@@ -1033,8 +1111,9 @@ defmodule Kanban.Tasks.CommentsTest do
       fn _event, _measurements, metadata, _config ->
         if self() == test_pid and metadata[:source] == "task_comments" and
              String.starts_with?(metadata[:query] || "", "SELECT") do
-          :telemetry.detach(handler_id)
-          Repo.delete_all(from(c in TaskComment, where: c.id == ^comment_id))
+          send(test_pid, {:comment_read, metadata[:query]})
+          :counters.add(ran, 1, 1)
+          if :counters.get(ran, 1) == 1, do: fun.()
         end
       end,
       nil

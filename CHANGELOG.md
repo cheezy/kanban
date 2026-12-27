@@ -73,6 +73,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A comment edited in two tabs no longer loses the first change.** When the same comment was open for editing in two tabs, the second **Save** replaced the first one without a word. Stride now keeps your text in the box, shows the newer text above it, and replaces it only when you click **Save** again.
 - **The Agents page shows an agent once after it claims a task.** An agent that claimed a task through a subagent, such as `stride:task-runner`, could keep a **Between tasks** card beside its new tile for up to 30 minutes, and **Working** counted it twice. A subagent and its parent now count as one agent when Stride checks a session's signal against the tasks in progress, and a late signal removes the leftover card.
 - **Moving a task from Review back to Doing on the board gives its agent a fresh hour.** When a review took longer than the claim's 60 minutes, dragging the task back left the claim expired: the agent's reports were refused and the agent showed twice on the Agents page. The claim is now renewed for 60 minutes, as it already was when a review sends the task back.
 - **Restoring a goal brings its tasks back.** Archiving a goal archives its tasks too, but **Restore** on the board's **Archive** tab brought back the goal alone, so it looked as if its work was gone. The tasks that were archived with the goal now come back with it. A task archived on its own before the goal stays in the archive.

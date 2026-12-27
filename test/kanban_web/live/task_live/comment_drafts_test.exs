@@ -17,6 +17,7 @@ defmodule KanbanWeb.TaskLive.CommentDraftsTest do
     assigns(
       editing_id: 1,
       edit_form: form(typed),
+      edit_opened: stored,
       entries: [%{comment: %TaskComment{id: 1, content: stored}}]
     )
   end
@@ -57,7 +58,7 @@ defmodule KanbanWeb.TaskLive.CommentDraftsTest do
       refute dirty?(unsent_edit: nil)
     end
 
-    test "compares an edit with the stored text, whatever the line breaks" do
+    test "compares an edit with the text it started from, whatever the line breaks" do
       refute edited?("one\ntwo", "one\r\ntwo")
       assert edited?("one\ntwo", "one\ntwo three")
       assert edited?("one", "")
