@@ -354,7 +354,7 @@ defmodule KanbanWeb.CoreComponents do
       type="button"
       tabindex="-1"
       data-toggle-password
-      aria-label="Toggle password visibility"
+      aria-label={gettext("Toggle password visibility")}
       class="absolute right-2 top-1/2 -translate-y-1/2 text-base-content opacity-50 hover:opacity-80 focus:outline-none z-10 cursor-pointer"
     >
       <svg

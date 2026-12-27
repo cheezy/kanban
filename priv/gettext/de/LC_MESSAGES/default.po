@@ -4504,6 +4504,7 @@ msgstr "Dieses Ziel hat noch keine Unterelemente."
 msgid "Open goal %{id}"
 msgstr "Ziel %{id} öffnen"
 
+#: lib/kanban_web/components/delayed_modal.ex
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #: lib/kanban_web/live/agents_live/components/wall.ex
 #: lib/kanban_web/live/board_live/members_form_component.ex
@@ -23201,6 +23202,7 @@ msgid "Edit Column"
 msgstr "Spalte bearbeiten"
 
 #: lib/kanban_web/live/board_live/board_state.ex
+#: lib/kanban_web/live/board_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Edit Task"
 msgstr "Aufgabe bearbeiten"
@@ -23224,3 +23226,13 @@ msgstr "Stride · Kennzahlen"
 #, elixir-autogen, elixir-format
 msgid "Waiting for %{task}, which is archived"
 msgstr "Wartet auf %{task}, das archiviert ist"
+
+#: lib/kanban_web/components/core_components.ex
+#, elixir-autogen, elixir-format
+msgid "Toggle password visibility"
+msgstr "Sichtbarkeit des Passworts umschalten"
+
+#: lib/kanban_web/live/board_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "New Task"
+msgstr "Neue Aufgabe"

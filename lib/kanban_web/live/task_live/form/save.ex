@@ -96,7 +96,7 @@ defmodule KanbanWeb.TaskLive.Form.Save do
         changeset =
           socket.assigns.task
           |> Tasks.Task.changeset(Map.delete(task_params, "technical_details"))
-          |> Ecto.Changeset.add_error(:technical_details, "must be a JSON object")
+          |> TechnicalDetails.maybe_add_error(:error)
           |> Map.put(:action, :validate)
 
         {:noreply,

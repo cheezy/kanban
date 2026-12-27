@@ -13,6 +13,7 @@ defmodule KanbanWeb.DelayedModal do
   modal renders inside `<main>`.
   """
   use Phoenix.Component
+  use Gettext, backend: KanbanWeb.Gettext
 
   import KanbanWeb.CoreComponents, only: [show_modal: 1, hide_modal: 1]
 
@@ -115,7 +116,7 @@ defmodule KanbanWeb.DelayedModal do
                   phx-click={JS.exec("data-cancel", to: "##{@id}")}
                   type="button"
                   class="-m-3 flex-none p-3 text-[var(--ink-3)] hover:text-[var(--ink)]"
-                  aria-label="close"
+                  aria-label={gettext("Close")}
                 >
                   <span class={["hero-x-mark-solid", "size-5"]} />
                 </button>

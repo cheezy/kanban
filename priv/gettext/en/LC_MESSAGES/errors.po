@@ -175,3 +175,61 @@ msgstr ""
 ## From Kanban.Tasks.Dependencies (a dependency identifier with no task on the board)
 msgid "lists tasks that are not on this board: %{identifiers}"
 msgstr ""
+
+## From Kanban.Tasks.Task.EmbedValidations (a key file without a path)
+msgid "is required (relative path from project root)"
+msgstr ""
+
+## From Kanban.Tasks.Task.EmbedValidations (a verification step without a text)
+msgid "is required (command or instruction)"
+msgstr ""
+
+## From Kanban.Tasks.Task.EmbedValidations (a matrix row without a category; the names are BehaviourTestRow.categories/0)
+msgid "is required (one of: Happy path, Boundary, Error / exception, Null / empty, Concurrency, Lifecycle / wiring, Contract / serialization)"
+msgstr ""
+
+## From Kanban.Tasks.Task.EmbedValidations (a matrix row without a behaviour)
+msgid "is required (what the code should do)"
+msgstr ""
+
+## From Kanban.Schemas.Task.BehaviourTestRow
+msgid "is required unless the row is not applicable"
+msgstr ""
+
+## From Kanban.Schemas.Task.BehaviourTestRow
+msgid "is required when the row is not applicable"
+msgstr ""
+
+## From Kanban.Schemas.Task.BehaviourTestRow
+msgid "must be 'unit', 'integration', or 'manual', or a '/'-separated combination (e.g. 'unit / manual')"
+msgstr ""
+
+## From Kanban.Tasks.Task.MapFieldValidations
+msgid "must include at least one row for every category. Missing: %{missing}"
+msgstr ""
+
+## From Kanban.Schemas.Task.KeyFile
+msgid "must be a relative path, not absolute"
+msgstr ""
+
+## From Kanban.Schemas.Task.KeyFile
+msgid "must not contain .. path traversal"
+msgstr ""
+
+## From Kanban.Tasks.Task.FieldValidations
+msgid "cannot depend on itself"
+msgstr ""
+
+## From Kanban.Tasks.Dependencies
+msgid "creates a circular dependency"
+msgstr ""
+
+## From Kanban.Tasks.Task.LengthValidations (an entry of a list field)
+msgid "each entry should be at most %{count} character(s)"
+msgid_plural "each entry should be at most %{count} character(s)"
+msgstr[0] ""
+msgstr[1] ""
+
+## From KanbanWeb.TaskLive.Form.TechnicalDetails
+msgid "must be a JSON object"
+msgstr ""

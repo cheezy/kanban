@@ -728,8 +728,9 @@ defmodule Kanban.Tasks.TaskTest do
       # The variant is rejected by the row vocabulary and still leaves Boundary
       # uncovered — the completeness error lands on the parent changeset while
       # the row error stays on the nested embed changeset.
-      assert {message, _opts} = changeset.errors[:behaviour_test_matrix]
-      assert message =~ "Missing: Boundary"
+      assert {message, opts} = changeset.errors[:behaviour_test_matrix]
+      assert message =~ "Missing: %{missing}"
+      assert opts[:missing] == "Boundary"
     end
 
     test "the rule runs on all three changesets", %{column: column} do

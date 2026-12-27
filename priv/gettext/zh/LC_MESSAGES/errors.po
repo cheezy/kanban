@@ -156,3 +156,60 @@ msgstr "每项能力最多 255 个字符"
 ## From Kanban.Tasks.Dependencies (a dependency identifier with no task on the board)
 msgid "lists tasks that are not on this board: %{identifiers}"
 msgstr "包含不在此看板上的任务：%{identifiers}"
+
+## From Kanban.Tasks.Task.EmbedValidations (a key file without a path)
+msgid "is required (relative path from project root)"
+msgstr "为必填项（相对于项目根目录的路径）"
+
+## From Kanban.Tasks.Task.EmbedValidations (a verification step without a text)
+msgid "is required (command or instruction)"
+msgstr "为必填项（命令或说明）"
+
+## From Kanban.Tasks.Task.EmbedValidations (a matrix row without a category; the names are BehaviourTestRow.categories/0)
+msgid "is required (one of: Happy path, Boundary, Error / exception, Null / empty, Concurrency, Lifecycle / wiring, Contract / serialization)"
+msgstr "为必填项（以下之一：正常路径, 边界, 错误 / 异常, 空值 / 空, 并发, 生命周期 / 接线, 契约 / 序列化）"
+
+## From Kanban.Tasks.Task.EmbedValidations (a matrix row without a behaviour)
+msgid "is required (what the code should do)"
+msgstr "为必填项（代码应该做什么）"
+
+## From Kanban.Schemas.Task.BehaviourTestRow
+msgid "is required unless the row is not applicable"
+msgstr "为必填项，除非该行不适用"
+
+## From Kanban.Schemas.Task.BehaviourTestRow
+msgid "is required when the row is not applicable"
+msgstr "该行不适用时为必填项"
+
+## From Kanban.Schemas.Task.BehaviourTestRow
+msgid "must be 'unit', 'integration', or 'manual', or a '/'-separated combination (e.g. 'unit / manual')"
+msgstr "必须是 'unit'、'integration' 或 'manual'，或用 '/' 分隔的组合（例如 'unit / manual'）"
+
+## From Kanban.Tasks.Task.MapFieldValidations
+msgid "must include at least one row for every category. Missing: %{missing}"
+msgstr "每个类别至少需要一行。缺少：%{missing}"
+
+## From Kanban.Schemas.Task.KeyFile
+msgid "must be a relative path, not absolute"
+msgstr "必须是相对路径，不能是绝对路径"
+
+## From Kanban.Schemas.Task.KeyFile
+msgid "must not contain .. path traversal"
+msgstr "不能包含用于访问上级目录的 .."
+
+## From Kanban.Tasks.Task.FieldValidations
+msgid "cannot depend on itself"
+msgstr "不能依赖自身"
+
+## From Kanban.Tasks.Dependencies
+msgid "creates a circular dependency"
+msgstr "会产生循环依赖"
+
+## From Kanban.Tasks.Task.LengthValidations (an entry of a list field)
+msgid "each entry should be at most %{count} character(s)"
+msgid_plural "each entry should be at most %{count} character(s)"
+msgstr[0] "每个条目最多 %{count} 个字符"
+
+## From KanbanWeb.TaskLive.Form.TechnicalDetails
+msgid "must be a JSON object"
+msgstr "必须是 JSON 对象"

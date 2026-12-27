@@ -117,6 +117,39 @@ defmodule KanbanWeb.CoreComponentsTest do
     end
   end
 
+  describe "input/1 for a password" do
+    defp password_button_name(locale) do
+      assigns = %{}
+
+      Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+        ~H"""
+        <CoreComponents.input type="password" id="pw" name="pw" value="" label="Password" />
+        """
+        |> rendered_to_string()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("button[data-toggle-password]")
+        |> LazyHTML.attribute("aria-label")
+      end)
+    end
+
+    test "password button: its name follows the language" do
+      assert password_button_name("en") == ["Toggle password visibility"]
+      assert password_button_name("fr") == ["Afficher ou masquer le mot de passe"]
+    end
+
+    test "both names have a translation in every web locale" do
+      for name <- ["Close", "Toggle password visibility"],
+          locale <- ~w(de es fr ja pt zh) do
+        translated =
+          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+            Gettext.gettext(KanbanWeb.Gettext, name)
+          end)
+
+        refute translated == name, "#{name} is not translated in #{locale}"
+      end
+    end
+  end
+
   defp assert_close_control_uses_ink(html, selector) do
     doc = LazyHTML.from_fragment(html)
     [class] = doc |> LazyHTML.query(selector) |> LazyHTML.attribute("class")

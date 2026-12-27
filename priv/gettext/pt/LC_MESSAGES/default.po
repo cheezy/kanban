@@ -4504,6 +4504,7 @@ msgstr "Esta meta ainda não tem filhos."
 msgid "Open goal %{id}"
 msgstr "Abrir meta %{id}"
 
+#: lib/kanban_web/components/delayed_modal.ex
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #: lib/kanban_web/live/agents_live/components/wall.ex
 #: lib/kanban_web/live/board_live/members_form_component.ex
@@ -23174,6 +23175,7 @@ msgid "Edit Column"
 msgstr "Editar coluna"
 
 #: lib/kanban_web/live/board_live/board_state.ex
+#: lib/kanban_web/live/board_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Edit Task"
 msgstr "Editar tarefa"
@@ -23197,3 +23199,13 @@ msgstr "Stride · Métricas"
 #, elixir-autogen, elixir-format
 msgid "Waiting for %{task}, which is archived"
 msgstr "Aguardando %{task}, que está arquivada"
+
+#: lib/kanban_web/components/core_components.ex
+#, elixir-autogen, elixir-format
+msgid "Toggle password visibility"
+msgstr "Alternar a visibilidade da senha"
+
+#: lib/kanban_web/live/board_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "New Task"
+msgstr "Nova tarefa"

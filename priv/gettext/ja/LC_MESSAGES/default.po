@@ -4496,6 +4496,7 @@ msgstr "このゴールにはまだ子要素がありません。"
 msgid "Open goal %{id}"
 msgstr "ゴール %{id} を開く"
 
+#: lib/kanban_web/components/delayed_modal.ex
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #: lib/kanban_web/live/agents_live/components/wall.ex
 #: lib/kanban_web/live/board_live/members_form_component.ex
@@ -23031,6 +23032,7 @@ msgid "Edit Column"
 msgstr "列を編集"
 
 #: lib/kanban_web/live/board_live/board_state.ex
+#: lib/kanban_web/live/board_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Edit Task"
 msgstr "タスクを編集"
@@ -23054,3 +23056,13 @@ msgstr "Stride · メトリクス"
 #, elixir-autogen, elixir-format
 msgid "Waiting for %{task}, which is archived"
 msgstr "アーカイブ済みの %{task} の完了待ち"
+
+#: lib/kanban_web/components/core_components.ex
+#, elixir-autogen, elixir-format
+msgid "Toggle password visibility"
+msgstr "パスワードの表示を切り替える"
+
+#: lib/kanban_web/live/board_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "New Task"
+msgstr "新しいタスク"

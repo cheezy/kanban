@@ -4504,6 +4504,7 @@ msgstr "Cet objectif n'a pas encore d'enfants."
 msgid "Open goal %{id}"
 msgstr "Ouvrir l'objectif %{id}"
 
+#: lib/kanban_web/components/delayed_modal.ex
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #: lib/kanban_web/live/agents_live/components/wall.ex
 #: lib/kanban_web/live/board_live/members_form_component.ex
@@ -23151,6 +23152,7 @@ msgid "Edit Column"
 msgstr "Modifier la colonne"
 
 #: lib/kanban_web/live/board_live/board_state.ex
+#: lib/kanban_web/live/board_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Edit Task"
 msgstr "Modifier la tâche"
@@ -23174,3 +23176,13 @@ msgstr "Stride · Mesures"
 #, elixir-autogen, elixir-format
 msgid "Waiting for %{task}, which is archived"
 msgstr "En attente de %{task}, qui est archivée"
+
+#: lib/kanban_web/components/core_components.ex
+#, elixir-autogen, elixir-format
+msgid "Toggle password visibility"
+msgstr "Afficher ou masquer le mot de passe"
+
+#: lib/kanban_web/live/board_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "New Task"
+msgstr "Nouvelle tâche"

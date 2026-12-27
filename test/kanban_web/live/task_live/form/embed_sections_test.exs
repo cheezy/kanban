@@ -303,5 +303,37 @@ defmodule KanbanWeb.TaskLive.Form.EmbedSectionsTest do
 
       assert html =~ "must cover every category"
     end
+
+    test "matrix: the missing categories are named in the person's language" do
+      Gettext.put_locale(KanbanWeb.Gettext, "fr")
+
+      changeset =
+        %Task{}
+        |> Task.changeset(%{
+          behaviour_test_matrix: [%{@row | category: "Boundary"}]
+        })
+        |> Map.put(:action, :validate)
+
+      assigns = %{
+        f: to_form(changeset, as: :task),
+        field_visibility: %{"behaviour_test_matrix" => true},
+        myself: nil
+      }
+
+      html =
+        rendered_to_string(~H"""
+        <EmbedSections.embed_sections
+          f={@f}
+          field_visibility={@field_visibility}
+          myself={@myself}
+        />
+        """)
+
+      assert html =~
+               "doit comporter au moins une ligne pour chaque catégorie. Manquant : " <>
+                 "Cas nominal, Erreur / exception"
+
+      refute html =~ "Missing:"
+    end
   end
 end

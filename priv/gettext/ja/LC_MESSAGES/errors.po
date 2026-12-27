@@ -156,3 +156,60 @@ msgstr "各ケイパビリティは255文字以内にしてください"
 ## From Kanban.Tasks.Dependencies (a dependency identifier with no task on the board)
 msgid "lists tasks that are not on this board: %{identifiers}"
 msgstr "このボードにないタスクが含まれています: %{identifiers}"
+
+## From Kanban.Tasks.Task.EmbedValidations (a key file without a path)
+msgid "is required (relative path from project root)"
+msgstr "必須です（プロジェクトルートからの相対パス）"
+
+## From Kanban.Tasks.Task.EmbedValidations (a verification step without a text)
+msgid "is required (command or instruction)"
+msgstr "必須です（コマンドまたは手順）"
+
+## From Kanban.Tasks.Task.EmbedValidations (a matrix row without a category; the names are BehaviourTestRow.categories/0)
+msgid "is required (one of: Happy path, Boundary, Error / exception, Null / empty, Concurrency, Lifecycle / wiring, Contract / serialization)"
+msgstr "必須です（次のいずれか: 正常系, 境界, エラー / 例外, NULL / 空, 並行性, ライフサイクル / 配線, 契約 / シリアライズ）"
+
+## From Kanban.Tasks.Task.EmbedValidations (a matrix row without a behaviour)
+msgid "is required (what the code should do)"
+msgstr "必須です（コードが行うべきこと）"
+
+## From Kanban.Schemas.Task.BehaviourTestRow
+msgid "is required unless the row is not applicable"
+msgstr "行が該当なしの場合を除き必須です"
+
+## From Kanban.Schemas.Task.BehaviourTestRow
+msgid "is required when the row is not applicable"
+msgstr "行が該当なしの場合は必須です"
+
+## From Kanban.Schemas.Task.BehaviourTestRow
+msgid "must be 'unit', 'integration', or 'manual', or a '/'-separated combination (e.g. 'unit / manual')"
+msgstr "'unit'、'integration'、'manual' のいずれか、または '/' で区切った組み合わせ（例: 'unit / manual'）である必要があります"
+
+## From Kanban.Tasks.Task.MapFieldValidations
+msgid "must include at least one row for every category. Missing: %{missing}"
+msgstr "各カテゴリの行が少なくとも1つ必要です。不足: %{missing}"
+
+## From Kanban.Schemas.Task.KeyFile
+msgid "must be a relative path, not absolute"
+msgstr "絶対パスではなく相対パスである必要があります"
+
+## From Kanban.Schemas.Task.KeyFile
+msgid "must not contain .. path traversal"
+msgstr ".. による上位フォルダーへの移動は使用できません"
+
+## From Kanban.Tasks.Task.FieldValidations
+msgid "cannot depend on itself"
+msgstr "タスクを自分自身に依存させることはできません"
+
+## From Kanban.Tasks.Dependencies
+msgid "creates a circular dependency"
+msgstr "循環依存が発生します"
+
+## From Kanban.Tasks.Task.LengthValidations (an entry of a list field)
+msgid "each entry should be at most %{count} character(s)"
+msgid_plural "each entry should be at most %{count} character(s)"
+msgstr[0] "各項目は%{count}文字以下である必要があります"
+
+## From KanbanWeb.TaskLive.Form.TechnicalDetails
+msgid "must be a JSON object"
+msgstr "JSON オブジェクトである必要があります"

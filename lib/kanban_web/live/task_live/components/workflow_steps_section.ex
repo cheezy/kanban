@@ -5,6 +5,7 @@ defmodule KanbanWeb.TaskLive.Components.WorkflowStepsSection do
   """
   use KanbanWeb, :html
 
+  alias KanbanWeb.StepTracker
   alias KanbanWeb.TaskTokens
 
   attr :steps, :list, required: true
@@ -19,8 +20,7 @@ defmodule KanbanWeb.TaskLive.Components.WorkflowStepsSection do
         <%= for step <- @steps do %>
           <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <span class="font-semibold break-words">
-              {(step["name"] && TaskTokens.hook_stage_label(step["name"])) ||
-                gettext("(unnamed step)")}
+              {(step["name"] && step_name(step["name"])) || gettext("(unnamed step)")}
             </span>
             <span class="text-xs">
               {workflow_step_status_label(step)}
@@ -44,6 +44,10 @@ defmodule KanbanWeb.TaskLive.Components.WorkflowStepsSection do
     </div>
     """
   end
+
+  # The hooks have their own labels, and the agent's steps are named as on the
+  # Agents page. A name neither knows is shown as the agent recorded it.
+  defp step_name(name), do: name |> TaskTokens.hook_stage_label() |> StepTracker.step_label()
 
   # `after_doing` fires as PreToolUse of the completion request whose body
   # already carries `after_doing_result`, and `before_review` as that same

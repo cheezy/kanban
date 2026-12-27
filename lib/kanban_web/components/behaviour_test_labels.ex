@@ -12,6 +12,7 @@ defmodule KanbanWeb.BehaviourTestLabels do
   use Gettext, backend: KanbanWeb.Gettext
 
   alias Kanban.Schemas.Task.BehaviourTestRow
+  alias KanbanWeb.CoreComponents
 
   @doc "`{label, value}` option tuples for the seven fixed categories, in canonical order."
   def category_options do
@@ -34,6 +35,19 @@ defmodule KanbanWeb.BehaviourTestLabels do
   def category_label("Lifecycle / wiring"), do: gettext("Lifecycle / wiring")
   def category_label("Contract / serialization"), do: gettext("Contract / serialization")
   def category_label(category), do: category
+
+  @doc """
+  The translated text of an error on the whole matrix. The error for a matrix
+  that misses categories names them, and they are named here as in the selects.
+  """
+  @spec matrix_error({String.t(), keyword()}) :: String.t()
+  def matrix_error({message, opts}) do
+    opts = Keyword.replace_lazy(opts, :missing, &category_labels/1)
+    CoreComponents.translate_error({message, opts})
+  end
+
+  defp category_labels(names),
+    do: names |> String.split(", ") |> Enum.map_join(", ", &category_label/1)
 
   @doc "Translated label for a status value; unknown values pass through unchanged."
   def status_label("planned"), do: gettext("Planned")

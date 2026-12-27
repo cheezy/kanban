@@ -88,7 +88,7 @@ defmodule KanbanWeb.DelayedModalTest do
       [close] =
         html
         |> LazyHTML.from_fragment()
-        |> LazyHTML.query(~s(button[aria-label="close"]))
+        |> LazyHTML.query(~s(button[aria-label="Close"]))
         |> Enum.to_list()
 
       assert [click] = LazyHTML.attribute(close, "phx-click")
@@ -238,7 +238,7 @@ defmodule KanbanWeb.DelayedModalTest do
       assert html =~ "p-4 sm:p-6"
       # close button + dialog wrapper
       assert html =~ ~s(role="dialog")
-      assert html =~ ~s(aria-label="close")
+      assert html =~ ~s(aria-label="Close")
       assert html =~ "Hello"
     end
 
@@ -256,12 +256,30 @@ defmodule KanbanWeb.DelayedModalTest do
       [class] =
         html
         |> LazyHTML.from_fragment()
-        |> LazyHTML.query(~s(#close-modal button[aria-label="close"]))
+        |> LazyHTML.query(~s(#close-modal button[aria-label="Close"]))
         |> LazyHTML.attribute("class")
 
       assert class =~ "text-[var(--ink-3)]"
       assert class =~ "hover:text-[var(--ink)]"
       refute class =~ "opacity-"
+    end
+
+    test "delayed modal: the close button's name follows the language" do
+      for {locale, name} <- [{"en", "Close"}, {"fr", "Fermer"}, {"ja", "閉じる"}] do
+        html =
+          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+            render_component(&DelayedModal.delayed_modal/1,
+              id: "close-modal",
+              label: "Task",
+              inner_block: simple_inner("Body")
+            )
+          end)
+
+        assert html
+               |> LazyHTML.from_fragment()
+               |> LazyHTML.query("#close-modal button")
+               |> LazyHTML.attribute("aria-label") == [name]
+      end
     end
 
     test "names the dialog with its label and points at no missing elements" do

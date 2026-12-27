@@ -146,6 +146,16 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
 
   defp column_id(task), do: Repo.get!(Task, task.id).column_id
 
+  test "Agents page in French: the release dialog's close button has a French name",
+       %{conn: conn, team: team} do
+    task = claim(team)
+    view = conn |> put_session(:locale, "fr") |> open(:wall, team) |> ask(task)
+
+    assert has_element?(view, "[data-delayed-modal] #{@dialog}")
+    assert has_element?(view, ~s([data-delayed-modal] button[aria-label="Fermer"]))
+    refute has_element?(view, ~s([data-delayed-modal] button[aria-label="Close"]))
+  end
+
   for host <- @hosts do
     describe "release on the #{host} panel" do
       @host host

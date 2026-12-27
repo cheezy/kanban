@@ -37,9 +37,10 @@ defmodule Kanban.Tasks.Task.MapFieldValidations do
       value, so the rejection does not copy the credential into a response, a
       log line or a form.
 
-  That message reaches people through the task form, so it is listed in
+  That message, like the one for a matrix that misses a category, reaches
+  people through the task form, so both are listed in
   `priv/gettext/errors.pot` and every locale's `errors.po` (the same
-  arrangement as `Kanban.Tasks.Task.HierarchyValidations`); it must not drift
+  arrangement as `Kanban.Tasks.Task.HierarchyValidations`); they must not drift
   without updating those entries.
   """
 
@@ -243,7 +244,8 @@ defmodule Kanban.Tasks.Task.MapFieldValidations do
         add_error(
           changeset,
           :behaviour_test_matrix,
-          "must include at least one row for every category. Missing: #{Enum.join(missing, ", ")}"
+          "must include at least one row for every category. Missing: %{missing}",
+          missing: Enum.join(missing, ", ")
         )
     end
   end

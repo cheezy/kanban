@@ -70,6 +70,7 @@ defmodule KanbanWeb.TranslatedTitlesTest do
       paths: %{
         new_column: ~p"/boards/#{board}/columns/new",
         edit_column: ~p"/boards/#{board}/columns/#{column}/edit",
+        new_task: ~p"/boards/#{board}/columns/#{column}/tasks/new",
         edit_task: ~p"/boards/#{board}/tasks/#{task}/edit",
         members: ~p"/boards/#{board}/members",
         settings: ~p"/boards/#{board}/settings",
@@ -87,6 +88,22 @@ defmodule KanbanWeb.TranslatedTitlesTest do
   test "each board dialog's title is translated in every web locale", ctx do
     assert KanbanWeb.Gettext |> Gettext.known_locales() |> Enum.sort() == Enum.sort(@locales)
     assert_translated(ctx, @dialogs)
+  end
+
+  test "the task form's heading is translated in every web locale",
+       %{conn: conn, paths: paths} do
+    headings = %{
+      new_task:
+        {"New Task", "Neue Aufgabe", "Nueva tarea", "Nouvelle tâche", "新しいタスク", "Nova tarefa",
+         "新任务"},
+      edit_task: @dialogs.edit_task
+    }
+
+    for {page, by_locale} <- headings,
+        {locale, heading} <- Enum.zip(@locales, Tuple.to_list(by_locale)) do
+      {:ok, view, _html} = conn |> in_locale(locale) |> live(paths[page])
+      assert has_element?(view, "h1", heading), "#{heading} in #{locale}"
+    end
   end
 
   test "the archive page's title is translated in every web locale", ctx do

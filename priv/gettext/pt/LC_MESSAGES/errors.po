@@ -165,3 +165,61 @@ msgstr "cada capacidade deve ter no máximo 255 caracteres"
 ## From Kanban.Tasks.Dependencies (a dependency identifier with no task on the board)
 msgid "lists tasks that are not on this board: %{identifiers}"
 msgstr "inclui tarefas que não estão neste quadro: %{identifiers}"
+
+## From Kanban.Tasks.Task.EmbedValidations (a key file without a path)
+msgid "is required (relative path from project root)"
+msgstr "é obrigatório (caminho relativo à raiz do projeto)"
+
+## From Kanban.Tasks.Task.EmbedValidations (a verification step without a text)
+msgid "is required (command or instruction)"
+msgstr "é obrigatório (comando ou instrução)"
+
+## From Kanban.Tasks.Task.EmbedValidations (a matrix row without a category; the names are BehaviourTestRow.categories/0)
+msgid "is required (one of: Happy path, Boundary, Error / exception, Null / empty, Concurrency, Lifecycle / wiring, Contract / serialization)"
+msgstr "é obrigatório (uma de: Caminho feliz, Limite, Erro / exceção, Nulo / vazio, Concorrência, Ciclo de vida / ligação, Contrato / serialização)"
+
+## From Kanban.Tasks.Task.EmbedValidations (a matrix row without a behaviour)
+msgid "is required (what the code should do)"
+msgstr "é obrigatório (o que o código deve fazer)"
+
+## From Kanban.Schemas.Task.BehaviourTestRow
+msgid "is required unless the row is not applicable"
+msgstr "é obrigatório, exceto se a linha não for aplicável"
+
+## From Kanban.Schemas.Task.BehaviourTestRow
+msgid "is required when the row is not applicable"
+msgstr "é obrigatório quando a linha não é aplicável"
+
+## From Kanban.Schemas.Task.BehaviourTestRow
+msgid "must be 'unit', 'integration', or 'manual', or a '/'-separated combination (e.g. 'unit / manual')"
+msgstr "deve ser 'unit', 'integration' ou 'manual', ou uma combinação separada por '/' (por ex., 'unit / manual')"
+
+## From Kanban.Tasks.Task.MapFieldValidations
+msgid "must include at least one row for every category. Missing: %{missing}"
+msgstr "deve incluir pelo menos uma linha para cada categoria. Em falta: %{missing}"
+
+## From Kanban.Schemas.Task.KeyFile
+msgid "must be a relative path, not absolute"
+msgstr "deve ser um caminho relativo, não absoluto"
+
+## From Kanban.Schemas.Task.KeyFile
+msgid "must not contain .. path traversal"
+msgstr "não deve conter .. para sair da pasta"
+
+## From Kanban.Tasks.Task.FieldValidations
+msgid "cannot depend on itself"
+msgstr "não pode depender de si mesma"
+
+## From Kanban.Tasks.Dependencies
+msgid "creates a circular dependency"
+msgstr "cria uma dependência circular"
+
+## From Kanban.Tasks.Task.LengthValidations (an entry of a list field)
+msgid "each entry should be at most %{count} character(s)"
+msgid_plural "each entry should be at most %{count} character(s)"
+msgstr[0] "cada entrada deve ter no máximo %{count} caractere"
+msgstr[1] "cada entrada deve ter no máximo %{count} caracteres"
+
+## From KanbanWeb.TaskLive.Form.TechnicalDetails
+msgid "must be a JSON object"
+msgstr "deve ser um objeto JSON"

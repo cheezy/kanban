@@ -10,6 +10,7 @@ defmodule KanbanWeb.TaskLive.Form.EmbedSections do
   """
   use KanbanWeb, :html
 
+  alias KanbanWeb.BehaviourTestLabels
   alias KanbanWeb.TaskLive.Form.OptionBuilders
 
   attr :f, Phoenix.HTML.Form, required: true
@@ -126,7 +127,9 @@ defmodule KanbanWeb.TaskLive.Form.EmbedSections do
             "Cover every category at least once. Give each row a real test name, or set the status to Not applicable and say why."
           )}
         </p>
-        <.error :for={msg <- Enum.map(@f[:behaviour_test_matrix].errors, &translate_error/1)}>
+        <.error :for={
+          msg <- Enum.map(@f[:behaviour_test_matrix].errors, &BehaviourTestLabels.matrix_error/1)
+        }>
           {msg}
         </.error>
         <div

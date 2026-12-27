@@ -165,3 +165,61 @@ msgstr "jede Fähigkeit darf höchstens 255 Zeichen lang sein"
 ## From Kanban.Tasks.Dependencies (a dependency identifier with no task on the board)
 msgid "lists tasks that are not on this board: %{identifiers}"
 msgstr "enthält Aufgaben, die nicht auf diesem Board sind: %{identifiers}"
+
+## From Kanban.Tasks.Task.EmbedValidations (a key file without a path)
+msgid "is required (relative path from project root)"
+msgstr "ist erforderlich (relativer Pfad ab dem Projektstamm)"
+
+## From Kanban.Tasks.Task.EmbedValidations (a verification step without a text)
+msgid "is required (command or instruction)"
+msgstr "ist erforderlich (Befehl oder Anweisung)"
+
+## From Kanban.Tasks.Task.EmbedValidations (a matrix row without a category; the names are BehaviourTestRow.categories/0)
+msgid "is required (one of: Happy path, Boundary, Error / exception, Null / empty, Concurrency, Lifecycle / wiring, Contract / serialization)"
+msgstr "ist erforderlich (eine von: Erfolgsfall, Grenzfall, Fehler / Ausnahme, Null / leer, Nebenläufigkeit, Lebenszyklus / Verdrahtung, Vertrag / Serialisierung)"
+
+## From Kanban.Tasks.Task.EmbedValidations (a matrix row without a behaviour)
+msgid "is required (what the code should do)"
+msgstr "ist erforderlich (was der Code tun soll)"
+
+## From Kanban.Schemas.Task.BehaviourTestRow
+msgid "is required unless the row is not applicable"
+msgstr "ist erforderlich, außer die Zeile ist nicht zutreffend"
+
+## From Kanban.Schemas.Task.BehaviourTestRow
+msgid "is required when the row is not applicable"
+msgstr "ist erforderlich, wenn die Zeile nicht zutreffend ist"
+
+## From Kanban.Schemas.Task.BehaviourTestRow
+msgid "must be 'unit', 'integration', or 'manual', or a '/'-separated combination (e.g. 'unit / manual')"
+msgstr "muss 'unit', 'integration' oder 'manual' sein oder eine durch '/' getrennte Kombination (z. B. 'unit / manual')"
+
+## From Kanban.Tasks.Task.MapFieldValidations
+msgid "must include at least one row for every category. Missing: %{missing}"
+msgstr "muss für jede Kategorie mindestens eine Zeile enthalten. Es fehlt: %{missing}"
+
+## From Kanban.Schemas.Task.KeyFile
+msgid "must be a relative path, not absolute"
+msgstr "muss ein relativer Pfad sein, kein absoluter"
+
+## From Kanban.Schemas.Task.KeyFile
+msgid "must not contain .. path traversal"
+msgstr "darf kein .. enthalten, das aus dem Projekt führt"
+
+## From Kanban.Tasks.Task.FieldValidations
+msgid "cannot depend on itself"
+msgstr "kann nicht von sich selbst abhängen"
+
+## From Kanban.Tasks.Dependencies
+msgid "creates a circular dependency"
+msgstr "erzeugt eine zirkuläre Abhängigkeit"
+
+## From Kanban.Tasks.Task.LengthValidations (an entry of a list field)
+msgid "each entry should be at most %{count} character(s)"
+msgid_plural "each entry should be at most %{count} character(s)"
+msgstr[0] "jeder Eintrag darf höchstens %{count} Zeichen lang sein"
+msgstr[1] "jeder Eintrag darf höchstens %{count} Zeichen lang sein"
+
+## From KanbanWeb.TaskLive.Form.TechnicalDetails
+msgid "must be a JSON object"
+msgstr "muss ein JSON-Objekt sein"

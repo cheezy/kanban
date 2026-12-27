@@ -150,17 +150,6 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
                  |> Path.wildcard()
                  |> Enum.reject(&String.starts_with?(&1, "lib/kanban_web/live/resources_live/"))
 
-  # Labels the app shows as plain strings rather than through gettext. Keep
-  # this short: each entry must still be a modal title in
-  # @label_allow_list_source.
-  @label_allow_list [
-    # The task modal's titles, picked by @live_action in the board template.
-    "New Task",
-    "Edit Task"
-  ]
-
-  @label_allow_list_source "lib/kanban_web/live/board_live/show.html.heex"
-
   # Guides that name no UI label, and must keep naming none.
   @no_bold_guides [
     # Its steps are commands and config files, shown as code.
@@ -180,13 +169,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
 
     test "every bolded UI label in every guide exists in the app source" do
       sources = Enum.map_join(@label_sources, &File.read!/1)
-      modal_titles = File.read!(@label_allow_list_source)
       columns = File.read!("lib/kanban/boards/creation.ex")
-
-      for label <- @label_allow_list do
-        assert modal_titles =~ ~s(-> "#{label}"),
-               "**#{label}** is allow-listed but is no longer a task modal title"
-      end
 
       for id <- @no_bold_guides do
         assert {:ok, guide} = HowToData.get_how_to(id)
@@ -197,9 +180,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
         assert bold_labels(guide) != [], "#{guide.id} bolds no UI label"
       end
 
-      for guide <- HowToData.all_how_tos(),
-          label <- bold_labels(guide),
-          label not in @label_allow_list do
+      for guide <- HowToData.all_how_tos(), label <- bold_labels(guide) do
         refute label =~ ~r/^[a-z_.]+$/,
                "#{guide.id} bolds #{label}, which is code, not a UI label"
 

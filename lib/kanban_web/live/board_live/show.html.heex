@@ -498,8 +498,8 @@
         title={
           cond do
             @live_action == :new_goal -> gettext("New goal")
-            @live_action == :new_task -> "New Task"
-            true -> "Edit Task"
+            @live_action == :new_task -> gettext("New Task")
+            true -> gettext("Edit Task")
           end
         }
         action={(@live_action == :new_goal && :new_task) || @live_action}

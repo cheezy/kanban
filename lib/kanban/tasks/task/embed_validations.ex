@@ -10,7 +10,9 @@ defmodule Kanban.Tasks.Task.EmbedValidations do
   `cast_embed(:field, with: ...)` callbacks that rewrite Ecto's generic
   "can't be blank"/"is invalid" messages into the API's friendlier wording.
   The error strings are asserted verbatim by the schema tests and shown to API
-  clients, so they must not drift. Changeset-in / changeset-out.
+  clients, so they must not drift. Those a person can cause in the task form are
+  also listed in `priv/gettext/errors.pot` and every locale's `errors.po`, which
+  must change with them. Changeset-in / changeset-out.
   """
 
   import Ecto.Changeset
