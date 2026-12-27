@@ -285,6 +285,7 @@
                   />
                   <.link
                     :if={not (@hold.held? and MapSet.member?(@hold.used_column_ids, column.id))}
+                    id={"column-#{column.id}-delete"}
                     phx-click={JS.push("delete_column", value: %{id: column.id})}
                     aria-label={gettext("Delete column")}
                     class="inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-0 md:min-w-0 p-1.5 bg-base-100/90 hover:bg-[var(--st-blocked-soft)] rounded-md transition-all shadow-sm phx-submit-loading:opacity-50 phx-submit-loading:cursor-wait opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"

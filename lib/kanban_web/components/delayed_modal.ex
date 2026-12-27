@@ -11,11 +11,14 @@ defmodule KanbanWeb.DelayedModal do
   in the shell at the same z-index, so they still show above an open modal.
   Its root carries `data-delayed-modal`, which the tests use to check that no
   modal renders inside `<main>`.
+
+  However it closes, the keyboard focus goes back to what opened it, once, when
+  the server removes it. `on_cancel` must therefore lead to its removal.
   """
   use Phoenix.Component
   use Gettext, backend: KanbanWeb.Gettext
 
-  import KanbanWeb.CoreComponents, only: [show_modal: 1, hide_modal: 1]
+  import KanbanWeb.CoreComponents, only: [show_modal: 1, hide_modal: 1, conceal_modal: 2]
 
   alias Phoenix.LiveView.JS
 
@@ -66,7 +69,7 @@ defmodule KanbanWeb.DelayedModal do
       id={@id}
       phx-mounted={@show && show_modal(@id)}
       phx-remove={hide_modal(@id)}
-      data-cancel={cancel_command(@on_cancel, @server_cancel)}
+      data-cancel={cancel_command(@on_cancel, @id, @server_cancel)}
       class="relative z-50 hidden"
       data-delayed-modal
       phx-hook={@close_on_click_away && "DelayedModalClickAway"}
@@ -132,8 +135,10 @@ defmodule KanbanWeb.DelayedModal do
     """
   end
 
-  defp cancel_command(on_cancel, true), do: on_cancel
-  defp cancel_command(on_cancel, false), do: JS.exec(on_cancel, "phx-remove")
+  # The dialog goes from the screen at once. The focus returns when the server has
+  # removed it, which runs phx-remove: here too, it would return twice (D547).
+  defp cancel_command(on_cancel, _id, true), do: on_cancel
+  defp cancel_command(on_cancel, id, false), do: conceal_modal(on_cancel, id)
 
   @doc """
   The modal root's DOM id: `id` alone, or `id` and `opening` joined by `-`.

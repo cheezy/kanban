@@ -210,7 +210,8 @@ defmodule KanbanWeb.AgentsLive.Live do
 
       <div
         id="agent-live-view"
-        class="stride-screen"
+        tabindex="-1"
+        class="stride-screen outline-none"
         data-agent-live-view={@live_action}
         style="display: flex; flex-direction: column; gap: 16px; padding: 20px 24px;"
       >

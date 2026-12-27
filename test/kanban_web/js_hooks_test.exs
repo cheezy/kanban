@@ -20,6 +20,7 @@ defmodule KanbanWeb.JsHooksTest do
     "assets/js/focus_in_place.test.mjs",
     "assets/js/copy_to_clipboard.test.mjs",
     "assets/js/release_modal_focus.test.mjs",
+    "assets/js/return_modal_focus.test.mjs",
     "assets/js/analytics.test.mjs",
     "assets/js/google_ads_consent.test.mjs",
     "assets/js/google_ads.test.mjs",

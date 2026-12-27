@@ -25,8 +25,10 @@ defmodule KanbanWeb.TaskLive.Components.AttachmentItems do
   server round trip and no JS hook), so every host gets it without handling
   an event. It stays inside the attachment row, and so inside the task modal's
   `[data-modal-container]`, which keeps a backdrop click from reaching the
-  modal's click-away handler. It deliberately binds no Escape key: the task
-  modal binds Escape on the window, and keeping that behaviour wins.
+  modal's click-away handler. Escape closes the lightbox alone: LiveView gives a
+  key to the focused element's own `phx-keydown` before any window binding, such
+  as the task modal's. So everything in the lightbox that can hold the focus
+  binds it (`close_on_escape/1`), the lightbox itself for a click on the image.
   """
 
   use KanbanWeb, :html
@@ -182,8 +184,10 @@ defmodule KanbanWeb.TaskLive.Components.AttachmentItems do
       class="hidden"
       role="dialog"
       aria-modal="true"
+      tabindex="-1"
+      {close_on_escape(@id)}
       aria-label={gettext("Preview of %{name}", name: @attachment.filename)}
-      style="position: fixed; inset: 0; z-index: 60; align-items: center; justify-content: center; padding: 24px;"
+      style="position: fixed; inset: 0; z-index: 60; align-items: center; justify-content: center; padding: 24px; outline: none;"
     >
       <div
         id={"#{@id}-backdrop"}
@@ -207,6 +211,7 @@ defmodule KanbanWeb.TaskLive.Components.AttachmentItems do
               id={"#{@id}-close"}
               class="btn btn-ghost btn-xs"
               phx-click={hide_lightbox(@id)}
+              {close_on_escape(@id)}
               style="color: var(--ink-2);"
             >
               {gettext("Close")}
@@ -222,6 +227,7 @@ defmodule KanbanWeb.TaskLive.Components.AttachmentItems do
               href={~p"/attachments/#{@attachment.id}/download"}
               aria-label={gettext("Download %{name}", name: @attachment.filename)}
               class="btn btn-ghost btn-xs"
+              {close_on_escape(@id)}
               style="color: var(--ink-2);"
             >
               {gettext("Download")}
@@ -238,6 +244,8 @@ defmodule KanbanWeb.TaskLive.Components.AttachmentItems do
     </div>
     """
   end
+
+  defp close_on_escape(id), do: %{"phx-keydown" => hide_lightbox(id), "phx-key" => "escape"}
 
   @doc """
   The JS that opens the lightbox `id` and moves focus to its first control,

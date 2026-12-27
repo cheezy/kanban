@@ -99,6 +99,11 @@ defmodule KanbanWeb.ArchiveLive.Index do
   end
 
   @impl true
+  def handle_event("close_date_menu", _params, socket) do
+    {:noreply, assign(socket, :date_menu_open, false)}
+  end
+
+  @impl true
   def handle_event("filter_date_range", params, socket) do
     {:noreply,
      socket

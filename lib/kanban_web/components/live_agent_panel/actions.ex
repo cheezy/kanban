@@ -124,7 +124,7 @@ defmodule KanbanWeb.LiveAgentPanel.Actions do
           <.button
             type="button"
             class="btn btn-error"
-            phx-click="release_task"
+            phx-click={focus_page() |> JS.push("release_task")}
             phx-value-id={@release.task_id}
             phx-disable-with={gettext("Release task")}
             data-release-confirm
@@ -136,6 +136,12 @@ defmodule KanbanWeb.LiveAgentPanel.Actions do
     </DelayedModal.delayed_modal>
     """
   end
+
+  # A release takes the button that opened the dialog away with its card, so the
+  # focus goes to the wall's right column or to the agent's own page first. This is
+  # WallOpener.focus_in_place/2 written out, since WallOpener calls this module.
+  defp focus_page,
+    do: JS.dispatch("stride:focus-in-place", to: "#wall-side, #agent-live-view")
 
   attr :comment, :map,
     required: true,
@@ -184,7 +190,12 @@ defmodule KanbanWeb.LiveAgentPanel.Actions do
           <div class="flex justify-end gap-2 flex-wrap">
             <%!-- The Close that asked sits below a thread that can be long, so
             the focus brings the question into view. --%>
-            <.button type="button" phx-click="keep_comment" phx-mounted={JS.focus()} data-comment-keep>
+            <.button
+              type="button"
+              phx-click={focus_draft(@thread) |> JS.push("keep_comment")}
+              phx-mounted={JS.focus()}
+              data-comment-keep
+            >
               {gettext("Keep editing")}
             </.button>
             <.button
@@ -214,6 +225,13 @@ defmodule KanbanWeb.LiveAgentPanel.Actions do
       </div>
     </DelayedModal.delayed_modal>
     """
+  end
+
+  # Keep editing goes away with its question. The focus goes to the text being
+  # written, or to Close when only files are waiting.
+  defp focus_draft(thread) do
+    JS.focus(to: "[data-comment-close]")
+    |> JS.focus(to: thread <> " textarea:not(:placeholder-shown)")
   end
 
   @doc "The focus ring of the panel's links and buttons."

@@ -1210,6 +1210,19 @@ defmodule KanbanWeb.ArchiveLiveTest do
       assert opened =~ "data-archive-date-to"
     end
 
+    test "Escape closes the date popover, and a second Escape does not open it again (D547)",
+         %{conn: conn, board: board, column: column} do
+      archive_on(column, "A Task", ~U[2026-01-15 12:00:00Z])
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+      render_click(view, "toggle_date_menu", %{})
+
+      view |> element("[data-archive-date-menu]") |> render_keydown(%{"key" => "Escape"})
+      refute has_element?(view, "[data-archive-date-menu]")
+
+      render_click(view, "close_date_menu", %{})
+      refute has_element?(view, "[data-archive-date-menu]")
+    end
+
     test "the date range filter uses the viewer's local day",
          %{conn: conn, board: board, column: column} do
       # 03:00 UTC on Jan 11 is 10 PM on Jan 10 in Toronto.

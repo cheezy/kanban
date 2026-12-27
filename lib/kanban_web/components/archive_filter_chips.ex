@@ -70,6 +70,7 @@ defmodule KanbanWeb.ArchiveFilterChips do
   attr :date_to, :any, default: nil
   attr :date_menu_open, :boolean, default: false
   attr :on_date_toggle, :string, required: true
+  attr :on_date_close, :string, required: true
   attr :on_date_apply, :string, required: true
   attr :on_date_clear, :string, required: true
 
@@ -125,6 +126,7 @@ defmodule KanbanWeb.ArchiveFilterChips do
         date_to={@date_to}
         menu_open={@date_menu_open}
         on_toggle={@on_date_toggle}
+        on_close={@on_date_close}
         on_apply={@on_date_apply}
         on_clear={@on_date_clear}
       />
@@ -138,6 +140,7 @@ defmodule KanbanWeb.ArchiveFilterChips do
   attr :date_to, :any, required: true
   attr :menu_open, :boolean, required: true
   attr :on_toggle, :string, required: true
+  attr :on_close, :string, required: true
   attr :on_apply, :string, required: true
   attr :on_clear, :string, required: true
 
@@ -156,9 +159,10 @@ defmodule KanbanWeb.ArchiveFilterChips do
     ~H"""
     <span
       style="position: relative; display: inline-flex;"
-      phx-click-away={@menu_open && @on_toggle}
+      phx-click-away={@menu_open && @on_close}
     >
       <button
+        id="archive-date-range-chip"
         type="button"
         data-archive-filter-chip="date-range"
         aria-haspopup="dialog"
@@ -183,6 +187,9 @@ defmodule KanbanWeb.ArchiveFilterChips do
         :if={@menu_open}
         data-archive-date-menu
         role="dialog"
+        aria-label={gettext("Date range")}
+        phx-window-keydown={close_date_menu(@on_close)}
+        phx-key="escape"
         style={[
           "position: absolute; left: 0; top: 28px; z-index: 10;",
           "background: var(--surface);",
@@ -192,7 +199,10 @@ defmodule KanbanWeb.ArchiveFilterChips do
           "padding: 10px; min-width: 220px;"
         ]}
       >
-        <form phx-submit={@on_apply} style="display: flex; flex-direction: column; gap: 8px;">
+        <form
+          phx-submit={close_date_menu(@on_apply)}
+          style="display: flex; flex-direction: column; gap: 8px;"
+        >
           <.input
             type="date"
             name="from"
@@ -211,7 +221,7 @@ defmodule KanbanWeb.ArchiveFilterChips do
             <button
               type="button"
               data-archive-date-clear
-              phx-click={@on_clear}
+              phx-click={close_date_menu(@on_clear)}
               style={[
                 "padding: 4px 10px; border-radius: 4px; font: inherit; font-size: 12px;",
                 "background: transparent; border: 1px solid var(--line);",
@@ -237,6 +247,10 @@ defmodule KanbanWeb.ArchiveFilterChips do
     </span>
     """
   end
+
+  # Every one of these events takes the popover away, so the focus goes back to
+  # the chip that opened it.
+  defp close_date_menu(event), do: event |> JS.push() |> JS.focus(to: "#archive-date-range-chip")
 
   # --- Active assignee chip + dropdown -------------------------------------
 

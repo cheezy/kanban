@@ -678,6 +678,20 @@ defmodule KanbanWeb.BoardLive.ShowTest do
       assert has_element?(show_live, "a[aria-label='Delete column'][phx-click*='delete_column']")
     end
 
+    test "each Delete column link has its column's id, so a dialog can return the focus to it (D547)",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      columns = [column_fixture(board), column_fixture(board)]
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}")
+
+      for column <- columns do
+        assert has_element?(
+                 view,
+                 "#columns-#{column.id} #column-#{column.id}-delete[aria-label='Delete column']"
+               )
+      end
+    end
+
     test "owner cannot see column drag handle on AI optimized board", %{conn: conn, user: user} do
       board = ai_optimized_board_fixture(user)
 

@@ -96,7 +96,7 @@ defmodule KanbanWeb.TaskLive.Components.AttachmentItemsTest do
       assert count(html, "#{lightbox}-panel #{lightbox}-content #{lightbox}-close") == 1
 
       # The Close button is the lightbox's first focusable control, so
-      # JS.focus_first lands on it, and nothing binds Escape.
+      # JS.focus_first lands on it.
       [first_control | _] =
         html |> doc() |> LazyHTML.query("#{lightbox} button, #{lightbox} a") |> Enum.to_list()
 
@@ -104,11 +104,30 @@ defmodule KanbanWeb.TaskLive.Components.AttachmentItemsTest do
                "#{@prefix}-attachment-42-lightbox-close"
              ]
 
-      refute html =~ "phx-key"
+      # A window binding would run beside the task modal's own.
       refute html =~ "phx-window-keydown"
 
       # The thumbnail replaces the type icon.
       assert count(html, "##{@prefix}-attachment-42 .hero-photo") == 0
+    end
+
+    test "Escape closes only the preview, wherever the focus is in it (D547)" do
+      html = render_list([attachment(%{id: 42})])
+      id = "#{@prefix}-attachment-42-lightbox"
+
+      closing = [
+        ["hide", %{"to" => "##{id}"}],
+        ["focus", %{"to" => "##{id}-open"}]
+      ]
+
+      # The lightbox itself, its Close button and its Download link.
+      for holder <- ["##{id}[tabindex='-1']", "##{id}-close", "##{id} a[href]"] do
+        assert attr(html, holder, "phx-key") == ["escape"]
+        assert [keydown] = attr(html, holder, "phx-keydown")
+        assert Jason.decode!(keydown) == closing
+      end
+
+      assert count(html, "##{id} :is(a, button, input, [tabindex='0']):not([phx-keydown])") == 2
     end
 
     test "renders a thumbnail for every raster type" do

@@ -156,6 +156,34 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
     refute has_element?(view, ~s([data-delayed-modal] button[aria-label="Close"]))
   end
 
+  describe "the return of the focus (D547)" do
+    test "Agents page: the release dialog's closing commands hold one return of focus",
+         %{conn: conn, team: team} do
+      task = claim(team)
+
+      for host <- @hosts do
+        html = conn |> open(host, team) |> ask(task) |> render() |> LazyHTML.from_document()
+        modal = LazyHTML.query(html, "[data-delayed-modal]:has(#{@dialog})")
+
+        pops = fn attribute ->
+          [commands] = LazyHTML.attribute(modal, attribute)
+          commands |> Jason.decode!() |> Enum.count(&match?(["pop_focus", _], &1))
+        end
+
+        assert {host, pops.("data-cancel"), pops.("phx-remove")} == {host, 0, 1}
+      end
+    end
+
+    test "each page has the control that takes the focus after a release",
+         %{conn: conn, team: team} do
+      claim(team)
+
+      for {host, target} <- [wall: "#wall-side", page: "#agent-live-view"] do
+        assert conn |> open(host, team) |> has_element?(target <> "[tabindex='-1']")
+      end
+    end
+  end
+
   for host <- @hosts do
     describe "release on the #{host} panel" do
       @host host

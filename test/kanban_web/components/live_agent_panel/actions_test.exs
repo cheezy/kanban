@@ -109,6 +109,25 @@ defmodule KanbanWeb.LiveAgentPanel.ActionsTest do
     end
   end
 
+  test "delayed modal: after a release the focus goes to a control that still exists" do
+    release = %{task_id: 7, identifier: "W7", title: "Task", agent_name: "Claude", opening: 1}
+
+    html =
+      (&Actions.release_dialog/1)
+      |> render_component(release: release)
+      |> LazyHTML.from_fragment()
+
+    [click] = html |> LazyHTML.query("[data-release-confirm]") |> LazyHTML.attribute("phx-click")
+
+    # Before the server takes the button that opened the dialog away.
+    assert [
+             ["dispatch", %{"event" => "stride:focus-in-place", "to" => to}],
+             ["push", %{"event" => "release_task"}]
+           ] = Jason.decode!(click)
+
+    assert to == "#wall-side, #agent-live-view"
+  end
+
   describe "actions/1 and release_task_as_owner/2 (D530)" do
     setup :setup_board
 
@@ -206,6 +225,22 @@ defmodule KanbanWeb.LiveAgentPanel.ActionsTest do
 
       assert target == "#comment-thread-agent_panel-2519"
       assert attribute(html, "[data-comment-close]", "phx-target") == [target]
+    end
+
+    test "Keep editing puts the focus back in the text, or on Close without one (D547)" do
+      html = comment_dialog([])
+      [keep] = attribute(html, "[data-comment-keep]", "phx-click")
+
+      assert Jason.decode!(keep) == [
+               ["focus", %{"to" => "[data-comment-close]"}],
+               [
+                 "focus",
+                 %{
+                   "to" => "#comment-thread-agent_panel-2519 textarea:not(:placeholder-shown)"
+                 }
+               ],
+               ["push", %{"event" => "keep_comment"}]
+             ]
     end
 
     test "the discard prompt takes the focus, so it is scrolled into view" do

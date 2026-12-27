@@ -40,6 +40,7 @@ import {install as installFocusAfterMove} from "./focus_after_move"
 import {install as installFocusInPlace} from "./focus_in_place"
 import {install as installCopyToClipboard} from "./copy_to_clipboard"
 import {install as installReleaseModalFocus} from "./release_modal_focus"
+import {install as installReturnModalFocus} from "./return_modal_focus"
 import {install as installAnalytics, signupHook as analyticsSignupHook} from "./analytics"
 import {install as installGoogleAdsConsent} from "./google_ads_consent"
 import {install as installGoogleAds, signupHook as googleAdsSignupHook} from "./google_ads"
@@ -139,6 +140,9 @@ installFocusInPlace(window)
 // the page to the caret it leaves behind. hide_modal/2 dispatches
 // "stride:release-focus" on the modal as its first command.
 installReleaseModalFocus(window, document)
+
+// Puts the keyboard focus back on what opened a modal, however it closes.
+installReturnModalFocus(window, document)
 
 // Close any open <details class="js-mobile-menu"> when the user presses Escape,
 // and return focus to its summary. Used by the marketing nav disclosure.

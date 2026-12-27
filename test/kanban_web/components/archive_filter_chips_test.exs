@@ -29,6 +29,7 @@ defmodule KanbanWeb.ArchiveFilterChipsTest do
           date_to: nil,
           date_menu_open: false,
           on_date_toggle: "toggle_date_menu",
+          on_date_close: "close_date_menu",
           on_date_apply: "filter_date_range",
           on_date_clear: "clear_date_range"
         },
@@ -50,10 +51,53 @@ defmodule KanbanWeb.ArchiveFilterChipsTest do
       date_to={@date_to}
       date_menu_open={@date_menu_open}
       on_date_toggle={@on_date_toggle}
+      on_date_close={@on_date_close}
       on_date_apply={@on_date_apply}
       on_date_clear={@on_date_clear}
     />
     """)
+  end
+
+  describe "archive_filter_chips/1 — the date range dialog by keyboard (D547)" do
+    @chip "#archive-date-range-chip"
+
+    setup do
+      %{html: [date_menu_open: true] |> Map.new() |> render_chips() |> LazyHTML.from_fragment()}
+    end
+
+    defp commands(html, selector, attribute) do
+      [commands] = html |> LazyHTML.query(selector) |> LazyHTML.attribute(attribute)
+      Jason.decode!(commands)
+    end
+
+    test "the dialog has a name", %{html: html} do
+      dialog = LazyHTML.query(html, "[data-archive-date-menu][role='dialog']")
+      assert LazyHTML.attribute(dialog, "aria-label") == ["Date range"]
+    end
+
+    test "Escape closes the dialog and returns the focus to its chip", %{html: html} do
+      dialog = LazyHTML.query(html, "[data-archive-date-menu]")
+
+      assert LazyHTML.attribute(dialog, "phx-key") == ["escape"]
+
+      assert commands(html, "[data-archive-date-menu]", "phx-window-keydown") ==
+               [["push", %{"event" => "close_date_menu"}], ["focus", %{"to" => @chip}]]
+    end
+
+    test "Apply returns the focus to the chip", %{html: html} do
+      assert commands(html, "[data-archive-date-menu] form", "phx-submit") ==
+               [["push", %{"event" => "filter_date_range"}], ["focus", %{"to" => @chip}]]
+    end
+
+    test "Clear returns the focus to the chip", %{html: html} do
+      assert commands(html, "[data-archive-date-clear]", "phx-click") ==
+               [["push", %{"event" => "clear_date_range"}], ["focus", %{"to" => @chip}]]
+    end
+
+    test "the chip that takes the focus is there once", %{html: html} do
+      chip = LazyHTML.query(html, @chip)
+      assert LazyHTML.attribute(chip, "data-archive-filter-chip") == ["date-range"]
+    end
   end
 
   describe "archive_filter_chips/1 — markers and structure" do
@@ -325,7 +369,6 @@ defmodule KanbanWeb.ArchiveFilterChipsTest do
       assert html =~ ~s(type="date")
       assert html =~ "data-archive-date-apply"
       assert html =~ "data-archive-date-clear"
-      assert html =~ ~s(phx-submit="filter_date_range")
     end
 
     test "an active range inverts the chip and shows a compact from – to label" do

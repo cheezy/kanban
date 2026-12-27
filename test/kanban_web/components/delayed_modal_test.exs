@@ -75,7 +75,7 @@ defmodule KanbanWeb.DelayedModalTest do
 
       root = root(html)
       assert [cancel] = LazyHTML.attribute(root, "data-cancel")
-      assert cancel =~ "phx-remove"
+      assert cancel =~ "#board-integrations-modal-3"
       assert [remove] = LazyHTML.attribute(root, "phx-remove")
       assert remove =~ "#board-integrations-modal-3"
 
@@ -177,8 +177,87 @@ defmodule KanbanWeb.DelayedModalTest do
     end
 
     test "hides the dialog at once by default" do
-      assert [["push", _], ["exec", %{"attr" => "phx-remove"}]] =
-               [] |> data_cancel() |> Jason.decode!()
+      assert [["push", _], ["dispatch", _] | hidden] = [] |> data_cancel() |> Jason.decode!()
+      assert "#comment-modal" in for(["hide", args] <- hidden, do: args["to"])
+    end
+  end
+
+  # Closing runs data-cancel, then the server removes the dialog, which runs its
+  # phx-remove. assets/js/return_modal_focus.test.mjs covers what the browser does.
+  describe "delayed_modal/1 — return of the focus (D547)" do
+    defp dialog(extra \\ [], body \\ "Body") do
+      assigns =
+        Keyword.merge(
+          [
+            id: "focus-modal",
+            label: "Release task",
+            show: true,
+            close_on_click_away: true,
+            on_cancel: Phoenix.LiveView.JS.push("cancel"),
+            inner_block: simple_inner(body)
+          ],
+          extra
+        )
+
+      (&DelayedModal.delayed_modal/1) |> render_component(assigns) |> LazyHTML.from_fragment()
+    end
+
+    defp commands(html, selector, attribute) do
+      [commands] = html |> LazyHTML.query(selector) |> LazyHTML.attribute(attribute)
+      Jason.decode!(commands)
+    end
+
+    defp returns(commands) do
+      Enum.count(commands, &match?(["pop_focus", _], &1)) +
+        Enum.count(commands, &match?(["dispatch", %{"event" => "stride:return-focus"}], &1))
+    end
+
+    test "delayed modal: each way of closing returns focus once" do
+      html = dialog()
+
+      # Escape and the × run data-cancel, and so does the click-away hook.
+      for {selector, attribute} <- [
+            {"[data-modal-container]", "phx-window-keydown"},
+            {"button[aria-label=Close]", "phx-click"}
+          ] do
+        assert [["exec", %{"attr" => "data-cancel", "to" => "#focus-modal"}]] =
+                 commands(html, selector, attribute)
+      end
+
+      cancel = commands(html, "#focus-modal", "data-cancel")
+      assert returns(cancel) == 0
+      refute Enum.any?(cancel, &match?(["exec", _], &1))
+
+      removed = commands(html, "#focus-modal", "phx-remove")
+      assert Enum.count(removed, &match?(["pop_focus", _], &1)) == 1
+      assert returns(removed) == 2
+    end
+
+    test "delayed modal: a dialog opened without a saved focus closes cleanly" do
+      html = dialog(on_cancel: %Phoenix.LiveView.JS{})
+
+      assert ["dispatch", %{"event" => "stride:save-focus", "to" => "#focus-modal"}] =
+               html |> commands("#focus-modal", "phx-mounted") |> hd()
+
+      assert html |> commands("#focus-modal", "data-cancel") |> returns() == 0
+
+      assert ["dispatch", %{"event" => "stride:return-focus", "to" => "#focus-modal"}] =
+               html |> commands("#focus-modal", "phx-remove") |> List.last()
+    end
+
+    test "delayed modal: a nested dialog returns focus to the first one" do
+      [first, second] = for opening <- [1, 2], do: dialog(opening: opening)
+
+      # Each one saves and returns its own, by its own id.
+      for {html, id} <- [{first, "#focus-modal-1"}, {second, "#focus-modal-2"}],
+          attribute <- ["phx-mounted", "phx-remove"] do
+        targets =
+          for ["dispatch", %{"event" => event, "to" => to}] <- commands(html, id, attribute),
+              event != "stride:release-focus",
+              do: to
+
+        assert targets == [id]
+      end
     end
   end
 

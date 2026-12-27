@@ -244,7 +244,58 @@ defmodule KanbanWeb.CoreComponentsTest do
       [first | rest] = CoreComponents.hide_modal("my-modal").ops
 
       assert first == ["dispatch", %{event: "stride:release-focus", to: "#my-modal"}]
-      refute Enum.any?(rest, &match?(["dispatch", _], &1))
+      refute Enum.any?(rest, &match?(["dispatch", %{event: "stride:release-focus"}], &1))
+    end
+
+    test "show_modal saves the focus before it moves it into the modal" do
+      ops = CoreComponents.show_modal("my-modal").ops
+
+      assert hd(ops) == ["dispatch", %{event: "stride:save-focus", to: "#my-modal"}]
+      assert ["focus_first", _] = List.last(ops)
+    end
+
+    test "hide_modal ends with the return of the focus, the pushed one first" do
+      assert [["pop_focus", _], ["dispatch", returned]] =
+               "my-modal" |> CoreComponents.hide_modal() |> Map.get(:ops) |> Enum.take(-2)
+
+      assert returned == %{event: "stride:return-focus", to: "#my-modal"}
+    end
+
+    test "modal/1 leaves the return of the focus to its removal" do
+      assigns = %{cancel: Phoenix.LiveView.JS.push("cancel")}
+
+      html =
+        ~H"""
+        <CoreComponents.modal id="my-modal" label="Confirm" show on_cancel={@cancel}>
+          Body
+        </CoreComponents.modal>
+        """
+        |> rendered_to_string()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#my-modal")
+
+      [cancel] = LazyHTML.attribute(html, "data-cancel")
+      assert Jason.decode!(cancel) == concealed(assigns.cancel)
+
+      [removed] = LazyHTML.attribute(html, "phx-remove")
+      assert removed |> Jason.decode!() |> Enum.count(&match?(["pop_focus", _], &1)) == 1
+    end
+
+    defp concealed(js),
+      do:
+        js
+        |> CoreComponents.conceal_modal("my-modal")
+        |> Map.get(:ops)
+        |> Jason.encode!()
+        |> Jason.decode!()
+
+    test "conceal_modal is hide_modal without the return of the focus" do
+      concealed = CoreComponents.conceal_modal("my-modal").ops
+
+      assert concealed ==
+               "my-modal" |> CoreComponents.hide_modal() |> Map.get(:ops) |> Enum.drop(-2)
+
+      refute Enum.any?(concealed, &match?(["pop_focus", _], &1))
     end
 
     test "hide_modal keeps a caller's commands ahead of the focus release" do

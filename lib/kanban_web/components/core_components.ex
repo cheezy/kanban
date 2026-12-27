@@ -591,7 +591,8 @@ defmodule KanbanWeb.CoreComponents do
       </.modal>
 
   JS commands may be passed to the `:on_cancel` to configure
-  the closing/cancel event, for example:
+  the closing/cancel event. They must lead to the modal's removal, which
+  returns the keyboard focus. For example:
 
       <.modal id="confirm" label="Confirm" on_cancel={JS.navigate(~p"/posts")}>
         This is another modal.
@@ -620,7 +621,7 @@ defmodule KanbanWeb.CoreComponents do
       id={@id}
       phx-mounted={@show && show_modal(@id)}
       phx-remove={hide_modal(@id)}
-      data-cancel={JS.exec(@on_cancel, "phx-remove")}
+      data-cancel={conceal_modal(@on_cancel, @id)}
       class="relative z-50 hidden"
     >
       <div
@@ -689,9 +690,14 @@ defmodule KanbanWeb.CoreComponents do
   `overflow: hidden`. It belongs to that modal, so a closing modal's
   `hide_modal/2` cannot unlock the page under a modal that has just opened,
   and no lock outlives the modal's removal (D482).
+
+  It first dispatches `stride:save-focus` on the modal, on which
+  `assets/js/return_modal_focus.js` remembers what had the focus, for
+  `hide_modal/2` to return it there.
   """
   def show_modal(js \\ %JS{}, id) when is_binary(id) do
     js
+    |> JS.dispatch("stride:save-focus", to: "##{id}")
     |> JS.show(to: "##{id}")
     |> JS.show(
       to: "##{id}-bg",
@@ -703,16 +709,32 @@ defmodule KanbanWeb.CoreComponents do
   end
 
   @doc """
-  Builds the JS commands that dismiss a modal revealed by `show_modal/2`
-  (backdrop fade-out, container transition, scroll-lock release, and focus
-  restoration).
+  Builds the JS commands that dismiss a modal revealed by `show_modal/2`: those
+  of `conceal_modal/2`, then the return of the focus.
+
+  The focus goes to the element of the last `JS.push_focus/1`, and then to what
+  had it when the modal opened, for an opener that pushed none
+  (`assets/js/return_modal_focus.js`). Run it once for each closing: a second
+  `JS.pop_focus/1` would take the focus one opener too far back (D547).
+  """
+  def hide_modal(js \\ %JS{}, id) do
+    js
+    |> conceal_modal(id)
+    |> JS.pop_focus()
+    |> JS.dispatch("stride:return-focus", to: "##{id}")
+  end
+
+  @doc """
+  Builds the JS commands that take a modal off the screen (backdrop fade-out,
+  container transition and scroll-lock release) and leave the return of the focus
+  to `hide_modal/2`, which its removal runs.
 
   It first dispatches `stride:release-focus` on the modal, which
   `assets/js/release_modal_focus.js` answers by blurring the focused field and
   clearing the selection. Without it, Safari leaves the caret where the removed
   field was, at the end of the page, and scrolls down to it.
   """
-  def hide_modal(js \\ %JS{}, id) do
+  def conceal_modal(js \\ %JS{}, id) do
     js
     |> JS.dispatch("stride:release-focus", to: "##{id}")
     |> JS.hide(
@@ -722,7 +744,6 @@ defmodule KanbanWeb.CoreComponents do
     |> hide("##{id}-container")
     |> JS.hide(to: "##{id}", transition: {"block", "block", "hidden"})
     |> JS.remove_attribute("data-scroll-lock", to: "##{id}")
-    |> JS.pop_focus()
   end
 
   @doc """
