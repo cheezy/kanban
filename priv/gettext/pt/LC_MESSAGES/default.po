@@ -79,6 +79,7 @@ msgstr "Sair"
 #: lib/kanban_web/emails/audit_stream_email.ex
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
 #: lib/kanban_web/live/user_live/notification_preferences.ex
+#: lib/kanban_web/live/user_live/settings.ex
 #: lib/kanban_web/live/user_live/settings_components.ex
 #, elixir-autogen, elixir-format
 msgid "Settings"
@@ -4139,6 +4140,7 @@ msgstr "Promover filhos para Pronto"
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #: lib/kanban_web/emails/announcement_email.ex
 #: lib/kanban_web/emails/digest_email.ex
+#: lib/kanban_web/live/review_live.ex
 #: lib/kanban_web/live/review_live.html.heex
 #, elixir-autogen, elixir-format
 msgid "Review queue"

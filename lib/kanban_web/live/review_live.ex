@@ -45,7 +45,10 @@ defmodule KanbanWeb.ReviewLive do
 
   @impl true
   def mount(params, _session, socket) do
-    {:ok, load_queue(socket, params["task"])}
+    {:ok,
+     socket
+     |> assign(:page_title, gettext("Review queue"))
+     |> load_queue(params["task"])}
   end
 
   @impl true
