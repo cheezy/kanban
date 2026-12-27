@@ -233,6 +233,68 @@ defmodule Kanban.Agents.UpNextTest do
       assert Enum.map(rows, & &1.reason) == [:waiting_for_missing, :waiting_for_missing]
     end
 
+    test "up next: an archived unfinished dependency is named as archived", ctx do
+      first = ctx.cols["Backlog"] |> task_fixture(%{title: "The first"}) |> archive()
+      task = waiting(ctx, first)
+
+      # Its own status is Open again when somebody saves it so in the form.
+      for status <- [:blocked, :open] do
+        task |> Repo.reload!() |> set(%{status: status})
+        assert %{ready: [], blocked_count: 1, blocked: [row]} = UpNext.read(ctx.scope)
+        assert reasons(row) == [{:waiting_for_archived, named(first)}]
+        assert next_id(ctx) == nil
+      end
+    end
+
+    test "up next: a completed archived dependency does not hold a task up", ctx do
+      done = ctx.cols["Done"] |> task_fixture() |> set(%{status: :completed}) |> archive()
+      task = ctx |> ready() |> set(%{dependencies: [done.identifier]})
+
+      assert %{ready: [%{id: id}], blocked: []} = UpNext.read(ctx.scope)
+      assert {id, next_id(ctx)} == {task.id, task.id}
+    end
+
+    test "up next: a deleted dependency keeps today's reason", ctx do
+      first = task_fixture(ctx.cols["Backlog"])
+      ctx |> ready() |> set(%{dependencies: [first.identifier]})
+      # `Tasks.delete_task/2` refuses to delete a task another one waits for.
+      Repo.delete!(first)
+
+      assert [row] = UpNext.read(ctx.scope).blocked
+      assert reasons(row) == [:waiting_for_missing]
+    end
+
+    test "up next: both dependencies are named, each with its own state", ctx do
+      [open, second] = for _ <- 1..2, do: task_fixture(ctx.cols["Backlog"])
+      [archived, older] = for _ <- 1..2, do: ctx.cols["Backlog"] |> task_fixture() |> archive()
+      task = ready(ctx)
+
+      # In the order the task lists them, the first of each state.
+      for {listed, shown} <- [
+            {[open, second, archived], [waiting_for: open, waiting_for_archived: archived]},
+            {[archived, older, open], [waiting_for_archived: archived, waiting_for: open]}
+          ] do
+        task |> Repo.reload!() |> set(%{dependencies: Enum.map(listed, & &1.identifier)})
+        assert [row] = UpNext.read(ctx.scope).blocked
+        assert reasons(row) == for({state, task} <- shown, do: {state, named(task)})
+      end
+
+      gone = [archived.identifier, "W999999", open.identifier, "W999998"]
+      task |> Repo.reload!() |> set(%{dependencies: gone})
+      assert [row] = UpNext.read(ctx.scope).blocked
+
+      assert reasons(row) ==
+               [
+                 {:waiting_for_archived, named(archived)},
+                 :waiting_for_missing,
+                 {:waiting_for, named(open)}
+               ]
+    end
+
+    defp archive(task), do: set(task, %{archived_at: DateTime.utc_now(:second)})
+    defp named(task), do: %{identifier: task.identifier, title: task.title}
+    defp reasons(row), do: [row.reason | Map.get(row, :also, [])]
+
     # Edge case: a task that shares files with one in Doing or Review.
     test "a task that shares files with one in progress is shown with that task", ctx do
       task = ready(ctx, %{key_files: @shared})

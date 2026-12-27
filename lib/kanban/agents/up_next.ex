@@ -24,9 +24,14 @@ defmodule Kanban.Agents.UpNext do
   A task in Ready that somebody saved as In Progress or Completed is never handed out, so
   it is with those that cannot start, until its status is corrected (D536).
 
+  A task that waits for an archived task that was never completed cannot start either,
+  and says so, since nobody will finish that one (D546). A completed one counts as done,
+  archived or not. When a task waits for several, its row names the first of each state:
+  unfinished, archived, and no longer on the board.
+
   A read takes two queries whatever the number of boards and tasks: the tasks somebody
   works on, whose files no other task can have, and the tasks in Ready. When one of the
-  rows shown waits for another task, a third reads those tasks' titles.
+  rows shown waits for another task, a third reads those tasks' titles and states.
   """
 
   import Ecto.Query, only: [from: 2, join: 5, subquery: 1, where: 3]
@@ -49,21 +54,25 @@ defmodule Kanban.Agents.UpNext do
 
   @typedoc """
   Why a task cannot start: its status In Progress without a claim, or Completed, whatever
-  else it waits for; the first task it waits for; a task it waits for that is not on its
-  board; its status Blocked with nothing left to wait for; or the task in progress it
-  shares a file with.
+  else it waits for; the first unfinished task it waits for; the first archived one; a
+  task it waits for that is not on its board; its status Blocked with nothing left to
+  wait for; or the task in progress it shares a file with.
   """
   @type reason ::
           :in_progress
           | :completed
           | {:waiting_for, named_task()}
+          | {:waiting_for_archived, named_task()}
           | :waiting_for_missing
           | :blocked
           | {:shares_files, map()}
 
   @type named_task :: %{identifier: String.t(), title: String.t()}
 
-  @typedoc "A task. Only one that cannot start has a `reason`."
+  @typedoc """
+  A task. Only one that cannot start has a `reason`, and only one that waits for tasks in
+  more than one state has `also`, the reasons after the first.
+  """
   @type row :: %{
           required(:id) => integer(),
           required(:identifier) => String.t(),
@@ -72,7 +81,8 @@ defmodule Kanban.Agents.UpNext do
           required(:priority) => atom(),
           required(:board_id) => integer(),
           required(:assigned_to) => map(),
-          optional(:reason) => reason()
+          optional(:reason) => reason(),
+          optional(:also) => [reason()]
         }
 
   @typedoc """
@@ -219,7 +229,7 @@ defmodule Kanban.Agents.UpNext do
 
   # The status goes first when finishing what the task waits for would not free it.
   defp reason(%{barred_by: status}, _held) when status in [:in_progress, :completed], do: status
-  defp reason(%{unmet: [identifier | _]}, _held), do: {:waiting_for, identifier}
+  defp reason(%{unmet: [_ | _] = identifiers}, _held), do: {:waiting_for, identifiers}
   defp reason(%{barred_by: :blocked}, _held), do: :blocked
 
   defp reason(row, held) do
@@ -229,16 +239,17 @@ defmodule Kanban.Agents.UpNext do
     end
   end
 
-  # The rows, with the title of each task one of them waits for. It is read on the
+  # The rows, with the title and the state of each task they wait for. It is read on the
   # boards of the card, so a task the viewer cannot see is never named.
   defp named(blocked, restrict) do
     tasks = blocked |> waited_for() |> tasks_named(restrict)
 
     for {row, reason} <- blocked,
-        do: row |> Map.take(@row_keys) |> Map.put(:reason, name(reason, row.board_id, tasks))
+        do: row |> Map.take(@row_keys) |> Map.merge(reasons(reason, row.board_id, tasks))
   end
 
-  defp waited_for(blocked), do: for({_row, {:waiting_for, name}} <- blocked, uniq: true, do: name)
+  defp waited_for(blocked),
+    do: for({_row, {:waiting_for, names}} <- blocked, name <- names, uniq: true, do: name)
 
   defp tasks_named([], _restrict), do: %{}
 
@@ -247,20 +258,30 @@ defmodule Kanban.Agents.UpNext do
       join: c in assoc(t, :column),
       as: :column,
       where: t.identifier in ^identifiers,
-      select: {{c.board_id, t.identifier}, %{identifier: t.identifier, title: t.title}}
+      select:
+        {{c.board_id, t.identifier}, not is_nil(t.archived_at),
+         %{identifier: t.identifier, title: t.title}}
     )
     |> restrict.()
     |> Repo.all()
-    |> Map.new()
+    |> Map.new(fn {key, archived?, task} ->
+      {key, {if(archived?, do: :waiting_for_archived, else: :waiting_for), task}}
+    end)
   end
 
   # An identifier holds on its own board only.
-  defp name({:waiting_for, identifier}, board_id, tasks) do
-    case tasks do
-      %{{^board_id, ^identifier} => task} -> {:waiting_for, task}
-      _not_on_the_board -> :waiting_for_missing
+  defp reasons({:waiting_for, identifiers}, board_id, tasks) do
+    identifiers
+    |> Enum.map(&Map.get(tasks, {board_id, &1}, :waiting_for_missing))
+    |> Enum.uniq_by(&state/1)
+    |> case do
+      [reason] -> %{reason: reason}
+      [reason | also] -> %{reason: reason, also: also}
     end
   end
 
-  defp name(reason, _board_id, _tasks), do: reason
+  defp reasons(reason, _board_id, _tasks), do: %{reason: reason}
+
+  defp state({state, _task}), do: state
+  defp state(state), do: state
 end

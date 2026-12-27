@@ -132,7 +132,7 @@ defmodule KanbanWeb.AgentsLive.Components.UpNext do
         >
           {gettext("Assigned to %{name}", name: name)}
         </span>
-        <span :if={reason = @row[:reason]} data-up-next-reason style="min-width: 0;">
+        <span :for={reason <- reasons(@row)} data-up-next-reason style="min-width: 0;">
           {reason(reason)}
         </span>
       </span>
@@ -160,6 +160,12 @@ defmodule KanbanWeb.AgentsLive.Components.UpNext do
 
   defp none_ready(0), do: gettext("Nothing is ready to start.")
   defp none_ready(_blocked), do: gettext("No task can start yet.")
+
+  defp reasons(%{reason: reason} = row), do: [reason | Map.get(row, :also, [])]
+  defp reasons(_ready_row), do: []
+
+  defp reason({:waiting_for_archived, task}),
+    do: gettext("Waiting for %{task}, which is archived", task: label(task))
 
   defp reason({:waiting_for, task}), do: gettext("Waiting for %{task}", task: label(task))
 

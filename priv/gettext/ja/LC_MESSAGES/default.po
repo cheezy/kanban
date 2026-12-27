@@ -23049,3 +23049,8 @@ msgstr "Stride · アーカイブ"
 #, elixir-autogen, elixir-format
 msgid "Stride · Metrics"
 msgstr "Stride · メトリクス"
+
+#: lib/kanban_web/live/agents_live/components/up_next.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting for %{task}, which is archived"
+msgstr "アーカイブ済みの %{task} の完了待ち"

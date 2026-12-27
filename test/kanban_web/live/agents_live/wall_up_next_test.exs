@@ -195,6 +195,28 @@ defmodule KanbanWeb.AgentsLive.WallUpNextTest do
       assert {ready(view), blocked(view)} == {[waiting.identifier], []}
     end
 
+    test "Agents page: archiving a dependency changes the reason on the open card", ctx do
+      first = task_fixture(ctx.team.cols["Backlog"], %{title: "The first"})
+      waiting = task_fixture(ctx.team.cols["Ready"])
+      {:ok, waiting} = Tasks.update_task(waiting, %{dependencies: [first.identifier]})
+      view = wall(ctx.conn)
+      row = "[data-up-next-task=#{waiting.identifier}]"
+      # The whole text, as the reason without the archive begins the same way.
+      reason = fn text -> has_element?(view, "#{row} [data-up-next-reason]", text) end
+      plain = "Waiting for #{first.identifier} The first"
+
+      assert blocked(view) == [waiting.identifier]
+      assert reason.(~r/^\s*#{plain}\s*$/)
+
+      {:ok, archived} = Tasks.archive_task(first)
+      assert blocked(view) == [waiting.identifier]
+      assert reason.("#{plain}, which is archived")
+
+      {:ok, _task} = Tasks.unarchive_task(archived)
+      assert blocked(view) == [waiting.identifier]
+      assert reason.(~r/^\s*#{plain}\s*$/)
+    end
+
     test "Task form: saving In Progress on a Ready task changes the open card", ctx do
       task = task_fixture(ctx.team.cols["Ready"])
       view = wall(ctx.conn)

@@ -73,6 +73,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Up next says when a task waits for an archived one.** A task that depends on a task archived before it was done can never start, and the Agents page only named the task it waits for. It now says that the task is archived. A task that waits for several tasks also says when one of the others is archived or was deleted.
 - **Finished today keeps up with who completed a task.** An open Agents page kept the old name in its **Finished today** list when someone changed **Completed By Agent** on a task, when the person who completed it got a new name, or a new email if they have no name, and when that person deleted their account after leaving the board. The list now updates by itself.
 - **Resending an invitation no longer says it was sent.** **Resend** in the workspace settings said **Invitation sent again.** even when the mail server refused the email. It now says that a new link is being emailed and that the earlier link no longer works, so you know to choose **Resend** again if nothing arrives.
 - **An agent that only sends heartbeats is no longer called Silent.** An open Agents page did not hear of heartbeats, so an agent busy with one long piece of work turned Quiet after 2 minutes and Silent after 30, and asked for your attention for nothing. The page now checks the agent's last signal before it changes the light, and an agent that starts to report again is Active within 15 seconds.

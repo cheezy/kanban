@@ -148,7 +148,8 @@ When tasks are ready and **Working** is 0, it says *No agent is working.*
 Then it says how many tasks in Ready cannot start yet, as in *2 tasks in Ready cannot start yet*, and lists the first 3 with the reason:
 
 - *Waiting for* and the task it waits for. When it waits for several, the first one that isn't done is named.
-- *Waiting for a task that is no longer on the board*, when the task it waits for was deleted. Remove that dependency to let the task start.
+- *Waiting for* and the task it waits for, *which is archived*, when that task was archived before it was done. Nobody will finish it there, so restore it from the archive, or remove the dependency to let the task start. An archived task that was completed counts as done and holds nothing up.
+- *Waiting for a task that is no longer on the board*, when the task it waits for was deleted. Remove that dependency to let the task start. A task that waits for several tasks can give up to three of these reasons: one for the first that isn't done, one for the first that is archived and one for those that were deleted.
 - *Marked as blocked*, when its status is Blocked and it waits for no other task.
 - *Marked as in progress*, when someone saved it with the status In Progress but no agent has claimed it, or *Marked as completed*, when someone saved it with the status Completed. This is the reason even if the task waits for another one too, because finishing that one would not help. Agents never take such a task: set its status to Open in the task form, or move the task to the column it belongs in.
 - *Shares files with* a task in Doing or Review, *which is in progress*. It can start when that task is done. A claimed task that someone saves as Open or Blocked still counts as in progress until its claim expires.

@@ -115,6 +115,7 @@ defmodule KanbanWeb.AgentsLive.Components.UpNextTest do
 
     for {reason, shown} <- [
           {{:waiting_for, other}, "Waiting for W9 First"},
+          {{:waiting_for_archived, other}, "Waiting for W9 First, which is archived"},
           {:waiting_for_missing, "Waiting for a task that is no longer on the board"},
           {:blocked, "Marked as blocked"},
           {:in_progress, "Marked as in progress"},
@@ -124,6 +125,18 @@ defmodule KanbanWeb.AgentsLive.Components.UpNextTest do
       html = render(blocked: [row(1, reason: reason)])
       assert text(html, "[data-up-next-reason]") == shown
     end
+  end
+
+  test "a task that waits for tasks in different states says each reason" do
+    archived = {:waiting_for_archived, %{identifier: "W8", title: "Second"}}
+    html = render(blocked: [waiting(1, also: [archived, :waiting_for_missing])])
+
+    assert html |> all("[data-up-next-reason]") |> Enum.map(&squish(LazyHTML.text(&1))) ==
+             [
+               "Waiting for W9 First",
+               "Waiting for W8 Second, which is archived",
+               "Waiting for a task that is no longer on the board"
+             ]
   end
 
   test "each task links to its page, or to the board for a viewer who may only read it" do
@@ -184,6 +197,28 @@ defmodule KanbanWeb.AgentsLive.Components.UpNextTest do
            }
   end
 
+  # Edge case: "Every Locale: the new text" (D546).
+  test "the archived reason is translated in every web locale" do
+    reason = {:waiting_for_archived, %{identifier: "W9", title: "First"}}
+
+    shown =
+      for locale <- @locales, into: %{} do
+        Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+          {locale, text(render(blocked: [row(1, reason: reason)]), "[data-up-next-reason]")}
+        end)
+      end
+
+    assert shown == %{
+             "en" => "Waiting for W9 First, which is archived",
+             "de" => "Wartet auf W9 First, das archiviert ist",
+             "es" => "Esperando a W9 First, que está archivada",
+             "fr" => "En attente de W9 First, qui est archivée",
+             "ja" => "アーカイブ済みの W9 First の完了待ち",
+             "pt" => "Aguardando W9 First, que está arquivada",
+             "zh" => "等待已归档的 W9 First"
+           }
+  end
+
   test "every text is translated in every language" do
     card = [
       ready: [row(1, assigned_to: %{name: "Ada", email: nil})],
@@ -192,6 +227,7 @@ defmodule KanbanWeb.AgentsLive.Components.UpNextTest do
               Enum.with_index(
                 [
                   {:waiting_for, %{identifier: "W9", title: "X"}},
+                  {:waiting_for_archived, %{identifier: "W9", title: "X"}},
                   :waiting_for_missing,
                   :blocked,
                   :in_progress,
