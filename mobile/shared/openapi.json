@@ -11801,7 +11801,7 @@
                 "type": "null"
               }
             ],
-            "description": "The agent's task in Doing, or null."
+            "description": "The agent's task in Doing, or null. For an app version that shows nothing else of what an agent does (app_version below 1.1.0 by default, from the device record), title is a display text in the device's language: the agent's state in front of the title of its most urgent task in Doing, as in Implementing · Add the member table, and +2 more at the end when it holds others. Show it as it is and never parse it. From that version on it is the plain title. current_tasks always has the plain titles."
           },
           "current_tasks": {
             "type": "array",
@@ -11857,7 +11857,7 @@
       },
       "MeAgentCurrentTask": {
         "type": "object",
-        "description": "An agent's task in Doing.",
+        "description": "An agent's task in Doing. title is a display text for an app version below 1.1.0: see current_task on MeAgent.",
         "required": [
           "identifier",
           "title"

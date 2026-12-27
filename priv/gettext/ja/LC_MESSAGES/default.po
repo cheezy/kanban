@@ -20830,6 +20830,7 @@ msgstr "エージェントのアクティビティから認証情報を削除"
 
 #: lib/kanban_web/components/activity_log.ex
 #: lib/kanban_web/components/agent_hook_outcome.ex
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
 #, elixir-autogen, elixir-format
 msgid "%{hook} failed"
 msgstr "%{hook} 失敗"
@@ -23444,3 +23445,21 @@ msgstr "この書き直しは終了しました。"
 #, elixir-autogen, elixir-format
 msgid "Written from issues that are not in the bundle: %{keys}"
 msgstr "バンドルにない課題から書かれています: %{keys}"
+
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
+#, elixir-autogen, elixir-format
+msgctxt "app agent row"
+msgid "+%{count} more"
+msgstr "他 %{count} 件"
+
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
+#, elixir-autogen, elixir-format
+msgctxt "app agent row"
+msgid "Has a question for you"
+msgstr "あなたへの質問があります"
+
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
+#, elixir-autogen, elixir-format
+msgctxt "app agent row"
+msgid "Needs your permission"
+msgstr "あなたの許可が必要です"

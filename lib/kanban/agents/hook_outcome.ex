@@ -17,7 +17,8 @@ defmodule Kanban.Agents.HookOutcome do
       failed task in Doing still counts as working.
 
   The fields reach the apps only in Phase 11: `KanbanWeb.API.Me.AgentJSON`
-  keeps its own key list.
+  keeps its own key list. Until then an old app version gets the failed hook's name as
+  text (`KanbanWeb.API.Me.AgentRowText`).
   """
 
   alias Kanban.AgentActivity.HeldClaim

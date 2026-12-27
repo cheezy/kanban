@@ -21,7 +21,8 @@ defmodule Kanban.Agents.TaskStep do
 
   Only step names and times reach the roster, never a reason or a command.
   The fields reach the apps only in Phase 11 (section 13.4):
-  `KanbanWeb.API.Me.AgentJSON` keeps its own key list.
+  `KanbanWeb.API.Me.AgentJSON` keeps its own key list. Until then an old app version gets
+  the step's name as text (`KanbanWeb.API.Me.AgentRowText`).
   """
 
   alias Kanban.AgentActivity.HeldClaim

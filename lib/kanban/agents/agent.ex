@@ -23,7 +23,8 @@ defmodule Kanban.Agents.Agent do
   own `failed` is true when any of its current tasks is failed; it is a state
   beside the status, not a status, so a failed agent in Doing still counts as
   working. GET /api/me/agents orders its agents by them
-  (`Kanban.Agents.Wall.order_agents/1`) and does not return any of them until Phase 11.
+  (`Kanban.Agents.Wall.order_agents/1`) and does not return any of them until Phase 11;
+  an old app version gets them as text (`KanbanWeb.API.Me.AgentRowText`).
 
   `signal` is the light of the agent's live claims
   (`Kanban.AgentActivity.Liveness`, Live Agent View design section 10.1).

@@ -112,6 +112,22 @@ mobile_min_versions =
 
 config :kanban, :mobile_min_versions, mobile_min_versions
 
+# The first app version per platform that shows what an agent does by itself. An older one
+# gets it as text in front of the task's title (Kanban.Devices.AppPolicy.agent_text?/1).
+# Unset, or not MAJOR.MINOR.PATCH, keeps the default in AppPolicy.
+config :kanban,
+       :mobile_live_agents_versions,
+       for(
+         {platform, variable} <- [
+           ios: "STRIDE_IOS_LIVE_AGENTS_VERSION",
+           android: "STRIDE_ANDROID_LIVE_AGENTS_VERSION"
+         ],
+         value = System.get_env(variable),
+         value != "",
+         into: %{},
+         do: {platform, value}
+       )
+
 # App links (W2764): the ids KanbanWeb.AppLinksController lists in
 # /.well-known/apple-app-site-association and /.well-known/assetlinks.json,
 # documented in docs/universal-links.md. Every value is public (no key or

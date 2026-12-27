@@ -20924,6 +20924,7 @@ msgstr "Identifiant supprimé de l'activité de l'agent"
 
 #: lib/kanban_web/components/activity_log.ex
 #: lib/kanban_web/components/agent_hook_outcome.ex
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
 #, elixir-autogen, elixir-format
 msgid "%{hook} failed"
 msgstr "%{hook} a échoué"
@@ -23571,3 +23572,21 @@ msgstr "Cette réécriture a été close."
 #, elixir-autogen, elixir-format
 msgid "Written from issues that are not in the bundle: %{keys}"
 msgstr "Rédigé à partir de tickets absents du paquet : %{keys}"
+
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
+#, elixir-autogen, elixir-format
+msgctxt "app agent row"
+msgid "+%{count} more"
+msgstr "+%{count} de plus"
+
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
+#, elixir-autogen, elixir-format
+msgctxt "app agent row"
+msgid "Has a question for you"
+msgstr "A une question pour vous"
+
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
+#, elixir-autogen, elixir-format
+msgctxt "app agent row"
+msgid "Needs your permission"
+msgstr "Demande votre autorisation"

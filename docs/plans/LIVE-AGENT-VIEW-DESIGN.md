@@ -335,7 +335,7 @@ A timestamped list of every activity event and hook-run start or outcome for the
 
 Asked for on 2026-12-10, to compare the web and the mobile apps while wrong agent states are being found in the apps (question G of [§4.3](#43-open-questions-for-the-redesign)). It ships first, in Phase 2, in the agent detail panel `/agents` has today, and moves into the live panel in Phase 9 ([§23](#23-phased-delivery)).
 
-A collapsed section at the foot of the panel shows this agent's entry exactly as `GET /api/me/agents` sends it to the viewer. That covers working, stuck, the current tasks with their `via`, last active, and the signal and step fields once they exist ([§13.4](#134-the-mobile-apps)). It also shows the decisions summary's `agents_working`.
+A collapsed section at the foot of the panel shows this agent's entry exactly as `GET /api/me/agents` sends it to the viewer, apart from the text an app below 1.1.0 gets in the current task's title ([§13.4](#134-the-mobile-apps)). That covers working, stuck, the current tasks with their `via`, last active, and the signal and step fields once they exist ([§13.4](#134-the-mobile-apps)). It also shows the decisions summary's `agents_working`.
 
 - It shows what the viewer's own app would show, built by the same function as the API response (`KanbanWeb.API.Me.AgentJSON` over the shared roster). It never builds a copy of the payload that could drift from it.
 - It is shown to everyone who can see the agent. It holds nothing the page does not already show, only in the apps' shape.
@@ -632,6 +632,7 @@ The iOS and Android apps show the roster through `GET /api/me/agents` and the `m
 |---|---|
 | `agents` stays one entry per agent | The shipped iOS app keys a row by owner and name (`AgentRow.id`), so two entries with one name would collide. |
 | New `current_tasks` | Each with `identifier`, `title`, `via` (the subagent part of the claimer's name, or null), and with the live view `step`, `step_started_at`, `signal` and `last_signal_at`. `current_task` stays. |
+| Text for old versions (W3413) | An app version below 1.1.0 gets the agent's state in front of `current_task`'s title, in the device's language, since it shows nothing else of it. No key changes, and `current_tasks` keeps the plain titles. |
 | `stuck` stays | True when any current task is Silent (live-capable) or past the 60-minute rule (legacy). A new `signal` on the agent is its worst task's. |
 | `agents_working` | Counts claims and sessions between tasks ([§13.3](#133-roster-rules)). |
 | New `between_tasks` | On each agent: a list of its sessions between tasks, each with `activity` and `last_signal_at`. The session key is never sent to the apps. |

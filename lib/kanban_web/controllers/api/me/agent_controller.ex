@@ -12,7 +12,9 @@ defmodule KanbanWeb.API.Me.AgentController do
 
   It runs behind the `:device_api` pipeline, so `:current_scope` and
   `:current_device` come from `KanbanWeb.Plugs.AuthenticateDeviceToken`. The
-  roster's "today" counts are taken in the device's time zone, else UTC.
+  roster's "today" counts are taken in the device's time zone, else UTC, and its app
+  version decides whether `current_task` says what the agent does
+  (`KanbanWeb.API.Me.AgentJSON`).
   Both routes are plan-gated with `:mobile_app` (design §10): the person's
   plan first. The roster then leaves out every board outside the plan; the
   after_goal read finds the goal as the web finds its board (404 for a goal on
@@ -37,7 +39,8 @@ defmodule KanbanWeb.API.Me.AgentController do
 
     with :ok <- check_user(scope) do
       render(conn, :index,
-        overview: Agents.list_agents_for_app(scope, timezone: time_zone(device))
+        overview: Agents.list_agents_for_app(scope, timezone: time_zone(device)),
+        device: device
       )
     end
   end

@@ -19,6 +19,10 @@ defmodule KanbanWeb.AgentsLive.AppsView do
   API takes them in the device's, so the two agree whenever the device and the
   browser share a zone.
 
+  An app older than `Kanban.Devices.AppPolicy.live_agents_versions/0` gets the agent's
+  state in front of the current task's title. That depends on the device, so here the
+  title is the plain one.
+
   The result is shown only in the panel: it is never logged or flashed.
   """
 

@@ -1,7 +1,7 @@
 defmodule Kanban.Devices.AppPolicy do
   @moduledoc """
-  What the server tells the mobile apps about themselves: the minimum app
-  version per platform, and the phone guard limits
+  What the server decides by the mobile apps' version, the minimum per platform and
+  which versions need an agent's state as text, and the phone guard limits
   (docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md §7.2, §7.3).
 
   ## The version header
@@ -27,6 +27,14 @@ defmodule Kanban.Devices.AppPolicy do
   those would lock out curl, scripts and older tools while protecting
   nothing. The minimum exists to move old store builds onto a version the
   API still serves, not to authenticate the client.
+
+  ## The agent text
+
+  `agent_text?/1` says whether a device's app shows an agent's state only when the
+  server puts it into text (`KanbanWeb.API.Me.AgentRowText`, W3413): its version is
+  below `live_agents_versions/0`, the first of each platform that shows the state
+  itself. It goes by the version the device reported about itself, which a channel has
+  as well as a request, and chooses a text only, never what the person may see.
   """
 
   alias Kanban.Reviews.MobileGuard
@@ -40,6 +48,11 @@ defmodule Kanban.Devices.AppPolicy do
       store_url: "https://play.google.com/store/apps/details?id=com.stridelikeaboss.app"
     }
   }
+
+  @live_agents_versions %{ios: "1.1.0", android: "1.1.0"}
+
+  # The version a device reports, which some apps send with the build number.
+  @app_version_format ~r/\A(\d{1,4}\.\d{1,4}\.\d{1,4})(?: \(\d{1,9}\))?\z/
 
   # A bounded header: no request can make the regex work on a long string.
   @max_header_bytes 64
@@ -66,6 +79,47 @@ defmodule Kanban.Devices.AppPolicy do
   def min_versions do
     configured = Application.get_env(:kanban, :mobile_min_versions, %{})
     Map.new(@platforms, &{&1, merge_platform(&1, configured)})
+  end
+
+  @doc """
+  The first app version of each platform that shows an agent's state itself, from
+  `config :kanban, :mobile_live_agents_versions` over the built-in default of 1.1.0,
+  read at call time. A value that is not `MAJOR.MINOR.PATCH` keeps the default.
+  """
+  @spec live_agents_versions() :: %{ios: String.t(), android: String.t()}
+  def live_agents_versions do
+    configured =
+      case Application.get_env(:kanban, :mobile_live_agents_versions, %{}) do
+        %{} = versions -> versions
+        _other -> %{}
+      end
+
+    Map.new(@live_agents_versions, fn {platform, default} ->
+      {platform, valid_version(Map.get(configured, platform), default)}
+    end)
+  end
+
+  @doc """
+  Whether the app on `device` needs an agent's state as text. A device with no version,
+  one that does not parse or an unknown platform does not.
+  """
+  @spec agent_text?(map() | nil) :: boolean()
+  def agent_text?(%{platform: platform, app_version: version})
+      when platform in @platforms and is_binary(version) do
+    case Regex.run(@app_version_format, version, capture: :all_but_first) do
+      [version] -> below?(version, Map.fetch!(live_agents_versions(), platform))
+      nil -> false
+    end
+  end
+
+  def agent_text?(_device), do: false
+
+  # A part with a leading zero ("1.00.0") is no version.
+  defp below?(version, limit) do
+    case Version.parse(version) do
+      {:ok, parsed} -> Version.compare(parsed, limit) == :lt
+      :error -> false
+    end
   end
 
   @doc """

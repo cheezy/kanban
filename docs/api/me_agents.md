@@ -107,9 +107,9 @@ on `/agents`, so what needs a person is first
 An agent in more than one of these takes the first. A step counts from its
 start, or from the claim when no step is known, and a task in Review from when
 it went there. Equal agents come by name, then by owner, so the order is the
-same on every read until something changes. The response does not say that an
-agent waits for its user or that its hook failed, so the first two places have
-no key of their own.
+same on every read until something changes. No key says that an agent waits for
+its user or that its hook failed; only the
+[text for older apps](#the-text-for-older-apps) does.
 
 A subagent's work is rolled up under its parent agent, on `/agents` and here
 alike (`Kanban.Agents.list_rolled_up_agents_from/2`). A subagent is named
@@ -152,7 +152,8 @@ still in `goals`.
   **Silent** for an agent that reports live, and **Stuck** only for one that
   does not (see [the signal light](../live-agent-view.md#the-signal-light)).
   The iPhone and Android apps show Stuck for both until they change in a later
-  release (Phase 11, the mobile apps, in the plan for the live agent view). The
+  release (Phase 11, the mobile apps, in the plan for the live agent view), but
+  for a Silent agent the [text for older apps](#the-text-for-older-apps) says so. The
   30 and 60 minutes are defaults: `silent_minutes` and `stuck_minutes` under
   `config :kanban, Kanban.Agents` set them, so a Stride server can run with
   other values.
@@ -160,7 +161,8 @@ still in `goals`.
   Dormant agents are left out of the list, as `/agents` leaves them out, so
   `dormant` is always `false` here. The field stays so older apps still
   decode the list.
-- `current_task` is its task in Doing, or `null`.
+- `current_task` is its task in Doing, or `null`. An older app gets a
+  [text about the agent](#the-text-for-older-apps) in its `title`.
 - `current_tasks` lists every task the agent holds in Doing or Review, Doing
   first and newest activity first within each, or `[]` when it is idle. Each
   item carries only `identifier`, `title`, `column` (`doing` or `review`) and
@@ -190,6 +192,44 @@ or `stuck`, and it is never the `current_task` or in `current_tasks`. It is stil
 did, so `today`, `last_7d` and `last_active_at` count it, and so does
 `dormant`. An agent whose only tasks are archived stays in the list as
 `idle`.
+
+#### The text for older apps
+
+App 1.0 shows `current_task` as its identifier and title, and nothing else of
+what the agent does. So for a device whose `app_version` is below 1.1.0, the
+`title` of `current_task` is a display text with the agent's state in front of
+the task's title:
+
+| `title` | When |
+|---|---|
+| `Needs your permission · Add the member table` | The agent [waits for its user](post_tasks_id_activity.md#waiting-for-the-user) to allow something |
+| `Has a question for you · Add the member table` | It waits for an answer |
+| `after_doing failed · Add the member table` | The latest hook failed. The command is never sent |
+| `Silent · Add the member table` | It reports live and has sent no signal for 30 minutes |
+| `Implementing · Add the member table` | None of these: the step it is in, by the name `/agents` gives it |
+
+The first two rows are for the user's own agents. Only its own user can answer
+an agent, so another person's agent reads `Needs permission · …` or
+`Asked a question · …` instead, as on `/agents`.
+
+The first row that applies is the one used. An agent with several tasks in
+Doing shows the one that comes first on `/agents`, with its own `identifier`,
+and the text ends with ` · +2 more` for the others. An agent that does not
+report live keeps the plain title. The text is in the device's language, on one
+line, and holds no time (`KanbanWeb.API.Me.AgentRowText`).
+
+It is a text for old versions and not a new meaning of the field: show it as it
+is and never parse it. From 1.1.0 on, `title` is the plain title, and
+`current_tasks` has the plain titles for every version. The version is the one
+in the [device record](me_devices.md), not the one in the `X-Stride-App`
+header, so an app that was updated gets the text until it sends its new
+`app_version` with `PUT /api/me/devices/current`. A device with no version, or
+one that is not `MAJOR.MINOR.PATCH` with an optional build number, gets the
+plain title. The [`me:agents` channel](me_channels.md) pushes the same text.
+
+A deployment changes the 1.1.0 for a platform with
+`STRIDE_IOS_LIVE_AGENTS_VERSION` or `STRIDE_ANDROID_LIVE_AGENTS_VERSION`, then
+restarts (`config :kanban, :mobile_live_agents_versions`).
 
 ### goals
 

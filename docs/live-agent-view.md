@@ -397,7 +397,7 @@ The list is read from the most recent tasks on your boards, so a very old task c
 - **Today** and **Last 7 days**, its task counts.
 - **Last active** and **Agents working**.
 
-Each time is in your time zone with its UTC time beside it. It is built the same way as the answer of `GET /api/me/agents`, which the apps use.
+Each time is in your time zone with its UTC time beside it. It is built the same way as the answer of `GET /api/me/agents`, which the apps use. Version 1.0 of the apps also shows what the agent is doing in front of the current task's title, as in *Implementing · Add the member table*; here the title is always the plain one.
 
 If your plan does not include the apps it says *Your plan doesn't include the Stride apps, so they show nothing for this agent.* If the apps do not list the agent it says *The Stride apps don't list this agent.*
 

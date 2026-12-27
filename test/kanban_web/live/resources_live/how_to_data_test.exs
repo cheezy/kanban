@@ -1045,9 +1045,9 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       # emails render in the account's language. A file whose every with_locale call pins "en" (the
       # audit stream payload, whose labels are English whatever the locale)
       # renders in no account's language, so it is left out. The guide's
-      # section is about emails, so the push payload builder and the person
-      # API's fallback controller (W2760), which render in each device's
-      # language rather than the account's, are left out too. So is the
+      # section is about emails, so the push payload builder, the person
+      # API's fallback controller (W2760) and its agent text (W3413), which
+      # render in each device's language rather than the account's, are left out too. So is the
       # release list's confirmation email (W2905), which renders in the
       # language the visitor signed up in: a subscriber need not have an
       # account at all.
@@ -1057,6 +1057,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
           &(&1 in [
               "lib/kanban/push/payload_builder.ex",
               "lib/kanban_web/controllers/api/me/fallback_controller.ex",
+              "lib/kanban_web/controllers/api/me/agent_row_text.ex",
               "lib/kanban/subscribers/notifier.ex"
             ])
         )

@@ -1,0 +1,250 @@
+defmodule KanbanWeb.API.Me.AgentRowTextTest do
+  @moduledoc """
+  Unit tests for `KanbanWeb.API.Me.AgentRowText`, the state in front of a task's title
+  for the app versions that show nothing else of it (W3413).
+  """
+  use ExUnit.Case, async: true
+
+  alias Kanban.Agents.Agent
+  alias KanbanWeb.API.Me.AgentRowText
+
+  @claimed ~U[2026-06-01 09:00:00Z]
+  @failing "mix test --secret hunter2"
+
+  # A task in Doing as the roster of a live agent has it.
+  defp doing(id, fields) do
+    Map.merge(
+      %{
+        id: id,
+        identifier: "W#{id}",
+        title: "Task #{id}",
+        column: :doing,
+        claimed_at: @claimed,
+        step: nil,
+        step_started_at: nil,
+        waiting_since: nil,
+        live_reporting: true,
+        signal: :active,
+        failed: false,
+        stuck: false,
+        last_hook_outcome: nil,
+        user_wait: nil
+      },
+      fields
+    )
+  end
+
+  defp waiting(kind),
+    do: %{signal: :waiting_for_you, user_wait: %{kind: kind, started_at: @claimed}}
+
+  defp failed(hook) do
+    %{
+      failed: true,
+      signal: :failed,
+      last_hook_outcome: %{hook: hook, state: "failed", attempt: 1, failed_command: @failing}
+    }
+  end
+
+  defp legacy(fields \\ %{}), do: Map.merge(%{live_reporting: false, signal: nil}, fields)
+
+  defp agent([]), do: %Agent{name: "Claude", owner_key: "7", status: :idle}
+
+  defp agent([first | _] = tasks) do
+    %Agent{
+      name: "Claude",
+      owner_key: "7",
+      status: :working,
+      current_task: Map.take(first, [:identifier, :title, :claimed_at]),
+      current_tasks: tasks
+    }
+  end
+
+  # The agent's owner, unless another user is given.
+  defp reader(locale \\ "en", user_id \\ 7), do: %{locale: locale, user_id: user_id}
+
+  defp title(tasks, locale \\ "en", user_id \\ 7) do
+    tasks
+    |> agent()
+    |> AgentRowText.current_task(reader(locale, user_id))
+    |> Map.fetch!(:title)
+  end
+
+  describe "current_task/2" do
+    for {step, label} <- [
+          {"claim", "Claimed"},
+          {"before_doing", "before_doing"},
+          {"explorer", "Exploring"},
+          {"planner", "Planning"},
+          {"implementation", "Implementing"},
+          {"reviewer", "Reviewing"},
+          {"after_doing", "after_doing"},
+          {"complete", "Completing"},
+          {"before_review", "before_review"},
+          {"review_gate", "Review gate"}
+        ] do
+      test "each known step gives its label in front of the title: #{step}" do
+        assert title([doing(1, %{step: unquote(step)})]) == unquote("#{label} · Task 1")
+      end
+    end
+
+    test "the identifier is the task's own" do
+      assert [doing(1, %{step: "planner"})] |> agent() |> AgentRowText.current_task(reader()) ==
+               %{identifier: "W1", title: "Planning · Task 1"}
+    end
+
+    test "a wait for permission and a wait with a question each give their own text" do
+      assert title([doing(1, waiting(:permission))]) == "Needs your permission · Task 1"
+      assert title([doing(1, waiting(:question))]) == "Has a question for you · Task 1"
+    end
+
+    test "another person's waiting agent does not ask the reader to answer" do
+      assert title([doing(1, waiting(:permission))], "en", 8) == "Needs permission · Task 1"
+      assert title([doing(1, waiting(:question))], "en", 8) == "Asked a question · Task 1"
+      assert title([doing(1, waiting(:other))], "en", 8) == "Task 1"
+    end
+
+    test "an agent with no owner does not ask the reader to answer" do
+      agent = %{agent([doing(1, waiting(:permission))]) | owner_key: "none"}
+
+      assert %{title: "Needs permission · Task 1"} = AgentRowText.current_task(agent, reader())
+    end
+
+    test "a wait of another kind says that the agent waits" do
+      assert title([doing(1, waiting(:other))]) == "Waiting for you · Task 1"
+    end
+
+    test "a failed hook names the hook and never the command" do
+      assert title([doing(1, failed("after_doing"))]) == "after_doing failed · Task 1"
+    end
+
+    test "a Silent task says so, whatever its step" do
+      assert title([doing(1, %{signal: :silent, stuck: true, step: "implementation"})]) ==
+               "Silent · Task 1"
+    end
+
+    test "a waiting agent whose hook also failed shows the wait" do
+      both = "after_doing" |> failed() |> Map.merge(waiting(:question))
+
+      assert title([doing(1, both)]) == "Has a question for you · Task 1"
+    end
+
+    test "an agent with three Doing tasks shows the most urgent and '+2 more'" do
+      tasks = [
+        doing(1, %{step: "implementation"}),
+        doing(2, failed("before_doing")),
+        doing(3, %{signal: :silent, stuck: true})
+      ]
+
+      assert tasks |> agent() |> AgentRowText.current_task(reader()) ==
+               %{identifier: "W2", title: "before_doing failed · Task 2 · +2 more"}
+    end
+
+    test "a task in Review is neither shown nor counted" do
+      tasks = [
+        doing(1, %{step: "planner"}),
+        doing(2, %{column: :review, waiting_since: @claimed, awaiting_review: true})
+      ]
+
+      assert title(tasks) == "Planning · Task 1"
+    end
+
+    test "a legacy agent keeps its current task as it is" do
+      tasks = [doing(1, legacy()), doing(2, legacy(%{stuck: true}))]
+      agent = agent(tasks)
+
+      assert AgentRowText.current_task(agent, reader()) == agent.current_task
+    end
+
+    test "a legacy agent whose hook failed keeps the plain title" do
+      failed = "before_doing" |> failed() |> Map.merge(legacy())
+
+      assert title([doing(1, failed)]) == "Task 1"
+    end
+
+    test "a stuck task that sent a step and no heartbeat keeps the plain title" do
+      assert title([doing(1, %{step: "planner", signal: nil, stuck: true})]) == "Task 1"
+    end
+
+    # The app's pill says Stuck here, as the Silent task sets it.
+    test "a task that waits for the user comes before a Silent one" do
+      tasks = [doing(1, %{signal: :silent, stuck: true}), doing(2, waiting(:permission))]
+
+      assert title(tasks) == "Needs your permission · Task 2 · +1 more"
+    end
+
+    # The app's pill says Stuck here, so the row names the task that is stuck.
+    test "a stuck legacy task beside a live one is named with its plain title" do
+      tasks = [doing(1, %{step: "planner"}), doing(2, legacy(%{stuck: true}))]
+
+      assert tasks |> agent() |> AgentRowText.current_task(reader()) ==
+               %{identifier: "W2", title: "Task 2 · +1 more"}
+    end
+
+    test "an unknown step and no step keep readable text" do
+      assert title([doing(1, %{step: "teleport"})]) == "Working · Task 1"
+      assert title([doing(1, %{step: nil})]) == "Working · Task 1"
+    end
+
+    test "an idle agent keeps current_task nil" do
+      assert [] |> agent() |> AgentRowText.current_task(reader()) == nil
+    end
+
+    test "a title with line breaks stays on one line" do
+      assert title([doing(1, %{step: "planner", title: "\nAdd\r\nthe\u2028member\ttable\n"})]) ==
+               "Planning · Add the member table"
+    end
+
+    test "a title cannot turn the reading direction of the text" do
+      assert title([
+               doing(1, %{step: "planner", title: "Add \u202Ethe\u2066 table"}),
+               doing(2, %{step_started_at: ~U[2026-06-01 10:00:00Z]})
+             ]) == "Planning · Add the table · +1 more"
+    end
+
+    test "a title of line breaks alone leaves the state" do
+      assert title([doing(1, %{step: "planner", title: "\n\n"})]) == "Planning"
+    end
+
+    states = [
+      permission: %{signal: :waiting_for_you, user_wait: %{kind: :permission, started_at: nil}},
+      question: %{signal: :waiting_for_you, user_wait: %{kind: :question, started_at: nil}},
+      wait: %{signal: :waiting_for_you, user_wait: %{kind: :other, started_at: nil}},
+      failed: %{signal: :failed, last_hook_outcome: %{hook: "after_doing", state: "failed"}},
+      silent: %{signal: :silent},
+      claim: %{step: "claim"},
+      explorer: %{step: "explorer"},
+      planner: %{step: "planner"},
+      implementation: %{step: "implementation"},
+      reviewer: %{step: "reviewer"},
+      complete: %{step: "complete"},
+      review_gate: %{step: "review_gate"},
+      working: %{step: nil}
+    ]
+
+    for locale <- Gettext.known_locales(KanbanWeb.Gettext) -- ["en"] do
+      test "every shipped locale has a text for every state: #{locale}" do
+        english =
+          for {name, fields} <- unquote(Macro.escape(states)),
+              text = title([doing(1, fields)], unquote(locale)),
+              text == title([doing(1, fields)]),
+              do: name
+
+        assert english == []
+      end
+
+      test "the count of other tasks is translated: #{locale}" do
+        tasks = [doing(1, %{}), doing(2, %{}), doing(3, %{})]
+        more = tasks |> title(unquote(locale)) |> String.split(" · ") |> List.last()
+
+        assert more =~ "2"
+        refute more == "+2 more"
+      end
+    end
+
+    test "the caller's own locale stays as it was" do
+      Gettext.put_locale(KanbanWeb.Gettext, "fr")
+      assert title([doing(1, %{step: "planner"})], "de") == "Plant · Task 1"
+      assert Gettext.get_locale(KanbanWeb.Gettext) == "fr"
+    end
+  end
+end

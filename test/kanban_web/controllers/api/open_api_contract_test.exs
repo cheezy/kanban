@@ -2279,7 +2279,8 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       }
 
       %{
-        index: AgentJSON.index(%{overview: %{agents: [agent], goals: [entry]}}),
+        overview: %{agents: [agent], goals: [entry]},
+        index: AgentJSON.index(%{overview: %{agents: [agent], goals: [entry]}, device: nil}),
         after_goal: AgentJSON.after_goal(%{goal: goal})
       }
     end
@@ -2313,6 +2314,25 @@ defmodule KanbanWeb.API.OpenApiContractTest do
 
       refute Map.has_key?(after_goal.data, :output)
       refute Map.has_key?(agent.owner, :email)
+    end
+
+    test "the response matches the OpenAPI contract for an old and a new version",
+         %{spec: spec, overview: overview} do
+      [agent] = overview.agents
+      [task] = agent.current_tasks
+      live = Map.merge(task, %{id: 1, step: "planner", live_reporting: true})
+      overview = %{overview | agents: [%{agent | current_tasks: [live]}]}
+
+      for {version, title} <- [{"1.0.0", "Planning · T"}, {"1.1.0", "T"}] do
+        device = %{platform: :android, app_version: version, locale: "en", user_id: 7}
+        body = AgentJSON.index(%{overview: overview, device: device})
+
+        json = body |> Jason.encode!() |> Jason.decode!()
+        ref = %{"$ref" => "#/components/schemas/MeAgentsResponse"}
+
+        assert [%{current_task: %{title: ^title}}] = body.data.agents
+        assert KanbanWeb.OpenApiSchemaValidator.validate(json, ref, spec) == :ok
+      end
     end
 
     test "the enums are the values the app can receive", %{spec: spec} do

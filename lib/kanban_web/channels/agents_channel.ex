@@ -36,7 +36,7 @@ defmodule KanbanWeb.AgentsChannel do
   (`KanbanWeb.MeChannel.check_access/1`) and stops the channel when they
   fail, then re-reads the person's boards and re-subscribes both topics,
   dropping the boards they lost, then reads `Kanban.Agents.list_agents_for_app/2`
-  in the device's time zone and renders it with
+  in the device's time zone and renders it for that device with
   `KanbanWeb.API.Me.AgentJSON.index/1`, so the push is exactly what
   `GET /api/me/agents` returns for the same device. It pushes only when that
   full state differs from the last one pushed, and never a partial diff.
@@ -127,7 +127,7 @@ defmodule KanbanWeb.AgentsChannel do
 
     socket
     |> assign(:goals, overview.goals)
-    |> MeChannel.push_changed("agents", AgentJSON.index(%{overview: overview}))
+    |> MeChannel.push_changed("agents", AgentJSON.index(%{overview: overview, device: device}))
     |> schedule_silent_rebuild(Sessions.next_silent_at(overview.agents))
   end
 

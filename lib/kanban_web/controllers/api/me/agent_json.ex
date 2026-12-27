@@ -18,30 +18,49 @@ defmodule KanbanWeb.API.Me.AgentJSON do
   key, token or board (LIVE-AGENT-VIEW-DESIGN.md §13.4). `status` keeps its
   three values; such an agent counts toward the working count instead.
 
+  An app version that shows nothing else of what an agent does gets its state in front of
+  `current_task`'s title (`KanbanWeb.API.Me.AgentRowText`, W3413), in the device's
+  language. The keys are the same, and `current_tasks` always has the plain titles.
+
   An agent's owner is named by id and name only, never by email. A goal's
   after_goal attempt carries no output: no web page shows it (decision 9).
   """
 
   alias Kanban.Agents.Agent
+  alias Kanban.Devices.AppPolicy
+  alias Kanban.Locales
   alias Kanban.Tasks.AfterGoalAttempt
   alias Kanban.Tasks.Task
+  alias KanbanWeb.API.Me.AgentRowText
 
-  @doc "The roster and the open goals its agents work on."
-  def index(%{overview: %{agents: agents, goals: goals}}) do
-    %{data: %{agents: Enum.map(agents, &agent/1), goals: Enum.map(goals, &goal/1)}}
+  @doc "The roster and the open goals its agents work on, for the app on `device`."
+  def index(%{overview: %{agents: agents, goals: goals}, device: device}) do
+    reader =
+      if AppPolicy.agent_text?(device),
+        do: %{locale: Locales.resolve(device.locale), user_id: device.user_id}
+
+    %{
+      data: %{
+        agents: Enum.map(agents, &agent(&1, reader)),
+        goals: Enum.map(goals, &goal/1)
+      }
+    }
   end
 
   @doc "A goal's last after_goal attempt."
   def after_goal(%{goal: %Task{} = goal}), do: %{data: attempt(goal)}
 
-  @doc "One agent of the roster."
-  def agent(%Agent{} = agent) do
+  @doc """
+  One agent of the roster. With a `reader`, its `current_task` has the agent's state in
+  front of the title, as `KanbanWeb.API.Me.AgentRowText.current_task/2` writes it.
+  """
+  def agent(%Agent{} = agent, reader \\ nil) do
     agent
     |> Map.take([:name, :status, :stuck, :dormant, :today, :last_7d, :via])
     |> Map.merge(%{
       owner: owner(agent.owner),
       last_active_at: utc(agent.last_active_at),
-      current_task: current_task(agent.current_task),
+      current_task: current_task(agent, reader),
       current_tasks: Enum.map(agent.current_tasks, &held_task/1),
       between_tasks: Enum.map(agent.between_tasks, &between_task/1)
     })
@@ -78,10 +97,13 @@ defmodule KanbanWeb.API.Me.AgentJSON do
   defp owner(%{id: id, name: name}), do: %{id: id, name: name}
   defp owner(_owner), do: nil
 
-  defp current_task(%{identifier: identifier, title: title}),
+  defp current_task(agent, nil), do: named_task(agent.current_task)
+  defp current_task(agent, reader), do: agent |> AgentRowText.current_task(reader) |> named_task()
+
+  defp named_task(%{identifier: identifier, title: title}),
     do: %{identifier: identifier, title: title}
 
-  defp current_task(_task), do: nil
+  defp named_task(_task), do: nil
 
   # Only these four keys leave: no description or other task content (W3173).
   # `claimed_at` is already a UTC DateTime, or nil for an unclaimed task.

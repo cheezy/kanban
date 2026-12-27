@@ -19,6 +19,26 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>See what each agent is doing in the Stride app.</strong>
+              The app's Agents tab now says it in front of the task's title,
+              with no app update: the step the agent is in, such as
+              <em>W2711 · Implementing · Add the member table</em>,
+              <em>Needs your permission</em> or <em>Has a question for you</em>
+              when your agent waits for you (<em>Needs permission</em> or
+              <em>Asked a question</em> for another person's),
+              <em>after_doing failed</em> when a hook
+              failed, and <em>Silent</em> when its signals have stopped. With
+              several tasks in Doing the row shows the most urgent one and ends
+              with <em>+2 more</em>. The text is in the device's language. An
+              agent on a plugin that does not report live keeps the plain
+              title. This is for app versions before 1.1.0;
+              <code>GET /api/me/agents</code> and the <code>me:agents</code>
+              channel give later ones the plain title. A deployment changes the
+              version with <code>STRIDE_IOS_LIVE_AGENTS_VERSION</code> and
+              <code>STRIDE_ANDROID_LIVE_AGENTS_VERSION</code>. See
+              <code>docs/api/me_agents.md</code>.
+            </li>
+            <li>
               <strong>Hear when an agent you follow waits for its user.</strong>
               Two minutes after an agent you follow has asked for permission or
               asked a question, Stride notifies you if it still waits. An agent

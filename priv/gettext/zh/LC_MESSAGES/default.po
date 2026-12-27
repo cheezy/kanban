@@ -20833,6 +20833,7 @@ msgstr "已从代理活动中删除凭据"
 
 #: lib/kanban_web/components/activity_log.ex
 #: lib/kanban_web/components/agent_hook_outcome.ex
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
 #, elixir-autogen, elixir-format
 msgid "%{hook} failed"
 msgstr "%{hook} 失败"
@@ -23447,3 +23448,21 @@ msgstr "此重写已关闭。"
 #, elixir-autogen, elixir-format
 msgid "Written from issues that are not in the bundle: %{keys}"
 msgstr "根据不在包中的问题编写：%{keys}"
+
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
+#, elixir-autogen, elixir-format
+msgctxt "app agent row"
+msgid "+%{count} more"
+msgstr "还有 %{count} 项"
+
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
+#, elixir-autogen, elixir-format
+msgctxt "app agent row"
+msgid "Has a question for you"
+msgstr "有问题要问您"
+
+#: lib/kanban_web/controllers/api/me/agent_row_text.ex
+#, elixir-autogen, elixir-format
+msgctxt "app agent row"
+msgid "Needs your permission"
+msgstr "需要您的授权"

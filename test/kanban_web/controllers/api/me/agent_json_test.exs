@@ -1,12 +1,62 @@
 defmodule KanbanWeb.API.Me.AgentJSONTest do
   @moduledoc """
   Unit tests for `KanbanWeb.API.Me.AgentJSON.agent/1`'s `current_tasks` and
-  `via` keys (W3173) and its `between_tasks` key (W3258).
+  `via` keys (W3173), its `between_tasks` key (W3258) and the state in front of
+  `current_task`'s title (W3413).
   """
   use ExUnit.Case, async: true
 
   alias Kanban.Agents.Agent
   alias KanbanWeb.API.Me.AgentJSON
+
+  defp live_agent do
+    held = %{
+      id: 1,
+      identifier: "W1",
+      title: "Build it",
+      column: :doing,
+      claimed_at: ~U[2026-11-20 09:00:00Z],
+      step: "implementation",
+      live_reporting: true,
+      signal: :active
+    }
+
+    %Agent{
+      name: "Claude",
+      status: :working,
+      current_task: %{identifier: "W1", title: "Build it"},
+      current_tasks: [held]
+    }
+  end
+
+  defp rendered(app_version, locale \\ "en-US") do
+    device = %{platform: :ios, app_version: app_version, locale: locale, user_id: 7}
+    overview = %{agents: [live_agent()], goals: []}
+    assert %{data: %{agents: [agent]}} = AgentJSON.index(%{overview: overview, device: device})
+    agent
+  end
+
+  describe "index/1 by the device's app version (W3413)" do
+    test "an old version gets the state and a new one the plain title" do
+      assert rendered("1.0.0").current_task ==
+               %{identifier: "W1", title: "Implementing · Build it"}
+
+      assert rendered("1.1.0").current_task == %{identifier: "W1", title: "Build it"}
+    end
+
+    test "only the title differs, and current_tasks keeps the plain titles" do
+      old = rendered("1.0.0")
+
+      assert Map.delete(old, :current_task) == "1.1.0" |> rendered() |> Map.delete(:current_task)
+      assert [%{title: "Build it"}] = old.current_tasks
+    end
+
+    test "a device locale of de-AT gives German and an unknown one English" do
+      assert rendered("1.0.0", "de-AT").current_task.title == "Implementiert · Build it"
+      assert rendered("1.0.0", "ko").current_task.title == "Implementing · Build it"
+      assert rendered("1.0.0", nil).current_task.title == "Implementing · Build it"
+    end
+  end
 
   describe "agent/1" do
     test "AgentJSON renders current_tasks for an agent with two claims" do

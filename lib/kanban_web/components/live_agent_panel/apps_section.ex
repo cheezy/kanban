@@ -7,7 +7,8 @@ defmodule KanbanWeb.LiveAgentPanel.AppsSection do
   to the iPhone and Android apps, plus the decisions summary's
   `agents_working` — as labelled plain text, never as raw JSON. Every time
   shows in the viewer's zone through `<.local_time>`, with its UTC value
-  beside it. `KanbanWeb.LiveAgentPanel` owns the section's heading and
+  beside it. The current task's title is the plain one, as
+  `KanbanWeb.AgentsLive.AppsView` says. `KanbanWeb.LiveAgentPanel` owns the section's heading and
   collapse; this module owns only what the expanded section shows.
   """
   use KanbanWeb, :html

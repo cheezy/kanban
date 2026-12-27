@@ -298,7 +298,10 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       assert %{"data" => %{"agents" => [agent]}} = after_events
       assert [item] = agent["current_tasks"]
       assert Map.keys(item) |> Enum.sort() == ~w(claimed_at column identifier title)
-      assert agent["current_task"] == %{"identifier" => task.identifier, "title" => "Build it"}
+      assert item["title"] == "Build it"
+
+      assert agent["current_task"] ==
+               %{"identifier" => task.identifier, "title" => "Planning · Build it"}
 
       [before_agent] = before["data"]["agents"]
       assert Map.keys(agent) |> Enum.sort() == Map.keys(before_agent) |> Enum.sort()
@@ -330,19 +333,24 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       )
       |> Repo.update!()
 
-      # The page has the wait, and the answer does not.
+      # The page has the wait, and the answer has it as text for this old app only (W3413).
       assert [%{signal: :waiting_for_you}] = Kanban.Agents.list_agents(scope: ctx.scope)
       assert %{"data" => %{"agents" => [agent]}} = body = get.()
 
       assert silent["stuck"] == true
-      assert agent == %{silent | "stuck" => false}
+      assert silent["current_task"]["title"] == "Silent · Asks its user"
+      assert agent["current_task"]["title"] == "Needs your permission · Asks its user"
+
+      assert Map.delete(agent, "current_task") ==
+               Map.delete(%{silent | "stuck" => false}, "current_task")
+
       assert agent["status"] == "working"
       assert [task] = agent["current_tasks"]
       assert task |> Map.keys() |> Enum.sort() == ~w(claimed_at column identifier title)
 
       spec = "priv/openapi/stride-api.json" |> File.read!() |> Jason.decode!()
       assert_schema(spec, agent, "MeAgent")
-      refute inspect(body) =~ ~r/user_wait|waiting_for_you|permission/
+      refute inspect(body) =~ ~r/user_wait|waiting_for_you|"permission"/
     end
 
     test "an idle agent has empty current_tasks and via", ctx do
@@ -568,6 +576,27 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       assert DateTime.compare(newer_dt, older_dt) == :gt
     end
 
+    test "GET /api/me/agents does not ask a member to answer another person's agent", ctx do
+      owner = user_fixture()
+      shared = ai_optimized_board_fixture(owner)
+      {:ok, _member} = Boards.add_user_to_board(shared, ctx.user, :read_only, owner)
+
+      shared
+      |> columns()
+      |> Map.fetch!("Doing")
+      |> task_fixture(%{title: "Ask first"})
+      |> claim_task_fixture("Claude", owner, %{
+        user_wait_kind: :permission,
+        user_wait_started_at: DateTime.utc_now()
+      })
+
+      assert %{"data" => %{"agents" => [agent]}} =
+               ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+      assert agent["owner"]["id"] == owner.id
+      assert agent["current_task"]["title"] == "Needs permission · Ask first"
+    end
+
     test "GET /api/me/agents keeps every existing key", ctx do
       agent_task(ctx.cols["Done"], %{}) |> complete!()
 
@@ -588,7 +617,9 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       task =
         ctx.cols["Doing"]
         |> task_fixture(%{title: "Hook failed"})
-        |> claim_task_fixture("Claude", ctx.user)
+        |> claim_task_fixture("Claude", ctx.user, %{
+          last_signal_at: DateTime.add(DateTime.utc_now(), 5, :second)
+        })
 
       Kanban.AgentActivityFixtures.activity_event_fixture(task, %{
         step: "after_doing",
@@ -606,6 +637,7 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       refute body =~ "mix test"
 
       assert %{"data" => %{"agents" => [agent]}} = Jason.decode!(body)
+      assert agent["current_task"]["title"] == "after_doing failed · Hook failed"
 
       assert agent |> Map.keys() |> Enum.sort() ==
                ~w(between_tasks current_task current_tasks dormant last_7d last_active_at

@@ -22,6 +22,7 @@ defmodule KanbanWeb.AgentsChannelTest do
   alias Kanban.Boards
   alias Kanban.Boards.AccessSignal
   alias Kanban.Columns
+  alias Kanban.Devices
   alias Kanban.Notifications
   alias Kanban.Notifications.Notification
   alias Kanban.Organizations
@@ -75,7 +76,18 @@ defmodule KanbanWeb.AgentsChannelTest do
   end
 
   defp expected(scope, timezone \\ nil),
-    do: AgentJSON.index(%{overview: Agents.list_agents_for_app(scope, timezone: timezone)})
+    do:
+      AgentJSON.index(%{
+        overview: Agents.list_agents_for_app(scope, timezone: timezone),
+        device: %{
+          platform: :ios,
+          app_version: "1.0.0 (42)",
+          locale: "en-US",
+          user_id: scope.user.id
+        }
+      })
+
+  defp current_titles(%{data: %{agents: agents}}), do: Enum.map(agents, & &1.current_task.title)
 
   defp agent_names(%{data: %{agents: agents}}), do: Enum.map(agents, & &1.name)
 
@@ -582,6 +594,49 @@ defmodule KanbanWeb.AgentsChannelTest do
 
       payload = assert_agents_until(&("Codex" in agent_names(&1)))
       assert payload == expected(ctx.scope)
+    end
+
+    test "GET /api/me/agents and the me:agents push give one device the same text", ctx do
+      task = task_fixture(ctx.cols["Ready"], %{title: "Add the member table"})
+      {:ok, held, _hook} = Tasks.claim_next_task([], ctx.user, ctx.board.id, task.identifier)
+      held |> Ecto.Changeset.change(claimed_by_agent: "Claude") |> Repo.update!()
+
+      report = fn event ->
+        assert {:ok, _} =
+                 AgentActivity.record_events(
+                   ctx.scope,
+                   held.id |> Tasks.get_task!() |> Repo.preload(:column, force: true),
+                   %{"claim_id" => held.claim_id, "events" => [event]}
+                 )
+      end
+
+      report.(%{"step" => "explorer", "state" => "started"})
+
+      {device, tokens} =
+        device_with_tokens_fixture(ctx.scope, %{app_version: "1.0.0", locale: "de_AT"})
+
+      from_api = fn ->
+        Phoenix.ConnTest.build_conn()
+        |> Plug.Conn.put_req_header("authorization", "Bearer " <> tokens.access_token)
+        |> Phoenix.ConnTest.dispatch(KanbanWeb.Endpoint, :get, "/api/me/agents")
+        |> Phoenix.ConnTest.json_response(200)
+      end
+
+      join!(device)
+      assert_push "agents", payload
+      assert current_titles(payload) == ["Erkundet · Add the member table"]
+      assert from_api.() == payload |> Jason.encode!() |> Jason.decode!()
+
+      report.(%{"step" => "user_wait", "state" => "started", "kind" => "permission"})
+      waits = ["Braucht Ihre Freigabe · Add the member table"]
+      payload = assert_agents_until(&(current_titles(&1) == waits))
+      assert from_api.() == payload |> Jason.encode!() |> Jason.decode!()
+
+      # The app reports a version that reads the live fields.
+      {:ok, _device} = Devices.update_current(ctx.scope, device, %{"app_version" => "1.1.0"})
+      report.(%{"step" => "user_wait", "state" => "finished"})
+      payload = assert_agents_until(&(current_titles(&1) == ["Add the member table"]))
+      assert from_api.() == payload |> Jason.encode!() |> Jason.decode!()
     end
 
     test "an agent whose hook fails moves up on an open channel", ctx do
