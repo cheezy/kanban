@@ -327,6 +327,108 @@ defmodule KanbanWeb.AgentsLive.FailedLoadTest do
       refute assigns(view).agent_panel.following
     end
 
+    test "an action that succeeds brings the message back in place of a refusal", ctx do
+      claim(ctx.kept, "Kept task")
+      view = wall(ctx.conn)
+      select(view, "Runner", ctx.owner)
+      render_click(view, "toggle_follow", %{"follow" => "true"})
+      break_reads()
+      fail(view)
+
+      ExUnit.CaptureLog.capture_log(fn ->
+        refute render_click(view, "release_task", %{"id" => "none"}) =~ @message
+      end)
+
+      html = render_click(view, "toggle_follow", %{"follow" => "false"})
+      assert html =~ @message
+      refute html =~ @refusal
+    end
+
+    test "a failing reload leaves an action's refusal, and says so once that is closed", ctx do
+      view = wall(ctx.conn)
+      break_reads()
+
+      ExUnit.CaptureLog.capture_log(fn ->
+        html = render_click(view, "release_task", %{"id" => "none"})
+        assert html =~ @refusal
+        refute html =~ @message
+      end)
+
+      render_click(view, "lv:clear-flash", %{"key" => "error"})
+      assert fail(view) =~ @message
+    end
+
+    test "an action does not bring back a message the viewer closed", ctx do
+      claim(ctx.kept, "Kept task")
+      view = wall(ctx.conn)
+      select(view, "Runner", ctx.owner)
+      render_click(view, "toggle_follow", %{"follow" => "true"})
+      break_reads()
+      fail(view)
+      render_click(view, "lv:clear-flash", %{"key" => "error"})
+
+      refute render_click(view, "toggle_follow", %{"follow" => "false"}) =~ @message
+    end
+  end
+
+  describe "an agent's own page" do
+    setup ctx do
+      claim(ctx.kept, "Kept task")
+      key = KanbanWeb.AgentKey.encode({"Runner", to_string(ctx.owner.id)})
+      {:ok, view, _html} = live(ctx.conn, ~p"/agents/live/#{key}")
+      render_click(view, "toggle_follow", %{"follow" => "true"})
+      %{view: view}
+    end
+
+    test "an action leaves the message there until a load works", %{view: view} do
+      break_reads()
+      assert refresh(view) =~ @message
+      assert render_click(view, "toggle_follow", %{"follow" => "false"}) =~ @message
+
+      mend_reads()
+      refute refresh(view) =~ @message
+    end
+
+    test "an action that succeeds brings the message back in place of a refusal", %{view: view} do
+      break_reads()
+      refresh(view)
+
+      ExUnit.CaptureLog.capture_log(fn ->
+        refute render_click(view, "release_task", %{"id" => "none"}) =~ @message
+      end)
+
+      assert render_click(view, "toggle_follow", %{"follow" => "false"}) =~ @message
+    end
+
+    test "a change of the board's members reads the page again and takes the message off", ctx do
+      break_reads()
+      assert refresh(ctx.view) =~ @message
+      mend_reads()
+
+      {:ok, _} = Boards.add_user_to_board(ctx.kept.board, user_fixture(), :modify, ctx.owner)
+      refute render(ctx.view) =~ @message
+    end
+
+    test "an agent that has left the page's data takes the message off too", ctx do
+      break_reads()
+      refresh(ctx.view)
+      mend_reads()
+      Repo.delete_all(Kanban.Tasks.Task)
+
+      refute refresh(ctx.view) =~ @message
+    end
+
+    defp refresh(view) do
+      ExUnit.CaptureLog.capture_log(fn ->
+        send(view.pid, :refresh)
+        render(view)
+      end)
+
+      render(view)
+    end
+  end
+
+  describe "a choice while the reads fail" do
     test "selecting an agent keeps the page, and says why no panel opened", ctx do
       claim(ctx.kept, "Kept task")
       view = wall(ctx.conn)

@@ -12,10 +12,10 @@ defmodule KanbanWeb.AgentsLive.FollowActions do
   use Gettext, backend: KanbanWeb.Gettext
 
   import Phoenix.Component, only: [assign: 3]
-  import Phoenix.LiveView, only: [clear_flash: 2, put_flash: 3]
 
   alias Kanban.AgentFollows
   alias Kanban.Agents.LivePanel
+  alias KanbanWeb.AgentsLive.ActionMessage
 
   @doc """
   Handles `toggle_follow`. `:panel_key` names the assign that holds the panel;
@@ -33,7 +33,7 @@ defmodule KanbanWeb.AgentsLive.FollowActions do
 
     case result do
       :ok -> show(socket, panel_key, LivePanel.put_following(panel, follow?))
-      {:error, reason} -> put_flash(socket, :error, refusal(reason))
+      {:error, reason} -> ActionMessage.put(socket, :error, refusal(reason))
     end
   end
 
@@ -42,7 +42,7 @@ defmodule KanbanWeb.AgentsLive.FollowActions do
   # An earlier refusal would contradict the button.
   defp show(socket, panel_key, panel) do
     socket
-    |> clear_flash(:error)
+    |> ActionMessage.clear()
     |> assign(panel_key, panel)
   end
 

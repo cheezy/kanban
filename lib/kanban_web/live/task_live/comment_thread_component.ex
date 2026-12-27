@@ -65,6 +65,8 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   `KanbanWeb.TaskLive.CommentDrafts`). A new comment sends
   `{CommentThreadComponent, {:comment_created, task_id}}`, and a saved edit
   that leaves nothing unsaved sends `{:drafts_saved, task_id}` the same way.
+  An action of the thread sends `{{:answered, at}, task_id}` before its messages, if any, so
+  that the host takes earlier ones away (`KanbanWeb.AgentsLive.ActionMessage`).
   The other hosts get none of them.
 
   The thread does not authorize reading for the `:view` and `:form` hosts: they
@@ -88,6 +90,7 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskComment
+  alias KanbanWeb.AgentsLive.ActionMessage
   alias KanbanWeb.SectionHead
   alias KanbanWeb.TaskLive.AttachmentUploads
   alias KanbanWeb.TaskLive.CommentAttachments
@@ -179,11 +182,21 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
 
   @impl true
   def handle_event("cancel_edit", _params, socket),
-    do: {:noreply, socket |> CommentEditing.close() |> CommentDrafts.report_unsaved()}
+    do:
+      {:noreply,
+       socket
+       |> tap(&notify_answered/1)
+       |> CommentEditing.close()
+       |> CommentDrafts.report_unsaved()}
 
   @impl true
   def handle_event("dismiss_edit", _params, socket),
-    do: {:noreply, socket |> CommentDrafts.discard_edit() |> CommentDrafts.report_unsaved()}
+    do:
+      {:noreply,
+       socket
+       |> tap(&notify_answered/1)
+       |> CommentDrafts.discard_edit()
+       |> CommentDrafts.report_unsaved()}
 
   # Both texts are kept here as they are typed, so that they outlive their form
   # when it goes, and so that the hosts know whether there is one.
@@ -297,7 +310,7 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   end
 
   defp handle_create_result({:error, %Ecto.Changeset{} = changeset}, socket),
-    do: {:noreply, CommentDrafts.put_changeset(socket, changeset)}
+    do: {:noreply, socket |> tap(&notify_answered/1) |> CommentDrafts.put_changeset(changeset)}
 
   # The text stays in both refusals below: the submitted text is already the
   # draft, and a reload that finds no composer to show keeps it to be copied.
@@ -311,17 +324,20 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
 
   defp handle_save_result({:ok, _comment}, socket) do
     socket = socket |> CommentEditing.close() |> load_thread()
+    notify_answered(socket)
     if not CommentDrafts.dirty?(socket.assigns), do: notify_panel(socket, :drafts_saved)
     {:noreply, socket}
   end
 
   defp handle_save_result({:error, %Ecto.Changeset{} = changeset}, socket),
-    do: {:noreply, CommentEditing.put_changeset(socket, changeset)}
+    do: {:noreply, socket |> tap(&notify_answered/1) |> CommentEditing.put_changeset(changeset)}
 
   defp handle_save_result({:error, :not_found}, socket), do: {:noreply, comment_gone(socket)}
   defp handle_save_result({:error, :unauthorized}, socket), do: {:noreply, not_allowed(socket)}
 
-  defp handle_delete_result({:ok, _comment}, socket), do: {:noreply, load_thread(socket)}
+  defp handle_delete_result({:ok, _comment}, socket),
+    do: {:noreply, socket |> tap(&notify_answered/1) |> load_thread()}
+
   defp handle_delete_result({:error, :not_found}, socket), do: {:noreply, comment_gone(socket)}
   defp handle_delete_result({:error, :unauthorized}, socket), do: {:noreply, not_allowed(socket)}
 
@@ -333,8 +349,10 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
 
   defp notify_panel(_socket, _saved), do: :ok
 
+  defp notify_answered(socket), do: notify_panel(socket, {:answered, ActionMessage.now()})
+
   defp notify_failed_files(socket, nil), do: socket
-  defp notify_failed_files(socket, message), do: notify_flash(socket, :error, message)
+  defp notify_failed_files(socket, message), do: send_flash(socket, :error, message)
 
   defp removal_refused(socket, :unauthorized), do: not_allowed(socket)
 
@@ -372,6 +390,11 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   # redirects or patches, so the message goes to the hosting LiveView, which
   # owns the flash and handles {CommentThreadComponent, {:flash, kind, message}}.
   defp notify_flash(socket, kind, message) do
+    notify_answered(socket)
+    send_flash(socket, kind, message)
+  end
+
+  defp send_flash(socket, kind, message) do
     send(self(), {__MODULE__, {:flash, kind, message}})
     socket
   end

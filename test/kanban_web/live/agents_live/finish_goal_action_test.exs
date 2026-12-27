@@ -213,6 +213,16 @@ defmodule KanbanWeb.AgentsLive.FinishGoalActionTest do
       assert id == ctx.user.id
     end
 
+    test "finish goal: success clears an earlier error", ctx do
+      goal = failed_goal(ctx.team)
+      view = wall(ctx.conn)
+      render_click(view, "finish_goal", %{"id" => "none"})
+      assert has_element?(view, "#flash-error")
+
+      assert view |> ask(goal) |> confirm() =~ "Goal #{goal.identifier} was marked as finished."
+      refute has_element?(view, "#flash-error")
+    end
+
     test "a change of board closes it", ctx do
       goal = failed_goal(ctx.team)
       view = ctx.conn |> wall() |> ask(goal)

@@ -296,12 +296,8 @@ defmodule KanbanWeb.AgentsLive do
     do: CommentActions.handle_event(event, params, socket, panel_key: :agent_panel)
 
   @impl true
-  def handle_event("toggle_follow", params, socket) do
-    {:noreply, socket} =
-      FollowActions.handle_event("toggle_follow", params, socket, panel_key: :agent_panel)
-
-    {:noreply, DataLoader.show_failure(socket)}
-  end
+  def handle_event("toggle_follow", params, socket),
+    do: FollowActions.handle_event("toggle_follow", params, socket, panel_key: :agent_panel)
 
   @impl true
   def handle_event("toggle_older_idle", _params, socket),

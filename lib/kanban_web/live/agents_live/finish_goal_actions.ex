@@ -15,10 +15,10 @@ defmodule KanbanWeb.AgentsLive.FinishGoalActions do
   use Gettext, backend: KanbanWeb.Gettext
 
   import Phoenix.Component, only: [assign: 2]
-  import Phoenix.LiveView, only: [put_flash: 3]
 
   alias Kanban.Agents.LivePanel
   alias Kanban.Tasks
+  alias KanbanWeb.AgentsLive.ActionMessage
 
   @doc """
   The ids of the boards in `boards` (as `Kanban.Boards.list_boards/1` returns them)
@@ -98,14 +98,14 @@ defmodule KanbanWeb.AgentsLive.FinishGoalActions do
   defp outcome({:error, _reason}), do: :refused
 
   defp flash(socket, {:ok, goal}) do
-    put_flash(
+    ActionMessage.put(
       socket,
       :info,
       gettext("Goal %{identifier} was marked as finished.", identifier: goal.identifier)
     )
   end
 
-  defp flash(socket, {:error, reason}), do: put_flash(socket, :error, refusal(reason))
+  defp flash(socket, {:error, reason}), do: ActionMessage.put(socket, :error, refusal(reason))
 
   # One text for both, so it does not say whether a goal exists.
   defp refusal(reason) when reason in [:not_found, :not_authorized],

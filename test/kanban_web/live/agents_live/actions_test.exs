@@ -227,6 +227,47 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
         refute has_element?(view, @dialog)
       end
 
+      test "release: success clears an earlier error", %{conn: conn, team: team} do
+        task = claim(team)
+        view = open(conn, @host, team)
+        assert render_click(view, "release_task", %{"id" => "none"}) =~ @not_owner
+
+        html = view |> ask(task) |> confirm() |> render()
+
+        assert html =~ "Task #{task.identifier} was released."
+        refute has_element?(view, "#flash-error")
+      end
+
+      # Edge case: "An error follows a success".
+      test "an error clears an earlier success message", %{conn: conn, team: team} do
+        task = claim(team)
+        view = conn |> open(@host, team) |> ask(task) |> confirm()
+        assert has_element?(view, "#flash-info", "Task #{task.identifier} was released.")
+
+        assert render_click(view, "release_task", %{"id" => "none"}) =~ @not_owner
+        refute has_element?(view, "#flash-info")
+      end
+
+      # Edge case: "The same error comes twice".
+      test "the same error twice shows once", %{conn: conn, team: team} do
+        claim(team)
+        view = open(conn, @host, team)
+        render_click(view, "release_task", %{"id" => "none"})
+
+        html = render_click(view, "release_task", %{"id" => "none"})
+        assert [_before, _after] = String.split(html, @not_owner)
+      end
+
+      test "a follow takes the message of a release off the page", %{conn: conn, team: team} do
+        task = claim(team)
+        claim(team)
+        view = conn |> open(@host, team) |> ask(task) |> confirm()
+        assert has_element?(view, "#flash-info")
+
+        render_click(view, "toggle_follow", %{"follow" => "true"})
+        refute has_element?(view, "#flash-info")
+      end
+
       test "the refusal does not say that a task held in Review is not held", %{
         conn: conn,
         team: team
@@ -492,6 +533,21 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
     settle(view, :wall)
     refute has_element?(view, tile)
     assert has_element?(view, row, dependency.identifier)
+  end
+
+  test "Agents page: a failed release and then a good one shows one message", %{
+    conn: conn,
+    team: team
+  } do
+    [first, second] = [claim(team), claim(team)]
+    view = conn |> open(:wall, team) |> ask(first)
+    complete(team, first)
+    assert view |> confirm() |> render() =~ @not_held
+
+    html = view |> ask(second) |> confirm() |> render()
+
+    assert html =~ "Task #{second.identifier} was released."
+    refute html =~ @not_held
   end
 
   test "another open panel and the board page follow a release", %{conn: conn, team: team} do

@@ -45,7 +45,8 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     socket
     |> WallState.configure()
     |> assign(agents: [], task_sets: sets, goal_targets: %{}, agent_panel: nil)
-    |> assign(board_lost?: false, boards_changed?: false, load_failures: 0)
+    |> assign(board_lost?: false, boards_changed?: false)
+    |> assign(no_failures())
     |> assign(count_assigns([], %{task_sets: sets, timezone: timezone}))
     |> WallState.stream_tiles()
   end
@@ -57,36 +58,46 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     socket
     |> drop_unbound_panel()
     |> WallState.load(sets)
-    |> clear_failure()
-    |> assign(board_lost?: false, boards_changed?: false, load_failures: 0)
+    |> load_worked()
+    |> assign(board_lost?: false, boards_changed?: false)
   rescue
     error in [DBConnection.ConnectionError, Postgrex.Error] ->
-      socket |> drop_lost_boards() |> count_failure(error)
+      socket |> drop_lost_boards() |> load_failed(error)
   end
 
-  # Only the first of several failures in a row says so on the page, so a retry neither
-  # brings back a message the viewer closed nor takes the place of another one (D522).
-  defp count_failure(%{assigns: %{load_failures: 0}} = socket, error),
-    do: socket |> keep_last_data(error) |> assign(load_failures: 1)
+  @doc "The assigns that `load_worked/1` and `load_failed/2` keep, before the first load."
+  def no_failures, do: [load_failures: 0, failure_shown?: false]
 
-  defp count_failure(%{assigns: %{load_failures: failures}} = socket, error) do
+  @doc "The socket after a load that worked, without the message of the failed ones."
+  def load_worked(socket), do: socket |> clear_failure() |> assign(no_failures())
+
+  @doc """
+  The socket after a load that failed, with the data it had. Several failures in a row
+  say so once on the page, so a retry neither brings back a message the viewer closed
+  (D522) nor takes the place of another one, such as an action's refusal (D542).
+  """
+  def load_failed(%{assigns: %{load_failures: failures}} = socket, error) do
     log_failure(error)
-    assign(socket, load_failures: failures + 1)
+    socket = assign(socket, load_failures: failures + 1)
+    if socket.assigns.failure_shown?, do: socket, else: show_failure(socket)
   end
 
   @doc """
   The socket with the message of `keep_last_data/2` while the last load has failed,
   unless another error shows. LiveView takes every message off when the page's address
-  changes, and `FollowActions` every error, though what the page shows is still out of
-  date (D522).
+  changes, and an action may have taken its place, though what the page shows is still
+  out of date (D522).
   """
   def show_failure(%{assigns: %{load_failures: 0}} = socket), do: socket
 
   def show_failure(%{assigns: %{flash: flash}} = socket) do
     if Phoenix.Flash.get(flash, :error),
       do: socket,
-      else: put_flash(socket, :error, failure_message())
+      else: put_failure(socket)
   end
+
+  defp put_failure(socket),
+    do: socket |> put_flash(:error, failure_message()) |> assign(failure_shown?: true)
 
   # Takes back the message of `keep_last_data/2`, and no other.
   defp clear_failure(%{assigns: %{load_failures: 0}} = socket), do: socket
@@ -130,7 +141,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   """
   def keep_last_data(socket, error) do
     log_failure(error)
-    put_flash(socket, :error, failure_message())
+    put_failure(socket)
   end
 
   @doc "Logs a failed read of the page, which keeps the data it had."

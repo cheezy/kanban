@@ -38,8 +38,18 @@ defmodule KanbanWeb.BoardLive.OpenTaskViewTest do
     view
   end
 
+  # The page tells the open view of a change in a message to itself, so the change can
+  # show one render later.
+  defp shown_column?(view, name, attempts \\ 40) do
+    cond do
+      column?(view, name) -> true
+      attempts == 0 -> false
+      true -> Process.sleep(25) && shown_column?(view, name, attempts - 1)
+    end
+  end
+
   # The status says Doing too, so the column is read with its label.
-  defp shown_column?(view, name) do
+  defp column?(view, name) do
     aside = view |> element("[data-task-detail-aside]") |> render()
 
     text =

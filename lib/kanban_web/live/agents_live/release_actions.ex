@@ -14,11 +14,11 @@ defmodule KanbanWeb.AgentsLive.ReleaseActions do
   use Gettext, backend: KanbanWeb.Gettext
 
   import Phoenix.Component, only: [assign: 2, assign: 3]
-  import Phoenix.LiveView, only: [put_flash: 3]
 
   alias Kanban.Agents.LivePanel
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
+  alias KanbanWeb.AgentsLive.ActionMessage
 
   @doc "The ids of the boards in `boards` (as `Kanban.Boards.list_boards/1` returns them) the viewer owns."
   def owner_board_ids(boards),
@@ -121,14 +121,14 @@ defmodule KanbanWeb.AgentsLive.ReleaseActions do
   defp outcome({:error, _reason}), do: :refused
 
   defp flash(socket, {:ok, task}) do
-    put_flash(
+    ActionMessage.put(
       socket,
       :info,
       gettext("Task %{identifier} was released.", identifier: task.identifier)
     )
   end
 
-  defp flash(socket, {:error, reason}), do: put_flash(socket, :error, refusal(reason))
+  defp flash(socket, {:error, reason}), do: ActionMessage.put(socket, :error, refusal(reason))
 
   # `Kanban.Tasks` gives one answer for a deleted task and for a viewer who does
   # not own the board, so that neither learns which it is: the text names both.

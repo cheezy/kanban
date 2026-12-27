@@ -93,6 +93,7 @@ defmodule KanbanWeb.AgentsLive.Live do
         visible_ids: MapSet.new(),
         refresh_scheduled?: false
       )
+      |> assign(DataLoader.no_failures())
 
     if connected?(socket), do: {:ok, open(socket, params["agent_key"])}, else: {:ok, socket}
   end
@@ -300,7 +301,7 @@ defmodule KanbanWeb.AgentsLive.Live do
 
   defp load(%{assigns: assigns} = socket) do
     with {:ok, content} <- read(assigns.live_action, assigns) do
-      {:ok, socket |> assign(content: content) |> load_apps_view()}
+      {:ok, socket |> assign(content: content) |> DataLoader.load_worked() |> load_apps_view()}
     end
   end
 
@@ -311,12 +312,15 @@ defmodule KanbanWeb.AgentsLive.Live do
   defp reload(socket) do
     case load(socket) do
       {:ok, socket} -> socket
-      :not_found -> socket |> update(:content, &LivePanel.not_working/1) |> load_apps_view()
+      :not_found -> socket |> not_working() |> load_apps_view()
     end
   rescue
     error in [DBConnection.ConnectionError, Postgrex.Error] ->
-      DataLoader.keep_last_data(socket, error)
+      DataLoader.load_failed(socket, error)
   end
+
+  defp not_working(socket),
+    do: socket |> update(:content, &LivePanel.not_working/1) |> DataLoader.load_worked()
 
   defp read(:show, assigns),
     do: LivePanel.build(assigns.current_scope, assigns.identity, timezone: assigns.timezone)

@@ -9,11 +9,13 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
 
   import Ecto.Query
   import Kanban.AccountsFixtures
+  import Kanban.AttachmentsFixtures
   import Kanban.BoardsFixtures
   import Kanban.TasksFixtures
   import Phoenix.LiveViewTest
 
   alias Kanban.Accounts.Scope
+  alias Kanban.Attachments.Limits
   alias Kanban.Boards
   alias Kanban.Boards.BoardUser
   alias Kanban.Columns
@@ -79,6 +81,14 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
     view
   end
 
+  # Opens the dialog and has the thread refuse to delete a comment that is not there.
+  defp refused(view, task) do
+    if not has_element?(view, @dialog), do: ask(view, task)
+    view |> with_target(thread(task)) |> render_click("delete_comment", %{"id" => "0"})
+    assert has_element?(view, "#flash-error", "This comment no longer exists")
+    view
+  end
+
   defp thread(task), do: "#" <> CommentThreadComponent.dom_id(:agent_panel, task.id)
   defp composer(task), do: thread(task) <> "-composer"
 
@@ -101,8 +111,12 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
 
   # Opens the edit of `comment` and types `content` without saving it.
   defp edit(view, task, comment, content) do
-    click(view, ~s(#{thread(task)} button[phx-click="edit_comment"]))
+    view
+    |> click(~s(#{thread(task)} button[phx-click="edit_comment"]))
+    |> type_edit(task, comment, content)
+  end
 
+  defp type_edit(view, task, comment, content) do
     view
     |> element("#{thread(task)}-edit-#{comment.id}")
     |> render_change(%{"task_comment" => %{"content" => content}})
@@ -206,6 +220,113 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
 
         assert notified == member.id
         assert metadata == %{"comment_id" => comment.id}
+      end
+
+      test "comment: success clears an earlier error", %{conn: conn, team: team} do
+        task = claim(team)
+        view = conn |> open(@host, team) |> refused(task)
+
+        submit(view, task, "Looks good")
+
+        assert has_element?(view, "#flash-info", "Comment added successfully")
+        refute has_element?(view, "#flash-error")
+      end
+
+      # Neither shows a message of its own.
+      test "a saved edit and a deleted comment clear an earlier error", %{conn: conn, team: team} do
+        task = claim(team)
+        comment = comment!(team.owner, task, "Original")
+        view = conn |> open(@host, team) |> refused(task)
+
+        view |> edit(task, comment, "Rewritten") |> save_edit(task, comment, "Rewritten")
+        refute has_element?(view, "#flash-error")
+
+        view
+        |> refused(task)
+        |> click(~s(#{thread(task)} button[phx-click="delete_comment"]))
+
+        refute has_element?(view, "#flash-error")
+      end
+
+      test "a comment or an edit refused as empty takes an earlier message away", %{
+        conn: conn,
+        team: team
+      } do
+        task = claim(team)
+        comment = comment!(team.owner, task, "Original")
+        view = conn |> open(@host, team) |> refused(task)
+
+        submit(view, task, "   ")
+        refute has_element?(view, "#flash-error")
+
+        refused(view, task)
+        view |> edit(task, comment, "   ") |> save_edit(task, comment, "   ")
+        refute has_element?(view, "#flash-error")
+        assert [%{content: "Original"}] = comments(task)
+      end
+
+      test "cancelling an edit or discarding it takes its message away", %{conn: conn, team: team} do
+        task = claim(team)
+        first = comment!(team.owner, task, "First")
+        second = comment!(team.owner, task, "Second")
+
+        edit_first =
+          ~s(#{thread(task)} button[phx-click="edit_comment"][phx-value-id="#{first.id}"])
+
+        edit_second = String.replace(edit_first, "#{first.id}", "#{second.id}")
+        message = "Save or cancel the comment you are editing first."
+        view = conn |> open(@host, team) |> ask(task)
+
+        for ending <- [:cancel, :discard] do
+          click(view, edit_first)
+          type_edit(view, task, first, "Changed")
+          click(view, edit_second)
+          assert has_element?(view, "#flash-error", message)
+
+          if ending == :cancel do
+            click(view, ~s(#{thread(task)} button[phx-click="cancel_edit"]))
+          else
+            view |> close() |> click("[data-comment-discard]")
+          end
+
+          refute has_element?(view, "#flash-error")
+        end
+      end
+
+      test "dismissing the kept text of a deleted comment takes its message away", %{
+        conn: conn,
+        team: team
+      } do
+        task = claim(team)
+        comment = comment!(team.owner, task, "Original")
+        view = conn |> open(@host, team) |> ask(task) |> edit(task, comment, "Rewritten")
+        Repo.delete_all(TaskComment)
+        save_edit(view, task, comment, "Rewritten")
+        assert has_element?(view, "#flash-error", "This comment no longer exists")
+
+        click(view, ~s(#{thread(task)} [phx-click="dismiss_edit"]))
+        refute has_element?(view, "#flash-error")
+      end
+
+      test "a comment whose file cannot be stored shows both messages", %{conn: conn, team: team} do
+        task = claim(team)
+        view = conn |> open(@host, team) |> ask(task)
+        file = %{name: "notes.txt", content: "notes", type: "text/plain"}
+
+        view
+        |> file_input(composer(task), :comment_attachments, [file])
+        |> render_upload("notes.txt")
+
+        # The task is full by the time the comment is sent, with no broadcast.
+        limits = Application.get_env(:kanban, Limits, [])
+        on_exit(fn -> Application.put_env(:kanban, Limits, limits) end)
+        Application.put_env(:kanban, Limits, Keyword.put(limits, :max_files_per_task, 1))
+        attachment_fixture(task, %{uploaded_by: team.owner})
+
+        submit(view, task, "With a file")
+
+        assert has_element?(view, "#flash-info", "Comment added successfully")
+        assert has_element?(view, "#flash-error", "Could not upload notes.txt")
       end
 
       test "offers a read_only member the button and saves their comment", %{

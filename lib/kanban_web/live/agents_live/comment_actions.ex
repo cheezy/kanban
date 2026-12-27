@@ -22,6 +22,7 @@ defmodule KanbanWeb.AgentsLive.CommentActions do
 
   alias Kanban.Agents.LivePanel
   alias Kanban.Tasks.CommentPolicy
+  alias KanbanWeb.AgentsLive.ActionMessage
   alias KanbanWeb.TaskLive.CommentThreadComponent
 
   @message_sources [CommentThreadComponent, Kanban.Tasks.Comments, Kanban.Attachments]
@@ -46,9 +47,16 @@ defmodule KanbanWeb.AgentsLive.CommentActions do
     do: {:noreply, confirming(socket, false)}
 
   def handle_event("discard_comment", _params, socket, _opts),
-    do: {:noreply, assign(socket, comment: nil)}
+    do: {:noreply, socket |> ActionMessage.clear() |> assign(comment: nil)}
 
-  @doc "Handles the thread's messages and the comment and attachment broadcasts."
+  @doc """
+  Handles the thread's messages and the comment and attachment broadcasts. The thread
+  says `{:answered, at}` before the messages of an action, which can be two: a comment is
+  saved and one of its files is not.
+  """
+  def handle_info({CommentThreadComponent, {{:answered, at}, _task_id}}, socket),
+    do: {:noreply, ActionMessage.clear(socket, at)}
+
   def handle_info({CommentThreadComponent, {:flash, kind, message}}, socket),
     do: {:noreply, put_flash(socket, kind, message)}
 
