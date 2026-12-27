@@ -263,7 +263,7 @@ defmodule KanbanWeb.ArchiveLive.Index do
     stats = load_stats(board.id)
 
     socket
-    |> assign(:page_title, "Stride · Archive")
+    |> assign(:page_title, gettext("Stride · Archive"))
     |> assign(:board, board)
     |> Access.assign_access(Boards.get_user_access(board.id, user.id))
     |> Access.assign_hold()

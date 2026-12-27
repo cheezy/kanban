@@ -1,6 +1,6 @@
 defmodule KanbanWeb.MetricsLive.Throughput do
   use KanbanWeb, :live_view
-  use KanbanWeb.MetricsLive.Base, page_title: "Throughput Metrics"
+  use KanbanWeb.MetricsLive.Base, page_title: gettext("Throughput Metrics")
 
   import KanbanWeb.MetricsLive.Components.ExportDropdown
   import KanbanWeb.MetricsLive.Components.Filters

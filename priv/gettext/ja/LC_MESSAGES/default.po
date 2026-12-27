@@ -2352,6 +2352,7 @@ msgid "Cycle Time"
 msgstr "サイクルタイム"
 
 #: lib/kanban_web/controllers/metrics_pdf_html/cycle_time.html.heex
+#: lib/kanban_web/live/metrics_live/base.ex
 #: lib/kanban_web/live/metrics_live/cycle_time.html.heex
 #, elixir-autogen, elixir-format
 msgid "Cycle Time Metrics"
@@ -2438,6 +2439,7 @@ msgid "Lead Time"
 msgstr "リードタイム"
 
 #: lib/kanban_web/controllers/metrics_pdf_html/lead_time.html.heex
+#: lib/kanban_web/live/metrics_live/base.ex
 #: lib/kanban_web/live/metrics_live/lead_time.html.heex
 #, elixir-autogen, elixir-format
 msgid "Lead Time Metrics"
@@ -2456,6 +2458,7 @@ msgstr "最大"
 msgid "Median"
 msgstr "中央値"
 
+#: lib/kanban_web/live/metrics_live/base.ex
 #: lib/kanban_web/live/metrics_live/dashboard.html.heex
 #, elixir-autogen, elixir-format
 msgid "Metrics Dashboard"
@@ -2588,6 +2591,7 @@ msgid "Throughput"
 msgstr "スループット"
 
 #: lib/kanban_web/controllers/metrics_pdf_html/throughput.html.heex
+#: lib/kanban_web/live/metrics_live/base.ex
 #: lib/kanban_web/live/metrics_live/throughput.html.heex
 #, elixir-autogen, elixir-format
 msgid "Throughput Metrics"
@@ -2656,6 +2660,7 @@ msgid "Wait Time"
 msgstr "待ち時間"
 
 #: lib/kanban_web/controllers/metrics_pdf_html/wait_time.html.heex
+#: lib/kanban_web/live/metrics_live/base.ex
 #: lib/kanban_web/live/metrics_live/wait_time.html.heex
 #, elixir-autogen, elixir-format
 msgid "Wait Time Metrics"
@@ -7360,6 +7365,7 @@ msgstr "このタスクはレビューできなくなりました。"
 msgid "Last 7 days"
 msgstr "過去7日間"
 
+#: lib/kanban_web/live/board_live/board_state.ex
 #: lib/kanban_web/live/board_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "New column"
@@ -23013,3 +23019,33 @@ msgstr "テキストに認証情報が含まれているようです。Jira で�
 #, elixir-autogen, elixir-format
 msgid "Report a defect, ask for a feature or correct a translation in Stride. You need no account, and you can follow your issue on GitHub."
 msgstr "Strideの不具合の報告、機能のリクエスト、翻訳の修正をお送りください。アカウントは不要で、送信した問題はGitHubで確認できます。"
+
+#: lib/kanban_web/live/board_live/board_state.ex
+#, elixir-autogen, elixir-format
+msgid "Board Settings"
+msgstr "ボード設定"
+
+#: lib/kanban_web/live/board_live/board_state.ex
+#, elixir-autogen, elixir-format
+msgid "Edit Column"
+msgstr "列を編集"
+
+#: lib/kanban_web/live/board_live/board_state.ex
+#, elixir-autogen, elixir-format
+msgid "Edit Task"
+msgstr "タスクを編集"
+
+#: lib/kanban_web/live/board_live/board_state.ex
+#, elixir-autogen, elixir-format
+msgid "Manage Members"
+msgstr "メンバーを管理"
+
+#: lib/kanban_web/live/archive_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Stride · Archive"
+msgstr "Stride · アーカイブ"
+
+#: lib/kanban_web/live/metrics_live/workspace.ex
+#, elixir-autogen, elixir-format
+msgid "Stride · Metrics"
+msgstr "Stride · メトリクス"

@@ -96,7 +96,7 @@ defmodule KanbanWeb.MetricsLive.Workspace do
   # renders their names before connect; only the metric reads are deferred.
   defp initial_assigns(socket) do
     %{
-      page_title: "Stride · Metrics",
+      page_title: gettext("Stride · Metrics"),
       boards: scoped_boards(socket.assigns.current_scope),
       selected_window_days: Helpers.default_window_days(),
       exclude_weekends: false,

@@ -2352,6 +2352,7 @@ msgid "Cycle Time"
 msgstr "周期时间"
 
 #: lib/kanban_web/controllers/metrics_pdf_html/cycle_time.html.heex
+#: lib/kanban_web/live/metrics_live/base.ex
 #: lib/kanban_web/live/metrics_live/cycle_time.html.heex
 #, elixir-autogen, elixir-format
 msgid "Cycle Time Metrics"
@@ -2438,6 +2439,7 @@ msgid "Lead Time"
 msgstr "前置时间"
 
 #: lib/kanban_web/controllers/metrics_pdf_html/lead_time.html.heex
+#: lib/kanban_web/live/metrics_live/base.ex
 #: lib/kanban_web/live/metrics_live/lead_time.html.heex
 #, elixir-autogen, elixir-format
 msgid "Lead Time Metrics"
@@ -2456,6 +2458,7 @@ msgstr "最大"
 msgid "Median"
 msgstr "中位数"
 
+#: lib/kanban_web/live/metrics_live/base.ex
 #: lib/kanban_web/live/metrics_live/dashboard.html.heex
 #, elixir-autogen, elixir-format
 msgid "Metrics Dashboard"
@@ -2588,6 +2591,7 @@ msgid "Throughput"
 msgstr "吞吐量"
 
 #: lib/kanban_web/controllers/metrics_pdf_html/throughput.html.heex
+#: lib/kanban_web/live/metrics_live/base.ex
 #: lib/kanban_web/live/metrics_live/throughput.html.heex
 #, elixir-autogen, elixir-format
 msgid "Throughput Metrics"
@@ -2656,6 +2660,7 @@ msgid "Wait Time"
 msgstr "等待时间"
 
 #: lib/kanban_web/controllers/metrics_pdf_html/wait_time.html.heex
+#: lib/kanban_web/live/metrics_live/base.ex
 #: lib/kanban_web/live/metrics_live/wait_time.html.heex
 #, elixir-autogen, elixir-format
 msgid "Wait Time Metrics"
@@ -7363,6 +7368,7 @@ msgstr "此任务不再可供审查。"
 msgid "Last 7 days"
 msgstr "最近7天"
 
+#: lib/kanban_web/live/board_live/board_state.ex
 #: lib/kanban_web/live/board_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "New column"
@@ -23016,3 +23022,33 @@ msgstr "它们的文本似乎包含凭据。请在 Jira 中删除后重新获取
 #, elixir-autogen, elixir-format
 msgid "Report a defect, ask for a feature or correct a translation in Stride. You need no account, and you can follow your issue on GitHub."
 msgstr "报告缺陷、请求新功能或纠正 Stride 中的翻译。无需账号，提交后可在 GitHub 上跟踪您的问题。"
+
+#: lib/kanban_web/live/board_live/board_state.ex
+#, elixir-autogen, elixir-format
+msgid "Board Settings"
+msgstr "看板设置"
+
+#: lib/kanban_web/live/board_live/board_state.ex
+#, elixir-autogen, elixir-format
+msgid "Edit Column"
+msgstr "编辑列"
+
+#: lib/kanban_web/live/board_live/board_state.ex
+#, elixir-autogen, elixir-format
+msgid "Edit Task"
+msgstr "编辑任务"
+
+#: lib/kanban_web/live/board_live/board_state.ex
+#, elixir-autogen, elixir-format
+msgid "Manage Members"
+msgstr "管理成员"
+
+#: lib/kanban_web/live/archive_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Stride · Archive"
+msgstr "Stride · 归档"
+
+#: lib/kanban_web/live/metrics_live/workspace.ex
+#, elixir-autogen, elixir-format
+msgid "Stride · Metrics"
+msgstr "Stride · 指标"

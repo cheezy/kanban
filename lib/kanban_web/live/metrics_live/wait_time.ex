@@ -1,6 +1,6 @@
 defmodule KanbanWeb.MetricsLive.WaitTime do
   use KanbanWeb, :live_view
-  use KanbanWeb.MetricsLive.Base, page_title: "Wait Time Metrics"
+  use KanbanWeb.MetricsLive.Base, page_title: gettext("Wait Time Metrics")
 
   import KanbanWeb.MetricsLive.Components
   import KanbanWeb.MetricsLive.Components.ExportDropdown

@@ -16,6 +16,9 @@ defmodule KanbanWeb.MetricsLive.Base do
   resolve `assign/2`, `put_flash/2`, `push_navigate/2`, `gettext/1`,
   and the `~p` sigil at the call site.
 
+  Pass `:page_title` as a `gettext/1` call. The macro puts the call itself in
+  `handle_params/3`, so it runs when a page opens, in that person's locale.
+
   ## Relationship to `KanbanWeb.MetricsLive.Helpers`
 
   This module is kept distinct from `KanbanWeb.MetricsLive.Helpers` on

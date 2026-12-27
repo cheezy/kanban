@@ -155,14 +155,14 @@ defmodule KanbanWeb.BoardLive.BoardState do
   def task_form_id(:edit_task, %{id: id}), do: "edit-#{id}"
 
   def page_title(:show), do: "Stride"
-  def page_title(:new_column), do: "New column"
-  def page_title(:edit_column), do: "Edit Column"
+  def page_title(:new_column), do: gettext("New column")
+  def page_title(:edit_column), do: gettext("Edit Column")
   def page_title(:new_task), do: "Stride"
   def page_title(:new_goal), do: "Stride"
   def page_title(:api_tokens), do: "Stride"
-  def page_title(:edit_task), do: "Edit Task"
-  def page_title(:manage_members), do: "Manage Members"
-  def page_title(:board_settings), do: "Board Settings"
+  def page_title(:edit_task), do: gettext("Edit Task")
+  def page_title(:manage_members), do: gettext("Manage Members")
+  def page_title(:board_settings), do: gettext("Board Settings")
   def page_title(:integrations), do: gettext("Integrations")
 
   @doc """

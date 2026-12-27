@@ -2354,6 +2354,7 @@ msgid "Cycle Time"
 msgstr "Tempo de ciclo"
 
 #: lib/kanban_web/controllers/metrics_pdf_html/cycle_time.html.heex
+#: lib/kanban_web/live/metrics_live/base.ex
 #: lib/kanban_web/live/metrics_live/cycle_time.html.heex
 #, elixir-autogen, elixir-format
 msgid "Cycle Time Metrics"
@@ -2440,6 +2441,7 @@ msgid "Lead Time"
 msgstr "Tempo de entrega"
 
 #: lib/kanban_web/controllers/metrics_pdf_html/lead_time.html.heex
+#: lib/kanban_web/live/metrics_live/base.ex
 #: lib/kanban_web/live/metrics_live/lead_time.html.heex
 #, elixir-autogen, elixir-format
 msgid "Lead Time Metrics"
@@ -2458,6 +2460,7 @@ msgstr "Máx"
 msgid "Median"
 msgstr "Mediana"
 
+#: lib/kanban_web/live/metrics_live/base.ex
 #: lib/kanban_web/live/metrics_live/dashboard.html.heex
 #, elixir-autogen, elixir-format
 msgid "Metrics Dashboard"
@@ -2590,6 +2593,7 @@ msgid "Throughput"
 msgstr "Produtividade"
 
 #: lib/kanban_web/controllers/metrics_pdf_html/throughput.html.heex
+#: lib/kanban_web/live/metrics_live/base.ex
 #: lib/kanban_web/live/metrics_live/throughput.html.heex
 #, elixir-autogen, elixir-format
 msgid "Throughput Metrics"
@@ -2658,6 +2662,7 @@ msgid "Wait Time"
 msgstr "Tempo de espera"
 
 #: lib/kanban_web/controllers/metrics_pdf_html/wait_time.html.heex
+#: lib/kanban_web/live/metrics_live/base.ex
 #: lib/kanban_web/live/metrics_live/wait_time.html.heex
 #, elixir-autogen, elixir-format
 msgid "Wait Time Metrics"
@@ -7394,6 +7399,7 @@ msgstr "Esta tarefa não está mais disponível para revisão."
 msgid "Last 7 days"
 msgstr "Últimos 7 dias"
 
+#: lib/kanban_web/live/board_live/board_state.ex
 #: lib/kanban_web/live/board_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "New column"
@@ -23156,3 +23162,33 @@ msgstr "O texto deles parece conter uma credencial. Remova-a no Jira e busque os
 #, elixir-autogen, elixir-format
 msgid "Report a defect, ask for a feature or correct a translation in Stride. You need no account, and you can follow your issue on GitHub."
 msgstr "Relate um defeito, peça um recurso ou corrija uma tradução no Stride. Você não precisa de conta e pode acompanhar o seu problema no GitHub."
+
+#: lib/kanban_web/live/board_live/board_state.ex
+#, elixir-autogen, elixir-format
+msgid "Board Settings"
+msgstr "Configurações do quadro"
+
+#: lib/kanban_web/live/board_live/board_state.ex
+#, elixir-autogen, elixir-format
+msgid "Edit Column"
+msgstr "Editar coluna"
+
+#: lib/kanban_web/live/board_live/board_state.ex
+#, elixir-autogen, elixir-format
+msgid "Edit Task"
+msgstr "Editar tarefa"
+
+#: lib/kanban_web/live/board_live/board_state.ex
+#, elixir-autogen, elixir-format
+msgid "Manage Members"
+msgstr "Gerenciar membros"
+
+#: lib/kanban_web/live/archive_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Stride · Archive"
+msgstr "Stride · Arquivo"
+
+#: lib/kanban_web/live/metrics_live/workspace.ex
+#, elixir-autogen, elixir-format
+msgid "Stride · Metrics"
+msgstr "Stride · Métricas"

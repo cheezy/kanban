@@ -1,6 +1,6 @@
 defmodule KanbanWeb.MetricsLive.Dashboard do
   use KanbanWeb, :live_view
-  use KanbanWeb.MetricsLive.Base, page_title: "Metrics Dashboard"
+  use KanbanWeb.MetricsLive.Base, page_title: gettext("Metrics Dashboard")
 
   import KanbanWeb.MetricsLive.Components.Filters
 

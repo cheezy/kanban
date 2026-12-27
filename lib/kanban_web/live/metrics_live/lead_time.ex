@@ -1,6 +1,6 @@
 defmodule KanbanWeb.MetricsLive.LeadTime do
   use KanbanWeb, :live_view
-  use KanbanWeb.MetricsLive.Base, page_title: "Lead Time Metrics"
+  use KanbanWeb.MetricsLive.Base, page_title: gettext("Lead Time Metrics")
 
   import KanbanWeb.MetricsLive.Components
   import KanbanWeb.MetricsLive.Components.ExportDropdown
