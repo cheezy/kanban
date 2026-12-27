@@ -43,6 +43,7 @@ defmodule Kanban.Tasks.Positioning do
   alias Kanban.Tasks.History
   alias Kanban.Tasks.Queries
   alias Kanban.Tasks.Reopening
+  alias Kanban.Tasks.ReturnToDoing
   alias Kanban.Tasks.ReviewStamp
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskTelemetry
@@ -79,6 +80,7 @@ defmodule Kanban.Tasks.Positioning do
 
   # Runs after the commit, outside the column locks; `before` is the caller's task.
   defp after_commit({task, from_column_id, newly_completed?}, before, new_column) do
+    ReturnToDoing.end_sessions(before, task, new_column)
     broadcast_moved(task, before, from_column_id, new_column)
     TaskTelemetry.moved(task, from_column_id, new_column.board_id)
     maybe_enqueue_forecast(task, from_column_id, new_column)
@@ -473,8 +475,8 @@ defmodule Kanban.Tasks.Positioning do
   # A drag into Review from another column starts the task's review wait; a
   # reorder inside Review does not (see Kanban.Reviews.waiting_since/1). That
   # stamp only moves forward (Kanban.Tasks.ReviewStamp). A drag from Review
-  # back to Doing starts its agent's silence again
-  # (Kanban.AgentActivity.Liveness.last_signal/1). Columns are matched as
+  # back to Doing starts its agent's silence and its claim's hour again
+  # (Kanban.Tasks.ReturnToDoing). Columns are matched as
   # `Kanban.Columns.named?/2` matches a name.
   defp review_move_updates(nil, _new_column, _task), do: %{}
 
@@ -484,7 +486,7 @@ defmodule Kanban.Tasks.Positioning do
         %{review_requested_at: ReviewStamp.next(task.review_requested_at)}
 
       Columns.named?(old_column, "Review") and Columns.named?(new_column, "Doing") ->
-        %{returned_to_doing_at: DateTime.utc_now()}
+        ReturnToDoing.updates(task)
 
       true ->
         %{}

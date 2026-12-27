@@ -125,7 +125,149 @@ defmodule Kanban.AgentActivity.SessionsClaimsTest do
     end
   end
 
+  # A task runner claims as "Claude Opus 5.6 (stride:task-runner)" while its
+  # session still signals as "Claude Opus 5.6": the wall shows both as one agent.
+  describe "record_signal/3 while the agent holds a claim under another of its names (D555)" do
+    @parent "Claude Opus 5.6"
+    @runner "Claude Opus 5.6 (stride:task-runner)"
+
+    test "ignores a signal under the parent name while its subagent holds the claim", ctx do
+      claimed_task(ctx.doing, @runner, ctx.owner)
+
+      assert {:ok, :ignored, nil} = signal(ctx.token, 1, @parent)
+      assert count_rows() == 0
+    end
+
+    test "ignores a signal under the subagent name while its parent holds the claim", ctx do
+      claimed_task(ctx.doing, @parent, ctx.owner)
+
+      assert {:ok, :ignored, nil} = signal(ctx.token, 1, @runner)
+      assert count_rows() == 0
+    end
+
+    test "ignores a signal under one subagent name while another subagent of the same parent holds the claim",
+         ctx do
+      claimed_task(ctx.doing, @runner, ctx.owner)
+
+      assert {:ok, :ignored, nil} = signal(ctx.token, 1, @parent <> " (stride:task-explorer)")
+      assert count_rows() == 0
+    end
+
+    test "ignores a signal when only one of several claims is the agent's", ctx do
+      claimed_task(ctx.doing, "Codex", ctx.owner)
+      claimed_task(ctx.doing, @runner, ctx.owner)
+      claimed_task(ctx.doing, "Gemini", ctx.owner)
+
+      assert {:ok, :ignored, nil} = signal(ctx.token, 1, @parent)
+    end
+
+    test "an ignored signal removes the row its session already has and broadcasts session_ended once",
+         ctx do
+      {:ok, :inserted, _} = signal(ctx.token, 1, @parent)
+      assert_receive {:agent_event, %{kind: :session_started}}
+      claimed_task(ctx.doing, @runner, ctx.owner)
+
+      assert {:ok, :ignored, nil} = signal(ctx.token, 1, @parent)
+      assert count_rows() == 0
+      assert_receive {:agent_event, %{kind: :session_ended, agent_name: @parent}}
+
+      assert {:ok, :ignored, nil} = signal(ctx.token, 1, @parent)
+      refute_receive {:agent_event, _}
+    end
+
+    test "an ignored signal with no row writes, deletes and broadcasts nothing", ctx do
+      {:ok, :inserted, kept} = signal(ctx.token, 2, "Codex")
+      assert_receive {:agent_event, %{kind: :session_started}}
+      claimed_task(ctx.doing, @runner, ctx.owner)
+
+      assert {:ok, :ignored, nil} = signal(ctx.token, 1, @parent)
+      assert [%AgentSession{id: id}] = Repo.all(AgentSession)
+      assert id == kept.id
+      refute_receive {:agent_event, _}
+    end
+
+    test "an ignored signal leaves the rows of other session keys and other tokens", ctx do
+      other = token_fixture(ctx.owner, ctx.board)
+      {:ok, :inserted, _} = signal(ctx.token, 1, @parent)
+      {:ok, :inserted, other_key} = signal(ctx.token, 2, @parent)
+      {:ok, :inserted, other_token} = signal(other, 1, @parent)
+      claimed_task(ctx.doing, @runner, ctx.owner)
+
+      assert {:ok, :ignored, nil} = signal(ctx.token, 1, @parent)
+
+      ids = AgentSession |> Repo.all() |> Enum.map(& &1.id) |> Enum.sort()
+      assert ids == Enum.sort([other_key.id, other_token.id])
+    end
+
+    test "records a signal when only the names share a prefix (Claude Opus 5 and Claude Opus 5.6)",
+         ctx do
+      claimed_task(ctx.doing, @runner, ctx.owner)
+      assert {:ok, :inserted, _} = signal(ctx.token, 1, "Claude Opus 5")
+    end
+
+    test "records a signal when the claim name has empty parentheses, which is not a subagent name",
+         ctx do
+      claimed_task(ctx.doing, "Claude Opus 5.6 ()", ctx.owner)
+      assert {:ok, :inserted, _} = signal(ctx.token, 1, @parent)
+    end
+
+    test "records a parent-name signal when the subagent claim has expired", ctx do
+      past = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
+      claimed_task(ctx.doing, @runner, ctx.owner, %{claim_expires_at: past})
+
+      assert {:ok, :inserted, _} = signal(ctx.token, 1, @parent)
+    end
+
+    test "records a parent-name signal while the subagent task waits in Review", ctx do
+      claimed_task(ctx.review, @runner, ctx.owner)
+      assert {:ok, :inserted, _} = signal(ctx.token, 1, @parent)
+    end
+
+    test "records a parent-name signal when the subagent claim belongs to another person", ctx do
+      claimed_task(ctx.doing, @runner, user_fixture())
+      assert {:ok, :inserted, _} = signal(ctx.token, 1, @parent)
+    end
+
+    test "records a parent-name signal when the subagent claim is on another board", ctx do
+      doing = ctx.owner |> board_fixture() |> column_fixture(%{name: "Doing"})
+      claimed_task(doing, @runner, ctx.owner)
+
+      assert {:ok, :inserted, _} = signal(ctx.token, 1, @parent)
+    end
+  end
+
   describe "end_for_claim/1" do
+    test "end_for_claim/1 deletes rows under the parent name of a subagent claim", ctx do
+      {:ok, :inserted, _} = signal(ctx.token, 1, "Claude")
+      {:ok, :inserted, _} = signal(ctx.token, 2, "Claude (stride:task-explorer)")
+      for _ <- 1..2, do: assert_receive({:agent_event, %{kind: :session_started}})
+
+      task =
+        ctx.review
+        |> claimed_task("Claude (stride:task-runner)", ctx.owner)
+        |> Repo.preload(:column)
+
+      assert {:ok, 2} = Sessions.end_for_claim(task)
+      assert count_rows() == 0
+      assert_receive {:agent_event, %{kind: :session_ended, agent_name: "Claude"}}
+
+      assert_receive {:agent_event,
+                      %{kind: :session_ended, agent_name: "Claude (stride:task-explorer)"}}
+    end
+
+    test "end_for_claim/1 keeps the rows of an agent with another parent name", ctx do
+      {:ok, :inserted, _} = signal(ctx.token, 1, "Claude Opus 5")
+      {:ok, :inserted, _} = Sessions.record_signal(ctx.token, %{session_key: key(2)})
+
+      task =
+        ctx.review
+        |> claimed_task("Claude Opus 5.6 (stride:task-runner)", ctx.owner)
+        |> Repo.preload(:column)
+
+      assert {:ok, 0} = Sessions.end_for_claim(task)
+      assert count_rows() == 2
+    end
+
     test "deletes the claimer's rows under its agent name, broadcasting each", ctx do
       {:ok, :inserted, _} = signal(ctx.token, 1, "Claude")
       {:ok, :inserted, kept} = signal(ctx.token, 2, "Codex")
@@ -163,6 +305,70 @@ defmodule Kanban.AgentActivity.SessionsClaimsTest do
 
       assert {:ok, :ignored, nil} = signal(ctx.token, 1, "Claude")
       assert count_rows() == 0
+    end
+  end
+
+  describe "a move on the board that returns the task to Doing (D555)" do
+    setup ctx do
+      past = DateTime.utc_now(:second) |> DateTime.add(-60)
+      name = "Claude (stride:task-runner)"
+      task = claimed_task(ctx.review, name, ctx.owner, %{claim_expires_at: past})
+      {:ok, :inserted, _} = signal(ctx.token, 1, "Claude")
+      %{task: Repo.reload!(task)}
+    end
+
+    test "renews a claim that ran out in Review and ends the agent's session", ctx do
+      before = DateTime.utc_now(:second)
+      assert {:ok, _} = Tasks.move_task(ctx.task, ctx.doing, 0)
+
+      expires = Repo.reload!(ctx.task).claim_expires_at
+      assert DateTime.diff(expires, before) in 3600..3605
+      assert count_rows() == 0
+      assert_receive {:agent_event, %{kind: :session_ended, agent_name: "Claude"}}
+
+      assert {:ok, :ignored, nil} = signal(ctx.token, 1, "Claude")
+    end
+
+    test "a bulk move does the same", ctx do
+      scope = Kanban.Accounts.Scope.for_user(ctx.owner)
+
+      assert {:ok, _} =
+               Kanban.Tasks.BulkActions.move(scope, ctx.board, [ctx.task.id], ctx.doing.id)
+
+      assert ctx.task
+             |> Repo.reload!()
+             |> Map.fetch!(:claim_expires_at)
+             |> DateTime.after?(DateTime.utc_now())
+
+      assert count_rows() == 0
+      assert {:ok, :ignored, nil} = signal(ctx.token, 1, "Claude")
+    end
+
+    test "a move from Review to another column renews nothing and ends nothing", ctx do
+      backlog = column_fixture(ctx.board, %{name: "Backlog"})
+      assert {:ok, _} = Tasks.move_task(ctx.task, backlog, 0)
+
+      refute Repo.reload!(ctx.task).returned_to_doing_at
+      assert Repo.reload!(ctx.task).claim_expires_at == ctx.task.claim_expires_at
+      assert count_rows() == 1
+    end
+
+    test "a task nobody claimed gets no claim", ctx do
+      task = task_fixture(ctx.review)
+      assert {:ok, _} = Tasks.move_task(task, ctx.doing, 0)
+
+      assert %{claimed_at: nil, claim_expires_at: nil} = Repo.reload!(task)
+      assert count_rows() == 1
+    end
+
+    test "a later move of a task read before its return ends nothing outside Doing", ctx do
+      stale = ctx.task
+      {:ok, _} = Tasks.move_task(stale, ctx.doing, 0)
+      {:ok, _} = stale |> Repo.reload!() |> Tasks.move_task(ctx.review, 0)
+      {:ok, :inserted, _} = signal(ctx.token, 1, "Claude")
+
+      assert {:ok, _} = Tasks.move_task(stale, ctx.review, 0)
+      assert count_rows() == 1
     end
   end
 

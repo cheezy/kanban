@@ -311,6 +311,29 @@ defmodule KanbanWeb.API.AgentSessionSignalControllerTest do
       refute_receive {:telemetry_event, @event, _, _}
     end
 
+    test "POST /api/agent_sessions/signal under the parent name after a claim under the subagent name answers 202 and leaves no session row",
+         ctx do
+      body = %{"session_key" => key(1), "agent_name" => "Claude Opus 5.6"}
+      ctx.conn |> signal(body) |> json_response(202)
+      assert [_session] = sessions(ctx.token)
+
+      attach_telemetry([@event])
+      doing = ctx.board |> Kanban.Columns.list_columns() |> Enum.find(&(&1.name == "Doing"))
+      expires = DateTime.utc_now(:second) |> DateTime.add(3600)
+
+      doing
+      |> Kanban.TasksFixtures.task_fixture()
+      |> Kanban.TasksFixtures.claim_task_fixture(
+        "Claude Opus 5.6 (stride:task-runner)",
+        ctx.user,
+        %{claim_expires_at: expires}
+      )
+
+      assert ctx.conn |> signal(body) |> json_response(202) == %{"directive" => nil}
+      assert sessions(ctx.token) == []
+      refute_receive {:telemetry_event, @event, _, _}
+    end
+
     test "on a free board with plans enforced returns 202", ctx do
       restore_env_on_exit(:plans_enforced)
       Application.put_env(:kanban, :plans_enforced, true)

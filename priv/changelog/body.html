@@ -781,6 +781,24 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>The Agents page shows an agent once after it claims a
+              task.</strong> An agent that claimed a task through a subagent, such
+              as <code>stride:task-runner</code>, could keep a
+              <strong>Between tasks</strong> card beside its new tile for up to 30
+              minutes, and <strong>Working</strong> counted it twice. A subagent
+              and its parent now count as one agent when Stride checks a session's
+              signal against the tasks in progress, and a late signal removes the
+              leftover card.
+            </li>
+            <li>
+              <strong>Moving a task from Review back to Doing on the board gives
+              its agent a fresh hour.</strong> When a review took longer than the
+              claim's 60 minutes, dragging the task back left the claim expired:
+              the agent's reports were refused and the agent showed twice on the
+              Agents page. The claim is now renewed for 60 minutes, as it already
+              was when a review sends the task back.
+            </li>
+            <li>
               <strong>Restoring a goal brings its tasks back.</strong> Archiving
               a goal archives its tasks too, but <strong>Restore</strong> on the
               board's <strong>Archive</strong> tab brought back the goal alone,

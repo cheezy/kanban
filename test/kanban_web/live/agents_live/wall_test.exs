@@ -1207,6 +1207,25 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       refute has_element?(view, @cards)
     end
 
+    test "an open Agents wall shows one tile, and no Between tasks card, after the claim and the late signal",
+         %{conn: conn, team: team, token: token} do
+      name = "Claude Opus 5.6"
+      # The first signal comes before the claim is made under the runner's name.
+      session = signal_session(token, name)
+      claimed = claim(team, name <> " (stride:task-runner)")
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      assert card(name, team.owner) in tile_ids(view)
+
+      late = %{session_key: session.session_key, agent_name: name}
+      assert {:ok, :ignored, nil} = Sessions.record_signal(token, late)
+      assert assigns(view).refresh_scheduled?
+      send(view.pid, :refresh_agents_data)
+
+      refute card(name, team.owner) in tile_ids(view)
+      assert "wall-tile-#{claimed.id}" in tile_ids(view)
+      assert [_one] = Enum.filter(assigns(view).wall_tiles, &(&1.name == name))
+    end
+
     test "a card adds no query to a reload of the wall", %{conn: conn, token: token} do
       {:ok, view, _html} = live(conn, ~p"/agents")
       reload = fn -> send(view.pid, :refresh_agents_data) end

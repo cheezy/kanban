@@ -19,11 +19,16 @@ defmodule Kanban.AgentActivity.Sessions do
       rows go, and a session still between tasks signals again within a
       minute.
     * `end_for_claim/1` deletes the rows of the agent that holds a task's
-      claim. A review that returns the task to Doing calls it.
+      claim. A return of the task from Review to Doing calls it, by a verdict or
+      by a move on the board (`Kanban.Tasks.ReturnToDoing`).
     * `end_for_owner/1` deletes every row of a person, for a revocation of
       all their tokens.
     * `sweep_stale/1` deletes rows past the Silent threshold;
       `Kanban.AgentActivity.Retention` runs it from the Oban crontab.
+
+  A subagent and its parent are one agent here, as on the wall
+  (`Kanban.Agents.Rollup.parent_name/1`): a task claimed by
+  `"Claude Opus 5.5 (stride:task-runner)"` is held by `"Claude Opus 5.5"` too.
 
   A row is live while its `last_signal_at` is no older than the Silent
   threshold (`Kanban.Agents.signal_thresholds/0`): a row exactly at the
@@ -50,6 +55,7 @@ defmodule Kanban.AgentActivity.Sessions do
 
   alias Kanban.AgentActivity.AgentSession
   alias Kanban.Agents
+  alias Kanban.Agents.Rollup
   alias Kanban.ApiTokens.ApiToken
   alias Kanban.Columns
   alias Kanban.Repo
@@ -81,10 +87,12 @@ defmodule Kanban.AgentActivity.Sessions do
   `{:error, :board_required}` for a token with no board; and
   `{:error, changeset}` for invalid fields. Only an insert broadcasts.
 
-  A signal whose agent (the token's owner under the signal's `agent_name`)
-  holds a live claim on a task in Doing on the token's board writes nothing
-  and returns `{:ok, :ignored, nil}`: that agent is working, not between
-  tasks.
+  A signal whose agent (the token's owner under the signal's `agent_name`, its
+  parent's name or another subagent's of that parent) holds a live claim on a
+  task in Doing on the token's board is not recorded and returns
+  `{:ok, :ignored, nil}`: that agent is working, not between tasks. The row
+  this token already has for the key, if any, is deleted and broadcasts
+  `:session_ended`.
 
   The token's row is locked for the write, so concurrent signals of one token
   are serialised: two first signals of one key leave one row, and the cap
@@ -177,13 +185,14 @@ defmodule Kanban.AgentActivity.Sessions do
   def end_for_token(token_id) when is_integer(token_id) do
     tokens = from(t in ApiToken, where: t.id == ^token_id)
     rows = from(s in AgentSession, where: s.api_token_id == ^token_id)
-    locked_delete(tokens, rows, :session_ended)
+    locked_delete(tokens, fn -> rows end, :session_ended)
   end
 
   @doc """
   Deletes the session rows of the agent that holds `task`'s claim: the rows
   on the task's board, owned by the task's assignee, under its
-  `claimed_by_agent`. Returns `{:ok, count}`, and each deleted row broadcasts
+  `claimed_by_agent`, the parent of that name or another subagent of that
+  parent. Returns `{:ok, count}`, and each deleted row broadcasts
   `:session_ended`. A task with no assignee, no claiming agent or no loaded
   column ends nothing. The assignee's tokens on the board are locked for the
   delete, as `record_signal/3` locks a token.
@@ -198,11 +207,9 @@ defmodule Kanban.AgentActivity.Sessions do
     tokens = from(t in ApiToken, where: t.user_id == ^user_id and t.board_id == ^board_id)
 
     rows =
-      from(s in AgentSession,
-        where: s.board_id == ^board_id and s.owner_id == ^user_id and s.agent_name == ^agent_name
-      )
+      from(s in AgentSession, where: s.board_id == ^board_id and s.owner_id == ^user_id)
 
-    locked_delete(tokens, rows, :session_ended)
+    locked_delete(tokens, fn -> under_same_agent(rows, agent_name) end, :session_ended)
   end
 
   def end_for_claim(%Task{}), do: {:ok, 0}
@@ -284,7 +291,12 @@ defmodule Kanban.AgentActivity.Sessions do
       # The changeset's agent name, sanitized as it is stored, never the raw
       # signal field (a NUL byte would fail the query).
       if claim_held?(token, Ecto.Changeset.get_field(changeset, :agent_name), now) do
-        :ignored
+        rows =
+          from(s in AgentSession,
+            where: s.api_token_id == ^token.id and s.session_key == ^attrs["session_key"]
+          )
+
+        {:ignored, delete_rows(rows)}
       else
         AgentSession
         |> Repo.get_by(api_token_id: token.id, session_key: attrs["session_key"])
@@ -294,8 +306,8 @@ defmodule Kanban.AgentActivity.Sessions do
   end
 
   # Whether the agent the signal names holds a live claim on a task in Doing on
-  # the token's board: the task is assigned to the token's owner, claimed under
-  # the same agent name, and its claim has not expired. A task waiting in
+  # the token's board: the task is assigned to the token's owner, claimed by the
+  # same agent (`same_agent?/2`), and its claim has not expired. A task waiting in
   # Review is not counted, so an agent waiting for its review still shows as
   # between tasks.
   defp claim_held?(_token, nil, _now), do: false
@@ -306,12 +318,29 @@ defmodule Kanban.AgentActivity.Sessions do
       as: :column,
       where:
         c.board_id == ^board_id and t.assigned_to_id == ^user_id and
-          t.claimed_by_agent == ^agent_name and t.claim_expires_at > ^now and
-          is_nil(t.archived_at)
+          not is_nil(t.claimed_by_agent) and t.claim_expires_at > ^now and
+          is_nil(t.archived_at),
+      select: t.claimed_by_agent
     )
     |> where(^Columns.name_matches(:column, ["Doing"]))
-    |> Repo.exists?()
+    |> Repo.all()
+    |> Enum.any?(&same_agent?(&1, agent_name))
   end
+
+  # The `rows` stored under any of the agent's names. A row that names no agent
+  # is nobody's.
+  defp under_same_agent(rows, agent_name) do
+    ids =
+      from(s in rows, where: not is_nil(s.agent_name), select: {s.id, s.agent_name})
+      |> Repo.all()
+      |> Enum.filter(fn {_id, name} -> same_agent?(name, agent_name) end)
+      |> Enum.map(&elem(&1, 0))
+
+    from(s in AgentSession, where: s.id in ^ids)
+  end
+
+  # A subagent and its parent are one agent, as the wall counts them.
+  defp same_agent?(name, other), do: Rollup.parent_name(name) == Rollup.parent_name(other)
 
   defp lock_token!(token_id) do
     from(t in ApiToken, where: t.id == ^token_id, select: t.id, lock: "FOR UPDATE")
@@ -353,7 +382,12 @@ defmodule Kanban.AgentActivity.Sessions do
   end
 
   defp after_write({:ok, {:updated, session}}), do: {:ok, :updated, session}
-  defp after_write({:ok, :ignored}), do: {:ok, :ignored, nil}
+
+  defp after_write({:ok, {:ignored, deleted}}) do
+    {:ok, _count} = broadcast_deleted(deleted, :session_ended)
+    {:ok, :ignored, nil}
+  end
+
   defp after_write({:error, reason}), do: {:error, reason}
 
   defp delete_and_broadcast(query, kind) do
@@ -361,12 +395,13 @@ defmodule Kanban.AgentActivity.Sessions do
   end
 
   # Locks the token rows `tokens` selects (in id order, so two lockers never
-  # deadlock), then deletes `rows`; the broadcasts go out after the commit.
+  # deadlock), then deletes the rows of the query `rows` returns, called under the
+  # lock; the broadcasts go out after the commit.
   defp locked_delete(tokens, rows, kind) do
     {:ok, deleted} =
       Repo.transaction(fn ->
         from(t in tokens, select: t.id, order_by: t.id, lock: "FOR UPDATE") |> Repo.all()
-        delete_rows(rows)
+        delete_rows(rows.())
       end)
 
     broadcast_deleted(deleted, kind)

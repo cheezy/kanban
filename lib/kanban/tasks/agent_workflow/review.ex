@@ -33,7 +33,6 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
   alias Kanban.Columns
   alias Kanban.Hooks.Metadata
   alias Kanban.Repo
-  alias Kanban.Tasks.AgentWorkflow.Claiming
   alias Kanban.Tasks.AgentWorkflow.Support
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.ChangedFilesRetention
@@ -43,6 +42,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
   alias Kanban.Tasks.History
   alias Kanban.Tasks.Positioning
   alias Kanban.Tasks.Queries
+  alias Kanban.Tasks.ReturnToDoing
   alias Kanban.Tasks.TaskTelemetry
 
   require Logger
@@ -219,9 +219,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
   # recorded as a move row, as every agent-workflow move is: the task history
   # shows it and the app's in_column_since reads it, not the first claim's
   # claimed_at, which the task keeps. The claim gets a fresh hour from the
-  # return, as from a claim: the review can outlast the claim's hour, and an
-  # expired claim would answer the holder's heartbeats with claim_expired. For
-  # the same reason the agent's silence counts from returned_to_doing_at. A
+  # return, and the agent's silence counts from it (ReturnToDoing). A
   # completed_at the task already had is cleared, as on every move to Doing.
   defp run_return_to_doing_transaction(task, user, doing_column) do
     Repo.transaction(fn ->
@@ -234,10 +232,9 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
           reviewed_by_id: reviewer_id(task, user),
           column_id: doing_column.id,
           position: next_position,
-          completed_at: nil,
-          returned_to_doing_at: DateTime.utc_now()
+          completed_at: nil
         })
-        |> renew_claim()
+        |> Ecto.Changeset.change(ReturnToDoing.updates(task))
         |> Ecto.Changeset.force_change(:changed_files, [])
 
       case Repo.update(changeset) do
@@ -249,17 +246,6 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
           Repo.rollback(changeset)
       end
     end)
-  end
-
-  defp renew_claim(%Ecto.Changeset{data: %{claimed_at: nil}} = changeset), do: changeset
-
-  defp renew_claim(changeset) do
-    expires_at =
-      DateTime.utc_now()
-      |> DateTime.truncate(:second)
-      |> DateTime.add(Claiming.claim_duration_seconds(), :second)
-
-    Ecto.Changeset.put_change(changeset, :claim_expires_at, expires_at)
   end
 
   defp move_to_doing_in(task, user, board_id, doing_column, opts) do

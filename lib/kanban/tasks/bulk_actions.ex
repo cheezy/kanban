@@ -74,6 +74,7 @@ defmodule Kanban.Tasks.BulkActions do
   alias Kanban.Tasks.CompletionAnnouncement
   alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.Positioning
+  alias Kanban.Tasks.ReturnToDoing
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskHistory
   alias Kanban.Tasks.TaskTelemetry
@@ -93,7 +94,7 @@ defmodule Kanban.Tasks.BulkActions do
   def move(scope, %Board{} = board, task_ids, column_id) do
     with {:ok, _user, ids} <- prepare(scope, board, task_ids),
          {:ok, column} <- fetch_column(board, column_id) do
-      board |> move_multi(ids, column) |> commit(&after_move(&1, board))
+      board |> move_multi(ids, column) |> commit(&after_move(&1, board, column))
     end
   end
 
@@ -302,11 +303,16 @@ defmodule Kanban.Tasks.BulkActions do
 
   defp newly_completed?(old, new), do: old.status != :completed and new.status == :completed
 
-  defp after_move(summary, board) do
+  defp after_move(summary, board, column) do
+    end_returned_sessions(summary.moves, column)
     emit_webhooks(summary, board, :task_moved)
     for {old, new} <- summary.moves, do: Broadcaster.broadcast_held_change(new, old, board.id)
     Enum.each(summary.completed, &Dependencies.unblock_after_move(&1, board.id))
     Enum.each(summary.completed, &CompletionAnnouncement.announce_finished/1)
+  end
+
+  defp end_returned_sessions(moves, column) do
+    for {old, new} <- moves, do: ReturnToDoing.end_sessions(old, new, column)
   end
 
   # Column position, then task position, then id.
