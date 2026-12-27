@@ -165,9 +165,10 @@ defmodule Kanban.Imports.Staging do
   `resolution`, `resolved_at`, `status` and `title` from `data`, which is never
   loaded whole (staging can hold 500 MB). `transitions` comes only with an issue
   that has a resolution and is not done in Jira, the only one Split reads it of.
-  `restricted?` is true only for an issue with a Jira security level. Items
-  with no key are left out, since Split has nothing to place them by. The title
-  and the resolution are untrusted Jira text.
+  `restricted?` is true only for an issue Jira restricts to some people
+  (`Kanban.Imports.Sources.JiraCloud.Normalize.restricted?/1`). Items with no
+  key are left out, since Split has nothing to place them by. The title and the
+  resolution are untrusted Jira text.
   """
   @spec split_items(Run.t()) :: [StagedItem.t()]
   def split_items(%Run{id: run_id}) do

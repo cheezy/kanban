@@ -17,7 +17,8 @@ defmodule KanbanWeb.ImportLive.Rewrite do
   reason, **Send back** the draft with a note, or **Leave in Jira** with a
   reason. There is no tick-all: each issue is ticked after reading it.
   **Discard draft** (`Kanban.Imports.discard_draft/3`) and **Rebuild bundle**
-  (`Kanban.Imports.rebuild_rewrite/3`) are not offered here.
+  (`Kanban.Imports.rebuild_rewrite/3`) are on the run page
+  (`KanbanWeb.ImportLive.RewriteActions`), not here.
 
   **Sign off** is enabled only once every Jira issue is ticked, nothing is
   left uncovered and at least one task is kept
@@ -234,6 +235,15 @@ defmodule KanbanWeb.ImportLive.Rewrite do
       ),
       do: {:noreply, reload(socket)}
 
+  # A run undone has deleted its rewrites, and one that failed takes no more
+  # of them: the page is read again, which says so.
+  def handle_info(
+        {:import_run_updated, %{id: run_id, status: status}},
+        %{assigns: %{page: %{rewrite: %{run_id: run_id}}}} = socket
+      )
+      when status not in [:importing, :imported],
+      do: {:noreply, reload(socket)}
+
   def handle_info(_message, socket), do: {:noreply, socket}
 
   # -- results ---------------------------------------------------------------------
@@ -245,6 +255,7 @@ defmodule KanbanWeb.ImportLive.Rewrite do
     {:noreply,
      socket
      |> clear_note()
+     |> clear_flash()
      |> put_flash(
        :info,
        gettext("Sent back. The agent gets your note the next time the command runs.")
@@ -410,7 +421,8 @@ defmodule KanbanWeb.ImportLive.Rewrite do
 
   defp say_moved(%{assigns: %{page: page, leaving: leaving?}} = socket, before, :anyone) do
     case RewriteMessages.moved(before, page, leaving?) do
-      nil -> socket
+      # What the page said about the draft before does not stay for a new one.
+      nil -> if before.status == page.status, do: socket, else: clear_flash(socket)
       {kind, message} -> socket |> clear_flash() |> put_flash(kind, message)
     end
   end

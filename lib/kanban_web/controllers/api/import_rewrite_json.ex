@@ -92,6 +92,15 @@ defmodule KanbanWeb.API.ImportRewriteJSON do
      }}
   end
 
+  def error(:stale_note) do
+    {:conflict,
+     %{
+       error: "stale_note",
+       message:
+         "The rewrite was sent back with a note this draft does not answer: its send_back_note_sha256 is not the note's SHA-256. Fetch the rewrite and its bundle again and redraft with the note."
+     }}
+  end
+
   def error(:draft_too_large) do
     {:request_entity_too_large,
      %{

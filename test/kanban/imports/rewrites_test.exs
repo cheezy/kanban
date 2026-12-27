@@ -137,6 +137,50 @@ defmodule Kanban.Imports.RewritesTest do
       assert more["STRA-1"] == groups["STRA-1"]
     end
 
+    test "reads staging again when the run's mapping has changed", ctx do
+      rewrite_fixture(ctx.run, ctx.board, %{status: :pending, group_key: "STRA-1"})
+      scope = page_scope(ctx)
+      {:ok, %{groups: groups}} = Imports.list_rewrites(scope, ctx.run.id)
+
+      # As a mapping that moves STRA-3 to another list would.
+      from(s in Kanban.Imports.StagedItem, where: s.key == "STRA-3") |> Repo.delete_all()
+      ctx.run |> Ecto.Changeset.change(mapping_version: 1) |> Repo.update!()
+
+      assert {:ok, %{rewrites: [moved], groups: now}} =
+               Imports.list_rewrites(scope, ctx.run.id, groups)
+
+      assert moved.not_started == ["STRA-1", "STRA-2"]
+      assert {groups["STRA-1"].mapping_version, now["STRA-1"].mapping_version} == {0, 1}
+    end
+
+    test "says which actions each rewrite takes, and the version they are about", ctx do
+      for status <- [:preparing, :pending, :drafted, :signed_off, :left_in_jira],
+          do: rewrite_fixture(ctx.run, ctx.board, %{status: status})
+
+      scope = page_scope(ctx)
+
+      offers = fn ->
+        {:ok, %{rewrites: rows}} = Imports.list_rewrites(scope, ctx.run.id)
+
+        {for(r <- rows, r.rebuildable, do: r.status), for(r <- rows, r.discardable, do: r.status)}
+      end
+
+      assert offers.() == {[], [:drafted]}
+
+      run = ctx.run |> Ecto.Changeset.change(mapping_version: 1) |> Repo.update!()
+      assert offers.() == {[:pending, :drafted], [:drafted]}
+
+      {:ok, %{rewrites: rows}} = Imports.list_rewrites(scope, ctx.run.id)
+      drafted = Repo.get_by!(Kanban.Imports.Rewrite, run_id: ctx.run.id, status: :drafted)
+      row = Enum.find(rows, &(&1.id == drafted.id))
+
+      assert {row.draft_sha256, row.bundle_sha256, row.stale} ==
+               {drafted.draft_sha256, drafted.bundle_sha256, false}
+
+      run |> Ecto.Changeset.change(status: :failed) |> Repo.update!()
+      assert offers.() == {[], []}
+    end
+
     test "is not_found for a member", ctx do
       scope = page_scope(ctx, ctx.member)
       assert Imports.list_rewrites(scope, ctx.run.id) == {:error, :not_found}

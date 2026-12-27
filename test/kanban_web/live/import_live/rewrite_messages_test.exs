@@ -2,12 +2,22 @@ defmodule KanbanWeb.ImportLive.RewriteMessagesTest do
   use ExUnit.Case, async: true
 
   alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.Run
   alias Kanban.Tasks.Task
   alias KanbanWeb.ImportLive.RewriteMessages
   alias KanbanWeb.ImportLive.RunMessages
 
-  defp page(status, draft \\ "d1", bundle \\ "b1") do
-    %{status: status, rewrite: %Rewrite{draft_sha256: draft, bundle_sha256: bundle}}
+  # `run_version` is the run's mapping; the bundle's is always 0.
+  defp page(status, draft \\ "d1", bundle \\ "b1", run_version \\ 0) do
+    rewrite = %Rewrite{
+      status: status,
+      draft_sha256: draft,
+      bundle_sha256: bundle,
+      bundle_mapping_version: 0,
+      run: %Run{mapping_version: run_version}
+    }
+
+    %{status: status, rewrite: rewrite}
   end
 
   defp moved(before, now, leaving? \\ false), do: RewriteMessages.moved(before, now, leaving?)
@@ -19,6 +29,8 @@ defmodule KanbanWeb.ImportLive.RewriteMessagesTest do
 
     assert Enum.uniq(versions) == versions
     assert hd(versions) == "d1:b1"
+    # A row of the run page has the version the Rewrite page has.
+    assert RewriteMessages.version(%{draft_sha256: "d1", bundle_sha256: "b1"}) == "d1:b1"
   end
 
   describe "moved/3" do
@@ -50,16 +62,30 @@ defmodule KanbanWeb.ImportLive.RewriteMessagesTest do
                moved(page(:preparing), page(:drafted))
     end
 
+    test "says a rebuild kept the bundle there was, and not that it is ready" do
+      for to <- [:pending, :drafted] do
+        kept = {:error, RunMessages.bundle_kept()}
+        assert moved(page(:preparing, "d1", "b1", 1), page(to, "d1", "b1", 1)) == kept
+
+        # Built again to the same bytes: the mark is gone, so it is ready.
+        assert {:info, _ready} = moved(page(:preparing), page(to))
+        # Another bundle, or the first one, is new whatever the mark says.
+        assert {:info, _ready} = moved(page(:preparing, "d1", "b0", 1), page(to, "d1", "b1", 1))
+        assert {:info, _ready} = moved(page(:preparing, nil, nil, 1), page(to, nil, "b1", 1))
+      end
+    end
+
+    # It may be the same person in another tab, so nobody is named.
     test "says a draft was sent back or discarded, and nothing when the first draft arrives" do
       assert moved(page(:drafted), page(:pending)) ==
-               {:error, "This draft was sent back or discarded by someone else."}
+               {:error, "This draft was sent back or discarded."}
 
       assert moved(page(:pending), page(:drafted)) == nil
     end
 
     test "says a rewrite was closed, or that it is too late to leave it in Jira" do
       for from <- [:preparing, :pending, :drafted], to <- [:signed_off, :left_in_jira] do
-        assert moved(page(from), page(to)) == {:error, "This rewrite was closed by someone else."}
+        assert moved(page(from), page(to)) == {:error, "This rewrite was closed."}
         assert moved(page(from), page(to), true) == {:error, RunMessages.leave_too_late()}
       end
     end
@@ -81,6 +107,10 @@ defmodule KanbanWeb.ImportLive.RewriteMessagesTest do
 
   test "issues_gone/1 counts tasks from one, as the page does" do
     assert RewriteMessages.issues_gone(1) =~ "Task 2 cites only Jira issues"
+    # The goal cannot be left out, so only the draft can go.
+    goal = RewriteMessages.issues_gone(:goal)
+    assert goal =~ "The goal of this draft was written from a Jira epic"
+    assert goal =~ "Send the draft back or discard it."
   end
 
   test "invalid_task/2 names the fields and never the values" do

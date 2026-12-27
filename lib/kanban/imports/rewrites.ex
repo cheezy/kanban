@@ -5,10 +5,12 @@ defmodule Kanban.Imports.Rewrites do
 
   `list_rewrites/3` lists a run's rewrites with what the page shows: the
   state, whether the mapping has changed since its bundle was built
-  (`Kanban.Imports.Rewrite.rebuild_needed?/3`), the board, the epic, and the
-  not-started keys a Leave in Jira confirmation names. It reads only those
-  columns, never the bundle, the draft or a reason, and reads the run's
-  staging only for groups the caller does not already hold.
+  (`Kanban.Imports.Rewrite.rebuild_needed?/3`), whether **Rebuild bundle** and
+  **Discard draft** are offered, the version of the draft and bundle they would
+  act on, the board, the epic, and the not-started keys a Leave in Jira
+  confirmation names. It reads only those columns, never the bundle, the
+  draft or a reason, and reads the run's staging only for groups the caller
+  does not already hold.
 
   `leave_rewrite_in_jira/5` leaves a `pending` or `drafted` rewrite's epic in
   Jira. It re-reads the caller's org-admin role at call time
@@ -40,6 +42,7 @@ defmodule Kanban.Imports.Rewrites do
   alias Kanban.Imports.AccountLocks
   alias Kanban.Imports.Paths
   alias Kanban.Imports.Queries
+  alias Kanban.Imports.Rebuild
   alias Kanban.Imports.Review
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.RewriteEvents
@@ -49,11 +52,20 @@ defmodule Kanban.Imports.Rewrites do
   alias Kanban.Repo
   alias Kanban.Telemetry.AfterCommit
 
-  @typedoc "What the run page shows of one rewrite."
+  @typedoc """
+  What the run page shows of one rewrite. `rebuildable` and `discardable` say
+  whether **Rebuild bundle** and **Discard draft** are offered; the two hashes
+  are the version of the draft and bundle an action on the row is about.
+  """
   @type view :: %{
           id: integer(),
           status: Rewrite.status(),
           rebuild_needed: boolean(),
+          rebuildable: boolean(),
+          discardable: boolean(),
+          stale: boolean(),
+          draft_sha256: String.t() | nil,
+          bundle_sha256: String.t() | nil,
           group_key: String.t(),
           epic_key: String.t() | nil,
           epic_title: String.t() | nil,
@@ -78,13 +90,15 @@ defmodule Kanban.Imports.Rewrites do
 
   @typedoc """
   What the run's staging says of one group: the epic's title, the project
-  and the not-started keys. Staging does not change once the run is
-  fetched, so a caller keeps these and passes them back.
+  and the not-started keys, as the run's mapping of `mapping_version` places
+  them. Staging does not change once the run is fetched, so a caller keeps
+  these and passes them back.
   """
   @type group :: %{
           epic_title: String.t() | nil,
           project: String.t() | nil,
-          not_started: [String.t()]
+          not_started: [String.t()],
+          mapping_version: non_neg_integer()
         }
 
   @doc """
@@ -93,7 +107,8 @@ defmodule Kanban.Imports.Rewrites do
   already has (from an earlier call): the run's staging is read only when a
   rewrite's group is not among them, so a page that reloads its rewrites on
   every run broadcast reads staging once, and again only when a new group
-  appears. A group no longer in staging (purged) gets its project from its
+  appears or the run's mapping has changed, which can move an issue from one
+  list to another. A group no longer in staging (purged) gets its project from its
   key and no keys. `{:error, :not_found}` for anyone who cannot import into
   the scope's destination workspace (`Kanban.Imports.get_run/2`). Writes
   nothing.
@@ -108,7 +123,7 @@ defmodule Kanban.Imports.Rewrites do
     end
   end
 
-  defp rewrites(%Run{id: run_id, mapping_version: version}) do
+  defp rewrites(%Run{id: run_id} = run) do
     from(r in Rewrite,
       join: b in Board,
       on: b.id == r.board_id,
@@ -118,6 +133,9 @@ defmodule Kanban.Imports.Rewrites do
         id: r.id,
         status: r.status,
         bundle_mapping_version: r.bundle_mapping_version,
+        stale: r.stale,
+        draft_sha256: r.draft_sha256,
+        bundle_sha256: r.bundle_sha256,
         group_key: r.group_key,
         epic_key: r.epic_external_key,
         board_id: r.board_id,
@@ -125,18 +143,28 @@ defmodule Kanban.Imports.Rewrites do
       }
     )
     |> Repo.all()
-    |> Enum.map(&put_rebuild_needed(&1, version))
+    |> Enum.map(&put_offers(&1, run))
   end
 
-  defp put_rebuild_needed(rewrite, run_version) do
+  # A bundle is built again only for a changed mapping, and both actions are
+  # offered only in a run that has not failed or been undone.
+  defp put_offers(rewrite, %Run{status: status, mapping_version: run_version}) do
     {bundle_version, rewrite} = Map.pop!(rewrite, :bundle_mapping_version)
     needed? = Rewrite.rebuild_needed?(rewrite.status, bundle_version, run_version)
-    Map.put(rewrite, :rebuild_needed, needed?)
+    open? = Rebuild.run_open?(status)
+
+    Map.merge(rewrite, %{
+      rebuild_needed: needed?,
+      rebuildable: needed? and open?,
+      discardable: rewrite.status == :drafted and is_binary(rewrite.draft_sha256) and open?
+    })
   end
 
-  # Every rewrite's group: from `known` when it is there, the others from the
-  # run's staging, read once.
-  defp groups(rewrites, run, known) do
+  # Every rewrite's group: from `known` when it is there and of the run's
+  # mapping, the others from the run's staging, read once.
+  defp groups(rewrites, %Run{mapping_version: version} = run, known) do
+    known = Map.filter(known, fn {_key, group} -> group.mapping_version == version end)
+
     case Enum.reject(rewrites, &Map.has_key?(known, &1.group_key)) do
       [] -> known
       missing -> Map.merge(known, staged_groups(missing, run))
@@ -145,7 +173,11 @@ defmodule Kanban.Imports.Rewrites do
 
   defp staged_groups(rewrites, run) do
     rows = run |> Paths.split_rows(Staging.split_items(run)) |> Map.new(&{&1.id, &1})
-    Map.new(rewrites, &{&1.group_key, group(Map.get(rows, &1.group_key), &1)})
+
+    Map.new(rewrites, fn %{group_key: key} = rewrite ->
+      group = rows |> Map.get(key) |> group(rewrite)
+      {key, Map.put(group, :mapping_version, run.mapping_version)}
+    end)
   end
 
   defp group(nil, rewrite), do: %{epic_title: nil, project: project(rewrite), not_started: []}

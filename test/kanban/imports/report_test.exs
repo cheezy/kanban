@@ -312,6 +312,156 @@ defmodule Kanban.Imports.ReportTest do
       assert report.counts.writing == 2
     end
 
+    # An epic of PAY whose started children are in OPS: they and its goal are
+    # written to OPS's board. PAY's own issue is on PAY's.
+    defp spanning_run(ctx) do
+      run = run_fixture(ctx.workspace, %{status: :importing})
+
+      stage_items(run, [
+        %{key: "PAY-10", kind: "epic", status_category: "in_progress"},
+        %{key: "OPS-1", epic_key: "PAY-10", parent_key: "PAY-10", status_category: "in_progress"},
+        %{key: "PAY-1", status_category: "in_progress"}
+      ])
+
+      link_imported(ctx, run, "PAY-1")
+      run
+    end
+
+    defp with_ops_board(run, ctx, entry) do
+      boards = [board_entry("PAY", "written", ctx.board.id), entry]
+      run |> Ecto.Changeset.change(progress: %{"boards" => boards}) |> Repo.update!()
+    end
+
+    test "an issue imported to another project's board follows that board", ctx do
+      deleted = board_fixture(ctx.admin, %{name: "OPS (from Jira)"})
+      Repo.delete!(deleted)
+      run = spanning_run(ctx)
+
+      for {entry, outcome} <- [
+            {board_entry("OPS", "pending"), :writing},
+            {board_entry("OPS", "failed", nil, "invalid_row"), :failed},
+            {board_entry("OPS", "written", deleted.id), :board_deleted}
+          ] do
+        report = run |> with_ops_board(ctx, entry) |> Report.build()
+
+        assert outcomes(report) == %{
+                 "PAY-10" => outcome,
+                 "OPS-1" => outcome,
+                 "PAY-1" => :imported
+               }
+
+        assert report.not_written == []
+      end
+    end
+
+    test "a failed board lists the issues of another project's epic it was to have", ctx do
+      entry = board_entry("OPS", "failed", nil, "invalid_row")
+      report = ctx |> spanning_run() |> with_ops_board(ctx, entry) |> Report.build()
+
+      assert [%{board: "OPS", keys: keys}] = report.failures
+      assert Enum.sort(keys) == ["OPS-1", "PAY-10"]
+    end
+
+    test "an epic's board is the one most of its children are on, its own on a tie", ctx do
+      run =
+        run_fixture(ctx.workspace, %{
+          status: :importing,
+          progress: %{
+            "boards" => [board_entry("PAY", "pending"), board_entry("OPS", "failed", nil, "x")]
+          }
+        })
+
+      child = fn key, epic ->
+        %{key: key, epic_key: epic, parent_key: epic, status_category: "in_progress"}
+      end
+
+      stage_items(run, [
+        %{key: "PAY-10", kind: "epic", status_category: "in_progress"},
+        child.("PAY-11", "PAY-10"),
+        child.("OPS-1", "PAY-10"),
+        %{key: "PAY-20", kind: "epic", status_category: "in_progress"},
+        child.("PAY-21", "PAY-20"),
+        child.("OPS-2", "PAY-20"),
+        child.("OPS-3", "PAY-20")
+      ])
+
+      outcomes = run |> Report.build() |> outcomes()
+      assert {outcomes["PAY-10"], outcomes["PAY-20"]} == {:writing, :failed}
+    end
+
+    # A mapping saved after Import would move these keys to another list. The
+    # database can hold it, though no page does it yet.
+    test "what was done with an issue wins over where the mapping places it now", ctx do
+      run =
+        run_fixture(ctx.workspace, %{
+          status: :imported,
+          progress: %{"boards" => [board_entry("PAY", "written", ctx.board.id)]}
+        })
+
+      started = %{status_category: "in_progress"}
+
+      stage_items(run, [
+        # Now imported directly, each once in a rewrite.
+        Map.merge(%{key: "PAY-10", kind: "epic"}, started),
+        Map.merge(%{key: "PAY-11", epic_key: "PAY-10", parent_key: "PAY-10"}, started),
+        Map.merge(%{key: "PAY-12", epic_key: "PAY-10", parent_key: "PAY-10"}, started),
+        Map.merge(%{key: "PAY-20", kind: "epic"}, started),
+        Map.merge(%{key: "PAY-21", epic_key: "PAY-20", parent_key: "PAY-20"}, started),
+        Map.merge(%{key: "PAY-22", epic_key: "PAY-20", parent_key: "PAY-20"}, started),
+        # Now to be rewritten, once imported; and restricted ones once sent.
+        %{key: "PAY-30", kind: "epic"},
+        %{key: "PAY-40", kind: "epic", restricted: true},
+        %{key: "PAY-41", epic_key: "PAY-40", parent_key: "PAY-40", restricted: true},
+        %{key: "PAY-42", epic_key: "PAY-40", parent_key: "PAY-40", restricted: true}
+      ])
+
+      signed =
+        rewrite_fixture(run, ctx.board, %{
+          status: :signed_off,
+          group_key: "PAY-10",
+          coverage: %{
+            "review" => %{"dropped" => [%{"key" => "PAY-11", "id" => nil, "reason" => "Dup"}]}
+          }
+        })
+
+      task = task_fixture(column_fixture(ctx.board))
+      source_link_fixture(signed, task, %{external_id: "id-PAY-10", external_key: "PAY-10"})
+
+      json =
+        Jason.encode!(%{"items" => [%{"key" => "PAY-20"}, "odd"], "held_out" => ["PAY-21", 1]})
+
+      # Built again, which keeps the bundle there was until it is ready.
+      rewrite_fixture(run, ctx.board, %{
+        status: :preparing,
+        group_key: "PAY-20",
+        bundle_json: json
+      })
+
+      rewrite_fixture(run, ctx.board, %{status: :left_in_jira, group_key: "PAY-30"})
+      sent = Jason.encode!(%{"items" => [%{"key" => "PAY-41"}]})
+
+      rewrite_fixture(run, ctx.board, %{
+        status: :pending,
+        group_key: "PAY-40",
+        bundle_json: sent
+      })
+
+      for key <- ["PAY-30", "PAY-40"], do: link_imported(ctx, run, key)
+
+      assert outcomes(Report.build(run)) == %{
+               "PAY-10" => :rewritten,
+               "PAY-11" => :dropped,
+               "PAY-12" => :not_written,
+               "PAY-20" => :awaiting_review,
+               "PAY-21" => :held_out,
+               "PAY-22" => :not_written,
+               "PAY-30" => :imported,
+               "PAY-40" => :imported,
+               "PAY-41" => :awaiting_review,
+               "PAY-42" => :restricted_not_sent
+             }
+    end
+
     # Its links, and the rewrites on it, are gone with the board, and a task
     # moved to another board before then is still there.
     test "the issues of a board deleted since are not called unwritten", ctx do

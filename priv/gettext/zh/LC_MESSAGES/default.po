@@ -19287,6 +19287,7 @@ msgstr "只有组织管理员可以取消导入。"
 msgid "Save and fetch"
 msgstr "保存并获取"
 
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
 #: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
 msgid "Starting…"
@@ -23115,16 +23116,6 @@ msgstr "你写下此备注后草稿已更改，因此备注未发送。请阅读
 msgid "There is no draft, so there is no coverage to show."
 msgstr "没有草稿，因此没有可显示的覆盖情况。"
 
-#: lib/kanban_web/live/import_live/rewrite_messages.ex
-#, elixir-autogen, elixir-format
-msgid "This draft was sent back or discarded by someone else."
-msgstr "此草稿已被其他人退回或放弃。"
-
-#: lib/kanban_web/live/import_live/rewrite_messages.ex
-#, elixir-autogen, elixir-format
-msgid "This rewrite was closed by someone else."
-msgstr "此重写已被其他人关闭。"
-
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #, elixir-autogen, elixir-format
 msgid "Your note was not sent:"
@@ -23325,11 +23316,6 @@ msgid "The text and files of %{count} restricted issue will go to your team's ag
 msgid_plural "The text and files of %{count} restricted issues will go to your team's agent and its model provider. Everyone on the destination board will be able to read the tasks written from them."
 msgstr[0] "%{count} 个受限事项的文本和文件会发送给你团队的代理及其模型提供商。目标看板上的所有人都能阅读据此编写的任务。"
 
-#: lib/kanban_web/live/import_live/report_section.ex
-#, elixir-autogen, elixir-format
-msgid "These issues have a security level and had not started. Nothing was written for them. They stay in Jira."
-msgstr "这些问题设置了安全级别且尚未开始。没有为它们写入任何内容。它们留在 Jira 中。"
-
 #: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This choice could not be recorded in the audit log, so it was not saved. Please try again."
@@ -23350,3 +23336,114 @@ msgstr "此次导入设置为包含带有 Jira 安全级别的问题。受限评
 msgctxt "audit action"
 msgid "Restricted Jira issues allowed"
 msgstr "已允许受限的 Jira 问题"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Discard draft"
+msgstr "放弃草稿"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Discard the draft of %{name}? The draft and everything marked on it while reviewing are deleted. The agent can then draft it again."
+msgstr "放弃 %{name} 的草稿？草稿以及审阅时在其上所做的全部标记都会被删除。之后代理可以重新起草。"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Discarding…"
+msgstr "正在放弃…"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Draft discarded. The agent can draft this rewrite again."
+msgstr "草稿已放弃。代理可以重新起草此重写。"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Drafted before the bundle was rebuilt: check it again"
+msgstr "此草稿在重新生成包之前起草：请重新检查"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can discard a draft."
+msgstr "只有组织管理员才能放弃草稿。"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can rebuild a bundle."
+msgstr "只有组织管理员才能重新生成包。"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Rebuild bundle"
+msgstr "重新生成包"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Rebuild the bundle of %{name}? The draft is kept, but if the issues read differently with the new mapping, every one must be ticked again."
+msgstr "重新生成 %{name} 的包？草稿会保留，但如果问题在新映射下内容有变化，则必须重新勾选每一个问题。"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle cannot be built again, because Stride cannot read one of the issues it fetched for it. The bundle it has still works."
+msgstr "无法重新生成包，因为 Stride 无法读取为它获取的某个问题。现有的包仍然可用。"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle cannot be built again, because Stride no longer has the issues it fetched for it. The bundle it has still works."
+msgstr "无法重新生成包，因为 Stride 已不再保存为它获取的问题。现有的包仍然可用。"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle is being built again. This page updates when it is ready."
+msgstr "正在重新生成包。准备好后，此页面会更新。"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle was not built again: with the current mapping, none of its issues needs a rewrite. The bundle it has still works, or leave the rewrite in Jira."
+msgstr "未重新生成包：按当前映射，其中没有问题需要重写。现有的包仍然可用，也可以将此重写保留在 Jira 中。"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "These issues are restricted in Jira and had not started. Nothing was written for them. They stay in Jira."
+msgstr "这些问题在 Jira 中受到限制且尚未开始。没有为它们写入任何内容。它们留在 Jira 中。"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "This rewrite changed since you opened the page. It is shown as it is now."
+msgstr "此重写在你打开页面后已更改，现显示其最新状态。"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This rewrite no longer exists. Its board was deleted, or the import was undone."
+msgstr "此重写已不存在。它的看板已被删除，或者导入已被撤销。"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This rewrite's bundle is being built, so it cannot be left in Jira yet. Try again when it is ready."
+msgstr "正在生成此重写的包，因此暂时无法将它保留在 Jira 中。请在包准备好后重试。"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle could not be built again, so the rewrite still has the one from before."
+msgstr "无法重新生成包，因此此重写仍保留之前的包。"
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The goal of this draft was written from a Jira epic that is no longer part of this rewrite. Send the draft back or discard it."
+msgstr "此草稿的目标是根据一个已不属于此重写的 Jira 史诗编写的。请退回或放弃该草稿。"
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This draft was sent back or discarded."
+msgstr "此草稿已被退回或放弃。"
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This rewrite was closed."
+msgstr "此重写已关闭。"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Written from issues that are not in the bundle: %{keys}"
+msgstr "根据不在包中的问题编写：%{keys}"

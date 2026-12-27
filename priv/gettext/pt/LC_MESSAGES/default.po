@@ -19378,6 +19378,7 @@ msgstr "Somente um administrador da organização pode cancelar uma importação
 msgid "Save and fetch"
 msgstr "Guardar e obter"
 
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
 #: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
 msgid "Starting…"
@@ -23255,16 +23256,6 @@ msgstr "O rascunho mudou depois que você escreveu esta nota, por isso ela não 
 msgid "There is no draft, so there is no coverage to show."
 msgstr "Não há rascunho, portanto não há cobertura para mostrar."
 
-#: lib/kanban_web/live/import_live/rewrite_messages.ex
-#, elixir-autogen, elixir-format
-msgid "This draft was sent back or discarded by someone else."
-msgstr "Este rascunho foi devolvido ou descartado por outra pessoa."
-
-#: lib/kanban_web/live/import_live/rewrite_messages.ex
-#, elixir-autogen, elixir-format
-msgid "This rewrite was closed by someone else."
-msgstr "Esta reescrita foi encerrada por outra pessoa."
-
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #, elixir-autogen, elixir-format
 msgid "Your note was not sent:"
@@ -23472,11 +23463,6 @@ msgid_plural "The text and files of %{count} restricted issues will go to your t
 msgstr[0] "O texto e os arquivos de %{count} item restrito vão para o agente da sua equipe e o provedor do modelo dele. Todos no quadro de destino poderão ler as tarefas escritas a partir dele."
 msgstr[1] "O texto e os arquivos de %{count} itens restritos vão para o agente da sua equipe e o provedor do modelo dele. Todos no quadro de destino poderão ler as tarefas escritas a partir deles."
 
-#: lib/kanban_web/live/import_live/report_section.ex
-#, elixir-autogen, elixir-format
-msgid "These issues have a security level and had not started. Nothing was written for them. They stay in Jira."
-msgstr "Estes itens têm um nível de segurança e não tinham começado. Nada foi gravado para eles. Eles ficam no Jira."
-
 #: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This choice could not be recorded in the audit log, so it was not saved. Please try again."
@@ -23497,3 +23483,114 @@ msgstr "Esta importação foi definida para incluir itens com um nível de segur
 msgctxt "audit action"
 msgid "Restricted Jira issues allowed"
 msgstr "Itens restritos do Jira permitidos"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Discard draft"
+msgstr "Descartar rascunho"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Discard the draft of %{name}? The draft and everything marked on it while reviewing are deleted. The agent can then draft it again."
+msgstr "Descartar o rascunho de %{name}? O rascunho e tudo o que foi marcado nele durante a revisão são excluídos. Depois, o agente pode redigi-lo novamente."
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Discarding…"
+msgstr "Descartando…"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Draft discarded. The agent can draft this rewrite again."
+msgstr "Rascunho descartado. O agente pode redigir esta reescrita novamente."
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Drafted before the bundle was rebuilt: check it again"
+msgstr "Redigido antes de o pacote ser criado novamente: é preciso conferir de novo"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can discard a draft."
+msgstr "Somente um administrador da organização pode descartar um rascunho."
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can rebuild a bundle."
+msgstr "Somente um administrador da organização pode criar um pacote novamente."
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Rebuild bundle"
+msgstr "Criar o pacote novamente"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Rebuild the bundle of %{name}? The draft is kept, but if the issues read differently with the new mapping, every one must be ticked again."
+msgstr "Criar novamente o pacote de %{name}? O rascunho é mantido, mas, se os itens ficarem diferentes com o novo mapeamento, será preciso marcar todos de novo."
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle cannot be built again, because Stride cannot read one of the issues it fetched for it. The bundle it has still works."
+msgstr "O pacote não pode ser criado novamente porque o Stride não consegue ler um dos itens obtidos para ele. O pacote atual continua funcionando."
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle cannot be built again, because Stride no longer has the issues it fetched for it. The bundle it has still works."
+msgstr "O pacote não pode ser criado novamente porque o Stride não tem mais os itens obtidos para ele. O pacote atual continua funcionando."
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle is being built again. This page updates when it is ready."
+msgstr "O pacote está sendo criado novamente. Esta página é atualizada quando ele ficar pronto."
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle was not built again: with the current mapping, none of its issues needs a rewrite. The bundle it has still works, or leave the rewrite in Jira."
+msgstr "O pacote não foi criado novamente: com o mapeamento atual, nenhum dos itens precisa de reescrita. O pacote atual continua funcionando; também é possível deixar a reescrita no Jira."
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "These issues are restricted in Jira and had not started. Nothing was written for them. They stay in Jira."
+msgstr "Estes itens são restritos no Jira e não tinham começado. Nada foi gravado para eles. Eles ficam no Jira."
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "This rewrite changed since you opened the page. It is shown as it is now."
+msgstr "Esta reescrita mudou desde que a página foi aberta. Ela é mostrada como está agora."
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This rewrite no longer exists. Its board was deleted, or the import was undone."
+msgstr "Esta reescrita não existe mais. O quadro dela foi excluído ou a importação foi desfeita."
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This rewrite's bundle is being built, so it cannot be left in Jira yet. Try again when it is ready."
+msgstr "O pacote desta reescrita está sendo criado, por isso ela ainda não pode ser deixada no Jira. Tente novamente quando ele ficar pronto."
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle could not be built again, so the rewrite still has the one from before."
+msgstr "Não foi possível criar o pacote novamente, então a reescrita continua com o anterior."
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The goal of this draft was written from a Jira epic that is no longer part of this rewrite. Send the draft back or discard it."
+msgstr "A meta deste rascunho foi escrita a partir de um épico do Jira que não faz mais parte desta reescrita. Devolva o rascunho ou descarte-o."
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This draft was sent back or discarded."
+msgstr "Este rascunho foi devolvido ou descartado."
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This rewrite was closed."
+msgstr "Esta reescrita foi encerrada."
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Written from issues that are not in the bundle: %{keys}"
+msgstr "Escrito a partir de itens que não estão no pacote: %{keys}"

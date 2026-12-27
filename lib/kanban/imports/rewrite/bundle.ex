@@ -14,9 +14,9 @@ defmodule Kanban.Imports.Rewrite.Bundle do
 
   Two kinds of item never reach the bundle's text:
 
-    * A restricted issue (one with a Jira security level) is left out
-      entirely, key included, as section 20 skips it. With `restricted?:
-      true`, for a run that opted in to it
+    * A restricted issue (one with a Jira security level, or restricted to
+      some people) is left out entirely, key included, as section 20 skips
+      it. With `restricted?: true`, for a run that opted in to it
       (`Kanban.Imports.RestrictedOptIn.rewrite?/1`), one being rewritten is
       sent like any other; a context-only one never is. Restricted comments
       are left out of every item, whatever the run chose.

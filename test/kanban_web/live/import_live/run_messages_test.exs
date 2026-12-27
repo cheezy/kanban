@@ -39,4 +39,30 @@ defmodule KanbanWeb.ImportLive.RunMessagesTest do
     assert RunMessages.undo_too_late() == "This import can no longer be undone."
     assert RunMessages.leave_too_late() == "This rewrite can no longer be left in Jira."
   end
+
+  test "bundle_kept?/2 is true only for a rebuild that came out as it was" do
+    row = fn status, sha256, needed? ->
+      %{id: 1, status: status, bundle_sha256: sha256, rebuild_needed: needed?}
+    end
+
+    building = [row.(:preparing, "b1", false)]
+
+    assert RunMessages.bundle_kept?(building, [row.(:pending, "b1", true)])
+    # Built to the same bytes, built to others, and still being built.
+    refute RunMessages.bundle_kept?(building, [row.(:pending, "b1", false)])
+    refute RunMessages.bundle_kept?(building, [row.(:pending, "b2", true)])
+    refute RunMessages.bundle_kept?(building, building)
+    # It was not being built, it is another rewrite, or it had no bundle.
+    refute RunMessages.bundle_kept?([row.(:pending, "b1", true)], [row.(:pending, "b1", true)])
+    refute RunMessages.bundle_kept?(building, [%{row.(:pending, "b1", true) | id: 2}])
+    refute RunMessages.bundle_kept?([row.(:preparing, nil, false)], [row.(:pending, nil, true)])
+    refute RunMessages.bundle_kept?([], [row.(:pending, "b1", true)])
+
+    assert RunMessages.bundle_kept() =~ "The bundle could not be built again"
+  end
+
+  test "a bundle being built is a wait, and a rewrite that is gone is said to be" do
+    assert RunMessages.leave_waits() =~ "Try again when it is ready."
+    assert RunMessages.rewrite_gone() =~ "This rewrite no longer exists."
+  end
 end

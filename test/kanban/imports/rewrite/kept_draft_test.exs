@@ -86,6 +86,68 @@ defmodule Kanban.Imports.Rewrite.KeptDraftTest do
     assert kept(bundle.sha256, bundle)[:stale] == false
   end
 
+  describe "what a draft was written from that the bundle no longer has" do
+    # A draft of the epic `epic`, whose coverage map has `tasks` and `dropped`,
+    # against a bundle of PAY-1 with PAY-2 held out.
+    defp gone_from(tasks, dropped \\ []) do
+      %Rewrite{
+        stale: true,
+        epic_external_key: "PAY-10",
+        draft: %{"goal" => %{"title" => "Payments"}},
+        coverage: %{"coverage_map" => %{"tasks" => tasks, "dropped" => dropped}}
+      }
+    end
+
+    defp task(index, keys),
+      do: %{"task_index" => index, "covers" => Enum.map(keys, &%{"key" => &1, "ids" => []})}
+
+    @bundle %{"items" => [%{"key" => "PAY-1"}], "held_out" => ["PAY-2"]}
+
+    test "keys/1 has the items and those held out, and none of a bundle that is not one" do
+      assert KeptDraft.keys(@bundle) == {["PAY-1"], ["PAY-2"]}
+      odd = %{"items" => [%{"key" => 1}, "x"], "held_out" => [nil]}
+      for bundle <- [%{"items" => nil}, odd], do: assert(KeptDraft.keys(bundle) == {[], []})
+    end
+
+    test "missing/2 names them by task, once each" do
+      draft =
+        gone_from([
+          task(0, ["PAY-1", "PAY-2"]),
+          task(1, ["PAY-1", "PAY-3"]),
+          task(1, ["PAY-3"])
+        ])
+
+      assert KeptDraft.missing(draft, @bundle) == %{1 => ["PAY-3"]}
+      assert KeptDraft.missing(%Rewrite{}, @bundle) == %{}
+    end
+
+    test "missing/2 has the epic under the goal, whether it was cited or dropped" do
+      cited = gone_from([task(0, ["PAY-10"])])
+      dropped = gone_from([], [%{"key" => "PAY-10", "id" => nil, "reason" => "Old"}])
+
+      assert KeptDraft.missing(cited, @bundle) == %{0 => ["PAY-10"], :goal => ["PAY-10"]}
+      assert KeptDraft.missing(dropped, @bundle) == %{goal: ["PAY-10"]}
+    end
+
+    test "epic_gone?/2 is false when the goal does not rest on an epic that left" do
+      draft = gone_from([task(0, ["PAY-10"])])
+      never_had = gone_from([task(0, ["PAY-1"])])
+
+      assert KeptDraft.epic_gone?(draft, @bundle)
+      refute KeptDraft.epic_gone?(never_had, @bundle)
+
+      # Still there, or held out of the bundle.
+      for bundle <- [%{"items" => [%{"key" => "PAY-10"}]}, %{"held_out" => ["PAY-10"]}],
+          do: refute(KeptDraft.epic_gone?(draft, bundle))
+
+      # Written from this bundle, a goal the import wrote, and no epic at all.
+      for changes <- [%{stale: false}, %{goal_id: 1}, %{epic_external_key: nil}] do
+        other = Map.merge(draft, changes)
+        refute KeptDraft.epic_gone?(other, @bundle)
+      end
+    end
+  end
+
   test "a draft with no stored coverage gets one" do
     changes = KeptDraft.changes(%{drafted("old") | coverage: nil}, bundle().bytes)
 

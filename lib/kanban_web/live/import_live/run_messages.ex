@@ -21,6 +21,43 @@ defmodule KanbanWeb.ImportLive.RunMessages do
   @spec leave_too_late() :: String.t()
   def leave_too_late, do: gettext("This rewrite can no longer be left in Jira.")
 
+  @doc """
+  Why Leave in Jira is refused, or its dialog closed, while the rewrite's
+  bundle is being built: it can be left again once the bundle is ready.
+  """
+  @spec leave_waits() :: String.t()
+  def leave_waits do
+    gettext(
+      "This rewrite's bundle is being built, so it cannot be left in Jira yet. Try again when it is ready."
+    )
+  end
+
+  @doc "What a rebuild that could build no new bundle came to."
+  @spec bundle_kept() :: String.t()
+  def bundle_kept do
+    gettext("The bundle could not be built again, so the rewrite still has the one from before.")
+  end
+
+  @doc """
+  Whether a bundle that was being built in `before` came out as it was in
+  `now`, both the rows of `Kanban.Imports.list_rewrites/3`: the rewrite is
+  open again with the same bundle and still needs a rebuild.
+  """
+  @spec bundle_kept?([map()], [map()]) :: boolean()
+  def bundle_kept?(before, now) do
+    building =
+      for %{status: :preparing, id: id, bundle_sha256: sha256} when is_binary(sha256) <- before,
+          do: {id, sha256}
+
+    Enum.any?(now, &(&1.rebuild_needed and {&1.id, &1.bundle_sha256} in building))
+  end
+
+  @doc "Why a button of a rewrite that is no longer there did nothing."
+  @spec rewrite_gone() :: String.t()
+  def rewrite_gone do
+    gettext("This rewrite no longer exists. Its board was deleted, or the import was undone.")
+  end
+
   @doc "The name of a run's status."
   @spec status_label(atom()) :: String.t()
   def status_label(:draft), do: gettext("Choosing what to import")

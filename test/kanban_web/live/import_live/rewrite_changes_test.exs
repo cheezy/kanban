@@ -16,6 +16,7 @@ defmodule KanbanWeb.ImportLive.RewriteChangesTest do
   alias Kanban.Accounts.Scope
   alias Kanban.FeatureFlags
   alias Kanban.Imports
+  alias Kanban.Imports.Fetch
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Review
   alias Kanban.Imports.Review.View
@@ -105,6 +106,15 @@ defmodule KanbanWeb.ImportLive.RewriteChangesTest do
 
   defp send_note(view, note),
     do: view |> form("#send-back-form", send_back: %{note: note}) |> render_submit()
+
+  # Sent by a browser that still showed `version`.
+  defp send_note(view, note, version) do
+    render_submit(view, "send_back", %{"send_back" => %{"note" => note, "version" => version}})
+  end
+
+  # What a save of the mapping stores.
+  defp change_mapping(ctx),
+    do: ctx.run |> Ecto.Changeset.change(mapping_version: 1) |> Repo.update!()
 
   defp version(view) do
     view
@@ -219,7 +229,7 @@ defmodule KanbanWeb.ImportLive.RewriteChangesTest do
 
       by_other(ctx, :discard_draft)
 
-      assert render(view) =~ "This draft was sent back or discarded by someone else."
+      assert has_element?(view, "#flash-error", "This draft was sent back or discarded.")
       refute has_element?(view, "#send-back-form")
       assert has_element?(view, "#rewrite-unsent-note", "Split <b>task</b> 1")
     end
@@ -229,7 +239,7 @@ defmodule KanbanWeb.ImportLive.RewriteChangesTest do
       type_note(view, "Split task 1")
       ctx |> open_page(ctx.other) |> send_note("Cover PAY-3")
 
-      assert render(view) =~ "This draft was sent back or discarded by someone else."
+      assert has_element?(view, "#flash-error", "This draft was sent back or discarded.")
       assert has_element?(view, "#rewrite-sent-back", "Cover PAY-3")
       assert has_element?(view, "#rewrite-unsent-note", "Split task 1")
     end
@@ -312,6 +322,92 @@ defmodule KanbanWeb.ImportLive.RewriteChangesTest do
       ctx |> rebuilt() |> tell()
 
       assert has_element?(view, "#flash-error", "The bundle was built again.")
+    end
+  end
+
+  describe "a rebuild that built nothing" do
+    # As the job leaves the rewrite: the bundle and the mapping it had.
+    test "says that the bundle is the one from before, and not that it is ready", ctx do
+      change_mapping(ctx)
+      view = open_page(ctx)
+      %{coverage: coverage, bundle_json: json} = before = stored(ctx)
+      ctx |> rebuilding() |> tell()
+      assert has_element?(view, "#rewrite-read-only", "The bundle is being built.")
+
+      kept = [bundle_json: json, mapping_version: 0, coverage: coverage, stale: false]
+      ctx |> move(:drafted, kept) |> tell()
+
+      assert stored(ctx).bundle_sha256 == before.bundle_sha256
+      assert has_element?(view, "#flash-error", "The bundle could not be built again")
+      refute has_element?(view, "#flash-info", "The bundle is ready.")
+    end
+  end
+
+  describe "a draft written before the bundle was rebuilt" do
+    test "says so, and names what it was written from that is gone", ctx do
+      view = open_page(ctx)
+      refute has_element?(view, "#import-rewrite-stale")
+      refute has_element?(view, ".missing-note")
+
+      covers = [%{"key" => "PAY-1", "ids" => []}, %{"key" => "PAY-10", "ids" => []}]
+      path = ["coverage_map", "tasks", Access.at(0), "covers"]
+      stored = stored(ctx)
+
+      stored
+      |> Ecto.Changeset.change(stale: true, coverage: put_in(stored.coverage, path, covers))
+      |> Repo.update!()
+
+      view = open_page(ctx)
+      assert has_element?(view, "#import-rewrite-stale", "Drafted before the bundle was rebuilt")
+
+      gone = "Written from issues that are not in the bundle: PAY-10"
+      assert has_element?(view, "#rewrite-task-0 .missing-note", gone)
+      assert has_element?(view, "#rewrite-goal .missing-note", gone)
+      refute has_element?(view, "#rewrite-task-1 .missing-note")
+    end
+
+    test "says nothing while its bundle is being built once more", ctx do
+      ctx |> stored() |> Ecto.Changeset.change(stale: true) |> Repo.update!()
+      view = open_page(ctx)
+      assert has_element?(view, "#import-rewrite-stale")
+
+      ctx |> rebuilding() |> tell()
+      assert has_element?(view, "#rewrite-read-only", "The bundle is being built.")
+      assert stored(ctx).stale
+      refute has_element?(view, "#import-rewrite-stale")
+    end
+  end
+
+  describe "what the page said before" do
+    test "goes when the draft is sent back", ctx do
+      view = open_page(ctx)
+      send_note(view, "Late", "older:older")
+      assert has_element?(view, "#flash-error", "This draft changed since you opened it.")
+
+      send_note(view, "Cover PAY-3")
+      assert has_element?(view, "#flash-info", "Sent back.")
+      refute has_element?(view, "#flash-error")
+    end
+
+    test "goes when the agent sends the next draft", ctx do
+      view = open_page(ctx)
+      send_note(view, "Cover PAY-3")
+      assert has_element?(view, "#flash-info", "Sent back.")
+
+      ctx |> redraft() |> tell()
+      assert has_element?(view, "#send-back-form")
+      refute has_element?(view, "#flash-info")
+    end
+  end
+
+  describe "a run that moved on" do
+    test "undone in another tab, leaves the page, which says the rewrite is gone", ctx do
+      view = open_page(ctx)
+      run = ctx.run |> Ecto.Changeset.change(status: :undone) |> Repo.update!()
+      ctx |> stored() |> Repo.delete!()
+      :ok = Fetch.broadcast(run)
+
+      assert_redirect(view, "/imports/#{ctx.run.id}/rewrites/#{ctx.rewrite.id}")
     end
   end
 

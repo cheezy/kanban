@@ -57,6 +57,9 @@ defmodule KanbanWeb.API.ImportRewriteJSONTest do
       assert {:conflict, %{error: "stale_bundle", message: _}} =
                ImportRewriteJSON.error(:stale_bundle)
 
+      assert {:conflict, %{error: "stale_note", message: _}} =
+               ImportRewriteJSON.error(:stale_note)
+
       assert {:request_entity_too_large,
               %{error: "draft_too_large", max_bytes: 2_097_152, max_tasks: 200}} =
                ImportRewriteJSON.error(:draft_too_large)

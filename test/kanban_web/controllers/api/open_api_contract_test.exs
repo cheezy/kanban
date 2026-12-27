@@ -409,9 +409,13 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       assert draft["requestBody"]["content"]["application/json"]["schema"]["$ref"] ==
                "#/components/schemas/ImportRewriteDraftRequest"
 
-      for reason <- ~w(rewrite_closed not_ready run_not_imported stale_bundle) do
+      for reason <- ~w(rewrite_closed not_ready run_not_imported stale_bundle stale_note) do
         assert draft["responses"]["409"]["description"] =~ reason
       end
+
+      request = get_in(spec, ["components", "schemas", "ImportRewriteDraftRequest"])
+      assert request["properties"]["send_back_note_sha256"]["type"] == ["string", "null"]
+      refute "send_back_note_sha256" in request["required"]
     end
 
     # A token whose creator was removed as an org-admin, or whose workspace

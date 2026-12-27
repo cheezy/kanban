@@ -1,6 +1,7 @@
 defmodule Kanban.Imports.RestrictedOptIn do
   @moduledoc """
-  The two opt-ins for restricted issues, those with a Jira security level
+  The two opt-ins for restricted issues, those with a Jira security level or
+  restricted to some people
   (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 12, 17 and 20). Without
   them a restricted issue is never fetched. They are separate choices, each
   confirmed on its own, and neither turns the other on:

@@ -9,8 +9,9 @@ defmodule Kanban.Imports.RewriteDrafts do
   `submit/3` takes that access and the decoded body (string keys) and:
 
     1. validates the draft with `Kanban.Imports.Rewrite.Draft.validate/2`
-       (`:draft_too_large`, `:stale_bundle` or `{:invalid_draft, errors}`,
-       first refusal wins) and the three keys the endpoint adds:
+       (`:draft_too_large`, `:stale_bundle`, `:stale_note` or
+       `{:invalid_draft, errors}`, first refusal wins) and the three keys the
+       endpoint adds:
        `"drafted_by_agent"` (the agent's name) and `"drafted_with"` (the
        plugin variant and version, such as `stride-copilot-import 0.1.0`),
        each a non-blank string of at most 255 characters, and the optional
@@ -19,10 +20,11 @@ defmodule Kanban.Imports.RewriteDrafts do
     2. computes the coverage report with
        `Kanban.Imports.Rewrite.Coverage.compute/3` against the stored bundle;
     3. in one transaction, locks the rewrite row, refuses it when it closed
-       (`:rewrite_closed`), its bundle is being built again (`:not_ready`) or
-       its bundle changed (`:stale_bundle`) since the checks, moves it to
-       `drafted` (from `pending`, or `drafted` for a redraft) and writes the `import_draft_submitted` audit row with the
-       token's row id. Two drafts of one rewrite at once are taken one after
+       (`:rewrite_closed`), its bundle is being built again (`:not_ready`),
+       its bundle changed (`:stale_bundle`) or it was sent back with a note
+       the draft does not name (`:stale_note`) since the checks, moves it to
+       `drafted` (from `pending`, or `drafted` for a redraft) and writes the
+       `import_draft_submitted` audit row with the token's row id. Two drafts of one rewrite at once are taken one after
        the other, the second as a redraft; a draft that loses to a sign-off
        or Leave in Jira gets `:rewrite_closed`.
 
@@ -75,6 +77,7 @@ defmodule Kanban.Imports.RewriteDrafts do
   @type refusal ::
           :draft_too_large
           | :stale_bundle
+          | :stale_note
           | :rewrite_closed
           | :run_not_imported
           | :not_ready
@@ -103,15 +106,15 @@ defmodule Kanban.Imports.RewriteDrafts do
 
       draft
       |> changes(report, params, opts)
-      |> store_in_transaction(access, task_count)
+      |> store_in_transaction(access, params["send_back_note_sha256"], task_count)
       |> result(access, report, task_count)
     end
   end
 
   # Audit telemetry waits for the commit, so a rolled-back move emits nothing.
-  defp store_in_transaction(changes, access, task_count) do
+  defp store_in_transaction(changes, access, note_sha256, task_count) do
     AfterCommit.after_commit(fn ->
-      Repo.transact(fn -> store(access, changes, task_count) end)
+      Repo.transact(fn -> store(access, changes, note_sha256, task_count) end)
     end)
   end
 
@@ -199,9 +202,11 @@ defmodule Kanban.Imports.RewriteDrafts do
   defp body_sha256(params), do: params |> Jason.encode!() |> Rewrite.sha256_hex()
 
   # Under the row lock, the rewrite is read again: a sign-off, a Leave in
-  # Jira, a Rebuild or a new bundle since the checks wins over this draft.
-  defp store(%{rewrite: checked} = access, changes, task_count) do
+  # Jira, a Rebuild, a new bundle or a new Send back note since the checks
+  # wins over this draft.
+  defp store(%{rewrite: checked} = access, changes, note_sha256, task_count) do
     with {:ok, locked} <- lock(checked),
+         :ok <- check_note(locked, note_sha256),
          {:ok, moved} <- move(locked, changes) do
       :ok = RewriteApi.record_draft_submitted(access, task_count)
       # An open Rewrite page shows the new draft once the move commits.
@@ -227,6 +232,11 @@ defmodule Kanban.Imports.RewriteDrafts do
   end
 
   defp check_locked(nil, _checked_sha256), do: {:error, :rewrite_closed}
+
+  # Taking the draft clears the note, so it must be the one the draft names.
+  defp check_note(locked, note_sha256) do
+    if Rewrite.answers_note?(locked, note_sha256), do: :ok, else: {:error, :stale_note}
+  end
 
   defp run_imported?(%Rewrite{run_id: run_id}) do
     from(r in Run, where: r.id == ^run_id and r.status == :imported)

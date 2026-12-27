@@ -712,7 +712,7 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
       leave_elsewhere(ctx)
 
       assert has_element?(view, "#rewrite-read-only", "This rewrite is closed.")
-      assert render(view) =~ "This rewrite was closed by someone else."
+      assert has_element?(view, "#flash-error", "This rewrite was closed.")
       refute render(view) =~ "This rewrite can no longer be left in Jira."
     end
 
@@ -731,7 +731,7 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
       leave_elsewhere(ctx)
 
       refute has_element?(view, "#drop-modal")
-      assert render(view) =~ "This rewrite was closed by someone else."
+      assert has_element?(view, "#flash-error", "This rewrite was closed.")
     end
   end
 

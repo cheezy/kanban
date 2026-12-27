@@ -47,6 +47,7 @@ beside it. The whole body is capped at 2 MiB (2,097,152 bytes) and 200 tasks.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `bundle_sha256` | string | Yes | The SHA-256 of the bundle the draft was written from, as the `x-stride-bundle-sha256` header of [GET /api/import_rewrites/:id/bundle](get_import_rewrites_id_bundle.md) gave it |
+| `send_back_note_sha256` | string or null | When the rewrite has a note | The lowercase hex SHA-256 of the `send_back_note` (its UTF-8 bytes) the draft was written with, as [GET /api/import_rewrites/:id](get_import_rewrites_id.md) gave it. An accepted draft clears the note, so a rewrite that holds one takes only a draft that names it. Leave it out when there was no note |
 | `goals` | array | Yes | Exactly one goal, in the batch shape. Its `tasks` are the draft's tasks, and a task's `dependencies` are indexes into that list. For a split epic the goal already exists, so its fields are ignored and only its tasks are taken |
 | `coverage_map` | object | Yes | `tasks` (each with its `task_index`, the `covers` it cites by Jira `key` and source `ids`, and the `files` it takes), `dropped` (each with a `key` or `id` and a `reason`) and `files_not_needed` |
 | `download_results` | array | Yes | One entry per file in the bundle's manifest: its `file_id` and its `result`, one of `downloaded`, `skipped`, `failed` or `not_fetched` |
@@ -106,7 +107,9 @@ The first refusal wins:
    `404`.
 5. The bundle: a `bundle_sha256` that is not the rewrite's current one is `409
    stale_bundle`.
-6. The draft itself: every error found is listed in one `422 invalid_draft`.
+6. The note: a rewrite sent back with a note whose hash is not the draft's
+   `send_back_note_sha256` is `409 stale_note`.
+7. The draft itself: every error found is listed in one `422 invalid_draft`.
 
 A malformed JSON body gets the `400` every route gives, before any of these.
 
@@ -246,6 +249,17 @@ and redraft, once:
 {
   "error": "stale_bundle",
   "message": "The draft names a bundle that is not the current one. Fetch the bundle again and redraft."
+}
+```
+
+The rewrite was sent back with a note since the draft's agent fetched it, or the
+draft does not say which note it was written with. The note is kept. Fetch the
+rewrite and its bundle again and redraft with the note, once:
+
+```json
+{
+  "error": "stale_note",
+  "message": "The rewrite was sent back with a note this draft does not answer: its send_back_note_sha256 is not the note's SHA-256. Fetch the rewrite and its bundle again and redraft with the note."
 }
 ```
 

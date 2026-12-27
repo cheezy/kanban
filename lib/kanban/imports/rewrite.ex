@@ -199,6 +199,17 @@ defmodule Kanban.Imports.Rewrite do
     do: :sha256 |> :crypto.hash(bytes) |> Base.encode16(case: :lower)
 
   @doc """
+  Whether a draft that names `named` as its `send_back_note_sha256` was
+  written with the note `rewrite` holds: `named` is the SHA-256 of that note,
+  or the rewrite holds none. An accepted draft clears the note, so one
+  written before the note, or with an earlier one, must not be taken: it
+  would delete words no agent has read.
+  """
+  @spec answers_note?(t(), term()) :: boolean()
+  def answers_note?(%__MODULE__{send_back_note: nil}, _named), do: true
+  def answers_note?(%__MODULE__{send_back_note: note}, named), do: named == sha256_hex(note)
+
+  @doc """
   What a move from `from` to `to` writes besides `status`, as a keyword list
   for `Repo.update_all/2`, stamped with `now`. Only the keys the edge takes
   are read from `changes`; any other key is ignored.

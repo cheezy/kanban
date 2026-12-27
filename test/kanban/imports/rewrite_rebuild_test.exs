@@ -22,11 +22,14 @@ defmodule Kanban.Imports.RewriteRebuildTest do
   alias Kanban.AuditLog
   alias Kanban.FeatureFlags
   alias Kanban.Imports
+  alias Kanban.Imports.Rebuild
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Rewrite.FileCopy
   alias Kanban.Imports.Rewrite.Freeze
+  alias Kanban.Imports.Rewrite.KeptDraft
   alias Kanban.Imports.RewriteApi
   alias Kanban.Imports.RewriteDrafts
+  alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
   alias Kanban.Imports.Workers.RewriteFileWorker
   alias Kanban.Imports.Writer
@@ -62,6 +65,11 @@ defmodule Kanban.Imports.RewriteRebuildTest do
       scope: page_scope(ctx, admin),
       member_scope: page_scope(ctx, member)
     })
+  end
+
+  test "run_open?/1 is true only while a run has its bundles built" do
+    open = Enum.filter(Run.statuses(), &Rebuild.run_open?/1)
+    assert Enum.sort(open) == [:imported, :importing]
   end
 
   # A not-started epic with one story.
@@ -135,9 +143,12 @@ defmodule Kanban.Imports.RewriteRebuildTest do
     }
   end
 
+  # Drafted by an agent that read the note there is.
   defp draft(ctx) do
-    {:ok, access} = access(ctx)
-    {:ok, _result} = RewriteDrafts.submit(access, draft_body(ctx))
+    {:ok, %{rewrite: %{send_back_note: note}} = access} = access(ctx)
+    named = note && Rewrite.sha256_hex(note)
+    body = ctx |> draft_body() |> Map.put("send_back_note_sha256", named)
+    {:ok, _result} = RewriteDrafts.submit(access, body)
     ctx
   end
 
@@ -429,6 +440,41 @@ defmodule Kanban.Imports.RewriteRebuildTest do
 
       assert {:ok, %{task_ids: written}} = Imports.sign_off(ctx.scope, seen(ctx))
       assert map_size(written) == 2
+    end
+  end
+
+  describe "a draft's goal whose epic left the new bundle" do
+    # The epic taken back from the agent, as a restricted one can be.
+    defp without_epic do
+      [
+        jira_epic("STRA-50", jira_status(:todo), restricted?: true),
+        jira_item("STRA-51", jira_under("STRA-50") ++ [body: "Charge the saved card."])
+      ]
+    end
+
+    test "is refused at sign-off, and the page names the epic", ctx do
+      draft(ctx)
+      restage(ctx, without_epic())
+      ctx |> rebuild() |> tick_all()
+
+      assert stored(ctx).bundle_json |> Jason.decode!() |> KeptDraft.keys() == {["STRA-51"], []}
+      assert %{goal: %{missing: ["STRA-50"]}, tasks: [task]} = page(ctx)
+      assert task.missing == ["STRA-50"]
+      assert Enum.map(task.covers, & &1["key"]) == ["STRA-51"]
+
+      assert Imports.sign_off(ctx.scope, seen(ctx)) == {:error, {:issues_gone, :goal}}
+      assert stored(ctx).status == :drafted
+    end
+
+    test "is not refused when the agent never had the epic", ctx do
+      restage(ctx, without_epic())
+      ctx |> rebuild() |> draft()
+      # As if the bundle had been built once more since.
+      set(ctx, stale: true)
+      tick_all(ctx)
+
+      assert %{goal: %{missing: []}} = page(ctx)
+      assert {:ok, _summary} = Imports.sign_off(ctx.scope, seen(ctx))
     end
   end
 

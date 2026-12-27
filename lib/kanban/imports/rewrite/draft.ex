@@ -9,6 +9,8 @@ defmodule Kanban.Imports.Rewrite.Draft do
   keys:
 
     * `"bundle_sha256"`, the hash of the bundle the draft was written from;
+    * `"send_back_note_sha256"`, the SHA-256 of the Send back note the draft
+      was written with, when there was one;
     * `"goals"`, the goal-and-tasks shape of `POST /api/tasks/batch` for one
       goal: a list holding exactly one goal, whose `"tasks"` are the draft's
       tasks. A task's `"dependencies"` are indexes into that list;
@@ -31,7 +33,10 @@ defmodule Kanban.Imports.Rewrite.Draft do
        fix it, and it bounds the cost of every later check.
     2. `{:error, :stale_bundle}`: the draft names a hash that is not the
        rewrite's current `bundle_sha256`.
-    3. `{:error, {:invalid_draft, errors}}`, every error found, in this order:
+    3. `{:error, :stale_note}`: the rewrite holds a note from Send back, and
+       the draft's `"send_back_note_sha256"` is not that note's hash
+       (`Kanban.Imports.Rewrite.answers_note?/2`).
+    4. `{:error, {:invalid_draft, errors}}`, every error found, in this order:
        the hash and the goals shape; any credential-shaped string or key
        anywhere in the body (`Kanban.Imports.Rewrite.Draft.Credentials`); the
        shape of the download results; the goal through
@@ -135,15 +140,16 @@ defmodule Kanban.Imports.Rewrite.Draft do
   Validates `params`, the decoded draft, against `rewrite`. Writes nothing.
 
   Returns `{:ok, draft}`, or `{:error, reason}` where `reason` is
-  `:draft_too_large`, `:stale_bundle` or `{:invalid_draft, errors}`; see the
-  moduledoc for the order.
+  `:draft_too_large`, `:stale_bundle`, `:stale_note` or
+  `{:invalid_draft, errors}`; see the moduledoc for the order.
   """
   @spec validate(Rewrite.t(), map()) ::
           {:ok, t()}
-          | {:error, :draft_too_large | :stale_bundle | {:invalid_draft, [error()]}}
+          | {:error, :draft_too_large | :stale_bundle | :stale_note | {:invalid_draft, [error()]}}
   def validate(%Rewrite{} = rewrite, params) when is_map(params) do
     with :ok <- check_size(params),
-         :ok <- check_hash(rewrite, params) do
+         :ok <- check_hash(rewrite, params),
+         :ok <- check_note(rewrite, params) do
       check_draft(rewrite, params)
     end
   end
@@ -176,6 +182,12 @@ defmodule Kanban.Imports.Rewrite.Draft do
   end
 
   defp check_hash(_rewrite, _params), do: :ok
+
+  defp check_note(rewrite, params) do
+    if Rewrite.answers_note?(rewrite, params["send_back_note_sha256"]),
+      do: :ok,
+      else: {:error, :stale_note}
+  end
 
   # -- the draft -----------------------------------------------------------------
 

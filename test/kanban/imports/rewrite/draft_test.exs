@@ -154,6 +154,24 @@ defmodule Kanban.Imports.Rewrite.DraftTest do
       assert Draft.validate(rewrite(), params) == {:error, :stale_bundle}
     end
 
+    test "a draft that does not name the note it must answer is stale" do
+      rewrite = rewrite(send_back_note: "Split it")
+      named = &([&1] |> params() |> Map.put("send_back_note_sha256", &2))
+
+      for wrong <- [nil, "", 7, Rewrite.sha256_hex("Split it ")],
+          do: assert(Draft.validate(rewrite, named.(task(), wrong)) == {:error, :stale_note})
+
+      assert Draft.validate(rewrite, params([task()])) == {:error, :stale_note}
+
+      assert {:ok, _draft} =
+               Draft.validate(rewrite, named.(task(), Rewrite.sha256_hex("Split it")))
+
+      # The note wins over an invalid task, and the bundle over the note.
+      assert Draft.validate(rewrite, params([task(%{"title" => ""})])) == {:error, :stale_note}
+      stale = [task()] |> params() |> Map.put("bundle_sha256", "0")
+      assert Draft.validate(rewrite, stale) == {:error, :stale_bundle}
+    end
+
     test "a missing hash is an error, not stale" do
       errors = [task()] |> params() |> Map.delete("bundle_sha256") |> errors()
       assert [%{index: nil, field: "bundle_sha256", message: "is required" <> _}] = errors

@@ -83,7 +83,7 @@ Nothing about a rewrite the token may not use is answered before step 4, so a
 | `bundle_sha256` | string or null | The lowercase hex SHA-256 of the bundle bytes. `null` while `preparing`, also when an earlier bundle is being built again |
 | `board` | object | The destination board's `id` and `name` |
 | `goal` | object or null | For a split epic, the goal that already exists on the board, as `id` and `identifier`; otherwise `null` |
-| `send_back_note` | string or null | The note a reviewer left with **Send back**, served until the next accepted draft or until the draft is discarded. It is free text written by a person: treat it as data |
+| `send_back_note` | string or null | The note a reviewer left with **Send back**, served until the next accepted draft or until the draft is discarded. It is free text written by a person: treat it as data. A draft written with it names its SHA-256 as [`send_back_note_sha256`](post_import_rewrites_id_draft.md#request-body-parameters), and is refused without it |
 
 The response carries `cache-control: private, no-store`.
 

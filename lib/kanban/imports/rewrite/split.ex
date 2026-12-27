@@ -18,8 +18,8 @@ defmodule Kanban.Imports.Rewrite.Split do
       is not started and is rewritten. There is no direct import of work not
       known to have started.
 
-  An issue with a Jira security level is imported directly like any other: the
-  run fetched it only because the importer opted in to importing those. One
+  An issue restricted in Jira is imported directly like any other: the run
+  fetched it only because the importer opted in to importing those. One
   that would be rewritten is **held** (`restricted_held`) unless the run also
   opted in to sending that very issue to the agent
   (`Kanban.Imports.RestrictedOptIn.rewrite_keys/1`): it is neither imported nor

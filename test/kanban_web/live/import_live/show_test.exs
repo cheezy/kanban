@@ -770,8 +770,13 @@ defmodule KanbanWeb.ImportLive.ShowTest do
 
       Fetch.broadcast(ctx.run)
 
-      flash = assert_redirect(view, "/imports")
-      assert flash["error"] =~ "That import no longer exists."
+      # Mounted again, the page refuses for the role: the import is still there.
+      assert_redirect(view, "/imports/#{ctx.run.id}")
+
+      assert {:error, {:redirect, %{to: "/imports", flash: flash}}} =
+               live(logged_in(ctx, ctx.org_admin), ~p"/imports/#{ctx.run.id}")
+
+      refute flash["error"] =~ "no longer exists"
     end
   end
 

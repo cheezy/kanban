@@ -19284,6 +19284,7 @@ msgstr "インポートをキャンセルできるのは組織管理者だけで
 msgid "Save and fetch"
 msgstr "保存して取得"
 
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
 #: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
 msgid "Starting…"
@@ -23112,16 +23113,6 @@ msgstr "このメモを書いた後に下書きが変更されたため、メモ
 msgid "There is no draft, so there is no coverage to show."
 msgstr "下書きがないため、表示できるカバレッジはありません。"
 
-#: lib/kanban_web/live/import_live/rewrite_messages.ex
-#, elixir-autogen, elixir-format
-msgid "This draft was sent back or discarded by someone else."
-msgstr "この下書きは、ほかの人が差し戻したか破棄しました。"
-
-#: lib/kanban_web/live/import_live/rewrite_messages.ex
-#, elixir-autogen, elixir-format
-msgid "This rewrite was closed by someone else."
-msgstr "この書き直しは、ほかの人が終了しました。"
-
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #, elixir-autogen, elixir-format
 msgid "Your note was not sent:"
@@ -23322,11 +23313,6 @@ msgid "The text and files of %{count} restricted issue will go to your team's ag
 msgid_plural "The text and files of %{count} restricted issues will go to your team's agent and its model provider. Everyone on the destination board will be able to read the tasks written from them."
 msgstr[0] "制限付きの課題 %{count} 件のテキストとファイルが、チームのエージェントとそのモデル提供元に送られます。そこから書かれたタスクは、インポート先のボードの全員が読めるようになります。"
 
-#: lib/kanban_web/live/import_live/report_section.ex
-#, elixir-autogen, elixir-format
-msgid "These issues have a security level and had not started. Nothing was written for them. They stay in Jira."
-msgstr "これらの課題にはセキュリティレベルが設定されており、未着手でした。何も書き込まれていません。Jira に残ります。"
-
 #: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This choice could not be recorded in the audit log, so it was not saved. Please try again."
@@ -23347,3 +23333,114 @@ msgstr "このインポートは、Jira のセキュリティレベルが設定�
 msgctxt "audit action"
 msgid "Restricted Jira issues allowed"
 msgstr "制限付きの Jira 課題を許可"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Discard draft"
+msgstr "下書きを破棄"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Discard the draft of %{name}? The draft and everything marked on it while reviewing are deleted. The agent can then draft it again."
+msgstr "%{name} の下書きを破棄しますか？下書きと、レビュー中に付けたマークはすべて削除されます。その後、エージェントが改めて下書きを作成できます。"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Discarding…"
+msgstr "破棄中…"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Draft discarded. The agent can draft this rewrite again."
+msgstr "下書きを破棄しました。エージェントはこの書き直しの下書きを改めて作成できます。"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Drafted before the bundle was rebuilt: check it again"
+msgstr "バンドルの再作成前の下書きです。もう一度確認してください"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can discard a draft."
+msgstr "下書きを破棄できるのは組織管理者だけです。"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can rebuild a bundle."
+msgstr "バンドルを作り直せるのは組織管理者だけです。"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Rebuild bundle"
+msgstr "バンドルを作り直す"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Rebuild the bundle of %{name}? The draft is kept, but if the issues read differently with the new mapping, every one must be ticked again."
+msgstr "%{name} のバンドルを作り直しますか？下書きは残りますが、新しいマッピングで課題の内容が変わる場合は、すべての課題にもう一度チェックを付ける必要があります。"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle cannot be built again, because Stride cannot read one of the issues it fetched for it. The bundle it has still works."
+msgstr "取得した課題のうち Stride が読み取れないものがあるため、バンドルを作り直せません。現在のバンドルは引き続き使えます。"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle cannot be built again, because Stride no longer has the issues it fetched for it. The bundle it has still works."
+msgstr "取得した課題が Stride にもう残っていないため、バンドルを作り直せません。現在のバンドルは引き続き使えます。"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle is being built again. This page updates when it is ready."
+msgstr "バンドルを作り直しています。準備ができると、このページが更新されます。"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle was not built again: with the current mapping, none of its issues needs a rewrite. The bundle it has still works, or leave the rewrite in Jira."
+msgstr "バンドルは作り直されませんでした。現在のマッピングでは、書き直しが必要な課題がありません。現在のバンドルは引き続き使えます。書き直しを Jira に残すこともできます。"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "These issues are restricted in Jira and had not started. Nothing was written for them. They stay in Jira."
+msgstr "これらの課題は Jira で制限されており、未着手でした。何も書き込まれていません。Jira に残ります。"
+
+#: lib/kanban_web/live/import_live/rewrite_actions.ex
+#, elixir-autogen, elixir-format
+msgid "This rewrite changed since you opened the page. It is shown as it is now."
+msgstr "ページを開いた後に、この書き直しが変更されました。現在の内容を表示しています。"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This rewrite no longer exists. Its board was deleted, or the import was undone."
+msgstr "この書き直しはもう存在しません。ボードが削除されたか、インポートが取り消されました。"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This rewrite's bundle is being built, so it cannot be left in Jira yet. Try again when it is ready."
+msgstr "この書き直しのバンドルを作成中のため、まだ Jira に残すことはできません。準備ができてからもう一度お試しください。"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The bundle could not be built again, so the rewrite still has the one from before."
+msgstr "バンドルを作り直せなかったため、書き直しには以前のバンドルが残っています。"
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The goal of this draft was written from a Jira epic that is no longer part of this rewrite. Send the draft back or discard it."
+msgstr "この下書きのゴールは、もうこの書き直しに含まれない Jira エピックから書かれています。下書きを差し戻すか破棄してください。"
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This draft was sent back or discarded."
+msgstr "この下書きは差し戻されたか破棄されました。"
+
+#: lib/kanban_web/live/import_live/rewrite_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This rewrite was closed."
+msgstr "この書き直しは終了しました。"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Written from issues that are not in the bundle: %{keys}"
+msgstr "バンドルにない課題から書かれています: %{keys}"

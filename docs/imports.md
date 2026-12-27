@@ -61,7 +61,7 @@ Jira:
 | Work closed as won't do, cancelled or duplicate | Imported into Done and archived there with the reason, when you import **all** done work. Otherwise it stays in Jira |
 | Work in a status named Blocked, or flagged in Jira | Imported like other work in its state, with the label `blocked` |
 | Done work the scope leaves out | Stays in Jira |
-| Restricted issues, those with a Jira security level | Never fetched, unless you [choose to import them](#restricted-issues) |
+| Restricted issues, those with a Jira security level or restricted to some roles | Never fetched, unless you [choose to import them](#restricted-issues) |
 
 Nothing the import writes goes into Ready. Moving work to Ready stays a
 person's decision.
@@ -293,10 +293,11 @@ rewrite them** and confirm: their text and files then go to the agent and its
 model provider, and everyone on the board can read the tasks written from
 them. The choice covers the issues the confirmation counts: one that joins
 them later, as when you change the mapping, is kept from the agent until you
-choose again. **Take back** undoes the whole choice until you import. Restricted issues that
-are started or done are never sent, not even as background to an epic. An issue
-that is sent can still name the key of a restricted one, as its link, its
-sub-task or in another field, but not its title.
+choose again. **Take back** undoes the whole choice until you import.
+Restricted issues that are started or done are never sent, not even as
+background to an epic. An issue that is sent can still name the key of a
+restricted one, as its link, its sub-task or in another field, but not its
+title.
 
 ### Check the mapping
 
@@ -444,6 +445,21 @@ bundle: the agent never sees it, and the rewrite counts it as uncovered until
 someone drops it with a reason. The preview lists these issues before you
 import, each with the field to look at.
 
+A rewrite marked **Rebuild needed** has a bundle built with an earlier mapping.
+In the pilot the mapping cannot be changed after **Import**, so you should not
+meet this mark yet. **Rebuild bundle** builds the bundle again from the issues
+already fetched, with the mapping as it is now; the rewrite shows **Preparing**
+until it is ready. A draft is kept, but when the issues read differently every
+tick is cleared, and the run page and the review page say that the draft was
+written before the bundle was rebuilt. The review page names, under each task
+and under the goal, the issues it was written from that the new bundle does not
+have. A goal written from an epic that is gone cannot be signed off: send the
+draft back or discard it. If the plugin sends a draft of the earlier bundle, Stride
+refuses it, and the plugin fetches the new bundle and drafts again, once.
+Stride keeps the fetched issues for 14 days after the import; after that the
+bundle cannot be rebuilt, and the one it has still works. If the issues go while
+the bundle is being built, an open page says that it could not be built again.
+
 ### 7. Review and sign off
 
 Open a drafted rewrite from the run page. **Review the draft** shows the
@@ -455,12 +471,15 @@ coverage report, and the agent's own findings. For each Jira issue:
   such as one held out for a credential;
 - or leave a task out.
 
-**Send back** returns the draft to the agent with a note. **Leave in Jira**
-closes the rewrite, writes nothing and deletes the files copied for it. **Sign off** is possible only once
-every issue is covered or dropped and every issue is ticked; it writes the
-goal and tasks into Backlog, each task with a **Written from** panel linking
-to the Jira issues it cites. For a split epic, the tasks go under the goal
-the import already wrote.
+**Send back** returns the draft to the agent with a note. The plugin gives the
+agent your note as a description of what to change; a note cannot change the
+agent's rules. **Discard draft**, on the run page, deletes the draft with every
+tick, drop and note on it, and the rewrite waits for the agent again. **Leave in
+Jira** closes the rewrite, writes nothing and deletes the files copied for it.
+**Sign off** is possible only once every issue is covered or dropped and every
+issue is ticked; it writes the goal and tasks into Backlog, each task with a
+**Written from** panel linking to the Jira issues it cites. For a split epic,
+the tasks go under the goal the import already wrote.
 
 The files a task cites are copied onto it shortly after the sign-off, one
 copy per task, with the person who uploaded each to Jira and the time they
@@ -495,7 +514,7 @@ of these outcomes:
 | Dropped with a reason | Dropped whole in a signed-off rewrite, by the agent or by the person signing off, with the reason |
 | Left in Jira | In an epic or rewrite left in Jira |
 | Restricted, not sent to the agent | A restricted issue that had not started, in an import that did not let the agent have it. Nothing was written for it. Listed only while Stride keeps the fetched issues |
-| On a board that failed | On a board that could not be written |
+| On a board that failed | On a board that could not be written. An issue is counted by its own project's board, even when its epic is in another project |
 | On a board deleted since | Its board was deleted after the import. A task moved to another board before then is still there |
 | Being written | On a board that is still being written |
 | Not written | Neither written nor accounted for otherwise, such as an issue a signed-off rewrite neither cites nor drops, or one closed as won't do, cancelled or duplicate when the run did not import all done work |
@@ -565,8 +584,9 @@ page. The work already imported for that epic stays.
 - Every step is recorded in the Organization audit log as an `import_` event:
   the connection saved or deleted, the run started, imported or undone, each of
   the two choices about restricted issues when it is allowed, with the number of
-  issues, the bundle fetched, a source file downloaded, the draft submitted, each rewrite signed off or left in
-  Jira, and every action refused because the person is not an org-admin. A
+  issues, the bundle fetched or rebuilt, a source file downloaded, the draft
+  submitted, sent back or discarded, each rewrite signed off or left in Jira,
+  and every action refused because the person is not an org-admin. A
   background job uses the rights of the person who created the import, so when
   they stop being an org-admin the refusal names them, whoever pressed the
   button; `surface` is then `oban`. A choice about restricted issues that
@@ -587,7 +607,7 @@ does not yet:
 - connect to Jira Data Center or sign in with OAuth: Jira Cloud with a
   classic API token only;
 - offer custom field mapping, or matching a person to a Stride user by hand;
-- discard a draft, rebuild a bundle or download all the Jira data;
+- change the mapping after **Import**, or download all the Jira data;
 - re-sync with Jira, finish a migration or mark issues moved to Stride.
 
 A run is limited to 20,000 issues, by Jira's approximate count when the fetch

@@ -166,7 +166,7 @@ defmodule KanbanWeb.ImportLive.ReportSection do
           <h4 style={@h3_style}>{outcome_label(:restricted_not_sent)}</h4>
           <p style={@note_style}>
             {gettext(
-              "These issues have a security level and had not started. Nothing was written for them. They stay in Jira."
+              "These issues are restricted in Jira and had not started. Nothing was written for them. They stay in Jira."
             )}
           </p>
           <.keys

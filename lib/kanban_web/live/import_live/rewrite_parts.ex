@@ -80,6 +80,15 @@ defmodule KanbanWeb.ImportLive.RewriteParts do
           >
             {gettext("Cites %{keys}", keys: Enum.map_join(@task.covers, ", ", & &1["key"]))}
           </p>
+          <p
+            :if={@task.missing != []}
+            class="missing-note"
+            style="margin: 0; font-size: 13px; font-weight: 600; color: var(--st-blocked); overflow-wrap: anywhere;"
+          >
+            {gettext("Written from issues that are not in the bundle: %{keys}",
+              keys: Enum.join(@task.missing, ", ")
+            )}
+          </p>
           <div :if={@editable and @task.index}>
             <.button
               :if={!@task.left_out?}

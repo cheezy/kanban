@@ -57,6 +57,13 @@ defmodule Kanban.Imports.Rebuild do
           | :nothing_to_rewrite
 
   @doc """
+  Whether a run in `status` can have its rewrites' bundles built again. The
+  agent's drafts are taken only once the run is `:imported`.
+  """
+  @spec run_open?(Run.status()) :: boolean()
+  def run_open?(status), do: status in @rebuildable
+
+  @doc """
   Has the bundle of `seen`, the rewrite the page loaded with its run, built
   again; see the moduledoc. The caller's role is read again now
   (`Kanban.Imports.Review.rights/3`). Returns `{:ok, rewrite}`, now

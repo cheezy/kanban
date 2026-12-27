@@ -1,9 +1,10 @@
 defmodule KanbanWeb.ImportLive.ScopeRestricted do
   @moduledoc """
   What the Scope page (`KanbanWeb.ImportLive.Scope`) shows about restricted
-  issues, those with a Jira security level: the choice to import them, how many
-  there are, and the confirmation that says who will be able to read them
-  before the choice is saved (`Kanban.Imports.RestrictedOptIn`). Sending them to
+  issues, those with a Jira security level or restricted to some people: the
+  choice to import them, how many have a security level (the only ones Jira can
+  count), and the confirmation that says who will be able to read them before
+  the choice is saved (`Kanban.Imports.RestrictedOptIn`). Sending them to
   the agent is another choice, on the Rewrite or import page.
 
   Rendering only: the page holds the choice and handles the events.

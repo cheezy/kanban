@@ -25,6 +25,7 @@ defmodule Kanban.Imports.Review.View do
 
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Rewrite.CitedFiles
+  alias Kanban.Imports.Rewrite.KeptDraft
 
   # The agent-facing fields of a task, in the order the page shows them:
   # the Task API fields (`Kanban.Tasks.Task` api changesets) and its embeds.
@@ -55,12 +56,16 @@ defmodule Kanban.Imports.Review.View do
   @typedoc "The person's marks on one draft version."
   @type review :: %{String.t() => list()}
 
-  @typedoc "A task (or the goal, `index` nil) of the draft."
+  @typedoc """
+  A task (or the goal, `index` nil) of the draft. `missing` has the keys it
+  was written from that the bundle does not have (`KeptDraft`).
+  """
   @type task_view :: %{
           index: non_neg_integer() | nil,
           task: map(),
           fields: [field()],
           covers: [map()],
+          missing: [String.t()],
           left_out?: boolean(),
           findings: [map()],
           aimed?: boolean()
@@ -154,6 +159,7 @@ defmodule Kanban.Imports.Review.View do
     %{
       bundle: bundle,
       draft: draft,
+      missing: KeptDraft.missing(rewrite, bundle),
       warnings:
         CitedFiles.refresh(report, coverage["coverage_map"], draft, bundle, review["left_out"]),
       report: report,
@@ -177,7 +183,7 @@ defmodule Kanban.Imports.Review.View do
 
   defp draft_view(%{review: review} = inputs) do
     %{
-      goal: goal_view(inputs.draft["goal"]),
+      goal: goal_view(inputs.draft["goal"], Map.get(inputs.missing, :goal, [])),
       tasks: task_views(inputs),
       coverage: coverage_view(inputs),
       findings: inputs.findings,
@@ -306,22 +312,24 @@ defmodule Kanban.Imports.Review.View do
 
   # -- the draft -----------------------------------------------------------------
 
-  defp goal_view(%{} = goal),
+  defp goal_view(%{} = goal, missing_epic),
     do: %{
       index: nil,
       task: goal,
       fields: task_fields(goal),
       covers: [],
+      missing: missing_epic,
       left_out?: false,
       findings: [],
       aimed?: false
     }
 
-  defp goal_view(_goal), do: nil
+  defp goal_view(_goal, _missing_epic), do: nil
 
   defp task_views(%{tasks: tasks} = inputs) do
     context = %{
       covers: covers_by_task(inputs.report),
+      missing: inputs.missing,
       findings: finding_items(inputs.findings),
       left_out: inputs.review["left_out"]
     }
@@ -339,6 +347,7 @@ defmodule Kanban.Imports.Review.View do
       task: task,
       fields: task_fields(task),
       covers: Map.get(context.covers, index, []),
+      missing: Map.get(context.missing, index, []),
       left_out?: index in context.left_out,
       findings: findings,
       aimed?: Enum.any?(findings, &(&1["kind"] == "instruction_aimed_at_agent"))

@@ -37,6 +37,13 @@
         )}
         <.local_time value={@page.drafted_at} />
       </p>
+      <p
+        :if={@page.status == :drafted and @page.rewrite.stale}
+        id="import-rewrite-stale"
+        style="margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--st-blocked);"
+      >
+        {gettext("Drafted before the bundle was rebuilt: check it again")}
+      </p>
       <p style="margin: 8px 0 0; font-size: 13px; color: var(--ink-2); max-width: 760px; text-wrap: pretty; line-height: 1.55;">
         {gettext(
           "This is exactly what agents will read once the draft is signed off. Read every field, and tick each Jira issue once you have read it beside the tasks that cite it."

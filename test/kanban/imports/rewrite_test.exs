@@ -48,6 +48,16 @@ defmodule Kanban.Imports.RewriteTest do
     %{run: run, board: board, goal: goal, user: user}
   end
 
+  test "answers_note?/2 holds without a note, or for the hash of the one there is" do
+    assert Rewrite.answers_note?(%Rewrite{}, nil)
+    assert Rewrite.answers_note?(%Rewrite{}, Rewrite.sha256_hex("An earlier note"))
+
+    noted = %Rewrite{send_back_note: "Split it"}
+    assert Rewrite.answers_note?(noted, Rewrite.sha256_hex("Split it"))
+    refute Rewrite.answers_note?(noted, nil)
+    refute Rewrite.answers_note?(noted, "Split it")
+  end
+
   describe "the transition table" do
     test "holds the five MVP statuses" do
       assert Rewrite.statuses() == [:preparing, :pending, :drafted, :signed_off, :left_in_jira]

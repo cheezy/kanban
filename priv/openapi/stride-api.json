@@ -6471,7 +6471,7 @@
             "$ref": "#/components/responses/NotAcceptable"
           },
           "409": {
-            "description": "rewrite_closed: the rewrite is signed_off or left_in_jira; stop working on this id. not_ready: the rewrite is preparing and its bundle is not frozen yet. run_not_imported: the import run is not imported (an import in progress, or undone); stop working on this id. stale_bundle: the draft's bundle_sha256 is not the current bundle's; fetch the bundle again and redraft, once.",
+            "description": "rewrite_closed: the rewrite is signed_off or left_in_jira; stop working on this id. not_ready: the rewrite is preparing and its bundle is not frozen yet. run_not_imported: the import run is not imported (an import in progress, or undone); stop working on this id. stale_bundle: the draft's bundle_sha256 is not the current bundle's; fetch the bundle again and redraft, once. stale_note: the rewrite was sent back with a note whose hash is not the draft's send_back_note_sha256; fetch the rewrite and its bundle again and redraft with the note, once.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13022,6 +13022,13 @@
           "bundle_sha256": {
             "type": "string",
             "description": "The SHA-256 of the bundle the draft was written from, as x-stride-bundle-sha256 gave it."
+          },
+          "send_back_note_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The lowercase hex SHA-256 of the send_back_note (its UTF-8 bytes) the draft was written with, as GET /api/import_rewrites/{id} gave it. Leave it out, or send null, when there was none. A rewrite that holds a note takes only a draft naming that note."
           },
           "goals": {
             "type": "array",

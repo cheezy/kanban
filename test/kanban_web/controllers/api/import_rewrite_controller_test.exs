@@ -703,6 +703,21 @@ defmodule KanbanWeb.API.ImportRewriteControllerTest do
       assert drafted_events() == []
     end
 
+    test "stale_note, until the draft names the note the status gave", ctx do
+      rewrite = draft_rewrite(ctx, %{send_back_note: "Split the payments work"})
+
+      assert %{"error" => "stale_note", "message" => _} =
+               json_response(submit_draft(ctx.workspace_plain, rewrite.id, draft_params()), 409)
+
+      served = json_response(show(ctx.workspace_plain, rewrite.id), 200)["data"]["send_back_note"]
+      assert served == "Split the payments work"
+
+      named = draft_params(%{"send_back_note_sha256" => Rewrite.sha256_hex(served)})
+
+      assert %{"data" => %{"status" => "drafted", "send_back_note" => nil}} =
+               json_response(submit_draft(ctx.workspace_plain, rewrite.id, named), 200)
+    end
+
     test "a missing bundle hash is an invalid draft, not a stale one", ctx do
       rewrite = draft_rewrite(ctx)
       params = Map.delete(draft_params(), "bundle_sha256")

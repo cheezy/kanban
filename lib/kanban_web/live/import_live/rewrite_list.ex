@@ -8,7 +8,9 @@ defmodule KanbanWeb.ImportLive.RewriteList do
   (`KanbanWeb.ImportLive.Rewrite`), where the draft is reviewed, and a
   `pending` one too, so a draft sent back stays readable. A rewrite whose
   bundle was built with a mapping that has changed since says **Rebuild
-  needed**. Rendering only: `KanbanWeb.ImportLive.Show` loads
+  needed**, and a draft written from a bundle built again since says so.
+  **Rebuild bundle** and **Discard draft** are
+  `KanbanWeb.ImportLive.RewriteActions`. Rendering only: `KanbanWeb.ImportLive.Show` loads
   the rewrites (`Kanban.Imports.list_rewrites/2`) and handles the events.
 
   The MVP offers Claude Code only, so there is no runtime picker yet.
@@ -108,6 +110,13 @@ defmodule KanbanWeb.ImportLive.RewriteList do
           >
             {gettext("Rebuild needed: the mapping has changed")}
           </span>
+          <span
+            :if={rewrite.stale and rewrite.status == :drafted}
+            id={"stale-draft-#{rewrite.id}"}
+            style="color: var(--ink-2);"
+          >
+            {gettext("Drafted before the bundle was rebuilt: check it again")}
+          </span>
           <.link
             navigate={~p"/boards/#{rewrite.board_id}"}
             class="rewrite-board"
@@ -137,6 +146,10 @@ defmodule KanbanWeb.ImportLive.RewriteList do
             <KanbanWeb.UserLive.ConfirmationComponents.copy_button
               id={"copy-rewrite-command-#{rewrite.id}"}
               target={"rewrite-command-#{rewrite.id}"}
+            />
+            <KanbanWeb.ImportLive.RewriteActions.buttons
+              rewrite={rewrite}
+              name={rewrite_name(rewrite)}
             />
             <.button
               type="button"

@@ -15,23 +15,24 @@ defmodule KanbanWeb.ImportLive.RewriteMessages do
 
   alias Kanban.Imports.Paths
   alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.Rewrites
   alias KanbanWeb.ImportLive.RunMessages
 
   @typedoc "A flash to show: its kind and its text."
   @type flash :: {:info | :error, String.t()}
 
   @doc """
-  Which draft and bundle `rewrite` holds, as one string for a button or a
-  form to carry.
+  Which draft and bundle `rewrite`, or its row on the run page, holds, as one
+  string for a button or a form to carry.
   """
-  @spec version(Rewrite.t()) :: String.t()
-  def version(%Rewrite{} = rewrite),
-    do: "#{rewrite.draft_sha256}:#{rewrite.bundle_sha256}"
+  @spec version(Rewrite.t() | Rewrites.view()) :: String.t()
+  def version(%{draft_sha256: draft, bundle_sha256: bundle}), do: "#{draft}:#{bundle}"
 
   @doc """
   What to say when the page showed `before` and the rewrite is now `now`
-  (each a page of `Kanban.Imports.rewrite_page/3`), changed by someone else,
-  the agent or the job that builds bundles. Nil when nothing the person may be
+  (each a page of `Kanban.Imports.rewrite_page/3`), changed on another page,
+  by the agent or by the job that builds bundles. Who did it is not said: it
+  may be the same person in another tab. Nil when nothing the person may be
   acting on has changed. `leaving?` is whether the Leave in Jira dialog is
   open.
   """
@@ -43,22 +44,35 @@ defmodule KanbanWeb.ImportLive.RewriteMessages do
 
   def moved(_before, %{status: :preparing}, _leaving?), do: {:error, building()}
 
-  def moved(%{status: :preparing}, %{status: :drafted}, _leaving?) do
-    {:info,
-     gettext("The bundle is ready. Check the issues and what is uncovered before you sign off.")}
+  def moved(%{status: :preparing} = before, %{status: status} = now, _leaving?)
+      when status in [:pending, :drafted] do
+    if kept_bundle?(before.rewrite, now.rewrite),
+      do: {:error, RunMessages.bundle_kept()},
+      else: {:info, ready(status)}
   end
 
-  def moved(%{status: :preparing}, %{status: :pending}, _leaving?),
-    do: {:info, gettext("The bundle is ready.")}
-
   def moved(%{status: :drafted}, %{status: :pending}, _leaving?),
-    do: {:error, gettext("This draft was sent back or discarded by someone else.")}
+    do: {:error, gettext("This draft was sent back or discarded.")}
 
   def moved(_before, %{status: :drafted}, _leaving?), do: nil
   def moved(_before, _closed, true), do: {:error, RunMessages.leave_too_late()}
+  def moved(_before, _closed, false), do: {:error, gettext("This rewrite was closed.")}
 
-  def moved(_before, _closed, false),
-    do: {:error, gettext("This rewrite was closed by someone else.")}
+  # A rebuild that could build nothing leaves the bundle, and the mapping it
+  # was built with, as they were.
+  defp kept_bundle?(%Rewrite{bundle_sha256: sha256}, %Rewrite{bundle_sha256: sha256} = now)
+       when is_binary(sha256) do
+    %{status: status, bundle_mapping_version: version, run: %{mapping_version: run_version}} = now
+    Rewrite.rebuild_needed?(status, version, run_version)
+  end
+
+  defp kept_bundle?(_before, _now), do: false
+
+  defp ready(:drafted),
+    do:
+      gettext("The bundle is ready. Check the issues and what is uncovered before you sign off.")
+
+  defp ready(:pending), do: gettext("The bundle is ready.")
 
   defp changed(%{draft_sha256: sha256}, %{draft_sha256: sha256}) do
     {:error,
@@ -116,9 +130,16 @@ defmodule KanbanWeb.ImportLive.RewriteMessages do
 
   @doc """
   Why the task at `index` of the draft cannot be written: it cites only
-  issues the bundle, built again since, no longer holds.
+  issues the bundle, built again since, no longer holds. With `:goal`, why the
+  draft's goal cannot be: its epic is no longer there.
   """
-  @spec issues_gone(non_neg_integer()) :: String.t()
+  @spec issues_gone(non_neg_integer() | :goal) :: String.t()
+  def issues_gone(:goal) do
+    gettext(
+      "The goal of this draft was written from a Jira epic that is no longer part of this rewrite. Send the draft back or discard it."
+    )
+  end
+
   def issues_gone(index) do
     gettext(
       "Task %{number} cites only Jira issues that are no longer part of this rewrite. Leave the task out, or send the draft back.",

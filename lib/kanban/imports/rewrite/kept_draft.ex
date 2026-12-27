@@ -44,6 +44,82 @@ defmodule Kanban.Imports.Rewrite.KeptDraft do
 
   def changes(%Rewrite{}, bundle_json) when is_binary(bundle_json), do: []
 
+  @doc """
+  Whether the goal the draft of `rewrite` brings was written from an epic that
+  `bundle`, the decoded bundle built since, no longer has. Such a goal would
+  be written from nothing the person can read, and unlike a task it cannot be
+  left out. False for a draft written from this bundle, for a split epic,
+  whose goal the import wrote, and for an epic the draft's coverage map does not
+  name: the agent never had it, so the goal was written from its issues.
+  """
+  @spec epic_gone?(Rewrite.t(), map()) :: boolean()
+  def epic_gone?(
+        %Rewrite{stale: true, goal_id: nil, draft: %{"goal" => %{}}, epic_external_key: key} =
+          rewrite,
+        bundle
+      )
+      when is_binary(key) and is_map(bundle),
+      do: key in named(rewrite.coverage) and key not in known(bundle)
+
+  def epic_gone?(%Rewrite{}, bundle) when is_map(bundle), do: false
+
+  @doc """
+  The issues the draft of `rewrite` was written from that `bundle`, decoded,
+  does not have: those that left the rewrite when the bundle was built again,
+  and any the agent made up. By the index of the task that cites them, from the
+  agent's coverage map, and under `:goal` the epic when it is gone
+  (`epic_gone?/2`). A task with none is absent.
+  """
+  @spec missing(Rewrite.t(), map()) :: %{(non_neg_integer() | :goal) => [String.t()]}
+  def missing(%Rewrite{} = rewrite, bundle) when is_map(bundle) do
+    missing = missing_by_task(rewrite.coverage, known(bundle))
+
+    if epic_gone?(rewrite, bundle),
+      do: Map.put(missing, :goal, [rewrite.epic_external_key]),
+      else: missing
+  end
+
+  defp missing_by_task(coverage, known) do
+    cites = for {_index, key} = cite <- cited(coverage), key not in known, do: cite
+    Enum.group_by(cites, &elem(&1, 0), &elem(&1, 1))
+  end
+
+  # Each task's index with each key it cites, once.
+  defp cited(%{"coverage_map" => %{"tasks" => entries}}) do
+    for %{"task_index" => index, "covers" => covers} <- list(entries),
+        %{"key" => key} when is_binary(key) <- list(covers),
+        uniq: true,
+        do: {index, key}
+  end
+
+  defp cited(_coverage), do: []
+
+  # Every key the agent's coverage map names: cited by a task, or dropped.
+  defp named(%{"coverage_map" => map} = coverage) when is_map(map) do
+    dropped = for %{"key" => key} <- list(map["dropped"]), do: key
+    dropped ++ for {_index, key} <- cited(coverage), do: key
+  end
+
+  defp named(_coverage), do: []
+
+  @doc "The keys of the issues `bundle`, decoded, has: its items, and those held out."
+  @spec keys(map()) :: {items :: [String.t()], held_out :: [String.t()]}
+  def keys(bundle) when is_map(bundle) do
+    items = list(bundle["items"])
+    held_out = list(bundle["held_out"])
+
+    {for(%{"key" => key} when is_binary(key) <- items, do: key),
+     for(key when is_binary(key) <- held_out, do: key)}
+  end
+
+  defp known(bundle) do
+    {items, held_out} = keys(bundle)
+    MapSet.new(items ++ held_out)
+  end
+
+  defp list(value) when is_list(value), do: value
+  defp list(_value), do: []
+
   defp ticks_kept(review, true), do: review
   defp ticks_kept(review, false), do: %{review | "ticks" => []}
 

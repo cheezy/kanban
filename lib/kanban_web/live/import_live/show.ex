@@ -20,7 +20,8 @@ defmodule KanbanWeb.ImportLive.Show do
   the agent command of each `pending` or `drafted` one and **Leave in
   Jira**: a confirmation that names the epic's not-started issues and asks
   for a reason, then `Kanban.Imports.leave_rewrite_in_jira/5`, which re-reads
-  the user and the role first.
+  the user and the role first. **Rebuild bundle** and **Discard draft** of a
+  row are `KanbanWeb.ImportLive.RewriteActions`.
 
   Once Import is pressed, it also shows the import report
   (`Kanban.Imports.run_report/2`, rendered by
@@ -54,6 +55,7 @@ defmodule KanbanWeb.ImportLive.Show do
   alias Kanban.Imports
   alias Kanban.Imports.Paths
   alias KanbanWeb.ImportLive.Refusal
+  alias KanbanWeb.ImportLive.RewriteActions
   alias KanbanWeb.ImportLive.RewriteList
 
   @impl true
@@ -105,6 +107,11 @@ defmodule KanbanWeb.ImportLive.Show do
 
     case Imports.list_rewrites(scope, run.id, known) do
       {:ok, %{rewrites: rewrites, groups: groups}} ->
+        socket =
+          if bundle_kept?(socket.assigns.rewrites, rewrites),
+            do: put_flash(socket, :error, bundle_kept()),
+            else: socket
+
         socket |> assign(rewrites: rewrites, rewrite_groups: groups) |> keep_leaving()
 
       {:error, :not_found} ->
@@ -135,11 +142,19 @@ defmodule KanbanWeb.ImportLive.Show do
   defp keep_leaving(%{assigns: %{leaving: %{id: id}}} = socket) do
     case find_open(socket, id) do
       {:ok, rewrite} -> assign(socket, :leaving, rewrite)
-      :error -> socket |> close_leave() |> put_flash(:error, leave_too_late())
+      :error -> socket |> close_leave() |> put_flash(:error, leave_refusal(socket, id))
     end
   end
 
   defp keep_leaving(socket), do: socket
+
+  # A bundle being built is a wait, not an end: the rewrite can be left again
+  # when it is ready.
+  defp leave_refusal(socket, id) do
+    if Enum.any?(socket.assigns.rewrites, &(&1.id == id and &1.status == :preparing)),
+      do: leave_waits(),
+      else: leave_too_late()
+  end
 
   defp find_open(socket, id) do
     case Enum.find(socket.assigns.rewrites, &(&1.id == id and RewriteList.open?(&1.status))) do
@@ -218,6 +233,11 @@ defmodule KanbanWeb.ImportLive.Show do
     |> left(socket, reason)
   end
 
+  def handle_event(event, params, socket) when event in ~w(rebuild_rewrite discard_draft) do
+    %{current_scope: scope, run: run, rewrites: rewrites} = socket.assigns
+    event |> RewriteActions.press(params, scope, run, rewrites) |> pressed(socket)
+  end
+
   def handle_event("confirm_undo", _params, socket) do
     %{current_scope: scope, run: run} = socket.assigns
 
@@ -253,7 +273,8 @@ defmodule KanbanWeb.ImportLive.Show do
     do: {:noreply, show_current(socket)}
 
   # A rewrite's bundle is ready once its files are copied, after the import.
-  def handle_info({:import_rewrite_updated, _update}, socket), do: {:noreply, load_lists(socket)}
+  def handle_info({:import_rewrite_updated, _update}, socket),
+    do: {:noreply, show_current(socket)}
 
   def handle_info(_message, socket), do: {:noreply, socket}
 
@@ -285,6 +306,7 @@ defmodule KanbanWeb.ImportLive.Show do
     {:noreply,
      socket
      |> close_leave()
+     |> clear_flash()
      |> put_flash(
        :info,
        gettext("Left in Jira. The issues that were to be rewritten will not be imported.")
@@ -310,16 +332,37 @@ defmodule KanbanWeb.ImportLive.Show do
   # The rewrite has moved on, or is not this run's: show it as it is now.
   defp left({:error, reason}, socket, _reason)
        when reason in [:stale, :invalid_transition, :not_found, :invalid_changes] do
-    {:noreply,
-     socket
-     |> close_leave()
-     |> put_flash(:error, leave_too_late())
-     |> load_lists()}
+    id = socket.assigns.leaving.id
+    socket = socket |> close_leave() |> load_lists()
+    {:noreply, put_flash(socket, :error, leave_refusal(socket, id))}
   end
 
   # The flag is off, the user is gone or disabled, or the workspace is out
   # of reach.
   defp left({:error, _hidden}, socket, _reason), do: {:noreply, refuse_hidden(socket)}
+
+  defp pressed({:show, kind, message}, socket),
+    do: {:noreply, show_result(socket, kind, message)}
+
+  # The row is shown as it is now, unless it went with its board or its run.
+  defp pressed({:changed, id, message}, socket) do
+    socket = show_result(socket, :error, message)
+
+    if Enum.any?(socket.assigns.rewrites, &(&1.id == id)),
+      do: {:noreply, socket},
+      else: {:noreply, put_flash(socket, :error, rewrite_gone())}
+  end
+
+  defp pressed({:leave, nil}, socket), do: {:noreply, push_navigate(socket, to: ~p"/imports")}
+
+  defp pressed({:leave, message}, socket),
+    do: {:noreply, socket |> put_flash(:error, message) |> push_navigate(to: ~p"/imports")}
+
+  defp pressed(:hidden, socket), do: {:noreply, refuse_hidden(socket)}
+  defp pressed(:ignore, socket), do: {:noreply, socket}
+
+  defp show_result(socket, kind, message),
+    do: socket |> clear_flash() |> put_flash(kind, message) |> show_current()
 
   # The boards are gone, and with them the rewrites and the report.
   defp undone({:ok, run}, socket, _typed) do
@@ -427,10 +470,9 @@ defmodule KanbanWeb.ImportLive.Show do
       {:ok, current} ->
         socket |> assign(:run, current) |> keep_undoing() |> load_lists()
 
+      # Mounting again says why: the role, the flag or the run is gone.
       {:error, :not_found} ->
-        socket
-        |> put_flash(:error, gettext("That import no longer exists."))
-        |> push_navigate(to: ~p"/imports")
+        push_navigate(socket, to: ~p"/imports/#{run.id}")
     end
   end
 

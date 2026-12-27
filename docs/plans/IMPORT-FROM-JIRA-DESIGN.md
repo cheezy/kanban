@@ -817,7 +817,11 @@ in Jira, or fixed and rewritten.
   page shows what is stored now.
 - **No task for issues that are gone.** After **Rebuild bundle** a kept task
   can cite only issues the new bundle no longer holds. Sign-off names it and is
-  refused until the task is left out.
+  refused until the task is left out. The same holds for the goal of a draft
+  whose epic, which the draft's coverage map names, is gone; a goal cannot be
+  left out, so the draft is sent back or discarded. The review page lists, per
+  task and for the goal, the issues it was written from that the bundle does
+  not have.
 
 If the sign-off transaction fails (a task the changeset now refuses, a
 dependency that no longer resolves), nothing is written, the rewrite stays
@@ -855,7 +859,8 @@ source file with its Jira link.
 **Rebuild bundle** builds the bundle from the staged items
 ([§17](#17-database-changes)). If they are gone it is refused, and the rewrite
 keeps the bundle it has; the same holds when they go while the job that builds
-the bundle is waiting. Fetching the issues again from Jira for it, which
+the bundle is waiting, and an open run or review page then says that the bundle
+could not be built again. Fetching the issues again from Jira for it, which
 needs the stored credential, is not built.
 
 Writing at sign-off, rather than when the agent submits, is what keeps a bad
@@ -2254,6 +2259,7 @@ capped at 2 MiB of JSON and 200 tasks.
 | `409` | `rewrite_closed` | The rewrite is `signed_off` or `left_in_jira` | Stops this id |
 | `409` | `run_not_imported` | The run is `resyncing`, `importing`, `finished` or `undone` | Stops this id and says why |
 | `409` | `stale_bundle` | The draft names a hash that is not the current bundle's | Fetches again and redrafts, once |
+| `409` | `stale_note` | The rewrite holds a send-back note, and the draft's `send_back_note_sha256` is not its hash | Fetches again and redrafts with the note, once |
 | `413` | `draft_too_large` | Over the size or task cap | Stops this id |
 | `422` | `invalid_draft` | A task fails its changeset, a dependency does not resolve or forms a cycle | Prints the errors and stops this id |
 | `429` | (none) | The rate limit | Waits for `Retry-After` |
@@ -2450,8 +2456,9 @@ download and is the default, and `--dry-run`, which stops after writing the loca
    the table in [§16.6](#166-the-rewrite-api) says: a `404`, `409 not_ready`,
    `409 rewrite_closed` or `409 run_not_imported` stops this id and moves to
    the next, and a `403 plan_required` stops it with one line saying the
-   destination workspace is not in an Organization. A send-back note goes to
-   the drafter.
+   destination workspace is not in an Organization. A send-back note is kept
+   in a file as one quoted JSON string, which the drafter reads as data about
+   what to change.
 3. **Download the source files** into `.stride/import-files/<id>/`
    with the plugin's own `scripts/download_files.py`, under the
    attachment download contract's rewrite section: a manifest, the
@@ -2478,8 +2485,10 @@ download and is the default, and `--dry-run`, which stops after writing the loca
    reviewer's findings. With `--dry-run`, stop here.
 8. **Submit** (`POST /api/import_rewrites/:id/draft`). Print the coverage
    report from the response and the link to the rewrite's sign-off page. A
-   `409 stale_bundle` means the bundle was rebuilt: fetch it again and go
-   back to step 2, once. Every other refusal is handled as the table in
+   `409 stale_bundle` means the bundle was rebuilt, and a `409 stale_note`
+   that the rewrite was sent back with a note the draft was not written with:
+   fetch it again and go back to step 2, once for the two together. Every
+   other refusal is handled as the table in
    [§16.6](#166-the-rewrite-api) says.
 9. **Clean up.** Remove `.stride/import-files/<id>/`. The draft file
    stays, as the record of what was sent, until the team deletes it.
@@ -2756,7 +2765,7 @@ Index: unique `(board_id, source, source_site, external_id)`; index on
 | `draft` | jsonb | The submitted goal and tasks, with the per-file download results |
 | `draft_sha256` | string | Of the draft as submitted; the sign-off form must name it ([§6A.7](#6a7-sign-off)) |
 | `coverage` | jsonb | Coverage map, computed report and warnings, reviewer findings as reported, the keys, ids and files marked dropped or confirmed by the person signing, and the issues ticked as reviewed |
-| `send_back_note` | string | Served to the agent by the status endpoint, `GET /api/import_rewrites/:id`, never in the bundle, whose bytes and hash it leaves alone. The next draft, **Discard draft** and **Leave in Jira** clear it |
+| `send_back_note` | string | Served to the agent by the status endpoint, `GET /api/import_rewrites/:id`, never in the bundle, whose bytes and hash it leaves alone. So a draft names the hash of the note it was written with, and one that does not name the current note is refused: accepting it would delete a note no agent has read. The next draft, **Discard draft** and **Leave in Jira** clear it |
 | `drafted_by_agent` | string | The agent name sent with the draft |
 | `drafted_with` | string | The import plugin variant and version that drafted it ([§16A](#16a-the-agent-side-plugin-stride-import)), so an audit can tell which drafter and reviewer rules applied |
 | `signed_off_by_id` | references `users`, on delete nilify | |

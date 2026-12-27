@@ -193,6 +193,43 @@ defmodule Kanban.Imports.RewriteDraftsTest do
       assert Repo.reload!(ctx.rewrite).status == :pending
     end
 
+    test "a draft that does not name the note is refused, and the note is kept", ctx do
+      set_rewrite(ctx.rewrite, send_back_note: "Split the refund work out")
+      {:ok, access} = RewriteApi.fetch(ctx.token, ctx.rewrite.id, :draft)
+      earlier = %{"send_back_note_sha256" => Rewrite.sha256_hex("Cover PAY-1")}
+
+      for body <- [params(), params(earlier)],
+          do: assert({:error, :stale_note} = RewriteDrafts.submit(access, body))
+
+      assert %{status: :pending, draft: nil, send_back_note: "Split the refund work out"} =
+               Repo.reload!(ctx.rewrite)
+
+      assert drafted_events() == []
+    end
+
+    test "a note sent back since the checks is not deleted unread", ctx do
+      set_rewrite(ctx.rewrite, send_back_note: "Split the refund work out")
+
+      assert {:error, :stale_note} = RewriteDrafts.submit(ctx.access, params())
+
+      assert %{status: :pending, draft: nil, send_back_note: "Split the refund work out"} =
+               Repo.reload!(ctx.rewrite)
+    end
+
+    test "a draft written with the note is taken, and answers it", ctx do
+      note = "Split the refund work out: \"façade\" ✓"
+      set_rewrite(ctx.rewrite, send_back_note: note)
+      {:ok, access} = RewriteApi.fetch(ctx.token, ctx.rewrite.id, :draft)
+
+      assert {:ok, _result} =
+               RewriteDrafts.submit(
+                 access,
+                 params(%{"send_back_note_sha256" => Rewrite.sha256_hex(note)})
+               )
+
+      assert %{status: :drafted, send_back_note: nil} = Repo.reload!(ctx.rewrite)
+    end
+
     test "a run undone since the checks refuses the draft", ctx do
       {1, _} = Run |> where([r], r.id == ^ctx.run.id) |> Repo.update_all(set: [status: :undone])
 

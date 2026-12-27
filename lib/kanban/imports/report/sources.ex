@@ -13,8 +13,8 @@ defmodule Kanban.Imports.Report.Sources do
       since included;
     * `live_source_keys`: the `source_link_keys` that still have a task;
     * `rewrites`: the latest round of each group's rewrite, by group key,
-      with the keys dropped with a reason and the keys held out of its
-      bundle;
+      with the keys dropped with a reason and, while it is not closed, the
+      keys its bundle has and the keys held out of it;
     * `left_choices`: the rows left in Jira on the Rewrite or import page;
     * `names`: the display names of the Stride users who left work in Jira;
     * `unmatched_people`: the people the issues name who matched no Stride
@@ -33,13 +33,15 @@ defmodule Kanban.Imports.Report.Sources do
   alias Kanban.Imports.Paths
   alias Kanban.Imports.Report.UnmatchedPeople
   alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.Rewrite.KeptDraft
   alias Kanban.Imports.Run
   alias Kanban.Imports.SourceLink
   alias Kanban.Imports.Staging
   alias Kanban.Imports.TaskLink
   alias Kanban.Repo
 
-  @open_statuses [:pending, :drafted]
+  # A rewrite being built again still has the bundle from before.
+  @unclosed_statuses [:preparing, :pending, :drafted]
 
   @typedoc "A key dropped with a reason, by the person signing or by the agent."
   @type drop :: %{reason: String.t(), by: :person | :agent}
@@ -54,6 +56,7 @@ defmodule Kanban.Imports.Report.Sources do
           by_id: integer() | nil,
           at: DateTime.t() | nil,
           drops: %{String.t() => drop()},
+          bundled: MapSet.t(String.t()),
           held_out: [String.t()]
         }
 
@@ -171,17 +174,18 @@ defmodule Kanban.Imports.Report.Sources do
       )
       |> Repo.all()
 
-    open_ids = for %{status: status, id: id} <- rows, status in @open_statuses, do: id
-    held_out = held_out(open_ids)
+    unclosed = for %{status: status, id: id} <- rows, status in @unclosed_statuses, do: id
+    bundles = bundles(unclosed)
 
     Map.new(rows, fn row ->
       rewrite =
         row
         |> Map.drop([:person_drops, :agent_drops])
-        |> Map.merge(%{
-          drops: Map.merge(drops(row.agent_drops, :agent), drops(row.person_drops, :person)),
-          held_out: Map.get(held_out, row.id, [])
-        })
+        |> Map.put(
+          :drops,
+          Map.merge(drops(row.agent_drops, :agent), drops(row.person_drops, :person))
+        )
+        |> Map.merge(Map.get(bundles, row.id, bundle_keys(nil)))
 
       {row.group_key, rewrite}
     end)
@@ -200,22 +204,28 @@ defmodule Kanban.Imports.Report.Sources do
 
   defp drops(_list, _by), do: %{}
 
-  defp held_out([]), do: %{}
+  defp bundles([]), do: %{}
 
-  defp held_out(ids) do
+  defp bundles(ids) do
     from(r in Rewrite, where: r.id in ^ids, select: {r.id, r.bundle_json})
     |> Repo.all()
-    |> Map.new(fn {id, json} -> {id, bundle_held_out(json)} end)
+    |> Map.new(fn {id, json} -> {id, bundle_keys(json)} end)
   end
 
-  defp bundle_held_out(json) when is_binary(json) do
+  # The keys a bundle has and those held out of it; none before the first one
+  # is built.
+  defp bundle_keys(json) when is_binary(json) do
     case Jason.decode(json) do
-      {:ok, %{"held_out" => keys}} when is_list(keys) -> Enum.filter(keys, &is_binary/1)
-      _other -> []
+      {:ok, bundle} when is_map(bundle) ->
+        {items, held_out} = KeptDraft.keys(bundle)
+        %{bundled: MapSet.new(items), held_out: held_out}
+
+      _other ->
+        bundle_keys(nil)
     end
   end
 
-  defp bundle_held_out(_json), do: []
+  defp bundle_keys(_json), do: %{bundled: MapSet.new(), held_out: []}
 
   # -- people -------------------------------------------------------------------
 

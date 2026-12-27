@@ -16,7 +16,10 @@ defmodule Kanban.Imports.Rewrite.Writer.Plan do
     * `{:issues_gone, index}`: the bundle was built again since the draft was
       written (`stale`), and a kept task cites only issues it no longer
       holds, so the task would be written from nothing the person can read.
-      It can be left out, or the draft sent back;
+      It can be left out, or the draft sent back. `index` is `:goal` when
+      the draft brings a goal and its epic is no longer there
+      (`Kanban.Imports.Rewrite.KeptDraft.epic_gone?/2`): a goal cannot be
+      left out, so the draft has to be sent back or discarded;
     * `{:invalid_task, index, changeset}`: a kept task depends on a task left
       out, or the dependencies, with the Jira *blocks* links between kept
       tasks, make a cycle. The rewrite stays `drafted` and the page shows
@@ -61,6 +64,7 @@ defmodule Kanban.Imports.Rewrite.Writer.Plan do
   alias Kanban.Imports.Rewrite.Coverage
   alias Kanban.Imports.Rewrite.Draft
   alias Kanban.Imports.Rewrite.Draft.Graph
+  alias Kanban.Imports.Rewrite.KeptDraft
   alias Kanban.Tasks.Task
 
   @type index :: non_neg_integer()
@@ -97,7 +101,7 @@ defmodule Kanban.Imports.Rewrite.Writer.Plan do
           :uncovered
           | :unticked
           | :nothing_to_write
-          | {:issues_gone, index()}
+          | {:issues_gone, index() | :goal}
           | {:invalid_task, index(), Changeset.t()}
 
   @doc """
@@ -142,7 +146,11 @@ defmodule Kanban.Imports.Rewrite.Writer.Plan do
   defp new_goal(_rewrite, _draft), do: nil
 
   defp bundle_inputs(bundle),
-    do: %{items: bundle_items(bundle), listed_files: CitedFiles.listed_ids(bundle)}
+    do: %{
+      bundle: bundle,
+      items: bundle_items(bundle),
+      listed_files: CitedFiles.listed_ids(bundle)
+    }
 
   defp bundle(json) when is_binary(json) do
     case Jason.decode(json) do
@@ -201,13 +209,15 @@ defmodule Kanban.Imports.Rewrite.Writer.Plan do
   end
 
   # A task that cites nothing is the person's to judge, as in any draft.
-  defp check_issues_held(%Rewrite{stale: true}, inputs, kept) do
+  defp check_issues_held(%Rewrite{stale: true} = rewrite, inputs, kept) do
     held = MapSet.new(inputs.items, & &1["key"])
     covers = covers_by_task(inputs.coverage_map)
+    gone_task = Enum.find(kept, &gone?(Map.get(covers, &1, []), held))
 
-    case Enum.find(kept, &gone?(Map.get(covers, &1, []), held)) do
-      nil -> :ok
-      index -> {:error, {:issues_gone, index}}
+    cond do
+      KeptDraft.epic_gone?(rewrite, inputs.bundle) -> {:error, {:issues_gone, :goal}}
+      is_nil(gone_task) -> :ok
+      true -> {:error, {:issues_gone, gone_task}}
     end
   end
 
