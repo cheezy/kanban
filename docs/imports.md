@@ -255,8 +255,8 @@ tabs:
   sub-tasks and no epic above it into a goal holding them.
 - **Priority**: the Stride priority each Jira priority becomes.
 - **Labels**: each label's name and color. Give a label the name of another
-  one to merge the two. **Separate** takes a label out again, with its name from
-  Jira: a name or color you gave it before the merge is not kept.
+  one to merge the two. **Separate** undoes the merge: the label has the name,
+  the color and the labels merged into it that it had before.
 
 A status whose name is not its column's brings a label with that name, such as
 `jira-status: QA Testing`, so moving a status can add or remove a label. A move

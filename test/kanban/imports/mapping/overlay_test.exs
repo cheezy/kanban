@@ -96,6 +96,23 @@ defmodule Kanban.Imports.Mapping.OverlayTest do
                labels["api"]
     end
 
+    test "a merged label keeps the names it has in Jira and on its own" do
+      changes = %{"name" => "Public API", "color" => "blue", "into" => "backend"}
+
+      assert %{"name" => "Backend", "jira_name" => "api", "own_name" => "Public API"} =
+               build(%{labels: %{"api" => changes}}).labels["api"]
+    end
+
+    test "a merge goes on through a label that no issue has any more" do
+      through_gone = %{"api" => %{"into" => "gone"}, "gone" => %{"into" => "backend"}}
+      assert %{"into" => "backend"} = build(%{labels: through_gone}).labels["api"]
+    end
+
+    test "merges that run in a circle end" do
+      circle = %{"api" => %{"into" => "backend"}, "backend" => %{"into" => "api"}}
+      assert build(%{labels: circle}).labels == Defaults.from_items(items()).labels
+    end
+
     test "a stored mapping that cannot be read raises instead of importing the defaults" do
       assert_raise ArgumentError, fn -> Overlay.build(items(), %{"version" => 99}) end
     end

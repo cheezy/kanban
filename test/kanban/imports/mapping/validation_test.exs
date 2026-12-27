@@ -171,6 +171,16 @@ defmodule Kanban.Imports.Mapping.ValidationTest do
                {:error, [{:label_taken, "api", "urgent", "API"}]}
     end
 
+    test "separating looks at the name the label had before the merge" do
+      api = %{"name" => "Public", "color" => "blue", "into" => "backend"}
+      urgent = &%{"api" => api, "urgent" => %{"name" => &1, "color" => "red"}}
+
+      assert check({:separate_label, "api"}, urgent.("api")) == :ok
+
+      assert check({:separate_label, "api"}, urgent.("PUBLIC")) ==
+               {:error, [{:label_taken, "api", "urgent", "PUBLIC"}]}
+    end
+
     test "a label that is not listed is refused" do
       for change <- [
             {:label, "gone", %{name: "x", color: "gray"}},

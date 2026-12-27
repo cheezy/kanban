@@ -192,12 +192,16 @@ defmodule Kanban.Imports.Mapping.Validation do
     end
   end
 
-  # A label that is on its own again has its Jira name, whose merge key is `key`.
   defp check_label({:separate_label, key}, labels) do
     case labels do
-      %{^key => %{"into" => _root, "jira_name" => name}} -> taken(key, key, name, labels)
-      %{^key => _kept} -> []
-      _unknown -> [:unknown_value]
+      %{^key => %{"into" => _root, "jira_name" => name, "own_name" => own_name}} ->
+        own_name |> Mapping.label_key() |> taken(key, name, labels)
+
+      %{^key => _kept} ->
+        []
+
+      _unknown ->
+        [:unknown_value]
     end
   end
 

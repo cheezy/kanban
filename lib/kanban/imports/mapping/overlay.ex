@@ -17,8 +17,9 @@ defmodule Kanban.Imports.Mapping.Overlay do
       changelog read them.
     * The labels are those of the columns the items really land in, so a
       `jira-status:` label comes and goes with a status's column.
-    * A label merged into another (`"into"`) has that label's name and colour,
-      and keeps its own name as `"jira_name"` for the page.
+    * A label merged into another has the name and colour of the label at the end
+      of its merges, whose key is its `"into"`. It keeps its name from Jira as
+      `"jira_name"`, and as `"own_name"` the one it has again once separated.
   """
 
   alias Kanban.Imports.Item
@@ -99,29 +100,41 @@ defmodule Kanban.Imports.Mapping.Overlay do
     do: get_in(statuses, [Defaults.status_key(status), "column"])
 
   defp put_label_changes(labels, changes) do
-    renamed =
-      Map.new(labels, fn {key, entry} ->
-        {key, Map.merge(entry, changes |> Map.get(key, %{}) |> Map.take(["name", "color"]))}
-      end)
+    renamed = Map.new(labels, fn {key, entry} -> {key, rename(entry, changes[key])} end)
 
-    Map.new(renamed, fn {key, entry} -> {key, merge_into(entry, changes[key], renamed)} end)
+    Map.new(labels, fn {key, %{"name" => jira_name}} ->
+      {key, merge(key, jira_name, written_as(key, changes), renamed)}
+    end)
   end
 
+  defp rename(entry, nil), do: entry
+  defp rename(entry, change), do: Map.merge(entry, Map.take(change, ["name", "color"]))
+
+  # The key at the end of the merges of `key`. One it goes through may be gone
+  # itself. No merge is followed twice, so this always ends.
+  defp written_as(key, changes) do
+    case Map.pop(changes, key) do
+      {%{"into" => target}, others} -> written_as(target, others)
+      {_not_merged, _others} -> key
+    end
+  end
+
+  defp merge(key, _jira_name, key, labels), do: labels[key]
+
   # The label it was merged into may be gone, when no item brings it any more.
-  defp merge_into(entry, %{"into" => target}, labels) do
+  defp merge(key, jira_name, target, labels) do
     case labels do
-      %{^target => %{"name" => name, "color" => color}} ->
+      %{^key => entry, ^target => %{"name" => name, "color" => color}} ->
         Map.merge(entry, %{
           "name" => name,
           "color" => color,
           "into" => target,
-          "jira_name" => entry["name"]
+          "jira_name" => jira_name,
+          "own_name" => entry["name"]
         })
 
-      _gone ->
+      %{^key => entry} ->
         entry
     end
   end
-
-  defp merge_into(entry, _change, _labels), do: entry
 end

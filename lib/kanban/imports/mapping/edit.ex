@@ -10,11 +10,14 @@ defmodule Kanban.Imports.Mapping.Edit do
     * `statuses` - a status's key to `%{"column" => column}`
     * `types` and `priorities` - a Jira name to the Stride value
     * `labels` - a label's merge key to `%{"name", "color"}` when it was renamed
-      or given another colour, or to `%{"into" => key}` when it was merged
+      or given another colour, with `"into" => key` when it was merged
 
-  A merge is always one step long. Merging into a label that was itself merged
-  goes to the label that one was merged into, and the labels already merged into
-  the one that moves go with it.
+  A merge is stored as it was made, beside the label's own name and colour, so
+  that separating the label undoes that merge and no other: it has its own name
+  and colour again, and the labels merged into it before come with it.
+  `Kanban.Imports.Mapping.Overlay` follows the merges to the label that is
+  written. Merging into a label that was itself merged goes to the label that
+  one is written as.
   """
 
   alias Kanban.Imports.Mapping
@@ -60,11 +63,7 @@ defmodule Kanban.Imports.Mapping.Edit do
     labels =
       stored.labels
       |> drop_merge(root)
-      |> Map.new(fn
-        {other, %{"into" => ^key}} -> {other, %{"into" => root}}
-        unchanged -> unchanged
-      end)
-      |> Map.put(key, %{"into" => root})
+      |> Map.update(key, %{"into" => root}, &Map.put(&1, "into", root))
 
     %{stored | labels: labels}
   end
@@ -77,8 +76,11 @@ defmodule Kanban.Imports.Mapping.Edit do
   # `jira-status:` label of a status that moved to another column.
   defp drop_merge(labels, key) do
     case labels do
-      %{^key => %{"into" => _root}} -> Map.delete(labels, key)
-      _kept -> labels
+      %{^key => %{"into" => _target} = entry} ->
+        put_changed(labels, key, Map.delete(entry, "into"), %{})
+
+      _kept ->
+        labels
     end
   end
 

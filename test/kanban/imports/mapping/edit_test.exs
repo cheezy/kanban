@@ -51,11 +51,30 @@ defmodule Kanban.Imports.Mapping.EditTest do
              %{"a" => %{"name" => "A1", "color" => "red"}}
   end
 
-  test "merges are always one step long, whichever comes first" do
-    all_in_c = %{"a" => %{"into" => "c"}, "b" => %{"into" => "c"}}
+  # The label each one is written as once `stored` is laid over the defaults.
+  defp written(stored) do
+    labels = items() |> Overlay.build(Mapping.to_stored(stored)) |> then(& &1.labels)
+    labels = Map.take(labels, ["a", "b", "c"])
+    Map.new(labels, fn {key, entry} -> {key, {entry["name"], entry["color"]}} end)
+  end
 
-    assert put([{:merge_label, "a", "b"}, {:merge_label, "b", "c"}]).labels == all_in_c
-    assert put([{:merge_label, "b", "c"}, {:merge_label, "a", "b"}]).labels == all_in_c
+  test "labels merged one after another are all written as the last, whichever comes first" do
+    all_c = Map.new(["a", "b", "c"], &{&1, {"c", "gray"}})
+
+    assert written(put([{:merge_label, "a", "b"}, {:merge_label, "b", "c"}])) == all_c
+    assert written(put([{:merge_label, "b", "c"}, {:merge_label, "a", "b"}])) == all_c
+  end
+
+  test "separating a label brings back its name, its color and the labels merged into it" do
+    grouped = [{:label, "b", %{name: "B1", color: "blue"}}, {:merge_label, "a", "b"}]
+    merged = put(grouped ++ [{:merge_label, "b", "c"}])
+    assert written(merged) == Map.new(["a", "b", "c"], &{&1, {"c", "gray"}})
+
+    separated = put(grouped ++ [{:merge_label, "b", "c"}, {:separate_label, "b"}])
+    assert separated == put(grouped)
+
+    assert written(separated) ==
+             %{"a" => {"B1", "blue"}, "b" => {"B1", "blue"}, "c" => {"c", "gray"}}
   end
 
   test "renaming a label takes the labels merged into it along" do
