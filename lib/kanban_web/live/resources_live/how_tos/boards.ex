@@ -215,7 +215,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.Boards do
           %{
             title: "Restoring or Deleting a Task",
             content:
-              "Open a row's actions menu:\n\n- **Restore** puts the task back on the board, at the bottom of the column it came from. If its assignee can no longer work on the board, the task comes back unassigned.\n- **Delete forever** removes the task for good, after you confirm. It can't be undone.\n\nThe board's owner and members with modify access see both. Everyone else sees **Read-only access**.",
+              "Open a row's actions menu:\n\n- **Restore** puts the task back on the board, at the bottom of the column it came from. If its assignee can no longer work on the board, the task comes back unassigned. Restoring a goal also restores the tasks that were archived with it.\n- **Delete forever** removes the task for good, after you confirm. It can't be undone.\n\nThe board's owner and members with modify access see both. Everyone else sees **Read-only access**.",
             image: "/images/resources/guides/archiving-tasks-step-4.png",
             image_width: 1162,
             image_height: 152
@@ -223,7 +223,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.Boards do
           %{
             title: "Archiving Old Tasks",
             content:
-              "**Archive old (30d+)** archives every completed task on the board that was completed more than 30 days ago, whichever column it's in, after you confirm. The board's owner and members with modify access see it. To undo it, restore the tasks one at a time.",
+              "**Archive old (30d+)** archives every completed task on the board that was completed more than 30 days ago, whichever column it's in, after you confirm. The board's owner and members with modify access see it. To undo it, restore each task. Restoring a goal it archived also restores the tasks it archived with the goal.",
             image: nil
           },
           %{

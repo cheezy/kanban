@@ -305,7 +305,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.WorkingWithTasks do
           %{
             title: "Archiving a Goal",
             content:
-              "Hover over the goal's card and click its archive icon. The goal and every task in it that isn't archived yet, finished or not, leave the board straight away, with no confirmation. The bulk bar's **Archive** skips goals.\n\nOn the **Archive** tab each of those tasks still shows the goal it belongs to. Restoring the goal brings back the goal alone, so restore each of its tasks you still need as well. [Archiving Tasks](/resources/archiving-tasks) has the details.",
+              "Hover over the goal's card and click its archive icon. The goal and every task in it that isn't archived yet, finished or not, leave the board straight away, with no confirmation. The bulk bar's **Archive** skips goals.\n\nOn the **Archive** tab each of those tasks still shows the goal it belongs to. Restoring the goal brings back the tasks that were archived with it. A task you archived on its own before that stays in the archive. [Archiving Tasks](/resources/archiving-tasks) has the details.",
             image: nil
           },
           %{

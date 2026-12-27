@@ -1,7 +1,7 @@
 defmodule Kanban.Tasks.Archiving do
   @moduledoc """
-  Archiving tasks: archive (with the goal-to-children cascade), unarchive,
-  and the board-scoped bulk archive of old completed tasks.
+  Archiving tasks: archive and unarchive (both with the goal-to-children
+  cascade), and the board-scoped bulk archive of old completed tasks.
 
   Extracted from `Kanban.Tasks.Lifecycle` (W2350) to keep that module under
   the size cap. The archive and unarchive writes, their `TaskTelemetry`
@@ -9,7 +9,7 @@ defmodule Kanban.Tasks.Archiving do
   `:task_updated` broadcasts all live here, in the same order as before:
   persist, then telemetry, then broadcast.
 
-  Archiving or unarchiving a claimed task, a cascade-archived child included,
+  Archiving or unarchiving a claimed task, a child in the cascade included,
   also sends one `:change` agent event
   (`Kanban.Tasks.Broadcaster.broadcast_agent_event/3`), so open agent pages
   stop or start showing it. The bulk archive of old completed tasks sends none.
@@ -23,6 +23,7 @@ defmodule Kanban.Tasks.Archiving do
   alias Ecto.Multi
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
+  alias Kanban.Tasks.ColumnLocks
   alias Kanban.Tasks.GoalStatus
   alias Kanban.Tasks.Positioning
   alias Kanban.Tasks.Task
@@ -47,8 +48,12 @@ defmodule Kanban.Tasks.Archiving do
       is one that requires it (`:wontdo | :deferred | :cancelled`).
     * `archived_by_id`: inherits the parent's value.
     * `duplicate_of_id`: never inherited.
-    * `archived_at`: same timestamp as the parent's archive (so the
-      batch groups cleanly in the Archive view).
+    * `archived_at`: same timestamp as the parent's archive. It is the
+      record of which tasks were archived with the goal, which
+      `unarchive_task/1` restores, so it is always later than the
+      `archived_at` of a child archived before on its own. A task that is
+      already archived, as when two people archive it at once, keeps its first
+      `archived_at`.
 
   ## Attrs
 
@@ -72,17 +77,38 @@ defmodule Kanban.Tasks.Archiving do
   """
   def archive_task(%Task{} = task, attrs \\ %{}) do
     attrs_map = Map.new(attrs)
-    archived_at = DateTime.utc_now() |> DateTime.truncate(:second)
-    archive_attrs = Map.put(attrs_map, :archived_at, archived_at)
 
     Multi.new()
-    |> Multi.update(:goal, Task.archive_changeset(task, archive_attrs))
-    |> Multi.run(:children, fn repo, %{goal: archived_goal} ->
-      cascade_archive_children(repo, archived_goal, attrs_map, archived_at)
-    end)
+    |> Multi.run(:archived_at, fn _repo, _changes -> {:ok, archive_time(task)} end)
+    |> Multi.update(:goal, &Task.archive_changeset(task, Map.merge(attrs_map, &1)))
+    |> Multi.run(:children, &cascade_archive_children(&1, &2, attrs_map))
     |> Repo.transaction()
     |> handle_archive_result()
   end
+
+  # The time the task already has, else now, or the second after the last child
+  # archived on its own when that was in this same second: no such child may share
+  # its goal's time.
+  defp archive_time(task) do
+    locked_archived_at(task) ||
+      Enum.max([DateTime.utc_now(:second) | after_children(task)], DateTime)
+  end
+
+  defp after_children(%Task{type: :goal, id: id}) do
+    from(t in Task,
+      where: t.parent_id == ^id and not is_nil(t.archived_at),
+      select: t.archived_at
+    )
+    |> Repo.all()
+    |> Enum.map(&DateTime.add(&1, 1))
+  end
+
+  defp after_children(_task), do: []
+
+  # As stored now, not as the caller read it, with the row held until the commit, so
+  # that archiving or restoring a goal twice at once runs one after the other.
+  defp locked_archived_at(%Task{id: id}),
+    do: Task |> where(id: ^id) |> lock("FOR UPDATE") |> select([t], t.archived_at) |> Repo.one()
 
   defp handle_archive_result({:ok, %{goal: updated_task, children: children}}) do
     emit_archive_telemetry(updated_task)
@@ -108,12 +134,13 @@ defmodule Kanban.Tasks.Archiving do
   defp emit_cascade_telemetry(child, goal_id),
     do: TaskTelemetry.archived(child, %{via: :goal_cascade, goal_id: goal_id})
 
-  defp cascade_archive_children(_repo, %Task{type: type}, _parent_attrs, _archived_at)
+  defp cascade_archive_children(_repo, %{goal: %Task{type: type}}, _parent_attrs)
        when type != :goal do
     {:ok, []}
   end
 
-  defp cascade_archive_children(repo, %Task{id: goal_id}, parent_attrs, archived_at) do
+  defp cascade_archive_children(repo, changes, parent_attrs) do
+    %{goal: %Task{id: goal_id}, archived_at: archived_at} = changes
     child_attrs = build_child_archive_attrs(parent_attrs, archived_at)
 
     children =
@@ -172,53 +199,78 @@ defmodule Kanban.Tasks.Archiving do
   or lowered to read-only, since the task was archived) is cleared, so the
   restored task is open to be claimed or reassigned.
 
-  Broadcasts the PubSub `:task_updated` event so open archive pages
-  drop the row from their list.
+  Restoring a `:goal` restores the tasks archived with it in the same
+  transaction, each by the same rules, so a failure restores nothing. Those are
+  its children whose `archived_at` is the goal's own, as stored now (see
+  `archive_task/2`). A child archived on its own, before the goal, stays
+  archived.
+
+  Broadcasts the PubSub `:task_updated` event for the task and for each child
+  restored with it, so open archive pages drop the rows from their list.
   """
   def unarchive_task(%Task{} = task) do
-    clear_attrs = %{
-      archived_at: nil,
-      archive_reason: nil,
-      archive_note: nil,
-      archived_by_id: nil,
-      duplicate_of_id: nil
-    }
+    with {:ok, [updated_task | _children] = restored} <- restore_together(task) do
+      Enum.each(restored, fn task ->
+        TaskTelemetry.unarchived(task)
+        broadcast_change(task)
+      end)
 
-    case clear_archive_with_fresh_position(task, clear_attrs) do
-      {:ok, updated_task} ->
-        TaskTelemetry.unarchived(updated_task)
-
-        broadcast_change(updated_task)
-
-        {:ok, updated_task}
-
-      {:error, _} = error ->
-        error
+      {:ok, updated_task}
     end
   end
 
-  # Clears the archive fields AND assigns a fresh live position in one
-  # transaction. The (column_id, position) unique index is partial on
-  # archived_at, so an archived task can share a position value with a live
-  # one; clearing archived_at without re-positioning would violate the live
-  # constraint. get_next_position_locked takes a transactional advisory lock,
-  # hence the surrounding Repo.transaction.
-  defp clear_archive_with_fresh_position(task, clear_attrs) do
+  # Locks the columns of every task it may restore, then the rows: waiting for a
+  # column while holding a row could deadlock against a board move
+  # (`Kanban.Tasks.AfterGoalLock`).
+  defp restore_together(task) do
     Repo.transaction(fn ->
-      column = Kanban.Columns.get_column!(task.column_id)
-      next_position = Positioning.get_next_position_locked(column)
+      columns = Task |> where(parent_id: ^task.id) |> select([t], t.column_id) |> Repo.all()
+      ColumnLocks.lock([task.column_id | columns])
+      goal = %{task | archived_at: locked_archived_at(task)}
+      children = goal |> archived_with() |> lock("FOR UPDATE") |> Repo.all()
 
-      changeset =
-        task
-        |> Task.archive_changeset(clear_attrs)
-        |> Ecto.Changeset.put_change(:position, next_position)
-        |> drop_assignee_without_write_access(task, column)
-
-      case Repo.update(changeset) do
-        {:ok, updated_task} -> updated_task
-        {:error, changeset} -> Repo.rollback(changeset)
-      end
+      Enum.map([task | children], &clear_archive_with_fresh_position/1)
     end)
+  end
+
+  # The children archived with `goal`, in the order they had on the board.
+  defp archived_with(%Task{type: :goal, id: id, archived_at: %DateTime{} = archived_at}) do
+    from(t in Task,
+      where: t.parent_id == ^id and t.archived_at == ^archived_at,
+      order_by: [t.column_id, t.position, t.id]
+    )
+  end
+
+  defp archived_with(_task), do: from(t in Task, where: false)
+
+  @cleared %{
+    archived_at: nil,
+    archive_reason: nil,
+    archive_note: nil,
+    archived_by_id: nil,
+    duplicate_of_id: nil
+  }
+
+  # Clears the archive fields AND assigns a fresh live position. The
+  # (column_id, position) unique index is partial on archived_at, so an archived
+  # task can share a position value with a live one; clearing archived_at without
+  # re-positioning would violate the live constraint. get_next_position_locked
+  # takes a transactional advisory lock, so this runs in the transaction of
+  # restore_together/1, which it rolls back on a refused update.
+  defp clear_archive_with_fresh_position(task) do
+    column = Kanban.Columns.get_column!(task.column_id)
+    next_position = Positioning.get_next_position_locked(column)
+
+    changeset =
+      task
+      |> Task.archive_changeset(@cleared)
+      |> Ecto.Changeset.put_change(:position, next_position)
+      |> drop_assignee_without_write_access(task, column)
+
+    case Repo.update(changeset) do
+      {:ok, updated_task} -> updated_task
+      {:error, changeset} -> Repo.rollback(changeset)
+    end
   end
 
   # Removing someone from a board, or lowering them to read-only, unassigns

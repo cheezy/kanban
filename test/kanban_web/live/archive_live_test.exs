@@ -124,6 +124,36 @@ defmodule KanbanWeb.ArchiveLiveTest do
       refute html =~ "Test Task"
     end
 
+    test "Archive page: restoring a goal removes it and its tasks from the list", %{
+      conn: conn,
+      board: board,
+      column: column
+    } do
+      goal = task_fixture(column, %{type: :goal, title: "Shipped goal"})
+      earlier = task_fixture(column, %{parent_id: goal.id, title: "Dropped before"})
+      task_fixture(column, %{parent_id: goal.id, title: "Went with it"})
+      {:ok, _} = Tasks.archive_task(earlier)
+      {:ok, _} = Tasks.archive_task(goal)
+
+      {:ok, view, html} = live(conn, ~p"/boards/#{board}/archive")
+      {:ok, other, _html} = live(conn, ~p"/boards/#{board}/archive")
+      {:ok, board_view, board_html} = live(conn, ~p"/boards/#{board}")
+      assert html =~ "Went with it"
+      refute board_html =~ "Went with it"
+
+      render_click(view, "unarchive", %{"id" => goal.id})
+
+      for page <- [view, other] do
+        html = render(page)
+        refute html =~ "Went with it"
+        assert html =~ "Dropped before"
+      end
+
+      html = render(board_view)
+      assert html =~ "Went with it"
+      refute html =~ "Dropped before"
+    end
+
     test "unarchive event reloads archived tasks list", %{
       conn: conn,
       board: board,

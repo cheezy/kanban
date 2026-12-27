@@ -226,6 +226,185 @@ defmodule Kanban.Tasks.ArchivingTest do
     end
   end
 
+  describe "unarchive_task/1 — a goal and the tasks archived with it (D552)" do
+    setup %{column: column} do
+      goal = task_fixture(column, %{type: :goal})
+      children = for _ <- 1..2, do: task_fixture(column, %{parent_id: goal.id})
+      %{goal: goal, children: children}
+    end
+
+    defp archive!(task, attrs \\ %{}) do
+      {:ok, archived} = Archiving.archive_task(task, attrs)
+      archived
+    end
+
+    defp reload(tasks), do: Enum.map(tasks, &Repo.reload!/1)
+
+    test "unarchive goal: tasks archived with it come back", ctx do
+      goal =
+        archive!(ctx.goal, %{
+          archive_reason: :wontdo,
+          archive_note: "Not now",
+          archived_by_id: ctx.user.id
+        })
+
+      # Taken while they were archived, so the old position is no longer free.
+      live = task_fixture(ctx.column)
+
+      assert {:ok, %Task{id: id, archived_at: nil}} = Archiving.unarchive_task(goal)
+      assert id == goal.id
+
+      [goal | children] = reload([goal | ctx.children])
+      assert live.position < goal.position
+      assert Enum.map(children, & &1.position) == [goal.position + 1, goal.position + 2]
+
+      for child <- children do
+        assert %{archived_at: nil, archive_reason: nil, archive_note: nil, archived_by_id: nil} =
+                 child
+      end
+    end
+
+    test "unarchive goal: tasks in other columns come back to their own column", ctx do
+      other = column_fixture(ctx.board)
+      child = task_fixture(other, %{parent_id: ctx.goal.id})
+
+      {:ok, _} = ctx.goal |> archive!() |> Archiving.unarchive_task()
+
+      assert %{archived_at: nil, column_id: column_id} = Repo.reload!(child)
+      assert column_id == other.id
+    end
+
+    test "unarchive goal: a task archived earlier stays archived", ctx do
+      [earlier, together] = ctx.children
+      # In the same second as the goal, so only the stored time tells them apart.
+      earlier = archive!(earlier, %{archive_reason: :wontdo, archive_note: "Dropped"})
+      goal = archive!(ctx.goal)
+      assert DateTime.after?(goal.archived_at, earlier.archived_at)
+
+      {:ok, _} = Archiving.unarchive_task(goal)
+
+      assert %{archived_at: nil} = Repo.reload!(together)
+      assert %{archive_note: "Dropped", archived_at: archived_at} = Repo.reload!(earlier)
+      assert archived_at == earlier.archived_at
+    end
+
+    test "unarchive goal: a goal with no tasks is restored", %{column: column} do
+      goal = column |> task_fixture(%{type: :goal}) |> archive!()
+
+      assert {:ok, %Task{archived_at: nil}} = Archiving.unarchive_task(goal)
+      assert %{archived_at: nil} = Repo.reload!(goal)
+    end
+
+    test "unarchive goal: a full column follows the rule for restoring one task", ctx do
+      goal = archive!(ctx.goal)
+      alone = ctx.column |> task_fixture() |> archive!()
+      task_fixture(ctx.column)
+      ctx.column |> Ecto.Changeset.change(wip_limit: 1) |> Repo.update!()
+
+      # A restore does not ask for room, for one task or for a goal's.
+      assert {:ok, _} = Archiving.unarchive_task(alone)
+      assert {:ok, _} = Archiving.unarchive_task(goal)
+      assert [%{archived_at: nil}, %{archived_at: nil}] = reload(ctx.children)
+    end
+
+    test "unarchive goal: a failure leaves the goal and its tasks archived", ctx do
+      goal = archive!(ctx.goal)
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{ctx.board.id}")
+
+      # Refuses the last child once the goal and the first child are written.
+      last = List.last(ctx.children)
+
+      Repo.query!("""
+      ALTER TABLE tasks ADD CONSTRAINT duplicate_of_id_not_self_test
+      CHECK (id <> #{last.id} OR archived_at IS NOT NULL)
+      """)
+
+      assert_raise Ecto.ConstraintError, fn -> Archiving.unarchive_task(goal) end
+
+      at = goal.archived_at
+
+      assert [%{archived_at: ^at}, %{archived_at: ^at}, %{archived_at: ^at}] =
+               reload([goal | ctx.children])
+
+      refute_received {Kanban.Tasks, :task_updated, _task}
+    end
+
+    test "unarchive goal: an assignee who lost write access is cleared on each task", ctx do
+      member = user_fixture()
+      {:ok, _} = Kanban.Boards.add_user_to_board(ctx.board, member, :modify, ctx.user)
+
+      [mine, kept] = ctx.children
+      mine |> Ecto.Changeset.change(assigned_to_id: member.id) |> Repo.update!()
+      kept |> Ecto.Changeset.change(assigned_to_id: ctx.user.id) |> Repo.update!()
+
+      goal = archive!(ctx.goal)
+      {:ok, _} = Kanban.Boards.remove_user_from_board(ctx.board, member, ctx.user)
+      {:ok, _} = Archiving.unarchive_task(goal)
+
+      assert %{assigned_to_id: nil} = Repo.reload!(mine)
+      assert Repo.reload!(kept).assigned_to_id == ctx.user.id
+    end
+
+    test "unarchive goal: another goal's tasks archived in the same second stay", ctx do
+      other = task_fixture(ctx.column, %{type: :goal})
+      theirs = task_fixture(ctx.column, %{parent_id: other.id})
+      goal = archive!(ctx.goal)
+      theirs |> Ecto.Changeset.change(archived_at: goal.archived_at) |> Repo.update!()
+
+      {:ok, _} = Archiving.unarchive_task(goal)
+
+      assert Repo.reload!(theirs).archived_at == goal.archived_at
+    end
+
+    test "unarchive goal: tells the open pages of the goal and of each task", ctx do
+      goal = archive!(ctx.goal)
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{ctx.board.id}")
+
+      {:ok, _} = Archiving.unarchive_task(goal)
+
+      for %{id: id} <- [goal | ctx.children],
+          do: assert_received({Kanban.Tasks, :task_updated, %Task{id: ^id, archived_at: nil}})
+    end
+
+    test "unarchive goal: archiving it again keeps its time, so its tasks still come back", ctx do
+      first = archive!(ctx.goal)
+      long_ago = DateTime.add(first.archived_at, -60)
+
+      for task <- [first | reload(ctx.children)],
+          do: task |> Ecto.Changeset.change(archived_at: long_ago) |> Repo.update!()
+
+      # From a page that still shows the goal, so with the goal as it was before.
+      again = archive!(ctx.goal, %{archive_reason: :completed})
+      assert %{archived_at: ^long_ago, archive_reason: :completed} = again
+
+      {:ok, _} = Archiving.unarchive_task(again)
+      assert [%{archived_at: nil}, %{archived_at: nil}] = reload(ctx.children)
+    end
+
+    test "unarchive goal: reads the goal's stored time, not the caller's", ctx do
+      stale = archive!(ctx.goal)
+      later = DateTime.add(stale.archived_at, 60)
+
+      for task <- [stale | reload(ctx.children)],
+          do: task |> Ecto.Changeset.change(archived_at: later) |> Repo.update!()
+
+      {:ok, _} = Archiving.unarchive_task(stale)
+      assert [%{archived_at: nil}, %{archived_at: nil}] = reload(ctx.children)
+    end
+
+    test "restoring one of its tasks leaves the goal and the others archived", ctx do
+      goal = archive!(ctx.goal)
+      [first, second] = reload(ctx.children)
+
+      {:ok, _} = Archiving.unarchive_task(first)
+
+      assert [%{archived_at: nil}, %{archived_at: at}, %{archived_at: at}] =
+               reload([first, second, goal])
+
+      assert at == goal.archived_at
+    end
+  end
+
   describe "archive_task/2 — cascade to children when archiving a goal" do
     setup %{column: column} do
       goal = task_fixture(column, %{type: :goal, title: "Test Goal"})

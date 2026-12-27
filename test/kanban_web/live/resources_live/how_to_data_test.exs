@@ -1350,12 +1350,11 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       archiving = File.read!("lib/kanban/tasks/archiving.ex")
       assert content =~ "every task in it that isn't archived yet, finished or not"
       assert archiving =~ "where: t.parent_id == ^goal_id and is_nil(t.archived_at)"
-      assert content =~ "Restoring the goal brings back the goal alone"
+      assert content =~ "Restoring the goal brings back the tasks that were archived with it"
 
-      # unarchive_task touches only the task it is given, never its children.
-      [_, unarchive] = String.split(archiving, "def unarchive_task(%Task{} = task) do", parts: 2)
-      [unarchive | _] = String.split(unarchive, "\n  def")
-      refute unarchive =~ "parent_id"
+      # The ones archived with it are told from the rest by the goal's own time.
+      assert content =~ "A task you archived on its own before that stays in the archive"
+      assert archiving =~ "where: t.parent_id == ^id and t.archived_at == ^archived_at"
 
       for stale <- ["Create Goal", "archives its open", "Move goal and tasks to Ready"] do
         refute content =~ stale, "working-with-goals says #{inspect(stale)}"

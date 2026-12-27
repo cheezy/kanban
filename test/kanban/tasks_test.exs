@@ -7518,19 +7518,21 @@ defmodule Kanban.TasksTest do
       assert %DateTime{} = archived_task.archived_at
     end
 
-    test "archiving already archived task updates archived_at" do
+    # Its time says which tasks were archived with a goal (D552).
+    test "archiving already archived task keeps its first archived_at" do
       user = user_fixture()
       board = board_fixture(user)
       column = column_fixture(board)
-      task = task_fixture(column)
+      first_timestamp = DateTime.utc_now(:second) |> DateTime.add(-60)
 
-      assert {:ok, first_archived} = Tasks.archive_task(task)
-      first_timestamp = first_archived.archived_at
-
-      Process.sleep(1000)
+      first_archived =
+        column
+        |> task_fixture()
+        |> Ecto.Changeset.change(archived_at: first_timestamp)
+        |> Repo.update!()
 
       assert {:ok, second_archived} = Tasks.archive_task(first_archived)
-      assert DateTime.compare(second_archived.archived_at, first_timestamp) == :gt
+      assert second_archived.archived_at == first_timestamp
     end
 
     test "emits telemetry event when archiving task" do
