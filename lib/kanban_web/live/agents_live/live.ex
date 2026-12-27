@@ -41,8 +41,9 @@ defmodule KanbanWeb.AgentsLive.Live do
   that changes what the panel shows of a task or a goal, such as its title, which comes on
   the board's topic (`KanbanWeb.AgentsLive.ShownEdits`), and a changed column or an
   archive of old completed tasks, which name no task. Every 15 seconds a
-  `:tick` (`KanbanWeb.AgentsLive.Tick`) moves the panel's light on without a
-  query. A replay shows a past claim, follows neither and has no timer.
+  `:tick` (`KanbanWeb.AgentsLive.Tick`) moves the panel's light on, and reads at most the
+  last signals the light needs, and the apps' view of an agent whose state changed while
+  that section is open. A replay shows a past claim, follows neither and has no timer.
 
   A live view's task cards offer Release task (`ReleaseActions`) and Comment
   on task (`CommentActions`), and its header Follow (`FollowActions`); a replay
@@ -162,7 +163,7 @@ defmodule KanbanWeb.AgentsLive.Live do
       do: {:noreply, schedule_refresh(socket)}
 
   def handle_info(:tick, %{assigns: %{content: %{} = panel}} = socket),
-    do: {:noreply, socket |> assign(content: LivePanel.refresh(panel)) |> Tick.schedule()}
+    do: {:noreply, socket |> move_on(panel) |> Tick.schedule()}
 
   def handle_info(:refresh, socket),
     do: {:noreply, socket |> assign(refresh_scheduled?: false) |> reload()}
@@ -282,6 +283,17 @@ defmodule KanbanWeb.AgentsLive.Live do
       _missing -> not_found(socket)
     end
   end
+
+  defp move_on(socket, %{source: %{sets: sets}} = panel) do
+    Tick.with_signals(socket, [sets], fn socket, signals ->
+      content = LivePanel.refresh(panel, signals)
+      socket = assign(socket, content: content)
+      if state(content) == state(panel), do: socket, else: load_apps_view(socket)
+    end)
+  end
+
+  # What the apps are shown of an agent that time alone can change.
+  defp state(%{header: header}), do: Map.take(header, [:status, :stuck, :signal])
 
   defp start_tick(%{assigns: %{live_action: :show}} = socket), do: Tick.schedule(socket)
   defp start_tick(socket), do: socket

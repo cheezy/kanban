@@ -142,11 +142,14 @@ defmodule KanbanWeb.AgentsLive.WallGroupsTest do
   defp id(task), do: "wall-tile-#{task.id}"
   defp press(view, selector), do: view |> element(selector) |> render_click()
 
-  # `task`'s last signal is now 40 minutes old on the page, with no message to it.
+  # `task`'s last signal is now 40 minutes old, with no message to the page.
   defp silence(view, task) do
+    at = DateTime.add(DateTime.utc_now(), -40, :minute)
+    set(task, last_signal_at: at)
+
     old = fn
       %{id: id} = held when id == task.id ->
-        %{held | last_signal_at: DateTime.add(DateTime.utc_now(), -40, :minute)}
+        %{held | last_signal_at: at}
 
       other ->
         other
@@ -357,7 +360,8 @@ defmodule KanbanWeb.AgentsLive.WallGroupsTest do
       silence(view, quiet)
       assert group(view, @needs_you) == []
 
-      assert count_queries(view, fn -> send(view.pid, :tick) end) == 0
+      # Its last signal is read, and nothing else.
+      assert count_queries(view, fn -> send(view.pid, :tick) end) == 1
 
       assert groups(view) == {[id(quiet)], [id(staying)]}
       assert has_element?(view, "##{id(quiet)} [data-wall-action=panel]", "Check on it")

@@ -1,7 +1,8 @@
 defmodule KanbanWeb.AgentsLive.TickTest do
   @moduledoc """
   The 15-second tick of `/agents` and `/agents/live/:agent_key` (W3297): the
-  signal lights move on with the time, from what the page has already read.
+  signal lights move on with the time, from what the page has already read and the last
+  signals of the agents about to look Quiet or Silent (D541).
 
   Time passes here by moving the last signals the page holds into the past.
   """
@@ -9,16 +10,22 @@ defmodule KanbanWeb.AgentsLive.TickTest do
   use KanbanWeb.ConnCase, async: false
 
   import Ecto.Query
+  import ExUnit.CaptureLog
+  import Kanban.AgentSessionsFixtures
   import Kanban.BoardsFixtures
   import Kanban.TasksFixtures
+  import KanbanWeb.AgentsLiveHelpers, only: [show_events: 1]
   import Phoenix.LiveViewTest
 
   alias Kanban.Accounts.Scope
+  alias Kanban.AgentActivity
+  alias Kanban.AgentActivity.AgentSession
   alias Kanban.Columns
   alias Kanban.Repo
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
   alias KanbanWeb.AgentKey
+  alias KanbanWeb.AgentsLive.AppsView
   alias KanbanWeb.AgentsLive.Tick
   alias Phoenix.LiveView.Socket
 
@@ -89,8 +96,23 @@ defmodule KanbanWeb.AgentsLive.TickTest do
       render(view)
     end
 
-    # `minutes` pass on the page with no message to it.
+    # `minutes` pass with no signal and no message to the page: in what the page holds
+    # and in the tasks themselves, which it reads before a light turns.
     defp pass(view, minutes) do
+      from(t in Task, where: not is_nil(t.last_signal_at))
+      |> update([t],
+        set: [
+          last_signal_at: datetime_add(t.last_signal_at, ^(-minutes), "minute"),
+          user_wait_started_at: datetime_add(t.user_wait_started_at, ^(-minutes), "minute")
+        ]
+      )
+      |> Repo.update_all([])
+
+      pass_on_page(view, minutes)
+    end
+
+    # `minutes` pass on the page alone: the agents went on sending heartbeats.
+    defp pass_on_page(view, minutes) do
       :sys.replace_state(view.pid, fn state ->
         update_in(state.socket.assigns, &age_assigns(&1, minutes))
       end)
@@ -178,19 +200,311 @@ defmodule KanbanWeb.AgentsLive.TickTest do
       assert tile_light?(view, "silent")
     end
 
-    test "AgentsLive tick runs no database query", %{conn: conn, user: user, team: team} do
+    test "AgentsLive tick runs no database query while every agent is Active",
+         %{conn: conn, user: user, team: team} do
       claim(team, "Codex")
-      {:ok, view, _html} = live(conn, ~p"/agents?status=quiet")
-      pass(view, 5)
-      assert queries_of(view, fn -> send(view.pid, :tick) end) == []
-
+      {:ok, view, _html} = live(conn, ~p"/agents")
       open_panel(view)
+      page = open_live(conn, user)
+
+      for view <- [view, page] do
+        pass(view, 1)
+        assert queries_of(view, fn -> send(view.pid, :tick) end) == []
+      end
+    end
+
+    test "tick: several agents are read with one query",
+         %{conn: conn, user: user, team: team} do
+      for name <- ["Codex", "Gemini"], do: claim(team, name)
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      open_panel(view)
+      page = open_live(conn, user)
+
+      for minutes <- [5, 40], view <- [view, page] do
+        pass(view, minutes)
+        assert queries_of(view, fn -> send(view.pid, :tick) end) == ["tasks"]
+      end
+    end
+
+    test "tick: a heartbeating agent stays Active", %{conn: conn, user: user} do
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      open_panel(view)
+      page = open_live(conn, user)
+
+      for minutes <- [2, 31] do
+        for view <- [view, page] do
+          pass_on_page(view, minutes)
+          tick(view)
+          assert panel_light?(view, "active")
+        end
+
+        assert tile_light?(view, "active")
+        assert assigns(view).fleet_health.silent == 0
+        refute has_element?(view, "#wall-needs-you #{@tile}")
+      end
+    end
+
+    test "tick: an agent that is Quiet or Silent is Active again after a heartbeat",
+         %{conn: conn, task: task} do
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
+      for {minutes, state} <- [{5, "quiet"}, {40, "silent"}] do
+        pass(view, minutes)
+        tick(view)
+        assert tile_light?(view, state)
+
+        heartbeat(task)
+        tick(view)
+        assert tile_light?(view, "active")
+      end
+    end
+
+    test "tick: only the agent with a heartbeat stays Active", %{conn: conn, team: team} do
+      other = claim(team, "Codex")
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
       pass(view, 40)
-      assert queries_of(view, fn -> send(view.pid, :tick) end) == []
+      heartbeat(other)
+      tick(view)
+
+      assert tile_light?(view, "silent")
+      assert tile_light?(view, "active", "Codex")
+    end
+
+    test "tick: an agent with no signal turns Silent", %{conn: conn, user: user} do
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      page = open_live(conn, user)
+
+      pass(view, 31)
+      pass_on_page(page, 31)
+      tick(view)
+      tick(page)
+
+      assert tile_light?(view, "silent")
+      assert has_element?(view, "#wall-needs-you #{@tile}")
+      assert panel_light?(page, "silent")
+    end
+
+    # A claim that has sent nothing has no light. The page counts it as stuck after an
+    # hour, whether it heard of the heartbeats since or not.
+    test "tick: an agent whose heartbeats all came after the page opened is not Stuck",
+         %{conn: conn, task: task} do
+      set_times(task, claimed: 70, signal: 70)
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      tick(view)
+      assert Enum.map(assigns(view).agents, & &1.stuck) == [true]
+
+      heartbeat(task)
+      tick(view)
+
+      assert Enum.map(assigns(view).agents, & &1.stuck) == [false]
+      assert tile_light?(view, "active")
+    end
+
+    # One event works all the lights of its agent out again, between two ticks.
+    test "tick: an event on one task leaves the agent's other, heartbeating task Active",
+         %{conn: conn, team: team, task: task} do
+      other = claim(team, @agent)
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      view |> element("#wall-tile-#{task.id} > [data-wall-open-panel]") |> render_click()
+
+      # The tick comes 10 seconds before the light would turn, and the event 20 later.
+      seconds_pass_on_page(view, 110)
+      heartbeat(other)
+      tick(view)
+      seconds_pass_on_page(view, 20)
+      report(team, task)
+      show_events(view)
+
+      assert has_element?(view, "#wall-tile-#{task.id}[data-signal=active]")
+      assert has_element?(view, "#wall-tile-#{other.id}[data-signal=active]")
+      refute panel_light?(view, "quiet")
+    end
+
+    test "tick: the first heartbeat gives an agent its light, and its silence shows",
+         %{conn: conn, user: user, task: task} do
+      set_times(task, claimed: 40, signal: 40)
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      page = open_live(conn, user)
+      refute tile_light?(view, "active")
+
+      set_times(task, claimed: 40, signal: 35)
+      for view <- [view, page], do: tick(view)
+      assert tile_light?(view, "silent")
+      assert panel_light?(page, "silent")
+
+      heartbeat(task)
+      for view <- [view, page], do: tick(view)
+      assert tile_light?(view, "active")
+      assert panel_light?(page, "active")
+    end
+
+    test "tick: the last signal follows the heartbeats during a wait for the user",
+         %{conn: conn, user: user, task: task} do
+      Task
+      |> where([t], t.id == ^task.id)
+      |> Repo.update_all(
+        set: [user_wait_kind: :question, user_wait_started_at: DateTime.utc_now(:second)]
+      )
 
       page = open_live(conn, user)
-      pass(page, 5)
-      assert queries_of(page, fn -> send(page.pid, :tick) end) == []
+      pass_on_page(page, 10)
+      heartbeat(task)
+      tick(page)
+
+      assert panel_light?(page, "waiting_for_you")
+      assert DateTime.diff(DateTime.utc_now(), assigns(page).content.header.last_signal_at) < 60
+    end
+
+    test "tick: a session between tasks stays while it reports and goes when it stops",
+         %{conn: conn, user: user, team: team} do
+      token = session_token_fixture(user, team.board)
+      session = live_session_fixture(token, %{agent_name: "Solo"})
+      # Another agent's session stays live, on the page and in the database.
+      other = live_session_fixture(token, %{agent_name: "Other"})
+
+      key = AgentKey.encode({"Solo", to_string(user.id)})
+      {:ok, page, _html} = live(conn, ~p"/agents/live/#{key}")
+      age_session = &DateTime.add(&1.last_signal_at, -31, :minute)
+
+      age_page = fn ->
+        :sys.replace_state(page.pid, fn state ->
+          update_in(state.socket.assigns.content.source.sets.sessions, fn sessions ->
+            Enum.map(
+              sessions,
+              &if(&1.id == session.id, do: %{&1 | last_signal_at: age_session.(&1)}, else: &1)
+            )
+          end)
+        end)
+      end
+
+      age_page.()
+      tick(page)
+      assert [%{last_signal_at: at}] = assigns(page).content.header.between_tasks
+      assert at == session.last_signal_at
+
+      age_page.()
+
+      AgentSession
+      |> where([s], s.id == ^session.id)
+      |> Repo.update_all(set: [last_signal_at: age_session.(session)])
+
+      tick(page)
+      assert Repo.get!(AgentSession, other.id).last_signal_at == other.last_signal_at
+      assert assigns(page).content.header.between_tasks == []
+      assert assigns(page).content.released
+    end
+
+    test "tick: what the apps see follows a light that turned", %{conn: conn, user: user} do
+      page = open_live(conn, user)
+      render_click(page, "toggle_section", %{"section" => AppsView.section()})
+      assert {:ok, %{entry: %{stuck: false}}} = assigns(page).apps_view
+
+      # Nothing is read for a light that stays.
+      before = assigns(page).apps_view
+      tick(page)
+      assert assigns(page).apps_view == before
+
+      pass(page, 40)
+      tick(page)
+      assert {:ok, %{entry: %{stuck: true}}} = assigns(page).apps_view
+    end
+
+    test "tick: a failed read keeps what is shown and tries again",
+         %{conn: conn, user: user} do
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      page = open_live(conn, user)
+      pass(view, 40)
+      pass_on_page(page, 40)
+
+      log =
+        capture_log(fn ->
+          without_signals(fn ->
+            for view <- [view, page] do
+              tick(view)
+              assert is_integer(Process.read_timer(assigns(view).tick_timer))
+            end
+
+            assert tile_light?(view, "active")
+            assert panel_light?(page, "active")
+          end)
+        end)
+
+      assert log =~ "[AgentsLive] load failed"
+
+      tick(view)
+      tick(page)
+      assert tile_light?(view, "silent")
+      assert panel_light?(page, "silent")
+    end
+
+    test "Agents page: the open page and a fresh one agree after 31 minutes of heartbeats",
+         %{conn: conn, task: task} do
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      pass(view, 31)
+      heartbeat(task)
+      tick(view)
+      {:ok, fresh, _html} = live(conn, ~p"/agents")
+
+      for view <- [view, fresh] do
+        assert tile_light?(view, "active")
+        assert has_element?(view, @tile, "last signal just now")
+      end
+
+      assert assigns(view).fleet_health == assigns(fresh).fleet_health
+      assert assigns(view).needs_you_count == assigns(fresh).needs_you_count
+    end
+
+    # A report of the claim's agent with nothing but a heartbeat, which no page hears of.
+    defp heartbeat(task) do
+      Task
+      |> where([t], t.id == ^task.id)
+      |> Repo.update_all(set: [last_signal_at: DateTime.utc_now()])
+    end
+
+    defp report(team, task) do
+      params = %{
+        "claim_id" => task.claim_id,
+        "agent_name" => @agent,
+        "events" => [%{"step" => "implementation", "state" => "started"}]
+      }
+
+      task = Task |> Repo.get!(task.id) |> Repo.preload(:column)
+      {:ok, _} = team.owner |> Scope.for_user() |> AgentActivity.record_events(task, params)
+    end
+
+    defp seconds_pass_on_page(view, seconds) do
+      earlier = &%{&1 | last_signal_at: DateTime.add(&1.last_signal_at, -seconds)}
+
+      :sys.replace_state(view.pid, fn state ->
+        update_in(state.socket.assigns, fn assigns ->
+          assigns
+          |> update_in([:task_sets, :roster_tasks], &Enum.map(&1, earlier))
+          |> update_in([:agent_panel, :source, :sets, :roster_tasks], &Enum.map(&1, earlier))
+        end)
+      end)
+    end
+
+    defp set_times(task, claimed: claimed, signal: signal) do
+      now = DateTime.utc_now()
+      ago = &DateTime.add(now, -&1, :minute)
+
+      Task
+      |> where([t], t.id == ^task.id)
+      |> Repo.update_all(
+        set: [
+          claimed_at: claimed |> ago.() |> DateTime.truncate(:second),
+          last_signal_at: ago.(signal)
+        ]
+      )
+    end
+
+    # Runs `fun` while the last signals cannot be read.
+    defp without_signals(fun) do
+      Repo.query!("ALTER TABLE tasks RENAME COLUMN last_signal_at TO last_signal_gone")
+      fun.()
+    after
+      Repo.query!("ALTER TABLE tasks RENAME COLUMN last_signal_gone TO last_signal_at")
     end
 
     test "the tile, the counts and the open panel move on one tick", %{conn: conn} do

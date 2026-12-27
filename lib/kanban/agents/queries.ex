@@ -3,10 +3,11 @@ defmodule Kanban.Agents.Queries do
   The scoped task fetch and projection behind `Kanban.Agents`. Extracted from
   `Kanban.Agents` (W1738) to keep that context under the module-size guideline.
 
-  This module owns the four board-scoped, goal-excluded projected reads —
+  This module owns the five board-scoped, goal-excluded projected reads —
   `fetch_tasks/1` (the shared roster/events/header set),
   `fetch_current_claims/1` (the tasks agents hold now, with a cap of its own),
-  `fetch_task/2` (one task, for `Kanban.Agents.LivePanel`) and
+  `fetch_task/2` (one task, for `Kanban.Agents.LivePanel`),
+  `fetch_signals/2` (the last signals of some tasks) and
   `fetch_target_bridged_tasks/1` (the delivery-rollup bridge
   set) — along with the board query helpers. Which tasks `fetch_tasks/1` loads is
   decided in `Kanban.Agents.ShownTasks`.
@@ -115,6 +116,26 @@ defmodule Kanban.Agents.Queries do
       nil -> nil
       row -> reshape_fetched_task(row)
     end
+  end
+
+  @doc false
+  # The last signal, claim expiry and wait for the user of the tasks `ids`, by task id, in
+  # the shape a report's broadcast carries (`Kanban.AgentActivity.ActivityPayload`), for
+  # `Kanban.Agents.LatestSignals`. A task that is missing, on a board the scope's user
+  # cannot see, or without a signal is left out. ONE query, by primary key.
+  def fetch_signals(%Scope{user: %User{}} = scope, ids) when is_list(ids) do
+    [scope: scope]
+    |> visible_task_query()
+    |> where([t], t.id in ^ids and not is_nil(t.last_signal_at))
+    |> select(
+      [t],
+      {t.id, t.last_signal_at, t.claim_expires_at, t.user_wait_kind, t.user_wait_started_at}
+    )
+    |> Repo.all()
+    |> Map.new(fn {id, at, expires_at, kind, started_at} ->
+      wait = kind && %{kind: kind, started_at: started_at}
+      {id, %{last_signal_at: at, claim_expires_at: expires_at, user_wait: wait}}
+    end)
   end
 
   # The one board access rule of every read here: the tasks, goals left out, on the

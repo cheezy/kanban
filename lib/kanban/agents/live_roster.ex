@@ -44,6 +44,19 @@ defmodule Kanban.Agents.LiveRoster do
           claims: %{integer() => HeldClaim.t()}
         }
 
+  @typedoc "What a report made a task's last signal, claim expiry and wait for the user."
+  @type signal :: %{
+          last_signal_at: DateTime.t(),
+          claim_expires_at: DateTime.t() | nil,
+          user_wait: %{kind: atom(), started_at: DateTime.t() | nil} | nil
+        }
+
+  @typedoc "Signals read again: of held tasks and of sessions between tasks, each by id."
+  @type signals :: %{
+          tasks: %{integer() => signal()},
+          sessions: %{integer() => AgentSession.t()}
+        }
+
   @typedoc "An agent's rolled-up name and its owner key."
   @type identity :: {String.t(), String.t()}
 
@@ -94,6 +107,25 @@ defmodule Kanban.Agents.LiveRoster do
   end
 
   def apply_event(sets, _payload), do: sets
+
+  @doc """
+  `sets` with the latest signals (`Kanban.Agents.LatestSignals`): each task's last
+  signal, claim expiry and wait for the user follow it, unless the sets hold a newer one,
+  and each session becomes the one read. It adds no task and no session.
+  """
+  @spec put_signals(sets(), signals()) :: sets()
+  def put_signals(sets, %{tasks: tasks, sessions: sessions}) do
+    %{
+      sets
+      | roster_tasks: Enum.map(sets.roster_tasks, &put_signal(&1, tasks)),
+        sessions: Enum.map(sets.sessions, &Map.get(sessions, &1.id, &1))
+    }
+  end
+
+  defp put_signal(%{id: id} = task, signals) when is_map_key(signals, id),
+    do: signalled(task, %{task_id: id, signal: signals[id]})
+
+  defp put_signal(task, _signals), do: task
 
   # The newest report wins, as events can arrive in any order. Its claim expiry
   # can be the earlier one: a wait for the user that ends brings it back.

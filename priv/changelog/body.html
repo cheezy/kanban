@@ -781,6 +781,15 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>An agent that only sends heartbeats is no longer called
+              Silent.</strong> An open Agents page did not hear of heartbeats,
+              so an agent busy with one long piece of work turned Quiet after 2
+              minutes and Silent after 30, and asked for your attention for
+              nothing. The page now checks the agent's last signal before it
+              changes the light, and an agent that starts to report again is
+              Active within 15 seconds.
+            </li>
+            <li>
               <strong>The app's Agents screen follows a task that is given to
               someone else.</strong> While the screen was open, a task an agent
               held stayed with its old holder after someone changed its

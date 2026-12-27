@@ -1,8 +1,8 @@
 defmodule KanbanWeb.AgentsLive.WallTest do
   @moduledoc """
   The wall, which is the page at `/agents` (W3301): a tile per claimed task in the
-  wall's order, and live tiles that follow a broadcast and the tick with no query,
-  and a claim with a reload. And its stat cards (W3339). And its Latest activity
+  wall's order, and live tiles that follow a broadcast with no query, the tick
+  with at most the last signals, and a claim with a reload. And its stat cards (W3339). And its Latest activity
   panel (W3341). And a card per session between tasks (W3342). And the goal and
   target of each tile (W3344). An old address with a `view`, and an event of the
   removed Roster, are in `KanbanWeb.AgentsLiveTest`.
@@ -24,6 +24,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
   alias Kanban.Accounts.User
   alias Kanban.AgentActivity
   alias Kanban.AgentActivity.ActivityPayload
+  alias Kanban.AgentActivity.AgentSession
   alias Kanban.AgentActivity.Sessions
   alias Kanban.Agents.LiveRoster
   alias Kanban.Boards
@@ -121,8 +122,13 @@ defmodule KanbanWeb.AgentsLive.WallTest do
     report(team, task, [step("after_doing", "failed", %{"attempt" => 1})], agent)
   end
 
-  # `minutes` pass on the page with no message to it.
+  # `minutes` pass with no signal and no message to the page: in what it holds, and in
+  # the tasks, whose last signals it reads before a light turns.
   defp pass(view, minutes) do
+    from(t in Task, where: not is_nil(t.last_signal_at))
+    |> update([t], set: [last_signal_at: datetime_add(t.last_signal_at, ^(-minutes), "minute")])
+    |> Repo.update_all([])
+
     :sys.replace_state(view.pid, fn state ->
       update_in(state.socket.assigns.task_sets, fn sets ->
         age = fn tasks -> Enum.map(tasks, &age_task(&1, minutes)) end
@@ -849,13 +855,13 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       end
     end
 
-    test "the tick moves a tile's light from Active to Quiet with no query",
+    test "the tick moves a tile's light from Active to Quiet and reads only the last signals",
          %{conn: conn, task: task} do
       {:ok, view, _html} = live(conn, ~p"/agents")
       assert has_element?(view, "#{tile(task)}[data-signal=active]")
 
       pass(view, 2)
-      assert queries_of(view, fn -> send(view.pid, :tick) end) == []
+      assert queries_of(view, fn -> send(view.pid, :tick) end) == ["tasks"]
 
       assert has_element?(view, "#{tile(task)}[data-signal=quiet]")
     end
@@ -899,6 +905,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       {:ok, view, _html} = live(conn, ~p"/agents")
 
       # Codex's signal is long gone at the next tick, so its tile goes first.
+      set(codex, last_signal_at: DateTime.add(DateTime.utc_now(), -41, :minute))
       pass_a_minute(view)
 
       :sys.replace_state(view.pid, fn state ->
@@ -1142,11 +1149,15 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assert tile_ids(view) == ["wall-tile-#{task.id}"]
     end
 
-    test "the tick removes a session past the Silent threshold with no query",
+    test "the tick removes a session past the Silent threshold and reads only the sessions",
          %{conn: conn, task: task} do
       {:ok, view, _html} = live(conn, ~p"/agents")
 
-      # The sessions the page holds are 31 minutes older; the database is not.
+      # The sessions are 31 minutes older, on the page and in the database.
+      from(s in AgentSession)
+      |> update([s], set: [last_signal_at: datetime_add(s.last_signal_at, -31, "minute")])
+      |> Repo.update_all([])
+
       :sys.replace_state(view.pid, fn state ->
         update_in(state.socket.assigns.task_sets.sessions, fn sessions ->
           Enum.map(sessions, &age_task(&1, 31))
@@ -1154,7 +1165,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       end)
 
       assert has_element?(view, @cards)
-      assert queries_of(view, fn -> send(view.pid, :tick) end) == []
+      assert queries_of(view, fn -> send(view.pid, :tick) end) == ["agent_sessions"]
 
       assert tile_ids(view) == ["wall-tile-#{task.id}"]
       assert has_element?(view, "[data-wall-stats]")
@@ -1294,8 +1305,9 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assert idle_names(view) == ["Codex"]
       refute has_element?(view, @folded)
 
+      # The one read is the last signal of the agent at work, which looks Quiet.
       age_all(view, 1000)
-      assert queries_of(view, fn -> send(view.pid, :tick) end) == []
+      assert queries_of(view, fn -> send(view.pid, :tick) end) == ["tasks"]
       assert idle_names(view) == []
       assert counts(view)["idle"] == 0
       assert has_element?(view, @folded, "Show 1 not seen in 24 hours")
@@ -1525,7 +1537,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assert counts(view) == %{before | "failed_hook" => 1, "needs_you" => 1}
     end
 
-    test "the tick raises Silent with no query", %{conn: conn} do
+    test "the tick raises Silent and reads only the last signals", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/agents")
       before = counts(view)
 
@@ -1533,7 +1545,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
       assert counts(view) == before
       assert before["silent"] == 0
 
-      assert queries_of(view, fn -> send(view.pid, :tick) end) == []
+      assert queries_of(view, fn -> send(view.pid, :tick) end) == ["tasks"]
 
       assert counts(view) == %{before | "silent" => 1, "needs_you" => 1}
     end

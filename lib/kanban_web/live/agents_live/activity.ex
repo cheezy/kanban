@@ -1,7 +1,7 @@
 defmodule KanbanWeb.AgentsLive.Activity do
   @moduledoc """
-  Moves `KanbanWeb.AgentsLive` on without a query, when an event arrives and as
-  time passes.
+  Moves `KanbanWeb.AgentsLive` on, when an event arrives and as time passes, without
+  reading the page again.
 
   `apply_payloads/2` applies the `{:agent_activity, payload}` broadcasts
   (`Kanban.AgentActivity.ActivityPayload`) that `KanbanWeb.AgentsLive.WaitingEvents`
@@ -21,13 +21,16 @@ defmodule KanbanWeb.AgentsLive.Activity do
   `recompute/1` derives the whole page again on each tick, the counts of today
   included, so they start again at the viewer's midnight, and folds away an idle
   agent that has passed the page's limit
-  (`KanbanWeb.AgentsLive.Filters.fold_idle/2`).
+  (`KanbanWeb.AgentsLive.Filters.fold_idle/2`). All it reads is the last
+  signals that are due (`KanbanWeb.AgentsLive.Tick.with_signals/3`).
   """
 
   import Phoenix.Component, only: [assign: 3, update: 3]
 
   alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.Agents.LivePanel
+  alias Kanban.Agents.LiveRoster
+  alias KanbanWeb.AgentsLive.Tick
   alias KanbanWeb.AgentsLive.WallState
   alias Phoenix.LiveView.Socket
 
@@ -45,9 +48,17 @@ defmodule KanbanWeb.AgentsLive.Activity do
   selection stays, also when its tile leaves the filter.
   """
   @spec recompute(Socket.t()) :: Socket.t()
-  def recompute(socket) do
-    socket |> WallState.refresh() |> update(:agent_panel, &(&1 && LivePanel.refresh(&1)))
+  def recompute(%{assigns: %{task_sets: sets, agent_panel: panel}} = socket) do
+    Tick.with_signals(socket, [sets | panel_sets(panel)], fn socket, signals ->
+      socket
+      |> update(:task_sets, &LiveRoster.put_signals(&1, signals))
+      |> WallState.refresh()
+      |> update(:agent_panel, &(&1 && LivePanel.refresh(&1, signals)))
+    end)
   end
+
+  defp panel_sets(nil), do: []
+  defp panel_sets(%{source: %{sets: sets}}), do: [sets]
 
   defp apply_to_panel(%{assigns: %{agent_panel: nil}} = socket, _payloads), do: socket
 

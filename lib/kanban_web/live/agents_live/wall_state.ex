@@ -20,7 +20,8 @@ defmodule KanbanWeb.AgentsLive.WallState do
 
   `apply_payloads/2` and `refresh/1` move the wall on with no query: the
   `{:agent_activity, _}` broadcasts gathered over a short time
-  (`KanbanWeb.AgentsLive.WaitingEvents`), or the passing of time on the 15-second tick.
+  (`KanbanWeb.AgentsLive.WaitingEvents`), or the passing of time on the 15-second tick,
+  which reads some last signals first (`KanbanWeb.AgentsLive.Activity.recompute/1`).
   Both work the counts out again, compare the tiles with the ones shown and send
   only the tiles that changed; a tile whose sort position changed is deleted and
   inserted again at its new place, which can be in the other group. Both go out

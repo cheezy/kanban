@@ -59,9 +59,10 @@ defmodule KanbanWeb.AgentsLive do
   page then, without waiting for the sweep.
 
   Every 15 seconds a `:tick` (`KanbanWeb.AgentsLive.Tick`) derives each tile,
-  the counts and the open panel again from the sets already read, without
-  a query, so a light turns from Active to Quiet to Silent on time when no
-  message arrives.
+  the counts and the open panel again from the sets already read, so a light turns
+  from Active to Quiet to Silent on time when no message arrives. It first reads the
+  last signals that are due (`Kanban.Agents.LatestSignals`), as heartbeats send no
+  message (D541).
 
   The board and status filters are in the URL (`board_id`, `status`), so a
   filtered page can be reloaded and shared. Both are client-supplied: a board the

@@ -189,8 +189,11 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
 
     # `task`'s last signal is now past the Silent threshold.
     defp silence(socket, task) do
+      at = ago(1900)
+      Task |> where([t], t.id == ^task.id) |> Repo.update_all(set: [last_signal_at: at])
+
       alter(socket, :roster_tasks, fn
-        %{id: id} = held when id == task.id -> %{held | last_signal_at: ago(1900)}
+        %{id: id} = held when id == task.id -> %{held | last_signal_at: at}
         other -> other
       end)
     end

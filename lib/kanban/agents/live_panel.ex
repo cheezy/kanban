@@ -41,6 +41,7 @@ defmodule Kanban.Agents.LivePanel do
   alias Kanban.AgentActivity
   alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.AgentActivity.HeldClaim
+  alias Kanban.AgentActivity.Sessions
   alias Kanban.AgentFollows
   alias Kanban.Agents.Agent
   alias Kanban.Agents.Claims
@@ -172,11 +173,24 @@ defmodule Kanban.Agents.LivePanel do
 
   @doc """
   `panel` as it stands now: its light and everything else that depends on the
-  time, derived again from what `build/3` read, without a query. An agent that
-  has left the roster since keeps the panel it had.
+  time, derived again from what `build/3` read and the latest `signals` the caller has
+  (`Kanban.Agents.LatestSignals.read/2`), without a query. A session between tasks that
+  has gone Silent leaves it. An agent that was only that is `not_working/1` from then on;
+  any other that has left the roster since keeps the panel it had.
   """
-  @spec refresh(t()) :: t()
-  def refresh(%{source: source} = panel), do: rebuild(panel, source)
+  @spec refresh(t(), LiveRoster.signals()) :: t()
+  def refresh(%{source: source} = panel, signals \\ %{tasks: %{}, sessions: %{}}) do
+    source = %{source | sets: source.sets |> LiveRoster.put_signals(signals) |> drop_silent()}
+
+    case {roster_agent(panel, source), panel.header.between_tasks} do
+      {nil, []} -> panel
+      {nil, _gone_silent} -> not_working(panel)
+      {agent, _sessions} -> panel(agent, source)
+    end
+  end
+
+  defp drop_silent(%{sessions: sessions} = sets),
+    do: %{sets | sessions: Sessions.drop_silent(sessions, DateTime.utc_now())}
 
   @doc """
   `panel` after the viewer followed or unfollowed its agent, without a query.
@@ -207,12 +221,15 @@ defmodule Kanban.Agents.LivePanel do
     events |> Map.get(task_id, []) |> Enum.reject(&DateTime.before?(&1.occurred_at, claim_at))
   end
 
-  defp rebuild(%{header: header} = panel, source) do
-    case LiveRoster.agent(source.sets, source.timezone, {header.name, header.owner_key}) do
+  defp rebuild(panel, source) do
+    case roster_agent(panel, source) do
       nil -> panel
       agent -> panel(agent, source)
     end
   end
+
+  defp roster_agent(%{header: header}, source),
+    do: LiveRoster.agent(source.sets, source.timezone, {header.name, header.owner_key})
 
   @doc """
   One past claim of the task `task_id` by the agent `identity`, as a card in

@@ -133,7 +133,8 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     put_flash(socket, :error, failure_message())
   end
 
-  defp log_failure(error) do
+  @doc "Logs a failed read of the page, which keeps the data it had."
+  def log_failure(error) do
     Logger.error("[AgentsLive] load failed, keeping last-good data: " <> Exception.message(error))
   end
 
