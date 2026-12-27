@@ -8,9 +8,10 @@ defmodule KanbanWeb.AgentsLive.FinishGoalActions do
   which checks the viewer's rights and the goal's state every time: neither the
   button, the open dialog nor the id from the browser is trusted. The dialog asks the
   person to check the goal's work first, so it passes the attempt and the last task it
-  was opened for, and a goal that has had another since is refused. `sync/1` closes the
-  dialog when the viewer may no longer change the board. Each `finish_goal` emits
-  `[:kanban, :agents_live, :action_taken]`.
+  was opened for, and a goal that has had another since is refused. So is a
+  `finish_goal` with no open dialog, or for another goal than the dialog's: nobody
+  was asked. `sync/1` closes the dialog when the viewer may no longer change the board.
+  Each `finish_goal` emits `[:kanban, :agents_live, :action_taken]`.
   """
   use Gettext, backend: KanbanWeb.Gettext
 
@@ -77,14 +78,13 @@ defmodule KanbanWeb.AgentsLive.FinishGoalActions do
 
   defp confirmation(_assigns, :error), do: nil
 
-  defp finish(assigns, {:ok, id}),
-    do: Tasks.finish_failed_goal(assigns.current_scope, id, shown(assigns.finishing, id))
+  # What the person saw comes from the dialog the server holds, never from the client.
+  defp finish(%{finishing: %{id: id} = goal} = assigns, {:ok, id}) do
+    shown = Map.take(goal, [:attempts, :last_task_id])
+    Tasks.finish_failed_goal(assigns.current_scope, id, shown)
+  end
 
-  defp finish(_assigns, :error), do: {:error, :not_found}
-
-  # From the dialog the server holds, never from the client.
-  defp shown(%{id: id} = goal, id), do: Map.take(goal, [:attempts, :last_task_id])
-  defp shown(_no_dialog, _id), do: nil
+  defp finish(_no_dialog_for_it, _parsed), do: {:error, :not_found}
 
   # Fixed values only: no title or id.
   defp emit(result) do

@@ -66,7 +66,17 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
   defp open(conn, :wall, team) do
     key = AgentKey.encode({@agent, to_string(team.owner.id)})
     {:ok, view, _html} = live(conn, ~p"/agents")
-    view |> element(~s([data-wall-open-panel][data-wall-opener="#{key}"])) |> render_click()
+    open_panel = ~s([data-wall-open-panel][data-wall-opener="#{key}"])
+
+    # An agent with two tasks has two tiles, and either opens it.
+    [id | _] =
+      view
+      |> render()
+      |> LazyHTML.from_document()
+      |> LazyHTML.query(open_panel)
+      |> LazyHTML.attribute("id")
+
+    view |> element("##{id}") |> render_click()
     view
   end
 
@@ -449,6 +459,34 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
         assert has_element?(view, @prompt)
       end
 
+      test "opening a comment while one is open keeps the open one and its text (D543)",
+           %{conn: conn, team: team} do
+        [task, other] = [claim(team), claim(team)]
+        view = conn |> open(@host, team) |> ask(task) |> type(task, "Half a thought")
+
+        assert has_element?(view, "#comment-task-button-#{other.id}")
+
+        for %{id: id} <- [other, task] do
+          render_click(view, "open_comment", %{"id" => id})
+          assert has_element?(view, composer(task) <> " textarea", "Half a thought")
+        end
+
+        refute has_element?(view, thread(other))
+      end
+
+      test "a discard nobody was asked about keeps the text (D543)", %{conn: conn, team: team} do
+        task = claim(team)
+        view = conn |> open(@host, team) |> ask(task) |> type(task, "Half a thought")
+
+        render_click(view, "discard_comment", %{})
+        assert has_element?(view, composer(task) <> " textarea", "Half a thought")
+
+        # Nor after Keep editing took the question away.
+        view |> close() |> click("[data-comment-keep]")
+        render_click(view, "discard_comment", %{})
+        assert has_element?(view, composer(task) <> " textarea", "Half a thought")
+      end
+
       test "a dialog opened again starts with an empty draft", %{conn: conn, team: team} do
         task = claim(team)
         view = conn |> open(@host, team) |> ask(task) |> type(task, "Left behind")
@@ -463,7 +501,8 @@ defmodule KanbanWeb.AgentsLive.CommentActionTest do
         assert has_element?(view, entry)
 
         # A second opening keeps the thread's component id.
-        render_click(view, "open_comment", %{"id" => task.id})
+        view |> close() |> click("[data-comment-discard]")
+        ask(view, task)
 
         refute has_element?(view, composer(task) <> " textarea", "Left behind")
         refute has_element?(view, entry)

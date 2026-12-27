@@ -8,8 +8,10 @@ defmodule KanbanWeb.AgentsLive.ReleaseActions do
   which authorizes every call: neither the button nor the open dialog is
   trusted. The dialog names one agent, so it passes the claim it was opened
   for, its time and its assignee, and a task claimed again or given to someone
-  else since is refused. `sync/2` closes the dialog when the viewer stops owning
-  the board. Each `release_task` emits `[:kanban, :agents_live, :action_taken]`.
+  else since is refused. So is a `release_task` with no open dialog, or for
+  another task than the dialog's: it has no claim to check. `sync/2` closes the
+  dialog when the viewer stops owning the board. Each `release_task` emits
+  `[:kanban, :agents_live, :action_taken]`.
   """
   use Gettext, backend: KanbanWeb.Gettext
 
@@ -95,19 +97,11 @@ defmodule KanbanWeb.AgentsLive.ReleaseActions do
     }
   end
 
-  defp release(assigns, {:ok, id}) do
-    Tasks.release_task_as_owner(
-      assigns.current_scope,
-      %Task{id: id},
-      confirmed_claim(assigns.release, id)
-    )
-  end
-
-  defp release(_assigns, :error), do: {:error, :not_authorized}
-
   # The claim comes from the dialog the server holds, never from the client.
-  defp confirmed_claim(%{task_id: id, claim: claim}, id), do: claim
-  defp confirmed_claim(_no_dialog, _id), do: nil
+  defp release(%{release: %{task_id: id, claim: claim}} = assigns, {:ok, id}),
+    do: Tasks.release_task_as_owner(assigns.current_scope, %Task{id: id}, claim)
+
+  defp release(_no_dialog_for_it, _parsed), do: {:error, :not_authorized}
 
   # Fixed values only: no name, title or id (design section 20).
   defp emit(result) do

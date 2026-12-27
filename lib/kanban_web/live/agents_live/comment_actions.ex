@@ -11,6 +11,10 @@ defmodule KanbanWeb.AgentsLive.CommentActions do
   viewer who is no longer on the board and asks the page to close it, since any
   re-render reads it again.
 
+  `open_comment` leaves a dialog that is already open as it is, and
+  `discard_comment` closes one only while it asks, so neither drops unsaved text
+  unasked.
+
   The `:comment` assign, apart from the panel so that it outlives a released or
   archived card, is `nil` or the open task. A comment saved from the dialog
   emits `[:kanban, :agents_live, :action_taken]`.
@@ -34,6 +38,9 @@ defmodule KanbanWeb.AgentsLive.CommentActions do
   Handles `open_comment`, `keep_comment` and `discard_comment`. `:panel_key`
   names the assign that holds the panel, which `open_comment` reads.
   """
+  def handle_event("open_comment", _params, %{assigns: %{comment: %{}}} = socket, _opts),
+    do: {:noreply, socket}
+
   def handle_event("open_comment", params, socket, opts) do
     panel = socket.assigns[Keyword.fetch!(opts, :panel_key)]
 
@@ -46,8 +53,12 @@ defmodule KanbanWeb.AgentsLive.CommentActions do
   def handle_event("keep_comment", _params, socket, _opts),
     do: {:noreply, confirming(socket, false)}
 
-  def handle_event("discard_comment", _params, socket, _opts),
-    do: {:noreply, socket |> ActionMessage.clear() |> assign(comment: nil)}
+  def handle_event("discard_comment", _params, socket, _opts) do
+    case socket.assigns.comment do
+      %{confirming?: true} -> {:noreply, socket |> ActionMessage.clear() |> assign(comment: nil)}
+      _not_asked -> {:noreply, socket}
+    end
+  end
 
   @doc """
   Handles the thread's messages and the comment and attachment broadcasts. The thread

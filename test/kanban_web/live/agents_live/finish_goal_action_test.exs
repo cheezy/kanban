@@ -161,8 +161,7 @@ defmodule KanbanWeb.AgentsLive.FinishGoalActionTest do
       render_click(view, "open_finish_goal", %{"id" => goal.id})
       refute has_element?(view, @dialog)
 
-      assert render_click(view, "finish_goal", %{"id" => goal.id}) =~
-               "The goal no longer waits on a failed after-goal step, so nothing was changed."
+      assert render_click(view, "finish_goal", %{"id" => goal.id}) =~ @no_access
 
       assert stored(goal).after_goal_status == :pending
     end
@@ -240,8 +239,7 @@ defmodule KanbanWeb.AgentsLive.FinishGoalActionTest do
       confirm(view)
       before = stored(goal)
 
-      assert render_click(view, "finish_goal", %{"id" => goal.id}) =~
-               "The goal no longer waits on a failed after-goal step, so nothing was changed."
+      assert render_click(view, "finish_goal", %{"id" => goal.id}) =~ @no_access
 
       assert stored(goal) == before
     end
@@ -325,6 +323,17 @@ defmodule KanbanWeb.AgentsLive.FinishGoalActionTest do
         assert render_click(view, "finish_goal", %{"id" => to_string(goal.id)}) =~ @no_access
         assert waits?(goal)
       end
+    end
+
+    test "with no open dialog, or for another goal than the dialog's, is refused (D543)", ctx do
+      [shown, other] = [failed_goal(ctx.team), failed_goal(ctx.team)]
+      view = wall(ctx.conn)
+
+      assert render_click(view, "finish_goal", %{"id" => other.id}) =~ @no_access
+
+      ask(view, shown)
+      assert render_click(view, "finish_goal", %{"id" => other.id}) =~ @no_access
+      assert waits?(shown) and waits?(other)
     end
 
     test "with a missing or malformed id is refused", ctx do

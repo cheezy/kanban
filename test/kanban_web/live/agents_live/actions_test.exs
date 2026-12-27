@@ -188,7 +188,7 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
     describe "release on the #{host} panel" do
       @host host
 
-      test "AgentsLive releases a task after Confirm", %{conn: conn, team: team} do
+      test "release: confirming in the dialog releases the task", %{conn: conn, team: team} do
         task = claim(team)
         view = open(conn, @host, team)
 
@@ -505,7 +505,7 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
         refute has_element?(view, @release)
       end
 
-      test "ignores a missing or malformed id", %{conn: conn, team: team} do
+      test "release: a missing or wrong id is ignored", %{conn: conn, team: team} do
         task = claim(team)
         view = open(conn, @host, team)
 
@@ -517,6 +517,42 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
                    @not_owner
         end
 
+        assert status(task) == :in_progress
+      end
+
+      test "release: an event with no open dialog is refused", %{conn: conn, team: team} do
+        task = claim(team)
+        view = open(conn, @host, team)
+
+        assert render_click(view, "release_task", %{"id" => task.id}) =~ @not_owner
+        assert status(task) == :in_progress
+
+        # Closing the dialog takes its claim away too.
+        view |> ask(task) |> element(@cancel) |> render_click()
+        render_click(view, "release_task", %{"id" => task.id})
+        assert status(task) == :in_progress
+        assert has_element?(view, "[data-live-panel-task=#{task.identifier}]")
+      end
+
+      test "release: an event for a task the dialog does not show is refused",
+           %{conn: conn, team: team} do
+        [shown, other] = [claim(team), claim(team)]
+        view = conn |> open(@host, team) |> ask(shown)
+
+        assert render_click(view, "release_task", %{"id" => other.id}) =~ @not_owner
+        assert [status(shown), status(other)] == [:in_progress, :in_progress]
+      end
+
+      test "release: a second confirm does nothing", %{conn: conn, team: team} do
+        task = claim(team)
+        view = conn |> open(@host, team) |> ask(task) |> confirm()
+        assert status(task) == :open
+
+        # The agent has claimed the task again before the second press arrives.
+        {:ok, _claimed, _hook} =
+          Tasks.claim_next_task([], team.owner, team.board.id, task.identifier, @agent)
+
+        render_click(view, "release_task", %{"id" => task.id})
         assert status(task) == :in_progress
       end
 
@@ -571,6 +607,20 @@ defmodule KanbanWeb.AgentsLive.ActionsTest do
     settle(view, :wall)
     refute has_element?(view, tile)
     assert has_element?(view, row, dependency.identifier)
+  end
+
+  test "Agents page: the ordinary release still works from tile to message",
+       %{conn: conn, team: team} do
+    task = claim(team)
+    view = open(conn, :wall, team)
+    tile = "[data-wall-tile] > [data-wall-open-panel]"
+    assert has_element?(view, tile)
+
+    view |> ask(task) |> confirm()
+
+    assert has_element?(view, "#flash-info", "Task #{task.identifier} was released.")
+    settle(view, :wall)
+    refute has_element?(view, tile)
   end
 
   test "Agents page: a failed release and then a good one shows one message", %{
