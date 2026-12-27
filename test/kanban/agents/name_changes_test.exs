@@ -69,6 +69,71 @@ defmodule Kanban.Agents.NameChangesTest do
     assert sent() == Enum.sort(for id <- [completed_on.id | boards], do: {:owner_renamed, id})
   end
 
+  test "a new user name goes to a board with a task they completed themselves", ctx do
+    {completed_on, column} = board(user_fixture())
+    complete_by_hand(column, ctx.user)
+    sent()
+
+    {:ok, _} = Accounts.update_user_name(ctx.user, %{name: "Renamed Person"})
+    assert sent() == [{:owner_renamed, completed_on.id}]
+  end
+
+  test "a new email goes out only for a user without a name", ctx do
+    complete_by_hand(ctx.column, ctx.user)
+
+    change_email = fn user ->
+      email = unique_user_email()
+
+      token =
+        extract_user_token(
+          &Accounts.deliver_user_update_email_instructions(%{user | email: email}, user.email, &1)
+        )
+
+      sent()
+      assert {:ok, %{email: ^email} = changed} = Accounts.update_user_email(user, token)
+      changed
+    end
+
+    named = ctx.user |> change(name: "Ada Person") |> Repo.update!() |> change_email.()
+    assert sent() == []
+
+    nameless = named |> change(name: nil) |> Repo.update!() |> change_email.()
+    assert sent() == [{:owner_renamed, ctx.board.id}]
+
+    assert Accounts.update_user_email(nameless, "oops") == {:error, :transaction_aborted}
+    assert sent() == []
+  end
+
+  test "a deleted account goes to a board its person has left, once it is gone", ctx do
+    leaver = user_fixture()
+    complete_by_hand(ctx.column, leaver)
+    sent()
+    scope = user_scope_fixture(leaver)
+    delete = &Accounts.delete_own_account(scope, &1, "delete my account")
+
+    assert delete.("wrong password") == {:error, :invalid_password}
+    assert sent() == []
+
+    assert {:ok, _} = delete.(valid_user_password())
+    assert sent() == [{:owner_renamed, ctx.board.id}]
+  end
+
+  test "an account a site admin deletes goes to the boards that show its person", ctx do
+    admin = admin_fixture()
+    leaver = user_fixture()
+    complete_by_hand(ctx.column, leaver)
+    sent()
+
+    assert {:error, _reason} = Accounts.delete_user(leaver, user_fixture())
+    assert sent() == []
+
+    assert {:ok, _} = Accounts.delete_user(leaver, admin)
+    assert sent() == [{:owner_renamed, ctx.board.id}]
+  end
+
+  defp complete_by_hand(column, user),
+    do: column |> task_fixture() |> change(completed_by_id: user.id) |> Repo.update!()
+
   test "a new user name goes to a board with a session of theirs", ctx do
     ctx.user |> session_token_fixture(ctx.board) |> live_session_fixture()
     sent()

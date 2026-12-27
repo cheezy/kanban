@@ -24,6 +24,7 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
   alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.AgentActivity.Sessions
   alias Kanban.Agents.Agent
+  alias Kanban.Agents.FinishedToday
   alias Kanban.Agents.LivePanel
   alias Kanban.Agents.LiveRoster
   alias Kanban.Boards
@@ -1234,6 +1235,71 @@ defmodule KanbanWeb.AgentsLive.WallStateTest do
       spent = %{as_sent(ctx.task) | title: ctx.task.title, time_spent_minutes: 77}
       assert WallState.changed_by?(open, spent)
       refute WallState.changed_by?(assigns, spent)
+    end
+
+    test "changed_by?: an edited task in Finished today counts", ctx do
+      task = task_fixture(ctx.cols["Done"])
+      finish(task, DateTime.utc_now(:second))
+      assigns = page(ctx.owner).assigns
+      assert Enum.map(assigns.finished_today, & &1.id) == [task.id]
+
+      refute WallState.changed_by?(assigns, as_sent(task))
+      refute WallState.changed_by?(assigns, edit(task, %{description: "Not on its row"}))
+      assert WallState.changed_by?(assigns, edit(task, %{title: "Another title"}))
+    end
+
+    test "changed_by?: another agent named on a task in Finished today counts", ctx do
+      task = task_fixture(ctx.cols["Done"])
+      finish(task, DateTime.utc_now(:second))
+      Task |> where([t], t.id == ^task.id) |> Repo.update_all(set: [completed_by_agent: "Runner"])
+      assigns = page(ctx.owner).assigns
+      assert [%{agent: {"Runner", _owner_key}}] = assigns.finished_today
+
+      for agent <- ["Another agent", nil],
+          do: assert(WallState.changed_by?(assigns, edit(task, %{completed_by_agent: agent})))
+    end
+
+    test "changed_by?: an edited older finished task does not", ctx do
+      [today, older] = for _ <- 1..2, do: task_fixture(ctx.cols["Done"])
+      now = DateTime.utc_now(:second)
+      finish(today, now)
+      finish(older, DateTime.add(now, -2, :day))
+      assigns = page(ctx.owner).assigns
+      assert Enum.map(assigns.finished_today, & &1.id) == [today.id]
+
+      refute WallState.changed_by?(assigns, edit(older, %{title: "Another title"}))
+    end
+
+    test "changed_by?: with nothing finished today no finished task counts", ctx do
+      older = task_fixture(ctx.cols["Done"])
+      finish(older, DateTime.utc_now(:second) |> DateTime.add(-2, :day))
+      assigns = page(ctx.owner).assigns
+      assert assigns.finished_today == []
+
+      refute WallState.changed_by?(assigns, edit(older, %{title: "Another title"}))
+    end
+
+    # Opening the list reads nothing, so its folded rows must be up to date as well.
+    test "changed_by?: a task folded below the shown rows counts", ctx do
+      [first | _rest] =
+        tasks = for _ <- 0..FinishedToday.limit(), do: task_fixture(ctx.cols["Done"])
+
+      now = DateTime.utc_now(:second)
+
+      for {task, age} <- Enum.zip(tasks, length(tasks)..1//-1),
+          do: finish(task, DateTime.add(now, -age))
+
+      assigns = page(ctx.owner).assigns
+      assert List.last(assigns.finished_today).id == first.id
+      assert length(assigns.finished_today) == FinishedToday.limit() + 1
+
+      assert WallState.changed_by?(assigns, edit(first, %{title: "Another title"}))
+    end
+
+    defp finish(task, completed_at) do
+      Task
+      |> where([t], t.id == ^task.id)
+      |> Repo.update_all(set: [status: :completed, completed_at: completed_at])
     end
 
     # The agent's totals and the latest activity count it, however long ago it was.

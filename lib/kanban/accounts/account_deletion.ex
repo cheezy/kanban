@@ -64,8 +64,10 @@ defmodule Kanban.Accounts.AccountDeletion do
   user id only — never the email — reports each deleted board and each board
   given to a site admin (`:board_given_to_site_admin`), and broadcasts
   `{Kanban.Boards, :members_changed, board_id}` for every board whose
-  membership changed. The caller disconnects the returned session tokens'
-  open LiveViews (`KanbanWeb.UserAuth.disconnect_sessions/1`).
+  membership changed. The open agent pages of every board that shows the
+  user hear of it too (`Kanban.Agents.NameChanges.owner_leaving/1`). The
+  caller disconnects the returned session tokens' open LiveViews
+  (`KanbanWeb.UserAuth.disconnect_sessions/1`).
 
   Exposed through the `Kanban.Accounts` facade via `defdelegate`.
   """
@@ -77,6 +79,7 @@ defmodule Kanban.Accounts.AccountDeletion do
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
   alias Kanban.Accounts.UserToken
+  alias Kanban.Agents.NameChanges
   alias Kanban.AuditLog
   alias Kanban.Boards.Board
   alias Kanban.Boards.BoardTelemetry
@@ -277,6 +280,7 @@ defmodule Kanban.Accounts.AccountDeletion do
     board_ids = member_board_ids(user)
 
     :ok = LegalHolds.record_custodian_removed(user)
+    :ok = NameChanges.owner_leaving(user)
     settle_work_in_flight(user)
 
     with {:ok, cleared} <- Workspaces.clear_personal_boards(user),

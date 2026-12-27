@@ -260,8 +260,13 @@ defmodule Kanban.Accounts do
         end
       end)
 
-    UserTelemetry.email_changed(result)
+    result |> UserTelemetry.email_changed() |> report_new_email(user)
   end
+
+  defp report_new_email({:ok, %User{email: email}} = result, user),
+    do: NameChanges.owner_renamed(result, Ecto.Changeset.change(user, email: email))
+
+  defp report_new_email(result, _user), do: result
 
   @doc """
   Returns an `%Ecto.Changeset{}` for changing the user password.

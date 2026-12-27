@@ -29,9 +29,9 @@ defmodule KanbanWeb.AgentsLive.ShownEdits do
   @held_fields [:title, :identifier, :type, :status, :parent_id, :needs_review] ++
                  [:review_status, :archived_at, :created_by_agent, :completed_by_agent]
 
-  # What a row of Finished today shows, or is worked out from. Who completed the task and
-  # when changes with its status, which `WallState` follows.
-  @finished_fields [:title, :identifier, :needs_review, :review_status]
+  # What a row of Finished today shows, or is worked out from. When the task was completed
+  # changes with its status, which `WallState` follows.
+  @finished_fields [:title, :identifier, :needs_review, :review_status, :completed_by_agent]
 
   # What the panel shows of a card's goal, and of a task the agent finished earlier.
   @goal_fields [:title, :identifier]

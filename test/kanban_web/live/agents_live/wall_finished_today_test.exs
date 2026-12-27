@@ -16,6 +16,7 @@ defmodule KanbanWeb.AgentsLive.WallFinishedTodayTest do
 
   alias Kanban.Accounts.Scope
   alias Kanban.ApiTokens
+  alias Kanban.Boards
   alias Kanban.Columns
   alias Kanban.Repo
   alias Kanban.Reviews
@@ -240,38 +241,93 @@ defmodule KanbanWeb.AgentsLive.WallFinishedTodayTest do
     assert finished(view) == {[task.identifier], true}
 
     save = fn attrs -> task |> Repo.reload!() |> Tasks.update_task(attrs) end
-    waits? = fn view -> :sys.get_state(view.pid).socket.assigns.refresh_scheduled? end
 
     # What a row does not show changes nothing, and what it shows does (D538).
     {:ok, _task} = save.(%{description: "Another description"})
-    refute waits?.(view)
+    refute waits?(view)
 
     {:ok, _task} = save.(%{title: "Another title"})
-    assert waits?.(view)
+    assert waits?(view)
     send(view.pid, :refresh_agents_data)
     assert has_element?(view, "[data-finished-task]", "Another title")
 
     {:ok, _task} = save.(%{status: :open})
-    assert waits?.(view)
+    assert waits?(view)
     send(view.pid, :refresh_agents_data)
     assert finished(view) == {[], true}
 
     # Not on the list, and not completed today.
     {:ok, _task} = save.(%{title: "A third title"})
-    refute waits?.(view)
+    refute waits?(view)
 
     {:ok, _task} = save.(%{status: :completed})
-    assert waits?.(view)
+    assert waits?(view)
     send(view.pid, :refresh_agents_data)
     assert finished(view) == {[task.identifier], true}
 
     # A page of another board has nothing to read again, and the list holds no goal.
-    refute waits?.(elsewhere)
+    refute waits?(elsewhere)
     goal = task_fixture(team.cols["Done"], %{type: :goal})
     send(view.pid, :refresh_agents_data)
     assert finished(view) == {[task.identifier], true}
     {:ok, %{completed_at: %DateTime{}}} = Tasks.update_task(goal, %{title: "Another goal"})
-    refute waits?.(view)
+    refute waits?(view)
+  end
+
+  test "Agents page: renaming in another session changes the list",
+       %{conn: conn, team: team} do
+    task = complete(team)
+    # A new member makes the page read again too, so the colleague joins before it opens.
+    colleague = user_fixture()
+    {:ok, _} = Boards.add_user_to_board(team.board, colleague, :modify, team.owner)
+    path = ~p"/boards/#{team.board}/tasks/#{task}/edit"
+    {:ok, session, _html} = build_conn() |> log_in_user(colleague) |> live(path)
+    row = "[data-finished-task=#{task.identifier}]"
+
+    view = wall(conn)
+    assert has_element?(view, row, task.title)
+    refute waits?(view)
+
+    session |> form("#task-form", task: %{title: "Renamed elsewhere"}) |> render_submit()
+
+    reload_once(view)
+    assert has_element?(view, row, "Renamed elsewhere")
+    refute has_element?(view, row, task.title)
+  end
+
+  # Edge case: the task is counted but below the shown rows.
+  test "a renamed task below the shown rows has its new title when the list is opened",
+       %{conn: conn, team: team} do
+    [first | _rest] = for _ <- 1..11, do: complete(team)
+    set(first, completed_at: :second |> DateTime.utc_now() |> DateTime.add(-1))
+    view = wall(conn)
+    row = "[data-finished-task=#{first.identifier}]"
+    refute has_element?(view, row)
+
+    {:ok, _task} = first |> Repo.reload!() |> Tasks.update_task(%{title: "Renamed below"})
+    reload_once(view)
+
+    view |> element(@toggle) |> render_click()
+    assert has_element?(view, row, "Renamed below")
+  end
+
+  # Edge case: "Pull the Rug: the listed task is deleted".
+  test "deleting a listed task removes it from the open page", %{conn: conn, team: team} do
+    [kept, deleted] = for _ <- 1..2, do: complete(team)
+    view = wall(conn)
+
+    {:ok, _task} = deleted |> Repo.reload!() |> Tasks.delete_task(team.owner)
+
+    reload_once(view)
+    assert finished(view) == {[kept.identifier], true}
+  end
+
+  defp waits?(view), do: :sys.get_state(view.pid).socket.assigns.refresh_scheduled?
+
+  # The page has put a load in its timer, which runs now.
+  defp reload_once(view) do
+    assert waits?(view)
+    send(view.pid, :refresh_agents_data)
   end
 
   test "A task sent back for changes leaves the list on the next load",

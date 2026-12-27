@@ -39,6 +39,7 @@ defmodule Kanban.Accounts.AdminManagement do
   alias Kanban.Accounts.User
   alias Kanban.Accounts.UserTelemetry
   alias Kanban.Accounts.UserToken
+  alias Kanban.Agents.NameChanges
   alias Kanban.ApiTokens
   alias Kanban.Boards
   alias Kanban.LegalHolds
@@ -265,9 +266,11 @@ defmodule Kanban.Accounts.AdminManagement do
   # with the user, after which the workspace could no longer be found. The
   # webhook endpoints they created stop sending to a URL they chose. The
   # custodian event needs the memberships, so it is written first; its
-  # telemetry and log line wait for the commit.
+  # telemetry and log line wait for the commit, and so does the message to the
+  # open agent pages of the boards that show the user.
   defp delete_locked_user(user) do
     :ok = LegalHolds.record_custodian_removed(user)
+    :ok = NameChanges.owner_leaving(user)
     user |> UserToken.by_user_and_contexts_query(:all) |> Repo.delete_all()
     Webhooks.pause_creator_endpoints(user.id, :all)
     InvitationRevocation.withdraw_waiting(user.id)
