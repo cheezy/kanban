@@ -249,6 +249,54 @@ defmodule KanbanWeb.AgentsLive.LiveTest do
     end
   end
 
+  describe "heading levels" do
+    # The level of each heading of the page, in order.
+    defp levels(lv) do
+      for {"h" <> level, _attributes, _children} <-
+            lv
+            |> render()
+            |> LazyHTML.from_fragment()
+            |> LazyHTML.query("h1, h2, h3, h4, h5, h6")
+            |> Enum.flat_map(&LazyHTML.to_tree/1),
+          do: String.to_integer(level)
+    end
+
+    defp skipped(levels),
+      do: [0 | levels] |> Enum.zip(levels) |> Enum.filter(fn {last, next} -> next > last + 1 end)
+
+    test "Earlier task page: heading levels go up by one at a time", ctx do
+      {:ok, lv, _html} = live(ctx.conn, replay(ctx.key, past_task(ctx).id))
+
+      assert has_element?(lv, "h2", "Earlier work")
+      assert levels(lv) == [1, 2, 3, 3, 3]
+    end
+
+    test "agent page with a task and an earlier one skips no level", ctx do
+      past_task(ctx)
+      claim(ctx)
+      {:ok, lv, _html} = live(ctx.conn, page(ctx.key))
+
+      assert levels(lv) == [1, 2, 3, 4, 4, 4, 3, 3]
+    end
+
+    test "agent page with no current task skips no level", ctx do
+      past_task(ctx)
+      {:ok, lv, _html} = live(ctx.conn, page(ctx.key))
+
+      assert has_element?(lv, "[data-live-panel-no-task] h3")
+      assert levels(lv) == [1, 2, 3, 3, 3]
+    end
+
+    test "the wall with its panel open skips no level", ctx do
+      task = claim(ctx)
+      {:ok, lv, _html} = live(ctx.conn, ~p"/agents")
+      lv |> element("#wall-tile-#{task.id} > [data-wall-open-panel]") |> render_click()
+
+      assert has_element?(lv, "[data-live-agent-panel] h3", "Build the importer")
+      assert skipped(levels(lv)) == []
+    end
+  end
+
   describe "as the apps see it" do
     test "opens, reads the apps' entry, and closes again", ctx do
       claim(ctx)

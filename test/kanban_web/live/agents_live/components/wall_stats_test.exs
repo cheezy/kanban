@@ -111,11 +111,19 @@ defmodule KanbanWeb.AgentsLive.Components.WallStatsTest do
                {"approved_today", "Approved", "6", nil}
              ]
 
-      # The caption under the numbers also names the card.
-      assert html |> LazyHTML.query("[data-wall-today]") |> attr("aria-labelledby") ==
-               "wall-today-label"
+      # The caption under the numbers is for the eye only: the heading says it already.
+      assert text(html, "[data-wall-today] > dl + p[aria-hidden=true]") == "Today"
+    end
+  end
 
-      assert text(html, "[data-wall-today] > #wall-today-label") == "Today"
+  test "stat cards: each has a heading before its numbers, which names it" do
+    html = cards()
+
+    for {card, name} <- [{"fleet", "Fleet"}, {"today", "Today"}] do
+      assert {card, text(html, "[data-wall-#{card}] > h2.sr-only:first-child")} == {card, name}
+
+      [id] = html |> LazyHTML.query("[data-wall-#{card}] > h2") |> LazyHTML.attribute("id")
+      assert html |> LazyHTML.query("[data-wall-#{card}]") |> attr("aria-labelledby") == id
     end
   end
 
@@ -191,7 +199,7 @@ defmodule KanbanWeb.AgentsLive.Components.WallStatsTest do
 
       assert {locale, words} == {locale, fleet}
       assert {locale, labels} == {locale, today}
-      assert html |> LazyHTML.query("[data-wall-fleet]") |> attr("aria-label") == fleet_name
+      assert text(html, "#wall-fleet-label") == fleet_name
       assert text(html, "#wall-today-label") == today_name
     end
   end

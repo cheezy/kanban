@@ -256,7 +256,7 @@ defmodule KanbanWeb.AgentsLive.Live do
           >
             {gettext("Worked on by %{agent}", agent: elem(@identity, 0))}
           </p>
-          <LiveAgentPanel.task_section card={@content} now={DateTime.utc_now()} />
+          <LiveAgentPanel.task_section card={@content} now={DateTime.utc_now()} level={2} />
         </div>
       </div>
 

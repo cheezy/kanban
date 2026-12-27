@@ -193,11 +193,16 @@ defmodule KanbanWeb.LiveAgentPanel do
   with `owner_board_ids` its card offers Release task and with `commentable`
   Comment on task (`KanbanWeb.LiveAgentPanel.Actions`), neither of which the
   replay page passes.
+
+  `level` is the heading level of the task's title, and its parts have the next
+  one. In the panel the title is under the agent's name, on the replay page it is
+  right under the page's own heading.
   """
   attr :card, :map, required: true
   attr :now, :any, required: true
   attr :owner_board_ids, :any, default: nil
   attr :commentable, :boolean, default: false
+  attr :level, :integer, default: 3, values: [2, 3], doc: "the title's heading level"
 
   def task_section(assigns) do
     ~H"""
@@ -211,9 +216,10 @@ defmodule KanbanWeb.LiveAgentPanel do
         now={@now}
         owner_board_ids={@owner_board_ids}
         commentable={@commentable}
+        level={@level}
       />
 
-      <.part label={gettext("Steps")} name="steps">
+      <.part label={gettext("Steps")} name="steps" level={@level + 1}>
         <StepTracker.step_tracker
           steps={@card.steps}
           needs_review={@card.task.needs_review}
@@ -222,10 +228,20 @@ defmodule KanbanWeb.LiveAgentPanel do
       </.part>
 
       <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px;">
-        <.part label={gettext("Hooks")} name="hooks" style="flex: 1 1 min(420px, 100%);">
+        <.part
+          label={gettext("Hooks")}
+          name="hooks"
+          level={@level + 1}
+          style="flex: 1 1 min(420px, 100%);"
+        >
           <HooksList.hooks_list runs={@card.hooks} now={@now} />
         </.part>
-        <.part label={gettext("Activity")} name="log" style="flex: 1.3 1 min(480px, 100%);">
+        <.part
+          label={gettext("Activity")}
+          name="log"
+          level={@level + 1}
+          style="flex: 1.3 1 min(480px, 100%);"
+        >
           <ActivityLog.activity_log events={@card.log} />
         </.part>
       </div>
@@ -237,6 +253,7 @@ defmodule KanbanWeb.LiveAgentPanel do
   attr :now, :any, required: true
   attr :owner_board_ids, :any, required: true
   attr :commentable, :boolean, required: true
+  attr :level, :integer, required: true
 
   defp task_card(assigns) do
     ~H"""
@@ -251,9 +268,12 @@ defmodule KanbanWeb.LiveAgentPanel do
           <span style="font-family: var(--font-mono); font-size: 12px; color: var(--ink-3);">
             {@card.task.identifier}
           </span>
-          <h3 style="margin: 0; font-size: 15px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere;">
+          <.dynamic_tag
+            tag_name={"h#{@level}"}
+            style="margin: 0; font-size: 15px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere;"
+          >
             {@card.task.title}
-          </h3>
+          </.dynamic_tag>
         </.link>
         <div
           :if={@card.goal}
@@ -393,6 +413,7 @@ defmodule KanbanWeb.LiveAgentPanel do
 
   attr :label, :string, required: true
   attr :name, :string, required: true
+  attr :level, :integer, required: true
   attr :style, :string, default: ""
   slot :inner_block, required: true
 
@@ -407,7 +428,7 @@ defmodule KanbanWeb.LiveAgentPanel do
         @style
       ]}
     >
-      <h4 style={label_style()}>{@label}</h4>
+      <.dynamic_tag tag_name={"h#{@level}"} style={label_style()}>{@label}</.dynamic_tag>
       {render_slot(@inner_block)}
     </div>
     """
@@ -467,25 +488,27 @@ defmodule KanbanWeb.LiveAgentPanel do
 
   defp apps_heading(assigns) do
     ~H"""
-    <button
-      type="button"
-      phx-click={@on_toggle}
-      phx-value-section="apps"
-      data-live-panel-section-toggle="apps"
-      aria-expanded={to_string(@expanded)}
-      class={focus_class()}
-      style={[
-        "display: flex; align-items: center; gap: 6px; width: 100%; min-height: 24px; padding: 0;",
-        "border: 0; background: transparent; cursor: pointer; text-align: left;",
-        "font-size: 13px; font-weight: 600; color: var(--ink);"
-      ]}
-    >
-      <.icon
-        name={if @expanded, do: "hero-chevron-down", else: "hero-chevron-right"}
-        class="size-3.5"
-      />
-      {gettext("As the apps see it")}
-    </button>
+    <h3 style="margin: 0;">
+      <button
+        type="button"
+        phx-click={@on_toggle}
+        phx-value-section="apps"
+        data-live-panel-section-toggle="apps"
+        aria-expanded={to_string(@expanded)}
+        class={focus_class()}
+        style={[
+          "display: flex; align-items: center; gap: 6px; width: 100%; min-height: 24px; padding: 0;",
+          "border: 0; background: transparent; cursor: pointer; text-align: left;",
+          "font-size: 13px; font-weight: 600; color: var(--ink);"
+        ]}
+      >
+        <.icon
+          name={if @expanded, do: "hero-chevron-down", else: "hero-chevron-right"}
+          class="size-3.5"
+        />
+        {gettext("As the apps see it")}
+      </button>
+    </h3>
     """
   end
 

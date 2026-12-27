@@ -514,8 +514,58 @@ defmodule KanbanWeb.LiveAgentPanelTest do
         )
 
       assert text(html, "h2") == "<b>x</b>"
-      assert text(html, "h3") == "<script>alert(1)</script>"
+      assert text(html, "[data-live-panel-task] h3") == "<script>alert(1)</script>"
       assert count(html, "script") == 0
+    end
+  end
+
+  describe "heading levels" do
+    @title "Add the roster card"
+
+    defp section(opts) do
+      (&LiveAgentPanel.task_section/1)
+      |> render_component(Keyword.merge([card: card(), now: @now], opts))
+      |> LazyHTML.from_fragment()
+    end
+
+    test "panel: the task title uses the level it is given" do
+      for level <- [2, 3] do
+        assert {level, texts(section(level: level), "h#{level}")} == {level, [@title]}
+      end
+    end
+
+    test "panel: the default level is unchanged on the wall" do
+      html = render(panel())
+
+      assert texts(html, "h2") == ["Claude Code"]
+      assert texts(html, "h3") == [@title, "As the apps see it"]
+      assert texts(html, "h4") == ["Steps", "Hooks", "Activity"]
+    end
+
+    test "headings inside the panel follow the title's level" do
+      html = section(level: 2)
+
+      assert texts(html, "h3") == ["Steps", "Hooks", "Activity"]
+      assert count(html, "h4") == 0
+    end
+
+    test "apps section: its toggle is inside a heading, open and closed" do
+      for sections <- [MapSet.new(), @open] do
+        html = render(panel(), expanded_sections: sections, on_toggle: "toggle_section")
+
+        assert texts(html, "[data-live-panel-apps] > h3 > button[aria-expanded]") ==
+                 ["As the apps see it"]
+      end
+    end
+
+    test "panel: the title and its parts look the same at each level" do
+      styles = fn level ->
+        for tag <- ["h#{level}", "h#{level + 1}"],
+            do: attribute(section(level: level), tag, "style")
+      end
+
+      assert [["margin: 0; font-size: 15px;" <> _], [_, _, _]] = styles.(2)
+      assert styles.(2) == styles.(3)
     end
   end
 

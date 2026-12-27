@@ -33,9 +33,10 @@ defmodule KanbanWeb.AgentsLive.Components.WallStats do
     <div data-wall-stats style="display: flex; flex-wrap: wrap; gap: 12px;">
       <section
         data-wall-fleet
-        aria-label={gettext("Fleet")}
+        aria-labelledby="wall-fleet-label"
         style={["flex: 2 1 520px;", card_style()]}
       >
+        <h2 id="wall-fleet-label" class="sr-only">{gettext("Fleet")}</h2>
         <%!-- Aligned at the top, so a count with no caption keeps its number in line. --%>
         <dl style={[
           "display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 28px;",
@@ -95,6 +96,9 @@ defmodule KanbanWeb.AgentsLive.Components.WallStats do
         aria-labelledby="wall-today-label"
         style={["flex: 1 1 360px;", card_style()]}
       >
+        <%!-- Before the numbers, so a jump to the heading does not land past them. The
+              caption below says the same to the eye. --%>
+        <h2 id="wall-today-label" class="sr-only">{gettext("Today")}</h2>
         <%!-- From the `sm` breakpoint a column is never narrower than its label,
               so a long one makes the card wrap below the fleet card instead. --%>
         <dl
@@ -126,7 +130,7 @@ defmodule KanbanWeb.AgentsLive.Components.WallStats do
             size="22px"
           />
         </dl>
-        <p id="wall-today-label" style="margin: 10px 0 0; font-size: 11.5px; color: var(--ink-3);">
+        <p aria-hidden="true" style="margin: 10px 0 0; font-size: 11.5px; color: var(--ink-3);">
           {gettext("Today")}
         </p>
       </section>

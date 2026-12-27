@@ -73,6 +73,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The agent pages are easier to read by headings.** The Earlier task page went from its own heading to a third-level one, so people who move by headings in a screen reader could think a part was missing. The task's title is now a second-level heading. The two number cards on the Agents page and the **As the apps see it** section of an agent now have a heading too. The pages look the same.
 - **More of the task form and the task view is in your language.** The titles **New Task** and **Edit Task**, the messages that say why a key file, a verification step, a behaviour/test matrix row, a dependency or the technical details were refused, and the names of the workflow steps on a task were in English whatever language you use. They are now translated. In English, the workflow steps now read **Explore**, **Plan**, **Implement** and **Review**, as on the Agents page.
 - **Two buttons have a name in your language.** Screen readers announced the × that closes a dialog and the button that shows a password in English, whatever language you use. Both names are now translated.
 - **Up next says when a task waits for an archived one.** A task that depends on a task archived before it was done can never start, and the Agents page only named the task it waits for. It now says that the task is archived. A task that waits for several tasks also says when one of the others is archived or was deleted.
