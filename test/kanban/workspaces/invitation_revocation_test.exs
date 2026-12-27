@@ -216,6 +216,7 @@ defmodule Kanban.Workspaces.InvitationRevocationTest do
       ids =
         ctx.member.id
         |> InvitationRevocation.addressed_to({:workspace, ctx.workspace.id})
+        |> Map.fetch!(:query)
         |> select([i], i.id)
         |> Repo.all()
 

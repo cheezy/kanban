@@ -1842,14 +1842,21 @@ archives it in Stride.
    - choose **Invite** for an unmatched email. On an Organization board, board
      invitations do not exist on their own: Invite sends a **workspace
      invitation** to the destination workspace (`Kanban.Workspaces.Invitations`,
-     sent by the org-admin running the import) **after** the import, with the
-     board grant, so the invitation is about a board that exists. Accepting it
-     gives the person an Organization seat, as a guest, and the board access
-     follows. The mapping page says so beside each Invite, and treats the
+     sent by the org-admin who chooses it) **before** the import, as a guest
+     and with no board grant, since the boards do not exist yet. Accepting it
+     gives the person an Organization seat, as a guest. Whoever accepts before
+     Import is matched then, and step 4 adds them to the board. People are
+     matched again as each board is written, so whoever accepts later is
+     matched only on the boards not written yet; on the others they are no
+     member and their work stays unassigned. The
+     mapping page says so above the list of people to invite, and treats the
      Jira-supplied address as unverified: the invitation goes to that mailbox,
      and whoever holds it can accept. Invitations are limited to 20 an hour
      per inviter; those past the limit are queued and sent as the limit
-     allows, and the report lists any still waiting,
+     allows, after Import too. A queued one ends when a later decision
+     overrules it: the person is removed, an invitation to them is revoked,
+     the inviter is removed as an org-admin or the workspace is archived. The
+     report is to list any still waiting (not built yet),
    - choose **Leave unassigned**.
 4. Every matched person who appears as an assignee is added to the destination
    board with **modify** access. People who appear only as comment authors or
@@ -2845,7 +2852,7 @@ cannot tell an org-admin from a member.
 | **Scope** `/imports/:id/scope` | [§6](#6-choosing-what-to-import): projects or boards with counts, epics with counts, filters, the JQL box, closed-work choice, running total, limit warnings, restricted-issue count and opt-in. **Fetch** |
 | **Fetching** (on `/imports/:id`) | Progress bar by phase (issues, comments, changelog), live; **Cancel** |
 | **Rewrite or import** `/imports/:id/paths` | [§6A.2](#6a2-the-choice-and-the-recommendation): one row per epic and per no-epic group, with not-started / started / done counts, file counts, the quality signals and what will happen to each; **Leave in Jira** with a reason, **Rewrite without files**; the sentence that not-started work is always rewritten, the supported runtimes, and the note that rewritten text and files go to the team's agent and its model provider |
-| **Mapping** `/imports/:id/mapping` | Tabs: *Boards* (one or many, names; every board is AI-optimized), *Status* (each Jira status to one of the five columns, with the column each status ends in), *Issue types and hierarchy*, *Priority*, *Size*, *People* (with the note beside each **Invite** that accepting gives an Organization seat), *Labels*, *Fields* ([§11](#11-mapping-additional-fields)), *Sections*. Every tab shows only values that occur, with counts. **Save as preset** |
+| **Mapping** `/imports/:id/mapping` | Tabs: *Boards* (one or many, names; every board is AI-optimized), *Status* (each Jira status to one of the five columns, with the column each status ends in), *Issue types and hierarchy*, *Priority*, *Size*, *People* (with the note above the list that accepting an invitation gives an Organization seat), *Labels*, *Fields* ([§11](#11-mapping-additional-fields)), *Sections*. Every tab shows only values that occur, with counts. **Save as preset** |
 | **Preview** `/imports/:id/preview` | Per destination board: task counts by column and type, goals, comments, labels, people added, attachments to copy and to leave as links (with the reasons and the quota they use), dependency links that will be dropped to break cycles, and the epics and issue counts that will be rewritten; **sample cards** (ten issues chosen to cover each type and status) rendered with the real task card component; warnings grouped by kind with the issues they affect; blocking errors that must be fixed before **Import** is enabled |
 | **Run** `/imports/:id` | During import: progress per board, then file-copy progress, with **Retry failed files**. After: the rewrites, each with its state and destination board, and the command to run them in the importer's agent, for the runtime chosen in a picker remembered per user, with a link to that runtime's import plugin ([§16A.3](#16a3-the-variants)); **Rebuild bundle** after a mapping change; the report ([§21](#21-telemetry-audit-log-and-the-import-report)), **Open board**, **Retry this board**, **Download all Jira data**, **Undo import**, **Delete stored credential**. Phase 3 adds **Re-sync changes**, conflicts, **Changed after rewrite**, **Deleted in Stride** and **Finish migration** |
 | **Rewrite** `/imports/:id/rewrites/:rewrite_id` | [§6A.7](#6a7-sign-off): the draft as task cards with every agent-facing field in full, the coverage report with its warnings and the files the model never saw, the reviewer's findings under *Reported by the agent*, each Jira issue with its text, the tasks citing it and a **Reviewed** tick, each source file with the tasks it goes to, the people assigned in Jira; **Sign off**, **Send back**, **Leave out** (a task), **Mark dropped**, **Confirm**, **Leave in Jira** (the epic) |

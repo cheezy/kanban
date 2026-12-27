@@ -612,6 +612,10 @@ defmodule KanbanWeb.ImportLive.MappingTest do
       assert has_element?(view, "#mapping-label-count", "2 labels")
       assert has_element?(view, "#mapping-label-#{id("team-60")}")
       refute has_element?(view, "#mapping-label-#{id("team-7")}")
+
+      # A search of another shape is an empty one, and the page goes on.
+      render_change(view, "search", %{"search" => ["x"]})
+      assert has_element?(view, "#mapping-label-count", "Showing the first 50 of")
     end
 
     test "Jira's text is escaped", ctx do

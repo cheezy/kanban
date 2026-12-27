@@ -21,6 +21,13 @@ defmodule Kanban.Workspaces.InvitationRevocation do
   ignoring case and surrounding space, or when the user registered through it
   (`registered_user_id`).
 
+  An invitation chosen on the People tab of a Jira import can wait hours to be
+  sent, and has no row here until then. `revoke/1` ends those too
+  (`Kanban.Imports.People.Waiting.withdraw/2`), so each of `addressed_to/2`,
+  `to_workspace/1` and `sent_by/2` returns both: the query of the open
+  invitations and which waiting ones go with them. Deleting an account
+  withdraws only the waiting ones (`withdraw_waiting/1`).
+
   Acceptance locks the invitation row before the Organization row and the
   workspace member row, so the caller locks the rows with `lock/1` at the
   start of its transaction, before it takes any of those locks, and revokes
@@ -31,54 +38,73 @@ defmodule Kanban.Workspaces.InvitationRevocation do
   import Ecto.Query, warn: false
 
   alias Kanban.Accounts.User
+  alias Kanban.Imports.People.Waiting
+  alias Kanban.Organizations.OrganizationMember
   alias Kanban.Repo
   alias Kanban.Workspaces.Invitation
   alias Kanban.Workspaces.Workspace
+
+  @enforce_keys [:query, :waiting]
+  defstruct [:query, :waiting]
+
+  @typedoc """
+  The invitations a change makes stale: `query` matches the open ones, and
+  `waiting` names the ones not sent yet, as arguments of
+  `Kanban.Imports.People.Waiting.withdraw/2`.
+  """
+  @type t :: %__MODULE__{query: Ecto.Query.t(), waiting: {Waiting.scope(), Waiting.whose()}}
 
   @doc """
   Open invitations addressed to the user with `user_id`, in the workspaces
   `scope` names: `{:organization, id}` for every workspace of an Organization,
   archived ones included, or `{:workspace, id}` for one workspace.
   """
-  @spec addressed_to(integer(), {:organization | :workspace, integer()}) :: Ecto.Query.t()
+  @spec addressed_to(integer(), {:organization | :workspace, integer()}) :: t()
   def addressed_to(user_id, scope) when is_integer(user_id) do
     email = user_id |> user_email() |> Invitation.normalize_email()
 
-    from(i in Invitation.open_query(),
-      where: i.workspace_id in subquery(workspace_ids(scope)),
-      where: i.registered_user_id == ^user_id or i.email == ^(email || "")
-    )
+    query =
+      from(i in Invitation.open_query(),
+        where: i.workspace_id in subquery(workspace_ids(scope)),
+        where: i.registered_user_id == ^user_id or i.email == ^(email || "")
+      )
+
+    %__MODULE__{query: query, waiting: {scope, {:address, email}}}
   end
 
   @doc "Every open invitation to the workspace with `workspace_id`."
-  @spec to_workspace(integer()) :: Ecto.Query.t()
+  @spec to_workspace(integer()) :: t()
   def to_workspace(workspace_id) when is_integer(workspace_id) do
-    from(i in Invitation.open_query(), where: i.workspace_id == ^workspace_id)
+    query = from(i in Invitation.open_query(), where: i.workspace_id == ^workspace_id)
+    %__MODULE__{query: query, waiting: {{:workspace, workspace_id}, :everyone}}
   end
 
   @doc """
   Open invitations the user with `user_id` sent in the workspaces of the
   Organization `organization_id`.
   """
-  @spec sent_by(integer(), integer()) :: Ecto.Query.t()
+  @spec sent_by(integer(), integer()) :: t()
   def sent_by(user_id, organization_id) when is_integer(user_id) do
-    from(i in Invitation.open_query(),
-      where: i.invited_by_id == ^user_id,
-      where: i.workspace_id in subquery(workspace_ids({:organization, organization_id}))
-    )
+    scope = {:organization, organization_id}
+
+    query =
+      from(i in Invitation.open_query(),
+        where: i.invited_by_id == ^user_id,
+        where: i.workspace_id in subquery(workspace_ids(scope))
+      )
+
+    %__MODULE__{query: query, waiting: {scope, {:inviter, user_id}}}
   end
 
   @doc """
-  Locks the invitations each query matches, in id order. Call it inside the
-  transaction, before the Organization or workspace member locks. Returns
-  `:ok`.
+  Locks the invitations each of `invitations`, or a query of invitations,
+  matches, in id order. Call it inside the transaction, before the
+  Organization or workspace member locks. Returns `:ok`.
   """
-  @spec lock([Ecto.Query.t()]) :: :ok
-  def lock(queries) when is_list(queries) do
-    queries
-    |> Enum.flat_map(fn query ->
-      query |> select([i], i.id) |> Repo.all()
-    end)
+  @spec lock([t() | Ecto.Query.t()]) :: :ok
+  def lock(invitations) when is_list(invitations) do
+    invitations
+    |> Enum.flat_map(fn one -> one |> query() |> select([i], i.id) |> Repo.all() end)
     |> Enum.uniq()
     |> Enum.sort()
     |> case do
@@ -94,18 +120,40 @@ defmodule Kanban.Workspaces.InvitationRevocation do
     end
   end
 
+  defp query(%__MODULE__{query: query}), do: query
+  defp query(query), do: query
+
   @doc """
-  Revokes every invitation the queries match. Call it inside the transaction
-  that made the change. Returns the number revoked.
+  Revokes every invitation `invitations` match, and withdraws the ones still
+  waiting to be sent. Call it inside the transaction that made the change.
+  Returns the number revoked, the withdrawn ones not counted.
   """
-  @spec revoke([Ecto.Query.t()]) :: non_neg_integer()
-  def revoke(queries) when is_list(queries) do
+  @spec revoke([t()]) :: non_neg_integer()
+  def revoke(invitations) when is_list(invitations) do
     now = DateTime.utc_now(:second)
 
-    Enum.reduce(queries, 0, fn query, total ->
+    Enum.reduce(invitations, 0, fn %__MODULE__{query: query, waiting: {scope, whose}}, total ->
       {count, _} = Repo.update_all(query, set: [revoked_at: now, updated_at: now])
+      Waiting.withdraw(scope, whose)
       total + count
     end)
+  end
+
+  @doc """
+  Withdraws the invitations still waiting to be sent to a member of an
+  Organization whose account is being deleted, in every workspace of it.
+  Without it, the import of an Organization they belonged to would email them
+  hours after they left. Call it in the deleting transaction, before the user
+  row and the membership go. The invitations they already received stay open,
+  as for anybody. Returns how many were withdrawn.
+  """
+  @spec withdraw_waiting(integer()) :: non_neg_integer()
+  def withdraw_waiting(user_id) when is_integer(user_id) do
+    address = {:address, user_email(user_id)}
+
+    from(m in OrganizationMember, where: m.user_id == ^user_id, select: m.organization_id)
+    |> Repo.all()
+    |> Enum.sum_by(&Waiting.withdraw({:organization, &1}, address))
   end
 
   defp workspace_ids({:organization, organization_id}),

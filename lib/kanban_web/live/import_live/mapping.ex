@@ -30,7 +30,9 @@ defmodule KanbanWeb.ImportLive.Mapping do
   The tabs are in the address (`?tab=`), one form at a time.
   `KanbanWeb.ImportLive.MappingForm` reads the forms,
   `KanbanWeb.ImportLive.MappingParts` renders them and
-  `KanbanWeb.ImportLive.MappingMessages` holds the words.
+  `KanbanWeb.ImportLive.MappingMessages` holds the words. The People tab, where
+  unmatched people are invited, changes nothing of the mapping and keeps its own
+  state (`KanbanWeb.ImportLive.MappingPeople`).
   """
   use KanbanWeb, :live_view
 
@@ -38,6 +40,8 @@ defmodule KanbanWeb.ImportLive.Mapping do
   alias KanbanWeb.ImportLive.MappingForm
   alias KanbanWeb.ImportLive.MappingMessages
   alias KanbanWeb.ImportLive.MappingParts
+  alias KanbanWeb.ImportLive.MappingPeople
+  alias KanbanWeb.ImportLive.MappingPeopleParts
   alias KanbanWeb.ImportLive.Refusal
 
   # The most labels shown at once. The search finds the others.
@@ -82,6 +86,7 @@ defmodule KanbanWeb.ImportLive.Mapping do
       labels: [],
       found: 0
     )
+    |> MappingPeople.init()
     |> close_editor()
     |> load()
   end
@@ -89,7 +94,12 @@ defmodule KanbanWeb.ImportLive.Mapping do
   @impl true
   def handle_params(params, _uri, socket) do
     socket = socket |> assign(:tab, MappingForm.tab(params["tab"])) |> close_editor()
-    {:noreply, if(socket.assigns.overview, do: with_rights(socket, & &1), else: socket)}
+
+    {:noreply,
+     if(socket.assigns.overview,
+       do: with_rights(socket, &MappingPeople.open/1),
+       else: MappingPeople.open(socket)
+     )}
   end
 
   # Runs `show` on the socket when the caller may still see the run. The lists
@@ -97,9 +107,11 @@ defmodule KanbanWeb.ImportLive.Mapping do
   defp with_rights(socket, show) do
     case Imports.get_run(socket.assigns.current_scope, socket.assigns.run.id) do
       {:ok, _run} -> show.(socket)
-      {:error, :not_found} -> socket |> assign(overview: nil, labels: []) |> missing_navigate()
+      {:error, :not_found} -> socket |> forget() |> missing_navigate()
     end
   end
+
+  defp forget(socket), do: assign(socket, overview: nil, labels: [], people: nil)
 
   # A load still running is stopped first, so a page never runs two at once.
   defp load(%{assigns: %{run: %{status: :fetched, id: id}}} = socket) do
@@ -116,8 +128,8 @@ defmodule KanbanWeb.ImportLive.Mapping do
   defp load(socket) do
     socket
     |> cancel_async(:overview)
-    |> assign(overview: nil, drafts: %{}, loading?: false, failed?: false)
-    |> assign(changed_elsewhere?: false)
+    |> forget()
+    |> assign(drafts: %{}, loading?: false, failed?: false, changed_elsewhere?: false)
     |> close_editor()
   end
 
@@ -142,6 +154,15 @@ defmodule KanbanWeb.ImportLive.Mapping do
   def handle_async(:overview, {:exit, _reason}, socket),
     do: {:noreply, assign(socket, overview: nil, loading?: false, failed?: true)}
 
+  def handle_async(:people, {:ok, {:ok, view}}, socket),
+    do: {:noreply, MappingPeople.loaded(view, socket)}
+
+  def handle_async(:people, {:ok, {:error, :not_found}}, socket),
+    do: {:noreply, socket |> forget() |> missing_navigate()}
+
+  def handle_async(:people, {:exit, _reason}, socket),
+    do: {:noreply, MappingPeople.failed(socket)}
+
   # Picks stay on the version they were made on, so when the mapping was changed
   # elsewhere while the lists were read, saving them is refused.
   defp assign_version(%{assigns: %{version: shown}} = socket, version) do
@@ -160,19 +181,32 @@ defmodule KanbanWeb.ImportLive.Mapping do
   def handle_event(_event, _params, %{assigns: %{overview: nil}} = socket),
     do: {:noreply, socket}
 
+  # Inviting changes nothing of the mapping, so it does not wait for the lists.
+  def handle_event("invite", params, %{assigns: %{tab: :people}} = socket) do
+    case MappingPeople.invite(params["id"], socket) do
+      {:ok, socket} -> {:noreply, socket}
+      {:error, reason, socket} -> not_invited(reason, socket)
+    end
+  end
+
+  def handle_event("search_people", params, %{assigns: %{tab: :people}} = socket),
+    do: {:noreply, with_rights(socket, &MappingPeople.search(params, &1))}
+
   def handle_event(event, params, %{assigns: %{loading?: true}} = socket),
     do: {:noreply, not_saved(event, params, socket)}
 
   def handle_event("reload", _params, socket), do: {:noreply, start_over(socket)}
 
   def handle_event("search", params, socket) do
-    query = if is_binary(params["search"]["query"]), do: params["search"]["query"], else: ""
-    socket = socket |> assign(:query, query) |> close_editor()
+    socket = socket |> assign(:query, MappingForm.query(params, "search")) |> close_editor()
     {:noreply, with_rights(socket, &assign_labels/1)}
   end
 
   def handle_event(event, params, %{assigns: %{tab: :labels}} = socket),
     do: handle_label(event, params, socket)
+
+  # The People tab has no table to pick in or save.
+  def handle_event(_event, _params, %{assigns: %{tab: :people}} = socket), do: {:noreply, socket}
 
   # Picks from a form of an older version would undo what was saved since.
   def handle_event("change", %{"mapping" => %{} = params}, socket) do
@@ -325,6 +359,14 @@ defmodule KanbanWeb.ImportLive.Mapping do
   # of reach.
   defp saved({:error, _hidden}, socket), do: {:noreply, refuse_hidden(socket)}
 
+  # The page reacts as to a refused save, with words about the invitation.
+  defp not_invited(reason, socket) when reason in [:forbidden, :not_fetched, :stale] do
+    {:noreply, socket} = saved({:error, reason}, socket)
+    {:noreply, put_flash(socket, :error, MappingMessages.not_invited(reason))}
+  end
+
+  defp not_invited(reason, socket), do: saved({:error, reason}, socket)
+
   # The label that already has the name, so the page can offer to merge into it.
   defp merge_target(reasons, %{editing: id, overview: overview}) when is_binary(id) do
     Enum.find_value(reasons, fn
@@ -348,8 +390,10 @@ defmodule KanbanWeb.ImportLive.Mapping do
 
   defp run_updated(%{assigns: %{run: run}} = socket, shown) do
     cond do
-      run.status != shown.status -> settled(socket)
-      run.mapping_version == shown.mapping_version -> socket
+      # The People tab of a run that was still being fetched had nobody to load.
+      run.status != shown.status -> socket |> settled() |> MappingPeople.open()
+      # Somebody was invited, or an invitation was sent.
+      run.mapping_version == shown.mapping_version -> MappingPeople.open(socket)
       true -> mapping_changed(socket)
     end
   end

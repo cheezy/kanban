@@ -5087,6 +5087,7 @@ msgstr "アーカイブ前に「Done」到達"
 #: lib/kanban_web/components/archive_filter_chips.ex
 #: lib/kanban_web/components/board_filter_bar.ex
 #: lib/kanban_web/live/archive_live/index.html.heex
+#: lib/kanban_web/live/import_live/mapping_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Assignee"
 msgstr "担当者"
@@ -10836,11 +10837,6 @@ msgstr "招待が見つかりません。"
 #, elixir-autogen, elixir-format
 msgid "Invitation revoked."
 msgstr "招待を取り消しました。"
-
-#: lib/kanban_web/live/workspace_live/settings.ex
-#, elixir-autogen, elixir-format
-msgid "Invitation sent again."
-msgstr "招待を再送信しました。"
 
 #: lib/kanban_web/live/board_live/membership.ex
 #: lib/kanban_web/live/workspace_live/settings.ex
@@ -20488,6 +20484,7 @@ msgid "%{count} fetched issue, each counted once below"
 msgid_plural "%{count} fetched issues, each counted once below"
 msgstr[0] "取得した課題 %{count} 件（それぞれ下で一度だけ数えます）"
 
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
 #: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
 msgid "A Jira person with no name"
@@ -20513,6 +20510,7 @@ msgstr "エージェントが除外"
 msgid "Dropped by the person signing off"
 msgstr "承認者が除外"
 
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
 #: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
 msgid "Everyone the issues name was matched to a Stride user."
@@ -22538,6 +22536,7 @@ msgid "Only the issues imported directly count here. Work that has not started i
 msgstr "ここで数えるのは直接インポートされる課題だけです。未着手の作業は代わりに書き直されるため、そこにしかない値は表示されません。"
 
 #: lib/kanban_web/live/import_live/mapping.html.heex
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Reading the fetched issues…"
 msgstr "取得した課題を読み込んでいます…"
@@ -22704,8 +22703,146 @@ msgid "This import was cancelled, so its mapping can no longer be changed."
 msgstr "このインポートはキャンセルされたため、マッピングはもう変更できません。"
 
 #: lib/kanban_web/live/import_live/mapping_parts.ex
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
 #, elixir-autogen, elixir-format
 msgctxt "Jira"
 msgid "%{count} issue"
 msgid_plural "%{count} issues"
 msgstr[0] "課題 %{count} 件"
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person is matched already."
+msgid_plural "%{count} people are matched already."
+msgstr[0] "%{count} 人はすでに一致しています。"
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person not matched"
+msgid_plural "%{count} people not matched"
+msgstr[0] "%{count} 人が一致していません"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "An invitation to this address is waiting to be sent."
+msgstr "このアドレスへの招待は送信待ちです。"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Changed an issue"
+msgstr "課題を変更"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Commented"
+msgstr "コメントを投稿"
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Find a person"
+msgstr "人を検索"
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Invite"
+msgstr "招待"
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Invite %{name}"
+msgstr "%{name} を招待"
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Invite the people your Jira issues name who are not in your Organization yet. Whoever accepts before you choose Import is matched to their issues."
+msgstr "Jira の課題に登場する人のうち、まだ組織にいない人を招待します。「インポート」を選ぶ前に承諾した人は、自分の課題に一致します。"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Invited"
+msgstr "招待済み"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Jira hides this person's email address, so they cannot be invited."
+msgstr "Jira がこの人のメールアドレスを非表示にしているため、招待できません。"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can invite people."
+msgstr "招待できるのは組織管理者だけです。"
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Only so many invitations go out an hour. The others wait and are sent by themselves, also after Import."
+msgstr "1 時間に送信できる招待の数には上限があります。残りは待機し、インポート後でも自動的に送信されます。"
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "People"
+msgstr "人"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Reporter"
+msgstr "報告者"
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Showing the first %{shown} of %{found} people. Search to find the others."
+msgstr "%{found} 人中、最初の %{shown} 人を表示しています。残りは検索してください。"
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The addresses come from Jira and are not verified: whoever holds the mailbox can accept. Accepting takes a seat in your Organization, as a guest of this workspace."
+msgstr "アドレスは Jira から取得したもので、確認されていません。そのメールボックスを使える人なら誰でも承諾できます。承諾すると、このワークスペースのゲストとして組織の枠を 1 つ使用します。"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The import has moved on, so nobody was invited."
+msgstr "インポートが先に進んだため、誰も招待されませんでした。"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The import no longer names this person, so nobody was invited."
+msgstr "この人はインポートに含まれなくなったため、誰も招待されませんでした。"
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The issues name nobody."
+msgstr "課題には誰も登場しません。"
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The people could not be loaded. Reload the page to try again."
+msgstr "人の一覧を読み込めませんでした。ページを再読み込みしてもう一度お試しください。"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This address has an open invitation already."
+msgstr "このアドレスにはすでに有効な招待があります。"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This is not a valid email address."
+msgstr "有効なメールアドレスではありません。"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This person is matched already."
+msgstr "この人はすでに一致しています。"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting to be sent"
+msgstr "送信待ち"
+
+#: lib/kanban_web/live/import_live/mapping_people.ex
+#, elixir-autogen, elixir-format
+msgid "The invitation is queued."
+msgstr "招待を送信待ちに追加しました。"
+
+#: lib/kanban_web/live/workspace_live/settings.ex
+#, elixir-autogen, elixir-format
+msgid "A new invitation link is being emailed. The earlier link no longer works."
+msgstr "新しい招待リンクをメールで送信しています。以前のリンクは使えなくなりました。"

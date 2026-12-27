@@ -19,11 +19,11 @@ defmodule KanbanWeb.ImportLive.MappingFormTest do
 
   defp id(key), do: Overview.row_id(key)
 
-  test "tab/1 knows the four tabs, and shows the first for anything else" do
-    assert Enum.map(~w(status types priority labels), &MappingForm.tab/1) ==
-             [:status, :types, :priority, :labels]
+  test "tab/1 knows the five tabs, and shows the first for anything else" do
+    assert Enum.map(~w(status types priority labels people), &MappingForm.tab/1) ==
+             [:status, :types, :priority, :labels, :people]
 
-    for name <- [nil, "people", %{}, "Elixir.System"],
+    for name <- [nil, "person", %{}, "Elixir.System"],
         do: assert(MappingForm.tab(name) == :status)
   end
 
@@ -92,6 +92,19 @@ defmodule KanbanWeb.ImportLive.MappingFormTest do
 
     assert MappingForm.label_params(%{"name" => ["x"]}) == %{name: "", color: ""}
     assert MappingForm.label_params("x") == %{name: "", color: ""}
+  end
+
+  test "query/2 reads what a search form sent, whatever its shape" do
+    assert MappingForm.query(%{"search" => %{"query" => "api"}}, "search") == "api"
+
+    for params <- [
+          %{},
+          %{"people" => %{"query" => "api"}},
+          %{"search" => "api"},
+          %{"search" => ["api"]},
+          %{"search" => %{"query" => ["api"]}}
+        ],
+        do: assert(MappingForm.query(params, "search") == "")
   end
 
   test "search/3 finds a label by its Jira name or its new one, in any case" do

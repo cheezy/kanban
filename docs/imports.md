@@ -242,7 +242,7 @@ goes to your team's agent and its model provider.
 
 **Mapping**, linked from the run page and from the preview, shows what each
 Jira value of the work imported directly becomes. Every value starts with a
-default, so you can skip the page when the preview looks right. It has four
+default, so you can skip the page when the preview looks right. It has five
 tabs:
 
 - **Status**: the column each status goes to, Backlog, Doing, Review or Done.
@@ -257,18 +257,48 @@ tabs:
 - **Labels**: each label's name and color. Give a label the name of another
   one to merge the two. **Separate** undoes the merge: the label has the name,
   the color and the labels merged into it that it had before.
+- **People**: the people the fetched issues name who match nobody in your
+  Organization. See [Invite unmatched people](#invite-unmatched-people).
 
 A status whose name is not its column's brings a label with that name, such as
 `jira-status: QA Testing`, so moving a status can add or remove a label. A move
 that would undo a merge you made, or bring a second label of one name, is
 refused until you change the label.
 
-Choose **Save** on each tab you change. A change that is refused says why, and
-nothing of it is saved. An open preview shows a saved change at once. When
-somebody else saves the mapping while you have picks you have not saved, the
-page says so and does not overwrite their change. The mapping can be changed
-until **Import** is chosen. It applies to the work imported directly, not to
-the work being rewritten.
+Choose **Save** on each of the first three tabs you change; a label is saved
+when you save its editor, and inviting somebody needs no save. A change that is
+refused says why, and nothing of it is saved. An open preview shows a saved
+change at once. When somebody else saves the mapping while you have picks you
+have not saved, the page says so and does not overwrite their change. The
+mapping can be changed until **Import** is chosen. It applies to the work
+imported directly, not to the work being rewritten.
+
+### Invite unmatched people
+
+Import assigns work to a person only when their Jira email address belongs to
+an enabled member of your Organization. The **People** tab of the Mapping page
+lists everybody else the fetched issues name, with **Invite** beside each
+address Jira shows. Jira can hide a person's address; that person cannot be
+invited from here.
+
+**Invite** sends a workspace invitation, the same one the workspace settings
+send. Whoever accepts takes a seat in your Organization as a guest of the
+workspace, and is on no board until Import adds them. The address comes from
+Jira and is not verified, so whoever holds that mailbox can accept.
+
+- Somebody who accepts before **Import** is chosen is matched, and gets their
+  work. Import matches people as it writes each board, so somebody who accepts
+  later gets their work only on boards not written yet. On the others it stays
+  unassigned.
+- Only so many invitations go out an hour for each person who invites. The
+  others show as **Waiting to be sent** and are sent as the limit allows, also
+  after Import. One that waits is not sent when the import fails, is cancelled
+  or is undone, when the person who chose Invite is no longer an org-admin, or
+  when, in the meantime, the person is removed from your Organization, deletes
+  their account while a member of it, or has an invitation revoked.
+- If the email does not arrive, choose **Resend** beside the invitation in the
+  workspace settings. The People tab shows a person as **Invited** once their
+  invitation is made, whether or not the email got through.
 
 ### 5. Preview and Import
 
@@ -448,7 +478,8 @@ page. The work already imported for that epic stays.
 
 - Importing, signing off and undoing send nothing: no email, push
   notification, webhook, notification or decision is created. Board pages
-  that are open reload, and that is all.
+  that are open reload, and that is all. **Invite** is the exception: it sends
+  one email to the address you chose.
 - Every step is recorded in the Organization audit log as an `import_` event:
   the connection saved or deleted, the run started, imported or undone, the
   bundle fetched, a source file downloaded, the draft submitted, each rewrite signed off or left in
@@ -468,7 +499,7 @@ does not yet:
 - rewrite with any agent runtime other than Claude Code;
 - connect to Jira Data Center or sign in with OAuth: Jira Cloud with a
   classic API token only;
-- offer custom field mapping or **Invite** for unmatched people;
+- offer custom field mapping, or matching a person to a Stride user by hand;
 - discard a draft, rebuild a bundle or download all the Jira data;
 - re-sync with Jira, finish a migration or mark issues moved to Stride.
 

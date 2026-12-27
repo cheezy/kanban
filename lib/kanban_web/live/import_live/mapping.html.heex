@@ -20,7 +20,7 @@
         )}
       </p>
       <p
-        :if={@run.status == :fetched}
+        :if={@run.status == :fetched and @tab != :people}
         id="mapping-direct-only"
         style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); max-width: 720px; text-wrap: pretty; line-height: 1.55;"
       >
@@ -86,7 +86,7 @@
       <MappingParts.tabs run_id={@run.id} tab={@tab} drafts={@drafts} />
 
       <MappingParts.table_form
-        :if={@tab != :labels}
+        :if={@tab not in [:labels, :people]}
         tab={@tab}
         overview={@overview}
         version={@version}
@@ -105,6 +105,12 @@
         merge_into={@merge_into}
         errors={@errors}
         loading={@loading?}
+      />
+      <MappingPeopleParts.people
+        :if={@tab == :people}
+        people={@people}
+        query={@people_query}
+        failed={@people_failed?}
       />
     </div>
   </div>

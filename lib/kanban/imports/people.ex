@@ -10,7 +10,9 @@ defmodule Kanban.Imports.People do
       `account_type` other than `"atlassian"`) are left out. Until the Jira
       normaliser keeps `accountType` on `Kanban.Imports.Item.person`, which
       it does not yet, every person with an account id is collected.
-    * `match/3` matches them by email, ignoring case, to **enabled** members
+    * `match/3` matches them by email, ignoring case and the space around it, as
+      invitations do (`Kanban.Workspaces.Invitation.normalize_email/1`), to
+      **enabled** members
       of the destination workspace's Organization, and in a personal
       workspace only to the importer. Jira emails are never looked up among
       all accounts, so a crafted site cannot find out which addresses have
@@ -21,21 +23,28 @@ defmodule Kanban.Imports.People do
       through `Kanban.Boards.OrgBoardMembers.lock_and_check/3` and is checked
       again for an enabled account, since the match may have been chosen days
       earlier. Whoever fails is listed as not added, and the import goes on.
+    * `invite/4` invites an unmatched person to the workspace by email, before
+      Import (`Kanban.Imports.People.Invites`). Whoever accepts by then is
+      matched like any other member.
 
   Unmatched people carry no reason: "no account", "disabled account" and
   "outside the Organization" look the same, so the report cannot be used to
-  enumerate accounts. Nobody is invited here; Invite is phase 1b.
+  enumerate accounts.
   """
 
   import Ecto.Query, only: [from: 2]
 
+  alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
   alias Kanban.Boards.BoardUser
   alias Kanban.Boards.OrgBoardMembers
   alias Kanban.ChangesetText
   alias Kanban.Imports.Item
+  alias Kanban.Imports.People.Invites
+  alias Kanban.Imports.Run
   alias Kanban.Organizations.OrganizationMember
   alias Kanban.Repo
+  alias Kanban.Workspaces.Invitation
   alias Kanban.Workspaces.Workspace
 
   @typedoc "How an issue refers to a person."
@@ -106,6 +115,11 @@ defmodule Kanban.Imports.People do
       unmatched: for({:unmatched, person} <- results, do: person)
     }
   end
+
+  @doc "See `Kanban.Imports.People.Invites.invite/4`."
+  @spec invite(Scope.t() | nil, Run.t(), String.t(), keyword()) ::
+          :ok | {:error, Invites.error()}
+  defdelegate invite(scope, run, account_id, opts \\ []), to: Invites
 
   @doc """
   Adds the matched assignees among `matches` to the board `board_id` with
@@ -193,16 +207,28 @@ defmodule Kanban.Imports.People do
   # -- matching ----------------------------------------------------------------
 
   defp match_person(person, users) do
-    case Map.get(users, email_key(person.email)) do
+    case users |> Map.get(email_key(person.email), []) |> pick(person.email) do
       nil -> {:unmatched, person}
-      user_id -> {:matched, %{person: person, user_id: user_id}}
+      {_email, user_id} -> {:matched, %{person: person, user_id: user_id}}
     end
   end
 
-  # Downcased email => user id, for the users the workspace allows to match.
+  # Two accounts can have addresses that differ to PostgreSQL and not to
+  # `email_key/1`, such as Ύ and ύ. Then only the one spelled as in Jira is the
+  # person, or nobody is: a guess could hand somebody's work to a look-alike.
+  defp pick([only], _email), do: only
+
+  defp pick(users, email),
+    do: Enum.find(users, fn {address, _id} -> spelling(address) == spelling(email) end)
+
+  defp spelling(nil), do: nil
+  defp spelling(email), do: email |> String.trim() |> String.downcase(:ascii)
+
+  # The key of an email => the email and id of each user with it, for the users
+  # the workspace allows to match.
   defp candidates(%Workspace{organization_id: nil}, _people, %User{} = importer) do
     case {importer.disabled_at, email_key(importer.email)} do
-      {nil, key} when is_binary(key) -> %{key => importer.id}
+      {nil, key} when is_binary(key) -> %{key => [{importer.email, importer.id}]}
       _disabled_or_no_email -> %{}
     end
   end
@@ -215,22 +241,29 @@ defmodule Kanban.Imports.People do
     end
   end
 
+  # `email_key/1` decides who matches, as it does when an invitation is
+  # accepted. PostgreSQL and Elixir lower-case a few letters differently (İ is
+  # one), so the query only narrows the members down: a member whose address has
+  # a letter outside ASCII is always read.
   defp organization_users(organization_id, emails) do
     from(u in User,
       join: m in OrganizationMember,
       on: m.user_id == u.id,
+      where: m.organization_id == ^organization_id and is_nil(u.disabled_at),
       where:
-        m.organization_id == ^organization_id and u.email in ^emails and is_nil(u.disabled_at),
+        u.email in ^emails or
+          fragment("octet_length(?::text) <> char_length(?::text)", u.email, u.email),
       select: {u.email, u.id}
     )
     |> Repo.all()
-    |> Map.new(fn {email, id} -> {String.downcase(email), id} end)
+    |> Enum.group_by(fn {email, _id} -> email_key(email) end)
   end
 
   # An email is used only when it is a string PostgreSQL can hold; anything
-  # else is no email, so it never reaches a query.
+  # else is no email, so it never reaches a query. Two spellings are one address
+  # by the invitations' rule, or somebody could accept and still not match.
   defp email_key(email) when is_binary(email) and email != "" do
-    if ChangesetText.storable?(email), do: String.downcase(email)
+    if ChangesetText.storable?(email), do: Invitation.normalize_email(email)
   end
 
   defp email_key(_email), do: nil

@@ -6,7 +6,8 @@ defmodule Kanban.Imports do
   import pages, workers and rewrite API call only this module, which
   delegates to the focused modules beside it (`Kanban.Imports.Page`,
   `Kanban.Imports.Scoping`, `Kanban.Imports.Fetch`, `Kanban.Imports.Paths`,
-  `Kanban.Imports.MappingChoice`, `Kanban.Imports.Importing`, `Kanban.Imports.Rewrites`,
+  `Kanban.Imports.MappingChoice`, `Kanban.Imports.People.Invites`,
+  `Kanban.Imports.Importing`, `Kanban.Imports.Rewrites`,
   `Kanban.Imports.Review`, `Kanban.Imports.Attachments.Retry`,
   `Kanban.Imports.Undo`). Each action
   that starts or advances an import checks `authorize/4` first: the
@@ -33,6 +34,8 @@ defmodule Kanban.Imports do
   alias Kanban.Imports.MappingChoice
   alias Kanban.Imports.Page
   alias Kanban.Imports.Paths
+  alias Kanban.Imports.People
+  alias Kanban.Imports.People.Invites
   alias Kanban.Imports.Planner
   alias Kanban.Imports.Policy
   alias Kanban.Imports.Queries
@@ -162,6 +165,16 @@ defmodule Kanban.Imports do
   @spec save_mapping(Scope.t() | nil, Run.t(), integer(), Validation.change(), keyword()) ::
           {:ok, Run.t()} | {:error, MappingChoice.error()}
   defdelegate save_mapping(scope, run, version, change, opts \\ []), to: MappingChoice, as: :save
+
+  @doc "See `Kanban.Imports.People.Invites.load/3`."
+  @spec load_people(Scope.t() | nil, integer(), [People.person()] | nil) ::
+          {:ok, Invites.view() | nil} | {:error, :not_found}
+  defdelegate load_people(scope, run_id, known \\ nil), to: Invites, as: :load
+
+  @doc "See `Kanban.Imports.People.invite/4`."
+  @spec invite_person(Scope.t() | nil, Run.t(), String.t(), keyword()) ::
+          :ok | {:error, Invites.error()}
+  defdelegate invite_person(scope, run, account_id, opts \\ []), to: People, as: :invite
 
   @doc "See `Kanban.Imports.FileChoice.link_only?/1`."
   @spec link_only?(Run.t()) :: boolean()

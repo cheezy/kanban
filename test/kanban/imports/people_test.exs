@@ -143,6 +143,58 @@ defmodule Kanban.Imports.PeopleTest do
       assert [%{person: %{name: "Lower"}}, %{person: %{name: "Mixed"}}] = result.matched
     end
 
+    test "an address with a capital PostgreSQL lower-cases its own way still matches",
+         %{organization: org, workspace: ws, importer: importer} do
+      # Capital i with a dot and capital upsilon with tonos.
+      dotted = member(org, %{email: "İpek@example.com"})
+      greek = member(org, %{email: "Ύdra@example.com"})
+
+      people = [
+        person("Same", "İpek@example.com"),
+        person("Lower", String.downcase("İpek@example.com")),
+        person("Greek", "ύdra@example.com"),
+        person("Plain", "ipek@example.com")
+      ]
+
+      result = People.match(ws, people, importer)
+
+      assert matched_ids(result) == [dotted.id, dotted.id, greek.id]
+      assert unmatched_names(result) == ["Plain"]
+    end
+
+    test "of two accounts whose addresses look alike, only the one spelled the same matches",
+         %{organization: org, workspace: ws, importer: importer} do
+      # A capital i with a dot is, to Elixir, the capital of an i followed by a
+      # combining dot. PostgreSQL's libc never turns one letter into two, on any
+      # system, so both accounts can exist.
+      {capital, small} = {"\u0130", "i\u0307"}
+      one = member(org, %{email: capital <> "pek@example.com"})
+      two = member(org, %{email: small <> "pek@example.com"})
+
+      people = [
+        person("Capital", capital <> "PEK@example.com"),
+        person("Small", small <> "pek@example.com")
+      ]
+
+      assert matched_ids(People.match(ws, people, importer)) == [one.id, two.id]
+
+      # Neither is spelled as in Jira, so nobody is guessed.
+      member(org, %{email: capital <> small <> "@example.com"})
+      member(org, %{email: small <> capital <> "@example.com"})
+
+      result = People.match(ws, [person("Neither", small <> small <> "@example.com")], importer)
+      assert unmatched_names(result) == ["Neither"]
+    end
+
+    test "matches an address with space around it, as accepting an invitation does",
+         %{organization: org, workspace: ws, importer: importer} do
+      ann = member(org, %{email: "ann@example.com"})
+
+      result = People.match(ws, [person("Ann", " ann@example.com\t")], importer)
+
+      assert matched_ids(result) == [ann.id]
+    end
+
     test "Disabled user not matched", %{organization: org, workspace: ws, importer: importer} do
       disabled = org |> member() |> disable()
 

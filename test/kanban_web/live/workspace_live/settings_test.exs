@@ -486,8 +486,9 @@ defmodule KanbanWeb.WorkspaceLive.SettingsTest do
 
       {view, _html} = admin_view(ctx, ~p"/workspace/settings?section=invitations")
 
+      # Nobody knows yet whether the email will leave, so it does not say "sent".
       assert view |> element("#resend-invitation-#{invitation.id}") |> render_click() =~
-               "Invitation sent again."
+               "A new invitation link is being emailed. The earlier link no longer works."
 
       assert Repo.get!(Invitation, invitation.id).token_hash != old_hash
       assert [_resent] = invitation_emails()

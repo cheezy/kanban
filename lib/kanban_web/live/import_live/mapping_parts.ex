@@ -1,9 +1,10 @@
 defmodule KanbanWeb.ImportLive.MappingParts do
   @moduledoc """
   The parts of the Mapping page (`KanbanWeb.ImportLive.Mapping`): the tabs, the
-  table of a status, type or priority tab, and the labels with their editor.
-  Every Jira name is untrusted text and is rendered escaped. The parts use tokens
-  that resolve only inside `.stride-screen`.
+  table of a status, type or priority tab, and the labels with their editor. The
+  People tab is in `KanbanWeb.ImportLive.MappingPeopleParts`. Every Jira name is
+  untrusted text and is rendered escaped. The parts use tokens that resolve only
+  inside `.stride-screen`.
   """
   use KanbanWeb, :html
 
@@ -13,7 +14,7 @@ defmodule KanbanWeb.ImportLive.MappingParts do
   alias KanbanWeb.ImportLive.MappingMessages
   alias KanbanWeb.LabelChip
 
-  @tabs [:status, :types, :priority, :labels]
+  @tabs [:status, :types, :priority, :labels, :people]
 
   attr :run_id, :integer, required: true
   attr :tab, :atom, required: true
@@ -54,6 +55,7 @@ defmodule KanbanWeb.ImportLive.MappingParts do
   defp tab_label(:types), do: gettext("Types")
   defp tab_label(:priority), do: gettext("Priority")
   defp tab_label(:labels), do: gettext("Labels")
+  defp tab_label(:people), do: gettext("People")
 
   attr :errors, :list, required: true
 

@@ -5098,6 +5098,7 @@ msgstr "chegaram a Concluído antes de arquivar"
 #: lib/kanban_web/components/archive_filter_chips.ex
 #: lib/kanban_web/components/board_filter_bar.ex
 #: lib/kanban_web/live/archive_live/index.html.heex
+#: lib/kanban_web/live/import_live/mapping_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Assignee"
 msgstr "Atribuído a"
@@ -10879,11 +10880,6 @@ msgstr "Convite não encontrado."
 #, elixir-autogen, elixir-format
 msgid "Invitation revoked."
 msgstr "Convite revogado."
-
-#: lib/kanban_web/live/workspace_live/settings.ex
-#, elixir-autogen, elixir-format
-msgid "Invitation sent again."
-msgstr "Convite enviado novamente."
 
 #: lib/kanban_web/live/board_live/membership.ex
 #: lib/kanban_web/live/workspace_live/settings.ex
@@ -20594,6 +20590,7 @@ msgid_plural "%{count} fetched issues, each counted once below"
 msgstr[0] "%{count} item obtido, cada um contado uma vez abaixo"
 msgstr[1] "%{count} itens obtidos, cada um contado uma vez abaixo"
 
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
 #: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
 msgid "A Jira person with no name"
@@ -20619,6 +20616,7 @@ msgstr "Descartado pelo agente"
 msgid "Dropped by the person signing off"
 msgstr "Descartado por quem aprovou"
 
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
 #: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
 msgid "Everyone the issues name was matched to a Stride user."
@@ -22670,6 +22668,7 @@ msgid "Only the issues imported directly count here. Work that has not started i
 msgstr "Aqui só contam os itens importados diretamente. O trabalho que ainda não começou é reescrito, por isso um valor que só ele tenha não aparece."
 
 #: lib/kanban_web/live/import_live/mapping.html.heex
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Reading the fetched issues…"
 msgstr "A ler os itens obtidos…"
@@ -22837,9 +22836,149 @@ msgid "This import was cancelled, so its mapping can no longer be changed."
 msgstr "Esta importação foi cancelada, por isso o seu mapeamento já não pode ser alterado."
 
 #: lib/kanban_web/live/import_live/mapping_parts.ex
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
 #, elixir-autogen, elixir-format
 msgctxt "Jira"
 msgid "%{count} issue"
 msgid_plural "%{count} issues"
 msgstr[0] "%{count} item"
 msgstr[1] "%{count} itens"
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person is matched already."
+msgid_plural "%{count} people are matched already."
+msgstr[0] "%{count} pessoa já está associada."
+msgstr[1] "%{count} pessoas já estão associadas."
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person not matched"
+msgid_plural "%{count} people not matched"
+msgstr[0] "%{count} pessoa não associada"
+msgstr[1] "%{count} pessoas não associadas"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "An invitation to this address is waiting to be sent."
+msgstr "Um convite para este endereço está à espera de ser enviado."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Changed an issue"
+msgstr "Alterou um item"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Commented"
+msgstr "Comentou"
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Find a person"
+msgstr "Procurar uma pessoa"
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Invite"
+msgstr "Convidar"
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Invite %{name}"
+msgstr "Convidar %{name}"
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Invite the people your Jira issues name who are not in your Organization yet. Whoever accepts before you choose Import is matched to their issues."
+msgstr "Convide as pessoas citadas nos seus itens do Jira que ainda não estão na sua organização. Quem aceitar antes de você escolher Importar é associado aos seus itens."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Invited"
+msgstr "Convite enviado"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Jira hides this person's email address, so they cannot be invited."
+msgstr "O Jira oculta o e-mail desta pessoa, por isso ela não pode ser convidada."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can invite people."
+msgstr "Só um administrador da organização pode convidar pessoas."
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Only so many invitations go out an hour. The others wait and are sent by themselves, also after Import."
+msgstr "Só um número limitado de convites é enviado por hora. Os outros esperam e são enviados sozinhos, mesmo depois da importação."
+
+#: lib/kanban_web/live/import_live/mapping_parts.ex
+#, elixir-autogen, elixir-format
+msgid "People"
+msgstr "Pessoas"
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Reporter"
+msgstr "Relator"
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Showing the first %{shown} of %{found} people. Search to find the others."
+msgstr "A mostrar as primeiras %{shown} de %{found} pessoas. Pesquise para encontrar as outras."
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The addresses come from Jira and are not verified: whoever holds the mailbox can accept. Accepting takes a seat in your Organization, as a guest of this workspace."
+msgstr "Os endereços vêm do Jira e não são verificados: quem tiver acesso à caixa de correio pode aceitar. Quem aceita ocupa um lugar na sua organização, como convidado deste espaço de trabalho."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The import has moved on, so nobody was invited."
+msgstr "A importação já avançou, por isso ninguém foi convidado."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The import no longer names this person, so nobody was invited."
+msgstr "A importação já não cita esta pessoa, por isso ninguém foi convidado."
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The issues name nobody."
+msgstr "Os itens não citam ninguém."
+
+#: lib/kanban_web/live/import_live/mapping_people_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The people could not be loaded. Reload the page to try again."
+msgstr "Não foi possível carregar as pessoas. Recarregue a página para tentar novamente."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This address has an open invitation already."
+msgstr "Este endereço já tem um convite em aberto."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This is not a valid email address."
+msgstr "Este não é um endereço de e-mail válido."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This person is matched already."
+msgstr "Esta pessoa já está associada."
+
+#: lib/kanban_web/live/import_live/mapping_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting to be sent"
+msgstr "À espera de envio"
+
+#: lib/kanban_web/live/import_live/mapping_people.ex
+#, elixir-autogen, elixir-format
+msgid "The invitation is queued."
+msgstr "O convite está na fila."
+
+#: lib/kanban_web/live/workspace_live/settings.ex
+#, elixir-autogen, elixir-format
+msgid "A new invitation link is being emailed. The earlier link no longer works."
+msgstr "Um novo link de convite está sendo enviado por e-mail. O link anterior não funciona mais."

@@ -237,6 +237,59 @@ defmodule Kanban.Workspaces.InvitationsTest do
       assert {:ok, hash} = Invitation.hash_token(token)
       assert Repo.get!(Invitation, invitation.id).token_hash == hash
     end
+
+    test "an invitation to a board deleted since is not renewed as one to the workspace",
+         %{admin: admin, workspace: ws} do
+      attrs = %{"email" => "bea@example.com", "access" => "modify"}
+      {:ok, sent} = Invitations.invite_to_board(admin, org_board(ws), attrs, url_fun())
+      # What the foreign key does when the board is deleted.
+      sent |> Ecto.Changeset.change(board_id: nil) |> Repo.update!()
+
+      attrs = %{"email" => "bea@example.com", "role" => "member"}
+      assert {:ok, %{id: id}} = Invitations.invite_to_workspace(admin, ws, attrs, url_fun())
+      assert id != sent.id
+      assert Repo.get!(Invitation, sent.id).token_hash == sent.token_hash
+    end
+
+    test "with renew: false an open invitation keeps its link and role",
+         %{admin: admin, workspace: ws} do
+      attrs = %{"email" => "Ann@example.com", "role" => "guest"}
+      again = fn -> Invitations.invite_to_workspace(admin, ws, attrs, url_fun(), renew: false) end
+
+      {invitation, token} = invite!(admin, ws, %{"email" => "ann@example.com"})
+      assert {:error, :already_invited} = again.()
+      assert collect_emails([]) == []
+      assert %{role: :member} = Repo.get!(Invitation, invitation.id)
+      assert {:ok, :sign_in_required} = Invitations.preview(token, nil)
+
+      # One that expired is renewed, and without the option any is.
+      past = :second |> DateTime.utc_now() |> DateTime.add(-1, :day)
+      invitation |> Ecto.Changeset.change(expires_at: past) |> Repo.update!()
+      assert {:ok, %{id: id, role: :guest}} = again.()
+      assert id == invitation.id
+      assert {:ok, %{id: ^id}} = Invitations.invite_to_workspace(admin, ws, attrs, url_fun())
+    end
+
+    test "with renew: false an invitation to a board of the workspace counts too",
+         %{admin: admin, workspace: ws} do
+      board = org_board(ws)
+      attrs = %{"email" => "bea@example.com", "access" => "modify"}
+      {:ok, _} = Invitations.invite_to_board(admin, board, attrs, url_fun())
+
+      attrs = %{"email" => "bea@example.com", "role" => "guest"}
+
+      assert {:error, :already_invited} =
+               Invitations.invite_to_workspace(admin, ws, attrs, url_fun(), renew: false)
+
+      assert {:ok, _} =
+               Invitations.invite_to_workspace(
+                 admin,
+                 ws,
+                 %{attrs | "email" => "cy@example.com"},
+                 url_fun(),
+                 renew: false
+               )
+    end
   end
 
   describe "invite_to_board/4" do

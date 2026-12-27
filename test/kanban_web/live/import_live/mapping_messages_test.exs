@@ -56,6 +56,34 @@ defmodule KanbanWeb.ImportLive.MappingMessagesTest do
              ["Low", "Medium", "High", "Critical"]
   end
 
+  test "role/1 and person_state/1 have a name for each" do
+    roles = Enum.map([:assignee, :reporter, :commenter, :actor], &MappingMessages.role/1)
+    assert length(Enum.uniq(roles)) == 4
+
+    states =
+      Enum.map([:waiting, :invited, :no_email, :bad_email], &MappingMessages.person_state/1)
+
+    assert length(Enum.uniq(states)) == 4
+    assert MappingMessages.person_state(:no_email) =~ "Jira hides"
+  end
+
+  test "not_invited/1 says why for every reason the People tab shows" do
+    reasons = [
+      :unknown_person,
+      :already_matched,
+      :already_invited,
+      :already_waiting,
+      :email_hidden,
+      :email_invalid,
+      :forbidden,
+      :not_fetched
+    ]
+
+    messages = Enum.map(reasons, &MappingMessages.not_invited/1)
+    assert length(Enum.uniq(messages)) == length(reasons)
+    assert MappingMessages.not_invited(:stale) == MappingMessages.not_invited(:not_fetched)
+  end
+
   test "category/1 and type_note/1 say nothing where there is nothing to say" do
     categories = Enum.map(["todo", "in_progress", "review", "done"], &MappingMessages.category/1)
     assert length(Enum.uniq(categories)) == 4

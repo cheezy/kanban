@@ -241,7 +241,9 @@ The invitee gets an email with a link. The link works once and expires in 7
 days. Someone without a Stride account can create one from the link with the
 invited address, and the invitation is accepted once they confirm it.
 **Pending invitations** lists open invitations; **Resend** sends a new link
-and the old one stops working, and **Revoke** stops the link working.
+and the old one stops working, and **Revoke** stops the link working. Revoke
+also ends an invitation to the same address that a Jira import has waiting to
+be sent, and so do removing the person and archiving the workspace.
 Inviting the same address to the same workspace and board again renews the
 existing invitation instead of adding a second one. Each person can send at
 most 20 invitation emails an hour.

@@ -43,6 +43,7 @@ defmodule Kanban.Workspaces.Invitations do
   alias Kanban.Accounts.UserNotifier
   alias Kanban.Boards
   alias Kanban.Boards.Board
+  alias Kanban.Imports.People.Waiting
   alias Kanban.RateLimit
   alias Kanban.Repo
   alias Kanban.Workspaces.Invitation
@@ -58,6 +59,7 @@ defmodule Kanban.Workspaces.Invitations do
           | :invalid_board
           | :member_cap_reached
           | :rate_limited
+          | :already_invited
           | Ecto.Changeset.t()
 
   @doc """
@@ -71,15 +73,21 @@ defmodule Kanban.Workspaces.Invitations do
   `{:error, :unauthorized}`. An invalid form returns its changeset without
   using up the rate limit. On success the invitation email is sent with
   `url_fun.(token)` as its link.
+
+  With `renew: false` an address whose invitation to the workspace, or to a
+  board in it, has not expired gets `{:error, :already_invited}`, and that
+  invitation keeps its link and role. A caller that looked for one earlier
+  passes it, since another may have been sent in between
+  (`Kanban.Imports.People.Invites`).
   """
-  @spec invite_to_workspace(User.t(), Workspace.t() | integer(), map(), url_fun()) ::
+  @spec invite_to_workspace(User.t(), Workspace.t() | integer(), map(), url_fun(), keyword()) ::
           {:ok, Invitation.t()} | {:error, invite_error()}
-  def invite_to_workspace(%User{} = actor, workspace, attrs, url_fun)
+  def invite_to_workspace(%User{} = actor, workspace, attrs, url_fun, opts \\ [])
       when is_map(attrs) and is_function(url_fun, 1) do
     actor
     |> InvitationAuthorization.managed_workspace(workspace)
     |> prepare_workspace_invite(attrs)
-    |> limited_send(url_fun)
+    |> limited_send(url_fun, Keyword.get(opts, :renew, true))
   end
 
   defp prepare_workspace_invite({:ok, actor, workspace}, attrs) do
@@ -122,7 +130,7 @@ defmodule Kanban.Workspaces.Invitations do
     actor
     |> InvitationAuthorization.invitable_board(board)
     |> prepare_board_invite(attrs)
-    |> limited_send(url_fun)
+    |> limited_send(url_fun, true)
   end
 
   defp prepare_board_invite({:ok, actor, board, workspace}, attrs) do
@@ -198,20 +206,31 @@ defmodule Kanban.Workspaces.Invitations do
 
   @doc """
   Revokes a pending invitation, so its link stops working. `actor` must still
-  be allowed to send it.
+  be allowed to send it. An invitation to the same address in this workspace
+  that a Jira import has waiting is withdrawn with it
+  (`Kanban.Imports.People.Waiting.withdraw/2`), or it would invite the person
+  again later.
   """
   @spec revoke(User.t(), integer() | String.t()) ::
           {:ok, Invitation.t()} | {:error, :unauthorized | :not_found}
   def revoke(%User{} = actor, invitation_id) do
     with {:ok, _actor, invitation, _workspace, _board} <-
            InvitationAuthorization.managed_invitation(actor, invitation_id) do
-      invitation
-      |> Invitation.revoke_changeset(DateTime.utc_now())
-      |> Repo.update()
+      fn -> revoke_and_withdraw(invitation) end
+      |> Repo.transact()
       |> case do
         {:ok, invitation} -> {:ok, invitation}
         {:error, _changeset} -> {:error, :not_found}
       end
+    end
+  end
+
+  defp revoke_and_withdraw(invitation) do
+    changeset = Invitation.revoke_changeset(invitation, DateTime.utc_now())
+
+    with {:ok, revoked} <- Repo.update(changeset) do
+      Waiting.withdraw({:workspace, revoked.workspace_id}, {:address, revoked.email})
+      {:ok, revoked}
     end
   end
 
@@ -336,11 +355,12 @@ defmodule Kanban.Workspaces.Invitations do
 
   # The rate limit is checked last, so a refused or invalid invite does not
   # use it up.
-  defp limited_send({:ok, changeset, fields, {actor, _workspace, _board} = sender}, url_fun) do
-    with :ok <- rate_limit(actor), do: save_and_send(changeset, fields, url_fun, sender)
+  defp limited_send({:ok, changeset, fields, sender}, url_fun, renew?) do
+    {actor, _workspace, _board} = sender
+    with :ok <- rate_limit(actor), do: save_and_send(changeset, fields, url_fun, sender, renew?)
   end
 
-  defp limited_send({:error, _reason} = error, _url_fun), do: error
+  defp limited_send({:error, _reason} = error, _url_fun, _renew?), do: error
 
   defp rate_limit(%User{id: actor_id}) do
     case RateLimit.check(:invite, identity: "user:#{actor_id}") do
@@ -350,9 +370,10 @@ defmodule Kanban.Workspaces.Invitations do
   end
 
   # An open invitation to the same workspace, email and board is renewed under
-  # a row lock; otherwise a new one is inserted. Two first invites racing are
-  # caught by the pending-invitation unique index as a changeset error.
-  defp save_and_send(changeset, fields, url_fun, sender) do
+  # a row lock; otherwise a new one is inserted. Invitations of one address to
+  # one workspace take turns (`lock_address/2`), so the open ones this read
+  # finds are still all there are when it saves.
+  defp save_and_send(changeset, fields, url_fun, sender, renew?) do
     {token, hash} = Invitation.build_token()
 
     fields =
@@ -363,7 +384,7 @@ defmodule Kanban.Workspaces.Invitations do
 
     email = Ecto.Changeset.get_field(changeset, :email)
 
-    fn -> upsert(changeset, fields, email) end
+    fn -> renew_or_insert(changeset, fields, email, renew?) end
     |> Repo.transact()
     |> case do
       {:ok, invitation} -> send_email(invitation, token, url_fun, sender)
@@ -371,33 +392,51 @@ defmodule Kanban.Workspaces.Invitations do
     end
   end
 
-  defp upsert(changeset, fields, email) do
-    case lock_open(fields.workspace_id, email, fields.board_id) do
-      nil ->
-        changeset |> Invitation.put_server_fields(fields) |> Repo.insert()
+  defp renew_or_insert(changeset, fields, email, renew?) do
+    lock_address(fields.workspace_id, email)
+    now = DateTime.utc_now()
+    open = lock_open(fields.workspace_id, email)
 
-      %Invitation{} = existing ->
-        renewal =
-          fields
-          |> Map.put_new(:role, Ecto.Changeset.get_field(changeset, :role))
-          |> Map.put_new(:board_access, Ecto.Changeset.get_field(changeset, :board_access))
-
-        existing |> Invitation.renew_changeset(renewal) |> Repo.update()
+    if renew? or not Enum.any?(open, &Invitation.pending?(&1, now)) do
+      open |> Enum.find(&same_target?(&1, fields.board_id)) |> save(changeset, fields)
+    else
+      {:error, :already_invited}
     end
   end
 
-  defp lock_open(workspace_id, email, board_id) do
-    Invitation.open_query()
-    |> where([i], i.workspace_id == ^workspace_id and i.email == ^email)
-    |> where_board(board_id)
-    |> lock("FOR UPDATE")
-    |> Repo.one()
+  defp save(nil, changeset, fields),
+    do: changeset |> Invitation.put_server_fields(fields) |> Repo.insert()
+
+  defp save(%Invitation{} = existing, changeset, fields) do
+    renewal =
+      fields
+      |> Map.put_new(:role, Ecto.Changeset.get_field(changeset, :role))
+      |> Map.put_new(:board_access, Ecto.Changeset.get_field(changeset, :board_access))
+
+    existing |> Invitation.renew_changeset(renewal) |> Repo.update()
   end
 
-  defp where_board(query, nil),
-    do: where(query, [i], is_nil(i.board_id) and is_nil(i.board_access))
+  # Locking rows cannot keep out an invitation that has none yet. Taken before
+  # any row lock, and by nothing but an invitation, so it cannot deadlock with
+  # an acceptance or a removal.
+  defp lock_address(workspace_id, email) do
+    key = "workspace_invitation:#{workspace_id}:#{email}"
+    Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [key])
+  end
 
-  defp where_board(query, board_id), do: where(query, [i], i.board_id == ^board_id)
+  # The open invitations to the address, to the workspace and to its boards.
+  defp lock_open(workspace_id, email) do
+    Invitation.open_query()
+    |> where([i], i.workspace_id == ^workspace_id and i.email == ^email)
+    |> order_by([i], i.id)
+    |> lock("FOR UPDATE")
+    |> Repo.all()
+  end
+
+  # One to a board since deleted has access and no board, and is to neither.
+  defp same_target?(%Invitation{board_id: nil, board_access: nil}, nil), do: true
+  defp same_target?(%Invitation{board_id: board_id}, board_id), do: board_id != nil
+  defp same_target?(%Invitation{}, _board_id), do: false
 
   defp send_email(%Invitation{} = invitation, token, url_fun, {actor, workspace, board}) do
     details = delivery_details(actor, workspace, board)

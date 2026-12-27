@@ -83,7 +83,10 @@ defmodule Kanban.RateLimit do
   id of the signed-in inviter, no IP), with `check/2` before a workspace or
   board invitation is sent or resent (`Kanban.Workspaces.Invitations`), so the
   app cannot be used to flood addresses with invitation email. A refused
-  request writes and sends nothing.
+  request writes and sends nothing. An invitation queued from a Jira import
+  (`Kanban.Imports.People.Invites`) looks with `peek/2` each time it wakes and
+  waits on while the limit is reached, so a long queue adds denied events
+  without a new request from anybody.
 
   `:account_delete` counts password attempts on the self-service account
   deletion form (`Kanban.Accounts.AccountDeletion`) per user (`identity:
@@ -193,7 +196,8 @@ defmodule Kanban.RateLimit do
     * `peek/2`   — evaluate WITHOUT incrementing; use to block before doing work
       (`:login`, `:api_token`, `:two_factor_challenge`, `:two_factor_daily`,
       `:scim`)
-      so a flood cannot force password hashing or DB lookups.
+      so a flood cannot force password hashing or DB lookups. `:invite` peeks
+      too, for invitations that wait to be sent.
     * `record_failure/2` — increment the failure counter after an authentication
       attempt fails; pair with `peek/2`.
 

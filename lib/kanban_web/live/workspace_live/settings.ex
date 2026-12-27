@@ -194,12 +194,16 @@ defmodule KanbanWeb.WorkspaceLive.Settings do
 
   def handle_event("resend_invitation", %{"id" => id}, socket)
       when is_binary(id) or is_integer(id) do
+    # The email goes out in the background, so whether it left is not known here.
+    message =
+      gettext("A new invitation link is being emailed. The earlier link no longer works.")
+
     with_manager(socket, fn actor, workspace ->
       actor
       |> listed_invitation(workspace, id, fn invitation_id ->
         Invitations.resend(actor, invitation_id, &url(~p"/invitations/#{&1}"))
       end)
-      |> respond_to_invitation_change(socket, actor, gettext("Invitation sent again."))
+      |> respond_to_invitation_change(socket, actor, message)
     end)
   end
 

@@ -32,8 +32,10 @@ defmodule Kanban.Accounts.AccountDeletion do
   boards, all at once or not at all (`Kanban.Boards.ContentLocks`). In that one
   transaction it:
 
-    1. revokes the open invitations the user sent, archives the delivery
-       targets they own (nobody else could ever edit or archive them),
+    1. revokes the open invitations the user sent, withdraws the ones a Jira
+       import of their Organization has yet to send them
+       (`Kanban.Workspaces.InvitationRevocation.withdraw_waiting/1`),
+       archives the delivery targets they own (nobody else could ever edit or archive them),
        deletes the programs they own (which frees their member targets),
        returns their claimed tasks to Ready (`Kanban.Tasks.ClaimRelease`), so
        no task stays locked in Doing until its claim expires, and disables
@@ -93,6 +95,7 @@ defmodule Kanban.Accounts.AccountDeletion do
   alias Kanban.Webhooks
   alias Kanban.Workspaces
   alias Kanban.Workspaces.Invitation
+  alias Kanban.Workspaces.InvitationRevocation
 
   @confirmation_phrase "delete my account"
 
@@ -286,9 +289,11 @@ defmodule Kanban.Accounts.AccountDeletion do
 
   # Invitations they sent, targets they own and tasks they claimed, which
   # nobody else could act on once they are gone, and webhook endpoints they
-  # created, which would go on sending to a URL they chose.
+  # created, which would go on sending to a URL they chose. An invitation of a
+  # Jira import that waits to be sent to them would arrive after they left.
   defp settle_work_in_flight(user) do
     revoke_sent_invitations(user)
+    InvitationRevocation.withdraw_waiting(user.id)
     archive_owned_targets(user)
     delete_owned_programs(user)
     ClaimRelease.release(user.id, :all)

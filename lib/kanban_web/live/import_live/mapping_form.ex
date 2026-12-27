@@ -16,10 +16,11 @@ defmodule KanbanWeb.ImportLive.MappingForm do
     "status" => :status,
     "types" => :types,
     "priority" => :priority,
-    "labels" => :labels
+    "labels" => :labels,
+    "people" => :people
   }
 
-  @type tab :: :status | :types | :priority | :labels
+  @type tab :: :status | :types | :priority | :labels | :people
 
   @typedoc "What was picked and not saved yet, by row id, and `\"stories\"` for the checkbox."
   @type drafts :: %{String.t() => String.t()}
@@ -28,7 +29,7 @@ defmodule KanbanWeb.ImportLive.MappingForm do
   @spec tab(term()) :: tab()
   def tab(name), do: Map.get(@tabs, name, :status)
 
-  @doc "The rows a tab's table shows."
+  @doc "The rows a tab's table shows. The People tab has no table and is not an edit of the mapping."
   @spec rows(tab(), Overview.t()) :: [map()]
   def rows(:status, overview), do: overview.statuses
   def rows(:types, overview), do: overview.types
@@ -112,6 +113,15 @@ defmodule KanbanWeb.ImportLive.MappingForm do
 
   defp string(value) when is_binary(value), do: value
   defp string(_value), do: ""
+
+  @doc "What a search form named `form` sent, with an empty string for any other shape."
+  @spec query(term(), String.t()) :: String.t()
+  def query(params, form) do
+    case params do
+      %{^form => %{"query" => query}} -> string(query)
+      _other -> ""
+    end
+  end
 
   @doc """
   The labels whose Jira name or new name holds `query`, at most `limit` of them,

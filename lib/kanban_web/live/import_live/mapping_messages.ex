@@ -8,6 +8,8 @@ defmodule KanbanWeb.ImportLive.MappingMessages do
 
   alias Kanban.Imports.Mapping
   alias Kanban.Imports.Mapping.Validation
+  alias Kanban.Imports.People
+  alias Kanban.Imports.People.Invites
   alias Kanban.Imports.Run
 
   @doc "Why `Kanban.Imports.save_mapping/5` refused a value."
@@ -152,4 +154,39 @@ defmodule KanbanWeb.ImportLive.MappingMessages do
     do: gettext("Some of these issues are under an epic, so they cannot become goals.")
 
   def type_note(:any), do: nil
+
+  @doc "How an issue refers to a person."
+  @spec role(People.role()) :: String.t()
+  def role(:assignee), do: gettext("Assignee")
+  def role(:reporter), do: gettext("Reporter")
+  def role(:commenter), do: gettext("Commented")
+  def role(:actor), do: gettext("Changed an issue")
+
+  @doc "Where a person who cannot be invited now stands."
+  @spec person_state(Invites.state()) :: String.t()
+  def person_state(:waiting), do: gettext("Waiting to be sent")
+  def person_state(:invited), do: gettext("Invited")
+
+  def person_state(:no_email),
+    do: gettext("Jira hides this person's email address, so they cannot be invited.")
+
+  def person_state(:bad_email), do: gettext("This is not a valid email address.")
+
+  @doc "Why `Kanban.Imports.invite_person/4` invited nobody, for a reason the Mapping page shows."
+  @spec not_invited(Invites.error()) :: String.t()
+  def not_invited(:unknown_person),
+    do: gettext("The import no longer names this person, so nobody was invited.")
+
+  def not_invited(:already_matched), do: gettext("This person is matched already.")
+  def not_invited(:already_invited), do: gettext("This address has an open invitation already.")
+
+  def not_invited(:already_waiting),
+    do: gettext("An invitation to this address is waiting to be sent.")
+
+  def not_invited(:email_hidden), do: person_state(:no_email)
+  def not_invited(:email_invalid), do: person_state(:bad_email)
+  def not_invited(:forbidden), do: gettext("Only an org-admin can invite people.")
+
+  def not_invited(reason) when reason in [:not_fetched, :stale],
+    do: gettext("The import has moved on, so nobody was invited.")
 end

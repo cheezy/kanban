@@ -270,6 +270,7 @@ defmodule Kanban.Accounts.AdminManagement do
     :ok = LegalHolds.record_custodian_removed(user)
     user |> UserToken.by_user_and_contexts_query(:all) |> Repo.delete_all()
     Webhooks.pause_creator_endpoints(user.id, :all)
+    InvitationRevocation.withdraw_waiting(user.id)
 
     with {:ok, _workspace} <- Workspaces.delete_personal_workspace(user) do
       Repo.delete(user)

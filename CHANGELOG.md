@@ -72,6 +72,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Resending an invitation no longer says it was sent.** **Resend** in the workspace settings said **Invitation sent again.** even when the mail server refused the email. It now says that a new link is being emailed and that the earlier link no longer works, so you know to choose **Resend** again if nothing arrives.
 - **The Agents page has its own browser title.** Its tab only said **Stride**, or kept the name of the agent's page you came from. It now says **Agents**, in your language.
 - **Open pages follow a task that leaves Review.** When an agent took a task back to Doing after a review, an open board started again from scratch. It now just moves the card and leaves an open task form alone. A board also moves the card of a task that someone approves, where it could leave it in Review. A task you have open on its board now follows its moves between columns and the edits other people make to it. A goal's page follows a bulk action on several tasks even when the last of them belongs to another goal, and an agent's own page follows a renamed column and the archive of old completed tasks.
 - **The notification bell no longer counts a deleted task.** Deleting a task deletes its notifications, but open pages kept counting them in the bell and kept them in the notifications list until you loaded the page again. Both now follow at once.
