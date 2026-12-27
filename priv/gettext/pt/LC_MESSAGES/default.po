@@ -890,6 +890,7 @@ msgstr "Forneça detalhes sobre o problema ou solicitação de recurso"
 msgid "Submit Issue"
 msgstr "Enviar Problema"
 
+#: lib/kanban_web/live/issue_live/form.ex
 #: lib/kanban_web/live/issue_live/form_component.ex
 #, elixir-autogen, elixir-format
 msgid "Submit an Issue"
@@ -23150,3 +23151,8 @@ msgstr "O nome parece conter uma credencial. A importação o grava como está, 
 #, elixir-autogen, elixir-format
 msgid "Their text looks like it holds a credential. Remove it in Jira and fetch again. Otherwise the agent rewrites the epic without them, and somebody has to drop each one with a reason before sign-off."
 msgstr "O texto deles parece conter uma credencial. Remova-a no Jira e busque os dados novamente. Caso contrário, o agente reescreve o épico sem eles, e alguém precisa descartar cada um com um motivo antes da aprovação."
+
+#: lib/kanban_web/live/issue_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Report a defect, ask for a feature or correct a translation in Stride. You need no account, and you can follow your issue on GitHub."
+msgstr "Relate um defeito, peça um recurso ou corrija uma tradução no Stride. Você não precisa de conta e pode acompanhar o seu problema no GitHub."

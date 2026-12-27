@@ -890,6 +890,7 @@ msgstr ""
 msgid "Submit Issue"
 msgstr ""
 
+#: lib/kanban_web/live/issue_live/form.ex
 #: lib/kanban_web/live/issue_live/form_component.ex
 #, elixir-autogen, elixir-format
 msgid "Submit an Issue"
@@ -23087,4 +23088,9 @@ msgstr ""
 #: lib/kanban_web/live/import_live/preview.html.heex
 #, elixir-autogen, elixir-format
 msgid "Their text looks like it holds a credential. Remove it in Jira and fetch again. Otherwise the agent rewrites the epic without them, and somebody has to drop each one with a reason before sign-off."
+msgstr ""
+
+#: lib/kanban_web/live/issue_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Report a defect, ask for a feature or correct a translation in Stride. You need no account, and you can follow your issue on GitHub."
 msgstr ""

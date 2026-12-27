@@ -890,6 +890,7 @@ msgstr "请提供有关问题或功能请求的详细信息"
 msgid "Submit Issue"
 msgstr "提交问题"
 
+#: lib/kanban_web/live/issue_live/form.ex
 #: lib/kanban_web/live/issue_live/form_component.ex
 #, elixir-autogen, elixir-format
 msgid "Submit an Issue"
@@ -23010,3 +23011,8 @@ msgstr "该名称似乎包含凭据。除非你为标签另取名称，否则导
 #, elixir-autogen, elixir-format
 msgid "Their text looks like it holds a credential. Remove it in Jira and fetch again. Otherwise the agent rewrites the epic without them, and somebody has to drop each one with a reason before sign-off."
 msgstr "它们的文本似乎包含凭据。请在 Jira 中删除后重新获取。否则代理会在不含这些事项的情况下重写史诗，并且在签核前必须有人逐一注明理由将其剔除。"
+
+#: lib/kanban_web/live/issue_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Report a defect, ask for a feature or correct a translation in Stride. You need no account, and you can follow your issue on GitHub."
+msgstr "报告缺陷、请求新功能或纠正 Stride 中的翻译。无需账号，提交后可在 GitHub 上跟踪您的问题。"

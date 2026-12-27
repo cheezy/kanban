@@ -890,6 +890,7 @@ msgstr "問題または機能リクエストの詳細を入力してください
 msgid "Submit Issue"
 msgstr "問題を送信"
 
+#: lib/kanban_web/live/issue_live/form.ex
 #: lib/kanban_web/live/issue_live/form_component.ex
 #, elixir-autogen, elixir-format
 msgid "Submit an Issue"
@@ -23007,3 +23008,8 @@ msgstr "名前に認証情報が含まれているようです。ラベルに別
 #, elixir-autogen, elixir-format
 msgid "Their text looks like it holds a credential. Remove it in Jira and fetch again. Otherwise the agent rewrites the epic without them, and somebody has to drop each one with a reason before sign-off."
 msgstr "テキストに認証情報が含まれているようです。Jira で削除してから、もう一度取得してください。そのままにすると、エージェントはこれらを除いてエピックを書き直し、承認の前に誰かが 1 件ずつ理由を付けて除外する必要があります。"
+
+#: lib/kanban_web/live/issue_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Report a defect, ask for a feature or correct a translation in Stride. You need no account, and you can follow your issue on GitHub."
+msgstr "Strideの不具合の報告、機能のリクエスト、翻訳の修正をお送りください。アカウントは不要で、送信した問題はGitHubで確認できます。"
