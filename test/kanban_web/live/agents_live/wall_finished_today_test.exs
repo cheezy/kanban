@@ -118,6 +118,23 @@ defmodule KanbanWeb.AgentsLive.WallFinishedTodayTest do
     assert html =~ "Earlier task"
   end
 
+  test "Agents page: both cards show their compact rows and the links still open the task",
+       %{conn: conn, team: team} do
+    done = complete(team)
+    next = task_fixture(team.cols["Ready"], %{title: "Open me"})
+
+    for {row, path} <- [
+          {"[data-finished-task=#{done.identifier}]", ~r{/tasks/#{done.id}\z}},
+          {"[data-up-next-task=#{next.identifier}]", ~r{/tasks/#{next.id}/edit\z}}
+        ] do
+      view = wall(conn)
+      link = row <> ~S( a.min-h-11.md\:min-h-6)
+      assert view |> all(link) |> LazyHTML.attribute("href") |> hd() =~ path
+      assert {:error, {:live_redirect, %{to: to}}} = view |> element(link) |> render_click()
+      assert to =~ path
+    end
+  end
+
   # D523: the board, the wall and the API agree on a blocked task moved by hand.
   test "Board drag of a blocked task to Done shows it in Finished today and lets its dependent be claimed",
        %{conn: conn, team: team, user: user} do

@@ -44,6 +44,41 @@ defmodule KanbanWeb.AgentsLive.Components.UpNextTest do
   defp squish(text), do: text |> String.split() |> Enum.join(" ")
   defp attribute(html, selector, name), do: html |> all(selector) |> LazyHTML.attribute(name)
 
+  # 44px for a finger, and 24px, the smallest target WCAG 2.2 AA accepts, from md up.
+  defp compact?(html, selector) do
+    [class] = attribute(html, selector, "class")
+    [style] = attribute(html, selector, "style")
+    "min-h-11 md:min-h-6" == heights(class) and not (style =~ "height")
+  end
+
+  defp heights(class),
+    do: class |> String.split() |> Enum.filter(&(&1 =~ "min-h-")) |> Enum.join(" ")
+
+  test "Up next: a row is compact from the md width up and 44px high below it" do
+    for card <- [[ready: [row(1)]], [blocked: [waiting(1)]]] do
+      html = render(card)
+      assert compact?(html, "[data-up-next-task] a")
+    end
+  end
+
+  # Edge case: a lost board.
+  test "Up next: a row whose board the viewer has lost has the same height as one with a link" do
+    html = render([ready: [row(1)]], boards: [])
+    assert compact?(html, "[data-up-next-task] > span:first-child")
+  end
+
+  # Edge case: a title of several lines.
+  test "Up next: a long title and several details still wrap inside the row" do
+    long = "A long title " |> String.duplicate(30) |> String.trim()
+    html = render(blocked: [waiting(1, title: long, also: [:waiting_for_missing])])
+
+    row = "[data-up-next-task]"
+
+    assert text(html, row) =~ long
+    assert html |> attribute(row, "style") |> hd() =~ "flex-wrap: wrap"
+    assert html |> attribute(row, "style") |> hd() =~ "overflow-wrap: anywhere"
+  end
+
   test "an empty Ready column says that nothing is ready to start" do
     html = render([], working: 0)
 

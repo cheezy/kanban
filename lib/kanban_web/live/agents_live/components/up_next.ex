@@ -13,8 +13,9 @@ defmodule KanbanWeb.AgentsLive.Components.UpNext do
   searched for the task (`KanbanWeb.MyWorkLive.task_path/2`).
 
   Titles and names are text people or agents wrote, rendered through HEEx escaping
-  only. The card is not a live region: it would announce every change. Rows are keyed,
-  so a new one sends only its own. Pure, no DB access.
+  only. A row is 44px high for a finger, and compact from the md width up. The card
+  is not a live region: it would announce every change. Rows are keyed, so a new one
+  sends only its own. Pure, no DB access.
   """
   use KanbanWeb, :html
 
@@ -108,12 +109,12 @@ defmodule KanbanWeb.AgentsLive.Components.UpNext do
       <.link
         :if={@board}
         navigate={MyWorkLive.task_path(@board, @row)}
-        class={["hover:underline", Actions.focus_class()]}
+        class={["hover:underline", height_class(), Actions.focus_class()]}
         style={task_style()}
       >
         <.task row={@row} />
       </.link>
-      <span :if={!@board} style={task_style()}><.task row={@row} /></span>
+      <span :if={!@board} class={height_class()} style={task_style()}><.task row={@row} /></span>
       <span style={[
         "display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px;",
         "min-width: 0; padding: 2px 0; color: var(--ink-2);"
@@ -151,10 +152,12 @@ defmodule KanbanWeb.AgentsLive.Components.UpNext do
     """
   end
 
+  defp height_class, do: "min-h-11 md:min-h-6"
+
   defp task_style,
     do:
       "display: flex; flex: 1 1 260px; align-items: center; gap: 8px; min-width: 0; " <>
-        "min-height: 44px; color: var(--ink);"
+        "color: var(--ink);"
 
   defp count_style, do: "margin: 0; font-size: 12px; color: var(--ink-2);"
 

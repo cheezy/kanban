@@ -15,8 +15,9 @@ defmodule KanbanWeb.AgentsLive.Components.FinishedToday do
   button keeps its place, and the focus, when it is pressed.
 
   Titles and names are text people or agents wrote, rendered through HEEx escaping
-  only. The card is not a live region: it would announce every completion. Rows are
-  keyed, so a new one sends only its own. Pure, no DB access.
+  only. A row and the button are 44px high for a finger, and compact from the md
+  width up. The card is not a live region: it would announce every completion. Rows
+  are keyed, so a new one sends only its own. Pure, no DB access.
   """
   use KanbanWeb, :html
 
@@ -60,10 +61,10 @@ defmodule KanbanWeb.AgentsLive.Components.FinishedToday do
         phx-click="toggle_finished_today"
         aria-expanded={to_string(@open?)}
         aria-controls={@open? && "wall-finished-today-rest"}
-        class={Actions.focus_class()}
+        class={[height_class(), Actions.focus_class()]}
         style={[
-          "display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px;",
-          "padding: 4px 0; border: 0; background: transparent; cursor: pointer;",
+          "display: flex; align-items: center; gap: 6px; max-width: 100%;",
+          "padding: 0; border: 0; background: transparent; cursor: pointer;",
           "text-align: left; font-size: 12px; color: var(--ink-2);"
         ]}
       >
@@ -108,12 +109,12 @@ defmodule KanbanWeb.AgentsLive.Components.FinishedToday do
         :if={@row.agent}
         navigate={replay_path(@row)}
         data-finished-replay
-        class={["hover:underline", Actions.focus_class()]}
-        style={[task_style(), "min-height: 44px;"]}
+        class={["hover:underline", height_class(), Actions.focus_class()]}
+        style={task_style()}
       >
         <.task row={@row} />
       </.link>
-      <span :if={!@row.agent} style={[task_style(), "min-height: 44px;"]}>
+      <span :if={!@row.agent} class={height_class()} style={task_style()}>
         <.task row={@row} />
       </span>
       <span style={[
@@ -148,6 +149,8 @@ defmodule KanbanWeb.AgentsLive.Components.FinishedToday do
     <span style="min-width: 0; font-weight: 500;">{@row.title}</span>
     """
   end
+
+  defp height_class, do: "min-h-11 md:min-h-6"
 
   defp task_style,
     do:

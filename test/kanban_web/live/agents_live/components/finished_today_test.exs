@@ -39,6 +39,43 @@ defmodule KanbanWeb.AgentsLive.Components.FinishedTodayTest do
 
   defp ids(html), do: attribute(html, "[data-finished-task]", "data-finished-task")
 
+  # 44px for a finger, and 24px, the smallest target WCAG 2.2 AA accepts, from md up.
+  defp compact?(html, selector) do
+    [class] = attribute(html, selector, "class")
+    [style] = attribute(html, selector, "style")
+    "min-h-11 md:min-h-6" == heights(class) and not (style =~ "height")
+  end
+
+  defp heights(class),
+    do: class |> String.split() |> Enum.filter(&(&1 =~ "min-h-")) |> Enum.join(" ")
+
+  test "Finished today: a row is compact from the md width up and 44px high below it" do
+    assert [row(1)] |> render() |> compact?("[data-finished-replay]")
+  end
+
+  # Edge case: a row with no link.
+  test "Finished today: a row completed by a person, with no link, has the same height as one with a link" do
+    html = render([row(1, agent: nil)])
+    assert compact?(html, "[data-finished-task] > span:first-child")
+  end
+
+  test "Finished today: the Show more button is compact from the md width up and 44px high below it" do
+    html = 1..11 |> Enum.map(&row/1) |> render()
+    assert compact?(html, @toggle)
+  end
+
+  # Edge case: a title of several lines.
+  test "Finished today: a long title and several details still wrap inside the row" do
+    long = "A long title " |> String.duplicate(30) |> String.trim()
+    html = render([row(1, title: long, ending: :waiting)])
+
+    row = "[data-finished-task]"
+
+    assert text(html, row) =~ long
+    assert html |> attribute(row, "style") |> hd() =~ "flex-wrap: wrap"
+    assert html |> attribute(row, "style") |> hd() =~ "overflow-wrap: anywhere"
+  end
+
   # Edge case: nothing completed today.
   test "With nothing completed today the card shows its empty text" do
     html = render([])
