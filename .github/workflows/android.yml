@@ -20,8 +20,9 @@ name: Android CI
 # in order, so the exclusion must stay after the patterns it narrows.
 #
 # A push and a pull request run the gate: the build job and the flows of
-# FlowSuite on a phone and a tablet emulator. The schedule runs the full
-# suite, every module's emulator tests, on both. A manual run picks one.
+# FlowSuite on a phone and a tablet emulator. A manual run picks the gate
+# or the full suite, every module's emulator tests, on both. Nothing runs on a
+# schedule.
 # docs/android-ci.md says what each runs and what to do after a failed run.
 on:
   push:
@@ -40,12 +41,10 @@ on:
       - "priv/openapi/**"
       - ".github/workflows/android.yml"
       - "!mobile/**/*.md"
-  schedule:
-    - cron: "47 6 * * *"
   workflow_dispatch:
     inputs:
       suite:
-        description: "gate: the flows a change must pass. full: every emulator test, as nightly."
+        description: "gate: the flows a change must pass. full: every emulator test."
         type: choice
         options: [ "gate", "full" ]
         default: "gate"
@@ -116,11 +115,10 @@ jobs:
       - name: Pick the suite
         id: suite
         env:
-          EVENT: ${{ github.event_name }}
           SUITE: ${{ inputs.suite }}
         run: |
           argument="-Pandroid.testInstrumentationRunnerArguments"
-          if [ "$EVENT" = "schedule" ] || [ "$SUITE" = "full" ]; then
+          if [ "$SUITE" = "full" ]; then
             echo "suite=full" >> "$GITHUB_OUTPUT"
             echo "tests=connectedDebugAndroidTest --continue $argument.notAnnotation=com.stridelikeaboss.app.LocalGate $argument.notClass=com.stridelikeaboss.app.FlowSuite" >> "$GITHUB_OUTPUT"
             echo "build=assembleDebug assembleDebugAndroidTest" >> "$GITHUB_OUTPUT"

@@ -286,7 +286,7 @@ What differs from the Stride set:
 A task runs its changed suites with `mix ios.test` before the completion,
 outside the hook: the whole suite takes longer than Claude Code's 900-second
 hook limit, and a killed hook does not block the completion (W2797, W2817).
-The whole scheme runs nightly in CI and once before a TestFlight build; the
+The whole scheme runs once before a TestFlight build; the
 hook stopped checking a whole-scheme record in W3012.
 [iOS CI](ios-ci.md#the-local-gates-record) has the details.
 

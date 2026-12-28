@@ -151,21 +151,29 @@ defmodule Kanban.AppWorkflowsTest do
 
     # The pull request gate runs only what answers the same on every Xcode:
     # the audits judged differently on Xcode 26.6 than on Xcode 27.2, so the
-    # full UI suite with its audits runs nightly instead, and on a Mac with
+    # full UI suite with its audits runs by hand instead, and on a Mac with
     # mix ios.test --audits (docs/ios-ci.md). Shard 0 is SmokeUITests, in the
     # gate and in the full suite's iOS 26 job, and the gate adds one test for
     # each section 19.2 flow (W2821), which repository_layout_test.exs pins.
     # None of shard 0 runs with an audit.
-    test "ios.yml gates a change on the smoke UI suite and runs every suite nightly" do
-      workflow = read!(".github/workflows/ios.yml")
+    test "no workflow runs on a schedule" do
+      workflows = Path.wildcard(".github/workflows/*.{yml,yaml}")
+      assert length(workflows) >= 6
 
-      assert workflow =~ ~r/^  schedule:\n    - cron: "[^"]+"$/m
+      for workflow <- workflows do
+        refute read!(workflow) =~ ~r/^\s*["']?schedule["']?\s*:|\bcron\s*:/m,
+               "#{workflow} has a schedule; only a push, a pull request or a person starts a run"
+      end
+    end
+
+    test "ios.yml gates a change on the smoke UI suite and runs every suite on request" do
+      workflow = read!(".github/workflows/ios.yml")
 
       assert workflow =~
                ~r/^      suite:\n(?:        .*\n)*        options: \[ "gate", "full" \]\n        default: "gate"$/m
 
       [_, pick] = String.split(workflow, "      - name: Pick the suite\n", parts: 2)
-      assert pick =~ ~s(if [ "$EVENT" = "schedule" ] || [ "$SUITE" = "full" ]; then)
+      assert pick =~ ~s(if [ "$SUITE" = "full" ]; then)
       assert pick =~ ~s(echo "shards=[0]" >> "$GITHUB_OUTPUT")
 
       [_, ui] = String.split(workflow, "      - name: XCUITest", parts: 2)
@@ -174,7 +182,7 @@ defmodule Kanban.AppWorkflowsTest do
                ~s(if [ "$SHARD" = "0" ]; then\n            only="-only-testing:StrideUITests/SmokeUITests")
 
       # The full suite hands the UI test runner STRIDE_AUDITS=1, so every
-      # audit runs nightly while a Mac's per-task run leaves them off.
+      # audit runs there while a Mac's per-task run leaves them off.
       [shard_zero, full] = String.split(ui, "          else\n", parts: 2)
       refute shard_zero =~ "TEST_RUNNER_STRIDE_AUDITS"
       [full, _] = String.split(full, "          fi\n", parts: 2)
@@ -187,10 +195,10 @@ defmodule Kanban.AppWorkflowsTest do
     end
 
     # CI runs this repository's Xcode 27.2 and iOS 27.2 on GitHub's xcode-27
-    # image, so its nightly audits judge as a Mac does (W3015). One full-suite
+    # image, so its audits judge as a Mac does (W3015). One full-suite
     # job keeps iOS 26.5 on macos-26's Xcode 26.6, and only the env block
     # names the versions.
-    test "ios.yml runs on xcode-27 with Xcode 27.2 and keeps one iOS 26.5 job nightly" do
+    test "ios.yml runs on xcode-27 with Xcode 27.2 and keeps one iOS 26.5 job in the full suite" do
       workflow = read!(".github/workflows/ios.yml")
       job = job_body(workflow, "test")
 
@@ -251,7 +259,7 @@ defmodule Kanban.AppWorkflowsTest do
     end
 
     # The gate's UI check must not audit: an audit is what CI's Xcode judged
-    # differently. Every other suite audits nightly, and here with --audits.
+    # differently. Every other suite audits in the full suite, and here with --audits.
     test "SmokeUITests signs in and opens each tab without an audit" do
       smoke = read!("mobile/ios/StrideUITests/SmokeUITests.swift")
       assert smoke =~ "launchSignedIn()"

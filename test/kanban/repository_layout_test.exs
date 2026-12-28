@@ -246,7 +246,7 @@ defmodule Kanban.RepositoryLayoutTest do
     end
 
     # The design's section 19.2 names six UI flows. The pull request gate runs
-    # one test for each, on the iPhone and on the iPad (W2821); the nightly
+    # one test for each, on the iPhone and on the iPad (W2821); the full
     # suite runs every test of their suites, with the audits.
     test "ios.yml's gate runs every section 19.2 flow on iPhone and iPad" do
       workflow = read!(".github/workflows/ios.yml")
@@ -327,14 +327,14 @@ defmodule Kanban.RepositoryLayoutTest do
         ~s(      - "priv/openapi/**"),
         ~s(      - ".github/workflows/ios.yml"),
         ~s(      - "!mobile/**/*.md"),
-        ~s(  # GitHub runs a schedule)
+        ~s(  workflow_dispatch:)
       ]
 
       assert workflow =~ Enum.join(trigger, "\n")
     end
 
     # The gate waits on nothing outside the app: a test that opens Safari
-    # took more than 10 seconds to see it in CI (W2814), so it stays nightly.
+    # took more than 10 seconds to see it in CI (W2814), so it stays out.
     test "the gate's large-change test opens nothing outside the app" do
       source = read!("mobile/ios/StrideUITests/LargeChangeUITests.swift")
 

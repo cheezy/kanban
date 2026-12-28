@@ -227,7 +227,7 @@ alone, so that a leak of it reaches nothing else.
    The release itself runs no test.
 
    A quick follow-up beta may rely on one whole-scheme pass on the iPhone
-   plus the nightly CI full suite, which covers the iPad, instead of a second
+   plus the CI full suite, started by hand, which covers the iPad, instead of a second
    whole-scheme pass on the iPad, when each of its changes ran its changed
    suites and the iPad ones ran on the iPad (the user's call, 2026-12-07).
    1.0.0 beta 2 was checked this way: the iPhone pass with the audits was the

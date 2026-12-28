@@ -15,7 +15,7 @@ workflow relies on. [iOS CI](ios-ci.md) is the iOS app's twin of this page.
 |---|---|---|---|
 | `android.yml`, the `gate` suite | every push to main or release, every pull request to main, and a manual run | the build, ktlint, Android lint, the unit and screenshot tests, and one emulator test for each flow of the design's section 19.3 | the pull request |
 | The `after_doing` hook | each Stride task, before its completion | the same checks without an emulator, and a check that `mobile/android/audit.sh` passed on both emulators for each screen the task changed ([Android Accessibility](android-accessibility.md)) | the task's completion |
-| `android.yml`, the `full` suite | nightly on main, and a manual run with suite `full` | the build job again, and every module's emulator tests but the accessibility audit | nothing: a red run is a report to look into |
+| `android.yml`, the `full` suite | a manual run with suite `full` | the build job again, and every module's emulator tests but the accessibility audit | nothing: a red run is a report to look into |
 
 Until W2864 every change ran every module's emulator tests, on a phone alone.
 Those tests now run each night, on a phone and a tablet, and a change runs
@@ -49,7 +49,7 @@ the results and fails unless each flow above ran and nothing was skipped.
 After the full suite it fails unless at least one test ran in each module that
 has emulator tests. The emulator jobs that passed before 23 December 2026 had
 no such check: their logs show failed installs, so do not read them as tested.
-The nightly run leaves
+The full suite leaves
 `FlowSuite` out by name and still runs the same tests, once, under their own
 classes.
 
@@ -61,14 +61,14 @@ class is new, the list in `check_flows.sh`, `@android_gate_flows` in
 
 `android.yml` runs when the app (`mobile/android/`), the shared files
 (`mobile/shared/`), the API contract (`priv/openapi/`) or the workflow itself
-changes, every night from the default branch, and by hand:
+changes, and by hand. It has no schedule:
 
 ```bash
 gh workflow run android.yml --ref <branch> -f suite=gate
 ```
 
 Its `env` block pins the JDK and the emulator image. The `project` job picks
-the suite, `full` for the schedule or a manual run with suite `full` and
+the suite, `full` for a manual run with suite `full` and
 `gate` otherwise, and hands the emulator jobs the Gradle arguments that run
 it. The full suite goes on to the other modules after one module's tests fail.
 Then two kinds of job run side by side:
@@ -142,7 +142,7 @@ condition.
    ./emulator_tests.sh gate :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.stridelikeaboss.app.FlowSuite
    ```
 
-A failure in the gate is fixed before merging. A failure only in the nightly
+A failure in the gate is fixed before merging. A failure only in the full
 suite is a report: reproduce it, then fix it as a defect of its own.
 
 ## The guards

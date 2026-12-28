@@ -2,10 +2,9 @@ name: Elixir CD
 
 # Define workflow that runs when changes are pushed to the
 # `main` branch or pushed to a PR branch that targets the `main`
-# branch. It also runs on a weekly schedule and on manual dispatch so
-# newly-published dependency advisories (mix deps.audit / hex.audit) are
-# caught even when the repo is quiet — schedule triggers run on the default
-# branch (main) and a failure surfaces as a failed workflow there.
+# branch. It has no schedule: only a push, a pull request or a person starts
+# a run, so a dependency advisory (mix deps.audit / hex.audit) published while
+# the repo is quiet is caught by the next run.
 # Pull requests that change only mobile/ (the native apps) do not run the
 # Elixir suite; a change that also touches the web app still runs it. Pushes
 # have no path filter: GitHub checks a new branch only against commits it has
@@ -17,8 +16,6 @@ on:
   pull_request:
     branches: [ "main" ]  # adapt branch for project
     paths-ignore: [ "mobile/**" ]
-  schedule:
-    - cron: '0 6 * * 1'  # Mondays 06:00 UTC — weekly dependency-advisory sweep
   workflow_dispatch:
 
 # Sets the ENV `MIX_ENV` to `test` for running tests

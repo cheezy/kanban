@@ -184,8 +184,8 @@ defmodule Kanban.StrideHooksContractTest do
 
       # The suite overran the 900-second hook limit (W2817), and requiring a
       # whole-suite record for the exact tree forced repeated 40-minute runs
-      # (W3012). A task runs its changed suites; the whole suite runs nightly
-      # in CI and once before a TestFlight build.
+      # (W3012). A task runs its changed suites; the whole suite runs
+      # once before a TestFlight build.
       refute Enum.any?(lines, &(&1 =~ "mix ios.recorded"))
       refute Enum.any?(lines, &(&1 =~ "mix ios.test"))
       assert index_of(lines, "bash test/ios_elixir_checks.sh") < commit

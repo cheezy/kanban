@@ -26,7 +26,7 @@ tests are therefore split by what gives the same answer everywhere:
 |---|---|---|---|
 | `ios.yml`, the `gate` suite | every push to main or release, every pull request to main, and a manual run | the build for iPhone and iPad, Swift Testing, the drawing suites, `SmokeUITests` and one UI test for each flow of the design's section 19.2, with no audit | the pull request |
 | `mix ios.test` | each Stride task, before its completion; the whole scheme once before a TestFlight build | the task's changed suites on an iPhone on this Mac, with the audits off unless `--audits` is given (W3012) | the task's completion, by the agent's own run |
-| `ios.yml`, the `full` suite | nightly on main, and a manual run with suite `full` | every UI suite with every audit (`TEST_RUNNER_STRIDE_AUDITS=1`), in `UI_TEST_SHARDS` shards per device, plus Swift Testing, the drawing suites and `SmokeUITests` on an iOS 26.5 iPhone | nothing: a red run is a report to look into |
+| `ios.yml`, the `full` suite | a manual run with suite `full` | every UI suite with every audit (`TEST_RUNNER_STRIDE_AUDITS=1`), in `UI_TEST_SHARDS` shards per device, plus Swift Testing, the drawing suites and `SmokeUITests` on an iOS 26.5 iPhone | nothing: a red run is a report to look into |
 
 [SmokeUITests](../mobile/ios/StrideUITests/SmokeUITests.swift) signs in with
 the stub sign-in, opens each tab and checks an element only that tab's content
@@ -34,7 +34,7 @@ shows, then opens a review. It runs no audit. Every other UI suite audits when
 the run asks for it: a task's run leaves the audits off and the app's
 animations off to save time (apart from a test that keeps the animations for
 a race only they open, D492), `mix ios.test --audits` turns both back on, and
-the nightly run audits everything and shows how CI's Xcode judges the same
+the full suite audits everything and shows how CI's Xcode judges the same
 screens. A full audit also runs before each TestFlight build.
 
 The gate also runs one test for each UI flow that section 19.2 of the
@@ -53,8 +53,8 @@ the iPhone and on the iPad (W2821):
 The workflow names each test, so the gate stays short: the gate runs with no
 `TEST_RUNNER_STRIDE_AUDITS`, so the audits these tests call return at once, and
 none of them opens another app. The large-change guard's test that follows the
-web button into Safari stays in the nightly suite, where CI took more than 10
-seconds to show Safari (W2814). The nightly suite still runs every test of
+web button into Safari stays in the full suite, where CI took more than 10
+seconds to show Safari (W2814). The full suite still runs every test of
 these suites with the audits on. The iOS 26 job runs `SmokeUITests` without
 the flow tests. To rename a gate test, change `ios.yml` and `@gate_flows` in
 `test/kanban/repository_layout_test.exs` together.
@@ -83,7 +83,7 @@ comments left out: the Swift Testing step runs `StrideTests` and
 `StrideKitTests` and skips the three drawing suites and nothing else, and the
 Snapshot tests step names those three and skips nothing. The suites named
 `...SnapshotTests` on disk must be those three, and every UI test class must
-be named after its file, one class per file, since the nightly shards are
+be named after its file, one class per file, since the full suite's shards are
 dealt by file name.
 
 These guards are ExUnit tests, and the Elixir workflow skips a pull request
@@ -116,7 +116,7 @@ record held a passing run of the whole scheme for the code as it was, and
 forced a 40-minute whole-scheme run after every small change: W3012 ran it
 four times. Now `after_doing` runs only the Elixir checks and the commit. A
 task runs its changed suites, and after a failure only the tests that failed;
-the whole scheme runs nightly in CI and once before a TestFlight build.
+the whole scheme runs once before a TestFlight build.
 `mix ios.recorded` still checks the record by hand. The skill gate refuses an
 agent's edit or removal of the record and the old run log; only the user
 clears them.
@@ -125,22 +125,21 @@ clears them.
 
 `ios.yml` runs when the app (`mobile/ios/`), the shared files
 (`mobile/shared/`), the API contract (`priv/openapi/`) or the workflow itself
-changes, every night from the default branch (GitHub runs a schedule only
-there), and by hand:
+changes, and by hand. It has no schedule:
 
 ```bash
 gh workflow run ios.yml --ref <branch> -f suite=gate
 ```
 
 Its `env` block pins Xcode 27.2, the iOS 27.2 simulator runtime, the Xcode
-26.6 and iOS 26.5 of the nightly iOS 26 job, XcodeGen and the shard and worker
+26.6 and iOS 26.5 of the full suite's iOS 26 job, XcodeGen and the shard and worker
 counts. The runner images are named in the test job's `runs-on`, which cannot
 read the `env` block: GitHub's `xcode-27` image, and `macos-26` for the iOS 26
-job. Since W3015 (2026-12-02) CI runs the Xcode this Mac runs, so the nightly
+job. Since W3015 (2026-12-02) CI runs the Xcode this Mac runs, so the full suite's
 audits judge as a task's `--audits` run does and serve as the audit sweep
 before a TestFlight build; until then CI ran Xcode 26.6 and iOS 26.5 alone.
 
-The `project` job picks the suite: `full` for the schedule or a manual run
+The `project` job picks the suite: `full` for a manual run
 with suite `full`, `gate` otherwise. It hands the test job its shard list,
 `[0]` for the gate and `[1, ..., UI_TEST_SHARDS]` for the full suite, built
 from `UI_TEST_SHARDS` so the two cannot differ. The gate runs two macOS jobs,
@@ -166,7 +165,7 @@ project job hands the matrix), which runs Swift Testing, the drawing suites and
    goes to the next free clone rather than one class after another. Shard 0,
    the gate's tests and `SmokeUITests` alone in the iOS 26 job, runs on one
    simulator: a pull request waits on the gate, and the load of two clones is
-   the first suspect when a nightly shard fails.
+   the first suspect when a full-suite shard fails.
 
 Each job may run 120 minutes. In run 46522128038 (2026-11-30) an iPad job
 spent 14 to 27 minutes preparing its simulator and building, and one shard's
@@ -240,7 +239,7 @@ it.
    `gh run download <run id> -n "<artifact name>"` and read the element
    screenshots with `xcrun xcresulttool export attachments`.
 3. A failure in the gate is a build, unit, drawing, smoke or flow test
-   failure, which reproduces here: fix it before merging. A failure only in the nightly full
+   failure, which reproduces here: fix it before merging. A failure only in the full
    suite is a report. Reproduce it here, and when it does not reproduce on
    this Mac's simulators, look first at the runner (its load, or the two
    simulator clones running at once), then at the image; it is not a defect
@@ -254,8 +253,8 @@ it.
 5. A cancelled run hides the suites it never reached, so run those on the 27.2
    simulators too.
 
-`test/kanban/app_workflows_test.exs` checks both workflows: the two suites and the
-schedule, the shard matrix, that `SmokeUITests` audits nothing and shard 0
+`test/kanban/app_workflows_test.exs` checks both workflows: the two suites, that
+no workflow has a schedule, the shard matrix, that `SmokeUITests` audits nothing and shard 0
 sets no audit, the simulator step and the UDID destinations, the script's
 argument checks, and the rerun conditions.
 `test/kanban/repository_layout_test.exs` checks that the gate names one

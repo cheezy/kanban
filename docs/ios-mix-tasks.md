@@ -55,7 +55,7 @@ a race only the animations open, which launches with
 `launchSignedIn(keepingAnimations: true)` (D492). `--audits` runs every
 audit as before, with the animations on, by handing the test runner
 `STRIDE_AUDITS=1` (through `xcodebuild`'s `TEST_RUNNER_` prefix). CI's
-nightly full suite always audits, and a full audit runs before each
+full suite, started by hand, always audits, and a full audit runs before each
 TestFlight build.
 
 A run that passes ends with a record line: the commit and any uncommitted
@@ -68,8 +68,8 @@ of the whole scheme on an iPhone for the code as it is now, and prints it; no
 hook runs it since W3012.
 
 A task runs only its changed suites. After a failure, fix it and run only the
-tests that failed, never the whole scheme again. The whole scheme runs nightly
-in CI and once before a TestFlight build (W3012).
+tests that failed, never the whole scheme again. The whole scheme runs once
+before a TestFlight build (W3012).
 
 ## Checking the lessons
 
@@ -206,5 +206,5 @@ The iOS hook set runs no iOS tests: a task runs its changed suites with
 [the iOS hook set](hook-time-budget.md#the-ios-hook-set). CI does not use these
 tasks: `.github/workflows/ios.yml` calls `xcodebuild` in separate build and test
 steps, on a simulator it prepares and names by UDID. The whole scheme runs here
-once before a TestFlight build, and CI's nightly full suite runs every audit. [iOS CI](ios-ci.md) describes
+once before a TestFlight build, and CI's full suite, started by hand, runs every audit. [iOS CI](ios-ci.md) describes
 the workflows and what to do after a failed run.

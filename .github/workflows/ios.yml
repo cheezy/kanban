@@ -11,7 +11,7 @@ name: iOS CI
 #         one UI test for each flow of the design's section 19.2, all with
 #         no accessibility audit. The audits judged differently on Xcode 26,
 #         which an iOS 26 job still runs, so they are not a gate.
-#   full  The nightly schedule, or a manual run with suite "full". Every UI
+#   full  A manual run with suite "full"; nothing runs on a schedule. Every UI
 #         suite with every audit (TEST_RUNNER_STRIDE_AUDITS=1), split into
 #         UI_TEST_SHARDS jobs per device, plus one job that runs Swift
 #         Testing, the drawing tests and SmokeUITests on iOS 26 (see the env
@@ -19,7 +19,7 @@ name: iOS CI
 #         look into.
 #
 # The gate and the full suite run on GitHub's xcode-27 image with Xcode 27.2
-# and iOS 27.2, the same as this repository's Macs, so the nightly audits
+# and iOS 27.2, the same as this repository's Macs, so its audits
 # judge as a Mac does and serve as the audit sweep before a TestFlight build.
 # A Stride task runs only its changed suites with mix ios.test, which leaves
 # the audits off unless asked (--audits); the whole scheme runs once before a
@@ -69,9 +69,6 @@ on:
       - "priv/openapi/**"
       - ".github/workflows/ios.yml"
       - "!mobile/**/*.md"
-  # GitHub runs a schedule from the default branch only.
-  schedule:
-    - cron: "17 7 * * *"
   workflow_dispatch:
     inputs:
       suite:
@@ -146,10 +143,9 @@ jobs:
       - name: Pick the suite
         id: suite
         env:
-          EVENT: ${{ github.event_name }}
           SUITE: ${{ inputs.suite }}
         run: |
-          if [ "$EVENT" = "schedule" ] || [ "$SUITE" = "full" ]; then
+          if [ "$SUITE" = "full" ]; then
             echo "suite=full" >> "$GITHUB_OUTPUT"
             echo "shards=[$(seq -s , 1 "$UI_TEST_SHARDS")]" >> "$GITHUB_OUTPUT"
             echo 'ios26=[{"device": "iPhone 17", "shard": 0, "ios26": true}]' >> "$GITHUB_OUTPUT"
@@ -296,7 +292,7 @@ jobs:
           # Shard 0 runs on one simulator, in the gate and in the iOS 26 job.
           # A pull request waits on the gate, so its few tests run one after
           # another rather than on clones, whose load is the first suspect
-          # when a nightly shard fails (docs/ios-ci.md).
+          # when a full-suite shard fails (docs/ios-ci.md).
           workers="$UI_TEST_WORKERS"
           if [ "$SHARD" = "0" ]; then
             only="-only-testing:StrideUITests/SmokeUITests"
@@ -329,7 +325,7 @@ jobs:
             # The UI tests audit only when the runner has STRIDE_AUDITS=1,
             # which xcodebuild hands it from TEST_RUNNER_STRIDE_AUDITS. A
             # Mac's mix ios.test leaves them off unless asked (--audits), so
-            # this nightly suite is where every audit still runs.
+            # the full suite is where every audit still runs.
             export TEST_RUNNER_STRIDE_AUDITS=1
           fi
           if [ -z "$only" ]; then

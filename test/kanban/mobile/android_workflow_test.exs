@@ -1,7 +1,7 @@
 defmodule Kanban.Mobile.AndroidWorkflowTest do
   @moduledoc """
   Guards android.yml's emulator tests (W2864): the gate flows on every change
-  and every emulator test nightly, on a phone and a tablet, with the results of
+  and every emulator test on request, on a phone and a tablet, with the results of
   a failed attempt kept. The shell steps are run here against fake tools, as
   are mobile/android/check_flows.sh and android-rerun.yml's one step.
   docs/android-ci.md describes the workflows.
@@ -31,10 +31,8 @@ defmodule Kanban.Mobile.AndroidWorkflowTest do
           {"push", "", "gate"},
           {"pull_request", "", "gate"},
           {"workflow_dispatch", "gate", "gate"},
-          {"workflow_dispatch", "full", "full"},
-          {"schedule", "", "full"}
+          {"workflow_dispatch", "full", "full"}
         ] do
-      @event event
       @asked asked
       @picked picked
       @tests if picked == "gate", do: @gate, else: @full
@@ -44,17 +42,16 @@ defmodule Kanban.Mobile.AndroidWorkflowTest do
 
       test "#{event} #{asked} runs the #{picked} suite", %{tmp_dir: dir} do
         output = Path.join(dir, "output")
-        env = [{"EVENT", @event}, {"SUITE", @asked}, {"GITHUB_OUTPUT", output}]
+        env = [{"SUITE", @asked}, {"GITHUB_OUTPUT", output}]
 
         assert {_, 0} = "android.yml" |> script("Pick the suite") |> run(dir, env)
         assert File.read!(output) == "suite=#{@picked}\n#{@tests}\n#{@build}\n"
       end
     end
 
-    test "a nightly schedule and a manual choice start the full suite" do
+    test "a manual choice starts the full suite" do
       workflow = workflow("android.yml")
 
-      assert workflow =~ ~r/^  schedule:\n    - cron: "\d+ \d+ \* \* \*"$/m
       assert workflow =~ ~s(        options: [ "gate", "full" ]\n        default: "gate"\n)
     end
   end
