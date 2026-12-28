@@ -231,6 +231,9 @@ defmodule Kanban.Tasks.GoalCreation do
   # so an attrs column_id, string or atom key, would only override it.
   defp drop_column_id(attrs), do: Map.drop(attrs, ["column_id", :column_id])
 
+  # A child always has its goal's creator, whatever its attrs name: the Agents
+  # page shows that person's name, so a request must not be able to choose one
+  # (D591). An agent name in the child's attrs wins over the goal's.
   defp inherit_creator_info(attrs, goal) do
     has_string_keys? = Map.keys(attrs) |> Enum.any?(&is_binary/1)
 
@@ -238,7 +241,7 @@ defmodule Kanban.Tasks.GoalCreation do
     created_by_agent_key = if has_string_keys?, do: "created_by_agent", else: :created_by_agent
 
     attrs
-    |> Map.put_new(created_by_id_key, goal.created_by_id)
+    |> Map.put(created_by_id_key, goal.created_by_id)
     |> maybe_put_created_by_agent(created_by_agent_key, goal.created_by_agent)
   end
 

@@ -195,6 +195,49 @@ defmodule KanbanWeb.API.TaskParamFilterTest do
     end
   end
 
+  describe "created_by_id on create (D591)" do
+    setup do
+      prev = Logger.level()
+      Logger.configure(level: :info)
+      on_exit(fn -> Logger.configure(level: prev) end)
+    end
+
+    test "task_param_filter: created_by_id is rejected and logged for a child task" do
+      children = [%{"title" => "a", "created_by_id" => 987_654}, %{"title" => "b"}]
+
+      assert {[%{"title" => "a"}, %{"title" => "b"}], ["created_by_id"] = rejected} =
+               TaskParamFilter.filter_child_tasks(children)
+
+      log =
+        capture_log([metadata: [:rejected_fields]], fn ->
+          TaskParamFilter.log_create_mass_assignment([], rejected, 7)
+        end)
+
+      assert log =~ "API mass-assignment attempt rejected on create"
+      assert log =~ "rejected_fields=created_by_id"
+      refute log =~ "987654"
+    end
+
+    test "the update log line names its rejected fields too" do
+      log =
+        capture_log([metadata: [:rejected_fields]], fn ->
+          TaskParamFilter.log_update_mass_assignment(42, ["status", "created_by_id"], 7)
+        end)
+
+      assert log =~ "rejected_fields=status,created_by_id"
+    end
+
+    test "a null created_by_id is rejected too" do
+      assert TaskParamFilter.filter_child_tasks([%{"created_by_id" => nil}]) ==
+               {[%{}], ["created_by_id"]}
+    end
+
+    test "created_by_agent stays allowed" do
+      child = %{"title" => "a", "created_by_agent" => "Agent B"}
+      assert TaskParamFilter.filter_child_tasks([child]) == {[child], []}
+    end
+  end
+
   describe "column_change_attempted?/2" do
     test "true when the requested column differs from the task's column" do
       assert TaskParamFilter.column_change_attempted?(%{"column_id" => "5"}, %{column_id: 3})

@@ -642,6 +642,7 @@ For best performance:
 - The batch operation is **not atomic** - partial success is possible
 - Task identifiers (W1, W2, G1, etc.) are assigned sequentially during creation
 - The `created_by_agent` field is automatically set from your API token
+- The `created_by_id` of every goal and child task is set to your user ID. A `created_by_id` in the request is ignored
 - Dependencies are validated goal by goal, inside each goal's own transaction, as that goal and its children are created. A goal whose dependencies fail validation is not created, the batch stops there, and the goals created before it remain
 - Circular dependencies are prevented by the system
 - Each child task is linked to the goal it is nested under: the server sets the

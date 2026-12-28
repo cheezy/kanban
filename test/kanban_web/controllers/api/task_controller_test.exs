@@ -1619,6 +1619,59 @@ defmodule KanbanWeb.API.TaskControllerTest do
     end
   end
 
+  describe "the creator of a goal's child tasks (D591)" do
+    setup do
+      %{goal: %{"title" => "Goal", "type" => "goal"}, stranger: user_fixture()}
+    end
+
+    defp with_children_of(goal, stranger) do
+      Map.put(goal, "tasks", [
+        %{"title" => "Named", "type" => "work", "created_by_id" => stranger.id},
+        %{"title" => "Null", "type" => "work", "created_by_id" => nil},
+        %{"title" => "Agent", "type" => "work", "created_by_agent" => "Agent B"}
+      ])
+    end
+
+    defp assert_created_by(goal, children, user) do
+      for %{"id" => id} <- [goal | children] do
+        assert Tasks.get_task!(id).created_by_id == user.id
+      end
+
+      assert %{"id" => id} = Enum.find(children, &(&1["title"] == "Agent"))
+      assert Tasks.get_task!(id).created_by_agent == "Agent B"
+    end
+
+    test "POST /api/tasks with a nested child naming another user stores the token's user", ctx do
+      attach_telemetry([:kanban, :api, :task_create_forbidden_fields_filtered], any_process: true)
+
+      response =
+        ctx.conn
+        |> post(~p"/api/tasks", task: with_children_of(ctx.goal, ctx.stranger))
+        |> json_response(201)
+
+      assert_created_by(response["goal"], response["child_tasks"], ctx.user)
+
+      assert_received {:telemetry_event, _event, _measurements,
+                       %{child_fields: ["created_by_id"]}}
+    end
+
+    test "POST /api/tasks/batch with a child naming another user stores the token's user", ctx do
+      goal =
+        ctx.goal |> with_children_of(ctx.stranger) |> Map.put("created_by_id", ctx.stranger.id)
+
+      assert %{"goals" => [created]} =
+               ctx.conn |> post(~p"/api/tasks/batch", goals: [goal]) |> json_response(201)
+
+      assert_created_by(created["goal"], created["child_tasks"], ctx.user)
+    end
+
+    test "POST /api/tasks without children naming another user stores the token's user", ctx do
+      task = %{"title" => "Alone", "type" => "work", "created_by_id" => ctx.stranger.id}
+      response = ctx.conn |> post(~p"/api/tasks", task: task) |> json_response(201)
+      assert Tasks.get_task!(response["data"]["id"]).created_by_id == ctx.user.id
+    end
+  end
+
   describe "a goal cannot contain a goal (D354)" do
     # A nested child of type goal used to be created with its parent's own G
     # identifier. Stride is two-level, so both creation endpoints now refuse

@@ -26,10 +26,14 @@ defmodule KanbanWeb.API.TaskParamFilter do
   # String keys an API client may NOT mass-assign on POST /api/tasks (or
   # /api/tasks/batch). status defaults to :open via the schema, identifier and
   # position are generated server-side, and the workflow/audit fields can only
-  # be set by the dedicated workflow endpoints. created_by_id and
-  # created_by_agent are not in this list because the controller helper
-  # `build_task_params_with_creator/4` overwrites them server-side after the
-  # filter — they need to flow through the changeset's allow-list.
+  # be set by the dedicated workflow endpoints.
+  #
+  # created_by_id is forbidden although the changeset casts it: the server sets
+  # it after this filter, to the token's user on a goal or single task
+  # (`TaskCreation.build_task_params_with_creator/4`) and to the goal's creator
+  # on a child task (`Kanban.Tasks.GoalCreation`, D591). created_by_agent is not
+  # in this list, because a client may name the agent: on a goal, a single task
+  # or a child, the name it sends is kept (D137).
   #
   # parent_id is forbidden here even though the changeset casts it: a parent
   # link is only ever a goal id the server found itself, either the new goal's
@@ -73,6 +77,7 @@ defmodule KanbanWeb.API.TaskParamFilter do
     archived_at
     assigned_to_id
     parent_id
+    created_by_id
   )
 
   # String keys (since params arrive from JSON as strings) that an API client
@@ -328,7 +333,7 @@ defmodule KanbanWeb.API.TaskParamFilter do
   def log_update_mass_assignment(task_id, rejected_fields, actor_user_id) do
     Logger.info("API mass-assignment attempt rejected",
       task_id: task_id,
-      rejected_fields: rejected_fields,
+      rejected_fields: field_names(rejected_fields),
       actor_user_id: actor_user_id
     )
   end
@@ -342,10 +347,14 @@ defmodule KanbanWeb.API.TaskParamFilter do
 
   def log_create_mass_assignment(goal_fields, child_fields, actor_user_id) do
     Logger.info("API mass-assignment attempt rejected on create",
-      rejected_fields: Enum.uniq(goal_fields ++ child_fields),
+      rejected_fields: field_names(goal_fields ++ child_fields),
       actor_user_id: actor_user_id
     )
   end
+
+  # As text, because Logger's formatter leaves a list out of the line (D591).
+  # Names from the lists above only, never a value the client sent.
+  defp field_names(fields), do: fields |> Enum.uniq() |> Enum.join(",")
 
   defp parse_id(id) when is_integer(id), do: {:ok, id}
 

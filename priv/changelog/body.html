@@ -863,6 +863,15 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>A task's creator is always the person whose API token
+              created it.</strong> When a goal was created through the API
+              together with its tasks, a request could name any other person as
+              the creator of those tasks. The Agents page then showed that
+              person's name or email and credited them with the work, even when
+              they belonged to another organization. The creator in a request is
+              now ignored, and the attempt is logged.
+            </li>
+            <li>
               <strong>Archiving or deleting a goal's last open task finishes the
               goal.</strong> When every other task of a goal was completed and
               you archived or deleted the last open one, the goal stayed

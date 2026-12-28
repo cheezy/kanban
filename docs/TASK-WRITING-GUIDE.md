@@ -935,9 +935,10 @@ body contains any of `status`, `identifier`, `position`, `claimed_at`,
 `review_report`, `reviewed_by_id`, `reviewed_at`, `review_requested_at`,
 `returned_to_doing_at`, `completion_reported_at`, `completion_announced_at`,
 `workflow_steps`, `explorer_result`, `reviewer_result`, `archived_at`,
-`assigned_to_id` or `parent_id`, the server removes them, records the attempt in
-its log and still creates the task with `201`. Keys that are not task fields at
-all, such as `notes`, are dropped silently.
+`assigned_to_id`, `parent_id` or `created_by_id`, the server removes them,
+records the attempt in its log and still creates the task with `201`. The same
+goes for the child tasks of a goal. Keys that are not task fields at all, such as
+`notes`, are dropped silently.
 
 ### Fields PATCH will not change
 

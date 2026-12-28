@@ -64,6 +64,48 @@ defmodule Kanban.Tasks.CreationTest do
     end
   end
 
+  describe "goal_creation: who created a child (D591)" do
+    setup %{user: user} do
+      %{goal: %{"title" => "Goal", "created_by_id" => user.id, "created_by_agent" => "Agent A"}}
+    end
+
+    defp created_child(column, goal, child) do
+      child = Map.merge(%{"title" => "Child", "type" => "work"}, child)
+      assert {:ok, %{child_tasks: [task]}} = Tasks.create_goal_with_tasks(column, goal, [child])
+      Repo.reload!(task)
+    end
+
+    test "goal_creation: a child naming another user gets the goal's creator", ctx do
+      child = created_child(ctx.column, ctx.goal, %{"created_by_id" => user_fixture().id})
+      assert child.created_by_id == ctx.user.id
+    end
+
+    test "goal_creation: a child with a nil created_by_id gets the goal's creator", ctx do
+      child = created_child(ctx.column, ctx.goal, %{"created_by_id" => nil})
+      assert child.created_by_id == ctx.user.id
+    end
+
+    test "goal_creation: a child without created_by_id still gets the goal's creator", ctx do
+      assert created_child(ctx.column, ctx.goal, %{}).created_by_id == ctx.user.id
+    end
+
+    test "goal_creation: a child with atom keys gets the goal's creator", ctx do
+      goal = %{title: "Goal", created_by_id: ctx.user.id}
+      child = %{title: "Child", type: :work, created_by_id: user_fixture().id}
+
+      assert {:ok, %{child_tasks: [task]}} =
+               Tasks.create_goal_with_tasks(ctx.column, goal, [child])
+
+      assert Repo.reload!(task).created_by_id == ctx.user.id
+    end
+
+    test "goal_creation: a child's created_by_agent still wins over the goal's", ctx do
+      child = created_child(ctx.column, ctx.goal, %{"created_by_agent" => "Agent B"})
+      assert child.created_by_agent == "Agent B"
+      assert created_child(ctx.column, ctx.goal, %{}).created_by_agent == "Agent A"
+    end
+  end
+
   # D352: an unrecognised task type used to reach String.to_existing_atom/1 in
   # Creation.normalize_type/1, which raised ArgumentError (a 500 at the API) for a
   # string with no existing atom, and handed an existing-atom string like "task"
