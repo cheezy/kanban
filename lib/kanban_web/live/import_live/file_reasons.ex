@@ -23,7 +23,12 @@ defmodule KanbanWeb.ImportLive.FileReasons do
   def message("type_not_stored"), do: AttachmentUploads.error_message(:type_not_allowed)
   def message("type_mismatch"), do: AttachmentUploads.error_message(:type_mismatch)
   def message("too_many_files"), do: AttachmentUploads.error_message(:too_many_files)
-  def message("quota"), do: AttachmentUploads.error_message(:quota_exceeded)
+
+  # Said of when it was copied: there may be room again, and copying stops at the
+  # first file that does not fit, so this one may be smaller than what was left.
+  def message("quota"),
+    do: gettext("Attachment storage ran out while this import's files were being copied.")
+
   def message("plan"), do: AttachmentUploads.error_message({:plan_required, :attachments})
   def message("bad_name"), do: gettext("This file name can't be used.")
   def message("link_only"), do: gettext("This import was set to leave its files in Jira.")

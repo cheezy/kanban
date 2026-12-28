@@ -4,8 +4,13 @@ defmodule Kanban.Imports.Report.Sources do
   is built from, loaded once. Nothing here authorizes or writes; the caller
   has already been allowed to read the run.
 
-    * `rows`: the run's staged keys split by `Kanban.Imports.Paths.split_rows/2`,
+    * `items`: the run's staged issues as `Kanban.Imports.Staging.split_items/2`
+      gives them, or, once staging is purged, what the report keeps of them
+      (`Kanban.Imports.Report.Ledger`); `staged?` says which;
+    * `rows`: the keys of `items` split by `Kanban.Imports.Paths.split_rows/2`,
       so each key is in exactly one list of one row;
+    * `site`: the address of the run's Jira site, or nil when its connection
+      was deleted;
     * `boards`: the destination boards from the run's progress, with the
       board's name while it still exists;
     * `task_link_keys` and `source_link_keys`: the Jira keys a task of this
@@ -19,7 +24,8 @@ defmodule Kanban.Imports.Report.Sources do
     * `names`: the display names of the Stride users who left work in Jira;
     * `unmatched_people`: the people the issues name who matched no Stride
       user (`Kanban.Imports.Report.UnmatchedPeople`), by name, roles and
-      issue count only.
+      issue count only; none once staging is purged, which is not to say that
+      everyone was matched.
 
   Bundles, coverage and staged data are untrusted Jira text: they are
   decoded and compared, never logged, and never turned into atoms. No Jira
@@ -29,13 +35,16 @@ defmodule Kanban.Imports.Report.Sources do
   import Ecto.Query, only: [from: 2]
 
   alias Kanban.Boards.Board
+  alias Kanban.Imports.Connection
   alias Kanban.Imports.Importing
   alias Kanban.Imports.Paths
+  alias Kanban.Imports.Report.Ledger
   alias Kanban.Imports.Report.UnmatchedPeople
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Rewrite.KeptDraft
   alias Kanban.Imports.Run
   alias Kanban.Imports.SourceLink
+  alias Kanban.Imports.StagedItem
   alias Kanban.Imports.Staging
   alias Kanban.Imports.TaskLink
   alias Kanban.Repo
@@ -55,6 +64,7 @@ defmodule Kanban.Imports.Report.Sources do
           reason: String.t() | nil,
           by_id: integer() | nil,
           at: DateTime.t() | nil,
+          held_out_keys: [String.t()] | nil,
           drops: %{String.t() => drop()},
           bundled: MapSet.t(String.t()),
           held_out: [String.t()]
@@ -70,6 +80,9 @@ defmodule Kanban.Imports.Report.Sources do
         }
 
   @type t :: %{
+          staged?: boolean(),
+          items: [StagedItem.t()],
+          site: String.t() | nil,
           rows: [Paths.row()],
           boards: [board()],
           task_link_keys: MapSet.t(String.t()),
@@ -84,14 +97,14 @@ defmodule Kanban.Imports.Report.Sources do
   @doc "Loads everything the report of `run` is built from."
   @spec load(Run.t()) :: t()
   def load(%Run{} = run) do
+    issues = issues(run)
     rewrites = rewrites(run)
-    rows = Paths.split_rows(run, Staging.split_items(run))
-    left_choices = run |> Paths.left_choices() |> in_force(rows)
+    left_choices = run |> Paths.left_choices() |> in_force(issues.rows)
 
-    run
-    |> source_links()
+    issues
+    |> Map.merge(source_links(run))
     |> Map.merge(%{
-      rows: rows,
+      site: site(run),
       boards: boards(run),
       task_link_keys: task_link_keys(run),
       rewrites: rewrites,
@@ -100,6 +113,50 @@ defmodule Kanban.Imports.Report.Sources do
       unmatched_people: UnmatchedPeople.list(run)
     })
   end
+
+  @doc """
+  Whether `run` still has the staging that `sources`, and all that was read
+  after it, came from. Staging goes in one transaction and never comes back, so
+  when it is still there each of those reads saw it whole.
+  """
+  @spec current?(t(), Run.t()) :: boolean()
+  def current?(%{staged?: false}, %Run{}), do: true
+
+  def current?(%{staged?: true}, %Run{id: run_id}),
+    do: from(s in StagedItem, where: s.run_id == ^run_id) |> Repo.exists?()
+
+  @doc """
+  The keys of the issues any bundle of `run` held out for credential-shaped text,
+  whatever became of the rewrite since, unless its board is deleted.
+  """
+  @spec held_out(Run.t()) :: MapSet.t(String.t())
+  def held_out(%Run{id: run_id}) do
+    from(r in Rewrite,
+      where: r.run_id == ^run_id,
+      where: not is_nil(r.bundle_json) or not is_nil(r.held_out_keys),
+      select: map(r, [:bundle_json, :held_out_keys])
+    )
+    |> Repo.all()
+    |> Enum.flat_map(&KeptDraft.ever_held_out/1)
+    |> MapSet.new()
+  end
+
+  # The ledger is written in the transaction that empties staging, so an issue is
+  # in one or the other.
+  defp issues(run) do
+    {staged?, items} =
+      case Staging.split_items(run) do
+        [] -> {false, Staging.split_items(run, Ledger.source())}
+        items -> {true, items}
+      end
+
+    %{staged?: staged?, items: items, rows: Paths.split_rows(run, items)}
+  end
+
+  defp site(%Run{connection_id: nil}), do: nil
+
+  defp site(%Run{connection_id: id}),
+    do: from(c in Connection, where: c.id == ^id, select: c.site_url) |> Repo.one()
 
   # The page's rows decide which stored choices count: one whose row has nothing
   # left to leave is not carried out. A choice whose row is no longer staged is
@@ -168,6 +225,7 @@ defmodule Kanban.Imports.Report.Sources do
           reason: r.left_in_jira_reason,
           by_id: r.left_in_jira_by_id,
           at: r.left_in_jira_at,
+          held_out_keys: r.held_out_keys,
           person_drops: fragment("?->'review'->'dropped'", r.coverage),
           agent_drops: fragment("?->'report'->'dropped'", r.coverage)
         }

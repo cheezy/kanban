@@ -837,6 +837,9 @@ defmodule KanbanWeb.Router do
     # users only; the controller re-checks org-admin of the run's workspace on
     # every request. A controller route, so it is outside the live_session.
     get "/imports/:id/archive", ImportArchiveController, :download
+    # The import's report as a file (W3214), on the same terms.
+    get "/imports/:id/report.json", ImportReportController, :download_json
+    get "/imports/:id/report.csv", ImportReportController, :download_csv
     # An attachment's bytes (W2510). Signed-in users only; Kanban.Attachments
     # re-checks board access and the plan on every request, and the
     # controller hardens the response so a hostile file never runs here.

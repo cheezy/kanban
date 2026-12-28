@@ -286,7 +286,8 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponentTest do
       assert first =~ "shot.png"
       assert first =~ "A task can hold at most"
       assert second =~ "b.txt"
-      assert second =~ "There is not enough attachment storage left for this file."
+      # Of when it was copied: there may be room for it by now.
+      assert second =~ "Attachment storage ran out while this import's files were being copied."
 
       # Only an id that is Jira's becomes a link, to the link's own site.
       links = LazyHTML.query(panel, "[data-file-not-copied] a")

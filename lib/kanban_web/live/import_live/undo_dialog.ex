@@ -5,7 +5,8 @@ defmodule KanbanWeb.ImportLive.UndoDialog do
   created, each with its task count, that are deleted with everything on
   them, and what has changed on them in Stride since the import, counted by
   kind. When anything has, it asks for the first board's name before Undo. It
-  also says that the run's Jira data archive goes, when there is one.
+  also says that the run's report goes, and its Jira data archive, when there
+  is one.
 
   Rendering only: `KanbanWeb.ImportLive.Show` loads the preview
   (`Kanban.Imports.undo_preview/2`, a `t:Kanban.Imports.Undo.preview/0`) and
@@ -54,6 +55,14 @@ defmodule KanbanWeb.ImportLive.UndoDialog do
         >
           {gettext(
             "The file of everything fetched from Jira is deleted too. To keep it, choose Download all Jira data first."
+          )}
+        </p>
+        <p
+          id="undo-import-report"
+          style="margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
+        >
+          {gettext(
+            "The import report is deleted too, with the reasons given for what was left out. To keep it, download it first."
           )}
         </p>
 

@@ -478,8 +478,8 @@ differ, for a tool outside Stride:
   the account has been deleted. It is read again on every attempt, so a retry
   carries the email as it is at that attempt
   ([§8.3](#83-at-least-once-and-batch-identity), D18).
-- **`metadata`** is the stored, already-sanitised metadata
-  ([§12.4](#124-what-is-never-sent)).
+- **`metadata`** is the stored, already-sanitised metadata, without the keys
+  that hold a Jira import's text ([§12.4](#124-what-is-never-sent)).
 - **Personal data.** A destination can turn off **Include email and IP
   addresses**. Then `actor.email` and the top-level `ip` are `null`, and every
   `email` and `ip` key in `metadata` is removed, at any depth. The IP is stored
@@ -667,8 +667,12 @@ destination's live settings ([§8.3](#83-at-least-once-and-batch-identity)),
 so a pending batch re-read after a tag or service change can exceed the limit
 it was cut under; a 413 then halves it as below.
 
-A single event is never near either limit: metadata values are capped at 2,000
-characters when they are stored. One whose wrapped entry is over the limit (a
+A single event is not near either limit: a metadata string is capped at 2,000
+characters when it is stored, and a Jira import's `dropped_issues`,
+which can hold thousands of keys, is never sent
+([§12.4](#124-what-is-never-sent)). Lists have no
+cap of their own: a legal hold's export names every workspace and board the hold
+covers. One whose wrapped entry is over the limit (a
 Datadog service hundreds of thousands of characters long) is still cut, on its
 own.
 
@@ -1604,6 +1608,13 @@ adds the outside-actor redaction and the optional removal of email and IP
 addresses, from both the top level and `metadata`
 ([§6](#6-the-event-payload)). It never adds anything the Organization audit
 page does not show.
+
+A Jira import's `dropped_issues` and `left_in_jira_reason`
+(`Kanban.AuditLog.Redaction.import_text_keys/0`) are left out of every payload.
+They can name customers' issues, titles and people, and a list of 1,000 keys
+would be the largest thing in a batch. They are left out when the payload is
+built, so an event that was waiting when this rule came goes out without them
+too. The stored row and the audit page keep them.
 
 ### 12.5 Load and fairness
 

@@ -23629,6 +23629,42 @@ msgid_plural "Everything this import fetched: %{count} issues in one file (%{siz
 msgstr[0] "Tudo o que esta importação obteve: %{count} item em um arquivo (%{size}). Ele é excluído quando a importação é cancelada, é desfeita ou falha."
 msgstr[1] "Tudo o que esta importação obteve: %{count} itens em um arquivo (%{size}). Ele é excluído quando a importação é cancelada, é desfeita ou falha."
 
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Download as CSV"
+msgstr "Baixar como CSV"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Download as JSON"
+msgstr "Baixar como JSON"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "The file lists every issue and every file, with where it ended up and why."
+msgstr "O arquivo lista cada item e cada arquivo, com onde foi parar e por quê."
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira import report downloaded"
+msgstr "Relatório da importação do Jira baixado"
+
+#: lib/kanban_web/live/import_live/file_reasons.ex
+#, elixir-autogen, elixir-format
+msgid "Attachment storage ran out while this import's files were being copied."
+msgstr "O armazenamento de anexos acabou enquanto os arquivos desta importação eram copiados."
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Stride's working copy of what was fetched from Jira has been deleted. This list was kept, but the people who matched no Stride user are no longer listed, and files that failed can no longer be tried again."
+msgstr "A cópia de trabalho que o Stride mantinha do que foi buscado do Jira foi excluída. Esta lista foi mantida, mas as pessoas que não correspondiam a nenhum usuário do Stride não aparecem mais, e os arquivos com falha não podem mais ser tentados novamente."
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "The import report is deleted too, with the reasons given for what was left out. To keep it, download it first."
+msgstr "O relatório da importação também é excluído, com os motivos dados para o que ficou de fora. Para mantê-lo, baixe-o antes."
+
 #: lib/kanban_web/controllers/api/me/agent_row_text.ex
 #, elixir-autogen, elixir-format
 msgctxt "app agent row"

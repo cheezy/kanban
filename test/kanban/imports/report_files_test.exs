@@ -29,6 +29,7 @@ defmodule Kanban.Imports.ReportFilesTest do
   alias Kanban.Imports.Attachments.NotCopied
   alias Kanban.Imports.Attachments.Stranded
   alias Kanban.Imports.Report
+  alias Kanban.Imports.Retention
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.RewriteFile
   alias Kanban.Imports.SourceLink
@@ -625,6 +626,25 @@ defmodule Kanban.Imports.ReportFilesTest do
       assert Imports.retry_failed_files(ctx.scope, run) == {:ok, 0}
       assert length(all_enqueued()) == 2
       refute_received {:import_run_updated, _update}
+    end
+
+    test "once the import is 14 days old its files are still counted, none to be tried", ctx do
+      run = with_failed(ctx)
+      before = files(run)
+      assert before.retryable == 2
+      # One is waiting for its job when the staging goes.
+      assert {:ok, 2} = Imports.retry_failed_files(ctx.scope, run)
+      assert counts(run)[:waiting] == 2
+
+      later = DateTime.add(run.imported_at, 15, :day)
+      assert Retention.purge_staging(later, 14) == 3
+
+      kept = files(run)
+      assert {kept.total, kept.counts} == {before.total, before.counts}
+      assert kept.linked == before.linked
+      assert kept.retryable == 0
+      refute Enum.any?(kept.failed, & &1.retry?)
+      assert Enum.map(kept.failed, & &1.id) == Enum.map(before.failed, & &1.id)
     end
 
     test "leaves the failed files of an issue that is no longer staged", ctx do

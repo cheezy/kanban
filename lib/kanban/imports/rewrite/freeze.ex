@@ -256,7 +256,12 @@ defmodule Kanban.Imports.Rewrite.Freeze do
   end
 
   defp store_bundle(locked, bytes, mapping_version) do
-    bundle = [bundle_json: bytes, mapping_version: mapping_version]
+    # The new bundle replaces the old one, so what that held out is kept apart.
+    bundle = [
+      bundle_json: bytes,
+      mapping_version: mapping_version,
+      held_out_keys: KeptDraft.ever_held_out(locked)
+    ]
 
     Queries.transition_rewrite(
       locked,

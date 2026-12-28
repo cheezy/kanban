@@ -204,6 +204,12 @@ defmodule Kanban.Imports.Rewrite.SplitTest do
       )
     end
 
+    test "closed_keys/2 names them" do
+      items = [epic("A-1", "todo"), closed("A-2", "A-1"), closed("A-3", "A-1", "Fixed")]
+      assert @run |> Split.closed_keys(items) |> MapSet.to_list() == ["A-2"]
+      assert @run |> Split.closed_keys([]) |> MapSet.to_list() == []
+    end
+
     test "a not-started epic whose issues were all closed that way is rewritten" do
       for resolution <- ["Cancelled", "Won't Do", "Duplicate"] do
         assert [entry] = split([epic("A-1", "todo"), closed("A-2", "A-1", resolution)])

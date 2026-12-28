@@ -38,7 +38,12 @@ defmodule Kanban.Imports.Report.Files do
   order of the issue's staged files, less those it lists as not copied, so
   they are matched by that order.
 
-  Staging is what is counted, so once it is purged there is nothing here.
+  The files counted are those of the staged issues or, once staging is purged,
+  those the report keeps of them (`Kanban.Imports.Report.Ledger`). No file can
+  be copied onto an imported issue's task after that, so one still to be copied
+  there is `:failed` then, and none can be tried again. A signed-off rewrite's
+  files are held by Stride itself and stay `:waiting`.
+
   Names are untrusted Jira text, for the page to render escaped.
   """
 
@@ -90,6 +95,22 @@ defmodule Kanban.Imports.Report.Files do
           retry?: boolean()
         }
 
+  @typedoc """
+  Any file with its outcome, as `all/3` gives it: the entry of a file not in
+  Stride, with no reason for one that is. A restricted file has nothing but its
+  issue's key.
+  """
+  @type file ::
+          {outcome(),
+           %{
+             id: String.t() | nil,
+             key: String.t(),
+             filename: String.t() | nil,
+             reason: String.t() | nil,
+             url: String.t() | nil,
+             retry?: boolean()
+           }}
+
   @type t :: %{
           total: non_neg_integer(),
           counts: %{outcome() => non_neg_integer()},
@@ -103,31 +124,41 @@ defmodule Kanban.Imports.Report.Files do
   def outcomes, do: @outcomes
 
   @doc """
-  The files part of the report of `run`, from the `sources` and `issues` the
+  Every file of `run` with its outcome, from the `sources` and `issues` the
   rest of the report is built from. Reads the run's rows; writes nothing.
   """
-  @spec build(Run.t(), Sources.t(), [Classify.issue()]) :: t()
-  def build(%Run{} = run, sources, issues) do
-    run |> FileSources.load(sources) |> classify(sources, issues) |> summarize()
+  @spec all(Run.t(), Sources.t(), [Classify.issue()]) :: [file()]
+  def all(%Run{} = run, sources, issues) do
+    run |> FileSources.load(sources) |> classify(sources, issues)
   end
 
-  defp summarize(files) do
-    by_outcome = Enum.group_by(files, &elem(&1, 0), &elem(&1, 1))
-    failed = entries(by_outcome, :failed)
+  @doc "The files part of the report, from every file of the run (`all/3`)."
+  @spec summarize([file()]) :: t()
+  def summarize(files) when is_list(files) do
+    failed = entries(files, :failed)
 
     %{
       total: length(files),
-      counts: Map.new(@outcomes, &{&1, by_outcome |> Map.get(&1, []) |> length()}),
-      linked: entries(by_outcome, :linked),
+      counts: counts(files),
+      linked: entries(files, :linked),
       failed: failed,
       retryable: Enum.count(failed, & &1.retry?)
     }
   end
 
-  defp entries(by_outcome, outcome),
-    do: by_outcome |> Map.get(outcome, []) |> Enum.sort_by(&{Split.key_order(&1.key), &1.id})
+  defp counts(files) do
+    found = Enum.frequencies_by(files, fn {outcome, _entry} -> outcome end)
+    Map.new(@outcomes, &{&1, Map.get(found, &1, 0)})
+  end
 
-  # `{outcome, entry}` of every file; only a linked or failed one has an entry.
+  defp entries(files, outcome),
+    do: files |> Enum.filter(&match?({^outcome, _entry}, &1)) |> sort() |> Enum.map(&elem(&1, 1))
+
+  @doc "`files` ordered by their issue's key, then by their Jira id."
+  @spec sort([file()]) :: [file()]
+  def sort(files),
+    do: Enum.sort_by(files, fn {_outcome, file} -> {Split.key_order(file.key), file.id} end)
+
   defp classify(files, sources, issues) do
     issues = Map.new(issues, &{&1.key, &1})
     Enum.flat_map(files.items, &item_files(&1, Map.get(issues, &1.external_key), files, sources))
@@ -137,10 +168,13 @@ defmodule Kanban.Imports.Report.Files do
     {restricted, visible} = Enum.split_with(item.attachments, &(&1[:restricted?] == true))
     link = Map.get(files.links, item.external_id)
 
-    Enum.map(restricted, fn _file -> {:restricted, nil} end) ++
+    Enum.map(restricted, fn _file -> {:restricted, unnamed(item.external_key)} end) ++
       for fate <- visible_files(visible, link, issue, files, sources),
-          do: with_entry(fate, item.external_key)
+          do: with_entry(fate, item.external_key, files.staged?)
   end
+
+  defp unnamed(key),
+    do: %{id: nil, key: key, filename: nil, reason: nil, url: nil, retry?: false}
 
   defp visible_files(visible, nil, issue, files, sources),
     do: unwritten(visible, issue, files, sources)
@@ -155,14 +189,14 @@ defmodule Kanban.Imports.Report.Files do
 
     cond do
       MapSet.member?(files.copied, {task_id, file.external_id}) -> {:copied, file, link}
-      listed -> {listed_fate(listed, task_id), file, link}
-      task_id -> {:waiting, file, link}
+      listed -> {listed_fate(listed, task_id, files.staged?), file, link}
+      task_id -> {if(files.staged?, do: :waiting, else: @failed), file, link}
       true -> {:not_imported, file, link}
     end
   end
 
-  defp listed_fate(%{retry?: true}, task_id) when is_integer(task_id), do: :waiting
-  defp listed_fate(%{reason: reason}, _task_id), do: reason
+  defp listed_fate(%{retry?: true}, task_id, true) when is_integer(task_id), do: :waiting
+  defp listed_fate(%{reason: reason}, _task_id, _staged?), do: reason
 
   # -- on an issue with no task of its own ------------------------------------------
 
@@ -207,7 +241,7 @@ defmodule Kanban.Imports.Report.Files do
   defp bundled(visible, key, status, bundle) do
     {fates, _left} =
       Enum.map_reduce(visible, Map.get(bundle.held, key, []), fn file, held ->
-        case {Map.get(bundle.refused, {key, file[:url], file[:filename]}), held} do
+        case {Map.get(bundle.refused, FileSources.refused_key(key, file)), held} do
           {nil, []} -> {{:not_imported, file}, []}
           {nil, [id | rest]} -> {{held_fate(id, status, bundle), file}, rest}
           {reason, held} -> {{reason, file}, held}
@@ -230,19 +264,24 @@ defmodule Kanban.Imports.Report.Files do
   # -- the entries ----------------------------------------------------------------
 
   # A reason is text; every other outcome is one of @outcomes.
-  defp with_entry({reason, file, link}, key) when is_binary(reason) do
+  defp with_entry({reason, file, link}, key, staged?) when is_binary(reason) do
     outcome = if reason == @failed, do: :failed, else: :linked
+    retry? = outcome == :failed and is_integer(link.task_id) and staged?
 
-    {outcome,
-     %{
-       id: file.external_id,
-       key: key,
-       filename: file[:filename],
-       reason: reason,
-       url: Display.file_url(link, file.external_id),
-       retry?: outcome == :failed and is_integer(link.task_id)
-     }}
+    {outcome, entry(file, link, key, reason, retry?)}
   end
 
-  defp with_entry({outcome, _file, _link}, _key), do: {outcome, nil}
+  defp with_entry({outcome, file, link}, key, _staged?),
+    do: {outcome, entry(file, link, key, nil, false)}
+
+  defp entry(file, link, key, reason, retry?) do
+    %{
+      id: file.external_id,
+      key: key,
+      filename: file[:filename],
+      reason: reason,
+      url: Display.file_url(link, file.external_id),
+      retry?: retry?
+    }
+  end
 end

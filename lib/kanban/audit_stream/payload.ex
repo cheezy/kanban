@@ -23,6 +23,12 @@ defmodule Kanban.AuditStream.Payload do
       true (the current-membership fallback `Kanban.AuditLog.OrganizationScope`
       applies);
     * a redacted actor has a null `user_id`, `email` and `ip`;
+    * `metadata` is the stored metadata without the Jira import's free text and
+      lists of Jira keys (`Kanban.AuditLog.Redaction.import_text_keys/0`):
+      `dropped_count` is there, `dropped_issues` is not. They are left out as
+      the event is built, so also from a row stored, or a batch cut, before
+      this rule. The stored row keeps the complete list, for the audit page
+      and its exports;
     * `instance` is the endpoint host, unless the `:instance` option is given.
       Like the actor fields below, it is read on every attempt, not kept with
       the batch, so it differs between two attempts only if the host changed.
@@ -40,9 +46,13 @@ defmodule Kanban.AuditStream.Payload do
 
   alias Kanban.AuditLog.AuditEvent
   alias Kanban.AuditLog.Export
+  alias Kanban.AuditLog.Redaction
   alias KanbanWeb.AuditLogActions
 
   @schema "stride.audit.v1"
+
+  # Stored metadata has text keys.
+  @omitted_keys Enum.map(Redaction.import_text_keys(), &Atom.to_string/1)
 
   @typedoc "A built event: a JSON-ready map with string keys."
   @type t :: %{String.t() => term()}
@@ -87,7 +97,7 @@ defmodule Kanban.AuditStream.Payload do
       "occurred_at" => row["inserted_at"],
       "action" => row["action"],
       "action_label" => english_label(row["action"]),
-      "metadata" => row["metadata"]
+      "metadata" => Map.drop(row["metadata"], @omitted_keys)
     }
   end
 

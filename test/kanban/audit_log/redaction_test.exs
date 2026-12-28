@@ -53,4 +53,8 @@ defmodule Kanban.AuditLog.RedactionTest do
       assert Redaction.log_pairs(:account_self_deleted, pairs) == pairs
     end
   end
+
+  test "import_text_keys/0 names the import's reason and its list of keys, not its count" do
+    assert Enum.sort(Redaction.import_text_keys()) == [:dropped_issues, :left_in_jira_reason]
+  end
 end

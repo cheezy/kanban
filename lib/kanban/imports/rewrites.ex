@@ -45,6 +45,7 @@ defmodule Kanban.Imports.Rewrites do
   alias Kanban.Imports.Rebuild
   alias Kanban.Imports.Review
   alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.Rewrite.KeptDraft
   alias Kanban.Imports.RewriteEvents
   alias Kanban.Imports.RewriteFile
   alias Kanban.Imports.Run
@@ -214,17 +215,22 @@ defmodule Kanban.Imports.Rewrites do
   defp leave(run, workspace, rewrite_id, reason, actor) do
     with {:ok, rewrite} <- fetch_rewrite(run, workspace, rewrite_id),
          :ok <- AccountLocks.lock(workspace, from(r in Rewrite, where: r.id == ^rewrite.id)),
-         {:ok, left} <-
-           Queries.transition_rewrite(rewrite, :left_in_jira,
-             left_in_jira_reason: reason,
-             by: actor
-           ) do
+         {:ok, left} <- to_left(rewrite, reason, actor) do
       :ok = audit_left(left, run, workspace, actor)
       :ok = delete_files(left)
       :ok = RewriteEvents.decided(rewrite, :left_in_jira)
       :ok = Review.broadcast_updated(left)
       {:ok, left}
     end
+  end
+
+  # The bundle goes in the move, so the keys it held out are kept apart from it.
+  defp to_left(rewrite, reason, actor) do
+    Queries.transition_rewrite(rewrite, :left_in_jira,
+      left_in_jira_reason: reason,
+      held_out_keys: KeptDraft.ever_held_out(rewrite),
+      by: actor
+    )
   end
 
   # The rewrite takes no more files, because its bundle was frozen before it

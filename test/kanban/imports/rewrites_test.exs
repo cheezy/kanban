@@ -216,6 +216,22 @@ defmodule Kanban.Imports.RewritesTest do
       assert event.metadata["left_in_jira_reason"] == "Owned by payments"
     end
 
+    test "keeps the keys the bundle held out, though not the bundle", ctx do
+      bundle = Jason.encode!(%{"items" => [%{"key" => "PAY-1"}], "held_out" => ["PAY-2"]})
+
+      rewrite =
+        rewrite_fixture(ctx.run, ctx.board, %{
+          status: :drafted,
+          bundle_json: bundle,
+          bundle_sha256: Rewrite.sha256_hex(bundle)
+        })
+
+      assert {:ok, left} =
+               Imports.leave_rewrite_in_jira(ctx.admin_scope, ctx.run, rewrite.id, "Not needed")
+
+      assert %Rewrite{bundle_json: nil, held_out_keys: ["PAY-2"]} = Repo.reload!(left)
+    end
+
     test "left_in_jira_reason is absent from telemetry", ctx do
       attach_telemetry([:kanban, :audit, :import_rewrite_left_in_jira])
       rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: :pending})

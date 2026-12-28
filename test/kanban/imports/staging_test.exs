@@ -11,6 +11,7 @@ defmodule Kanban.Imports.StagingTest do
   alias Kanban.Imports.Item
   alias Kanban.Imports.Mapping.Overview
   alias Kanban.Imports.Planner
+  alias Kanban.Imports.Retention
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
@@ -205,7 +206,7 @@ defmodule Kanban.Imports.StagingTest do
     end
   end
 
-  describe "purge_expired/1" do
+  describe "expired_runs/1 and purge_ended/0, as the daily cleanup purges by them" do
     test "purges settled runs and runs imported by the cutoff", %{workspace: workspace} do
       cutoff = ~U[2026-12-01 00:00:00Z]
 
@@ -227,7 +228,8 @@ defmodule Kanban.Imports.StagingTest do
             ],
             do: staged_run(workspace, attrs)
 
-      assert Staging.purge_expired(cutoff) == 5
+      assert length(Staging.expired_runs(cutoff)) == 2
+      assert cutoff |> DateTime.add(14, :day) |> Retention.purge_staging(14) == 5
 
       for run <- purged, do: assert(staged(run) == [])
       for run <- kept, do: assert([_row] = staged(run))
@@ -256,7 +258,9 @@ defmodule Kanban.Imports.StagingTest do
           run
         end
 
-      assert Staging.purge_expired(cutoff) == 3
+      refute Staging.expired?(building, cutoff)
+      for run <- [stuck, pending], do: assert(Staging.expired?(run, cutoff))
+      assert cutoff |> DateTime.add(14, :day) |> Retention.purge_staging(14) == 3
 
       assert [_row] = staged(building)
       for run <- [stuck, pending, undone], do: assert(staged(run) == [])
@@ -521,6 +525,32 @@ defmodule Kanban.Imports.StagingTest do
       assert [%{author: %{name: "Jane Doe"}}] = first.comments
       assert [%{actor: %{name: "Sam Actor"}}] = first.transitions
       assert %Item{external_key: "PAY-2", assignee: nil, comments: [], transitions: []} = second
+    end
+
+    # The list of people would say who wrote what the archive only marks.
+    test "names nobody for what a restricted comment can hide", %{run: run} do
+      at = ~U[2026-10-02 09:00:00Z]
+      move = jira_move(:todo, :in_progress, at)
+
+      change = fn field, name -> %{move | field: field, actor: jira_person(name)} end
+
+      hidden =
+        for field <- ["Comment", " comment ", "Attachment", "WorklogId", "timespent"],
+            do: change.(field, "Hidden")
+
+      stage_full_items(run, [
+        jira_item("PAY-1",
+          comments: [
+            jira_comment("Hi", at),
+            jira_comment(nil, at, restricted?: true, author: jira_person("Hidden"))
+          ],
+          transitions: hidden ++ [move, change.("Comments count", "Ana Lima")]
+        )
+      ])
+
+      assert [item] = Staging.people_items(run)
+      assert Enum.map(item.comments, & &1.author.name) == ["Jane Doe"]
+      assert Enum.map(item.transitions, & &1.actor.name) == ["Sam Actor", "Ana Lima"]
     end
   end
 

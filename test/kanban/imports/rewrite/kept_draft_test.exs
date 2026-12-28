@@ -148,6 +148,22 @@ defmodule Kanban.Imports.Rewrite.KeptDraftTest do
     end
   end
 
+  test "ever_held_out/1 is the keys any bundle held out, none without one" do
+    json =
+      Jason.encode!(%{
+        "items" => [%{"key" => "PAY-1"}],
+        "held_out" => ["PAY-2", "PAY-3"],
+        "context_held_out" => ["PAY-4"]
+      })
+
+    held_out = &KeptDraft.ever_held_out(%Rewrite{bundle_json: &1, held_out_keys: &2})
+
+    assert held_out.(json, nil) == ["PAY-2", "PAY-3", "PAY-4"]
+    assert held_out.(json, ["PAY-9", "PAY-2"]) == ["PAY-9", "PAY-2", "PAY-3", "PAY-4"]
+    assert held_out.(nil, ["PAY-9"]) == ["PAY-9"]
+    for none <- [nil, "{}", "[]", "not JSON"], do: assert(held_out.(none, nil) == [])
+  end
+
   test "a draft with no stored coverage gets one" do
     changes = KeptDraft.changes(%{drafted("old") | coverage: nil}, bundle().bytes)
 

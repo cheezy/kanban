@@ -225,6 +225,11 @@ it is:
   turns it off, each event is sent with `ip` and `actor.email` set to `null`
   and without any `email` or `ip` key in `metadata`, at any depth. The user
   id is still sent.
+- **Text from a Jira import** is never sent. The Jira keys a reviewer marked
+  dropped (`dropped_issues`) and the reason given for leaving work in Jira
+  (`left_in_jira_reason`) are removed from `metadata`; `dropped_count` is sent.
+  Stride's own audit log keeps both, on the Organization audit page and in its
+  exports.
 
 ### Leaving out actions
 

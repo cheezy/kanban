@@ -106,11 +106,36 @@ defmodule Kanban.Imports.Rewrite.KeptDraft do
   @spec keys(map()) :: {items :: [String.t()], held_out :: [String.t()]}
   def keys(bundle) when is_map(bundle) do
     items = list(bundle["items"])
-    held_out = list(bundle["held_out"])
-
-    {for(%{"key" => key} when is_binary(key) <- items, do: key),
-     for(key when is_binary(key) <- held_out, do: key)}
+    {for(%{"key" => key} when is_binary(key) <- items, do: key), strings(bundle["held_out"])}
   end
+
+  @doc """
+  The keys of the issues any bundle of a rewrite held out, to be rewritten or
+  only shown for context: those in `held_out_keys`, which has the ones of its
+  earlier bundles, and those of the bundle it has now. Takes a rewrite or a map
+  with the same two fields.
+  """
+  @spec ever_held_out(%{
+          :held_out_keys => [String.t()] | nil,
+          :bundle_json => String.t() | nil,
+          optional(atom()) => term()
+        }) :: [String.t()]
+  def ever_held_out(%{held_out_keys: earlier, bundle_json: bundle_json}),
+    do: Enum.uniq((earlier || []) ++ held_out(bundle_json))
+
+  defp held_out(bundle_json) when is_binary(bundle_json) do
+    case Jason.decode(bundle_json) do
+      {:ok, bundle} when is_map(bundle) ->
+        Enum.flat_map(["held_out", "context_held_out"], &strings(bundle[&1]))
+
+      _not_a_bundle ->
+        []
+    end
+  end
+
+  defp held_out(nil), do: []
+
+  defp strings(value), do: for(key when is_binary(key) <- list(value), do: key)
 
   defp known(bundle) do
     {items, held_out} = keys(bundle)

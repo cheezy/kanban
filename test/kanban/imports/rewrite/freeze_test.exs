@@ -166,6 +166,25 @@ defmodule Kanban.Imports.Rewrite.FreezeTest do
       assert frozen.coverage["review"]["ticks"] == []
     end
 
+    test "keeps the keys that the bundles before the new one held out", ctx do
+      old = Jason.encode!(%{"held_out" => ["STRA-8"]})
+
+      rewrite =
+        with_draft(ctx,
+          stale: true,
+          held_out_keys: ["STRA-9"],
+          bundle_json: old,
+          bundle_sha256: Rewrite.sha256_hex(old)
+        )
+
+      {:ok, group} = Freeze.load(ctx.run, rewrite)
+      assert :ok = Freeze.freeze(rewrite, group)
+
+      frozen = rewrite(ctx.run, "STRA-50")
+      assert frozen.held_out_keys == ["STRA-9", "STRA-8"]
+      refute frozen.bundle_json == old
+    end
+
     test "returns one rebuilt while pending to pending, with its sent-back draft", ctx do
       rewrite = with_draft(ctx, send_back_note: "Split it")
       {:ok, group} = Freeze.load(ctx.run, rewrite)

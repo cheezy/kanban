@@ -149,10 +149,22 @@ defmodule Kanban.Imports.Rewrite.Split do
     |> Enum.sort_by(&entry_order/1)
   end
 
+  @doc """
+  The keys of `items`, the staged items of `run`, closed without being done
+  (`Kanban.Imports.Rewrite.ClosedKeys`), as `split/2` sees them.
+  """
+  @spec closed_keys(Run.t(), [StagedItem.t()]) :: MapSet.t(String.t())
+  def closed_keys(%Run{mapping: stored}, items) when is_list(items),
+    do: closed_keys(items, Map.new(items, &{&1.key, &1}), stored)
+
+  defp closed_keys(items, by_key, stored) do
+    imported = Enum.filter(items, &import?(&1, by_key))
+    ClosedKeys.closed_keys(items, imported, stored)
+  end
+
   defp entries(items, stored) do
     by_key = Map.new(items, &{&1.key, &1})
-    imported = Enum.filter(items, &import?(&1, by_key))
-    closed = ClosedKeys.closed_keys(items, imported, stored)
+    closed = closed_keys(items, by_key, stored)
 
     items
     |> Enum.group_by(&group(&1, by_key))

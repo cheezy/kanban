@@ -4,8 +4,10 @@ defmodule Kanban.Imports.Report.FileSources do
   Jira file of a run, loaded once. Nothing here authorizes or writes; the
   caller has already been allowed to read the run.
 
-    * `items`: the staged issues that have a file, holding only their files,
-      with each file a restricted comment points at marked `restricted?`;
+    * `items`: the issues that have a file, holding only their files, with each
+      file a restricted comment points at marked `restricted?`; from staging, or
+      from what the report keeps of it (`Kanban.Imports.Report.Ledger`) when the
+      rest of the report comes from there, which `staged?` says;
     * `links`: the import link of each task the run wrote, by Jira issue id,
       with only its list of files not copied;
     * `copied`: `{task_id, file id}` of each file a task was given, those
@@ -23,8 +25,8 @@ defmodule Kanban.Imports.Report.FileSources do
 
   alias Kanban.Imports.AttachmentLink
   alias Kanban.Imports.Attachments.NotCopied
-  alias Kanban.Imports.Connection
   alias Kanban.Imports.Item
+  alias Kanban.Imports.Report.Ledger
   alias Kanban.Imports.Report.Sources
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Rewrite.CitedFiles
@@ -41,18 +43,19 @@ defmodule Kanban.Imports.Report.FileSources do
   @typedoc """
   The files of one frozen bundle: `held`, the ids of the files Stride held
   for each issue key, in the bundle's order; `refused`, why each other file
-  was not copied, by issue key, address and name; and, once signed off,
+  was not copied, by `refused_key/2`; and, once signed off,
   `waiting`, the held ids still to be copied onto a task, and `used`, those a
   written task cites.
   """
   @type rewrite_files :: %{
           held: %{String.t() => [integer()]},
-          refused: %{{String.t(), term(), term()} => String.t()},
+          refused: %{{String.t(), {:url | :name, term()}} => String.t()},
           waiting: MapSet.t(integer()),
           used: MapSet.t(integer())
         }
 
   @type t :: %{
+          staged?: boolean(),
           items: [Item.t()],
           links: %{String.t() => TaskLink.t()},
           copied: MapSet.t({integer(), String.t()}),
@@ -63,25 +66,46 @@ defmodule Kanban.Imports.Report.FileSources do
   @doc """
   Loads what the files of `run` are classified from. `sources` is what
   `Kanban.Imports.Report.Sources.load/1` loaded for the same run. With no
-  staged file nothing else is read.
+  file nothing else is read.
   """
   @spec load(Run.t(), Sources.t()) :: t()
   def load(%Run{} = run, sources) do
+    run |> items(sources) |> load(run, sources)
+  end
+
+  # The files the ledger keeps were marked as it was written.
+  defp items(run, %{staged?: false}), do: Staging.files_items(run, Ledger.source())
+
+  defp items(run, _staged) do
     case Staging.files_items(run) do
-      [] -> %{items: [], links: %{}, copied: MapSet.new(), rewrites: %{}, site: nil}
-      items -> load(run, sources, items)
+      [] ->
+        []
+
+      items ->
+        hidden = Staging.hidden_files(run)
+        Enum.map(items, &SourceFiles.hide(&1, hidden))
     end
   end
 
-  defp load(run, sources, items) do
-    hidden = Staging.hidden_files(run)
-
+  defp load([], _run, %{staged?: staged?, site: site}) do
     %{
-      items: Enum.map(items, &SourceFiles.hide(&1, hidden)),
+      staged?: staged?,
+      items: [],
+      links: %{},
+      copied: MapSet.new(),
+      rewrites: %{},
+      site: site
+    }
+  end
+
+  defp load(items, run, sources) do
+    %{
+      staged?: sources.staged?,
+      items: items,
       links: links(run),
       copied: copied(run),
       rewrites: rewrites(run, sources),
-      site: site(run)
+      site: sources.site
     }
   end
 
@@ -111,11 +135,6 @@ defmodule Kanban.Imports.Report.FileSources do
     |> Repo.all()
     |> MapSet.new()
   end
-
-  defp site(%Run{connection_id: nil}), do: nil
-
-  defp site(%Run{connection_id: id}),
-    do: from(c in Connection, where: c.id == ^id, select: c.site_url) |> Repo.one()
 
   # -- rewrites -----------------------------------------------------------------
 
@@ -170,8 +189,17 @@ defmodule Kanban.Imports.Report.FileSources do
     for %{"key" => key, "reason" => reason} = file when is_binary(reason) <-
           list(bundle["files_not_copied"]),
         into: %{},
-        do: {{key, file["url"], file["filename"]}, reason}
+        do: {refused_key(key, %{url: file["url"], filename: file["filename"]}), reason}
   end
+
+  @doc """
+  What a file of the issue `key` that a bundle lists as not copied is found by:
+  its address, or its name when Jira gave none. The name alone would not do, as
+  the report keeps none of a restricted issue's files.
+  """
+  @spec refused_key(String.t(), map()) :: {String.t(), {:url | :name, term()}}
+  def refused_key(key, %{url: url}) when is_binary(url), do: {key, {:url, url}}
+  def refused_key(key, file), do: {key, {:name, file[:filename]}}
 
   # The files sign-off gave to a task: downloaded by the agent and cited by a
   # task that was not left out (Kanban.Imports.Rewrite.Writer.Plan).

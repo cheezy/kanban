@@ -1,9 +1,9 @@
 defmodule Kanban.Imports.Report do
   @moduledoc """
-  The minimal report of a Jira import run, shown on the run page
-  (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, section 21.3, the MVP subset).
+  The report of a Jira import run, shown on the run page and downloaded as
+  JSON or CSV (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, section 21.3).
 
-  It accounts for every staged issue: each staged key is in exactly one
+  It accounts for every fetched issue: each staged key is in exactly one
   outcome (`Kanban.Imports.Report.Classify`), and the counts by outcome add
   up to the number of staged issues, so nothing is lost silently. Beside the
   counts it lists the destination boards with links, the work **left in
@@ -17,9 +17,12 @@ defmodule Kanban.Imports.Report do
   that stay links to Jira or failed are listed with the reason.
 
   The report is built on read from the run's rows and writes nothing.
-  Staging is purged after an import (and at once when every board failed),
-  so once it is gone the report has no issues or files to count, and says so through
-  `staged?`; the boards, failures and work left in Jira still show.
+  Staging is purged after an import (and at once when every board failed). The
+  report then counts what was kept of it (`Kanban.Imports.Report.Ledger`), so
+  its lists stay complete, and says so through `staged?`; only the people who
+  matched no Stride user are gone, and no failed file can be tried again.
+  `counted?` is false for a run with no issues at all, as one purged before
+  anything was kept: its boards, failures and work left in Jira still show.
 
   Without the importer's opt-in, restricted issues (with a Jira security
   level) are never fetched and no count of them is kept, so the page says so
@@ -32,14 +35,25 @@ defmodule Kanban.Imports.Report do
   who may import into the destination workspace can read a report;
   `created_by_id` on the run grants nothing. The report holds no Jira email
   address, account id or token: people are named by display name only.
+
+  ## Downloading it
+
+  `fetch_for_download/2` re-reads the person's account and role on every
+  request (`Kanban.Imports.RunDownload`). `download/2` is the file
+  (`Kanban.Imports.Report.Export`), with a line for every issue and every file,
+  and `record_downloaded/2` writes the `import_report_downloaded` audit row.
   """
 
   alias Kanban.Accounts.Scope
+  alias Kanban.AuditLog
   alias Kanban.Imports
   alias Kanban.Imports.Report.Classify
+  alias Kanban.Imports.Report.Entries
+  alias Kanban.Imports.Report.Export
   alias Kanban.Imports.Report.Files
   alias Kanban.Imports.Report.Sources
   alias Kanban.Imports.Run
+  alias Kanban.Imports.RunDownload
 
   @no_epic_prefix "no_epic:"
 
@@ -61,6 +75,7 @@ defmodule Kanban.Imports.Report do
           run_id: integer(),
           status: Run.status(),
           staged?: boolean(),
+          counted?: boolean(),
           total: non_neg_integer(),
           counts: %{Classify.outcome() => non_neg_integer()},
           issues: [Classify.issue()],
@@ -98,26 +113,94 @@ defmodule Kanban.Imports.Report do
   """
   @spec build(Run.t()) :: t()
   def build(%Run{} = run) do
+    {sources, issues, files} = load(run)
+    report(run, sources, issues, files)
+  end
+
+  @doc """
+  The report of `run` with every issue and every file on a line of its own, for
+  a download. Like `build/1` it authorizes nothing and writes nothing. It is
+  far larger than `build/1`, so the run page never holds it.
+  """
+  @spec full(Run.t()) :: Entries.t()
+  def full(%Run{} = run) do
+    # Read before the rest and after it: a board deleted in between takes its
+    # rewrites along, and a bundle stored in between holds out more.
+    before = Sources.held_out(run)
+    {sources, issues, files} = load(run)
+    held_out = MapSet.union(before, Sources.held_out(run))
+
+    run
+    |> report(sources, issues, files)
+    |> Entries.build(run, Map.put(sources, :held_out, held_out), files)
+  end
+
+  # When the staging went while it was read, the files or the marks of restricted
+  # ones may be missing: read again, from what was kept of it.
+  defp load(run) do
     sources = Sources.load(run)
     issues = Classify.classify(sources)
+    files = Files.all(run, sources, issues)
+
+    if Sources.current?(sources, run), do: {sources, issues, files}, else: load(run)
+  end
+
+  defp report(run, sources, issues, files) do
     by_outcome = Enum.group_by(issues, & &1.outcome)
 
     Map.merge(
       %{
         run_id: run.id,
         status: run.status,
-        staged?: issues != [],
+        staged?: sources.staged?,
+        counted?: issues != [],
         total: length(issues),
         counts: counts(by_outcome),
         issues: issues,
         boards: sources.boards,
         restricted?: Imports.Scope.restricted?(run.scope),
-        files: Files.build(run, sources, issues),
+        files: Files.summarize(files),
         unmatched_people: sources.unmatched_people
       },
       lists(sources, by_outcome)
     )
   end
+
+  # -- downloading ----------------------------------------------------------------
+
+  # A report exists once Import is pressed, and goes with an undo.
+  @downloadable [:importing, :imported, :failed]
+
+  @doc """
+  The run `run_id` for a download of its report by the scope's user, who must
+  be allowed to see it in the scope's destination workspace
+  (`Kanban.Imports.RunDownload.authorize/3`). Everything else, a run with no
+  report included, is `{:error, :not_found}`.
+  """
+  @spec fetch_for_download(Scope.t() | nil, integer()) ::
+          {:ok, RunDownload.access()} | {:error, :not_found}
+  def fetch_for_download(scope, run_id) when is_integer(run_id),
+    do: RunDownload.authorize(scope, run_id, @downloadable)
+
+  @doc "The report file of the run in `access`, as it is now."
+  @spec download(RunDownload.access(), :json | :csv) :: binary()
+  def download(%{run: run}, :json), do: run |> full() |> Export.json(DateTime.utc_now(:second))
+  def download(%{run: run}, :csv), do: run |> full() |> Export.csv()
+
+  @doc "Writes the audit row of a download of the report."
+  @spec record_downloaded(RunDownload.access(), :json | :csv) :: :ok
+  def record_downloaded(%{run: run, user: user, workspace: workspace}, format)
+      when format in [:json, :csv] do
+    AuditLog.event(:import_report_downloaded,
+      user_id: user.id,
+      organization_id: workspace.organization_id,
+      workspace_id: workspace.id,
+      run_id: run.id,
+      format: Atom.to_string(format)
+    )
+  end
+
+  # -- the lists ------------------------------------------------------------------
 
   defp counts(by_outcome),
     do: Map.new(Classify.outcomes(), &{&1, length(outcome(by_outcome, &1))})

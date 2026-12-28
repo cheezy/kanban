@@ -172,6 +172,30 @@ defmodule Kanban.AuditStream.PayloadTest do
              }
     end
 
+    test "the Jira import's free text and lists of keys are left out, not their count" do
+      metadata = %{
+        "organization_id" => 210,
+        "rewrite_id" => 7,
+        "dropped_count" => 2,
+        "dropped_issues" => ["PAY-1", "PAY-2"],
+        "left_in_jira_reason" => "Ana owns PAY-3"
+      }
+
+      for action <- ~w(import_rewrite_signed_off import_rewrite_left_in_jira) do
+        payload = build(%{action: action, metadata: metadata})
+
+        assert payload["metadata"] == %{
+                 "organization_id" => 210,
+                 "rewrite_id" => 7,
+                 "dropped_count" => 2
+               }
+      end
+    end
+
+    test "a row with no metadata has none in the payload" do
+      assert build(%{metadata: nil})["metadata"] == %{}
+    end
+
     test "the instance defaults to the endpoint host" do
       assert Payload.build(event(), @organization)["instance"] == KanbanWeb.Endpoint.host()
     end

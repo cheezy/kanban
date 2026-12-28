@@ -20,6 +20,11 @@ defmodule Kanban.AuditLog.Redaction do
   them. A deleted custodian's name and email, and the free-text reason an
   epic was left in Jira (which can name issues, titles or people), stay out
   of the logs.
+
+  `import_text_keys/0` names what the Jira import audits in words and issue keys
+  of the customer's own. The row, the in-app audit log and its exports keep
+  them whole. Telemetry and the audit stream never carry them: a customer's
+  security tool has limits of its own, and must not be left with a list it cut.
   """
 
   @sensitive_substrings ~w(password token secret authorization key otp)
@@ -31,6 +36,14 @@ defmodule Kanban.AuditLog.Redaction do
     legal_hold_custodian_removed: [:removed_user_name, :email],
     import_rewrite_left_in_jira: [:left_in_jira_reason]
   }
+
+  # The free text an org-admin gives for leaving an epic in Jira, which can name
+  # issues, titles or people, and the Jira keys a reviewer marked dropped.
+  @import_text_keys [:left_in_jira_reason, :dropped_issues]
+
+  @doc "The metadata keys of the Jira import kept out of telemetry and the audit stream."
+  @spec import_text_keys() :: [atom()]
+  def import_text_keys, do: @import_text_keys
 
   @doc """
   Whether the metadata pair `key` => `value` must be dropped. `key` is an

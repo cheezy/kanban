@@ -59,7 +59,8 @@ defmodule Kanban.Imports.Undo do
        table queues their blobs for removal
        (`Kanban.Attachments.BlobDeletion`). Nothing is queued to copy them
        again, and a retry of the failed ones finds the run undone;
-    8. purges what is left of the run's staging, deletes its archive
+    8. purges what is left of the run's staging, deletes what its report kept
+       of it (`Kanban.Imports.Report.Ledger`) and its archive
        (`Kanban.Imports.Archive`), whose file is then queued for removal in
        the same way, and writes the `import_run_undone` audit row.
 
@@ -81,6 +82,7 @@ defmodule Kanban.Imports.Undo do
   alias Kanban.Imports.Archive
   alias Kanban.Imports.Fetch
   alias Kanban.Imports.Queries
+  alias Kanban.Imports.Report.Ledger
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Run
   alias Kanban.Imports.RunBoard
@@ -221,6 +223,7 @@ defmodule Kanban.Imports.Undo do
 
   defp delete_jira_data(undone) do
     with {:ok, _purged} <- Staging.purge(undone),
+         {:ok, _kept} <- Ledger.delete(undone),
          {:ok, _archives} <- Archive.delete(undone),
          do: :ok
   end

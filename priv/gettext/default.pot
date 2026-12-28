@@ -23567,6 +23567,42 @@ msgid_plural "Everything this import fetched: %{count} issues in one file (%{siz
 msgstr[0] ""
 msgstr[1] ""
 
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Download as CSV"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Download as JSON"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "The file lists every issue and every file, with where it ended up and why."
+msgstr ""
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira import report downloaded"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/file_reasons.ex
+#, elixir-autogen, elixir-format
+msgid "Attachment storage ran out while this import's files were being copied."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Stride's working copy of what was fetched from Jira has been deleted. This list was kept, but the people who matched no Stride user are no longer listed, and files that failed can no longer be tried again."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "The import report is deleted too, with the reasons given for what was left out. To keep it, download it first."
+msgstr ""
+
 #: lib/kanban_web/controllers/api/me/agent_row_text.ex
 #, elixir-autogen, elixir-format
 msgctxt "app agent row"

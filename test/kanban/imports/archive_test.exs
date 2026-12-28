@@ -39,6 +39,7 @@ defmodule Kanban.Imports.ArchiveTest do
   alias Kanban.JiraFixtures
   alias Kanban.JiraStub
   alias Kanban.Organizations.OrganizationMember
+  alias Kanban.Organizations.OrgWorkspaces
 
   @moduletag :tmp_dir
 
@@ -559,6 +560,16 @@ defmodule Kanban.Imports.ArchiveTest do
       kept = for {status, run} <- runs, archive_of(run), do: status
       assert Enum.sort(kept) == [:draft, :fetched, :fetching, :imported, :importing]
       assert length(tombstones()) == 3
+    end
+
+    # Documented in docs/imports.md: nobody can open the run any more, so the
+    # import is to be cancelled first.
+    test "archiving the workspace of a fetched run keeps it", ctx do
+      run = fetched(ctx.run)
+      assert {:ok, _archived} = OrgWorkspaces.archive_workspace(ctx.admin, ctx.workspace.id)
+
+      assert Retention.purge_archives() == 0
+      assert run |> archive_of() |> ids() |> length() == 12
     end
 
     test "deleting the run queues the file, whatever deletes it", ctx do

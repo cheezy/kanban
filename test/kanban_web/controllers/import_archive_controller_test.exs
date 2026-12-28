@@ -15,6 +15,7 @@ defmodule KanbanWeb.ImportArchiveControllerTest do
   alias Kanban.AuditLog
   alias Kanban.FeatureFlags
   alias Kanban.Organizations.OrganizationMember
+  alias Kanban.Organizations.OrgWorkspaces
   alias Kanban.Repo
   alias KanbanWeb.AttachmentResponse
   alias KanbanWeb.AttachmentStream.IncompleteTransfer
@@ -147,6 +148,18 @@ defmodule KanbanWeb.ImportArchiveControllerTest do
 
       assert ctx |> download(ctx.admin, ctx.run.id) |> html_response(404)
       assert [_refused] = AuditLog.list_events([action: "import_action_refused"], order: :asc)
+    end
+
+    # Documented in docs/imports.md: the file is kept, but nobody can reach it.
+    test "once its workspace is archived it is a 404", ctx do
+      conn = signed_in(ctx, ctx.admin)
+      path = "/imports/#{ctx.run.id}/archive"
+      assert conn |> get(path) |> response(200)
+
+      assert {:ok, _archived} = OrgWorkspaces.archive_workspace(ctx.admin, ctx.workspace.id)
+
+      assert conn |> get(path) |> html_response(404)
+      assert Storage.exists(ctx.archive.storage_key) == {:ok, true}
     end
 
     test "with the flag off it is a 404", ctx do

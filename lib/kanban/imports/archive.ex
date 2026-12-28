@@ -39,7 +39,7 @@ defmodule Kanban.Imports.Archive do
   ## Who may download it
 
   `fetch_for_download/2` re-reads the person's account and role on every
-  request and asks `Kanban.Imports.Policy`; having started the import gives
+  request (`Kanban.Imports.RunDownload`); having started the import gives
   nobody a right to it. `record_downloaded/1` writes the
   `import_archive_downloaded` audit row.
   """
@@ -51,11 +51,10 @@ defmodule Kanban.Imports.Archive do
   alias Kanban.Attachments.PendingBlob
   alias Kanban.Attachments.Storage
   alias Kanban.AuditLog
-  alias Kanban.Imports
   alias Kanban.Imports.Archive.Builder
-  alias Kanban.Imports.Queries
   alias Kanban.Imports.Run
   alias Kanban.Imports.RunArchive
+  alias Kanban.Imports.RunDownload
   alias Kanban.Repo
   alias Kanban.Telemetry.AfterCommit
   alias Kanban.Workspaces.Workspace
@@ -175,39 +174,19 @@ defmodule Kanban.Imports.Archive do
   @doc """
   The archive of the run `run_id` for a download by the scope's user.
 
-  The run must be in the scope's destination workspace and not have failed,
-  been cancelled or been undone, and the user, read again from the database,
-  must be allowed to see it there (`Kanban.Imports.Policy`, the `:view`
-  action). Everything else is `{:error, :not_found}`, so a refused person
-  cannot tell whether a run exists. A person who still reaches the workspace
-  but may not import into it leaves an audit row of the refusal.
+  The run must not have failed, been cancelled or been undone, and the user
+  must be allowed to see it (`Kanban.Imports.RunDownload.authorize/3`).
+  Everything else is `{:error, :not_found}`.
   """
   @spec fetch_for_download(Scope.t() | nil, integer()) :: {:ok, access()} | {:error, :not_found}
   def fetch_for_download(scope, run_id) when is_integer(run_id) do
-    with %Run{} = run <- destination_run(scope, run_id),
-         {:ok, user, workspace} <- viewer(scope, run),
+    with {:ok, %{run: run, user: user, workspace: workspace}} <-
+           RunDownload.authorize(scope, run_id, Run.statuses() -- @ended),
          %RunArchive{} = archive <- get(run) do
       {:ok, %{archive: archive, user: user, workspace: workspace}}
     else
       _refused -> {:error, :not_found}
     end
-  end
-
-  defp destination_run(scope, run_id) do
-    with %Workspace{} = destination <- Imports.destination_workspace(scope),
-         %Run{status: status} = run when status not in @ended <-
-           Queries.get_run(destination, run_id) do
-      run
-    else
-      _none_or_ended -> nil
-    end
-  end
-
-  defp viewer(scope, run) do
-    with {:ok, fresh, workspace} <- Imports.reload(scope, run.workspace_id),
-         :ok <-
-           Imports.authorize(fresh, workspace, :view, surface: :controller, run_id: run.id),
-         do: {:ok, fresh.user, workspace}
   end
 
   @doc "Writes the audit row of a download, once the file is open."

@@ -23481,6 +23481,42 @@ msgid "Everything this import fetched: %{count} issue in one file (%{size}). It 
 msgid_plural "Everything this import fetched: %{count} issues in one file (%{size}). It is deleted when the import is cancelled, is undone or fails."
 msgstr[0] "此导入获取的全部内容：%{count} 个事项，保存在一个文件中（%{size}）。导入被取消、撤销或失败时，该文件会被删除。"
 
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Download as CSV"
+msgstr "下载为 CSV"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Download as JSON"
+msgstr "下载为 JSON"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "The file lists every issue and every file, with where it ended up and why."
+msgstr "该文件列出每个事项和每个文件，以及它们的去向和原因。"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira import report downloaded"
+msgstr "已下载 Jira 导入报告"
+
+#: lib/kanban_web/live/import_live/file_reasons.ex
+#, elixir-autogen, elixir-format
+msgid "Attachment storage ran out while this import's files were being copied."
+msgstr "在复制此次导入的文件时，附件存储空间已用完。"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Stride's working copy of what was fetched from Jira has been deleted. This list was kept, but the people who matched no Stride user are no longer listed, and files that failed can no longer be tried again."
+msgstr "Stride 中从 Jira 获取的数据的工作副本已删除。此列表已保留，但不再列出未匹配到 Stride 用户的人员，失败的文件也无法再重试。"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "The import report is deleted too, with the reasons given for what was left out. To keep it, download it first."
+msgstr "导入报告也会被删除，其中包括未导入内容的原因。如需保留，请先下载。"
+
 #: lib/kanban_web/controllers/api/me/agent_row_text.ex
 #, elixir-autogen, elixir-format
 msgctxt "app agent row"

@@ -56,7 +56,8 @@ defmodule Kanban.AuditStream.DispatchWorkerTest do
          organization,
          txid,
          action \\ "organization_updated",
-         inserted_at \\ ~N[2026-11-01 00:00:00.000000]
+         inserted_at \\ ~N[2026-11-01 00:00:00.000000],
+         metadata \\ %{"email" => "someone@example.com"}
        ) do
     %{rows: [[id]]} =
       Repo.query!(
@@ -67,7 +68,7 @@ defmodule Kanban.AuditStream.DispatchWorkerTest do
         [
           action,
           organization.id,
-          %{"email" => "someone@example.com"},
+          metadata,
           inserted_at,
           txid
         ]
@@ -251,6 +252,26 @@ defmodule Kanban.AuditStream.DispatchWorkerTest do
                %{outcome: :delivered, batch_id: ^batch_id}
              ] =
                attempts(ctx.destination)
+    end
+
+    test "a batch cut before with a Jira import's list goes out without it, under its id", ctx do
+      metadata = %{"dropped_count" => 1, "dropped_issues" => ["PAY-77"]}
+      at = ~N[2026-11-01 00:00:00.000000]
+      a = event!(ctx.organization, 1, "import_rewrite_signed_off", at, metadata)
+      batch_id = Ecto.UUID.generate()
+
+      # As the batch was left when its first attempt failed.
+      stub(503)
+      run(ctx.destination)
+      set_cursor(ctx.destination, pending_batch_id: batch_id)
+      make_due(ctx.destination)
+
+      stub(200)
+      run(ctx.destination)
+
+      assert_received {:request, ^batch_id, [^a], body}
+      assert %{"metadata" => %{"dropped_count" => 1}} = Jason.decode!(body)
+      refute body =~ "PAY-77"
     end
 
     test "a run before next_attempt_at sends nothing and queues a run for then", ctx do

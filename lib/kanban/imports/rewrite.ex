@@ -29,10 +29,13 @@ defmodule Kanban.Imports.Rewrite do
   `transition_changes/4` builds what each move writes. Leave in Jira clears
   the bundle, the draft, the coverage and the note of a Send back in the same
   update and keeps the keys, the reason, who and when; the database refuses a
-  `left_in_jira` row that still holds a bundle, a draft or coverage. The
-  source files the rewrite holds are
-  deleted by its caller, `Kanban.Imports.Rewrites.leave_rewrite_in_jira/5`, in
-  the same transaction.
+  `left_in_jira` row that still holds a bundle, a draft or coverage. The source
+  files the rewrite holds are deleted by its caller,
+  `Kanban.Imports.Rewrites.leave_rewrite_in_jira/5`, in the same transaction.
+
+  `held_out_keys` has the keys a bundle held out that is no longer stored,
+  replaced by Rebuild or cleared by Leave in Jira, because a downloaded report
+  never names those issues (`Kanban.Imports.Report.Entries`).
 
   `bundle_json` is the exact bytes that were hashed into `bundle_sha256`
   (computed here, never taken from the caller). `bundle_mapping_version` is
@@ -138,6 +141,7 @@ defmodule Kanban.Imports.Rewrite do
     field :left_in_jira_reason, :string, redact: true
     belongs_to :left_in_jira_by, User
     field :left_in_jira_at, :utc_datetime
+    field :held_out_keys, {:array, :string}
 
     timestamps(type: :utc_datetime)
   end
@@ -216,8 +220,9 @@ defmodule Kanban.Imports.Rewrite do
 
     * `preparing` to `pending` needs `:bundle_json` and `:mapping_version`,
       the run's when the bundle was built, and stores the bundle's hash and
-      `bundle_ready_at` too. `:coverage` is that of a draft sent back before
-      the bundle was built again, and nil without one.
+      `bundle_ready_at` too, with the `:held_out_keys` of earlier bundles.
+      `:coverage` is that of a draft sent back before the bundle was built
+      again, and nil without one.
     * `preparing` to `drafted` stores the bundle the same way, and needs
       `:coverage`, the kept draft's against the new bundle, and `:stale`.
     * to `preparing` (Rebuild bundle) takes nothing: it keeps the bundle, the
@@ -234,8 +239,8 @@ defmodule Kanban.Imports.Rewrite do
     * to `signed_off` needs `by: %User{}`, stored as `signed_off_by_id`, and
       stamps `signed_off_at`.
     * to `left_in_jira` needs `by: %User{}` and a `:left_in_jira_reason` that
-      shows, stamps `left_in_jira_at` and clears the bundle, the draft, the
-      coverage and the note.
+      shows, may set `:held_out_keys`, stamps `left_in_jira_at` and clears the
+      bundle, the draft, the coverage and the note.
 
   Returns `{:error, :invalid_transition}` for a move not in the table
   (every move out of a final state), `{:error, :reason_required}` for a
@@ -299,6 +304,7 @@ defmodule Kanban.Imports.Rewrite do
          left_in_jira_reason: reason,
          left_in_jira_by_id: fetch_user_id!(changes),
          left_in_jira_at: now,
+         held_out_keys: Keyword.get(changes, :held_out_keys),
          stale: false
        ] ++ cleared(@cleared_on_leave)}
     end
@@ -311,6 +317,7 @@ defmodule Kanban.Imports.Rewrite do
       bundle_json: bundle,
       bundle_sha256: sha256_hex(bundle),
       bundle_ready_at: now,
+      held_out_keys: Keyword.get(changes, :held_out_keys),
       bundle_mapping_version: fetch_integer!(changes, :mapping_version)
     ]
   end

@@ -3,6 +3,7 @@ defmodule Kanban.Imports.Workers.CleanupWorkerTest do
   use Oban.Testing, repo: Kanban.Repo
 
   import Ecto.Query
+  import ExUnit.CaptureLog
   import Kanban.AccountsFixtures
   import Kanban.AttachmentsFixtures, only: [rewrite_file_fixture: 1]
   import Kanban.BoardsFixtures
@@ -14,6 +15,7 @@ defmodule Kanban.Imports.Workers.CleanupWorkerTest do
   alias Kanban.AuditLog
   alias Kanban.Imports.Connection
   alias Kanban.Imports.Importing
+  alias Kanban.Imports.Report.Ledger
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
   alias Kanban.Imports.TaskLink
@@ -96,6 +98,66 @@ defmodule Kanban.Imports.Workers.CleanupWorkerTest do
       refute staged?(cancelled)
       assert staged?(fetching)
       assert staged?(fetched)
+    end
+  end
+
+  describe "what the report keeps" do
+    defp kept_keys(run) do
+      source = Ledger.source()
+      from(i in source, where: i.run_id == ^run.id, select: i.key) |> Repo.all()
+    end
+
+    defp imported_run(workspace, key) do
+      run = run_fixture(workspace, %{status: :imported, imported_at: days_ago(15)})
+      stage_items(run, [%{key: key, title: "Buy milk"}])
+      run
+    end
+
+    test "is written as an imported run's staging goes", %{workspace: ws} do
+      run = imported_run(ws, "PAY-1")
+      assert kept_keys(run) == []
+
+      assert :ok = run_job()
+
+      refute staged?(run)
+      assert kept_keys(run) == ["PAY-1"]
+    end
+
+    test "of a failed run goes after 14 days, and of an imported run stays", %{workspace: ws} do
+      [old, recent, imported] =
+        for {status, days} <- [failed: 15, failed: 13, imported: 15] do
+          run = run_fixture(ws, %{status: status})
+          stage_items(run, [%{key: "PAY-1"}])
+          {:ok, 1} = Ledger.write(run)
+          source = Ledger.source()
+
+          from(i in source, where: i.run_id == ^run.id)
+          |> Repo.update_all(set: [inserted_at: days_ago(days)])
+
+          run
+        end
+
+      assert :ok = run_job()
+
+      assert kept_keys(old) == []
+      assert kept_keys(recent) == ["PAY-1"]
+      assert kept_keys(imported) == ["PAY-1"]
+    end
+
+    test "a run whose list cannot be written keeps its staging and stops no other",
+         %{workspace: ws} do
+      broken = imported_run(ws, "PAY-1")
+      # The rows are there already, so writing them again fails.
+      {:ok, 1} = Ledger.write(broken)
+      fine = imported_run(ws, "PAY-2")
+
+      log = capture_log(fn -> assert :ok = run_job() end)
+
+      assert staged?(broken)
+      refute staged?(fine)
+      assert kept_keys(fine) == ["PAY-2"]
+      assert log =~ "Jira import run #{broken.id}: staging not purged"
+      for text <- ["PAY-1", "Buy milk"], do: refute(log =~ text)
     end
   end
 

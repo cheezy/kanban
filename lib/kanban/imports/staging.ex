@@ -112,19 +112,28 @@ defmodule Kanban.Imports.Staging do
   end
 
   @doc """
-  Deletes the staged items of every run that no longer needs them: a run
-  `imported` at or before `imported_cutoff`, and any `failed`, `cancelled` or
-  `undone` run (those purge their own staging as they settle; this catches
-  what a crash left). Returns how many rows it deleted.
+  The runs `imported` at or before `imported_cutoff` that still have staged
+  items and no longer need them, oldest first.
 
-  An imported run past the cutoff keeps its items while one of its rewrites
-  is having its bundle built (`preparing`, moved there in the last two days),
-  so a purge between a Rebuild and its job does not take the issues the
-  bundle is built from. Two days cover the job's retries; a rewrite stuck
-  for longer keeps nothing.
+  A run keeps its items while one of its rewrites is having its bundle built
+  (`preparing`, moved there in the last two days), so a purge between a Rebuild
+  and its job does not take the issues the bundle is built from. Two days cover
+  the job's retries; a rewrite stuck for longer keeps nothing.
   """
-  @spec purge_expired(DateTime.t()) :: non_neg_integer()
-  def purge_expired(%DateTime{} = imported_cutoff) do
+  @spec expired_runs(DateTime.t()) :: [Run.t()]
+  def expired_runs(%DateTime{} = imported_cutoff) do
+    imported_cutoff |> expired() |> order_by([r], asc: r.id) |> Repo.all()
+  end
+
+  @doc """
+  Whether `run` is still one of `expired_runs/1`, read again. The caller holds
+  the lock of the run's row, so a Rebuild cannot start before the purge ends.
+  """
+  @spec expired?(Run.t(), DateTime.t()) :: boolean()
+  def expired?(%Run{id: run_id}, %DateTime{} = imported_cutoff),
+    do: imported_cutoff |> expired() |> where([r], r.id == ^run_id) |> Repo.exists?()
+
+  defp expired(imported_cutoff) do
     building_since = DateTime.add(DateTime.utc_now(), -2, :day)
 
     building =
@@ -134,20 +143,24 @@ defmodule Kanban.Imports.Staging do
             w.updated_at > ^building_since
       )
 
-    expired_runs =
-      from(r in Run,
-        as: :run,
-        where:
-          (r.status == :imported and r.imported_at <= ^imported_cutoff and
-             not exists(building)) or
-            r.status in [:failed, :cancelled, :undone],
-        select: r.id
-      )
+    from(r in Run,
+      as: :run,
+      where: r.status == :imported and r.imported_at <= ^imported_cutoff,
+      where: not exists(building),
+      where: exists(from(s in StagedItem, where: s.run_id == parent_as(:run).id))
+    )
+  end
 
-    {count, _} =
-      StagedItem
-      |> where([s], s.run_id in subquery(expired_runs))
-      |> Repo.delete_all()
+  @doc """
+  Deletes the staged items of every `failed`, `cancelled` or `undone` run and
+  returns how many went. Those purge their own staging as they settle; this
+  catches what a crash left.
+  """
+  @spec purge_ended() :: non_neg_integer()
+  def purge_ended do
+    ended = from(r in Run, where: r.status in [:failed, :cancelled, :undone], select: r.id)
+
+    {count, _} = StagedItem |> where([s], s.run_id in subquery(ended)) |> Repo.delete_all()
 
     count
   end
@@ -169,12 +182,16 @@ defmodule Kanban.Imports.Staging do
   (`Kanban.Imports.Sources.JiraCloud.Normalize.restricted?/1`). Items with no
   key are left out, since Split has nothing to place them by. The title and the
   resolution are untrusted Jira text.
+
+  `source` is where to read them: staging, or what the report keeps of it once
+  it is purged (`Kanban.Imports.Report.Ledger.source/0`).
   """
-  @spec split_items(Run.t()) :: [StagedItem.t()]
-  def split_items(%Run{id: run_id}) do
-    StagedItem
+  @spec split_items(Run.t(), Ecto.Queryable.t()) :: [StagedItem.t()]
+  def split_items(%Run{id: run_id}, source \\ StagedItem) do
+    source
     |> where([s], s.run_id == ^run_id and not is_nil(s.key))
     |> select([s], %{
+      external_id: s.external_id,
       key: s.key,
       status_category: s.status_category,
       epic_key: s.epic_key,
@@ -201,6 +218,7 @@ defmodule Kanban.Imports.Staging do
   defp split_item(run_id, row) do
     %StagedItem{
       run_id: run_id,
+      external_id: row.external_id,
       key: row.key,
       status_category: row.status_category,
       epic_key: row.epic_key,
@@ -378,10 +396,11 @@ defmodule Kanban.Imports.Staging do
   @doc """
   Every staged issue of `run` that has a file, as `files_item/2` gives it, in
   the order they were staged. The files' names are untrusted Jira text.
+  `source` is as for `split_items/2`.
   """
-  @spec files_items(Run.t()) :: [Item.t()]
-  def files_items(%Run{id: run_id}) do
-    from(s in StagedItem,
+  @spec files_items(Run.t(), Ecto.Queryable.t()) :: [Item.t()]
+  def files_items(%Run{id: run_id}, source \\ StagedItem) do
+    from(s in source,
       where: s.run_id == ^run_id,
       where: fragment("jsonb_path_exists(?, '$.attachments[0]')", s.data),
       order_by: [asc: s.id],
@@ -406,6 +425,10 @@ defmodule Kanban.Imports.Staging do
   for `Kanban.Imports.People.collect/1`. Only those parts of `data` are
   read, so the issues' text is never loaded. Items with no key, or that
   cannot be decoded, are left out. The people are untrusted Jira data.
+
+  Nobody is named for a restricted comment, nor for a change of a comment, a
+  file or logged time, which can be a restricted one's: the list would say who
+  wrote what the archive (`Kanban.Imports.Archive.Line`) only marks.
   """
   @spec people_items(Run.t()) :: [Item.t()]
   def people_items(%Run{id: run_id}) do
@@ -417,8 +440,16 @@ defmodule Kanban.Imports.Staging do
       key: s.key,
       assignee: fragment("?->'assignee'", s.data),
       reporter: fragment("?->'reporter'", s.data),
-      authors: fragment("jsonb_path_query_array(?, '$.comments[*].author')", s.data),
-      actors: fragment("jsonb_path_query_array(?, '$.transitions[*].actor')", s.data)
+      authors:
+        fragment(
+          ~S{jsonb_path_query_array(?, '$.comments[*] \? (@."restricted\?" == false).author')},
+          s.data
+        ),
+      actors:
+        fragment(
+          ~S{jsonb_path_query_array(?, '$.transitions[*] \? (!(@.field like_regex "^[[:space:]]*(comment|attachment|worklogid|timespent|timeestimate)[[:space:]]*$" flag "i")).actor')},
+          s.data
+        )
     })
     |> Repo.all()
     |> Enum.flat_map(&people_item/1)

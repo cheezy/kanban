@@ -22,6 +22,7 @@ defmodule KanbanWeb.ImportLive.ShowTest do
   alias Kanban.Imports
   alias Kanban.Imports.Fetch
   alias Kanban.Imports.Queries
+  alias Kanban.Imports.Retention
   alias Kanban.Imports.Review
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
@@ -277,8 +278,50 @@ defmodule KanbanWeb.ImportLive.ShowTest do
       assert has_element?(view, "#import-report-purged")
       assert has_element?(view, "#import-report-restricted-purged", "no longer listed")
 
+      # With no issue to list there is no CSV, and the JSON says so.
+      json = "#import-report-json[aria-describedby='import-report-purged']"
+      assert has_element?(view, json, "Download as JSON")
+      refute has_element?(view, "#import-report-csv")
+      refute has_element?(view, "#import-report-download-note")
+
       update_run(run, scope: Map.delete(scope, "restricted"))
       refute has_element?(open_page(ctx), "#import-report-restricted-purged")
+    end
+
+    test "the report is offered as a file once there is one", ctx do
+      refute has_element?(open_page(ctx), "#import-report-json")
+
+      run = start_import(ctx)
+      view = open_page(ctx)
+
+      for {format, label} <- [{"json", "Download as JSON"}, {"csv", "Download as CSV"}] do
+        link =
+          "#import-report-#{format}[href='/imports/#{run.id}/report.#{format}']" <>
+            "[aria-describedby='import-report-download-note']"
+
+        assert has_element?(view, link, label)
+      end
+
+      assert has_element?(view, "#import-report-download-note", "every issue and every file")
+    end
+
+    test "the report still counts every issue once the fetched ones are deleted", ctx do
+      run = start_import(ctx)
+      for key <- ["STRA", "OPS"], do: assert(:ok = perform_board(run, key))
+      view = open_page(ctx)
+      assert has_element?(view, "#import-report-people")
+      refute has_element?(view, "#import-report-kept")
+      total = view |> element("#import-report-total") |> render()
+
+      later = :second |> DateTime.utc_now() |> DateTime.add(15, :day)
+      assert Retention.purge_staging(later, 14) > 0
+
+      view = open_page(ctx)
+      assert view |> element("#import-report-total") |> render() == total
+      # Only the staged copy went: the archive can still be downloaded.
+      assert has_element?(view, "#import-report-kept", "Stride's working copy")
+      refute has_element?(view, "#import-report-purged")
+      refute has_element?(view, "#import-report-people")
     end
 
     test "the report counts the issues of a board deleted since on their own", ctx do
@@ -852,6 +895,8 @@ defmodule KanbanWeb.ImportLive.ShowTest do
       view |> element("#undo-import") |> render_click()
       assert has_element?(view, "#undo-import-modal")
       refute has_element?(view, "#undo-import-archive")
+      # The report goes either way.
+      assert has_element?(view, "#undo-import-report", "The import report is deleted too")
 
       run_archive_fixture(ctx.run)
       view = open_page(ctx)

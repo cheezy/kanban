@@ -35,7 +35,7 @@ defmodule Kanban.Imports.Importing do
   `import_run_imported` audit row (the boards written and the tasks on them,
   as the run's creator) in the same transaction, or `failed` with
   `import_failed` when every board failed, its staging and its archive
-  deleted.
+  deleted and what its report counts kept (`Kanban.Imports.Report.Ledger`).
 
   A run that settles as `imported` also enqueues, in the same transaction, one
   refresh of the daily throughput of the boards it wrote done work to, from its
@@ -62,6 +62,7 @@ defmodule Kanban.Imports.Importing do
   alias Kanban.Imports.Paths
   alias Kanban.Imports.Planner
   alias Kanban.Imports.Queries
+  alias Kanban.Imports.Report.Ledger
   alias Kanban.Imports.Run
   alias Kanban.Imports.Staging
   alias Kanban.Imports.ThroughputRefresh
@@ -127,8 +128,7 @@ defmodule Kanban.Imports.Importing do
   def start_import(scope, %Run{} = run, opts \\ []) do
     with :ok <- fetched(run),
          {:ok, workspace} <- rights(scope, run, opts),
-         {:ok, moved} <-
-           in_transaction(fn -> begin_import(run, workspace, opts) end, timeout: :infinity) do
+         {:ok, moved} <- in_transaction(fn -> begin_import(run, workspace, opts) end) do
       Fetch.broadcast(moved)
       {:ok, moved}
     end
@@ -149,9 +149,7 @@ defmodule Kanban.Imports.Importing do
   end
 
   # The plan is built under the run's lock, so a Leave in Jira saved on
-  # another page cannot change it between the plan and the move. A run at the
-  # staging limits can take longer to plan than the 15 seconds a transaction
-  # gets by default, so start_import/3 sets no timeout, like the board's write.
+  # another page cannot change it between the plan and the move.
   defp begin_import(run, workspace, opts) do
     with {:ok, locked} <- lock_unmoved(run),
          {:ok, planned} <- plan_to_write(locked, opts[:shown]),
@@ -472,8 +470,10 @@ defmodule Kanban.Imports.Importing do
   end
 
   # The run ends here, so nothing needs the staged issues or the archive again.
+  # Its report still has to say what became of each issue.
   defp failed(run, code) do
     with {:ok, failed} <- Queries.transition_run(run, :failed, error: code),
+         {:ok, _kept} <- Ledger.write(failed),
          {:ok, _count} <- Staging.purge(failed),
          {:ok, _archives} <- Archive.delete(failed) do
       {:ok, failed}
@@ -515,7 +515,9 @@ defmodule Kanban.Imports.Importing do
   defp error(_entry), do: nil
 
   # Telemetry from the run's move waits for the commit, so a rolled-back
-  # start emits nothing.
-  defp in_transaction(fun, opts \\ []),
-    do: AfterCommit.after_commit(fn -> Repo.transact(fun, opts) end)
+  # start emits nothing. A run at the staging limits can take longer than the 15
+  # seconds a transaction gets by default, to plan as it starts or to keep what
+  # its report counts as it fails, so there is no timeout, like the board's write.
+  defp in_transaction(fun),
+    do: AfterCommit.after_commit(fn -> Repo.transact(fun, timeout: :infinity) end)
 end

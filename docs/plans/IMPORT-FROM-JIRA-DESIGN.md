@@ -223,7 +223,7 @@ retry, re-sync and undo runs for a run at a time ([§16.3](#163-pipeline)).
 | `fetching` | Fetch error, or the staging limit ([§6.3](#63-size-limits)) | `failed` | Staging is purged |
 | `fetched` | **Import** | `importing` | The preview has no blocking error |
 | `importing` | Every board job ended, at least one board committed | `imported` | Failed boards are listed with **Retry this board** |
-| `importing` | Every board failed | `failed` | No board exists, so there is nothing to undo; staging and the archive are deleted |
+| `importing` | Every board failed | `failed` | No board exists, so there is nothing to undo; staging and the archive are deleted, and what the report counts is kept ([§17](#17-database-changes)) |
 | `importing` | **Cancel** (not built yet: a Cancel from a page that still shows the fetched run is refused) | `imported`, or `cancelled` when no board has committed | Board jobs not yet started are cancelled. Boards already written stay, and **Undo import** removes them |
 | `imported` | **Retry this board** | `importing` | Only for a failed board, and only while its staged items are kept ([§17](#17-database-changes)) |
 | `imported` | **Re-sync changes** (Phase 3) | `resyncing` | Needs a stored credential |
@@ -1854,7 +1854,9 @@ archives it in Stride.
 
 1. Collect every person the issues refer to (assignee, reporter, comment
    author, changelog actor), with their Jira account id, display name and email
-   if Jira returns one.
+   if Jira returns one. Leave out the author of a restricted comment and whoever
+   changed a comment, a file or logged time: beside the archive, which only marks
+   those, the report's list of people would say who wrote them.
 2. Match by email, case-insensitive, to a Stride user who is **enabled** and
    **a member of the Organization**. This is the workspace importer's rule
    (`Kanban.Workspaces.Export.Importer.Users`), which never gives board access
@@ -1979,6 +1981,11 @@ lib/kanban/imports/
   rewrite/coverage.ex                      The computed half of the coverage report and its warnings (§6A.6)
   rewrite/writer.ex                        Writes a signed-off draft in one transaction (§6A.7)
   report.ex                                The run report (§21)
+  report/entries.ex                        One entry per issue and per file, for the download (§21.3)
+  report/export.ex                         Writes them as JSON or CSV
+  report/ledger.ex                         What the report counts once staging is purged (§17)
+  report/safe_text.ex                      Drops credential-shaped titles and file names
+  run_download.ex                          Who may download a run's archive or report (§19)
   text/adf.ex                              Atlassian document format → text (Appendix B)
   text/links.ex                            Rewrites links to imported issues (§14.1)
   source.ex                                The adapter behaviour (§16.2)
@@ -2678,7 +2685,7 @@ The existing **code** that changes is listed in [§16.1](#161-modules).
 | `cursor` | jsonb | Fetch resume point (`nextPageToken`) |
 | `progress` | jsonb | `%{phase, done, total}` |
 | `counts` | jsonb | Final counts by category |
-| `report` | jsonb | [§21](#21-telemetry-audit-log-and-the-import-report) |
+| `report` | jsonb | Not built: the report is worked out on read ([§21.3](#213-the-report)) |
 | `last_fetched_at` | utc_datetime | When the last fetch **started** ([§13.5](#135-re-sync-when-the-team-keeps-working-in-jira)) |
 | `imported_at`, `finished_at` | utc_datetime | |
 | `error` | string | Short, redacted |
@@ -2767,6 +2774,7 @@ Index: unique `(board_id, source, source_site, external_id)`; index on
 | `epic_external_id`, `epic_external_key` | string | Nil for a no-epic group |
 | `status` | string | `preparing`, `pending`, `drafted`, `signed_off`, `left_in_jira` ([§4](#4-the-import-at-a-glance)), moved only by compare-and-set |
 | `left_in_jira_reason` | string | Required with `left_in_jira`; shown in the report |
+| `held_out_keys` | text[] | The keys held out of a bundle that is no longer stored, replaced by **Rebuild bundle** or cleared by **Leave in Jira**, so a downloaded report still names none of them |
 | `bundle_json` | text | The bundle's exact bytes: the items being rewritten, the context-only items (each capped at 64 KB) and the held-out keys. Stored as text, not jsonb, because jsonb does not keep the bytes that were hashed |
 | `bundle_sha256` | string | Of `bundle_json`; a draft must name it |
 | `bundle_ready_at` | utc_datetime | When the bundle was frozen and the rewrite left `preparing` |
@@ -2875,6 +2883,26 @@ follows the three rules above: it is stored with the pending-tombstone steps,
 `key_in_use?/1` protects it, and it counts in the quota, which never refuses
 it. An `AFTER DELETE` trigger queues it for removal.
 
+**`import_report_items`** (written when staging is purged; deleted at undo)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigint | |
+| `run_id` | references `import_runs`, on delete cascade | |
+| `external_id`, `key`, `status_category`, `epic_key`, `parent_key` | text | As in `import_staged_items`; unique on `run_id` and `external_id` |
+| `data` | jsonb | The parts of the staged `data` that place an issue in the report: kind, status, resolution and the moves of its status without who made them, the title, and each file's id, name and address |
+| timestamps | | |
+
+The transaction that purges the staging of an imported run, or of one whose
+every board failed, writes one row per issue first, so the report still accounts
+for every issue and file. It has no description, comment, person or custom
+field. A restricted issue has no title, and neither has one whose title looks
+like a credential; a restricted issue's files have no name; a file on a
+restricted comment is only counted. The rows of a run whose every board failed go
+after 14 days, as it has no undo. A run that was
+cancelled or failed while fetching gets no rows, and nor does one purged before
+this table existed.
+
 **`import_mapping_presets`**
 
 | Column | Type | Notes |
@@ -2930,7 +2958,7 @@ cannot tell an org-admin from a member.
 |---|---|
 | Create or delete a connection, start an import, leave epics in Jira, re-sync, retry a board, undo or finish, in an Organization workspace | The Organization's **enabled org-admins** (`Kanban.Workspaces.Policy.can_manage_workspace?/2`). Members ask an org-admin |
 | The same, in a personal workspace | Nobody when plans are enforced. While they are not, the workspace's owner, as for every paid feature. **Not in the MVP:** the MVP imports into Organization workspaces only, so `Kanban.Imports.Policy` (W3055) refuses every personal workspace; this row applies once a later phase opens personal workspaces |
-| See a run, its report, its staged data and **Download all Jira data** | The Organization's enabled org-admins (in a personal workspace, its owner) |
+| See a run, its report (also as a file), its staged data and **Download all Jira data** | The Organization's enabled org-admins (in a personal workspace, its owner) |
 | Use a stored connection | The Organization's enabled org-admins. Creating it gives no right of its own |
 | Leave an epic in Jira, send back, sign off a rewrite | The Organization's enabled org-admins |
 | Fetch a bundle, download its files and submit a draft | An API token for the destination workspace or board whose creator is still an enabled org-admin ([§16.6](#166-the-rewrite-api)) |
@@ -3034,7 +3062,7 @@ copied where their own limits allow ([§14.3](#143-attachments)).
 | **A draft is hostile or wrong** | Validated by the task changesets and the dependency checks without inserting, capped in size, checked against the current bundle hash, and written only when an org-admin signs off the exact draft they saw. No API call can write a rewrite to a board |
 | **The rewrite API is used by the wrong token** | Only a token for the destination workspace or board, whose creator is still an enabled org-admin, can read a bundle or submit a draft; any other gets a uniform `404`. Every bundle fetch and draft submission is audited with the token's id, and every endpoint is rate-limited per token ([§16.6](#166-the-rewrite-api)) |
 | **Who sees what** | [§19](#19-permissions-and-plans). Unmapped data follows the task's visibility, with Jira email addresses and account ids removed ([§12](#12-data-that-does-not-map)); the run, its report and its staged data are visible only to org-admins, through the run page |
-| **Retention** | Staging purged 14 days after import, waiting only for a bundle being built, and always purged at finish ([§17](#17-database-changes)); the archive of all fetched data kept until finish or undo; the report kept with the run; import links kept with their tasks; bundles and source links of signed-off rewrites kept with their board, even once a task is deleted; drafts, bundles and source files of a rewrite left in Jira deleted when it is left, keeping only its keys and reason; rewrite source files deleted once copied onto their tasks, and at finish, through the blob tombstones. A rewrite kept `pending` does not keep the run's staged items: once they are gone its bundle cannot be built again. Phase 1 has no Finish, so the run page offers **Leave in Jira** for each pending rewrite |
+| **Retention** | Staging purged 14 days after import, waiting only for a bundle being built, and always purged at finish ([§17](#17-database-changes)); the archive of all fetched data kept until finish or undo; what the report counts kept with the run, without descriptions, comments or people, until undo; import links kept with their tasks; bundles and source links of signed-off rewrites kept with their board, even once a task is deleted; drafts, bundles and source files of a rewrite left in Jira deleted when it is left, keeping only its keys and reason; rewrite source files deleted once copied onto their tasks, and at finish, through the blob tombstones. A rewrite kept `pending` does not keep the run's staged items: once they are gone its bundle cannot be built again. Phase 1 has no Finish, so the run page offers **Leave in Jira** for each pending rewrite |
 | **Load on Stride and on Jira** | One running fetch per workspace; a second is queued. Only one of import, retry, re-sync and undo runs per run ([§16.3](#163-pipeline)). The adapter keeps to Jira's limits by snoozing on `429` |
 
 ---
@@ -3094,29 +3122,35 @@ acted, or no user for the automatic credential expiry.
 | `import_run_resynced` (Phase 3) | `user_id`, `run_id`, `created_count`, `updated_count`, `conflict_count` | A re-sync ends |
 | `import_run_finished` (Phase 3) | `user_id`, `run_id` | **Finish migration** |
 | `import_archive_downloaded` | `user_id`, `run_id` | **Download all Jira data** is served; a `HEAD` is not |
+| `import_report_downloaded` | `user_id`, `run_id`, `format` (`json`, `csv`) | The report is served as a file; a `HEAD` is not |
 | `import_run_undone` | `user_id`, `run_id`, `board_count`, `task_count` | **Undo import** |
 | `import_bundle_fetched` | `user_id`, `run_id`, `rewrite_id`, `token_id` | A bundle is served |
 | `import_rewrite_file_downloaded` | `user_id`, `run_id`, `rewrite_id`, `file_id`, `token_id` | A source file is served |
 | `import_draft_submitted` | `user_id`, `run_id`, `rewrite_id`, `token_id`, `task_count` | A draft is accepted |
-| `import_rewrite_signed_off`, `import_rewrite_sent_back`, `import_rewrite_left_in_jira` | `user_id`, `run_id`, `rewrite_id`, `dropped_count`, `dropped_issues` (and `left_in_jira_reason` for `import_rewrite_left_in_jira`) | The person's decision on a rewrite. An epic left in Jira on the **Rewrite or import** page writes its `import_rewrite_left_in_jira` row when **Import** creates the rewrite, with the user who chose it |
+| `import_rewrite_signed_off`, `import_rewrite_sent_back`, `import_rewrite_left_in_jira` | `user_id`, `run_id`, `rewrite_id`, and `dropped_count` and `dropped_issues` for the first two, `left_in_jira_reason` for the last | The person's decision on a rewrite. An epic left in Jira on the **Rewrite or import** page writes its `import_rewrite_left_in_jira` row when **Import** creates the rewrite, with the user who chose it |
 | `import_rewrite_rebuilt` | `user_id`, `run_id`, `rewrite_id` | **Rebuild bundle** |
 | `import_rewrite_draft_discarded` | `user_id`, `run_id`, `rewrite_id` | **Discard draft** |
 | `import_action_refused` | `user_id`, `organization_id`, `workspace_id`, `run_id`, `action`, `surface` | An import action refused because the person is not, or is no longer, an org-admin; `action` is the fixed name from `Kanban.Imports.Policy.actions/0`, and `surface` is `oban` when a background job was refused for the run's creator |
 
-**Jira keys never reach telemetry.** `AuditLog.event/2` also emits every event
+**Jira keys never reach telemetry or an audit stream.** `AuditLog.event/2` also emits every event
 as `[:kanban, :audit, action]` with its declared keys. So the Jira keys of the
 issues marked dropped go in `dropped_issues`, and the org-admin's free-text
 reason for leaving an epic in Jira (which often names keys, titles or people)
 goes in `left_in_jira_reason`. Both are added to `@telemetry_omitted_keys` in
 `Kanban.AuditLog` (beside the keys already there) and to `@audit_omitted_keys`
 in the telemetry test, so they are kept in the stored row and the log line
-only. The key is not called `reason`, because other import actions use
+only. `Kanban.AuditLog.Redaction.import_text_keys/0` names both, and
+`Kanban.AuditStream.Payload` leaves them out of the `metadata` it sends, so a
+customer's SIEM gets `dropped_count` and never the list
+([audit log streaming, §12.4](AUDIT-LOG-STREAMING-DESIGN.md#124-what-is-never-sent)). The key is not called `reason`, because other import actions use
 `reason` for a fixed label that telemetry may carry. The name must not contain `key`:
 `AuditLog` drops any metadata key whose name contains `key` (or `token`,
 `secret`, `password`, `authorization`, `otp`), unless it ends in `_id`, from
-the stored row as well. Stored values are cut at 2,000 characters, so the list
-is complete in `import_rewrites.coverage`, which the row points to by
-`rewrite_id`. The bundle, file and draft events record the token's row id
+the stored row as well. The list is never cut: the 2,000-character limit on
+stored values applies to each key in it, not to the list. It is complete in the
+stored row, so in the audit page's exports too, and in
+`import_rewrites.coverage`, which the row points to by `rewrite_id`. The report
+lists the issues dropped whole in signed-off rewrites. The bundle, file and draft events record the token's row id
 (`token_id`), never the token.
 
 The rewrite API calls are also counted in the API family
@@ -3128,7 +3162,31 @@ The rewrite API calls are also counted in the API family
 
 ### 21.3 The report
 
-Kept as `import_runs.report` and downloadable as JSON and CSV:
+Worked out on read from the run's boards, links and rewrites and its staged
+issues, or from `import_report_items` ([§17](#17-database-changes)) once those
+are purged, so it stays true after a sign-off or a deleted board. Nothing is
+stored in `import_runs.report`.
+
+**As a file.** An org-admin downloads it as JSON or CSV from the run page, once
+Import has been pressed (`GET /imports/:id/report.json` and `/report.csv`). Both
+account for every issue and every file, each with exactly one outcome, a fixed
+reason code and, for a dropped issue or one left in Jira, the reason given. No
+list in them is cut. The CSV is one table, issues first and then files, and a
+`'` goes before whatever a spreadsheet would read as a formula, at the start of
+a cell or after a separator inside it (`Kanban.CSV`). The JSON (`stride.jira_import_report.v1`) adds the counts, the
+boards, the work left in Jira and the unmatched people. A file has left Stride's
+control, so it omits the title of an issue that is restricted or was ever held
+out, that issue's file names and addresses, every reason given in its epic (or
+among its project's issues with no epic) for dropping an issue or leaving it in
+Jira, and any title, reason or file name that looks like a credential, but never
+the entry itself. A rewrite goes with its board, and what it held out with it, so
+once that board is deleted no issue the rewrite had is named, whichever board it
+is on. [Importing from Jira](../imports.md)
+lists the columns, keys and codes.
+
+The report has these parts. *Repaired*, *Counted, not kept* and *Re-sync
+history*, the bytes used, the warnings signed off past and the dropped source
+ids are not in it yet:
 
 - **Created:** boards, goals, tasks by type and column, comments, labels, history entries, people added to boards.
 - **Rewritten:** per epic, its state, the issues it covers, the tasks written, the keys, source ids and files dropped with their reasons, the files the model never saw, and the warnings the person signed off past. An epic that is not yet signed off is listed as *pending*.
@@ -3170,7 +3228,8 @@ Kept as `import_runs.report` and downloadable as JSON and CSV:
 | People | Email match, case, hidden email, disabled user, user outside the Organization, app accounts; in a personal workspace only the importer matched; Invite sending a workspace invitation, and queuing past the hourly limit | Mirrors the workspace importer's user tests |
 | Permissions | Every import action refused for a workspace member and allowed for an org-admin; a run's creator refused after losing org-admin or leaving the Organization | DataCase and `Phoenix.LiveViewTest` |
 | Security | URL guard and pinning on every Jira request, `http` refused, redirects refused, token never in logs, job args, an inspected connection or the report, Atlassian token shapes found, restricted issues and comments skipped | `ExUnit.CaptureLog` scans, Oban job arg assertions, `inspect/1` on a connection |
-| Telemetry and audit | Every event in [§21](#21-telemetry-audit-log-and-the-import-report) in the catalog with valid metrics, persist and tags; every audit action declared with its keys; `dropped_issues` in the stored row and absent from the telemetry copy | `Kanban.TelemetryHelpers.attach_telemetry/2`; the catalog and audit tests |
+| Telemetry and audit | Every event in [§21](#21-telemetry-audit-log-and-the-import-report) in the catalog with valid metrics, persist and tags; every audit action declared with its keys; `dropped_issues` in the stored row and absent from the telemetry copy and the audit stream payload | `Kanban.TelemetryHelpers.attach_telemetry/2`; the catalog and audit tests |
+| Report download | A row for every issue and file, before, during and after the staging purge; a 1,000-key dropped list complete; formula cells escaped, also after a separator inside a cell; an empty run's header only; the title, reason and files of restricted and once held-out issues and credential-shaped text left out | DataCase on `Report.Export`; ConnCase for the endpoint |
 | Plan gate | `:imports` refused in a workspace outside an Organization with plans enforced, allowed with them off; refused on every run-advancing function, LiveView event and rewrite endpoint; `feature_refused` emitted; plans turned on while a personal-workspace run is open keeps Undo and credential deletion; an archived destination workspace refused | DataCase and ConnCase with `:plans_enforced` set per test |
 | LiveViews | Each wizard page, permissions per role, translations rendered | `Phoenix.LiveViewTest`; locale tests with the session set |
 | Dark mode | Every new page and the task panel | `mix dark_mode.scan` and the contrast check (run by `mix precommit`), and a check of every page and form control in both themes, per the [dark-mode contract](../dark-mode-contract.md)'s verification steps |

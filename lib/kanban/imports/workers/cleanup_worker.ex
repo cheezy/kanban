@@ -7,8 +7,9 @@ defmodule Kanban.Imports.Workers.CleanupWorker do
   Each run, through `Kanban.Imports.Retention`:
 
     * purges the staged items of every run imported more than
-      `:staging_keep_days` (default 14) ago, and of every failed, cancelled
-      or undone run;
+      `:staging_keep_days` (default 14) ago, keeping what its report counts,
+      and of every failed, cancelled or undone run;
+    * deletes what the report of a failed run counts once that is as old;
     * deletes the Jira data archive of every failed, cancelled or undone run
       that still has one;
     * deletes the stored API token of every connection not used for
@@ -55,7 +56,7 @@ defmodule Kanban.Imports.Workers.CleanupWorker do
     now = run_time(args)
     settings = Application.get_env(:kanban, __MODULE__, [])
 
-    purged = purge_staging(now, settings)
+    {purged, reports} = purge_staging(now, settings)
     archives = Retention.purge_archives()
     expired = expire_credentials(now, settings)
     stranded = Importing.give_up_stranded()
@@ -65,7 +66,8 @@ defmodule Kanban.Imports.Workers.CleanupWorker do
       FileCopy.requeue_stranded(now) + TaskFiles.requeue_stranded(now) + Stranded.requeue(now)
 
     Logger.info(
-      "Jira import cleanup: #{purged} staged items purged, #{archives} archives deleted, " <>
+      "Jira import cleanup: #{purged} staged items purged, " <>
+        "#{reports} report rows of failed runs deleted, #{archives} archives deleted, " <>
         "#{expired} credentials expired, " <>
         "#{stranded} stranded boards and #{fetches} stranded fetches given up, " <>
         "#{requeued} file copies enqueued again"
@@ -74,9 +76,10 @@ defmodule Kanban.Imports.Workers.CleanupWorker do
     :ok
   end
 
+  # With what the reports of failed runs keep of theirs.
   defp purge_staging(now, settings) do
     keep_days = Keyword.get(settings, :staging_keep_days, @default_staging_keep_days)
-    Retention.purge_staging(now, keep_days)
+    {Retention.purge_staging(now, keep_days), Retention.purge_failed_reports(now, keep_days)}
   end
 
   defp expire_credentials(now, settings) do

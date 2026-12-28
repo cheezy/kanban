@@ -343,7 +343,8 @@ Import assigns work to a person only when their Jira email address belongs to
 an enabled member of your Organization. The **People** tab of the Mapping page
 lists everybody else the fetched issues name, with **Invite** beside each
 address Jira shows. Jira can hide a person's address; that person cannot be
-invited from here.
+invited from here. Nobody is listed only for a restricted comment, or only for a
+change of a comment, a file or logged time.
 
 **Invite** sends a workspace invitation, the same one the workspace settings
 send. Whoever accepts takes a seat in your Organization as a guest of the
@@ -514,7 +515,7 @@ of these outcomes:
 | Held out of a rewrite | Held out of an open rewrite for text that looks like a credential |
 | Dropped with a reason | Dropped whole in a signed-off rewrite, by the agent or by the person signing off, with the reason |
 | Left in Jira | In an epic or rewrite left in Jira |
-| Restricted, not sent to the agent | A restricted issue that had not started, in an import that did not let the agent have it. Nothing was written for it. Listed only while Stride keeps the fetched issues |
+| Restricted, not sent to the agent | A restricted issue that had not started, in an import that did not let the agent have it. Nothing was written for it |
 | On a board that failed | On a board that could not be written. An issue is counted by its own project's board, even when its epic is in another project |
 | On a board deleted since | Its board was deleted after the import. A task moved to another board before then is still there |
 | Being written | On a board that is still being written |
@@ -522,7 +523,8 @@ of these outcomes:
 
 The report also lists the work
 left in Jira with the reason, who chose it and when, and the people the
-issues name who match no Stride user, by display name only. Somebody whose
+issues name who match no Stride user, by display name only. Nobody is listed for a
+restricted comment, or for a change of a comment, a file or logged time. Somebody whose
 Jira issues were imported unassigned stays on that list after joining, since
 Import does not assign them afterwards. Restricted issues are not fetched unless
 you chose to import them, so the report notes them rather than counting them.
@@ -551,9 +553,119 @@ or the workspace is archived, the button says so and changes nothing. Until a
 file is copied, its task still lists it as not copied. A failed file on an
 issue being rewritten, or on a task deleted since, cannot be tried again.
 
-The fetched data behind the counts is kept for 14 days after the import.
-After that, and after an undo, the report still shows the boards but no
-longer counts issues or files, and failed files can no longer be retried.
+What was fetched from Jira is deleted 14 days after the import, and at once
+when every board failed. The report still counts every issue and file after
+that, from a list Stride keeps for it: each issue's key, title, status and epic,
+and its files' names and Jira addresses. It no longer lists the people who
+match no Stride user, and failed files can no longer be retried. A file still
+waiting to be copied by then counts as one that could not be copied. A run whose
+fetched data was deleted before Stride kept that list shows its boards and the
+work left in Jira, and counts nothing. **Undo import** deletes the list. An
+import that failed on every board has nothing to undo, so its list is deleted
+14 days later.
+
+#### Download the report
+
+**Download as JSON** and **Download as CSV**, at the top of the report, send it
+as a file, `stride-jira-import-report-<run>.json` or `.csv`. They appear once
+you press **Import**, and also on an import that failed. The file is complete:
+it has every issue and every file of the run, where the page lists the first 200
+files. Only an org-admin can download it, and each download is in the audit log.
+When the report counts no issues, only the JSON is offered, with the boards and
+the work left in Jira; an address you saved for the CSV then sends its header row
+alone.
+
+The CSV is one table, with a row for each issue and then a row for each file:
+
+| Column | What is in it |
+|---|---|
+| `kind` | `issue` or `file` |
+| `issue_key` | The issue's Jira key; for a file, the key of its issue |
+| `title` | The issue's title; empty for a file |
+| `file_name` | The file's name; empty for an issue |
+| `outcome` | Where it ended up, as below |
+| `reason_code` | Why, as a fixed word, when the outcome does not say it |
+| `reason` | The reason a person or the agent gave for dropping an issue or leaving it in Jira |
+| `board` | The Jira project whose board the issue belongs to |
+| `jira_url` | The issue or file in Jira |
+
+The codes are the same in every language. The `outcome` of an issue is
+`imported`, `rewritten`, `awaiting_review` (waiting for a rewrite), `held_out`,
+`dropped`, `left_in_jira`, `restricted_not_sent`, `failed` (on a board that
+failed), `board_deleted`, `writing` (being written) or `not_written`. The
+`outcome` of a file is `copied`, `linked` (left as a link to Jira), `failed`,
+`waiting`, `in_rewrite` (waiting for a rewrite), `board_deleted`,
+`not_imported` (on an issue with no task in Stride) or `restricted`.
+
+An issue's `reason_code` is empty or one of these:
+
+| `reason_code` | Why |
+|---|---|
+| `dropped_by_person`, `dropped_by_agent` | Who dropped it; `reason` says why |
+| `left_by_person` | An org-admin left it in Jira; `reason` says why |
+| `credential_shaped_text` | It holds text that looks like a credential, so the agent was not sent it |
+| `restricted_in_jira` | It is restricted in Jira, so the agent was not sent it |
+| `closed_without_being_done` | It was closed in Jira without being done, and the import left such issues out |
+| `not_covered_by_rewrite` | Its rewrite was signed off and no task came from it |
+| `not_allowed` | Its board failed: the person who started the import can no longer import into the workspace |
+| `workspace_refused` | Its board failed: the workspace was archived or left |
+| `connection_missing` | Its board failed: the Jira connection was deleted |
+| `not_importable` | Its board failed: an issue cannot be written as a task |
+| `nothing_to_write` | Its board failed: nothing was left to write |
+| `invalid_row` | Its board failed: an issue was refused when it was written |
+| `write_failed` | Its board failed for another reason |
+
+A file's `reason_code` is empty or one of these:
+
+| `reason_code` | Why |
+|---|---|
+| `restricted_comment` | A restricted comment points at it |
+| `restricted` | A restricted comment points at it, or may |
+| `not_used` | No task from the rewrite uses it |
+| `bad_name` | It has no name Stride can store |
+| `empty` | It has no bytes |
+| `type_not_stored` | Stride does not store files of its type |
+| `type_mismatch` | Its name or contents do not match its type |
+| `too_large` | It is over the size limit, or larger than Jira said |
+| `too_many_files` | Its task already has as many files as a task may have |
+| `link_only` | The import was set to leave its files in Jira |
+| `plan` | The workspace's plan does not include attachments |
+| `quota` | Storage ran out while the files were being copied. Copying stops at the first file that does not fit, and freeing space later does not start it again |
+| `failed` | Jira refused it, it could not be read or stored, or it was still waiting when the fetched data was deleted |
+
+A cell that starts with `=`, `+`, `-`, `@` or another character a spreadsheet
+reads as a formula has a `'` put before it, so a Jira title cannot run as one.
+So has such a character after a semicolon, a vertical bar, a tab or a line break
+inside a cell, where some spreadsheets start a new one. A comma inside a cell is
+safe because the cell is quoted, so keep the quote setting on when you import
+the file into a spreadsheet by hand.
+
+The JSON file has the text as it is. `issues` and `files` have the same entries
+as the CSV, under the same names, and the file adds:
+
+| Key | What is in it |
+|---|---|
+| `schema` | `stride.jira_import_report.v1` |
+| `generated_at` | When the file was made |
+| `run_id`, `status` | The import and its status |
+| `counted` | `false` when the report counts no issues |
+| `restricted_issues_included` | Whether the import was set to include restricted issues |
+| `totals`, `issue_counts`, `file_counts` | How many issues and files there are, in all and for each `outcome` |
+| `boards` | The boards, with the error of one that failed |
+| `left_in_jira` | The work left in Jira, by epic, with the reason, who left it and when |
+| `dropped` | The dropped issues, with the reason and whether a person or the agent dropped it |
+| `unmatched_people` | The people who match no Stride user; `null` once what was fetched is deleted |
+
+The file leaves out the title of an issue that is restricted in Jira or was ever
+held out of a rewrite, with its files' names and addresses. A reason can repeat
+what such an issue says, so the file also leaves out every reason given for
+dropping an issue of the same epic or leaving it in Jira. The same goes for the
+issues of one project that have no epic. The run page still shows those reasons.
+Once a board is deleted, Stride no longer knows which issues of an epic rewritten
+for it were held out, so none of that epic's issues has a title in the file, even
+one on another board. The name and address of a file on a restricted comment are
+left out too, and so is any title, reason or file name that looks like a
+credential. The row is still there, so the counts add up.
 
 ### Download all Jira data
 
@@ -564,11 +676,16 @@ fails when none of its boards could be written, so download the file before you
 press **Import** if you cannot do without it. Only an org-admin can download
 it, and each download is in the audit log.
 
+Cancel an import you have fetched but not imported before you archive its
+workspace. Archiving keeps the file and the fetched issues, but nobody can open
+the import after that, to download them or to delete them.
+
 The file is `stride-jira-data-<run>.jsonl.gz`: gzip-compressed JSON lines, one
 issue per line, with its fields, comments, history and links, and the names and
 Jira addresses of its files but not the files themselves. It also holds the
 email addresses and account ids Jira gave for people, so treat it as you would
-a Jira export. It never holds the Jira API token.
+a Jira export. It never holds the Jira API token, but it keeps the text of every
+issue as Jira has it, credentials that someone pasted there included.
 
 Long lists are cut as in the import itself: an issue keeps its newest 500
 comments, and of its work log only the entries Jira sends with a search, the
@@ -590,8 +707,8 @@ while, then fails and says so.
 
 **Undo import** on the run page deletes every board the run created and
 everything on them, the files copied from Jira included, and the run's links
-to Jira. The file behind **Download all Jira data** is deleted too, so download it
-first if you want to keep it. Copying that is still going on stops. Before it runs, the
+to Jira. The file behind **Download all Jira data** and the list the report
+counts are deleted too, so download both first if you want to keep them. Copying that is still going on stops. Before it runs, the
 confirmation lists the boards and anything that has changed on them since the
 import, such as added tasks, comments or tokens; if anything has, you type
 the first board's name to confirm. An imported task you moved to another board
@@ -617,7 +734,8 @@ page. The work already imported for that epic stays.
 - Every step is recorded in the Organization audit log as an `import_` event:
   the connection saved or deleted, the run started, imported or undone, each of
   the two choices about restricted issues when it is allowed, with the number of
-  issues, all the Jira data downloaded, the bundle fetched or rebuilt, a source
+  issues, all the Jira data or the report downloaded, the bundle fetched or
+  rebuilt, a source
   file downloaded, the draft
   submitted, sent back or discarded, each rewrite signed off or left in Jira,
   and every action refused because the person is not an org-admin. A

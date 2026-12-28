@@ -71,6 +71,7 @@ defmodule Kanban.Imports.SecurityTest do
     import_run_started: @common ++ [:run_id],
     import_run_imported: @common ++ [:run_id, :board_count, :task_count],
     import_archive_downloaded: @common ++ [:run_id],
+    import_report_downloaded: @common ++ [:run_id, :format],
     import_run_undone: @common ++ [:run_id, :board_count, :task_count],
     import_restricted_opted_in: @common ++ [:run_id, :issue_count, :rewrite_allowed],
     import_bundle_fetched: @common ++ [:run_id, :rewrite_id, :token_id],

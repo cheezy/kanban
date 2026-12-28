@@ -1,13 +1,15 @@
 defmodule KanbanWeb.ImportLive.ReportSection do
   @moduledoc """
   The run page's import report (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`,
-  section 21.3, the MVP subset): how many fetched issues ended in each
+  section 21.3): the links that download it
+  (`KanbanWeb.ImportReportController`), how many fetched issues ended in each
   outcome, the destination boards with links, the work left in Jira with
   the reason, who chose it and when, the restricted issues not sent to the
   agent, the issues held out of a rewrite or dropped with a reason, the
   boards that failed with their issues, the issues not written, where each
   Jira file ended (`KanbanWeb.ImportLive.FilesSection`), a note on restricted
-  issues, and the people the issues name who match no Stride user.
+  issues, and, while the fetched issues are kept, the people they name who
+  match no Stride user.
 
   Rendering only: `KanbanWeb.ImportLive.Show` loads the report
   (`Kanban.Imports.run_report/2`, a `t:Kanban.Imports.Report.t/0`). Keys,
@@ -66,13 +68,41 @@ defmodule KanbanWeb.ImportLive.ReportSection do
           @report.total
         )}
       </p>
-      <p :if={!@report.staged?} id="import-report-purged" style={@note_style}>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;">
+        <.button
+          id="import-report-json"
+          href={~p"/imports/#{@report.run_id}/report.json"}
+          aria-describedby={
+            if @report.counted?, do: "import-report-download-note", else: "import-report-purged"
+          }
+        >
+          {gettext("Download as JSON")}
+        </.button>
+        <%!-- The CSV has only issues and files, so without them it would be empty. --%>
+        <.button
+          :if={@report.counted?}
+          id="import-report-csv"
+          href={~p"/imports/#{@report.run_id}/report.csv"}
+          aria-describedby="import-report-download-note"
+        >
+          {gettext("Download as CSV")}
+        </.button>
+      </div>
+      <p :if={@report.counted?} id="import-report-download-note" style={@note_style}>
+        {gettext("The file lists every issue and every file, with where it ended up and why.")}
+      </p>
+      <p :if={@report.counted? and !@report.staged?} id="import-report-kept" style={@note_style}>
+        {gettext(
+          "Stride's working copy of what was fetched from Jira has been deleted. This list was kept, but the people who matched no Stride user are no longer listed, and files that failed can no longer be tried again."
+        )}
+      </p>
+      <p :if={!@report.counted?} id="import-report-purged" style={@note_style}>
         {gettext(
           "The fetched issues are no longer kept, so they and their files are not counted one by one. The boards and the work left in Jira are still listed."
         )}
       </p>
       <p
-        :if={!@report.staged? and @report.restricted?}
+        :if={!@report.counted? and @report.restricted?}
         id="import-report-restricted-purged"
         style={@note_style}
       >
@@ -257,7 +287,7 @@ defmodule KanbanWeb.ImportLive.ReportSection do
         </p>
       </div>
 
-      <div id="import-report-people">
+      <div :if={@report.staged?} id="import-report-people">
         <h3 style={@h3_style}>{gettext("People not matched")}</h3>
         <p :if={@report.unmatched_people == []} id="import-report-people-none" style={@note_style}>
           {gettext("Everyone the issues name was matched to a Stride user.")}

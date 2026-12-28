@@ -190,9 +190,10 @@ defmodule Kanban.Archives do
   Assignee, Archive Reason, Archived At, Archived By.
 
   Every field is RFC-4180 quoted/escaped and neutralized against CSV
-  formula injection (a leading `=`, `+`, `-`, `@`, tab, or CR is prefixed
-  with a single quote so spreadsheet apps do not execute it) by the shared
-  `Kanban.CSV` encoder.
+  formula injection by the shared `Kanban.CSV` encoder: a single quote goes
+  before text a spreadsheet would run as a formula, at the start of the field
+  and after a separator or line break inside it
+  (`Kanban.CSV.neutralize_formula/1`).
 
   Runs inside the `[:kanban, :export]` telemetry span with
   `kind: :archive_csv`, measuring the number of archived tasks exported as
