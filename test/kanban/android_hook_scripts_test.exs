@@ -55,6 +55,27 @@ defmodule Kanban.AndroidHookScriptsTest do
                )
     end
 
+    test "stops before the mobile generator tests when the accessibility audit is stale",
+         %{repo: repo} do
+      audit!(repo, 1)
+
+      assert {output, 1} = run_checks(repo)
+      assert output =~ "audit[--check]"
+      assert output =~ "run mobile/android/audit.sh"
+      refute output =~ "mix[test] test"
+      refute output =~ "gradlew["
+    end
+
+    test "goes on to the mobile generator tests when the accessibility audit is good",
+         %{repo: repo} do
+      audit!(repo, 0)
+
+      assert {output, 0} = run_checks(repo)
+
+      assert output =~
+               ~r/android\.lessons\n.*audit\[--check\]\n.*mix\[test\] test test\/kanban\/mobile/s
+    end
+
     test "stops before Gradle when a mobile generator test fails", %{repo: repo} do
       write!(repo, "lib/x.ex")
 
@@ -165,6 +186,25 @@ defmodule Kanban.AndroidHookScriptsTest do
       assert {output, 1} = run_checks(repo, env)
       assert gradle_check_runs(output) == 1
       assert output =~ "a Gradle check failed"
+    end
+
+    test "stops the daemon and runs the Gradle checks once more, with no clean, when it ran out of heap",
+         %{repo: repo} do
+      write!(repo, "lib/x.ex")
+
+      assert {output, 0} = run_checks(repo, [{"STUB_GRADLE_HEAP", "once"}])
+      assert output =~ "Gradle ran out of heap"
+      assert output =~ ~r/gradlew\[mobile\/android\] --stop.*#{Regex.escape(@gradle_checks)}/s
+      assert gradle_check_runs(output) == 2
+      refute output =~ "gradlew[mobile/android] clean"
+      assert output =~ "STUB_SUITE_RAN"
+    end
+
+    test "fails after one rerun when Gradle runs out of heap again", %{repo: repo} do
+      assert {output, 1} = run_checks(repo, [{"STUB_GRADLE_HEAP", "always"}])
+      assert gradle_check_runs(output) == 2
+      assert output =~ "a Gradle check failed"
+      refute output =~ "mix[test] test --warnings-as-errors"
     end
 
     test "runs the Phoenix checks after the Gradle checks pass", %{repo: repo} do
@@ -342,6 +382,11 @@ defmodule Kanban.AndroidHookScriptsTest do
     :ok
   end
 
+  # An accessibility audit whose --check exits with status.
+  defp audit!(repo, status) do
+    executable!(repo, "mobile/android/audit.sh", "echo \"audit[$*]\"\nexit #{status}\n")
+  end
+
   # A Gradle project with a stub wrapper that echoes the directory it runs in
   # and its arguments, and the SDK and JDK folders it was given, and exits $STUB_GRADLE_EXIT, plus a gradle on the PATH
   # that the script must never run. With $STUB_GRADLE_KSP set, the checks fail
@@ -351,7 +396,9 @@ defmodule Kanban.AndroidHookScriptsTest do
   # set, two lintAnalyze tasks fail, on the first run when "once" and on every
   # run when "always", with lint's own crash message unless
   # $STUB_GRADLE_LINT_MESSAGE replaces it, and beside them the task
-  # $STUB_GRADLE_LINT_BESIDE names.
+  # $STUB_GRADLE_LINT_BESIDE names. With $STUB_GRADLE_HEAP set, the checks fail
+  # with the daemon's out-of-heap message, until a --stop when "once" and on
+  # every run when "always".
   defp gradle_project!(repo) do
     stub!(repo, "gradle", "echo PATH_GRADLE_RAN\n")
 
@@ -359,7 +406,13 @@ defmodule Kanban.AndroidHookScriptsTest do
     echo "sdk[${ANDROID_HOME:-}] jdk[${JAVA_HOME:-}]"
     echo "gradlew[$(basename "$(dirname "$PWD")")/$(basename "$PWD")] $*"
     cleaned="$PWD/../../bin/stub-cleaned"
-    case "$*" in clean*) touch "$cleaned"; exit 0 ;; --stop*) exit 0 ;; esac
+    stopped="$PWD/../../bin/stub-stopped"
+    case "$*" in clean*) touch "$cleaned"; exit 0 ;; --stop*) touch "$stopped"; exit 0 ;; esac
+    if [ "${STUB_GRADLE_HEAP:-}" = always ] || { [ "${STUB_GRADLE_HEAP:-}" = once ] && [ ! -f "$stopped" ]; }; then
+      echo "Execution failed for task ':app:mergeExtDexDebugAndroidTest'."
+      echo "> Java heap space"
+      exit 1
+    fi
     if [ "${STUB_GRADLE_KSP:-}" = always ] || { [ "${STUB_GRADLE_KSP:-}" = once ] && [ ! -f "$cleaned" ]; }; then
       for module in :app :core:network :app; do
         echo "* What went wrong:"

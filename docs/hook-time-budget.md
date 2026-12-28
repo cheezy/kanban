@@ -373,7 +373,7 @@ Don't commit `.stride.md` in this mode.
 | `after_review` | None |
 | `after_goal` | Ignores a modified `.stride.md`. The `mix do` legs, the dirty-tree check, the suite check and the push are the same. It runs no Gradle checks; CI runs them after the push |
 
-[`test/android_checks.sh`](../test/android_checks.sh) runs four steps and stops
+[`test/android_checks.sh`](../test/android_checks.sh) runs five steps and stops
 at the first failure, so a failing check leaves the task uncommitted:
 
 1. `MIX_ENV=test mix android.lessons`, which checks the Kotlin and Gradle lines
@@ -382,13 +382,17 @@ at the first failure, so a failing check leaves the task uncommitted:
    (`lib/mix/android/lessons.ex`). It takes seconds and runs before Gradle, so a
    known mistake fails the hook before the slow step starts. It runs whether or
    not the Gradle project exists.
-2. `MIX_ENV=test mix test test/kanban/mobile test/mix/tasks/mobile test/mix/tasks/android`,
+2. `mobile/android/audit.sh --check`, which says in about a second whether the
+   accessibility audit passed on the screens as they are
+   ([Android Accessibility](android-accessibility.md)). Only the next step's
+   ExUnit test asked until W2865, whose completion failed on it a minute in.
+3. `MIX_ENV=test mix test test/kanban/mobile test/mix/tasks/mobile test/mix/tasks/android`,
    the ExUnit tests of the mobile generators, also before Gradle. A stale
    generator test, such as `android_roles_test.exs` missing the entries of a new
    style in `lib/kanban/mobile/android_roles.ex`, fails in seconds here and not
    five minutes in, after Gradle (W2850). The Phoenix step runs the same tests
    again when it runs them at all.
-3. The Gradle checks of the build job in
+4. The Gradle checks of the build job in
    [android.yml](../.github/workflows/android.yml), through the committed
    wrapper in `mobile/android`:
    `./gradlew ktlintCheck lintDebug testDebugUnitTest verifyRoborazziDebug assembleDebugAndroidTest`.
@@ -397,6 +401,9 @@ at the first failure, so a failing check leaves the task uncommitted:
    later, as it did in W2860. When its `lintAnalyze` tasks are all that failed
    and the log holds lint's own crash message, the script runs the Gradle checks
    once more. An error lint finds in the app never gets a second run.
+   When the log says the Gradle daemon ran out of heap, as one that had also
+   built the release bundle did in W2865, the script stops the daemon and runs
+   the checks once more.
    `assembleDebug` is left out, because the unit tests compile the app.
    `assembleDebugAndroidTest` builds every module's test APK, as the emulator
    job's root `connectedDebugAndroidTest` does, so a test manifest that does not
@@ -419,7 +426,7 @@ at the first failure, so a failing check leaves the task uncommitted:
    17 in `~/Library/Java/JavaVirtualMachines`,
    `/Library/Java/JavaVirtualMachines` and `/usr/lib/jvm`, and fails with a
    message when none is there (W2845).
-4. The Phoenix checks, through `test/ios_elixir_checks.sh`. A change to
+5. The Phoenix checks, through `test/ios_elixir_checks.sh`. A change to
    `mobile/` (`mobile/android/` included), the three Android workflows and
    the stride-android skills runs only the ExUnit tests that read those files; anything else runs the
    whole partitioned suite, `format --check-formatted`, `credo --strict` and
@@ -430,7 +437,7 @@ budget. Before the completion, the task runs them by hand with
 `mobile/android/audit.sh --all`, on the `Pixel_7_API_37` and
 `Pixel_Tablet_API_37` emulators: the accessibility audit first, then the other
 emulator tests of each module that has a `src/androidTest`. The hook only
-checks, in `android_audit_gate_test.exs`, that the audit passed on the screens
+checks, with `audit.sh --check` and in `android_audit_gate_test.exs`, that the audit passed on the screens
 as they are ([Android Accessibility](android-accessibility.md)); that costs a
 few seconds. CI runs the root `connectedDebugAndroidTest` on API 37 after the
 push, without the audit.

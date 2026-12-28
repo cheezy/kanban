@@ -69,7 +69,8 @@ or test it through Robolectric qualifiers. Put every setting back when done.
 - `after_doing` runs `bash test/android_checks.sh`, then commits with
   `git add -A` (everything but `.stride.md`).
 - `test/android_checks.sh` runs, in order: `mix android.lessons` on the lines
-  the branch adds; the Gradle step (skipped while `settings.gradle.kts` is
+  the branch adds; `mobile/android/audit.sh --check`; the ExUnit tests of the
+  mobile generators; the Gradle step (skipped while `settings.gradle.kts` is
   missing; refused without an executable `gradlew` or a
   `distributionSha256Sum`); then `test/ios_elixir_checks.sh`, which runs the
   ExUnit tests that read `mobile/` when the change stays in `mobile/`, the app

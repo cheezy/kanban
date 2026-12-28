@@ -52,7 +52,8 @@ code, which the stub stands in for, and the other modules' build files. An
 audit that failed, ran nothing, skipped a test or saw a screen change under it
 records nothing.
 
-`test/kanban/mobile/android_audit_gate_test.exs` runs `--check`, so
+`test/android_checks.sh` runs `--check` before its other tests, and
+`test/kanban/mobile/android_audit_gate_test.exs` runs it again, so
 `after_doing` in the Android hook set refuses a task whose branch changes a
 screen the audit has not passed on both emulators. A commit or a rebase that
 changes no screen keeps the record good, and a branch that changes no screen

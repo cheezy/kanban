@@ -7,6 +7,11 @@
 # against the stride-android skills' lessons in seconds, so a known mistake
 # fails here before Gradle starts.
 #
+# Then whether the accessibility audit (mobile/android/audit.sh) passed on the
+# screens as they are now, which takes about a second to say. The ExUnit test
+# that asks the same said so only after a minute of other tests, once the two
+# emulators were off again (W2865).
+#
 # Then the ExUnit tests of the mobile generators (test/kanban/mobile and the
 # mix tasks under test/mix/tasks/mobile and test/mix/tasks/android), still before
 # Gradle: a stale generator test, such as android_roles_test.exs missing the
@@ -69,9 +74,20 @@ lint_crashed() {
     ! grep "^Execution failed for task '" "$1" | grep -qv "^Execution failed for task '[^']*:lintAnalyze[^']*'"
 }
 
+# Whether the Gradle daemon ran out of heap in the log file $1, as one did that
+# had built the release bundle first (W2865); a new daemon passed the same tasks.
+heap_exhausted() {
+  grep -q 'Java heap space' "$1"
+}
+
 echo "== checking the added Kotlin, Gradle and Elixir test lines against the stride-android lessons"
 MIX_ENV=test mix android.lessons ||
   { echo "== a line breaks an Android lesson, so the Gradle and Phoenix checks do not run"; exit 1; }
+
+if [ -f mobile/android/audit.sh ]; then
+  bash mobile/android/audit.sh --check ||
+    { echo "== run mobile/android/audit.sh, then complete the task again; the other checks do not run"; exit 1; }
+fi
 
 echo "== running the ExUnit tests of the mobile generators before Gradle"
 MIX_ENV=test mix test test/kanban/mobile test/mix/tasks/mobile test/mix/tasks/android ||
@@ -140,6 +156,12 @@ if [ -f mobile/android/settings.gradle.kts ]; then
   # run (W2860), which here would fail a task commit whose code is right.
   elif [ "$gradle_status" -ne 0 ] && lint_crashed "$gradle_log"; then
     echo "== Android lint itself crashed; running the Gradle checks once more"
+    run_gradle_checks "$gradle_log"
+    gradle_status=$?
+  elif [ "$gradle_status" -ne 0 ] && heap_exhausted "$gradle_log"; then
+    echo "== Gradle ran out of heap; stopping its daemon, then running the Gradle checks once more"
+    (cd mobile/android && ./gradlew --stop --console=plain) ||
+      echo "== the Gradle daemon did not stop; running the checks anyway"
     run_gradle_checks "$gradle_log"
     gradle_status=$?
   fi
