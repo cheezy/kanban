@@ -287,16 +287,13 @@ defmodule KanbanWeb.AgentsLive.Live do
     end
   end
 
+  # The apps' entry is read again on each tick: the time, a session's next hook and a
+  # change of the viewer's devices alter it and send this page nothing.
   defp move_on(socket, %{source: %{sets: sets}} = panel) do
     Tick.with_signals(socket, [sets], fn socket, signals ->
-      content = LivePanel.refresh(panel, signals)
-      socket = assign(socket, content: content)
-      if state(content) == state(panel), do: socket, else: load_apps_view(socket)
+      socket |> assign(content: LivePanel.refresh(panel, signals)) |> load_apps_view()
     end)
   end
-
-  # What the apps are shown of an agent that time alone can change.
-  defp state(%{header: header}), do: Map.take(header, [:status, :stuck, :signal])
 
   defp start_tick(%{assigns: %{live_action: :show}} = socket), do: Tick.schedule(socket)
   defp start_tick(socket), do: socket

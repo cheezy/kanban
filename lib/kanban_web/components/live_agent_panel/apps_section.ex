@@ -7,9 +7,11 @@ defmodule KanbanWeb.LiveAgentPanel.AppsSection do
   to the iPhone and Android apps, plus the decisions summary's
   `agents_working` — as labelled plain text, never as raw JSON. Every time
   shows in the viewer's zone through `<.local_time>`, with its UTC value
-  beside it. The current task's title is the plain one, as
-  `KanbanWeb.AgentsLive.AppsView` says. `KanbanWeb.LiveAgentPanel` owns the section's heading and
-  collapse; this module owns only what the expanded section shows.
+  beside it. A line above the list says which app version the entry is for. The
+  labels are in the page's language. The current task's text comes from the API
+  and is shown as it is, in the device's language. `KanbanWeb.LiveAgentPanel`
+  owns the section's heading and collapse; this module owns only what the
+  expanded section shows.
   """
   use KanbanWeb, :html
 
@@ -22,8 +24,8 @@ defmodule KanbanWeb.LiveAgentPanel.AppsSection do
       renders nothing.
     * `:plan_locked` — the plan has no app access: a one-line message.
     * `:no_entry` — the apps do not list this agent: a one-line message.
-    * `{:ok, %{entry: entry, agents_working: count}}` — the entry's fields
-      and the working-agent count as labelled values.
+    * `{:ok, %{entry: entry, agents_working: count, app: app}}` — the app version,
+      then the entry's fields and the working-agent count as labelled values.
   """
   attr :apps_view, :any, default: nil
 
@@ -45,10 +47,16 @@ defmodule KanbanWeb.LiveAgentPanel.AppsSection do
     """
   end
 
-  def body(%{apps_view: {:ok, %{entry: entry, agents_working: working}}} = assigns) do
-    assigns = assign(assigns, entry: entry, agents_working: working)
+  def body(%{apps_view: {:ok, %{entry: entry, agents_working: working, app: app}}} = assigns) do
+    assigns = assign(assigns, entry: entry, agents_working: working, app: app)
 
     ~H"""
+    <p
+      data-apps-view-version
+      style="margin: 0 0 8px; padding: 0 8px; font-size: 12px; color: var(--ink-2); overflow-wrap: anywhere;"
+    >
+      {version_text(@app)}
+    </p>
     <dl
       data-apps-view-entry
       style={[
@@ -144,6 +152,26 @@ defmodule KanbanWeb.LiveAgentPanel.AppsSection do
 
   defp message_style,
     do: "margin: 0; padding: 0 8px; font-size: 12px; font-style: italic; color: var(--ink-3);"
+
+  defp version_text({:device, nil}) do
+    gettext(
+      "What the Stride app on your most recently used device gets. It has not said which version it is."
+    )
+  end
+
+  defp version_text({:device, version}) do
+    gettext(
+      "What version %{version} of the Stride app gets, the one on your most recently used device.",
+      version: version
+    )
+  end
+
+  defp version_text({:released, version}) do
+    gettext(
+      "What the released Stride app, version %{version}, gets. You are not signed in to it on any device.",
+      version: version
+    )
+  end
 
   defp owner_name(%{name: name}) when is_binary(name), do: name
   defp owner_name(_owner), do: gettext("None")

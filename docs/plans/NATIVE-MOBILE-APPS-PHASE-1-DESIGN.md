@@ -1428,6 +1428,17 @@ Phase 11 of the live agent view ([`LIVE-AGENT-VIEW-DESIGN.md` §23](LIVE-AGENT-V
 
 An agent between tasks is counted in "Working now". `status` keeps its existing values (`working`, `waiting`, `idle`) that the shipped apps decode, so for app versions below 1.1.0 the server sends `working` for such an agent, with the text *Between tasks* in its row (W3414). From 1.1 on it stays `idle`, and the app shows the session from `between_tasks`.
 
+**What 1.0 already has of 1.1, as text** (goal G675, W3412 to W3416). For app versions below 1.1.0 the server writes the state into the title of `current_task`, in the device's language, so these parts of the screen changes below reach the released apps without a release:
+
+- the workflow step, without the time in it;
+- a failed hook, a silent agent and an agent that waits for its user, as words in place of a light;
+- a session between tasks, with what it runs, and *Finished today* for an idle agent;
+- the order of the rows, with the agents that need someone first, and the channel pushes when a step, a wait or a silence changes.
+
+What is left for 1.1 is to show these itself: the signal light and its colours, the time in the step, and Quiet, which 1.0 has no text for. Folding the idle agents away is goal G663.
+
+**The release that shows the live fields itself must be the configured version.** `Kanban.Devices.AppPolicy.live_agents_versions/0` (1.1.0 for each platform, or what `STRIDE_IOS_LIVE_AGENTS_VERSION` and `STRIDE_ANDROID_LIVE_AGENTS_VERSION` say) decides which app gets the text. If the live view ships in another version, set that version there first: an app below it that shows the state itself would show it twice, and an app at or above it that does not would show none. Change `@released_version` in `KanbanWeb.AgentsLive.AppsView` with each release too, since it is what the web shows a person with no device.
+
 **Contract changes.** All are additive, on `GET /api/me/agents` and the `me:agents` channel ([§7.7](#77-live-updates)). No key is removed or renamed, so a 1.0 app keeps working against a 1.1 server.
 
 | Change | Detail |

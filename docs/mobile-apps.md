@@ -27,8 +27,16 @@ narrow split view, keeps the tab bar.
   with the flagged ones first. You approve or request changes from there.
 - **Boards** shows each board's column counts and idle agents, and lets you
   move several Backlog tasks to Ready in one step.
-- **Agents** shows what each agent is working on and how its goals are
-  moving.
+- **Agents** shows what each agent is doing and how its goals are moving. The
+  agents that need someone come first. In front of the task's title is the
+  agent's state, in your device's language: the step it is in, as in
+  *Implementing · Add the member table*, *Needs your permission* or *Has a
+  question for you* when your own agent waits for you, *after_doing failed*, or
+  *Silent*. An agent on an older plugin that does not report live has the plain
+  title. With several tasks in Doing the row shows the most urgent one and
+  *+2 more*. An agent with none shows the task that waits for a review,
+  *Between tasks*, or how many tasks it finished today. While the tab is open
+  it follows the agents by itself.
 - **New task** adds a work task or a defect to a board's Backlog. It sits in
   the top corner of Now with the tab bar, and above the sidebar in a wide
   window.

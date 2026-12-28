@@ -39,7 +39,18 @@ defmodule KanbanWeb.LiveAgentPanel.AppsSectionTest do
     )
   end
 
-  defp apps_ok(entry, working \\ 2), do: {:ok, %{entry: entry, agents_working: working}}
+  defp apps_ok(entry, working \\ 2, app \\ {:device, "1.0.0 (42)"}),
+    do: {:ok, %{entry: entry, agents_working: working, app: app}}
+
+  defp version_line(app) do
+    apps_entry()
+    |> apps_ok(2, app)
+    |> render_body()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query("[data-apps-view-version]")
+    |> LazyHTML.text()
+    |> String.trim()
+  end
 
   defp render_body(apps_view) do
     assigns = %{apps_view: apps_view}
@@ -159,8 +170,45 @@ defmodule KanbanWeb.LiveAgentPanel.AppsSectionTest do
     end
   end
 
+  describe "the app version line (W3416)" do
+    test "names the version of the viewer's own device" do
+      assert version_line({:device, "1.0.0 (42)"}) ==
+               "What version 1.0.0 (42) of the Stride app gets, the one on your most recently used device."
+    end
+
+    test "says that it is the released app's for a viewer with no device" do
+      assert version_line({:released, "1.0.0"}) ==
+               "What the released Stride app, version 1.0.0, gets. You are not signed in to it on any device."
+    end
+
+    test "says so when the device reported no version" do
+      assert version_line({:device, nil}) ==
+               "What the Stride app on your most recently used device gets. It has not said which version it is."
+    end
+
+    test "escapes a version a modified app reported" do
+      html = render_body(apps_ok(apps_entry(), 2, {:device, "<b>1</b>"}))
+
+      assert html =~ "&lt;b&gt;1&lt;/b&gt;"
+      refute html =~ "<b>1</b>"
+    end
+
+    test "every locale has the label" do
+      apps = [{:device, "1.0.0"}, {:device, nil}, {:released, "1.0.0"}]
+
+      untranslated =
+        for locale <- Gettext.known_locales(KanbanWeb.Gettext) -- ["en"],
+            app <- apps,
+            Gettext.with_locale(KanbanWeb.Gettext, locale, fn -> version_line(app) end) ==
+              version_line(app),
+            do: {locale, app}
+
+      assert untranslated == []
+    end
+  end
+
   describe "body/1 without an entry" do
-    test "renders the plan_locked message" do
+    test "a viewer whose plan lacks the apps still sees the locked message" do
       html = render_body(:plan_locked)
 
       assert html =~ "data-apps-view-plan-locked"

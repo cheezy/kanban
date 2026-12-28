@@ -389,7 +389,7 @@ The list is read from the most recent tasks on your boards, so a very old task c
 
 ## As the apps see it
 
-**As the apps see it** is closed until you open it. When you open it, Stride loads the agent as the iPhone and Android apps get it, and keeps it fresh while it is open, also when only the passing of time changes the agent's light. It is a labelled list:
+**As the apps see it** is closed until you open it. When you open it, Stride loads the agent as the iPhone and Android apps get it, and keeps it fresh while it is open. It reads it again at least every 15 seconds, so it also follows what only time or your own devices change. It is a labelled list:
 
 - **Name**, **Owner**, **Status** (Working, Waiting for review or Idle), **Stuck** and **Dormant**. **Stuck** here is the apps' own value, which an agent that reports live shows after 30 minutes (by default) without a signal.
 - **Current task** and **Current tasks**, with each task's column and when it was claimed.
@@ -397,7 +397,11 @@ The list is read from the most recent tasks on your boards, so a very old task c
 - **Today** and **Last 7 days**, its task counts.
 - **Last active** and **Agents working**.
 
-Each time is in your time zone with its UTC time beside it. It is built the same way as the answer of `GET /api/me/agents`, which the apps use. Version 1.0 of the apps also shows what the agent is doing in front of the current task's title, as in *Implementing · Add the member table*; here the title is always the plain one. For an agent with no task in Doing it shows the task that has waited longest for review, *Between tasks* with what it runs, or how many tasks it finished today.
+Each time is in your time zone with its UTC time beside it. It is built the same way as the answer of `GET /api/me/agents`, which the apps use.
+
+A line above the list says which version of the app the list is for. Stride takes the app on your most recently used signed-in device: its version, its language, and its time zone for what counts as today. If you are signed in to the app on no device, the list is what the released app gets, in the language and time zone of this page.
+
+The apps differ from the web in what they show of an agent's state. Version 1.0 has no signal light and no steps, so Stride puts the state in front of the current task's title, as in *Implementing · Add the member table*. An agent on an older plugin that does not report live keeps the plain title. For an agent with no task in Doing it shows the task that has waited longest for review, *Between tasks* with what it runs, or how many tasks it finished today, and an agent between tasks has the status Working. The text is in the device's language, which can differ from the language of this page. An app from version 1.1 on gets the plain title. **Current tasks** always has the plain titles.
 
 If your plan does not include the apps it says *Your plan doesn't include the Stride apps, so they show nothing for this agent.* If the apps do not list the agent it says *The Stride apps don't list this agent.*
 

@@ -97,6 +97,7 @@ doc_guards=(
   test/kanban_web/controllers/api/api_docs_coverage_test.exs
   test/kanban_web/controllers/api/doc_examples_enum_test.exs
   test/kanban_web/controllers/api/error_docs_test.exs
+  test/kanban_web/controllers/api/me/agent_row_text_test.exs
   test/kanban_web/controllers/api/me/program_controller_test.exs
   test/kanban_web/controllers/api/me/review_file_test.exs
   test/kanban_web/controllers/api/me/target_controller_test.exs

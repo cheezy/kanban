@@ -586,6 +586,60 @@ defmodule Kanban.DevicesTest do
     end
   end
 
+  describe "latest_app/1" do
+    test "gives only what decides how the app shows things", %{scope: scope} do
+      device_fixture(scope, %{app_version: "1.0.0 (42)", push_token: "secret"}, @t0)
+
+      assert Devices.latest_app(scope) == %{
+               platform: :ios,
+               app_version: "1.0.0 (42)",
+               locale: "en-US",
+               time_zone: "Europe/London",
+               user_id: scope.user.id
+             }
+    end
+
+    test "the last use counts, not the last sign-in", %{scope: scope} do
+      older = device_fixture(scope, %{app_version: "1.0.0"}, @t0)
+      device_fixture(scope, %{app_version: "1.1.0"}, at(60))
+      Devices.touch_last_seen(older, at(120))
+
+      assert %{app_version: "1.0.0"} = Devices.latest_app(scope)
+    end
+
+    test "a device not used yet counts from its sign-in", %{scope: scope} do
+      used = device_fixture(scope, %{app_version: "1.0.0"}, @t0)
+      Devices.touch_last_seen(used, at(30))
+      device_fixture(scope, %{app_version: "1.1.0"}, at(60))
+
+      assert %{app_version: "1.1.0"} = Devices.latest_app(scope)
+    end
+
+    test "of two devices used in the same second the newer one counts", %{scope: scope} do
+      device_fixture(scope, %{app_version: "1.0.0"}, @t0)
+      device_fixture(scope, %{app_version: "1.1.0"}, @t0)
+
+      assert %{app_version: "1.1.0"} = Devices.latest_app(scope)
+    end
+
+    test "a revoked device never counts", %{scope: scope} do
+      device = device_fixture(scope, %{}, @t0)
+      {:ok, _} = Devices.revoke_device(scope, device, at(10))
+
+      assert Devices.latest_app(scope) == nil
+    end
+
+    test "another person's device never counts", %{scope: scope} do
+      device_fixture(user_scope_fixture(), %{}, @t0)
+
+      assert Devices.latest_app(scope) == nil
+    end
+
+    test "a scope with no person has none" do
+      assert Devices.latest_app(nil) == nil
+    end
+  end
+
   describe "W2748: announcing a revocation" do
     setup do
       attach_telemetry([:kanban, :device, :revoked])

@@ -781,7 +781,7 @@ defmodule KanbanWeb.LiveAgentPanelTest do
       assert attribute(collapsed, toggle, "phx-value-section") == ["apps"]
       assert text(collapsed, "[data-live-panel-apps]") == "As the apps see it"
 
-      view = {:ok, %{entry: entry(), agents_working: 2}}
+      view = {:ok, %{entry: entry(), agents_working: 2, app: {:device, "1.0.0"}}}
       expanded = render(panel(), expanded_sections: @open, apps_view: view)
 
       assert attribute(expanded, toggle, "aria-expanded") == ["true"]

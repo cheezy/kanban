@@ -23646,3 +23646,18 @@ msgstr "Necesita tu permiso"
 msgctxt "app agent row"
 msgid "Running %{activity}"
 msgstr "Ejecutando %{activity}"
+
+#: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "What the Stride app on your most recently used device gets. It has not said which version it is."
+msgstr "Lo que recibe la app de Stride en el dispositivo que usaste más recientemente. No ha indicado qué versión es."
+
+#: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "What the released Stride app, version %{version}, gets. You are not signed in to it on any device."
+msgstr "Lo que recibe la app de Stride publicada, versión %{version}. No has iniciado sesión en ella en ningún dispositivo."
+
+#: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "What version %{version} of the Stride app gets, the one on your most recently used device."
+msgstr "Lo que recibe la versión %{version} de la app de Stride, la del dispositivo que usaste más recientemente."

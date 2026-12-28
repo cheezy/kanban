@@ -23651,3 +23651,18 @@ msgstr "Braucht Ihre Freigabe"
 msgctxt "app agent row"
 msgid "Running %{activity}"
 msgstr "Führt %{activity} aus"
+
+#: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "What the Stride app on your most recently used device gets. It has not said which version it is."
+msgstr "Was die Stride-App auf Ihrem zuletzt verwendeten Gerät bekommt. Sie hat ihre Version nicht angegeben."
+
+#: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "What the released Stride app, version %{version}, gets. You are not signed in to it on any device."
+msgstr "Was die veröffentlichte Stride-App, Version %{version}, bekommt. Sie sind auf keinem Gerät in der App angemeldet."
+
+#: lib/kanban_web/components/live_agent_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "What version %{version} of the Stride app gets, the one on your most recently used device."
+msgstr "Was Version %{version} der Stride-App bekommt, die auf Ihrem zuletzt verwendeten Gerät läuft."

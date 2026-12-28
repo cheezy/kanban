@@ -48,12 +48,14 @@ defmodule KanbanWeb.API.Me.AgentRowText do
   @breaks ~r/[\p{Cc}\p{Zl}\p{Zp}]+/u
   @direction_marks ~r/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u
 
+  @typedoc "Whom the text is for; the user is nil where nobody is signed in."
+  @type reader :: %{locale: String.t(), user_id: pos_integer() | nil}
+
   @doc """
   The `current_task` of `agent` with its state in front of the title, in the reader's
   locale. The reader's `user_id` tells whether the agent is their own.
   """
-  @spec current_task(Agent.t(), %{locale: String.t(), user_id: integer()}) ::
-          %{identifier: String.t(), title: String.t()} | nil
+  @spec current_task(Agent.t(), reader()) :: %{identifier: String.t(), title: String.t()} | nil
   def current_task(%Agent{current_task: nil} = agent, %{locale: locale}) do
     Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
       agent.current_tasks

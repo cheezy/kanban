@@ -149,6 +149,15 @@ defmodule Kanban.Devices do
   defdelegate fetch_signed_in_device(id), to: Lookup
 
   @doc """
+  What decides how the app of the scope's user shows things: the platform, app version,
+  language, time zone and user id of their most recently used signed-in device, or nil
+  with none. A device that has not been used since it signed in counts from its sign-in.
+  Nothing that identifies the device is read: not its id, name or push token.
+  """
+  @spec latest_app(Scope.t() | nil) :: Lookup.app() | nil
+  defdelegate latest_app(scope), to: Lookup
+
+  @doc """
   The PubSub topic a device's revocation is broadcast on, `"device:<id>"`:
   a socket whose `id/1` is this topic is closed when the device is revoked.
   """

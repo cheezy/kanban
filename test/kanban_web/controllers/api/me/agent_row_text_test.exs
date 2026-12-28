@@ -278,6 +278,40 @@ defmodule KanbanWeb.API.Me.AgentRowTextTest do
     |> AgentRowText.current_task(reader(locale))
   end
 
+  # The user guide's texts are the ones the app's rows get (W3416).
+  describe "docs/mobile-apps.md and docs/live-agent-view.md" do
+    defp doc(name), do: "docs/#{name}.md" |> File.read!() |> String.replace(~r/\s+/, " ")
+
+    test "the guides quote the texts as the rows show them" do
+      member = &Map.put(&1, :title, "Add the member table")
+      state = fn fields -> [doing(1, fields)] |> title() |> String.split(" · ") |> hd() end
+      [permission, question] = Enum.map([:permission, :question], &waiting/1)
+      failed = failed("after_doing")
+      several = [doing(1, %{step: "planner"}), doing(2, %{}), doing(3, %{})]
+      step = title([doing(1, member.(%{step: "implementation"}))])
+
+      in_mobile_apps = [
+        step,
+        state.(permission),
+        state.(question),
+        state.(failed),
+        state.(%{signal: :silent, stuck: true}),
+        several |> title() |> String.split(" · ") |> List.last(),
+        idle_row(between_tasks: [session(nil)]).identifier
+      ]
+
+      in_live_view = [step, idle_row(between_tasks: [session(nil)]).identifier]
+
+      missing =
+        for {name, texts} <- [{"mobile-apps", in_mobile_apps}, {"live-agent-view", in_live_view}],
+            text <- texts,
+            not (name |> doc() |> String.contains?("*#{text}*")),
+            do: {name, text}
+
+      assert missing == []
+    end
+  end
+
   describe "current_task/2 for an agent with no task in Doing (W3414)" do
     test "a waiting agent shows the task that has waited longest" do
       assert idle_row(current_tasks: [review(1, 11), review(2, 10)]) ==

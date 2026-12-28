@@ -37,9 +37,7 @@ defmodule KanbanWeb.API.Me.AgentJSON do
 
   @doc "The roster and the open goals its agents work on, for the app on `device`."
   def index(%{overview: %{agents: agents, goals: goals}, device: device}) do
-    reader =
-      if AppPolicy.agent_text?(device),
-        do: %{locale: Locales.resolve(device.locale), user_id: device.user_id}
+    reader = reader(device)
 
     %{
       data: %{
@@ -47,6 +45,16 @@ defmodule KanbanWeb.API.Me.AgentJSON do
         goals: Enum.map(goals, &goal/1)
       }
     }
+  end
+
+  @doc """
+  Whom `agent/2` writes the agent's state for: the language and the user of `device` when
+  its app needs the state as text (`Kanban.Devices.AppPolicy.agent_text?/1`), else nil.
+  """
+  @spec reader(map() | nil) :: AgentRowText.reader() | nil
+  def reader(device) do
+    if AppPolicy.agent_text?(device),
+      do: %{locale: Locales.resolve(device.locale), user_id: device.user_id}
   end
 
   @doc "A goal's last after_goal attempt."

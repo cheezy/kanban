@@ -335,7 +335,7 @@ A timestamped list of every activity event and hook-run start or outcome for the
 
 Asked for on 2026-12-10, to compare the web and the mobile apps while wrong agent states are being found in the apps (question G of [§4.3](#43-open-questions-for-the-redesign)). It ships first, in Phase 2, in the agent detail panel `/agents` has today, and moves into the live panel in Phase 9 ([§23](#23-phased-delivery)).
 
-A collapsed section at the foot of the panel shows this agent's entry exactly as `GET /api/me/agents` sends it to the viewer, apart from the text an app below 1.1.0 gets in the current task's title ([§13.4](#134-the-mobile-apps)). That covers working, stuck, the current tasks with their `via`, last active, and the signal and step fields once they exist ([§13.4](#134-the-mobile-apps)). It also shows the decisions summary's `agents_working`.
+A collapsed section at the foot of the panel shows this agent's entry exactly as `GET /api/me/agents` sends it to the viewer's most recently used signed-in device, or to the released app when they have none, with the text an app below 1.1.0 gets in the current task's title ([§13.4](#134-the-mobile-apps)). That covers working, stuck, the current tasks with their `via`, last active, and the signal and step fields once they exist ([§13.4](#134-the-mobile-apps)). It also shows the decisions summary's `agents_working`.
 
 - It shows what the viewer's own app would show, built by the same function as the API response (`KanbanWeb.API.Me.AgentJSON` over the shared roster). It never builds a copy of the payload that could drift from it.
 - It is shown to everyone who can see the agent. It holds nothing the page does not already show, only in the apps' shape.

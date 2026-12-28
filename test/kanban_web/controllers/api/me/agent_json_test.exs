@@ -36,6 +36,16 @@ defmodule KanbanWeb.API.Me.AgentJSONTest do
     agent
   end
 
+  describe "reader/1" do
+    test "is the device's language and user for an app that needs text, and nil for others" do
+      old = %{platform: :android, app_version: "1.0.0", locale: "de-AT", user_id: 7}
+
+      assert AgentJSON.reader(old) == %{locale: "de", user_id: 7}
+      assert AgentJSON.reader(%{old | app_version: "1.1.0"}) == nil
+      assert AgentJSON.reader(nil) == nil
+    end
+  end
+
   describe "index/1 by the device's app version (W3413)" do
     test "an old version gets the state and a new one the plain title" do
       assert rendered("1.0.0").current_task ==

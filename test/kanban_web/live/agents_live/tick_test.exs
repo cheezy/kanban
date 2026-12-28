@@ -13,6 +13,7 @@ defmodule KanbanWeb.AgentsLive.TickTest do
   import ExUnit.CaptureLog
   import Kanban.AgentSessionsFixtures
   import Kanban.BoardsFixtures
+  import Kanban.DevicesFixtures
   import Kanban.TasksFixtures
   import KanbanWeb.AgentsLiveHelpers, only: [show_events: 1]
   import Phoenix.LiveViewTest
@@ -21,6 +22,7 @@ defmodule KanbanWeb.AgentsLive.TickTest do
   alias Kanban.AgentActivity
   alias Kanban.AgentActivity.AgentSession
   alias Kanban.Columns
+  alias Kanban.Devices
   alias Kanban.Repo
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
@@ -400,7 +402,6 @@ defmodule KanbanWeb.AgentsLive.TickTest do
       render_click(page, "toggle_section", %{"section" => AppsView.section()})
       assert {:ok, %{entry: %{stuck: false}}} = assigns(page).apps_view
 
-      # Nothing is read for a light that stays.
       before = assigns(page).apps_view
       tick(page)
       assert assigns(page).apps_view == before
@@ -408,6 +409,76 @@ defmodule KanbanWeb.AgentsLive.TickTest do
       pass(page, 40)
       tick(page)
       assert {:ok, %{entry: %{stuck: true}}} = assigns(page).apps_view
+    end
+
+    test "tick: what the apps see is not read while the section is closed",
+         %{conn: conn, user: user} do
+      page = open_live(conn, user)
+
+      assert queries_of(page, fn -> send(page.pid, :tick) end) == []
+      assert assigns(page).apps_view == nil
+    end
+
+    test "tick: what the apps see follows the viewer's devices",
+         %{conn: conn, user: user} do
+      page = open_live(conn, user)
+      render_click(page, "toggle_section", %{"section" => AppsView.section()})
+      assert has_element?(page, "[data-apps-view-version]", "released Stride app, version 1.0.0")
+
+      scope = Scope.for_user(user)
+      device = device_fixture(scope, %{app_version: "1.1.0"})
+      tick(page)
+      assert has_element?(page, "[data-apps-view-version]", "What version 1.1.0")
+
+      {:ok, _} = Devices.revoke_device(scope, device)
+      tick(page)
+      assert has_element?(page, "[data-apps-view-version]", "released Stride app, version 1.0.0")
+    end
+
+    test "tick: what the apps see follows a session to its next hook and into silence",
+         %{conn: conn, user: user, team: team} do
+      token = session_token_fixture(user, team.board)
+      between = %{agent_name: "Solo", session_key: session_key()}
+      session = live_session_fixture(token, Map.put(between, :activity, "after_review"))
+      key = AgentKey.encode({"Solo", to_string(user.id)})
+      {:ok, page, _html} = live(conn, ~p"/agents/live/#{key}")
+      render_click(page, "toggle_section", %{"section" => AppsView.section()})
+      assert has_element?(page, "[data-apps-view-field=current_task]", "Running after_review")
+
+      live_session_fixture(token, Map.put(between, :activity, "after_goal"))
+      tick(page)
+      assert has_element?(page, "[data-apps-view-field=current_task]", "Running after_goal")
+
+      silent_at = DateTime.add(DateTime.utc_now(), -silent_seconds() - 60)
+
+      AgentSession
+      |> where([s], s.id == ^session.id)
+      |> Repo.update_all(set: [last_signal_at: silent_at])
+
+      tick(page)
+      refute has_element?(page, "[data-apps-view-field=current_task]", "Running")
+    end
+
+    test "tick: what the apps see leads with the task that time makes the most urgent",
+         %{conn: conn, user: user, team: team, task: early} do
+      late = claim(team, @agent)
+      silent_at = DateTime.add(DateTime.utc_now(), -40, :minute)
+
+      silence = fn task ->
+        Task |> where(id: ^task.id) |> Repo.update_all(set: [last_signal_at: silent_at])
+      end
+
+      earlier = :second |> DateTime.utc_now() |> DateTime.add(-4, :hour)
+      Task |> where(id: ^early.id) |> Repo.update_all(set: [claimed_at: earlier])
+
+      silence.(late)
+      page = open_live(conn, user)
+      render_click(page, "toggle_section", %{"section" => AppsView.section()})
+      assert has_element?(page, "[data-apps-view-field=current_task]", late.identifier)
+
+      silence.(early)
+      tick(page)
+      assert has_element?(page, "[data-apps-view-field=current_task]", early.identifier)
     end
 
     test "tick: a failed read keeps what is shown and tries again",
