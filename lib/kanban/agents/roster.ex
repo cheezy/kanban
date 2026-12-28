@@ -272,7 +272,8 @@ defmodule Kanban.Agents.Roster do
   # the task it describes and the hook outcome already on the entry, with the
   # thresholds read once for the agent, and `last_signal_at`, the time that
   # signal was judged from (nil with no signal), `stuck`, whether this one task is
-  # stuck (`stuck_task?/2`), and `user_wait`, its agent's wait for its user.
+  # stuck (`stuck_task?/2`), `stalls_at`, when time alone will make it so
+  # (`Liveness.stalls_at/3`), and `user_wait`, its agent's wait for its user.
   # Computed on every path, so a roster built without step states or outcomes
   # still carries it (nil, or from the heartbeat and the wait alone). No query:
   # it reads fields the task rows hold.
@@ -288,6 +289,7 @@ defmodule Kanban.Agents.Roster do
       Map.merge(entry, %{
         signal: state,
         stuck: stuck_task?(task, now),
+        stalls_at: Liveness.stalls_at(task, thresholds, now),
         last_signal_at: signal_time(state, task),
         user_wait: Liveness.user_wait(task, now)
       })

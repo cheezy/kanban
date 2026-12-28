@@ -25,6 +25,45 @@ defmodule KanbanWeb.CoalescerTest do
     assert Coalescer.request(pending) == pending
   end
 
+  test "a request that can wait is sent after five intervals" do
+    coalescer = Coalescer.new(interval: 1_000) |> Coalescer.request_later()
+
+    assert Process.read_timer(coalescer.timer) in 4_900..5_000
+  end
+
+  test "requests that can wait do not put a pending message off" do
+    pending = Coalescer.new(interval: 1_000) |> Coalescer.request_later()
+
+    assert Coalescer.request_later(pending) == pending
+  end
+
+  test "an urgent request shortens a longer wait already set" do
+    later = Coalescer.new(interval: 30) |> Coalescer.request_later()
+    soon = Coalescer.request(later)
+
+    assert Process.read_timer(later.timer) == false
+    assert Process.read_timer(soon.timer) in 1..30
+
+    # The message comes once.
+    assert_receive :rebuild, 500
+    refute_receive :rebuild, 200
+  end
+
+  test "a request that can wait never lengthens a shorter wait" do
+    soon = Coalescer.new(interval: 1_000) |> Coalescer.request()
+
+    assert Coalescer.request_later(soon) == soon
+  end
+
+  test "an urgent request adds nothing to a message already on its way" do
+    later = Coalescer.new(interval: 1) |> Coalescer.request_later()
+    Process.sleep(50)
+
+    assert Coalescer.request(later) == later
+    assert_receive :rebuild, 0
+    refute_receive :rebuild, 50
+  end
+
   test "after fired a new request schedules again" do
     coalescer = Coalescer.new(interval: 10) |> Coalescer.request()
     assert_receive :rebuild, 500

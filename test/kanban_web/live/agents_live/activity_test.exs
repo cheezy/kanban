@@ -211,6 +211,17 @@ defmodule KanbanWeb.AgentsLive.ActivityTest do
 
       refute :sys.get_state(view.pid).socket.assigns.refresh_scheduled?
     end
+
+    test "an agent heard from again reloads neither the page nor the agent's own page",
+         %{conn: conn, user: user, team: team} do
+      {:ok, wall, _html} = live(conn, ~p"/agents")
+
+      for view <- [wall, open_page(conn, user)] do
+        heard = {:agent_event, %{kind: :heard, board_id: team.board.id}}
+        assert queries_of(view, fn -> send(view.pid, heard) end) == []
+        refute :sys.get_state(view.pid).socket.assigns.refresh_scheduled?
+      end
+    end
   end
 
   describe "the open panel and the agent's page" do

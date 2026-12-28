@@ -197,6 +197,7 @@ defmodule Kanban.AgentActivityBroadcastTest do
     test "its start, change and end each send one :user_wait event naming the agent", ctx do
       task_id = ctx.task.id
       board_id = ctx.board.id
+      last_heard(ctx.task, 1)
       _claimed = agent_events()
 
       for events <- [
@@ -215,6 +216,7 @@ defmodule Kanban.AgentActivityBroadcastTest do
     end
 
     test "a report that leaves the wait as it was sends none", ctx do
+      last_heard(ctx.task, 1)
       _claimed = agent_events()
       assert {:ok, _} = report(ctx, ctx.task, [wait("finished")])
       assert {:ok, _} = report(ctx, ctx.task, [wait("started"), wait("finished")])
@@ -244,6 +246,58 @@ defmodule Kanban.AgentActivityBroadcastTest do
 
       assert [%{signal: %{user_wait: user_wait}}] = payloads()
       assert user_wait == %{kind: :question, started_at: started_at}
+    end
+  end
+
+  describe "an agent heard from again (W3415)" do
+    defp last_heard(task, minutes) do
+      now = DateTime.utc_now()
+
+      task
+      |> Ecto.Changeset.change(
+        claimed_at: now |> DateTime.add(-3, :hour) |> DateTime.truncate(:second),
+        last_signal_at: minutes && DateTime.add(now, -minutes, :minute)
+      )
+      |> Repo.update!()
+    end
+
+    defp heartbeat(ctx),
+      do: assert({:ok, _} = report(ctx, ctx.task, [%{"step" => "heartbeat"}]))
+
+    test "the first heartbeat of a claim sends one :heard event naming the agent", ctx do
+      last_heard(ctx.task, nil)
+      heartbeat(ctx)
+
+      task_id = ctx.task.id
+      assert_receive {:agent_event, %{kind: :heard, task_id: ^task_id, agent_name: @agent}}
+      heartbeat(ctx)
+      refute_received {:agent_event, _}
+    end
+
+    test "a heartbeat that ends a silence sends one", ctx do
+      last_heard(ctx.task, 31)
+      heartbeat(ctx)
+      assert_received {:agent_event, %{kind: :heard}}
+    end
+
+    test "a heartbeat of an agent that was heard lately sends none", ctx do
+      last_heard(ctx.task, 29)
+      heartbeat(ctx)
+      refute_received {:agent_event, _}
+    end
+
+    test "a step that ends a silence sends its own event alone", ctx do
+      last_heard(ctx.task, 31)
+      assert {:ok, _} = report(ctx, ctx.task, [step("explorer", "started")])
+      assert_received {:agent_event, %{kind: :step}}
+      refute_received {:agent_event, _}
+    end
+
+    test "a refused report sends none", ctx do
+      last_heard(ctx.task, 31)
+      earlier = %{ctx.task | claim_id: ctx.task.claim_id - 1}
+      assert {:error, _} = report(ctx, earlier, [%{"step" => "heartbeat"}])
+      refute_received {:agent_event, _}
     end
   end
 

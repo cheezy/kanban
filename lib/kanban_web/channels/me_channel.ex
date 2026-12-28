@@ -190,6 +190,15 @@ defmodule KanbanWeb.MeChannel do
     assign(socket, :coalescer, Coalescer.request(coalescer))
   end
 
+  @doc """
+  Asks for a rebuild for a change that comes often and can wait five intervals
+  (`KanbanWeb.Coalescer.request_later/2`).
+  """
+  @spec request_rebuild_later(Socket.t()) :: Socket.t()
+  def request_rebuild_later(%Socket{assigns: %{coalescer: coalescer}} = socket) do
+    assign(socket, :coalescer, Coalescer.request_later(coalescer))
+  end
+
   @doc "Marks the coalesced `:rebuild` as arrived, so the next change schedules again."
   @spec rebuild_arrived(Socket.t()) :: Socket.t()
   def rebuild_arrived(%Socket{assigns: %{coalescer: coalescer}} = socket) do

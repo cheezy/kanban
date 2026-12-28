@@ -354,9 +354,10 @@ defmodule KanbanWeb.AgentsLive do
       when event in [:owner_renamed, :target_changed],
       do: {:noreply, refresh_on_board(socket, %{board_id: board_id})}
 
-  # The step itself arrives as `{:agent_activity, _}`, so this one, which is for the
-  # apps, causes no reload.
-  def handle_info({:agent_event, %{kind: :step}}, socket), do: {:noreply, socket}
+  # For the apps only, so neither causes a reload: the step itself arrives as
+  # `{:agent_activity, _}`, and the page reads the signals on its tick.
+  def handle_info({:agent_event, %{kind: kind}}, socket) when kind in [:step, :heard],
+    do: {:noreply, socket}
 
   @impl true
   def handle_info({:agent_event, payload}, socket),

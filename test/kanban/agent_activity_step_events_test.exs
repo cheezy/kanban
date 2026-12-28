@@ -271,6 +271,14 @@ defmodule Kanban.AgentActivityStepEventsTest do
 
     test "A stored step broadcasts one agent_event refresh, one agent_activity per event, and a heartbeat none",
          ctx do
+      # Heard from since its claim: the first signal of a claim sends its own event.
+      ctx.task
+      |> Ecto.Changeset.change(
+        claimed_at: DateTime.utc_now(:second) |> DateTime.add(-1, :hour),
+        last_signal_at: DateTime.utc_now() |> DateTime.add(-1, :minute)
+      )
+      |> Repo.update!()
+
       drain_mailbox()
       Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{ctx.board.id}")
       Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{ctx.board.id}")

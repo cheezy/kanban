@@ -166,6 +166,14 @@ defmodule Kanban.AgentActivityTest do
     end
 
     test "sends no board broadcast and writes no history row", ctx do
+      # Heard from since its claim: the first signal of a claim tells the apps.
+      ctx.task
+      |> Ecto.Changeset.change(
+        claimed_at: DateTime.utc_now(:second) |> DateTime.add(-1, :hour),
+        last_signal_at: DateTime.utc_now() |> DateTime.add(-1, :minute)
+      )
+      |> Repo.update!()
+
       drain_mailbox()
       Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{ctx.board.id}")
       Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{ctx.board.id}")

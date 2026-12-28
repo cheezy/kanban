@@ -28,6 +28,15 @@ defmodule KanbanWeb.AgentsChannel do
   gain, one that sends no notification included, such as a board moved into
   the person's Organization) asks for a rebuild, coalesced to one per second
   (`KanbanWeb.Coalescer`).
+
+  Steps come often, and each rebuild reads the person's whole roster, so a step or a
+  hook outcome an agent reports waits five seconds and shares that rebuild with all
+  that follow it (W3415). A failed one does not wait, nor does the start or the end
+  of a wait for the user: they ask for the rebuild within a second, as above. An
+  outcome that came with a claim or a completion sends the activity broadcast alone,
+  so both broadcasts are read. A heartbeat sends neither, except the first of a claim
+  and the first after a silence, which send an event of kind `:heard`.
+
   The board topic is subscribed for those goals and tasks and for `members_changed`, the only
   signal for an access loss that sends no notification, such as an org-admin
   removed from the Organization or a SCIM deprovisioning (D460). Every other
@@ -41,15 +50,20 @@ defmodule KanbanWeb.AgentsChannel do
   `GET /api/me/agents` returns for the same device. It pushes only when that
   full state differs from the last one pushed, and never a partial diff.
 
-  After each push a timer asks for a rebuild for two of the changes that come with
-  time alone: when the roster's first session between tasks passes the Silent
+  After each push a timer asks for a rebuild for three of the changes that come with
+  time alone: when the first task in Doing goes Silent or Stuck, or the claim of one
+  whose agent waits for its user ends (`Kanban.AgentActivity.Liveness.next_stall_at/1`,
+  W3415), when the roster's first session between tasks passes the Silent
   threshold (`Kanban.AgentActivity.Sessions.next_silent_at/1`), without waiting
   for the sweep's broadcast, and at midnight in the device's time zone when an
-  agent finished a task today (W3414). Others, such as `stuck`, wait for the next
-  rebuild.
+  agent finished a task today (W3414). A heartbeat moves the first of them on and
+  usually sends nothing, so the timer can run out for a task that has signalled since:
+  the rebuild then finds at most a newer `last_active_at`, and sets the next timer.
+  Others, such as `last_7d`, wait for the next rebuild.
   """
   use KanbanWeb, :channel
 
+  alias Kanban.AgentActivity.Liveness
   alias Kanban.AgentActivity.Sessions
   alias Kanban.Agents
   alias Kanban.Agents.AppAgents
@@ -81,6 +95,10 @@ defmodule KanbanWeb.AgentsChannel do
     end
   end
 
+  # A step that failed asks again, sooner, with its `:agent_activity`.
+  def handle_info({:agent_event, %{kind: :step}}, socket),
+    do: {:noreply, MeChannel.request_rebuild_later(socket)}
+
   def handle_info({:agent_event, _event}, socket),
     do: {:noreply, MeChannel.request_rebuild(socket)}
 
@@ -91,6 +109,12 @@ defmodule KanbanWeb.AgentsChannel do
   # a step that passes or a person's Mark as finished, take it off again (D553).
   def handle_info({:agent_activity, %{step: "after_goal"}}, socket),
     do: {:noreply, MeChannel.request_rebuild(socket)}
+
+  def handle_info({:agent_activity, %{state: "failed"}}, socket),
+    do: {:noreply, MeChannel.request_rebuild(socket)}
+
+  def handle_info({:agent_activity, _payload}, socket),
+    do: {:noreply, MeChannel.request_rebuild_later(socket)}
 
   # The tasks of the listed goals make their counts, and a task no agent held sends no
   # agent event when it is deleted or taken off its goal.
@@ -138,10 +162,11 @@ defmodule KanbanWeb.AgentsChannel do
 
   # When time alone next changes the roster, or nil.
   defp next_change_at(agents, midnight) do
-    silent_at = Sessions.next_silent_at(agents)
     midnight = if Enum.any?(agents, &(&1.today > 0)), do: midnight
 
-    [silent_at, midnight] |> Enum.reject(&is_nil/1) |> Enum.min(DateTime, fn -> nil end)
+    [Liveness.next_stall_at(agents), Sessions.next_silent_at(agents), midnight]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.min(DateTime, fn -> nil end)
   end
 
   # Replaces the timer of the last push.

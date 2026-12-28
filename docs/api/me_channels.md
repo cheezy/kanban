@@ -62,6 +62,12 @@ removed or renamed.
 - **At most once a second.** The first change schedules a rebuild one
   second later; every change until then is covered by that one rebuild. A
   burst of a hundred task changes costs one rebuild and at most one push.
+- **Steps wait up to five seconds.** On `me:agents`, a step or a hook outcome
+  an agent reports schedules the rebuild five seconds later, and every step
+  until then shares it, so agents that report often do not cause a push each
+  time. A failed step or hook and the start or end of a wait for the user do
+  not wait: they bring the rebuild forward to one second later. So does any
+  other change.
 
 ## What triggers a rebuild
 
@@ -76,7 +82,9 @@ created, claimed, completed or reviewed, a claimed task archived,
 unarchived, deleted or moved to another column by a person, or given a
 new assignee, review setting, status or goal, a goal given a new status, a
 goal's after-goal step that passed or failed, an agent's owner given a new name, a step an agent
-reports, a start, change or end of an agent's wait for its user, and a session
+reports, a hook outcome sent with a claim or a completion, a start, change or
+end of an agent's wait for its user, a heartbeat that is the first signal of a
+claim or the first after a silence, and a session
 between tasks that starts, ends on a claim or is swept), to every change of a goal
 whose after-goal step was tried, such as a person marking it as finished, to every
 change of a task of a goal it lists, whoever made it, to each of
@@ -89,11 +97,17 @@ longer includes the app after that change, the rebuild closes the channel
 instead. Other messages on the board's task topic, and other
 notifications, are ignored.
 
-The channel checks for two of the changes that come with time alone: a session
-between tasks that has gone silent, and midnight in the device's time zone when
-an agent had finished a task that day, so that `today` starts again. Others,
-such as `stuck`, or `last_7d` when nobody finished a task that day, come with
-the next push.
+Any other heartbeat asks for no rebuild, so
+`last_active_at` can be older than the agent's last heartbeat until the next
+push.
+
+The channel checks for three of the changes that come with time alone: a task in
+Doing that goes silent or `stuck`, or whose claim ends while its agent waits for
+its user; a session between tasks that has gone silent; and midnight in the
+device's time zone when an agent had finished a task that day, so that `today`
+starts again. Each is pushed within about two seconds of its time, with no event
+from the agent. Others, such as `last_7d` when nobody finished a task that day,
+come with the next push.
 
 Both channels also listen to the person's own board-access topic. A board
 the person gains is the one board whose topics the channel is not

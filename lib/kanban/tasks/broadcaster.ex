@@ -109,7 +109,10 @@ defmodule Kanban.Tasks.Broadcaster do
   stored a workflow step event, after it commits; never for a heartbeat. The
   apps' channel refreshes on it; `/agents` uses `broadcast_agent_activity/1`.
   It sends `:user_wait_changed` (kind `:user_wait`) when a report started, ended
-  or changed the agent's wait for its user (`Kanban.AgentActivity.UserWait`).
+  or changed the agent's wait for its user (`Kanban.AgentActivity.UserWait`), and
+  `:agent_heard` (kind `:heard`) for a heartbeat that is the first signal of its claim or
+  ends a silence. The apps' channel refreshes on that one, and so does an agent's own
+  page while it shows what the apps are sent; `/agents` does not.
 
   `:claimed_task_changed` (kind `:change`) says that a claimed task was
   archived, unarchived, deleted, moved to another column by hand, sent back to
@@ -258,13 +261,14 @@ defmodule Kanban.Tasks.Broadcaster do
   defp agent_event_kind(:claimed_task_changed), do: :change
   defp agent_event_kind(:goal_status_changed), do: :change
   defp agent_event_kind(:user_wait_changed), do: :user_wait
+  defp agent_event_kind(:agent_heard), do: :heard
   defp agent_event_kind(_), do: nil
 
   # The agent that claimed the task. A claim made before claimed_by_agent was
   # recorded falls back to the agent that created the task. An unclaim or a
   # release passes the task as it was before the claim was cleared.
   defp agent_actor(task, kind)
-       when kind in [:claim, :unclaim, :release, :step, :change, :user_wait],
+       when kind in [:claim, :unclaim, :release, :step, :change, :user_wait, :heard],
        do: task.claimed_by_agent || task.created_by_agent
 
   defp agent_actor(task, :complete), do: task.completed_by_agent

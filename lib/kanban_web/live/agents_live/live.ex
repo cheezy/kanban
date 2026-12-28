@@ -152,9 +152,10 @@ defmodule KanbanWeb.AgentsLive.Live do
   end
 
   # The step itself arrives as `{:agent_activity, _}`; what the apps are shown
-  # of it can only be read again.
-  def handle_info({:agent_event, %{kind: :step}}, %{assigns: %{apps_view: nil}} = socket),
-    do: {:noreply, socket}
+  # of it can only be read again. So with `:heard`: the tick reads the signals.
+  def handle_info({:agent_event, %{kind: kind}}, %{assigns: %{apps_view: nil}} = socket)
+      when kind in [:step, :heard],
+      do: {:noreply, socket}
 
   def handle_info({:agent_event, _payload}, socket), do: {:noreply, schedule_refresh(socket)}
 

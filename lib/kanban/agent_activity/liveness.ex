@@ -19,6 +19,7 @@ defmodule Kanban.AgentActivity.Liveness do
     * `waiting?/2`: whether the agent waits for its user, so that its silence
       counts neither as Silent nor as stuck.
     * `user_wait/2`: what it waits for and since when, for a page to show.
+    * `stalls_at/3`: when it goes Silent or Stuck if nothing more is heard.
   """
 
   alias Kanban.AgentActivity.Steps
@@ -127,6 +128,55 @@ defmodule Kanban.AgentActivity.Liveness do
 
   defp claimed?(expires_at, now),
     do: expires_at |> second() |> NaiveDateTime.compare(second(now)) != :lt
+
+  @doc """
+  When time alone next makes `task` Silent or Stuck, by the rule of
+  `Kanban.Agents.Roster.stuck_task?/2`, which holds for every Silent task too, or
+  nil when it will not. That is `silent_minutes` after its `last_signal/1`, or for
+  a claim with no heartbeat `stuck_minutes` after its last activity. While its agent
+  waits for its user it is the end of the claim, as the wait ends then and the task
+  is judged by its last signal again.
+
+  A second is added, as the rule compares whole seconds. A time that has passed at
+  `now` is nil: a reader that sets a timer for it would set one again and again.
+  """
+  @spec stalls_at(map(), thresholds(), NaiveDateTime.t() | DateTime.t()) :: DateTime.t() | nil
+  def stalls_at(task, thresholds, now) do
+    with true <- Agents.doing?(task),
+         %NaiveDateTime{} = limit <- limit(task, thresholds, now),
+         at = NaiveDateTime.add(limit, 1, :second),
+         true <- NaiveDateTime.after?(at, naive(now)) do
+      DateTime.from_naive!(at, "Etc/UTC")
+    else
+      _never_or_already -> nil
+    end
+  end
+
+  defp limit(task, thresholds, now) do
+    cond do
+      waiting?(task, now) -> claim_end(task)
+      heartbeat?(task) -> minutes_after(last_signal(task), thresholds.silent_minutes)
+      true -> task |> Agents.task_recency() |> naive() |> minutes_after(thresholds.stuck_minutes)
+    end
+  end
+
+  # nil for a claim with no end, whose wait lasts until the agent ends it.
+  defp claim_end(task), do: if(at = Map.get(task, :claim_expires_at), do: second(at))
+
+  defp minutes_after(stamp, minutes), do: NaiveDateTime.add(stamp, minutes * 60, :second)
+
+  @doc """
+  The earliest `stalls_at` (`stalls_at/3`) of the tasks `agents` hold, or nil. An
+  open view reads its agents again then.
+  """
+  @spec next_stall_at([map()]) :: DateTime.t() | nil
+  def next_stall_at(agents) when is_list(agents) do
+    agents
+    |> Enum.flat_map(& &1.current_tasks)
+    |> Enum.map(&Map.get(&1, :stalls_at))
+    |> Enum.reject(&is_nil/1)
+    |> Enum.min(DateTime, fn -> nil end)
+  end
 
   @doc """
   When a heartbeating task last showed life: its newest signal, its verdict

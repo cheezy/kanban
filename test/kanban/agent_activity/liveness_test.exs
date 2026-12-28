@@ -727,4 +727,65 @@ defmodule Kanban.AgentActivity.LivenessTest do
       assert 0 |> ago() |> waiting(%{claim_expires_at: nil}) |> Liveness.waiting?(@now)
     end
   end
+
+  describe "stalls_at/3" do
+    defp stalls_at(task), do: Liveness.stalls_at(task, @thresholds, @now)
+    defp naive(at), do: DateTime.to_naive(at)
+
+    test "is a second past the silent threshold of a heartbeating task" do
+      assert stalls_at(doing(minutes_ago(10))) == ~U[2026-12-19 12:20:01Z]
+    end
+
+    test "is a second past the stuck threshold of a task with no heartbeat" do
+      claimed = %{claimed_at: ~U[2026-12-19 11:50:00Z]}
+      assert stalls_at(doing(nil, claimed)) == ~U[2026-12-19 12:50:01Z]
+    end
+
+    test "counts from the time the task was made when nobody claimed it" do
+      made = %{claimed_at: nil, inserted_at: ~N[2026-12-19 11:50:00]}
+      assert stalls_at(doing(nil, made)) == ~U[2026-12-19 12:50:01Z]
+    end
+
+    test "is the first second in which the task is stuck, with a signal between seconds" do
+      task = doing(~U[2026-12-19 11:59:59.900000Z])
+      at = task |> stalls_at() |> naive() |> NaiveDateTime.truncate(:second)
+
+      assert Roster.stuck_task?(task, at)
+      refute Roster.stuck_task?(task, NaiveDateTime.add(at, -1))
+    end
+
+    test "is nil for a task that is Silent or Stuck already" do
+      assert stalls_at(doing(minutes_ago(31))) == nil
+      assert stalls_at(doing(nil)) == nil
+    end
+
+    test "is nil for a task in Review" do
+      assert stalls_at(review(minutes_ago(1))) == nil
+    end
+
+    test "is the end of the claim while the agent waits for its user" do
+      ends = %{claim_expires_at: ~U[2026-12-19 13:00:00Z]}
+      assert stalls_at(waiting(minutes_ago(60), ends)) == ~U[2026-12-19 13:00:01Z]
+    end
+
+    test "is nil for a wait whose claim has no end" do
+      assert stalls_at(waiting(minutes_ago(60), %{claim_expires_at: nil})) == nil
+    end
+  end
+
+  describe "next_stall_at/1" do
+    test "is the earliest of the tasks the agents hold" do
+      agents = [
+        %{current_tasks: [%{stalls_at: ~U[2026-12-19 12:30:00Z]}, %{stalls_at: nil}]},
+        %{current_tasks: [%{stalls_at: ~U[2026-12-19 12:10:00Z]}]}
+      ]
+
+      assert Liveness.next_stall_at(agents) == ~U[2026-12-19 12:10:00Z]
+    end
+
+    test "is nil with no agent, no task and no time" do
+      assert Liveness.next_stall_at([]) == nil
+      assert Liveness.next_stall_at([%{current_tasks: []}, %{current_tasks: [%{id: 1}]}]) == nil
+    end
+  end
 end

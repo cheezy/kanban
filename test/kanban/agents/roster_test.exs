@@ -66,6 +66,13 @@ defmodule Kanban.Agents.RosterTest do
   defp minutes_ago(minutes),
     do: DateTime.utc_now() |> DateTime.add(-minutes * 60, :second) |> DateTime.truncate(:second)
 
+  # When a Doing task with no signal is Stuck: 60 minutes after its claim, or after it
+  # was made when nobody claimed it.
+  defp an_hour_after(%{claimed_at: nil, inserted_at: made}),
+    do: made |> DateTime.from_naive!("Etc/UTC") |> DateTime.add(3_601)
+
+  defp an_hour_after(%{claimed_at: claimed_at}), do: DateTime.add(claimed_at, 3_601)
+
   describe "claimer attribution" do
     test "Roster attributes a Doing task to its claimed_by_agent", ctx do
       task =
@@ -94,6 +101,7 @@ defmodule Kanban.Agents.RosterTest do
                  claimed_at: task.claimed_at,
                  via: nil,
                  stuck: false,
+                 stalls_at: an_hour_after(task),
                  signal: nil,
                  last_signal_at: nil,
                  user_wait: nil
@@ -123,6 +131,7 @@ defmodule Kanban.Agents.RosterTest do
                  claimed_at: nil,
                  via: nil,
                  stuck: false,
+                 stalls_at: an_hour_after(task),
                  signal: nil,
                  last_signal_at: nil,
                  user_wait: nil
@@ -225,6 +234,7 @@ defmodule Kanban.Agents.RosterTest do
                  claimed_at: doing_task.claimed_at,
                  via: nil,
                  stuck: false,
+                 stalls_at: an_hour_after(doing_task),
                  signal: nil,
                  last_signal_at: nil,
                  user_wait: nil
@@ -238,6 +248,7 @@ defmodule Kanban.Agents.RosterTest do
                  claimed_at: review_task.claimed_at,
                  via: nil,
                  stuck: false,
+                 stalls_at: nil,
                  signal: nil,
                  last_signal_at: nil,
                  user_wait: nil
@@ -687,6 +698,7 @@ defmodule Kanban.Agents.RosterTest do
                  claimed_at: task.claimed_at,
                  via: "runner",
                  stuck: false,
+                 stalls_at: an_hour_after(task),
                  signal: nil,
                  last_signal_at: nil,
                  user_wait: nil
@@ -915,6 +927,7 @@ defmodule Kanban.Agents.RosterTest do
                  :last_signal_at,
                  :parent_id,
                  :signal,
+                 :stalls_at,
                  :stuck,
                  :title,
                  :user_wait,
