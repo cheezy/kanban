@@ -16,7 +16,9 @@ defmodule Kanban.Push.AndroidMessageDocsTest do
     :goal_completed,
     :target_status_changed,
     :mentioned,
-    :agent_waiting
+    :agent_waiting,
+    :agent_hook_failed,
+    :agent_silent
   ]
 
   setup_all do

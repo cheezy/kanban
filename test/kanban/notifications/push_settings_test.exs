@@ -15,9 +15,10 @@ defmodule Kanban.Notifications.PushSettingsTest do
   alias Kanban.Repo
 
   @decisions ~w(review_requested task_unclaimed claim_expired after_goal_failed)a
-  @updates ~w(task_reviewed goal_completed target_status_changed mentioned agent_waiting)a
+  @updates ~w(task_reviewed goal_completed target_status_changed mentioned agent_waiting
+              agent_hook_failed agent_silent)a
   @never ~w(task_assigned board_access_changed weekly_digest comment_added program_status_changed
-            agent_hook_failed agent_silent agent_task_completed)a
+            agent_task_completed)a
 
   setup do
     user = user_fixture()
@@ -102,15 +103,43 @@ defmodule Kanban.Notifications.PushSettingsTest do
   end
 
   describe "modes" do
-    test "the every mode turns all nine on; decisions turns updates off", ctx do
+    test "the every mode turns on all it may; decisions turns updates off", ctx do
       view = put_settings!(ctx.scope, %{"mode" => "every"})
       assert view.mode == :every
-      assert view.switches |> Map.values() |> Enum.all?()
+
+      assert for({type, false} <- view.switches, do: type) |> Enum.sort() ==
+               PushSettings.named_only_events()
+
       assert Notifications.get_push_settings(ctx.scope) == view
 
       view = put_settings!(ctx.scope, %{"mode" => "decisions"})
       assert view.switches == Map.new(@decisions ++ @updates, &{&1, &1 in @decisions})
       assert Notifications.get_push_settings(ctx.scope) == view
+    end
+
+    test "the events a mode leaves alone are the two the 1.0 apps do not know" do
+      assert PushSettings.named_only_events() == [:agent_hook_failed, :agent_silent]
+      assert PushSettings.named_only_events() -- PushSettings.update_events() == []
+    end
+
+    test "a mode sent with the two events by name sets them too", ctx do
+      named = %{"agent_hook_failed" => true, "agent_silent" => true}
+      view = put_settings!(ctx.scope, %{"mode" => "every", "switches" => named})
+      assert view.switches == PushSettings.preset(:every)
+
+      off = %{"agent_hook_failed" => false, "agent_silent" => false}
+      view = put_settings!(ctx.scope, %{"mode" => "decisions", "switches" => off})
+      assert view.switches == PushSettings.preset(:decisions)
+    end
+
+    test "a person who chose every before the two existed has them off", ctx do
+      put_settings!(ctx.scope, %{"mode" => "every"})
+
+      named = PushSettings.named_only_events()
+      Preference |> where([p], p.event_type in ^named) |> Repo.delete_all()
+
+      view = Notifications.get_push_settings(ctx.scope)
+      assert %{mode: :every, switches: %{agent_hook_failed: false, agent_silent: false}} = view
     end
 
     test "switches sent with a mode win over its preset", ctx do
@@ -143,12 +172,11 @@ defmodule Kanban.Notifications.PushSettingsTest do
   end
 
   describe "validation" do
-    test "PushSettings refuses true for agent_silent", ctx do
-      assert errors(ctx.scope, %{"switches" => %{"agent_silent" => true}}) == %{
-               agent_silent: ["never pushes"]
-             }
+    test "PushSettings takes true for agent_silent", ctx do
+      view = put_settings!(ctx.scope, %{"switches" => %{"agent_silent" => true}})
 
-      assert Repo.all(Preference) == []
+      assert view.switches.agent_silent
+      refute view.switches.agent_hook_failed
     end
 
     test "the never-push events refuse push true", ctx do
@@ -350,7 +378,8 @@ defmodule Kanban.Notifications.PushSettingsTest do
 
       put_settings!(ctx.scope, %{"mode" => "every"})
       assert_received {:telemetry_event, _, _, %{mode: :every, fields: fields}}
-      assert fields == Enum.sort(["mode" | Enum.map(@updates, &Atom.to_string/1)])
+      changed = @updates -- PushSettings.named_only_events()
+      assert fields == Enum.sort(["mode" | Enum.map(changed, &Atom.to_string/1)])
     end
 
     test "a refused change emits nothing", ctx do

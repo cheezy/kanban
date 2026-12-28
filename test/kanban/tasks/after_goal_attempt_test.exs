@@ -68,6 +68,26 @@ defmodule Kanban.Tasks.AfterGoalAttemptTest do
     end
   end
 
+  describe "streak_start/1" do
+    @failed %{"exit_code" => 1}
+
+    test "is 0 with no attempt, and with failures only" do
+      assert AfterGoalAttempt.streak_start(nil) == 0
+      assert AfterGoalAttempt.streak_start([]) == 0
+      assert AfterGoalAttempt.streak_start([@failed, @failed]) == 0
+    end
+
+    test "is the index after the last success" do
+      ok = %{"exit_code" => 0}
+      assert AfterGoalAttempt.streak_start([@failed, ok, @failed, ok, @failed]) == 4
+      assert AfterGoalAttempt.streak_start([@failed, ok]) == 2
+    end
+
+    test "is the index after a person closed the goal" do
+      assert AfterGoalAttempt.streak_start([@failed, AfterGoalAttempt.by_person(7), @failed]) == 2
+    end
+  end
+
   describe "by_person/1 and person_id/1" do
     test "a person's close names the user and reads back as nothing reported" do
       attempt = AfterGoalAttempt.by_person(7)

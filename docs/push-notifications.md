@@ -110,21 +110,19 @@ emails, so a rolled-back notification never pushes and `notify/3` never
 sends. A recipient gets a job only when all three hold:
 
 - push is on for the event type: their saved switch, else the default (on
-  for the four decision events, off for the five updates; the other eight
+  for the four decision events, off for the seven updates; the other six
   event types never push);
 - they have at least one device that is not revoked and has a push token;
 - they have paid access (`Kanban.Plans.unlocked_user_ids/1`).
 
-The other eight are `task_assigned`, `board_access_changed`,
-`weekly_digest`, `comment_added`, `program_status_changed` and three of the
-four follow types, `agent_hook_failed`, `agent_silent` and
-`agent_task_completed`. Those three do not push yet because the apps have no
-live agent screen to open. Pushing them needs app-side work in the mobile 1.1
-release stream
-([section 21.1](plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md)).
+The other six are `task_assigned`, `board_access_changed`,
+`weekly_digest`, `comment_added`, `program_status_changed` and one of the
+four follow types, `agent_task_completed`, which asks nothing of anyone.
 
-The fourth follow type, `agent_waiting`, does push, because the person has to
-go to the agent and answer it. See [A waiting agent](#a-waiting-agent).
+The other three follow types push because the agent has stopped and a person
+may have to act: `agent_waiting` ([A waiting agent](#a-waiting-agent)),
+`agent_silent` and `agent_hook_failed`
+([A silent agent or a failed hook](#a-silent-agent-or-a-failed-hook)).
 
 A recipient with in-app and email off but push on gets a hidden row
 (`in_app: false`) only when a push can reach them.
@@ -150,11 +148,46 @@ sends nothing.
   follower with paid access.
 - **It starts off for everyone**, as every update does. A person who chose
   *Every event* before this type existed has no switch saved for it, so it is
-  off for them too, and their settings show *Custom* until they turn it on or
-  choose *Every event* again.
+  off for them too, and their settings show *Custom* on the web until every
+  switch is on, which choosing *Every event* there does.
 - **An app installed before this type** ignores the switch it does not know in
   `GET /api/me/notification_settings`. If its person turns the push on from
   the web, iOS opens Now for it, and Android shows it in its *Other* channel.
+
+### A silent agent or a failed hook
+
+`agent_silent` tells the followers of an agent that it went Silent on a task,
+and `agent_hook_failed` that a hook of its task failed. They push since W3417.
+
+- **What they say.** The titles are `"No signal from the agent on
+  <identifier>"` and `"The <hook> hook failed on <identifier>"`. There is no
+  body: never the task's title, the failed command, the hook's output or who runs
+  the agent.
+- **What they open.** `route` is `agents`, as for a waiting agent.
+- **How many.** One for each silence and one for each failed attempt, each with
+  its own collapse id per task, so a newer one replaces the one before it on the
+  device.
+- **They end with what they tell.** A push that was held by quiet hours, was sent
+  again after a failure or waited in the queue is dropped with reason `:resolved`
+  when it is over (`Kanban.Push.FollowCheck`). A silence is over once the agent
+  signals, waits for its user or no longer has the task in Doing. A failed hook is
+  over once that attempt is no longer the claim's latest hook outcome: a newer
+  attempt has started or passed, a later hook has run, the task was sent back to
+  Doing or was claimed again. `before_doing` and `after_doing` are also over when
+  the task leaves Doing.
+- **A goal's failed after-goal step** already pushes as the decision
+  `after_goal_failed`. A follower who has that notification gets no
+  `agent_hook_failed` for it, with its push switched off too. Any other follower
+  gets this one, which is over when a later attempt succeeds or a person closes
+  the goal.
+- **They start off for everyone**, a person who chose *Every event* before they
+  existed included, whose settings show *Custom* on the web. A mode saved by an
+  app does not change the two, since the 1.0 apps do not know them: only a request
+  that names a switch does. Picking *Every event* on the web turns them on with
+  the others, and *Decisions only* there turns them off.
+- **The 1.0 apps** have no switch for the two, so they are turned on from the web.
+  iOS opens Now for them, and Android shows them in its *Other* channel. The
+  switches in the apps come with 1.1.
 
 **Sending.** Jobs run on the `:push` Oban queue, unique per notification, with
 5 attempts. Each job reads everything again and, in order:
@@ -172,7 +205,8 @@ sends nothing.
    `:resolved`. A released or expired-claim decision is checked on its own
    row, so it is judged the same with in-app on or off; a review or failed
    hook ranked below the first 100 decisions is sent without its counts. For
-   `agent_waiting` it checks that the wait is still on instead;
+   `agent_waiting`, `agent_silent` and `agent_hook_failed` it checks that the
+   wait, the silence or the failure is still on instead;
 4. builds the payload in each device's locale (`Kanban.Push.PayloadBuilder`),
    mapped by `Kanban.Locales.resolve/1`: a locale Stride is translated into
    is used as it is, else the tag's base language (`de-AT` is German, `pt-BR`
@@ -188,9 +222,9 @@ notification id and the reason and ends, with no telemetry. The device list
 is read right after the plan, so a job with no device left never emits
 `held`.
 
-**What a push shows.** Only the event kind, the identifier, the task or goal
-title, a target's name and date, and the checks passed and failed and tasks
-held up for a decision. A line break in a title or name becomes a space, so
+**What a push shows.** Only the event kind, the identifier, the name of the
+hook that failed, the task or goal title, a target's name and date, and the
+checks passed and failed and tasks held up for a decision. A line break in a title or name becomes a space, so
 free text never adds a line to the body. Format characters (bidi overrides
 and isolates, zero-width spaces, direction marks) are removed, so a title
 cannot read differently from what it is. What text needs is kept: the
@@ -245,11 +279,12 @@ the zone they set until they change it (`Kanban.Push.QuietHours`).
   the end of the night is not a burst of decisions. The notification stays in
   Now, and [the summary push](#the-summary-push) counts what still waits.
 - **Updates are sent afterwards.** An update push (`task_reviewed`,
-  `goal_completed`, `target_status_changed`, `mentioned`, `agent_waiting`) due
-  inside quiet hours is not held. Its job is snoozed (Oban's `{:snooze, seconds}`) until
-  the quiet period ends, then runs every check again, so each one is sent
-  once quiet hours are over unless something since stops it: its switch
-  turned off, the plan or the board lost, or no device left. Quiet hours
+  `goal_completed`, `target_status_changed`, `mentioned`, `agent_waiting`,
+  `agent_hook_failed`, `agent_silent`) due inside quiet hours is not held. Its
+  job is snoozed (Oban's `{:snooze, seconds}`) until the quiet period ends,
+  then runs every check again, so each one is sent once quiet hours are over
+  unless something since stops it: what it tells is over, its switch turned
+  off, the plan or the board lost, or no device left. Quiet hours
   moved later in the meantime snooze it again. Each is still one job per
   notification, so it is sent at most once.
 - **A switch turned off wins.** That push is held with reason `:mode`, in or

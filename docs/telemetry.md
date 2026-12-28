@@ -1227,7 +1227,7 @@ when it sends a notification's push
   switch was turned off after the enqueue), `:quiet_hours` (the recipient's
   quiet hours held a decision push, W2772; an update push waits until they
   end and emits nothing until it is sent) or `:resolved` (the decision was no longer
-  open). They never carry a push token, a title, a body, a target
+  open, or the wait, silence or hook failure was over). They never carry a push token, a title, a body, a target
   name, a user or a device. `reason` is the only tag; `platform` and
   `event_type` are not tags.
 - **When they fire.** Only when the worker gets as far as a send or a hold.
@@ -2131,7 +2131,7 @@ the sections above explain which code emits each family and when.
 | `[:kanban, :push, :settings_changed]` | event | `count` | `mode`, `fields`, `via` | A person changed their push settings. mode is :decisions or :every after the change; fields names the settings and push switches that changed, never their values; via is :ios, :android or :web. |
 | `[:kanban, :push, :sent]` | event | `count` | `platform`, `event_type` | A push service accepted one notification push for one device. platform is :ios or :android; event_type is the notification's event type, or :quiet_hours_summary for the summary sent when quiet hours end. |
 | `[:kanban, :push, :failed]` | event | `count` | `platform`, `event_type`, `reason` | A notification push, or the summary sent when quiet hours end (event_type :quiet_hours_summary), to one device was not accepted. reason is a bounded atom such as :unregistered (the token was cleared), :rate_limited, :unavailable, :not_configured or :rejected. |
-| `[:kanban, :push, :held]` | event | `count` | `event_type`, `reason` | A notification push was held at send time and not sent. reason is :mode (the push switch was turned off), :quiet_hours (the recipient's quiet hours held a decision push; an update push waits for them to end and emits nothing until it is sent) or :resolved (the decision was no longer open). |
+| `[:kanban, :push, :held]` | event | `count` | `event_type`, `reason` | A notification push was held at send time and not sent. reason is :mode (the push switch was turned off), :quiet_hours (the recipient's quiet hours held a decision push; an update push waits for them to end and emits nothing until it is sent) or :resolved (the decision was no longer open, or the wait, silence or hook failure was over). |
 | `[:kanban, :push, :summarized]` | event | `count` | `outcome` | The summary push for one ended quiet period was taken. outcome is :sent, :failed, :nothing_waiting, :no_device, :switched_off, :plan_locked or :user_inactive. |
 
 ### Domain `rate_limit`

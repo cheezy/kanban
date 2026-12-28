@@ -391,7 +391,7 @@ defmodule Kanban.Notifications.EventsTest do
       assert :ok = Events.after_goal_failed(goal, attempt)
 
       assert [%Notification{} = row] = rows(:agent_hook_failed)
-      assert row.metadata == %{"hook" => "after_goal"}
+      assert row.metadata == %{"hook" => "after_goal", "streak_start" => 0}
       assert row.url_path == "/boards/#{ctx.board.id}/tasks/#{goal.id}/edit"
       assert {row.board_id, row.task_id, row.body} == {ctx.board.id, goal.id, nil}
       assert row.dedupe_key == "agent_hook_failed:goal:#{goal.id}:0"
@@ -1112,7 +1112,13 @@ defmodule Kanban.Notifications.EventsTest do
       assert row.title == "#{ctx.task.identifier}: Ship the inbox"
       assert row.body == nil
       assert row.url_path == "/boards/#{ctx.board.id}/tasks/#{ctx.task.id}/edit"
-      assert row.metadata == %{"hook" => "after_doing"}
+
+      assert row.metadata == %{
+               "hook" => "after_doing",
+               "attempt" => 2,
+               "claim_id" => ctx.claim_id
+             }
+
       assert row.dedupe_key == "agent_hook_failed:#{ctx.claim_id}:after_doing:2"
       refute inspect(Map.from_struct(row)) =~ "mix test"
     end

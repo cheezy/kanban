@@ -386,24 +386,34 @@ defmodule Kanban.LiveAgentViewDocsTest do
       end
     end
 
-    test "they promise push for a waiting agent and for no other follow notification" do
-      assert :agent_waiting in PushSettings.push_events()
-      refute PushSettings.default_push?(:agent_waiting)
+    test "they promise push for every follow notification but a completed task" do
+      pushes = Preference.follow_event_types() -- [:agent_task_completed]
+      assert pushes -- PushSettings.push_events() == []
+      refute Enum.any?(pushes, &PushSettings.default_push?/1)
+      assert :agent_task_completed in PushSettings.never_push_events()
 
-      for type <- Preference.follow_event_types() -- [:agent_waiting] do
-        assert type in PushSettings.never_push_events()
-      end
-
-      assert page_section("### Follow\n") =~
-               "The other three do not push to the Stride apps for iPhone and Android. " <>
-                 "Push for them needs the mobile 1.1 release of the apps."
+      section = page_section("### Follow\n")
+      assert section =~ "A failed hook and **Silent** can push to the Stride apps too."
+      assert section =~ "A completed task does not push."
 
       assert guide_step("Acting on an Agent's Work") =~
-               "The other three don't push to the Stride apps yet."
+               "A waiting agent, a failed hook and **Silent** can push to the Stride apps too, " <>
+                 "once you turn on their push switches there."
 
       for text <- [actions_entry(), actions_html_entry()] do
-        assert text =~ "These notifications do not push to the iPhone and Android apps"
+        assert text =~ "a completed task does not push"
       end
+    end
+
+    test "the app guide says that the app changes neither of the two web-only pushes" do
+      guide = "docs/mobile-apps.md" |> File.read!() |> String.replace(~r/\s+/, " ")
+
+      assert guide =~ "Two more are switched on and off only in that column on the web"
+      assert guide =~ "nothing you choose in the app changes them"
+
+      assert guide =~
+               "they still push after you choose **Decisions only** in the app or turn all " <>
+                 "its switches off"
     end
 
     test "none of them calls a comment a message to the agent" do

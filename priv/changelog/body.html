@@ -19,6 +19,20 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>Get a push when an agent you follow goes silent or its hook fails.</strong>
+              The Stride app can now tell you with your phone locked, with no
+              app update. Both start off: turn on the push switches of
+              <em>Followed agent silent</em> and
+              <em>Followed agent hook failures</em> on your notification
+              preferences page (<code>/users/notifications</code>). The push
+              names the task and the hook, never the task's title or the command
+              that failed, and one that is over before it is sent is not sent. If
+              you chose <em>Every event</em> before, the page now shows
+              <em>Custom</em> until you turn the two on. The apps get switches
+              for them in version 1.1. <code>docs/push-notifications.md</code>
+              describes it.
+            </li>
+            <li>
               <strong>See what each agent is doing in the Stride app.</strong>
               The app's Agents tab now says it in front of the task's title,
               with no app update: the step the agent is in, such as
@@ -215,8 +229,9 @@
               hook, goes <strong>Silent</strong> or completes a task on a board
               you are a member of, in the app and, for a failed hook and
               <strong>Silent</strong>, by email unless you change it on the
-              notification preferences page. These notifications do not push to
-              the iPhone and Android apps, which need their 1.1 release for it.
+              notification preferences page. A failed hook and
+              <strong>Silent</strong> can push to the iPhone and Android apps
+              once you turn that on there; a completed task does not push.
               The labels are translated in all seven languages.
               <code>docs/live-agent-view.md</code> and the Resources guide
               <em>Watch Your Agents Work</em> explain all three.

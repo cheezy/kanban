@@ -92,6 +92,25 @@ defmodule Kanban.Tasks.AfterGoalAttempt do
 
   def failed?(%Task{}), do: false
 
+  @doc """
+  Where the current run of failures in a goal's `attempts` starts: the index right
+  after the last successful one (exit code 0, the grace worker's own included) or
+  after a person closed the goal, and 0 with neither.
+  """
+  @spec streak_start([map()] | nil) :: non_neg_integer()
+  def streak_start(nil), do: 0
+
+  def streak_start(attempts) do
+    attempts
+    |> Enum.with_index()
+    |> Enum.reduce(0, fn {attempt, index}, start ->
+      if ends_streak?(attempt), do: index + 1, else: start
+    end)
+  end
+
+  defp ends_streak?(%{"exit_code" => 0}), do: true
+  defp ends_streak?(attempt), do: match?({:ok, _user_id}, person_id(attempt))
+
   @doc "The attempt to store when the user `user_id` closes the goal now."
   @spec by_person(integer()) :: map()
   def by_person(user_id) when is_integer(user_id) do

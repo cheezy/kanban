@@ -80,7 +80,7 @@ defmodule Kanban.Telemetry.Catalog.PushEvents do
       measurements: [:count],
       metadata: [:event_type, :reason],
       description:
-        "A notification push was held at send time and not sent. reason is :mode (the push switch was turned off), :quiet_hours (the recipient's quiet hours held a decision push; an update push waits for them to end and emits nothing until it is sent) or :resolved (the decision was no longer open).",
+        "A notification push was held at send time and not sent. reason is :mode (the push switch was turned off), :quiet_hours (the recipient's quiet hours held a decision push; an update push waits for them to end and emits nothing until it is sent) or :resolved (the decision was no longer open, or the wait, silence or hook failure was over).",
       legacy: false,
       metrics: [counter: :count],
       persist: false,

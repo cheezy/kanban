@@ -11,7 +11,7 @@ defmodule KanbanWeb.UserLive.NotificationPreferences do
 
   The push settings the Stride app shows are here too, so web and app agree
   (docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md §7.9): a Push switch on the
-  rows of the nine events that can push (the seven that never push show
+  rows of the eleven events that can push (the others show
   none), the mode preset, and quiet hours with the time zone they follow. They
   save through `Kanban.Notifications.update_push_settings/3` with
   `via: :web`; their components are in
@@ -214,7 +214,7 @@ defmodule KanbanWeb.UserLive.NotificationPreferences do
 
   defp save_quiet_hours(socket, attrs), do: save_push(socket, attrs)
 
-  # A mode is a preset, so its nine switches are sent with it. The context
+  # A mode is a preset, so its eleven switches are sent with it. The context
   # applies a preset only when the mode differs from the stored one, which a
   # page opened before the app changed the mode would not know.
   defp mode_attrs(mode) when is_binary(mode) do

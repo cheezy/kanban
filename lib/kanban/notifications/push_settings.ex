@@ -6,31 +6,33 @@ defmodule Kanban.Notifications.PushSettings do
   presets. This module holds data and validation only; every query lives in
   `Kanban.Notifications.PushSettingsStore`.
 
-  ## The nine push events
+  ## The eleven push events
 
   Push is a per-event switch, `Kanban.Notifications.Preference`'s `push`
-  column. Nine event types can push, in two groups:
+  column. Eleven event types can push, in two groups:
 
     * decisions: `review_requested`, `task_unclaimed`, `claim_expired` and
       `after_goal_failed`, on by default;
     * updates: `task_reviewed`, `goal_completed`, `target_status_changed`,
-      `mentioned` and `agent_waiting`, off by default. `agent_waiting` is the
-      one follow type that pushes, as someone away from the machine is who it
-      is for; a tap on it opens the apps' Agents tab.
+      `mentioned`, `agent_waiting`, `agent_hook_failed` and `agent_silent`, off
+      by default. The last three are the follow types that mean a followed
+      agent has stopped, and someone away from the machine is who they are for.
+      Their route is the apps' Agents tab, though the 1.0 apps do not know the
+      last two and open Now for them.
 
-  The other eight types (`never_push_events/0`) never push, and a request to
+  The other six types (`never_push_events/0`) never push, and a request to
   turn one on is refused. `program_status_changed` is one of them: the
-  mobile apps have no program screen to open yet. So are the other three
-  follow types, `agent_hook_failed`, `agent_silent` and `agent_task_completed`: the
-  apps have no live agent screen to open, so pushing these waits for the
-  mobile 1.1 release stream (docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md
-  section 21.1).
+  mobile apps have no program screen to open yet. So is the fourth follow type,
+  `agent_task_completed`, which asks nothing of anyone.
 
   ## Modes are presets
 
   `mode` is `:decisions` (the default) or `:every`. Choosing a mode sets the
-  nine switches to `preset/1`; each switch can then be changed on its own.
-  The push worker reads only the switches, never the mode.
+  switches to `preset/1`, apart from `agent_hook_failed` and `agent_silent`
+  (`named_only_events/0`): the 1.0 apps save a mode and have no switch for
+  these two, so only a request that names one changes it. The web page names all
+  eleven when a person picks a mode there. Each switch can then be changed on its
+  own. The push worker reads only the switches, never the mode.
 
   ## Time zone
 
@@ -49,8 +51,11 @@ defmodule Kanban.Notifications.PushSettings do
     :goal_completed,
     :target_status_changed,
     :mentioned,
-    :agent_waiting
+    :agent_waiting,
+    :agent_hook_failed,
+    :agent_silent
   ]
+  @named_only_events [:agent_hook_failed, :agent_silent]
   @push_events @decision_events ++ @update_events
   @never_push_events Preference.event_types() -- @push_events
   @modes [:decisions, :every]
@@ -68,7 +73,7 @@ defmodule Kanban.Notifications.PushSettings do
 
   @typedoc """
   A person's settings as the API shows them: the row (or its defaults) and
-  the nine switches.
+  the eleven switches.
   """
   @type view :: %{
           mode: mode(),
@@ -95,13 +100,20 @@ defmodule Kanban.Notifications.PushSettings do
   @spec decision_events() :: [atom()]
   def decision_events, do: @decision_events
 
-  @doc "The five update events, off by default."
+  @doc "The seven update events, off by default."
   @spec update_events() :: [atom()]
   def update_events, do: @update_events
 
-  @doc "The nine event types that can push: decisions first, then updates."
+  @doc "The eleven event types that can push: decisions first, then updates."
   @spec push_events() :: [atom()]
   def push_events, do: @push_events
+
+  @doc """
+  The update events a mode leaves as they are unless the request names them, since
+  the 1.0 apps save a mode without knowing them.
+  """
+  @spec named_only_events() :: [atom()]
+  def named_only_events, do: @named_only_events
 
   @doc "The event types that never push."
   @spec never_push_events() :: [atom()]
@@ -119,8 +131,9 @@ defmodule Kanban.Notifications.PushSettings do
   def default_push?(event_type), do: event_type in @decision_events
 
   @doc """
-  The nine switches a mode sets: `:decisions` turns the decision events on
-  and the updates off; `:every` turns all nine on.
+  The eleven switches of a mode: `:decisions` has the decision events on and the
+  updates off; `:every` has all eleven on. A request sets them, apart from the
+  `named_only_events/0` it does not name.
   """
   @spec preset(mode()) :: %{atom() => boolean()}
   def preset(:decisions), do: Map.new(@push_events, &{&1, &1 in @decision_events})

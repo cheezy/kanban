@@ -100,14 +100,14 @@ defmodule Kanban.Notifications do
   Push is on by default for the four decision events (`review_requested`,
   `task_unclaimed`, `claim_expired` and `after_goal_failed`) and off for
   everything else; `task_assigned`, `board_access_changed`, `weekly_digest`,
-  `comment_added`, `program_status_changed`, `agent_hook_failed`,
-  `agent_silent` and `agent_task_completed` never push.
+  `comment_added`, `program_status_changed` and `agent_task_completed` never
+  push.
 
   ## Push settings
 
   `get_push_settings/1`, `update_push_settings/3` and
   `ensure_push_settings_for_device/1` read and write the person's push mode,
-  the nine push switches, quiet hours and time zone; see
+  the eleven push switches, quiet hours and time zone; see
   `Kanban.Notifications.PushSettings` and
   `Kanban.Notifications.PushSettingsStore`.
 

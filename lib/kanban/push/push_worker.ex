@@ -35,13 +35,14 @@ defmodule Kanban.Push.PushWorker do
        notification stays in Now, and `Kanban.Push.SummaryWorker` sends one
        summary when the quiet period ends. An update push (`task_reviewed`,
        `goal_completed`, `target_status_changed`, `mentioned`,
-       `agent_waiting`) is snoozed until the period ends and then runs every
-       step again, so it is sent then unless something since holds or skips
-       it;
+       `agent_waiting`, `agent_hook_failed`, `agent_silent`) is snoozed until
+       the period ends and then runs every step again, so it is sent then
+       unless something since holds or skips it;
     3. **the decision**, for the four decision events: one that is no longer
        open (a review approved in the meantime, a released card that cleared)
-       holds the push (`reason: :resolved`). So does the wait an
-       `agent_waiting` push is about, once it is over;
+       holds the push (`reason: :resolved`). So does the wait, silence or hook
+       failure a follow type's push is about, once it is over
+       (`Kanban.Push.FollowCheck`);
     4. **the payload**, built per device locale by `Kanban.Push.PayloadBuilder`;
     5. **the send**, to each device that is still active with a push token,
        each device read again just before its own send
@@ -91,7 +92,6 @@ defmodule Kanban.Push.PushWorker do
 
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
-  alias Kanban.AgentActivity.UserWait
   alias Kanban.Boards.BoardUser
   alias Kanban.Decisions
   alias Kanban.Decisions.Sources
@@ -104,6 +104,7 @@ defmodule Kanban.Push.PushWorker do
   alias Kanban.Organizations
   alias Kanban.Plans
   alias Kanban.Push
+  alias Kanban.Push.FollowCheck
   alias Kanban.Push.PayloadBuilder
   alias Kanban.Push.QuietHours
   alias Kanban.Repo
@@ -207,7 +208,7 @@ defmodule Kanban.Push.PushWorker do
   defp check_delivery(n) do
     with {:ok, devices} <- fetch_devices(n),
          :ok <- check_settings(n),
-         :ok <- check_wait(n) do
+         :ok <- check_still_on(n) do
       {:ok, devices}
     end
   end
@@ -291,18 +292,11 @@ defmodule Kanban.Push.PushWorker do
     end
   end
 
-  # A wait can end while its push is queued or held by quiet hours.
-  defp check_wait(%Notification{event_type: :agent_waiting} = n) do
-    with iso when is_binary(iso) <- n.metadata["started_at"],
-         {:ok, started_at, _offset} <- DateTime.from_iso8601(iso),
-         {_task, _wait} <- UserWait.waiting_task(n.task_id, started_at, DateTime.utc_now()) do
-      :ok
-    else
-      _over -> {:held, n, :resolved}
-    end
+  # A wait, a silence or a failure can end while its push is queued or held by
+  # quiet hours.
+  defp check_still_on(n) do
+    if FollowCheck.still_on?(n, DateTime.utc_now()), do: :ok, else: {:held, n, :resolved}
   end
-
-  defp check_wait(_n), do: :ok
 
   defp push_on?(%Notification{user_id: user_id, event_type: type}) do
     preference =

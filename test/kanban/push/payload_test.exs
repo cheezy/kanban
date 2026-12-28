@@ -29,12 +29,18 @@ defmodule Kanban.Push.PayloadTest do
     :goal_completed,
     :target_status_changed,
     :mentioned,
-    :agent_waiting
+    :agent_waiting,
+    :agent_hook_failed,
+    :agent_silent
   ]
 
-  # Every push but a target's, whose subject is a name, and a wait's, which
-  # has no body.
-  @task_titled @push_events -- [:target_status_changed, :agent_waiting]
+  @locales Gettext.known_locales(KanbanWeb.Gettext)
+
+  # They have no body, so they show no task title.
+  @title_only [:agent_waiting, :agent_hook_failed, :agent_silent]
+
+  # Every push but a target's, whose subject is a name.
+  @task_titled @push_events -- [:target_status_changed | @title_only]
 
   defp notification(type, attrs \\ %{}) do
     struct!(
@@ -250,7 +256,9 @@ defmodule Kanban.Push.PayloadTest do
                task_reviewed: "W2701 was reviewed",
                goal_completed: "W2701 is complete",
                mentioned: "You were mentioned on W2701",
-               agent_waiting: "W2701 is waiting for you"
+               agent_waiting: "W2701 is waiting for you",
+               agent_hook_failed: "A hook failed on W2701",
+               agent_silent: "No signal from the agent on W2701"
              }
 
       approved = notification(:task_reviewed, %{metadata: %{"outcome" => "approved"}})
@@ -299,6 +307,58 @@ defmodule Kanban.Push.PayloadTest do
       for text <- [inspect(payload, limit: :infinity), encoded_android(payload)] do
         refute text =~ "AGENT"
         refute text =~ "agents/live"
+      end
+    end
+
+    test "each event builds its title with no body, for each locale" do
+      notifications = [
+        {"The after_doing hook failed on W2701", :agent_hook_failed, %{"hook" => "after_doing"}},
+        {"The after_goal hook failed on W2701", :agent_hook_failed, %{"hook" => "after_goal"}},
+        {"A hook failed on W2701", :agent_hook_failed, %{}},
+        {"No signal from the agent on W2701", :agent_silent, %{}}
+      ]
+
+      wrong =
+        for {english, type, metadata} <- notifications,
+            locale <- @locales,
+            payload = build(notification(type, %{metadata: metadata}), context(locale: locale)),
+            hook = metadata["hook"] || "",
+            payload.body != nil or not (payload.title =~ "W2701" and payload.title =~ hook) or
+              payload.title == english != (locale == "en"),
+            do: {locale, payload.title, payload.body}
+
+      assert wrong == []
+    end
+
+    test "a failed hook is named only when it is one of Stride's" do
+      n = notification(:agent_hook_failed, %{metadata: %{"hook" => "AGENT-HOOK"}})
+      assert build(n, context()).title == "A hook failed on W2701"
+    end
+
+    test "a task with no identifier is named by its id" do
+      titles =
+        for type <- [:agent_silent, :agent_hook_failed] do
+          build(notification(type), context(subject: %{identifier: nil, title: "T"})).title
+        end
+
+      assert titles == ["No signal from the agent on #4812", "A hook failed on #4812"]
+    end
+
+    test "a silence's or a failed hook's push holds no text an agent can write" do
+      for type <- [:agent_silent, :agent_hook_failed] do
+        n =
+          notification(type, %{
+            title: "W2701: AGENT-TITLE",
+            body: "AGENT-BODY",
+            actor_name: "AGENT-NAME",
+            metadata: %{"hook" => "AGENT-HOOK", "failed_command" => "AGENT-COMMAND"}
+          })
+
+        payload = build(n, context(subject: %{identifier: "W2701", title: "AGENT-TITLE"}))
+
+        assert payload.collapse_id == "#{type}:4812"
+        refute inspect(payload, limit: :infinity) =~ "AGENT"
+        refute encoded_android(payload) =~ "AGENT"
       end
     end
 
@@ -742,7 +802,9 @@ defmodule Kanban.Push.PayloadTest do
         goal_completed: "goal",
         target_status_changed: "target",
         mentioned: "comments",
-        agent_waiting: "agents"
+        agent_waiting: "agents",
+        agent_hook_failed: "agents",
+        agent_silent: "agents"
       }
 
       for type <- @push_events do
@@ -802,7 +864,6 @@ defmodule Kanban.Push.PayloadTest do
 
   describe "the Android message" do
     @named_subject %{identifier: "W2701", title: "Add seat count", name: "Q4 launch"}
-    @locales Gettext.known_locales(KanbanWeb.Gettext)
 
     defp event_payload(type, attrs \\ []),
       do: build(event_notification(type), context([subject: @named_subject] ++ attrs))
@@ -930,7 +991,7 @@ defmodule Kanban.Push.PayloadTest do
     end
 
     test "hidden titles never reach the Android message" do
-      for type <- @push_events -- [:agent_waiting], badge <- [0, 4] do
+      for type <- @push_events -- @title_only, badge <- [0, 4] do
         hidden = event_payload(type, hide_titles: true, badge: badge, decision: decision_item())
         encoded = encoded_android(hidden)
 
@@ -1006,7 +1067,7 @@ defmodule Kanban.Push.PayloadTest do
       # The check bites: uncut, the title alone is over the limit.
       assert byte_size(long) > 4_096
 
-      for locale <- @locales, type <- @push_events -- [:agent_waiting] do
+      for locale <- @locales, type <- @push_events -- @title_only do
         payload = event_payload(type, locale: locale, subject: subject, decision: decision_item())
         size = byte_size(encoded_android(payload))
 

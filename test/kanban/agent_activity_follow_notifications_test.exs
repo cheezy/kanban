@@ -164,7 +164,12 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
       assert {:ok, %{accepted: 1}} = report(ctx, [first])
       assert [row] = rows(:agent_hook_failed)
       assert {row.user_id, row.task_id} == {ctx.follower.id, ctx.task.id}
-      assert row.metadata == %{"hook" => "after_doing"}
+
+      assert row.metadata == %{
+               "hook" => "after_doing",
+               "attempt" => 1,
+               "claim_id" => ctx.task.claim_id
+             }
 
       # The agent resends the same report.
       assert {:ok, _} = report(ctx, [first])
@@ -341,7 +346,7 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
 
       assert [row] = rows(:agent_hook_failed)
       assert {row.user_id, row.task_id} == {ctx.follower.id, ctx.goal.id}
-      assert row.metadata == %{"hook" => "after_goal"}
+      assert row.metadata == %{"hook" => "after_goal", "streak_start" => 0}
       assert row.dedupe_key == "agent_hook_failed:goal:#{ctx.goal.id}:0"
       assert [%Notification{user_id: creator_id}] = rows(:after_goal_failed)
       assert creator_id == ctx.user.id

@@ -76,8 +76,12 @@ defmodule KanbanWeb.UserLive.NotificationPreferencesTest do
       for type <- [:agent_hook_failed, :agent_silent, :agent_task_completed] do
         assert has_element?(view, "#group-tasks #pref-row-#{type}")
         assert has_element?(view, "#pref-#{type}-in_app[checked]")
-        refute has_element?(view, "#pref-#{type}-push")
       end
+
+      # A silent agent and a failed hook can push, and start off.
+      refute checked?(view, :agent_hook_failed, :push)
+      refute checked?(view, :agent_silent, :push)
+      refute has_element?(view, "#pref-agent_task_completed-push")
 
       assert checked?(view, :agent_hook_failed, :email)
       assert checked?(view, :agent_silent, :email)
@@ -436,6 +440,31 @@ defmodule KanbanWeb.UserLive.NotificationPreferencesTest do
       end
 
       assert has_element?(view, ~s(#push-mode-select option[value="every"][selected]))
+    end
+
+    test "choosing Decisions only turns a silent agent's and a failed hook's push off",
+         %{conn: conn, scope: scope} do
+      {:ok, view, _html} = live(conn, ~p"/users/notifications")
+      view |> element("#push-mode-form") |> render_change(%{"mode" => "every"})
+      view |> element("#push-mode-form") |> render_change(%{"mode" => "decisions"})
+
+      assert %{agent_hook_failed: false, agent_silent: false} =
+               Notifications.get_push_settings(scope).switches
+
+      assert has_element?(view, ~s(#push-mode-select option[value="decisions"][selected]))
+    end
+
+    test "every event chosen in an app shows Custom, as the app leaves two off",
+         %{conn: conn, scope: scope} do
+      {:ok, _view} =
+        Notifications.update_push_settings(scope, %{"mode" => "every"},
+          via: :ios,
+          feature: :mobile_app
+        )
+
+      {:ok, view, _html} = live(conn, ~p"/users/notifications")
+
+      assert has_element?(view, ~s(#push-mode-select option[value="custom"][selected]))
     end
 
     test "switches that match no preset show Custom, not the stored preset",

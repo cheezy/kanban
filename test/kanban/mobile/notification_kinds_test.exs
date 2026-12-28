@@ -20,15 +20,22 @@ defmodule Kanban.Mobile.NotificationKindsTest do
   # The quiet-hours summary is the one push that is not an event type.
   @summary_kind "quiet_hours_summary"
 
+  # Turned on from the web only, until version 1.1 of the apps knows them (W3417).
+  @not_in_the_apps ~w(agent_hook_failed agent_silent)
+
   # A Kotlin call's arguments, with the calls inside them.
   @arguments ~S/(\((?:[^()"]|"(?:\\.|[^"\\])*"|(?1))*\))/
 
   test "NotificationKind has one case for each kind the server sends" do
-    assert @swift |> read() |> swift_kinds() |> Enum.sort() == server_kinds()
+    assert @swift |> read() |> swift_kinds() |> Enum.sort() == app_kinds()
   end
 
   test "the Android kinds match the server's kinds" do
-    assert @kotlin |> read() |> kotlin_kinds() |> Enum.sort() == server_kinds()
+    assert @kotlin |> read() |> kotlin_kinds() |> Enum.sort() == app_kinds()
+  end
+
+  test "the server sends the kinds the apps do not know yet" do
+    assert @not_in_the_apps -- server_kinds() == []
   end
 
   test "the summary push carries the summary kind" do
@@ -154,6 +161,8 @@ defmodule Kanban.Mobile.NotificationKindsTest do
   defp named(name, value), do: [{Macro.underscore(name), Enum.join(value)}]
 
   defp read(path), do: @mobile |> Path.join(path) |> File.read!()
+
+  defp app_kinds, do: server_kinds() -- @not_in_the_apps
 
   defp server_kinds do
     PushSettings.push_events()

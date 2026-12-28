@@ -7,6 +7,7 @@ defmodule Kanban.Notifications.AgentSilentWorkerTest do
   import Kanban.AccountsFixtures
   import Kanban.AgentActivityFixtures
   import Kanban.BoardsFixtures
+  import Kanban.DevicesFixtures
   import Kanban.TasksFixtures
 
   alias Kanban.Accounts.Scope
@@ -17,9 +18,11 @@ defmodule Kanban.Notifications.AgentSilentWorkerTest do
   alias Kanban.Agents.LiveRoster
   alias Kanban.Boards
   alias Kanban.Columns
+  alias Kanban.Notifications
   alias Kanban.Notifications.AgentSilentWorker
   alias Kanban.Notifications.Events
   alias Kanban.Notifications.Notification
+  alias Kanban.Push.PushWorker
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskClaim
@@ -218,6 +221,83 @@ defmodule Kanban.Notifications.AgentSilentWorkerTest do
       config = Application.get_env(:kanban, Agents)
       put_env_for_test(Agents, Keyword.put(config, :silent_minutes, 5))
       assert listed(ctx) == [task.id]
+    end
+  end
+
+  describe "AgentActivity.silent_since?/3" do
+    setup ctx do
+      since = ago(ctx.now, ctx.threshold + 60)
+      %{task: held_task(ctx, ctx.threshold + 60), since: since}
+    end
+
+    test "holds for the silence counted from the last signal", ctx do
+      assert AgentActivity.silent_since?(ctx.task.id, ctx.since, ctx.now)
+    end
+
+    test "is over at the Silent threshold itself", ctx do
+      at_threshold = DateTime.add(ctx.since, ctx.threshold)
+      refute AgentActivity.silent_since?(ctx.task.id, ctx.since, at_threshold)
+    end
+
+    test "is over for a silence from another signal", ctx do
+      refute AgentActivity.silent_since?(ctx.task.id, DateTime.add(ctx.since, -1), ctx.now)
+    end
+
+    test "is over once the agent waits for its user", ctx do
+      expires = ctx.now |> DateTime.truncate(:second) |> DateTime.add(60)
+
+      update_task(ctx.task,
+        user_wait_kind: :question,
+        user_wait_started_at: ctx.since,
+        claim_expires_at: expires
+      )
+
+      refute AgentActivity.silent_since?(ctx.task.id, ctx.since, ctx.now)
+    end
+
+    test "is over for a task that is gone", ctx do
+      refute AgentActivity.silent_since?(-1, ctx.since, ctx.now)
+    end
+  end
+
+  describe "a push for a silence" do
+    setup ctx do
+      device_fixture(Scope.for_user(ctx.follower), %{push_token: "ios-follower"})
+      held_task(ctx, ctx.threshold + 60)
+      :ok
+    end
+
+    defp switch_on(ctx) do
+      {:ok, _view} =
+        ctx.follower
+        |> Scope.for_user()
+        |> Notifications.update_push_settings(%{"switches" => %{"agent_silent" => true}},
+          via: :web,
+          feature: :notifications
+        )
+    end
+
+    test "a silent sweep enqueues one push for a follower who switched it on", ctx do
+      switch_on(ctx)
+      assert :ok = sweep(ctx)
+
+      assert [%Notification{id: id}] = rows()
+      assert [%{args: %{"notification_id" => ^id}}] = all_enqueued(worker: PushWorker)
+    end
+
+    test "two sweeps over one silence enqueue one push", ctx do
+      switch_on(ctx)
+      assert :ok = sweep(ctx)
+      assert :ok = ctx.now |> DateTime.add(5 * 60) |> sweep()
+
+      assert [_one] = all_enqueued(worker: PushWorker)
+    end
+
+    test "a sweep enqueues none for a follower who has not switched it on", ctx do
+      assert :ok = sweep(ctx)
+
+      assert [%Notification{}] = rows()
+      assert all_enqueued(worker: PushWorker) == []
     end
   end
 

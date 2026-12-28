@@ -12,7 +12,9 @@ defmodule Kanban.Notifications.FollowEvents do
   `notify/3` drops those who are not members of the task's board. The title is
   the task's identifier and title, with anything shaped like a credential
   redacted; no failing command, reason or other agent text is copied anywhere,
-  only the hook's name, in metadata.
+  only the hook's name, in metadata. The metadata also says which wait, silence or
+  failure it is, so that a push held back is dropped once that one is over
+  (`Kanban.Push.FollowCheck`).
 
   A goal has no claimer. When its after-goal step fails, the agent is the one that
   completed its last task (`Kanban.Agents.FailedGoals.finishing_agent/1`), and the
@@ -75,9 +77,11 @@ defmodule Kanban.Notifications.FollowEvents do
     safely(:agent_hook_failed, task, fn ->
       attempt = Map.get(outcome, :attempt) || 1
 
-      notify_for_claim(:agent_hook_failed, task, "#{step}:#{attempt}", %{
-        metadata: %{"hook" => step}
-      })
+      with claim_id when is_integer(claim_id) <- TaskClaim.id_of(task) do
+        key = "agent_hook_failed:#{claim_id}:#{step}:#{attempt}"
+        metadata = %{"hook" => step, "attempt" => attempt, "claim_id" => claim_id}
+        notify_followers(:agent_hook_failed, task, key, %{metadata: metadata})
+      end
     end)
   end
 
@@ -99,7 +103,7 @@ defmodule Kanban.Notifications.FollowEvents do
       key = "agent_hook_failed:goal:#{goal.id}:#{streak_start}"
 
       notify_recipients(:agent_hook_failed, goal, recipients, key, %{
-        metadata: %{"hook" => @goal_hook}
+        metadata: %{"hook" => @goal_hook, "streak_start" => streak_start}
       })
     end)
   end
@@ -132,8 +136,11 @@ defmodule Kanban.Notifications.FollowEvents do
   def agent_silent(%Task{} = swept) do
     safely(:agent_silent, swept, fn ->
       with %Task{} = task <- still_silent(swept) do
-        silent_since = task |> Liveness.last_signal() |> unix_us()
-        notify_for_claim(:agent_silent, task, "#{silent_since}", %{})
+        silent_since = Liveness.last_signal(task)
+
+        notify_for_claim(:agent_silent, task, "#{unix_us(silent_since)}", %{
+          metadata: %{"silent_since" => NaiveDateTime.to_iso8601(silent_since) <> "Z"}
+        })
       end
     end)
   end

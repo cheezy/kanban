@@ -28,9 +28,10 @@ defmodule Kanban.Push.PayloadBuilder do
   UTF-8 sequence; a grapheme bigger than the cap is dropped whole. Invalid
   UTF-8 is replaced with U+FFFD before anything else.
 
-  An `agent_waiting` push has no body at all: its title names the task by its
-  identifier and says whether the agent needs permission or asked a question.
-  An agent can write a task's title, so it is left out of this one.
+  An `agent_waiting`, `agent_silent` or `agent_hook_failed` push has no body at
+  all: its title names the task by its identifier and says what the agent waits
+  for, that it went silent or which hook failed. An agent can write a task's
+  title, so it is left out of these, as the failed command is.
 
   When the recipient's Organization hides titles
   (`Kanban.Organizations.hide_titles?/1`), the title is left out and the text
@@ -61,6 +62,7 @@ defmodule Kanban.Push.PayloadBuilder do
 
   use Gettext, backend: KanbanWeb.Gettext
 
+  alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.Devices.Device
   alias Kanban.Locales
   alias Kanban.Notifications.Notification
@@ -95,6 +97,12 @@ defmodule Kanban.Push.PayloadBuilder do
     after_goal_failed: "hook_failed:goal"
   }
 
+  # Their pushes hold no text an agent wrote, and it can write its task's title.
+  @title_only [:agent_waiting, :agent_hook_failed, :agent_silent]
+
+  # A failed hook is named only when it is one of these.
+  @hooks ActivityEvent.hook_steps() ++ ActivityEvent.result_steps()
+
   @routes %{
     review_requested: "review",
     task_unclaimed: "now",
@@ -104,7 +112,9 @@ defmodule Kanban.Push.PayloadBuilder do
     goal_completed: "goal",
     target_status_changed: "target",
     mentioned: "comments",
-    agent_waiting: "agents"
+    agent_waiting: "agents",
+    agent_hook_failed: "agents",
+    agent_silent: "agents"
   }
 
   @typedoc """
@@ -255,6 +265,16 @@ defmodule Kanban.Push.PayloadBuilder do
 
   defp task_title(:agent_waiting, n, id), do: waiting_title(n.metadata["kind"], id)
 
+  defp task_title(:agent_hook_failed, n, id), do: hook_title(n.metadata["hook"], id)
+
+  defp task_title(:agent_silent, _n, id),
+    do: gettext("No signal from the agent on %{identifier}", identifier: id)
+
+  defp hook_title(hook, id) when hook in @hooks,
+    do: gettext("The %{hook} hook failed on %{identifier}", hook: hook, identifier: id)
+
+  defp hook_title(_unknown, id), do: gettext("A hook failed on %{identifier}", identifier: id)
+
   defp waiting_title("permission", id),
     do: gettext("%{identifier} needs your permission", identifier: id)
 
@@ -285,8 +305,7 @@ defmodule Kanban.Push.PayloadBuilder do
     end
   end
 
-  # An agent can write its task's title, and this push holds no text one wrote.
-  defp body(%Notification{event_type: :agent_waiting}, _context), do: nil
+  defp body(%Notification{event_type: type}, _context) when type in @title_only, do: nil
 
   defp body(%Notification{}, context) do
     [visible_title(context) | decision_lines(context.decision)]

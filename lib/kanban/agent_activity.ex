@@ -82,6 +82,7 @@ defmodule Kanban.AgentActivity do
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.AgentActivity.EventRows
+  alias Kanban.AgentActivity.FailedHook
   alias Kanban.AgentActivity.HeldClaim
   alias Kanban.AgentActivity.LatestEvents
   alias Kanban.AgentActivity.Liveness
@@ -260,6 +261,23 @@ defmodule Kanban.AgentActivity do
   """
   @spec list_newly_silent_tasks(DateTime.t(), pos_integer()) :: [Task.t()]
   defdelegate list_newly_silent_tasks(now, lookback_seconds), to: SilentTasks, as: :list
+
+  @doc """
+  Whether the task `task_id` is at `now` still in the silence counted from
+  `since`: a system read for `Kanban.Push.FollowCheck`, with no scope. See
+  `Kanban.AgentActivity.SilentTasks.still?/3`.
+  """
+  @spec silent_since?(integer() | nil, DateTime.t(), DateTime.t()) :: boolean()
+  defdelegate silent_since?(task_id, since, now), to: SilentTasks, as: :still?
+
+  @doc """
+  Whether a failed `attempt` of `hook` is still the latest hook outcome of the
+  claim `claim_id` of the task `task_id`: a system read for
+  `Kanban.Push.FollowCheck`, with no scope. See
+  `Kanban.AgentActivity.FailedHook`.
+  """
+  @spec hook_failed?(integer() | nil, integer(), String.t(), pos_integer()) :: boolean()
+  defdelegate hook_failed?(task_id, claim_id, hook, attempt), to: FailedHook, as: :latest?
 
   @doc """
   The current claim of each of `tasks` that is held and on a board `scope`'s

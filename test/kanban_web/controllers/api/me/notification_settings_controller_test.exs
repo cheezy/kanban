@@ -52,7 +52,9 @@ defmodule KanbanWeb.API.Me.NotificationSettingsControllerTest do
                    "goal_completed" => false,
                    "target_status_changed" => false,
                    "mentioned" => false,
-                   "agent_waiting" => false
+                   "agent_waiting" => false,
+                   "agent_hook_failed" => false,
+                   "agent_silent" => false
                  },
                  "quiet_hours_enabled" => false,
                  "quiet_start" => "22:00",
@@ -119,7 +121,8 @@ defmodule KanbanWeb.API.Me.NotificationSettingsControllerTest do
       assert %{"data" => %{"mode" => "every", "switches" => switches}} =
                ctx.phone |> put_settings(%{"mode" => "every"}) |> json_response(200)
 
-      assert switches |> Map.values() |> Enum.all?()
+      assert for({type, false} <- switches, do: type) |> Enum.sort() ==
+               ~w(agent_hook_failed agent_silent)
 
       assert %{"data" => %{"mode" => "every", "switches" => %{"mentioned" => false}}} =
                ctx.phone
@@ -147,17 +150,17 @@ defmodule KanbanWeb.API.Me.NotificationSettingsControllerTest do
                "Europe/London"
     end
 
-    test "turning a follow type's push on is 422 and the nine switches stay", ctx do
-      for type <- ~w(agent_hook_failed agent_silent agent_task_completed) do
-        assert ctx.phone
-               |> put_settings(%{"switches" => %{type => true}})
-               |> json_response(422) == %{"errors" => %{type => ["never pushes"]}}
-      end
+    test "turning the push of a completed task on is 422 and the eleven switches stay", ctx do
+      type = "agent_task_completed"
+
+      assert ctx.phone
+             |> put_settings(%{"switches" => %{type => true}})
+             |> json_response(422) == %{"errors" => %{type => ["never pushes"]}}
 
       switches = show(ctx.phone) |> json_response(200) |> get_in(["data", "switches"])
 
       assert switches |> Map.keys() |> Enum.sort() ==
-               ~w(after_goal_failed agent_waiting claim_expired goal_completed mentioned
+               ~w(after_goal_failed agent_hook_failed agent_silent agent_waiting claim_expired goal_completed mentioned
                   review_requested target_status_changed task_reviewed task_unclaimed)
     end
 
@@ -173,7 +176,9 @@ defmodule KanbanWeb.API.Me.NotificationSettingsControllerTest do
 
       listed = fn -> show(ctx.phone) |> json_response(200) |> get_in(["data", "switches"]) end
       assert listed.()["agent_waiting"] == false
-      assert listed.() |> Map.keys() |> Enum.sort() == Enum.sort(switches["required"])
+
+      assert Enum.sort(Map.keys(listed.()) -- switches["required"]) ==
+               ~w(agent_hook_failed agent_silent)
 
       assert ctx.phone
              |> put_settings(%{"switches" => %{"agent_waiting" => true}})
@@ -196,7 +201,47 @@ defmodule KanbanWeb.API.Me.NotificationSettingsControllerTest do
       assert %{"data" => %{"switches" => switches}} =
                ctx.phone |> put_settings(%{"switches" => old}) |> json_response(200)
 
-      assert switches == Map.put(old, "agent_waiting", true)
+      assert switches ==
+               Map.merge(old, %{
+                 "agent_waiting" => true,
+                 "agent_hook_failed" => false,
+                 "agent_silent" => false
+               })
+    end
+
+    # What the 1.0 apps send: a mode and the nine switches they know.
+    defp save_as_the_app(token, mode, on) do
+      nine =
+        Map.new(
+          ~w(review_requested task_unclaimed claim_expired after_goal_failed task_reviewed
+             goal_completed target_status_changed mentioned agent_waiting),
+          &{&1, on}
+        )
+
+      answer = token |> put_settings(%{"mode" => mode, "switches" => nine}) |> json_response(200)
+      {nine, answer["data"]}
+    end
+
+    test "an app that saves settings without the two switches leaves them as they are", ctx do
+      two = %{"agent_hook_failed" => true, "agent_silent" => true}
+      put_settings(ctx.phone, %{"switches" => two})
+
+      {nine, saved} = save_as_the_app(ctx.phone, "every", true)
+      assert {saved["mode"], saved["switches"]} == {"every", Map.merge(nine, two)}
+
+      {nine, saved} = save_as_the_app(ctx.phone, "decisions", false)
+      assert {saved["mode"], saved["switches"]} == {"decisions", Map.merge(nine, two)}
+    end
+
+    test "a mode sent alone leaves the two switches as they are", ctx do
+      put_settings(ctx.phone, %{"switches" => %{"agent_silent" => true}})
+
+      for mode <- ~w(every decisions) do
+        assert %{"data" => %{"switches" => switches}} =
+                 ctx.phone |> put_settings(%{"mode" => mode}) |> json_response(200)
+
+        assert %{"agent_silent" => true, "agent_hook_failed" => false} = switches
+      end
     end
 
     test "keys the app may not change are ignored", ctx do

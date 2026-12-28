@@ -90,11 +90,17 @@ column of your notification preferences on the web, and in the app's
 Settings, which your avatar opens, or the last row of the sidebar in a wide
 window ([iOS Settings](ios-settings.md)).
 
+Two more are switched on and off only in that column on the web: an agent you
+follow going **Silent**, and a hook of its task failing. They start off, and
+nothing you choose in the app changes them. If you turned them on, they still
+push after you choose **Decisions only** in the app or turn all its switches
+off.
+
 A tap on a waiting agent's push opens the Agents tab. If you chose **Every
 event** before that one was added, it is off until you turn it on.
 
-A push shows only the kind of event, the task's identifier and title, a
-target's name and date, and counts. It never shows review notes, hook output,
+A push shows only the kind of event, the task's identifier and title, the name
+of the hook that failed, a target's name and date, and counts. It never shows review notes, hook output,
 code, comment text or who acted. Your Organization can also hide task titles
 from pushes, so they read, for example, "W2701 is ready for review"
 ([the settings page](organization-security-policies.md#the-settings-page)).

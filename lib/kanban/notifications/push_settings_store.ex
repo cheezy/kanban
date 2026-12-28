@@ -2,7 +2,7 @@ defmodule Kanban.Notifications.PushSettingsStore do
   @moduledoc """
   Reads and writes a person's push settings
   (docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md §7.9): the
-  `user_push_settings` row and the nine `push` switches on
+  `user_push_settings` row and the eleven `push` switches on
   `notification_preferences`. `Kanban.Notifications` delegates here; the data
   and validation rules are in `Kanban.Notifications.PushSettings`.
 
@@ -17,7 +17,8 @@ defmodule Kanban.Notifications.PushSettingsStore do
       changes: a switch write replaces only `push`, so it never undoes a
       concurrent in-app or email change, and a settings write sets only the
       columns that changed. A mode applies its preset only when it differs
-      from the stored mode, and switches sent in the same request then win.
+      from the stored mode, to all but `PushSettings.named_only_events/0`, and
+      switches sent in the same request then win.
       Once the change commits, and only when something changed, it emits
       `[:kanban, :push, :settings_changed]` with the mode, the names of the
       changed fields and `via`; never a value such as the time zone.
@@ -321,13 +322,14 @@ defmodule Kanban.Notifications.PushSettingsStore do
   end
 
   # A mode sets its preset only when it is a different mode: the changeset
-  # records `:mode` only when it differs from the stored one. Switches sent
+  # records `:mode` only when it differs from the stored one. It leaves out the
+  # switches an app that saves a mode may not know. Switches sent
   # with it then override the preset. Only switches whose value changes are
   # kept.
   defp changed_switches(current, changes) do
     preset =
       case Map.fetch(changes, :mode) do
-        {:ok, mode} -> PushSettings.preset(mode)
+        {:ok, mode} -> mode |> PushSettings.preset() |> Map.drop(PushSettings.named_only_events())
         :error -> %{}
       end
 

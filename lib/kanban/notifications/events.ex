@@ -239,7 +239,7 @@ defmodule Kanban.Notifications.Events do
   """
   @spec after_goal_failed(Task.t(), map()) :: :ok
   def after_goal_failed(%Task{} = goal, attempt) when is_map(attempt) do
-    streak_start = failure_streak_start(goal.after_goal_attempts || [])
+    streak_start = AfterGoalAttempt.streak_start(goal.after_goal_attempts)
     dedupe_key = "after_goal_failed:#{goal.id}:#{streak_start}"
 
     safely(:after_goal_failed, goal, fn ->
@@ -523,20 +523,6 @@ defmodule Kanban.Notifications.Events do
   end
 
   defp goal_recipients(goal), do: id_recipients([goal.created_by_id, goal.assigned_to_id])
-
-  # The streak starts right after the last successful attempt (exit code 0,
-  # including the grace worker's synthetic success), or after a person closed
-  # the goal.
-  defp failure_streak_start(attempts) do
-    attempts
-    |> Enum.with_index()
-    |> Enum.reduce(0, fn {attempt, index}, start ->
-      if ends_streak?(attempt), do: index + 1, else: start
-    end)
-  end
-
-  defp ends_streak?(%{"exit_code" => 0}), do: true
-  defp ends_streak?(attempt), do: match?({:ok, _user_id}, AfterGoalAttempt.person_id(attempt))
 
   # Only the numeric exit code and duration — never the hook's output. They
   # are stored as metadata; the inbox and email render (and translate) the

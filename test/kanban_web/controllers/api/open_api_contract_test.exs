@@ -2817,7 +2817,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       %{rendered: NotificationSettingsJSON.show(%{settings: settings})}
     end
 
-    test "NotificationSettings and PushSwitches list exactly the rendered keys, and require them all",
+    test "NotificationSettings and PushSwitches list exactly the rendered keys, and require all but two switches",
          %{spec: spec, rendered: rendered} do
       for {value, name} <- [
             {rendered, "NotificationSettingsResponse"},
@@ -2826,9 +2826,13 @@ defmodule KanbanWeb.API.OpenApiContractTest do
           ] do
         assert rendered_keys(value) == schema_keys(spec, name), "#{name} keys differ"
 
+        # The 1.0 apps would refuse an answer without a key they require, so the
+        # switches they do not know are not required.
+        optional = if name == "PushSwitches", do: ~w(agent_hook_failed agent_silent), else: []
+
         assert spec["components"]["schemas"][name]["required"] |> MapSet.new() ==
-                 schema_keys(spec, name),
-               "#{name} must require every key it lists"
+                 spec |> schema_keys(name) |> MapSet.difference(MapSet.new(optional)),
+               "#{name} must require every key it lists but #{inspect(optional)}"
       end
 
       assert schema_keys(spec, "PushSwitches") ==

@@ -292,7 +292,9 @@ You hear only about tasks and goals on boards you are a member of. If you leave 
 
 Set how you hear about failed hooks, **Silent**, completed tasks and waiting agents on the notification preferences page, `/users/notifications`. An after-goal step counts as a hook there. **Choose how you hear about agents you follow**, under the button, opens it. All four start with in-app notifications on. Email starts on for a failed hook, for **Silent** and for a waiting agent, and off for a completed task. When Stride's plans are switched on, you need to belong to an Organization to read your notifications, get email and change these preferences.
 
-An agent that waits for you can also push to the Stride apps for iPhone and Android. That starts off: turn *Agent waiting* on in the app's Settings, or the push switch of *Followed agent waiting for you* on the preferences page. A tap opens the app's **Agents** tab, since the apps have no screen for one agent. The other three do not push to the Stride apps for iPhone and Android. Push for them needs the mobile 1.1 release of the apps.
+An agent that waits for you can also push to the Stride apps for iPhone and Android. That starts off: turn *Agent waiting* on in the app's Settings, or the push switch of *Followed agent waiting for you* on the preferences page. A tap opens the app's **Agents** tab, since the apps have no screen for one agent.
+
+A failed hook and **Silent** can push to the Stride apps too. Both start off: turn on the push switches of *Followed agent hook failures* and *Followed agent silent* on the preferences page. The push names the task by its identifier and the hook that failed, never the task's title or the command. One that is over before it is sent, because the agent is back or the hook has run again, is not sent. The 1.0 apps have no switch for these two, which come with the mobile 1.1 release, and a tap on the push opens *Now* in the iPhone app. A completed task does not push.
 
 ## Steps
 

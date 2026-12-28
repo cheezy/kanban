@@ -621,6 +621,7 @@ One route table covers push taps, widget taps and web links that open the app. W
 | `target_status_changed` | Updates | the Target (§6.17), or the Goals list (§6.19) if you may not see it |
 | `mentioned` | Updates | the read-only task, scrolled to its comments |
 | `agent_waiting` | Updates | Agents (§6.10), as there is no screen for one agent |
+| `agent_hook_failed`, `agent_silent` | Updates | Agents (§6.10); the 1.0 apps do not know them and open Now |
 | the quiet-hours summary | — | Now |
 
 **The widget:** the small widget opens Now. A row of the medium widget opens what that decision's push would open.
@@ -843,7 +844,7 @@ The web review could use the same highlighter later. That's a separate task, not
 - **The worker** runs on a new Oban queue, `:push` (5 attempts, backoff). It:
   1. re-checks the plan, as `EmailWorker` does: the user always, and the board when there is one (`check_plan`, `email_worker.ex:126-133`; [§10](#10-plans-and-access));
   2. re-checks the person's push settings and quiet hours ([§7.9](#79-notification-settings-for-push));
-  3. for the four decision events only, checks that the decision is still open. A review that was approved in the meantime isn't pushed. Update events have no decision to check, so they're sent as they are;
+  3. for the four decision events only, checks that the decision is still open. A review that was approved in the meantime isn't pushed. Update events have no decision to check, so they're sent as they are, apart from `agent_waiting`, `agent_hook_failed` and `agent_silent`, which are dropped once the wait, the failure or the silence is over;
   4. builds the payload in the device's locale ([§9.4](#94-what-a-notification-and-the-widget-may-show));
   5. sends it to each of the person's active devices.
 - **The senders** go through Pigeon, a new dependency: APNs with token-based (`.p8`) authentication, and FCM HTTP v1 with a service account.
@@ -859,11 +860,11 @@ The web review could use the same highlighter later. That's a separate task, not
 
 ### 7.9 Notification settings for push
 
-- **The nine push events,** in two groups:
+- **The eleven push events,** in two groups:
   - **Decisions:** `review_requested`, `task_unclaimed`, `claim_expired` and `after_goal_failed`;
-  - **Updates:** `task_reviewed`, `goal_completed`, `target_status_changed`, `mentioned` and `agent_waiting` (added on 2026-12-25).
+  - **Updates:** `task_reviewed`, `goal_completed`, `target_status_changed`, `mentioned`, `agent_waiting` (added on 2026-12-25), `agent_hook_failed` and `agent_silent` (both added on 2026-12-27, W3417).
 
-  The other four event types (`task_assigned`, `board_access_changed`, `weekly_digest` and `comment_added`) never push.
+  The other six event types (`task_assigned`, `board_access_changed`, `weekly_digest`, `comment_added`, `program_status_changed` and `agent_task_completed`) never push.
 - **Per event type:** a new `push` column on `notification_preferences`, beside `in_app` and `email` (`preference.ex:32-40`). `default_preference/1` (`notifications/preferences.ex:59-72`) gives:
   - `push: true` for the four decision events;
   - `false` for everything else.
@@ -871,12 +872,12 @@ The web review could use the same highlighter later. That's a separate task, not
   - `mode`: `decisions` (the default) or `every`;
   - `quiet_hours_enabled`, `quiet_start` and `quiet_end`;
   - `time_zone`, the one time zone quiet hours follow. It's set from the first device's zone when the row is created, and Settings changes it ([§6.12](#612-settings)). A later device, or a phone that changes zone, doesn't move it.
-- **The modes are presets for the switches.** Settings shows all nine switches ([§6.12](#612-settings)), and choosing a mode sets them to its defaults. Each switch can then be changed on its own, and the worker reads only the switches.
-  - **"Decisions only"** turns on the four decision events and turns off the five updates.
-  - **"Every event"** turns on all nine.
+- **The modes are presets for the switches.** Settings in the apps shows nine switches ([§6.12](#612-settings)), all but `agent_hook_failed` and `agent_silent`, and choosing a mode sets them to its defaults. The web shows all eleven. A mode saved by an app leaves the two it does not know as they are. Each switch can then be changed on its own, and the worker reads only the switches.
+  - **"Decisions only"** turns on the four decision events and turns off the updates.
+  - **"Every event"** turns them all on.
 - **Two time zones, two jobs.** Quiet hours use only `user_push_settings.time_zone`. A device's own `time_zone` (`user_devices`, [§8](#8-database-changes)) is used only to anchor target status for that device ([§6.16](#616-targets-status-at-a-glance)).
 - **Quiet hours.** Decision pushes are held. When quiet hours end, the person gets **one** summary push if anything is still waiting, for example "3 things waited overnight", rather than a burst. Update pushes due inside quiet hours are sent one by one once they end (decided 2026-11-30). A small Oban cron job (every 15 minutes) sends the summaries. Held pushes are never dropped ([decision 5](#24-decisions-needed), decided).
-- **The endpoints:** `GET/PUT /api/me/notification_settings`, which read and write the mode, the nine switches, quiet hours and the time zone. The web preferences page `/users/notifications` (`router.ex:425`) gets a Push column and the quiet-hours setting, so the two never disagree.
+- **The endpoints:** `GET/PUT /api/me/notification_settings`, which read and write the mode, the eleven switches, quiet hours and the time zone. The web preferences page `/users/notifications` (`router.ex:425`) gets a Push column and the quiet-hours setting, so the two never disagree.
 
 ### 7.10 Boards, tasks, agents and capture
 
@@ -1308,7 +1309,7 @@ New events, named by the rule in [`docs/telemetry.md`](../telemetry.md) and decl
 - **Channels:** `Phoenix.ChannelTest` for join, the coalesced rebuild, re-subscribing after `board_access_changed`, and the disconnect on revoke.
 - **Push:**
   - the worker against a Mox `Kanban.Push.Adapter`;
-  - modes as presets for the nine switches, and the "decision still open" check skipped for update events;
+  - modes as presets for the switches, and the "decision still open" check skipped for update events;
   - quiet hours follow `user_push_settings.time_zone`, not the device's, across daylight-saving changes;
   - collapse keys: the decision id for decisions, `event_type:subject_id` for updates;
   - `device_nonces` rows expire and the sweep deletes them;
@@ -1436,6 +1437,8 @@ An agent between tasks is counted in "Working now". `status` keeps its existing 
 - the order of the rows, with the agents that need someone first, and the channel pushes when a step, a wait or a silence changes.
 
 What is left for 1.1 is to show these itself: the signal light and its colours, the time in the step, and Quiet, which 1.0 has no text for. Folding the idle agents away is goal G663.
+
+**Switches for two pushes come with 1.1.** `agent_hook_failed` and `agent_silent` push since W3417, and are turned on from the web until each app has a switch for them and opens Agents on a tap ([§7.9](#79-notification-settings-for-push)).
 
 **The release that shows the live fields itself must be the configured version.** `Kanban.Devices.AppPolicy.live_agents_versions/0` (1.1.0 for each platform, or what `STRIDE_IOS_LIVE_AGENTS_VERSION` and `STRIDE_ANDROID_LIVE_AGENTS_VERSION` say) decides which app gets the text. If the live view ships in another version, set that version there first: an app below it that shows the state itself would show it twice, and an app at or above it that does not would show none. Change `@released_version` in `KanbanWeb.AgentsLive.AppsView` with each release too, since it is what the web shows a person with no device.
 

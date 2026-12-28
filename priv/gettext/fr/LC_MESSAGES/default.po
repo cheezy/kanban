@@ -23616,3 +23616,18 @@ msgstr "Ce que reçoit l’application Stride publiée, version %{version}. Vous
 #, elixir-autogen, elixir-format
 msgid "What version %{version} of the Stride app gets, the one on your most recently used device."
 msgstr "Ce que reçoit la version %{version} de l’application Stride, celle de l’appareil que vous avez utilisé le plus récemment."
+
+#: lib/kanban/push/payload_builder.ex
+#, elixir-autogen, elixir-format
+msgid "No signal from the agent on %{identifier}"
+msgstr "Aucun signal de l’agent sur %{identifier}"
+
+#: lib/kanban/push/payload_builder.ex
+#, elixir-autogen, elixir-format
+msgid "The %{hook} hook failed on %{identifier}"
+msgstr "Échec du hook %{hook} sur %{identifier}"
+
+#: lib/kanban/push/payload_builder.ex
+#, elixir-autogen, elixir-format
+msgid "A hook failed on %{identifier}"
+msgstr "Échec d’un hook sur %{identifier}"

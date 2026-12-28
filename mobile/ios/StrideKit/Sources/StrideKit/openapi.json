@@ -2573,7 +2573,7 @@
       "get": {
         "operationId": "getMyNotificationSettings",
         "summary": "The person's push notification settings",
-        "description": "The person's push settings: the mode, the nine push switches, quiet hours and the one time zone quiet hours follow. A person who has changed nothing gets the defaults: mode decisions, the four decision events on and the five updates off, quiet hours off from 22:00 to 07:00. time_zone is the first device's zone, or null until a device or a change gives one. Reading writes nothing. Plan-gated with the mobile_app feature. Takes a device access token only. Human-readable reference: docs/api/me_notification_settings.md.",
+        "description": "The person's push settings: the mode, the eleven push switches, quiet hours and the one time zone quiet hours follow. A person who has changed nothing gets the defaults: mode decisions, the four decision events on and the seven updates off, quiet hours off from 22:00 to 07:00. time_zone is the first device's zone, or null until a device or a change gives one. Reading writes nothing. Plan-gated with the mobile_app feature. Takes a device access token only. Human-readable reference: docs/api/me_notification_settings.md.",
         "tags": [
           "Mobile"
         ],
@@ -2643,7 +2643,7 @@
       "put": {
         "operationId": "updateMyNotificationSettings",
         "summary": "Change the person's push notification settings",
-        "description": "Changes any of the mode, the push switches, quiet hours and the time zone; a key that is not sent is left as it is, switches is partial, and other keys are ignored. Choosing a mode different from the stored one sets the nine switches to its preset (decisions: the four decision events on and the five updates off; every: all nine on), and switches sent in the same request then win. Re-sending the stored mode changes no switch. The push worker reads only the switches. Two changes at once are applied one after the other, and neither loses a field. A change emits the settings_changed telemetry event with the names of the changed fields, never their values. Plan-gated with the mobile_app feature. Takes a device access token only. Human-readable reference: docs/api/me_notification_settings.md.",
+        "description": "Changes any of the mode, the push switches, quiet hours and the time zone; a key that is not sent is left as it is, switches is partial, and other keys are ignored. Choosing a mode different from the stored one sets the switches to its preset (decisions: the four decision events on and the updates off; every: all on), and switches sent in the same request then win. agent_hook_failed and agent_silent change only when the request names them. Re-sending the stored mode changes no switch. The push worker reads only the switches. Two changes at once are applied one after the other, and neither loses a field. A change emits the settings_changed telemetry event with the names of the changed fields, never their values. Plan-gated with the mobile_app feature. Takes a device access token only. Human-readable reference: docs/api/me_notification_settings.md.",
         "tags": [
           "Mobile"
         ],
@@ -2713,7 +2713,7 @@
             "$ref": "#/components/responses/NotAcceptable"
           },
           "422": {
-            "description": "A field is invalid: an unknown mode, a time that is not HH:MM, quiet hours that start when they end, a time zone the tz database does not know exactly as sent (or a stored zone sent as null or empty), a switch that is not a boolean, or true for an event that never pushes (task_assigned, board_access_changed, weekly_digest, comment_added, program_status_changed, agent_hook_failed, agent_silent, agent_task_completed). The body names the fields, or the event types, and their messages, never the values sent. Nothing is changed.",
+            "description": "A field is invalid: an unknown mode, a time that is not HH:MM, quiet hours that start when they end, a time zone the tz database does not know exactly as sent (or a stored zone sent as null or empty), a switch that is not a boolean, or true for an event that never pushes (task_assigned, board_access_changed, weekly_digest, comment_added, program_status_changed, agent_task_completed). The body names the fields, or the event types, and their messages, never the values sent. Nothing is changed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9958,7 +9958,7 @@
       },
       "PushSwitches": {
         "type": "object",
-        "description": "The push switch of each event type that can push: decisions first, then updates. The other event types never push and are not listed.",
+        "description": "The push switch of each event type that can push: decisions first, then updates. The other event types never push and are not listed. The last two are not required, as the 1.0 apps do not know them.",
         "required": [
           "review_requested",
           "task_unclaimed",
@@ -10006,12 +10006,20 @@
           "agent_waiting": {
             "type": "boolean",
             "description": "Update: an agent the person follows has waited two minutes for its user."
+          },
+          "agent_hook_failed": {
+            "type": "boolean",
+            "description": "Update: a hook of an agent the person follows failed. A mode sent without it leaves it as it is."
+          },
+          "agent_silent": {
+            "type": "boolean",
+            "description": "Update: an agent the person follows went Silent. A mode sent without it leaves it as it is."
           }
         }
       },
       "NotificationSettingsUpdate": {
         "type": "object",
-        "description": "A change to the person's push settings. Every key is optional; other keys are ignored. A mode different from the stored one applies its preset to the switches first; switches sent with it then win.",
+        "description": "A change to the person's push settings. Every key is optional; other keys are ignored. A mode different from the stored one applies its preset to the switches first, apart from agent_hook_failed and agent_silent; switches sent with it then win.",
         "properties": {
           "mode": {
             "type": "string",
@@ -10022,7 +10030,7 @@
           },
           "switches": {
             "type": "object",
-            "description": "Event type to push switch; only the event types listed are changed, and an unknown event type is ignored. A switch must be true or false; null is refused. true is refused for an event type that never pushes (task_assigned, board_access_changed, weekly_digest, comment_added, program_status_changed, agent_hook_failed, agent_silent, agent_task_completed); false for one is accepted and changes nothing.",
+            "description": "Event type to push switch; only the event types listed are changed, and an unknown event type is ignored. A switch must be true or false; null is refused. true is refused for an event type that never pushes (task_assigned, board_access_changed, weekly_digest, comment_added, program_status_changed, agent_task_completed); false for one is accepted and changes nothing.",
             "additionalProperties": {
               "type": "boolean"
             }

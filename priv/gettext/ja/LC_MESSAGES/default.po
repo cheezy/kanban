@@ -23489,3 +23489,18 @@ msgstr "公開されている Stride アプリ (バージョン %{version}) が�
 #, elixir-autogen, elixir-format
 msgid "What version %{version} of the Stride app gets, the one on your most recently used device."
 msgstr "最後に使用したデバイスの Stride アプリ (バージョン %{version}) が受け取る内容です。"
+
+#: lib/kanban/push/payload_builder.ex
+#, elixir-autogen, elixir-format
+msgid "No signal from the agent on %{identifier}"
+msgstr "%{identifier} のエージェントからシグナルがありません"
+
+#: lib/kanban/push/payload_builder.ex
+#, elixir-autogen, elixir-format
+msgid "The %{hook} hook failed on %{identifier}"
+msgstr "%{identifier} の %{hook} フックが失敗しました"
+
+#: lib/kanban/push/payload_builder.ex
+#, elixir-autogen, elixir-format
+msgid "A hook failed on %{identifier}"
+msgstr "%{identifier} のフックが失敗しました"
