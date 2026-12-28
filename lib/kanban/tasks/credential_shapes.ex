@@ -47,25 +47,27 @@ defmodule Kanban.Tasks.CredentialShapes do
     stride_token: ~r/stride_(dev|prod|live)_[A-Za-z0-9+\/=_-]{16,}/,
     # `Authorization: Bearer <token>` with an actual token after it.
     bearer: ~r/bearer\s+[A-Za-z0-9._~+\/=-]{20,}/i,
-    # PEM private key blocks. The trailing `[A-Z ]*` matters: PGP writes
+    # PEM private key blocks. The trailing `[A-Z ]{0,40}` matters: PGP writes
     # `-----BEGIN PGP PRIVATE KEY BLOCK-----`, which a `KEY-----`-anchored
     # pattern would miss. The lazy suffix runs on to the END line, or to the
     # end of the text, so a replacement removes the key body as well as its
     # header. It always matches, so it never changes what `match?/1` answers.
+    # The words around `PRIVATE KEY` are bounded, so a long run of them stays fast.
     private_key:
-      ~r/-----BEGIN [A-Z ]*PRIVATE KEY[A-Z ]*-----(?s:.*?(?:-----END [A-Z ]*PRIVATE KEY[A-Z ]*-----|\z))/,
+      ~r/-----BEGIN [A-Z ]{0,40}PRIVATE KEY[A-Z ]{0,40}-----(?s:.*?(?:-----END [A-Z ]{0,40}PRIVATE KEY[A-Z ]{0,40}-----|\z))/,
     # Bare JWTs — three base64url segments. Very common in fixtures and
     # debugger output, and only caught above when prefixed with `Bearer `.
     jwt: ~r/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/,
     # Credentials in a URL userinfo segment (postgres://user:pw@host,
     # https://user:token@github.com/...).
     url_userinfo: ~r/:\/\/[^\/\s:@]+:[^\/\s:@]{12,}@/,
-    # GitHub personal access / app tokens.
-    github: ~r/gh[pousr]_[A-Za-z0-9]{16,}/,
-    # OpenAI-style secret keys.
-    openai: ~r/\bsk-[A-Za-z0-9]{20,}/,
-    # AWS access key ids.
-    aws: ~r/\bAKIA[0-9A-Z]{16}\b/,
+    # GitHub personal access / app tokens, classic and fine-grained.
+    github: ~r/gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}/,
+    # OpenAI-style secret keys: the older form, and the project, service
+    # account and admin keys, whose body also holds `_` and `-`.
+    openai: ~r/\bsk-(?:[A-Za-z0-9]{20,}|(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,})/,
+    # AWS access key ids, long-lived (AKIA) and temporary (ASIA).
+    aws: ~r/\bA(?:KIA|SIA)[0-9A-Z]{16}\b/,
     # Slack tokens.
     slack: ~r/\bxox[abprs]-[A-Za-z0-9-]{10,}/,
     # Atlassian API tokens (`ATATT3x` followed by about 185 base64url
@@ -73,6 +75,20 @@ defmodule Kanban.Tasks.CredentialShapes do
     # No leading `\b`: a token pasted straight after a label such as
     # `JIRA_TOKEN_` must still match, and the prefix alone is specific enough.
     atlassian: ~r/AT[AC]TT3x[A-Za-z0-9_=-]{20,}/,
+    # GitLab personal, deploy, runner, CI job, trigger, feed and agent tokens.
+    gitlab:
+      ~r/(?<![A-Za-z0-9])gl(?:pat|dt|rt|cbt|ptt|ft|oas|soat|agent|imt)-[A-Za-z0-9_-]{16,}(?:\.[A-Za-z0-9_-]+)*/,
+    # Anthropic API keys.
+    anthropic: ~r/\bsk-ant-[A-Za-z0-9_-]{16,}/,
+    # Stripe secret and restricted keys, and webhook signing secrets.
+    stripe:
+      ~r/(?<![A-Za-z0-9])(?:[sr]k_(?:live|test)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9+\/=]{20,})/,
+    # npm access tokens.
+    npm: ~r/(?<![A-Za-z0-9])npm_[A-Za-z0-9]{30,}/,
+    # Google API keys, OAuth access tokens and OAuth client secrets.
+    google: ~r/AIza[A-Za-z0-9_-]{35}|\bya29\.[A-Za-z0-9_-]{20,}|\bGOCSPX-[A-Za-z0-9_-]{20,}/,
+    # SendGrid API keys.
+    sendgrid: ~r/\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}/,
     # A `password`/`secret`/`api_key`/`*_token` label followed by `=` or `:` and
     # a long opaque value. What makes this high-signal is the 20+ unbroken
     # credential characters after the separator: prose separates its words with

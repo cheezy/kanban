@@ -863,6 +863,22 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>Passwords and keys in a failing command are hidden in more
+              of the ways people write them.</strong> An agent's failing
+              commands and skip reasons are cleaned before Stride stores them,
+              because everyone on the board can read them. Many usual forms came
+              through unchanged: a password after <code>--password</code> or
+              <code>mysql -p</code>, <code>curl -u user:password</code>, Basic
+              authorization, short passwords in a database URL, variables such
+              as <code>DB_PASS</code>, passwords in JSON, and the current keys
+              of GitHub, GitLab, OpenAI, Anthropic, Stripe, npm, Google,
+              SendGrid and temporary AWS access. They are now replaced, and the
+              flag, name or host stays readable. A task's completion notes and
+              security considerations are checked for the new key formats too.
+              This is still a safety net, not a guarantee, so keep secrets out
+              of your commands.
+            </li>
+            <li>
               <strong>A task's creator is always the person whose API token
               created it.</strong> When a goal was created through the API
               together with its tasks, a request could name any other person as

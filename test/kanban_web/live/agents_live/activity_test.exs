@@ -16,6 +16,7 @@ defmodule KanbanWeb.AgentsLive.ActivityTest do
 
   alias Kanban.Accounts.Scope
   alias Kanban.AgentActivity
+  alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.ActivityPayload
   alias Kanban.Agents
   alias Kanban.Agents.LivePanel
@@ -332,6 +333,28 @@ defmodule KanbanWeb.AgentsLive.ActivityTest do
       for view <- views do
         refute show_events(view) =~ "<script>alert(1)"
         assert has_element?(view, "#{@panel} [data-failing-command]", command)
+      end
+    end
+  end
+
+  describe "a failing command that holds a password" do
+    test "an activity report with a password flag stores, broadcasts and shows only the redacted command",
+         %{conn: conn, user: user, team: team, task: task} do
+      views = [open_panel(conn), open_page(conn, user)]
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{team.board.id}")
+      command = "dump --password hunter2 db"
+      clean = "dump --password [redacted: password_flag] db"
+
+      report(team, task, [
+        step("after_doing", "failed", %{"attempt" => 1, "failed_command" => command})
+      ])
+
+      assert Repo.get_by!(ActivityEvent, task_id: task.id).failed_command == clean
+      assert_receive {:agent_activity, %{failed_command: ^clean}}
+
+      for view <- views do
+        refute show_events(view) =~ "hunter2"
+        assert has_element?(view, "#{@panel} [data-failing-command]", clean)
       end
     end
   end

@@ -341,7 +341,7 @@ A row that is **Failed** or **Timed out** shows the command that failed, on a li
 mix credo --strict
 ```
 
-The command is shown as plain text. It was redacted when Stride stored it: anything shaped like a credential is replaced, and the text is at most 200 characters long. Keep secrets out of your hook commands anyway.
+The command is shown as plain text. It was redacted when Stride stored it, and the text is at most 200 characters long. What is replaced: the key formats of the common providers, private keys, the user and password of a URL, `Authorization` headers, the value of a variable, a JSON field or a label named like a password, a token or a key (`DB_PASS=…`, `"password": "…"`, `X-Api-Key: …`), a password given as an argument of its own (`--password …`, `mysql -p…`, `sshpass -p …`, `docker login -p …`) and the password of `curl -u user:…`. The name, the flag or the host stays readable. This is a safety net, not a guarantee: a secret written in another way still shows to everyone on the board. Keep secrets out of your hook commands.
 
 The task's tile on `/agents` shows the same command on one line, such as `after_doing #1 failed: mix credo --strict`.
 
