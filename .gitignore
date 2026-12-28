@@ -120,6 +120,8 @@ keystore.properties
 key.properties
 *.[kK][eE][yY][sS][tT][oO][rR][eE]
 *.[jJ][kK][sS]
+*service-account*.json
+*service_account*.json
 *.[pP]8
 *.[pP]12
 *.[pP][eE][mM]

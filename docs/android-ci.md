@@ -8,6 +8,8 @@ run of it. Two workflows run it:
 [the phase 1 design](plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md), and
 [mobile/android/CLAUDE.md](../mobile/android/CLAUDE.md) lists the names the
 workflow relies on. [iOS CI](ios-ci.md) is the iOS app's twin of this page.
+[android-release.yml](../.github/workflows/android-release.yml) tests nothing: it
+signs and uploads a build, and [Android Release](android-release.md) describes it.
 
 ## Where each test is a gate
 
@@ -18,8 +20,8 @@ workflow relies on. [iOS CI](ios-ci.md) is the iOS app's twin of this page.
 | `android.yml`, the `full` suite | a manual run with suite `full` | the build job again, and every module's emulator tests but the accessibility audit | nothing: a red run is a report to look into |
 
 Until W2864 every change ran every module's emulator tests, on a phone alone.
-Those tests now run each night, on a phone and a tablet, and a change runs
-only the flows. A task still runs the emulator tests of the modules it changes
+Those tests now run when someone starts the `full` suite by hand, on a phone and
+a tablet, and a change runs only the flows. A task still runs the emulator tests of the modules it changes
 on both of this Mac's emulators before it completes.
 
 ### The gate's flows

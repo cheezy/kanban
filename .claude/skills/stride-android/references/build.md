@@ -86,6 +86,12 @@ here shows up there.
   gives each build type its project from Gradle properties or the environment,
   and `StrideApplication` starts Firebase from them
   (`docs/android-push-registration.md`).
+- **The release build (W2865).** `StrideRelease.kt` signs it with the upload key
+  and lets Gradle Play Publisher upload it, from environment variables alone; a
+  build given none of them is unsigned and uploads nothing. R8 and resource
+  shrinking are on, with `app/proguard-rules.pro`; a library that reads types by
+  reflection may need a rule there, which only a run of a minified build shows
+  (`docs/android-release.md`).
 - **No backup.** `android:allowBackup="false"`, so the tokens the app stores
   never reach a backup. Keep it off. It does not stop a device-to-device
   transfer on Android 12 and later, so `res/xml/data_extraction_rules.xml`

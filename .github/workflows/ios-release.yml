@@ -25,7 +25,8 @@ name: iOS release
 # The checks in the first steps stop a mistake, such as a tag on a commit
 # that is not on main. They cannot stop misuse, because whoever pushes a tag
 # pushes this file with it. The control is the `testflight` environment,
-# which holds the secrets and limits which tags and branches may use them.
+# which holds the secrets, limits which tags and branches may use them, and
+# waits for a required reviewer before a run reads one.
 #
 # Each secret reaches only the step that needs it, through that step's env,
 # and never a command line. The two checks are given no secret at all. The

@@ -36,8 +36,10 @@ android {
         // The OAuth redirect scheme in lib/kanban/devices/clients.ex is this
         // id, so no build type adds a suffix to it.
         applicationId = "com.stridelikeaboss.app"
+        // An upload to Google Play takes the next code after the highest on any
+        // of its tracks (StrideRelease.kt), or this one when it is higher.
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
     }
 
     buildFeatures {
@@ -58,7 +60,9 @@ android {
             buildConfigField("String", "STRIDE_SERVER_URL", "\"$serverUrl\"")
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             buildConfigField("String", "STRIDE_SERVER_URL", "\"https://www.stridelikeaboss.com\"")
         }
     }

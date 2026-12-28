@@ -24,6 +24,8 @@ dependencies {
     implementation(libs.openapi.generator.gradlePlugin)
     implementation(libs.kotlin.serialization.gradlePlugin)
     implementation(libs.room.gradlePlugin)
+    implementation(libs.play.publisher.gradlePlugin)
+    implementation(libs.play.publisher.android)
 }
 
 ktlint {

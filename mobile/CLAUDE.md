@@ -56,11 +56,14 @@ Each one is skipped while its project file is missing: `ios.yml` looks for
 `ios/project.yml`, and `android.yml` looks for `android/settings.gradle.kts`.
 Both exist, so each builds and tests its app. Those two workflows use
 no secrets, so pull requests from forks run them too.
-[ios-release.yml](../.github/workflows/ios-release.yml) is the one app
-workflow that reads secrets: it runs only for a pushed `ios-v*` tag or a
-manual run from main, signs the iOS app and uploads it to TestFlight
-([docs/ios-release.md](../docs/ios-release.md)); never add a secret to the
-other two. The names each workflow
+[ios-release.yml](../.github/workflows/ios-release.yml) and
+[android-release.yml](../.github/workflows/android-release.yml) are the two app
+workflows that read secrets. Each runs only for a pushed tag (`ios-v*` or
+`android-v*`) or a manual run from main: the first signs the iOS app and
+uploads it to TestFlight ([docs/ios-release.md](../docs/ios-release.md)), the
+second signs the Android app and uploads it to Google Play's internal testing
+track ([docs/android-release.md](../docs/android-release.md)). Never add a
+secret to `ios.yml` or `android.yml`. The names each workflow
 relies on are in [ios/CLAUDE.md](ios/CLAUDE.md) and
 [android/CLAUDE.md](android/CLAUDE.md); change a workflow when you change one
 of those names.

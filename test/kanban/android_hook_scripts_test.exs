@@ -191,6 +191,7 @@ defmodule Kanban.AndroidHookScriptsTest do
       write!(repo, "mobile/android/app/src/main/kotlin/Board.kt")
       write!(repo, ".github/workflows/android.yml")
       write!(repo, ".github/workflows/android-rerun.yml")
+      write!(repo, ".github/workflows/android-release.yml")
       write!(repo, ".stride.md")
 
       assert {output, 0} = run_checks(repo)

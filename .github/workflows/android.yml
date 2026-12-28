@@ -13,7 +13,8 @@ name: Android CI
 # check is a step in its own job.
 #
 # The workflow uses no secrets, so a pull request from a fork runs it the same
-# way as a branch in this repository. Signing arrives with the app releases.
+# way as a branch in this repository. android-release.yml signs
+# and uploads the app.
 #
 # The last path, !mobile/**/*.md, keeps a change to Markdown alone (a README
 # or CLAUDE.md under mobile/) from starting a run. GitHub applies the patterns

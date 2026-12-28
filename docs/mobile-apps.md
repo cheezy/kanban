@@ -218,6 +218,8 @@ is unlocked.
   iOS app from the repository.
 - [iOS Release](ios-release.md) covers how the iOS app is signed and uploaded
   to TestFlight.
+- [Android Release](android-release.md) covers how the Android app is signed and
+  uploaded to Google Play.
 - [Push Notifications](push-notifications.md) covers the push senders and the
   settings that turn each platform on.
 - [Universal Links and App Links](universal-links.md) covers the files that

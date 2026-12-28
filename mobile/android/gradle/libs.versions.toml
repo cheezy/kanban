@@ -56,6 +56,9 @@ firebaseMessaging = "26.0.3"
 # refreshes it every 30 minutes, the latest stable releases on 2026-12-22 (W2858).
 glance = "1.2.0"
 work = "2.12.0"
+# The upload to Google Play (build-logic's StrideRelease.kt): the latest stable
+# release of Gradle Play Publisher on 2026-12-28 (W2865).
+playPublisher = "4.1.2"
 
 [libraries]
 # Gradle plugins, used by the convention plugins in build-logic.
@@ -69,6 +72,9 @@ ktlint-gradlePlugin = { module = "org.jlleitschuh.gradle:ktlint-gradle", version
 openapi-generator-gradlePlugin = { module = "org.openapitools:openapi-generator-gradle-plugin", version.ref = "openapiGenerator" }
 kotlin-serialization-gradlePlugin = { module = "org.jetbrains.kotlin:kotlin-serialization", version.ref = "kotlin" }
 room-gradlePlugin = { module = "androidx.room:room-gradle-plugin", version.ref = "room" }
+play-publisher-gradlePlugin = { module = "com.github.triplet.gradle:play-publisher", version.ref = "playPublisher" }
+# The release status and version code strategy the plugin's settings take.
+play-publisher-android = { module = "com.github.triplet.gradle:android-publisher", version.ref = "playPublisher" }
 
 # The API client (core:network)
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }

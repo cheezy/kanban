@@ -96,13 +96,17 @@ Store Connect record.
    the `main` branch and to tags that match `ios-v*`, and add the six secrets
    of [the next section](#the-secrets) to the environment rather than to the
    repository.
-4. Add a tag ruleset so that only the people who release can create an
-   `ios-v*` tag.
+   Add the people who release as its **required reviewers**, so each run waits
+   for one of them before it can read a secret.
+4. Add a tag ruleset for `ios-v*` that restricts creations, updates and
+   deletions, with only the people who release on its bypass list.
 
 The workflow checks the tag and the commit, and those checks stop a mistake.
 They cannot stop misuse, because whoever pushes a tag pushes the workflow file
-with it. The environment's limits and the tag ruleset are what control who
-can use the secrets.
+with it, and whoever can push to `main` can change the file a manual run uses.
+The required reviewers control who can use the secrets, for a tag and for a
+manual run alike, and the tag ruleset keeps everyone else from starting a
+release with a tag.
 
 **In the repository**
 

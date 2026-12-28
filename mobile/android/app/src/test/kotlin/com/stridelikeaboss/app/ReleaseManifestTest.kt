@@ -1,7 +1,5 @@
 package com.stridelikeaboss.app
 
-import java.io.File
-import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -21,18 +19,8 @@ import org.w3c.dom.Element
  * component but the ones a system permission guards.
  */
 class ReleaseManifestTest {
-    private val text: String by lazy {
-        val path = System.getProperty("stride.releaseManifest")
-        assertNotNull("the app convention plugin passes the merged release manifest", path)
-        File(path!!).readText()
-    }
-
-    private val manifest: Element by lazy {
-        val factory = DocumentBuilderFactory.newInstance()
-        factory.isNamespaceAware = true
-        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-        factory.newDocumentBuilder().parse(text.byteInputStream()).documentElement
-    }
+    private val text = ReleaseManifest.text
+    private val manifest = ReleaseManifest.root
 
     @Test
     fun `the release merged manifest registers no custom scheme`() {
@@ -204,17 +192,7 @@ class ReleaseManifestTest {
         .flatMap { application -> application.childElements() }
         .flatMap { component -> children(component, "intent-filter") }
 
-    private fun children(parent: Element, name: String): List<Element> =
-        parent.childElements().filter { it.tagName == name }
-
-    private fun Element.childElements(): List<Element> =
-        (0 until childNodes.length).map { childNodes.item(it) }.filterIsInstance<Element>()
-
-    private fun android(element: Element, name: String): String? =
-        element.getAttributeNS(ANDROID_NS, name).takeIf { element.hasAttributeNS(ANDROID_NS, name) }
-
     private companion object {
-        const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
         const val VIEW = "android.intent.action.VIEW"
         const val CALLBACK_ACTIVITY = "com.stridelikeaboss.app.auth.OAuthCallbackActivity"
         const val LINK_ACTIVITY = "com.stridelikeaboss.app.route.LinkActivity"

@@ -302,8 +302,9 @@ XcodeGen.
 the task branch changed since it left `main`:
 
 - When only `mobile/`, the app workflows (`.github/workflows/ios.yml`,
-  `.github/workflows/ios-rerun.yml`, `.github/workflows/ios-release.yml` and
-  `.github/workflows/android.yml`) and the `stride-ios` skills
+  `.github/workflows/ios-rerun.yml`, `.github/workflows/ios-release.yml`,
+  `.github/workflows/android.yml`, `.github/workflows/android-rerun.yml` and
+  `.github/workflows/android-release.yml`) and the `stride-ios` skills
   (`.claude/skills/stride-ios/` and its topic skills,
   `.claude/skills/stride-ios-*/`) changed, it runs the ExUnit tests that read
   those files, such as the fixture and contract checks. Every iOS task adds its
@@ -419,7 +420,7 @@ at the first failure, so a failing check leaves the task uncommitted:
    `/Library/Java/JavaVirtualMachines` and `/usr/lib/jvm`, and fails with a
    message when none is there (W2845).
 4. The Phoenix checks, through `test/ios_elixir_checks.sh`. A change to
-   `mobile/` (`mobile/android/` included), `.github/workflows/android.yml` and
+   `mobile/` (`mobile/android/` included), the three Android workflows and
    the stride-android skills runs only the ExUnit tests that read those files; anything else runs the
    whole partitioned suite, `format --check-formatted`, `credo --strict` and
    `sobelow --config`.
