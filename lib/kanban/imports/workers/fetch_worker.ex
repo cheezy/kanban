@@ -17,7 +17,13 @@ defmodule Kanban.Imports.Workers.FetchWorker do
        (`Kanban.Imports.Fetch.stage/4`), so a retried or rescued job resumes
        after the last page that committed and an upsert on
        `(run_id, external_id)` never duplicates an issue;
-    3. moves the run to `fetched` after the last page.
+    3. after the last page, stores the archive of everything fetched and
+       moves the run to `fetched` (`Kanban.Imports.Fetch.finish/1`). When that
+       fails the job tries again, and asks Jira for nothing. Its last attempt
+       hands the archive to a job of its own
+       (`Kanban.Imports.Fetch.retry_archive/1`), so the tries Jira's errors
+       used up are not missing here; the last attempt of that job fails the
+       run as `archive_failed`.
 
   A `429` snoozes the job for the seconds Jira asked (`{:snooze, seconds}`),
   never sleeping in the worker; past 20 snoozes the run fails as
@@ -28,8 +34,10 @@ defmodule Kanban.Imports.Workers.FetchWorker do
   purge its staging (`Kanban.Imports.Fetch.fail/2`); retrying would not
   help. A run that was cancelled, or finished by an earlier attempt, ends the
   job with `:ok`. A job that raises on its last attempt fails its run as
-  `jira_unavailable` before the exception goes on to Oban; one killed by its
-  timeout is not caught here, and is left for Cancel.
+  `jira_unavailable`, or `archive_failed` once every page is staged, before
+  the exception goes on to Oban; one killed by its timeout or with its node is
+  not caught here, and `Kanban.Imports.Fetch.give_up_stranded/0` fails its run
+  within a day.
 
   Unique per run over the waiting states, so a second **Fetch** cannot queue
   a second job; `executing` is left out so a job orphaned by a killed node
@@ -97,16 +105,18 @@ defmodule Kanban.Imports.Workers.FetchWorker do
   defp fetch(run_id, job) do
     stats = %{items: 0, comments: 0, api_calls: 0, rate_limited: 0, outcome: :skipped}
 
+    state = %{run: nil, conn: nil, plan: nil, job: job, stats: stats}
+
     case Fetch.check(run_id) do
       {:ok, run, conn} ->
         Fetch.touch(conn)
-        plan(%{run: run, conn: conn, plan: nil, job: job, stats: stats})
-
-      {:fail, run, code} ->
-        {:ok, %{stats | outcome: Fetch.fail(run, code)}}
+        plan(%{state | run: run, conn: conn})
 
       :stop ->
-        {:ok, stats}
+        done(state, :skipped)
+
+      staged_or_failed ->
+        checked(staged_or_failed, state)
     end
   end
 
@@ -135,14 +145,9 @@ defmodule Kanban.Imports.Workers.FetchWorker do
   end
 
   defp loop(%{run: run} = state) do
-    pages = Map.get(run.progress, "pages", 0)
-
-    cond do
-      # The last page committed, but the job stopped before the run moved.
-      is_nil(run.page_token) and pages > 0 -> done(state, Fetch.finish(run))
-      pages >= @max_pages -> error(state, :invalid_response)
-      true -> page(state)
-    end
+    if Map.get(run.progress, "pages", 0) >= @max_pages,
+      do: error(state, :invalid_response),
+      else: page(state)
   end
 
   defp page(state) do
@@ -174,13 +179,20 @@ defmodule Kanban.Imports.Workers.FetchWorker do
 
   defp staged({:error, _not_fetching}, state, _count, _next), do: done(state, :cancelled)
 
-  defp next_page(state, nil), do: done(state, Fetch.finish(state.run))
+  defp next_page(state, nil), do: finish(state)
 
-  defp next_page(state, _next) do
-    case Fetch.check(state.run.id) do
-      {:ok, run, conn} -> loop(%{state | run: run, conn: conn})
-      {:fail, run, code} -> done(state, Fetch.fail(run, code))
-      :stop -> done(state, :cancelled)
+  defp next_page(state, _next), do: state.run.id |> Fetch.check() |> checked(state)
+
+  defp checked({:ok, run, conn}, state), do: loop(%{state | run: run, conn: conn})
+  # Another attempt staged the last page: only the archive is left.
+  defp checked({:staged, run}, state), do: finish(%{state | run: run})
+  defp checked({:fail, run, code}, state), do: done(state, Fetch.fail(run, code))
+  defp checked(:stop, state), do: done(state, :cancelled)
+
+  defp finish(state) do
+    case Fetch.finish(state.run) do
+      {:error, reason} -> error(state, reason)
+      outcome -> done(state, outcome)
     end
   end
 
@@ -195,16 +207,28 @@ defmodule Kanban.Imports.Workers.FetchWorker do
   defp error(%{job: job} = state, reason) do
     if retryable?(reason) and job.attempt < job.max_attempts,
       do: done(state, :retry, {:error, reason}),
-      else: done(state, Fetch.fail(state.run, code(reason)))
+      else: out_of_attempts(state, reason)
   end
+
+  defp out_of_attempts(%{job: %{args: args}} = state, :archive_unavailable = reason)
+       when not is_map_key(args, "archive") do
+    case Fetch.retry_archive(state.run) do
+      {:ok, _job} -> done(state, :retry)
+      {:error, _reason} -> done(state, Fetch.fail(state.run, code(reason)))
+    end
+  end
+
+  defp out_of_attempts(state, reason), do: done(state, Fetch.fail(state.run, code(reason)))
 
   defp done(state, outcome, result \\ :ok), do: {result, %{state.stats | outcome: outcome}}
 
+  defp retryable?(:archive_unavailable), do: true
   defp retryable?({:transport, _reason}), do: true
   defp retryable?({:http_status, status}) when status >= 500, do: true
   defp retryable?(_reason), do: false
 
-  # Client and source errors to the run's fixed error code.
+  # Client, source and archive errors to the run's fixed error code.
+  defp code(:archive_unavailable), do: "archive_failed"
   defp code(:unauthorized), do: "unauthorized"
   defp code(:forbidden), do: "forbidden"
   defp code(:token_missing), do: "token_missing"

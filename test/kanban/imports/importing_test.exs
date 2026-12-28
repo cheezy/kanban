@@ -7,6 +7,7 @@ defmodule Kanban.Imports.ImportingTest do
   import Kanban.AccountsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
+  import Kanban.RunArchiveFixtures, only: [archive_of: 1, run_archive_fixture: 1]
   import Kanban.TelemetryHelpers
   import Kanban.WorkspacesFixtures
 
@@ -355,6 +356,35 @@ defmodule Kanban.Imports.ImportingTest do
       assert %Run{status: :failed, error: "import_failed"} = Repo.reload!(run)
     end
 
+    test "a run whose every board failed loses its archive, not before", ctx do
+      run_archive_fixture(ctx.run)
+      {:ok, run} = Imports.start_import(ctx.admin, ctx.run)
+
+      assert :importing = Importing.give_up(run.id, "OPS")
+      assert archive_of(run)
+
+      Importing.give_up(run.id, "STRA")
+      assert %Run{status: :failed, error: "import_failed"} = Repo.reload!(run)
+      assert archive_of(run) == nil
+    end
+
+    test "a run with a written board fails when its workspace is archived, archive and all",
+         ctx do
+      run_archive_fixture(ctx.run)
+      {:ok, run} = Imports.start_import(ctx.admin, ctx.run)
+      :importing = Importing.record(run, "OPS", {:ok, %{board: %{id: 1}}})
+
+      ctx.workspace
+      |> Ecto.Changeset.change(archived_at: DateTime.utc_now(:second))
+      |> Repo.update!()
+
+      assert Importing.give_up(run.id, "STRA") == :failed
+
+      assert %Run{status: :failed, error: "workspace_archived"} = Repo.reload!(run)
+      assert archive_of(run) == nil
+      refute StagedItem |> where([s], s.run_id == ^run.id) |> Repo.exists?()
+    end
+
     test "leaves every board whose job is waiting, retrying or running", ctx do
       {:ok, run} = Imports.start_import(ctx.admin, ctx.run)
       set_job_state(run, "OPS", "executing")
@@ -382,6 +412,17 @@ defmodule Kanban.Imports.ImportingTest do
       Repo.delete!(run)
 
       assert {:error, :stale} = Queries.put_progress(run, %{"phase" => "boards"})
+    end
+
+    test "lock_live_workspace/1 refuses an archived workspace, and one that is gone", ctx do
+      assert Queries.lock_live_workspace(ctx.workspace.id) == :ok
+
+      ctx.workspace
+      |> Ecto.Changeset.change(archived_at: DateTime.utc_now(:second))
+      |> Repo.update!()
+
+      assert Queries.lock_live_workspace(ctx.workspace.id) == {:error, :workspace_archived}
+      assert Queries.lock_live_workspace(0) == {:error, :workspace_archived}
     end
 
     test "run_board_id/2 is nil for a board the run did not write", ctx do

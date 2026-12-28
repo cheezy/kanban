@@ -106,6 +106,12 @@ defmodule KanbanWeb.ImportLive.RunMessages do
 
   def error_message("workspace_archived"), do: gettext("This workspace is archived.")
 
+  def error_message("archive_failed"),
+    do:
+      gettext(
+        "Everything was fetched, but Stride could not store the file of your Jira data. Try again with a new import."
+      )
+
   def error_message("import_failed"),
     do:
       gettext(

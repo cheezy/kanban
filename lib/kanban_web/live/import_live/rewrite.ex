@@ -235,8 +235,9 @@ defmodule KanbanWeb.ImportLive.Rewrite do
       ),
       do: {:noreply, reload(socket)}
 
-  # A run undone has deleted its rewrites, and one that failed takes no more
-  # of them: the page is read again, which says so.
+  # A run undone has deleted its rewrites, so reading the page again leads
+  # back to the run. One that failed takes no more changes: the page is read
+  # again, but it does not show the run's status.
   def handle_info(
         {:import_run_updated, %{id: run_id, status: status}},
         %{assigns: %{page: %{rewrite: %{run_id: run_id}}}} = socket

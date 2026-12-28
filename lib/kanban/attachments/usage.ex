@@ -14,10 +14,13 @@ defmodule Kanban.Attachments.Usage do
       its Organization stop counting there and count again once it moves
       back, and a file always counts where its task is. The source files a
       Jira import's rewrites hold (`Kanban.Imports.RewriteFile`) count too,
-      on the rewrite's board, for as long as they are held.
+      on the rewrite's board, for as long as they are held, and so does the
+      Jira data archive of each import run (`Kanban.Imports.RunArchive`), in
+      the Organization of the run's workspace: a run has no board.
     * `held_bytes/1` — the part of a quota scope's bytes on boards under an
-      active legal hold, for the quota refusal messages. Source files are
-      left out: a hold does not keep them, so they can still be deleted.
+      active legal hold, for the quota refusal messages. Source files and
+      archives are left out: a hold does not keep them, so they can still be
+      deleted.
     * `check_limits/3` — both limits for one more file of a given size, and
       `check_quota/2` the quota alone, for a source file, which is on no
       task yet.
@@ -43,6 +46,7 @@ defmodule Kanban.Attachments.Usage do
   alias Kanban.Columns.Column
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.RewriteFile
+  alias Kanban.Imports.RunArchive
   alias Kanban.LegalHolds.Coverage
   alias Kanban.Repo
   alias Kanban.Tasks.Task
@@ -86,10 +90,12 @@ defmodule Kanban.Attachments.Usage do
 
   @doc """
   The total `byte_size` of every file in the quota scope, as an integer: the
-  attachments on its tasks and the source files its boards' rewrites hold.
+  attachments on its tasks, the source files its boards' rewrites hold and the
+  Jira data archives of its workspaces' import runs.
   """
   @spec bytes_used(quota_scope()) :: non_neg_integer()
-  def bytes_used(scope), do: attachment_bytes(scope) + rewrite_file_bytes(scope)
+  def bytes_used(scope),
+    do: attachment_bytes(scope) + rewrite_file_bytes(scope) + archive_bytes(scope)
 
   defp attachment_bytes({:organization, organization_id}) do
     with_board()
@@ -122,6 +128,16 @@ defmodule Kanban.Attachments.Usage do
     |> where([_f, r], r.board_id == ^board_id)
     |> sum_bytes()
   end
+
+  defp archive_bytes({:organization, organization_id}) do
+    RunArchive
+    |> join(:inner, [a], r in assoc(a, :run))
+    |> join(:inner, [_a, r], w in assoc(r, :workspace))
+    |> where([_a, _r, w], w.organization_id == ^organization_id)
+    |> sum_bytes()
+  end
+
+  defp archive_bytes({:board, _board_id}), do: 0
 
   @doc """
   The total `byte_size` of the files in a quota scope that sit on boards an

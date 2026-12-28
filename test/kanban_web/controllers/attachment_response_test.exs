@@ -4,6 +4,7 @@ defmodule KanbanWeb.AttachmentResponseTest do
   alias Kanban.Attachments.ContentType
   alias Kanban.Attachments.TaskAttachment
   alias Kanban.Imports.RewriteFile
+  alias Kanban.Imports.RunArchive
   alias KanbanWeb.AttachmentResponse
 
   doctest KanbanWeb.AttachmentResponse
@@ -215,6 +216,18 @@ defmodule KanbanWeb.AttachmentResponseTest do
 
       assert AttachmentResponse.response_headers(source, :inline) ==
                AttachmentResponse.response_headers(attachment, :inline)
+    end
+
+    test "sends a Jira data archive as a gzip download" do
+      archive = %RunArchive{run_id: 42}
+
+      assert AttachmentResponse.response_headers(archive, :attachment) == [
+               {"content-type", "application/gzip"},
+               {"content-disposition",
+                "attachment; filename=\"stride-jira-data-42.jsonl.gz\"; " <>
+                  "filename*=UTF-8''stride-jira-data-42.jsonl.gz"}
+               | AttachmentResponse.security_headers()
+             ]
     end
   end
 

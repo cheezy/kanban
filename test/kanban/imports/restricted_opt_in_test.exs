@@ -18,6 +18,7 @@ defmodule Kanban.Imports.RestrictedOptInTest do
   import Kanban.AccountsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
+  import Kanban.RunArchiveFixtures, only: [archive_storage: 1]
   import Kanban.TelemetryHelpers
   import Kanban.WorkspacesFixtures
 
@@ -53,6 +54,10 @@ defmodule Kanban.Imports.RestrictedOptInTest do
   @stored %{"projects" => ["STRB"], "epics" => [], "closed_work" => "all"}
   @stored_opted_in Map.put(@stored, "restricted", true)
   @restricted_jql ~s|(project in ("STRB")) AND level is not EMPTY|
+
+  # The fetch job stores an archive of what it fetched.
+  @moduletag :tmp_dir
+  setup :archive_storage
 
   setup do
     organization = organization_fixture()

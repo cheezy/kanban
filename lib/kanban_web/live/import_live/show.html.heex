@@ -153,6 +153,8 @@
         run={@run}
       />
 
+      <ArchiveSection.archive_section :if={@archive} archive={@archive} />
+
       <div :if={cancellable?(@run)} style="margin-top: 14px;">
         <.button
           id="cancel-import"
@@ -178,6 +180,7 @@
     <KanbanWeb.ImportLive.UndoDialog.undo_dialog
       :if={@undoing}
       preview={@undoing}
+      archive?={@archive != nil}
       form={@undo_form}
       error={@undo_error}
     />

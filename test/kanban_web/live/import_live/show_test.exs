@@ -9,6 +9,10 @@ defmodule KanbanWeb.ImportLive.ShowTest do
   import Kanban.BoardsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
+
+  import Kanban.RunArchiveFixtures,
+    only: [archive_of: 1, run_archive_fixture: 1, run_archive_fixture: 2]
+
   import Kanban.WorkspacesFixtures
   import KanbanWeb.PageReads
 
@@ -777,6 +781,93 @@ defmodule KanbanWeb.ImportLive.ShowTest do
                live(logged_in(ctx, ctx.org_admin), ~p"/imports/#{ctx.run.id}")
 
       refute flash["error"] =~ "no longer exists"
+    end
+  end
+
+  describe "the Jira data archive" do
+    test "is offered on a fetched, importing and imported run that has one", ctx do
+      run_archive_fixture(ctx.run, %{item_count: 1_234, byte_size: 2_621_440})
+
+      for status <- [:fetched, :importing, :imported] do
+        view = open_page(ctx, update_run(ctx.run, status: status))
+
+        link = "#download-jira-data[href='/imports/#{ctx.run.id}/archive']"
+        assert has_element?(view, link, "Download all Jira data")
+        assert has_element?(view, "#jira-data-archive-note", "1234 issues in one file (2.5 MB)")
+
+        assert has_element?(
+                 view,
+                 "#download-jira-data[aria-describedby='jira-data-archive-note']"
+               )
+      end
+    end
+
+    test "is not offered while the run fetches or after it ended", ctx do
+      run_archive_fixture(ctx.run)
+
+      for status <- [:draft, :fetching, :failed, :cancelled, :undone] do
+        view = open_page(ctx, update_run(ctx.run, status: status))
+        refute has_element?(view, "#jira-data-archive"), "offered on a #{status} run"
+      end
+    end
+
+    test "a run fetched before archives existed has no button", ctx do
+      view = open_page(ctx, update_run(ctx.run, status: :fetched))
+      refute has_element?(view, "#jira-data-archive")
+    end
+
+    test "appears when the fetch finishes and goes with Cancel", ctx do
+      view = open_page(ctx)
+      refute has_element?(view, "#jira-data-archive")
+
+      run_archive_fixture(ctx.run)
+      ctx.run |> update_run(status: :fetched) |> Fetch.broadcast()
+      assert has_element?(view, "#download-jira-data")
+
+      view |> element("#cancel-import") |> render_click()
+
+      assert has_element?(view, "#import-run-state", "Cancelled")
+      refute has_element?(view, "#jira-data-archive")
+      assert archive_of(ctx.run) == nil
+    end
+
+    test "a Cancel pressed just after a colleague's Import changes nothing", ctx do
+      run = update_run(ctx.run, status: :fetched)
+      run_archive_fixture(run)
+      view = open_page(ctx, run)
+      update_run(run, status: :importing)
+
+      view |> element("#cancel-import") |> render_click()
+
+      assert render(view) =~ "This import can no longer be cancelled."
+      refute has_element?(view, "#cancel-import")
+      assert has_element?(view, "#download-jira-data")
+      assert Repo.reload!(run).status == :importing
+      assert archive_of(run)
+    end
+
+    test "Undo says the file goes too, only when there is one, and deletes it", ctx do
+      update_run(ctx.run, status: :imported)
+      view = open_page(ctx)
+      view |> element("#undo-import") |> render_click()
+      assert has_element?(view, "#undo-import-modal")
+      refute has_element?(view, "#undo-import-archive")
+
+      run_archive_fixture(ctx.run)
+      view = open_page(ctx)
+      view |> element("#undo-import") |> render_click()
+      assert has_element?(view, "#undo-import-archive", "choose Download all Jira data first")
+
+      view |> form("#undo-import-form") |> render_submit()
+
+      assert has_element?(view, "#import-run-state[data-status=undone]")
+      refute has_element?(view, "#jira-data-archive")
+      assert archive_of(ctx.run) == nil
+    end
+
+    test "a run that could not store it says so", ctx do
+      view = open_page(ctx, update_run(ctx.run, status: :failed, error: "archive_failed"))
+      assert has_element?(view, "#import-run-error", "could not store the file of your Jira data")
     end
   end
 

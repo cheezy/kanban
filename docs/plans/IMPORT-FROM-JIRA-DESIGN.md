@@ -218,13 +218,13 @@ retry, re-sync and undo runs for a run at a time ([§16.3](#163-pipeline)).
 | From | Event | To | Guard and notes |
 |---|---|---|---|
 | `draft` | **Fetch** | `fetching` | The scope is saved, and relative filters (**Recent**, **Updated since** a number of days) are frozen to absolute dates |
-| `draft`, `fetching`, `fetched` | **Cancel** | `cancelled` | Staging is purged |
-| `fetching` | Fetch done | `fetched` | |
+| `draft`, `fetching`, `fetched` | **Cancel** | `cancelled` | Staging is purged, and the archive of a fetched run deleted |
+| `fetching` | Fetch done | `fetched` | The archive of everything fetched is stored first ([§17](#17-database-changes)); a fetch whose archive cannot be stored is retried, on tries of its own and without asking Jira again, then fails |
 | `fetching` | Fetch error, or the staging limit ([§6.3](#63-size-limits)) | `failed` | Staging is purged |
 | `fetched` | **Import** | `importing` | The preview has no blocking error |
 | `importing` | Every board job ended, at least one board committed | `imported` | Failed boards are listed with **Retry this board** |
-| `importing` | Every board failed | `failed` | No board exists, so there is nothing to undo |
-| `importing` | **Cancel** | `imported`, or `cancelled` when no board has committed | Board jobs not yet started are cancelled. Boards already written stay, and **Undo import** removes them |
+| `importing` | Every board failed | `failed` | No board exists, so there is nothing to undo; staging and the archive are deleted |
+| `importing` | **Cancel** (not built yet: a Cancel from a page that still shows the fetched run is refused) | `imported`, or `cancelled` when no board has committed | Board jobs not yet started are cancelled. Boards already written stay, and **Undo import** removes them |
 | `imported` | **Retry this board** | `importing` | Only for a failed board, and only while its staged items are kept ([§17](#17-database-changes)) |
 | `imported` | **Re-sync changes** (Phase 3) | `resyncing` | Needs a stored credential |
 | `resyncing` | Re-sync done, or failed (for example a revoked token) | `imported` | A failure is shown on the run page and in the report, and changes nothing already written |
@@ -1373,9 +1373,15 @@ the oldest changelog and worklog entries first, then the largest field
 values, until the rest fits. The result is valid JSON, flagged as *truncated*
 in the panel, with a list of what was dropped. Jira may not be there after the
 team finishes the move, so the run page offers org-admins **Download all Jira
-data**: the full staged items of the imported issues as JSON, without the
-restricted content that was skipped, while staging is kept. Finish migration
-reminds the importer of it.
+data**: every fetched issue as gzip JSON lines, with a mark in place of each
+restricted comment, worklog or file, and of each change of a comment in the
+changelog, where Jira logs a deleted comment's text but not whether it was
+restricted. Changes of logged time are marks too on an issue with a restricted
+worklog, or with worklogs that were not all sent. It is an archive of its own,
+stored when the fetch ends and kept until finish or undo, or until the run
+fails or is cancelled, so it does not depend on staging
+(`import_archives`, [§17](#17-database-changes)). Finish migration reminds the
+importer of it.
 
 **Who can read it.** Unmapped data follows the task's visibility: anyone who
 can see the task can open the panel. Because that includes read-only members
@@ -1575,7 +1581,7 @@ says so.
 5. Re-sync and undo are disabled, and the run becomes read-only history.
 
 Before Finish, the run page reminds the importer that **Download all Jira
-data** goes when staging is purged ([§12](#12-data-that-does-not-map)).
+data** goes when the migration is finished ([§12](#12-data-that-does-not-map)).
 
 Optionally (off by default, needs a token that can edit issues, Phase 3),
 Finish migration can mark Jira: add a comment *Moved to Stride: <link>* and the
@@ -1943,6 +1949,10 @@ lib/kanban/imports/
   run.ex                                   Schema + state machine: import_runs (§4)
   run_board.ex                             Schema: import_run_boards, one row per board a run writes (§16.4)
   staged_item.ex                           Schema: import_staged_items
+  run_archive.ex                           Schema: import_archives, one row per fetched run (§17)
+  archive.ex                               Stores, serves and deletes the archive of all fetched data (§12)
+  archive/builder.ex                       Writes the staged issues to a gzip file of JSON lines
+  archive/line.ex                          One staged issue without what a restricted comment hides
   task_link.ex                             Schema: import_task_links
   mapping_preset.ex                        Schema: import_mapping_presets
   item.ex                                  The common item struct (§8)
@@ -2846,6 +2856,25 @@ blob. Three more rules keep the files safe and counted:
   quota while they are held, so `Kanban.Attachments.Usage` must count this
   table as well as `task_attachments`.
 
+**`import_archives`** (deleted at finish, cancel, failure or undo; not by the
+staging purge)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigint | |
+| `run_id` | references `import_runs`, on delete cascade | Unique: one archive per run |
+| `item_count`, `byte_size`, `sha256` | | The issues in the file, and the stored gzip file's size and checksum |
+| `storage_key` | text | Unique; `imports/<run_id>/<uuid>` |
+| timestamps | | |
+
+The fetch job builds the file from staging as its last step, in a scratch file
+and not in memory, and inserts the row in the transaction that moves the run to
+`fetched`. So a cancelled fetch leaves no archive and a fetched run always has
+one; a run fetched before this table has none, and gets none later. The blob
+follows the three rules above: it is stored with the pending-tombstone steps,
+`key_in_use?/1` protects it, and it counts in the quota, which never refuses
+it. An `AFTER DELETE` trigger queues it for removal.
+
 **`import_mapping_presets`**
 
 | Column | Type | Notes |
@@ -3005,7 +3034,7 @@ copied where their own limits allow ([§14.3](#143-attachments)).
 | **A draft is hostile or wrong** | Validated by the task changesets and the dependency checks without inserting, capped in size, checked against the current bundle hash, and written only when an org-admin signs off the exact draft they saw. No API call can write a rewrite to a board |
 | **The rewrite API is used by the wrong token** | Only a token for the destination workspace or board, whose creator is still an enabled org-admin, can read a bundle or submit a draft; any other gets a uniform `404`. Every bundle fetch and draft submission is audited with the token's id, and every endpoint is rate-limited per token ([§16.6](#166-the-rewrite-api)) |
 | **Who sees what** | [§19](#19-permissions-and-plans). Unmapped data follows the task's visibility, with Jira email addresses and account ids removed ([§12](#12-data-that-does-not-map)); the run, its report and its staged data are visible only to org-admins, through the run page |
-| **Retention** | Staging purged 14 days after import, waiting only for a bundle being built, and always purged at finish ([§17](#17-database-changes)); the report kept with the run; import links kept with their tasks; bundles and source links of signed-off rewrites kept with their board, even once a task is deleted; drafts, bundles and source files of a rewrite left in Jira deleted when it is left, keeping only its keys and reason; rewrite source files deleted once copied onto their tasks, and at finish, through the blob tombstones. A rewrite kept `pending` does not keep the run's staged items: once they are gone its bundle cannot be built again. Phase 1 has no Finish, so the run page offers **Leave in Jira** for each pending rewrite |
+| **Retention** | Staging purged 14 days after import, waiting only for a bundle being built, and always purged at finish ([§17](#17-database-changes)); the archive of all fetched data kept until finish or undo; the report kept with the run; import links kept with their tasks; bundles and source links of signed-off rewrites kept with their board, even once a task is deleted; drafts, bundles and source files of a rewrite left in Jira deleted when it is left, keeping only its keys and reason; rewrite source files deleted once copied onto their tasks, and at finish, through the blob tombstones. A rewrite kept `pending` does not keep the run's staged items: once they are gone its bundle cannot be built again. Phase 1 has no Finish, so the run page offers **Leave in Jira** for each pending rewrite |
 | **Load on Stride and on Jira** | One running fetch per workspace; a second is queued. Only one of import, retry, re-sync and undo runs per run ([§16.3](#163-pipeline)). The adapter keeps to Jira's limits by snoozing on `429` |
 
 ---
@@ -3064,6 +3093,7 @@ acted, or no user for the automatic credential expiry.
 | `import_restricted_opted_in` | `user_id`, `run_id`, `issue_count`, `rewrite_allowed` | The restricted-issue opt-ins |
 | `import_run_resynced` (Phase 3) | `user_id`, `run_id`, `created_count`, `updated_count`, `conflict_count` | A re-sync ends |
 | `import_run_finished` (Phase 3) | `user_id`, `run_id` | **Finish migration** |
+| `import_archive_downloaded` | `user_id`, `run_id` | **Download all Jira data** is served; a `HEAD` is not |
 | `import_run_undone` | `user_id`, `run_id`, `board_count`, `task_count` | **Undo import** |
 | `import_bundle_fetched` | `user_id`, `run_id`, `rewrite_id`, `token_id` | A bundle is served |
 | `import_rewrite_file_downloaded` | `user_id`, `run_id`, `rewrite_id`, `file_id`, `token_id` | A source file is served |

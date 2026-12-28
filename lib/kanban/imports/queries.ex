@@ -478,9 +478,14 @@ defmodule Kanban.Imports.Queries do
   defp stamp(:imported, now), do: [imported_at: now]
   defp stamp(_to, _now), do: []
 
+  @doc """
+  Keeps the workspace from being archived until the caller's transaction
+  ends: `:ok`, or `{:error, :workspace_archived}` when it is already.
+  """
   # FOR SHARE conflicts with the FOR UPDATE that archiving takes on the
   # workspace row, so the two run one after the other.
-  defp lock_live_workspace(workspace_id) do
+  @spec lock_live_workspace(integer()) :: :ok | {:error, :workspace_archived}
+  def lock_live_workspace(workspace_id) when is_integer(workspace_id) do
     from(w in Workspace,
       where: w.id == ^workspace_id and is_nil(w.archived_at),
       lock: "FOR SHARE",

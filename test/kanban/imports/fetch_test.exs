@@ -7,6 +7,7 @@ defmodule Kanban.Imports.FetchTest do
   import Kanban.AccountsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
+  import Kanban.RunArchiveFixtures, only: [archive_of: 1, run_archive_fixture: 1]
   import Kanban.TelemetryHelpers
   import Kanban.WorkspacesFixtures
 
@@ -209,6 +210,21 @@ defmodule Kanban.Imports.FetchTest do
       assert Fetch.cancel_run(ctx.admin_scope, cancelled) == {:error, :invalid_transition}
     end
 
+    test "leaves a run alone whose import has started since the page was read", ctx do
+      fetched = with_status(ctx.run, :fetched)
+      stage_one(fetched)
+      run_archive_fixture(fetched)
+      importing = with_status(fetched, :importing)
+
+      for run <- [fetched, importing] do
+        assert Fetch.cancel_run(ctx.admin_scope, run) == {:error, :invalid_transition}
+      end
+
+      assert Repo.reload!(ctx.run).status == :importing
+      assert staged_count(ctx.run) == 1
+      assert archive_of(ctx.run)
+    end
+
     test "refuses a member and keeps the staging", ctx do
       run = with_status(ctx.run, :fetching)
       stage_one(run)
@@ -258,6 +274,70 @@ defmodule Kanban.Imports.FetchTest do
     test "leaves any other run as it is", ctx do
       assert Fetch.give_up(ctx.run.id) == :skipped
       assert Repo.reload!(ctx.run).status == :draft
+    end
+  end
+
+  describe "give_up_stranded/0" do
+    test "gives up the fetching runs whose job is gone, and no other", ctx do
+      run = fn status ->
+        run_fixture(ctx.workspace, %{status: status, progress: %{"pages" => 1}})
+      end
+
+      states = ~w(available scheduled retryable executing)
+
+      live =
+        for state <- states do
+          run = run.(:fetching)
+          {:ok, job} = %{run_id: run.id} |> FetchWorker.new() |> Oban.insert()
+          job |> Ecto.Changeset.change(state: state) |> Repo.update!()
+          run
+        end
+
+      gone = run.(:fetching)
+      {:ok, job} = %{run_id: gone.id} |> FetchWorker.new() |> Oban.insert()
+      job |> Ecto.Changeset.change(state: "discarded") |> Repo.update!()
+      fetched = run.(:fetched)
+
+      assert Fetch.give_up_stranded() == 1
+
+      assert %{status: :failed, error: "archive_failed"} = Repo.reload!(gone)
+      assert Repo.reload!(fetched).status == :fetched
+      assert live |> Enum.map(&Repo.reload!(&1).status) |> Enum.uniq() == [:fetching]
+    end
+  end
+
+  describe "retry_archive/1" do
+    test "enqueues one job, marked as the archive's, for later", ctx do
+      assert {:ok, %Oban.Job{conflict?: false}} = Fetch.retry_archive(ctx.run)
+      assert {:ok, %Oban.Job{conflict?: true}} = Fetch.retry_archive(ctx.run)
+
+      assert [job] = all_enqueued(worker: FetchWorker)
+      assert job.args == %{"run_id" => ctx.run.id, "archive" => true}
+      assert job.state == "scheduled"
+    end
+  end
+
+  describe "check/1" do
+    test "needs the connection while pages are left, and only the creator after them", ctx do
+      run = with_status(ctx.run, :fetching)
+      assert {:ok, %Run{}, connection} = Fetch.check(run.id)
+      assert connection.id == ctx.run.connection_id
+
+      from(c in Kanban.Imports.Connection, where: c.id == ^connection.id)
+      |> Repo.update_all(set: [api_token: nil])
+
+      assert {:fail, %Run{}, "token_missing"} = Fetch.check(run.id)
+
+      staged = run |> Ecto.Changeset.change(progress: %{"pages" => 1}) |> Repo.update!()
+      assert {:staged, %Run{}} = Fetch.check(staged.id)
+
+      staged |> Ecto.Changeset.change(created_by_id: ctx.member.id) |> Repo.update!()
+      assert {:fail, %Run{}, "not_allowed"} = Fetch.check(staged.id)
+    end
+
+    test "stops for a run that is gone or no longer fetching", ctx do
+      assert Fetch.check(ctx.run.id) == :stop
+      assert Fetch.check(0) == :stop
     end
   end
 
@@ -340,7 +420,16 @@ defmodule Kanban.Imports.FetchTest do
     end
   end
 
+  test "all_staged?/1 needs a committed page and no next one" do
+    assert Fetch.all_staged?(%Run{page_token: nil, progress: %{"pages" => 1}})
+
+    refute Fetch.all_staged?(%Run{page_token: "next", progress: %{"pages" => 1}})
+    refute Fetch.all_staged?(%Run{page_token: nil, progress: %{"pages" => 0}})
+    refute Fetch.all_staged?(%Run{page_token: nil, progress: %{}})
+  end
+
   test "error_codes/0 names every code a failed run can hold" do
+    assert "archive_failed" in Fetch.error_codes()
     assert "staging_limit" in Fetch.error_codes()
     assert "connection_missing" in Fetch.error_codes()
   end

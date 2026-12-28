@@ -79,7 +79,9 @@ store) is retried twice, 250 and then 500 milliseconds apart, before the
 upload or download fails. Each try waits at most 5 seconds to connect and
 30 seconds for each read, and an upload, a delete or an existence check also
 gives up after 60 seconds in all, so a store that sends its reply a byte at a
-time cannot hold the request. A download has no overall limit, since a large
+time cannot hold the request. The file of a Jira import's data is stored by a
+background job and can be far larger, so each try of that upload gets five
+minutes. A download has no overall limit, since a large
 file on a slow link takes as long as it takes. Redirects are never followed, so a misconfigured
 endpoint cannot send a signed request to another host. When the store
 refuses a request, the app log shows only the operation, the HTTP status
@@ -111,7 +113,7 @@ like an outage.
 |---|---|---|
 | `ATTACHMENTS_MAX_FILE_MB` | `25` | The largest single file, in mebibytes (25 means 26,214,400 bytes). |
 | `ATTACHMENTS_MAX_FILES_PER_TASK` | `20` | How many files one task can hold. |
-| `ATTACHMENTS_ORG_QUOTA_GB` | `10` | The total size of every file in one Organization, in gibibytes (10 means 10,737,418,240 bytes), including the source files its Jira imports' rewrites hold. A board outside any Organization, which can hold files only while plans are not enforced, has a quota of this size of its own. |
+| `ATTACHMENTS_ORG_QUOTA_GB` | `10` | The total size of every file in one Organization, in gibibytes (10 means 10,737,418,240 bytes), including the source files its Jira imports' rewrites hold and the archives of all the data its Jira imports fetched. An archive is stored even when the quota is full. A board outside any Organization, which can hold files only while plans are not enforced, has a quota of this size of its own. |
 
 Each must be a whole number of digits from 1 up to a ceiling: 5120 for
 `ATTACHMENTS_MAX_FILE_MB` (5 GiB, the largest single upload S3 accepts), 1000
@@ -229,6 +231,15 @@ needs no room of its own when the source counts against the same quota,
 because it replaces the source, unless the Organization is already past its
 quota.
 
+The archive of everything a Jira import fetched
+([Download all Jira data](imports.md#download-all-jira-data)) lives in the
+`import_archives` table, one per import, with a trigger of its own that does
+the same. Its key is `imports/<run id>/<uuid>`. The fetch job writes the file in a
+temporary directory under `EXPORT_DIR`
+([Where archives are stored](workspace-export.md#where-archives-are-stored-self-hosting)) before storing it, so
+that directory needs free space for the largest import, at most about 500 MB
+each.
+
 A file that a Jira import copies straight onto an imported task
 (`Kanban.Imports.Workers.AttachmentWorker`) is an ordinary attachment, on the
 task or on the one comment that embeds it
@@ -265,8 +276,8 @@ has a check constraint that keeps it at 0 or above.
 The triggers fire for `DELETE` statements only. Three things a database
 operator can do skip them and leave stored files that nothing will remove:
 
-- emptying `task_attachments` or `import_rewrite_files` with `TRUNCATE`,
-  which skips row triggers;
+- emptying `task_attachments`, `import_rewrite_files` or `import_archives` with
+  `TRUNCATE`, which skips row triggers;
 - deleting rows in a session with `session_replication_role = replica`,
   which skips ordinary triggers;
 - rolling back the migration that creates the attachment tables
@@ -274,11 +285,11 @@ operator can do skip them and leave stored files that nothing will remove:
   queue included, and leaves every stored file behind.
 
 None of these can happen through the app. If one has happened, reconcile the
-store: list the keys under `boards/` in the bucket or the local root, and
-for each key that no `task_attachments` or `import_rewrite_files` row names,
-insert a row into `attachment_blob_deletions` with that `storage_key` (its
+store: list the keys under `boards/` and `imports/` in the bucket or the local
+root, and for each key that no `task_attachments`, `import_rewrite_files` or
+`import_archives` row names, insert a row into `attachment_blob_deletions` with that `storage_key` (its
 `delete_after` defaults to now). The next cleanup run removes those files,
-and it skips any key a row in either table still names, so a key listed by
+and it skips any key a row in one of those tables still names, so a key listed by
 mistake is safe. After a rollback the tables are gone, so every stored file
 is left over: run the migration again and queue every key, or empty the
 bucket or the root directly.

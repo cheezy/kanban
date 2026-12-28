@@ -283,7 +283,8 @@ a file you expected can be missing. When Stride cannot tell which file an embed
 or a link means (its name is no file's, or two different files are embedded
 under a name only one file has), or could not read all of an issue's comments
 and worklogs, it leaves out every file of that issue. It can only know of restricted comments
-that the Jira account you connected with can read. The text to be rewritten
+that the Jira account you connected with can read, on issues the import keeps:
+the comments of a restricted issue that is not imported hide nothing on others. The text to be rewritten
 goes to your team's agent and its model provider.
 
 When you imported [restricted issues](#restricted-issues), those to be
@@ -554,11 +555,43 @@ The fetched data behind the counts is kept for 14 days after the import.
 After that, and after an undo, the report still shows the boards but no
 longer counts issues or files, and failed files can no longer be retried.
 
+### Download all Jira data
+
+When the fetch ends, Stride stores one file with every issue it fetched. **Download
+all Jira data** on the run page sends it from then on, also after the 14 days
+above. It is deleted when the import is cancelled, is undone or fails: an import
+fails when none of its boards could be written, so download the file before you
+press **Import** if you cannot do without it. Only an org-admin can download
+it, and each download is in the audit log.
+
+The file is `stride-jira-data-<run>.jsonl.gz`: gzip-compressed JSON lines, one
+issue per line, with its fields, comments, history and links, and the names and
+Jira addresses of its files but not the files themselves. It also holds the
+email addresses and account ids Jira gave for people, so treat it as you would
+a Jira export. It never holds the Jira API token.
+
+Long lists are cut as in the import itself: an issue keeps its newest 500
+comments, and of its work log only the entries Jira sends with a search, the
+first 20.
+
+A comment, work log entry or file restricted in Jira is only a mark that
+something was there. So is every change of a comment in the history, because
+Jira does not say there whether the comment was restricted. On an issue with a
+restricted work log entry, or with more than the 20 that were sent, every change
+of logged time in the history is a mark too. Issues the run did not fetch, such
+as restricted issues you did not choose to import, are not in it.
+
+The file counts towards the Organization's storage, though a full quota does not
+stop it. A run fetched before Stride kept this file has no button; start a new
+run to get one. If Stride cannot store the file, the fetch tries again for a
+while, then fails and says so.
+
 ### 9. Undo import
 
 **Undo import** on the run page deletes every board the run created and
 everything on them, the files copied from Jira included, and the run's links
-to Jira. Copying that is still going on stops. Before it runs, the
+to Jira. The file behind **Download all Jira data** is deleted too, so download it
+first if you want to keep it. Copying that is still going on stops. Before it runs, the
 confirmation lists the boards and anything that has changed on them since the
 import, such as added tasks, comments or tokens; if anything has, you type
 the first board's name to confirm. An imported task you moved to another board
@@ -584,7 +617,8 @@ page. The work already imported for that epic stays.
 - Every step is recorded in the Organization audit log as an `import_` event:
   the connection saved or deleted, the run started, imported or undone, each of
   the two choices about restricted issues when it is allowed, with the number of
-  issues, the bundle fetched or rebuilt, a source file downloaded, the draft
+  issues, all the Jira data downloaded, the bundle fetched or rebuilt, a source
+  file downloaded, the draft
   submitted, sent back or discarded, each rewrite signed off or left in Jira,
   and every action refused because the person is not an org-admin. A
   background job uses the rights of the person who created the import, so when
@@ -607,7 +641,7 @@ does not yet:
 - connect to Jira Data Center or sign in with OAuth: Jira Cloud with a
   classic API token only;
 - offer custom field mapping, or matching a person to a Stride user by hand;
-- change the mapping after **Import**, or download all the Jira data;
+- change the mapping after **Import**;
 - re-sync with Jira, finish a migration or mark issues moved to Stride.
 
 A run is limited to 20,000 issues, by Jira's approximate count when the fetch

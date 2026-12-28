@@ -4,13 +4,14 @@ defmodule Kanban.Attachments.BlobDeletion do
 
   Rows reach `attachment_blob_deletions` two ways:
 
-    * An `AFTER DELETE` trigger on `task_attachments`, and one on
-      `import_rewrite_files`, inserts one for every deleted row, whatever
-      deleted it (a direct delete, a cascade from its task, comment, rewrite
-      or board, or a bulk `Repo.delete_all`). Its `delete_after` is the
-      moment of the delete.
-    * The attachments context parks one before it stores an upload's blob,
-      with a later `delete_after`, and removes it once the row is inserted.
+    * An `AFTER DELETE` trigger on `task_attachments`, one on
+      `import_rewrite_files` and one on `import_archives` insert one for every
+      deleted row, whatever deleted it (a direct delete, a cascade from its
+      task, comment, rewrite, board or import run, or a bulk
+      `Repo.delete_all`). Its `delete_after` is the moment of the delete.
+    * Whatever stores a new blob parks one first
+      (`Kanban.Attachments.PendingBlob`), with a later `delete_after`, and
+      removes it once the row is inserted.
       If the process dies in between, the blob is still reclaimed once the
       grace period has passed.
 

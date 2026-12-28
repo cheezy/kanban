@@ -8,6 +8,7 @@ defmodule Kanban.Imports.Workers.FetchWorkerTest do
   import Kanban.AccountsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
+  import Kanban.RunArchiveFixtures, only: [archive_of: 1, archive_storage: 1]
   import Kanban.TelemetryHelpers
   import Kanban.WorkspacesFixtures
 
@@ -26,6 +27,10 @@ defmodule Kanban.Imports.Workers.FetchWorkerTest do
 
   @site "https://example-site.atlassian.net"
   @search "/rest/api/3/search/jql"
+
+  # The job stores an archive of what it fetched.
+  @moduletag :tmp_dir
+  setup :archive_storage
 
   setup do
     organization = organization_fixture()
@@ -233,7 +238,9 @@ defmodule Kanban.Imports.Workers.FetchWorkerTest do
       assert :ok = perform(run)
 
       assert Repo.reload!(run).status == :fetched
-      assert searches(JiraStub.requests()) == []
+      assert archive_of(run)
+      # Only the archive was left to do, and it needs nothing from Jira.
+      assert JiraStub.requests() == []
     end
 
     test "fails the run as jira_unavailable on its last attempt", %{run: run} do

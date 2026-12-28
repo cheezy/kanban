@@ -18,12 +18,12 @@ defmodule Kanban.Attachments.BlobCleanupWorker do
       minutes from the moment of that try, capped at one day, so a store
       outage is retried without being hammered.
 
-  A tombstone whose key a `task_attachments` row or an `import_rewrite_files`
-  row (a Jira rewrite's source file) still names is deleted without touching
-  the blob, so a stale tombstone (a pending upload whose grace period ran
-  out before its row committed, say) can never remove a file a live row
-  points at; when that row is deleted, its table's trigger queues the key
-  again.
+  A tombstone whose key a `task_attachments` row, an `import_rewrite_files`
+  row (a Jira rewrite's source file) or an `import_archives` row (a Jira
+  import's data archive) still names is deleted without touching the blob, so a
+  stale tombstone (a pending upload whose grace period ran out before its row
+  committed, say) can never remove a file a live row points at; when that row
+  is deleted, its table's trigger queues the key again.
 
   A tombstone whose `delete_after` is still in the future belongs to an upload
   in flight and is left alone.
@@ -36,7 +36,7 @@ defmodule Kanban.Attachments.BlobCleanupWorker do
   tombstone's `delete_after` moves out by the backoff, so a run that crashes
   after the claim only repeats an idempotent delete later. An upload commits
   its row only by removing its own pending tombstone while `attempts` is
-  still 0 (`Kanban.Attachments.Pipeline`), so an upload whose key the worker
+  still 0 (`Kanban.Attachments.PendingBlob`), so an upload whose key the worker
   has claimed is refused instead of committing a row whose blob is gone, and
   a row that commits first is seen by the claim. Checking once per batch
   before any delete removed the blob of an upload that committed mid-run, and
@@ -87,6 +87,7 @@ defmodule Kanban.Attachments.BlobCleanupWorker do
   alias Kanban.Attachments.Storage
   alias Kanban.Attachments.TaskAttachment
   alias Kanban.Imports.RewriteFile
+  alias Kanban.Imports.RunArchive
   alias Kanban.Repo
 
   require Logger
@@ -239,7 +240,7 @@ defmodule Kanban.Attachments.BlobCleanupWorker do
   # Every table whose rows name a blob must be asked here, or the worker
   # deletes a live file.
   defp key_in_use?(key) do
-    Enum.any?([TaskAttachment, RewriteFile], fn schema ->
+    Enum.any?([TaskAttachment, RewriteFile, RunArchive], fn schema ->
       from(row in schema, where: row.storage_key == ^key)
       |> Repo.exists?()
     end)

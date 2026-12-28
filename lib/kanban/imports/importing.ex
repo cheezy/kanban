@@ -34,7 +34,8 @@ defmodule Kanban.Imports.Importing do
   least one board was written, the failed boards listed, with its
   `import_run_imported` audit row (the boards written and the tasks on them,
   as the run's creator) in the same transaction, or `failed` with
-  `import_failed` when every board failed, its staging purged.
+  `import_failed` when every board failed, its staging and its archive
+  deleted.
 
   A run that settles as `imported` also enqueues, in the same transaction, one
   refresh of the daily throughput of the boards it wrote done work to, from its
@@ -56,6 +57,7 @@ defmodule Kanban.Imports.Importing do
   alias Kanban.Accounts.User
   alias Kanban.AuditLog
   alias Kanban.Imports
+  alias Kanban.Imports.Archive
   alias Kanban.Imports.Fetch
   alias Kanban.Imports.Paths
   alias Kanban.Imports.Planner
@@ -424,22 +426,24 @@ defmodule Kanban.Imports.Importing do
     cond do
       "pending" in statuses -> {:ok, run}
       "written" in statuses -> imported(run)
-      true -> all_failed(run)
+      true -> failed(run, "import_failed")
     end
   end
 
+  # Asked before the move: a move refused for the archived workspace would
+  # roll back this transaction, and the run could never settle.
   defp imported(run) do
-    case Queries.transition_run(run, :imported) do
-      {:ok, moved} ->
-        audit_imported(moved)
-        :ok = ThroughputRefresh.enqueue(moved)
-        {:ok, moved}
+    case Queries.lock_live_workspace(run.workspace_id) do
+      :ok -> move_to_imported(run)
+      {:error, :workspace_archived} -> failed(run, "workspace_archived")
+    end
+  end
 
-      {:error, :workspace_archived} ->
-        Queries.transition_run(run, :failed, error: "workspace_archived")
-
-      error ->
-        error
+  defp move_to_imported(run) do
+    with {:ok, moved} <- Queries.transition_run(run, :imported) do
+      audit_imported(moved)
+      :ok = ThroughputRefresh.enqueue(moved)
+      {:ok, moved}
     end
   end
 
@@ -467,10 +471,11 @@ defmodule Kanban.Imports.Importing do
     end
   end
 
-  # Nothing was written, so nothing needs the staged issues again.
-  defp all_failed(run) do
-    with {:ok, failed} <- Queries.transition_run(run, :failed, error: "import_failed"),
-         {:ok, _count} <- Staging.purge(failed) do
+  # The run ends here, so nothing needs the staged issues or the archive again.
+  defp failed(run, code) do
+    with {:ok, failed} <- Queries.transition_run(run, :failed, error: code),
+         {:ok, _count} <- Staging.purge(failed),
+         {:ok, _archives} <- Archive.delete(failed) do
       {:ok, failed}
     end
   end

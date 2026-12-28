@@ -58,6 +58,8 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Activity do
   leaves and the one it enters; another field's change has none, since its raw
   values are not status ids. A change of who may see the issue (its security
   level or *Restrict to*) is left out: it names what the issue is restricted to.
+  A change of a comment keeps who made it and when, not its text or id: Jira
+  logs a deleted comment's text and does not say whether it was restricted.
   """
   @spec transitions(term(), %{optional(String.t()) => Item.category()}) :: [Item.transition()]
   def transitions(histories, categories) when is_list(histories) do
@@ -153,7 +155,16 @@ defmodule Kanban.Imports.Sources.JiraCloud.Normalize.Activity do
       at: at,
       actor: actor
     }
+    |> drop_comment_text()
   end
+
+  defp drop_comment_text(%{field: field} = transition) when is_binary(field) do
+    if field |> String.trim() |> String.downcase() == "comment",
+      do: %{transition | from: nil, to: nil, from_id: nil, to_id: nil},
+      else: transition
+  end
+
+  defp drop_comment_text(transition), do: transition
 
   defp put_categories(%{field: "status"} = transition, categories) do
     Map.merge(transition, %{

@@ -593,6 +593,19 @@ defmodule Kanban.Attachments.Storage.S3Test do
       assert log =~ "attachment storage delete failed"
     end
 
+    test "a put may ask for a longer deadline, never for a shorter one" do
+      assert S3.put(@key, {:binary, "x"}, request_timeout: 10_000) == :ok
+
+      # Long enough for the 2-second reply; the 1 ms asked for is ignored.
+      put_config(request_timeout: 10_000)
+      assert S3.put(@key, {:binary, "x"}, request_timeout: 1) == :ok
+
+      put_config(request_timeout: 300)
+
+      assert {{:error, :storage_unavailable}, _log} =
+               with_log(fn -> S3.put(@key, {:binary, "x"}, request_timeout: 1) end)
+    end
+
     test "a download is not cut off by request_timeout" do
       assert {:ok, chunks} = S3.stream(@key)
       assert byte_size(read_all(chunks)) == 100

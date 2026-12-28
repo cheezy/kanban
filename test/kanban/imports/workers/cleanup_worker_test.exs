@@ -8,6 +8,7 @@ defmodule Kanban.Imports.Workers.CleanupWorkerTest do
   import Kanban.BoardsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
+  import Kanban.RunArchiveFixtures, only: [archive_of: 1, run_archive_fixture: 1]
   import Kanban.WorkspacesFixtures
 
   alias Kanban.AuditLog
@@ -18,6 +19,7 @@ defmodule Kanban.Imports.Workers.CleanupWorkerTest do
   alias Kanban.Imports.TaskLink
   alias Kanban.Imports.Workers.AttachmentWorker
   alias Kanban.Imports.Workers.CleanupWorker
+  alias Kanban.Imports.Workers.FetchWorker
   alias Kanban.Imports.Workers.ImportWorker
   alias Kanban.Imports.Workers.RewriteFileWorker
   alias Kanban.Imports.Workers.TaskFileWorker
@@ -85,6 +87,7 @@ defmodule Kanban.Imports.Workers.CleanupWorkerTest do
       failed = run_with_staging(ws, %{status: :failed})
       cancelled = run_with_staging(ws, %{status: :cancelled})
       fetching = run_with_staging(ws, %{status: :fetching})
+      {:ok, _job} = %{run_id: fetching.id} |> FetchWorker.new() |> Oban.insert()
       fetched = run_with_staging(ws, %{status: :fetched})
 
       assert :ok = run_job()
@@ -93,6 +96,30 @@ defmodule Kanban.Imports.Workers.CleanupWorkerTest do
       refute staged?(cancelled)
       assert staged?(fetching)
       assert staged?(fetched)
+    end
+  end
+
+  describe "Jira data archives" do
+    test "goes with an ended run, and outlives an imported run's staging", %{workspace: ws} do
+      cancelled = run_fixture(ws, %{status: :cancelled})
+      imported = run_with_staging(ws, %{status: :imported, imported_at: days_ago(400)})
+      for run <- [cancelled, imported], do: run_archive_fixture(run)
+
+      assert :ok = run_job()
+
+      assert archive_of(cancelled) == nil
+      refute staged?(imported)
+      assert archive_of(imported)
+    end
+
+    test "is kept in an archived workspace until the import is undone", ctx do
+      run = run_fixture(ctx.workspace, %{status: :imported, imported_at: days_ago(400)})
+      run_archive_fixture(run)
+
+      ctx.workspace |> Ecto.Changeset.change(archived_at: days_ago(100)) |> Repo.update!()
+
+      assert :ok = run_job()
+      assert archive_of(run)
     end
   end
 
@@ -178,6 +205,28 @@ defmodule Kanban.Imports.Workers.CleanupWorkerTest do
              ] = run |> Repo.reload!() |> Importing.board_entries()
 
       assert %Run{status: :importing} = Repo.reload!(run)
+    end
+
+    test "gives up a fetching run whose job is gone", %{workspace: ws} do
+      run = run_with_staging(ws, %{status: :fetching})
+
+      assert :ok = run_job()
+
+      assert %Run{status: :failed, error: "jira_unavailable"} = Repo.reload!(run)
+      refute staged?(run)
+    end
+
+    test "a run whose workspace was archived after a board was written does not stop the job",
+         %{workspace: ws} do
+      run = importing_run(ws, ["OPS", "STRA"])
+      :importing = Importing.record(run, "OPS", {:ok, %{board: %{id: 1}}})
+      run_archive_fixture(run)
+      ws |> Ecto.Changeset.change(archived_at: @now) |> Repo.update!()
+
+      assert :ok = run_job()
+
+      assert %Run{status: :failed, error: "workspace_archived"} = Repo.reload!(run)
+      assert archive_of(run) == nil
     end
   end
 

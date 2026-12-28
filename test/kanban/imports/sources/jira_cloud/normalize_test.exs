@@ -597,6 +597,25 @@ defmodule Kanban.Imports.Sources.JiraCloud.NormalizeTest do
                [{:todo, :review}, {:review, nil}, {nil, nil}]
     end
 
+    test "transitions/2 keeps who changed a comment and when, not its text or id" do
+      history = %{
+        "id" => "1",
+        "created" => "2026-01-01T10:00:00.000+0000",
+        "author" => %{"displayName" => "Ana"},
+        "items" => [
+          %{"field" => "Comment", "from" => "499", "fromString" => "Salaries", "to" => "500"},
+          %{"field" => "labels", "from" => "1", "fromString" => "Comment", "toString" => "b"}
+        ]
+      }
+
+      assert [comment, labels] = Activity.transitions([history], %{})
+
+      assert %{field: "Comment", from: nil, to: nil, from_id: nil, to_id: nil} = comment
+      assert comment.at == ~U[2026-01-01 10:00:00.000Z]
+      assert comment.actor.name == "Ana"
+      assert %{field: "labels", from: "Comment", to: "b", from_id: "1"} = labels
+    end
+
     test "transitions/2 sorts histories oldest first and skips malformed entries" do
       histories = [
         %{

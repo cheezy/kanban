@@ -833,6 +833,10 @@ defmodule KanbanWeb.Router do
     # controller re-checks org-admin of the export's own workspace on every
     # request, which the org-wide /org gate below could not express.
     get "/workspace/exports/:id/download", WorkspaceExportController, :download
+    # Everything a Jira import run fetched, as one file (W3213). Signed-in
+    # users only; the controller re-checks org-admin of the run's workspace on
+    # every request. A controller route, so it is outside the live_session.
+    get "/imports/:id/archive", ImportArchiveController, :download
     # An attachment's bytes (W2510). Signed-in users only; Kanban.Attachments
     # re-checks board access and the plan on every request, and the
     # controller hardens the response so a hostile file never runs here.

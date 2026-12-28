@@ -21,6 +21,7 @@ defmodule Kanban.Imports.SecurityTest do
   import Kanban.AccountsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
+  import Kanban.RunArchiveFixtures, only: [archive_storage: 1]
   import Kanban.TelemetryHelpers
   import Kanban.WorkspacesFixtures
 
@@ -69,6 +70,7 @@ defmodule Kanban.Imports.SecurityTest do
     import_connection_deleted: @common ++ [:connection_id, :reason],
     import_run_started: @common ++ [:run_id],
     import_run_imported: @common ++ [:run_id, :board_count, :task_count],
+    import_archive_downloaded: @common ++ [:run_id],
     import_run_undone: @common ++ [:run_id, :board_count, :task_count],
     import_restricted_opted_in: @common ++ [:run_id, :issue_count, :rewrite_allowed],
     import_bundle_fetched: @common ++ [:run_id, :rewrite_id, :token_id],
@@ -207,7 +209,9 @@ defmodule Kanban.Imports.SecurityTest do
   end
 
   describe "the Jira API token" do
-    setup :org_setup
+    # The fetch job stores an archive of what it fetched.
+    @describetag :tmp_dir
+    setup [:archive_storage, :org_setup]
 
     setup do
       original = Logger.level()

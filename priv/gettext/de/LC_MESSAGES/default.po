@@ -23628,6 +23628,34 @@ msgstr "Diese Neufassung wurde abgeschlossen."
 msgid "Written from issues that are not in the bundle: %{keys}"
 msgstr "Aus Issues geschrieben, die nicht im Paket sind: %{keys}"
 
+#: lib/kanban_web/live/import_live/archive_section.ex
+#, elixir-autogen, elixir-format
+msgid "Download all Jira data"
+msgstr "Alle Jira-Daten herunterladen"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Everything was fetched, but Stride could not store the file of your Jira data. Try again with a new import."
+msgstr "Alles wurde abgerufen, aber Stride konnte die Datei mit Ihren Jira-Daten nicht speichern. Versuchen Sie es mit einem neuen Import erneut."
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "The file of everything fetched from Jira is deleted too. To keep it, choose Download all Jira data first."
+msgstr "Die Datei mit allem, was aus Jira abgerufen wurde, wird ebenfalls gelöscht. Um sie zu behalten, wählen Sie zuerst „Alle Jira-Daten herunterladen“."
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira data archive downloaded"
+msgstr "Jira-Datenarchiv heruntergeladen"
+
+#: lib/kanban_web/live/import_live/archive_section.ex
+#, elixir-autogen, elixir-format
+msgid "Everything this import fetched: %{count} issue in one file (%{size}). It is deleted when the import is cancelled, is undone or fails."
+msgid_plural "Everything this import fetched: %{count} issues in one file (%{size}). It is deleted when the import is cancelled, is undone or fails."
+msgstr[0] "Alles, was dieser Import abgerufen hat: %{count} Vorgang in einer Datei (%{size}). Sie wird gelöscht, wenn der Import abgebrochen oder rückgängig gemacht wird oder fehlschlägt."
+msgstr[1] "Alles, was dieser Import abgerufen hat: %{count} Vorgänge in einer Datei (%{size}). Sie wird gelöscht, wenn der Import abgebrochen oder rückgängig gemacht wird oder fehlschlägt."
+
 #: lib/kanban_web/controllers/api/me/agent_row_text.ex
 #, elixir-autogen, elixir-format
 msgctxt "app agent row"

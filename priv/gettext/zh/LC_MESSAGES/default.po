@@ -23454,6 +23454,33 @@ msgstr "此重写已关闭。"
 msgid "Written from issues that are not in the bundle: %{keys}"
 msgstr "根据不在包中的问题编写：%{keys}"
 
+#: lib/kanban_web/live/import_live/archive_section.ex
+#, elixir-autogen, elixir-format
+msgid "Download all Jira data"
+msgstr "下载全部 Jira 数据"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Everything was fetched, but Stride could not store the file of your Jira data. Try again with a new import."
+msgstr "已获取全部内容，但 Stride 无法存储您的 Jira 数据文件。请通过新的导入重试。"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "The file of everything fetched from Jira is deleted too. To keep it, choose Download all Jira data first."
+msgstr "包含从 Jira 获取的全部内容的文件也会被删除。如需保留，请先选择“下载全部 Jira 数据”。"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira data archive downloaded"
+msgstr "已下载 Jira 数据归档"
+
+#: lib/kanban_web/live/import_live/archive_section.ex
+#, elixir-autogen, elixir-format
+msgid "Everything this import fetched: %{count} issue in one file (%{size}). It is deleted when the import is cancelled, is undone or fails."
+msgid_plural "Everything this import fetched: %{count} issues in one file (%{size}). It is deleted when the import is cancelled, is undone or fails."
+msgstr[0] "此导入获取的全部内容：%{count} 个事项，保存在一个文件中（%{size}）。导入被取消、撤销或失败时，该文件会被删除。"
+
 #: lib/kanban_web/controllers/api/me/agent_row_text.ex
 #, elixir-autogen, elixir-format
 msgctxt "app agent row"

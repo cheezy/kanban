@@ -4,7 +4,8 @@ defmodule KanbanWeb.ImportLive.UndoDialog do
   (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, section 13.7): the boards the run
   created, each with its task count, that are deleted with everything on
   them, and what has changed on them in Stride since the import, counted by
-  kind. When anything has, it asks for the first board's name before Undo.
+  kind. When anything has, it asks for the first board's name before Undo. It
+  also says that the run's Jira data archive goes, when there is one.
 
   Rendering only: `KanbanWeb.ImportLive.Show` loads the preview
   (`Kanban.Imports.undo_preview/2`, a `t:Kanban.Imports.Undo.preview/0`) and
@@ -17,6 +18,7 @@ defmodule KanbanWeb.ImportLive.UndoDialog do
 
   @doc "The confirmation dialog."
   attr :preview, :map, required: true, doc: "a `t:Kanban.Imports.Undo.preview/0`"
+  attr :archive?, :boolean, default: false, doc: "whether the run's Jira data can be downloaded"
   attr :form, Phoenix.HTML.Form, required: true
   attr :error, :string, default: nil
 
@@ -43,6 +45,15 @@ defmodule KanbanWeb.ImportLive.UndoDialog do
         <p style="margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;">
           {gettext(
             "These boards are deleted with everything on them: their tasks, comments, files, labels, members, API tokens and webhook endpoints. Boards the import did not create are not touched. This cannot be reversed."
+          )}
+        </p>
+        <p
+          :if={@archive?}
+          id="undo-import-archive"
+          style="margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
+        >
+          {gettext(
+            "The file of everything fetched from Jira is deleted too. To keep it, choose Download all Jira data first."
           )}
         </p>
 

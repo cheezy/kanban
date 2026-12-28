@@ -9,6 +9,8 @@ defmodule Kanban.Imports.Workers.CleanupWorker do
     * purges the staged items of every run imported more than
       `:staging_keep_days` (default 14) ago, and of every failed, cancelled
       or undone run;
+    * deletes the Jira data archive of every failed, cancelled or undone run
+      that still has one;
     * deletes the stored API token of every connection not used for
       `:credential_idle_days` (default 30), writing an
       `import_connection_deleted` audit event with reason `expired` and no
@@ -16,7 +18,9 @@ defmodule Kanban.Imports.Workers.CleanupWorker do
 
   Then, through `Kanban.Imports.Importing.give_up_stranded/0`, it gives up
   every board of an importing run whose job is gone, so the run settles
-  instead of staying importing for good.
+  instead of staying importing for good, and through
+  `Kanban.Imports.Fetch.give_up_stranded/0` every fetching run whose job is
+  gone.
 
   Last, through `Kanban.Imports.Rewrite.FileCopy.requeue_stranded/1`, it
   enqueues again the file copy of every rewrite left `preparing` whose job is
@@ -35,6 +39,7 @@ defmodule Kanban.Imports.Workers.CleanupWorker do
   use Oban.Worker, queue: :maintenance, max_attempts: 1
 
   alias Kanban.Imports.Attachments.Stranded
+  alias Kanban.Imports.Fetch
   alias Kanban.Imports.Importing
   alias Kanban.Imports.Retention
   alias Kanban.Imports.Rewrite.FileCopy
@@ -50,29 +55,33 @@ defmodule Kanban.Imports.Workers.CleanupWorker do
     now = run_time(args)
     settings = Application.get_env(:kanban, __MODULE__, [])
 
-    purged =
-      Retention.purge_staging(
-        now,
-        Keyword.get(settings, :staging_keep_days, @default_staging_keep_days)
-      )
-
-    expired =
-      Retention.expire_credentials(
-        now,
-        Keyword.get(settings, :credential_idle_days, @default_credential_idle_days)
-      )
-
+    purged = purge_staging(now, settings)
+    archives = Retention.purge_archives()
+    expired = expire_credentials(now, settings)
     stranded = Importing.give_up_stranded()
+    fetches = Fetch.give_up_stranded()
 
     requeued =
       FileCopy.requeue_stranded(now) + TaskFiles.requeue_stranded(now) + Stranded.requeue(now)
 
     Logger.info(
-      "Jira import cleanup: #{purged} staged items purged, #{expired} credentials expired, " <>
-        "#{stranded} stranded boards given up, #{requeued} file copies enqueued again"
+      "Jira import cleanup: #{purged} staged items purged, #{archives} archives deleted, " <>
+        "#{expired} credentials expired, " <>
+        "#{stranded} stranded boards and #{fetches} stranded fetches given up, " <>
+        "#{requeued} file copies enqueued again"
     )
 
     :ok
+  end
+
+  defp purge_staging(now, settings) do
+    keep_days = Keyword.get(settings, :staging_keep_days, @default_staging_keep_days)
+    Retention.purge_staging(now, keep_days)
+  end
+
+  defp expire_credentials(now, settings) do
+    idle_days = Keyword.get(settings, :credential_idle_days, @default_credential_idle_days)
+    Retention.expire_credentials(now, idle_days)
   end
 
   defp run_time(%{"now" => iso}) when is_binary(iso) do

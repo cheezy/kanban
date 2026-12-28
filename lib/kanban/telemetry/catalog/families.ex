@@ -183,6 +183,8 @@ defmodule Kanban.Telemetry.Catalog.Families do
     {:import_run_imported,
      [:user_id, :organization_id, :workspace_id, :run_id, :board_count, :task_count],
      "A Jira import run reached imported: the job that wrote its last destination board settled it, with at least one board written, in the same transaction. user_id is the run's creator, as whom the boards were written (none when that account was deleted); board_count is the boards written and task_count the tasks on them. No board name, Jira key or title is recorded."},
+    {:import_archive_downloaded, [:user_id, :organization_id, :workspace_id, :run_id],
+     "An org-admin downloaded the archive of everything a Jira import run fetched (Download all Jira data on its run page). user_id is the org-admin; run_id is the run. Written once the stored file is open, before it is sent. A HEAD and a refused request write no such row; no Jira key, title or content is recorded."},
     {:import_run_undone,
      [:user_id, :organization_id, :workspace_id, :run_id, :board_count, :task_count],
      "An org-admin undid an imported Jira run (Undo import on its run page): its jobs were cancelled and the boards it created were deleted with everything on them, along with its import links, in one transaction. user_id is the org-admin; board_count is the boards deleted and task_count the tasks on them. No board name, Jira key or title is recorded."},

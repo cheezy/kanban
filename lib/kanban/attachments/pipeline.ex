@@ -53,19 +53,14 @@ defmodule Kanban.Attachments.Pipeline do
   # :import event names no user: the row's uploader is the matched Jira author,
   # who did not act here.
 
-  import Ecto.Query, only: [from: 2]
-
   alias Ecto.Changeset
-  alias Kanban.Attachments.BlobDeletion
   alias Kanban.Attachments.Limits
+  alias Kanban.Attachments.PendingBlob
   alias Kanban.Attachments.Pipeline.Destination
   alias Kanban.Attachments.Storage
   alias Kanban.Attachments.Usage
   alias Kanban.Repo
 
-  # Longer than any realistic upload, so the cleanup worker never removes a
-  # blob that is still being stored.
-  @pending_grace_seconds 3_600
   @chunk_bytes 65_536
   @not_allowed "is not an allowed type"
   @fk_fields [:task_id, :comment_id, :rewrite_id, :uploaded_by_id]
@@ -345,7 +340,7 @@ defmodule Kanban.Attachments.Pipeline do
   end
 
   defp store(changeset, key, file, board_id, hooks) do
-    park_tombstone!(key)
+    PendingBlob.park!(key)
     content_type = Changeset.get_field(changeset, :content_type)
 
     case Storage.put(key, {:file, file.path}, content_type: content_type) do
@@ -353,17 +348,9 @@ defmodule Kanban.Attachments.Pipeline do
         changeset |> insert(key, file.size, board_id, hooks) |> discard_on_error(key)
 
       {:error, _reason} ->
-        discard(key)
+        PendingBlob.discard(key)
         {:error, :storage_unavailable}
     end
-  end
-
-  defp park_tombstone!(key) do
-    delete_after = DateTime.add(DateTime.utc_now(), @pending_grace_seconds, :second)
-
-    %BlobDeletion{}
-    |> BlobDeletion.changeset(%{storage_key: key, delete_after: delete_after})
-    |> Repo.insert!()
   end
 
   # The row's ids are server-set, so they are on the changeset's struct, never
@@ -374,7 +361,7 @@ defmodule Kanban.Attachments.Pipeline do
            {:ok, scope} <- Destination.lock(base, board_id),
            :ok <- check_limits(base, scope, size, hooks),
            {:ok, row} <- insert_row(changeset, hooks.after_insert),
-           :ok <- release_pending_tombstone(key) do
+           :ok <- PendingBlob.release(key) do
         {:ok, row}
       end
     end)
@@ -384,22 +371,6 @@ defmodule Kanban.Attachments.Pipeline do
     with {:ok, row} <- changeset |> Repo.insert() |> map_insert_error(),
          :ok <- after_insert.(row),
          do: {:ok, row}
-  end
-
-  # The row commits only if the upload's own pending tombstone is still
-  # untouched. The cleanup worker raises a tombstone's attempts when it
-  # claims the key, before it deletes the blob, so a claimed key means the
-  # blob may already be gone: the insert is rolled back and the blob
-  # discarded instead of committing a row with nothing behind it. A worker
-  # claim in progress holds the tombstone's row lock, so this delete waits
-  # for it.
-  defp release_pending_tombstone(key) do
-    query = from(d in BlobDeletion, where: d.storage_key == ^key and d.attempts == 0)
-
-    case Repo.delete_all(query) do
-      {0, _rows} -> {:error, :storage_unavailable}
-      {_count, _rows} -> :ok
-    end
   end
 
   # A task, comment, rewrite or uploader deleted between the checks and the
@@ -415,25 +386,8 @@ defmodule Kanban.Attachments.Pipeline do
   defp discard_on_error({:ok, _attachment} = result, _key), do: result
 
   defp discard_on_error({:error, _reason} = error, key) do
-    discard(key)
+    PendingBlob.discard(key)
     error
-  end
-
-  # No row references `key` here, so deleting the blob directly is safe. The
-  # tombstone goes only once the blob is gone; if the delete fails it stays,
-  # and the cleanup worker removes the blob after the grace period.
-  defp discard(key) do
-    case Storage.delete(key) do
-      :ok -> delete_tombstone(key)
-      {:error, _reason} -> :kept
-    end
-
-    :ok
-  end
-
-  defp delete_tombstone(key) do
-    query = from(d in BlobDeletion, where: d.storage_key == ^key)
-    Repo.delete_all(query)
   end
 
   defp report({:ok, row} = result, _base, board_id, source) do

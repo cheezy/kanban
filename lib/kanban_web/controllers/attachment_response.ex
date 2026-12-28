@@ -36,11 +36,16 @@ defmodule KanbanWeb.AttachmentResponse do
       this response (no page frames an attachment: thumbnails and the
       lightbox use `<img>`, which `frame-ancestors` does not govern),
       `private, no-store` caching and a `same-origin` resource policy.
+
+  A Jira import's data archive (`Kanban.Imports.RunArchive`,
+  `KanbanWeb.ImportArchiveController`) carries the same headers. Stride wrote
+  that file, so its type is fixed and its name is built from the run's id.
   """
 
   alias Kanban.Attachments.ContentType
   alias Kanban.Attachments.TaskAttachment
   alias Kanban.Imports.RewriteFile
+  alias Kanban.Imports.RunArchive
 
   @inline_types ~w(image/png image/jpeg image/gif image/webp)
   @fallback "attachment"
@@ -181,12 +186,25 @@ defmodule KanbanWeb.AttachmentResponse do
   def security_headers, do: @security_headers
 
   @doc """
-  Every response header for serving `attachment`, a task attachment or a
-  rewrite's source file, with `disposition`: the content type, the content
-  disposition and `security_headers/0`.
+  Every response header for serving `attachment`, a task attachment, a
+  rewrite's source file or a Jira data archive, with `disposition`: the
+  content type, the content disposition and `security_headers/0`. An archive
+  is always a download, and no `content-encoding` is sent for it: the gzip
+  file is what is downloaded, so a browser must not unpack it.
   """
-  @spec response_headers(TaskAttachment.t() | RewriteFile.t(), :attachment | :inline) ::
-          [{String.t(), String.t()}]
+  @spec response_headers(
+          TaskAttachment.t() | RewriteFile.t() | RunArchive.t(),
+          :attachment | :inline
+        ) :: [{String.t(), String.t()}]
+  def response_headers(%RunArchive{run_id: run_id}, :attachment) do
+    [
+      {"content-type", "application/gzip"},
+      {"content-disposition",
+       content_disposition(:attachment, "stride-jira-data-#{run_id}.jsonl.gz")}
+      | @security_headers
+    ]
+  end
+
   def response_headers(%struct{} = attachment, disposition)
       when struct in [TaskAttachment, RewriteFile] do
     [

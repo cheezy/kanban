@@ -23451,6 +23451,33 @@ msgstr "この書き直しは終了しました。"
 msgid "Written from issues that are not in the bundle: %{keys}"
 msgstr "バンドルにない課題から書かれています: %{keys}"
 
+#: lib/kanban_web/live/import_live/archive_section.ex
+#, elixir-autogen, elixir-format
+msgid "Download all Jira data"
+msgstr "Jira のデータをすべてダウンロード"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Everything was fetched, but Stride could not store the file of your Jira data. Try again with a new import."
+msgstr "すべて取得しましたが、Jira データのファイルを保存できませんでした。新しいインポートでもう一度お試しください。"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "The file of everything fetched from Jira is deleted too. To keep it, choose Download all Jira data first."
+msgstr "Jira から取得したすべてのデータのファイルも削除されます。残しておくには、先に「Jira のデータをすべてダウンロード」を選択してください。"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira data archive downloaded"
+msgstr "Jira データのアーカイブをダウンロード"
+
+#: lib/kanban_web/live/import_live/archive_section.ex
+#, elixir-autogen, elixir-format
+msgid "Everything this import fetched: %{count} issue in one file (%{size}). It is deleted when the import is cancelled, is undone or fails."
+msgid_plural "Everything this import fetched: %{count} issues in one file (%{size}). It is deleted when the import is cancelled, is undone or fails."
+msgstr[0] "このインポートで取得したすべてのデータ: %{count} 件の課題を 1 つのファイルにまとめています (%{size})。インポートをキャンセルするか取り消した場合、またはインポートが失敗した場合に削除されます。"
+
 #: lib/kanban_web/controllers/api/me/agent_row_text.ex
 #, elixir-autogen, elixir-format
 msgctxt "app agent row"

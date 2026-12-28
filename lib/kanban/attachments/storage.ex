@@ -30,7 +30,8 @@ defmodule Kanban.Attachments.Storage do
   adapter as an outage.
 
   This module knows nothing about tasks, boards or the database. Key layout
-  is decided by its caller, `Kanban.Attachments`.
+  is decided by its callers, `Kanban.Attachments` and, for a Jira import's
+  data archive, `Kanban.Imports.Archive`.
 
   Results:
 
@@ -107,8 +108,10 @@ defmodule Kanban.Attachments.Storage do
 
   @doc """
   Stores `source` under `key`. `opts` may carry `content_type:`, which an
-  adapter that records one (S3) sends with the object. A source that is not
-  a `{:file, path}` or `{:binary, iodata}` tuple is a programming error and
+  adapter that records one (S3) sends with the object, and `request_timeout:`,
+  the milliseconds one try of a large file may take, for an adapter that
+  sends it over the network (S3); it never shortens that adapter's own
+  setting. A source that is not a `{:file, path}` or `{:binary, iodata}` tuple is a programming error and
   raises `FunctionClauseError`.
   """
   @spec put(term(), source(), keyword()) :: :ok | {:error, reason()}

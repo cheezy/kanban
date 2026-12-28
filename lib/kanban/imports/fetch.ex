@@ -18,7 +18,8 @@ defmodule Kanban.Imports.Fetch do
       transaction: a job is never enqueued for a run that did not move, and a
       run never moves without its job.
     * `cancel_run/3` locks the run, moves it from the status it holds now to
-      `cancelled` and purges its staging in one transaction, then cancels its
+      `cancelled` and deletes its staging and its archive
+      (`Kanban.Imports.Archive`) in one transaction, then cancels its
       waiting or running job. A page the job is writing at that moment finds
       the run no longer fetching and stages nothing
       (`Kanban.Imports.Staging.upsert_page/3`).
@@ -48,6 +49,7 @@ defmodule Kanban.Imports.Fetch do
   alias Kanban.Accounts.User
   alias Kanban.AuditLog
   alias Kanban.Imports
+  alias Kanban.Imports.Archive
   alias Kanban.Imports.Connection
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Run
@@ -62,8 +64,9 @@ defmodule Kanban.Imports.Fetch do
   @error_codes ~w(
     staging_limit unauthorized forbidden token_missing connection_missing not_allowed
     rate_limited jira_unavailable jira_refused not_found unsafe_site invalid_response
-    invalid_query invalid_scope workspace_archived
+    invalid_query invalid_scope workspace_archived archive_failed
   )
+  @archive_retry_seconds 60
 
   @typedoc """
   The fixed code a failed run's `error` holds. Each names a cause the run
@@ -168,13 +171,15 @@ defmodule Kanban.Imports.Fetch do
   end
 
   @doc """
-  Cancels a `draft`, `fetching` or `fetched` run and purges its staging:
+  Cancels a `draft`, `fetching` or `fetched` run and deletes what it fetched:
   see the moduledoc.
 
   The role is checked as the action of the move from the status the caller
   holds (`Kanban.Imports.Run.edge/2`); the move itself starts from the
   status the run has when locked, so a Cancel from a page that still showed
-  `fetching` also cancels a run the job has just moved to `fetched`.
+  `fetching` also cancels a run the job has just moved to `fetched`. A run
+  whose import has been started meanwhile is left alone: cancelling it would
+  delete its archive and leave the boards already written without an Undo.
 
   Returns `{:ok, run}`, `{:error, :invalid_transition}` for a run that can
   no longer be cancelled, `{:error, :stale}` when the run is gone, or a
@@ -208,9 +213,14 @@ defmodule Kanban.Imports.Fetch do
       nil ->
         {:error, :stale}
 
+      # Its boards may be written already, and only Undo removes those.
+      %Run{status: :importing} ->
+        {:error, :invalid_transition}
+
       %Run{} = current ->
         with {:ok, cancelled} <- Queries.transition_run(current, :cancelled),
-             {:ok, _count} <- Staging.purge(cancelled) do
+             {:ok, _count} <- Staging.purge(cancelled),
+             {:ok, _archives} <- Archive.delete(cancelled) do
           {:ok, cancelled}
         end
     end
@@ -236,22 +246,34 @@ defmodule Kanban.Imports.Fetch do
   `fetching`, re-checks its creator's rights and loads the connection with
   its credential.
 
-  Returns `{:ok, run, connection}`, `:stop` when the run is gone or no longer
+  Returns `{:ok, run, connection}`, `{:staged, run}` when every page is staged
+  and only `finish/1` is left, `:stop` when the run is gone or no longer
   fetching (cancelled, or finished by an earlier attempt), or `{:fail, run,
   code}` when the run cannot go on: the creator may no longer fetch
   (`not_allowed`), or the connection (`connection_missing`) or its token
-  (`token_missing`) is gone.
+  (`token_missing`) is gone. A run that is all staged needs nothing more from
+  Jira, so its connection and token are not looked at.
   """
   @spec check(integer()) ::
-          {:ok, Run.t(), Connection.t()} | :stop | {:fail, Run.t(), error_code()}
+          {:ok, Run.t(), Connection.t()}
+          | {:staged, Run.t()}
+          | :stop
+          | {:fail, Run.t(), error_code()}
   def check(run_id) when is_integer(run_id) do
     case Queries.get_run_by_id(run_id) do
-      %Run{status: :fetching} = run -> check_rights(run)
+      %Run{status: :fetching} = run -> check_rights(run, all_staged?(run))
       _gone_or_moved -> :stop
     end
   end
 
-  defp check_rights(run) do
+  defp check_rights(run, true) do
+    case creator_workspace(run, :fetch) do
+      {:ok, _creator, _workspace} -> {:staged, run}
+      {:error, code} -> {:fail, run, code}
+    end
+  end
+
+  defp check_rights(run, false) do
     case connection_for(run, :fetch) do
       {:ok, %{connection: connection}} -> {:ok, run, connection}
       {:error, code} -> {:fail, run, code}
@@ -355,16 +377,31 @@ defmodule Kanban.Imports.Fetch do
   end
 
   @doc """
-  Moves the fetched run to `fetched` and broadcasts it. A run another
-  request moved meanwhile is left as it is; a run whose workspace was
-  archived meanwhile fails with `workspace_archived`. Returns the outcome.
+  Whether every page of `run`'s fetch is staged, so only `finish/1` is left:
+  at least one page committed, and the last one named no next page.
   """
-  @spec finish(Run.t()) :: :fetched | :failed | :cancelled
+  @spec all_staged?(Run.t()) :: boolean()
+  def all_staged?(%Run{page_token: page_token, progress: progress}),
+    do: is_nil(page_token) and Map.get(progress, "pages", 0) > 0
+
+  @doc """
+  Stores the archive of everything the run fetched, moves the run to
+  `fetched` in the same transaction as the archive's row
+  (`Kanban.Imports.Archive.store/2`), and broadcasts it. A run another
+  request moved meanwhile is left as it is, without an archive; a run whose
+  workspace was archived meanwhile fails with `workspace_archived`. Returns
+  the outcome, or `{:error, :archive_unavailable}` when the archive could not
+  be stored: the run is still `fetching`, and calling this again may work.
+  """
+  @spec finish(Run.t()) :: :fetched | :failed | :cancelled | {:error, :archive_unavailable}
   def finish(%Run{} = run) do
-    case Queries.transition_run(run, :fetched) do
+    case Archive.store(run, fn -> Queries.transition_run(run, :fetched) end) do
       {:ok, fetched} ->
         broadcast(fetched)
         :fetched
+
+      {:error, :archive_unavailable} = error ->
+        error
 
       {:error, :workspace_archived} ->
         fail(run, "workspace_archived")
@@ -402,16 +439,54 @@ defmodule Kanban.Imports.Fetch do
   end
 
   @doc """
-  Settles the run `run_id` as `failed` with `jira_unavailable` when it is
-  still `fetching`: for a job that crashed on its last attempt, so its run is
-  not left fetching. Anything else is left as it is. Returns the outcome.
+  Settles the run `run_id` as `failed` when it is still `fetching`: for a job
+  that crashed on its last attempt, so its run is not left fetching. The code
+  is `archive_failed` once every page is staged, and `jira_unavailable`
+  before. Anything else is left as it is. Returns the outcome.
   """
   @spec give_up(integer()) :: :failed | :cancelled | :skipped
   def give_up(run_id) when is_integer(run_id) do
     case Queries.get_run_by_id(run_id) do
-      %Run{status: :fetching} = run -> fail(run, "jira_unavailable")
+      %Run{status: :fetching} = run -> fail(run, given_up(run))
       _gone_or_moved -> :skipped
     end
+  end
+
+  defp given_up(run),
+    do: if(all_staged?(run), do: "archive_failed", else: "jira_unavailable")
+
+  @doc """
+  Gives up (`give_up/1`) every run still `fetching` whose job is gone: one
+  whose last attempt was killed or timed out, which the job itself cannot
+  see. A run whose job waits, retries or runs is left alone. For the daily
+  `Kanban.Imports.Workers.CleanupWorker`. Returns how many it gave up.
+  """
+  @spec give_up_stranded() :: non_neg_integer()
+  def give_up_stranded do
+    live =
+      from(j in Oban.Job,
+        where:
+          j.worker == ^Oban.Worker.to_string(FetchWorker) and
+            j.state in ["available", "scheduled", "retryable", "executing"] and
+            fragment("(?->>'run_id')::bigint", j.args) == parent_as(:run).id
+      )
+
+    from(r in Run, as: :run, where: r.status == :fetching and not exists(live), select: r.id)
+    |> Repo.all()
+    |> Enum.count(&(give_up(&1) == :failed))
+  end
+
+  @doc """
+  Enqueues a job of its own for the archive of `run`, all of whose pages are
+  staged, for a fetch job that has no attempt left: how often Jira failed
+  must not decide how often storing the file is tried. Its `archive` argument
+  says it is that job, so it happens once.
+  """
+  @spec retry_archive(Run.t()) :: {:ok, Oban.Job.t()} | {:error, term()}
+  def retry_archive(%Run{id: run_id}) do
+    %{run_id: run_id, archive: true}
+    |> FetchWorker.new(schedule_in: @archive_retry_seconds)
+    |> Oban.insert()
   end
 
   # Re-reads the person and the run's workspace, then checks the role for

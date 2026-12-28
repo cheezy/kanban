@@ -5,7 +5,7 @@ defmodule KanbanWeb.ImportLive.RunMessagesTest do
   alias KanbanWeb.ImportLive.RunMessages
 
   @codes ~w(staging_limit unauthorized forbidden invalid_query connection_missing not_allowed
-            rate_limited workspace_archived import_failed)
+            rate_limited workspace_archived import_failed archive_failed)
 
   test "status_label/1 names every status a run can have, each differently" do
     labels = Enum.map(Run.statuses(), &RunMessages.status_label/1)

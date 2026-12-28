@@ -59,8 +59,9 @@ defmodule Kanban.Imports.Undo do
        table queues their blobs for removal
        (`Kanban.Attachments.BlobDeletion`). Nothing is queued to copy them
        again, and a retry of the failed ones finds the run undone;
-    8. purges what is left of the run's staging and writes the
-       `import_run_undone` audit row.
+    8. purges what is left of the run's staging, deletes its archive
+       (`Kanban.Imports.Archive`), whose file is then queued for removal in
+       the same way, and writes the `import_run_undone` audit row.
 
   After commit, and only then, the run's page is told the run moved, each
   deleted board's page is told it changed, and `[:kanban, :import,
@@ -77,6 +78,7 @@ defmodule Kanban.Imports.Undo do
   alias Kanban.Boards.BoardTelemetry
   alias Kanban.Imports
   alias Kanban.Imports.AccountLocks
+  alias Kanban.Imports.Archive
   alias Kanban.Imports.Fetch
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Rewrite
@@ -211,10 +213,16 @@ defmodule Kanban.Imports.Undo do
          :ok <- ThroughputRefresh.enqueue_undo(undone, boards),
          :ok <- delete_links(undone),
          :ok <- delete_boards(boards, actor),
-         {:ok, _purged} <- Staging.purge(undone) do
+         :ok <- delete_jira_data(undone) do
       audit(undone, actor, workspace, boards)
       {:ok, undone}
     end
+  end
+
+  defp delete_jira_data(undone) do
+    with {:ok, _purged} <- Staging.purge(undone),
+         {:ok, _archives} <- Archive.delete(undone),
+         do: :ok
   end
 
   defp lock_accounts(%Run{id: run_id}, workspace) do

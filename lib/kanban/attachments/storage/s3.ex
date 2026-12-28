@@ -49,6 +49,8 @@ defmodule Kanban.Attachments.Storage.S3 do
       read. A put, a delete and a HEAD also have an overall deadline,
       `request_timeout` (60 seconds), so a store that trickles its reply
       cannot hold the call; a download has none, since its body is the file.
+      A put of a large file may ask for longer with its own
+      `request_timeout:` option, never for less.
     * An endpoint whose host is an IPv6 address is refused, with the reason
       `:ipv6_endpoint_unsupported` in the log, because Req signs and sends
       its Host header without the brackets. Use a host name for it instead.
@@ -178,15 +180,16 @@ defmodule Kanban.Attachments.Storage.S3 do
 
   defp upload(key, body, headers, opts) do
     headers = [{"content-type", content_type(opts)} | headers]
+    extra = [body: body, headers: headers] ++ Keyword.take(opts, [:request_timeout])
 
-    case request(:put, key, body: body, headers: headers) do
-      {:ok, %Req.Response{status: status}} when status in 200..299 -> :ok
-      {:ok, %Req.Response{status: status}} -> log_status(:put, status)
-      {:error, reason} -> log_failure(:put, reason)
-    end
+    :put |> request(key, extra) |> put_result()
   rescue
     SourceChanged -> log_failure(:put, :source_changed)
   end
+
+  defp put_result({:ok, %Req.Response{status: status}}) when status in 200..299, do: :ok
+  defp put_result({:ok, %Req.Response{status: status}}), do: log_status(:put, status)
+  defp put_result({:error, reason}), do: log_failure(:put, reason)
 
   # A file's content-length is its size when it was checked, and the body is
   # read from disk only as it is sent. A file that grew in between used to
@@ -243,8 +246,8 @@ defmodule Kanban.Attachments.Storage.S3 do
   defp sign_and_send(method, key, config, extra) do
     [method: method, url: object_url(config, key), aws_sigv4: sigv4(config)]
     |> Keyword.merge(base_options())
-    |> Keyword.merge(deadline(method, config))
     |> Keyword.merge(extra)
+    |> Keyword.merge(deadline(method, config, extra))
     |> Keyword.merge(Keyword.get(config, :req_options, []))
     |> Req.request()
   end
@@ -282,11 +285,14 @@ defmodule Kanban.Attachments.Storage.S3 do
   # cleanup worker's single queue slot) for as long as it kept trickling.
   # A put, a delete and a HEAD get only a short reply, so each attempt also
   # has an overall deadline. A download is left unbounded: its body is the
-  # file, and a large one on a slow link takes as long as it takes.
-  defp deadline(:get, _config), do: []
+  # file, and a large one on a slow link takes as long as it takes. A put may
+  # ask for more than the configured deadline, never for less.
+  defp deadline(:get, _config, _extra), do: []
 
-  defp deadline(_method, config),
-    do: [request_timeout: Keyword.get(config, :request_timeout, @default_request_timeout)]
+  defp deadline(_method, config, extra) do
+    configured = Keyword.get(config, :request_timeout, @default_request_timeout)
+    [request_timeout: max(configured, Keyword.get(extra, :request_timeout, 0))]
+  end
 
   defp sigv4(config) do
     [

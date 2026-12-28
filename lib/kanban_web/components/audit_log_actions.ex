@@ -154,6 +154,9 @@ defmodule KanbanWeb.AuditLogActions do
   def action_label("import_run_imported"),
     do: pgettext("audit action", "Jira import written")
 
+  def action_label("import_archive_downloaded"),
+    do: pgettext("audit action", "Jira data archive downloaded")
+
   def action_label("import_run_undone"),
     do: pgettext("audit action", "Jira import undone")
 

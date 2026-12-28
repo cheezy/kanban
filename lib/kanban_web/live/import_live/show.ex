@@ -38,7 +38,8 @@ defmodule KanbanWeb.ImportLive.Show do
   on them in Stride, asking for the first board's name when anything has;
   then `Kanban.Imports.undo_run/3` re-reads the user and the role and undoes
   it. A run or a rewrite that moves on while its dialog is open closes the
-  dialog, and the page says why.
+  dialog, and the page says why. **Download all Jira data** is
+  `KanbanWeb.ImportLive.ArchiveSection`.
 
   Hidden behind the `:jira_import` flag like the other import pages. Anyone
   but an org-admin who may import into the destination workspace is
@@ -54,6 +55,7 @@ defmodule KanbanWeb.ImportLive.Show do
 
   alias Kanban.Imports
   alias Kanban.Imports.Paths
+  alias KanbanWeb.ImportLive.ArchiveSection
   alias KanbanWeb.ImportLive.Refusal
   alias KanbanWeb.ImportLive.RewriteActions
   alias KanbanWeb.ImportLive.RewriteList
@@ -100,7 +102,8 @@ defmodule KanbanWeb.ImportLive.Show do
   end
 
   # Only a run past Import has rewrites. The groups' staging details are
-  # kept, so a reload reads staging only when a new group appears.
+  # kept, so a reload reads staging only when a new group appears or the
+  # mapping's version changes.
   defp load_rewrites(%{assigns: %{run: %{status: status}}} = socket)
        when status in [:importing, :imported, :failed] do
     %{current_scope: scope, run: run, rewrite_groups: known} = socket.assigns
@@ -123,7 +126,8 @@ defmodule KanbanWeb.ImportLive.Show do
   defp load_rewrites(socket),
     do: socket |> assign(rewrites: [], rewrite_groups: %{}) |> keep_leaving()
 
-  defp load_lists(socket), do: socket |> load_rewrites() |> load_report()
+  defp load_lists(socket),
+    do: socket |> load_rewrites() |> load_report() |> ArchiveSection.load()
 
   # Only a run past Import has a report; it is built again on each run
   # broadcast, so it follows the boards as they finish.
@@ -282,6 +286,7 @@ defmodule KanbanWeb.ImportLive.Show do
     {:noreply,
      socket
      |> assign(:run, run)
+     |> load_lists()
      |> put_flash(:info, gettext("Import cancelled. The data it fetched was deleted."))}
   end
 
