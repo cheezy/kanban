@@ -9,7 +9,6 @@ defmodule KanbanWeb.TaskLive.FormComponentTest do
 
   alias Kanban.Schemas.Task.BehaviourTestRow
   alias Kanban.Tasks
-  alias KanbanWeb.TaskLive.Form.Save
   alias KanbanWeb.TaskLive.FormComponent
 
   describe "responsive layout (W1391)" do
@@ -1580,6 +1579,154 @@ defmodule KanbanWeb.TaskLive.FormComponentTest do
     end
   end
 
+  describe "clearing the last value of a list or a section (D592)" do
+    setup :register_and_log_in_user
+
+    for {field, event, row} <- [
+          {:key_files, "remove-key-file", %{file_path: "lib/a.ex", position: 0}},
+          {:verification_steps, "remove-verification-step",
+           %{step_type: "command", step_text: "mix test", position: 0}}
+        ] do
+      test "removing the last row of #{field} is saved", %{conn: conn, user: user} do
+        task = editable_task(user, %{unquote(field) => [unquote(Macro.escape(row))]})
+        assert [_row] = task |> Kanban.Repo.reload!() |> Map.fetch!(unquote(field))
+
+        view = open_edit(conn, task)
+        view |> element(~s(#task-form button[phx-click="#{unquote(event)}"])) |> render_click()
+        view |> form("#task-form") |> render_submit()
+
+        assert task |> Kanban.Repo.reload!() |> Map.fetch!(unquote(field)) == []
+      end
+    end
+
+    test "removing every behaviour test row is saved", %{conn: conn, user: user} do
+      rows =
+        for {category, position} <- Enum.with_index(BehaviourTestRow.categories()) do
+          %{
+            category: category,
+            behaviour: "Works",
+            test_name: "works",
+            type: "unit",
+            status: "planned",
+            position: position
+          }
+        end
+
+      task = editable_task(user, %{behaviour_test_matrix: rows})
+      assert length(Kanban.Repo.reload!(task).behaviour_test_matrix) == length(rows)
+      view = open_edit(conn, task)
+      remove = ~s(#task-form button[phx-click="remove-behaviour-test-row"][phx-value-index="0"])
+      for _row <- rows, do: view |> element(remove) |> render_click()
+      view |> form("#task-form") |> render_submit()
+
+      assert Kanban.Repo.reload!(task).behaviour_test_matrix == []
+    end
+
+    test "a row added after the last one was removed is saved alone", %{conn: conn, user: user} do
+      task = editable_task(user, %{key_files: [%{file_path: "lib/a.ex", position: 0}]})
+      view = open_edit(conn, task)
+      view |> element(~s(#task-form button[phx-click="remove-key-file"])) |> render_click()
+      view |> element(~s(#task-form button[phx-click="add-key-file"])) |> render_click()
+      refute has_element?(view, "#task-form [name='task[key_files][]']")
+
+      view
+      |> form("#task-form", task: %{key_files: %{"0" => %{file_path: "lib/b.ex"}}})
+      |> render_submit()
+
+      assert [%{file_path: "lib/b.ex"}] = Kanban.Repo.reload!(task).key_files
+    end
+
+    test "clearing the only agent name keeps its section open and is saved with its other edits",
+         %{conn: conn, user: user} do
+      task = editable_task(user, %{created_by_agent: "Claude"})
+      view = open_edit(conn, task)
+      typed = %{created_by_agent: "", completion_summary: "Written after clearing"}
+      view |> form("#task-form", task: %{created_by_agent: ""}) |> render_change()
+      assert has_element?(view, "#task-form [name='task[created_by_agent]']")
+      view |> form("#task-form", task: typed) |> render_submit()
+
+      assert %{created_by_agent: nil, completion_summary: "Written after clearing"} =
+               Kanban.Repo.reload!(task)
+    end
+
+    test "clearing the only actual metric keeps its section open and is saved with its other edits",
+         %{conn: conn, user: user} do
+      task = editable_task(user, %{time_spent_minutes: 30})
+      view = open_edit(conn, task)
+      view |> form("#task-form", task: %{time_spent_minutes: ""}) |> render_change()
+      assert has_element?(view, "#task-form [name='task[time_spent_minutes]']")
+
+      view
+      |> form("#task-form", task: %{time_spent_minutes: "", actual_files_changed: "lib/a.ex"})
+      |> render_submit()
+
+      assert %{time_spent_minutes: nil, actual_files_changed: "lib/a.ex"} =
+               Kanban.Repo.reload!(task)
+    end
+
+    defp editable_task(user, attrs) do
+      visible = Map.new(~w[key_files verification_steps behaviour_test_matrix], &{&1, true})
+
+      {:ok, board} =
+        user
+        |> ai_optimized_board_fixture()
+        |> Kanban.Boards.update_field_visibility(visible, user)
+
+      column = board |> Kanban.Columns.list_columns() |> hd()
+      column |> task_fixture(attrs) |> Kanban.Repo.preload(column: :board)
+    end
+
+    defp open_edit(conn, task) do
+      {:ok, view, _html} = live(conn, ~p"/boards/#{task.column.board}/tasks/#{task}/edit")
+      view
+    end
+  end
+
+  describe "a save event with forged fields (D592)" do
+    setup :register_and_log_in_user
+
+    test "form component: pushing a save event with forged owner and target fields leaves them unchanged",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      goal = task_fixture(column_fixture(board), %{title: "Mine", type: :goal})
+      stranger = user_fixture()
+      target = Kanban.TargetsFixtures.delivery_target_fixture(stranger)
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/tasks/#{goal}/edit")
+
+      view
+      |> element("#task-form")
+      |> render_submit(%{
+        "task" => %{
+          "title" => "Still mine",
+          "created_by_id" => stranger.id,
+          "completed_by_id" => stranger.id,
+          "target_id" => target.id
+        }
+      })
+
+      saved = Kanban.Repo.reload!(goal)
+      assert saved.title == "Still mine"
+
+      assert {saved.created_by_id, saved.completed_by_id, saved.target_id} ==
+               {goal.created_by_id, nil, nil}
+    end
+
+    test "changing one field of a new task shows no error on the title nobody has used yet",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      column = column_fixture(board)
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/columns/#{column}/tasks/new")
+      form = element(view, "#task-form")
+
+      unused = %{"title" => "", "_unused_title" => "", "description" => "Typed"}
+      refute render_change(form, %{"task" => unused}) =~ "can&#39;t be blank"
+
+      assert render_change(form, %{"task" => Map.delete(unused, "_unused_title")}) =~
+               "can&#39;t be blank"
+    end
+  end
+
   describe "handle_event save for edit task keeps unedited map keys" do
     test "a save keeps testing_strategy keys the form has no inputs for" do
       user = user_fixture()
@@ -3056,35 +3203,6 @@ defmodule KanbanWeb.TaskLive.FormComponentTest do
       refute Map.has_key?(socket.assigns.form.source.changes, :review_status)
       assert Ecto.Changeset.get_field(socket.assigns.form.source, :review_status) == :pending
     end
-
-    test "drop_review_fields/1 drops the verdict and attribution under string or atom keys" do
-      params = %{
-        "title" => "Kept",
-        "review_status" => "approved",
-        "reviewed_at" => "1999-01-01T00:00:00Z",
-        "reviewed_by_id" => 999,
-        :review_status => :approved,
-        :reviewed_at => ~U[1999-01-01 00:00:00Z],
-        :reviewed_by_id => 999,
-        "review_notes" => "forged notes",
-        :review_notes => "forged notes",
-        "description" => "kept too"
-      }
-
-      assert Save.drop_review_fields(params) == %{
-               "title" => "Kept",
-               "description" => "kept too"
-             }
-
-      assert Save.drop_review_fields(%{}) == %{}
-    end
-
-    test "drop_created_via/1 drops created_via under string or atom keys" do
-      params = %{"title" => "Kept", "created_via" => "mobile", :created_via => :mobile}
-
-      assert Save.drop_created_via(params) == %{"title" => "Kept"}
-      assert Save.drop_created_via(%{}) == %{}
-    end
   end
 
   describe "the read-only Review Status field" do
@@ -4228,13 +4346,6 @@ defmodule KanbanWeb.TaskLive.FormComponentTest do
 
       refute socket.assigns[:error_message]
       Kanban.Repo.get_by!(Tasks.Task, title: "Forged")
-    end
-
-    test "drop_completed_at/1 drops the string and the atom key and keeps the rest" do
-      params = %{"completed_at" => @forged, "status" => "completed", completed_at: @forged}
-
-      assert Save.drop_completed_at(params) == %{"status" => "completed"}
-      assert Save.drop_completed_at(%{}) == %{}
     end
 
     test "an edit that completes the task gets the server's time, not the submitted one", ctx do

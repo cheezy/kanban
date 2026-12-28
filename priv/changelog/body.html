@@ -879,6 +879,29 @@
               of your commands.
             </li>
             <li>
+              <strong>Removing the last row of a list in the task form is
+              saved.</strong> Removing the only key file, verification step or
+              behaviour/test matrix row and saving said the task was updated,
+              but the row came back. It is now removed.
+            </li>
+            <li>
+              <strong>Clearing an agent name or an actual metric keeps its
+              section open.</strong> When you cleared the only value in
+              <strong>Agent Tracking</strong> or
+              <strong>Actual Metrics</strong>, the whole section went away and
+              everything you had changed in it was lost on save. The section now
+              stays, and its changes are saved.
+            </li>
+            <li>
+              <strong>The task form saves only the fields it shows.</strong> A
+              member who altered the request behind the form could name any
+              other person as a task's creator or as the one who completed it,
+              change when it was claimed, or link a goal to another
+              organization's delivery target. These values are now ignored when
+              you create or edit a task, and an edit leaves a goal's target as
+              it is. Everything you can see in the form is saved as before.
+            </li>
+            <li>
               <strong>A task's creator is always the person whose API token
               created it.</strong> When a goal was created through the API
               together with its tasks, a request could name any other person as

@@ -363,7 +363,7 @@
       </div>
     <% end %>
 
-    <%= if Ecto.Changeset.get_field(@form.source, :actual_complexity) || Ecto.Changeset.get_field(@form.source, :actual_files_changed) || Ecto.Changeset.get_field(@form.source, :time_spent_minutes) do %>
+    <%= if SectionVisibility.any_value?(@form, [:actual_complexity, :actual_files_changed, :time_spent_minutes]) do %>
       <%!-- Actual Metrics Section --%>
       <div style="margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line);">
         <h2 style="font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); margin: 0 0 12px;">
@@ -404,7 +404,7 @@
         <%!-- D2: read-only. A verdict is decided through Kanban.Reviews (the
              review queue or the app), which records the audit row, telemetry
              and notifications and moves the task; the save drops any
-             review_status the form submits (Form.Save.drop_review_fields/1). --%>
+             review_status the form submits (Form.Save.permit/1). --%>
         <div class="fieldset mb-2" data-review-status-readonly>
           <span class="label">{gettext("Review Status")}</span>
           <div>
@@ -423,7 +423,7 @@
         <%!-- Read-only like the status: the reviewer writes the notes with the
              verdict (the review queue, the app or the agent API), and the
              save drops any review_notes the form submits
-             (Form.Save.drop_review_fields/1). Shown only when there are notes. --%>
+             (Form.Save.permit/1). Shown only when there are notes. --%>
         <div
           :if={review_notes_present?(@task)}
           class="fieldset mb-2"

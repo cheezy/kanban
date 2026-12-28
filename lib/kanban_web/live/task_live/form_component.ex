@@ -19,6 +19,7 @@ defmodule KanbanWeb.TaskLive.FormComponent do
   alias KanbanWeb.TaskLive.Form.OptionBuilders
   alias KanbanWeb.TaskLive.Form.ParamNormalizer
   alias KanbanWeb.TaskLive.Form.Save
+  alias KanbanWeb.TaskLive.Form.SectionVisibility
   alias KanbanWeb.TaskLive.Form.TechnicalDetails
   alias KanbanWeb.TaskLive.Form.TelemetryLock
 
@@ -132,9 +133,8 @@ defmodule KanbanWeb.TaskLive.FormComponent do
   @impl true
   def handle_event("validate", %{"task" => task_params}, socket) do
     # Normalize params before validation to avoid false validation errors.
-    # The review verdict and notes are never cast from the form (D2).
-    task_params =
-      task_params |> ParamNormalizer.normalize_array_params() |> Save.drop_review_fields()
+    # Only fields the form has an input for are cast, as in a save (D592).
+    task_params = task_params |> Save.permit() |> ParamNormalizer.normalize_array_params()
 
     raw = Map.get(task_params, "technical_details")
 
