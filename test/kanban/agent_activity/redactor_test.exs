@@ -414,7 +414,10 @@ defmodule Kanban.AgentActivity.RedactorTest do
     end
 
     # Near matches of each loose pattern, up to just under the length limit. A
-    # pattern that backtracks takes seconds for these.
+    # pattern that backtracks takes seconds for these. The slowest text here
+    # takes about 18 million reductions, under half a second on a quiet machine.
+    @most_reductions 25_000_000
+
     for near <- [
           "PRIVATE KEY ",
           "://a:",
@@ -435,21 +438,24 @@ defmodule Kanban.AgentActivity.RedactorTest do
         _warm = Redactor.redact(near)
 
         assert {"API_KEY=[redacted: secret_assignment]" <> _rest, _kinds} = Redactor.redact(text)
-        # The fastest of three tries, so a busy machine cannot fail it.
-        assert Enum.any?(1..3, fn _try -> milliseconds(text) < 1_000 end)
+        assert reductions(text) < @most_reductions
       end
     end
 
     test "stays fast on five megabytes" do
       text = "API_KEY=abc " <> String.duplicate("PASSWORD= ", 500_000)
 
-      assert Enum.any?(1..3, fn _try -> milliseconds(text) < 1_000 end)
+      assert reductions(text) < @most_reductions
     end
   end
 
-  defp milliseconds(text) do
-    {micros, _result} = :timer.tc(fn -> Redactor.redact(text) end)
-    div(micros, 1000)
+  # The work the VM counts for this process, regex steps included. Unlike the
+  # time taken, it stays the same on a busy machine.
+  defp reductions(text) do
+    {:reductions, before} = Process.info(self(), :reductions)
+    Redactor.redact(text)
+    {:reductions, later} = Process.info(self(), :reductions)
+    later - before
   end
 
   describe "redact/1 control characters" do

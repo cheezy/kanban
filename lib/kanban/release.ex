@@ -20,7 +20,9 @@ defmodule Kanban.Release do
   stored `security_considerations` entries shaped like a credential (W2384),
   described in `docs/matrix-row-refusal-contract.md`, and
   `report_over_cap_boards/0`, the read-only report of personal-workspace boards
-  over the free member cap (W2402), and `ensure_internal_organization/1`, which
+  over the free member cap (W2402), and `report_suspicious_links/0`, the
+  read-only report of tasks that may name a stranger or another Organization's
+  target (W3418), and `ensure_internal_organization/1`, which
   creates Stride's own Organization and appoints its org-admins (W2403), and
   `import_workspace/3`, the release counterpart of `mix kanban.import_workspace`
   (W2222), and `send_launch_announcement/1`, the one-time service announcement
@@ -50,6 +52,7 @@ defmodule Kanban.Release do
   alias Kanban.Release.InternalOrganization
   alias Kanban.Release.LaunchAnnouncement
   alias Kanban.Release.ReviewedDiffsPurge
+  alias Kanban.Release.SuspiciousLinks
   alias Kanban.Repo
   alias Kanban.Tasks.SecurityConsiderationsScan
   alias Kanban.Workspaces.Export.Importer
@@ -244,6 +247,24 @@ defmodule Kanban.Release do
     {:ok, report, _} = Ecto.Migrator.with_repo(Repo, fn _repo -> Boards.over_cap_boards() end)
 
     report
+  end
+
+  @doc """
+  Prints the ids of tasks whose creator or completer shows no sign of access to
+  their board, and of goals linked to a target that has nothing in common with
+  theirs (W3418).
+
+  Read-only. `Kanban.Release.SuspiciousLinks` says how to run it on a deployed
+  server and how to read the result.
+  """
+  @spec report_suspicious_links() :: :ok
+  def report_suspicious_links do
+    load_app()
+
+    {:ok, report, _} =
+      Ecto.Migrator.with_repo(Repo, fn _repo -> SuspiciousLinks.report() end)
+
+    report |> SuspiciousLinks.format() |> IO.puts()
   end
 
   @doc """

@@ -902,6 +902,16 @@
               it is. Everything you can see in the form is saved as before.
             </li>
             <li>
+              <strong>For operators: a report of links stored before these
+              fixes.</strong>
+              <code>Kanban.Release.report_suspicious_links/0</code>, run with
+              <code>bin/kanban eval</code>, lists tasks whose creator or
+              completer shows no sign of ever having had access to the board,
+              and goals linked to a target that has nothing in common with their
+              board. It prints ids and counts only and changes nothing. A former
+              member can appear, so check each link by hand.
+            </li>
+            <li>
               <strong>A task's creator is always the person whose API token
               created it.</strong> When a goal was created through the API
               together with its tasks, a request could name any other person as
