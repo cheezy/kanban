@@ -206,20 +206,26 @@ the app, and pushes reach it.
 **Where the fingerprint is.** After the first bundle is uploaded, the Play
 Console shows it under **Protected with Play**, **Play Store protection**,
 **Manage Play app signing**, in the section **App signing key**. Take the
-SHA-256 there, not the upload key's. When the page lists more than one app
-signing certificate, set them all, with a comma between them. Set the first
-two variables together: with only one of them the server does not start.
+SHA-256 there, not the upload key's. A new app has three app signing keys: a
+classical and a post-quantum one for Android 17 and later, and a classical one
+for older versions. Set the fingerprint of each, with a comma between them. Set
+the first two variables together: with only one of them the server does not
+start.
 [Universal Links and App Links](universal-links.md#environment-variables) has
 the format, and [Push Notifications](push-notifications.md) the last two.
 
 **The Firebase key.** Move the downloaded file to the folder of the other keys
 at once, and set the secret from the file, so that the key itself is never
-typed or kept in your shell's history. Delete the file when the secret is set:
+typed or kept in your shell's history. The command sets both `FCM_` variables:
+with only one of them the server does not start. Delete the file when the
+secrets are set:
 
 ```bash
 mv ~/Downloads/<the downloaded file>.json ~/stride-android-keys/firebase-service-account.json
 chmod 600 ~/stride-android-keys/firebase-service-account.json
-fly secrets set FCM_SERVICE_ACCOUNT_JSON="$(cat ~/stride-android-keys/firebase-service-account.json)" -a <the production app>
+fly secrets set -a <the production app> \
+  FCM_PROJECT_ID="$(jq -er .project_id ~/stride-android-keys/firebase-service-account.json)" \
+  FCM_SERVICE_ACCOUNT_JSON="$(cat ~/stride-android-keys/firebase-service-account.json)"
 rm ~/stride-android-keys/firebase-service-account.json
 ```
 
