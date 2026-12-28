@@ -18,6 +18,7 @@ defmodule Kanban.Tasks.Goals do
   alias Kanban.Tasks.AfterGoalLock
   alias Kanban.Tasks.AppGoals
   alias Kanban.Tasks.Broadcaster
+  alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.GoalPlacement
   alias Kanban.Tasks.GoalTargetColumn
   alias Kanban.Tasks.GoalTelemetry
@@ -286,12 +287,14 @@ defmodule Kanban.Tasks.Goals do
     do: {:promoted, flip_to_succeeded_and_promote(goal, attempt)}
 
   # Runs post-commit, so subscribed LiveViews (the board) that re-query on
-  # the broadcast always observe the persisted move to Done.
+  # the broadcast always observe the persisted move to Done. A goal that gained
+  # open work meanwhile is not completed and unblocks nothing (D588).
   defp announce_after_goal_success({:ok, {:promoted, updated_goal}}, attempt) do
-    done_goal = Queries.get_task!(updated_goal.id)
+    done_goal = updated_goal.id |> Queries.get_task!() |> Repo.preload(:column)
     Broadcaster.broadcast_task_change(done_goal, :task_moved)
     Events.goal_completed(done_goal)
     GoalTelemetry.after_goal_succeeded(done_goal, attempt)
+    Dependencies.unblock_dependent_tasks(done_goal.identifier, done_goal.column.board_id)
 
     {:ok, updated_goal}
   end

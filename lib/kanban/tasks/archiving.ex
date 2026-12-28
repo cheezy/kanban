@@ -14,8 +14,10 @@ defmodule Kanban.Tasks.Archiving do
   (`Kanban.Tasks.Broadcaster.broadcast_agent_event/3`), so open agent pages
   stop or start showing it. The bulk archive of old completed tasks sends none.
 
-  Archiving a goal's last open child completes a goal that waits in Done for it
-  (`Kanban.Tasks.GoalStatus.follow_removal/1`, D524).
+  Archiving a goal's last open child finishes the goal when its other live
+  children are completed (`Kanban.Tasks.GoalStatus.follow_removal/1`, D524, D588),
+  and restoring a child settles its goal again
+  (`Kanban.Tasks.GoalStatus.follow_restore/1`, D588).
   """
 
   import Ecto.Query, warn: false
@@ -214,6 +216,8 @@ defmodule Kanban.Tasks.Archiving do
         TaskTelemetry.unarchived(task)
         broadcast_change(task)
       end)
+
+      GoalStatus.follow_restore(updated_task)
 
       {:ok, updated_task}
     end

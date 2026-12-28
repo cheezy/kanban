@@ -8,8 +8,9 @@ defmodule Kanban.Tasks.Deletion do
   §6.3, §7.2). Reordering, broadcasts and telemetry run only after the
   deletes commit. Deleting a claimed task also sends a `:change` agent event, so
   open agent pages stop showing it. The notifications about a deleted task go with
-  it, so everyone who had one is sent their new unread count. A goal that waits in Done for the deleted
-  child alone is completed (`Kanban.Tasks.GoalStatus.follow_removal/1`, D524).
+  it, so everyone who had one is sent their new unread count. A goal whose last
+  open child is deleted is finished when its other live children are completed
+  (`Kanban.Tasks.GoalStatus.follow_removal/1`, D524, D588).
   """
 
   import Ecto.Query, only: [where: 3, select: 3]

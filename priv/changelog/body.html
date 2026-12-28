@@ -863,6 +863,31 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>Archiving or deleting a goal's last open task finishes the
+              goal.</strong> When every other task of a goal was completed and
+              you archived or deleted the last open one, the goal stayed
+              unfinished, and the tasks waiting for the goal stayed blocked. The
+              goal now moves to Done, as it does when its last task is moved
+              there: the usual notification is sent and the tasks waiting for it
+              are unblocked. It works for one task and for several archived
+              together. A goal with another open task stays where it is.
+            </li>
+            <li>
+              <strong>Restoring a task from the archive updates its
+              goal.</strong> A goal in Done stayed finished when you restored an
+              open task of it, and a goal whose restored tasks were all completed
+              stayed unfinished. The goal is now reopened in the first case, and
+              leaves Done unless the task itself lies there. In the second case
+              it moves to Done.
+            </li>
+            <li>
+              <strong>Tasks waiting for a goal are unblocked when its after-goal
+              step succeeds.</strong> When a goal moved to Done because the step
+              was reported as passed, its waiting time ran out or a person marked
+              it as finished, the tasks that depend on it stayed blocked. They
+              can now be claimed.
+            </li>
+            <li>
               <strong>A task that needs no review no longer passes through Review
               for others to see.</strong>
               Completing it moved it to Review and then to Done in two steps, so a

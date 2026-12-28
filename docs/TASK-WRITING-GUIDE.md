@@ -238,6 +238,12 @@ See [POST /api/tasks/batch](api/post_tasks_batch.md) for complete documentation.
   Done. If the goal's `after_goal` hook has not yet reported success, the goal
   waits in its current column until the hook reports or the server's grace
   period for it runs out
+- Archiving or deleting a goal's last open task moves the goal to Done in the
+  same way when its other tasks are completed. Archiving a goal's only task leaves
+  the goal where it is; deleting it deletes the goal too, unless another task
+  depends on the goal
+- Restoring an open task from the archive reopens its finished goal. The goal
+  leaves Done too, unless the task itself lies in Done
 
 **Example workflow:**
 ```

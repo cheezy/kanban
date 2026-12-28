@@ -56,6 +56,14 @@ defmodule Kanban.Tasks.GoalsTest do
     task
   end
 
+  # `task_fixture/2` makes its own task for each dependency it is given.
+  defp blocked_by!(goal, column) do
+    column
+    |> task_fixture()
+    |> Ecto.Changeset.change(dependencies: [goal.identifier], status: :blocked)
+    |> Repo.update!()
+  end
+
   defp live_positions(column) do
     from(t in Task,
       where: t.column_id == ^column.id and is_nil(t.archived_at),
@@ -514,6 +522,21 @@ defmodule Kanban.Tasks.GoalsTest do
 
       assert {:ok, _goal} = Goals.mark_after_goal_succeeded_and_promote(ctx.goal, @attempt)
       assert Tasks.get_task!(ctx.goal.id).column_id == ctx.done.id
+    end
+
+    test "a report that finishes the goal unblocks the tasks that wait for it (D588)", ctx do
+      ctx.open_child |> Ecto.Changeset.change(status: :completed) |> Repo.update!()
+      dependent = blocked_by!(ctx.goal, ctx.column)
+
+      assert {:ok, _goal} = Goals.mark_after_goal_succeeded_and_promote(ctx.goal, @attempt)
+      assert Repo.reload!(dependent).status == :open
+    end
+
+    test "a report that leaves the goal unfinished unblocks nothing (D588)", ctx do
+      dependent = blocked_by!(ctx.goal, ctx.column)
+
+      assert {:ok, _goal} = Goals.mark_after_goal_succeeded_and_promote(ctx.goal, @attempt)
+      assert Repo.reload!(dependent).status == :blocked
     end
   end
 
