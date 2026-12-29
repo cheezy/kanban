@@ -1131,7 +1131,7 @@ msgstr "添加验证步骤"
 #: lib/kanban_web/live/task_live/components/completion_section.ex
 #, elixir-autogen, elixir-format
 msgid "Agent"
-msgstr "代理"
+msgstr "智能体"
 
 #: lib/kanban_web/components/task_activity_log.ex
 #: lib/kanban_web/live/agents_live/components/finished_today.ex
@@ -1212,7 +1212,7 @@ msgstr "已完成"
 #: lib/kanban_web/live/task_live/form/planning_sections.ex
 #, elixir-autogen, elixir-format
 msgid "Completed By Agent"
-msgstr "完成的代理"
+msgstr "完成的智能体"
 
 #: lib/kanban_web/live/task_live/components/completion_section.ex
 #, elixir-autogen, elixir-format
@@ -1275,7 +1275,7 @@ msgstr "控制看板上显示哪些任务字段"
 #: lib/kanban_web/live/task_live/form/planning_sections.ex
 #, elixir-autogen, elixir-format
 msgid "Created By Agent"
-msgstr "由 agent 创建"
+msgstr "由智能体创建"
 
 #: lib/kanban_web/live/task_live/form_component.html.heex
 #, elixir-autogen, elixir-format
@@ -1437,7 +1437,7 @@ msgstr "已拒绝"
 #: lib/kanban_web/live/board_live/settings_form_component.ex
 #, elixir-autogen, elixir-format
 msgid "Required Agent Capabilities"
-msgstr "所需代理能力"
+msgstr "所需智能体能力"
 
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #: lib/kanban_web/live/task_live/form_component.html.heex
@@ -1712,7 +1712,7 @@ msgstr "手动测试说明"
 #: lib/kanban_web/live/board_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "My AI Agent"
-msgstr "我的AI代理"
+msgstr "我的AI智能体"
 
 #: lib/kanban_web/live/board_live/show.html.heex
 #, elixir-autogen, elixir-format
@@ -1900,12 +1900,12 @@ msgstr "父目标"
 #: lib/kanban_web/controllers/page_html/about.html.heex
 #, elixir-autogen, elixir-format
 msgid "Stride is more than a kanban board—it's designed from the ground up to enable seamless collaboration between humans and AI agents. AI agents can autonomously claim and complete tasks through a comprehensive REST API, while humans maintain full control through review workflows and client-side execution hooks."
-msgstr "Stride 不只是一个看板——它从底层设计起就支持人类与 AI 代理之间的无缝协作。AI 代理可以通过完整的 REST API 自主认领并完成任务,而人类通过审核工作流和客户端执行钩子保持完整控制。"
+msgstr "Stride 不只是一个看板——它从底层设计起就支持人类与 AI 智能体之间的无缝协作。AI 智能体可以通过完整的 REST API 自主认领并完成任务,而人类通过审核工作流和客户端执行钩子保持完整控制。"
 
 #: lib/kanban_web/controllers/page_html/about.html.heex
 #, elixir-autogen, elixir-format
 msgid "This collaborative approach allows teams to delegate repetitive coding tasks to AI agents while humans focus on high-level decisions, architecture, and reviewing AI-generated code before it's merged."
-msgstr "这种协作方式让团队可以将重复的编码任务委托给 AI 代理,同时让人类专注于高层决策、架构以及在合并前审核 AI 生成的代码。"
+msgstr "这种协作方式让团队可以将重复的编码任务委托给 AI 智能体,同时让人类专注于高层决策、架构以及在合并前审核 AI 生成的代码。"
 
 #: lib/kanban_web/live/task_live/form/save.ex
 #, elixir-autogen, elixir-format
@@ -1960,7 +1960,7 @@ msgstr "mix test"
 #: lib/kanban_web/live/task_live/form/planning_sections.ex
 #, elixir-autogen, elixir-format
 msgid "Agent Tracking"
-msgstr "代理跟踪"
+msgstr "智能体跟踪"
 
 #: lib/kanban_web/live/board_live/show.html.heex
 #, elixir-autogen, elixir-format
@@ -2238,7 +2238,7 @@ msgstr "指标"
 #: lib/kanban_web/live/metrics_live/components/filters.ex
 #, elixir-autogen, elixir-format
 msgid "Agent Filter"
-msgstr "代理人筛选"
+msgstr "智能体筛选"
 
 #: lib/kanban_web/live/metrics_live/cycle_time.html.heex
 #: lib/kanban_web/live/metrics_live/lead_time.html.heex
@@ -2246,14 +2246,14 @@ msgstr "代理人筛选"
 #: lib/kanban_web/live/metrics_live/wait_time.html.heex
 #, elixir-autogen, elixir-format
 msgid "Agent Unknown"
-msgstr "未知代理人"
+msgstr "未知智能体"
 
 #: lib/kanban_web/controllers/metrics_pdf_html.ex
 #: lib/kanban_web/export/metrics_excel.ex
 #: lib/kanban_web/live/metrics_live/components/filters.ex
 #, elixir-autogen, elixir-format
 msgid "All Agents"
-msgstr "所有代理人"
+msgstr "所有智能体"
 
 #: lib/kanban_web/live/metrics_live/components/filters.ex
 #: lib/kanban_web/live/metrics_live/helpers.ex
@@ -2705,7 +2705,7 @@ msgstr "未找到看板"
 #: lib/kanban_web/live/task_live/form_component.html.heex
 #, elixir-autogen, elixir-format
 msgid "Check this box if this task is for human workers only and should not be claimed by AI agents"
-msgstr "如果此任务仅由人工执行,不应被 AI 代理认领,请勾选此复选框"
+msgstr "如果此任务仅由人工执行,不应被 AI 智能体认领,请勾选此复选框"
 
 #: lib/kanban_web/live/board_live/show.ex
 #: lib/kanban_web/live/board_live/task_actions.ex
@@ -2799,12 +2799,12 @@ msgstr "合规指标"
 #: lib/kanban_web/live/metrics_live/compliance.html.heex
 #, elixir-autogen, elixir-format
 msgid "Compliance by Agent"
-msgstr "按代理统计的合规情况"
+msgstr "按智能体统计的合规情况"
 
 #: lib/kanban_web/live/metrics_live/compliance.html.heex
 #, elixir-autogen, elixir-format
 msgid "No agent activity recorded"
-msgstr "未记录代理活动"
+msgstr "未记录智能体活动"
 
 #: lib/kanban_web/live/metrics_live/compliance.html.heex
 #, elixir-autogen, elixir-format
@@ -2834,7 +2834,7 @@ msgstr "带步骤的任务"
 #: lib/kanban_web/live/metrics_live/compliance.html.heex
 #, elixir-autogen, elixir-format
 msgid "Workflow step dispatch, skip reasons, and per-agent compliance"
-msgstr "工作流步骤派发、跳过原因以及各代理合规情况"
+msgstr "工作流步骤派发、跳过原因以及各智能体合规情况"
 
 #: lib/kanban_web/live/metrics_live/dashboard.html.heex
 #, elixir-autogen, elixir-format
@@ -2844,7 +2844,7 @@ msgstr "合规"
 #: lib/kanban_web/live/metrics_live/dashboard.html.heex
 #, elixir-autogen, elixir-format
 msgid "Workflow step dispatch rates and agent compliance"
-msgstr "工作流步骤派发率和代理合规情况"
+msgstr "工作流步骤派发率和智能体合规情况"
 
 #: lib/kanban_web/live/metrics_live/compliance.ex
 #, elixir-autogen, elixir-format
@@ -3182,7 +3182,7 @@ msgstr "一种新的协作契约"
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
 msgid "AI agents are first-class teammates,"
-msgstr "AI agent 是一等队友，"
+msgstr "AI 智能体是一等队友，"
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
@@ -3192,18 +3192,18 @@ msgstr "API · 文档 · 更新日志"
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
 msgid "Agents declare what they can do. They only see — and can only claim — work that matches."
-msgstr "Agent 声明自己能做什么。它们只会看到——也只能认领——与之匹配的任务。"
+msgstr "智能体声明自己能做什么。它们只会看到——也只能认领——与之匹配的任务。"
 
 #: lib/kanban_web/components/marketing_components.ex
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
 #, elixir-autogen, elixir-format
 msgid "An agent claims it"
-msgstr "代理认领任务"
+msgstr "智能体认领任务"
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
 msgid "Atomic. SKIP LOCKED. Only one agent gets it. They pull latest, set up, then implement."
-msgstr "原子化。SKIP LOCKED。只有一个 agent 能拿到任务。它会拉取最新代码、完成准备，然后开始实现。"
+msgstr "原子化。SKIP LOCKED。只有一个智能体能拿到任务。它会拉取最新代码、完成准备，然后开始实现。"
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
@@ -3223,7 +3223,7 @@ msgstr "冲突预防"
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
 msgid "Cycle time split by agent vs human. Throughput. Where your humans are the bottleneck."
-msgstr "按 agent 与人类拆分的周期时间。吞吐量。人类成为瓶颈的环节。"
+msgstr "按智能体与人类拆分的周期时间。吞吐量。人类成为瓶颈的环节。"
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
@@ -3251,7 +3251,7 @@ msgstr "进行中"
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
 msgid "For agents"
-msgstr "面向 agent"
+msgstr "面向智能体"
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
@@ -3297,7 +3297,7 @@ msgstr "工作原理"
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
 msgid "Most tools bolt AI on as a sidebar. Stride was built around the protocol agents need: atomic claims, capability matching, structured task context, and client-side hooks they fully control."
-msgstr "大多数工具只是把 AI 当作侧边栏附加上去。Stride 则围绕 agent 真正需要的协议构建：原子化认领、能力匹配、结构化任务上下文，以及由 agent 完全掌控的客户端 hooks。"
+msgstr "大多数工具只是把 AI 当作侧边栏附加上去。Stride 则围绕智能体真正需要的协议构建：原子化认领、能力匹配、结构化任务上下文，以及由智能体完全掌控的客户端 hooks。"
 
 #: lib/kanban_web/components/marketing_components.ex
 #: lib/kanban_web/controllers/page_controller.ex
@@ -3379,7 +3379,7 @@ msgstr "任务即对话。"
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
 msgid "Tasks declare key_files. Two agents can't touch the same code at the same time."
-msgstr "任务声明 key_files。两个 agent 不会同时改动同一段代码。"
+msgstr "任务声明 key_files。两个智能体不会同时改动同一段代码。"
 
 #: lib/kanban_web/components/marketing_components.ex
 #: lib/kanban_web/controllers/page_controller.ex
@@ -3396,12 +3396,12 @@ msgstr "你批准或打回"
 #: lib/kanban_web/components/marketing_closing.ex
 #, elixir-autogen, elixir-format
 msgid "approving them."
-msgstr "开始批准代码。"
+msgstr "批准代码。"
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
 msgid "before_doing, after_doing, before_review, after_review. They run on the agent's machine, not yours."
-msgstr "before_doing、after_doing、before_review、after_review。它们在 agent 的机器上运行，而不是你的。"
+msgstr "before_doing、after_doing、before_review、after_review。它们在智能体的机器上运行，而不是你的。"
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
@@ -3455,7 +3455,7 @@ msgstr "绑定到带有 CSRF 令牌的签名 cookie。会话在一段时间无�
 #: lib/kanban_web/controllers/page_html/security.html.heex
 #, elixir-autogen, elixir-format
 msgid " for agents are shown once at issuance and stored as a hash afterward. Each token is scoped to a board and can be rotated; a 60-second grace window keeps in-flight agent claims from being killed mid-execution by a rotation."
-msgstr "(用于代理)在签发时仅显示一次,之后以哈希形式存储。每个令牌限定在某个看板内并可轮换;60 秒的宽限期可防止轮换中途打断正在执行的代理认领。"
+msgstr "(用于智能体)在签发时仅显示一次,之后以哈希形式存储。每个令牌限定在某个看板内并可轮换;60 秒的宽限期可防止轮换中途打断正在执行的智能体认领。"
 
 #: lib/kanban_web/controllers/page_html/security.html.heex
 #, elixir-autogen, elixir-format
@@ -3465,7 +3465,7 @@ msgstr "在每个会改变状态的浏览器请求上。"
 #: lib/kanban_web/controllers/page_html/security.html.heex
 #, elixir-autogen, elixir-format
 msgid " on the agent API and on authentication endpoints to defeat credential-stuffing and runaway-agent scenarios."
-msgstr "在代理 API 和认证端点上,以防止凭据填充攻击和失控代理场景。"
+msgstr "在智能体 API 和认证端点上,以防止凭据填充攻击和失控智能体场景。"
 
 #: lib/kanban_web/controllers/page_html/security.html.heex
 #, elixir-autogen, elixir-format
@@ -3475,7 +3475,7 @@ msgstr "静态分析在每次提交时通过 CI 运行;发现任何问题构建�
 #: lib/kanban_web/controllers/page_html/security.html.heex
 #, elixir-autogen, elixir-format
 msgid " uses SQL SELECT FOR UPDATE SKIP LOCKED so two agents cannot ever both claim the same task — concurrency safety is a database guarantee, not application-code best effort."
-msgstr "使用 SQL SELECT FOR UPDATE SKIP LOCKED,因此两个代理不可能同时认领同一任务——并发安全由数据库保证,而非应用代码尽力而为。"
+msgstr "使用 SQL SELECT FOR UPDATE SKIP LOCKED,因此两个智能体不可能同时认领同一任务——并发安全由数据库保证,而非应用代码尽力而为。"
 
 #: lib/kanban_web/controllers/page_html/pricing.html.heex
 #, elixir-autogen, elixir-format
@@ -3520,7 +3520,7 @@ msgstr " — 我们存储哈希化的令牌、签发用户、作用域和最后�
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
 msgid " — when an AI agent claims a task, runs a hook, or completes work, we record the agent's identifier, the task affected, and a timestamp."
-msgstr " — 当 AI 代理认领任务、执行钩子或完成工作时,我们会记录代理标识符、相关任务和时间戳。"
+msgstr " — 当 AI 智能体认领任务、执行钩子或完成工作时,我们会记录智能体标识符、相关任务和时间戳。"
 
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
@@ -3596,7 +3596,7 @@ msgstr "AI"
 #: lib/kanban_web/controllers/page_html/security.html.heex
 #, elixir-autogen, elixir-format
 msgid "API token leakage or scope-escape via the agent API."
-msgstr "通过代理 API 泄露 API 令牌或越权访问。"
+msgstr "通过智能体 API 泄露 API 令牌或越权访问。"
 
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #: lib/kanban_web/controllers/page_html/security.html.heex
@@ -3619,7 +3619,7 @@ msgstr "账户信息"
 #: lib/kanban_web/live/demo_board_live.ex
 #, elixir-autogen, elixir-format
 msgid "Agent activity"
-msgstr "代理活动"
+msgstr "智能体活动"
 
 #: lib/kanban_web/controllers/page_html/security.html.heex
 #, elixir-autogen, elixir-format
@@ -3808,7 +3808,7 @@ msgstr "法律请求"
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
 msgid "Operate the service and authenticate you and your agents."
-msgstr "运营服务并对您及您的代理进行认证。"
+msgstr "运营服务并对您及您的智能体进行认证。"
 
 #: lib/kanban_web/controllers/page_html/security.html.heex
 #, elixir-autogen, elixir-format
@@ -3915,7 +3915,7 @@ msgstr "Stride 部署在加密基础设施上,密码使用 bcrypt 哈希,API 令
 #: lib/kanban_web/controllers/page_html/security.html.heex
 #, elixir-autogen, elixir-format
 msgid "Stride's `before_doing`, `after_doing`, `before_review`, and `after_review` hooks are shell commands that run on the agent's machine — never on Stride's servers. This is a deliberate architectural choice: you hold the keys; agents hold the loop. Stride never executes user-supplied code or untrusted input on its own infrastructure."
-msgstr "Stride 的 `before_doing`、`after_doing`、`before_review` 和 `after_review` 钩子是运行在代理机器上的 shell 命令 — 绝不会在 Stride 的服务器上运行。这是有意的架构选择:钥匙由您持有,循环由代理持有。Stride 从不在自己的基础设施上执行用户提供的代码或不受信任的输入。"
+msgstr "Stride 的 `before_doing`、`after_doing`、`before_review` 和 `after_review` 钩子是运行在智能体机器上的 shell 命令 — 绝不会在 Stride 的服务器上运行。这是有意的架构选择:钥匙由您持有,循环由智能体持有。Stride 从不在自己的基础设施上执行用户提供的代码或不受信任的输入。"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -4056,7 +4056,7 @@ msgstr "新建看板"
 #: lib/kanban_web/live/board_live/index.ex
 #, elixir-autogen, elixir-format
 msgid "A board is a workspace for a single product or codebase. Stride gives you the 5-column AI flow out of the box — your agents pull from Ready, humans approve in Review. You can change the columns later."
-msgstr "一个看板对应一个产品或代码库的工作空间。Stride 开箱即为您提供 5 列的 AI 流程 — 您的代理从「就绪」中拉取,人类在「审核」中批准。您可以稍后修改这些列。"
+msgstr "一个看板对应一个产品或代码库的工作空间。Stride 开箱即为您提供 5 列的 AI 流程 — 您的智能体从「就绪」中拉取,人类在「审核」中批准。您可以稍后修改这些列。"
 
 #: lib/kanban_web/live/board_live/index.ex
 #: lib/kanban_web/live/user_live/confirmation.ex
@@ -4094,7 +4094,7 @@ msgstr "活动目标"
 #: lib/kanban_web/live/agents_live/live.ex
 #, elixir-autogen, elixir-format
 msgid "Agents"
-msgstr "代理"
+msgstr "智能体"
 
 #: lib/kanban_web/components/goal_card.ex
 #, elixir-autogen, elixir-format
@@ -4195,7 +4195,7 @@ msgstr "未提升"
 #: lib/kanban_web/components/column_empty.ex
 #, elixir-autogen, elixir-format
 msgid "Agents pull from this column. A task here should be fully specified — give them what they need."
-msgstr "代理从此列拉取。此处的任务应当被完整描述 — 提供他们所需的信息。"
+msgstr "智能体从此列拉取。此处的任务应当被完整描述 — 提供他们所需的信息。"
 
 #: lib/kanban_web/components/board_tabs.ex
 #: lib/kanban_web/components/bulk_action_bar.ex
@@ -4345,7 +4345,7 @@ msgstr "决策矩阵"
 #: lib/kanban_web/components/task_card.ex
 #, elixir-autogen, elixir-format
 msgid "no subagent"
-msgstr "无子代理"
+msgstr "无子智能体"
 
 #: lib/kanban_web/components/task_card.ex
 #, elixir-autogen, elixir-format
@@ -4578,17 +4578,17 @@ msgstr "活动令牌"
 #: lib/kanban_web/live/board_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Agent capabilities"
-msgstr "代理能力"
+msgstr "智能体能力"
 
 #: lib/kanban_web/live/board_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Agent model (optional)"
-msgstr "代理模型（可选）"
+msgstr "智能体模型（可选）"
 
 #: lib/kanban_web/live/board_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Bearer tokens that authenticate agents on %{board_name}. Rotating a token does not release in-flight claims — the old token remains valid for a 60-second grace window."
-msgstr "用于在 %{board_name} 上认证代理的 Bearer 令牌。轮换令牌不会释放进行中的认领 — 旧令牌在 60 秒的宽限期内仍然有效。"
+msgstr "用于在 %{board_name} 上认证智能体的 Bearer 令牌。轮换令牌不会释放进行中的认领 — 旧令牌在 60 秒的宽限期内仍然有效。"
 
 #: lib/kanban_web/live/board_live/show.html.heex
 #, elixir-autogen, elixir-format
@@ -4974,7 +4974,7 @@ msgstr "请求更改"
 #: lib/kanban_web/components/review_detail_header.ex
 #, elixir-autogen, elixir-format
 msgid "Unknown agent"
-msgstr "未知代理"
+msgstr "未知智能体"
 
 #: lib/kanban_web/components/review_queue_item.ex
 #, elixir-autogen, elixir-format
@@ -4996,7 +4996,7 @@ msgstr "未更改任何文件。"
 #, elixir-autogen, elixir-format
 msgid "%{count} task from %{agents} agent waiting on you"
 msgid_plural "%{count} tasks from %{agents} agents waiting on you"
-msgstr[0] "来自 %{agents} 个代理的 %{count} 个任务正在等待您"
+msgstr[0] "来自 %{agents} 个智能体的 %{count} 个任务正在等待您"
 
 #: lib/kanban_web/components/review_queue_subtitle.ex
 #, elixir-autogen, elixir-format
@@ -5026,7 +5026,7 @@ msgstr "请求更改时必须填写备注。"
 #: lib/kanban_web/live/review_live.html.heex
 #, elixir-autogen, elixir-format
 msgid "Notes for the agent"
-msgstr "给代理的备注"
+msgstr "给智能体的备注"
 
 #: lib/kanban_web/live/review_live.ex
 #, elixir-autogen, elixir-format
@@ -5280,7 +5280,7 @@ msgstr "资料已更新。"
 #: lib/kanban_web/controllers/page_html/about.html.heex
 #, elixir-autogen, elixir-format
 msgid " — complete onboarding endpoint and documentation guides for AI agents at /api/agent/onboarding."
-msgstr " — 在 /api/agent/onboarding 提供给 AI 代理的完整入门端点和文档指南。"
+msgstr " — 在 /api/agent/onboarding 提供给 AI 智能体的完整入门端点和文档指南。"
 
 #: lib/kanban_web/controllers/page_html/about.html.heex
 #, elixir-autogen, elixir-format
@@ -5290,7 +5290,7 @@ msgstr " — 在关键时刻执行自定义代码:before_doing、after_doing、b
 #: lib/kanban_web/controllers/page_html/about.html.heex
 #, elixir-autogen, elixir-format
 msgid " — optimistic locking prevents multiple agents from claiming the same task."
-msgstr " — 乐观锁可防止多个代理同时认领同一任务。"
+msgstr " — 乐观锁可防止多个智能体同时认领同一任务。"
 
 #: lib/kanban_web/controllers/page_html/about.html.heex
 #, elixir-autogen, elixir-format
@@ -5300,7 +5300,7 @@ msgstr " — 任务进入「完成」前可选择由人工批准,支持请求更
 #: lib/kanban_web/controllers/page_html/about.html.heex
 #, elixir-autogen, elixir-format
 msgid " — tasks specify required capabilities, and agents only see tasks matching their skills."
-msgstr " — 任务会指定所需能力,代理仅能看到与其技能匹配的任务。"
+msgstr " — 任务会指定所需能力,智能体仅能看到与其技能匹配的任务。"
 
 #: lib/kanban_web/controllers/page_html/about.html.heex
 #, elixir-autogen, elixir-format
@@ -5384,7 +5384,7 @@ msgstr "正在现代化其开发实践的成熟企业。"
 #: lib/kanban_web/live/user_live/forgot_password.ex
 #, elixir-autogen, elixir-format
 msgid "For agents:"
-msgstr "面向代理："
+msgstr "面向智能体："
 
 #: lib/kanban_web/live/user_live/login.ex
 #, elixir-autogen, elixir-format
@@ -5539,7 +5539,7 @@ msgstr "轮换 API 令牌。请从此处轮换"
 #: lib/kanban_web/live/user_live/registration.ex
 #, elixir-autogen, elixir-format
 msgid "— including the agent-action attribution clause."
-msgstr "— 包括代理行为归属条款。"
+msgstr "— 包括智能体行为归属条款。"
 
 #: lib/kanban_web/controllers/page_html/changelog.html.heex
 #, elixir-autogen, elixir-format
@@ -5654,12 +5654,12 @@ msgstr "作为本系统的用户,您可以完全访问自己的数据并按需�
 #: lib/kanban_web/controllers/page_html/security.html.heex
 #, elixir-autogen, elixir-format
 msgid "Inside your hooks you are responsible for what runs — review your own"
-msgstr "在钩子内运行的内容由您自己负责 — 在让代理使用之前,请审阅您自己的"
+msgstr "在钩子内运行的内容由您自己负责 — 在让智能体使用之前,请审阅您自己的"
 
 #: lib/kanban_web/controllers/page_html/security.html.heex
 #, elixir-autogen, elixir-format
 msgid "Stride is a task-management software built around the idea that AI agents are first-class participants in the work. That premise has security implications — agents authenticate, claim tasks, and run code on developer machines. This page describes how we approach security on the hosted service at stridelikeaboss.com and what you can rely on as a user. If you self-host Stride, you are the operator of your own instance and most of these guarantees become things you control rather than things we provide."
-msgstr "Stride 是一款围绕「AI 代理是工作的一等参与者」理念构建的任务管理软件。该前提带来一系列安全影响 — 代理会进行认证、认领任务并在开发者机器上运行代码。本页介绍我们在 stridelikeaboss.com 托管服务上对安全的方法,以及作为用户您可以依赖的内容。如果您自托管 Stride,您即是自己实例的运营者,其中大多数保证将转为由您自行控制,而非由我们提供。"
+msgstr "Stride 是一款围绕「AI 智能体是工作的一等参与者」理念构建的任务管理软件。该前提带来一系列安全影响 — 智能体会进行认证、认领任务并在开发者机器上运行代码。本页介绍我们在 stridelikeaboss.com 托管服务上对安全的方法,以及作为用户您可以依赖的内容。如果您自托管 Stride,您即是自己实例的运营者,其中大多数保证将转为由您自行控制,而非由我们提供。"
 
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
@@ -5704,17 +5704,17 @@ msgstr "了解如何创建看板"
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
 msgid "Diff, tests, acceptance — all in one pane. ⌘Agent responds to your review. Done."
-msgstr "Diff、测试、验收——全部集中在一个面板。⌘Agent 响应你的评审。完成。"
+msgstr "Diff、测试、验收——全部集中在一个面板。⌘智能体响应你的评审。完成。"
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
 msgid "Humans get a fast, calm board they can use to plan and review. Agents get an API rich enough to complete their work without asking. The same board feels native to both."
-msgstr "人类拥有一块快速、平静的看板用于规划与评审。Agent 拥有足够丰富的 API，无需询问也能交付。同一块看板，对双方都像母语般自然。"
+msgstr "人类拥有一块快速、平静的看板用于规划与评审。智能体拥有足够丰富的 API，无需询问也能交付。同一块看板，对双方都像母语般自然。"
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
 msgid "Plan at the level you think at. Stride decomposes into the work agents can actually claim with the details they need to be accurate."
-msgstr "在你思考的层级做规划。Stride 会将其拆解为 agent 真正可以认领的任务,并附上其准确执行所需的细节。"
+msgstr "在你思考的层级做规划。Stride 会将其拆解为智能体真正可以认领的任务,并附上其准确执行所需的细节。"
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
@@ -5724,7 +5724,7 @@ msgstr "你写下或评审任务"
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
 msgid "running tests, creating PRs, whatever you put in .stride.md. You hold the keys; agents hold the loop."
-msgstr "运行测试、创建 PR,或者你在 .stride.md 里写下的任何东西。你掌握钥匙,agent 负责循环。"
+msgstr "运行测试、创建 PR,或者你在 .stride.md 里写下的任何东西。你掌握钥匙,智能体负责循环。"
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
@@ -5734,7 +5734,7 @@ msgstr "一个循环。"
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
 msgid "Stride is an AI-native work management system. Humans plan, review, and approve. Agents claim, build, and ship. Same board. One workflow. No glue code."
-msgstr "Stride 是一款 AI 原生的工作管理系统。人类负责规划、评审、批准。Agent 负责认领、构建、交付。同一块看板。一套工作流。没有胶水代码。"
+msgstr "Stride 是一款 AI 原生的工作管理系统。人类负责规划、评审、批准。智能体负责认领、构建、交付。同一块看板。一套工作流。没有胶水代码。"
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
@@ -5754,7 +5754,7 @@ msgstr "一些功能"
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "Stride is an AI-native work management system. Every surface is built so humans and agents can both work the board without one getting in the other's way. Here is what each piece looks like."
-msgstr "Stride 是一款 AI 原生的工作管理系统。每一个界面都被设计成让人类与 agent 都能在同一块看板上工作而互不干扰。以下是各部分的样子。"
+msgstr "Stride 是一款 AI 原生的工作管理系统。每一个界面都被设计成让人类与智能体都能在同一块看板上工作而互不干扰。以下是各部分的样子。"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -5774,7 +5774,7 @@ msgstr "Stride 看板视图"
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
 msgid "Drop a .stride.md in your project folder, get an API token for your agent, and watch the loop run on your own machine."
-msgstr "在你的项目文件夹里放一个 .stride.md,为你的 agent 获取一个 API token,然后观察循环在你自己的机器上运行。"
+msgstr "在你的项目文件夹里放一个 .stride.md,为你的智能体获取一个 API token,然后观察循环在你自己的机器上运行。"
 
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
@@ -5850,7 +5850,7 @@ msgstr "已遵循"
 #: lib/kanban_web/components/task_card.ex
 #, elixir-autogen, elixir-format
 msgid "Reviewer requested changes — awaiting agent"
-msgstr "评审已请求修改 — 等待代理处理"
+msgstr "评审已请求修改 — 等待智能体处理"
 
 #: lib/kanban_web/components/task_card.ex
 #, elixir-autogen, elixir-format
@@ -6101,12 +6101,12 @@ msgstr "AI 开发生命周期"
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
 msgid "A subagent checks the diff against the task's acceptance criteria and pitfalls."
-msgstr "子代理会对照任务的验收标准和注意事项检查代码变更。"
+msgstr "子智能体会对照任务的验收标准和注意事项检查代码变更。"
 
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
 msgid "A subagent maps the key files, related tests, and existing patterns before any code is written."
-msgstr "在编写任何代码之前，子代理会梳理关键文件、相关测试和现有模式。"
+msgstr "在编写任何代码之前，子智能体会梳理关键文件、相关测试和现有模式。"
 
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
@@ -6132,12 +6132,12 @@ msgstr "实现"
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
 msgid "Subagent"
-msgstr "子代理"
+msgstr "子智能体"
 
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
 msgid "The agent claims a task from Ready; the card moves to Doing."
-msgstr "代理从 Ready 认领一个任务；卡片随即移动到 Doing。"
+msgstr "智能体从 Ready 认领一个任务；卡片随即移动到 Doing。"
 
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
@@ -6147,12 +6147,12 @@ msgstr "验证"
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
 msgid "When an agent claims a task from Ready, the card moves to Doing and the agent runs the Stride workflow — a fixed loop where hooks, subagents, and skills carry the work from claim to completion."
-msgstr "当代理从 Ready 认领一个任务时，卡片会移动到 Doing，代理随即运行 Stride 工作流——这是一个固定的循环，其中钩子、子代理和技能将工作从认领推进到完成。"
+msgstr "当智能体从 Ready 认领一个任务时，卡片会移动到 Doing，智能体随即运行 Stride 工作流——这是一个固定的循环，其中钩子、子智能体和技能将工作从认领推进到完成。"
 
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
 msgid "The agent writes the code to complete the task."
-msgstr "代理编写代码以完成任务。"
+msgstr "智能体编写代码以完成任务。"
 
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #: lib/kanban_web/live/admin/audit_log_live/index.html.heex
@@ -6170,7 +6170,7 @@ msgstr "详情"
 #, elixir-autogen, elixir-format
 msgid "For medium and larger tasks, a planner subagent then turns that map into a plan. Using the explorer's findings alongside the task's acceptance criteria, testing strategy, and known pitfalls, it outlines the implementation step by step, calls out which files will change, and weighs any architectural trade-offs before a single line of code is written."
 msgstr ""
-"对于中型及更大型的任务，planner 子代理随后会将这张地图转化为一份计划。它结合 "
+"对于中型及更大型的任务，planner 子智能体随后会将这张地图转化为一份计划。它结合 "
 "explorer 的发现以及任务的验收标准、测试策略和已知陷阱，逐步勾勒出实现方案，指出"
 "哪些文件将会更改，并在写下一行代码之前权衡任何架构上的取舍。"
 
@@ -6178,9 +6178,9 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "The task-explorer subagent goes first. It reads the files the task flags as relevant, finds the tests that cover them, and searches the codebase for the existing patterns and surrounding context the work should follow. It hands back a structured summary — what already exists, which conventions to mirror, and what can be reused — so the implementing agent starts with a map of the codebase rather than a blank page."
 msgstr ""
-"task-explorer 子代理首先登场。它会读取任务标记为相关的文件，找到覆盖这些文件的"
+"task-explorer 子智能体首先登场。它会读取任务标记为相关的文件，找到覆盖这些文件的"
 "测试，并在代码库中搜索工作应当遵循的现有模式和周边上下文。它会交回一份结构化的"
-"摘要 —— 哪些已经存在、应当沿用哪些约定，以及哪些可以复用 —— 这样实现代理在开始"
+"摘要 —— 哪些已经存在、应当沿用哪些约定，以及哪些可以复用 —— 这样实现智能体在开始"
 "时拿到的是一张代码库地图，而不是一页空白。"
 
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
@@ -6194,7 +6194,7 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "And the agent doesn't wait around. As soon as an un-flagged task reaches Done, it claims the next task from the Ready column and runs the whole loop again — working straight through the board until Ready is empty. Only a task that needs human review pauses the run, holding in the Review column until someone signs off."
 msgstr ""
-"而代理不会原地等待。一旦未被标记的任务到达 Done，它便从 Ready 列认领下一个任务，"
+"而智能体不会原地等待。一旦未被标记的任务到达 Done，它便从 Ready 列认领下一个任务，"
 "再次跑完整个循环 —— 一路贯穿看板，直到 Ready 清空为止。只有需要人工审查的任务才"
 "会让这一轮暂停，停留在 Review 列，直到有人签字放行。"
 
@@ -6231,7 +6231,7 @@ msgstr "立即开始"
 #, elixir-autogen, elixir-format
 msgid "The implementing agent now writes the code, drawing on everything gathered so far: the task specification carried in the Stride claim — its acceptance criteria, pitfalls, and the human-reviewed details — the task-explorer's map of the existing files, tests, and patterns, and, on medium and larger tasks, the planner's step-by-step plan. It writes both the implementation and the tests that exercise it, mirroring the conventions the explorer surfaced so the change fits cleanly into the codebase it lands in."
 msgstr ""
-"现在，实现代理开始编写代码，并借助迄今为止收集到的一切：Stride 认领所携带的任务"
+"现在，实现智能体开始编写代码，并借助迄今为止收集到的一切：Stride 认领所携带的任务"
 "规格 —— 它的验收标准、陷阱以及经人工审查的细节 —— task-explorer 绘制的现有文"
 "件、测试和模式地图，以及在中等及更大的任务上由 planner 提供的逐步计划。它会同时"
 "写出实现和驱动它的测试，并沿用 explorer 所揭示的约定，使改动能够干净地融入它落地"
@@ -6241,12 +6241,12 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "The task-reviewer subagent checks the finished diff against the task's own contract — its acceptance criteria, pitfalls, patterns to follow, and testing strategy — catching the task-specific problems that automated tests can't. It also enforces the project's standing rules: when a CODE-REVIEW.md file is present, each bullet in it becomes a review check — a CRITICAL: prefix raising its severity — and any unmet check is treated just like a task-specific finding. When the review comes back clean, the work moves straight on to validation. When it surfaces critical or important issues, the implementing agent fixes them and the diff is reviewed again; only once those are resolved does the task advance, while minor suggestions are noted but never block."
 msgstr ""
-"task-reviewer 子代理会对照任务自身的约定 —— 它的验收标准、陷阱、应当遵循的模式以"
+"task-reviewer 子智能体会对照任务自身的约定 —— 它的验收标准、陷阱、应当遵循的模式以"
 "及测试策略 —— 来检查完成后的差异，捕捉自动化测试无法发现的、特定于任务的问题。它"
 "还会执行项目长期生效的规则：当存在 CODE-REVIEW.md 文件时，其中的每一条要点都会成"
 "为一项审查检查 —— CRITICAL: 前缀会提升其严重程度 —— 任何未满足的检查都会被当作"
 "特定于任务的发现来处理。当审查结果无误时，工作便径直进入验证环节。当审查暴露出关"
-"键或重要问题时，实现代理会加以修复，差异会被再次审查；只有在这些问题得到解决后任"
+"键或重要问题时，实现智能体会加以修复，差异会被再次审查；只有在这些问题得到解决后任"
 "务才会推进，而次要建议会被记录下来，但绝不会造成阻塞。"
 
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
@@ -6255,7 +6255,7 @@ msgid "Validation runs the after_doing hook — a blocking quality gate whose co
 msgstr ""
 "验证会运行 after_doing 钩子 —— 一道阻塞式的质量关卡，其命令由开发者定义。它们通"
 "常会运行完整的测试套件、检查格式、执行静态代码分析并运行安全扫描，往往还会构建项"
-"目并自动提交改动。由于该钩子会阻塞完成，任何失败都会让任务戛然而止：代理会修复出"
+"目并自动提交改动。由于该钩子会阻塞完成，任何失败都会让任务戛然而止：智能体会修复出"
 "问题之处，并反复重新运行该钩子，直到一切通过为止，从而确保没有任何处于损坏状态的"
 "东西进入 Done。"
 
@@ -6263,14 +6263,14 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "When the agent marks a task complete, the before_review hook fires — the moment to open a pull request, post the diff for reviewers, or ping a channel. What happens next turns on a single flag a human set back in the Backlog: needs_review."
 msgstr ""
-"当代理将任务标记为完成时，before_review 钩子随即触发 —— 这正是开启拉取请求、把"
+"当智能体将任务标记为完成时，before_review 钩子随即触发 —— 这正是开启拉取请求、把"
 "差异发给审查者，或在频道里发出提醒的时刻。接下来会发生什么，取决于人工早先在 "
 "Backlog 中设置的一个标志：needs_review。"
 
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
 msgid "Stride wraps every task in a four-stage lifecycle. Humans choose when to be involved and when to allow the agent to work independently. The board drives a real codebase, not a vibe."
-msgstr "Stride 将每项任务包装在四阶段生命周期中。由人类选择何时参与，何时让代理独立工作。该看板驱动真实的代码库，而非感觉。"
+msgstr "Stride 将每项任务包装在四阶段生命周期中。由人类选择何时参与，何时让智能体独立工作。该看板驱动真实的代码库，而非感觉。"
 "Stride 将每个任务都纳入一个四阶段的生命周期。人类可以决定何时参与，以及何时"
 "让智能体独立工作。看板驱动的是真实的代码库，而不是凭感觉。"
 
@@ -6354,7 +6354,7 @@ msgstr " — 从事、宣传或协助任何违反适用法律法规的活动，�
 #: lib/kanban_web/controllers/page_html/acceptable_use.html.heex
 #, elixir-autogen, elixir-format
 msgid " — impersonate any person or organization, or misrepresent your affiliation with one, including registering accounts or naming agents in a deliberately misleading way."
-msgstr " — 冒充任何个人或组织，或虚假陈述您与其的关系，包括以故意误导的方式注册账户或命名代理。"
+msgstr " — 冒充任何个人或组织，或虚假陈述您与其的关系，包括以故意误导的方式注册账户或命名智能体。"
 
 #: lib/kanban_web/controllers/page_html/acceptable_use.html.heex
 #, elixir-autogen, elixir-format
@@ -6379,12 +6379,12 @@ msgstr "API 与合理使用"
 #: lib/kanban_web/controllers/page_html/acceptable_use.html.heex
 #, elixir-autogen, elixir-format
 msgid "Agent-action attribution"
-msgstr "代理行为归属"
+msgstr "智能体行为归属"
 
 #: lib/kanban_web/controllers/page_html/acceptable_use.html.heex
 #, elixir-autogen, elixir-format
 msgid "An agent acting outside this policy is a violation by the account that issued its token, even if the behavior was unintended."
-msgstr "代理违反本政策的行为，即使并非有意，也构成签发其令牌的账户的违规行为。"
+msgstr "智能体违反本政策的行为，即使并非有意，也构成签发其令牌的账户的违规行为。"
 
 #: lib/kanban_web/controllers/page_html/acceptable_use.html.heex
 #, elixir-autogen, elixir-format
@@ -6449,12 +6449,12 @@ msgstr "发送垃圾邮件或恶意软件"
 #: lib/kanban_web/controllers/page_html/acceptable_use.html.heex
 #, elixir-autogen, elixir-format
 msgid "Stride is built for AI agents that claim tasks, run hooks, and complete work using API tokens issued from your account. Every action an agent takes with a token you issued is attributed to you. You are responsible for that action to the same extent as if you had performed it yourself."
-msgstr "Stride 专为 AI 代理打造，它们使用从您账户签发的 API 令牌来认领任务、运行钩子并完成工作。代理使用您签发的令牌所执行的每一个操作都归属于您。您对该操作承担的责任与您亲自执行时相同。"
+msgstr "Stride 专为 AI 智能体打造，它们使用从您账户签发的 API 令牌来认领任务、运行钩子并完成工作。智能体使用您签发的令牌所执行的每一个操作都归属于您。您对该操作承担的责任与您亲自执行时相同。"
 
 #: lib/kanban_web/controllers/page_html/acceptable_use.html.heex
 #, elixir-autogen, elixir-format
 msgid "Supervise your agents. Configure hooks, review gates, and permissions appropriate to the work you delegate."
-msgstr "监督您的代理。根据您委派的工作配置适当的钩子、审查关卡和权限。"
+msgstr "监督您的智能体。根据您委派的工作配置适当的钩子、审查关卡和权限。"
 
 #: lib/kanban_web/controllers/page_html/acceptable_use.html.heex
 #, elixir-autogen, elixir-format
@@ -6464,12 +6464,12 @@ msgstr "API 仅供合法的任务管理自动化使用。您不得对服务施�
 #: lib/kanban_web/controllers/page_html/acceptable_use.html.heex
 #, elixir-autogen, elixir-format
 msgid "The short version: use Stride to manage work, don't use it to harm people or systems, and remember that you are responsible for what your agents do."
-msgstr "简而言之：用 Stride 管理工作，不要用它伤害他人或系统，并请记住，您要对您的代理的行为负责。"
+msgstr "简而言之：用 Stride 管理工作，不要用它伤害他人或系统，并请记住，您要对您的智能体的行为负责。"
 
 #: lib/kanban_web/controllers/page_html/acceptable_use.html.heex
 #, elixir-autogen, elixir-format
 msgid "This Acceptable Use Policy describes what you may and may not do with Stride, whether you use the hosted service at stridelikeaboss.com or interact with it through the API, an AI agent, or any other client. It applies to every user and every agent acting on a user's behalf. By creating an account or using the service, you agree to this policy."
-msgstr "本可接受使用政策描述了您可以和不可以使用 Stride 做什么，无论您是使用 stridelikeaboss.com 上的托管服务，还是通过 API、AI 代理或任何其他客户端与之交互。它适用于每个用户以及代表用户行事的每个代理。创建账户或使用本服务即表示您同意本政策。"
+msgstr "本可接受使用政策描述了您可以和不可以使用 Stride 做什么，无论您是使用 stridelikeaboss.com 上的托管服务，还是通过 API、AI 智能体或任何其他客户端与之交互。它适用于每个用户以及代表用户行事的每个智能体。创建账户或使用本服务即表示您同意本政策。"
 
 #: lib/kanban_web/controllers/page_html/acceptable_use.html.heex
 #, elixir-autogen, elixir-format
@@ -6499,7 +6499,7 @@ msgstr "的约束，该政策是本条款的一部分。简而言之：用 Strid
 #: lib/kanban_web/controllers/page_html/terms.html.heex
 #, elixir-autogen, elixir-format
 msgid "AI agents and the attribution clause"
-msgstr "AI 代理与归属条款"
+msgstr "AI 智能体与归属条款"
 
 #: lib/kanban_web/controllers/page_html/terms.html.heex
 #, elixir-autogen, elixir-format
@@ -6539,12 +6539,12 @@ msgstr "对本条款有疑问？请发送邮件至 "
 #: lib/kanban_web/controllers/page_html/terms.html.heex
 #, elixir-autogen, elixir-format
 msgid "Stride is built for AI agents that act through API tokens issued from your account. Every action an agent takes with a token you issued — claiming a task, completing work, running a hook, posting a comment — is attributed to your account, and you accept responsibility for it to the same extent as if you had performed it yourself. This is the agent-action attribution clause referenced at registration. Supervise your agents and revoke tokens you no longer trust."
-msgstr "Stride 专为通过您账户签发的 API 令牌行事的 AI 代理打造。代理使用您签发的令牌所执行的每一个操作——认领任务、完成工作、运行钩子、发表评论——都归属于您的账户，您接受与亲自执行时同等程度的责任。这就是注册时提及的代理行为归属条款。请监督您的代理，并撤销您不再信任的令牌。"
+msgstr "Stride 专为通过您账户签发的 API 令牌行事的 AI 智能体打造。智能体使用您签发的令牌所执行的每一个操作——认领任务、完成工作、运行钩子、发表评论——都归属于您的账户，您接受与亲自执行时同等程度的责任。这就是注册时提及的智能体行为归属条款。请监督您的智能体，并撤销您不再信任的令牌。"
 
 #: lib/kanban_web/controllers/page_html/terms.html.heex
 #, elixir-autogen, elixir-format
 msgid "Stride provides kanban-style boards, tasks, goals, reviews, and an API designed for both people and AI agents to manage work. We may add, change, or remove features over time. We will not materially reduce the core functionality of a paid plan during a period you have already paid for."
-msgstr "Stride 提供看板式面板、任务、目标、审查以及为人和 AI 代理共同管理工作而设计的 API。我们可能会随时间添加、更改或移除功能。在您已付费的期间内，我们不会实质性削减付费套餐的核心功能。"
+msgstr "Stride 提供看板式面板、任务、目标、审查以及为人和 AI 智能体共同管理工作而设计的 API。我们可能会随时间添加、更改或移除功能。在您已付费的期间内，我们不会实质性削减付费套餐的核心功能。"
 
 #: lib/kanban_web/controllers/page_html/terms.html.heex
 #, elixir-autogen, elixir-format
@@ -6559,7 +6559,7 @@ msgstr "本服务"
 #: lib/kanban_web/controllers/page_html/terms.html.heex
 #, elixir-autogen, elixir-format
 msgid "The service is provided \"as is\" and \"as available\", without warranties of any kind, express or implied, including merchantability, fitness for a particular purpose, and non-infringement. We do not warrant that the service will be uninterrupted, error-free, or secure, or that work performed by AI agents through the service will be correct or fit for your purposes."
-msgstr "本服务按“现状”和“可用状态”提供，不附带任何形式的明示或暗示保证，包括适销性、特定用途适用性和不侵权。我们不保证本服务不中断、无错误或安全，也不保证 AI 代理通过本服务执行的工作正确或符合您的目的。"
+msgstr "本服务按“现状”和“可用状态”提供，不附带任何形式的明示或暗示保证，包括适销性、特定用途适用性和不侵权。我们不保证本服务不中断、无错误或安全，也不保证 AI 智能体通过本服务执行的工作正确或符合您的目的。"
 
 #: lib/kanban_web/controllers/page_html/terms.html.heex
 #, elixir-autogen, elixir-format
@@ -6584,7 +6584,7 @@ msgstr "您有责任保护您的密码和从您账户签发的任何 API 令牌�
 #: lib/kanban_web/controllers/page_html/terms.html.heex
 #, elixir-autogen, elixir-format
 msgid "You are responsible for the content you and your agents submit, and you represent that you have the rights necessary to share it."
-msgstr "您对您和您的代理提交的内容负责，并声明您拥有分享这些内容所需的权利。"
+msgstr "您对您和您的智能体提交的内容负责，并声明您拥有分享这些内容所需的权利。"
 
 #: lib/kanban_web/controllers/page_html/terms.html.heex
 #, elixir-autogen, elixir-format
@@ -6767,12 +6767,12 @@ msgstr "指南：配置 API 认证"
 #: lib/kanban_web/live/user_live/confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Paste this prompt into your agent to configure Stride in your project:"
-msgstr "将此提示词粘贴到您的代理中，即可在项目中配置 Stride："
+msgstr "将此提示词粘贴到您的智能体中，即可在项目中配置 Stride："
 
 #: lib/kanban_web/live/user_live/confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Set up your coding agent"
-msgstr "设置您的编码代理"
+msgstr "设置您的编码智能体"
 
 #: lib/kanban_web/components/review_stats_strip.ex
 #, elixir-autogen, elixir-format
@@ -6883,7 +6883,7 @@ msgstr "%{count} 天"
 #: lib/kanban_web/export/workspace_metrics_excel.ex
 #, elixir-autogen, elixir-format
 msgid "Agents · last %{count} days"
-msgstr "代理 · 最近 %{count} 天"
+msgstr "智能体 · 最近 %{count} 天"
 
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/live/metrics_live/workspace.ex
@@ -7328,7 +7328,7 @@ msgstr "您已无权撤销此更改。"
 #: lib/kanban_web/live/agents_live/data_loader.ex
 #, elixir-autogen, elixir-format
 msgid "Agent data could not be refreshed just now. Showing the last available data."
-msgstr "目前无法刷新代理数据。显示最近可用的数据。"
+msgstr "目前无法刷新智能体数据。显示最近可用的数据。"
 
 #: lib/kanban_web/live/board_live/authorization.ex
 #: lib/kanban_web/live/board_live/bulk_selection.ex
@@ -7671,7 +7671,7 @@ msgstr "截止 %{date}"
 #: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "Coding agents"
-msgstr "编码代理"
+msgstr "编码智能体"
 
 #: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
@@ -7701,7 +7701,7 @@ msgstr "暂无独立的构思插件。"
 #: lib/kanban_web/live/user_live/confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Pick your coding agent, then run its install command to add the Stride plugin:"
-msgstr "选择您的编码代理，然后运行其安装命令以添加 Stride 插件："
+msgstr "选择您的编码智能体，然后运行其安装命令以添加 Stride 插件："
 
 #: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
@@ -7798,13 +7798,13 @@ msgstr "%{metric} 指标 — %{board}"
 #: lib/kanban_web/controllers/metrics_pdf_html/wait_time.html.heex
 #, elixir-autogen, elixir-format
 msgid "Agent:"
-msgstr "代理:"
+msgstr "智能体:"
 
 #: lib/kanban_web/controllers/metrics_pdf_html/throughput.html.heex
 #: lib/kanban_web/export/metrics_excel.ex
 #, elixir-autogen, elixir-format
 msgid "Agent: %{value}"
-msgstr "代理: %{value}"
+msgstr "智能体: %{value}"
 
 #: lib/kanban_web/export/metrics_excel.ex
 #, elixir-autogen, elixir-format
@@ -8039,7 +8039,7 @@ msgstr "用户"
 #: lib/kanban_web/live/admin/user_live/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "No agents have completed any tasks yet."
-msgstr "还没有代理完成任何任务。"
+msgstr "还没有智能体完成任何任务。"
 
 #: lib/kanban/tasks/completion_validation/task_consistency.ex
 #, elixir-autogen, elixir-format
@@ -8208,7 +8208,7 @@ msgstr "显示完成"
 #: lib/kanban_web/review_report_helpers/explorer.ex
 #, elixir-autogen, elixir-format
 msgid "No subagent support"
-msgstr "不支持子代理"
+msgstr "不支持子智能体"
 
 #: lib/kanban_web/review_report_helpers/explorer.ex
 #, elixir-autogen, elixir-format
@@ -8582,7 +8582,7 @@ msgstr "你创建或负责的目标已完成。"
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
 msgid "A goal's after_goal hook fails on the agent's machine."
-msgstr "目标的 after_goal 钩子在代理的机器上运行失败。"
+msgstr "目标的 after_goal 钩子在智能体的机器上运行失败。"
 
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
@@ -8602,12 +8602,12 @@ msgstr "你的看板活动的每周摘要。"
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
 msgid "An agent releases a task it had claimed for you."
-msgstr "代理释放了它为你认领的任务。"
+msgstr "智能体释放了它为你认领的任务。"
 
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
 msgid "An agent's claim on your task expires before it is finished."
-msgstr "代理对你任务的认领在完成前已过期。"
+msgstr "智能体对你任务的认领在完成前已过期。"
 
 #: lib/kanban_web/live/user_live/notification_preferences.ex
 #, elixir-autogen, elixir-format
@@ -8667,7 +8667,7 @@ msgstr "有人在评论中提到了你。"
 #: lib/kanban_web/live/user_live/notification_preferences.ex
 #, elixir-autogen, elixir-format
 msgid "Tasks and agents"
-msgstr "任务与代理"
+msgstr "任务与智能体"
 
 #: lib/kanban_web/live/user_live/notification_preferences.ex
 #, elixir-autogen, elixir-format
@@ -11048,7 +11048,7 @@ msgstr "有效"
 #: lib/kanban_web/live/workspace_live/tokens_card.ex
 #, elixir-autogen, elixir-format
 msgid "Agent capabilities (comma-separated, optional)"
-msgstr "代理能力(逗号分隔,可选)"
+msgstr "智能体能力(逗号分隔,可选)"
 
 #: lib/kanban_web/live/workspace_live/tokens_card.ex
 #, elixir-autogen, elixir-format
@@ -11086,7 +11086,7 @@ msgstr "一个令牌适用于此工作区中的所有看板。它以你的身份
 #: lib/kanban_web/live/workspace_live/tokens_card.ex
 #, elixir-autogen, elixir-format
 msgid "Revoke this token? Agents using it lose access immediately."
-msgstr "撤销此令牌?使用它的代理将立即失去访问权限。"
+msgstr "撤销此令牌?使用它的智能体将立即失去访问权限。"
 
 #: lib/kanban_web/live/org_live/scim.html.heex
 #: lib/kanban_web/live/workspace_live/tokens_card.ex
@@ -12138,7 +12138,7 @@ msgstr "无限看板、任务和目标"
 #: lib/kanban_web/emails/announcement_email.ex
 #, elixir-autogen, elixir-format
 msgid "Up to 3 people per board — AI agents do not count"
-msgstr "每个看板最多 3 人 — AI 代理不计入"
+msgstr "每个看板最多 3 人 — AI 智能体不计入"
 
 #: lib/kanban_web/controllers/page_html/pricing.html.heex
 #, elixir-autogen, elixir-format
@@ -12213,7 +12213,7 @@ msgstr "免费方案的功能和限制可能会随时间变化，例如某项功
 #: lib/kanban_web/controllers/page_html/terms.html.heex
 #, elixir-autogen, elixir-format
 msgid "Stride offers a free plan and an Organization plan, both described on our pricing page. The free plan has stated limits: a board can have up to 3 people, not counting AI agents, and some features are available only to Organizations."
-msgstr "Stride 提供免费方案和组织方案，两者都在我们的价格页面上有说明。免费方案有明确的限制：每个看板最多 3 人（AI 代理不计入），并且部分功能仅对组织开放。"
+msgstr "Stride 提供免费方案和组织方案，两者都在我们的价格页面上有说明。免费方案有明确的限制：每个看板最多 3 人（AI 智能体不计入），并且部分功能仅对组织开放。"
 
 #: lib/kanban_web/controllers/page_html/terms.html.heex
 #, elixir-autogen, elixir-format
@@ -12399,7 +12399,7 @@ msgstr "Stride 任务的验证步骤、行为/测试矩阵、陷阱和安全注�
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "A fixed flow for agents, or columns of your own"
-msgstr "为代理准备的固定流程，或你自己的列"
+msgstr "为智能体准备的固定流程，或你自己的列"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -12409,12 +12409,12 @@ msgstr "任务还可以包含验证步骤、为每个行为指明测试的行为
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "A task carries more than a title: why, what, acceptance criteria, testing strategy, security considerations, pitfalls to avoid and observability. Agents claim with enough context to work without round-trips, and people review against criteria they wrote."
-msgstr "任务不只是一个标题：它包含原因、内容、验收标准、测试策略、安全注意事项、需要避免的陷阱和可观测性。代理认领任务时拥有足够的上下文，无需反复沟通即可工作；人则按照自己写下的标准进行审核。"
+msgstr "任务不只是一个标题：它包含原因、内容、验收标准、测试策略、安全注意事项、需要避免的陷阱和可观测性。智能体认领任务时拥有足够的上下文，无需反复沟通即可工作；人则按照自己写下的标准进行审核。"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "AI-optimized boards use five fixed columns, Backlog, Ready, Doing, Review and Done, so people and agents follow one protocol: people specify in Backlog, agents pull from Ready, and people review in Review. On a custom board you add, rename, reorder and remove your own columns and set WIP limits. Cards move live as work happens."
-msgstr "AI 优化看板使用 Backlog、Ready、Doing、Review 和 Done 五个固定列，让人和代理遵循同一套协议：人在 Backlog 中编写需求，代理从 Ready 中领取任务，人在 Review 中审核。在自定义看板上，你可以添加、重命名、重新排序和删除自己的列，并设置 WIP 限制。卡片会随着工作进展实时移动。"
+msgstr "AI 优化看板使用 Backlog、Ready、Doing、Review 和 Done 五个固定列，让人和智能体遵循同一套协议：人在 Backlog 中编写需求，智能体从 Ready 中领取任务，人在 Review 中审核。在自定义看板上，你可以添加、重命名、重新排序和删除自己的列，并设置 WIP 限制。卡片会随着工作进展实时移动。"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -12434,7 +12434,7 @@ msgstr "每张看板卡片都会显示 To Do、Doing、Review 和 Done 中的任
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "Everything an agent needs, in one task"
-msgstr "代理所需的一切，尽在一个任务中"
+msgstr "智能体所需的一切，尽在一个任务中"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -12459,17 +12459,17 @@ msgstr "打开任务即可看到它为何重要、要构建什么、位于代码
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "See every board at a glance, choose the flow your work follows, and break big outcomes into goals that agents and people can pick up."
-msgstr "一眼纵览每个看板，选择工作遵循的流程，并将大目标拆解为代理和人都可以认领的目标。"
+msgstr "一眼纵览每个看板，选择工作遵循的流程，并将大目标拆解为智能体和人都可以认领的目标。"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "See what every agent is doing"
-msgstr "掌握每个代理正在做什么"
+msgstr "掌握每个智能体正在做什么"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "Stride workspace metrics with cycle time, lead time, throughput, review wait time and a leaderboard of agents and people"
-msgstr "显示周期时间、前置时间、吞吐量、审核等待时间以及代理和人员排行榜的 Stride 工作区指标"
+msgstr "显示周期时间、前置时间、吞吐量、审核等待时间以及智能体和人员排行榜的 Stride 工作区指标"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -12484,7 +12484,7 @@ msgstr "Stride 看板的 Ready、Doing 和 Review 列，其中有等待中、进
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "The Stride Agents page with the agent roster and the activity feed"
-msgstr "显示代理列表和活动动态的 Stride 代理页面"
+msgstr "显示智能体列表和活动动态的 Stride 智能体页面"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -12494,7 +12494,7 @@ msgstr "显示所选任务的审核者报告和验收检查的 Stride 审核队�
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "The board your people and your agents share."
-msgstr "你的团队与代理共享的看板。"
+msgstr "你的团队与智能体共享的看板。"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -12514,7 +12514,7 @@ msgstr "Stride 审核队列中的审核检查和已更改文件，其中一个�
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "Workspace metrics show median cycle time, median lead time, throughput and review wait time over 7, 14, 30 or 90 days, for all your boards or just the ones you pick, with cumulative flow and a leaderboard of the agents and people finishing the work."
-msgstr "工作区指标显示 7、14、30 或 90 天内的周期时间中位数、前置时间中位数、吞吐量和审核等待时间，可查看所有看板或仅所选看板，并提供累积流和完成工作的代理与人员排行榜。"
+msgstr "工作区指标显示 7、14、30 或 90 天内的周期时间中位数、前置时间中位数、吞吐量和审核等待时间，可查看所有看板或仅所选看板，并提供累积流和完成工作的智能体与人员排行榜。"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -12524,7 +12524,7 @@ msgstr "目标将相关任务归为一组，显示已完成的数量，并用按
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "See the reviewer's evidence for each acceptance criterion, the review checks, and every file the agent changed with its diff inline. Approve to move the task to Done, or request changes with notes the agent picks up."
-msgstr "查看审核者为每条验收标准给出的依据、审核检查结果，以及代理修改的每个文件及其内联差异。批准后任务移至 Done，或附上备注请求修改，代理会接收这些备注。"
+msgstr "查看审核者为每条验收标准给出的依据、审核检查结果，以及智能体修改的每个文件及其内联差异。批准后任务移至 Done，或附上备注请求修改，智能体会接收这些备注。"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -12564,7 +12564,7 @@ msgstr "工作一旦开始，就让它持续推进"
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "Let agents work through MCP"
-msgstr "让代理通过 MCP 工作"
+msgstr "让智能体通过 MCP 工作"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -12600,7 +12600,7 @@ msgstr "阅读指南：通过通知随时了解动态"
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "Read the guide: Watching your agents"
-msgstr "阅读指南：关注你的代理"
+msgstr "阅读指南：关注你的智能体"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -12635,7 +12635,7 @@ msgstr "工作需要你时及时通知"
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "Watch every agent as it works, see what is yours across boards, plan toward dates and hear about what needs you, in Stride, by email, in Slack or Discord, or through your own tools."
-msgstr "观察每个代理的工作，跨看板查看属于你的任务，朝着日期做计划，并通过 Stride、邮件、Slack 或 Discord，或你自己的工具了解需要你处理的事项。"
+msgstr "观察每个智能体的工作，跨看板查看属于你的任务，朝着日期做计划，并通过 Stride、邮件、Slack 或 Discord，或你自己的工具了解需要你处理的事项。"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -12660,12 +12660,12 @@ msgstr "Stride 工作区的设置，列出其成员，每人都是成员或访�
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "A board is paid when it sits in one of an Organization's workspaces, and every other board is free. When a Stride has its plans switched on, a free board holds up to 3 people, not counting AI agents, and notifications, integrations, bulk actions, task telemetry, MCP and attachments need a paid board. A board that already had more people keeps them. With plans switched off, as they can be on a Stride you run yourself, every board works like a paid one."
-msgstr "位于组织某个工作区中的看板是付费看板，其他看板都是免费的。当 Stride 开启了套餐时，免费看板最多容纳 3 人（AI 代理不计入），而通知、集成、批量操作、任务遥测、MCP 和附件需要付费看板。已经超过这个人数的看板会保留原有成员。如果套餐处于关闭状态（自行运行的 Stride 可能如此），每个看板都和付费看板一样工作。"
+msgstr "位于组织某个工作区中的看板是付费看板，其他看板都是免费的。当 Stride 开启了套餐时，免费看板最多容纳 3 人（AI 智能体不计入），而通知、集成、批量操作、任务遥测、MCP 和附件需要付费看板。已经超过这个人数的看板会保留原有成员。如果套餐处于关闭状态（自行运行的 Stride 可能如此），每个看板都和付费看板一样工作。"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "A board's Metrics Dashboard shows throughput, cycle time, lead time and wait time for today, the last 7, 30 or 90 days, or all time, with or without weekends. On an AI-optimized board, pick one agent to count only its tasks. Each metric opens its own page, which exports to PDF or Excel."
-msgstr "看板的指标仪表盘显示今天、最近 7、30 或 90 天或全部时间内的吞吐量、周期时间、前置时间和等待时间，可包含或排除周末。在 AI 优化看板上，选择一个代理即可只统计它的任务。每项指标都会打开自己的页面，可导出为 PDF 或 Excel。"
+msgstr "看板的指标仪表盘显示今天、最近 7、30 或 90 天或全部时间内的吞吐量、周期时间、前置时间和等待时间，可包含或排除周末。在 AI 优化看板上，选择一个智能体即可只统计它的任务。每项指标都会打开自己的页面，可导出为 PDF 或 Excel。"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -12690,7 +12690,7 @@ msgstr "组织为公司提供专属的工作区和付费看板，并让组织管
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "An Organization groups its boards into workspaces, such as one per team, each with its own members and boards. Members can create boards in a workspace; guests work only on the boards they are invited to. Org-admins invite people, move boards in, create a workspace token for agents and export a workspace as a zip archive."
-msgstr "组织把看板分组到工作区中，例如每个团队一个，每个工作区都有自己的成员和看板。成员可以在工作区中创建看板；访客只能在受邀的看板上工作。组织管理员可以邀请人员、移入看板、为代理创建工作区令牌，并把工作区导出为 zip 压缩包。"
+msgstr "组织把看板分组到工作区中，例如每个团队一个，每个工作区都有自己的成员和看板。成员可以在工作区中创建看板；访客只能在受邀的看板上工作。组织管理员可以邀请人员、移入看板、为智能体创建工作区令牌，并把工作区导出为 zip 压缩包。"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -12705,7 +12705,7 @@ msgstr "为身份提供商创建 SCIM 令牌"
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "Every board has its own metrics, the Metrics page adds up all the boards you can open, and on AI-optimized boards a Compliance page shows how agents follow the workflow."
-msgstr "每个看板都有自己的指标，“指标”页面汇总你能打开的所有看板，而在 AI 优化看板上，“合规”页面会显示代理如何遵循工作流。"
+msgstr "每个看板都有自己的指标，“指标”页面汇总你能打开的所有看板，而在 AI 优化看板上，“合规”页面会显示智能体如何遵循工作流。"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -12725,7 +12725,7 @@ msgstr "为你的身份提供商提供一个 SCIM 2.0 令牌，它就会添加�
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "On an AI-optimized board, the Compliance page shows how often agents ran each of the six workflow steps, why they skipped the ones they did, and which agents report their steps at all. The board's owner and members who can edit it can open it."
-msgstr "在 AI 优化看板上，“合规”页面显示代理执行六个工作流步骤中每一步的频率、跳过某些步骤的原因，以及哪些代理会报告自己的步骤。看板所有者和可以编辑看板的成员都能打开它。"
+msgstr "在 AI 优化看板上，“合规”页面显示智能体执行六个工作流步骤中每一步的频率、跳过某些步骤的原因，以及哪些智能体会报告自己的步骤。看板所有者和可以编辑看板的成员都能打开它。"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -12800,7 +12800,7 @@ msgstr "在整个组织中运行 Stride"
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "See how agents follow your workflow"
-msgstr "查看代理如何遵循你的工作流"
+msgstr "查看智能体如何遵循你的工作流"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
@@ -12920,12 +12920,12 @@ msgstr "任务记录的工作流步骤，其中包括 After Doing"
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
 msgid "When the agent claims the task, the card moves to the Doing column and the developer-defined before_doing hook runs on the developer's workstation. This developer hook is typically used to make sure the local checkout is up to date with the latest code, fetch the latest dependencies, apply any necessary database migrations, and run the tests — so the agent starts from a known state."
-msgstr "当代理认领任务时，卡片会移动到 Doing 列，开发者定义的 before_doing 钩子会在开发者的工作站上运行。该开发者钩子通常用于确保本地检出已更新到最新代码、获取最新的依赖项、应用任何必要的数据库迁移并运行测试 —— 这样代理就能从一个已知状态开始。"
+msgstr "当智能体认领任务时，卡片会移动到 Doing 列，开发者定义的 before_doing 钩子会在开发者的工作站上运行。该开发者钩子通常用于确保本地检出已更新到最新代码、获取最新的依赖项、应用任何必要的数据库迁移并运行测试 —— 这样智能体就能从一个已知状态开始。"
 
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
 msgid "When the task is completed, the steps the agent ran, the after_doing hook among them, are recorded under Workflow steps in the task's details."
-msgstr "任务完成后，代理运行过的步骤（包括 after_doing 钩子）会记录在任务详情的“工作流步骤”中。"
+msgstr "任务完成后，智能体运行过的步骤（包括 after_doing 钩子）会记录在任务详情的“工作流步骤”中。"
 
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
@@ -12955,12 +12955,12 @@ msgstr "任意 MCP 客户端"
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
 msgid "Around the code the agent writes, the plugin adds gates in a fixed order. Small tasks can skip exploring and review, and the optional gates run only when their plugin is installed and the task asks for them."
-msgstr "围绕代理编写的代码，插件按固定顺序添加关卡。小任务可以跳过探索和审查；可选关卡只有在其插件已安装且任务要求时才会运行。"
+msgstr "围绕智能体编写的代码，插件按固定顺序添加关卡。小任务可以跳过探索和审查；可选关卡只有在其插件已安装且任务要求时才会运行。"
 
 #: lib/kanban_web/controllers/page_html.ex
 #, elixir-autogen, elixir-format
 msgid "Before any code is written, a read-only subagent maps the files, tests and patterns the task touches. For medium and larger tasks, a planner turns that map into a step-by-step plan."
-msgstr "在编写任何代码之前，一个只读子代理会梳理任务涉及的文件、测试和模式。对于中等及更大的任务，规划器会把这些结果整理成分步计划。"
+msgstr "在编写任何代码之前，一个只读子智能体会梳理任务涉及的文件、测试和模式。对于中等及更大的任务，规划器会把这些结果整理成分步计划。"
 
 #: lib/kanban_web/controllers/page_html.ex
 #, elixir-autogen, elixir-format
@@ -12985,7 +12985,7 @@ msgstr "探索与规划"
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
 msgid "Hooks are shell commands you keep in a .stride.md file at the root of your project. The agent runs each one on your own machine at a fixed point in the loop. When a command fails, the agent stops there and fixes the problem before it carries on."
-msgstr "钩子是你放在项目根目录 .stride.md 文件中的 shell 命令。代理会在循环中的固定节点，在你自己的机器上运行每一个钩子。命令失败时，代理会停在那里，先修复问题再继续。"
+msgstr "钩子是你放在项目根目录 .stride.md 文件中的 shell 命令。智能体会在循环中的固定节点，在你自己的机器上运行每一个钩子。命令失败时，智能体会停在那里，先修复问题再继续。"
 
 #: lib/kanban_web/controllers/page_html.ex
 #, elixir-autogen, elixir-format
@@ -13005,7 +13005,7 @@ msgstr "使用插件代码仓库中的安装脚本安装。"
 #: lib/kanban_web/controllers/page_html.ex
 #, elixir-autogen, elixir-format
 msgid "Once the code is written, a reviewer subagent checks the diff against the task's acceptance criteria, pitfalls, patterns and testing strategy. The agent fixes what it finds before the validation hook runs."
-msgstr "代码写完后，一个审查子代理会对照任务的验收标准、陷阱、模式和测试策略检查差异。代理会在验证钩子运行之前修复发现的问题。"
+msgstr "代码写完后，一个审查子智能体会对照任务的验收标准、陷阱、模式和测试策略检查差异。智能体会在验证钩子运行之前修复发现的问题。"
 
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
@@ -13040,7 +13040,7 @@ msgstr "在目标的最后一个任务完成时运行一次。推送该目标的
 #: lib/kanban_web/controllers/page_html.ex
 #, elixir-autogen, elixir-format
 msgid "Runs when the agent claims a task. Pull the latest code and set up the workspace."
-msgstr "代理认领任务时运行。拉取最新代码并准备工作区。"
+msgstr "智能体认领任务时运行。拉取最新代码并准备工作区。"
 
 #: lib/kanban_web/controllers/page_html.ex
 #, elixir-autogen, elixir-format
@@ -13055,7 +13055,7 @@ msgstr "安全审查"
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
 msgid "Stride has a plugin for six agent runtimes. Each one teaches the agent the same loop: claim a task, run the hooks in your .stride.md and complete the work."
-msgstr "Stride 为六种代理运行时提供插件。每个插件都教代理同一个循环：认领任务、运行你的 .stride.md 中的钩子，然后完成工作。"
+msgstr "Stride 为六种智能体运行时提供插件。每个插件都教智能体同一个循环：认领任务、运行你的 .stride.md 中的钩子，然后完成工作。"
 
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
@@ -13070,7 +13070,7 @@ msgstr "按运行顺序排列的质量关卡"
 #: lib/kanban_web/controllers/page_html.ex
 #, elixir-autogen, elixir-format
 msgid "When the stride-exploratory-testing plugin is installed and the task lists manual tests, an explorer runs a time-boxed session against a running app you have confirmed is safe to test and is not production, then reports what it found. Skipping it never blocks the task."
-msgstr "当安装了 stride-exploratory-testing 插件且任务列出了手动测试时，探索代理会针对一个正在运行、且你已确认可以测试并且不是生产环境的应用，进行一次限时会话，然后报告发现。跳过这一步永远不会阻塞任务。"
+msgstr "当安装了 stride-exploratory-testing 插件且任务列出了手动测试时，探索智能体会针对一个正在运行、且你已确认可以测试并且不是生产环境的应用，进行一次限时会话，然后报告发现。跳过这一步永远不会阻塞任务。"
 
 #: lib/kanban_web/controllers/page_html.ex
 #, elixir-autogen, elixir-format
@@ -13080,7 +13080,7 @@ msgstr "当安装了 stride-security-review 插件且任务列出了安全考量
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
 msgid "Works with your agent"
-msgstr "适用于你的代理"
+msgstr "适用于你的智能体"
 
 #: lib/kanban_web/controllers/page_html/workflows.html.heex
 #, elixir-autogen, elixir-format
@@ -13090,12 +13090,12 @@ msgstr "你的钩子，集中在一个文件里"
 #: lib/kanban_web/controllers/page_html/pricing.html.heex
 #, elixir-autogen, elixir-format
 msgid "Only the human members of the board, including its owner. Agents — Claude, Gemini, OpenCode, Codex, your own — never count. They authenticate via API tokens scoped to a board and a user, and there is no per-agent fee. Boards in an Organization have no member limit."
-msgstr "只计算看板的人类成员，包括看板所有者。代理 — Claude、Gemini、OpenCode、Codex 或您自己的 — 从不计入。它们通过限定于某个看板和某个用户的 API 令牌进行身份验证，并且不按代理收费。组织中的看板没有成员数量限制。"
+msgstr "只计算看板的人类成员，包括看板所有者。智能体 — Claude、Gemini、OpenCode、Codex 或您自己的 — 从不计入。它们通过限定于某个看板和某个用户的 API 令牌进行身份验证，并且不按智能体收费。组织中的看板没有成员数量限制。"
 
 #: lib/kanban_web/controllers/page_html/pricing.html.heex
 #, elixir-autogen, elixir-format
 msgid "Bring any agent — Claude, Gemini, OpenCode, Codex, your own"
-msgstr "带上任何代理 — Claude、Gemini、OpenCode、Codex 或您自己的"
+msgstr "带上任何智能体 — Claude、Gemini、OpenCode、Codex 或您自己的"
 
 #: lib/kanban_web/controllers/page_html/pricing.html.heex
 #, elixir-autogen, elixir-format
@@ -13135,7 +13135,7 @@ msgstr "每 100 名用户（不足 100 名按 100 名计）可添加 2 人加入
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
 #, elixir-autogen, elixir-format
 msgid "Agents build."
-msgstr "代理构建。"
+msgstr "智能体构建。"
 
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
 #, elixir-autogen, elixir-format
@@ -13167,7 +13167,7 @@ msgstr "人类决策。"
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
 #, elixir-autogen, elixir-format
 msgid "In half a day: your backlog and agents set up, part of your proof of concept delivered, and your team is ready."
-msgstr "半天之内:设置好你的待办和代理,交付部分概念验证,让团队做好准备。"
+msgstr "半天之内:设置好你的待办和智能体,交付部分概念验证,让团队做好准备。"
 
 #: lib/kanban_web/controllers/page_html.ex
 #, elixir-autogen, elixir-format
@@ -13188,7 +13188,7 @@ msgstr "与 Stride 同行"
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
 #, elixir-autogen, elixir-format
 msgid "agent"
-msgstr "代理"
+msgstr "智能体"
 
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
 #, elixir-autogen, elixir-format
@@ -13218,12 +13218,12 @@ msgstr "可运行的待办"
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
 #, elixir-autogen, elixir-format
 msgid "Agents connected to it"
-msgstr "与之连接的代理"
+msgstr "与之连接的智能体"
 
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
 #, elixir-autogen, elixir-format
 msgid "Agents work from tasks your team has written and prioritized, not from a chat window."
-msgstr "代理根据团队编写并排好优先级的任务工作，而不是在聊天窗口中工作。"
+msgstr "智能体根据团队编写并排好优先级的任务工作，而不是在聊天窗口中工作。"
 
 #: lib/kanban_web/components/marketing_hitme_band.ex
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
@@ -13269,7 +13269,7 @@ msgstr "由你决定哪些任务在完成前需要等待人工批准。"
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
 #, elixir-autogen, elixir-format
 msgid "You ideate with an agent"
-msgstr "你与代理一起构思"
+msgstr "你与智能体一起构思"
 
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
 #, elixir-autogen, elixir-format
@@ -13279,7 +13279,7 @@ msgstr "你将带走"
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
 #, elixir-autogen, elixir-format
 msgid "Your tests must pass before an agent can finish a task."
-msgstr "代理必须先通过你的测试，才能完成任务。"
+msgstr "智能体必须先通过你的测试，才能完成任务。"
 
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
 #, elixir-autogen, elixir-format
@@ -13576,7 +13576,7 @@ msgstr "你的工具没有插件？Stride 的 MCP 服务器以七个工具的形
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "Stride's MCP server gives an agent the task loop as seven tools: get the next task, claim it, read a task, list tasks, read an attachment, add a comment and complete the work. It takes the same API token as the REST API. Add it to Claude Code with your own address and token:"
-msgstr "Stride 的 MCP 服务器以七个工具的形式为代理提供任务循环：获取下一个任务、认领任务、读取任务、列出任务、读取附件、添加评论和完成工作。它使用与 REST API 相同的 API 令牌。用你自己的地址和令牌将其添加到 Claude Code："
+msgstr "Stride 的 MCP 服务器以七个工具的形式为智能体提供任务循环：获取下一个任务、认领任务、读取任务、列出任务、读取附件、添加评论和完成工作。它使用与 REST API 相同的 API 令牌。用你自己的地址和令牌将其添加到 Claude Code："
 
 #: lib/kanban_web/components/layouts.ex
 #, elixir-autogen, elixir-format
@@ -15744,12 +15744,12 @@ msgstr "功能开关已开启"
 #: lib/kanban_web/components/seo_components.ex
 #, elixir-autogen, elixir-format
 msgid "Stride is a kanban board where humans and AI agents plan, claim and ship work together."
-msgstr "Stride 是一个看板，让人类和 AI 代理一起规划、认领并交付工作。"
+msgstr "Stride 是一个看板，让人类和 AI 智能体一起规划、认领并交付工作。"
 
 #: lib/kanban_web/controllers/page_controller.ex
 #, elixir-autogen, elixir-format
 msgid "A tour of Stride: the board your people and agents share, goals that track their own progress, built-in review, and metrics on how work flows."
-msgstr "Stride 导览：团队与代理共享的看板、自动跟踪进度的目标、内置审查，以及反映工作流转的指标。"
+msgstr "Stride 导览：团队与智能体共享的看板、自动跟踪进度的目标、内置审查，以及反映工作流转的指标。"
 
 #: lib/kanban_web/controllers/page_controller.ex
 #, elixir-autogen, elixir-format
@@ -15764,7 +15764,7 @@ msgstr "Stride 如何保护你的账户和数据：身份验证与访问控制�
 #: lib/kanban_web/controllers/page_controller.ex
 #, elixir-autogen, elixir-format
 msgid "How Stride was built, who it is for, how people and AI agents work together on one board, and how you can get involved in the project."
-msgstr "了解 Stride 的由来、适用人群、人与 AI 代理如何在同一个看板上协作，以及如何参与这个项目。"
+msgstr "了解 Stride 的由来、适用人群、人与 AI 智能体如何在同一个看板上协作，以及如何参与这个项目。"
 
 #: lib/kanban_web/controllers/page_controller.ex
 #, elixir-autogen, elixir-format
@@ -15779,7 +15779,7 @@ msgstr "认识 Stride 背后的人与 AI 协作者，了解他们为何打造它
 #: lib/kanban_web/controllers/page_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Plan, claim and ship work on one kanban board shared by your team and its AI agents, with workflow hooks, review gates and a full REST API."
-msgstr "在团队与 AI 代理共享的同一个看板上规划、认领并交付工作，支持工作流钩子、审查关卡和完整的 REST API。"
+msgstr "在团队与 AI 智能体共享的同一个看板上规划、认领并交付工作，支持工作流钩子、审查关卡和完整的 REST API。"
 
 #: lib/kanban_web/controllers/page_controller.ex
 #, elixir-autogen, elixir-format
@@ -15789,12 +15789,12 @@ msgstr "Stride 发布说明：每个版本的新功能、改进和修复，最�
 #: lib/kanban_web/live/resources_live/seo.ex
 #, elixir-autogen, elixir-format
 msgid "Step-by-step guides for Stride: set up boards, write tasks agents can finish, review their work, connect integrations and run an organization."
-msgstr "Stride 分步指南：设置看板、编写代理能完成的任务、审查它们的工作、连接集成，以及管理组织。"
+msgstr "Stride 分步指南：设置看板、编写智能体能完成的任务、审查它们的工作、连接集成，以及管理组织。"
 
 #: lib/kanban_web/controllers/page_controller.ex
 #, elixir-autogen, elixir-format
 msgid "The terms that govern your Stride account, the content you add, the AI agents you connect, and how either side can end the agreement."
-msgstr "约定你的 Stride 账户、你添加的内容、你连接的 AI 代理，以及任何一方如何终止协议的条款。"
+msgstr "约定你的 Stride 账户、你添加的内容、你连接的 AI 智能体，以及任何一方如何终止协议的条款。"
 
 #: lib/kanban_web/controllers/page_controller.ex
 #, elixir-autogen, elixir-format
@@ -15804,17 +15804,17 @@ msgstr "说明 Stride 收集哪些个人信息、如何使用和共享、保存�
 #: lib/kanban_web/controllers/page_controller.ex
 #, elixir-autogen, elixir-format
 msgid "What you may and may not do with Stride and the AI agents you connect to it, and what happens when an account breaks these rules."
-msgstr "说明你可以和不可以用 Stride 及其连接的 AI 代理做什么，以及账户违反这些规则时会发生什么。"
+msgstr "说明你可以和不可以用 Stride 及其连接的 AI 智能体做什么，以及账户违反这些规则时会发生什么。"
 
 #: lib/kanban_web/controllers/page_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Book a half-day session in which your team and AI agents set up a Stride board and deliver the first part of your proof of concept."
-msgstr "预约半天的工作坊，让你的团队与 AI 代理搭建 Stride 看板，并交付概念验证的第一部分。"
+msgstr "预约半天的工作坊，让你的团队与 AI 智能体搭建 Stride 看板，并交付概念验证的第一部分。"
 
 #: lib/kanban_web/controllers/page_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Stride: kanban for people and AI agents"
-msgstr "Stride：面向人与 AI 代理的看板"
+msgstr "Stride：面向人与 AI 智能体的看板"
 
 #: lib/kanban_web/components/seo_components.ex
 #, elixir-autogen, elixir-format
@@ -15876,7 +15876,7 @@ msgstr "文档"
 #: lib/kanban_web/controllers/docs_html/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Everything you need to put AI coding agents to work on a Stride board: setting them up, the workflow they follow, the hooks they run and the API they call."
-msgstr "让 AI 编程代理在 Stride 看板上工作所需的一切：如何设置、它们遵循的工作流、运行的钩子以及调用的 API。"
+msgstr "让 AI 编程智能体在 Stride 看板上工作所需的一切：如何设置、它们遵循的工作流、运行的钩子以及调用的 API。"
 
 #: lib/kanban_web/controllers/docs_html/index.html.heex
 #, elixir-autogen, elixir-format
@@ -15886,7 +15886,7 @@ msgstr "指南"
 #: lib/kanban_web/controllers/docs_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Guides for running AI coding agents on Stride: getting started, the agent workflow, hooks, MCP, authentication and the REST API reference."
-msgstr "在 Stride 上运行 AI 编程代理的指南：入门、代理工作流、钩子、MCP、身份验证以及 REST API 参考。"
+msgstr "在 Stride 上运行 AI 编程智能体的指南：入门、智能体工作流、钩子、MCP、身份验证以及 REST API 参考。"
 
 #: lib/kanban_web/controllers/docs_html/show.html.heex
 #, elixir-autogen, elixir-format
@@ -15911,22 +15911,22 @@ msgstr "在 GitHub 上查看此页面"
 #: lib/kanban_web/integrations.ex
 #, elixir-autogen, elixir-format
 msgid "A Gemini CLI extension with Stride skills, custom agents and automatic hooks."
-msgstr "一个 Gemini CLI 扩展，提供 Stride 技能、自定义代理和自动钩子。"
+msgstr "一个 Gemini CLI 扩展，提供 Stride 技能、自定义智能体和自动钩子。"
 
 #: lib/kanban_web/integrations.ex
 #, elixir-autogen, elixir-format
 msgid "A GitHub Copilot CLI plugin with Stride skills, custom agents and automatic hooks."
-msgstr "一个 GitHub Copilot CLI 插件，提供 Stride 技能、自定义代理和自动钩子。"
+msgstr "一个 GitHub Copilot CLI 插件，提供 Stride 技能、自定义智能体和自动钩子。"
 
 #: lib/kanban_web/integrations.ex
 #, elixir-autogen, elixir-format
 msgid "A hook that records loop state and downloads a claimed task's attachments. The agent runs your .stride.md commands itself."
-msgstr "一个钩子，用于记录循环状态并下载已认领任务的附件。.stride.md 中的命令由代理自己执行。"
+msgstr "一个钩子，用于记录循环状态并下载已认领任务的附件。.stride.md 中的命令由智能体自己执行。"
 
 #: lib/kanban_web/integrations.ex
 #, elixir-autogen, elixir-format
 msgid "A subagent-dispatch extension that runs the explorer, the reviewer and the other agents in their own context."
-msgstr "一个 subagent-dispatch 扩展，在各自独立的上下文中运行探索代理、审查代理和其他代理。"
+msgstr "一个 subagent-dispatch 扩展，在各自独立的上下文中运行探索智能体、审查智能体和其他智能体。"
 
 #: lib/kanban_web/integrations.ex
 #, elixir-autogen, elixir-format
@@ -15936,7 +15936,7 @@ msgstr "添加适用于 Copilot 的 Stride 市场并安装插件"
 #: lib/kanban_web/integrations.ex
 #, elixir-autogen, elixir-format
 msgid "Agents that explore the code, review the change and diagnose failing hooks: %{names}."
-msgstr "负责探索代码、审查变更并诊断失败钩子的代理：%{names}。"
+msgstr "负责探索代码、审查变更并诊断失败钩子的智能体：%{names}。"
 
 #: lib/kanban_web/controllers/integrations_html/show.html.heex
 #, elixir-autogen, elixir-format
@@ -15946,22 +15946,22 @@ msgstr "所有集成"
 #: lib/kanban_web/integrations.ex
 #, elixir-autogen, elixir-format
 msgid "An OpenCode plugin that runs your hooks, plus Stride skills, subagents and commands."
-msgstr "一个运行钩子的 OpenCode 插件，外加 Stride 技能、子代理和命令。"
+msgstr "一个运行钩子的 OpenCode 插件，外加 Stride 技能、子智能体和命令。"
 
 #: lib/kanban_web/controllers/integrations_html/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Ask the agent to work it, for example: “Use the stride-workflow skill to claim and work the next Stride task.”"
-msgstr "让代理处理它，例如：“Use the stride-workflow skill to claim and work the next Stride task.”"
+msgstr "让智能体处理它，例如：“Use the stride-workflow skill to claim and work the next Stride task.”"
 
 #: lib/kanban_web/controllers/integrations_html/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Ask your agent to fetch the onboarding endpoint and follow its instructions. It writes .stride_auth.md and .stride.md in your project and asks you for the token."
-msgstr "让代理获取入门端点并按其说明操作。它会在你的项目中创建 .stride_auth.md 和 .stride.md，并向你索要令牌。"
+msgstr "让智能体获取入门端点并按其说明操作。它会在你的项目中创建 .stride_auth.md 和 .stride.md，并向你索要令牌。"
 
 #: lib/kanban_web/integrations.ex
 #, elixir-autogen, elixir-format
 msgid "Copy the skills, subagents and commands into your project"
-msgstr "将技能、子代理和命令复制到项目中"
+msgstr "将技能、子智能体和命令复制到项目中"
 
 #: lib/kanban_web/controllers/integrations_html/show.html.heex
 #, elixir-autogen, elixir-format
@@ -15991,7 +15991,7 @@ msgstr "安装"
 #: lib/kanban_web/integrations.ex
 #, elixir-autogen, elixir-format
 msgid "Install Stride for %{name}: the command to run, what the plugin adds to your agent, and how to have it claim its first task on a Stride board."
-msgstr "为 %{name} 安装 Stride：要运行的命令、插件为代理增加的功能，以及如何让它在 Stride 看板上认领第一个任务。"
+msgstr "为 %{name} 安装 Stride：要运行的命令、插件为智能体增加的功能，以及如何让它在 Stride 看板上认领第一个任务。"
 
 #: lib/kanban_web/integrations.ex
 #, elixir-autogen, elixir-format
@@ -16021,7 +16021,7 @@ msgstr "市场"
 #: lib/kanban_web/controllers/integrations_html/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Move a small task from Backlog to Ready. Agents only claim tasks in Ready."
-msgstr "将一个小任务从 Backlog 移到 Ready。代理只认领 Ready 中的任务。"
+msgstr "将一个小任务从 Backlog 移到 Ready。智能体只认领 Ready 中的任务。"
 
 #: lib/kanban_web/integrations.ex
 #, elixir-autogen, elixir-format
@@ -16079,7 +16079,7 @@ msgstr "适用于 %{name} 的 Stride：安装步骤"
 #: lib/kanban_web/controllers/integrations_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Stride integrations for AI coding agents"
-msgstr "适用于 AI 编程代理的 Stride 集成"
+msgstr "适用于 AI 编程智能体的 Stride 集成"
 
 #: lib/kanban_web/controllers/integrations_controller.ex
 #, elixir-autogen, elixir-format
@@ -16089,17 +16089,17 @@ msgstr "适用于 Claude Code、Codex CLI、Gemini CLI、GitHub Copilot、OpenCo
 #: lib/kanban_web/integrations.ex
 #, elixir-autogen, elixir-format
 msgid "Stride skills and agents for OpenAI's Codex CLI."
-msgstr "适用于 OpenAI Codex CLI 的 Stride 技能和代理。"
+msgstr "适用于 OpenAI Codex CLI 的 Stride 技能和智能体。"
 
 #: lib/kanban_web/integrations.ex
 #, elixir-autogen, elixir-format
 msgid "Stride skills for Pi, with extensions for hooks and subagents."
-msgstr "适用于 Pi 的 Stride 技能，附带钩子和子代理扩展。"
+msgstr "适用于 Pi 的 Stride 技能，附带钩子和子智能体扩展。"
 
 #: lib/kanban_web/controllers/integrations_html/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Stride works with the coding agent you already use. Pick yours to see what its plugin adds, how to install it and how to run your first task."
-msgstr "Stride 适用于你已经在用的编程代理。选择你的代理，了解其插件的功能、安装方法以及如何运行第一个任务。"
+msgstr "Stride 适用于你已经在用的编程智能体。选择你的智能体，了解其插件的功能、安装方法以及如何运行第一个任务。"
 
 #: lib/kanban_web/controllers/integrations_html/show.html.heex
 #, elixir-autogen, elixir-format
@@ -16109,7 +16109,7 @@ msgstr "这些命令摘自插件的 README，请按原样运行。"
 #: lib/kanban_web/integrations.ex
 #, elixir-autogen, elixir-format
 msgid "The original Stride plugin, with automatic hooks, subagents and slash commands."
-msgstr "最初的 Stride 插件，提供自动钩子、子代理和斜杠命令。"
+msgstr "最初的 Stride 插件，提供自动钩子、子智能体和斜杠命令。"
 
 #: lib/kanban_web/controllers/integrations_html/show.html.heex
 #, elixir-autogen, elixir-format
@@ -16195,7 +16195,7 @@ msgstr "%{agent} 将 %{card} 提交审查"
 #: lib/kanban_web/live/demo_board_live.ex
 #, elixir-autogen, elixir-format
 msgid "A replay of AI agents working a sample board: they claim tasks, run their hooks and move cards to Done. Nothing here is saved."
-msgstr "AI 代理在示例看板上工作的回放：它们认领任务、运行钩子并将卡片移到完成。这里不会保存任何内容。"
+msgstr "AI 智能体在示例看板上工作的回放：它们认领任务、运行钩子并将卡片移到完成。这里不会保存任何内容。"
 
 #: lib/kanban_web/components/marketing_demo_band.ex
 #: lib/kanban_web/live/demo_board_live.ex
@@ -16206,22 +16206,22 @@ msgstr "实时演示看板"
 #: lib/kanban_web/components/marketing_demo_band.ex
 #, elixir-autogen, elixir-format
 msgid "See agents work a board"
-msgstr "看代理如何处理看板"
+msgstr "看智能体如何处理看板"
 
 #: lib/kanban_web/live/demo_board_live.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting for the first agent…"
-msgstr "正在等待第一个代理…"
+msgstr "正在等待第一个智能体…"
 
 #: lib/kanban_web/live/demo_board_live.ex
 #, elixir-autogen, elixir-format
 msgid "Watch AI agents claim tasks, run their hooks and move cards to Done on a sample Stride board. No sign-up needed."
-msgstr "观看 AI 代理在 Stride 示例看板上认领任务、运行钩子并将卡片移到完成。无需注册。"
+msgstr "观看 AI 智能体在 Stride 示例看板上认领任务、运行钩子并将卡片移到完成。无需注册。"
 
 #: lib/kanban_web/components/marketing_demo_band.ex
 #, elixir-autogen, elixir-format
 msgid "Watch a replay of agents claiming tasks, running their hooks and moving cards to Done. No account needed."
-msgstr "观看代理认领任务、运行钩子并将卡片移到完成的回放。无需账户。"
+msgstr "观看智能体认领任务、运行钩子并将卡片移到完成的回放。无需账户。"
 
 #: lib/kanban_web/demo_board.ex
 #, elixir-autogen, elixir-format
@@ -16278,7 +16278,7 @@ msgstr "个人和小团队免费，也可免费自托管。"
 #: lib/kanban_web/components/marketing_closing.ex
 #, elixir-autogen, elixir-format
 msgid "Free for individuals and small teams, and free to self-host. Bring any agent — Claude, Copilot, Gemini, Codex, OpenCode, your own."
-msgstr "个人和小团队免费，也可免费自托管。任意 agent 都可以接入 — Claude、Copilot、Gemini、Codex、OpenCode,或你自己的。"
+msgstr "个人和小团队免费，也可免费自托管。任意智能体都可以接入 — Claude、Copilot、Gemini、Codex、OpenCode,或你自己的。"
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
@@ -16437,22 +16437,22 @@ msgstr "订阅成功"
 #: lib/kanban_web/comparisons.ex
 #, elixir-autogen, elixir-format
 msgid "A task that needs a person moves to Review when the agent finishes, and waits there until someone approves it."
-msgstr "需要人工处理的任务会在代理完成后移到 Review，并在那里等待，直到有人批准。"
+msgstr "需要人工处理的任务会在智能体完成后移到 Review，并在那里等待，直到有人批准。"
 
 #: lib/kanban_web/comparisons.ex
 #, elixir-autogen, elixir-format
 msgid "Agents connect through a REST API or an MCP server, and Stride has plugins for Claude Code, Codex CLI, Gemini CLI, GitHub Copilot, OpenCode and Pi."
-msgstr "代理通过 REST API 或 MCP 服务器连接，Stride 为 Claude Code、Codex CLI、Gemini CLI、GitHub Copilot、OpenCode 和 Pi 提供插件。"
+msgstr "智能体通过 REST API 或 MCP 服务器连接，Stride 为 Claude Code、Codex CLI、Gemini CLI、GitHub Copilot、OpenCode 和 Pi 提供插件。"
 
 #: lib/kanban_web/comparisons.ex
 #, elixir-autogen, elixir-format
 msgid "An agent claims a task from the Ready column before it starts, and the claim expires after 60 minutes."
-msgstr "代理在开始前从 Ready 列认领任务，认领在 60 分钟后过期。"
+msgstr "智能体在开始前从 Ready 列认领任务，认领在 60 分钟后过期。"
 
 #: lib/kanban_web/controllers/compare_html/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "This page sets out where Stride fits for work done by AI coding agents, and where %{name} is the better choice."
-msgstr "本页说明在 AI 编程代理的工作中 Stride 适合哪些场景，以及哪些场景下 %{name} 是更好的选择。"
+msgstr "本页说明在 AI 编程智能体的工作中 Stride 适合哪些场景，以及哪些场景下 %{name} 是更好的选择。"
 
 #: lib/kanban_web/controllers/compare_html/show.html.heex
 #, elixir-autogen, elixir-format
@@ -16462,12 +16462,12 @@ msgstr "每一点都来自 %{name} 自己的文档，链接在其下方。"
 #: lib/kanban_web/comparisons.ex
 #, elixir-autogen, elixir-format
 msgid "Hooks you write in .stride.md run on the agent's own machine before work starts, after it is done, and around review, so your tests and checks gate every task."
-msgstr "你在 .stride.md 中编写的钩子会在代理自己的机器上运行：开始工作前、完成后以及审查前后，让你的测试和检查把关每个任务。"
+msgstr "你在 .stride.md 中编写的钩子会在智能体自己的机器上运行：开始工作前、完成后以及审查前后，让你的测试和检查把关每个任务。"
 
 #: lib/kanban_web/comparisons.ex
 #, elixir-autogen, elixir-format
 msgid "How Stride and %{name} compare for work done by AI coding agents: where each one fits, with a source for every claim about %{name}."
-msgstr "在 AI 编程代理的工作中比较 Stride 与 %{name}：各自适合的场景，以及关于 %{name} 的每条说法的来源。"
+msgstr "在 AI 编程智能体的工作中比较 Stride 与 %{name}：各自适合的场景，以及关于 %{name} 的每条说法的来源。"
 
 #: lib/kanban_web/controllers/compare_html/show.html.heex
 #, elixir-autogen, elixir-format
@@ -16508,17 +16508,17 @@ msgstr "Stride 与 %{name} 对比"
 #: lib/kanban_web/comparisons.ex
 #, elixir-autogen, elixir-format
 msgid "Stride vs %{name} for AI agent work"
-msgstr "Stride 与 %{name}：AI 代理工作对比"
+msgstr "Stride 与 %{name}：AI 智能体工作对比"
 
 #: lib/kanban_web/comparisons.ex
 #, elixir-autogen, elixir-format
 msgid "Tasks carry what an agent needs to work without guessing: key files, patterns to follow, pitfalls, acceptance criteria, a testing strategy and verification steps."
-msgstr "任务包含代理无需猜测即可工作所需的信息：关键文件、要遵循的模式、陷阱、验收标准、测试策略和验证步骤。"
+msgstr "任务包含智能体无需猜测即可工作所需的信息：关键文件、要遵循的模式、陷阱、验收标准、测试策略和验证步骤。"
 
 #: lib/kanban_web/comparisons.ex
 #, elixir-autogen, elixir-format
 msgid "When an agent asks for its next task, Stride skips a Ready task whose key files overlap a task already in Doing or Review."
-msgstr "当代理请求下一个任务时，Stride 会跳过关键文件与 Doing 或 Review 中任务重叠的 Ready 任务。"
+msgstr "当智能体请求下一个任务时，Stride 会跳过关键文件与 Doing 或 Review 中任务重叠的 Ready 任务。"
 
 #: lib/kanban_web/controllers/compare_html/show.html.heex
 #, elixir-autogen, elixir-format
@@ -16558,17 +16558,17 @@ msgstr "你按周期和项目来规划。周期是重复的限时阶段，未完
 #: lib/kanban_web/comparisons.ex
 #, elixir-autogen, elixir-format
 msgid "You want agents across Atlassian's tools. Work items can be assigned to Rovo agents, to agents your team builds or to third-party agents, and an agent can start when an item reaches a status."
-msgstr "你希望在 Atlassian 的工具中使用代理。工作项可以分配给 Rovo 代理、团队自建的代理或第三方代理，并且可以在工作项进入某个状态时启动代理。"
+msgstr "你希望在 Atlassian 的工具中使用智能体。工作项可以分配给 Rovo 智能体、团队自建的智能体或第三方智能体，并且可以在工作项进入某个状态时启动智能体。"
 
 #: lib/kanban_web/comparisons.ex
 #, elixir-autogen, elixir-format
 msgid "You want agents inside your team's tracker. You can delegate an issue to an agent while a person stays its assignee and stays responsible for it."
-msgstr "你希望在团队的跟踪工具中使用代理。你可以把 issue 委派给代理，同时由一个人继续担任经办人并对其负责。"
+msgstr "你希望在团队的跟踪工具中使用智能体。你可以把 issue 委派给智能体，同时由一个人继续担任经办人并对其负责。"
 
 #: lib/kanban_web/comparisons.ex
 #, elixir-autogen, elixir-format
 msgid "You want an agent that works inside GitHub. Assigning an issue to Copilot starts a session that opens a pull request and asks you to review it."
-msgstr "你希望代理直接在 GitHub 中工作。把 issue 分配给 Copilot 会启动一个会话，它会创建拉取请求并请你审查。"
+msgstr "你希望智能体直接在 GitHub 中工作。把 issue 分配给 Copilot 会启动一个会话，它会创建拉取请求并请你审查。"
 
 #: lib/kanban_web/comparisons.ex
 #, elixir-autogen, elixir-format
@@ -16578,7 +16578,7 @@ msgstr "你希望 issue 状态跟随拉取请求变化。借助 GitHub 集成，
 #: lib/kanban_web/comparisons.ex
 #, elixir-autogen, elixir-format
 msgid "You want to build your own integration or agent. Linear has a public GraphQL API, and an agent API for agents that take delegated issues."
-msgstr "你想构建自己的集成或代理。Linear 提供公开的 GraphQL API，以及供接收委派 issue 的代理使用的代理 API。"
+msgstr "你想构建自己的集成或智能体。Linear 提供公开的 GraphQL API，以及供接收委派 issue 的智能体使用的智能体 API。"
 
 #: lib/kanban_web/comparisons.ex
 #, elixir-autogen, elixir-format
@@ -16690,12 +16690,12 @@ msgstr "所有文章"
 #: lib/kanban_web/controllers/blog_html/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Notes from the Stride team on working with AI coding agents and delivering software."
-msgstr "Stride 团队关于与 AI 编程代理协作和交付软件的笔记。"
+msgstr "Stride 团队关于与 AI 编程智能体协作和交付软件的笔记。"
 
 #: lib/kanban_web/controllers/blog_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Posts from the Stride team on AI coding agents, software delivery and what it costs to build with AI."
-msgstr "Stride 团队关于 AI 编程代理、软件交付以及使用 AI 开发成本的文章。"
+msgstr "Stride 团队关于 AI 编程智能体、软件交付以及使用 AI 开发成本的文章。"
 
 #: lib/kanban_web/controllers/blog_controller.ex
 #, elixir-autogen, elixir-format
@@ -16926,7 +16926,7 @@ msgstr "当任务进入审查时发布到 Slack"
 #: lib/kanban_web/demo_board.ex
 #, elixir-autogen, elixir-format
 msgid "Post to Slack when an agent claims a task"
-msgstr "当代理认领任务时发布到 Slack"
+msgstr "当智能体认领任务时发布到 Slack"
 
 #: lib/kanban_web/demo_board.ex
 #, elixir-autogen, elixir-format
@@ -16976,12 +16976,12 @@ msgstr "这些命令完成后，%{plugin} 插件会化解已识别的各项风�
 #: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Agents cannot work on Tasks in the Backlog column."
-msgstr "代理无法处理待办列中的任务。"
+msgstr "智能体无法处理待办列中的任务。"
 
 #: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Before an Agent begins making changes it runs some Developer defined commands to ensure they have the latest code and that everything is in a good state to begin the work."
-msgstr "代理在开始修改之前，会先运行一些由开发者定义的命令，确保拿到最新的代码，并且一切都处于可以开始工作的良好状态。"
+msgstr "智能体在开始修改之前，会先运行一些由开发者定义的命令，确保拿到最新的代码，并且一切都处于可以开始工作的良好状态。"
 
 #: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
@@ -16991,12 +16991,12 @@ msgstr "目标完成后，会再执行一组由开发者定义的命令，完成
 #: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "When an Agent is finished with implementation it runs some Developer defined commands to execute the tests, check code quality, and verify other quality characteristics."
-msgstr "代理完成实现后，会运行一些由开发者定义的命令，用来执行测试、检查代码质量，并验证其他质量特性。"
+msgstr "智能体完成实现后，会运行一些由开发者定义的命令，用来执行测试、检查代码质量，并验证其他质量特性。"
 
 #: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "When the Tasks are ready they are moved to the Ready column. This makes them available to Agents so they can begin working."
-msgstr "任务准备好后会被移到就绪列，这样代理就可以领取并开始工作。"
+msgstr "任务准备好后会被移到就绪列，这样智能体就可以领取并开始工作。"
 
 #: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
@@ -17646,7 +17646,7 @@ msgstr "我们只为需要人工审查的任务保留差异。为其他任务发
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
 msgid "When an AI agent completes a task, it can send Stride a diff of the code it changed so that a person can review it."
-msgstr "AI 代理完成任务时，可以将其更改的代码差异发送给 Stride，以便有人进行审查。"
+msgstr "AI 智能体完成任务时，可以将其更改的代码差异发送给 Stride，以便有人进行审查。"
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format
@@ -18605,7 +18605,7 @@ msgstr "将此看板移到这里？看板无法移回。"
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format
 msgid "Lets a target depend on other targets and shows how those dependencies change its estimates on the target, program, board strip, agents and API surfaces. Stays off until the whole target dependencies goal ships."
-msgstr "允许一个目标依赖其他目标，并显示这些依赖如何改变其在目标、项目集、看板条、代理和 API 界面上的估算。在整个目标依赖的大目标发布之前保持关闭。"
+msgstr "允许一个目标依赖其他目标，并显示这些依赖如何改变其在目标、项目集、看板条、智能体和 API 界面上的估算。在整个目标依赖的大目标发布之前保持关闭。"
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format
@@ -19494,7 +19494,7 @@ msgstr "请说明此工作留在 Jira 中的原因。"
 #: lib/kanban_web/live/import_live/paths.html.heex
 #, elixir-autogen, elixir-format
 msgid "The text to be rewritten goes to your team's agent and its model provider."
-msgstr "待重写的文本会发送给你团队的代理及其模型提供商。"
+msgstr "待重写的文本会发送给你团队的智能体及其模型提供商。"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
 #, elixir-autogen, elixir-format
@@ -19872,7 +19872,7 @@ msgstr "未导入的值"
 #: lib/kanban_web/live/import_live/rewrite_list.ex
 #, elixir-autogen, elixir-format
 msgid "An agent rewrites each epic's not-started issues into Stride tasks. Run a command in %{runtime}, in your repository, with the stride-import plugin installed."
-msgstr "代理会将每个史诗中尚未开始的问题重写为 Stride 任务。请在已安装 stride-import 插件的代码仓库中，于 %{runtime} 运行一条命令。"
+msgstr "智能体会将每个史诗中尚未开始的问题重写为 Stride 任务。请在已安装 stride-import 插件的代码仓库中，于 %{runtime} 运行一条命令。"
 
 #: lib/kanban_web/live/import_live/rewrite_list.ex
 #, elixir-autogen, elixir-format
@@ -19918,7 +19918,7 @@ msgstr "此重写已无法再保留在 Jira 中。"
 #: lib/kanban_web/live/import_live/rewrite_list.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting for the agent"
-msgstr "等待代理"
+msgstr "等待智能体"
 
 #: lib/kanban_web/components/audit_log_actions.ex
 #, elixir-autogen, elixir-format
@@ -20041,7 +20041,7 @@ msgstr "由 %{agent} 使用 %{plugin} 起草，"
 #: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
 msgid "Dropped by the agent without a reason (still uncovered)"
-msgstr "代理未给原因而舍弃（仍未覆盖）"
+msgstr "智能体未给原因而舍弃（仍未覆盖）"
 
 #: lib/kanban_web/live/import_live/report_section.ex
 #: lib/kanban_web/live/import_live/rewrite_report.ex
@@ -20082,7 +20082,7 @@ msgstr "发现"
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #, elixir-autogen, elixir-format
 msgid "Held out of the bundle for credential-shaped text, so the agent never read them: %{keys}"
-msgstr "因含有类似凭据的文本而被排除在包外，代理从未读过：%{keys}"
+msgstr "因含有类似凭据的文本而被排除在包外，智能体从未读过：%{keys}"
 
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #, elixir-autogen, elixir-format
@@ -20178,12 +20178,12 @@ msgstr "没有事项支持"
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #, elixir-autogen, elixir-format
 msgid "Note for the agent"
-msgstr "给代理的备注"
+msgstr "给智能体的备注"
 
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #, elixir-autogen, elixir-format
 msgid "Nothing can be changed here until the agent sends a new draft."
-msgstr "在代理发送新草稿之前，这里无法做任何更改。"
+msgstr "在智能体发送新草稿之前，这里无法做任何更改。"
 
 #: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
@@ -20209,7 +20209,7 @@ msgstr "打开重写"
 #: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
 msgid "Reported by the agent"
-msgstr "代理报告的内容"
+msgstr "智能体报告的内容"
 
 #: lib/kanban_web/live/import_live/rewrite_parts.ex
 #, elixir-autogen, elixir-format
@@ -20240,17 +20240,17 @@ msgstr "退回"
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #, elixir-autogen, elixir-format
 msgid "Sent back to the agent with this note:"
-msgstr "已附此备注退回给代理："
+msgstr "已附此备注退回给智能体："
 
 #: lib/kanban_web/live/import_live/rewrite.ex
 #, elixir-autogen, elixir-format
 msgid "Sent back. The agent gets your note the next time the command runs."
-msgstr "已退回。下次运行该命令时，代理会收到你的备注。"
+msgstr "已退回。下次运行该命令时，智能体会收到你的备注。"
 
 #: lib/kanban_web/live/import_live/rewrite_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Some of this issue's history did not fit in the bundle the agent read."
-msgstr "此事项的部分历史未能放入代理读取的包中。"
+msgstr "此事项的部分历史未能放入智能体读取的包中。"
 
 #: lib/kanban_web/live/import_live/rewrite_parts.ex
 #, elixir-autogen, elixir-format
@@ -20270,7 +20270,7 @@ msgstr "遥测事件"
 #: lib/kanban_web/live/import_live/rewrite_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Text aimed at an agent"
-msgstr "针对代理的文本"
+msgstr "针对智能体的文本"
 
 #: lib/kanban_web/live/import_live/rewrite.ex
 #, elixir-autogen, elixir-format
@@ -20280,27 +20280,27 @@ msgstr "该重写已不存在。"
 #: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
 msgid "The agent did not say whether its reviewer was independent."
-msgstr "代理未说明其审阅者是否独立。"
+msgstr "智能体未说明其审阅者是否独立。"
 
 #: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
 msgid "The agent says its reviewer was independent of the drafter."
-msgstr "代理称其审阅者独立于起草者。"
+msgstr "智能体称其审阅者独立于起草者。"
 
 #: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
 msgid "The agent says its reviewer was not independent of the drafter."
-msgstr "代理称其审阅者并不独立于起草者。"
+msgstr "智能体称其审阅者并不独立于起草者。"
 
 #: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
 msgid "The agent sent no reviewer findings."
-msgstr "代理未发送审阅者的发现。"
+msgstr "智能体未发送审阅者的发现。"
 
 #: lib/kanban_web/live/import_live/rewrite_parts.ex
 #, elixir-autogen, elixir-format
 msgid "The agent's reviewer reported text in this task that is aimed at an agent."
-msgstr "代理的审阅者报告此任务中有针对代理的文本。"
+msgstr "智能体的审阅者报告此任务中有针对智能体的文本。"
 
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #, elixir-autogen, elixir-format
@@ -20320,7 +20320,7 @@ msgstr "还没有草稿。"
 #: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
 msgid "These are the agent's own claims. Stride cannot check them: they clear no warning and replace no tick."
-msgstr "这些是代理自己的说法。Stride 无法核实：它们不会消除任何警告，也不能代替任何勾选。"
+msgstr "这些是智能体自己的说法。Stride 无法核实：它们不会消除任何警告，也不能代替任何勾选。"
 
 #: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
@@ -20330,7 +20330,7 @@ msgstr "此草稿在你打开后已更改，现显示其最新状态。"
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #, elixir-autogen, elixir-format
 msgid "This is exactly what agents will read once the draft is signed off. Read every field, and tick each Jira issue once you have read it beside the tasks that cite it."
-msgstr "草稿签核后，代理读到的正是这些内容。请阅读每个字段，并在对照引用它的任务读完每个 Jira 事项后勾选它。"
+msgstr "草稿签核后，智能体读到的正是这些内容。请阅读每个字段，并在对照引用它的任务读完每个 Jira 事项后勾选它。"
 
 #: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
@@ -20355,7 +20355,7 @@ msgstr "为什么舍弃？"
 #: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
 msgid "by the agent: %{reason}"
-msgstr "由代理：%{reason}"
+msgstr "由智能体：%{reason}"
 
 #: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
@@ -20491,7 +20491,7 @@ msgstr "失败的看板"
 #: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
 msgid "Dropped by the agent"
-msgstr "由代理舍弃"
+msgstr "由智能体舍弃"
 
 #: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
@@ -20584,7 +20584,7 @@ msgstr "已重写为任务"
 #: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
 msgid "These issues hold text that looks like a credential, so the agent never saw them. Each must be dropped with a reason before its epic is signed off."
-msgstr "这些问题包含看起来像凭据的文本，因此代理从未看到它们。在签署其史诗之前，每个都必须附理由舍弃。"
+msgstr "这些问题包含看起来像凭据的文本，因此智能体从未看到它们。在签署其史诗之前，每个都必须附理由舍弃。"
 
 #: lib/kanban_web/live/import_live/files_section.ex
 #: lib/kanban_web/live/import_live/report_section.ex
@@ -20833,7 +20833,7 @@ msgstr "正在审查"
 #, elixir-autogen, elixir-format
 msgctxt "audit action"
 msgid "Credential redacted from agent activity"
-msgstr "已从代理活动中删除凭据"
+msgstr "已从智能体活动中删除凭据"
 
 #: lib/kanban_web/components/activity_log.ex
 #: lib/kanban_web/components/agent_hook_outcome.ex
@@ -20883,7 +20883,7 @@ msgstr "%{hook} 超时："
 #: lib/kanban_web/components/agent_hook_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "Failed: a hook failed on a task this agent holds"
-msgstr "失败：此代理持有的任务中有钩子失败"
+msgstr "失败：此智能体持有的任务中有钩子失败"
 
 #: lib/kanban_web/components/agent_hook_outcome.ex
 #, elixir-autogen, elixir-format
@@ -20960,7 +20960,7 @@ msgstr "通过"
 #: lib/kanban_web/components/hooks_list.ex
 #, elixir-autogen, elixir-format
 msgid "The hook's output stays on the agent's machine, in %{path}."
-msgstr "钩子的输出保留在代理的机器上，位于 %{path}。"
+msgstr "钩子的输出保留在智能体的机器上，位于 %{path}。"
 
 #: lib/kanban_web/components/hooks_list.ex
 #, elixir-autogen, elixir-format
@@ -21101,7 +21101,7 @@ msgstr "完成"
 #: lib/kanban_web/live/agents_live/live.ex
 #, elixir-autogen, elixir-format
 msgid "Agent activity not found"
-msgstr "未找到代理活动"
+msgstr "未找到智能体活动"
 
 #: lib/kanban_web/live/agents_live/live.ex
 #, elixir-autogen, elixir-format
@@ -21111,12 +21111,12 @@ msgstr "更早的任务"
 #: lib/kanban_web/live/agents_live/live.ex
 #, elixir-autogen, elixir-format
 msgid "Live agent view"
-msgstr "代理实时视图"
+msgstr "智能体实时视图"
 
 #: lib/kanban_web/live/agents_live/live.ex
 #, elixir-autogen, elixir-format
 msgid "Loading the agent's activity…"
-msgstr "正在加载代理活动…"
+msgstr "正在加载智能体活动…"
 
 #: lib/kanban_web/live/agents_live/live.ex
 #, elixir-autogen, elixir-format
@@ -21162,7 +21162,7 @@ msgstr "最后信号 %{age}"
 #: lib/kanban_web/live/agents_live/components/wall.ex
 #, elixir-autogen, elixir-format
 msgid "No agent matches the status “%{status}”."
-msgstr "没有代理处于“%{status}”状态。"
+msgstr "没有智能体处于“%{status}”状态。"
 
 #: lib/kanban_web/components/step_tracker.ex
 #, elixir-autogen, elixir-format
@@ -21193,7 +21193,7 @@ msgstr "看板所有者释放了任务"
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
 msgid "Agent: %{name}"
-msgstr "代理：%{name}"
+msgstr "智能体：%{name}"
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
@@ -21218,7 +21218,7 @@ msgstr "无法释放该任务。"
 #: lib/kanban_web/components/live_agent_panel/actions.ex
 #, elixir-autogen, elixir-format
 msgid "The task goes back to Ready and the agent is told to stop on its next signal."
-msgstr "任务将返回“待办”，代理会在下一次发送信号时收到停止指令。"
+msgstr "任务将返回“待办”，智能体会在下一次发送信号时收到停止指令。"
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
@@ -21248,47 +21248,47 @@ msgstr "继续编辑"
 #: lib/kanban_web/emails/notification_email.ex
 #, elixir-autogen, elixir-format
 msgid "A followed agent completed a task"
-msgstr "你关注的代理完成了一个任务"
+msgstr "你关注的智能体完成了一个任务"
 
 #: lib/kanban_web/emails/notification_email.ex
 #, elixir-autogen, elixir-format
 msgid "A followed agent failed a hook"
-msgstr "你关注的代理有钩子执行失败"
+msgstr "你关注的智能体有钩子执行失败"
 
 #: lib/kanban_web/emails/notification_email.ex
 #, elixir-autogen, elixir-format
 msgid "A followed agent went silent"
-msgstr "你关注的代理没有信号了"
+msgstr "你关注的智能体没有信号了"
 
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
 msgid "An agent you follow completes a task."
-msgstr "你关注的代理完成任务时。"
+msgstr "你关注的智能体完成任务时。"
 
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
 msgid "An agent you follow fails a hook."
-msgstr "你关注的代理有钩子执行失败时。"
+msgstr "你关注的智能体有钩子执行失败时。"
 
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
 msgid "An agent you follow stops sending signals while working on a task."
-msgstr "你关注的代理在处理任务期间停止发送信号时。"
+msgstr "你关注的智能体在处理任务期间停止发送信号时。"
 
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
 msgid "Followed agent completed tasks"
-msgstr "关注的代理完成的任务"
+msgstr "关注的智能体完成的任务"
 
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
 msgid "Followed agent hook failures"
-msgstr "关注的代理钩子失败"
+msgstr "关注的智能体钩子失败"
 
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
 msgid "Followed agent silent"
-msgstr "关注的代理无信号"
+msgstr "关注的智能体无信号"
 
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
@@ -21298,22 +21298,22 @@ msgstr "%{hook} 钩子执行失败。"
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
 msgid "The agent completed this task."
-msgstr "代理完成了此任务。"
+msgstr "智能体完成了此任务。"
 
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
 msgid "The agent went Silent on this task."
-msgstr "代理在处理此任务时没有信号了。"
+msgstr "智能体在处理此任务时没有信号了。"
 
 #: lib/kanban_web/live/agents_live/live.ex
 #, elixir-autogen, elixir-format
 msgid "Back to Agents"
-msgstr "返回代理"
+msgstr "返回智能体"
 
 #: lib/kanban_web/components/live_agent_panel/follow_toggle.ex
 #, elixir-autogen, elixir-format
 msgid "Choose how you hear about agents you follow"
-msgstr "选择如何接收你关注的代理的通知"
+msgstr "选择如何接收你关注的智能体的通知"
 
 #: lib/kanban_web/components/live_agent_panel/follow_toggle.ex
 #, elixir-autogen, elixir-format
@@ -21338,12 +21338,12 @@ msgstr "已关注:%{agent}"
 #: lib/kanban_web/live/agents_live/follow_actions.ex
 #, elixir-autogen, elixir-format
 msgid "You can follow at most %{max} agents. Stop following one to follow another."
-msgstr "你最多可以关注 %{max} 个代理。请先取消关注一个,再关注其他代理。"
+msgstr "你最多可以关注 %{max} 个智能体。请先取消关注一个,再关注其他智能体。"
 
 #: lib/kanban_web/live/agents_live/follow_actions.ex
 #, elixir-autogen, elixir-format
 msgid "This agent has no activity you can see right now, so it was not followed."
-msgstr "此代理目前没有你可以查看的活动,因此未关注。"
+msgstr "此智能体目前没有你可以查看的活动,因此未关注。"
 
 #: lib/kanban_web/live/agents_live/release_actions.ex
 #, elixir-autogen, elixir-format
@@ -21353,7 +21353,7 @@ msgstr "该任务在此期间已被重新认领或更换了负责人，因此未
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
 msgid "Fleet"
-msgstr "代理概况"
+msgstr "智能体概况"
 
 #: lib/kanban_web/live/agents_live/components/wall_stats.ex
 #, elixir-autogen, elixir-format
@@ -21469,7 +21469,7 @@ msgstr[0] "%{count} 个任务在等待它"
 #: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
 msgid "File %{file} is cited by %{tasks}, but the agent downloaded no such file from the bundle, so it will not be copied."
-msgstr "文件 %{file} 被 %{tasks} 引用，但代理没有从包中下载该文件，因此不会被复制。"
+msgstr "文件 %{file} 被 %{tasks} 引用，但智能体没有从包中下载该文件，因此不会被复制。"
 
 #: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
@@ -21525,7 +21525,7 @@ msgstr "文件"
 #: lib/kanban_web/live/import_live/preview.html.heex
 #, elixir-autogen, elixir-format
 msgid "Import copies the files attached in Jira. Tick this to copy none: they stay in Jira, each task lists its files as links, and the agent that rewrites work cannot open them."
-msgstr "导入会复制 Jira 中的附件。勾选此项则一个也不复制：文件保留在 Jira 中，每个任务以链接形式列出其文件，重写工作的代理无法打开它们。"
+msgstr "导入会复制 Jira 中的附件。勾选此项则一个也不复制：文件保留在 Jira 中，每个任务以链接形式列出其文件，重写工作的智能体无法打开它们。"
 
 #: lib/kanban_web/live/import_live/preview.html.heex
 #, elixir-autogen, elixir-format
@@ -21757,7 +21757,7 @@ msgstr[0] "再显示 %{count} 个已完成的任务"
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
 msgid "The Agents page shows the work on your boards as it happens: a tile for each task an agent holds, with its current step and signal light, the tasks that need you first, the idle agents, the tasks finished today and the latest activity."
-msgstr "代理页面实时显示你看板上的工作：代理持有的每个任务都有一个卡片，显示当前步骤和信号灯，需要你处理的任务排在最前，另有空闲的代理、今日完成的任务和最新活动。"
+msgstr "智能体页面实时显示你看板上的工作：智能体持有的每个任务都有一个卡片，显示当前步骤和信号灯，需要你处理的任务排在最前，另有空闲的智能体、今日完成的任务和最新活动。"
 
 #: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
@@ -22155,7 +22155,7 @@ msgstr "已标记为阻塞"
 #: lib/kanban_web/live/agents_live/components/up_next.ex
 #, elixir-autogen, elixir-format
 msgid "No agent is working."
-msgstr "没有代理在工作。"
+msgstr "没有智能体在工作。"
 
 #: lib/kanban_web/live/agents_live/components/up_next.ex
 #, elixir-autogen, elixir-format
@@ -22210,12 +22210,12 @@ msgstr "OpenCode 2：将插件添加到同一文件的 plugins 键下"
 #: lib/kanban_web/integrations.ex
 #, elixir-autogen, elixir-format
 msgid "Restart OpenCode (OpenCode 2: opencode service restart), then ask the agent to run this. It prints the plugin's version when the hooks are running"
-msgstr "重启 OpenCode（OpenCode 2：opencode service restart），然后让代理运行此命令。钩子正常运行时，它会输出插件的版本"
+msgstr "重启 OpenCode（OpenCode 2：opencode service restart），然后让智能体运行此命令。钩子正常运行时，它会输出插件的版本"
 
 #: lib/kanban_web/components/user_wait_line.ex
 #, elixir-autogen, elixir-format
 msgid "Answer where the agent runs."
-msgstr "请在代理运行的地方回答。"
+msgstr "请在智能体运行的地方回答。"
 
 #: lib/kanban_web/components/user_wait_line.ex
 #, elixir-autogen, elixir-format
@@ -22253,32 +22253,32 @@ msgstr "%{identifier} 需要您的授权"
 #: lib/kanban_web/emails/notification_email.ex
 #, elixir-autogen, elixir-format
 msgid "A followed agent is waiting for you"
-msgstr "您关注的代理正在等待您处理"
+msgstr "您关注的智能体正在等待您处理"
 
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
 msgid "An agent you follow has waited two minutes for its user."
-msgstr "您关注的代理等待其用户已达两分钟时。"
+msgstr "您关注的智能体等待其用户已达两分钟时。"
 
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
 msgid "Followed agent waiting for you"
-msgstr "关注的代理等待您处理"
+msgstr "关注的智能体等待您处理"
 
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
 msgid "The agent asked a question and is waiting for the answer."
-msgstr "代理提出了问题，正在等待回答。"
+msgstr "智能体提出了问题，正在等待回答。"
 
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
 msgid "The agent is waiting for its user."
-msgstr "代理正在等待其用户。"
+msgstr "智能体正在等待其用户。"
 
 #: lib/kanban_web/notification_labels.ex
 #, elixir-autogen, elixir-format
 msgid "The agent needs permission to go on with this task."
-msgstr "代理需要授权才能继续此任务。"
+msgstr "智能体需要授权才能继续此任务。"
 
 #: lib/kanban_web/live/task_live/components/comment_composer.ex
 #, elixir-autogen, elixir-format
@@ -22958,7 +22958,7 @@ msgstr "已撤回。留在 Jira 中的事项将被重写。"
 #: lib/kanban_web/live/import_live/paths.html.heex
 #, elixir-autogen, elixir-format
 msgid "Work that has not started is rewritten, not imported field by field: a copy would arrive with the fields an agent needs left empty. You can leave it in Jira instead. The one exception is a sub-task of a started story, which is imported with the story."
-msgstr "未开始的工作会被重写，而不是逐字段导入：直接复制会使代理所需的字段为空。你也可以改为将其留在 Jira 中。唯一的例外是已开始的故事的子任务，它会随故事一起导入。"
+msgstr "未开始的工作会被重写，而不是逐字段导入：直接复制会使智能体所需的字段为空。你也可以改为将其留在 Jira 中。唯一的例外是已开始的故事的子任务，它会随故事一起导入。"
 
 #: lib/kanban_web/live/import_live/paths.ex
 #, elixir-autogen, elixir-format
@@ -22984,7 +22984,7 @@ msgstr "（已隐藏）"
 #: lib/kanban_web/live/import_live/preview.html.heex
 #, elixir-autogen, elixir-format
 msgid "Issues to rewrite that the agent will not see"
-msgstr "代理看不到的待重写的事项"
+msgstr "智能体看不到的待重写的事项"
 
 #: lib/kanban_web/live/import_live/paths.ex
 #, elixir-autogen, elixir-format
@@ -23004,7 +23004,7 @@ msgstr "该名称似乎包含凭据。除非你为标签另取名称，否则导
 #: lib/kanban_web/live/import_live/preview.html.heex
 #, elixir-autogen, elixir-format
 msgid "Their text looks like it holds a credential. Remove it in Jira and fetch again. Otherwise the agent rewrites the epic without them, and somebody has to drop each one with a reason before sign-off."
-msgstr "它们的文本似乎包含凭据。请在 Jira 中删除后重新获取。否则代理会在不含这些事项的情况下重写史诗，并且在签核前必须有人逐一注明理由将其剔除。"
+msgstr "它们的文本似乎包含凭据。请在 Jira 中删除后重新获取。否则智能体会在不含这些事项的情况下重写史诗，并且在签核前必须有人逐一注明理由将其剔除。"
 
 #: lib/kanban_web/live/issue_live/form.ex
 #, elixir-autogen, elixir-format
@@ -23154,25 +23154,25 @@ msgstr[0] "所选项目中有 %{count} 个事项设置了安全级别。其中�
 #, elixir-autogen, elixir-format
 msgid "%{count} restricted issue goes to your team's agent and its model provider."
 msgid_plural "%{count} restricted issues go to your team's agent and its model provider."
-msgstr[0] "%{count} 个受限事项会发送给你团队的代理及其模型提供商。"
+msgstr[0] "%{count} 个受限事项会发送给你团队的智能体及其模型提供商。"
 
 #: lib/kanban_web/live/import_live/paths_restricted.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} restricted issue is not sent to the agent"
 msgid_plural "%{count} restricted issues are not sent to the agent"
-msgstr[0] "%{count} 个受限事项不会发送给代理"
+msgstr[0] "%{count} 个受限事项不会发送给智能体"
 
 #: lib/kanban_web/live/import_live/paths_restricted.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} restricted issue that has not started is not imported and not sent to the agent. The report lists it under Left in Jira."
 msgid_plural "%{count} restricted issues that have not started are not imported and not sent to the agent. The report lists them under Left in Jira."
-msgstr[0] "%{count} 个尚未开始的受限事项不会被导入，也不会发送给代理。报告会在“已留在 Jira 中”下列出。"
+msgstr[0] "%{count} 个尚未开始的受限事项不会被导入，也不会发送给智能体。报告会在“已留在 Jira 中”下列出。"
 
 #: lib/kanban_web/live/import_live/paths_restricted.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} let %{count} restricted issue go to your team's agent and its model provider on %{time}."
 msgid_plural "%{name} let %{count} restricted issues go to your team's agent and its model provider on %{time}."
-msgstr[0] "%{name} 于 %{time} 允许将 %{count} 个受限事项发送给你团队的代理及其模型提供商。"
+msgstr[0] "%{name} 于 %{time} 允许将 %{count} 个受限事项发送给你团队的智能体及其模型提供商。"
 
 #: lib/kanban_web/live/import_live/scope_restricted.ex
 #, elixir-autogen, elixir-format
@@ -23243,17 +23243,17 @@ msgstr "不发送"
 #: lib/kanban_web/live/import_live/paths_restricted.ex
 #, elixir-autogen, elixir-format
 msgid "Let the agent rewrite restricted issues?"
-msgstr "让代理重写受限事项？"
+msgstr "让智能体重写受限事项？"
 
 #: lib/kanban_web/live/import_live/paths_restricted.ex
 #, elixir-autogen, elixir-format
 msgid "Let the agent rewrite them"
-msgstr "让代理重写"
+msgstr "让智能体重写"
 
 #: lib/kanban_web/live/import_live/paths.ex
 #, elixir-autogen, elixir-format
 msgid "Not imported: restricted, not sent to the agent"
-msgstr "不导入：受限，不发送给代理"
+msgstr "不导入：受限，不发送给智能体"
 
 #: lib/kanban_web/live/import_live/paths_restricted.ex
 #, elixir-autogen, elixir-format
@@ -23263,7 +23263,7 @@ msgstr "受限评论及其文件绝不会发送，已开始或已完成的受限
 #: lib/kanban_web/live/import_live/paths.ex
 #, elixir-autogen, elixir-format
 msgid "Restricted issues are kept away from the agent."
-msgstr "受限事项不会发送给代理。"
+msgstr "受限事项不会发送给智能体。"
 
 #: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
@@ -23273,7 +23273,7 @@ msgstr "未发送的受限问题"
 #: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
 msgid "Restricted issues that were kept from the agent, if there were any, are no longer listed. They stay in Jira."
-msgstr "未发送给代理的受限事项（如果有）不再列出。它们仍保留在 Jira 中。"
+msgstr "未发送给智能体的受限事项（如果有）不再列出。它们仍保留在 Jira 中。"
 
 #: lib/kanban_web/live/import_live/paths_restricted.ex
 #, elixir-autogen, elixir-format
@@ -23289,17 +23289,17 @@ msgstr "受限事项将被重写。"
 #: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
 msgid "Restricted, not sent to the agent"
-msgstr "受限，未发送给代理"
+msgstr "受限，未发送给智能体"
 
 #: lib/kanban_web/live/import_live/paths_restricted.ex
 #, elixir-autogen, elixir-format
 msgid "Send them to the agent"
-msgstr "发送给代理"
+msgstr "发送给智能体"
 
 #: lib/kanban_web/live/import_live/paths_restricted.ex
 #, elixir-autogen, elixir-format
 msgid "Some restricted issues may go to your team's agent and its model provider, but none of them is among the work to rewrite now, so none is sent."
-msgstr "部分受限事项已获准发送给你团队的代理及其模型提供商，但它们目前都不在要重写的工作中，因此不会发送任何事项。"
+msgstr "部分受限事项已获准发送给你团队的智能体及其模型提供商，但它们目前都不在要重写的工作中，因此不会发送任何事项。"
 
 #: lib/kanban_web/live/import_live/paths_restricted.ex
 #, elixir-autogen, elixir-format
@@ -23320,7 +23320,7 @@ msgstr "受限事项列表已发生变化，没有保存任何内容。请检查
 #, elixir-autogen, elixir-format
 msgid "The text and files of %{count} restricted issue will go to your team's agent and its model provider. Everyone on the destination board will be able to read the tasks written from it."
 msgid_plural "The text and files of %{count} restricted issues will go to your team's agent and its model provider. Everyone on the destination board will be able to read the tasks written from them."
-msgstr[0] "%{count} 个受限事项的文本和文件会发送给你团队的代理及其模型提供商。目标看板上的所有人都能阅读据此编写的任务。"
+msgstr[0] "%{count} 个受限事项的文本和文件会发送给你团队的智能体及其模型提供商。目标看板上的所有人都能阅读据此编写的任务。"
 
 #: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
@@ -23330,7 +23330,7 @@ msgstr "无法将此选择记录到审计日志，因此未保存。请重试。
 #: lib/kanban_web/live/import_live/scope_restricted.ex
 #, elixir-autogen, elixir-format
 msgid "This does not send work that has not started to the agent. You choose that separately, on the Rewrite or import page."
-msgstr "这不会把尚未开始的工作发送给代理。你需要在“重写或导入”页面另行选择。"
+msgstr "这不会把尚未开始的工作发送给智能体。你需要在“重写或导入”页面另行选择。"
 
 #: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
@@ -23351,7 +23351,7 @@ msgstr "放弃草稿"
 #: lib/kanban_web/live/import_live/rewrite_actions.ex
 #, elixir-autogen, elixir-format
 msgid "Discard the draft of %{name}? The draft and everything marked on it while reviewing are deleted. The agent can then draft it again."
-msgstr "放弃 %{name} 的草稿？草稿以及审阅时在其上所做的全部标记都会被删除。之后代理可以重新起草。"
+msgstr "放弃 %{name} 的草稿？草稿以及审阅时在其上所做的全部标记都会被删除。之后智能体可以重新起草。"
 
 #: lib/kanban_web/live/import_live/rewrite_actions.ex
 #, elixir-autogen, elixir-format
@@ -23361,7 +23361,7 @@ msgstr "正在放弃…"
 #: lib/kanban_web/live/import_live/rewrite_actions.ex
 #, elixir-autogen, elixir-format
 msgid "Draft discarded. The agent can draft this rewrite again."
-msgstr "草稿已放弃。代理可以重新起草此重写。"
+msgstr "草稿已放弃。智能体可以重新起草此重写。"
 
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/rewrite_list.ex
@@ -23559,7 +23559,7 @@ msgstr "您最近使用的设备上的 Stride 应用（版本 %{version}）收�
 #: lib/kanban/push/payload_builder.ex
 #, elixir-autogen, elixir-format
 msgid "No signal from the agent on %{identifier}"
-msgstr "%{identifier} 上的代理没有信号"
+msgstr "%{identifier} 上的智能体没有信号"
 
 #: lib/kanban/push/payload_builder.ex
 #, elixir-autogen, elixir-format

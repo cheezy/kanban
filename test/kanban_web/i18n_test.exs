@@ -62,6 +62,36 @@ defmodule KanbanWeb.I18nTest do
     end
   end
 
+  describe "the Chinese word for an agent" do
+    # The pages once said 代理, 智能体 and the English word side by side. 代理 is
+    # also a network proxy: a text about one needs an exception here.
+    test "no Chinese text says 代理" do
+      assert [] == for(text <- chinese_texts(), text =~ "代理", do: text)
+    end
+
+    # A user-agent, a path such as /api/agent and a name such as AGENTS.md are
+    # not the word.
+    test "no Chinese text keeps the English word" do
+      word = ~r/(?<![\w\/{-])agents?(?![\w\/}.-])/iu
+
+      assert [] == for(text <- chinese_texts(), text =~ word, do: text)
+    end
+  end
+
+  # Every Chinese text of the web's domains, each plural form included; the
+  # apps' `mobile` domain has its own test in Kanban.Mobile.StringsTest.
+  defp chinese_texts do
+    for domain <- ~w(boards default errors tasks),
+        message <- messages("zh", domain),
+        text <- texts(message),
+        do: text
+  end
+
+  defp texts(%Message.Singular{msgstr: msgstr}), do: [joined_text(msgstr)]
+
+  defp texts(%Message.Plural{msgstr: forms}),
+    do: forms |> Map.values() |> Enum.map(&joined_text/1)
+
   defp messages(locale, domain) do
     path = Path.join([:code.priv_dir(:kanban), "gettext", locale, "LC_MESSAGES", "#{domain}.po"])
 

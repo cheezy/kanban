@@ -1374,8 +1374,8 @@ defmodule KanbanWeb.PageControllerTest do
       "Use o Stride em toda a sua organização"
     ],
     "zh" => [
-      "你的团队与代理共享的看板。",
-      "代理所需的一切，尽在一个任务中",
+      "你的团队与智能体共享的看板。",
+      "智能体所需的一切，尽在一个任务中",
       "工作一旦开始，就让它持续推进",
       "在整个组织中运行 Stride"
     ]
@@ -1758,7 +1758,7 @@ defmodule KanbanWeb.PageControllerTest do
       "fr" => ["Fonctionne avec votre agent", "Les contrôles qualité autour du code"],
       "ja" => ["あなたのエージェントで動く", "コードを囲む品質ゲート"],
       "pt" => ["Funciona com o seu agente", "Os controles de qualidade em torno do código"],
-      "zh" => ["适用于你的代理", "围绕代码的质量关卡"]
+      "zh" => ["适用于你的智能体", "围绕代码的质量关卡"]
     }
 
     for {locale, expected} <- setup_translations do

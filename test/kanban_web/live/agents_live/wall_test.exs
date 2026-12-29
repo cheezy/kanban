@@ -405,7 +405,7 @@ defmodule KanbanWeb.AgentsLive.WallTest do
             {"fr", "Agents", "2 connectés"},
             {"ja", "エージェント", "2件接続中"},
             {"pt", "Agentes", "2 conectados"},
-            {"zh", "代理", "2 个已连接"}
+            {"zh", "智能体", "2 个已连接"}
           ] do
         html =
           Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->

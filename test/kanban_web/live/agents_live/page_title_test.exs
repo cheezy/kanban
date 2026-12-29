@@ -20,7 +20,7 @@ defmodule KanbanWeb.AgentsLive.PageTitleTest do
     "fr" => "Agents",
     "ja" => "エージェント",
     "pt" => "Agentes",
-    "zh" => "代理"
+    "zh" => "智能体"
   }
 
   setup [:register_and_log_in_user]

@@ -59,8 +59,6 @@ defmodule Kanban.Mobile.StringsTest do
   # side, which opens in a later version (W2849).
   # The Android Settings' link to the app's notification settings and its note
   # on the language and theme (W2857).
-  # The Agents tab's label: the apps say 智能体 for an agent in Chinese, and
-  # the web says 代理.
   @app_only ~w(
     shell_back shell_back_to_now shell_back_to_review shell_back_to_boards
     shell_back_to_targets shell_back_to_target
@@ -82,7 +80,7 @@ defmodule Kanban.Mobile.StringsTest do
     decision_kind_claim_expired decision_kind_hook_failed decision_kind_ready_empty
     decision_kind_released diff_line_added diff_line_removed diff_line_unchanged
     goal_hook_failed offline_banner progress_no_tasks verdict_failed verdict_not_assessed
-    verdict_passed tab_now tab_agents
+    verdict_passed tab_now
     now_filter_all now_filter_reviews now_filter_problems now_filter_ready now_sorted
     now_empty now_loading now_offline_nothing now_needs_connection now_open_review
     now_move_to_backlog now_open_on_web now_view_attempt now_reply now_claim_expired
@@ -131,7 +129,7 @@ defmodule Kanban.Mobile.StringsTest do
     capture_about capture_dictate capture_loading capture_no_boards capture_needs_connection
     capture_saved capture_forbidden capture_board_gone capture_no_backlog capture_backlog_full
     capture_plan_required capture_failed
-    agents_live agents_side_agents agents_side_targets agents_side_goals agents_working_now
+    agents_live agents_side_targets agents_side_goals agents_working_now
     agents_loading agents_detail_empty agents_empty agent_chip_doing
     agent_chip_review agent_chip_idle agent_on_task agent_waiting_review agent_last_active
     agent_no_activity agents_goals_open
@@ -314,7 +312,7 @@ defmodule Kanban.Mobile.StringsTest do
             key
           end
 
-        assert length(compared) == 65, "#{locale} compared only #{length(compared)} strings"
+        assert length(compared) == 67, "#{locale} compared only #{length(compared)} strings"
       end
     end
 

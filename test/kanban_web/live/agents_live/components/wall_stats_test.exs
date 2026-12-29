@@ -183,7 +183,7 @@ defmodule KanbanWeb.AgentsLive.Components.WallStatsTest do
              {"Silencioso", "mais de 30 min"},
              {"Hook com falha", nil}
            ], "Hoje", ~w(Criadas Reservadas Concluídas Aprovadas)},
-          {"zh", "代理概况",
+          {"zh", "智能体概况",
            [
              {"需要处理", nil},
              {"工作中", "其中 1 个在任务间隙"},
