@@ -4152,7 +4152,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       # the Stride app, never a terminal step.
       expected = [
         {"installing-the-stride-plugin", "Installing the Stride Plugin",
-         ["developer", "ai-agents", "automation"], 10, []},
+         ["developer", "ai-agents", "automation"], 11, []},
         {"turning-an-idea-into-tasks", "Turning an Idea Into Tasks",
          ["ai-agents", "tasks", "automation"], 9, [8]},
         {"reviewing-changes-for-security", "Reviewing Changes for Security",
@@ -4276,7 +4276,13 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
             "curl -fsSL https://raw.githubusercontent.com/cheezy/stride-pi/main/install.sh | bash -s -- --project\n",
             "/plugin install stride-lite@stride-marketplace",
             "copilot plugin install https://github.com/cheezy/stride-copilot-lite",
-            "github:cheezy/stride-opencode-lite",
+            "add `github:cheezy/stride-opencode-lite` to the list in your project's `opencode.json`: `plugin` on OpenCode 1, `plugins` on OpenCode 2",
+            "git clone https://github.com/cheezy/stride-opencode-lite.git ~/stride-opencode-lite\ncd /path/to/your/project\n~/stride-opencode-lite/install.sh\n",
+            "printenv STRIDE_OPENCODE_LITE_HOOKS_ACTIVE",
+            "rm -rf ~/.cache/opencode/packages/github:cheezy/stride-opencode-lite*\n",
+            "rm -rf ~/.cache/opencode/npm/git-stride-opencode-lite-*\n",
+            "git -C ~/stride-opencode-lite pull\ncd /path/to/your/project\n~/stride-opencode-lite/install.sh --force\n",
+            "`--global --force`",
             "/plugin update stride`",
             "copilot plugin update stride-copilot`",
             "copilot plugin update stride-copilot-lite",
@@ -4288,6 +4294,9 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       end
 
       assert content =~ "Gemini CLI, Codex CLI and Pi have no lite plugin."
+
+      # Started inside its clone, the OpenCode lite installer copies the files there.
+      refute content =~ "`./install.sh`"
 
       # Only the marketplace that exists today; the community listing isn't approved.
       refute content =~ "claude-community"
