@@ -12842,7 +12842,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "代理会收到这条说明。在修改被接手之前，任务会留在审查中。"
+            "value": "智能体会收到这条说明。在修改被接手之前，任务会留在审查中。"
           }
         }
       }
@@ -12983,7 +12983,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已请求修改。%1$@ 正在等待代理接手修改。"
+            "value": "已请求修改。%1$@ 正在等待智能体接手修改。"
           }
         }
       }
@@ -16387,7 +16387,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "代理发送了新版本。请重新加载后再评审。"
+            "value": "智能体发送了新版本。请重新加载后再评审。"
           }
         }
       }
@@ -16669,7 +16669,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "代理自述完成的工作"
+            "value": "智能体自述完成的工作"
           }
         }
       }
@@ -20194,7 +20194,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你已登录，但尚未加入任何组织。加入一个组织或选择组织方案后，即可在这里审查并解除代理工作的阻塞。"
+            "value": "你已登录，但尚未加入任何组织。加入一个组织或选择组织方案后，即可在这里审查并解除智能体工作的阻塞。"
           }
         }
       }
@@ -20429,7 +20429,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "**保持就绪列有任务**，让空闲的代理始终有活可干。"
+            "value": "**保持就绪列有任务**，让空闲的智能体始终有活可干。"
           }
         }
       }
@@ -20476,7 +20476,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "**审查**代理完成的工作，先看结论，并用指纹或面部批准。"
+            "value": "**审查**智能体完成的工作，先看结论，并用指纹或面部批准。"
           }
         }
       }
@@ -20523,7 +20523,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "**审查**代理完成的工作，先看结论，并用屏幕锁定批准。"
+            "value": "**审查**智能体完成的工作，先看结论，并用屏幕锁定批准。"
           }
         }
       }
@@ -20570,7 +20570,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "**审查**代理完成的工作，先看结论，并用面容 ID 批准。"
+            "value": "**审查**智能体完成的工作，先看结论，并用面容 ID 批准。"
           }
         }
       }
@@ -20617,7 +20617,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "**审查**代理完成的工作，先看结论，并用密码批准。"
+            "value": "**审查**智能体完成的工作，先看结论，并用密码批准。"
           }
         }
       }
@@ -20664,7 +20664,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "**审查**代理完成的工作，先看结论，并用触控 ID 批准。"
+            "value": "**审查**智能体完成的工作，先看结论，并用触控 ID 批准。"
           }
         }
       }
@@ -20805,7 +20805,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "工作由你的代理完成。当有代理在等你时，Stride 会告诉你。"
+            "value": "工作由你的智能体完成。当有智能体在等你时，Stride 会告诉你。"
           }
         }
       }
@@ -20946,7 +20946,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "代理"
+            "value": "智能体"
           }
         }
       }

@@ -59,6 +59,8 @@ defmodule Kanban.Mobile.StringsTest do
   # side, which opens in a later version (W2849).
   # The Android Settings' link to the app's notification settings and its note
   # on the language and theme (W2857).
+  # The Agents tab's label: the apps say 智能体 for an agent in Chinese, and
+  # the web says 代理.
   @app_only ~w(
     shell_back shell_back_to_now shell_back_to_review shell_back_to_boards
     shell_back_to_targets shell_back_to_target
@@ -80,7 +82,7 @@ defmodule Kanban.Mobile.StringsTest do
     decision_kind_claim_expired decision_kind_hook_failed decision_kind_ready_empty
     decision_kind_released diff_line_added diff_line_removed diff_line_unchanged
     goal_hook_failed offline_banner progress_no_tasks verdict_failed verdict_not_assessed
-    verdict_passed tab_now
+    verdict_passed tab_now tab_agents
     now_filter_all now_filter_reviews now_filter_problems now_filter_ready now_sorted
     now_empty now_loading now_offline_nothing now_needs_connection now_open_review
     now_move_to_backlog now_open_on_web now_view_attempt now_reply now_claim_expired
@@ -312,7 +314,7 @@ defmodule Kanban.Mobile.StringsTest do
             key
           end
 
-        assert length(compared) == 66, "#{locale} compared only #{length(compared)} strings"
+        assert length(compared) == 65, "#{locale} compared only #{length(compared)} strings"
       end
     end
 
@@ -328,6 +330,19 @@ defmodule Kanban.Mobile.StringsTest do
 
       assert Strings.build!(@gettext)["de"]["plurals"]["target_goal_count"] ==
                %{"one" => "{count} Ziel", "other" => "{count} Ziele"}
+    end
+
+    # The apps once said both 代理 and 智能体, so the Agents tab named its
+    # agents one way and the list below it the other.
+    test "the Chinese strings use one word for an agent" do
+      %{"strings" => strings, "plurals" => plurals} = Strings.build!(@gettext)["zh"]
+
+      texts =
+        Map.to_list(strings) ++
+          for {key, forms} <- plurals, text <- Map.values(forms), do: {key, text}
+
+      assert [] == for({key, text} <- texts, String.contains?(text, "代理"), do: key)
+      assert strings["tab_agents"] == "智能体"
     end
 
     # French typography uses the typographic apostrophe (U+2019), and one
