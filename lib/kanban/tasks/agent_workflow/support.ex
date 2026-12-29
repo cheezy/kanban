@@ -122,6 +122,9 @@ defmodule Kanban.Tasks.AgentWorkflow.Support do
     Broadcaster.emit_webhook(updated_task, :task_completed, board_id, opts)
 
     Dependencies.unblock_dependent_tasks(updated_task.identifier, board_id)
+    # A goal whose after_goal had already succeeded finishes with this task
+    # (D585). An approval holds the goal's locks until it commits, so this waits.
+    AfterCommit.defer(fn -> Dependencies.unblock_completed_goal(updated_task.parent_id) end)
     CompletionAnnouncement.announce_finished(updated_task)
 
     updated_task

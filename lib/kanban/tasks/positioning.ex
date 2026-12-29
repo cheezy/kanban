@@ -61,8 +61,8 @@ defmodule Kanban.Tasks.Positioning do
 
   A move that newly completes the task (into a Done-stage column) unblocks its
   dependents, and its parent goal's when the goal completed too, after the
-  move commits (`Kanban.Tasks.Dependencies.unblock_after_move/2`, D499). A
-  reorder inside Done, or a move of a task already completed, does not.
+  move commits (`Kanban.Tasks.Dependencies.unblock_after_move/2`, D499). A move of
+  a task already completed unblocks only its goal's, as it may complete the goal.
   """
   def move_task(%Task{} = task, %Column{} = new_column, new_position) do
     old_column_id = task.column_id
@@ -88,6 +88,9 @@ defmodule Kanban.Tasks.Positioning do
     if newly_completed? do
       Dependencies.unblock_after_move(task, new_column.board_id)
       CompletionAnnouncement.announce_finished(task)
+    else
+      # Of a completed goal alone, which only a completed task's move makes (D585).
+      Dependencies.unblock_completed_goal(task.parent_id)
     end
   end
 

@@ -314,6 +314,17 @@ defmodule Kanban.Tasks.FailedGoalFinishTest do
       refute_receive {:telemetry_event, _event, _measurements, _metadata}
     end
 
+    test "after goal: Mark as finished unblocks them too (D585)", ctx do
+      dependent =
+        ctx.cols["Ready"]
+        |> task_fixture()
+        |> Ecto.Changeset.change(dependencies: [ctx.goal.identifier], status: :blocked)
+        |> Repo.update!()
+
+      assert {:ok, _} = finish(ctx.owner, ctx.goal)
+      assert stored(dependent).status == :open
+    end
+
     test "a refusal emits nothing", ctx do
       attach_telemetry([:kanban, :goal, :manually_closed])
       assert {:error, _} = finish(user_fixture(), ctx.goal)

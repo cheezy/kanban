@@ -19,6 +19,7 @@ defmodule Kanban.Columns do
   alias Kanban.Repo
   alias Kanban.Tasks.ColumnLocks
   alias Kanban.Tasks.Dependencies
+  alias Kanban.Tasks.GoalStatus
   alias Kanban.Tasks.Task
 
   @doc """
@@ -344,7 +345,8 @@ defmodule Kanban.Columns do
   column's task rows. An edit that adds a dependency to a task in another
   column takes none of these locks, so one that commits in the instant
   between the check and the delete is not seen; `delete_task/2` has the same
-  gap.
+  gap. A goal whose last open task went with the column is finished after the
+  commit, as `delete_task/2` finishes it (D585).
 
   `user` is the acting user, recorded as `actor_user_id` on the
   `[:kanban, :column, :deleted]` telemetry event. This function does not
@@ -364,8 +366,9 @@ defmodule Kanban.Columns do
   """
   def delete_column(%Column{} = column, user) do
     case guarded_delete(column, user) do
-      {:ok, deleted_column} ->
+      {:ok, {deleted_column, goal_ids}} ->
         reorder_after_deletion(deleted_column)
+        Enum.each(goal_ids, &GoalStatus.finish_without_open_work/1)
 
         {:ok, deleted_column}
         |> broadcast_columns_changed(deleted_column.board_id)
@@ -451,10 +454,13 @@ defmodule Kanban.Columns do
   # Postgres aborts one of the two.
   defp delete_unless_depended_on(column) do
     ColumnLocks.lock_board_columns(column.board_id)
-    lock_column_tasks(column)
+    goal_ids = lock_column_tasks(column)
 
-    case count_column_dependents(column) do
-      0 -> Repo.delete(column)
+    with 0 <- count_column_dependents(column),
+         {:ok, deleted_column} <- Repo.delete(column) do
+      {:ok, {deleted_column, goal_ids}}
+    else
+      {:error, _changeset} = error -> error
       _count -> {:error, :has_dependents}
     end
   end
@@ -479,14 +485,17 @@ defmodule Kanban.Columns do
   defp column_has_tasks?(%Column{id: id}),
     do: Task |> where([t], t.column_id == ^id) |> Repo.exists?()
 
+  # Returns the ids of the tasks' parent goals.
   defp lock_column_tasks(%Column{id: column_id}) do
     from(t in Task,
       where: t.column_id == ^column_id,
       order_by: t.id,
       lock: "FOR UPDATE",
-      select: t.id
+      select: {t.id, t.parent_id}
     )
     |> Repo.all()
+    |> Enum.map(fn {_id, parent_id} -> parent_id end)
+    |> Enum.uniq()
   end
 
   defp reorder_after_deletion(deleted_column) do

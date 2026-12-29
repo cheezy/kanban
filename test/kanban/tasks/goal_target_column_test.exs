@@ -193,6 +193,12 @@ defmodule Kanban.Tasks.GoalTargetColumnTest do
       assert GoalTargetColumn.find_done_column([ready, done]).id == done.id
     end
 
+    test "ignores whitespace around the name, as Columns.named?/2 does (D585)" do
+      {_board, [ready, done]} = board_with_columns(["Ready", "Done"])
+
+      assert GoalTargetColumn.find_done_column([ready, %{done | name: " Done "}]).id == done.id
+    end
+
     test "returns nil when no column is named Done" do
       {_board, columns} = board_with_columns(["Ready", "Doing"])
 

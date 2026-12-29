@@ -396,10 +396,10 @@ defmodule Kanban.Tasks.DependenciesTest do
     end
   end
 
-  describe "unblock_after_move/2 (D499)" do
-    defp blocked_on(column, identifiers),
-      do: column |> task_fixture() |> set_deps(identifiers) |> set_status(:blocked)
+  defp blocked_on(column, identifiers),
+    do: column |> task_fixture() |> set_deps(identifiers) |> set_status(:blocked)
 
+  describe "unblock_after_move/2 (D499)" do
     test "a completed task unblocks its dependent and emits task.unblocked",
          %{board: board, column: column} do
       dep = column |> task_fixture() |> set_status(:completed)
@@ -450,6 +450,44 @@ defmodule Kanban.Tasks.DependenciesTest do
 
       assert Dependencies.unblock_after_move(child, board.id) == :ok
       assert Repo.get!(Task, on_goal.id).status == :blocked
+    end
+  end
+
+  describe "unblock_completed_goal/1 (D585)" do
+    # Boards number their tasks apart, so both hold a dependent on one identifier.
+    setup %{column: column} do
+      elsewhere = column_fixture(board_fixture(user_fixture()))
+      goal = task_fixture(column, %{type: :goal})
+
+      %{
+        goal: goal,
+        own: blocked_on(column, [goal.identifier]),
+        other: blocked_on(elsewhere, [goal.identifier]),
+        elsewhere: elsewhere
+      }
+    end
+
+    test "a completed goal unblocks its dependents on its own board only", ctx do
+      set_status(ctx.goal, :completed)
+      same_name = task_fixture(ctx.elsewhere, %{type: :goal})
+
+      same_name
+      |> Ecto.Changeset.change(identifier: ctx.goal.identifier, status: :completed)
+      |> Repo.update!()
+
+      assert Dependencies.unblock_completed_goal(ctx.goal.id) == :ok
+      assert Repo.get!(Task, ctx.own.id).status == :open
+      assert Repo.get!(Task, ctx.other.id).status == :blocked
+    end
+
+    test "an unfinished goal, a completed task and no goal unblock nothing", ctx do
+      assert Dependencies.unblock_completed_goal(ctx.goal.id) == :ok
+
+      ctx.goal |> Ecto.Changeset.change(type: :work, status: :completed) |> Repo.update!()
+      assert Dependencies.unblock_completed_goal(ctx.goal.id) == :ok
+      assert Dependencies.unblock_completed_goal(nil) == :ok
+
+      assert Repo.get!(Task, ctx.own.id).status == :blocked
     end
   end
 end

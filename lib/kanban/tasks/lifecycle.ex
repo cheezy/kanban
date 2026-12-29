@@ -342,10 +342,15 @@ defmodule Kanban.Tasks.Lifecycle do
   #
   # `updated_task` carries the NEW parent_id; `task` is the pre-update struct,
   # so its parent_id is still the OLD value — recalculating both covers moves
-  # between goals and removals. Each goal takes its own locked pass.
+  # between goals and removals. Each goal takes its own locked pass. The goal a
+  # task left may be finished by that, or in its place when it already lies in Done,
+  # which unblocks what waits for it (D585); so may one that a completed task joined.
   defp recalculate_moved_task_parent_goals(task, updated_task) do
     Goals.update_parent_goal_position_locked(updated_task)
     Goals.update_parent_goal_position_locked(task)
+    GoalStatus.finish_without_open_work(task.parent_id)
+    Dependencies.unblock_completed_goal(updated_task.parent_id)
+    Dependencies.unblock_completed_goal(task.parent_id)
   end
 
   # Atomic goal-with-cascade update path. Runs:

@@ -184,10 +184,9 @@ defmodule Kanban.Tasks.GoalTargetColumn do
   end
 
   @doc """
-  Returns the column named "Done" (matched case-insensitively) from
-  `columns`, or `nil` when there is none.
+  Returns the column named "Done" (matched as `Kanban.Columns.named?/2` matches a
+  name: case and surrounding whitespace ignored) from `columns`, or `nil` when
+  there is none.
   """
-  def find_done_column(columns) do
-    Enum.find(columns, fn col -> String.downcase(col.name) == "done" end)
-  end
+  def find_done_column(columns), do: Enum.find(columns, &Columns.named?(&1, "Done"))
 end

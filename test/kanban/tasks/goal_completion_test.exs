@@ -22,17 +22,22 @@ defmodule Kanban.Tasks.GoalCompletionTest do
 
   import Ecto.Query
   import Kanban.AccountsFixtures
+  import Kanban.AgentWorkflowHelpers
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
   import Kanban.TasksFixtures
   import Kanban.TelemetryHelpers
 
+  alias Kanban.AfterGoal.GraceWorker
   alias Kanban.ApiTokens
   alias Kanban.Columns
   alias Kanban.Repo
   alias Kanban.Tasks
+  alias Kanban.Tasks.AgentWorkflow
+  alias Kanban.Tasks.BulkActions
   alias Kanban.Tasks.GoalCompletion
   alias Kanban.Tasks.Task
+  alias Kanban.Telemetry.AfterCommit
 
   setup do
     user = user_fixture()
@@ -41,6 +46,296 @@ defmodule Kanban.Tasks.GoalCompletionTest do
     goal = task_fixture(column, %{title: "G", type: :goal})
 
     %{user: user, board: board, column: column, goal: goal}
+  end
+
+  @succeeded %{"exit_code" => 0, "output" => "pushed", "duration_ms" => 5}
+
+  # A goal in Doing whose only task is done and which waits for its report.
+  defp waiting_goal(ctx) do
+    goal = goal_with_status(ctx, :pending)
+    ctx.done |> task_fixture(%{parent_id: goal.id}) |> set(status: :completed)
+    goal
+  end
+
+  defp goal_with_status(ctx, status),
+    do: ctx.doing |> task_fixture(%{type: :goal}) |> set(after_goal_status: status)
+
+  # An unfinished goal in `column` with a child for each `{column, status}`.
+  defp goal_in(column, children) do
+    goal = task_fixture(column, %{type: :goal})
+
+    for {child_column, status} <- children,
+        do: child_column |> task_fixture(%{parent_id: goal.id}) |> set(status: status)
+
+    # The children have moved it; its id is a position no other task has.
+    goal
+    |> Repo.reload!()
+    |> set(column_id: column.id, position: goal.id, status: :open, completed_at: nil)
+  end
+
+  defp set(task, changes), do: task |> Ecto.Changeset.change(changes) |> Repo.update!()
+
+  defp blocked_by(column, tasks) do
+    column
+    |> task_fixture()
+    |> set(dependencies: Enum.map(tasks, & &1.identifier), status: :blocked)
+  end
+
+  defp report(goal, attempt), do: goal.id |> Tasks.get_task!() |> Tasks.report_after_goal(attempt)
+  defp status(task), do: Repo.reload!(task).status
+
+  # A claimed task of `goal`, whose own report had already succeeded.
+  defp last_child(ctx, goal, attrs) do
+    ctx.ready
+    |> create_open_task(ctx.user, Map.put(attrs, "parent_id", goal.id))
+    |> claim_for(ctx.user, ctx.board)
+  end
+
+  defp complete(task, user) do
+    {:ok, completed, _hooks} =
+      AgentWorkflow.complete_task(task, user, valid_complete_params(), "Claude")
+
+    completed
+  end
+
+  describe "the tasks that wait for a goal (D585)" do
+    setup :setup_board
+
+    test "after goal: a success unblocks the tasks that wait for the goal", ctx do
+      goal = waiting_goal(ctx)
+      dependents = for _ <- 1..2, do: blocked_by(ctx.ready, [goal])
+
+      assert {:ok, _goal} = report(goal, @succeeded)
+      assert Enum.map(dependents, &status/1) == [:open, :open]
+    end
+
+    test "after goal: the grace period unblocks them too", ctx do
+      goal = waiting_goal(ctx)
+      dependent = blocked_by(ctx.ready, [goal])
+
+      assert GraceWorker.perform(%Oban.Job{args: %{"goal_id" => goal.id}}) == :ok
+      assert status(dependent) == :open
+    end
+
+    test "after goal: a dependent that waits for another unfinished task stays blocked", ctx do
+      goal = waiting_goal(ctx)
+      dependent = blocked_by(ctx.ready, [goal, task_fixture(ctx.ready)])
+
+      assert {:ok, _goal} = report(goal, @succeeded)
+      assert status(goal) == :completed
+      assert status(dependent) == :blocked
+    end
+
+    test "after goal: a failed attempt unblocks nothing", ctx do
+      goal = waiting_goal(ctx)
+      dependent = blocked_by(ctx.ready, [goal])
+
+      assert {:ok, _goal} = report(goal, %{@succeeded | "exit_code" => 1})
+      assert status(dependent) == :blocked
+    end
+
+    test "after goal: a goal nobody waits for finishes as before", ctx do
+      goal = waiting_goal(ctx)
+      unrelated = ctx.ready |> task_fixture() |> set(status: :blocked)
+
+      assert {:ok, _goal} = report(goal, @succeeded)
+      assert status(goal) == :completed
+      assert status(unrelated) == :blocked
+    end
+
+    test "after goal: a second success report changes nothing", ctx do
+      goal = waiting_goal(ctx)
+      dependent = blocked_by(ctx.ready, [goal])
+      assert {:ok, _goal} = report(goal, @succeeded)
+      # Blocked again by hand, which the second report must leave alone.
+      set(Repo.reload!(dependent), status: :blocked)
+
+      assert {:ok, _goal} = report(goal, @succeeded)
+      assert status(dependent) == :blocked
+    end
+
+    test "completion: a goal whose step had already succeeded unblocks them on its last task's completion",
+         ctx do
+      goal = goal_with_status(ctx, :succeeded)
+      child = last_child(ctx, goal, %{"needs_review" => false})
+      dependent = blocked_by(ctx.ready, [goal])
+
+      complete(child, ctx.user)
+
+      assert status(goal) == :completed
+      assert status(dependent) == :open
+    end
+
+    test "completion: a goal that waits for its report unblocks nothing yet", ctx do
+      goal = goal_with_status(ctx, nil)
+      child = last_child(ctx, goal, %{"needs_review" => false})
+      dependent = blocked_by(ctx.ready, [goal])
+
+      complete(child, ctx.user)
+
+      assert Repo.reload!(goal).after_goal_status == :pending
+      assert status(dependent) == :blocked
+    end
+
+    test "completion: an approval unblocks them once its transaction has committed", ctx do
+      goal = goal_with_status(ctx, :succeeded)
+      child = last_child(ctx, goal, %{"needs_review" => true})
+      dependent = blocked_by(ctx.ready, [goal])
+
+      approved =
+        child
+        |> complete(ctx.user)
+        |> Repo.preload(:column)
+        |> set_review_status(:approved, ctx.user)
+
+      {:ok, inside} =
+        AfterCommit.after_commit(fn ->
+          Repo.transaction(fn ->
+            {:ok, _done, _hooks} = AgentWorkflow.mark_reviewed(approved, ctx.user)
+            {status(goal), status(dependent)}
+          end)
+        end)
+
+      assert inside == {:completed, :blocked}
+      assert status(dependent) == :open
+    end
+
+    test "edit: a goal finished because its last open task moved to another goal unblocks them",
+         ctx do
+      goal = goal_with_status(ctx, nil)
+      ctx.done |> task_fixture(%{parent_id: goal.id}) |> set(status: :completed)
+      open = task_fixture(ctx.doing, %{parent_id: goal.id})
+      dependent = blocked_by(ctx.ready, [goal])
+
+      assert {:ok, _task} = Tasks.update_task(open, %{parent_id: goal_with_status(ctx, nil).id})
+
+      assert status(goal) == :completed
+      assert status(dependent) == :open
+    end
+
+    test "edit: a goal finished because a completed task joined it unblocks them", ctx do
+      goal = goal_with_status(ctx, nil)
+      done = ctx.done |> task_fixture() |> set(status: :completed)
+      dependent = blocked_by(ctx.ready, [goal])
+
+      assert {:ok, _task} = Tasks.update_task(done, %{parent_id: goal.id})
+
+      assert status(goal) == :completed
+      assert status(dependent) == :open
+    end
+
+    test "edit: a goal in Done is finished when its reopened task leaves it", ctx do
+      for new_goal <- [nil, goal_with_status(ctx, nil).id] do
+        goal = goal_in(ctx.done, [{ctx.done, :completed}])
+        reopened = task_fixture(ctx.done, %{parent_id: goal.id})
+        dependent = blocked_by(ctx.ready, [goal])
+
+        assert {:ok, _task} = Tasks.update_task(reopened, %{parent_id: new_goal})
+        assert {new_goal, status(goal), status(dependent)} == {new_goal, :completed, :open}
+      end
+    end
+
+    test "move: a completed task moved to Done finishes its goal and unblocks them", ctx do
+      goal = goal_in(ctx.doing, [{ctx.done, :completed}])
+      child = ctx.doing |> task_fixture(%{parent_id: goal.id}) |> set(status: :completed)
+      dependent = blocked_by(ctx.ready, [goal])
+
+      assert {:ok, _task} = Tasks.move_task(child, ctx.done, 0)
+
+      assert status(goal) == :completed
+      assert status(dependent) == :open
+    end
+
+    test "move: a reorder in Done that finishes the goal unblocks them", ctx do
+      goal = goal_in(ctx.done, [{ctx.done, :completed}])
+      child = Repo.get_by!(Task, parent_id: goal.id)
+      dependent = blocked_by(ctx.ready, [goal])
+
+      assert {:ok, _task} = Tasks.move_task(child, ctx.done, 0)
+
+      assert status(goal) == :completed
+      assert status(dependent) == :open
+    end
+
+    test "move: a completed task moved while its goal has open work unblocks nothing", ctx do
+      goal = goal_in(ctx.doing, [{ctx.doing, :open}])
+      child = ctx.doing |> task_fixture(%{parent_id: goal.id}) |> set(status: :completed)
+      dependent = blocked_by(ctx.ready, [goal])
+
+      assert {:ok, _task} = Tasks.move_task(child, ctx.done, 0)
+      assert status(dependent) == :blocked
+    end
+
+    test "bulk move: completed tasks moved to Done finish their goal and unblock them", ctx do
+      goal = goal_in(ctx.doing, [{ctx.doing, :completed}, {ctx.doing, :completed}])
+      ids = Task |> where(parent_id: ^goal.id) |> select([t], t.id) |> Repo.all()
+      dependent = blocked_by(ctx.ready, [goal])
+      scope = user_scope_fixture(ctx.user)
+
+      assert {:ok, %{count: 2}} = BulkActions.move(scope, ctx.board, ids, ctx.done.id)
+
+      assert status(goal) == :completed
+      assert status(dependent) == :open
+    end
+
+    test "column delete: a goal whose last open task went with the column unblocks them", ctx do
+      extra = column_fixture(ctx.board, %{name: "Extra"})
+      goal = goal_in(ctx.doing, [{ctx.done, :completed}, {extra, :open}])
+      dependent = blocked_by(ctx.ready, [goal])
+
+      assert {:ok, _column} = Columns.delete_column(extra, ctx.user)
+
+      assert status(goal) == :completed
+      assert status(dependent) == :open
+    end
+
+    test "column delete: a goal with open work elsewhere, or none left, stays unfinished", ctx do
+      extra = column_fixture(ctx.board, %{name: "Extra"})
+      working = goal_in(ctx.done, [{ctx.ready, :open}, {extra, :open}])
+      emptied = goal_in(ctx.done, [{extra, :open}])
+      dependents = [blocked_by(ctx.ready, [working]), blocked_by(ctx.ready, [emptied])]
+
+      assert {:ok, _column} = Columns.delete_column(extra, ctx.user)
+      assert Enum.map([working, emptied], &status/1) == [:open, :open]
+      assert Enum.map(dependents, &status/1) == [:blocked, :blocked]
+    end
+
+    test "restore: a goal whose last open task was deleted in the archive unblocks them", ctx do
+      goal = goal_in(ctx.doing, [{ctx.done, :completed}])
+      open = task_fixture(ctx.ready, %{parent_id: goal.id})
+      dependent = blocked_by(ctx.ready, [goal])
+
+      assert {:ok, archived} = Tasks.archive_task(goal)
+      assert {:ok, _task} = open |> Repo.reload!() |> Tasks.delete_task(ctx.user)
+      assert status(dependent) == :blocked
+      assert {:ok, _goal} = Tasks.unarchive_task(archived)
+
+      assert status(goal) == :completed
+      assert status(dependent) == :open
+    end
+
+    test "restore: a goal that still has an open task stays unfinished", ctx do
+      goal = goal_in(ctx.done, [{ctx.done, :completed}, {ctx.ready, :open}])
+      dependent = blocked_by(ctx.ready, [goal])
+
+      assert {:ok, archived} = Tasks.archive_task(goal)
+      assert {:ok, _goal} = Tasks.unarchive_task(archived)
+
+      assert status(goal) == :open
+      assert status(dependent) == :blocked
+    end
+
+    test "edit: a completed last task finishes its goal on a board whose Done has a space", ctx do
+      set(ctx.done, name: "Done ")
+      goal = goal_in(ctx.ready, [{ctx.ready, :open}])
+      child = Repo.get_by!(Task, parent_id: goal.id)
+      dependent = blocked_by(ctx.ready, [goal])
+
+      assert {:ok, _task} = Tasks.update_task(child, %{status: :completed})
+
+      assert status(goal) == :completed
+      assert status(dependent) == :open
+    end
   end
 
   describe "archived siblings" do

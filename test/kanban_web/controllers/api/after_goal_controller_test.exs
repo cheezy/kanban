@@ -218,6 +218,33 @@ defmodule KanbanWeb.API.AfterGoalControllerTest do
       assert length(reloaded_goal.after_goal_attempts) == 1
     end
 
+    test "API: after a successful after_goal report the next task is the one that waited for the goal",
+         ctx do
+      %{goal: goal, child: child} = create_goal_with_single_child(ctx)
+      ready = ctx.board |> Columns.list_columns() |> Enum.find(&(&1.name == "Ready"))
+
+      {:ok, waiting} =
+        Tasks.create_task(ready, %{
+          "title" => "Work after the goal",
+          "dependencies" => [goal.identifier],
+          "created_by_id" => ctx.user.id
+        })
+
+      patch(ctx.conn, ~p"/api/tasks/#{child.id}/complete", valid_completion_params())
+      assert ctx.conn |> get(~p"/api/tasks/next") |> json_response(404)
+
+      ctx.conn
+      |> patch(~p"/api/tasks/#{goal.id}/after_goal", %{
+        "exit_code" => 0,
+        "output" => "ok",
+        "duration_ms" => 1
+      })
+      |> json_response(200)
+
+      assert %{"data" => next} = ctx.conn |> get(~p"/api/tasks/next") |> json_response(200)
+      assert next["identifier"] == waiting.identifier
+    end
+
     # An empty `## after_goal` section did no work and reports exactly this
     # body, so zero is the lower bound that must be accepted.
     test "a zero duration_ms is accepted and stored", ctx do

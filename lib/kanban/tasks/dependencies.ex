@@ -167,17 +167,26 @@ defmodule Kanban.Tasks.Dependencies do
   @spec unblock_after_move(Task.t(), integer()) :: :ok
   def unblock_after_move(%Task{status: :completed} = task, board_id) do
     unblock_dependent_tasks(task.identifier, board_id)
-    unblock_completed_goal(task.parent_id, board_id)
+    unblock_completed_goal(task.parent_id)
   end
 
   def unblock_after_move(%Task{}, _board_id), do: :ok
 
-  defp unblock_completed_goal(nil, _board_id), do: :ok
+  @doc """
+  Unblocks the dependents of the goal `goal_id` when it is completed, on the
+  goal's own board, since other boards use the same identifiers. Any other goal,
+  or `nil`, changes nothing.
 
-  defp unblock_completed_goal(goal_id, board_id) do
-    case Repo.get(Task, goal_id) do
-      %Task{type: :goal, status: :completed, identifier: identifier} ->
-        unblock_dependent_tasks(identifier, board_id)
+  For a change that may have completed a goal through its tasks (D585). Call it
+  once that change has committed, as `unblock_after_move/2`.
+  """
+  @spec unblock_completed_goal(integer() | nil) :: :ok
+  def unblock_completed_goal(nil), do: :ok
+
+  def unblock_completed_goal(goal_id) do
+    case Task |> Repo.get(goal_id) |> Repo.preload(:column) do
+      %Task{type: :goal, status: :completed} = goal ->
+        unblock_dependent_tasks(goal.identifier, goal.column.board_id)
 
       _goal ->
         :ok

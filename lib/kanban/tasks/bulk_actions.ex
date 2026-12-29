@@ -88,8 +88,9 @@ defmodule Kanban.Tasks.BulkActions do
   Moves the selected tasks to the end of `column_id`, in their current board
   order (column, then position). Tasks already in that column are left where
   they are; goals are skipped. Once the move commits, the dependents of every
-  task it newly completed (a move into a Done-stage column) are unblocked, as
-  a drag does (`Kanban.Tasks.Dependencies.unblock_after_move/2`, D499).
+  task it newly completed (a move into a Done-stage column), and of every goal
+  that is complete after it (D585), are unblocked, as a drag does
+  (`Kanban.Tasks.Dependencies.unblock_after_move/2`, D499).
   """
   @spec move(Scope.t() | nil, Board.t(), list(), term()) :: result()
   def move(scope, %Board{} = board, task_ids, column_id) do
@@ -310,7 +311,14 @@ defmodule Kanban.Tasks.BulkActions do
     emit_webhooks(summary, board, :task_moved)
     for {old, new} <- summary.moves, do: Broadcaster.broadcast_held_change(new, old, board.id)
     Enum.each(summary.completed, &Dependencies.unblock_after_move(&1, board.id))
+    unblock_completed_goals(summary.changed)
     Enum.each(summary.completed, &CompletionAnnouncement.announce_finished/1)
+  end
+
+  defp unblock_completed_goals(tasks) do
+    tasks
+    |> Enum.uniq_by(& &1.parent_id)
+    |> Enum.each(&Dependencies.unblock_completed_goal(&1.parent_id))
   end
 
   defp end_returned_sessions(moves, column) do

@@ -9,9 +9,10 @@ defmodule Kanban.Tasks.GoalStatus do
   reopened in its place, as a drag of the child out of Done reopens it, and is
   completed again, with a new time, once every live child is completed: by an
   edit (`follow_child/1`), by a move inside Done (`finish_goal/1`), or because
-  the last open child is archived or deleted (`follow_removal/1`). Removing a
-  goal's last open child also finishes a goal that lies outside Done, and a child
-  restored from the archive settles its goal again (`follow_restore/1`, D588).
+  the last open child is archived or deleted (`follow_removal/1`) or leaves the goal
+  in another way (`finish_without_open_work/1`, D585). Removing a goal's last open
+  child also finishes a goal that lies outside Done, and a child or a goal restored
+  from the archive settles the goal again (`follow_restore/1`, D588).
   """
 
   import Ecto.Query, only: [from: 2]
@@ -76,11 +77,20 @@ defmodule Kanban.Tasks.GoalStatus do
   child left stays as it is too, as nothing was done for it.
   """
   @spec follow_removal(Task.t()) :: :ok
-  def follow_removal(%Task{parent_id: nil}), do: :ok
+  def follow_removal(%Task{parent_id: goal_id}), do: finish_without_open_work(goal_id)
 
-  def follow_removal(%Task{parent_id: goal_id} = child) do
+  @doc """
+  `follow_removal/1` for the goal `goal_id` itself, after a write that took open
+  work from it in another way: a child moved to another goal or deleted with its
+  column, or the goal came back from the archive (D585). `nil` changes nothing, and
+  neither does a goal that is gone.
+  """
+  @spec finish_without_open_work(integer() | nil) :: :ok
+  def finish_without_open_work(nil), do: :ok
+
+  def finish_without_open_work(goal_id) do
     log_errors(goal_id, fn ->
-      goal = place_finished(child) || settle(goal_id, &status_when_finished/2)
+      goal = place_finished(goal_id) || settle(goal_id, &status_when_finished/2)
       if goal, do: Dependencies.unblock_dependent_tasks(goal.identifier, goal.column.board_id)
     end)
 
@@ -92,8 +102,12 @@ defmodule Kanban.Tasks.GoalStatus do
   after an edit of its status (`follow_child/1`): an open child reopens a finished
   goal, and one whose live children are all completed again is finished, which
   unblocks its dependents (D588). A goal still in the archive stays as it is.
+
+  A restored goal is finished itself when none of its live children is open any more,
+  as one may have been deleted while the goal was in the archive (D585).
   """
   @spec follow_restore(Task.t()) :: :ok
+  def follow_restore(%Task{type: :goal, id: goal_id}), do: finish_without_open_work(goal_id)
   def follow_restore(%Task{parent_id: nil}), do: :ok
 
   def follow_restore(%Task{parent_id: goal_id} = child) do
@@ -116,9 +130,9 @@ defmodule Kanban.Tasks.GoalStatus do
 
   # Returns the goal as it is after its placement, else nil. A goal the placement
   # left unfinished unblocks nothing: its dependents check its status.
-  defp place_finished(%Task{parent_id: goal_id} = child) do
+  defp place_finished(goal_id) do
     if finished_outside_done?(get_goal(goal_id)) do
-      Goals.update_parent_goal_position_locked(child)
+      Goals.update_parent_goal_position_locked(%Task{parent_id: goal_id})
       get_goal(goal_id)
     end
   end

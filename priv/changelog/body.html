@@ -863,6 +863,23 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>Tasks that wait for a goal start when the goal is
+              finished.</strong> A task that depends on a goal could stay
+              blocked for good, so no agent was ever given it. This happened
+              when an agent or a review completed the goal's last task after its
+              <code>after_goal</code>
+              hook had already succeeded, when the goal's last open task was
+              moved to another goal or deleted with its column, when a task that
+              was already completed was moved to Done, and when a goal was
+              restored after its last open task had been deleted from the
+              archive. On a board whose Done column has a space around its name,
+              completing the last task in its edit form did not finish the goal
+              either. The goal is now finished in all these cases, and the tasks
+              that wait for it are unblocked, as they are when you drag the
+              goal's last task to Done. A task that is already stuck is not
+              changed: set its status to Open in its edit form.
+            </li>
+            <li>
               <strong>The server log no longer holds the text of your
               tasks.</strong> Every card move wrote the whole task to Stride's
               server log, with its title, description and notes and the name
