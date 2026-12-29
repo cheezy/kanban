@@ -863,6 +863,17 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>A hidden character can no longer make one agent look like
+              another.</strong> The names of agents were cleaned of control,
+              direction and invisible characters when they claimed a task, but
+              not in activity reports or on a task they created. Every one of
+              those names is now cleaned the same way when it is stored, and a
+              name with nothing left counts as no name. Names already stored are
+              not changed. A null character in an agent name no longer ends an
+              activity report in a server error, and one in a plugin's name or
+              version is answered with a clear <code>422</code>.
+            </li>
+            <li>
               <strong>The output of a goal's after-goal step no longer leaves
               in an export.</strong> Stride stores what a goal's
               <code>after_goal</code>

@@ -56,6 +56,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   alias Kanban.Hooks.Metadata
   alias Kanban.Notifications.Events
   alias Kanban.Repo
+  alias Kanban.Tasks.AgentName
   alias Kanban.Tasks.AgentWorkflow.NamedClaim
   alias Kanban.Tasks.AgentWorkflow.Support
   alias Kanban.Tasks.Broadcaster
@@ -402,11 +403,11 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
       :explorer_result,
       :reviewer_result
     ])
+    |> AgentName.clean_changes([:completed_by_agent])
     |> ChangesetText.validate_storable([
       :completion_summary,
       :completion_notes,
       :actual_files_changed,
-      :completed_by_agent,
       :review_report,
       :workflow_steps,
       :explorer_result,

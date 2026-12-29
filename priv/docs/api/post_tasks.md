@@ -135,6 +135,10 @@ create time the value is resolved from the first available source:
 5. Otherwise the task is created unattributed (`created_by_agent` is `null`)
    and the agents page renders its created row with the neutral `?` avatar
 
+The name is cleaned, never refused: control, direction and invisible characters
+are removed and it is cut to 255 characters. A name with nothing left is stored
+as `null`.
+
 #### Key Files Format
 
 The `key_files` array should contain objects with the following structure:

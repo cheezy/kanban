@@ -410,6 +410,35 @@ defmodule KanbanWeb.API.AgentActivityControllerTest do
       assert Enum.map(rows, & &1.state) |> Enum.sort() == ["finished", "started"]
     end
 
+    test "POST /api/tasks/:id/activity with a null character in the agent name answers 202 and stores the clean name",
+         ctx do
+      params =
+        heartbeat(ctx.claim_id, %{
+          "agent_name" => "Cl\u0000aude\u202E",
+          "events" => [%{"step" => "explorer", "state" => "started"}]
+        })
+
+      assert %{"accepted" => 1} = ctx.conn |> report(ctx.task, params) |> json_response(202)
+      assert [%{agent_name: "Claude"}] = stored(ctx.task)
+    end
+
+    test "POST /api/tasks/:id/activity with a null character in the plugin name returns 422 and stores nothing",
+         ctx do
+      params =
+        heartbeat(ctx.claim_id, %{
+          "client" => %{"plugin" => "str\u0000ide"},
+          "events" => [%{"step" => "explorer", "state" => "started"}]
+        })
+
+      body = ctx.conn |> report(ctx.task, params) |> json_response(422)
+
+      assert body["errors"] == %{
+               "client.plugin" => ["contains characters that are not allowed"]
+             }
+
+      assert stored(ctx.task) == []
+    end
+
     test "reports past the limit answer 202 and keep the claim alive", ctx do
       now = DateTime.utc_now()
 

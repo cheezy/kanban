@@ -14,7 +14,8 @@ defmodule Kanban.AgentActivity.SessionSignal do
     * `activity` is optional: `after_review` or `after_goal`
       (`Kanban.AgentActivity.AgentSession.activities/0`).
     * `client` is optional: `plugin` and `version`, each at most 40
-      characters, as in the activity report (`Kanban.AgentActivity.Report`).
+      characters and without a NUL character, as in the activity report
+      (`Kanban.AgentActivity.Report`).
 
   Every field error is collected in one pass and returned as
   `{:error, {:invalid_signal, errors}}`, where `errors` maps a dotted field
@@ -24,6 +25,7 @@ defmodule Kanban.AgentActivity.SessionSignal do
   """
 
   alias Kanban.AgentActivity.AgentSession
+  alias Kanban.ChangesetText
 
   @max_agent_name 255
   @max_client_field 40
@@ -104,11 +106,19 @@ defmodule Kanban.AgentActivity.SessionSignal do
 
   defp check_client(errors, client) when is_map(client) do
     errors
-    |> check_string(Map.get(client, "plugin"), "client.plugin", @max_client_field)
-    |> check_string(Map.get(client, "version"), "client.version", @max_client_field)
+    |> check_client_field(Map.get(client, "plugin"), "client.plugin")
+    |> check_client_field(Map.get(client, "version"), "client.version")
   end
 
   defp check_client(errors, _client), do: put_error(errors, "client", "must be an object")
+
+  # Plugins write these names, so one the database cannot store is refused
+  # rather than cleaned.
+  defp check_client_field(errors, value, path) do
+    if is_binary(value) and not ChangesetText.storable?(value),
+      do: put_error(errors, path, ChangesetText.message()),
+      else: check_string(errors, value, path, @max_client_field)
+  end
 
   defp client_field(client, key) when is_map(client), do: Map.get(client, key)
   defp client_field(_client, _key), do: nil

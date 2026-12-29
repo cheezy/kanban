@@ -417,6 +417,23 @@ defmodule KanbanWeb.API.TaskControllerTest do
                json_response(conn, 201)["data"]
     end
 
+    test "POST /api/tasks with a hidden character in created_by_agent stores the clean name",
+         %{user: user, board: board} do
+      {:ok, {_token_struct, plain_token}} =
+        ApiTokens.create_api_token(user, board, %{"name" => "Regular Token"})
+
+      conn =
+        build_conn()
+        |> put_req_header("accept", "application/json")
+        |> put_req_header("authorization", "Bearer #{plain_token}")
+        |> post(~p"/api/tasks",
+          task: %{"title" => "Hidden", "created_by_agent" => "Cl\u200Baude\u0000"}
+        )
+
+      assert %{"id" => id, "created_by_agent" => "Claude"} = json_response(conn, 201)["data"]
+      assert Repo.get!(Kanban.Tasks.Task, id).created_by_agent == "Claude"
+    end
+
     test "explicit created_by_agent wins over top-level agent_name (D137)",
          %{conn: _conn, user: user, board: board} do
       {:ok, {_token_struct, plain_token}} =

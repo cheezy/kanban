@@ -37,7 +37,7 @@ The token's user needs owner or modify access to the board. Read-only members ar
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `claim_id` | integer | Yes | The `claim_id` the claim response returned ([POST /api/tasks/claim](post_tasks_claim.md)). It must name the task's latest claim. A missing or `null` value is answered `409 not_claim_holder`; a value that is not an integer (a string such as `"48213"` included) is a `422`. |
-| `agent_name` | string | No | Your agent's name, at most 255 characters. It is stored with each step event for display, and it never decides who holds the claim, so a subagent may report with its own name. |
+| `agent_name` | string | No | Your agent's name, at most 255 characters. Control, direction and invisible characters are removed from it, and a name with nothing left counts as none. It is stored with each step event for display, and it never decides who holds the claim, so a subagent may report with its own name. |
 | `events` | array | Yes | 1 to 20 events, heartbeats, step events and waits for the user in any mix. `accepted` counts them all. |
 | `events[].step` | string | Yes | `heartbeat`, `user_wait`, one of the steps `claim`, `explorer`, `planner`, `implementation`, `reviewer`, `complete` or `review_gate`, or one of the hook steps `before_doing`, `after_doing`, `before_review` or `after_review`. |
 | `events[].state` | string | For a step | Required on a step event: `started`, `finished`, `failed` or `skipped`. Required on `user_wait` too, where only `started` and `finished` are allowed. Must be absent or `null` on a heartbeat. |
@@ -256,7 +256,8 @@ These are all refused here, and nothing in the report is stored:
 - `attempt` or `failed_command` on a step that is not a hook step (`"is only allowed on a hook step"`);
 - `attempt` that is not an integer from 1 to 2147483647;
 - `failed_command` on a hook event whose state is not `failed` (`"is only allowed when state is failed"`), or longer than 200 characters;
-- `reason_code: "timed_out"` on anything but a failed hook step.
+- `reason_code: "timed_out"` on anything but a failed hook step;
+- a null character (U+0000) in `client.plugin` or `client.version` (`"contains characters that are not allowed"`).
 
 An over-long `failed_command` or `reason` is refused, never cut: cutting happens only after redaction, for a value that already fits. No error message repeats the value you sent.
 

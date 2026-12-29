@@ -44,10 +44,33 @@ defmodule Kanban.Tasks.AgentNameTest do
       assert AgentName.sanitize("Clau" <> <<0xFF>> <> "de") == "Claude"
     end
 
+    test "removes letters and marks that render as nothing" do
+      # U+3164 Hangul filler, U+034F grapheme joiner, U+FE0F variation selector.
+      assert AgentName.sanitize("Cl\u3164au\u034Fde\uFE0F") == "Claude"
+    end
+
+    test "a name with only spaces left is Unknown" do
+      assert AgentName.sanitize("\u200B \u200B") == "Unknown"
+    end
+
     test "a missing, non-text or empty-after-cleaning name is Unknown" do
       for name <- [nil, 42, :claude, "", "\u0000\n\t", <<0xFF, 0xFE>>] do
         assert AgentName.sanitize(name) == "Unknown", "#{inspect(name)} should be Unknown"
       end
+    end
+  end
+
+  describe "clean/1 (D595)" do
+    test "cleans a name as sanitize/1 does" do
+      assert AgentName.clean("Cl\u202Eaude\u0000 Opus\u200B") == "Claude Opus"
+    end
+
+    test "a missing name stays missing" do
+      assert AgentName.clean(nil) == nil
+    end
+
+    test "a name of only invisible characters is missing" do
+      assert AgentName.clean("\u200B\u0000\u202E") == nil
     end
   end
 end

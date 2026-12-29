@@ -345,6 +345,27 @@ defmodule Kanban.AgentActivity.ReportTest do
              } = report
     end
 
+    test "report: a missing agent name stays missing" do
+      assert {:ok, %{agent_name: nil}} = validate([%{"step" => "heartbeat"}])
+    end
+
+    test "report: a client name of exactly 40 characters is accepted" do
+      name = String.duplicate("é", 40)
+      params = report([%{"step" => "heartbeat"}], %{"client" => %{"plugin" => name}})
+
+      assert {:ok, %{client_plugin: ^name}} = Report.validate(params)
+    end
+
+    test "report: a client name with a null character is a 422 naming the field" do
+      for field <- ["plugin", "version"] do
+        params = report([%{"step" => "heartbeat"}], %{"client" => %{field => "str\u0000ide"}})
+
+        assert errors(params) == %{
+                 "client.#{field}" => ["contains characters that are not allowed"]
+               }
+      end
+    end
+
     test "every normalized step event passes the ActivityEvent changeset" do
       params =
         report([
