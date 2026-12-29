@@ -28,6 +28,10 @@ public interface PushRegistration {
      */
     public suspend fun forget()
 
-    /** Deletes a token [forget] could not, and waits: whether none is left to delete. Only for a signed-out device. */
-    public suspend fun finishForgetting(): Boolean
+    /**
+     * Deletes a token [forget] could not, and waits: whether none is left to delete. It asks
+     * [signedOut] where no [register] can come between the answer and the deletion, and leaves a new
+     * session's token alone; what [signedOut] throws ends the call with nothing deleted.
+     */
+    public suspend fun finishForgetting(signedOut: suspend () -> Boolean): Boolean
 }

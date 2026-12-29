@@ -29,6 +29,12 @@ public class DevicePushRegistration internal constructor(
     private val scope: CoroutineScope
 ) : PushRegistration {
     private val sending = Mutex()
+
+    /**
+     * Held while [finishForgetting] asks who is signed in and starts the deletion. A sign-in is saved
+     * before it registers, so its [register] comes first and is seen, or waits and asks for the next token.
+     */
+    private val finishing = Mutex()
     private val epoch = AtomicInteger()
 
     /** Counts the sends, so a deletion that ends after a newer one says nothing about its token. */
@@ -38,9 +44,9 @@ public class DevicePushRegistration internal constructor(
     @Volatile
     private var deletionDue = false
 
-    /** Google Play services can take long over a token, so it is asked for outside the lock. */
+    /** Google Play services can take long over a token, so it is asked for outside the locks. */
     override suspend fun register() {
-        val started = epoch.get()
+        val started = finishing.withLock { epoch.get() }
         if (!allowed()) return
         val token = tokens.current() ?: return
         send(token, started)
@@ -76,9 +82,11 @@ public class DevicePushRegistration internal constructor(
         deleteToken()
     }
 
-    override suspend fun finishForgetting(): Boolean {
-        if (!owesDeletion()) return true
-        deleteToken()
+    override suspend fun finishForgetting(signedOut: suspend () -> Boolean): Boolean {
+        finishing.withLock {
+            if (!signedOut() || !owesDeletion()) return true
+            deleteToken()
+        }
         return tokens.deleted()
     }
 

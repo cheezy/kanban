@@ -103,6 +103,18 @@ class PushDeletionJobTest {
     }
 
     @Test
+    fun `a sign-in after the job started keeps the new token`() = runTest(main) {
+        push.beforeAsking = { session.pair = TokenPair("example-access", "example-refresh") }
+
+        val job = started()
+        runCurrent()
+
+        assertEquals(emptyList<String>(), push.calls)
+        assertTrue(shadowOf(job).isJobFinished)
+        assertFalse(shadowOf(job).isRescheduleNeeded)
+    }
+
+    @Test
     fun `a session that cannot be read keeps the token and has the job run again`() = runTest(main) {
         val job = started(
             object : SessionTokens by session {

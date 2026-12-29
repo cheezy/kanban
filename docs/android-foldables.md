@@ -43,6 +43,8 @@ number and the text the person typed (`KeptFile` in `:feature:review`,
 `KeptReply` in `:feature:now`); the review and the file are read again. An app
 that comes back at Sign in forgets all of it (`ReviewSessions`,
 `NowViewModel.forget`), so the next person finds nothing of the last one's.
+Leaving the review forgets its picked file too, also when the app came back on
+the outer display and never showed the file again.
 
 A fold never widens what a screen shows: the review and its files hold
 `FLAG_SECURE` on both displays, and a review that is gone is not kept.

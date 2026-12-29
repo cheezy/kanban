@@ -70,7 +70,7 @@ internal class FakePush : PushRegistration {
         others += 1
     }
 
-    override suspend fun finishForgetting(): Boolean {
+    override suspend fun finishForgetting(signedOut: suspend () -> Boolean): Boolean {
         others += 1
         return true
     }

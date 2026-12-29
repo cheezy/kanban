@@ -13,8 +13,10 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import dagger.Lazy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -40,7 +42,7 @@ class ReviewHandoverTest {
     private val approval = models.approval
     private val review = models.review
     private val changes = models.changes
-    private val diff = models.diff
+    private var diff = models.diff
     private val workspace = models.workspace
 
     private var showing by mutableStateOf(Showing.PHONE)
@@ -205,6 +207,38 @@ class ReviewHandoverTest {
     }
 
     @Test
+    fun `a file an ended process left goes with the phone's review`() {
+        endedOnTests()
+        start(Showing.PHONE)
+
+        turnTo(Showing.NONE)
+
+        assertFalse(diff.hasPicked(Reviews.TASK_ID))
+    }
+
+    @Test
+    fun `a file an ended process left shows once the phone unfolds`() {
+        endedOnTests()
+        start(Showing.PHONE)
+
+        turnTo(Showing.WORKSPACE)
+
+        assertEquals(TESTS_INDEX, diff.uiState.value.shownFile?.index)
+    }
+
+    @Test
+    fun `a file an ended process left stays behind a sheet opened folded`() {
+        endedOnTests()
+        start(Showing.PHONE)
+        compose.runOnIdle { review.decide(ReviewDecision.REQUEST_CHANGES) }
+        compose.waitForIdle()
+
+        turnTo(Showing.WORKSPACE)
+
+        assertEquals(TESTS_INDEX, diff.uiState.value.shownFile?.index)
+    }
+
+    @Test
     fun `the window stays out of screenshots across the fold, and not after it`() {
         start(Showing.PHONE)
         turnTo(Showing.WORKSPACE)
@@ -260,6 +294,13 @@ class ReviewHandoverTest {
     private fun approve() {
         compose.onNodeWithTag(ReviewTags.APPROVE).performClick()
         compose.waitForIdle()
+    }
+
+    /** The app comes back from a process that ended with the review's tests picked in the workspace. */
+    private fun endedOnTests() {
+        val saved = SavedStateHandle()
+        KeptFile(Reviews.TASK_ID, opened = null, shown = TESTS_INDEX).keep(saved)
+        diff = DiffViewModel(Lazy { FakeReviewFileSource() }, Lazy { reviews }, saved)
     }
 
     /** Shows the review's tests in the workspace, as a tap on their row does. */

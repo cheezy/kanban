@@ -5,6 +5,7 @@ import com.stridelikeaboss.core.network.AppUpdateState
 import com.stridelikeaboss.core.network.AppVersion
 import com.stridelikeaboss.core.network.StrideApi
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -13,6 +14,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
@@ -412,7 +414,7 @@ class PushRegistrationTest {
         push.forget()
         tokens.deletion = { done -> done() }
 
-        assertTrue(registration(PushEnvironment.SANDBOX).finishForgetting())
+        assertTrue(registration(PushEnvironment.SANDBOX).finishForgetting { true })
         settle()
 
         assertEquals(2, tokens.deletes.get())
@@ -425,7 +427,7 @@ class PushRegistrationTest {
         push.unregister()
         push.forget()
 
-        assertFalse(push.finishForgetting())
+        assertFalse(push.finishForgetting { true })
         assertTrue(store.forgetDigest())
     }
 
@@ -435,7 +437,7 @@ class PushRegistrationTest {
         push.forget()
         settle()
 
-        assertTrue(push.finishForgetting())
+        assertTrue(push.finishForgetting { true })
         assertEquals(1, tokens.deletes.get())
     }
 
@@ -445,9 +447,92 @@ class PushRegistrationTest {
         push.unregister()
         push.forget()
 
-        push.finishForgetting()
+        push.finishForgetting { true }
 
         assertEquals(1, retries.get())
+    }
+
+    @Test
+    fun `a sign-in while a deletion is finished has the token made after it`() = runTest {
+        owedDeletion()
+        lateinit var signIn: Job
+
+        push.finishForgetting {
+            // The answer was read before the sign-in was saved, and the sign-in registers before the deletion.
+            signIn = launch(start = CoroutineStart.UNDISPATCHED) { push.register() }
+            true
+        }
+        signIn.join()
+
+        assertEquals(sandbox("example-token-two"), device.requests.last())
+        assertNotNull(store.digest())
+    }
+
+    @Test
+    fun `a sign-in before a deletion is finished keeps its token`() = runTest {
+        owedDeletion()
+        push.register()
+
+        assertTrue(push.finishForgetting { false })
+        settle()
+
+        assertEquals(1, tokens.deletes.get())
+        assertNotNull(store.digest())
+    }
+
+    @Test
+    fun `a send on its way for a new sign-in is still recorded`() = runTest {
+        owedDeletion()
+        val release = CountDownLatch(1)
+        device.firstWaits = release
+        val sending = launch(io) { push.register() }
+        assertTrue(device.arrived())
+
+        push.finishForgetting { false }
+        release.countDown()
+        sending.join()
+
+        assertNotNull(store.digest())
+    }
+
+    @Test
+    fun `a session that cannot be read has its deletion finished the next time`() = runTest {
+        owedDeletion()
+        val refused = IOException("not now")
+
+        val thrown = try {
+            push.finishForgetting { throw refused }
+            null
+        } catch (e: IOException) {
+            e
+        }
+
+        assertEquals(refused.message, thrown?.message)
+        assertEquals(1, tokens.deletes.get())
+        assertTrue(push.finishForgetting { true })
+        assertEquals(2, tokens.deletes.get())
+    }
+
+    @Test
+    fun `a sign-in after a session that could not be read registers`() = runTest {
+        owedDeletion()
+        try {
+            push.finishForgetting { throw IOException("not now") }
+        } catch (_: IOException) {
+            // The job asks again later.
+        }
+
+        // In a scope of its own: a register that waits for good must fail here, not hang.
+        val signIn = scope.launch { push.register() }
+        val ended = withContext(io) {
+            withTimeoutOrNull(TimeUnit.SECONDS.toMillis(DeviceServer.WAIT_SECONDS)) {
+                signIn.join()
+                true
+            }
+        }
+
+        assertEquals(true, ended)
+        assertNotNull(store.digest())
     }
 
     @Test
@@ -645,6 +730,18 @@ class PushRegistrationTest {
 
     private fun registration(environment: PushEnvironment) =
         DevicePushRegistration(api, tokens, store, access, environment, { retries.incrementAndGet() }, scope)
+
+    /** A sign-out whose deletion failed; the next one gives the device a new token. */
+    private suspend fun owedDeletion() {
+        tokens.deletion = {}
+        push.unregister()
+        push.forget()
+        device.requests.clear()
+        tokens.deletion = { done ->
+            tokens.token = "example-token-two"
+            done()
+        }
+    }
 
     /** Waits for what the registration started in its own scope. */
     private suspend fun settle() {

@@ -187,7 +187,12 @@ internal class RecordingPush(private val log: MutableList<String> = mutableListO
     var finishes = true
     var finishWaits: CompletableDeferred<Unit>? = null
 
-    override suspend fun finishForgetting(): Boolean {
+    /** Runs before [finishForgetting] asks whether the device is signed out, to stand for a sign-in just then. */
+    var beforeAsking: () -> Unit = {}
+
+    override suspend fun finishForgetting(signedOut: suspend () -> Boolean): Boolean {
+        beforeAsking()
+        if (!signedOut()) return true
         log += "finishForgetting"
         finishWaits?.await()
         return finishes

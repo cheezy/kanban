@@ -80,7 +80,7 @@ internal class PushDeletionJob : JobService() {
     }
 
     private suspend fun finished(): Boolean = try {
-        session.read() != null || push.finishForgetting()
+        push.finishForgetting { session.read() == null }
     } catch (_: TokenStoreException) {
         false
     }

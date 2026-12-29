@@ -76,8 +76,9 @@ public class DiffViewModel @Inject internal constructor(
         holds.enter(taskId)
     }
 
-    /** Whether the file shown is one the person picked in [taskId]'s review. */
-    internal fun hasPicked(taskId: Int): Boolean = state.value.taskId == taskId && state.value.chosen
+    /** Whether the person picked a file in [taskId]'s review: the one shown, or one an ended process left. */
+    internal fun hasPicked(taskId: Int): Boolean =
+        (state.value.taskId == taskId && state.value.chosen) || left?.taskId == taskId
 
     /** Shows file [index] of [taskId]'s review; the file already opened keeps the page it shows. */
     internal fun open(taskId: Int, index: Int) {
@@ -152,16 +153,22 @@ public class DiffViewModel @Inject internal constructor(
     }
 
     /**
-     * A screen of [taskId]'s files went: they are forgotten once the frame
-     * that took it is over, unless a new configuration brings the screen back
-     * or another screen of them came.
+     * A screen of [taskId]'s files went: they are forgotten, with a file an
+     * ended process left, once the frame that took it is over, unless a new
+     * configuration brings the screen back or another screen of them came.
      */
     internal fun leave(taskId: Int, changingConfigurations: Boolean) {
         holds.leave(taskId)
+        release(taskId, changingConfigurations)
+    }
+
+    /** A screen of [taskId]'s review that held none of its files went: they go as [leave] has them go. */
+    internal fun release(taskId: Int, changingConfigurations: Boolean) {
         if (changingConfigurations) return
         viewModelScope.launch {
             yield()
-            if (taskId !in holds && state.value.taskId == taskId) forget()
+            val kept = state.value.taskId == taskId || left?.taskId == taskId
+            if (kept && taskId !in holds) forget()
         }
     }
 

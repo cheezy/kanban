@@ -226,6 +226,86 @@ class DiffChosenFileTest {
         assertFalse(viewModel.hasPicked(OTHER))
     }
 
+    @Test
+    fun `a file picked before the process ended is still a picked one`() = runTest(main) {
+        assertTrue(endedOnAPickedFile().hasPicked(Reviews.TASK_ID))
+    }
+
+    @Test
+    fun `a file picked before the process ended is not another review's`() = runTest(main) {
+        assertFalse(endedOnAPickedFile().hasPicked(OTHER))
+    }
+
+    @Test
+    fun `a review left after the process ended forgets a file never shown again`() = runTest(main) {
+        val again = endedOnAPickedFile()
+        again.enter(Reviews.TASK_ID)
+
+        again.leave(Reviews.TASK_ID, changingConfigurations = false)
+        runCurrent()
+
+        assertEquals(emptySet<String>(), saved.keys())
+        assertFalse(again.hasPicked(Reviews.TASK_ID))
+    }
+
+    @Test
+    fun `a review left after the process ended opens on its first file the next time`() = runTest(main) {
+        val again = endedOnAPickedFile()
+        again.enter(Reviews.TASK_ID)
+        again.leave(Reviews.TASK_ID, changingConfigurations = false)
+        runCurrent()
+
+        again.openBeside(Reviews.TASK_ID, Reviews.seatCount)
+        runCurrent()
+
+        assertEquals(FIRST, again.uiState.value.shownFile?.index)
+        assertFalse(again.uiState.value.chosen)
+    }
+
+    @Test
+    fun `a rotation after the process ended keeps the file never shown again`() = runTest(main) {
+        val again = endedOnAPickedFile()
+        again.enter(Reviews.TASK_ID)
+
+        again.leave(Reviews.TASK_ID, changingConfigurations = true)
+        runCurrent()
+
+        assertTrue(again.hasPicked(Reviews.TASK_ID))
+    }
+
+    @Test
+    fun `an unfold after the process ended keeps the file for the workspace`() = runTest(main) {
+        val again = endedOnAPickedFile()
+        again.enter(Reviews.TASK_ID)
+
+        again.leave(Reviews.TASK_ID, changingConfigurations = false)
+        again.enter(Reviews.TASK_ID)
+        runCurrent()
+        again.openBeside(Reviews.TASK_ID, Reviews.seatCount)
+        runCurrent()
+
+        assertEquals(TESTS, again.uiState.value.shownFile?.path)
+    }
+
+    @Test
+    fun `another review left after the process ended keeps the file`() = runTest(main) {
+        val again = endedOnAPickedFile()
+        again.enter(OTHER)
+
+        again.leave(OTHER, changingConfigurations = false)
+        runCurrent()
+
+        assertTrue(again.hasPicked(Reviews.TASK_ID))
+    }
+
+    /** The view model of an app whose process ended with a file picked in the workspace, before any file shows. */
+    private fun TestScope.endedOnAPickedFile(): DiffViewModel {
+        beside()
+        viewModel.showFile(TESTS)
+        runCurrent()
+        return model()
+    }
+
     private fun model() = DiffViewModel(Lazy { FakeReviewFileSource() }, Lazy { reviews }, saved)
 
     private fun TestScope.beside(review: Review = Reviews.seatCount) {

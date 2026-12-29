@@ -24,7 +24,7 @@ internal class RecordingPushRegistration(val calls: MutableList<String> = mutabl
         calls += "forget"
     }
 
-    override suspend fun finishForgetting(): Boolean {
+    override suspend fun finishForgetting(signedOut: suspend () -> Boolean): Boolean {
         calls += "finish forgetting"
         return true
     }

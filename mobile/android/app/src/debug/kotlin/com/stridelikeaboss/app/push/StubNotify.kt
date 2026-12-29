@@ -80,5 +80,5 @@ internal object NoPushRegistration : PushRegistration {
 
     override suspend fun forget() = Unit
 
-    override suspend fun finishForgetting(): Boolean = true
+    override suspend fun finishForgetting(signedOut: suspend () -> Boolean): Boolean = true
 }

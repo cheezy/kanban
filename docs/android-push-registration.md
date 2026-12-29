@@ -90,7 +90,9 @@ TalkBack as such, and the iOS app draws the same one.
   reaches the internet, after a restart of the phone too, which is why
   `core:push` asks for `RECEIVE_BOOT_COMPLETED`, and again at growing intervals
   while the deletion fails. The job deletes nothing when it finds someone
-  signed in.
+  signed in. `finishForgetting()` asks that and starts the deletion under one
+  lock, which `register()` takes too, so a sign-in at that moment is either
+  seen, and keeps its token, or registers after the deletion has ended.
 - **Sign out of this device.** `unregister()` waits for a send on its way,
   sends an empty `push_token` and drops the digest whatever the server
   answered, marking the deletion as owed. Settings' sign-out calls it before

@@ -110,7 +110,8 @@ public fun ReviewRoute(
  * The files the workspace left in [diff] when its window folded: they stay
  * while the person is [deciding], for the workspace to come back to once it
  * unfolds, and a picked file stays until the review is left, the sheet
- * cancelled or not. They go otherwise, since the phone's review shows none.
+ * cancelled or not. They go otherwise, since the phone's review shows none,
+ * and a file an ended process left goes with the review.
  */
 @Composable
 private fun KeepFiles(diff: DiffViewModel, taskId: Int, deciding: Boolean) {
@@ -124,6 +125,9 @@ private fun KeepFiles(diff: DiffViewModel, taskId: Int, deciding: Boolean) {
         }
     } else {
         LaunchedEffect(diff, taskId) { diff.closeBeside() }
+        DisposableEffect(diff, activity, taskId) {
+            onDispose { diff.release(taskId, activity?.isChangingConfigurations == true) }
+        }
     }
 }
 

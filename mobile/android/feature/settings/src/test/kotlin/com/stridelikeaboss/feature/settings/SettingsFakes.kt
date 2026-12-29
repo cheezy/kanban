@@ -127,7 +127,7 @@ internal class FakeDevice :
 
     override suspend fun forget() = step("forget")
 
-    override suspend fun finishForgetting(): Boolean {
+    override suspend fun finishForgetting(signedOut: suspend () -> Boolean): Boolean {
         step("finish forgetting")
         return true
     }
