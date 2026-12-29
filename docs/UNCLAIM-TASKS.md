@@ -107,7 +107,7 @@ Unclaiming is the only way to hand the task back: a claim expires after 60 minut
 **Endpoint**: `POST /api/tasks/:id/unclaim`
 
 **Parameters**:
-- `reason` (string, optional but strongly recommended) - Why you're unclaiming. A value that is not a string is ignored. The reason is not stored on the task: it goes to the application log and to the unclaim notification
+- `reason` (string, optional but strongly recommended) - Why you're unclaiming. A value that is not a string is ignored. The reason is not stored on the task: it goes to the unclaim notification, and the application log records only whether one was given
 
 **Preconditions**:
 - The task is claimed: its status is `in_progress`, or it is `blocked` or `open` and you hold its claim in Doing or Review
@@ -481,8 +481,8 @@ Every successful unclaim emits two telemetry events:
 
 Both measure `count: 1`. `user_id` is the user the API token belongs to, and
 `has_reason` is `true` when you gave a non-blank reason. The reason itself is
-never sent in telemetry; it is kept in the unclaim notification and the
-application log. See [Telemetry Events](telemetry.md#event-reference) for
+never sent in telemetry or written to the application log; it is kept in the
+unclaim notification. See [Telemetry Events](telemetry.md#event-reference) for
 every event the app emits.
 
 ### High Unclaim Rate Warning

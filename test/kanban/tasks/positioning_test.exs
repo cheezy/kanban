@@ -1,6 +1,7 @@
 defmodule Kanban.Tasks.PositioningTest do
   use Kanban.DataCase
 
+  import ExUnit.CaptureLog
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
@@ -1533,6 +1534,32 @@ defmodule Kanban.Tasks.PositioningTest do
       assert story(child) == empty_story()
       assert outcome_rows(child) == [{:completion, "Claude", nil, nil}]
     end
+  end
+
+  test "positioning: a move logs the task id, column, position and status and no title or description",
+       %{board: board, user: user} do
+    doing = column_fixture(board, %{name: "Doing"})
+    done = column_fixture(board, %{name: "Done"})
+    _first = task_fixture(done)
+
+    task =
+      task_fixture(doing, %{
+        title: "D598-probe-title",
+        description: "D598-probe-description",
+        security_considerations: ["D598-probe-security"],
+        assigned_to_id: user.id
+      })
+
+    # config/test.exs logs at :warning; this file is not async.
+    previous_level = Logger.level()
+    Logger.configure(level: :info)
+    on_exit(fn -> Logger.configure(level: previous_level) end)
+
+    log = capture_log(fn -> assert {:ok, _moved} = Positioning.move_task(task, done, 1) end)
+
+    assert log =~ "Task #{task.id} moved: column_id=#{done.id}, position=1, status=completed"
+    refute log =~ "D598-probe"
+    refute log =~ user.email
   end
 
   test "can_add_task?/1 compares the live tasks with the limit", %{board: board} do

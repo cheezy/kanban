@@ -1187,6 +1187,40 @@ defmodule KanbanWeb.BoardLiveTest do
       assert task_ids == [task3.id, task1.id, task2.id]
     end
 
+    test "moving a card between columns writes no task text to the log", %{conn: conn, user: user} do
+      # config/test.exs logs at :warning; this file is not async.
+      previous_level = Logger.level()
+      Logger.configure(level: :info)
+      on_exit(fn -> Logger.configure(level: previous_level) end)
+
+      board = board_fixture(user)
+      from = column_fixture(board, %{name: "To Do"})
+      to = column_fixture(board, %{name: "In Progress"})
+
+      task =
+        task_fixture(from, %{
+          title: "D598-probe-title",
+          description: "D598-probe-description",
+          assigned_to_id: user.id
+        })
+
+      {:ok, show_live, _html} = live(conn, ~p"/boards/#{board}")
+
+      log =
+        capture_log(fn ->
+          render_click(show_live, "move_task", %{
+            "task_id" => "#{task.id}",
+            "old_column_id" => "#{from.id}",
+            "new_column_id" => "#{to.id}",
+            "new_position" => 0
+          })
+        end)
+
+      assert log =~ "Task #{task.id} moved: column_id=#{to.id}, position=0, status=in_progress"
+      refute log =~ "D598-probe"
+      refute log =~ user.email
+    end
+
     test "moves task to different column", %{conn: conn, user: user} do
       board = board_fixture(user)
       column1 = column_fixture(board, %{name: "To Do"})

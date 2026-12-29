@@ -863,6 +863,17 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>The server log no longer holds the text of your
+              tasks.</strong> Every card move wrote the whole task to Stride's
+              server log, with its title, description and notes and the name
+              and email of the person it is assigned to. When an agent gave up
+              a task, its reason was written there too. The log now says only
+              which task moved, to which column and position and with which
+              status, and whether a reason was given. The reason still reaches
+              the people who are notified. Lines already in a log are not
+              changed.
+            </li>
+            <li>
               <strong>What agents report is no longer kept with a server
               error.</strong> When a request ends in a server error, Stride
               stores the error so it can be fixed, and with it the data the

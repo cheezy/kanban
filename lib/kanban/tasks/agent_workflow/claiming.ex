@@ -354,9 +354,9 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
       |> with_stored_position()
       |> Repo.preload([:column, :assigned_to, :created_by])
 
-    if reason do
-      Logger.info("Task #{task.id} unclaimed by user #{user.id}. Reason: #{reason}")
-    end
+    Logger.info(
+      "Task #{task.id} unclaimed by user #{user.id}. Reason given: #{reason_given?(reason)}"
+    )
 
     Phoenix.PubSub.broadcast(
       Kanban.PubSub,
@@ -383,7 +383,8 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
     %{task | position: stored || task.position}
   end
 
-  # Only whether a reason was given reaches telemetry, never the reason.
+  # Only whether a reason was given reaches telemetry and the log, never the
+  # reason.
   defp reason_given?(reason) when is_binary(reason), do: String.trim(reason) != ""
   defp reason_given?(_reason), do: false
 end

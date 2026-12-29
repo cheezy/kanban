@@ -41,9 +41,9 @@ defmodule KanbanWeb.API.TaskTransitions do
   def proceed_with_unclaim(conn, task, user, reason) do
     case Tasks.unclaim_task(task, user, reason) do
       {:ok, task} ->
-        # The free-text reason goes to the log line and the unclaim
-        # notification only; an agent can write anything there, so telemetry
-        # never carries it.
+        # The free-text reason goes to the unclaim notification only; an agent
+        # can write anything there, so neither telemetry nor the log carries
+        # it.
         TaskActions.emit_telemetry(conn, :task_unclaimed, %{task_id: task.id})
         render(conn, :show, task: task)
 
