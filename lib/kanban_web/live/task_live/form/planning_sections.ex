@@ -13,6 +13,7 @@ defmodule KanbanWeb.TaskLive.Form.PlanningSections do
   use KanbanWeb, :html
 
   alias KanbanWeb.TaskLive.Form.FieldEvents
+  alias KanbanWeb.TaskLive.Form.SectionVisibility
 
   attr :f, Phoenix.HTML.Form, required: true
   attr :field_visibility, :map, required: true
@@ -330,7 +331,7 @@ defmodule KanbanWeb.TaskLive.Form.PlanningSections do
       </button>
     </div>
 
-    <%= if Ecto.Changeset.get_field(@f.source, :created_by_agent) || Ecto.Changeset.get_field(@f.source, :completed_by_agent) do %>
+    <%= if SectionVisibility.any_value?(@f, [:created_by_agent, :completed_by_agent]) do %>
       <%!-- Agent Tracking Section --%>
       <div style="margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line);">
         <h2 style="font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); margin: 0 0 12px;">

@@ -26,6 +26,7 @@ defmodule KanbanWeb.TaskLive.Form.EmbedSections do
           {gettext("Key Files to Read First")}
         </h2>
         <.error :for={msg <- Enum.map(@f[:key_files].errors, &translate_error/1)}>{msg}</.error>
+        <.no_rows field={@f[:key_files]} />
         <.inputs_for :let={kf} field={@f[:key_files]}>
           <div class="flex flex-wrap gap-2 items-start mb-2">
             <div class="flex-1">
@@ -74,6 +75,7 @@ defmodule KanbanWeb.TaskLive.Form.EmbedSections do
         <.error :for={msg <- Enum.map(@f[:verification_steps].errors, &translate_error/1)}>
           {msg}
         </.error>
+        <.no_rows field={@f[:verification_steps]} />
         <.inputs_for :let={vs} field={@f[:verification_steps]}>
           <div class="flex flex-wrap gap-2 items-start mb-2">
             <div class="w-32">
@@ -144,6 +146,7 @@ defmodule KanbanWeb.TaskLive.Form.EmbedSections do
           <div class="w-36">{gettext("Status")}</div>
           <div class="flex-1">{gettext("Why not applicable?")}</div>
         </div>
+        <.no_rows field={@f[:behaviour_test_matrix]} />
         <.inputs_for :let={row} field={@f[:behaviour_test_matrix]}>
           <div class="flex flex-wrap gap-2 items-start mb-2">
             <div class="w-44">
@@ -209,6 +212,20 @@ defmodule KanbanWeb.TaskLive.Form.EmbedSections do
     <% end %>
     """
   end
+
+  attr :field, Phoenix.HTML.FormField, required: true
+
+  # A list with no rows has no inputs, so the browser would not submit it and
+  # the save would keep the stored rows. The blank entry says "no rows";
+  # `ParamNormalizer` turns it into an empty list.
+  defp no_rows(assigns) do
+    ~H"""
+    <input :if={no_rows?(@field)} type="hidden" name={@field.name <> "[]"} value="" />
+    """
+  end
+
+  defp no_rows?(%{form: %{source: changeset}, field: field}),
+    do: Ecto.Changeset.get_field(changeset, field) in [nil, []]
 
   defp field_visible?(field_visibility, field_name) do
     Map.get(field_visibility, field_name, false)

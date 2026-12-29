@@ -135,6 +135,10 @@ create time the value is resolved from the first available source:
 5. Otherwise the task is created unattributed (`created_by_agent` is `null`)
    and the agents page renders its created row with the neutral `?` avatar
 
+The name is cleaned, never refused: control, direction and invisible characters
+are removed and it is cut to 255 characters. A name with nothing left is stored
+as `null`.
+
 #### Key Files Format
 
 The `key_files` array should contain objects with the following structure:
@@ -918,7 +922,7 @@ returns the same 422.
 ### Task Creation
 
 - A task sent without `task.column_id` is created in the board's Backlog column, or in Ready when the board has no Backlog, or else in the board's first column
-- The `created_by_id` is automatically set to your user ID
+- The `created_by_id` is automatically set to your user ID, on a goal's child tasks too. A `created_by_id` in the request is ignored
 - If your API token has an `agent_model`, it's recorded as `created_by_agent`
 - Task identifiers are automatically generated (e.g., W22, G10)
 - `labels` attaches existing board labels by name; it never creates a label (see [Labels](#labels))

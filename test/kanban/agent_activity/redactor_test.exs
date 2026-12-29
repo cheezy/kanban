@@ -166,11 +166,296 @@ defmodule Kanban.AgentActivity.RedactorTest do
             "mix test --max-failures 5",
             "MIX_ENV=test mix format --check-formatted",
             "git push origin main",
-            "bash test/partitioned_test.sh --warnings-as-errors"
+            "bash test/partitioned_test.sh --warnings-as-errors",
+            "docker run -p 80:80 -v /a:/b --name web img",
+            "ssh -p 2222 git@example.test ls",
+            "curl -sS -H 'Accept: text/html' http://localhost:4000/a@b",
+            "PWD=/home/me OLDPWD=/tmp BYPASS=1 COMPASS=n go",
+            "run --env=PWD=/home/me --env=OLDPWD=/tmp",
+            "npm run password:reset",
+            "mix phx.gen.schema User users hashed_password:string",
+            "grep -rn \"password:\" lib test",
+            "rg 'token:' lib/a1.ex",
+            "echo à Å é",
+            "docker run -v db_password:/run/secrets/db_password app",
+            "git commit -m \"authorization: add role checks\"",
+            "grep 'PASSWORD=' lib 'a b'",
+            "docker build --secret id=npm,src=.npmrc ."
           ] do
         assert Redactor.redact(command) == {command, []}
       end
     end
+  end
+
+  describe "redact/1 in the ways commands write secrets (D593)" do
+    @authorization "[redacted: authorization]"
+    @label "[redacted: secret_label]"
+
+    test "redacts a password flag followed by a space" do
+      assert Redactor.redact("dump --password hunter2 db") ==
+               {"dump --password [redacted: password_flag] db", [:password_flag]}
+    end
+
+    test "redacts the user and password flag of curl" do
+      assert Redactor.redact("curl -u bob:hunter2 https://example.test") ==
+               {"curl -u bob:[redacted: user_option] https://example.test", [:user_option]}
+    end
+
+    for {name, text, clean} <- [
+          {"Basic", "curl -H 'Authorization: Basic YTpi' h",
+           "curl -H 'Authorization: Basic #{@authorization}' h"},
+          {"token", ~s(curl -H "Authorization: token ab1" h),
+           ~s(curl -H "Authorization: token #{@authorization}" h)},
+          {"short bearer", ~s(curl -H "Authorization: Bearer ab1" h),
+           ~s(curl -H "Authorization: Bearer #{@authorization}" h)},
+          {"schemeless", ~s(curl -H "Proxy-Authorization: abc" h),
+           ~s(curl -H "Proxy-Authorization: #{@authorization}" h)},
+          {"JSON", ~s({"Authorization": "Basic YTpi"}),
+           ~s({"Authorization": "Basic #{@authorization}"})},
+          {"unquoted", "curl -H Authorization:\\ Bearer\\ ab1 h",
+           "curl -H Authorization:\\ Bearer\\ #{@authorization} h"},
+          {"unquoted, with no scheme", "curl -H Authorization:abc123def h",
+           "curl -H Authorization:#{@authorization} h"},
+          {"bare bearer", "sent Bearer ab12 to it", "sent Bearer #{@authorization} to it"}
+        ] do
+      test "redacts Basic and token authorization headers and a short bearer value: #{name}" do
+        assert Redactor.redact(unquote(text)) == {unquote(clean), [:authorization]}
+        assert Redactor.redact(unquote(clean)) == {unquote(clean), []}
+      end
+    end
+
+    test "leaves an empty authorization header and a sentence about one alone" do
+      for text <- [
+            ~s(curl -H "Authorization: Bearer " h),
+            "authorization: basic checks failed",
+            "authorization: required",
+            "Authorization: The header is missing",
+            "authorization: 401 returned",
+            "bearer tokens are never logged"
+          ] do
+        assert Redactor.redact(text) == {text, []}
+      end
+    end
+
+    for {name, url, clean} <- [
+          {"redacts a database URL password shorter than 12 characters", "postgres://app:pw@db/x",
+           "postgres://[redacted: url_userinfo]@db/x"},
+          {"redacts a URL that carries a token as its user", "https://abcdefgh12345678@host/a",
+           "https://[redacted: url_userinfo]@host/a"},
+          {"redacts a URL password that contains a slash", "postgres://app:p/w@db/x",
+           "postgres://[redacted: url_userinfo]@db/x"}
+        ] do
+      test name do
+        assert Redactor.redact(unquote(url)) == {unquote(clean), [:url_userinfo]}
+      end
+    end
+
+    test "redacts names ending in PASS, PWD and CREDENTIALS" do
+      for name <- ~w(DB_PASS PGPASS APP_PWD AWS_CREDENTIALS --db-pass Pwd_Old_pwd KEY_PASSPHRASE) do
+        assert Redactor.redact("#{name}=x go") ==
+                 {"#{name}=[redacted: secret_assignment] go", [:secret_assignment]}
+      end
+    end
+
+    test "redacts a value with an escaped space, and one glued from quoted parts" do
+      for text <- ["TOKEN=ab\\ cd go", ~s(TOKEN="ab"'cd ef' go)] do
+        assert Redactor.redact(text) ==
+                 {"TOKEN=[redacted: secret_assignment] go", [:secret_assignment]}
+      end
+    end
+
+    test "redacts a password inside JSON, whatever its length" do
+      long = String.duplicate("a1", 40)
+
+      for {text, clean, kind} <- [
+            {~s({"password":"x","a":1}), ~s({"password":"#{@label}","a":1}), :secret_label},
+            {~S({\"password\": \"x\"}), ~s({\\"password\\": \\"#{@label}\\"}), :secret_label},
+            {~s({"db_password" : "a b"}), ~s({"db_password" : "#{@label}"}), :secret_label},
+            {~s({"token":"x","max_tokens":5}), ~s({"token":"#{@label}","max_tokens":5}),
+             :secret_label},
+            {~s({"password":"#{long}"}), ~s({"password":"#{@label}"}), :secret_label},
+            {~s({"password":null}), ~s({"password":null}), nil}
+          ] do
+        assert Redactor.redact(text) == {clean, List.wrap(kind)}
+      end
+    end
+
+    test "redacts a short value after a password label" do
+      for {text, clean} <- [
+            {"password:hunter2", "password:#{@label}"},
+            {"password: x", "password: #{@label}"},
+            {"db_pass: x go", "db_pass: #{@label} go"},
+            {"curl -H 'X-Api-Key: abcd' h", "curl -H 'X-Api-Key: #{@label}' h"},
+            {"token: ab1", "token: #{@label}"}
+          ] do
+        assert Redactor.redact(text) == {clean, [:secret_label]}
+        assert Redactor.redact(clean) == {clean, []}
+      end
+    end
+
+    test "leaves plain text that only talks about credentials unchanged" do
+      for text <- [
+            "The api_key and access token fields are covered by the password reset flow.",
+            "password: required",
+            "no token: skipping review",
+            "token: missing",
+            "docs only, the --password flag is described"
+          ] do
+        assert Redactor.redact(text) == {text, []}
+      end
+    end
+
+    test "keeps an empty password assignment as it is" do
+      for text <- ["DB_PASS= go", "DB_PASS='' go", "password: ", ~s({"password":""})] do
+        assert Redactor.redact(text) == {text, []}
+      end
+    end
+
+    test "redacts a secret that starts before and ends after character 200" do
+      secret = String.duplicate("s3cr3t", 10)
+
+      for {start, room} <- [{"dump --password ", 150}, {"curl -u bob:", 150}, {"DB_PASS=", 150}] do
+        filler = String.duplicate("a", room)
+        {clean, [_kind]} = Redactor.redact("#{filler} #{start}#{secret} end")
+
+        assert String.length(clean) <= 200
+        refute clean =~ "s3"
+      end
+    end
+
+    @assignment "[redacted: secret_assignment]"
+
+    # Found by an exploratory session: quoting that hid the secret's end.
+    for {name, text, clean} <- [
+          {"a variable in a quoted option", ~s(run --env="DB_PASS=x" img),
+           ~s(run --env="DB_PASS=#{@assignment}" img)},
+          {"a variable in another's quotes", ~s(CMD="DB_PASS=x go"),
+           ~s(CMD="DB_PASS=#{@assignment} go")},
+          {"a database URL's password parameter", ~s(U="postgres://h/d?password=x"),
+           ~s(U="postgres://h/d?password=#{@assignment}")},
+          {"a whole assignment in quotes", "docker run -e 'DB_PASS=two words' img",
+           "docker run -e 'DB_PASS=#{@assignment}' img"},
+          {"an escaped quote in quotes", ~S(MYSQL_PWD="a\"b c" go),
+           "MYSQL_PWD=#{@assignment} go"},
+          {"an escaped semicolon", ~S(DB_PASS=a\;b go), "DB_PASS=#{@assignment} go"},
+          {"an escaped line break", "DB_PASS=a\\\nb go", "DB_PASS=#{@assignment} go"},
+          {"a command substitution", "DB_PASS=$(echo x) go", "DB_PASS=#{@assignment} go"},
+          {"a variable in a nested command", ~S(ssh h "DB_PASS=\"a b\" go"),
+           ~s(ssh h "DB_PASS=#{@assignment} go")},
+          {"a quoted value after a label", ~s(password: DB_PASSWORD="x"),
+           "password: DB_PASSWORD=#{@assignment}"},
+          {"a single-quoted value after a header", "Authorization: API_TOKEN='x'",
+           "Authorization: API_TOKEN=#{@assignment}"},
+          {"a quoted value after an apostrophe", "can't run PASSWORD='two words' now",
+           "can't run PASSWORD=#{@assignment} now"},
+          {"a quoted value with an apostrophe after another", ~s(don't run PASSWORD="a'b c" now),
+           "don't run PASSWORD=#{@assignment} now"},
+          {"two keys in one word", ~s({a:"TOKEN=x",b:"DB_PASS=y"}),
+           ~s({a:"TOKEN=#{@assignment}",b:"DB_PASS=#{@assignment}"})},
+          {"a value with an accented letter", "DB_PASS=àb go", "DB_PASS=#{@assignment} go"}
+        ] do
+      test "redacts a variable through #{name}" do
+        assert Redactor.redact(unquote(text)) == {unquote(clean), [:secret_assignment]}
+        assert Redactor.redact(unquote(clean)) == {unquote(clean), []}
+      end
+    end
+
+    for {name, text, clean} <- [
+          {"escaped twice", ~S({\\\"password\\\":\\\"x\\\"}),
+           ~S({\\\"password\\\":\\\") <> "#{@label}" <> ~S(\\\"})},
+          {"on the next line", ~s({"password":\n "x"}), ~s({"password":\n "#{@label}"})},
+          {"after another label", "error: password: x", "error: password: #{@label}"},
+          {"in quotes after a label", ~s(msg: "password: x"), ~s(msg: "password: #{@label}")}
+        ] do
+      test "redacts a labelled password #{name}" do
+        assert Redactor.redact(unquote(text)) == {unquote(clean), [:secret_label]}
+        assert Redactor.redact(unquote(clean)) == {unquote(clean), []}
+      end
+    end
+
+    for {name, text, clean} <- [
+          {"in a second quoted string", ~s(curl -H 'Authorization: Basic '"ab1"),
+           ~s(curl -H 'Authorization: Basic '"#{@authorization}")},
+          {"of a Digest header", ~s(curl -H 'Authorization: Digest username="b", response="x"' h),
+           "curl -H 'Authorization: Digest #{@authorization}' h"}
+        ] do
+      test "redacts the authorization value #{name}" do
+        assert Redactor.redact(unquote(text)) == {unquote(clean), [:authorization]}
+        assert Redactor.redact(unquote(clean)) == {unquote(clean), []}
+      end
+    end
+
+    test "redacts a URL password with an accented letter and keeps the text valid" do
+      {clean, [:url_userinfo]} = Redactor.redact("psql postgres://app:àb@h/db")
+
+      assert clean == "psql postgres://[redacted: url_userinfo]@h/db"
+    end
+
+    test "a label's value joined to a quoted variable is redacted too" do
+      for name <- ["password", "Authorization"] do
+        {clean, _kinds} = Redactor.redact(name <> ~s(: hunter2,DB_PASSWORD="x"))
+        refute clean =~ "hunter2"
+        refute clean =~ "x"
+      end
+    end
+
+    test "a text over 200,000 bytes is cut at a whole word first" do
+      word = String.duplicate("é", 60_000)
+      long = "TOKEN=" <> String.duplicate("x", 199_000) <> " TOKEN=" <> word
+
+      assert Redactor.redact(long) ==
+               {"TOKEN=#{@assignment} ", [:secret_assignment]}
+    end
+
+    test "nothing is kept of a text over 200,000 bytes without a gap" do
+      text = "TOKEN=" <> String.duplicate("x", 199_960) <> ";https://user:hunter2hunter2hunter2@h"
+
+      assert Redactor.redact(text) == {"…", []}
+    end
+
+    # Near matches of each loose pattern, up to just under the length limit. A
+    # pattern that backtracks takes seconds for these. The slowest text here
+    # takes about 18 million reductions, under half a second on a quiet machine.
+    @most_reductions 25_000_000
+
+    for near <- [
+          "PRIVATE KEY ",
+          "://a:",
+          "authorization: basic ",
+          ~s("password":),
+          ~s("\\a),
+          "PASS=\"",
+          "a=",
+          "authorization:-",
+          "'Authorization: digest \\a"
+        ] do
+      test "stays fast on repeated near matches: #{near}" do
+        near = unquote(near)
+
+        text =
+          "API_KEY=abc -----BEGIN " <> String.duplicate(near, div(199_000, byte_size(near)))
+
+        _warm = Redactor.redact(near)
+
+        assert {"API_KEY=[redacted: secret_assignment]" <> _rest, _kinds} = Redactor.redact(text)
+        assert reductions(text) < @most_reductions
+      end
+    end
+
+    test "stays fast on five megabytes" do
+      text = "API_KEY=abc " <> String.duplicate("PASSWORD= ", 500_000)
+
+      assert reductions(text) < @most_reductions
+    end
+  end
+
+  # The work the VM counts for this process, regex steps included. Unlike the
+  # time taken, it stays the same on a busy machine.
+  defp reductions(text) do
+    {:reductions, before} = Process.info(self(), :reductions)
+    Redactor.redact(text)
+    {:reductions, later} = Process.info(self(), :reductions)
+    later - before
   end
 
   describe "redact/1 control characters" do
@@ -203,6 +488,15 @@ defmodule Kanban.AgentActivity.RedactorTest do
     test "an escape between a label and its token cannot hide the token" do
       assert {"[redacted: github]", [:github]} =
                Redactor.redact("ghp_\e[0mabcdefghij0123456789")
+    end
+  end
+
+  describe "redact/2" do
+    test "cuts to the length it is given, and never inside a marker" do
+      text = String.duplicate("a ", 200) <> "PASSWORD=abc"
+
+      assert {clean, [:secret_assignment]} = Redactor.redact(text, 420)
+      assert clean == String.duplicate("a ", 200) <> "PASSWORD="
     end
   end
 
@@ -338,8 +632,9 @@ defmodule Kanban.AgentActivity.RedactorTest do
       refute_receive {:telemetry_event, [:kanban, :agent_activity, :redacted], _, _}
     end
 
-    test "kinds/0 is the shape kinds followed by :secret_assignment" do
-      assert Redactor.kinds() == Kanban.Tasks.CredentialShapes.kinds() ++ [:secret_assignment]
+    test "kinds/0 is the shape kinds followed by the Redactor's own" do
+      own = [:authorization, :secret_assignment, :secret_label, :password_flag, :user_option]
+      assert Redactor.kinds() == Kanban.Tasks.CredentialShapes.kinds() ++ own
     end
   end
 

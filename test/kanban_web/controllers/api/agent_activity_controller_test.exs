@@ -410,6 +410,65 @@ defmodule KanbanWeb.API.AgentActivityControllerTest do
       assert Enum.map(rows, & &1.state) |> Enum.sort() == ["finished", "started"]
     end
 
+    test "POST /api/tasks/:id/activity with a null character in the agent name answers 202 and stores the clean name",
+         ctx do
+      params =
+        heartbeat(ctx.claim_id, %{
+          "agent_name" => "Cl\u0000aude\u202E",
+          "events" => [%{"step" => "explorer", "state" => "started"}]
+        })
+
+      assert %{"accepted" => 1} = ctx.conn |> report(ctx.task, params) |> json_response(202)
+      assert [%{agent_name: "Claude"}] = stored(ctx.task)
+    end
+
+    test "POST /api/tasks/:id/activity with a null character in the plugin name returns 422 and stores nothing",
+         ctx do
+      params =
+        heartbeat(ctx.claim_id, %{
+          "client" => %{"plugin" => "str\u0000ide"},
+          "events" => [%{"step" => "explorer", "state" => "started"}]
+        })
+
+      body = ctx.conn |> report(ctx.task, params) |> json_response(422)
+
+      assert body["errors"] == %{
+               "client.plugin" => ["contains characters that are not allowed"]
+             }
+
+      assert stored(ctx.task) == []
+    end
+
+    test "reports past the limit answer 202 and keep the claim alive", ctx do
+      now = DateTime.utc_now()
+
+      row = %{
+        task_id: ctx.task.id,
+        board_id: ctx.board.id,
+        step: "explorer",
+        state: "started",
+        source: "live",
+        occurred_at: now,
+        inserted_at: now
+      }
+
+      # The claim's own before_doing outcome takes one of the places.
+      Repo.insert_all(ActivityEvent, List.duplicate(row, 1_999))
+      soon = seconds_from_now(60)
+
+      for event <- [%{"step" => "planner", "state" => "started"}, %{"step" => "heartbeat"}] do
+        set_claim(ctx.task, claim_expires_at: soon)
+
+        assert ctx.conn
+               |> report(ctx.task, heartbeat(ctx.claim_id, %{"events" => [event]}))
+               |> json_response(202) == %{"accepted" => 1, "directive" => nil}
+
+        assert DateTime.diff(Repo.get!(Task, ctx.task.id).claim_expires_at, soon) > 50 * 60
+      end
+
+      assert length(stored(ctx.task)) == 1_999
+    end
+
     test "POST /api/tasks/:id/activity with a hook field on a non-hook step returns 422 invalid_event",
          ctx do
       for {extra, field} <- [
@@ -599,6 +658,41 @@ defmodule KanbanWeb.API.AgentActivityControllerTest do
                |> json_response(409)
 
       assert wait_kind(ctx.task) == nil
+    end
+  end
+
+  describe "an error while a report is stored (D597)" do
+    # The step column is renamed, so every insert raises after the params
+    # were read; the sandbox rolls the rename back.
+    defp refuse_activity_rows do
+      Repo.query!("ALTER TABLE agent_activity_events RENAME COLUMN step TO d597_renamed")
+    end
+
+    test "a crash while storing an activity report leaves no command, reason or key in the recorded context",
+         %{conn: conn, task: task, claim_id: claim_id} do
+      refuse_activity_rows()
+
+      body = %{
+        "claim_id" => claim_id,
+        "session_key" => "d597-probe-session",
+        "events" => [
+          %{
+            "step" => "after_doing",
+            "state" => "failed",
+            "attempt" => 1,
+            "failed_command" => "d597-probe-command",
+            "reason" => "d597-probe-reason"
+          }
+        ]
+      }
+
+      assert_raise Postgrex.Error, fn -> report(conn, task, body) end
+
+      assert [occurrence] = Repo.all(ErrorTracker.Occurrence)
+      assert occurrence.context["request.path"] == "/api/tasks/#{task.id}/activity"
+      assert occurrence.context["request.method"] == "POST"
+      assert occurrence.context["request.params"] == "[REDACTED]"
+      refute inspect(occurrence, limit: :infinity, printable_limit: :infinity) =~ "d597-probe"
     end
   end
 end

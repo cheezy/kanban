@@ -34,7 +34,7 @@ defmodule Kanban.AgentActivity.Report do
 
   Lengths are checked here, before `Kanban.AgentActivity.Redactor` cuts the
   text, so an over-long `reason` or `failed_command` is refused rather than
-  silently shortened.
+  silently shortened. A client field holding a NUL character is refused too.
 
   A missing or `null` `claim_id` is not a validation error: it is answered
   `409 not_claim_holder` by the claim-holder check.
@@ -42,6 +42,7 @@ defmodule Kanban.AgentActivity.Report do
 
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.UserWait
+  alias Kanban.ChangesetText
 
   @unstored_steps ~w(heartbeat user_wait)
   @user_wait_states ~w(started finished)
@@ -354,11 +355,19 @@ defmodule Kanban.AgentActivity.Report do
 
   defp check_client(errors, client) when is_map(client) do
     errors
-    |> check_string(Map.get(client, "plugin"), "client.plugin", @max_client_field)
-    |> check_string(Map.get(client, "version"), "client.version", @max_client_field)
+    |> check_client_field(Map.get(client, "plugin"), "client.plugin")
+    |> check_client_field(Map.get(client, "version"), "client.version")
   end
 
   defp check_client(errors, _client), do: put_error(errors, "client", "must be an object")
+
+  # Plugins write these names, so one the database cannot store is refused
+  # rather than cleaned.
+  defp check_client_field(errors, value, path) do
+    if is_binary(value) and not ChangesetText.storable?(value),
+      do: put_error(errors, path, ChangesetText.message()),
+      else: check_string(errors, value, path, @max_client_field)
+  end
 
   # An optional string field: absent or null passes, otherwise it must be a
   # string of at most `max` characters.

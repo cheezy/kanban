@@ -93,6 +93,20 @@ defmodule KanbanWeb.TaskLive.Form.ParamNormalizerTest do
     end
   end
 
+  describe "normalize_array_params/1 with the blank entry of an embed with no rows (D592)" do
+    for field <- ~w[key_files verification_steps behaviour_test_matrix] do
+      test "#{field} becomes an empty list" do
+        assert ParamNormalizer.normalize_array_params(%{unquote(field) => [""]}) ==
+                 %{unquote(field) => []}
+      end
+    end
+
+    test "the rows of a list are kept, and a missing field is not added" do
+      rows = %{"key_files" => [%{"file_path" => "lib/a.ex"}]}
+      assert ParamNormalizer.normalize_array_params(rows) == rows
+    end
+  end
+
   describe "normalize_array_params/1 with indexed embed maps (D384)" do
     test "orders numeric keys and drops _persistent_id" do
       params = %{

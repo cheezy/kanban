@@ -160,6 +160,13 @@ defmodule Kanban.AgentActivity.SessionsTest do
       assert session.agent_name == "Claude Opus"
     end
 
+    test "a missing agent name, or one of only invisible characters, is stored as none", ctx do
+      {:ok, :inserted, missing} = signal(ctx.token, 1, ctx.now, %{agent_name: nil})
+      {:ok, :inserted, hidden} = signal(ctx.token, 2, ctx.now, %{agent_name: "\u200B\u0000"})
+
+      assert {missing.agent_name, hidden.agent_name} == {nil, nil}
+    end
+
     test "an invalid key returns a changeset and writes nothing", ctx do
       assert {:error, %Ecto.Changeset{}} =
                Sessions.record_signal(ctx.token, %{session_key: "nope"}, now: ctx.now)

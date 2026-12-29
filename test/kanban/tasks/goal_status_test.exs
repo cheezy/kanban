@@ -1,7 +1,8 @@
 defmodule Kanban.Tasks.GoalStatusTest do
   @moduledoc """
   A goal follows a child whose status is changed by an edit (`Kanban.Tasks.GoalStatus`,
-  D524): through `Kanban.Tasks.update_task/2`, as the task form saves it.
+  D524): through `Kanban.Tasks.update_task/2`, as the task form saves it. It also
+  follows the removal and the restoring of a child (D588).
   """
   use Kanban.DataCase
   use Oban.Testing, repo: Kanban.Repo
@@ -46,6 +47,22 @@ defmodule Kanban.Tasks.GoalStatusTest do
     assert stored(goal) == {ctx.done.id, :completed, @earlier}
     {goal, children}
   end
+
+  # A goal in Doing with one child completed in Done and `count` open in Doing.
+  defp goal_in_doing(ctx, count) do
+    goal = task_fixture(ctx.doing, %{type: :goal})
+    [done | open] = for _ <- 0..count, do: task_fixture(ctx.doing, %{parent_id: goal.id})
+    {:ok, done} = Tasks.move_task(done, ctx.done, 0)
+    {goal, done, open}
+  end
+
+  defp finished?(goal, ctx) do
+    done_id = ctx.done.id
+    match?({^done_id, :completed, %DateTime{}}, stored(goal))
+  end
+
+  defp notifications(goal),
+    do: all_enqueued(worker: GoalCompletedWorker, args: %{goal_id: goal.id})
 
   defp save(task, status),
     do: {:ok, _} = task |> Repo.reload!() |> Tasks.update_task(%{status: status})
@@ -213,6 +230,176 @@ defmodule Kanban.Tasks.GoalStatusTest do
 
     {:ok, _archived} = second |> Repo.reload!() |> Tasks.archive_task()
     assert stored(goal) == {ctx.done.id, :open, nil}
+  end
+
+  describe "removing a goal's last open task (D588)" do
+    test "goal: archiving its last open task finishes it", ctx do
+      {goal, _done, [open]} = goal_in_doing(ctx, 1)
+      goal_id = goal.id
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{ctx.board.id}")
+
+      {:ok, _archived} = Tasks.archive_task(open)
+
+      assert finished?(goal, ctx)
+      assert_received {Kanban.Tasks, :task_moved, %{id: ^goal_id, status: :completed}}
+      assert [_once] = notifications(goal)
+    end
+
+    test "goal: deleting its last open task finishes it", ctx do
+      {goal, _done, [open]} = goal_in_doing(ctx, 1)
+
+      {:ok, _deleted} = Tasks.delete_task(open, ctx.user)
+
+      assert finished?(goal, ctx)
+      assert [_once] = notifications(goal)
+    end
+
+    test "goal: the tasks that wait for it are unblocked then", ctx do
+      {goal, _done, [open]} = goal_in_doing(ctx, 1)
+      dependent = dependent_on(goal, ctx)
+
+      {:ok, _archived} = Tasks.archive_task(open)
+
+      assert Repo.reload!(dependent).status == :in_progress
+    end
+
+    test "goal: with another open task it stays unfinished", ctx do
+      {goal, _done, [first, _second]} = goal_in_doing(ctx, 2)
+      dependent = dependent_on(goal, ctx)
+
+      {:ok, _archived} = Tasks.archive_task(first)
+
+      assert stored(goal) == {ctx.doing.id, :open, nil}
+      assert Repo.reload!(dependent).status == :blocked
+      assert notifications(goal) == []
+    end
+
+    test "goal: a task reopened in Done counts as open", ctx do
+      {goal, done, [open]} = goal_in_doing(ctx, 1)
+      save(done, :open)
+
+      {:ok, _archived} = Tasks.archive_task(open)
+
+      assert stored(goal) == {ctx.doing.id, :open, nil}
+    end
+
+    test "goal: with no completed task left it stays as it is", ctx do
+      goal = task_fixture(ctx.doing, %{type: :goal})
+      child = task_fixture(ctx.doing, %{parent_id: goal.id})
+
+      {:ok, _archived} = Tasks.archive_task(child)
+
+      assert stored(goal) == {ctx.doing.id, :open, nil}
+      assert notifications(goal) == []
+    end
+
+    test "goal: archiving the last two open tasks together finishes it once", ctx do
+      {goal, _done, open} = goal_in_doing(ctx, 2)
+      dependent = dependent_on(goal, ctx)
+
+      {:ok, %{count: 2}} =
+        ctx.user
+        |> user_scope_fixture()
+        |> Tasks.bulk_archive_tasks(ctx.board, Enum.map(open, & &1.id))
+
+      assert finished?(goal, ctx)
+      assert Repo.reload!(dependent).status == :in_progress
+      assert [_once] = notifications(goal)
+    end
+
+    test "goal: a bulk archive finishes each goal it takes the last open task from", ctx do
+      goals = for _ <- 1..2, do: goal_in_doing(ctx, 1)
+      ids = for {_goal, _done, [open]} <- goals, do: open.id
+      loose = task_fixture(ctx.doing)
+
+      {:ok, %{count: 3}} =
+        ctx.user |> user_scope_fixture() |> Tasks.bulk_archive_tasks(ctx.board, [loose.id | ids])
+
+      assert Enum.map(goals, fn {goal, _done, _open} -> finished?(goal, ctx) end) == [true, true]
+    end
+
+    test "goal: archiving the goal itself does not finish it", ctx do
+      {goal, _done, [_open]} = goal_in_doing(ctx, 1)
+
+      {:ok, _archived} = goal |> Repo.reload!() |> Tasks.archive_task()
+
+      assert stored(goal) == {ctx.doing.id, :open, nil}
+      assert notifications(goal) == []
+    end
+
+    test "goal: an archived goal is not finished by removing a task of it", ctx do
+      {goal, _done, [open]} = goal_in_doing(ctx, 1)
+      goal |> Repo.reload!() |> set(archived_at: DateTime.utc_now(:second))
+
+      {:ok, _deleted} = Tasks.delete_task(open, ctx.user)
+
+      assert stored(goal) == {ctx.doing.id, :open, nil}
+    end
+
+    test "goal: one that waits for its after_goal report stays where it is", ctx do
+      {goal, _done, [open]} = goal_in_doing(ctx, 1)
+      goal |> Repo.reload!() |> set(after_goal_status: :pending)
+      dependent = dependent_on(goal, ctx)
+
+      {:ok, _archived} = Tasks.archive_task(open)
+
+      assert stored(goal) == {ctx.doing.id, :open, nil}
+      assert Repo.reload!(dependent).status == :blocked
+    end
+  end
+
+  describe "restoring a goal's task (D588)" do
+    test "restore: an open task takes its finished goal back out of Done", ctx do
+      {goal, _done, [open]} = goal_in_doing(ctx, 1)
+      {:ok, archived} = Tasks.archive_task(open)
+      assert finished?(goal, ctx)
+
+      {:ok, _restored} = Tasks.unarchive_task(archived)
+
+      assert stored(goal) == {ctx.doing.id, :open, nil}
+    end
+
+    test "restore: an open task that lies in Done reopens its goal there", ctx do
+      {goal, [child, _other]} = finished_goal(ctx, 2)
+      save(child, :open)
+      {:ok, archived} = child |> Repo.reload!() |> Tasks.archive_task()
+      assert finished?(goal, ctx)
+
+      {:ok, _restored} = Tasks.unarchive_task(archived)
+
+      assert stored(goal) == {ctx.done.id, :open, nil}
+    end
+
+    test "restore: a goal left with only completed tasks is finished", ctx do
+      {goal, done, [open]} = goal_in_doing(ctx, 1)
+      dependent = dependent_on(goal, ctx)
+      {:ok, archived} = Tasks.archive_task(done)
+      {:ok, _archived} = Tasks.archive_task(open)
+      assert stored(goal) == {ctx.doing.id, :open, nil}
+
+      {:ok, _restored} = Tasks.unarchive_task(archived)
+
+      assert finished?(goal, ctx)
+      assert Repo.reload!(dependent).status == :in_progress
+    end
+
+    test "restore: a goal with another open task stays where it is", ctx do
+      {goal, done, [_open]} = goal_in_doing(ctx, 1)
+      {:ok, archived} = Tasks.archive_task(done)
+
+      {:ok, _restored} = Tasks.unarchive_task(archived)
+
+      assert stored(goal) == {ctx.doing.id, :open, nil}
+    end
+
+    test "restore: a goal still in the archive stays as it is", ctx do
+      {goal, done, [_open]} = goal_in_doing(ctx, 1)
+      {:ok, _archived} = goal |> Repo.reload!() |> Tasks.archive_task()
+
+      {:ok, _restored} = done |> Repo.reload!() |> Tasks.unarchive_task()
+
+      assert stored(goal) == {ctx.doing.id, :open, nil}
+    end
   end
 
   test "completing the last child in the form unblocks what waits for the goal", ctx do

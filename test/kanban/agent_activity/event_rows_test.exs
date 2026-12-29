@@ -11,11 +11,11 @@ defmodule Kanban.AgentActivity.EventRowsTest do
   defp task, do: %Task{id: 11, column: %Column{board_id: 22}}
   defp user, do: %{id: 33}
 
-  defp report(events) do
+  defp report(events, agent_name \\ "Claude") do
     {:ok, report} =
       Report.validate(%{
         "claim_id" => 1,
-        "agent_name" => "Claude",
+        "agent_name" => agent_name,
         "client" => %{"plugin" => "stride", "version" => "1.0.0"},
         "events" => events
       })
@@ -48,6 +48,22 @@ defmodule Kanban.AgentActivity.EventRowsTest do
       assert %{step: "after_doing", state: "started", attempt: 3} = hook
     end
 
+    test "event_rows: the agent name is stored without control, direction or invisible characters" do
+      report = report([%{"step" => "explorer", "state" => "started"}], "Cl\u0000a\u202Eu\u200Bde")
+
+      assert {[%{agent_name: "Claude"}], []} = EventRows.build(task(), user(), report, @now)
+    end
+
+    test "a missing agent name, or one of only invisible characters, is stored as none" do
+      events = [%{"step" => "explorer", "state" => "started"}]
+
+      assert {[%{agent_name: nil}], []} =
+               EventRows.build(task(), user(), report(events, nil), @now)
+
+      assert {[%{agent_name: nil}], []} =
+               EventRows.build(task(), user(), report(events, "\u200B\u202E"), @now)
+    end
+
     test "redacts reason and failed_command and returns each kind once" do
       events = [
         %{
@@ -72,6 +88,10 @@ defmodule Kanban.AgentActivity.EventRowsTest do
 
       assert {[%{failed_command: "mix test", reason: nil}], []} =
                EventRows.build(task(), user(), report(events), @now)
+    end
+
+    test "max_clock_skew_seconds/0 is the five minutes an at may differ" do
+      assert EventRows.max_clock_skew_seconds() == 300
     end
 
     test "replaces an at outside five minutes with the receive time and flags it" do

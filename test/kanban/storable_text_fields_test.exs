@@ -223,7 +223,7 @@ defmodule Kanban.StorableTextFieldsTest do
     end
 
     test "changeset/2 refuses bad bytes in the agent-written and review fields" do
-      for field <- ~w(completion_summary completion_notes completed_by_agent
+      for field <- ~w(completion_summary completion_notes
                       actual_files_changed review_notes review_report)a do
         assert_refused(field, &Task.changeset(%Task{}, %{field => &1}))
       end

@@ -21,25 +21,13 @@ defmodule KanbanWeb.TaskLive.Form.Save do
   Every result is `{:noreply, socket}` for the component to return. A refusal
   re-renders the form with a changeset error and `:error_message`.
 
-  The form never decides a review (D2): `review_status`, `reviewed_at`,
-  `reviewed_by_id` and `review_notes` are dropped from every submission
-  before anything else runs (`drop_review_fields/1`). A verdict goes through `Kanban.Reviews`,
-  which writes the audit row and telemetry, sends the notifications, refuses
-  archived or read-only tasks and moves the task to Done. The agent and API
-  paths that set a review status or review notes do not pass through this
-  module.
-
-  `created_via` is dropped too (`drop_created_via/1`): only a capture in the
-  app sets it (`Kanban.Tasks.AppTasks.capture_task/3`, W2760), so a crafted
-  form submission can neither stamp a task as captured nor clear the mark.
-
-  So are the archive fields (`drop_archive_fields/1`): only archiving sets
-  them. An archive date decides when the retention purge deletes a task, and a
-  duplicate's original is kept with it, so a crafted form submission must not
-  choose either.
-
-  A submitted completion time is dropped as well (`drop_completed_at/1`): the
-  server sets it.
+  A save writes only the fields the form has an input for (`permit/1`, D592),
+  and what step 5 sets itself; anything else in a submission is dropped right
+  after the access check, before step 2. So a crafted
+  submission cannot name a task's creator or completer, set a claim, completion
+  or archive time, change the identifier or `created_via`, or decide a review:
+  each has its own server-side path. A goal is linked to a delivery target only
+  through `Kanban.Targets.assign_goal/3`, which checks board access.
   """
   use Gettext, backend: KanbanWeb.Gettext
 
@@ -64,14 +52,7 @@ defmodule KanbanWeb.TaskLive.Form.Save do
   @spec save(Phoenix.LiveView.Socket.t(), map()) :: {:noreply, Phoenix.LiveView.Socket.t()}
   def save(socket, task_params) do
     if modify_authorized?(socket) do
-      do_save_task(
-        socket,
-        task_params
-        |> drop_review_fields()
-        |> drop_created_via()
-        |> drop_archive_fields()
-        |> drop_completed_at()
-      )
+      do_save_task(socket, permit(task_params))
     else
       {:noreply,
        put_flash(
@@ -192,7 +173,6 @@ defmodule KanbanWeb.TaskLive.Form.Save do
   end
 
   defp perform_task_update(socket, task_params) do
-    task_params = drop_identifier(task_params)
     cascade_count = TaskParams.compute_cascade_count(socket.assigns.task, task_params)
 
     case save_task_update(socket, task_params) do
@@ -229,11 +209,6 @@ defmodule KanbanWeb.TaskLive.Form.Save do
       _ -> nil
     end
   end
-
-  # The identifier is server-owned: the form has no input for it, and a crafted
-  # save carrying another task's identifier would give two tasks one
-  # identifier, which no database index prevents (D354).
-  defp drop_identifier(task_params), do: Map.drop(task_params, ["identifier", :identifier])
 
   defp create_task_in_column(socket, column, task_params) do
     case Tasks.create_task(column, task_params) do
@@ -275,53 +250,80 @@ defmodule KanbanWeb.TaskLive.Form.Save do
      |> assign_form(changeset)}
   end
 
-  @review_field_keys ~w(review_status reviewed_at reviewed_by_id review_notes) ++
-                       ~w(review_status reviewed_at reviewed_by_id review_notes)a
+  # The task fields with an input in the form, and `label_ids`, which
+  # `LabelSelection` takes out before the task is written.
+  # `test/kanban_web/live/task_live/form/save_test.exs` compares the list with
+  # the form's inputs.
+  @form_fields ~w(
+    title
+    description
+    acceptance_criteria
+    type
+    priority
+    status
+    column_id
+    parent_id
+    assigned_to_id
+    label_ids
+    needs_review
+    human_task
+    complexity
+    estimated_files
+    why
+    what
+    where_context
+    patterns_to_follow
+    database_changes
+    validation_rules
+    technical_details
+    telemetry_event
+    metrics_to_track
+    logging_requirements
+    error_user_message
+    error_on_failure
+    required_capabilities
+    key_files
+    verification_steps
+    behaviour_test_matrix
+    technology_requirements
+    pitfalls
+    out_of_scope
+    security_considerations
+    testing_strategy
+    integration_points
+    dependencies
+    created_by_agent
+    completed_by_agent
+    completion_summary
+    actual_complexity
+    actual_files_changed
+    time_spent_minutes
+  )
+
+  @doc "The names of the fields a submission of the form may carry."
+  @spec form_fields() :: [String.t()]
+  def form_fields, do: @form_fields
 
   @doc """
-  Drops the review verdict, its attribution and the reviewer's notes
-  (`review_status`, `reviewed_at`, `reviewed_by_id`, `review_notes`, as
-  string or atom keys) from form params, so neither the form's changeset nor
-  its save can set them (D2). The form shows the notes read-only; they are
-  written with the verdict, by `Kanban.Reviews` or the agent API. It
-  supersedes W403's server-stamped attribution: with no verdict accepted
-  from the form there is nothing to attribute.
+  Keeps the fields in `form_fields/0` and drops every other one, so a field added
+  to the task is not writable from the form until the form has an input for it
+  (D592). Keys may be strings or atoms and come back as strings.
+
+  The browser's `_unused_` marker of a form field stays too: it is no task field,
+  and it keeps the form from showing an error on an input nobody has used yet.
   """
-  @spec drop_review_fields(map()) :: map()
-  def drop_review_fields(task_params) when is_map(task_params),
-    do: Map.drop(task_params, @review_field_keys)
+  @spec permit(map()) :: map()
+  def permit(task_params) when is_map(task_params) do
+    for {key, value} <- task_params,
+        name = to_string(key),
+        String.replace_prefix(name, "_unused_", "") in @form_fields,
+        into: %{},
+        do: {name, value}
+  end
 
-  @doc """
-  Drops `created_via` (as a string or atom key) from form params. It is set
-  only when the app captures a task (W2760), never by the web form.
-  """
-  @spec drop_created_via(map()) :: map()
-  def drop_created_via(task_params) when is_map(task_params),
-    do: Map.drop(task_params, ["created_via", :created_via])
-
-  @archive_field_keys ~w(archived_at archive_reason archive_note archived_by_id duplicate_of_id) ++
-                        ~w(archived_at archive_reason archive_note archived_by_id duplicate_of_id)a
-
-  @doc """
-  Drops the archive fields (`archived_at`, `archive_reason`, `archive_note`,
-  `archived_by_id`, `duplicate_of_id`, as string or atom keys) from form
-  params. They are set only by `Kanban.Tasks.Archiving`, never by the web form.
-  """
-  @spec drop_archive_fields(map()) :: map()
-  def drop_archive_fields(task_params) when is_map(task_params),
-    do: Map.drop(task_params, @archive_field_keys)
-
-  @doc """
-  Drops `completed_at` (as a string or atom key) from form params. The server's
-  clock is the only authority for it, which the cycle-time metrics depend on:
-  an edit gets it from `Kanban.Tasks.CompletionTime`, and a new task saved as
-  completed from this module.
-  """
-  @spec drop_completed_at(map()) :: map()
-  def drop_completed_at(task_params) when is_map(task_params),
-    do: Map.drop(task_params, ["completed_at", :completed_at])
-
-  # `Kanban.Tasks.create_task/2` refuses a completed task without a time.
+  # `Kanban.Tasks.create_task/2` refuses a completed task without a time. The
+  # server's clock sets it, never the submission; an edit gets its time from
+  # `Kanban.Tasks.CompletionTime`.
   defp stamp_completed(%{"status" => status} = task_params)
        when status in ["completed", :completed],
        do: Map.put(task_params, "completed_at", DateTime.utc_now(:second))

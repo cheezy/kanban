@@ -863,6 +863,150 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>The server log no longer holds the text of your
+              tasks.</strong> Every card move wrote the whole task to Stride's
+              server log, with its title, description and notes and the name
+              and email of the person it is assigned to. When an agent gave up
+              a task, its reason was written there too. The log now says only
+              which task moved, to which column and position and with which
+              status, and whether a reason was given. The reason still reaches
+              the people who are notified. Lines already in a log are not
+              changed.
+            </li>
+            <li>
+              <strong>What agents report is no longer kept with a server
+              error.</strong> When a request ends in a server error, Stride
+              stores the error so it can be fixed, and with it the data the
+              request had sent. For an agent's report that was the failing
+              command, the reason, the claim's number and the session key,
+              before any password or key in them was hidden. The data of a
+              claim, an activity report, a completion, a review and a goal's
+              after-goal step is now left out, through the MCP server too. The
+              address and the kind of the request are still stored, and so is
+              the error's own message, which in rare cases quotes a value.
+            </li>
+            <li>
+              <strong>A hidden character can no longer make one agent look like
+              another.</strong> The names of agents were cleaned of control,
+              direction and invisible characters when they claimed a task, but
+              not in activity reports or on a task they created. Every one of
+              those names is now cleaned the same way when it is stored, and a
+              name with nothing left counts as no name. Names already stored are
+              not changed. A null character in an agent name no longer ends an
+              activity report in a server error, and one in a plugin's name or
+              version is answered with a clear <code>422</code>.
+            </li>
+            <li>
+              <strong>The output of a goal's after-goal step no longer leaves
+              in an export.</strong> Stride stores what a goal's
+              <code>after_goal</code>
+              hook printed but never shows it, because it can hold secrets or
+              internal paths. A workspace export and a legal hold's export
+              carried it all the same, a hold's earlier versions included. Both
+              now leave it out and keep the exit code, the duration, the time
+              and who closed the goal, and importing an older archive drops it.
+              A newly reported output is also cleaned of passwords and keys and
+              cut to 2,000 characters before it is stored.
+              <code>docs/workspace-export.md</code>
+              and <code>docs/retention-and-legal-hold.md</code>
+              say what is left out and why.
+            </li>
+            <li>
+              <strong>An agent that keeps failing no longer floods its followers.</strong>
+              Every failed attempt of a hook sent the agent's followers a
+              notification, and by default an email, with no limit. Now at most 5
+              failed attempts of one hook notify you while an agent holds a task,
+              and Stride stores at most 2,000 of its steps and hooks for that
+              claim. A report past a limit is still accepted and still keeps the
+              claim, and a new claim starts from zero.
+              <code>docs/api/post_tasks_id_activity.md</code>
+              and <code>docs/live-agent-view.md</code>
+              describe both limits.
+            </li>
+            <li>
+              <strong>Passwords and keys in a failing command are hidden in more
+              of the ways people write them.</strong> An agent's failing
+              commands and skip reasons are cleaned before Stride stores them,
+              because everyone on the board can read them. Many usual forms came
+              through unchanged: a password after <code>--password</code> or
+              <code>mysql -p</code>, <code>curl -u user:password</code>, Basic
+              authorization, short passwords in a database URL, variables such
+              as <code>DB_PASS</code>, passwords in JSON, and the current keys
+              of GitHub, GitLab, OpenAI, Anthropic, Stripe, npm, Google,
+              SendGrid and temporary AWS access. They are now replaced, and the
+              flag, name or host stays readable. A task's completion notes and
+              security considerations are checked for the new key formats too.
+              This is still a safety net, not a guarantee, so keep secrets out
+              of your commands.
+            </li>
+            <li>
+              <strong>Removing the last row of a list in the task form is
+              saved.</strong> Removing the only key file, verification step or
+              behaviour/test matrix row and saving said the task was updated,
+              but the row came back. It is now removed.
+            </li>
+            <li>
+              <strong>Clearing an agent name or an actual metric keeps its
+              section open.</strong> When you cleared the only value in
+              <strong>Agent Tracking</strong> or
+              <strong>Actual Metrics</strong>, the whole section went away and
+              everything you had changed in it was lost on save. The section now
+              stays, and its changes are saved.
+            </li>
+            <li>
+              <strong>The task form saves only the fields it shows.</strong> A
+              member who altered the request behind the form could name any
+              other person as a task's creator or as the one who completed it,
+              change when it was claimed, or link a goal to another
+              organization's delivery target. These values are now ignored when
+              you create or edit a task, and an edit leaves a goal's target as
+              it is. Everything you can see in the form is saved as before.
+            </li>
+            <li>
+              <strong>For operators: a report of links stored before these
+              fixes.</strong>
+              <code>Kanban.Release.report_suspicious_links/0</code>, run with
+              <code>bin/kanban eval</code>, lists tasks whose creator or
+              completer shows no sign of ever having had access to the board,
+              and goals linked to a target that has nothing in common with their
+              board. It prints ids and counts only and changes nothing. A former
+              member can appear, so check each link by hand.
+            </li>
+            <li>
+              <strong>A task's creator is always the person whose API token
+              created it.</strong> When a goal was created through the API
+              together with its tasks, a request could name any other person as
+              the creator of those tasks. The Agents page then showed that
+              person's name or email and credited them with the work, even when
+              they belonged to another organization. The creator in a request is
+              now ignored, and the attempt is logged.
+            </li>
+            <li>
+              <strong>Archiving or deleting a goal's last open task finishes the
+              goal.</strong> When every other task of a goal was completed and
+              you archived or deleted the last open one, the goal stayed
+              unfinished, and the tasks waiting for the goal stayed blocked. The
+              goal now moves to Done, as it does when its last task is moved
+              there: the usual notification is sent and the tasks waiting for it
+              are unblocked. It works for one task and for several archived
+              together. A goal with another open task stays where it is.
+            </li>
+            <li>
+              <strong>Restoring a task from the archive updates its
+              goal.</strong> A goal in Done stayed finished when you restored an
+              open task of it, and a goal whose restored tasks were all completed
+              stayed unfinished. The goal is now reopened in the first case, and
+              leaves Done unless the task itself lies there. In the second case
+              it moves to Done.
+            </li>
+            <li>
+              <strong>Tasks waiting for a goal are unblocked when its after-goal
+              step succeeds.</strong> When a goal moved to Done because the step
+              was reported as passed, its waiting time ran out or a person marked
+              it as finished, the tasks that depend on it stayed blocked. They
+              can now be claimed.
+            </li>
+            <li>
               <strong>A task that needs no review no longer passes through Review
               for others to see.</strong>
               Completing it moved it to Review and then to Done in two steps, so a

@@ -153,9 +153,10 @@ defmodule KanbanWeb.TaskLive.Form.ParamNormalizer do
 
   defp normalize_embedded_field(params, field_name) do
     case Map.get(params, field_name) do
-      # If it's already a list, leave it as is
+      # A list holds the blank entry the form submits when no rows are left
+      # (EmbedSections); without it, it is left as it is
       value when is_list(value) ->
-        params
+        Map.put(params, field_name, filter_empty_strings(value))
 
       # If it's a map with numeric string keys (from inputs_for), convert to list
       value when is_map(value) ->

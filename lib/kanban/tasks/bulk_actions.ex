@@ -73,6 +73,7 @@ defmodule Kanban.Tasks.BulkActions do
   alias Kanban.Tasks.ColumnRenumbering
   alias Kanban.Tasks.CompletionAnnouncement
   alias Kanban.Tasks.Dependencies
+  alias Kanban.Tasks.GoalStatus
   alias Kanban.Tasks.Positioning
   alias Kanban.Tasks.ReturnToDoing
   alias Kanban.Tasks.Task
@@ -136,7 +137,8 @@ defmodule Kanban.Tasks.BulkActions do
   Archives the selected tasks, recording the same fields as archiving one
   task from the board (`archived_at` only) and emitting the same
   `[:kanban, :task, :archived]` telemetry per task, tagged `via: :bulk`.
-  Goals are skipped.
+  Goals are skipped, but one whose last open tasks were archived is finished, as
+  after archiving one task (`Kanban.Tasks.GoalStatus.follow_removal/1`, D588).
   """
   @spec archive(Scope.t() | nil, Board.t(), list()) :: result()
   def archive(scope, %Board{} = board, task_ids) do
@@ -401,6 +403,7 @@ defmodule Kanban.Tasks.BulkActions do
     emit_archive_telemetry(summary)
     emit_webhooks(summary, board, :task_updated)
     emit_agent_events(summary.changed, board)
+    summary.changed |> Enum.uniq_by(& &1.parent_id) |> Enum.each(&GoalStatus.follow_removal/1)
   end
 
   # One webhook event per changed task; the single board broadcast below

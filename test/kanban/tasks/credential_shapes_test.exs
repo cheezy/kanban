@@ -8,6 +8,7 @@ defmodule Kanban.Tasks.CredentialShapesTest do
 
   use ExUnit.Case, async: true
 
+  alias Kanban.AgentActivity.Redactor
   alias Kanban.Tasks.CompletionNotesScan
   alias Kanban.Tasks.CredentialShapes
 
@@ -68,6 +69,48 @@ defmodule Kanban.Tasks.CredentialShapesTest do
       end
     end
 
+    # Made-up keys, joined at run time so no literal key is in the source.
+    @body "aB3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF3gH5"
+
+    test "redacts current GitHub, GitLab, OpenAI, Anthropic, Stripe, npm, Google, SendGrid and temporary AWS key formats" do
+      for {kind, prefix, body} <- [
+            {:github, "github_pat_", "11ABC_" <> @body},
+            {:gitlab, "glpat-", @body},
+            {:gitlab, "glrt-", @body <> ".01.ab"},
+            {:openai, "sk-proj-", "a_b-" <> @body},
+            {:openai, "sk-svcacct-", @body},
+            {:anthropic, "sk-ant-", "api03-" <> @body},
+            {:stripe, "sk_live_", @body},
+            {:stripe, "rk_test_", @body},
+            {:stripe, "whsec_", @body},
+            {:npm, "npm_", @body},
+            {:google, "AIza", String.slice(@body, 0, 35)},
+            {:google, "ya29.", @body},
+            {:google, "GOCSPX-", @body},
+            {:sendgrid, "SG.", String.slice(@body, 0, 22) <> "." <> @body},
+            {:aws, "ASIA", "IOSFODNN7EXAMPLE"}
+          ] do
+        key = prefix <> body
+        assert CredentialShapes.match?("saw #{key} here"), "expected #{prefix} to match"
+
+        assert Redactor.redact("saw #{key} here") == {"saw [redacted: #{kind}] here", [kind]}
+      end
+    end
+
+    test "credential_shapes: prose about credentials still does not match" do
+      for text <- [
+            "GitLab tokens start with glpat- and npm ones with npm_",
+            "the npm_config_registry and npm_lifecycle_event variables",
+            "sk-project-settings and sk-ant- are prefixes",
+            "set sk_test_key or sk_live_key in the dashboard",
+            "whsec_ signs Stripe webhooks; AIza starts a Google key",
+            "--password hunter2, curl -u bob:hunter2 and DB_PASS=x are the Redactor's",
+            "postgres://app:pw@db/x"
+          ] do
+        refute CredentialShapes.match?(text), "expected no match for: #{text}"
+      end
+    end
+
     test "does not match prose about Atlassian tokens or a short prefix" do
       refute CredentialShapes.match?("Atlassian API tokens start with ATATT3x and are long")
       refute CredentialShapes.match?("ATATT3x" <> String.duplicate("A", 19))
@@ -95,6 +138,12 @@ defmodule Kanban.Tasks.CredentialShapesTest do
       :aws,
       :slack,
       :atlassian,
+      :gitlab,
+      :anthropic,
+      :stripe,
+      :npm,
+      :google,
+      :sendgrid,
       :assignment
     ]
 

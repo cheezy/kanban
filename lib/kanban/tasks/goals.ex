@@ -18,6 +18,7 @@ defmodule Kanban.Tasks.Goals do
   alias Kanban.Tasks.AfterGoalLock
   alias Kanban.Tasks.AppGoals
   alias Kanban.Tasks.Broadcaster
+  alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.GoalPlacement
   alias Kanban.Tasks.GoalTargetColumn
   alias Kanban.Tasks.GoalTelemetry
@@ -223,8 +224,13 @@ defmodule Kanban.Tasks.Goals do
   Idempotent — calling against an already-`:succeeded` goal is a no-op
   with `{:ok, goal}` so duplicate reports and report-after-Done
   scenarios both succeed cleanly per W493's acceptance criteria.
+
+  The attempt's output is redacted and cut before it is stored
+  (`Kanban.Tasks.AfterGoalAttempt.clean/1`).
   """
   def mark_after_goal_succeeded_and_promote(%Task{type: :goal} = goal, attempt) do
+    attempt = AfterGoalAttempt.clean(attempt)
+
     fn ->
       AfterGoalLock.lock_columns(goal.id)
       goal.id |> AfterGoalLock.lock_goal!() |> store_after_goal_success(attempt)
@@ -286,12 +292,14 @@ defmodule Kanban.Tasks.Goals do
     do: {:promoted, flip_to_succeeded_and_promote(goal, attempt)}
 
   # Runs post-commit, so subscribed LiveViews (the board) that re-query on
-  # the broadcast always observe the persisted move to Done.
+  # the broadcast always observe the persisted move to Done. A goal that gained
+  # open work meanwhile is not completed and unblocks nothing (D588).
   defp announce_after_goal_success({:ok, {:promoted, updated_goal}}, attempt) do
-    done_goal = Queries.get_task!(updated_goal.id)
+    done_goal = updated_goal.id |> Queries.get_task!() |> Repo.preload(:column)
     Broadcaster.broadcast_task_change(done_goal, :task_moved)
     Events.goal_completed(done_goal)
     GoalTelemetry.after_goal_succeeded(done_goal, attempt)
+    Dependencies.unblock_dependent_tasks(done_goal.identifier, done_goal.column.board_id)
 
     {:ok, updated_goal}
   end
@@ -325,9 +333,13 @@ defmodule Kanban.Tasks.Goals do
   Appends a non-successful after_goal report (exit_code != 0) to the
   goal's audit log without flipping status. Goal stays In Progress, past the
   grace window too, and the agent can retry. The goal's row is locked while
-  the attempt is stored, so two reports at once both stay in the log.
+  the attempt is stored, so two reports at once both stay in the log. The
+  attempt's output is redacted and cut first
+  (`Kanban.Tasks.AfterGoalAttempt.clean/1`).
   """
   def record_after_goal_failure(%Task{type: :goal} = goal, attempt) do
+    attempt = AfterGoalAttempt.clean(attempt)
+
     {:ok, updated} =
       Repo.transaction(fn ->
         goal.id |> AfterGoalLock.lock_goal!() |> append_after_goal_attempt(attempt)

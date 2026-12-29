@@ -238,6 +238,12 @@ See [POST /api/tasks/batch](api/post_tasks_batch.md) for complete documentation.
   Done. If the goal's `after_goal` hook has not yet reported success, the goal
   waits in its current column until the hook reports or the server's grace
   period for it runs out
+- Archiving or deleting a goal's last open task moves the goal to Done in the
+  same way when its other tasks are completed. Archiving a goal's only task leaves
+  the goal where it is; deleting it deletes the goal too, unless another task
+  depends on the goal
+- Restoring an open task from the archive reopens its finished goal. The goal
+  leaves Done too, unless the task itself lies in Done
 
 **Example workflow:**
 ```
@@ -929,9 +935,10 @@ body contains any of `status`, `identifier`, `position`, `claimed_at`,
 `review_report`, `reviewed_by_id`, `reviewed_at`, `review_requested_at`,
 `returned_to_doing_at`, `completion_reported_at`, `completion_announced_at`,
 `workflow_steps`, `explorer_result`, `reviewer_result`, `archived_at`,
-`assigned_to_id` or `parent_id`, the server removes them, records the attempt in
-its log and still creates the task with `201`. Keys that are not task fields at
-all, such as `notes`, are dropped silently.
+`assigned_to_id`, `parent_id` or `created_by_id`, the server removes them,
+records the attempt in its log and still creates the task with `201`. The same
+goes for the child tasks of a goal. Keys that are not task fields at all, such as
+`notes`, are dropped silently.
 
 ### Fields PATCH will not change
 

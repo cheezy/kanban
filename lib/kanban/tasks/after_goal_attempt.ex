@@ -13,6 +13,15 @@ defmodule Kanban.Tasks.AfterGoalAttempt do
   secrets or internal paths. A value of the wrong type reads as `nil` rather
   than reaching the app.
 
+  ## The output
+
+  The output is kept in the database for the audit log and nowhere else.
+  `clean/1` redacts a reported one with `Kanban.AgentActivity.Redactor` and then
+  cuts it to its first 2,000 characters (`max_output_length/0`), before
+  `Kanban.Tasks.Goals` stores it. Reports stored before that rule keep the text
+  they had. `exported/1` is what a workspace export or import carries of an
+  attempt: named keys only, so the output, and any key added later, stays out.
+
   A goal's hook has failed when the goal still waits on `after_goal`
   (`after_goal_status: :pending`) and its last attempt has an exit code other
   than `0`, a missing or non-integer one included. `failed?/1` is the one place that
@@ -35,9 +44,12 @@ defmodule Kanban.Tasks.AfterGoalAttempt do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Kanban.AgentActivity.Redactor
   alias Kanban.Tasks.Task
 
   @person_source "person"
+  @max_output_length 2_000
+  @exported_keys ~w(exit_code duration_ms reported_at source user_id closed_at)
 
   @type t :: %{
           status: :pending | :succeeded | nil,
@@ -91,6 +103,32 @@ defmodule Kanban.Tasks.AfterGoalAttempt do
     do: Map.get(result, "exit_code") !== 0
 
   def failed?(%Task{}), do: false
+
+  @doc "The most characters of a reported output that are stored."
+  @spec max_output_length() :: pos_integer()
+  def max_output_length, do: @max_output_length
+
+  @doc """
+  The reported `attempt` as it is stored: its output redacted, then cut to
+  `max_output_length/0` characters. The order matters, since half a secret no
+  longer looks like one. An attempt without an output is returned as it is.
+  """
+  @spec clean(map()) :: map()
+  def clean(%{"output" => output} = attempt) when is_binary(output) do
+    {clean, _kinds} = Redactor.redact(output, @max_output_length)
+    %{attempt | "output" => clean}
+  end
+
+  def clean(attempt), do: attempt
+
+  @doc """
+  What a workspace export carries of a stored `attempt`: its exit code, duration
+  and report time, or a person's close, and never the output. An attempt that is
+  not a map carries nothing.
+  """
+  @spec exported(term()) :: map()
+  def exported(%{} = attempt), do: Map.take(attempt, @exported_keys)
+  def exported(_attempt), do: %{}
 
   @doc """
   Where the current run of failures in a goal's `attempts` starts: the index right

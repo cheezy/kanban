@@ -164,11 +164,11 @@ Unclaim a task when you:
 - Task status changes to `open`, or to `blocked` while a task it depends on is not completed. A task that a person set to Blocked, with no dependencies, stays `blocked`
 - An `open` task becomes available for other agents to claim. A `blocked` one becomes available when the last task it depends on is completed, or when a person changes its status
 - Providing a reason tells the people notified why the task was unclaimed
-- The unclaim reason is **not** stored on the task or in its history. The server
-  writes it to its log, and it becomes the text of the task-unclaimed
-  notification sent to you and to the task's creator (subject to each
-  recipient's notification preferences and the board's plan). Telemetry records
-  only whether a reason was given
+- The unclaim reason is **not** stored on the task or in its history. It
+  becomes the text of the task-unclaimed notification sent to you and to the
+  task's creator (subject to each recipient's notification preferences and the
+  board's plan). The server log and telemetry record only whether a reason was
+  given
 
 ## See Also
 

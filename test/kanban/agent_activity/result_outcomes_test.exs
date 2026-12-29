@@ -297,6 +297,15 @@ defmodule Kanban.AgentActivity.ResultOutcomesTest do
       assert_receive {:telemetry_event, @audit_event, _, %{task_id: ^task_id}}
     end
 
+    test "a result payload with a password flag stores only the redacted command", ctx do
+      payload = result(1, %{"failed_command" => "dump --password hunter2 db"})
+
+      assert {:ok, :recorded} =
+               AgentActivity.record_result_outcome(ctx.task, "after_doing", payload)
+
+      assert [%{failed_command: "dump --password [redacted: password_flag] db"}] = rows(ctx.task)
+    end
+
     test "AgentActivity.record_result_outcome takes failed_command from the payload only through the Redactor",
          ctx do
       payload = result(2, %{"failed_command" => "mix test\e[31m"})

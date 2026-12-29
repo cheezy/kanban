@@ -49,6 +49,11 @@ defmodule Kanban.AgentActivity do
   followers (`Kanban.Notifications.Events.agent_hook_failed/2`), which logs a
   failure of its own and never changes the answer.
 
+  One claim stores at most 2,000 events, and a follower gets at most 5 alerts for
+  one hook of it (`Kanban.AgentActivity.ClaimLimits`). A report past the limit is
+  accepted and keeps the claim alive, but what does not fit is not stored, sent
+  to a page or alerted.
+
   ## Who may report
 
   Only the claim holder, decided without the agent name:
@@ -81,6 +86,7 @@ defmodule Kanban.AgentActivity do
   alias Kanban.Accounts.Scope
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.ActivityPayload
+  alias Kanban.AgentActivity.ClaimLimits
   alias Kanban.AgentActivity.EventRows
   alias Kanban.AgentActivity.FailedHook
   alias Kanban.AgentActivity.HeldClaim
@@ -178,6 +184,8 @@ defmodule Kanban.AgentActivity do
 
       with {:ok, signal} <- touch(task, user, report.claim_id, now, wait_fields) do
         if wait_changed?, do: schedule_notice(task.id, wait_fields[:user_wait_started_at])
+        # Counted here, under the row lock `touch/5` took.
+        rows = ClaimLimits.fitting(rows, report.claim_id)
         {_count, events} = Repo.insert_all(ActivityEvent, rows, returning: true)
         ResultOutcomes.supersede(task.id, rows)
         {:ok, %{events: events, signal: signal, wait_changed?: wait_changed?}}

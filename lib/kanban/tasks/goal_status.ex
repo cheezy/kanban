@@ -9,7 +9,9 @@ defmodule Kanban.Tasks.GoalStatus do
   reopened in its place, as a drag of the child out of Done reopens it, and is
   completed again, with a new time, once every live child is completed: by an
   edit (`follow_child/1`), by a move inside Done (`finish_goal/1`), or because
-  the last open child is archived or deleted (`follow_removal/1`).
+  the last open child is archived or deleted (`follow_removal/1`). Removing a
+  goal's last open child also finishes a goal that lies outside Done, and a child
+  restored from the archive settles its goal again (`follow_restore/1`, D588).
   """
 
   import Ecto.Query, only: [from: 2]
@@ -65,16 +67,40 @@ defmodule Kanban.Tasks.GoalStatus do
   def finish_goal(%Task{}), do: :ok
 
   @doc """
-  Completes the parent goal of `child`, which was archived or deleted, when the
-  goal waited in Done for it alone, and unblocks the goal's dependents. Call it
-  after the child's own write, like `follow_child/1`.
+  Completes the parent goal of `child`, which was archived or deleted, when every
+  live child left is completed, and unblocks the goal's dependents. Call it after
+  the child's own write, like `follow_child/1`.
+
+  A goal outside Done is placed as after a drag of its last child to Done, so one
+  that waits for its `after_goal` report stays where it is. A goal with no live
+  child left stays as it is too, as nothing was done for it.
   """
   @spec follow_removal(Task.t()) :: :ok
   def follow_removal(%Task{parent_id: nil}), do: :ok
 
-  def follow_removal(%Task{parent_id: goal_id}) do
+  def follow_removal(%Task{parent_id: goal_id} = child) do
     log_errors(goal_id, fn ->
-      goal = settle(goal_id, &status_when_finished/2)
+      goal = place_finished(child) || settle(goal_id, &status_when_finished/2)
+      if goal, do: Dependencies.unblock_dependent_tasks(goal.identifier, goal.column.board_id)
+    end)
+
+    :ok
+  end
+
+  @doc """
+  Settles the parent goal of `child`, which was restored from the archive, as
+  after an edit of its status (`follow_child/1`): an open child reopens a finished
+  goal, and one whose live children are all completed again is finished, which
+  unblocks its dependents (D588). A goal still in the archive stays as it is.
+  """
+  @spec follow_restore(Task.t()) :: :ok
+  def follow_restore(%Task{parent_id: nil}), do: :ok
+
+  def follow_restore(%Task{parent_id: goal_id} = child) do
+    follow_child(child)
+
+    log_errors(goal_id, fn ->
+      goal = get_goal(goal_id)
       if goal, do: Dependencies.unblock_dependent_tasks(goal.identifier, goal.column.board_id)
     end)
 
@@ -88,10 +114,26 @@ defmodule Kanban.Tasks.GoalStatus do
       Logger.warning("Goal #{goal_id} did not follow its child: #{Exception.message(error)}")
   end
 
+  # Returns the goal as it is after its placement, else nil. A goal the placement
+  # left unfinished unblocks nothing: its dependents check its status.
+  defp place_finished(%Task{parent_id: goal_id} = child) do
+    if finished_outside_done?(get_goal(goal_id)) do
+      Goals.update_parent_goal_position_locked(child)
+      get_goal(goal_id)
+    end
+  end
+
+  defp finished_outside_done?(%Task{type: :goal, archived_at: nil} = goal),
+    do: not in_done?(goal) and goal |> child_statuses() |> all_completed?()
+
+  defp finished_outside_done?(_no_live_goal), do: false
+
+  defp get_goal(goal_id), do: Task |> Repo.get(goal_id) |> Repo.preload(:column)
+
   defp place?(goal_id) do
-    case Task |> Repo.get(goal_id) |> Repo.preload(:column) do
-      nil -> false
-      goal -> in_done?(goal) or all_completed?(child_statuses(goal))
+    case get_goal(goal_id) do
+      %Task{archived_at: nil} = goal -> in_done?(goal) or all_completed?(child_statuses(goal))
+      _no_live_goal -> false
     end
   end
 

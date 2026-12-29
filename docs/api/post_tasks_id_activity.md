@@ -6,7 +6,7 @@ An accepted report moves the task's last-signal time to the moment the server re
 
 Each step event and hook outcome is stored as an activity event of the task, in the same write that extends the claim, so a report refused with a `409` stores nothing. Heartbeats are never stored. A wait for the user is kept on the task itself, not as an activity event. Nothing else changes: no change to the task's `updated_at`, no board update and no history entry. A report that stored a step event or hook outcome, or that started, changed or ended a wait, refreshes open `/agents` pages.
 
-Every `reason` and `failed_command` is redacted before it is stored or shown: control characters and terminal escape codes are removed, anything shaped like a credential (a Stride token, a `Bearer` header, a private key, a `TOKEN=value` argument and the like) becomes `[redacted: <kind>]`, and the text is cut to 200 characters. A redaction is recorded in the audit log with the task and the kind only, never the text. Redaction is a safety net, not permission: never put a secret in either field.
+Every `reason` and `failed_command` is redacted before it is stored or shown: control characters and terminal escape codes are removed, anything shaped like a credential (a provider's key format, an `Authorization` header, a private key, the password of a URL, a `TOKEN=value` or `--password value` argument, `curl -u user:value`, `"password": "value"` in JSON and the like) becomes `[redacted: <kind>]`, and the text is cut to 200 characters. A redaction is recorded in the audit log with the task and the kind only, never the text. Redaction is a safety net, not permission: never put a secret in either field.
 
 **Never send hook output.** A hook outcome carries the attempt, the result, the duration and the failing command only. There is no field for the hook's `stdout`, `stderr` or `output`; a key with any of those names is unknown, so it is ignored and never stored.
 
@@ -37,7 +37,7 @@ The token's user needs owner or modify access to the board. Read-only members ar
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `claim_id` | integer | Yes | The `claim_id` the claim response returned ([POST /api/tasks/claim](post_tasks_claim.md)). It must name the task's latest claim. A missing or `null` value is answered `409 not_claim_holder`; a value that is not an integer (a string such as `"48213"` included) is a `422`. |
-| `agent_name` | string | No | Your agent's name, at most 255 characters. It is stored with each step event for display, and it never decides who holds the claim, so a subagent may report with its own name. |
+| `agent_name` | string | No | Your agent's name, at most 255 characters. Control, direction and invisible characters are removed from it, and a name with nothing left counts as none. It is stored with each step event for display, and it never decides who holds the claim, so a subagent may report with its own name. |
 | `events` | array | Yes | 1 to 20 events, heartbeats, step events and waits for the user in any mix. `accepted` counts them all. |
 | `events[].step` | string | Yes | `heartbeat`, `user_wait`, one of the steps `claim`, `explorer`, `planner`, `implementation`, `reviewer`, `complete` or `review_gate`, or one of the hook steps `before_doing`, `after_doing`, `before_review` or `after_review`. |
 | `events[].state` | string | For a step | Required on a step event: `started`, `finished`, `failed` or `skipped`. Required on `user_wait` too, where only `started` and `finished` are allowed. Must be absent or `null` on a heartbeat. |
@@ -65,7 +65,7 @@ Report a hook run as two events on its hook step:
 
 Count attempts per claim: a hook that fails, is fixed and runs again reports `attempt: 2`. Two reports for different attempts may arrive in either order; both are stored.
 
-A hook that failed or timed out notifies the people who follow the agent, once per claim, hook and attempt, so sending the same report again does not notify them twice. A failure without an `attempt` counts as the first.
+A hook that failed or timed out notifies the people who follow the agent, once per claim, hook and attempt, so sending the same report again does not notify them twice. A failure without an `attempt` counts as the first. At most 5 failed attempts of one hook notify in one claim, whatever numbers they carry: see [Limits for one claim](#limits-for-one-claim).
 
 ### Waiting for the user
 
@@ -256,7 +256,8 @@ These are all refused here, and nothing in the report is stored:
 - `attempt` or `failed_command` on a step that is not a hook step (`"is only allowed on a hook step"`);
 - `attempt` that is not an integer from 1 to 2147483647;
 - `failed_command` on a hook event whose state is not `failed` (`"is only allowed when state is failed"`), or longer than 200 characters;
-- `reason_code: "timed_out"` on anything but a failed hook step.
+- `reason_code: "timed_out"` on anything but a failed hook step;
+- a null character (U+0000) in `client.plugin` or `client.version` (`"contains characters that are not allowed"`).
 
 An over-long `failed_command` or `reason` is refused, never cut: cutting happens only after redaction, for a value that already fits. No error message repeats the value you sent.
 
@@ -272,6 +273,15 @@ Each API token may send 120 reports a minute. Over the limit the response carrie
   "message": "Too many activity reports for this token. Retry after the number of seconds in the Retry-After header."
 }
 ```
+
+## Limits for one claim
+
+Two limits hold for each claim. Stride counts them from what it has stored for the claim, never from the `attempt` or the `at` that is sent, and a new claim starts from zero.
+
+- **2,000 stored events.** Step events and hook outcomes count. Of a report that crosses the limit, the first events that still fit are stored. Later ones are not stored, shown or notified.
+- **5 failure notifications for each hook.** The first 5 different attempts of a hook that fail notify the agent's followers. Later failures are stored but notify nobody.
+
+A report past a limit is not an error. It is answered `202` with the same body, `accepted` still counts every event in it, and it still extends the claim, so there is nothing to handle in the client.
 
 ## Notes
 

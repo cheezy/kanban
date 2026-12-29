@@ -119,7 +119,7 @@ defmodule Kanban.Telemetry.Catalog.AgentActivityEvents do
       measurements: [:count],
       metadata: [:kind],
       description:
-        "Kanban.AgentActivity.Redactor redacted a credential from an agent's activity reason or failing command. Emitted once per redacted kind per call; count is 1 and kind is a Kanban.Tasks.CredentialShapes kind or :secret_assignment. No text, command, task id or agent name is sent.",
+        "Kanban.AgentActivity.Redactor redacted a credential from an agent's activity reason or failing command. Emitted once per redacted kind per call; count is 1 and kind is one of Kanban.AgentActivity.Redactor.kinds/0. No text, command, task id or agent name is sent.",
       legacy: false,
       metrics: [sum: :count],
       persist: false,

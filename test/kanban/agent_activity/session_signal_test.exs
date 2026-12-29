@@ -110,6 +110,16 @@ defmodule Kanban.AgentActivity.SessionSignalTest do
                }
     end
 
+    test "session_signal: a client name with a null character is a 422 naming the field" do
+      for field <- ["plugin", "version"] do
+        params = %{"session_key" => @key, "client" => %{field => "str\u0000ide"}}
+
+        assert invalid(params) == %{
+                 "client.#{field}" => ["contains characters that are not allowed"]
+               }
+      end
+    end
+
     test "collects every field error in one pass and quotes no submitted value" do
       errors =
         invalid(%{

@@ -16,6 +16,7 @@ defmodule Kanban.Tasks.Task.Changesets do
 
   alias Kanban.ChangesetText
   alias Kanban.Reviews
+  alias Kanban.Tasks.AgentName
   alias Kanban.Tasks.ChangedFilesRetention
   alias Kanban.Tasks.Task.ArchiveChangeset
   alias Kanban.Tasks.Task.Capabilities
@@ -29,7 +30,8 @@ defmodule Kanban.Tasks.Task.Changesets do
   # arrays and maps. A NUL byte or invalid UTF-8 in any of them is a changeset
   # error rather than a database error (D383). The embeds check their own
   # fields in their own changesets. Fields a pipeline does not cast are never
-  # changed there, so the check skips them.
+  # changed there, so the check skips them. The agent names are cleaned instead
+  # of refused (@agent_name_fields).
   @storable_fields [
     :title,
     :description,
@@ -54,8 +56,6 @@ defmodule Kanban.Tasks.Task.Changesets do
     :testing_strategy,
     :integration_points,
     :technical_details,
-    :created_by_agent,
-    :completed_by_agent,
     :completion_summary,
     :completion_notes,
     :dependencies,
@@ -69,6 +69,8 @@ defmodule Kanban.Tasks.Task.Changesets do
     :changed_files,
     :archive_note
   ]
+
+  @agent_name_fields [:created_by_agent, :completed_by_agent]
 
   @doc false
   # credo:disable-for-next-line Credo.Check.Refactor.ABCSize
@@ -157,6 +159,7 @@ defmodule Kanban.Tasks.Task.Changesets do
       :archived_by_id,
       :duplicate_of_id
     ])
+    |> AgentName.clean_changes(@agent_name_fields)
     |> ChangesetText.validate_storable(@storable_fields)
     |> EmbedValidations.validate_embed_type(:key_files, attrs)
     |> EmbedValidations.validate_embed_type(:verification_steps, attrs)
@@ -320,6 +323,7 @@ defmodule Kanban.Tasks.Task.Changesets do
   def api_create_changeset(task, attrs) do
     task
     |> cast(attrs, @api_create_fields)
+    |> AgentName.clean_changes(@agent_name_fields)
     |> ChangesetText.validate_storable(@storable_fields)
     |> EmbedValidations.validate_embed_type(:key_files, attrs)
     |> EmbedValidations.validate_embed_type(:verification_steps, attrs)

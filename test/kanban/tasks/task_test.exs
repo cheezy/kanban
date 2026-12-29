@@ -78,13 +78,8 @@ defmodule Kanban.Tasks.TaskTest do
          %{column: column} do
       task = task_fixture(column)
 
-      for field <- [
-            :title,
-            :estimated_files,
-            :telemetry_event,
-            :created_by_agent,
-            :completed_by_agent
-          ] do
+      # The agent names are cut instead (D595).
+      for field <- [:title, :estimated_files, :telemetry_event] do
         changeset = Task.changeset(task, base_attrs(%{field => @over}))
 
         refute changeset.valid?, "expected #{field} over 255 chars to be invalid"
@@ -908,6 +903,46 @@ defmodule Kanban.Tasks.TaskTest do
       assert {:ok, updated} = Repo.update(cs)
       assert updated.title == "Renamed with legacy notes"
       assert updated.review_notes == legacy
+    end
+  end
+
+  describe "agent names in the changesets (D595)" do
+    @writers [
+      {&Task.changeset/2, :created_by_agent},
+      {&Task.changeset/2, :completed_by_agent},
+      {&Task.api_create_changeset/2, :created_by_agent}
+    ]
+
+    test "changesets: created_by_agent and completed_by_agent are cleaned on every task write" do
+      for {fun, field} <- @writers do
+        changeset = fun.(%Task{}, %{field => "Cl\u0000a\u202Eu\u200Bde" <> <<0xFF>>})
+
+        assert changeset.changes[field] == "Claude"
+        refute Keyword.has_key?(changeset.errors, field)
+      end
+    end
+
+    test "changesets: a name with nothing left after cleaning is stored as none" do
+      for {fun, field} <- @writers do
+        task = Map.put(%Task{}, field, "Claude")
+
+        assert %{^field => nil} = fun.(task, %{field => "\u200B\u202E"}).changes
+      end
+    end
+
+    test "changesets: a name over 255 characters is cut, not refused" do
+      for {fun, field} <- @writers do
+        changeset = fun.(%Task{}, %{field => String.duplicate("a", 300)})
+
+        assert changeset.changes[field] == String.duplicate("a", 255)
+        refute Keyword.has_key?(changeset.errors, field)
+      end
+    end
+
+    test "changesets: a stored name that a write does not send is left alone" do
+      task = %Task{created_by_agent: "Cl\u200Baude"}
+
+      refute Map.has_key?(Task.changeset(task, %{title: "New"}).changes, :created_by_agent)
     end
   end
 

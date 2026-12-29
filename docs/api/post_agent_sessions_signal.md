@@ -27,9 +27,9 @@ The live view is on every plan, so no plan feature is needed.
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `session_key` | string | Yes | The SHA-256 hash of your session's id: exactly 64 lowercase hexadecimal characters. Hash the id on the client; a raw session id is refused with `422`, so it is never stored. |
-| `agent_name` | string | No | Your agent's name, at most 255 characters, shown on the session. A token with an agent model shows that model instead, the same rule a claim uses. |
+| `agent_name` | string | No | Your agent's name, at most 255 characters, shown on the session. Control, direction and invisible characters are removed from it, and a name with nothing left counts as none. A token with an agent model shows that model instead, the same rule a claim uses. |
 | `activity` | string | No | What the session is doing: `after_review` or `after_goal`. Leave it out for anything else, such as a retro. |
-| `client` | object | No | `plugin` and `version`, each a string of at most 40 characters. |
+| `client` | object | No | `plugin` and `version`, each a string of at most 40 characters without a null character (U+0000). |
 
 Unknown fields, such as `claim_id` or `session_id`, are ignored and not stored.
 

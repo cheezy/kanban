@@ -10,7 +10,8 @@ defmodule Kanban.AgentActivity.EventRows do
 
   Every `reason` and `failed_command` passes through
   `Kanban.AgentActivity.Redactor.redact/1` here, before any row exists, so
-  nothing unredacted reaches the database or a broadcast. The kinds redacted
+  nothing unredacted reaches the database or a broadcast, and the agent name
+  through `Kanban.Tasks.AgentName.clean/1`. The kinds redacted
   across the whole report are returned once each, for
   `Kanban.AgentActivity.Redactor.audit/2`.
   """
@@ -18,9 +19,14 @@ defmodule Kanban.AgentActivity.EventRows do
   alias Kanban.AgentActivity.Redactor
   alias Kanban.AgentActivity.Report
   alias Kanban.Columns.Column
+  alias Kanban.Tasks.AgentName
   alias Kanban.Tasks.Task
 
-  @max_clock_skew_us 5 * 60 * 1_000_000
+  @max_clock_skew_s 5 * 60
+
+  @doc "How far, in seconds, a stored `occurred_at` can be from the receive time."
+  @spec max_clock_skew_seconds() :: pos_integer()
+  def max_clock_skew_seconds, do: @max_clock_skew_s
 
   @doc """
   The rows for `report`'s step events on `task` (with `:column` loaded),
@@ -33,7 +39,7 @@ defmodule Kanban.AgentActivity.EventRows do
       task_id: task.id,
       board_id: board_id,
       owner_id: user.id,
-      agent_name: report.agent_name,
+      agent_name: AgentName.clean(report.agent_name),
       source: "live",
       client_plugin: report.client_plugin,
       client_version: report.client_version,
@@ -79,7 +85,7 @@ defmodule Kanban.AgentActivity.EventRows do
   defp occurred_at(nil, now), do: {now, false}
 
   defp occurred_at(%DateTime{} = at, now) do
-    if abs(DateTime.diff(at, now, :microsecond)) <= @max_clock_skew_us,
+    if abs(DateTime.diff(at, now, :microsecond)) <= @max_clock_skew_s * 1_000_000,
       do: {at, false},
       else: {now, true}
   end

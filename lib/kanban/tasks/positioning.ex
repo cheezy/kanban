@@ -449,10 +449,6 @@ defmodule Kanban.Tasks.Positioning do
 
   # `old_column` is nil for a reorder inside one column.
   defp finalize_task_move(task, new_column, new_position, old_column, now) do
-    Logger.info(
-      "Updating task #{task.id} to final position: column_id=#{new_column.id}, position=#{new_position}"
-    )
-
     updates =
       %{column_id: new_column.id, position: new_position}
       |> Map.merge(determine_status_for_column(new_column, task))
@@ -464,10 +460,13 @@ defmodule Kanban.Tasks.Positioning do
     |> where([t], t.id == ^task.id)
     |> Repo.update_all(set: Map.to_list(updates))
 
-    Logger.info("Task updated successfully with status: #{inspect(updates[:status])}")
-
     updated_task = Queries.get_task!(task.id)
-    Logger.info("Returning updated task: #{inspect(updated_task)}")
+
+    # Ids and fixed values only, never the task: it holds its board's text
+    # and its assignee's name and email (D598).
+    Logger.info(
+      "Task #{task.id} moved: column_id=#{new_column.id}, position=#{new_position}, status=#{updated_task.status}"
+    )
 
     updated_task
   end

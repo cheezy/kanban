@@ -1296,6 +1296,29 @@ defmodule KanbanWeb.BoardLive.ShowTest do
       refute html =~ task1.title
       assert html =~ task2.title
     end
+
+    test "Board page: archiving the last open task moves the goal to Done on an open board", %{
+      conn: conn,
+      user: user
+    } do
+      board = board_fixture(user)
+      doing = column_fixture(board, %{name: "Doing"})
+      done = column_fixture(board, %{name: "Done"})
+      goal = task_fixture(doing, %{type: :goal})
+      [finished, open] = for _ <- 1..2, do: task_fixture(doing, %{parent_id: goal.id})
+      {:ok, _moved} = Kanban.Tasks.move_task(finished, done, 0)
+
+      {:ok, archiving, _html} = live(conn, ~p"/boards/#{board}")
+      {:ok, watching, _html} = live(conn, ~p"/boards/#{board}")
+      assert has_element?(watching, "#tasks-#{doing.id} #task-#{goal.id}")
+
+      render_hook(archiving, "archive_task", %{"id" => to_string(open.id)})
+
+      for view <- [archiving, watching] do
+        assert has_element?(view, "#tasks-#{done.id} #task-#{goal.id}")
+        refute has_element?(view, "#tasks-#{doing.id} #task-#{goal.id}")
+      end
+    end
   end
 
   describe "translate_column_name/1" do

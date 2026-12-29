@@ -89,8 +89,7 @@ defmodule Kanban.Tasks.AgentWorkflow.CompletionNotesTest do
       }
 
       for field <- ~w(completion_summary completion_notes actual_files_changed
-                      completed_by_agent review_report workflow_steps explorer_result
-                      reviewer_result),
+                      review_report workflow_steps explorer_result reviewer_result),
           bad <- [<<"bad", 0, "text">>, <<"bad", 0xFF, "text">>] do
         value = Map.get(wrap, field, & &1).(bad)
         params = Map.put(valid_complete_params(), field, value)
@@ -104,6 +103,17 @@ defmodule Kanban.Tasks.AgentWorkflow.CompletionNotesTest do
                ),
                "#{field}: #{inspect(cs.errors)}"
       end
+    end
+
+    test "cleans the completing agent's name instead of refusing it (D595)", ctx do
+      task = create_open_task(ctx.ready, ctx.user)
+      claimed = claim_for(task, ctx.user, ctx.board)
+      params = Map.put(valid_complete_params(), "completed_by_agent", "Co\u0000dex\u200B")
+
+      assert {:ok, _task, _hooks} =
+               AgentWorkflow.complete_task(claimed, ctx.user, params, "Claude")
+
+      assert Repo.get!(Task, task.id).completed_by_agent == "Codex"
     end
 
     test "emits a security audit event when completion_notes looks credential-bearing", ctx do

@@ -7,7 +7,7 @@ defmodule Kanban.AgentActivity.AgentSession do
   The token, its board and its user are set by `Kanban.AgentActivity.Sessions`
   from the authenticated token, never from the signal's fields, so one token
   can never write another token's rows. `agent_name` is display text, stored
-  sanitized through `Kanban.Tasks.AgentName.sanitize/1`.
+  cleaned through `Kanban.Tasks.AgentName.clean/1`; a missing name stays missing.
   """
 
   use Ecto.Schema
@@ -62,16 +62,11 @@ defmodule Kanban.AgentActivity.AgentSession do
     |> validate_inclusion(:activity, @activities)
     |> validate_length(:client_plugin, max: @client_max)
     |> validate_length(:client_version, max: @client_max)
-    |> update_change(:agent_name, &sanitize_name/1)
+    |> AgentName.clean_changes([:agent_name])
     |> unique_constraint([:api_token_id, :session_key])
     |> check_constraint(:session_key, name: :agent_sessions_session_key_hex)
     |> foreign_key_constraint(:api_token_id)
     |> foreign_key_constraint(:board_id)
     |> foreign_key_constraint(:owner_id)
   end
-
-  # A missing name stays missing; AgentName.sanitize/1 would turn it into
-  # "Unknown", which the roster would then show as a real name.
-  defp sanitize_name(nil), do: nil
-  defp sanitize_name(name), do: AgentName.sanitize(name)
 end

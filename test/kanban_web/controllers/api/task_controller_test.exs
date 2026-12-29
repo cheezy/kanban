@@ -417,6 +417,23 @@ defmodule KanbanWeb.API.TaskControllerTest do
                json_response(conn, 201)["data"]
     end
 
+    test "POST /api/tasks with a hidden character in created_by_agent stores the clean name",
+         %{user: user, board: board} do
+      {:ok, {_token_struct, plain_token}} =
+        ApiTokens.create_api_token(user, board, %{"name" => "Regular Token"})
+
+      conn =
+        build_conn()
+        |> put_req_header("accept", "application/json")
+        |> put_req_header("authorization", "Bearer #{plain_token}")
+        |> post(~p"/api/tasks",
+          task: %{"title" => "Hidden", "created_by_agent" => "Cl\u200Baude\u0000"}
+        )
+
+      assert %{"id" => id, "created_by_agent" => "Claude"} = json_response(conn, 201)["data"]
+      assert Repo.get!(Kanban.Tasks.Task, id).created_by_agent == "Claude"
+    end
+
     test "explicit created_by_agent wins over top-level agent_name (D137)",
          %{conn: _conn, user: user, board: board} do
       {:ok, {_token_struct, plain_token}} =
@@ -1616,6 +1633,59 @@ defmodule KanbanWeb.API.TaskControllerTest do
 
       assert completed.status in [200, 201]
       refute inspect(json_response(completed, completed.status)) =~ "WIP limit"
+    end
+  end
+
+  describe "the creator of a goal's child tasks (D591)" do
+    setup do
+      %{goal: %{"title" => "Goal", "type" => "goal"}, stranger: user_fixture()}
+    end
+
+    defp with_children_of(goal, stranger) do
+      Map.put(goal, "tasks", [
+        %{"title" => "Named", "type" => "work", "created_by_id" => stranger.id},
+        %{"title" => "Null", "type" => "work", "created_by_id" => nil},
+        %{"title" => "Agent", "type" => "work", "created_by_agent" => "Agent B"}
+      ])
+    end
+
+    defp assert_created_by(goal, children, user) do
+      for %{"id" => id} <- [goal | children] do
+        assert Tasks.get_task!(id).created_by_id == user.id
+      end
+
+      assert %{"id" => id} = Enum.find(children, &(&1["title"] == "Agent"))
+      assert Tasks.get_task!(id).created_by_agent == "Agent B"
+    end
+
+    test "POST /api/tasks with a nested child naming another user stores the token's user", ctx do
+      attach_telemetry([:kanban, :api, :task_create_forbidden_fields_filtered], any_process: true)
+
+      response =
+        ctx.conn
+        |> post(~p"/api/tasks", task: with_children_of(ctx.goal, ctx.stranger))
+        |> json_response(201)
+
+      assert_created_by(response["goal"], response["child_tasks"], ctx.user)
+
+      assert_received {:telemetry_event, _event, _measurements,
+                       %{child_fields: ["created_by_id"]}}
+    end
+
+    test "POST /api/tasks/batch with a child naming another user stores the token's user", ctx do
+      goal =
+        ctx.goal |> with_children_of(ctx.stranger) |> Map.put("created_by_id", ctx.stranger.id)
+
+      assert %{"goals" => [created]} =
+               ctx.conn |> post(~p"/api/tasks/batch", goals: [goal]) |> json_response(201)
+
+      assert_created_by(created["goal"], created["child_tasks"], ctx.user)
+    end
+
+    test "POST /api/tasks without children naming another user stores the token's user", ctx do
+      task = %{"title" => "Alone", "type" => "work", "created_by_id" => ctx.stranger.id}
+      response = ctx.conn |> post(~p"/api/tasks", task: task) |> json_response(201)
+      assert Tasks.get_task!(response["data"]["id"]).created_by_id == ctx.user.id
     end
   end
 
