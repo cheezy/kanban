@@ -863,6 +863,18 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>An agent that keeps failing no longer floods its followers.</strong>
+              Every failed attempt of a hook sent the agent's followers a
+              notification, and by default an email, with no limit. Now at most 5
+              failed attempts of one hook notify you while an agent holds a task,
+              and Stride stores at most 2,000 of its steps and hooks for that
+              claim. A report past a limit is still accepted and still keeps the
+              claim, and a new claim starts from zero.
+              <code>docs/api/post_tasks_id_activity.md</code>
+              and <code>docs/live-agent-view.md</code>
+              describe both limits.
+            </li>
+            <li>
               <strong>Passwords and keys in a failing command are hidden in more
               of the ways people write them.</strong> An agent's failing
               commands and skip reasons are cleaned before Stride stores them,

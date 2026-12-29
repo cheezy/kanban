@@ -410,6 +410,36 @@ defmodule KanbanWeb.API.AgentActivityControllerTest do
       assert Enum.map(rows, & &1.state) |> Enum.sort() == ["finished", "started"]
     end
 
+    test "reports past the limit answer 202 and keep the claim alive", ctx do
+      now = DateTime.utc_now()
+
+      row = %{
+        task_id: ctx.task.id,
+        board_id: ctx.board.id,
+        step: "explorer",
+        state: "started",
+        source: "live",
+        occurred_at: now,
+        inserted_at: now
+      }
+
+      # The claim's own before_doing outcome takes one of the places.
+      Repo.insert_all(ActivityEvent, List.duplicate(row, 1_999))
+      soon = seconds_from_now(60)
+
+      for event <- [%{"step" => "planner", "state" => "started"}, %{"step" => "heartbeat"}] do
+        set_claim(ctx.task, claim_expires_at: soon)
+
+        assert ctx.conn
+               |> report(ctx.task, heartbeat(ctx.claim_id, %{"events" => [event]}))
+               |> json_response(202) == %{"accepted" => 1, "directive" => nil}
+
+        assert DateTime.diff(Repo.get!(Task, ctx.task.id).claim_expires_at, soon) > 50 * 60
+      end
+
+      assert length(stored(ctx.task)) == 1_999
+    end
+
     test "POST /api/tasks/:id/activity with a hook field on a non-hook step returns 422 invalid_event",
          ctx do
       for {extra, field} <- [

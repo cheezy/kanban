@@ -74,6 +74,10 @@ defmodule Kanban.AgentActivity.EventRowsTest do
                EventRows.build(task(), user(), report(events), @now)
     end
 
+    test "max_clock_skew_seconds/0 is the five minutes an at may differ" do
+      assert EventRows.max_clock_skew_seconds() == 300
+    end
+
     test "replaces an at outside five minutes with the receive time and flags it" do
       far = DateTime.add(@now, 301, :second) |> DateTime.to_iso8601()
       near = DateTime.add(@now, 300, :second)

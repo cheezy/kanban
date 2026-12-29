@@ -65,7 +65,7 @@ Report a hook run as two events on its hook step:
 
 Count attempts per claim: a hook that fails, is fixed and runs again reports `attempt: 2`. Two reports for different attempts may arrive in either order; both are stored.
 
-A hook that failed or timed out notifies the people who follow the agent, once per claim, hook and attempt, so sending the same report again does not notify them twice. A failure without an `attempt` counts as the first.
+A hook that failed or timed out notifies the people who follow the agent, once per claim, hook and attempt, so sending the same report again does not notify them twice. A failure without an `attempt` counts as the first. At most 5 failed attempts of one hook notify in one claim, whatever numbers they carry: see [Limits for one claim](#limits-for-one-claim).
 
 ### Waiting for the user
 
@@ -272,6 +272,15 @@ Each API token may send 120 reports a minute. Over the limit the response carrie
   "message": "Too many activity reports for this token. Retry after the number of seconds in the Retry-After header."
 }
 ```
+
+## Limits for one claim
+
+Two limits hold for each claim. Stride counts them from what it has stored for the claim, never from the `attempt` or the `at` that is sent, and a new claim starts from zero.
+
+- **2,000 stored events.** Step events and hook outcomes count. Of a report that crosses the limit, the first events that still fit are stored. Later ones are not stored, shown or notified.
+- **5 failure notifications for each hook.** The first 5 different attempts of a hook that fail notify the agent's followers. Later failures are stored but notify nobody.
+
+A report past a limit is not an error. It is answered `202` with the same body, `accepted` still counts every event in it, and it still extends the claim, so there is nothing to handle in the client.
 
 ## Notes
 

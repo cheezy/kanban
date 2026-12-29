@@ -26,7 +26,8 @@ defmodule Kanban.Notifications.FollowEvents do
 
     * a hook failure uses the claim id, the hook and the attempt. An outcome
       with no attempt, as a `*_result` payload has none, counts as attempt 1,
-      so a payload and a live report of one failure share a key;
+      so a payload and a live report of one failure share a key. Only the first five
+      attempts that fail notify (`Kanban.AgentActivity.ClaimLimits.alert?/2`);
     * a failed after-goal step uses the goal's id and where its run of failures
       starts, as the goal's own notification does, so one run notifies once;
     * going Silent uses the claim id and the time its silence is counted from
@@ -43,6 +44,7 @@ defmodule Kanban.Notifications.FollowEvents do
   import Kanban.Notifications.EventSupport
 
   alias Kanban.AgentActivity.ActivityEvent
+  alias Kanban.AgentActivity.ClaimLimits
   alias Kanban.AgentActivity.Liveness
   alias Kanban.AgentActivity.Redactor
   alias Kanban.AgentActivity.UserWait
@@ -65,27 +67,32 @@ defmodule Kanban.Notifications.FollowEvents do
   @doc """
   Notifies followers that a hook of `task` failed. `outcome` holds the hook's
   name as `:step` and its `:attempt`, as a
-  `Kanban.AgentActivity.ActivityEvent` does; nothing else in it is read. A nil
-  attempt counts as the first.
+  `Kanban.AgentActivity.ActivityEvent` does, and its `:id` when it is a stored one, which
+  the limit of alerts is counted by; nothing else in it is read. A nil attempt
+  counts as the first.
 
-  Nothing is sent for a name that is not a task's hook or a task never claimed.
+  Nothing is sent for a name that is not a task's hook, a task never claimed or a
+  hook that already notified as often as one claim may.
   A goal's `after_goal` goes through `agent_goal_hook_failed/3`.
   """
   @spec agent_hook_failed(Task.t(), %{required(:step) => String.t(), optional(any()) => any()}) ::
           :ok
   def agent_hook_failed(%Task{} = task, %{step: step} = outcome) when step in @hooks do
     safely(:agent_hook_failed, task, fn ->
-      attempt = Map.get(outcome, :attempt) || 1
-
-      with claim_id when is_integer(claim_id) <- TaskClaim.id_of(task) do
-        key = "agent_hook_failed:#{claim_id}:#{step}:#{attempt}"
-        metadata = %{"hook" => step, "attempt" => attempt, "claim_id" => claim_id}
-        notify_followers(:agent_hook_failed, task, key, %{metadata: metadata})
-      end
+      with claim_id when is_integer(claim_id) <- TaskClaim.id_of(task),
+           true <- ClaimLimits.alert?(claim_id, outcome),
+           do: notify_hook_failed(task, claim_id, outcome)
     end)
   end
 
   def agent_hook_failed(%Task{}, _outcome), do: :ok
+
+  defp notify_hook_failed(task, claim_id, %{step: hook} = outcome) do
+    attempt = Map.get(outcome, :attempt) || 1
+    key = "agent_hook_failed:#{claim_id}:#{hook}:#{attempt}"
+    metadata = %{"hook" => hook, "attempt" => attempt, "claim_id" => claim_id}
+    notify_followers(:agent_hook_failed, task, key, %{metadata: metadata})
+  end
 
   @doc """
   Notifies the followers of the agent that finished `goal` that its after-goal

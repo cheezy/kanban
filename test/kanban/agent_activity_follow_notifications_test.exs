@@ -189,6 +189,59 @@ defmodule Kanban.AgentActivityFollowNotificationsTest do
       assert length(rows(:agent_hook_failed)) == 2
     end
 
+    test "five failed attempts of one hook in one claim each notify once", ctx do
+      for attempt <- 1..5, _sent <- 1..2 do
+        assert {:ok, _} = report(ctx, [hook("failed", %{"attempt" => attempt})])
+      end
+
+      assert keys(:agent_hook_failed) == for(n <- 1..5, do: hook_key(ctx, "after_doing", n))
+    end
+
+    test "a sixth failed attempt of one hook in one claim notifies nobody", ctx do
+      # The agent chooses the numbers, so they need not follow each other.
+      for attempt <- [10, 20, 30, 40, 50] do
+        assert {:ok, _} = report(ctx, [hook("failed", %{"attempt" => attempt})])
+      end
+
+      assert {:ok, %{accepted: 1}} = report(ctx, [hook("failed", %{"attempt" => 6})])
+      assert [_, _, _, _, _] = rows(:agent_hook_failed)
+      refute hook_key(ctx, "after_doing", 6) in keys(:agent_hook_failed)
+      assert stored(ctx.task) == 6
+
+      # Another hook of the claim has a count of its own.
+      other = %{"step" => "before_review", "state" => "failed", "attempt" => 1}
+      assert {:ok, _} = report(ctx, [other])
+      assert :agent_hook_failed |> keys() |> List.last() == hook_key(ctx, "before_review", 1)
+    end
+
+    test "six failed attempts in one report notify five times", ctx do
+      events = for attempt <- 1..6, do: hook("failed", %{"attempt" => attempt})
+
+      assert {:ok, %{accepted: 6}} = report(ctx, events)
+      assert keys(:agent_hook_failed) == for(n <- 1..5, do: hook_key(ctx, "after_doing", n))
+    end
+
+    test "a new claim starts its own count", ctx do
+      events = for attempt <- 1..6, do: hook("failed", %{"attempt" => attempt})
+      assert {:ok, _} = report(ctx, events)
+
+      {:ok, _} = ctx.task |> fresh() |> Tasks.unclaim_task(ctx.user, nil)
+      ctx = %{ctx | task: ctx.task |> fresh() |> claim_for(ctx.user, ctx.board)}
+      assert {:ok, _} = report(ctx, [hook("failed", %{"attempt" => 1})])
+
+      assert length(rows(:agent_hook_failed)) == 6
+      assert :agent_hook_failed |> keys() |> List.last() == hook_key(ctx, "after_doing", 1)
+    end
+
+    test "a failed outcome with no attempt number counts as the first", ctx do
+      assert {:ok, _} = report(ctx, [hook("failed"), hook("failed", %{"attempt" => 1})])
+      assert keys(:agent_hook_failed) == [hook_key(ctx, "after_doing", 1)]
+
+      later = for attempt <- 2..6, do: hook("failed", %{"attempt" => attempt})
+      assert {:ok, _} = report(ctx, later)
+      assert keys(:agent_hook_failed) == for(n <- 1..5, do: hook_key(ctx, "after_doing", n))
+    end
+
     test "a hook that timed out notifies", ctx do
       event = hook("failed", %{"attempt" => 1, "reason_code" => "timed_out"})
 

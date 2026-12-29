@@ -33,7 +33,8 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   stores a live report, so the two writes run one after the other. A live outcome
   stored after a payload outcome removes it (`supersede/2`), so either order
   leaves one outcome per hook and round. Under the same lock, an outcome whose task was
-  claimed again since it was read is skipped: it is not the current claim's.
+  claimed again since it was read is skipped: it is not the current claim's. So is
+  one of a claim that has stored all it may (`Kanban.AgentActivity.ClaimLimits`).
 
   An `after_goal` report is stored on the goal, which has no claim, so no
   claim check runs. Its `attempt` is the goal's 1-based attempt count, and a
@@ -77,6 +78,7 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
 
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.ActivityPayload
+  alias Kanban.AgentActivity.ClaimLimits
   alias Kanban.AgentActivity.Redactor
   alias Kanban.AgentActivity.ReportTelemetry
   alias Kanban.AgentActivity.Steps.Rounds
@@ -107,7 +109,8 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   `after_review`) or `after_goal`, in which case `task` is the goal as
   updated with the reported attempt. Returns `{:ok, :recorded}`,
   `{:ok, :skipped}` (no integer `exit_code`, a live outcome already stored,
-  the task claimed again since, or an attempt already recorded) or `{:error, reason}`, which is logged.
+  the task claimed again since, a claim at its event limit, or an attempt already
+  recorded) or `{:error, reason}`, which is logged.
 
   `opts[:now]` is the time stored as `occurred_at` (default
   `DateTime.utc_now/0`). `opts[:agent]`, read for `after_goal` only, is the name
@@ -225,7 +228,7 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
     Repo.transact(fn ->
       lock_task(task.id)
 
-      if claimed_since?(task) or live_outcome?(task.id, hook),
+      if claimed_since?(task) or live_outcome?(task.id, hook) or full?(task),
         do: {:ok, :skipped},
         else: task |> changeset(hook, outcome, opts) |> insert(task, [])
     end)
@@ -307,6 +310,9 @@ defmodule Kanban.AgentActivity.ResultOutcomes do
   # claimed again since it was read. Events belong to a claim by their time, so
   # this outcome would be shown as the new claim's.
   defp claimed_since?(task), do: TaskClaim.id_of(task) != TaskClaim.latest_id(task.id)
+
+  # The claim already has as many events as it may store.
+  defp full?(task), do: task |> TaskClaim.id_of() |> ClaimLimits.full?()
 
   defp live_outcome?(task_id, hook) do
     task_id

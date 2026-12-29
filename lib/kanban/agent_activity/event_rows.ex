@@ -20,7 +20,11 @@ defmodule Kanban.AgentActivity.EventRows do
   alias Kanban.Columns.Column
   alias Kanban.Tasks.Task
 
-  @max_clock_skew_us 5 * 60 * 1_000_000
+  @max_clock_skew_s 5 * 60
+
+  @doc "How far, in seconds, a stored `occurred_at` can be from the receive time."
+  @spec max_clock_skew_seconds() :: pos_integer()
+  def max_clock_skew_seconds, do: @max_clock_skew_s
 
   @doc """
   The rows for `report`'s step events on `task` (with `:column` loaded),
@@ -79,7 +83,7 @@ defmodule Kanban.AgentActivity.EventRows do
   defp occurred_at(nil, now), do: {now, false}
 
   defp occurred_at(%DateTime{} = at, now) do
-    if abs(DateTime.diff(at, now, :microsecond)) <= @max_clock_skew_us,
+    if abs(DateTime.diff(at, now, :microsecond)) <= @max_clock_skew_s * 1_000_000,
       do: {at, false},
       else: {now, true}
   end

@@ -164,7 +164,7 @@ and `agent_hook_failed` that a hook of its task failed. They push since W3417.
   body: never the task's title, the failed command, the hook's output or who runs
   the agent.
 - **What they open.** `route` is `agents`, as for a waiting agent.
-- **How many.** One for each silence and one for each failed attempt, each with
+- **How many.** One for each silence and one for each failed attempt, up to [5 for one hook of one claim](api/post_tasks_id_activity.md#limits-for-one-claim), each with
   its own collapse id per task, so a newer one replaces the one before it on the
   device.
 - **They end with what they tell.** A push that was held by quiet hours, was sent
