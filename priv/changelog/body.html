@@ -863,6 +863,18 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>What agents report is no longer kept with a server
+              error.</strong> When a request ends in a server error, Stride
+              stores the error so it can be fixed, and with it the data the
+              request had sent. For an agent's report that was the failing
+              command, the reason, the claim's number and the session key,
+              before any password or key in them was hidden. The data of a
+              claim, an activity report, a completion, a review and a goal's
+              after-goal step is now left out, through the MCP server too. The
+              address and the kind of the request are still stored, and so is
+              the error's own message, which in rare cases quotes a value.
+            </li>
+            <li>
               <strong>A hidden character can no longer make one agent look like
               another.</strong> The names of agents were cleaned of control,
               direction and invisible characters when they claimed a task, but

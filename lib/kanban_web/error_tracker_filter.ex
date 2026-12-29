@@ -42,9 +42,23 @@ defmodule KanbanWeb.ErrorTrackerFilter do
       task that does not need review never has its diff stored, so a failing
       request's params there are filtered through `:filter_parameters`
       (which lists `changed_files`) and its `_json` param redacted.
+    * An agent reports with `POST /api/tasks/:id/activity`,
+      `POST /api/agent_sessions/signal`, `POST /api/tasks/claim` and, under
+      `/api/tasks/:id/`, `unclaim`, `complete`, `mark_reviewed` and
+      `after_goal` (D597). Their params hold commands, hook output, reasons,
+      claim ids and session keys as they were sent, before
+      `Kanban.AgentActivity.Redactor` has seen them, and stored errors are
+      not covered by the cleanup of old activity. `/api/mcp` carries the same
+      claims and completions as tool arguments. On these routes the params
+      are redacted as a whole, not by key, so a field added later is covered
+      too, and so is the query string. The path and method stay.
     * An app review decision may send an `Idempotency-Key` header (W2755),
       which is only ever stored as a hash, so that header is redacted from a
       failing request's headers on any route.
+
+  ErrorTracker hands this filter an error's context only. The error's own
+  message is stored as it is, and it can quote a value: PostgreSQL's does
+  when it refuses a row.
   """
 
   @behaviour ErrorTracker.Filter
@@ -59,6 +73,7 @@ defmodule KanbanWeb.ErrorTrackerFilter do
   @token_params ["request.params", "live_view.params"]
   @oauth_paths ["/oauth/token", "/oauth/revoke"]
   @person_api_prefix "/api/me/"
+  @agent_report_actions ~w(activity unclaim complete mark_reviewed after_goal)
 
   @impl ErrorTracker.Filter
   def sanitize(context) when is_map(context) do
@@ -71,6 +86,7 @@ defmodule KanbanWeb.ErrorTrackerFilter do
     |> redact_oauth_request()
     |> redact_person_api_params()
     |> redact_changed_files_request()
+    |> redact_agent_report_request()
   end
 
   def sanitize(context), do: context
@@ -101,15 +117,13 @@ defmodule KanbanWeb.ErrorTrackerFilter do
     |> Map.replace("request.query", @redacted)
   end
 
-  # Every path the router sends to the callback page: it matches decoded
-  # segments with empty ones dropped, so /oauth/callback/, //oauth/callback
-  # and /oauth/c%61llback reach the page too. Paths under it are included.
-  defp callback_path?(path) do
-    match?(
-      ["oauth", "callback" | _],
-      path |> String.split("/", trim: true) |> Enum.map(&decode_segment/1)
-    )
-  end
+  # Every path the router sends to the callback page, so /oauth/callback/,
+  # //oauth/callback and /oauth/c%61llback too. Paths under it are included.
+  defp callback_path?(path), do: match?(["oauth", "callback" | _], route_segments(path))
+
+  # A path as the router matches it: decoded segments with empty ones dropped.
+  defp route_segments(path),
+    do: path |> String.split("/", trim: true) |> Enum.map(&decode_segment/1)
 
   # A malformed escape cannot route anywhere; keep it as it is rather than
   # raise while an error is being recorded.
@@ -142,14 +156,8 @@ defmodule KanbanWeb.ErrorTrackerFilter do
 
   defp redact_changed_files_request(context), do: context
 
-  # Matched as the router matches it, on decoded segments with empty ones
-  # dropped, as callback_path?/1 does.
-  defp changed_files_path?(path) do
-    match?(
-      ["api", "tasks", _id, "changed_files"],
-      path |> String.split("/", trim: true) |> Enum.map(&decode_segment/1)
-    )
-  end
+  defp changed_files_path?(path),
+    do: match?(["api", "tasks", _id, "changed_files"], route_segments(path))
 
   defp redact_changed_files_params(%{} = params) do
     params
@@ -158,6 +166,28 @@ defmodule KanbanWeb.ErrorTrackerFilter do
   end
 
   defp redact_changed_files_params(params), do: params
+
+  defp redact_agent_report_request(%{"request.path" => path} = context) when is_binary(path) do
+    if path |> route_segments() |> agent_report_route?(),
+      do: replace_existing(context, ["request.params", "request.query"], &redact_whole/1),
+      else: context
+  end
+
+  defp redact_agent_report_request(context), do: context
+
+  defp agent_report_route?(["api", "tasks", "claim"]), do: true
+  defp agent_report_route?(["api", "agent_sessions", "signal"]), do: true
+  defp agent_report_route?(["api", "mcp"]), do: true
+
+  defp agent_report_route?(["api", "tasks", _id, action]) when action in @agent_report_actions,
+    do: true
+
+  defp agent_report_route?(_segments), do: false
+
+  # Params that were never read are nil, which is worth knowing and hides
+  # nothing.
+  defp redact_whole(nil), do: nil
+  defp redact_whole(_value), do: @redacted
 
   defp redact_unsubscribe_request(%{"request.path" => @unsubscribe_path <> _} = context) do
     context

@@ -660,4 +660,39 @@ defmodule KanbanWeb.API.AgentActivityControllerTest do
       assert wait_kind(ctx.task) == nil
     end
   end
+
+  describe "an error while a report is stored (D597)" do
+    # The step column is renamed, so every insert raises after the params
+    # were read; the sandbox rolls the rename back.
+    defp refuse_activity_rows do
+      Repo.query!("ALTER TABLE agent_activity_events RENAME COLUMN step TO d597_renamed")
+    end
+
+    test "a crash while storing an activity report leaves no command, reason or key in the recorded context",
+         %{conn: conn, task: task, claim_id: claim_id} do
+      refuse_activity_rows()
+
+      body = %{
+        "claim_id" => claim_id,
+        "session_key" => "d597-probe-session",
+        "events" => [
+          %{
+            "step" => "after_doing",
+            "state" => "failed",
+            "attempt" => 1,
+            "failed_command" => "d597-probe-command",
+            "reason" => "d597-probe-reason"
+          }
+        ]
+      }
+
+      assert_raise Postgrex.Error, fn -> report(conn, task, body) end
+
+      assert [occurrence] = Repo.all(ErrorTracker.Occurrence)
+      assert occurrence.context["request.path"] == "/api/tasks/#{task.id}/activity"
+      assert occurrence.context["request.method"] == "POST"
+      assert occurrence.context["request.params"] == "[REDACTED]"
+      refute inspect(occurrence, limit: :infinity, printable_limit: :infinity) =~ "d597-probe"
+    end
+  end
 end

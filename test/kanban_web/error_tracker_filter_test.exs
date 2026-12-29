@@ -382,6 +382,114 @@ defmodule KanbanWeb.ErrorTrackerFilterTest do
     assert sanitized["request.params"] == params
   end
 
+  describe "the requests agents report with (D597)" do
+    @report %{
+      "claim_id" => 971_597,
+      "session_key" => "D597-probe-session",
+      "events" => [%{"failed_command" => "D597-probe-command"}],
+      "reason" => "D597-probe-reason",
+      "a_field_added_later" => "D597-probe-new-field"
+    }
+
+    defp sanitize_request(path, params) do
+      ErrorTrackerFilter.sanitize(%{
+        "request.path" => path,
+        "request.method" => "POST",
+        "request.query" => "reason=D597-probe-query",
+        "request.params" => params
+      })
+    end
+
+    defp assert_nothing_reported(sanitized, path) do
+      assert sanitized == %{
+               "request.path" => path,
+               "request.method" => "POST",
+               "request.query" => "[REDACTED]",
+               "request.params" => "[REDACTED]"
+             }
+    end
+
+    test "error filter: activity report params are removed" do
+      path = "/api/tasks/D597/activity"
+
+      path |> sanitize_request(@report) |> assert_nothing_reported(path)
+    end
+
+    test "error filter: session signal params are removed" do
+      path = "/api/agent_sessions/signal"
+
+      path |> sanitize_request(@report) |> assert_nothing_reported(path)
+    end
+
+    for path <- ~w(
+          /api/tasks/claim
+          /api/tasks/D597/unclaim
+          /api/tasks/D597/complete
+          /api/tasks/D597/mark_reviewed
+          /api/tasks/D597/after_goal
+        ) do
+      test "error filter: the params of #{path} are removed" do
+        unquote(path) |> sanitize_request(@report) |> assert_nothing_reported(unquote(path))
+      end
+    end
+
+    test "error filter: the params of the MCP endpoint, which claims and completes too, are removed" do
+      params = %{"method" => "tools/call", "params" => %{"arguments" => @report}}
+
+      "/api/mcp" |> sanitize_request(params) |> assert_nothing_reported("/api/mcp")
+    end
+
+    for path <- ~w(
+          //api/tasks/D597/activity
+          /api//tasks/D597/activity/
+          /api/tasks/D597/%61ctivity
+          /api/tasks/a%2Fb/complete
+          /api/agent%5Fsessions/signal
+        ) do
+      test "error filter: a doubled slash or an encoded letter in the path is still matched: #{path}" do
+        unquote(path) |> sanitize_request(@report) |> assert_nothing_reported(unquote(path))
+      end
+    end
+
+    for path <- ~w(
+          /api/tasks
+          /api/tasks/D597
+          /api/tasks/D597/comments
+          /api/tasks/D597/after_goal_status
+          /api/tasks/claimed
+          /api/tasks/D597/activity/more
+          /api/tasks/%ZZ
+          /tasks/D597/activity
+        ) do
+      test "error filter: other API paths keep their params: #{path}" do
+        params = %{"title" => "kept"}
+        sanitized = sanitize_request(unquote(path), params)
+
+        assert sanitized["request.params"] == params
+        assert sanitized["request.query"] == "reason=D597-probe-query"
+      end
+    end
+
+    test "error filter: params that were never read are left as nil" do
+      sanitized = sanitize_request("/api/tasks/D597/activity", nil)
+
+      assert sanitized["request.params"] == nil
+      assert sanitized["request.query"] == "[REDACTED]"
+    end
+
+    test "error filter: a report context without params or a query gains neither" do
+      context = %{"request.path" => "/api/tasks/claim"}
+
+      assert ErrorTrackerFilter.sanitize(context) == context
+    end
+
+    test "error filter: a path that is not text is left as it is" do
+      context = %{"request.path" => nil, "request.params" => %{"a" => "b"}}
+
+      assert ErrorTrackerFilter.sanitize(context) == context
+    end
+  end
+
   test "redacts an Idempotency-Key header on any route" do
     sanitized =
       ErrorTrackerFilter.sanitize(%{
