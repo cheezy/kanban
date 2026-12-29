@@ -2,7 +2,8 @@ defmodule Kanban.AgentActivity.Redactor do
   @moduledoc """
   Cleans an agent's activity reason or failing command before anything stores
   or broadcasts it (`docs/plans/LIVE-AGENT-VIEW-DESIGN.md`, sections 16.1 and
-  20).
+  20), and the output of a goal's `after_goal` hook before it is stored
+  (`Kanban.Tasks.AfterGoalAttempt.clean/1`).
 
   `redact/1` runs these steps, in this order:
 
@@ -42,10 +43,11 @@ defmodule Kanban.AgentActivity.Redactor do
        are the shell's own `PWD` and `OLDPWD`.
     8. **Secret-looking keys.** The same `KEY=value` rule again, for a value
        the shell words leave, such as a second key in one word.
-    9. **Cap.** The result is cut to 200 characters, counted as code points
-       so combining marks cannot stretch it, never inside a redaction
-       marker. Redaction always runs first: a token cut in half no
-       longer matches its shape and would leak its first part.
+    9. **Cap.** The result is cut to 200 characters, or to the length
+       `redact/2` is given, counted as code points so combining marks cannot
+       stretch it, never inside a redaction marker. Redaction always runs
+       first: a token cut in half no longer matches its shape and would leak
+       its first part.
 
   Steps 2 and 4 to 8 use loose patterns, which belong here and not in
   `CredentialShapes`: other callers reject text with those shapes.
@@ -55,8 +57,9 @@ defmodule Kanban.AgentActivity.Redactor do
   raises on a binary, and nothing falls back to the raw text.
 
   The Redactor does **not** make text safe to publish: a secret written in a way
-  no step knows still comes through. The cap, HEEx escaping
-  when rendered and the 30-day retention still apply (section 16.2).
+  no step knows still comes through. The cap and HEEx escaping when rendered
+  still apply, and so does the 30-day retention of activity text (section
+  16.2). An `after_goal` output stays with its goal and is never rendered.
 
   `audit/2` records that a redaction happened, with the task id and the kinds
   only, never the matched text, which would copy the secret into a second
@@ -141,8 +144,8 @@ defmodule Kanban.AgentActivity.Redactor do
   def kinds, do: @kinds
 
   @doc """
-  Redacts `text` and returns `{clean_text, kinds}`. `nil` comes back as
-  `{nil, []}`.
+  Redacts `text`, cuts it to `cap` characters (200 unless given) and returns
+  `{clean_text, kinds}`. `nil` comes back as `{nil, []}`.
 
       iex> Kanban.AgentActivity.Redactor.redact("mix credo --strict")
       {"mix credo --strict", []}
@@ -150,17 +153,19 @@ defmodule Kanban.AgentActivity.Redactor do
       iex> Kanban.AgentActivity.Redactor.redact("GITHUB_TOKEN=abc mix test")
       {"GITHUB_TOKEN=[redacted: secret_assignment] mix test", [:secret_assignment]}
   """
-  @spec redact(String.t() | nil) :: {String.t() | nil, [atom()]}
-  def redact(nil), do: {nil, []}
+  @spec redact(String.t() | nil, pos_integer()) :: {String.t() | nil, [atom()]}
+  def redact(text, cap \\ @cap)
 
-  def redact(text) when is_binary(text) do
+  def redact(nil, _cap), do: {nil, []}
+
+  def redact(text, cap) when is_binary(text) do
     {clean, kinds} =
       Enum.reduce(steps(), {text |> sanitize() |> first_part(), []}, fn step, {text, kinds} ->
         {clean, found} = step.(text)
         {clean, kinds ++ found}
       end)
 
-    {clean |> String.replace_invalid("") |> cap(), Enum.uniq(kinds)}
+    {clean |> String.replace_invalid("") |> cap(cap), Enum.uniq(kinds)}
   end
 
   defp steps, do: strict_steps() ++ loose_steps()
@@ -216,7 +221,7 @@ defmodule Kanban.AgentActivity.Redactor do
     |> then(&Regex.replace(@format_controls, &1, ""))
   end
 
-  # Only 200 characters are kept, so a long text is cut first. The last word
+  # Only the first `cap` characters are kept, so a long text is cut first. The last word
   # goes too: half a secret may no longer look like one. Nothing is left of a
   # text without a gap.
   defp first_part(text) when byte_size(text) <= @limit, do: text
@@ -355,15 +360,15 @@ defmodule Kanban.AgentActivity.Redactor do
 
   defp whole_marker?(_text), do: false
 
-  defp cap(text) do
-    if code_points(text) > @cap, do: truncate(text), else: text
+  defp cap(text, cap) do
+    if code_points(text) > cap, do: truncate(text, cap), else: text
   end
 
-  defp truncate(text) do
+  defp truncate(text, cap) do
     {parts, _budget} =
       @marker
       |> Regex.split(text, include_captures: true)
-      |> Enum.reduce_while({[], @cap}, &take_segment/2)
+      |> Enum.reduce_while({[], cap}, &take_segment/2)
 
     parts |> Enum.reverse() |> IO.iodata_to_binary()
   end

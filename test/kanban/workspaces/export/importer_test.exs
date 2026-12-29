@@ -308,8 +308,8 @@ defmodule Kanban.Workspaces.Export.ImporterTest do
       for field <- ["after_goal_result", "after_goal_attempts"] do
         value =
           if field == "after_goal_result",
-            do: %{"out" => "a\u0000"},
-            else: [%{"out" => "a\u0000"}]
+            do: %{"reported_at" => "a\u0000"},
+            else: [%{"reported_at" => "a\u0000"}]
 
         files = change_task(ctx.files, ctx.goal, %{field => value})
 

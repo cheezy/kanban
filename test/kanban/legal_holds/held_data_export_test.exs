@@ -14,8 +14,10 @@ defmodule Kanban.LegalHolds.HeldDataExportTest do
 
   import Ecto.Query, only: [from: 2]
   import Kanban.AccountsFixtures
+  import Kanban.ColumnsFixtures
   import Kanban.LegalHoldsFixtures
   import Kanban.OrganizationsFixtures
+  import Kanban.TasksFixtures
   import Kanban.WorkspaceExportFixtures
   import Kanban.WorkspacesFixtures
 
@@ -23,6 +25,7 @@ defmodule Kanban.LegalHolds.HeldDataExportTest do
   alias Kanban.Boards
   alias Kanban.LegalHolds
   alias Kanban.Repo
+  alias Kanban.Tasks.Goals
   alias Kanban.Workspaces.Export
   alias Kanban.Workspaces.Export.Importer
   alias Kanban.Workspaces.Export.Worker
@@ -316,6 +319,32 @@ defmodule Kanban.LegalHolds.HeldDataExportTest do
       user_ids = Enum.map(files["users.json"], & &1["id"])
       assert ctx.org_admin.id in user_ids
       assert ctx.member.id in user_ids
+    end
+
+    # The database keeps the earlier attempts of a goal on a held board (D596).
+    test "legal_hold_revisions.json holds a goal's earlier attempts without their output", ctx do
+      goal =
+        ctx.beta |> column_fixture() |> task_fixture(%{title: "Held goal", type: :goal})
+
+      hold = board_hold(ctx, ctx.beta)
+
+      for exit_code <- [3, 4] do
+        Goals.record_after_goal_failure(goal, %{
+          "exit_code" => exit_code,
+          "output" => "D596 output marker",
+          "duration_ms" => 5
+        })
+      end
+
+      {:ok, [export]} = LegalHolds.export_held_data(ctx.scope, hold.id)
+      {_export, files} = archive(export)
+
+      earlier = Enum.map(files["legal_hold_revisions.json"], & &1["before"])
+      attempt = %{"exit_code" => 3, "duration_ms" => 5}
+
+      assert Enum.any?(earlier, &(&1["after_goal_result"] == attempt))
+      assert Enum.any?(earlier, &(&1["after_goal_attempts"] == [attempt]))
+      refute inspect(files, limit: :infinity, printable_limit: :infinity) =~ "output marker"
     end
 
     test "legal_hold.json holds only this hold and its release requests, without the reason",

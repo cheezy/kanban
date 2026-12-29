@@ -34,6 +34,7 @@ defmodule Kanban.Tasks.GoalsTest do
   alias Kanban.Notifications.Notification
   alias Kanban.Repo
   alias Kanban.Tasks
+  alias Kanban.Tasks.AfterGoalAttempt
   alias Kanban.Tasks.AgentWorkflow
   alias Kanban.Tasks.Goals
   alias Kanban.Tasks.LockedGoalPlacement
@@ -537,6 +538,49 @@ defmodule Kanban.Tasks.GoalsTest do
 
       assert {:ok, _goal} = Goals.mark_after_goal_succeeded_and_promote(ctx.goal, @attempt)
       assert Repo.reload!(dependent).status == :blocked
+    end
+  end
+
+  describe "the reported output (D596)" do
+    @secret "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
+
+    for {report, exit_code} <- [
+          mark_after_goal_succeeded_and_promote: 0,
+          record_after_goal_failure: 1
+        ] do
+      test "a reported output is redacted before it is stored in the result and the attempts (#{report})",
+           %{goal: goal} do
+        attempt = report(unquote(exit_code), "push with #{@secret} refused")
+        apply(Goals, unquote(report), [goal, attempt])
+
+        stored = Repo.reload!(goal)
+        clean = %{attempt | "output" => "push with [redacted: github] refused"}
+        assert stored.after_goal_result == clean
+        assert stored.after_goal_attempts == [clean]
+      end
+    end
+
+    test "a reported output is cut to its limit after redaction", %{goal: goal} do
+      limit = AfterGoalAttempt.max_output_length()
+      # The token starts before the limit and ends after it.
+      padding = String.duplicate("a ", div(limit, 2) - 5)
+      Goals.record_after_goal_failure(goal, report(1, padding <> @secret <> " end"))
+
+      output = Repo.reload!(goal).after_goal_result["output"]
+      assert String.length(output) <= limit
+      refute output =~ "ghp_"
+
+      Goals.record_after_goal_failure(goal, report(1, String.duplicate("b ", limit)))
+      assert String.length(Repo.reload!(goal).after_goal_result["output"]) == limit
+    end
+
+    defp report(exit_code, output) do
+      %{
+        "exit_code" => exit_code,
+        "output" => output,
+        "duration_ms" => 5,
+        "reported_at" => "2026-12-01T10:00:00Z"
+      }
     end
   end
 

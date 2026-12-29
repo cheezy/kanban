@@ -57,6 +57,13 @@ defmodule Kanban.Workspaces.Export.Serializer do
   with no diff, and this importer drops it from older archives that still
   carry it (`decode_rows/2`). So the import reads every archive as before.
 
+  A goal's `after_goal_result` and `after_goal_attempts` are exported without
+  the hook's output, which can hold secrets or internal paths and which no page
+  shows: of each attempt only the keys `Kanban.Tasks.AfterGoalAttempt.exported/1`
+  names leave (D596). The earlier values of both that a legal hold's revisions
+  keep in `before` go through the same rule. This importer drops the output from
+  older archives that carry it (`decode_rows/2`), so the version did not change.
+
   A task's `claimed_by_agent`, `last_signal_at` (W3167), `user_wait_kind` and
   `user_wait_started_at` (W3374) are never exported either: they record which
   agent is working a task on this instance, when it last showed signs of life
@@ -64,6 +71,8 @@ defmodule Kanban.Workspaces.Export.Serializer do
   `@fields`, so no export carries them and the importer drops them from any
   archive that does (`decode_rows/2`).
   """
+
+  alias Kanban.Tasks.AfterGoalAttempt
 
   @format "stride-workspace-export"
   @format_version 2
@@ -463,18 +472,33 @@ defmodule Kanban.Workspaces.Export.Serializer do
   @doc """
   Decodes one entity file into rows. The file must be a JSON array of objects;
   each row keeps only the allow-listed keys of `entity`, so anything else in
-  the archive is dropped before it reaches a changeset. Values are left for
-  the importer's changesets to cast.
+  the archive is dropped before it reaches a changeset, and so is the output of
+  a goal's after_goal attempts. Values are left for the importer's changesets
+  to cast.
   """
   @spec decode_rows(atom(), binary()) :: {:ok, [map()]} | {:error, {:invalid_file, atom()}}
   def decode_rows(entity, binary) when entity in @entities and is_binary(binary) do
     keys = entity |> fields() |> Enum.map(&Atom.to_string/1)
 
     case decode_objects(binary) do
-      {:ok, rows} -> {:ok, Enum.map(rows, &Map.take(&1, keys))}
+      {:ok, rows} -> {:ok, Enum.map(rows, &decode_row(&1, keys))}
       :error -> {:error, {:invalid_file, entity}}
     end
   end
+
+  defp decode_row(row, keys) do
+    row
+    |> Map.take(keys)
+    |> Map.replace_lazy("after_goal_result", &decode_attempt/1)
+    |> Map.replace_lazy("after_goal_attempts", &decode_attempts/1)
+  end
+
+  # Anything but a map or a list of them is left for the cast to refuse.
+  defp decode_attempts(attempts) when is_list(attempts), do: Enum.map(attempts, &decode_attempt/1)
+  defp decode_attempts(attempts), do: attempts
+
+  defp decode_attempt(%{} = attempt), do: AfterGoalAttempt.exported(attempt)
+  defp decode_attempt(attempt), do: attempt
 
   # A JSON array of objects, or :error.
   defp decode_objects(binary) do
@@ -490,6 +514,20 @@ defmodule Kanban.Workspaces.Export.Serializer do
     keys = embed_fields(embed)
     Enum.map(rows, fn row -> Map.new(keys, &{Atom.to_string(&1), dump(&1, Map.get(row, &1))}) end)
   end
+
+  defp dump(:after_goal_result, %{} = attempt), do: AfterGoalAttempt.exported(attempt)
+
+  defp dump(:after_goal_attempts, attempts) when is_list(attempts),
+    do: Enum.map(attempts, &AfterGoalAttempt.exported/1)
+
+  # A legal hold's revision: the earlier values of a row, by column name.
+  defp dump(:before, %{} = before) do
+    before
+    |> Map.replace_lazy("after_goal_result", &dump(:after_goal_result, &1))
+    |> Map.replace_lazy("after_goal_attempts", &dump(:after_goal_attempts, &1))
+  end
+
+  defp dump(field, _value) when field in [:after_goal_result, :after_goal_attempts], do: nil
 
   defp dump(_field, value), do: dump_value(value)
 

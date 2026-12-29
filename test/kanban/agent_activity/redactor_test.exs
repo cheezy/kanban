@@ -491,6 +491,15 @@ defmodule Kanban.AgentActivity.RedactorTest do
     end
   end
 
+  describe "redact/2" do
+    test "cuts to the length it is given, and never inside a marker" do
+      text = String.duplicate("a ", 200) <> "PASSWORD=abc"
+
+      assert {clean, [:secret_assignment]} = Redactor.redact(text, 420)
+      assert clean == String.duplicate("a ", 200) <> "PASSWORD="
+    end
+  end
+
   describe "redact/1 200-character cap" do
     test "caps plain text at 200 characters" do
       {clean, []} = "a" |> String.duplicate(300) |> Redactor.redact()

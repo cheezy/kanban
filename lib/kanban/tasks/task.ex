@@ -419,6 +419,8 @@ defmodule Kanban.Tasks.Task do
 
     # Most-recent agent report payload for after_goal. Shape:
     # `%{"exit_code" => integer, "output" => string, "duration_ms" => integer}`.
+    # The output is redacted and cut before it is stored
+    # (Kanban.Tasks.AfterGoalAttempt.clean/1).
     # Latest report wins; full audit log lives in :after_goal_attempts.
     field :after_goal_result, :map
 

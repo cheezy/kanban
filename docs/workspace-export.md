@@ -54,6 +54,14 @@ import drops it, so every imported task starts with no diff. Dropping the
 field did not change the archive's `format_version`, since a row without it
 imports exactly as a task with no diff.
 
+A goal's row holds the results of its `after_goal` hook without the hook's
+output. Each attempt keeps its exit code, its duration and the time of the
+report, or who closed the goal and when. The output is left out because a hook
+can print anything, a secret or an internal path included, no page of Stride
+shows it, and an archive leaves the company. Archives written before this
+change may still carry it; an import drops it. The `format_version` did not
+change.
+
 An attachment's row in `attachments.json` holds its id, task, comment,
 uploader, file name, content type, size, sha256 and upload time. It never
 holds where the file is stored: an import stores every file again under a
@@ -105,7 +113,8 @@ ordinary archive, limited to those boards, and two more:
   release requests with their notes. The hold's reason is never included.
 - `legal_hold_revisions.json` — the earlier versions of edited rows on those
   boards that were kept for this hold. Which other holds kept a revision is
-  not included.
+  not included. A goal's earlier `after_goal` attempts are among them, without
+  the hook's output, as in `tasks.json`.
 
 Importing a version 3 archive creates the workspace as usual and ignores both
 files: an import never creates a hold or a revision.

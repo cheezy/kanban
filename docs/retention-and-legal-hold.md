@@ -196,6 +196,20 @@ while one for the same hold is still being prepared.
 [A legal hold's export](workspace-export.md#a-legal-holds-export) lists the
 files.
 
+### What a hold does with after-goal output
+
+A hold's archive leaves out the output of a goal's `after_goal` hook, from the
+goals themselves and from the earlier versions the hold kept. This is on
+purpose: the output can hold secrets or internal paths, no page of Stride shows
+it, and an archive leaves the company. The exit code, the duration, the time of
+each report and a person's close are in it.
+
+The output itself is not deleted by the export. What Stride stored of it, which
+is redacted and cut to 2,000 characters for every report since this rule, stays
+in the database with the goal and with the earlier versions, and the hold keeps
+both from being deleted. If a matter needs it, whoever runs the instance has to
+read it from the database.
+
 ### What exported_at proves
 
 `exported_at` in the archive's `manifest.json` is the start of the database

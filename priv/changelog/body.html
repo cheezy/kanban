@@ -863,6 +863,21 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>The output of a goal's after-goal step no longer leaves
+              in an export.</strong> Stride stores what a goal's
+              <code>after_goal</code>
+              hook printed but never shows it, because it can hold secrets or
+              internal paths. A workspace export and a legal hold's export
+              carried it all the same, a hold's earlier versions included. Both
+              now leave it out and keep the exit code, the duration, the time
+              and who closed the goal, and importing an older archive drops it.
+              A newly reported output is also cleaned of passwords and keys and
+              cut to 2,000 characters before it is stored.
+              <code>docs/workspace-export.md</code>
+              and <code>docs/retention-and-legal-hold.md</code>
+              say what is left out and why.
+            </li>
+            <li>
               <strong>An agent that keeps failing no longer floods its followers.</strong>
               Every failed attempt of a hook sent the agent's followers a
               notification, and by default an email, with no limit. Now at most 5

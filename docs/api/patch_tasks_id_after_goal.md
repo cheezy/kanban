@@ -249,8 +249,13 @@ curl -X PATCH \
 - Report against the goal, not the child task you completed. `goal_id` from
   [GET /api/tasks/:id/after_goal_status](get_tasks_id_after_goal_status.md)
   names it.
-- `output` is stored on the goal and kept in its attempt history, so keep
-  secrets out of it.
+- `output` is redacted and then cut to its first 2,000 characters before it is
+  stored on the goal and in its attempt history. Text shaped like a password, a
+  token or a key is replaced with a marker such as `[redacted: github]`,
+  and terminal colour codes are removed. Redaction can miss a secret, so keep
+  secrets out of the output.
+- The output is never shown, and a
+  [workspace export](../workspace-export.md) leaves it out.
 
 ## See Also
 

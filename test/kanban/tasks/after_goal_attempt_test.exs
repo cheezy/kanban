@@ -122,4 +122,25 @@ defmodule Kanban.Tasks.AfterGoalAttemptTest do
       assert %Ecto.Query{aliases: %{goal: 0, column: 1}} = AfterGoalAttempt.reported_query()
     end
   end
+
+  describe "clean/1 (D596)" do
+    test "keeps an output within the limit, and everything beside it" do
+      attempt = %{"exit_code" => 0, "output" => "Pushed 4 commits", "duration_ms" => 5}
+
+      assert AfterGoalAttempt.clean(attempt) == attempt
+    end
+
+    test "an attempt without an output is returned as it is" do
+      close = AfterGoalAttempt.by_person(7)
+
+      assert AfterGoalAttempt.clean(close) == close
+    end
+
+    test "the limit is 2,000 characters" do
+      long = %{"output" => String.duplicate("a ", 5_000)}
+
+      assert AfterGoalAttempt.max_output_length() == 2_000
+      assert String.length(AfterGoalAttempt.clean(long)["output"]) == 2_000
+    end
+  end
 end

@@ -512,7 +512,7 @@ defmodule Kanban.Notifications.EventsTest do
       log =
         capture_log([level: :warning], fn ->
           assert {:ok, reported} = Tasks.report_after_goal(goal, @fail)
-          assert reported.after_goal_attempts == [@fail]
+          assert [%{"exit_code" => 1, "duration_ms" => 500}] = reported.after_goal_attempts
         end)
 
       for event <- [:after_goal_failed, :agent_hook_failed],
