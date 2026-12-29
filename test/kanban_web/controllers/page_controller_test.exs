@@ -341,7 +341,7 @@ defmodule KanbanWeb.PageControllerTest do
   for {path, localized, english} <- [
         {"/terms", "21. Oktober 2026", "October 21, 2026"},
         {"/acceptable-use", "11. Juni 2026", "June 11, 2026"},
-        {"/privacy", "9. Dezember 2026", "December 9, 2026"},
+        {"/privacy", "29. Dezember 2026", "December 29, 2026"},
         {"/security", "14. Mai 2026", "May 14, 2026"}
       ] do
     test "GET #{path} shows the Last updated date with a German month under de", %{conn: conn} do
@@ -677,6 +677,7 @@ defmodule KanbanWeb.PageControllerTest do
 
       assert headings == [
                "Information we collect",
+               "Mobile apps",
                "How we use your information",
                "Data sharing",
                "Data retention",
@@ -2326,13 +2327,13 @@ defmodule KanbanWeb.PageControllerTest do
     @no_advertising "We do not run advertising on Stride."
     @no_ad_cookies "We do not use third-party advertising or analytics cookies."
     @google_ads_dates %{
-      "en" => "December 9, 2026",
-      "de" => "9. Dezember 2026",
-      "es" => "9 de diciembre de 2026",
-      "fr" => "9 décembre 2026",
-      "ja" => "2026年12月9日",
-      "pt" => "9 de dezembro de 2026",
-      "zh" => "2026年12月9日"
+      "en" => "December 29, 2026",
+      "de" => "29. Dezember 2026",
+      "es" => "29 de diciembre de 2026",
+      "fr" => "29 décembre 2026",
+      "ja" => "2026年12月29日",
+      "pt" => "29 de dezembro de 2026",
+      "zh" => "2026年12月29日"
     }
 
     setup do
@@ -2367,8 +2368,18 @@ defmodule KanbanWeb.PageControllerTest do
 
       assert text =~ @no_advertising
       assert text =~ @no_ad_cookies
-      assert text =~ "Last updated: December 9, 2026"
-      refute text =~ "Google"
+      assert text =~ "Last updated: December 29, 2026"
+
+      # Google is named only where it delivers the mobile app's notifications.
+      blocks =
+        document
+        |> LazyHTML.query(
+          "main section:not(#privacy-mobile-apps) h2, main section:not(#privacy-mobile-apps) p, main section:not(#privacy-mobile-apps) li:not(#privacy-sharing-notifications)"
+        )
+        |> Enum.map(&squished/1)
+
+      assert length(blocks) > 20
+      assert Enum.filter(blocks, &(&1 =~ "Google")) == []
       refute text =~ "_gcl"
 
       for id <-
@@ -2406,7 +2417,7 @@ defmodule KanbanWeb.PageControllerTest do
 
       sharing = document |> LazyHTML.query("li#privacy-sharing-google") |> squished()
       assert sharing =~ ~r/^\s*Google — if you accept ad measurement/u
-      assert sharing =~ "never receives your email address"
+      assert sharing =~ "Ad measurement never sends Google your email address"
 
       for id <- ~w(privacy-advertising privacy-cookies) do
         assert document
@@ -2430,7 +2441,7 @@ defmodule KanbanWeb.PageControllerTest do
       assert text =~ "We advertise Stride through Google Ads, but we show no ads in Stride."
       assert text =~ "Our analytics use no cookies."
       assert text =~ "Google Ads also sets advertising cookies"
-      assert text =~ "Last updated: December 9, 2026"
+      assert text =~ "Last updated: December 29, 2026"
     end
 
     test "docs/analytics.md still describes Umami as it runs" do

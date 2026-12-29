@@ -29,6 +29,10 @@ internal class StrideWeb(server: ServerConfig) {
 
     /** The web's list of the person's devices, on their own settings page. */
     val devices: String = "$origin/users/settings?section=devices"
+    val privacyPolicy: String = "$origin/privacy"
+
+    /** Where the person deletes their account, on their own settings page. */
+    val deleteAccount: String = "$origin/users/settings?section=danger_zone"
 
     /** The web's Review page on [taskId], marked `web=1` as the iOS app's link is, so it stays on the web. */
     fun review(taskId: Int): String = "$origin/review?task=$taskId&web=1"

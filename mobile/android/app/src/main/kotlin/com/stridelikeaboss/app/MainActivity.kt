@@ -155,6 +155,12 @@ internal class MainActivity : FragmentActivity() {
         )
 
         override fun openDevices() = start(WebFallback.customTab(this@MainActivity, StrideWeb(server).devices))
+
+        override fun openPrivacyPolicy() =
+            start(WebFallback.customTab(this@MainActivity, StrideWeb(server).privacyPolicy))
+
+        override fun openDeleteAccount() =
+            start(WebFallback.customTab(this@MainActivity, StrideWeb(server).deleteAccount))
     }
     internal val navigator = NowNavigator { destination ->
         when (destination) {

@@ -2798,3 +2798,21 @@ msgstr "Ein Agent, dem Sie folgen, wartet seit 2 Min. auf Sie"
 msgctxt "notify_every_detail"
 msgid "Also finished reviews and goals, target changes, mentions and waiting agents"
 msgstr "Auch abgeschlossene Überprüfungen und Ziele, Änderungen an Zielvorgaben, Erwähnungen und wartende Agenten"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_delete_account"
+msgid "Delete your account"
+msgstr "Ihr Konto löschen"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_privacy_policy"
+msgid "Privacy Policy"
+msgstr "Datenschutzerklärung"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_account"
+msgid "Account"
+msgstr "Konto"

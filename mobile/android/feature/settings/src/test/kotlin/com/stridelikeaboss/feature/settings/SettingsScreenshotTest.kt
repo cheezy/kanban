@@ -193,10 +193,10 @@ class SettingsScreenshotTest {
 
     private companion object {
         // Tall enough for the whole list, so nothing past the window's edge is left out of the image.
-        const val PHONE = "w411dp-h1900dp-xhdpi"
-        const val TABLET = "w1280dp-h1800dp-xhdpi"
-        const val GERMAN_PHONE = "de-w411dp-h4600dp-xhdpi"
-        const val GERMAN_TABLET = "de-w1280dp-h3800dp-xhdpi"
+        const val PHONE = "w411dp-h2100dp-xhdpi"
+        const val TABLET = "w1280dp-h2000dp-xhdpi"
+        const val GERMAN_PHONE = "de-w411dp-h4900dp-xhdpi"
+        const val GERMAN_TABLET = "de-w1280dp-h4100dp-xhdpi"
         const val LARGEST = 2f
 
         val CLOCK = SettingsClock(is24Hour = true, zone = TimeZone.getTimeZone("Europe/London"))

@@ -373,11 +373,13 @@
     <string name="review_verdict_passed">通过</string>
     <string name="review_verdicts">评审结论</string>
     <string name="review_workspace_pick">选择一个审查，即可并排查看其规格和差异。</string>
+    <string name="settings_account">账户</string>
     <string name="settings_android_sounds">在 Android 设置中管理每个事件的声音和振动</string>
     <string name="settings_cancel">取消</string>
     <string name="settings_custom">自定义</string>
     <string name="settings_custom_detail">下方的开关不符合任何预设</string>
     <string name="settings_decisions">需要决定</string>
+    <string name="settings_delete_account">删除您的账户</string>
     <string name="settings_event_after_goal_failed">目标钩子执行失败</string>
     <string name="settings_event_after_goal_failed_detail">after_goal 钩子未完成</string>
     <string name="settings_event_agent_waiting">智能体等待中</string>
@@ -405,6 +407,7 @@
     <string name="settings_notify_me">通知我</string>
     <string name="settings_offline_nothing">你处于离线状态，此设备上还没有保存任何设置。</string>
     <string name="settings_plan_required">通知设置属于组织套餐的功能。</string>
+    <string name="settings_privacy_policy">隐私政策</string>
     <string name="settings_quiet_ends">结束</string>
     <string name="settings_quiet_same_time">免打扰时段的开始和结束时间不能相同，因此该更改未保存。</string>
     <string name="settings_quiet_starts">开始</string>

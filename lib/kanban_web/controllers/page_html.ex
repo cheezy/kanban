@@ -10,6 +10,7 @@ defmodule KanbanWeb.PageHTML do
   import KanbanWeb.MarketingClosing
   import KanbanWeb.MarketingComponents
   import KanbanWeb.MarketingHitmeBand
+  import KanbanWeb.PrivacyMobileApps, only: [privacy_mobile_apps: 1]
   import KanbanWeb.ReleaseSignupForm, only: [release_signup_form: 1]
   import KanbanWeb.SeoComponents, only: [structured_data: 1]
 

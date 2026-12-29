@@ -109,6 +109,22 @@ internal fun DeviceGroup(state: SettingsUiState, actions: SettingsActions, clock
     )
 }
 
+/** The way to the privacy policy and to deleting the account, both on the web; Google Play asks for them in the app. */
+@Composable
+internal fun AccountGroup(actions: SettingsActions) {
+    GroupHeading(stringResource(DesignR.string.settings_account))
+    LinkRow(
+        stringResource(DesignR.string.settings_privacy_policy),
+        actions.openPrivacyPolicy,
+        Modifier.testTag(SettingsTags.PRIVACY_POLICY)
+    )
+    LinkRow(
+        stringResource(DesignR.string.settings_delete_account),
+        actions.openDeleteAccount,
+        Modifier.testTag(SettingsTags.DELETE_ACCOUNT)
+    )
+}
+
 /** The board's `.group-h`. */
 @Composable
 private fun GroupHeading(text: String) {

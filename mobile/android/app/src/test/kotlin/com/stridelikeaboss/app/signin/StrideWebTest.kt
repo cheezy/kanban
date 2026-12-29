@@ -50,4 +50,14 @@ class StrideWebTest {
     fun `the person's devices open on their section of the web's settings`() {
         assertEquals("https://www.stridelikeaboss.com/users/settings?section=devices", web.devices)
     }
+
+    @Test
+    fun `the privacy policy opens on its public page`() {
+        assertEquals("https://www.stridelikeaboss.com/privacy", web.privacyPolicy)
+    }
+
+    @Test
+    fun `deleting the account opens on its section of the web's settings`() {
+        assertEquals("https://www.stridelikeaboss.com/users/settings?section=danger_zone", web.deleteAccount)
+    }
 }

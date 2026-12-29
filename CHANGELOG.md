@@ -53,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The privacy policy covers the mobile apps.** The [privacy policy](https://www.stridelikeaboss.com/privacy) has a new **Mobile apps** section: what your phone or tablet sends when you sign in, what a notification contains, that Apple or Google delivers it, what the app keeps on the device, and how to delete your account. The sentences about Google Ads now say what ad measurement sends, since Google also delivers notifications to Android.
 - **What needs you comes first in the apps' Agents tab.** The Stride apps now list your agents in the order of the tiles on the Agents page (`/agents`): an agent that waits for you, then a failed hook, a silent or stuck agent, a task waiting for review, the agents that work, the ones between tasks and last the idle ones. Until now the most recently active agent was first, so the one that needed you could be far down the list. The new order works in the version of the app you have. `GET /api/me/agents` returns the agents in this order with the same fields as before.
 - **The Agents page fits more finished and upcoming tasks on the screen.** The rows of **Finished today** and **Up next** now sit close together on a tablet or computer. On a phone they keep their height, so they stay easy to tap.
 - **Live pages send much less data.** What a live page receives while it is open is now compressed. A refresh of an Agents page with 40 working agents went from about 290 KB to 7 KB, which helps most on a slow connection.

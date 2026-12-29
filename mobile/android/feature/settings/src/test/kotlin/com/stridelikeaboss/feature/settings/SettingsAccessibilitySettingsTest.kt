@@ -72,7 +72,9 @@ class SettingsAccessibilitySettingsTest {
             retry = {},
             signOut = {},
             openNotificationSettings = {},
-            openDevices = {}
+            openDevices = {},
+            openPrivacyPolicy = {},
+            openDeleteAccount = {}
         )
         SettingsScreen(state, actions, SettingsClock(is24Hour = true, TimeZone.getTimeZone("Europe/London")))
     }

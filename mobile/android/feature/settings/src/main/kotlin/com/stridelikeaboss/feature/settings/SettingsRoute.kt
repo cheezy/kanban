@@ -21,6 +21,12 @@ public interface SettingsNavigator {
 
     /** Opens the web's list of the person's devices. */
     public fun openDevices()
+
+    /** Opens the web's privacy policy, which reads without signing in. */
+    public fun openPrivacyPolicy()
+
+    /** Opens the web page the person deletes their account on. */
+    public fun openDeleteAccount()
 }
 
 /** Settings over [viewModel], a screen of its own with its bar, which leads on through [navigator]. */
@@ -46,7 +52,9 @@ public fun SettingsRoute(viewModel: SettingsViewModel, navigator: SettingsNaviga
             retry = viewModel::retry,
             signOut = viewModel::signOut,
             openNotificationSettings = { leads.openNotificationSettings() },
-            openDevices = { leads.openDevices() }
+            openDevices = { leads.openDevices() },
+            openPrivacyPolicy = { leads.openPrivacyPolicy() },
+            openDeleteAccount = { leads.openDeleteAccount() }
         )
     }
     BackHandler(enabled = state.signingOut) {

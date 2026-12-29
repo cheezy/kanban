@@ -37,6 +37,11 @@ opens, when it closes and when nobody is signed in any more, through
 - **This device**: its model and the day it signed in, with "your admin can
   sign it out" for a member of an Organization who is not its admin; **Sign out
   of this device**; and a link to the web's device list.
+- **Account**: **Privacy Policy** opens the web's `/privacy`, and **Delete your
+  account** opens the web's Delete account section
+  (`/users/settings?section=danger_zone`). Google Play asks for both inside an
+  app whose sign-in leads to a sign-up. They show in every state, offline too,
+  and open in the browser, where the person may have to sign in again.
 - A line saying that language and light or dark follow Android's settings.
 
 Times follow the phone's 12- or 24-hour setting, read again on each return to

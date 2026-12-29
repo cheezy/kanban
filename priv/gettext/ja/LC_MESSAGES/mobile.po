@@ -2751,3 +2751,21 @@ msgstr "フォロー中のエージェントが 2 分間あなたを待ってい
 msgctxt "notify_every_detail"
 msgid "Also finished reviews and goals, target changes, mentions and waiting agents"
 msgstr "完了したレビューとゴール、ターゲットの変化、メンション、待機中のエージェントも通知します"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_delete_account"
+msgid "Delete your account"
+msgstr "アカウントの削除"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_privacy_policy"
+msgid "Privacy Policy"
+msgstr "プライバシーポリシー"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_account"
+msgid "Account"
+msgstr "アカウント"

@@ -16825,11 +16825,6 @@ msgstr "如果您同意，这些页面会加载 Google 的代码，Google Ads �
 
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
-msgid "It never receives your email address, account details or workspace content."
-msgstr "它绝不会收到您的电子邮件地址、账户详情或工作区内容。"
-
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
 msgid "Nothing is loaded from Google, and no Google cookie is set, until you accept."
 msgstr "在您同意之前，不会从 Google 加载任何内容，也不会设置任何 Google cookie。"
 
@@ -16877,11 +16872,6 @@ msgstr "我们不会将您工作区中的内容用于训练 AI 模型。"
 #, elixir-autogen, elixir-format
 msgid "We measure our ads only as described in Google Ads measurement above."
 msgstr "我们仅按上文“Google Ads 效果衡量”中所述的方式衡量我们的广告。"
-
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
-msgid "We never use this for personalized ads or remarketing, and we never send Google your email address, your account details, or any board or task data."
-msgstr "我们绝不会将其用于个性化广告或再营销，也绝不会向 Google 发送您的电子邮件地址、账户详情或任何看板或任务数据。"
 
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
@@ -18538,11 +18528,6 @@ msgstr "法律事务不会阻止你删除账户：账户仍会被删除。"
 #, elixir-autogen, elixir-format
 msgid "An Organization may keep its data, including its audit events and a record of who wrote what, for as long as a legal matter requires."
 msgstr "组织可以在法律事务需要的期间内保留其数据，包括其审计事件以及谁写了什么的记录。"
-
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
-msgid "December 9, 2026"
-msgstr "2026年12月9日"
 
 #: lib/kanban_web/controllers/page_html/pricing.html.heex
 #, elixir-autogen, elixir-format
@@ -23570,3 +23555,123 @@ msgstr "%{identifier} 的 %{hook} 钩子执行失败"
 #, elixir-autogen, elixir-format
 msgid "A hook failed on %{identifier}"
 msgstr "%{identifier} 的一个钩子执行失败"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid " — if you allow notifications in our mobile app, Apple or Google delivers them and receives the data described in Mobile apps above."
+msgstr " — 如果您在我们的移动应用中允许通知，Apple 或 Google 会递送通知，并收到上文“移动应用”中所述的数据。"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "A notification never contains code, comments, review notes or your email address, and an Organization can have the titles and names left out."
+msgstr "通知绝不会包含代码、评论、审查备注或您的电子邮件地址，Organization 还可以要求省略标题和名称。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Ad measurement never sends Google your email address, account details or workspace content."
+msgstr "广告效果衡量绝不会向 Google 发送您的电子邮件地址、账户详情或工作区内容。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Apple and Google notification services"
+msgstr "Apple 和 Google 的通知服务"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "Apple or Google receives the token and the notification: what happened, the identifier and title of the task or goal or the name and date of the target, counts such as how many decisions wait for you, and the internal numbers the app needs to open the right screen."
+msgstr "Apple 或 Google 会收到该令牌和通知内容：发生了什么、任务或目标的标识符和标题，或者交付目标的名称和日期、等待您处理的决定数量等计数，以及应用打开正确页面所需的内部编号。"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "Data retention below says what we delete, what we keep and for how long."
+msgstr "下文“数据保留”说明了我们删除什么、保留什么以及保留多久。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "December 29, 2026"
+msgstr "2026年12月29日"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "Deleting your account and its data:"
+msgstr "删除您的账户及其数据："
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "If you allow notifications, the app also sends us a token that identifies your device to Apple's or Google's notification service, and that service delivers our notifications."
+msgstr "如果您允许通知，应用还会向我们发送一个令牌，用于在 Apple 或 Google 的通知服务中识别您的设备，并由该服务递送我们的通知。"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "If you belong to an Organization, its org-admins can see your signed-in devices and sign them out."
+msgstr "如果您属于某个 Organization，其组织管理员可以查看您已登录的设备并将其退出登录。"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "Mobile apps"
+msgstr "移动应用"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "Open Delete account"
+msgstr "打开“删除账户”"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "Sign in at stridelikeaboss.com, open Delete account in your account settings and follow the steps there, or email privacy@letstango.ca from the address of your account and we will delete it for you."
+msgstr "登录 stridelikeaboss.com，在账户设置中打开“删除账户”并按照其中的步骤操作，或者使用您账户的邮箱地址发送电子邮件至 privacy@letstango.ca，我们会为您删除账户。"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "The app confirms your approvals with a key it makes on your device: we receive only the public half of that key."
+msgstr "应用使用在您设备上生成的密钥来确认您的批准：我们只会收到该密钥的公开部分。"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "The app keeps your sign-in and a copy of recent workspace data on your device, so you can read it offline, and removes both when you sign out."
+msgstr "应用会在您的设备上保存您的登录状态和近期工作区数据的副本，以便您离线阅读，并在您退出登录时将两者移除。"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "The app works with the same account and workspace data as the website, and it contains no advertising, analytics or crash reporting."
+msgstr "该应用使用与网站相同的账户和工作区数据，不包含广告、访问分析或崩溃报告。"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "This policy also covers our app for iPhone, iPad and Android, Stride: Kanban for AI Agents."
+msgstr "本政策也适用于我们面向 iPhone、iPad 和 Android 的应用 Stride: Kanban for AI Agents。"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "We also record when the device was last used, and our security log records the IP address you signed in from."
+msgstr "我们还会记录设备上次使用的时间，我们的安全日志会记录您登录时的 IP 地址。"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "We keep the record of a device you signed out, without its token, until you delete your account."
+msgstr "对于您已退出登录的设备，我们会保留其记录（不含令牌），直到您删除账户。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We never use this for personalized ads or remarketing, and it never sends Google your email address, your account details, or any board or task data."
+msgstr "我们绝不会将其用于个性化广告或再营销，它也绝不会向 Google 发送您的电子邮件地址、账户详情或任何看板或任务数据。"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "We use this to keep you signed in, to show you your devices in your account settings, and to send notifications in your language and at the right time."
+msgstr "我们使用这些信息来保持您的登录状态、在账户设置中向您显示您的设备，并以您的语言在合适的时间发送通知。"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "When you sign in, the app sends us your device's name and model, whether it is a phone or a tablet, the versions of its operating system and of the app, its language and its time zone."
+msgstr "您登录时，应用会向我们发送您设备的名称和型号、设备是手机还是平板电脑、操作系统和应用的版本，以及设备的语言和时区。"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "You can turn notifications off in your device's settings at any time, and signing out of the app deletes the token from our servers."
+msgstr "您可以随时在设备的设置中关闭通知；在应用中退出登录会从我们的服务器上删除该令牌。"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "Your device checks your face, fingerprint or screen lock itself, and we never receive them."
+msgstr "您的面容、指纹或屏幕锁定由设备自行验证，我们绝不会收到这些信息。"

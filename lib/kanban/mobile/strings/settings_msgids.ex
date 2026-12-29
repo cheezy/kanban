@@ -128,6 +128,9 @@ defmodule Kanban.Mobile.Strings.SettingsMsgids do
         "Signed in %{date} · your admin can sign it out"
       ),
       dpgettext_noop("mobile", "settings_manage_devices", "Manage your other devices on the web"),
+      dpgettext_noop("mobile", "settings_account", "Account"),
+      dpgettext_noop("mobile", "settings_privacy_policy", "Privacy Policy"),
+      dpgettext_noop("mobile", "settings_delete_account", "Delete your account"),
       dpgettext_noop("mobile", "settings_sign_out", "Sign out of this device"),
       dpgettext_noop("mobile", "settings_sign_out_title", "Sign out of this device?"),
       dpgettext_noop(

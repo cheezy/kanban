@@ -56,9 +56,11 @@ class SettingsRouteTest {
         show()
         compose.onNodeWithTag(SettingsTags.SOUNDS).performClick()
         compose.onNodeWithTag(SettingsTags.DEVICES).performClick()
+        compose.onNodeWithTag(SettingsTags.PRIVACY_POLICY).performClick()
+        compose.onNodeWithTag(SettingsTags.DELETE_ACCOUNT).performClick()
         compose.onNodeWithText("Sam Rivera").assertExists()
 
-        assertEquals(listOf("notification settings", "devices"), left)
+        assertEquals(listOf("notification settings", "devices", "privacy policy", "delete account"), left)
     }
 
     @Test
@@ -200,6 +202,14 @@ class SettingsRouteTest {
 
             override fun openDevices() {
                 left += "devices"
+            }
+
+            override fun openPrivacyPolicy() {
+                left += "privacy policy"
+            }
+
+            override fun openDeleteAccount() {
+                left += "delete account"
             }
         }
         compose.setContent { StrideTheme(darkTheme = false) { SettingsRoute(viewModel, navigator) } }

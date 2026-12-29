@@ -18,6 +18,8 @@ internal object SettingsTags {
     const val DEVICE = "settings-device"
     const val SIGN_OUT = "settings-sign-out"
     const val DEVICES = "settings-manage-devices"
+    const val PRIVACY_POLICY = "settings-privacy-policy"
+    const val DELETE_ACCOUNT = "settings-delete-account"
     const val TIME_PICKER = "settings-time-picker"
     const val TIME_SAVE = "settings-time-save"
     const val ZONE_SEARCH = "settings-zone-search"

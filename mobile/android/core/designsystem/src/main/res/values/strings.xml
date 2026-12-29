@@ -414,11 +414,13 @@
     <string name="review_verdict_passed">Passed</string>
     <string name="review_verdicts">Reviewer verdicts</string>
     <string name="review_workspace_pick">Pick a review to see its spec beside its diff.</string>
+    <string name="settings_account">Account</string>
     <string name="settings_android_sounds">Sound and vibration for each event in Android settings</string>
     <string name="settings_cancel">Cancel</string>
     <string name="settings_custom">Custom</string>
     <string name="settings_custom_detail">Your switches below follow neither preset</string>
     <string name="settings_decisions">Decisions</string>
+    <string name="settings_delete_account">Delete your account</string>
     <string name="settings_event_after_goal_failed">Goal hook failed</string>
     <string name="settings_event_after_goal_failed_detail">The after_goal hook did not finish</string>
     <string name="settings_event_agent_waiting">Agent waiting</string>
@@ -446,6 +448,7 @@
     <string name="settings_notify_me">Notify me</string>
     <string name="settings_offline_nothing">You\'re offline, and no settings are saved on this device yet.</string>
     <string name="settings_plan_required">Notification settings are part of the Organization plan.</string>
+    <string name="settings_privacy_policy">Privacy Policy</string>
     <string name="settings_quiet_ends">Ends</string>
     <string name="settings_quiet_same_time">Quiet hours can\'t start and end at the same time, so that change wasn\'t saved.</string>
     <string name="settings_quiet_starts">Starts</string>

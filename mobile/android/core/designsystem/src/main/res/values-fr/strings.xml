@@ -414,11 +414,13 @@
     <string name="review_verdict_passed">Réussi</string>
     <string name="review_verdicts">Verdicts du relecteur</string>
     <string name="review_workspace_pick">Choisissez une révision pour voir sa spécification à côté de son diff.</string>
+    <string name="settings_account">Compte</string>
     <string name="settings_android_sounds">Son et vibration de chaque événement dans les paramètres Android</string>
     <string name="settings_cancel">Annuler</string>
     <string name="settings_custom">Personnalisé</string>
     <string name="settings_custom_detail">Vos interrupteurs ci-dessous ne suivent aucun préréglage</string>
     <string name="settings_decisions">Décisions</string>
+    <string name="settings_delete_account">Supprimer votre compte</string>
     <string name="settings_event_after_goal_failed">Échec du hook de l’objectif</string>
     <string name="settings_event_after_goal_failed_detail">Le hook after_goal ne s’est pas terminé</string>
     <string name="settings_event_agent_waiting">Agent en attente</string>
@@ -446,6 +448,7 @@
     <string name="settings_notify_me">M’avertir pour</string>
     <string name="settings_offline_nothing">Vous êtes hors ligne et aucun paramètre n’est encore enregistré sur cet appareil.</string>
     <string name="settings_plan_required">Les réglages de notifications font partie de l’offre Organisation.</string>
+    <string name="settings_privacy_policy">Politique de confidentialité</string>
     <string name="settings_quiet_ends">Fin</string>
     <string name="settings_quiet_same_time">Les heures calmes ne peuvent pas commencer et finir à la même heure, donc cette modification n’a pas été enregistrée.</string>
     <string name="settings_quiet_starts">Début</string>

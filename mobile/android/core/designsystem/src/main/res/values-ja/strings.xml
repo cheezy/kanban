@@ -373,11 +373,13 @@
     <string name="review_verdict_passed">合格</string>
     <string name="review_verdicts">レビュアーの判定</string>
     <string name="review_workspace_pick">レビューを選ぶと、仕様と差分が並んで表示されます。</string>
+    <string name="settings_account">アカウント</string>
     <string name="settings_android_sounds">Android の設定で各イベントの音とバイブレーションを変更</string>
     <string name="settings_cancel">キャンセル</string>
     <string name="settings_custom">カスタム</string>
     <string name="settings_custom_detail">下のスイッチはどちらのプリセットとも一致しません</string>
     <string name="settings_decisions">判断が必要なこと</string>
+    <string name="settings_delete_account">アカウントの削除</string>
     <string name="settings_event_after_goal_failed">ゴールのフックが失敗しました</string>
     <string name="settings_event_after_goal_failed_detail">after_goal フックが完了しませんでした</string>
     <string name="settings_event_agent_waiting">エージェントが待機中</string>
@@ -405,6 +407,7 @@
     <string name="settings_notify_me">通知する内容</string>
     <string name="settings_offline_nothing">オフラインです。このデバイスにはまだ設定が保存されていません。</string>
     <string name="settings_plan_required">通知の設定は組織プランで利用できます。</string>
+    <string name="settings_privacy_policy">プライバシーポリシー</string>
     <string name="settings_quiet_ends">終了</string>
     <string name="settings_quiet_same_time">おやすみ時間の開始と終了を同じ時刻にすることはできないため、その変更は保存されませんでした。</string>
     <string name="settings_quiet_starts">開始</string>

@@ -38,7 +38,7 @@ android {
         applicationId = "com.stridelikeaboss.app"
         // An upload to Google Play takes the next code after the highest on any
         // of its tracks (StrideRelease.kt), or this one when it is higher.
-        versionCode = 2
+        versionCode = 3
         versionName = "1.0.0"
     }
 

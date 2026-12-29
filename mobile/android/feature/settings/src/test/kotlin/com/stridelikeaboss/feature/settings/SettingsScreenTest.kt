@@ -163,6 +163,40 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `the account's links send their own`() {
+        show(loaded)
+        compose.onNodeWithText("Privacy Policy").performClick()
+        compose.onNodeWithText("Delete your account").performClick()
+
+        assertEquals(listOf<Any>("privacy policy", "delete account"), sent)
+    }
+
+    @Test
+    fun `offline the account's links still lead on`() {
+        show(loaded.copy(online = false))
+        compose.onNodeWithTag(SettingsTags.PRIVACY_POLICY).assertIsEnabled().performClick()
+        compose.onNodeWithTag(SettingsTags.DELETE_ACCOUNT).assertIsEnabled().performClick()
+
+        assertEquals(listOf<Any>("privacy policy", "delete account"), sent)
+    }
+
+    @Test
+    fun `the account's links show while nothing has been read yet`() {
+        show(SettingsUiState())
+
+        compose.onNodeWithTag(SettingsTags.PRIVACY_POLICY).assertIsEnabled()
+        compose.onNodeWithTag(SettingsTags.DELETE_ACCOUNT).assertIsEnabled()
+    }
+
+    @Test
+    fun `the account's links show after a failed first read`() {
+        show(SettingsUiState(account = SAM, lastLoadFailed = true))
+
+        compose.onNodeWithTag(SettingsTags.PRIVACY_POLICY).assertIsEnabled()
+        compose.onNodeWithTag(SettingsTags.DELETE_ACCOUNT).assertIsEnabled()
+    }
+
+    @Test
     fun `the sign-out question signs out only when it is answered so`() {
         show(loaded.copy(dialog = SettingsDialog.SIGN_OUT))
         compose.onNodeWithText("Sign out of this device?").assertExists()
@@ -304,7 +338,7 @@ class SettingsScreenTest {
         show(loaded)
 
         assertEquals(
-            setOf("Settings", "Notify me", "Decisions", "Updates", "This device"),
+            setOf("Settings", "Notify me", "Decisions", "Updates", "This device", "Account"),
             compose.onAllNodes(isHeading()).fetchSemanticsNodes().map { node ->
                 node.config[SemanticsProperties.Text].single().text
             }.toSet()
@@ -459,6 +493,8 @@ class SettingsScreenTest {
         compose.onNodeWithContentDescription("Back to Now").assertHeightIsAtLeast(48.dp)
         compose.onNodeWithTag(SettingsTags.DEVICES).assertHeightIsAtLeast(48.dp)
         compose.onNodeWithTag(SettingsTags.SIGN_OUT).assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithTag(SettingsTags.PRIVACY_POLICY).assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithTag(SettingsTags.DELETE_ACCOUNT).assertHeightIsAtLeast(48.dp)
     }
 
     private val hasLayout = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
@@ -490,7 +526,9 @@ class SettingsScreenTest {
             retry = { sent += "retry" },
             signOut = { sent += "signOut" },
             openNotificationSettings = { sent += "sounds" },
-            openDevices = { sent += "devices" }
+            openDevices = { sent += "devices" },
+            openPrivacyPolicy = { sent += "privacy policy" },
+            openDeleteAccount = { sent += "delete account" }
         )
         val clock = SettingsClock(is24Hour, TimeZone.getTimeZone("Europe/London"))
         compose.setContent {

@@ -52,14 +52,16 @@ internal class SettingsActions(
     val retry: () -> Unit = {},
     val signOut: () -> Unit = {},
     val openNotificationSettings: () -> Unit = {},
-    val openDevices: () -> Unit = {}
+    val openDevices: () -> Unit = {},
+    val openPrivacyPolicy: () -> Unit = {},
+    val openDeleteAccount: () -> Unit = {}
 )
 
 /**
  * Settings, as the design's AndroidSettings draws it: a pushed screen on the
- * sunken surface with a back arrow to Now. The person, this device and Sign
- * out show in every state; the notification settings between them only when
- * there are any.
+ * sunken surface with a back arrow to Now, and under it the account's links,
+ * which the board does not draw. All but the notification settings, which
+ * show only when there are any, shows in every state.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,6 +97,7 @@ internal fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, cl
                 state.account?.let { account -> AccountRow(account) }
                 SettingsBody(state, actions, clock)
                 DeviceGroup(state, actions, clock)
+                AccountGroup(actions)
                 Text(
                     text = stringResource(DesignR.string.settings_follows_android),
                     color = StrideTheme.colors.ink3,

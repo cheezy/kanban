@@ -92,6 +92,30 @@ class SettingsActivityTest {
     }
 
     @Test
+    fun `Privacy Policy opens on the web in a Custom Tab`() {
+        app.installBrowser("org.example.browser", customTabs = true)
+        openSettings().use {
+            press(app.getString(DesignR.string.settings_privacy_policy))
+
+            val started = shadowOf(app).nextStartedActivity
+            assertEquals("${BuildConfig.STRIDE_SERVER_URL}/privacy", started.dataString)
+            assertTrue(started.hasExtra(CustomTabsIntent.EXTRA_SESSION))
+        }
+    }
+
+    @Test
+    fun `Delete your account opens its section of the web's settings in a Custom Tab`() {
+        app.installBrowser("org.example.browser", customTabs = true)
+        openSettings().use {
+            press(app.getString(DesignR.string.settings_delete_account))
+
+            val started = shadowOf(app).nextStartedActivity
+            assertEquals("${BuildConfig.STRIDE_SERVER_URL}/users/settings?section=danger_zone", started.dataString)
+            assertTrue(started.hasExtra(CustomTabsIntent.EXTRA_SESSION))
+        }
+    }
+
+    @Test
     fun `a new configuration keeps Settings open`() {
         openSettings().use { scenario ->
             scenario.recreate()

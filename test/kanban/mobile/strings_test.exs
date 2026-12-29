@@ -58,7 +58,8 @@ defmodule Kanban.Mobile.StringsTest do
   # The Android Agents screen's goal count and the notice for its Goals
   # side, which opens in a later version (W2849).
   # The Android Settings' link to the app's notification settings and its note
-  # on the language and theme (W2857).
+  # on the language and theme (W2857), and the heading over its privacy policy
+  # and account deletion links, which Google Play asks for.
   @app_only ~w(
     shell_back shell_back_to_now shell_back_to_review shell_back_to_boards
     shell_back_to_targets shell_back_to_target
@@ -150,7 +151,7 @@ defmodule Kanban.Mobile.StringsTest do
     settings_event_task_reviewed_detail settings_event_goal_completed_detail
     settings_event_agent_waiting settings_event_agent_waiting_detail
     settings_event_target_status_changed_detail settings_event_mentioned_detail
-    settings_android_sounds settings_follows_android
+    settings_android_sounds settings_follows_android settings_account
     settings_system_sounds settings_this_device settings_signed_in settings_signed_in_admin
     settings_manage_devices settings_sign_out settings_sign_out_title settings_sign_out_message
     settings_signing_out settings_follows_ios settings_not_saved settings_quiet_same_time
@@ -269,7 +270,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 402
+      assert length(pot_keys(:string)) == 405
       assert length(pot_keys(:plural)) == 47
 
       lacking_a_string =
@@ -312,7 +313,7 @@ defmodule Kanban.Mobile.StringsTest do
             key
           end
 
-        assert length(compared) == 67, "#{locale} compared only #{length(compared)} strings"
+        assert length(compared) == 69, "#{locale} compared only #{length(compared)} strings"
       end
     end
 

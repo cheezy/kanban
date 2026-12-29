@@ -318,6 +318,11 @@ until it has run a closed test
 1. Finish the app's setup in the Play Console: the store listing, the privacy
    policy, the Data safety form, the content rating and the target audience.
    Closed testing needs them, and internal testing does not.
+   The privacy policy is `https://www.stridelikeaboss.com/privacy`, and the
+   account deletion link the Data safety form asks for is
+   `https://www.stridelikeaboss.com/privacy#privacy-account-deletion`. Both
+   read without signing in, and the app's Settings leads to the policy and to
+   Delete account.
 2. Promote a build from internal testing to a **closed testing** track.
 3. Have at least 12 testers opted in for 14 days in a row. A tester who opts
    out and in again starts over, so invite more than 12.

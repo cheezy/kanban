@@ -16918,11 +16918,6 @@ msgstr "Wenn Sie zustimmen, laden diese Seiten das Google-Tag, und Google Ads se
 
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
-msgid "It never receives your email address, account details or workspace content."
-msgstr "Google erhält nie Ihre E-Mail-Adresse, Ihre Kontodaten oder Ihre Workspace-Inhalte."
-
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
 msgid "Nothing is loaded from Google, and no Google cookie is set, until you accept."
 msgstr "Bevor Sie zustimmen, wird nichts von Google geladen und kein Google-Cookie gesetzt."
 
@@ -16970,11 +16965,6 @@ msgstr "Wir verwenden Ihre Workspace-Inhalte nicht zum Training von KI-Modellen.
 #, elixir-autogen, elixir-format
 msgid "We measure our ads only as described in Google Ads measurement above."
 msgstr "Wir messen unsere Anzeigen nur wie oben unter „Google-Ads-Messung“ beschrieben."
-
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
-msgid "We never use this for personalized ads or remarketing, and we never send Google your email address, your account details, or any board or task data."
-msgstr "Wir verwenden dies nie für personalisierte Werbung oder Remarketing, und wir senden Google nie Ihre E-Mail-Adresse, Ihre Kontodaten oder Daten aus Boards oder Aufgaben."
 
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
@@ -18646,11 +18636,6 @@ msgstr "Ein Rechtsverfahren hindert Sie nicht daran, Ihr Konto zu löschen: Das 
 #, elixir-autogen, elixir-format
 msgid "An Organization may keep its data, including its audit events and a record of who wrote what, for as long as a legal matter requires."
 msgstr "Eine Organisation kann ihre Daten, einschließlich ihrer Audit-Ereignisse und eines Nachweises darüber, wer was geschrieben hat, so lange aufbewahren, wie es ein Rechtsverfahren erfordert."
-
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
-msgid "December 9, 2026"
-msgstr "9. Dezember 2026"
 
 #: lib/kanban_web/controllers/page_html/pricing.html.heex
 #, elixir-autogen, elixir-format
@@ -23745,3 +23730,123 @@ msgstr "Der Hook %{hook} ist bei %{identifier} fehlgeschlagen"
 #, elixir-autogen, elixir-format
 msgid "A hook failed on %{identifier}"
 msgstr "Ein Hook ist bei %{identifier} fehlgeschlagen"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid " — if you allow notifications in our mobile app, Apple or Google delivers them and receives the data described in Mobile apps above."
+msgstr " — wenn Sie in unserer mobilen App Benachrichtigungen erlauben, stellt Apple oder Google sie zu und erhält die oben unter „Mobile Apps“ beschriebenen Daten."
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "A notification never contains code, comments, review notes or your email address, and an Organization can have the titles and names left out."
+msgstr "Eine Benachrichtigung enthält nie Code, Kommentare, Prüfnotizen oder Ihre E-Mail-Adresse, und eine Organisation kann die Titel und Namen weglassen lassen."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Ad measurement never sends Google your email address, account details or workspace content."
+msgstr "Die Anzeigenmessung sendet Google nie Ihre E-Mail-Adresse, Ihre Kontodaten oder Ihre Workspace-Inhalte."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Apple and Google notification services"
+msgstr "Benachrichtigungsdienste von Apple und Google"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "Apple or Google receives the token and the notification: what happened, the identifier and title of the task or goal or the name and date of the target, counts such as how many decisions wait for you, and the internal numbers the app needs to open the right screen."
+msgstr "Apple oder Google erhält das Token und die Benachrichtigung: was passiert ist, die Kennung und den Titel der Aufgabe oder des Ziels oder den Namen und das Datum der Zielvorgabe, Zahlen wie die Anzahl der Entscheidungen, die auf Sie warten, und die internen Nummern, die die App braucht, um die richtige Ansicht zu öffnen."
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "Data retention below says what we delete, what we keep and for how long."
+msgstr "Unter „Datenaufbewahrung“ weiter unten steht, was wir löschen, was wir aufbewahren und wie lange."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "December 29, 2026"
+msgstr "29. Dezember 2026"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "Deleting your account and its data:"
+msgstr "Ihr Konto und dessen Daten löschen:"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "If you allow notifications, the app also sends us a token that identifies your device to Apple's or Google's notification service, and that service delivers our notifications."
+msgstr "Wenn Sie Benachrichtigungen erlauben, sendet uns die App auch ein Token, das Ihr Gerät beim Benachrichtigungsdienst von Apple oder Google identifiziert, und dieser Dienst stellt unsere Benachrichtigungen zu."
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "If you belong to an Organization, its org-admins can see your signed-in devices and sign them out."
+msgstr "Wenn Sie zu einer Organisation gehören, können deren Org-Admins Ihre angemeldeten Geräte sehen und sie abmelden."
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "Mobile apps"
+msgstr "Mobile Apps"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "Open Delete account"
+msgstr "„Konto löschen“ öffnen"
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "Sign in at stridelikeaboss.com, open Delete account in your account settings and follow the steps there, or email privacy@letstango.ca from the address of your account and we will delete it for you."
+msgstr "Melden Sie sich auf stridelikeaboss.com an, öffnen Sie in Ihren Kontoeinstellungen „Konto löschen“ und folgen Sie den Schritten dort, oder schreiben Sie von der Adresse Ihres Kontos eine E-Mail an privacy@letstango.ca, und wir löschen es für Sie."
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "The app confirms your approvals with a key it makes on your device: we receive only the public half of that key."
+msgstr "Die App bestätigt Ihre Freigaben mit einem Schlüssel, den sie auf Ihrem Gerät erstellt: Wir erhalten nur die öffentliche Hälfte dieses Schlüssels."
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "The app keeps your sign-in and a copy of recent workspace data on your device, so you can read it offline, and removes both when you sign out."
+msgstr "Die App speichert Ihre Anmeldung und eine Kopie aktueller Workspace-Daten auf Ihrem Gerät, damit Sie sie offline lesen können, und entfernt beides, wenn Sie sich abmelden."
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "The app works with the same account and workspace data as the website, and it contains no advertising, analytics or crash reporting."
+msgstr "Die App arbeitet mit denselben Konto- und Workspace-Daten wie die Website und enthält keine Werbung, keine Analyse und keine Absturzberichte."
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "This policy also covers our app for iPhone, iPad and Android, Stride: Kanban for AI Agents."
+msgstr "Diese Erklärung gilt auch für unsere App für iPhone, iPad und Android, Stride: Kanban for AI Agents."
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "We also record when the device was last used, and our security log records the IP address you signed in from."
+msgstr "Wir halten außerdem fest, wann das Gerät zuletzt verwendet wurde, und unser Sicherheitsprotokoll hält die IP-Adresse fest, von der aus Sie sich angemeldet haben."
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "We keep the record of a device you signed out, without its token, until you delete your account."
+msgstr "Den Eintrag eines abgemeldeten Geräts bewahren wir ohne sein Token auf, bis Sie Ihr Konto löschen."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We never use this for personalized ads or remarketing, and it never sends Google your email address, your account details, or any board or task data."
+msgstr "Wir verwenden dies nie für personalisierte Werbung oder Remarketing, und dabei werden Google nie Ihre E-Mail-Adresse, Ihre Kontodaten oder Daten aus Boards oder Aufgaben gesendet."
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "We use this to keep you signed in, to show you your devices in your account settings, and to send notifications in your language and at the right time."
+msgstr "Wir verwenden dies, um Sie angemeldet zu halten, um Ihnen Ihre Geräte in Ihren Kontoeinstellungen anzuzeigen und um Benachrichtigungen in Ihrer Sprache und zur richtigen Zeit zu senden."
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "When you sign in, the app sends us your device's name and model, whether it is a phone or a tablet, the versions of its operating system and of the app, its language and its time zone."
+msgstr "Wenn Sie sich anmelden, sendet uns die App den Namen und das Modell Ihres Geräts, ob es ein Telefon oder ein Tablet ist, die Versionen des Betriebssystems und der App sowie die Sprache und die Zeitzone des Geräts."
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "You can turn notifications off in your device's settings at any time, and signing out of the app deletes the token from our servers."
+msgstr "Sie können Benachrichtigungen jederzeit in den Einstellungen Ihres Geräts ausschalten, und wenn Sie sich in der App abmelden, wird das Token von unseren Servern gelöscht."
+
+#: lib/kanban_web/components/privacy_mobile_apps.ex
+#, elixir-autogen, elixir-format
+msgid "Your device checks your face, fingerprint or screen lock itself, and we never receive them."
+msgstr "Ihr Gerät prüft Ihr Gesicht, Ihren Fingerabdruck oder die Displaysperre selbst, und wir erhalten diese nie."

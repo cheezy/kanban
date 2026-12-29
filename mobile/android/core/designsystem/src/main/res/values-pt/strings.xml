@@ -414,11 +414,13 @@
     <string name="review_verdict_passed">Aprovado</string>
     <string name="review_verdicts">Veredictos do revisor</string>
     <string name="review_workspace_pick">Escolha uma revisão para ver a especificação ao lado do diff.</string>
+    <string name="settings_account">Conta</string>
     <string name="settings_android_sounds">Som e vibração de cada evento nas configurações do Android</string>
     <string name="settings_cancel">Cancelar</string>
     <string name="settings_custom">Personalizado</string>
     <string name="settings_custom_detail">Seus interruptores abaixo não seguem nenhuma predefinição</string>
     <string name="settings_decisions">Decisões</string>
+    <string name="settings_delete_account">Excluir sua conta</string>
     <string name="settings_event_after_goal_failed">O hook da meta falhou</string>
     <string name="settings_event_after_goal_failed_detail">O hook after_goal não terminou</string>
     <string name="settings_event_agent_waiting">Agente aguardando</string>
@@ -446,6 +448,7 @@
     <string name="settings_notify_me">Notificar-me</string>
     <string name="settings_offline_nothing">Você está offline e ainda não há configurações salvas neste dispositivo.</string>
     <string name="settings_plan_required">As configurações de notificação fazem parte do plano Organização.</string>
+    <string name="settings_privacy_policy">Política de Privacidade</string>
     <string name="settings_quiet_ends">Fim</string>
     <string name="settings_quiet_same_time">O horário de silêncio não pode começar e terminar na mesma hora, então essa alteração não foi salva.</string>
     <string name="settings_quiet_starts">Início</string>
