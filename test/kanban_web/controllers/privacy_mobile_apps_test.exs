@@ -12,6 +12,9 @@ defmodule KanbanWeb.PrivacyMobileAppsTest do
   alias KanbanWeb.PrivacyMobileApps
 
   @app_name "Stride: Kanban for AI Agents"
+  # No Chinese text keeps the English word "agent" (KanbanWeb.I18nTest), so the
+  # Chinese page gives the app's Chinese store name.
+  @translated_app_names %{"zh" => "Stride: AI 智能体看板"}
   @paragraphs ~w(scope device approvals notifications storage)
 
   # heading, delete-account link, notification services label, last updated date
@@ -170,7 +173,9 @@ defmodule KanbanWeb.PrivacyMobileAppsTest do
       assert text(document, "#privacy-sharing-notifications strong") == unquote(services)
       assert text(document, "main") =~ unquote(date)
 
-      assert text(document, "#privacy-mobile-apps-scope") =~ @app_name
+      assert text(document, "#privacy-mobile-apps-scope") =~
+               unquote(Map.get(@translated_app_names, locale, @app_name))
+
       assert text(document, "#privacy-account-deletion") =~ "privacy@letstango.ca"
 
       ids = Enum.map(@paragraphs, &"#privacy-mobile-apps-#{&1}") ++ ["#privacy-account-deletion"]

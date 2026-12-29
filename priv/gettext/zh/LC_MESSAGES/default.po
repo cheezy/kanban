@@ -23639,7 +23639,7 @@ msgstr "该应用使用与网站相同的账户和工作区数据，不包含广
 #: lib/kanban_web/components/privacy_mobile_apps.ex
 #, elixir-autogen, elixir-format
 msgid "This policy also covers our app for iPhone, iPad and Android, Stride: Kanban for AI Agents."
-msgstr "本政策也适用于我们面向 iPhone、iPad 和 Android 的应用 Stride: Kanban for AI Agents。"
+msgstr "本政策也适用于我们面向 iPhone、iPad 和 Android 的应用“Stride: AI 智能体看板”。"
 
 #: lib/kanban_web/components/privacy_mobile_apps.ex
 #, elixir-autogen, elixir-format
