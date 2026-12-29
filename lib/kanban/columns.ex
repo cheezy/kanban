@@ -18,6 +18,7 @@ defmodule Kanban.Columns do
   alias Kanban.LegalHolds.Enforcement
   alias Kanban.Repo
   alias Kanban.Tasks.ColumnLocks
+  alias Kanban.Tasks.DeletedDependencies
   alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.GoalStatus
   alias Kanban.Tasks.Task
@@ -336,7 +337,7 @@ defmodule Kanban.Columns do
   comes first. Refuses with `{:error, :has_dependents}`, deleting nothing, while an
   unarchived task in another column of the board depends on a task in the
   column (`count_column_dependents/1`), as `Kanban.Tasks.delete_task/2`
-  refuses a single task.
+  refuses a single task. An archived dependent loses the dependency instead (D586).
 
   The check and the delete share one transaction, run by
   `Kanban.LegalHolds.Enforcement`. It first takes the lock of
@@ -454,10 +455,11 @@ defmodule Kanban.Columns do
   # Postgres aborts one of the two.
   defp delete_unless_depended_on(column) do
     ColumnLocks.lock_board_columns(column.board_id)
-    goal_ids = lock_column_tasks(column)
+    {identifiers, goal_ids} = lock_column_tasks(column)
 
     with 0 <- count_column_dependents(column),
          {:ok, deleted_column} <- Repo.delete(column) do
+      DeletedDependencies.drop_from_archived(identifiers, column.board_id)
       {:ok, {deleted_column, goal_ids}}
     else
       {:error, _changeset} = error -> error
@@ -485,17 +487,17 @@ defmodule Kanban.Columns do
   defp column_has_tasks?(%Column{id: id}),
     do: Task |> where([t], t.column_id == ^id) |> Repo.exists?()
 
-  # Returns the ids of the tasks' parent goals.
+  # Returns the tasks' identifiers and the ids of their parent goals.
   defp lock_column_tasks(%Column{id: column_id}) do
     from(t in Task,
       where: t.column_id == ^column_id,
       order_by: t.id,
       lock: "FOR UPDATE",
-      select: {t.id, t.parent_id}
+      select: {t.identifier, t.parent_id}
     )
     |> Repo.all()
-    |> Enum.map(fn {_id, parent_id} -> parent_id end)
-    |> Enum.uniq()
+    |> Enum.unzip()
+    |> then(fn {identifiers, goal_ids} -> {identifiers, Enum.uniq(goal_ids)} end)
   end
 
   defp reorder_after_deletion(deleted_column) do

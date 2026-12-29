@@ -26,6 +26,7 @@ defmodule Kanban.Tasks.Archiving do
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.ColumnLocks
+  alias Kanban.Tasks.DeletedDependencies
   alias Kanban.Tasks.GoalStatus
   alias Kanban.Tasks.Positioning
   alias Kanban.Tasks.Task
@@ -199,7 +200,9 @@ defmodule Kanban.Tasks.Archiving do
 
   An assignee who no longer has write access to the board (removed from it,
   or lowered to read-only, since the task was archived) is cleared, so the
-  restored task is open to be claimed or reassigned.
+  restored task is open to be claimed or reassigned. A dependency that is no
+  longer on the board is dropped, so the task does not wait for it for ever
+  (`Kanban.Tasks.DeletedDependencies`, D586).
 
   Restoring a `:goal` restores the tasks archived with it in the same
   transaction, each by the same rules, so a failure restores nothing. Those are
@@ -270,6 +273,7 @@ defmodule Kanban.Tasks.Archiving do
       |> Task.archive_changeset(@cleared)
       |> Ecto.Changeset.put_change(:position, next_position)
       |> drop_assignee_without_write_access(task, column)
+      |> DeletedDependencies.drop_missing()
 
     case Repo.update(changeset) do
       {:ok, updated_task} -> updated_task

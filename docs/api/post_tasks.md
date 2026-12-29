@@ -36,7 +36,7 @@ Authorization: Bearer <your_api_token>
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `task.key_files` | array | **CRITICAL** | Files that will be modified - prevents conflicts (see format below) |
-| `task.dependencies` | array | **Strongly Recommended** | Array of task identifiers that must complete first (e.g., `["W1", "W2"]`), or use 0-based indices for tasks within the same goal (e.g., `[0, 1]` - see Dependency Handling below). Each identifier must name a task on this board (or a child of the same goal); otherwise the request is refused with 422 `dependencies: ["lists tasks that are not on this board: W900"]` and nothing is created |
+| `task.dependencies` | array | **Strongly Recommended** | Array of task identifiers that must complete first (e.g., `["W1", "W2"]`), or use 0-based indices for tasks within the same goal (e.g., `[0, 1]` - see Dependency Handling below). Each identifier must name a task on this board (or a child of the same goal); otherwise the request is refused with 422 `dependencies: ["lists tasks that are not on this board: W900"]` and nothing is created. A goal whose child tasks wait for each other, or for the goal itself, is refused with 422 `dependencies: ["creates a circular dependency"]` |
 
 **Add a task to an existing goal with `task.parent_goal`.** Send the goal's
 identifier, and the server finds the goal on your token's board and sets the new

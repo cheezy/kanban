@@ -11,7 +11,9 @@ defmodule Kanban.Tasks.GoalCreation do
   positions are taken in `column`, and an API caller authorized for one board
   must not be able to place a child on another board by naming its column.
   Every dependency must name a task on that board or one of the goal's own
-  children (`Kanban.Tasks.Dependencies.validate_dependencies_exist/2`).
+  children (`Kanban.Tasks.Dependencies.validate_dependencies_exist/2`), and no
+  child may wait for itself through the others or the goal
+  (`Kanban.Tasks.NewGoalCycle`, D586).
 
   Single-task creation lives in `Kanban.Tasks.Creation`; the helpers both
   share are in `Kanban.Tasks.CreationSupport`.
@@ -25,6 +27,7 @@ defmodule Kanban.Tasks.GoalCreation do
   alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.DoneCreation
   alias Kanban.Tasks.Identifiers
+  alias Kanban.Tasks.NewGoalCycle
   alias Kanban.Tasks.Positioning
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.Task.HierarchyValidations
@@ -94,6 +97,7 @@ defmodule Kanban.Tasks.GoalCreation do
     Ecto.Multi.new()
     |> Ecto.Multi.run(:child_hierarchy, child_hierarchy_fun(column, child_tasks_attrs))
     |> Ecto.Multi.run(:lock_and_prepare, goal_lock_and_prepare_fun(column, child_tasks_attrs))
+    |> Ecto.Multi.run(:child_cycle, child_cycle_fun(column, child_tasks_attrs))
     |> Ecto.Multi.insert(:goal, fn %{lock_and_prepare: prep} ->
       goal_changeset(column, goal_attrs, prep, changeset_fn)
     end)
@@ -125,12 +129,45 @@ defmodule Kanban.Tasks.GoalCreation do
           {:ok, :valid}
 
         {index, field, message} ->
-          {:error, {index, child_hierarchy_changeset(column, field, message)}}
+          {:error, {index, child_error_changeset(column, field, message)}}
       end
     end
   end
 
-  defp child_hierarchy_changeset(column, field, message) do
+  # Tasks that wait for each other, or for their own new goal, could never start
+  # (D586). Refused before anything is inserted, with the message a single task's
+  # edit gets.
+  defp child_cycle_fun(column, child_tasks_attrs) do
+    fn _repo, %{lock_and_prepare: prep} ->
+      children =
+        Enum.zip(
+          prep.child_ids,
+          Enum.map(child_tasks_attrs, &dependency_list(&1, prep.child_ids))
+        )
+
+      case NewGoalCycle.find(prep.goal_id, children) do
+        nil ->
+          {:ok, :none}
+
+        index ->
+          message = Dependencies.circular_dependency_message()
+          {:error, {index, child_error_changeset(column, :dependencies, message)}}
+      end
+    end
+  end
+
+  # The child's dependencies as they will be stored. Without any it waits for nothing,
+  # and a value that is not a list is refused when the child is inserted.
+  defp dependency_list(attrs, task_identifiers) do
+    case attrs |> convert_index_based_dependencies(task_identifiers) |> dependencies() do
+      dependencies when is_list(dependencies) -> dependencies
+      _not_a_list -> []
+    end
+  end
+
+  defp dependencies(attrs), do: Map.get(attrs, "dependencies", Map.get(attrs, :dependencies))
+
+  defp child_error_changeset(column, field, message) do
     column
     |> CreationSupport.new_task()
     |> Ecto.Changeset.change()
@@ -284,7 +321,7 @@ defmodule Kanban.Tasks.GoalCreation do
 
       # Reported against the offending child, the same shape a failed child
       # insert returns, so both endpoints render it like any child error.
-      {:error, :child_hierarchy, {index, changeset}, _changes} ->
+      {:error, _child_check, {index, changeset}, _changes} ->
         {:error, {:child_task, index}, changeset}
 
       {:error, failed_operation, changeset, _changes} ->
@@ -324,7 +361,7 @@ defmodule Kanban.Tasks.GoalCreation do
   end
 
   defp convert_index_based_dependencies(attrs, task_identifiers) do
-    deps = Map.get(attrs, "dependencies", Map.get(attrs, :dependencies))
+    deps = dependencies(attrs)
 
     if should_convert_dependencies?(deps) do
       converted_deps = convert_dependency_list(deps, task_identifiers)

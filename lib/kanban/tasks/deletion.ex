@@ -21,6 +21,7 @@ defmodule Kanban.Tasks.Deletion do
   alias Kanban.Notifications
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
+  alias Kanban.Tasks.DeletedDependencies
   alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.GoalStatus
   alias Kanban.Tasks.Positioning
@@ -33,7 +34,8 @@ defmodule Kanban.Tasks.Deletion do
 
   Returns `{:error, :legal_hold}` when the task's board is under an active
   legal hold (checked before anything else, and recorded naming `user`),
-  and `{:error, :has_dependents}` when other tasks depend on it.
+  and `{:error, :has_dependents}` when other tasks depend on it. An archived
+  dependent does not count; the dependency is dropped from it (D586).
   """
   @spec delete_task(Task.t(), User.t()) ::
           {:ok, Task.t()} | {:error, :legal_hold | :has_dependents | Ecto.Changeset.t()}
@@ -61,9 +63,15 @@ defmodule Kanban.Tasks.Deletion do
 
       with {:ok, deleted} <- Repo.delete(task),
            {:ok, goal} <- delete_goal_if_no_children(task.parent_id) do
+        drop_from_archived(deleted, goal)
         {:ok, {deleted, goal, notified}}
       end
     end
+  end
+
+  defp drop_from_archived(deleted, goal) do
+    gone = for %Task{identifier: identifier} <- [deleted, goal], do: identifier
+    DeletedDependencies.drop_from_archived(gone, board_id(deleted))
   end
 
   defp delete_goal_if_no_children(nil), do: {:ok, nil}

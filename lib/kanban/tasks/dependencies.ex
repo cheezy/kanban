@@ -96,9 +96,14 @@ defmodule Kanban.Tasks.Dependencies do
     end
   end
 
-  defp status_under(%Task{status: :completed}, _dependencies), do: :completed
+  @doc """
+  The status of `task`, whose column is loaded, once it waits for `dependencies`:
+  :blocked while one is unfinished, and no longer :blocked when none is.
+  """
+  @spec status_under(Task.t(), [String.t()]) :: atom()
+  def status_under(%Task{status: :completed}, _dependencies), do: :completed
 
-  defp status_under(task, dependencies) do
+  def status_under(task, dependencies) do
     cond do
       get_incomplete_dependencies(dependencies, task.column.board_id) != [] -> :blocked
       task.status == :blocked -> unblocked_status(task)
@@ -236,9 +241,11 @@ defmodule Kanban.Tasks.Dependencies do
     )
   end
 
-  defp missing_on_board([], _column_id), do: []
+  @doc "Those of `identifiers` that name no task, archived or not, on the board of `column_id`."
+  @spec missing_on_board([String.t()], integer()) :: [String.t()]
+  def missing_on_board([], _column_id), do: []
 
-  defp missing_on_board(identifiers, column_id) do
+  def missing_on_board(identifiers, column_id) do
     found =
       from(t in Task,
         join: c in assoc(t, :column),
@@ -265,9 +272,12 @@ defmodule Kanban.Tasks.Dependencies do
     deps = Ecto.Changeset.get_field(changeset, :dependencies) || []
 
     if deps != [] and changeset.errors[:dependencies] == nil and circular?(changeset, deps),
-      do: Ecto.Changeset.add_error(changeset, :dependencies, "creates a circular dependency"),
+      do: Ecto.Changeset.add_error(changeset, :dependencies, circular_dependency_message()),
       else: changeset
   end
+
+  @doc "The `:dependencies` error of a task that would wait for itself."
+  def circular_dependency_message, do: "creates a circular dependency"
 
   defp circular?(%{changes: %{dependencies: _deps}, data: %{id: id}} = changeset, deps)
        when not is_nil(id),

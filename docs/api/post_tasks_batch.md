@@ -619,6 +619,7 @@ To continue after an error:
 | `complexity: ["is invalid"]` | Invalid complexity | Use `small`, `medium`, or `large` |
 | `dependencies: ["must be an array"]` | Wrong type | Use array of strings |
 | `dependencies: ["lists tasks that are not on this board: ..."]` | A goal or child names an identifier with no task on this board | Use the identifier of a task on this board, or an index for a sibling in the same goal |
+| `dependencies: ["creates a circular dependency"]` | A goal's child tasks wait for each other, or one waits for the goal itself (the goal and its children are not created) | Remove one of the dependencies in the cycle |
 | `security_considerations: ["entry N looks like it contains a credential; ..."]` | Entry N of a goal's or child's `security_considerations` carries a real-looking token or key | Remove the secret value and describe the risk in words |
 | `labels: ["unknown labels: ..."]` | A goal or child names a label this board does not have (nothing in the batch is created) | Use an existing label name, or create the label in the board settings first |
 

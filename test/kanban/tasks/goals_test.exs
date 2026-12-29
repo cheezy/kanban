@@ -84,6 +84,76 @@ defmodule Kanban.Tasks.GoalsTest do
     task
   end
 
+  describe "goal creation: tasks that wait for each other (D586)" do
+    # One work task for each list of dependencies.
+    defp create_goal(column, dependency_lists) do
+      children =
+        for dependencies <- dependency_lists,
+            do: %{"title" => "Child", "type" => "work", "dependencies" => dependencies}
+
+      Tasks.api_create_goal_with_tasks(column, %{"title" => "New goal"}, children)
+    end
+
+    defp assert_circular(result, index) do
+      assert {:error, {:child_task, ^index}, changeset} = result
+      assert errors_on(changeset) == %{dependencies: ["creates a circular dependency"]}
+    end
+
+    test "goal creation: two tasks that wait for each other are refused", %{column: column} do
+      column |> create_goal([[1], [0]]) |> assert_circular(0)
+
+      by_atom = [%{title: "A", dependencies: [1]}, %{title: "B", dependencies: [0]}]
+      assert_circular(Tasks.create_goal_with_tasks(column, %{title: "G"}, by_atom), 0)
+    end
+
+    test "goal creation: a cycle over three tasks is refused", %{column: column} do
+      column |> create_goal([[], [3], [1], [2]]) |> assert_circular(1)
+    end
+
+    test "goal creation: a cycle through a dependency on the new goal itself is refused",
+         %{column: column} do
+      # The setup's goal is G1, so the new one is G2.
+      column |> create_goal([[], ["G2"]]) |> assert_circular(1)
+    end
+
+    test "goal creation: a chain and a diamond of dependencies are created",
+         %{column: column, goal: goal} do
+      assert {:ok, %{child_tasks: chain}} = create_goal(column, [[goal.identifier], [0], [1]])
+      assert Enum.map(chain, & &1.dependencies) == [["G1"], ["W1"], ["W2"]]
+
+      assert {:ok, %{child_tasks: diamond}} = create_goal(column, [[1, 2], [3], [3], []])
+
+      assert Enum.map(diamond, & &1.dependencies) ==
+               [["W5", "W6"], ["W7"], ["W7"], []]
+    end
+
+    test "goal creation: a refused goal leaves no goal and no task", %{column: column} do
+      before = Repo.aggregate(Task, :count)
+      assert {:error, _step, _changeset} = create_goal(column, [[], [2], [1]])
+      assert Repo.aggregate(Task, :count) == before
+
+      # Nor is an identifier used up.
+      assert {:ok, %{goal: %{identifier: "G2"}, child_tasks: [%{identifier: "W1"}]}} =
+               create_goal(column, [[]])
+    end
+
+    test "goal creation: tasks without dependencies are created", %{column: column} do
+      assert {:ok, %{child_tasks: [one, two]}} = create_goal(column, [[], nil])
+      assert {one.status, two.status} == {:open, :open}
+    end
+
+    test "goal creation: a task that names itself keeps its own message", %{column: column} do
+      assert {:error, {:child_task, 0}, changeset} = create_goal(column, [[0]])
+      assert errors_on(changeset) == %{dependencies: ["cannot depend on itself"]}
+    end
+
+    test "goal creation: dependencies that are not a list are refused as before",
+         %{column: column} do
+      assert {:error, {:child_task, 0}, changeset} = create_goal(column, ["W1"])
+      assert errors_on(changeset) == %{dependencies: ["is invalid"]}
+    end
+  end
+
   describe "get_task_children/2 (archived-child exclusion)" do
     test "returns only non-archived children when archived children exist",
          %{board: board, column: column, goal: goal} do

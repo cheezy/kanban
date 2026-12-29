@@ -863,6 +863,24 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>A goal whose tasks wait for each other is
+              refused.</strong> A goal could be created through the API with
+              tasks that depend on each other in a circle, or on the goal
+              itself. None of them could ever start. Such a request is now
+              answered with a 422 error on <code>dependencies</code>
+              that says "creates a circular dependency", as an edit of a single
+              task is, and neither the goal nor its tasks are created.
+            </li>
+            <li>
+              <strong>A restored task no longer waits for a deleted
+              one.</strong> A task could be deleted while an archived task
+              still depended on it. Once restored, that task waited for a task
+              that was gone, or for a new one that had been given the same
+              identifier. Deleting a task or a column now removes it from the
+              dependencies of archived tasks, and restoring a task drops any
+              dependency that is no longer on the board.
+            </li>
+            <li>
               <strong>Tasks that wait for a goal start when the goal is
               finished.</strong> A task that depends on a goal could stay
               blocked for good, so no agent was ever given it. This happened
