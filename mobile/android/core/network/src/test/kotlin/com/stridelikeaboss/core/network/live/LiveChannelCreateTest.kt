@@ -73,7 +73,8 @@ class LiveChannelCreateTest {
 
         listen(LiveChannel.create(FixtureStrideApi(), server.url("/").toString()))
         server.takeRequest(WAIT_SECONDS, TimeUnit.SECONDS)
-        val lanes = Thread.getAllStackTraces().keys.filter { it.name == "stride-live" }
+        // Under test a running coroutine adds " @coroutine#1" to its thread's name.
+        val lanes = Thread.getAllStackTraces().keys.filter { it.name.startsWith("stride-live") }
 
         assertTrue("its thread runs", lanes.isNotEmpty())
         assertEquals(emptyList<Thread>(), lanes.filterNot(Thread::isDaemon))
