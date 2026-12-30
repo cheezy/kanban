@@ -161,9 +161,8 @@ defmodule KanbanWeb.ProgramLive.ShowTest do
       member
     end
 
-    test "a row says which predecessor moved its estimate",
+    test "Program page shows the Waits on line for a user with no flag gates",
          %{conn: conn, user: user, column: column} do
-      :ok = Kanban.FeatureFlags.enable_for_user(:target_dependencies, user)
       program = program_fixture(user, %{name: "Relaunch"})
       member = waiting_member(user, column, program)
 
@@ -174,17 +173,6 @@ defmodule KanbanWeb.ProgramLive.ShowTest do
                "[data-target-id='#{member.id}'] [data-target-col='estimate'] [data-target-waiting-on]",
                "Waits on Platform (est. Mar 1, 2027)"
              )
-    end
-
-    test "nothing renders with the flag off", %{conn: conn, user: user, column: column} do
-      :ok = Kanban.FeatureFlags.disable_for_user(:target_dependencies, user)
-      program = program_fixture(user, %{name: "Relaunch"})
-      waiting_member(user, column, program)
-
-      {:ok, view, _html} = live(conn, ~p"/programs/#{program}")
-
-      assert has_element?(view, "[data-program-target-row]")
-      refute has_element?(view, "[data-target-waiting-on]")
     end
   end
 

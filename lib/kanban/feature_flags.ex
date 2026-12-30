@@ -28,10 +28,6 @@ defmodule Kanban.FeatureFlags do
   `:comparison_pages` serves the `/compare` comparison pages
   (`KanbanWeb.Comparisons.enabled?/1`) and lists them in the sitemap.
 
-  `:target_dependencies` hides dependencies between targets, which change
-  the estimates on the target, program, board strip, `/agents` and API
-  surfaces, until the whole target dependencies goal ships.
-
   `:jira_import` hides the Jira import
   (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`): its pages, events, workers and
   rewrite endpoints refuse while it is off for the caller. Code with no
@@ -101,7 +97,6 @@ defmodule Kanban.FeatureFlags do
     :google_ads_conversion,
     :meta_pixel_conversion,
     :comparison_pages,
-    :target_dependencies,
     :jira_import
   ]
   @topic "feature_flags"
@@ -119,7 +114,6 @@ defmodule Kanban.FeatureFlags do
           :google_ads_conversion
           | :meta_pixel_conversion
           | :comparison_pages
-          | :target_dependencies
           | :jira_import
   @type state :: :off | :everyone | {:users, [pos_integer()]}
   @type overview :: %{

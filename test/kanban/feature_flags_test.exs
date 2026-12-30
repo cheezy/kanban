@@ -23,12 +23,11 @@ defmodule Kanban.FeatureFlagsTest do
 
   defp on_for?(user), do: user |> Scope.for_user() |> FeatureFlags.enabled?(@flag)
 
-  test "flags/0 registers :google_ads_conversion, :meta_pixel_conversion, :comparison_pages, :target_dependencies and :jira_import, all off by default" do
+  test "flags/0 registers :google_ads_conversion, :meta_pixel_conversion, :comparison_pages and :jira_import, all off by default" do
     assert FeatureFlags.flags() == [
              :google_ads_conversion,
              :meta_pixel_conversion,
              :comparison_pages,
-             :target_dependencies,
              :jira_import
            ]
 
@@ -50,29 +49,6 @@ defmodule Kanban.FeatureFlagsTest do
     # The Meta flag is its own toggle: turning Google Ads on leaves it off.
     assert FeatureFlags.enable_for_everyone(:google_ads_conversion) == :ok
     refute FeatureFlags.enabled?(nil, :meta_pixel_conversion)
-  end
-
-  describe ":target_dependencies" do
-    test "feature_flags_test pins :target_dependencies in the registry" do
-      assert :target_dependencies in FeatureFlags.flags()
-      assert FeatureFlags.state(:target_dependencies) == :off
-    end
-
-    test "enabled?/2 is false by default for :target_dependencies" do
-      refute FeatureFlags.enabled?(nil, :target_dependencies)
-      refute FeatureFlags.enabled?(user_scope_fixture(), :target_dependencies)
-    end
-
-    test "enabled?/2 is true for a user the flag was enabled for" do
-      user = user_fixture()
-      other = user_fixture()
-
-      assert FeatureFlags.enable_for_user(:target_dependencies, user) == :ok
-
-      assert user |> Scope.for_user() |> FeatureFlags.enabled?(:target_dependencies)
-      refute other |> Scope.for_user() |> FeatureFlags.enabled?(:target_dependencies)
-      refute FeatureFlags.enabled?(nil, :target_dependencies)
-    end
   end
 
   describe ":jira_import" do

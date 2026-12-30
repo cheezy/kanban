@@ -219,7 +219,8 @@ defmodule Kanban.Targets.Dependencies do
     * `:hidden_predecessors` and `:hidden_dependents` - how many direct
       neighbours the scope cannot view; their names never leave the context
     * `:late_predecessors` - the visible, active predecessors whose estimated
-      completion date is after `target`'s own target date
+      completion date is after `target`'s own target date; none once `target`
+      is complete or archived, since nothing can make it late any more (W3249)
 
   Every list is empty and every count zero when the scope cannot view
   `target`. Statuses and estimates are anchored on `now`, as
@@ -245,8 +246,19 @@ defmodule Kanban.Targets.Dependencies do
       dependents: dependent_summaries,
       hidden_predecessors: hidden_predecessors,
       hidden_dependents: hidden_dependents,
-      late_predecessors: Enum.filter(predecessor_summaries, &late?(&1, target))
+      late_predecessors: late_predecessors(scope, target, predecessor_summaries)
     }
+  end
+
+  defp late_predecessors(_scope, %DeliveryTarget{archived_at: %DateTime{}}, _summaries), do: []
+
+  # The target's own status is read only when a predecessor is late.
+  defp late_predecessors(scope, target, summaries) do
+    late = Enum.filter(summaries, &late?(&1, target))
+
+    if late != [] and Progress.derive_target_status(scope, target) == :complete,
+      do: [],
+      else: late
   end
 
   # One batch, so every neighbour's estimate comes from one lead-time sample.

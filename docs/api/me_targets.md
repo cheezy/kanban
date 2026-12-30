@@ -134,10 +134,8 @@ are left out; they stay on the web.
   list adds the queries its own summary needs.
 - `hidden_dependency_count` is how many direct predecessors the person cannot
   open.
-- `depends_on` is empty and `hidden_dependency_count` is `0` while target
-  dependencies are turned off for the person (the `:target_dependencies`
-  feature flag), and on a row whose `can_open` is `false`. Both fields are
-  additive: a program's member-target rows on
+- `depends_on` is empty and `hidden_dependency_count` is `0` on a row whose
+  `can_open` is `false`. Both fields are additive: a program's member-target rows on
   [GET /api/me/programs/:id](me_programs.md) leave them out, so the contract
   does not require them.
 
@@ -257,9 +255,8 @@ no field for it yet, so such a target answers `risk: null`:
   `estimate` (its estimated completion date, or `null` when it has none).
   `target_id` and `name` are `null` when the person cannot open the
   predecessor, so a hidden target is never named. `waiting_on` is `null` when
-  nothing waits (every predecessor is complete, or there are none) and while
-  target dependencies are turned off for the person. A waiting predecessor
-  never makes a `risk` by itself.
+  nothing waits (every predecessor is complete, or there are none). A waiting
+  predecessor never makes a `risk` by itself.
 
 Otherwise `risk` is `null`: a missed, on-track or complete target has none,
 and neither has an at-risk target with no slipped estimate and no stalled

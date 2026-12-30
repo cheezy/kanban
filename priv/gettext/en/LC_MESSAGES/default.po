@@ -18609,16 +18609,6 @@ msgstr ""
 msgid "Move this board here? Boards can't be moved back."
 msgstr ""
 
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Lets a target depend on other targets and shows how those dependencies change its estimates on the target, program, board strip, agents and API surfaces. Stays off until the whole target dependencies goal ships."
-msgstr ""
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Target dependencies"
-msgstr ""
-
 #: lib/kanban_web/live/target_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "%{count} target you cannot see also depends on this one."

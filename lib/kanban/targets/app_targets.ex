@@ -62,23 +62,20 @@ defmodule Kanban.Targets.AppTargets do
 
   ## Dependencies
 
-  Behind the `:target_dependencies` flag (W3165), every row of both reads
-  carries `depends_on`, its direct predecessors the person can view, and
-  `hidden_dependency_count`, how many they cannot
-  (`Kanban.Targets.AppDependencies`, read for the whole list at once; only
-  predecessors that are not rows of the list add queries). A row the person cannot open (`can_open` false) shows none, as the
-  web shows dependencies only on a target page the person can open. A present
-  `risk` carries `waiting_on`, the predecessor the estimate waits on, named
+  Every row of both reads (W3165) carries `depends_on`, its direct
+  predecessors the person can view, and `hidden_dependency_count`, how many
+  they cannot (`Kanban.Targets.AppDependencies`, read for the whole list at
+  once; only predecessors that are not rows of the list add queries). A row
+  the person cannot open (`can_open` false) shows none, as the web shows
+  dependencies only on a target page the person can open. A present `risk`
+  carries `waiting_on`, the predecessor the estimate waits on, named
   only when the person can view it; `risk` itself stays `nil` under the rule
-  above, so nothing waiting never makes a risk. With the flag off for the
-  person, `depends_on` is empty, `hidden_dependency_count` 0 and `waiting_on`
-  `nil`, and no dependency is read.
+  above, so nothing waiting never makes a risk.
   """
 
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
   alias Kanban.Agents.Agent
-  alias Kanban.FeatureFlags
   alias Kanban.Plans
   alias Kanban.Targets
   alias Kanban.Targets.AppDependencies
@@ -234,17 +231,9 @@ defmodule Kanban.Targets.AppTargets do
   # Every openable row's dependencies in one batch; a predecessor that is also
   # a row shows the status and estimate of its own row.
   defp put_dependencies(rows, scope, now, entries) do
-    deps = row_dependencies(rows, scope, now, entries)
+    ids = for %{can_open: true, target: target} <- rows, do: target.id
+    deps = AppDependencies.for_targets(scope, ids, now, Map.new(entries, &known_entry/1))
     Enum.map(rows, &Map.merge(&1, Map.get(deps, &1.target.id, AppDependencies.empty())))
-  end
-
-  defp row_dependencies(rows, scope, now, entries) do
-    if FeatureFlags.enabled?(scope, :target_dependencies) do
-      ids = for %{can_open: true, target: target} <- rows, do: target.id
-      AppDependencies.for_targets(scope, ids, now, Map.new(entries, &known_entry/1))
-    else
-      %{}
-    end
   end
 
   defp known_entry(entry) do
@@ -252,19 +241,13 @@ defmodule Kanban.Targets.AppTargets do
   end
 
   defp put_detail_dependencies(detail, scope, now, waiting) do
-    {deps, waiting_on} =
-      if FeatureFlags.enabled?(scope, :target_dependencies) do
-        id = detail.target.target.id
-        deps = scope |> AppDependencies.for_targets([id], now) |> Map.fetch!(id)
-        {deps, AppDependencies.waiting_on(waiting, deps)}
-      else
-        {AppDependencies.empty(), nil}
-      end
+    id = detail.target.target.id
+    deps = scope |> AppDependencies.for_targets([id], now) |> Map.fetch!(id)
 
     %{
       detail
       | target: Map.merge(detail.target, deps),
-        risk: put_waiting_on(detail.risk, waiting_on)
+        risk: put_waiting_on(detail.risk, AppDependencies.waiting_on(waiting, deps))
     }
   end
 

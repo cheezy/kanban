@@ -252,14 +252,6 @@ summary's `:estimated_completion_date` and decides a slip with
 derived from, so a card's slip highlighting and its badge always agree. No
 range or percentile is shown.
 
-Target dependencies are the one exception to "nothing on this page", and only
-for what they show. The `:target_dependencies` flag hides the dependency
-lists, the Waits on lines and the dependency fields of the API, but not their
-effect: the start-day chaining, the program critical path and the dependent
-fan-out above run with the flag on or off, so turning it off keeps the edges
-and every estimate they move. See
-[Target Dependencies](target-dependencies.md#the-feature-flag).
-
 ## Backfilling throughput
 
 Backfill is automatic on deploy. A migration inserts the first backfill chunk

@@ -85,14 +85,13 @@ defmodule KanbanWeb.ProgramTargetRowTest do
   end
 
   describe "waits on (W3164)" do
-    defp render_waiting(waiting_on, dependencies?) do
-      assigns = %{entry: entry(), waiting_on: waiting_on, deps?: dependencies?}
+    defp render_waiting(waiting_on) do
+      assigns = %{entry: entry(), waiting_on: waiting_on}
 
       rendered_to_string(~H"""
       <ProgramTargetRow.program_target_row
         entry={@entry}
         waiting_on={@waiting_on}
-        dependencies?={@deps?}
       />
       """)
     end
@@ -105,14 +104,14 @@ defmodule KanbanWeb.ProgramTargetRowTest do
     end
 
     test "the program row shows the waits-on hint in the estimate cell" do
-      html = render_waiting(%{target_id: 7, name: "Platform", estimate: ~D[2027-03-01]}, true)
+      html = render_waiting(%{target_id: 7, name: "Platform", estimate: ~D[2027-03-01]})
 
       assert estimate_cell(html) =~ "Waits on Platform (est. Mar 1, 2027)"
       assert html =~ ~s|title="Waits on Platform (est. Mar 1, 2027)"|
     end
 
     test "the program row hides the name of an invisible predecessor" do
-      html = render_waiting(%{target_id: nil, name: nil, estimate: ~D[2027-03-01]}, true)
+      html = render_waiting(%{target_id: nil, name: nil, estimate: ~D[2027-03-01]})
 
       assert estimate_cell(html) =~ "Waits on another target (est. Mar 1, 2027)"
     end
@@ -122,7 +121,7 @@ defmodule KanbanWeb.ProgramTargetRowTest do
 
       html =
         Gettext.with_locale(KanbanWeb.Gettext, "de", fn ->
-          render_waiting(%{target_id: 7, name: name, estimate: ~D[2027-03-01]}, true)
+          render_waiting(%{target_id: 7, name: name, estimate: ~D[2027-03-01]})
         end)
 
       [title] =
@@ -138,10 +137,10 @@ defmodule KanbanWeb.ProgramTargetRowTest do
       assert html =~ "white-space: nowrap"
     end
 
-    test "nothing renders when waiting_on is nil or the flag is off" do
-      refute render_waiting(nil, true) =~ "data-target-waiting-on"
+    test "nothing renders when waiting_on is nil or has no estimate" do
+      refute render_waiting(nil) =~ "data-target-waiting-on"
 
-      refute render_waiting(%{target_id: 7, name: "Platform", estimate: ~D[2027-03-01]}, false) =~
+      refute render_waiting(%{target_id: 7, name: "Platform", estimate: nil}) =~
                "data-target-waiting-on"
     end
   end

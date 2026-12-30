@@ -41,13 +41,10 @@ defmodule KanbanWeb.TargetProgressHeader do
       of the predecessor that moved this target's estimate, or `nil`. The
       LiveView resolves it; the name is already `nil` when the viewer cannot
       see the predecessor (W3164).
-    * `dependencies?` — whether `:target_dependencies` is on for the viewer.
-      The waits-on line renders only when it is.
   """
   attr :summary, :map, required: true
   attr :flow, :map, required: true
   attr :waiting_on, :map, default: nil
-  attr :dependencies?, :boolean, default: false
 
   def target_progress_header(assigns) do
     assigns = derive_assigns(assigns)
@@ -177,7 +174,7 @@ defmodule KanbanWeb.TargetProgressHeader do
     |> assign_status(summary.status)
     |> assign_progress(summary)
     |> assign_estimate(summary)
-    |> assign(:waiting_line, WaitingOnText.line(assigns.waiting_on, assigns.dependencies?))
+    |> assign(:waiting_line, WaitingOnText.line(assigns.waiting_on))
     |> assign(:kv_rows, kv_rows(assigns.flow))
   end
 

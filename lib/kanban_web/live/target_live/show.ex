@@ -26,21 +26,21 @@ defmodule KanbanWeb.TargetLive.Show do
   `archive_target/2` and the edit page's `get_owned_target/2` refuse a
   non-owner on their own.
 
-  Behind the `:target_dependencies` flag, a Depends on list and a Blocks list
-  follow the hero, from `Kanban.Targets.dependency_overview/3`: each
-  neighbour the viewer can see, with its status and estimate, and a count of
-  those the viewer cannot see, whose names are never rendered. A warning shows
-  when the target is due before a predecessor is estimated to finish. Both
+  A Depends on list and a Blocks list follow the hero, from
+  `Kanban.Targets.dependency_overview/3`: each neighbour the viewer can see,
+  with its status and estimate, and a count of those the viewer cannot see,
+  whose names are never rendered. A warning shows
+  when an open target is due before a predecessor is estimated to finish. Both
   lists are read-only for everyone; the owner edits them on the Edit Target
   page. A second tab is not refreshed until it reloads.
 
   Under the hero, an at-risk target shows a **Why this target is at risk**
   section through `KanbanWeb.TargetRiskExplainer`: its stalled member goals,
-  the silent, stuck or dormant agents stalling each, an estimate past the target date
-  or the calendar-lag reason, and, behind `:target_dependencies`, the
-  predecessor it waits on. It comes from this one target's rollup,
-  `Kanban.Targets.DeliveryRollup.build_target/3` with the viewer's scope, never
-  `build/2`. A target that is not at risk, an archived target, or one with no
+  the silent, stuck or dormant agents stalling each, an estimate past the
+  target date or the calendar-lag reason, and the predecessor it waits on. It
+  comes from this one target's rollup,
+  `Kanban.Targets.DeliveryRollup.build_target/3` with the viewer's scope,
+  never `build/2`. A target that is not at risk, an archived target, or one with no
   member goal the viewer can see shows no section.
 
   Each stalled goal in that section offers Reassign and Reprioritize to a
@@ -77,7 +77,6 @@ defmodule KanbanWeb.TargetLive.Show do
 
   import KanbanWeb.AgentsLive.Interventions, only: [is_intervention_event: 1]
 
-  alias Kanban.FeatureFlags
   alias Kanban.Programs
   alias Kanban.Targets
   alias Kanban.Targets.AppDependencies
@@ -206,24 +205,15 @@ defmodule KanbanWeb.TargetLive.Show do
     |> assign(:page_title, target.name)
   end
 
-  # Behind :target_dependencies, checked with the current scope. The overview
-  # carries only the neighbours the viewer can see, and a count of the rest.
-  # The waiting-on names the predecessor that moved the estimate only when the
-  # viewer can see it (W3164).
+  # The overview carries only the neighbours the viewer can see, and a count of
+  # the rest. The waiting-on names the predecessor that moved the estimate only
+  # when the viewer can see it (W3164).
   defp assign_dependencies(socket, scope, target, now, summary) do
-    case FeatureFlags.enabled?(scope, :target_dependencies) do
-      true ->
-        socket
-        |> assign(:dependencies?, true)
-        |> assign(:dependency_overview, Targets.dependency_overview(scope, target, now))
-        |> assign(
-          :waiting_on,
-          scope |> AppDependencies.resolve_waiting_on([summary]) |> Map.get(target.id)
-        )
+    waiting_on = scope |> AppDependencies.resolve_waiting_on([summary]) |> Map.get(target.id)
 
-      false ->
-        assign(socket, dependencies?: false, dependency_overview: nil, waiting_on: nil)
-    end
+    socket
+    |> assign(:dependency_overview, Targets.dependency_overview(scope, target, now))
+    |> assign(:waiting_on, waiting_on)
   end
 
   # The Why this target is at risk section reads this one target's rollup

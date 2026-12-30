@@ -17,11 +17,10 @@ defmodule KanbanWeb.TargetRiskExplainer do
   no queries of its own, so every target, goal, and agent already reflects only
   what the caller can access. Every at-risk target gets a reason: stalled work,
   an estimate past its target date, or — when there is no estimate — the
-  calendar-lag fallback `Kanban.Targets.Status` uses (D495). Behind
-  `:target_dependencies`, a slipped target whose estimate a predecessor moved
-  also says which predecessor it waits on, from the resolved `waiting_on` the
-  LiveView passes in, naming it only when the viewer can see it (W3164). The
-  component as a whole renders nothing when nothing is at risk.
+  calendar-lag fallback `Kanban.Targets.Status` uses (D495). A slipped target
+  whose estimate a predecessor moved also says which predecessor it waits on,
+  from the resolved `waiting_on` the LiveView passes in, naming it only when
+  the viewer can see it (W3164). The component as a whole renders nothing when nothing is at risk.
 
   Like the sibling Agents components it uses ONLY Stride custom-property tokens
   (`var(--surface)`, `var(--ink)`, `var(--ink-2)`, `var(--ink-3)`,
@@ -77,10 +76,6 @@ defmodule KanbanWeb.TargetRiskExplainer do
     doc:
       "Resolved Kanban.Targets.AppDependencies.waiting_on/0 maps keyed by target id; the name is nil for a predecessor the viewer cannot see (W3164)."
 
-  attr :dependencies?, :boolean,
-    default: false,
-    doc: "Whether :target_dependencies is on for the viewer; gates the predecessor-late reason."
-
   def target_risk_explainer(assigns) do
     assigns = assign(assigns, :at_risk, Enum.filter(assigns.targets, &explainable?/1))
 
@@ -111,7 +106,7 @@ defmodule KanbanWeb.TargetRiskExplainer do
         reassignable_goal_ids={@reassignable_goal_ids}
         on_reassign={@on_reassign}
         on_reprioritize={@on_reprioritize}
-        waiting_on={if(@dependencies?, do: Map.get(@waiting_on, entry.target.id))}
+        waiting_on={Map.get(@waiting_on, entry.target.id)}
       />
     </section>
     """

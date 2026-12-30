@@ -3573,9 +3573,6 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert dependencies =~ "- **in Why this target is at risk on the target page**, where"
       assert dependencies =~ "a slipped target adds that it waits on the predecessor"
 
-      assert dependencies =~
-               "- the predecessor reason in Why this target is at risk on the target page;"
-
       # Reassign and Reprioritize follow can_intervene?/2: the target's owner or
       # the board's owner, on a board the viewer can access.
       assert interventions =~

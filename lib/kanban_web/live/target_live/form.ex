@@ -3,18 +3,16 @@ defmodule KanbanWeb.TargetLive.Form do
   The New Target and Edit Target pages.
 
   The edit page is owner-only (`Kanban.Targets.get_owned_target/2`). It
-  manages the target's member goals and, behind the `:target_dependencies`
-  flag, its predecessors: a Depends on list with Remove, an Available
-  targets list with Add (`Kanban.Targets.list_available_predecessors/2`),
-  and a warning when the target is due before a predecessor is estimated to
-  finish. Every add and remove is re-checked in `Kanban.Targets`, and each
-  event re-reads the flag with the current scope, so a forged event is
-  refused whatever the page shows. A second tab showing the same target is
-  not refreshed until it reloads.
+  manages the target's member goals and its predecessors: a Depends on list
+  with Remove, an Available targets list with Add
+  (`Kanban.Targets.list_available_predecessors/2`), and a warning when an
+  open target is due before a predecessor is estimated to finish. Every add and
+  remove is re-checked in `Kanban.Targets`, so a forged event is refused
+  whatever the page shows. A second tab showing the same target is not
+  refreshed until it reloads.
   """
   use KanbanWeb, :live_view
 
-  alias Kanban.FeatureFlags
   alias Kanban.Targets
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Tasks.Task
@@ -28,7 +26,6 @@ defmodule KanbanWeb.TargetLive.Form do
         member_goals: [],
         assignable_goals: [],
         hide_archived: true,
-        dependencies?: dependencies_enabled?(socket),
         dependency_overview: nil,
         available_targets: []
       )
@@ -102,7 +99,7 @@ defmodule KanbanWeb.TargetLive.Form do
     scope = socket.assigns.current_scope
     target = socket.assigns.target
 
-    with :ok <- require_dependencies(socket),
+    with :ok <- require_saved(target),
          {:ok, id} <- KanbanWeb.IdParams.parse(id),
          {:ok, _edge} <- Targets.add_dependency(scope, target, id) do
       {:noreply, assign_dependency_lists(socket, target)}
@@ -116,7 +113,7 @@ defmodule KanbanWeb.TargetLive.Form do
     scope = socket.assigns.current_scope
     target = socket.assigns.target
 
-    with :ok <- require_dependencies(socket),
+    with :ok <- require_saved(target),
          {:ok, id} <- KanbanWeb.IdParams.parse(id),
          {:ok, _edge} <- Targets.remove_dependency(scope, target, id) do
       {:noreply, assign_dependency_lists(socket, target)}
@@ -191,21 +188,9 @@ defmodule KanbanWeb.TargetLive.Form do
     |> assign(:assignable_goals, assignable)
   end
 
-  defp dependencies_enabled?(socket) do
-    FeatureFlags.enabled?(socket.assigns.current_scope, :target_dependencies)
-  end
-
-  # The flag is read again on every event, not taken from the assign, so an
-  # event sent after the flag is turned off is refused.
   # The New Target page has no saved target to depend on anything.
-  defp require_dependencies(%{assigns: %{live_action: :edit}} = socket) do
-    if dependencies_enabled?(socket), do: :ok, else: {:error, :disabled}
-  end
-
-  defp require_dependencies(_socket), do: {:error, :disabled}
-
-  defp assign_dependency_lists(%{assigns: %{dependencies?: false}} = socket, _target),
-    do: socket
+  defp require_saved(%DeliveryTarget{id: nil}), do: {:error, :not_saved}
+  defp require_saved(%DeliveryTarget{}), do: :ok
 
   defp assign_dependency_lists(socket, %DeliveryTarget{id: nil}), do: socket
 

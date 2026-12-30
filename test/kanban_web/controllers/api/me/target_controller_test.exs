@@ -661,11 +661,6 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
   end
 
   describe "dependencies (W3165)" do
-    setup %{user: user} do
-      :ok = Kanban.FeatureFlags.enable_for_user(:target_dependencies, user)
-      :ok
-    end
-
     # An at-risk target with a stalled goal, so its detail has a risk, waiting
     # on `predecessor`, which has work left so the estimate waits on it.
     defp waiting_target!(ctx, predecessor, predecessor_column) do
@@ -691,7 +686,8 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
       data
     end
 
-    test "GET /api/me/targets returns depends_on for the caller", ctx do
+    test "GET /api/me/targets returns depends_on and waiting_on for a user with no flag gates",
+         ctx do
       predecessor =
         delivery_target_fixture(ctx.user, %{name: "Platform", target_date: Date.add(today(), 10)})
 
@@ -720,21 +716,27 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
       assert estimate == own["estimated_completion_date"]
       assert %{"depends_on" => [], "hidden_dependency_count" => 0} = own
 
-      assert %{"depends_on" => [%{"id" => ^id}], "hidden_dependency_count" => 0} =
-               detail(ctx.phone, target)["target"]
+      assert %{
+               "target" => %{"depends_on" => [%{"id" => ^id}], "hidden_dependency_count" => 0},
+               "risk" => %{"waiting_on" => %{"target_id" => ^id, "name" => "Platform"}}
+             } = detail(ctx.phone, target)
     end
 
-    test "a caller without access to the predecessor sees only the hidden count", ctx do
+    test "A predecessor the viewer cannot see stays hidden on the target page and in the API",
+         ctx do
       other = user_fixture()
       predecessor = delivery_target_fixture(other, %{name: "Secret predecessor"})
       target = waiting_target!(ctx, predecessor, unshared_column(other))
 
       list = ctx.phone |> api_get("/api/me/targets")
       show = ctx.phone |> api_get("/api/me/targets/#{target.id}")
+      page = build_conn() |> log_in_user(ctx.user) |> get(~p"/targets/#{target}")
 
-      for body <- [list.resp_body, show.resp_body] do
+      for body <- [list.resp_body, show.resp_body, html_response(page, 200)] do
         refute body =~ "Secret predecessor"
       end
+
+      assert page.resp_body =~ "data-hidden-predecessors"
 
       assert %{"depends_on" => [], "hidden_dependency_count" => 1} = list_row(ctx.phone, target)
 
@@ -777,10 +779,9 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
       assert Map.has_key?(waiting_on, "estimate")
     end
 
-    test "with the flag off the fields are empty", ctx do
-      :ok = Kanban.FeatureFlags.disable_for_user(:target_dependencies, ctx.user)
-      predecessor = delivery_target_fixture(ctx.user, %{name: "Platform"})
-      target = waiting_target!(ctx, predecessor, ctx.cols["Backlog"])
+    test "a target that waits on nothing has the fields empty", ctx do
+      target = at_risk_target!(ctx)
+      stuck_agent_task!(ctx.cols["Doing"], goal_on_target(ctx.cols["Doing"], target))
 
       assert %{"depends_on" => [], "hidden_dependency_count" => 0} = list_row(ctx.phone, target)
 

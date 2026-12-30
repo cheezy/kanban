@@ -91,20 +91,18 @@
       summary={@summary}
       flow={@aggregate_flow}
       waiting_on={@waiting_on}
-      dependencies?={@dependencies?}
     />
 
     <TargetRiskExplainer.target_risk_explainer
       targets={@risk_entries}
       heading={:target}
       waiting_on={@risk_waiting_on}
-      dependencies?={@dependencies?}
       reassignable_goal_ids={@reassignable_goal_ids}
       on_reassign="open_reassign"
       on_reprioritize="open_reprioritize"
     />
 
-    <section :if={@dependencies?} data-target-dependencies style="padding: 18px 28px 0;">
+    <section data-target-dependencies style="padding: 18px 28px 0;">
       <TargetDependencyRow.dependency_warning
         target={@target}
         late={@dependency_overview.late_predecessors}

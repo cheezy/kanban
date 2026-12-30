@@ -285,14 +285,13 @@ defmodule KanbanWeb.TargetRiskExplainerTest do
   end
 
   describe "target_risk_explainer/1 — predecessor late (W3164)" do
-    defp render_waiting(targets, waiting_on, dependencies?) do
-      assigns = %{targets: targets, waiting_on: waiting_on, deps?: dependencies?}
+    defp render_waiting(targets, waiting_on) do
+      assigns = %{targets: targets, waiting_on: waiting_on}
 
       rendered_to_string(~H"""
       <TargetRiskExplainer.target_risk_explainer
         targets={@targets}
         waiting_on={@waiting_on}
-        dependencies?={@deps?}
       />
       """)
     end
@@ -303,7 +302,7 @@ defmodule KanbanWeb.TargetRiskExplainerTest do
 
     test "the risk explainer lists the predecessor-late reason" do
       waiting_on = %{1 => %{target_id: 9, name: "Platform", estimate: ~D[2027-03-01]}}
-      html = render_waiting([slipped_launch()], waiting_on, true)
+      html = render_waiting([slipped_launch()], waiting_on)
 
       assert html =~ ~s(data-target-risk-predecessor="1")
       assert html =~ "It waits on Platform, estimated to finish Mar 1, 2027"
@@ -312,12 +311,12 @@ defmodule KanbanWeb.TargetRiskExplainerTest do
 
     test "a predecessor the viewer cannot see is never named" do
       waiting_on = %{1 => %{target_id: nil, name: nil, estimate: ~D[2027-03-01]}}
-      html = render_waiting([slipped_launch()], waiting_on, true)
+      html = render_waiting([slipped_launch()], waiting_on)
 
       assert html =~ "It waits on another target, estimated to finish Mar 1, 2027"
     end
 
-    test "no reason with the flag off, nothing waiting, or no slip" do
+    test "no reason with nothing waiting or no slip" do
       waiting_on = %{1 => %{target_id: 9, name: "Platform", estimate: ~D[2027-03-01]}}
 
       not_slipped =
@@ -327,11 +326,8 @@ defmodule KanbanWeb.TargetRiskExplainerTest do
           details: [%{goal: goal(10, "Ship API"), agents: [agent("a", stuck: true)]}]
         )
 
-      refute render_waiting([slipped_launch()], waiting_on, false) =~
-               "data-target-risk-predecessor"
-
-      refute render_waiting([slipped_launch()], %{}, true) =~ "data-target-risk-predecessor"
-      refute render_waiting([not_slipped], waiting_on, true) =~ "data-target-risk-predecessor"
+      refute render_waiting([slipped_launch()], %{}) =~ "data-target-risk-predecessor"
+      refute render_waiting([not_slipped], waiting_on) =~ "data-target-risk-predecessor"
       refute render_explainer([slipped_launch()]) =~ "data-target-risk-predecessor"
     end
 
@@ -340,7 +336,7 @@ defmodule KanbanWeb.TargetRiskExplainerTest do
 
       html =
         Gettext.with_locale(KanbanWeb.Gettext, "ja", fn ->
-          render_waiting([slipped_launch()], waiting_on, true)
+          render_waiting([slipped_launch()], waiting_on)
         end)
 
       assert html =~ "Platform を待機しています。その完了予定は 2027/03/01"

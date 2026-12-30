@@ -101,7 +101,6 @@
           :for={entry <- @targets}
           entry={entry}
           waiting_on={Map.get(@waiting_on, entry.target.id)}
-          dependencies?={@dependencies?}
         />
       </div>
     </section>

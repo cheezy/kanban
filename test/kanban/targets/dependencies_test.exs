@@ -20,6 +20,7 @@ defmodule Kanban.Targets.DependenciesTest do
   alias Kanban.Targets
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Targets.TargetDependency
+  alias Kanban.Tasks.Task
 
   setup do
     user = user_fixture()
@@ -395,6 +396,47 @@ defmodule Kanban.Targets.DependenciesTest do
       overview = Targets.dependency_overview(scope, a, @now)
 
       assert [_archived] = overview.predecessors
+      assert overview.late_predecessors == []
+    end
+
+    # `a`, due before its predecessor `late` is estimated to finish.
+    defp due_before_predecessor(ctx, column) do
+      a = target_with_work(ctx, column, %{target_date: ~D[2027-01-31]})
+      late = target_with_work(ctx, column, %{target_date: ~D[2027-06-30]})
+      target_dependency_fixture(a, late)
+      Kanban.ForecastsFixtures.target_forecast_fixture(late, ~D[2027-03-01])
+      a
+    end
+
+    test "a complete target has no late predecessors, and has them again once reopened",
+         %{scope: scope, column: column} = ctx do
+      a = due_before_predecessor(ctx, column)
+      goal = Repo.get_by!(Task, target_id: a.id)
+      status = goal.status
+
+      goal
+      |> Ecto.Changeset.change(status: :completed, completed_at: DateTime.utc_now(:second))
+      |> Repo.update!()
+
+      overview = Targets.dependency_overview(scope, a, @now)
+      assert [_late] = overview.predecessors
+      assert overview.late_predecessors == []
+
+      Task
+      |> Repo.get!(goal.id)
+      |> Ecto.Changeset.change(status: status, completed_at: nil)
+      |> Repo.update!()
+
+      assert [_late] = Targets.dependency_overview(scope, a, @now).late_predecessors
+    end
+
+    test "an archived target has no late predecessors", %{scope: scope, column: column} = ctx do
+      a = due_before_predecessor(ctx, column)
+      assert [_late] = Targets.dependency_overview(scope, a, @now).late_predecessors
+
+      overview = Targets.dependency_overview(scope, archive!(a), @now)
+
+      assert [_late] = overview.predecessors
       assert overview.late_predecessors == []
     end
 

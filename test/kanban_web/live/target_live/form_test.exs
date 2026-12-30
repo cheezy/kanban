@@ -352,7 +352,6 @@ defmodule KanbanWeb.TargetLive.FormTest do
     setup [:register_and_log_in_user]
 
     setup %{user: user} do
-      :ok = Kanban.FeatureFlags.enable_for_user(:target_dependencies, user)
       %{target: delivery_target_fixture(user, %{name: "Launch", target_date: ~D[2027-01-31]})}
     end
 
@@ -375,7 +374,7 @@ defmodule KanbanWeb.TargetLive.FormTest do
     defp predecessor_row(id),
       do: "[data-predecessors] [data-dependency-row][data-target-id='#{id}']"
 
-    test "the owner adds a predecessor from the form",
+    test "Target form adds and removes a dependency for a user with no flag gates",
          %{conn: conn, user: user, target: target} do
       other = delivery_target_fixture(user, %{name: "Platform"})
       {:ok, view, _html} = live(conn, ~p"/targets/#{target}/edit")
@@ -388,13 +387,6 @@ defmodule KanbanWeb.TargetLive.FormTest do
       assert has_element?(view, predecessor_row(other.id))
       refute has_element?(view, available_row(other.id))
       assert edges() == [{target.id, other.id}]
-    end
-
-    test "the owner removes a predecessor from the form",
-         %{conn: conn, user: user, target: target} do
-      other = delivery_target_fixture(user)
-      target_dependency_fixture(target, other)
-      {:ok, view, _html} = live(conn, ~p"/targets/#{target}/edit")
 
       view |> element(predecessor_row(other.id) <> " button", "Remove") |> render_click()
 
@@ -505,27 +497,7 @@ defmodule KanbanWeb.TargetLive.FormTest do
       assert edges() == []
     end
 
-    test "with the flag off nothing new renders and the events are refused",
-         %{conn: conn, user: user, target: target} do
-      :ok = Kanban.FeatureFlags.disable_for_user(:target_dependencies, user)
-      other = delivery_target_fixture(user)
-      target_dependency_fixture(target, other)
-
-      {:ok, view, html} = live(conn, ~p"/targets/#{target}/edit")
-
-      refute has_element?(view, "[data-target-dependencies]")
-      refute html =~ "Depends on"
-
-      assert render_hook(view, "add_dependency", %{"target_id" => other.id}) =~
-               "Could not add dependency"
-
-      assert render_hook(view, "remove_dependency", %{"target_id" => other.id}) =~
-               "Could not remove dependency"
-
-      assert edges() == [{target.id, other.id}]
-    end
-
-    test "the new target page shows no dependency section and refuses the events",
+    test "the new target page shows no dependency section and refuses both events",
          %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/targets/new")
 
@@ -533,6 +505,9 @@ defmodule KanbanWeb.TargetLive.FormTest do
 
       assert render_hook(view, "add_dependency", %{"target_id" => "1"}) =~
                "Could not add dependency"
+
+      assert render_hook(view, "remove_dependency", %{"target_id" => "1"}) =~
+               "Could not remove dependency"
     end
   end
 

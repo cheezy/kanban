@@ -428,8 +428,8 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     refute has_element?(view, "[data-wall-tile-context]")
   end
 
-  # The counts before W3183 removed the delivery rollup, the :target_dependencies
-  # flag lookup and the reassignable-goal reads.
+  # The counts before W3183 removed the delivery rollup, the lookup of the
+  # target dependencies flag (gone since W3249) and the reassignable-goal reads.
   @pre_w3183_load 20
   @pre_w3183_refresh 12
 

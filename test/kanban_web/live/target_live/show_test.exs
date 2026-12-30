@@ -654,7 +654,6 @@ defmodule KanbanWeb.TargetLive.ShowTest do
     setup [:register_and_log_in_user]
 
     setup %{user: user} do
-      :ok = Kanban.FeatureFlags.enable_for_user(:target_dependencies, user)
       board = board_fixture(user)
       %{column: column_fixture(board)}
     end
@@ -670,7 +669,7 @@ defmodule KanbanWeb.TargetLive.ShowTest do
       target
     end
 
-    test "the target page lists predecessors and dependents with a hidden count",
+    test "Target show page lists Depends on and Blocks for a user with no flag gates",
          %{conn: conn, user: user, column: column} do
       target = target_with_goal(user, column, %{name: "Launch"})
       predecessor = target_with_goal(user, column, %{name: "Platform"})
@@ -703,6 +702,24 @@ defmodule KanbanWeb.TargetLive.ShowTest do
       assert has_element?(view, "[data-dependency-warning] [data-late-predecessor='#{late.id}']")
     end
 
+    test "an archived target shows its predecessor but no warning, on its page and its form",
+         %{conn: conn, user: user, column: column} do
+      target = target_with_goal(user, column, %{target_date: ~D[2027-01-31]})
+      late = target_with_goal(user, column, %{name: "Platform", target_date: ~D[2027-06-30]})
+      Kanban.ForecastsFixtures.target_forecast_fixture(late, ~D[2027-03-01])
+      target_dependency_fixture(target, late)
+
+      target
+      |> Ecto.Changeset.change(archived_at: DateTime.utc_now())
+      |> Kanban.Repo.update!()
+
+      for path <- [~p"/targets/#{target}", ~p"/targets/#{target}/edit"] do
+        {:ok, view, html} = live(conn, path)
+        assert html =~ "Platform"
+        refute has_element?(view, "[data-dependency-warning]")
+      end
+    end
+
     test "a non-owner sees the lists but no controls",
          %{conn: conn, user: viewer} do
       owner = user_fixture()
@@ -719,19 +736,18 @@ defmodule KanbanWeb.TargetLive.ShowTest do
       refute has_element?(view, "[data-target-dependencies] button")
     end
 
-    test "with the flag off nothing new renders",
+    test "a target with no dependencies says so in both lists",
          %{conn: conn, user: user, column: column} do
-      :ok = Kanban.FeatureFlags.disable_for_user(:target_dependencies, user)
       target = target_with_goal(user, column, %{})
-      predecessor = target_with_goal(user, column, %{name: "Platform"})
-      Kanban.ForecastsFixtures.target_forecast_fixture(predecessor, ~D[2027-03-01])
-      target_dependency_fixture(target, predecessor)
 
-      {:ok, view, html} = live(conn, ~p"/targets/#{target}")
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
 
-      refute has_element?(view, "[data-target-dependencies]")
+      section = "[data-target-dependencies]"
+      assert has_element?(view, section, "This target does not depend on any other target.")
+      assert has_element?(view, section, "No target depends on this one.")
+      refute has_element?(view, "[data-predecessors]")
+      refute has_element?(view, "[data-dependents]")
       refute has_element?(view, "[data-target-waiting-on]")
-      refute html =~ "Depends on"
     end
 
     test "the header says which predecessor moved the estimate (W3164)",
@@ -913,9 +929,8 @@ defmodule KanbanWeb.TargetLive.ShowTest do
       refute has_element?(view, "[data-target-risk-slip='#{target.id}']")
     end
 
-    test "Target page names the predecessor with target_dependencies on",
+    test "Target page names the predecessor the target waits on",
          %{conn: conn, user: user} do
-      :ok = Kanban.FeatureFlags.enable_for_user(:target_dependencies, user)
       dependent = predecessor_late(user, user)
 
       {:ok, view, _html} = live(conn, ~p"/targets/#{dependent}")
@@ -925,23 +940,12 @@ defmodule KanbanWeb.TargetLive.ShowTest do
 
     test "Target page never names a predecessor the viewer cannot see",
          %{conn: conn, user: user} do
-      :ok = Kanban.FeatureFlags.enable_for_user(:target_dependencies, user)
       dependent = predecessor_late(user, user_fixture())
 
       {:ok, view, _html} = live(conn, ~p"/targets/#{dependent}")
 
       assert has_element?(view, "[data-target-risk-predecessor='#{dependent.id}']")
       refute has_element?(view, "[data-target-risk-predecessor='#{dependent.id}']", "Platform")
-    end
-
-    test "Target page omits the predecessor with target_dependencies off",
-         %{conn: conn, user: user} do
-      dependent = predecessor_late(user, user)
-
-      {:ok, view, _html} = live(conn, ~p"/targets/#{dependent}")
-
-      assert has_element?(view, "[data-target-risk-slip='#{dependent.id}']")
-      refute has_element?(view, "[data-target-risk-predecessor]")
     end
 
     test "Target page shows no section for an on-track target", %{conn: conn, user: user} do

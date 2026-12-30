@@ -6,9 +6,6 @@ the API it calls to ship first. Stride then counts the dependent target's
 remaining work from the day its predecessors are estimated to finish, instead
 of from today, and says which predecessor it is waiting on.
 
-Dependencies are hidden behind the `:target_dependencies` feature flag until
-the whole target dependencies goal ships (see The feature flag below).
-
 ## What a dependency means
 
 A dependency is an edge between two targets:
@@ -105,7 +102,8 @@ The target page also shows a **Depends on** list and a **Blocks** list, the
 targets this one waits on and the targets that wait on it, each with its
 status and estimate. A predecessor estimated to finish after the target's own
 date is flagged: "This target is due Dec 12, 2026, before Platform beta is
-estimated to finish (Dec 18, 2026)".
+estimated to finish (Dec 18, 2026)". A complete or archived target gets no
+such warning, since nothing can make it late any more.
 
 ## Programs
 
@@ -134,25 +132,6 @@ you its name or its status:
 - the **Waits on** line says "Waits on another target (est. Dec 18, 2026)";
 - the API returns `hidden_dependency_count`, and a `waiting_on` with no id
   or name.
-
-## The feature flag
-
-Everything on this page you can see is behind the `:target_dependencies`
-flag, checked for each viewer:
-
-- the Depends on and Blocks lists, and adding and removing dependencies on
-  the Edit Target page;
-- the Waits on lines on the target and program pages;
-- the predecessor reason in Why this target is at risk on the target page;
-- the `depends_on`, `hidden_dependency_count` and `waiting_on` fields of
-  [`GET /api/me/targets`](api/me_targets.md), which come back empty, `0` and
-  null with the flag off.
-
-Turning the flag off hides the feature but keeps the edges, and the edges
-keep their effect on estimates: forecasts and lead-time estimates still start
-after predecessors finish, on every surface, flag or no flag. Turning it back
-on shows the same dependencies as before. The flag is managed like every
-other flag, as described in [Feature Flags](feature-flags.md).
 
 ## For developers
 

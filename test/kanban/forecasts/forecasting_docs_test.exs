@@ -138,13 +138,10 @@ defmodule Kanban.Forecasts.ForecastingDocsTest do
       assert section =~ ~r/The predecessor is not enqueued/
     end
 
-    test "says the dependencies flag hides the feature but not its effect", %{doc: doc} do
-      section = section!(doc, "Feature flag")
-
-      assert section =~ "`:target_dependencies`"
-
-      assert section =~
-               ~r/run with the flag on or off, so turning it off keeps the edges\s+and every estimate they move/
+    test "says that nothing on the page is behind a flag, dependencies included (W3249)",
+         %{doc: doc} do
+      assert section!(doc, "Feature flag") =~ "Nothing on this page is behind a feature flag."
+      refute doc =~ "target_dependencies` flag"
     end
 
     test "describes the backfill as automatic on deploy and keeps the manual command",
