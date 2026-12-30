@@ -28,6 +28,7 @@ defmodule Kanban.Agents do
     * `Kanban.Agents.LatestActivity` — the wall's list of what agents did last;
     * `Kanban.Agents.FinishedToday` — the wall's list of the tasks completed today;
     * `Kanban.Agents.UpNext` — the wall's list of the tasks in Ready (called directly);
+    * `Kanban.Agents.IdleLimit` — how long an idle agent counts as current;
     * `Kanban.Agents.BetweenTasks` — live sessions between tasks (called directly);
     * `Kanban.Agents.LiveRoster` — the reads and roster `/agents` and the live
       panel share (called directly);
@@ -59,6 +60,7 @@ defmodule Kanban.Agents do
   alias Kanban.Agents.FailedGoals
   alias Kanban.Agents.FinishedToday
   alias Kanban.Agents.HookOutcome
+  alias Kanban.Agents.IdleLimit
   alias Kanban.Agents.LatestActivity
   alias Kanban.Agents.Metrics
   alias Kanban.Agents.Queries
@@ -121,7 +123,8 @@ defmodule Kanban.Agents do
   The agents a roster shows people: drops every dormant agent (the roster's
   own `dormant` flag). Subagents are no longer hidden (W3171): build the list
   with `list_rolled_up_agents_from/2`, which counts their work under their
-  parent. Both the web `/agents` page and the app's Agents tab show this list.
+  parent. The app's Agents tab gets this list; the web `/agents` page folds the
+  older idle agents of it (`fold_idle/2`).
 
   Filter only the list a page displays, never the roster itself:
   `Kanban.Targets.DeliveryRollup` and the app's targets read the full roster's
@@ -385,22 +388,29 @@ defmodule Kanban.Agents do
     }
   end
 
-  @default_idle_hours 24
-
   @doc """
-  How many hours after its last activity an idle agent stays on the web Agents
-  page, from `idle_hours` in the `Kanban.Agents` application config: 24 when it is
-  missing or not a positive whole number. Only `/agents` applies it
-  (`KanbanWeb.AgentsLive.Filters.fold_idle/2`); the 14 days after which an agent
-  is dormant are a rule of `Kanban.Agents.Roster`.
+  How many hours after its last activity an idle agent stays current, from
+  `idle_hours` in the `Kanban.Agents` application config: 24 when it is missing or
+  not a positive whole number. The 14 days after which an agent is dormant are a
+  rule of `Kanban.Agents.Roster`.
   """
   @spec idle_hours() :: pos_integer()
-  def idle_hours do
-    case Application.get_env(:kanban, __MODULE__, [])[:idle_hours] do
-      hours when is_integer(hours) and hours > 0 -> hours
-      _missing_or_bad -> @default_idle_hours
-    end
-  end
+  defdelegate idle_hours, to: IdleLimit
+
+  @doc """
+  When an idle agent's `idle_hours/0` run out: its last activity plus those hours,
+  or 1970-01-01T00:00:00Z when its last activity is not known. Nil for an agent
+  that holds a task or has a session between tasks, which is always current.
+  """
+  @spec idle_until(Agent.t()) :: DateTime.t() | nil
+  defdelegate idle_until(agent), to: IdleLimit
+
+  @doc """
+  `agents` split into the current ones and the older idle ones, whose
+  `idle_until/1` is before `now` in whole seconds. Both keep their order.
+  """
+  @spec fold_idle([Agent.t()], DateTime.t()) :: {[Agent.t()], [Agent.t()]}
+  defdelegate fold_idle(agents, now), to: IdleLimit
 
   @doc false
   # The current-task pill reflects active work only, so it surfaces an

@@ -49,7 +49,7 @@ Each channel pushes one event, always with the full state:
 | Channel | Event | Payload |
 |---|---|---|
 | `me:inbox` | `decisions` | The same body as [GET /api/me/decisions](me_decisions.md#get-apimedecisions) for this device: `{"data": {"items": [...], "summary": {...}}}` |
-| `me:agents` | `agents` | The same body as [GET /api/me/agents](me_agents.md#get-apimeagents), taken in the device's time zone: `{"data": {"agents": [...], "goals": [...]}}` |
+| `me:agents` | `agents` | The same body as [GET /api/me/agents](me_agents.md#get-apimeagents), taken in the device's time zone: `{"data": {"agents": [...], "goals": [...], "idle_hours": 24}}` |
 
 The keys are the REST keys, with the same contract: fields are added, never
 removed or renamed.

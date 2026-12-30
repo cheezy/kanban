@@ -10,6 +10,10 @@
       "one": "{count} open",
       "other": "{count} open"
     },
+    "agents_not_seen": {
+      "one": "Show {count} not seen in {hours} hours",
+      "other": "Show {count} not seen in {hours} hours"
+    },
     "boards_card_criteria": {
       "one": "{count} criterion",
       "other": "{count} criteria"

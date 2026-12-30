@@ -8,6 +8,9 @@
     "agents_goals_open": {
       "other": "オープン {count} 件"
     },
+    "agents_not_seen": {
+      "other": "{hours} 時間見られていない {count} 件を表示"
+    },
     "boards_card_criteria": {
       "other": "{count} 件の条件"
     },

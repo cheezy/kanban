@@ -151,22 +151,12 @@ defmodule KanbanWeb.AgentsLive.Filters do
   `agents` split into the ones the page shows and the older idle ones, both in
   their order.
 
-  An idle agent (`Kanban.Agents.Metrics.idle?/1`) is older when its last activity
-  is more than `Kanban.Agents.idle_hours/0` before `now`, in whole seconds, or is
-  not known. Any other agent is shown, however old its activity is: it holds a
-  task or has a session between tasks. The idle strip and the Idle count both come
-  from the shown agents, so they cannot disagree.
+  The rule is `Kanban.Agents.fold_idle/2`, which the apps' `idle_until` follows
+  too. The idle strip and the Idle count both come from the shown agents, so they
+  cannot disagree.
   """
   @spec fold_idle([Agent.t()], DateTime.t()) :: {[Agent.t()], [Agent.t()]}
-  def fold_idle(agents, now) do
-    oldest = now |> DateTime.to_naive() |> NaiveDateTime.add(-Agents.idle_hours(), :hour)
-    Enum.split_with(agents, &(not Metrics.idle?(&1) or active_since?(&1, oldest)))
-  end
-
-  defp active_since?(%{last_active_at: nil}, _oldest), do: false
-
-  defp active_since?(%{last_active_at: at}, oldest),
-    do: NaiveDateTime.diff(at, oldest, :second) >= 0
+  defdelegate fold_idle(agents, now), to: Agents
 
   @doc "What names an agent on the page, or the agent of a tile: its name and its owner key."
   @spec identity(%{

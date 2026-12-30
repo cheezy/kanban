@@ -22,6 +22,9 @@
     </plurals>
     <string name="agents_live">ライブ</string>
     <string name="agents_loading">エージェントを読み込み中</string>
+    <plurals name="agents_not_seen">
+        <item quantity="other">%2$s 時間見られていない %1$d 件を表示</item>
+    </plurals>
     <string name="agents_side_agents">エージェント</string>
     <string name="agents_side_goals">ゴール</string>
     <string name="agents_side_targets">ターゲット</string>

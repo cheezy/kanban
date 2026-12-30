@@ -2816,3 +2816,11 @@ msgstr "Datenschutzerklärung"
 msgctxt "settings_account"
 msgid "Account"
 msgstr "Konto"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_not_seen"
+msgid "Show %{count} not seen in %{hours} hours"
+msgid_plural "Show %{count} not seen in %{hours} hours"
+msgstr[0] "%{count} anzeigen, seit %{hours} Stunden nicht gesehen"
+msgstr[1] "%{count} anzeigen, seit %{hours} Stunden nicht gesehen"

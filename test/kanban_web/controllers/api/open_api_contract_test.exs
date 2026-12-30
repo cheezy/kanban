@@ -54,8 +54,13 @@ defmodule KanbanWeb.API.OpenApiContractTest do
 
   # Keys a schema lists but does not require. MeTarget's can_open (W2975) is on
   # every row of both target reads, but a program's member-target rows leave it out;
-  # likewise depends_on and hidden_dependency_count (W3165).
-  @optional_keys %{"MeTarget" => ["can_open", "depends_on", "hidden_dependency_count"]}
+  # likewise depends_on and hidden_dependency_count (W3165). Every agent has idle_until
+  # and the body idle_hours (W3365), but a roster an older app saved has neither.
+  @optional_keys %{
+    "MeTarget" => ["can_open", "depends_on", "hidden_dependency_count"],
+    "MeAgent" => ["idle_until"],
+    "MeAgents" => ["idle_hours"]
+  }
 
   # W2231: routed only so that they can answer 405 Method Not Allowed.
   @method_not_allowed_only [{"get", "/api/mcp"}, {"delete", "/api/mcp"}]
@@ -2285,7 +2290,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       }
     end
 
-    test "the agent schemas list exactly the keys AgentJSON renders, and require them all",
+    test "the agent schemas list exactly the keys AgentJSON renders, and require all but the optional",
          %{spec: spec, index: index, after_goal: after_goal} do
       [agent] = index.data.agents
       [goal] = index.data.goals
@@ -2308,12 +2313,32 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         assert rendered_keys(rendered) == schema_keys(spec, name), "#{name} keys differ"
 
         assert spec["components"]["schemas"][name]["required"] |> MapSet.new() ==
-                 schema_keys(spec, name),
-               "#{name} must require every key it lists"
+                 required_keys(spec, name),
+               "#{name} must require every key it lists but its @optional_keys"
       end
 
       refute Map.has_key?(after_goal.data, :output)
       refute Map.has_key?(agent.owner, :email)
+    end
+
+    test "a roster saved before idle_until and idle_hours still matches the contract (W3365)",
+         %{spec: spec, index: index} do
+      ref = %{"$ref" => "#/components/schemas/MeAgentsResponse"}
+      body = index |> Jason.encode!() |> Jason.decode!()
+
+      saved =
+        body
+        |> pop_in(["data", "idle_hours"])
+        |> elem(1)
+        |> update_in(["data", "agents", Access.all()], &Map.delete(&1, "idle_until"))
+
+      assert %{"data" => %{"agents" => [agent]} = data} = saved
+      refute Map.has_key?(data, "idle_hours")
+      refute Map.has_key?(agent, "idle_until")
+
+      for value <- [body, saved] do
+        assert KanbanWeb.OpenApiSchemaValidator.validate(value, ref, spec, strict: true) == :ok
+      end
     end
 
     test "the response matches the OpenAPI contract for an old and a new version",

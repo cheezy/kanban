@@ -11,6 +11,7 @@
         "stuck": false,
         "dormant": false,
         "last_active_at": "2026-11-20T09:14:02Z",
+        "idle_until": null,
         "current_task": {
           "identifier": "W2711",
           "title": "Add the member table"
@@ -43,6 +44,7 @@
         "stuck": false,
         "dormant": false,
         "last_active_at": "2026-11-20T07:02:40Z",
+        "idle_until": "2026-11-21T07:02:40Z",
         "current_task": null,
         "current_tasks": [],
         "today": 1,
@@ -67,6 +69,7 @@
         },
         "hook_failed": false
       }
-    ]
+    ],
+    "idle_hours": 24
   }
 }

@@ -2769,3 +2769,10 @@ msgstr "プライバシーポリシー"
 msgctxt "settings_account"
 msgid "Account"
 msgstr "アカウント"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_not_seen"
+msgid "Show %{count} not seen in %{hours} hours"
+msgid_plural "Show %{count} not seen in %{hours} hours"
+msgstr[0] "%{hours} 時間見られていない %{count} 件を表示"

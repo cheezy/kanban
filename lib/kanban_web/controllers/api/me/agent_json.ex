@@ -18,6 +18,11 @@ defmodule KanbanWeb.API.Me.AgentJSON do
   key, token or board (LIVE-AGENT-VIEW-DESIGN.md §13.4). `status` keeps its
   three values; such an agent counts toward the working count instead.
 
+  `idle_until` (W3365) is when an idle agent stops being current, or null for one that
+  is always current (`Kanban.Agents.idle_until/1`), and `idle_hours` is the limit it is
+  counted with. The list keeps every agent and the app folds the older ones, as `/agents`
+  does: a time stays right in a saved roster, where a yes or no would not.
+
   An app version that shows nothing else of what an agent does gets its state in front of
   `current_task`'s title (`KanbanWeb.API.Me.AgentRowText`, W3413), in the device's
   language. The keys are the same, and `current_tasks` always has the plain titles. For
@@ -28,6 +33,7 @@ defmodule KanbanWeb.API.Me.AgentJSON do
   after_goal attempt carries no output: no web page shows it (decision 9).
   """
 
+  alias Kanban.Agents
   alias Kanban.Agents.Agent
   alias Kanban.Devices.AppPolicy
   alias Kanban.Locales
@@ -42,7 +48,8 @@ defmodule KanbanWeb.API.Me.AgentJSON do
     %{
       data: %{
         agents: Enum.map(agents, &agent(&1, reader)),
-        goals: Enum.map(goals, &goal/1)
+        goals: Enum.map(goals, &goal/1),
+        idle_hours: Agents.idle_hours()
       }
     }
   end
@@ -71,7 +78,8 @@ defmodule KanbanWeb.API.Me.AgentJSON do
     |> Map.merge(work(agent, reader))
     |> Map.merge(%{
       owner: owner(agent.owner),
-      last_active_at: utc(agent.last_active_at)
+      last_active_at: utc(agent.last_active_at),
+      idle_until: Agents.idle_until(agent)
     })
   end
 

@@ -323,6 +323,54 @@ defmodule KanbanWeb.AgentsChannelTest do
       assert Enum.all?(held, &match?(%{column: :doing, claimed_at: %DateTime{}}, &1))
     end
 
+    test "The channel pushes idle_until null after an idle agent claims a task", ctx do
+      done = ctx.cols["Done"] |> agent_task(%{created_by_id: ctx.user.id}) |> finish_now()
+
+      join!(ctx.device)
+      assert_push "agents", %{data: %{agents: [%{status: :idle} = idle], idle_hours: 24}}
+      assert idle.idle_until == DateTime.add(done.completed_at, 24, :hour)
+
+      ready = task_fixture(ctx.cols["Ready"])
+
+      {:ok, _claimed, _hook} =
+        Kanban.Tasks.claim_next_task([], ctx.user, ctx.board.id, ready.identifier, "Claude")
+
+      payload =
+        assert_agents_until(&match?(%{data: %{agents: [%{status: :working}]}}, &1))
+
+      assert [%{idle_until: nil}] = payload.data.agents
+      assert payload == expected(ctx.scope)
+    end
+
+    # Edge case: a last activity with microseconds.
+    test "Two builds of an unchanged roster give the same idle_until, so the channel pushes nothing",
+         ctx do
+      at = DateTime.add(DateTime.utc_now(), -2, :day)
+
+      ctx.cols["Done"]
+      |> agent_task(%{created_by_id: ctx.user.id})
+      |> Ecto.Changeset.change(
+        status: :completed,
+        completed_at: DateTime.truncate(at, :second),
+        last_signal_at: %{at | microsecond: {123_456, 6}}
+      )
+      |> Repo.update!()
+
+      socket = join!(ctx.device)
+      assert_push "agents", %{data: %{agents: [%{status: :idle, idle_until: until}]}} = payload
+      assert until.microsecond == {123_456, 6}
+      assert DateTime.before?(until, DateTime.utc_now())
+
+      # Its hours have run out, and the body is the same at every later build.
+      assert expected(ctx.scope) == payload
+
+      send(socket.channel_pid, {:agent_event, %{kind: :claim, board_id: ctx.board.id}})
+      assert pending?(socket)
+      Process.sleep(60)
+      refute pending?(socket)
+      refute_push "agents", _payload, 50
+    end
+
     test "archiving a claimed task takes it off an open channel's roster", ctx do
       ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude", ctx.user)
       second = ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude", ctx.user)

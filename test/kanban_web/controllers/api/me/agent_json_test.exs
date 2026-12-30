@@ -1,8 +1,8 @@
 defmodule KanbanWeb.API.Me.AgentJSONTest do
   @moduledoc """
   Unit tests for `KanbanWeb.API.Me.AgentJSON.agent/1`'s `current_tasks` and
-  `via` keys (W3173), its `between_tasks` key (W3258) and the state in front of
-  `current_task`'s title (W3413).
+  `via` keys (W3173), its `between_tasks` key (W3258), the state in front of
+  `current_task`'s title (W3413), and `idle_until` with `idle_hours` (W3365).
   """
   use ExUnit.Case, async: true
 
@@ -107,6 +107,72 @@ defmodule KanbanWeb.API.Me.AgentJSONTest do
                )
 
       assert {:idle, %{identifier: "Finished today"}} = values("1.0.0", today: 3)
+    end
+  end
+
+  describe "idle_until and idle_hours (W3365)" do
+    defp body(agents, device \\ nil) do
+      %{overview: %{agents: agents, goals: []}, device: device}
+      |> AgentJSON.index()
+      |> Jason.encode!()
+      |> Jason.decode!()
+      |> Map.fetch!("data")
+    end
+
+    defp idle_until(fields) do
+      agent = struct!(%Agent{name: "Codex", status: :idle}, fields)
+      assert %{"agents" => [%{"idle_until" => idle_until}]} = body([agent])
+      idle_until
+    end
+
+    test "an idle agent has its last activity plus the hours beside the list" do
+      assert %{"idle_hours" => 24, "agents" => [agent]} =
+               body([
+                 %Agent{name: "Codex", status: :idle, last_active_at: ~N[2026-11-20 07:02:40]}
+               ])
+
+      assert agent["last_active_at"] == "2026-11-20T07:02:40Z"
+      assert agent["idle_until"] == "2026-11-21T07:02:40Z"
+    end
+
+    # Edge case: a last activity with microseconds.
+    test "the microseconds of the last activity are in the time" do
+      assert idle_until(last_active_at: ~N[2026-11-20 07:02:40.123456]) ==
+               "2026-11-21T07:02:40.123456Z"
+    end
+
+    # Edge case: no last activity time.
+    test "an idle agent with no last activity has 1970-01-01T00:00:00Z" do
+      assert idle_until(last_active_at: nil) == "1970-01-01T00:00:00Z"
+    end
+
+    test "is null for an agent that holds a task or has a session between tasks" do
+      session = %{activity: nil, last_signal_at: ~U[2026-11-20 10:00:00Z]}
+
+      for fields <- [[status: :working], [status: :waiting], [between_tasks: [session]]],
+          at <- [~N[2026-11-20 07:02:40], nil] do
+        assert idle_until([last_active_at: at] ++ fields) == nil
+      end
+    end
+
+    test "is the same for every app version" do
+      session = %{activity: nil, last_signal_at: ~U[2026-11-20 10:00:00Z]}
+
+      agents = [
+        %Agent{name: "Idle", status: :idle, last_active_at: ~N[2026-11-20 07:02:40]},
+        %Agent{name: "Between", status: :idle, between_tasks: [session]}
+      ]
+
+      for version <- ["1.0.0", "1.1.0"] do
+        device = %{platform: :ios, app_version: version, locale: "en", user_id: 7}
+
+        assert %{"agents" => rendered, "idle_hours" => 24} = body(agents, device)
+        assert Enum.map(rendered, & &1["idle_until"]) == ["2026-11-21T07:02:40Z", nil]
+      end
+    end
+
+    test "idle_hours is there with no agent at all" do
+      assert body([]) == %{"agents" => [], "goals" => [], "idle_hours" => 24}
     end
   end
 

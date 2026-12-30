@@ -46,6 +46,7 @@ are enforced, a person whose plan does not include the Stride app gets the
         "stuck": false,
         "dormant": false,
         "last_active_at": "2026-11-20T09:14:02Z",
+        "idle_until": null,
         "current_task": {"identifier": "W2711", "title": "Add the member table"},
         "current_tasks": [
           {
@@ -73,17 +74,29 @@ are enforced, a person whose plan does not include the Stride app gets the
         "counts": {"total": 9, "completed": 4, "doing": 1, "review": 1, "blocked": 0},
         "hook_failed": false
       }
-    ]
+    ],
+    "idle_hours": 24
   }
 }
 ```
+
+`idle_hours` is how many hours after its last activity an idle agent stays
+current, the number for a line such as *Show 4 not seen in 24 hours*. It is 24
+unless the server sets another
+([`idle_hours`](../live-agent-view.md#the-idle-agents)). Each agent's
+`idle_until` is counted with it. The two fields are newer than the rest, so the
+contract does not require them: an older server, or a roster an app saved
+before, has neither.
 
 ### agents
 
 The agents the web page `/agents` is built from, worked out the same way
 (`Kanban.Agents.Roster`) from the same tasks: every work and defect task on a
 board the person can see. The page shows them as tiles, one for each task an
-agent holds, and a strip of idle agents; this list has one entry for each agent. An agent is every name that created or completed
+agent holds, and a strip of idle agents; this list has one entry for each agent.
+The page also folds the idle agents that are no longer current into one line.
+This list keeps them, in the order below, and says when each idle agent stops
+being current (`idle_until`), so the app does the folding. An agent is every name that created or completed
 one of those tasks, kept apart by the person who runs it, so an agent that
 works on two boards is one agent.
 
@@ -161,6 +174,14 @@ still in `goals`.
   Dormant agents are left out of the list, as `/agents` leaves them out, so
   `dormant` is always `false` here. The field stays so older apps still
   decode the list.
+- `idle_until` is the ISO 8601 UTC time an idle agent stops being current: its
+  `last_active_at` plus `idle_hours`. An app folds an agent whose `idle_until`
+  is before now, as `/agents` does (`Kanban.Agents.fold_idle/2`, which compares
+  whole seconds). It is `null` for an agent that is always shown, because it
+  holds a task or has a session between tasks, and `1970-01-01T00:00:00Z` for
+  an idle agent whose last activity is not known, so that one is folded. It is
+  a time and not a yes or no, so it stays right in a roster the app saved, and
+  the [`me:agents` channel](me_channels.md) sends nothing when it passes.
 - `current_task` is its task in Doing, or `null`. An older app gets a
   [text about the agent](#the-text-for-older-apps) in its `title`, and for some
   agents with no task in Doing a

@@ -99,6 +99,56 @@ defmodule Kanban.Agents.AppAgentsTest do
     assert stuck == %{"Signalling" => false, "Silent" => true}
   end
 
+  describe "when an agent stops being current (W3365)" do
+    defp days_ago(days), do: :second |> DateTime.utc_now() |> DateTime.add(-days, :day)
+
+    defp finished!(ctx, name, at) do
+      ctx.cols["Done"]
+      |> agent_task(%{created_by_agent: name, created_by_id: ctx.user.id})
+      |> Ecto.Changeset.change(status: :completed, claimed_at: at, completed_at: at)
+      |> Repo.update!()
+    end
+
+    # Edge case: a task waiting in Review for days.
+    test "An agent with a task in Review for 3 days has idle_until null", ctx do
+      at = days_ago(3)
+
+      ctx.cols["Review"]
+      |> task_fixture(%{needs_review: true})
+      |> claim_task_fixture("Waiting", ctx.user, %{claimed_at: at, last_signal_at: at})
+
+      assert %{status: :waiting, last_active_at: active} = agent = tab_agent(ctx.scope, "Waiting")
+      assert NaiveDateTime.diff(NaiveDateTime.utc_now(), active, :hour) >= 71
+      assert Agents.idle_until(agent) == nil
+      assert {[%{name: "Waiting"}], []} = Agents.fold_idle([agent], DateTime.utc_now())
+    end
+
+    test "An agent with a session between tasks has idle_until null", ctx do
+      finished!(ctx, "Between", days_ago(3))
+
+      ctx.user
+      |> session_token_fixture(ctx.board)
+      |> live_session_fixture(%{agent_name: "Between"})
+
+      assert %{status: :idle, between_tasks: [_session]} =
+               agent = tab_agent(ctx.scope, "Between")
+
+      assert Agents.idle_until(agent) == nil
+    end
+
+    test "keeps the idle agents /agents folds, each with the time its hours ran out", ctx do
+      finished!(ctx, "Recent", days_ago(0))
+      at = days_ago(3)
+      finished!(ctx, "Older", at)
+
+      agents = Agents.list_agents_for_app(ctx.scope).agents
+
+      assert Enum.map(agents, & &1.name) == ["Recent", "Older"]
+      assert {[%{name: "Recent"}], [older]} = Agents.fold_idle(agents, DateTime.utc_now())
+      assert Agents.idle_until(older) == DateTime.add(at, 24, :hour)
+    end
+  end
+
   describe "the order of the agents (W3412)" do
     defp held!(ctx, name, column, attrs \\ %{}),
       do:

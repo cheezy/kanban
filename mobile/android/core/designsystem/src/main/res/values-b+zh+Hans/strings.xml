@@ -22,6 +22,9 @@
     </plurals>
     <string name="agents_live">实时</string>
     <string name="agents_loading">正在加载智能体</string>
+    <plurals name="agents_not_seen">
+        <item quantity="other">显示 %2$s 小时内未出现的 %1$d 个</item>
+    </plurals>
     <string name="agents_side_agents">智能体</string>
     <string name="agents_side_goals">目标</string>
     <string name="agents_side_targets">交付目标</string>

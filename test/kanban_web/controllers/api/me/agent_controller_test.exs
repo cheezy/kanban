@@ -152,7 +152,7 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       body = ctx.phone |> api_get("/api/me/agents") |> json_response(200)
       assert %{"goals" => [%{"id" => ^failed} = listed]} = body["data"]
       assert put_in(body, ["data", "goals"], []) == before
-      assert before["data"] |> Map.keys() |> Enum.sort() == ["agents", "goals"]
+      assert before["data"] |> Map.keys() |> Enum.sort() == ["agents", "goals", "idle_hours"]
       assert %{"agents" => [%{"status" => "working", "current_tasks" => [_one]}]} = before["data"]
 
       # The keys the installed apps decode, no more and no fewer.
@@ -196,7 +196,8 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       assert id == held.id
     end
 
-    # The web page's 24-hour limit (W3358) is not the apps'.
+    # The web page folds this agent (W3358). The apps get it with the time its
+    # 24 hours ran out, and fold it themselves (W3365).
     test "GET /api/me/agents still lists an idle agent last active 3 days ago", ctx do
       at = :second |> DateTime.utc_now() |> DateTime.add(-3, :day)
 
@@ -210,6 +211,78 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
 
       assert %{"name" => "Codex", "status" => "idle", "dormant" => false} = agent
       assert {:ok, ^at, 0} = DateTime.from_iso8601(agent["last_active_at"])
+      assert agent["idle_until"] == at |> DateTime.add(24, :hour) |> DateTime.to_iso8601()
+    end
+
+    # Edge case: a task waiting in Review for days.
+    test "GET /api/me/agents has no idle_until for a task in Review for days", ctx do
+      at = :second |> DateTime.utc_now() |> DateTime.add(-5, :day)
+
+      ctx.cols["Review"]
+      |> task_fixture()
+      |> claim_task_fixture("Claude", ctx.user, %{claimed_at: at, last_signal_at: at})
+
+      assert %{"data" => %{"agents" => [agent]}} =
+               ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+      assert %{"status" => "waiting", "idle_until" => nil} = agent
+    end
+
+    # Edge case: a limit other than 24 hours in config.
+    test "GET /api/me/agents sends the configured limit and counts idle_until with it", ctx do
+      original = Application.get_env(:kanban, Kanban.Agents)
+      on_exit(fn -> Application.put_env(:kanban, Kanban.Agents, original) end)
+
+      at = DateTime.utc_now(:second)
+
+      ctx.cols["Done"]
+      |> agent_task(%{created_by_agent: "Codex"})
+      |> Ecto.Changeset.change(status: :completed, completed_at: at)
+      |> Repo.update!()
+
+      for hours <- [2, 48] do
+        Application.put_env(:kanban, Kanban.Agents, Keyword.put(original, :idle_hours, hours))
+
+        assert %{"data" => %{"agents" => [agent], "idle_hours" => ^hours}} =
+                 ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+        assert agent["idle_until"] == at |> DateTime.add(hours, :hour) |> DateTime.to_iso8601()
+      end
+    end
+
+    test "GET /api/me/agents matches MeAgentsResponse and keeps every existing key and agent",
+         ctx do
+      ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Works", ctx.user)
+      ctx.cols["Review"] |> task_fixture() |> claim_task_fixture("Waits", ctx.user)
+
+      for {name, days} <- [{"Recent", 0}, {"Older", 2}, {"Oldest", 13}] do
+        at = :second |> DateTime.utc_now() |> DateTime.add(-days, :day)
+
+        ctx.cols["Done"]
+        |> agent_task(%{created_by_agent: name})
+        |> Ecto.Changeset.change(status: :completed, claimed_at: at, completed_at: at)
+        |> Repo.update!()
+      end
+
+      body = ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+      spec = KanbanWeb.API.OpenApiSpec.path() |> File.read!() |> Jason.decode!()
+      ref = %{"$ref" => "#/components/schemas/MeAgentsResponse"}
+
+      assert KanbanWeb.OpenApiSchemaValidator.validate(body, ref, spec, strict: true) == :ok
+
+      agents = Map.new(body["data"]["agents"], &{&1["name"], &1})
+      assert agents |> Map.keys() |> Enum.sort() == ~w(Older Oldest Recent Waits Works)
+
+      # The keys an app installed before idle_until reads.
+      for {_name, agent} <- agents do
+        assert ~w(between_tasks current_task current_tasks dormant last_7d last_active_at
+                  name owner status stuck today via) -- Map.keys(agent) == []
+      end
+
+      assert body["data"] |> Map.keys() |> Enum.sort() == ~w(agents goals idle_hours)
+
+      assert for({name, %{"idle_until" => at}} <- agents, at, do: name) |> Enum.sort() ==
+               ~w(Older Oldest Recent)
     end
 
     test "GET /api/me/agents roster rolls subagents up", ctx do
@@ -647,8 +720,8 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
                ctx.phone |> api_get("/api/me/agents") |> json_response(200)
 
       assert agent |> Map.keys() |> Enum.sort() ==
-               ~w(between_tasks current_task current_tasks dormant last_7d last_active_at
-                  name owner status stuck today via)
+               ~w(between_tasks current_task current_tasks dormant idle_until last_7d
+                  last_active_at name owner status stuck today via)
 
       assert agent["between_tasks"] == []
     end
@@ -683,8 +756,8 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       assert agent["current_task"]["title"] == "after_doing failed · Hook failed"
 
       assert agent |> Map.keys() |> Enum.sort() ==
-               ~w(between_tasks current_task current_tasks dormant last_7d last_active_at
-                  name owner status stuck today via)
+               ~w(between_tasks current_task current_tasks dormant idle_until last_7d
+                  last_active_at name owner status stuck today via)
 
       assert [entry] = agent["current_tasks"]
       refute Map.has_key?(entry, "failed")
@@ -726,6 +799,7 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
                      "last_7d" => 0,
                      "via" => ["stride:task-runner"],
                      "last_active_at" => agent["last_active_at"],
+                     "idle_until" => nil,
                      "current_task" => Map.take(entry, ~w(identifier title)),
                      "current_tasks" => [entry],
                      "between_tasks" => []
@@ -747,7 +821,8 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
                      },
                      "hook_failed" => false
                    }
-                 ]
+                 ],
+                 "idle_hours" => 24
                }
              }
     end
@@ -755,7 +830,9 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
     test "is sent private, no-store", ctx do
       conn = api_get(ctx.phone, "/api/me/agents")
 
-      assert json_response(conn, 200) == %{"data" => %{"agents" => [], "goals" => []}}
+      assert json_response(conn, 200) ==
+               %{"data" => %{"agents" => [], "goals" => [], "idle_hours" => 24}}
+
       assert get_resp_header(conn, "cache-control") == ["private, no-store"]
     end
 
@@ -1061,8 +1138,8 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       assert [agent] = agents_json(ctx)
 
       assert agent |> Map.keys() |> Enum.sort() ==
-               ~w(between_tasks current_task current_tasks dormant last_7d last_active_at
-                  name owner status stuck today via)
+               ~w(between_tasks current_task current_tasks dormant idle_until last_7d
+                  last_active_at name owner status stuck today via)
     end
   end
 end

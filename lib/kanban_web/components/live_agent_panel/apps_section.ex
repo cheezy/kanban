@@ -9,7 +9,9 @@ defmodule KanbanWeb.LiveAgentPanel.AppsSection do
   shows in the viewer's zone through `<.local_time>`, with its UTC value
   beside it. A line above the list says which app version the entry is for. The
   labels are in the page's language. The current task's text comes from the API
-  and is shown as it is, in the device's language. `KanbanWeb.LiveAgentPanel`
+  and is shown as it is, in the device's language. Of the entry, `between_tasks` and
+  `idle_until` are left out: the first is live state the panel shows itself, and the
+  second only tells an app when to fold the agent. `KanbanWeb.LiveAgentPanel`
   owns the section's heading and collapse; this module owns only what the
   expanded section shows.
   """

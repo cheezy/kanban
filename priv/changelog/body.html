@@ -706,8 +706,11 @@
               a list with each one's name, owner and last activity. An agent
               that holds a task or has a session between tasks always stays, and
               one that starts work again is back at once. An agent's own page,
-              following an agent, stalled delivery targets, <code>GET
-              /api/me/agents</code> and the Stride apps are unchanged. Whoever
+              following an agent, stalled delivery targets and the Stride apps
+              are unchanged. <code>GET /api/me/agents</code> still lists every
+              agent, with the same keys, and adds when each idle one stops being
+              current (<code>idle_until</code>) and the limit
+              (<code>idle_hours</code>), for the apps to fold them later. Whoever
               runs the Stride server can change the limit:
               <code>idle_hours</code> (24) under <code>config :kanban,
               Kanban.Agents</code>.

@@ -271,7 +271,7 @@ defmodule Kanban.Mobile.StringsTest do
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
       assert length(pot_keys(:string)) == 405
-      assert length(pot_keys(:plural)) == 47
+      assert length(pot_keys(:plural)) == 48
 
       lacking_a_string =
         for {locale, strings} <- built,
@@ -314,6 +314,34 @@ defmodule Kanban.Mobile.StringsTest do
           end
 
         assert length(compared) == 69, "#{locale} compared only #{length(compared)} strings"
+      end
+    end
+
+    # The test above compares no plural, so this one is compared here (W3365).
+    test "the line for the older idle agents reads as the web's in every locale" do
+      msgid = "Show %{count} not seen in %{hours} hours"
+
+      forms = fn locale, domain ->
+        [@gettext, locale, "LC_MESSAGES", domain <> ".po"]
+        |> Path.join()
+        |> PO.parse_file!()
+        |> Map.fetch!(:messages)
+        |> Enum.find(&(match?(%Plural{}, &1) and IO.iodata_to_binary(&1.msgid) == msgid))
+        |> Map.fetch!(:msgstr)
+        |> Map.new(fn {form, text} ->
+          text = IO.iodata_to_binary(text)
+          {form, if(text == "", do: msgid, else: text)}
+        end)
+      end
+
+      built = Strings.build!(@gettext)
+
+      for locale <- Strings.locales() do
+        assert forms.(locale, "mobile") == forms.(locale, "default"), locale
+
+        for {_category, text} <- built[locale]["plurals"]["agents_not_seen"] do
+          assert text =~ "{count}" and text =~ "{hours}", "#{locale}: #{text}"
+        end
       end
     end
 

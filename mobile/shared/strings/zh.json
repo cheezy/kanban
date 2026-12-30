@@ -8,6 +8,9 @@
     "agents_goals_open": {
       "other": "{count} 个开放"
     },
+    "agents_not_seen": {
+      "other": "显示 {hours} 小时内未出现的 {count} 个"
+    },
     "boards_card_criteria": {
       "other": "{count} 条标准"
     },

@@ -24,6 +24,10 @@
     </plurals>
     <string name="agents_live">Ao vivo</string>
     <string name="agents_loading">Carregando agentes</string>
+    <plurals name="agents_not_seen">
+        <item quantity="one">Mostrar %1$d não visto há %2$s horas</item>
+        <item quantity="other">Mostrar %1$d não vistos há %2$s horas</item>
+    </plurals>
     <string name="agents_side_agents">Agentes</string>
     <string name="agents_side_goals">Metas</string>
     <string name="agents_side_targets">Alvos</string>

@@ -187,6 +187,44 @@ defmodule KanbanWeb.AgentsLive.FiltersTest do
       assert fold([]) == {[], []}
     end
 
+    # The rule as the Wall had it before it moved to Kanban.Agents (W3365).
+    defp folded_before?(agent, now) do
+      oldest = now |> DateTime.to_naive() |> NaiveDateTime.add(-24, :hour)
+
+      Metrics.idle?(agent) and
+        (is_nil(agent.last_active_at) or
+           NaiveDateTime.diff(agent.last_active_at, oldest, :second) < 0)
+    end
+
+    # Edge case: a last activity with microseconds, around the limit.
+    test "The Wall and the shared rule fold the same agents" do
+      agents =
+        for micros <- [0, 1, 99_999, 500_000, 900_000, 999_999],
+            {kind, fields} <- [
+              idle: [status: :idle],
+              waiting: [status: :waiting],
+              between: [status: :idle, between_tasks: [%{}]]
+            ] do
+          at = NaiveDateTime.add(~N[2026-12-22 12:00:00.000000], micros, :microsecond)
+          agent({kind, micros}, [last_active_at: at] ++ fields)
+        end
+
+      agents = [agent(:never, status: :idle) | agents]
+
+      sizes =
+        for micros <- -2_000_000..2_000_000//62_500 do
+          now = DateTime.add(@now, micros, :microsecond)
+          {shown, older} = Filters.fold_idle(agents, now)
+
+          assert {shown, older} == Agents.fold_idle(agents, now)
+          assert older == Enum.filter(agents, &folded_before?(&1, now))
+          length(older)
+        end
+
+      # The times reach both sides of the limit: only the undated agent, then every idle one.
+      assert Enum.min_max(sizes) == {1, 7}
+    end
+
     test "follows the configured limit" do
       original = Application.get_env(:kanban, Agents)
       on_exit(fn -> Application.put_env(:kanban, Agents, original) end)

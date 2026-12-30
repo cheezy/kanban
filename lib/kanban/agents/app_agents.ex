@@ -6,8 +6,12 @@ defmodule Kanban.Agents.AppAgents do
 
   It returns two lists:
 
-    * `agents` — the roster `/agents` shows by default: `Kanban.Agents.Roster`
-      over the same task set (`Kanban.Agents.fetch_tasks/1`, the person's
+    * `agents` — the roster `/agents` is built from. That page folds the idle
+      agents last active too long ago into one line
+      (`Kanban.Agents.fold_idle/2`); this list keeps them in their place, and
+      each app folds them by the time their hours run out
+      (`Kanban.Agents.idle_until/1`). It is `Kanban.Agents.Roster` over the
+      same task set (`Kanban.Agents.fetch_tasks/1`, the person's
       boards, every time range) with the live claims merged in as `/agents`
       merges them (`Kanban.Agents.merge_current_claims/2`), less the tasks
       on boards the plan does not
