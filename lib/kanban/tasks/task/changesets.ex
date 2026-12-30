@@ -26,6 +26,9 @@ defmodule Kanban.Tasks.Task.Changesets do
   alias Kanban.Tasks.Task.LengthValidations
   alias Kanban.Tasks.Task.MapFieldValidations
 
+  # The columns take no null, so one that is sent gets an error on its field (D587).
+  @flags [:human_task, :needs_review]
+
   # Every text-bearing field the three pipelines may cast: strings, string
   # arrays and maps. A NUL byte or invalid UTF-8 in any of them is a changeset
   # error rather than a database error (D383). The embeds check their own
@@ -171,7 +174,7 @@ defmodule Kanban.Tasks.Task.Changesets do
     )
     |> FieldValidations.normalize_ai_context_fields()
     |> FieldValidations.validate_id_ranges()
-    |> validate_required([:title, :position, :type, :priority, :status])
+    |> validate_required([:title, :position, :type, :priority, :status | @flags])
     |> validate_inclusion(:type, [:work, :defect, :goal],
       message: "must be 'work', 'defect', or 'goal'"
     )
@@ -335,7 +338,7 @@ defmodule Kanban.Tasks.Task.Changesets do
     )
     |> FieldValidations.normalize_ai_context_fields()
     |> FieldValidations.validate_id_ranges()
-    |> validate_required([:title, :position, :type, :priority])
+    |> validate_required([:title, :position, :type, :priority | @flags])
     |> validate_inclusion(:type, [:work, :defect, :goal],
       message: "must be 'work', 'defect', or 'goal'"
     )
@@ -382,7 +385,7 @@ defmodule Kanban.Tasks.Task.Changesets do
       with: &EmbedValidations.validate_behaviour_test_row_embed/2
     )
     |> FieldValidations.normalize_ai_context_fields()
-    |> validate_required([:title, :type, :priority])
+    |> validate_required([:title, :type, :priority | @flags])
     |> validate_inclusion(:type, [:work, :defect, :goal],
       message: "must be 'work', 'defect', or 'goal'"
     )

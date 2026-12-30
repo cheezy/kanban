@@ -863,6 +863,26 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>A task without a capability list is offered to every
+              agent.</strong> A task saved with no list of required capabilities
+              at all, instead of an empty one, was shown as ready, but an agent
+              whose token declares capabilities was never given it. It now
+              counts as a task without requirements, as the documentation says.
+            </li>
+            <li>
+              <strong>A task with an old capability can be edited
+              again.</strong> A task that still required a capability Stride no
+              longer has could not be renamed, assigned or changed in any other
+              way, and the form did not say why. The list is now checked only
+              when it is changed.
+            </li>
+            <li>
+              <strong><code>null</code> for <code>human_task</code> or
+              <code>needs_review</code> gets a clear answer.</strong> The task
+              API answered with a server error. It now answers with a 422 error
+              that names the field.
+            </li>
+            <li>
               <strong>A goal whose tasks wait for each other is
               refused.</strong> A goal could be created through the API with
               tasks that depend on each other in a circle, or on the goal

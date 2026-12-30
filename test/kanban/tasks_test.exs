@@ -2927,34 +2927,6 @@ defmodule Kanban.TasksTest do
       assert message =~ "invalid capabilities: invalid1, invalid2"
       assert message =~ "Must be one of:"
     end
-
-    test "rejects array with non-string values" do
-      task = %Kanban.Tasks.Task{
-        title: "Test task",
-        position: 0,
-        type: :work,
-        priority: :medium,
-        required_capabilities: ["testing", 123, :debugging]
-      }
-
-      changeset = Kanban.Tasks.Task.changeset(task, %{})
-      refute changeset.valid?
-      assert "must be a list of strings" in errors_on(changeset).required_capabilities
-    end
-
-    test "rejects non-list values" do
-      task = %Kanban.Tasks.Task{
-        title: "Test task",
-        position: 0,
-        type: :work,
-        priority: :medium,
-        required_capabilities: "not a list"
-      }
-
-      changeset = Kanban.Tasks.Task.changeset(task, %{})
-      refute changeset.valid?
-      assert "must be a list" in errors_on(changeset).required_capabilities
-    end
   end
 
   describe "Task.changeset/2 key_files validation" do
@@ -3483,36 +3455,6 @@ defmodule Kanban.TasksTest do
       {:ok, task} = Tasks.create_task(column, attrs)
 
       assert task.required_capabilities == ["testing", "debugging", "code_generation"]
-    end
-
-    test "validates required_capabilities must be list of strings" do
-      task = %Kanban.Tasks.Task{
-        title: "Test task",
-        position: 0,
-        type: :work,
-        priority: :medium,
-        status: :open,
-        required_capabilities: ["testing", 123, :debugging]
-      }
-
-      changeset = Kanban.Tasks.Task.changeset(task, %{})
-      refute changeset.valid?
-      assert "must be a list of strings" in errors_on(changeset).required_capabilities
-    end
-
-    test "validates required_capabilities must be a list" do
-      task = %Kanban.Tasks.Task{
-        title: "Test task",
-        position: 0,
-        type: :work,
-        priority: :medium,
-        status: :open,
-        required_capabilities: "not a list"
-      }
-
-      changeset = Kanban.Tasks.Task.changeset(task, %{})
-      refute changeset.valid?
-      assert "must be a list" in errors_on(changeset).required_capabilities
     end
 
     test "validates dependencies must be list of strings" do

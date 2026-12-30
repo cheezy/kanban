@@ -798,6 +798,53 @@ defmodule Kanban.Tasks.AgentQueriesTest do
     end
   end
 
+  describe "required capabilities (D587)" do
+    setup do
+      user = user_fixture()
+      board = ai_optimized_board_fixture(user)
+
+      ready = board |> Kanban.Columns.list_columns() |> Enum.find(&(&1.name == "Ready"))
+      %{user: user, board: board, ready: ready}
+    end
+
+    defp requiring(ctx, capabilities),
+      do: ready_task(ctx.ready, ctx.user, "medium", %{"required_capabilities" => capabilities})
+
+    test "next task: a null capability list is open to an agent with capabilities", ctx do
+      task = requiring(ctx, nil)
+      assert Repo.reload!(task).required_capabilities == nil
+      assert AgentQueries.get_next_task(["testing"], ctx.board.id).id == task.id
+    end
+
+    test "claim by identifier: a null capability list is open to an agent with capabilities",
+         ctx do
+      task = requiring(ctx, nil)
+      found = AgentQueries.get_specific_task_for_claim(task.identifier, ["testing"], ctx.board.id)
+      assert found.id == task.id
+    end
+
+    test "next task: an empty capability list stays open to it", ctx do
+      task = requiring(ctx, [])
+      assert AgentQueries.get_next_task(["testing"], ctx.board.id).id == task.id
+    end
+
+    test "next task: a capability the agent lacks still holds the task back", ctx do
+      task = requiring(ctx, ["testing", "devops"])
+      assert AgentQueries.get_next_task(["testing"], ctx.board.id) == nil
+
+      able = ["code_generation", "devops", "testing"]
+      assert AgentQueries.get_next_task(able, ctx.board.id).id == task.id
+    end
+
+    test "next task: an agent without capabilities gets the task as before", ctx do
+      for capabilities <- [nil, ["devops"]] do
+        task = requiring(ctx, capabilities)
+        assert AgentQueries.get_next_task([], ctx.board.id).id == task.id
+        claim(task)
+      end
+    end
+  end
+
   defp ready_task(column, user, priority, extra \\ %{}) do
     attrs =
       Map.merge(

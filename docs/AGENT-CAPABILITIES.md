@@ -263,14 +263,14 @@ When your token declares at least one capability, the system uses PostgreSQL
 array operations to match them:
 
 ```sql
--- Task with no requirements: available to all
-cardinality(required_capabilities) = 0
--- OR the agent's capabilities contain every required one
+-- Task without a list: available to all
+required_capabilities IS NULL
+-- OR the agent's capabilities contain every required one, as they always do an empty list
 OR agent_capabilities @> required_capabilities
 ```
 
 This ensures:
-- Empty requirements `[]` match any agent
+- Empty requirements, `[]` or `null`, match any agent
 - Agent must have ALL required capabilities
 - Having extra capabilities is fine
 

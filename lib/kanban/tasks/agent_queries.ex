@@ -341,10 +341,12 @@ defmodule Kanban.Tasks.AgentQueries do
 
   defp filter_by_capabilities(query, []), do: query
 
+  # A task without a list requires nothing, as one whose list is empty, which every
+  # list contains (D587).
   defp filter_by_capabilities(query, agent_capabilities) do
     from(t in query,
       where:
-        fragment("cardinality(?)", t.required_capabilities) == 0 or
+        is_nil(t.required_capabilities) or
           fragment("?::varchar[] @> ?", ^agent_capabilities, t.required_capabilities)
     )
   end

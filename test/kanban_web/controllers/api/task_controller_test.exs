@@ -3576,6 +3576,18 @@ defmodule KanbanWeb.API.TaskControllerTest do
       assert before["title"] == "Original Title"
     end
 
+    test "a null human_task or needs_review answers 422 on that field (D587)",
+         %{conn: conn, task: task} do
+      flags = %{"human_task" => nil, "needs_review" => nil}
+      expected = %{"human_task" => ["can't be blank"], "needs_review" => ["can't be blank"]}
+
+      updated = patch(conn, ~p"/api/tasks/#{task.id}", task: flags)
+      assert json_response(updated, 422)["errors"] == expected
+
+      created = post(conn, ~p"/api/tasks", task: Map.put(flags, "title", "New"))
+      assert json_response(created, 422)["errors"] == expected
+    end
+
     test "refuses a dependency that names no task on this board and leaves the task unchanged",
          %{conn: conn, task: task} do
       conn = patch(conn, ~p"/api/tasks/#{task.id}", task: %{"dependencies" => ["W900"]})
@@ -4521,6 +4533,23 @@ defmodule KanbanWeb.API.TaskControllerTest do
       doing_column = Enum.find(columns, &(&1.name == "Doing"))
 
       %{ready_column: ready_column, doing_column: doing_column}
+    end
+
+    # The setup's token declares capabilities (D587).
+    test "API: a task created with required_capabilities null is the next task of a token with capabilities",
+         %{conn: conn, ready_column: ready_column} do
+      task = %{
+        "title" => "Null",
+        "column_id" => ready_column.id,
+        "required_capabilities" => nil
+      }
+
+      created = conn |> post(~p"/api/tasks", %{"task" => task}) |> json_response(201)
+      assert created["data"]["required_capabilities"] == nil
+
+      Repo.update_all(Kanban.Tasks.Task, set: [column_id: ready_column.id])
+      next = conn |> get(~p"/api/tasks/next") |> json_response(200)
+      assert next["data"]["id"] == created["data"]["id"]
     end
 
     test "returns next available task from Ready column", %{

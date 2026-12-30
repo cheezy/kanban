@@ -70,32 +70,15 @@ defmodule Kanban.Tasks.Task.Capabilities do
   def valid_capabilities, do: @valid_capabilities
 
   @doc """
-  Validates `required_capabilities` is nil, empty, or a list of strings drawn
-  from `valid_capabilities/0`, naming any invalid entries in the error.
+  Validates that `required_capabilities`, which the cast has made a list of strings or
+  nil, draws only on `valid_capabilities/0`, naming any invalid entries in the error.
+
+  Only a changed list is checked, so a task that still requires a capability of an
+  older vocabulary can be edited otherwise (D587).
   """
   def validate_required_capabilities(changeset) do
-    case get_field(changeset, :required_capabilities) do
-      nil ->
-        changeset
-
-      [] ->
-        changeset
-
-      caps when is_list(caps) ->
-        validate_capability_list(changeset, caps)
-
-      _ ->
-        add_error(changeset, :required_capabilities, "must be a list")
-    end
-  end
-
-  defp validate_capability_list(changeset, caps) do
-    if Enum.all?(caps, &is_binary/1) do
-      invalid_caps = Enum.reject(caps, &(&1 in @valid_capabilities))
-      add_capability_errors(changeset, invalid_caps)
-    else
-      add_error(changeset, :required_capabilities, "must be a list of strings")
-    end
+    capabilities = get_change(changeset, :required_capabilities) || []
+    add_capability_errors(changeset, Enum.reject(capabilities, &(&1 in @valid_capabilities)))
   end
 
   defp add_capability_errors(changeset, []), do: changeset
