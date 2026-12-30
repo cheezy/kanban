@@ -162,6 +162,7 @@ stride-gemini-security-review/
 stride-codex-security-review/
 stride-import/
 stride-import-codex/
+stride-import-copilot/
 launchdarkly/
 
 # Per-developer Claude Code permission allow-list. Untracked so each
