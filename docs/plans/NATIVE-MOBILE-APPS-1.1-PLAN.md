@@ -2,7 +2,7 @@
 
 **Builds on:** [Native Mobile Apps, Phase 1](NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md), whose [§21](NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md#21-not-in-phase-1) lists what waits for 1.1.
 
-**Status:** plan. The four decisions in [§10.1](#101-proposed) are proposed and the two questions in [§10.2](#102-open) are open; none is settled until the user confirms it. Goals, tasks and titles were read from the board on 2026-12-30.
+**Status:** plan. Decision 1 (iOS 17.4) and decision 5 (the Organization limits stay in 1.1) in [§10](#10-decisions) were confirmed on 2026-12-30; decisions 2 to 4 are proposed until the user confirms them. Goals, tasks and titles were read from the board on 2026-12-30.
 
 **Date:** 2026-12-30.
 
@@ -30,7 +30,7 @@ The smaller fixes that come along are in [§3](#3-smaller-fixes-that-come-along)
 
 The contract, the screens and the rules are in [§21.1 of the Phase 1 design](NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md#211-the-live-agent-view-in-the-apps-11). This plan changes two things in it, the fifth state and the row order, and names the tasks for two that are already there:
 
-- **A fifth state.** The server also knows an agent that waits for its user (`waiting_for_you`). It is proposed as a state beside Active, Quiet, Silent and Failed ([decision 3](#101-proposed)), and W3440 adds it to §21.1 with the fields it sends.
+- **A fifth state.** The server also knows an agent that waits for its user (`waiting_for_you`). It is proposed as a state beside Active, Quiet, Silent and Failed ([decision 3](#102-proposed)), and W3440 adds it to §21.1 with the fields it sends.
 - **The row order is the server's.** `Kanban.Agents.Wall.order_agents/1` puts agents in this order: waiting for you, failed, silent, waiting for review, in Doing, between tasks, idle. The apps keep that order. When an app ages a row to Silent by itself, it moves the row to the silent ones.
 - **Quiet ends when the agent is heard again.** The apps move an agent from Active to Quiet to Silent on their own clock. §21.1 asks for a push when a heartbeat ends Quiet, and the server sends none today; W3441 adds it, so an agent in a long step isn't drawn Quiet until its next one.
 - **The two pushes get their switches.** `agent_hook_failed` and `agent_silent` can only be turned on from the web today. W3454 and W3472 add a switch for each, and a tap that opens Agents.
@@ -67,13 +67,13 @@ Today a phone may approve at most 10 files and 500 lines, and a tablet any size.
 
 - an empty value keeps today's rule, so nothing changes for an Organization that sets none;
 - a lower limit applies to every device, and zero means that kind of device can't approve;
-- a phone limit above 10 files or 500 lines counts only on a device that passed Apple's App Attest (W3449, W3465) or Google's Play Integrity (W3450, W3482). This is [decision 2](#101-proposed).
+- a phone limit above 10 files or 500 lines counts only on a device that passed Apple's App Attest (W3449, W3465) or Google's Play Integrity (W3450, W3482). This is [decision 2](#102-proposed).
 
 A failed or missing check takes nothing away: the device keeps 10 files and 500 lines, or the Organization's lower limit. The server decides at approval time, and the app only explains the limit (W3466, W3483). The boards show whether the Organization set the limit and which part of it is set (files, lines or both). W3451 sends both with the review answer and with a refusal.
 
 Both checks need a step in the store accounts that only the user can do: switching App Attest on for the app in Apple's developer account, and linking Play Integrity in Play Console.
 
-Whether this area stays in 1.1 is [an open question](#102-open).
+This area stays in 1.1 and is built last ([decision 5](#101-confirmed)).
 
 ## 3. Smaller fixes that come along
 
@@ -88,7 +88,7 @@ Whether this area stays in 1.1 is [an open question](#102-open).
 | One sign-in path, over the `https` callback only | W3471 | W3457 | in 1.0 |
 | A target's status push uses its owner's time zone, not UTC | W3453 | | |
 
-W3457 and W3471 depend on the first [open question](#102-open).
+W3457 and W3471 follow [decision 1](#101-confirmed).
 
 ## 4. The goals and tasks
 
@@ -207,7 +207,7 @@ Two rules follow:
 ## 8. Security and privacy
 
 - **The page behind the sign-in callback must never show the authorization code.** `/oauth/callback` opens in a browser when the app doesn't take it. It reads nothing from its address today, and it must stay that way: no code and no state in the text, in a link or in a log.
-- **Photos leave the phone without location data** ([decision 4](#101-proposed)). The app draws the photo again as a JPEG, turned upright, with no location or other data, and sends only that. The server stores the file as it was sent and doesn't clean it.
+- **Photos leave the phone without location data** ([decision 4](#102-proposed)). The app draws the photo again as a JPEG, turned upright, with no location or other data, and sends only that. The server stores the file as it was sent and doesn't clean it.
 - **A push carries only what it needs.** A goal's progress carries counts, and the title only where the Organization allows titles in notifications. The submission's time is added to the review push, and it gives no right by itself: the server still checks who may decide.
 - **A Live Activity's token is treated like the device's push token.** It is never logged, returned or put in telemetry.
 - **A device class is never trusted for a raised limit.** The audit entry of an approval records the limit, the device class and whether the device was checked.
@@ -230,20 +230,19 @@ Following a goal's progress ([§2.2](#22-goal-progress-outside-the-app)) is not 
 
 ## 10. Decisions
 
-### 10.1 Proposed
+### 10.1 Confirmed
 
-These four are what the tasks are written to. **None is decided:** each stays proposed until the user confirms it, and the row then gets the date.
+| # | Decision | Answer |
+|---|---|---|
+| 1 | Which iOS version is the lowest that 1.1 supports? | **Decided (2026-12-30): iOS and iPadOS 17.4,** up from 17.0, so the old sign-in redirect can go. Reason: 17.0 to 17.3 can't finish a sign-in through the `https` callback, and any app can register the old address ([decision 16 of Phase 1](NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md#24-decisions-needed)). Every device that runs 17.0 can update to 17.4. People who stay on 17.0 to 17.3 keep version 1.0; once W3471 ships they stay signed in, but can't sign in again without updating. Built by W3457 and W3471. |
+| 5 | Do the Organization limits stay in 1.1 (G684, G690 and W3449 to W3452)? | **Decided (2026-12-30): yes, built last.** Reason: they are the largest security work in 1.1 and need steps in both store accounts, and no other feature depends on them. |
+
+### 10.2 Proposed
+
+These three are what the tasks are written to. **None is decided:** each stays proposed until the user confirms it, and then moves to the table above with its date.
 
 | # | Decision | Proposal |
 |---|---|---|
-| 1 | Which iOS version is the lowest that 1.1 supports? | **Proposed: iOS and iPadOS 17.4,** up from 17.0, so the old sign-in redirect can go. Reason: 17.0 to 17.3 can't finish a sign-in through the `https` callback, and any app can register the old address ([decision 16 of Phase 1](NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md#24-decisions-needed)). Built by W3457 and W3471. Also open below. |
 | 2 | May an Organization raise the phone limit for any device? | **Proposed: only for devices that passed Apple's or Google's check.** A lower limit applies to every device. Reason: a changed app could claim to be something it is not, and a raised limit is worth lying for. Built by W3451. |
 | 3 | Do the apps show an agent that waits for its user as a state of its own? | **Proposed: yes, `waiting_for_you` joins the four states of §21.1.** Reason: the server and the web already know it, and it is the one state only the person can end. Built by W3440, W3458 and W3475. |
 | 4 | Where is a photo's location data removed? | **Proposed: in the app, before the photo is sent.** Reason: what never leaves the phone can't leak from the server. Built by W3462 and W3479. |
-
-### 10.2 Open
-
-| Question | Recommendation | Until it is answered |
-|---|---|---|
-| Does the user agree to iOS 17.4 as the lowest version (decision 1)? | **Yes.** Every device that runs 17.0 can update to 17.4. People who stay on 17.0 to 17.3 keep version 1.0; once W3471 ships they stay signed in, but can't sign in again without updating. | W3457 waits; moving it to Ready is the user's yes. With a no, the app keeps both sign-in paths, and W3471 can't be built. |
-| Do the Organization limits stay in 1.1 (G684, G690 and W3449 to W3452)? | **Keep them, and build them last.** They are the largest security work in 1.1 and need steps in both store accounts, but no other feature depends on them. If they would hold a release up, move all of them to 1.2 together. | They stay planned for 1.1. If they move, W3467 and W3484 have to stop waiting for them, and [§1](#1-what-is-in-11) and section 21 change. |
