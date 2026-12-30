@@ -3,8 +3,8 @@
 This guide is for the org-admins of an Organization taking part in the Jira
 import pilot, and for the Stride operators who set the pilot up for them. It
 covers who can import, each step from connecting a Jira Cloud site to
-**Undo import**, how not-started epics are rewritten with Claude Code, and,
-plainly, what the pilot does not do yet.
+**Undo import**, how not-started epics are rewritten by your team's agent,
+and, plainly, what the pilot does not do yet.
 
 The import is hidden behind the `jira_import` feature flag while it is a pilot
 (see The feature flag below). Nothing about it shows for anyone the flag is
@@ -84,9 +84,12 @@ under that same goal.
   links to it) with a short expiry. Tokens with scopes are not accepted.
 - An Organization workspace for the boards, selected in the workspace
   switcher.
-- For the rewrites: Claude Code with the `stride-import` plugin installed, in
+- For the rewrites: one of these agents with its import plugin installed, in
   a project whose `.gitignore` lists `.stride_auth.md` and `.stride/`. The
   plugin's own README has the install steps.
+  - Claude Code: `stride-import`
+  - Codex CLI: `stride-codex-import`
+  - GitHub Copilot CLI: `stride-copilot-import`
 
 ## Step by step
 
@@ -424,7 +427,10 @@ again.
 When the import has finished, the run page lists each rewrite. One whose
 issues have files shows **Preparing** until they are copied, usually a few
 minutes; when Jira is slow or limits requests it can take longer. The page
-updates by itself, and then shows the command to run, for example:
+updates by itself, and then shows the command to run. Choose your agent in the
+tabs above the list: Claude Code, Codex CLI or GitHub Copilot CLI. Each has its
+own command, and the rest of this step is the same for all three. In Claude
+Code, for example:
 
 ```
 /stride-import:rewrite-epic 41 42
@@ -433,7 +439,7 @@ updates by itself, and then shows the command to run, for example:
 In a project with a `.stride_auth.md` holding the Stride API address and a
 **workspace token** for the destination workspace (an org-admin creates one
 in the Tokens section of the workspace settings, `/workspace/settings`), run
-that command in Claude Code. Add `--dry-run`
+that command in your agent. Add `--dry-run`
 the first time to see a draft without sending it. Add `--with-files` to have
 the plugin download the files copied for each rewrite, so the agent reads the
 screenshots and documents and names the tasks each one belongs to; without it,
@@ -755,7 +761,8 @@ does not yet:
 
 - start a run or list runs from the Imports page (an operator starts it);
 - import into a personal workspace, or let anyone but an org-admin import;
-- rewrite with any agent runtime other than Claude Code;
+- rewrite with an agent other than Claude Code, Codex CLI and GitHub Copilot
+  CLI;
 - connect to Jira Data Center or sign in with OAuth: Jira Cloud with a
   classic API token only;
 - offer custom field mapping, or matching a person to a Stride user by hand;

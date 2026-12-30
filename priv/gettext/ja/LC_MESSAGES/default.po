@@ -7665,6 +7665,7 @@ msgstr "完了予定"
 msgid "Due. %{date}"
 msgstr "期限 %{date}"
 
+#: lib/kanban_web/live/import_live/rewrite_list.ex
 #: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "Coding agents"
@@ -19019,11 +19020,6 @@ msgstr "これは Jira Cloud のサイトではありません。Jira Data Cente
 msgid "Without one, only started and done work can be imported."
 msgstr "エージェントがない場合、インポートできるのは着手済みと完了済みの作業だけです。"
 
-#: lib/kanban_web/live/import_live/new.html.heex
-#, elixir-autogen, elixir-format
-msgid "Work that has not started in Jira comes across only through a rewrite in your team's own agent with the Stride import plugin. In this release that agent is Claude Code."
-msgstr "Jira で未着手の作業は、Stride インポートプラグインを使ったチーム自身のエージェントによる書き直しでのみ取り込まれます。このリリースでは、そのエージェントは Claude Code です。"
-
 #: lib/kanban_web/components/audit_log_actions.ex
 #, elixir-autogen, elixir-format
 msgctxt "audit action"
@@ -19840,11 +19836,6 @@ msgstr "ストーリーポイント"
 #, elixir-autogen, elixir-format
 msgid "Values not imported"
 msgstr "インポートされなかった値"
-
-#: lib/kanban_web/live/import_live/rewrite_list.ex
-#, elixir-autogen, elixir-format
-msgid "An agent rewrites each epic's not-started issues into Stride tasks. Run a command in %{runtime}, in your repository, with the stride-import plugin installed."
-msgstr "エージェントが各エピックの未着手の課題を Stride のタスクに書き直します。stride-import プラグインをインストールしたリポジトリで、%{runtime} のコマンドを実行してください。"
 
 #: lib/kanban_web/live/import_live/rewrite_list.ex
 #, elixir-autogen, elixir-format
@@ -23662,3 +23653,13 @@ msgstr "通知はデバイスの設定でいつでもオフにでき、アプリ
 #, elixir-autogen, elixir-format
 msgid "Your device checks your face, fingerprint or screen lock itself, and we never receive them."
 msgstr "顔、指紋、画面ロックの確認はデバイス自体が行い、当社がそれらを受け取ることはありません。"
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "An agent rewrites each epic's not-started issues into Stride tasks. Run a command in %{runtime}, in your repository, with the %{plugin} plugin installed."
+msgstr "エージェントが各エピックの未着手の課題を Stride のタスクに書き直します。%{plugin} プラグインをインストールしたリポジトリで、%{runtime} のコマンドを実行してください。"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Work that has not started in Jira comes across only through a rewrite in your team's own agent with the Stride import plugin. Supported agents: %{agents}."
+msgstr "Jira で未着手の作業は、Stride インポートプラグインを使ったチーム自身のエージェントによる書き直しでのみ取り込まれます。対応エージェント: %{agents}。"

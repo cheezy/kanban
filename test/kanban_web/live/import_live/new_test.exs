@@ -92,7 +92,13 @@ defmodule KanbanWeb.ImportLive.NewTest do
       view = view_as(ctx, ctx.org_admin)
 
       assert has_element?(view, "#import-connect-title", "Connect to Jira")
-      assert has_element?(view, "#import-agent-notice", "Claude Code")
+
+      assert has_element?(
+               view,
+               "#import-agent-notice",
+               "Supported agents: Claude Code, Codex CLI, GitHub Copilot CLI."
+             )
+
       assert has_element?(view, "#import-agent-notice", "only started and done work")
       assert has_element?(view, "#connection_api_token_0[type=password]")
 

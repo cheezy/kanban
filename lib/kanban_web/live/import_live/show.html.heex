@@ -173,7 +173,11 @@
       </div>
     </section>
 
-    <KanbanWeb.ImportLive.RewriteList.rewrite_list rewrites={@rewrites} run_id={@run.id} />
+    <KanbanWeb.ImportLive.RewriteList.rewrite_list
+      rewrites={@rewrites}
+      run_id={@run.id}
+      runtime={@runtime}
+    />
 
     <KanbanWeb.ImportLive.ReportSection.report :if={@report} report={@report} />
 

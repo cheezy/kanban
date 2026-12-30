@@ -7699,6 +7699,7 @@ msgstr "Conclusão estimada"
 msgid "Due. %{date}"
 msgstr "Due. %{date}"
 
+#: lib/kanban_web/live/import_live/rewrite_list.ex
 #: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "Coding agents"
@@ -19109,11 +19110,6 @@ msgstr "Este não é um site do Jira Cloud. O Jira Data Center ainda não é sup
 msgid "Without one, only started and done work can be imported."
 msgstr "Sem um, só é possível importar trabalho iniciado e concluído."
 
-#: lib/kanban_web/live/import_live/new.html.heex
-#, elixir-autogen, elixir-format
-msgid "Work that has not started in Jira comes across only through a rewrite in your team's own agent with the Stride import plugin. In this release that agent is Claude Code."
-msgstr "O trabalho que ainda não começou no Jira só é trazido através de uma reescrita no agente da sua equipa com o plugin de importação do Stride. Nesta versão, esse agente é o Claude Code."
-
 #: lib/kanban_web/components/audit_log_actions.ex
 #, elixir-autogen, elixir-format
 msgctxt "audit action"
@@ -19943,11 +19939,6 @@ msgstr "Pontos de história"
 #, elixir-autogen, elixir-format
 msgid "Values not imported"
 msgstr "Valores não importados"
-
-#: lib/kanban_web/live/import_live/rewrite_list.ex
-#, elixir-autogen, elixir-format
-msgid "An agent rewrites each epic's not-started issues into Stride tasks. Run a command in %{runtime}, in your repository, with the stride-import plugin installed."
-msgstr "Um agente reescreve as issues não iniciadas de cada épico como tarefas do Stride. Execute um comando no %{runtime}, no seu repositório, com o plugin stride-import instalado."
 
 #: lib/kanban_web/live/import_live/rewrite_list.ex
 #, elixir-autogen, elixir-format
@@ -23813,3 +23804,13 @@ msgstr "Você pode desativar as notificações nos ajustes do seu dispositivo a 
 #, elixir-autogen, elixir-format
 msgid "Your device checks your face, fingerprint or screen lock itself, and we never receive them."
 msgstr "Seu próprio dispositivo verifica seu rosto, sua impressão digital ou o bloqueio de tela, e nós nunca os recebemos."
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "An agent rewrites each epic's not-started issues into Stride tasks. Run a command in %{runtime}, in your repository, with the %{plugin} plugin installed."
+msgstr "Um agente reescreve as issues não iniciadas de cada épico como tarefas do Stride. Execute um comando no %{runtime}, no seu repositório, com o plugin %{plugin} instalado."
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Work that has not started in Jira comes across only through a rewrite in your team's own agent with the Stride import plugin. Supported agents: %{agents}."
+msgstr "O trabalho que ainda não começou no Jira só é trazido através de uma reescrita no agente da sua equipa com o plugin de importação do Stride. Agentes suportados: %{agents}."

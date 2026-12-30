@@ -6,8 +6,8 @@ defmodule Kanban.Imports.AgentCommands do
   Each agent runtime that has an import plugin variant has one entry: the
   plugin, and the entry point the importer types, followed by the ids of
   the rewrites to run (`/stride-import:rewrite-epic 41 42` in Claude Code).
-  The MVP has the Claude Code entry only; the other runtimes are added with
-  their variants.
+  Claude Code, Codex CLI and GitHub Copilot CLI have one; the other runtimes
+  are added with their variants.
 
   The plugin repositories are not part of this checkout, so no test here
   can read their READMEs. The entry points are pinned instead in the
@@ -20,13 +20,23 @@ defmodule Kanban.Imports.AgentCommands do
   """
 
   @typedoc "An agent runtime with an import plugin variant."
-  @type runtime :: :claude_code
+  @type runtime :: :claude_code | :codex_cli | :copilot_cli
 
   @typedoc "A runtime's plugin and the entry point that starts a rewrite."
   @type entry :: %{runtime: runtime(), plugin: String.t(), entry_point: String.t()}
 
   @entries [
-    %{runtime: :claude_code, plugin: "stride-import", entry_point: "/stride-import:rewrite-epic"}
+    %{runtime: :claude_code, plugin: "stride-import", entry_point: "/stride-import:rewrite-epic"},
+    %{
+      runtime: :codex_cli,
+      plugin: "stride-codex-import",
+      entry_point: "$stride-import-rewrite-epic"
+    },
+    %{
+      runtime: :copilot_cli,
+      plugin: "stride-copilot-import",
+      entry_point: "/stride-import-rewrite-epic"
+    }
   ]
 
   @doc "Every runtime's entry, in the order the run page offers them."
@@ -40,6 +50,21 @@ defmodule Kanban.Imports.AgentCommands do
   @doc "The runtime the run page shows first."
   @spec default_runtime() :: runtime()
   def default_runtime, do: :claude_code
+
+  @doc """
+  The runtime a browser names as `param`, or `:error` for anything else.
+  Compared as text, so what a browser sends is never made an atom.
+
+      iex> Kanban.Imports.AgentCommands.from_param("codex_cli")
+      {:ok, :codex_cli}
+  """
+  @spec from_param(term()) :: {:ok, runtime()} | :error
+  def from_param(param) do
+    case Enum.find(runtimes(), &(Atom.to_string(&1) == param)) do
+      nil -> :error
+      runtime -> {:ok, runtime}
+    end
+  end
 
   @doc """
   The entry of `runtime`, or `:error` for a runtime with none.

@@ -7668,6 +7668,7 @@ msgstr "预计完成"
 msgid "Due. %{date}"
 msgstr "截止 %{date}"
 
+#: lib/kanban_web/live/import_live/rewrite_list.ex
 #: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "Coding agents"
@@ -19022,11 +19023,6 @@ msgstr "这不是 Jira Cloud 站点。暂不支持 Jira Data Center。"
 msgid "Without one, only started and done work can be imported."
 msgstr "没有这样的智能体时，只能导入已开始和已完成的工作。"
 
-#: lib/kanban_web/live/import_live/new.html.heex
-#, elixir-autogen, elixir-format
-msgid "Work that has not started in Jira comes across only through a rewrite in your team's own agent with the Stride import plugin. In this release that agent is Claude Code."
-msgstr "在 Jira 中尚未开始的工作，只能通过团队自己的智能体使用 Stride 导入插件重写后导入。在此版本中，该智能体是 Claude Code。"
-
 #: lib/kanban_web/components/audit_log_actions.ex
 #, elixir-autogen, elixir-format
 msgctxt "audit action"
@@ -19843,11 +19839,6 @@ msgstr "故事点"
 #, elixir-autogen, elixir-format
 msgid "Values not imported"
 msgstr "未导入的值"
-
-#: lib/kanban_web/live/import_live/rewrite_list.ex
-#, elixir-autogen, elixir-format
-msgid "An agent rewrites each epic's not-started issues into Stride tasks. Run a command in %{runtime}, in your repository, with the stride-import plugin installed."
-msgstr "智能体会将每个史诗中尚未开始的问题重写为 Stride 任务。请在已安装 stride-import 插件的代码仓库中，于 %{runtime} 运行一条命令。"
 
 #: lib/kanban_web/live/import_live/rewrite_list.ex
 #, elixir-autogen, elixir-format
@@ -23665,3 +23656,13 @@ msgstr "您可以随时在设备的设置中关闭通知；在应用中退出登
 #, elixir-autogen, elixir-format
 msgid "Your device checks your face, fingerprint or screen lock itself, and we never receive them."
 msgstr "您的面容、指纹或屏幕锁定由设备自行验证，我们绝不会收到这些信息。"
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "An agent rewrites each epic's not-started issues into Stride tasks. Run a command in %{runtime}, in your repository, with the %{plugin} plugin installed."
+msgstr "智能体会将每个史诗中尚未开始的问题重写为 Stride 任务。请在已安装 %{plugin} 插件的代码仓库中，于 %{runtime} 运行一条命令。"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Work that has not started in Jira comes across only through a rewrite in your team's own agent with the Stride import plugin. Supported agents: %{agents}."
+msgstr "在 Jira 中尚未开始的工作，只能通过团队自己的智能体使用 Stride 导入插件重写后导入。支持的智能体：%{agents}。"

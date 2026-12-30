@@ -7,6 +7,20 @@
       "entry_point": "/stride-import:rewrite-epic",
       "example_ids": [41, 42],
       "example": "/stride-import:rewrite-epic 41 42"
+    },
+    {
+      "runtime": "codex_cli",
+      "plugin": "stride-codex-import",
+      "entry_point": "$stride-import-rewrite-epic",
+      "example_ids": [41, 42],
+      "example": "$stride-import-rewrite-epic 41 42"
+    },
+    {
+      "runtime": "copilot_cli",
+      "plugin": "stride-copilot-import",
+      "entry_point": "/stride-import-rewrite-epic",
+      "example_ids": [41, 42],
+      "example": "/stride-import-rewrite-epic 41 42"
     }
   ]
 }

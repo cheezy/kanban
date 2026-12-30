@@ -443,6 +443,16 @@ defmodule KanbanWeb.ImportLive.ShowTest do
 
     defp rewrite(ctx, status), do: rewrite_fixture(ctx.run, ctx.board, %{status: status})
 
+    # The whole text of one element, so a command with more in it fails.
+    defp text(view, selector) do
+      view
+      |> element(selector)
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.text()
+      |> String.trim()
+    end
+
     test "Run page lists rewrites with the command and Leave in Jira", ctx do
       [pending, other_pending, drafted, left, preparing] =
         Enum.map([:pending, :pending, :drafted, :left_in_jira, :preparing], &rewrite(ctx, &1))
@@ -493,6 +503,108 @@ defmodule KanbanWeb.ImportLive.ShowTest do
                "#rewrite-command-all",
                "/stride-import:rewrite-epic #{pending.id} #{other_pending.id}"
              )
+    end
+
+    test "Run page shows the runtime tabs", ctx do
+      [first, second] = Enum.map([:pending, :pending], &rewrite(ctx, &1))
+      view = open_page(ctx)
+
+      assert has_element?(view, "[role=tablist][aria-label='Coding agents']")
+
+      # Claude Code first, then each tab in turn, back to the first at the end.
+      for {runtime, name, plugin, entry_point} <- [
+            {"claude_code", "Claude Code", "stride-import", "/stride-import:rewrite-epic"},
+            {"codex_cli", "Codex CLI", "stride-codex-import", "$stride-import-rewrite-epic"},
+            {"copilot_cli", "GitHub Copilot CLI", "stride-copilot-import",
+             "/stride-import-rewrite-epic"},
+            {"claude_code", "Claude Code", "stride-import", "/stride-import:rewrite-epic"}
+          ] do
+        tab = "#rewrite-runtime-#{runtime}[role=tab]"
+        view |> element(tab, name) |> render_click()
+
+        assert has_element?(view, tab <> "[aria-selected=true]")
+        # element/2 raises unless exactly one tab is selected.
+        assert text(view, "[role=tab][aria-selected=true]") == name
+
+        panel =
+          "#rewrite-runtime-panel[role=tabpanel][aria-labelledby=rewrite-runtime-#{runtime}]"
+
+        assert has_element?(view, panel, "Run a command in #{name},")
+        assert has_element?(view, panel, "with the #{plugin} plugin installed")
+
+        assert text(view, "#rewrite-command-#{first.id}") == "#{entry_point} #{first.id}"
+
+        assert text(view, "#rewrite-command-all") ==
+                 "#{entry_point} #{first.id} #{second.id}"
+
+        # A copy button of its own, so no "Copied!" from another runtime.
+        for {id, target} <- [
+              {"copy-rewrite-command-all-#{runtime}", "#rewrite-command-all"},
+              {"copy-rewrite-command-#{first.id}-#{runtime}", "#rewrite-command-#{first.id}"}
+            ],
+            do: assert(view |> element("##{id}") |> render() =~ target)
+      end
+    end
+
+    test "the chosen runtime stays when the rewrites are read again", ctx do
+      rewrite = rewrite(ctx, :preparing)
+      view = open_page(ctx)
+      view |> element("#rewrite-runtime-codex_cli") |> render_click()
+
+      {:ok, pending} =
+        Queries.transition_rewrite(rewrite, :pending,
+          bundle_json: ~s({"items":[]}),
+          mapping_version: 0
+        )
+
+      Review.broadcast_updated(pending)
+
+      assert text(view, "#rewrite-command-#{rewrite.id}") ==
+               "$stride-import-rewrite-epic #{rewrite.id}"
+    end
+
+    test "an unknown runtime changes nothing", ctx do
+      rewrite = rewrite(ctx, :pending)
+      view = open_page(ctx)
+      view |> element("#rewrite-runtime-copilot_cli") |> render_click()
+
+      for params <- [%{"runtime" => "gemini_cli"}, %{"runtime" => ["codex_cli"]}, %{}] do
+        render_click(view, "select_runtime", params)
+
+        assert has_element?(view, "#rewrite-runtime-copilot_cli[aria-selected=true]")
+
+        assert text(view, "#rewrite-command-#{rewrite.id}") ==
+                 "/stride-import-rewrite-epic #{rewrite.id}"
+      end
+    end
+
+    test "every language names the agents in its tabs and the plugin of the chosen one", ctx do
+      rewrite(ctx, :pending)
+
+      sentences =
+        for locale <- ~w(en de es fr ja pt zh) do
+          {:ok, view, _html} =
+            ctx
+            |> Map.update!(:conn, &Plug.Test.init_test_session(&1, %{"locale" => locale}))
+            |> logged_in(ctx.org_admin)
+            |> live(~p"/imports/#{ctx.run.id}")
+
+          for {runtime, name} <- [
+                {"claude_code", "Claude Code"},
+                {"codex_cli", "Codex CLI"},
+                {"copilot_cli", "GitHub Copilot CLI"}
+              ],
+              do: assert(text(view, "#rewrite-runtime-#{runtime}") == name)
+
+          view |> element("#rewrite-runtime-codex_cli") |> render_click()
+          sentence = text(view, "#rewrite-runtime-panel > p")
+          assert sentence =~ "Codex CLI"
+          assert sentence =~ "stride-codex-import"
+          sentence
+        end
+
+      # No language falls back to another's words.
+      assert sentences |> Enum.uniq() |> length() == 7
     end
 
     test "a rewrite whose files are copied shows its command without a reload", ctx do

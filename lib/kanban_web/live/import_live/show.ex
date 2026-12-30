@@ -17,11 +17,12 @@ defmodule KanbanWeb.ImportLive.Show do
   Once boards are written, it lists the run's rewrites
   (`Kanban.Imports.list_rewrites/2`, rendered by
   `KanbanWeb.ImportLive.RewriteList`), reloaded on each run broadcast, with
-  the agent command of each `pending` or `drafted` one and **Leave in
-  Jira**: a confirmation that names the epic's not-started issues and asks
-  for a reason, then `Kanban.Imports.leave_rewrite_in_jira/5`, which re-reads
-  the user and the role first. **Rebuild bundle** and **Discard draft** of a
-  row are `KanbanWeb.ImportLive.RewriteActions`.
+  the agent command of each `pending` or `drafted` one, for the agent runtime
+  chosen in its tabs, and **Leave in Jira**: a confirmation that names the
+  epic's not-started issues and asks for a reason, then
+  `Kanban.Imports.leave_rewrite_in_jira/5`, which re-reads the user and the
+  role first. **Rebuild bundle** and **Discard draft** of a row are
+  `KanbanWeb.ImportLive.RewriteActions`.
 
   Once Import is pressed, it also shows the import report
   (`Kanban.Imports.run_report/2`, rendered by
@@ -54,6 +55,7 @@ defmodule KanbanWeb.ImportLive.Show do
   import KanbanWeb.ImportLive.RunMessages
 
   alias Kanban.Imports
+  alias Kanban.Imports.AgentCommands
   alias Kanban.Imports.Paths
   alias KanbanWeb.ImportLive.ArchiveSection
   alias KanbanWeb.ImportLive.Refusal
@@ -96,6 +98,7 @@ defmodule KanbanWeb.ImportLive.Show do
     |> assign(:page_title, gettext("Jira import"))
     |> assign(:run, run)
     |> assign(rewrites: [], rewrite_groups: %{}, report: nil)
+    |> assign(:runtime, AgentCommands.default_runtime())
     |> close_leave()
     |> close_undo()
     |> load_lists()
@@ -214,6 +217,13 @@ defmodule KanbanWeb.ImportLive.Show do
     socket.assigns.current_scope
     |> Imports.cancel_run(socket.assigns.run, surface: :live_view)
     |> cancelled(socket)
+  end
+
+  def handle_event("select_runtime", %{"runtime" => param}, socket) do
+    case AgentCommands.from_param(param) do
+      {:ok, runtime} -> {:noreply, assign(socket, :runtime, runtime)}
+      :error -> {:noreply, socket}
+    end
   end
 
   def handle_event("confirm_leave_rewrite", %{"rewrite" => id}, socket) when is_binary(id) do
