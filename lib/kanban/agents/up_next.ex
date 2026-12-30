@@ -198,6 +198,8 @@ defmodule Kanban.Agents.UpNext do
     do: type != :goal and not human? and Columns.named?(column, "Ready")
 
   # As `AgentQueries.held_tasks/1`.
+  defp holds_files?(%{type: :goal}, _column), do: false
+
   defp holds_files?(%{status: status} = task, column) do
     (status == :in_progress or ClaimHolder.live?(task, DateTime.utc_now())) and
       (Columns.named?(column, "Doing") or Columns.named?(column, "Review"))

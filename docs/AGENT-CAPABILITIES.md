@@ -297,7 +297,8 @@ Among the tasks that qualify, higher priority comes first (`critical`, then
 the Ready column. A task whose `key_files` overlap the `key_files` of a task
 that is in progress in Doing or Review is skipped, and the next one is offered
 instead. A task there that someone saved as Open or Blocked counts as in
-progress for as long as an agent's claim on it still runs.
+progress for as long as an agent's claim on it still runs. A goal never counts,
+since agents work on its tasks and not on the goal.
 
 `GET /api/tasks/next` also skips any task named in its optional `exclude`
 parameter, so an agent holding a task it cannot finish yet can ask for the one
@@ -332,7 +333,7 @@ applies conditions 1 to 8 but not the `key_files` overlap check.
 3. All tasks require capabilities you don't have
 4. No tasks currently in Ready column (a task created without a `column_id` starts in Backlog until a human moves it)
 5. The remaining tasks are goals, are marked `human_task`, or are assigned to someone else
-6. Every remaining task shares a key file with a task in Doing or Review that is in progress, or that an agent still has a running claim on
+6. Every remaining task shares a key file with a task in Doing or Review that is in progress, or that an agent still has a running claim on. A goal there does not count
 
 Check with `/api/tasks` to see all tasks and their states. On a large board, narrow it server-side — for example `/api/tasks?status=open&limit=50`, following `meta.next_cursor` for further pages.
 

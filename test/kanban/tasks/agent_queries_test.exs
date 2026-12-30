@@ -678,6 +678,82 @@ defmodule Kanban.Tasks.AgentQueriesTest do
 
   defp on_board(board), do: &where(&1, [column: c], c.board_id == ^board.id)
 
+  describe "held files: goals (D589)" do
+    setup do
+      user = user_fixture()
+      board = ai_optimized_board_fixture(user)
+      cols = board |> Kanban.Columns.list_columns() |> Map.new(&{&1.name, &1})
+      %{user: user, board: board, cols: cols}
+    end
+
+    @files %{"key_files" => [%{"file_path" => "lib/a.ex", "position" => 0}]}
+
+    defp in_progress(ctx, name, extra) do
+      ctx.cols[name]
+      |> ready_task(ctx.user, "low", extra)
+      |> Ecto.Changeset.change(status: :in_progress)
+      |> Repo.update!()
+    end
+
+    defp goal_in(ctx, name, extra \\ @files),
+      do: in_progress(ctx, name, Map.put(extra, "type", "goal"))
+
+    defp sharing(ctx, extra \\ %{}),
+      do: ready_task(ctx.cols["Ready"], ctx.user, "low", Map.merge(@files, extra))
+
+    # The task comes first: a goal follows a new task out of Doing, and then holds
+    # nothing whatever the rule is.
+    defp goal_moved_to(ctx, name) do
+      goal = ready_task(ctx.cols["Backlog"], ctx.user, "low", Map.put(@files, "type", "goal"))
+      task = sharing(ctx, %{"parent_id" => goal.id})
+      {:ok, _moved} = goal |> Repo.reload!() |> Kanban.Tasks.move_task(ctx.cols[name], 0)
+      moved = Repo.reload!(goal)
+      assert {moved.column_id, moved.status} == {ctx.cols[name].id, :in_progress}
+      task
+    end
+
+    defp next_task(ctx), do: AgentQueries.get_next_task([], ctx.board.id)
+
+    test "held files: a goal in Doing holds no files against its own task", ctx do
+      task = goal_moved_to(ctx, "Doing")
+
+      assert next_task(ctx).id == task.id
+      assert ctx.board |> on_board() |> AgentQueries.held_tasks() == []
+    end
+
+    test "held files: a goal in Review holds none either", ctx do
+      task = goal_moved_to(ctx, "Review")
+      assert next_task(ctx).id == task.id
+    end
+
+    test "held files: a task outside the goal is not held up by it", ctx do
+      goal_in(ctx, "Doing")
+      task = sharing(ctx)
+      assert next_task(ctx).id == task.id
+    end
+
+    test "held files: a task and a defect in progress still hold theirs", ctx do
+      sharing(ctx)
+
+      for {type, name} <- [{"work", "Doing"}, {"defect", "Review"}] do
+        holder = in_progress(ctx, name, Map.put(@files, "type", type))
+        assert next_task(ctx) == nil
+        holder |> Ecto.Changeset.change(status: :completed) |> Repo.update!()
+        assert next_task(ctx)
+      end
+    end
+
+    test "held files: a goal without key files changes nothing", ctx do
+      goal_in(ctx, "Doing", %{})
+      holder = in_progress(ctx, "Doing", @files)
+      sharing(ctx)
+
+      assert next_task(ctx) == nil
+      assert [%{id: id}] = ctx.board |> on_board() |> AgentQueries.held_tasks()
+      assert id == holder.id
+    end
+  end
+
   describe "get_next_task/4 exclude (W3322)" do
     setup do
       user = user_fixture()

@@ -1258,7 +1258,9 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       # query that has the rule.
       assert content =~ "Agents never claim a goal itself."
       agent_queries = File.read!("lib/kanban/tasks/agent_queries.ex")
-      assert length(String.split(agent_queries, "where: t.type in [:work, :defect]")) == 2
+      [_before, ready_tasks] = String.split(agent_queries, "defp ready_tasks(restrict) do")
+      [ready_tasks | _after] = String.split(ready_tasks, "\n  end\n")
+      assert ready_tasks =~ "where: t.type in [:work, :defect]"
       assert length(String.split(agent_queries, "|> claimable_tasks(")) == 3
 
       # New goal: modify access, the form preset to Goal, the first column.

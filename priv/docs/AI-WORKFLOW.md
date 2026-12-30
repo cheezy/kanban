@@ -210,7 +210,7 @@ A claim (step 3 above) succeeds only for a task that is available to you. The ma
 - **Every task in its `dependencies` is completed.**
 - **Your API token's capabilities include every entry in its `required_capabilities`.** A token with no capabilities configured skips this check.
 - **It is not assigned to a different user.** A task pre-assigned to someone else (in the UI, or cascaded from its goal) can only be claimed by that user.
-- **When you claim without an `identifier`** (and for `GET /api/tasks/next`), a task is also skipped while any of its `key_files` is listed by a task currently in Doing or Review, so two agents never edit the same file at once. A claim that names an `identifier` does not apply this check.
+- **When you claim without an `identifier`** (and for `GET /api/tasks/next`), a task is also skipped while any of its `key_files` is listed by a task (not a goal) currently in Doing or Review, so two agents never edit the same file at once. A claim that names an `identifier` does not apply this check.
 
 When the claim fails, the error response names the likely causes in `common_causes`:
 

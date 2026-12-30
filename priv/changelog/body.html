@@ -863,6 +863,19 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>Up next follows a review that sends a task back.</strong>
+              When a review sent back a task that no agent had claimed, an open
+              Agents page went on listing the tasks that share its files as
+              ready. It now shows that they have to wait.
+            </li>
+            <li>
+              <strong>A goal in Doing no longer holds up its own
+              tasks.</strong> Moving a goal to Doing or Review made its key
+              files count as being worked on. A task that listed one of the same
+              files was then never handed out, and Up next said that it shared
+              files with the goal. Only tasks and defects hold files now.
+            </li>
+            <li>
               <strong>A task without a capability list is offered to every
               agent.</strong> A task saved with no list of required capabilities
               at all, instead of an empty one, was shown as ready, but an agent

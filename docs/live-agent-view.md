@@ -152,7 +152,7 @@ Then it says how many tasks in Ready cannot start yet, as in *2 tasks in Ready c
 - *Waiting for a task that is no longer on the board*, when the task it waits for was deleted. Remove that dependency to let the task start. A task that waits for several tasks can give up to three of these reasons: one for the first that isn't done, one for the first that is archived and one for those that were deleted.
 - *Marked as blocked*, when its status is Blocked and it waits for no other task.
 - *Marked as in progress*, when someone saved it with the status In Progress but no agent has claimed it, or *Marked as completed*, when someone saved it with the status Completed. This is the reason even if the task waits for another one too, because finishing that one would not help. Agents never take such a task: set its status to Open in the task form, or move the task to the column it belongs in.
-- *Shares files with* a task in Doing or Review, *which is in progress*. It can start when that task is done. A claimed task that someone saves as Open or Blocked still counts as in progress until its claim expires.
+- *Shares files with* a task in Doing or Review, *which is in progress*. It can start when that task is done. A claimed task that someone saves as Open or Blocked still counts as in progress until its claim expires. A goal holds no files, whatever column it is in, since agents work on its tasks and not on the goal.
 
 Each row has the task's identifier, title and priority, and names the person it is assigned to, if any. It opens the task's page, or the board with the task found on it if you may only read that board. With nothing in Ready the card says *Nothing is ready to start.* When every task there has to wait, it says *No task can start yet.*
 

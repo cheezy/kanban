@@ -156,7 +156,7 @@ The `key_files` array should contain objects with the following structure:
 **Why key_files is CRITICAL:**
 
 - Prevents merge conflicts - only one task can modify a file at a time
-- `GET /api/tasks/next` and a claim without an `identifier` skip a Ready task whose key_files overlap a task in progress in Doing or Review. A task there that someone saved as Open or Blocked counts too while an agent's claim on it still runs
+- `GET /api/tasks/next` and a claim without an `identifier` skip a Ready task whose key_files overlap a task in progress in Doing or Review. A task there that someone saved as Open or Blocked counts too while an agent's claim on it still runs. A goal never counts
 - If Task A is working on `lib/auth.ex`, Task B listing the same file is not offered until Task A completes. A claim that names Task B with `identifier` does not run this check
 
 #### Verification Steps Format

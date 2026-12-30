@@ -271,6 +271,47 @@ defmodule KanbanWeb.AgentsLive.WallUpNextTest do
       form |> form("#task-form", task: %{status: status}) |> render_submit()
     end
 
+    test "Agents page: moving a goal to Doing leaves its task ready on the open card", ctx do
+      files = [%{file_path: "lib/kanban/shared.ex", position: 0}]
+      %{"Backlog" => backlog, "Ready" => ready, "Doing" => doing} = ctx.team.cols
+      goal = task_fixture(backlog, %{type: :goal, key_files: files})
+      task = task_fixture(ready, %{key_files: files, parent_id: goal.id})
+      view = wall(ctx.conn)
+
+      {:ok, moved} = goal |> Repo.reload!() |> Tasks.move_task(doing, 0)
+      assert {moved.column_id, moved.status} == {doing.id, :in_progress}
+      assert {ready(view), blocked(view)} == {[task.identifier], []}
+
+      # Read again as well, not only left as it was.
+      assert ctx.conn |> wall() |> ready() == [task.identifier]
+    end
+
+    test "a review that sends an unclaimed task back holds its files on the open card (D589)",
+         ctx do
+      files = [%{file_path: "lib/kanban/shared.ex", position: 0}]
+      %{"Backlog" => backlog, "Ready" => ready, "Doing" => doing} = ctx.team.cols
+      first = task_fixture(backlog)
+      sent = task_fixture(ready, %{key_files: files, needs_review: true})
+      task = task_fixture(ready, %{key_files: files})
+      {:ok, sent} = Tasks.update_task(sent, %{dependencies: [first.identifier]})
+      {:ok, _moved} = Tasks.move_task(sent, ctx.team.cols["Review"], 0)
+
+      sent =
+        sent
+        |> Repo.reload!()
+        |> Ecto.Changeset.change(review_status: :changes_requested)
+        |> Repo.update!()
+
+      # Blocked, it holds no file in Review.
+      assert sent.status == :blocked
+      view = wall(ctx.conn)
+      assert {ready(view), blocked(view)} == {[task.identifier], []}
+
+      {:ok, back} = Tasks.mark_reviewed(sent, ctx.user)
+      assert {back.column_id, back.status} == {doing.id, :in_progress}
+      assert {ready(view), blocked(view)} == {[], [task.identifier]}
+    end
+
     test "a column renamed to Ready puts its tasks on the card", ctx do
       task = task_fixture(ctx.team.cols["Backlog"])
       view = wall(ctx.conn)

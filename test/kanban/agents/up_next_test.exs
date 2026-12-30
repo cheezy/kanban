@@ -195,6 +195,17 @@ defmodule Kanban.Agents.UpNextTest do
       assert ids(UpNext.read(ctx.scope).ready) == [task.id]
     end
 
+    test "up next: a task that shares a file with its goal in Doing is ready", ctx do
+      goal = task_fixture(ctx.cols["Backlog"], %{type: :goal, key_files: @shared})
+      task = ready(ctx, %{key_files: @shared, parent_id: goal.id})
+      {:ok, _moved} = goal |> Repo.reload!() |> Tasks.move_task(ctx.cols["Doing"], 0)
+      assert %{status: :in_progress, column: %{name: "Doing"}} = sent(goal)
+
+      card = UpNext.read(ctx.scope)
+      assert {ids(card.ready), card.blocked} == {[task.id], []}
+      assert next_id(ctx) == task.id
+    end
+
     test "goals and tasks marked for a person are in neither list", ctx do
       other = held(ctx, "Doing", %{key_files: []})
       ready(ctx, %{type: :goal})
@@ -534,6 +545,7 @@ defmodule Kanban.Agents.UpNextTest do
             task_fixture(ctx.cols["Done"]),
             task_fixture(ctx.cols["Doing"]),
             ready(ctx, %{type: :goal}),
+            held(ctx, "Doing", %{type: :goal}),
             ready(ctx, %{human_task: true}),
             ctx |> ready() |> set(%{archived_at: DateTime.utc_now(:second)})
           ],

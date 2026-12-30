@@ -80,6 +80,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Up next follows a review that sends a task back.** When a review sent back a task that no agent had claimed, an open Agents page went on listing the tasks that share its files as ready. It now shows that they have to wait.
+- **A goal in Doing no longer holds up its own tasks.** Moving a goal to Doing or Review made its key files count as being worked on. A task that listed one of the same files was then never handed out, and Up next said that it shared files with the goal. Only tasks and defects hold files now.
 - **A task without a capability list is offered to every agent.** A task saved with no list of required capabilities at all, instead of an empty one, was shown as ready, but an agent whose token declares capabilities was never given it. It now counts as a task without requirements, as the documentation says.
 - **A task with an old capability can be edited again.** A task that still required a capability Stride no longer has could not be renamed, assigned or changed in any other way, and the form did not say why. The list is now checked only when it is changed.
 - **`null` for `human_task` or `needs_review` gets a clear answer.** The task API answered with a server error. It now answers with a 422 error that names the field.

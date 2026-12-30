@@ -226,7 +226,9 @@ defmodule Kanban.Tasks.AgentQueries do
   The tasks in Doing or Review on the boards `restrict` allows that somebody works on:
   those in progress, and those saved as Open or Blocked while a claim on them still
   runs, since the agent goes on with its work (D536). No task of the same board that
-  shares a key file with one of them is handed out.
+  shares a key file with one of them is handed out. A goal is none of them, since
+  nobody works on the goal itself: it would hold its files until its own tasks were
+  done (D589).
 
   Whether a claim runs is `Kanban.Tasks.ClaimHolder.live?/2`'s rule, written here as a
   query. The two must agree.
@@ -238,6 +240,7 @@ defmodule Kanban.Tasks.AgentQueries do
       as: :column,
       on: t.column_id == c.id,
       where: ^Columns.name_matches(:column, ["Doing", "Review"]),
+      where: t.type in [:work, :defect],
       where: ^dynamic([t], t.status == :in_progress or ^claim_runs()),
       where: is_nil(t.archived_at),
       order_by: t.id,

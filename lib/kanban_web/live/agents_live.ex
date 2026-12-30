@@ -31,7 +31,8 @@ defmodule KanbanWeb.AgentsLive do
   tile, to a task the Up next card depends on or to one that comes on Finished today or
   leaves it, and an edit that changes what the page shows of a held or finished task,
   such as its title (`KanbanWeb.AgentsLive.WallState.changed_by?/2`), which arrives as
-  `{Kanban.Tasks, _, task}` or `{:task_updated, task}` on its board's topic, and so do
+  `{Kanban.Tasks, _, task}`, `{:task_updated, task}` or `{:task_returned_to_doing, task}`
+  on its board's topic, and so do
   the archive of a board's old completed tasks and a change of its columns. The tasks of a
   bulk action and a new order of Ready arrive on the agents topics, as
   `{:tasks_changed, tasks}` and `{:tasks_reordered, column}`.
@@ -329,9 +330,11 @@ defmodule KanbanWeb.AgentsLive do
   def handle_info({Kanban.Tasks, _event, %Task{} = task}, socket),
     do: {:noreply, refresh_if_shown(socket, task)}
 
-  # How `Kanban.Tasks.Dependencies` says that it blocked or unblocked a task.
-  def handle_info({:task_updated, %Task{} = task}, socket),
-    do: {:noreply, refresh_if_shown(socket, task)}
+  # How `Kanban.Tasks.Dependencies` says that it blocked or unblocked a task, and how a
+  # review says that it sent one back to Doing, where it holds its files again (D589).
+  def handle_info({event, %Task{} = task}, socket)
+      when event in [:task_updated, :task_returned_to_doing],
+      do: {:noreply, refresh_if_shown(socket, task)}
 
   # The tasks of a bulk action, and the column whose tasks were reordered.
   def handle_info({event, change}, socket) when event in [:tasks_changed, :tasks_reordered],
