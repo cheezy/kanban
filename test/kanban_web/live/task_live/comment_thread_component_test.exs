@@ -459,8 +459,22 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponentTest do
     defp open_task_view(conn, board, task) do
       {:ok, view, _html} = live(conn, ~p"/boards/#{board}")
       render_hook(view, "view_task", %{"id" => to_string(task.id)})
-      :timer.sleep(200)
+      wait_for_modal(view, task)
       view
+    end
+
+    # The board opens the modal on a 100 ms timer of its own, which a busy run
+    # can fire late, so wait for the modal itself and not for a fixed time.
+    defp wait_for_modal(view, task, tries \\ 500)
+
+    defp wait_for_modal(_view, task, 0),
+      do: flunk("the view of task #{task.id} did not open")
+
+    defp wait_for_modal(view, task, tries) do
+      if !has_element?(view, "#task-modal-wrapper-#{task.id}") do
+        :timer.sleep(10)
+        wait_for_modal(view, task, tries - 1)
+      end
     end
 
     defp thread(task), do: "#" <> CommentThreadComponent.dom_id(:view, task.id)
