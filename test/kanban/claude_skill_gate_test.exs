@@ -2012,6 +2012,119 @@ EOF],
     end
   end
 
+  describe "a request with no deadline of its own (W3450)" do
+    @client "lib/kanban/shop/client.ex"
+    @timed "defmodule C do\n  @options [\n    receive_timeout: 5_000\n  ]\nend\n"
+
+    setup ctx do
+      init_repo(ctx.root)
+      write_transcript(ctx, [])
+      :ok
+    end
+
+    test "refuses the task review for a timeout alone, naming its line", ctx do
+      add_test_file(ctx, @client, @timed)
+      assert denied!(review(ctx)) =~ "#{@client}:3 bounds each wait of a request"
+
+      add_test_file(ctx, @client, String.replace(@timed, "receive_timeout: 5_000", "a: 1"))
+      refute inspect(review(ctx)) =~ "bounds each wait"
+    end
+
+    test "is satisfied by a task that ends the whole call and is not linked", ctx do
+      call = "Task.Supervisor.async_nolink(Kanban.TaskSupervisor, f) |> Task.yield(9_000)\n"
+      add_test_file(ctx, @client, @timed <> call)
+      refute inspect(review(ctx)) =~ "bounds each wait"
+    end
+
+    test "is not satisfied by an unlinked task nothing ends", ctx do
+      call = "Task.Supervisor.async_nolink(Kanban.TaskSupervisor, f) |> Task.await()\n"
+      add_test_file(ctx, @client, @timed <> call)
+      assert denied!(review(ctx)) =~ "bounds each wait"
+    end
+
+    test "may name who holds the deadline, with a reason", ctx do
+      add_test_file(ctx, @client, String.replace(@timed, "5_000", "5_000 # deadline-ok: Oban"))
+      refute inspect(review(ctx)) =~ "bounds each wait"
+
+      above = String.replace(@timed, "    receive", "    # deadline-ok: the worker\n    receive")
+      add_test_file(ctx, @client, above)
+      refute inspect(review(ctx)) =~ "bounds each wait"
+
+      add_test_file(ctx, @client, String.replace(@timed, "5_000", "5_000 # deadline-ok:"))
+      assert denied!(review(ctx)) =~ "bounds each wait"
+    end
+
+    test "is asked only of added code lines", ctx do
+      git!(ctx.root, ["checkout", "--quiet", "main"])
+      commit!(ctx.root, %{@client => @timed}, "older")
+      git!(ctx.root, ["checkout", "--quiet", "-B", "W1"])
+      docs = "# receive_timeout: 5 bounds a wait\n@doc \"`request_timeout: 5` too\"\n"
+      add_test_file(ctx, @client, @timed <> docs)
+      add_test_file(ctx, "test/client_test.exs", "[receive_timeout: 5]\n")
+      refute inspect(review(ctx)) =~ "bounds each wait"
+    end
+
+    test "refuses a linked task in a file that ends its tasks early", ctx do
+      add_test_file(
+        ctx,
+        @client,
+        "task = Task.async(f)\nTask.yield(task, 5) || Task.shutdown(task)"
+      )
+
+      assert denied!(review(ctx)) =~ "#{@client}:1 links the task to its caller"
+
+      add_test_file(ctx, @client, "f |> Task.async() |> Task.await()\nTask.async(f)\n")
+      refute inspect(review(ctx)) =~ "links the task"
+    end
+  end
+
+  describe "a key read with no rescue (W3450)" do
+    @reader "lib/kanban/shop/key.ex"
+    @bare "defmodule K do\n  def read(key) do\n    :public_key.pem_decode(key)\n  end\nend\n"
+    @rescued String.replace(
+               @bare,
+               "(key)\n  end",
+               "(key)\n  rescue\n    _error -> :error\n  end"
+             )
+
+    setup ctx do
+      init_repo(ctx.root)
+      write_transcript(ctx, [])
+      :ok
+    end
+
+    test "refuses the task review, naming its line", ctx do
+      add_test_file(ctx, @reader, @bare)
+      assert denied!(review(ctx)) =~ "#{@reader}:3 calls pem_decode with no rescue"
+    end
+
+    test "is satisfied by a rescue in the same function only", ctx do
+      add_test_file(ctx, @reader, @rescued)
+      refute inspect(review(ctx)) =~ "pem_decode"
+
+      other = "  def other do\n    1\n  rescue\n    _error -> 2\n  end\nend\n"
+      add_test_file(ctx, @reader, String.replace_suffix(@bare, "end\n", other))
+      assert denied!(review(ctx)) =~ "calls pem_decode with no rescue"
+    end
+
+    test "is read in the config too, where a try holds it", ctx do
+      add_test_file(ctx, "config/runtime.exs", "read = fn k -> :public_key.pem_decode(k) end\n")
+      assert denied!(review(ctx)) =~ "config/runtime.exs:1 calls pem_decode"
+
+      held = "try do\n  :public_key.pem_decode(k)\nrescue\n  _error -> false\nend\n"
+      add_test_file(ctx, "config/runtime.exs", held)
+      refute inspect(review(ctx)) =~ "pem_decode"
+    end
+
+    test "may say the key is a public one", ctx do
+      noted =
+        String.replace(@bare, "    :public", "    # pem-ok: a public certificate\n    :public")
+
+      add_test_file(ctx, @reader, noted)
+      refute inspect(review(ctx)) =~ "calls pem_decode"
+    end
+  end
+
   describe "pre-bash, the next claim after an Android task" do
     setup ctx do
       init_repo(ctx.root)

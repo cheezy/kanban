@@ -385,6 +385,17 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   (`create constraint(:table, :name`) whose name is in no `_test.exs` file. A
   break-it record holds a break per test, so it cannot show a constraint that
   has none: W3449's review found one.
+- **A request has one deadline, and a key that cannot be read stays secret
+  (W3450).** The task review is refused for three things in the lines the
+  branch adds to `lib/` and `config/`. A `receive_timeout:` or
+  `request_timeout:` in a file that does not run the whole call in
+  `Task.Supervisor.async_nolink` with `Task.yield`: those options bound each
+  wait, not their sum. A `Task.async(` in a file that ends its tasks early,
+  because a crash in a linked task ends the caller too. A `pem_decode(` with no
+  `rescue` after it in its function, because it raises on a key that is cut
+  short, with the key's lines in the error. Where another caller holds the
+  deadline, or the key is a public one, write `# deadline-ok: <reason>` or
+  `# pem-ok: <reason>` on the line or directly above it.
 - **Generated Swift needs no iOS review.** `mobile/ios/Stride/DesignSystem/L10n.swift`,
   which `mix mobile.strings` writes and its staleness test checks, does not
   count as a Swift change for the `stride-ios-reviewer` rule: W2842 lost 13

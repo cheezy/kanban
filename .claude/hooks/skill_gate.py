@@ -1020,6 +1020,7 @@ def pre_agent(root, data):
     if problem:
         problems.append(problem)
     problems.extend(p for p in (guard_tests_unrun(root, files, data), constraints_untested(root, files)) if p)
+    problems.extend(unsafe_calls(root, files))
     if not problems:
         return None
     return deny("Skill gate, before the task review: " + "; and ".join(problems) + f". {DOC} explains the gate.")
@@ -1973,6 +1974,70 @@ def constraints_untested(root, files):
         f"no test names the database constraint(s) {', '.join(untested)} that the branch's migration makes: for each, "
         "write a test that stores a value it forbids, past the changeset, and expects that name, with its own break-it"
     )
+
+
+# W3450's two reviews: Google's client bounded each wait of a request and not their sum, its
+# fix linked the task to the caller, and a key cut short put its lines in the boot output.
+
+
+TIMED_REQUEST = re.compile(r"\b(?:receive|request)_timeout:\s*[@\w]")
+LINKED_TASK = re.compile(r"(?<![.\w])Task\.async\(")
+PEM_READ = re.compile(r"\bpem_decode\(")
+ELIXIR_CODE = re.compile(r"(?:lib/.+\.ex|config/.+\.exs)\Z")
+ELIXIR_DEF = re.compile(r"\s*defp?\s")
+
+
+def unsafe_calls(root, files):
+    """Why the review must wait for a safer call in the lines the branch adds to the server."""
+    slow, linked, pem = [], [], []
+    for rel in files:
+        if not ELIXIR_CODE.match(rel) or not os.path.isfile(os.path.join(root, rel)):
+            continue
+        text = read_text(os.path.join(root, rel))
+        if not (TIMED_REQUEST.search(text) or LINKED_TASK.search(text) or PEM_READ.search(text)):
+            continue
+        ends_late_task = "Task.yield(" in text or "Task.shutdown(" in text
+        whole_deadline = ".async_nolink(" in text and "Task.yield(" in text
+        lines, touched = text.split("\n"), changed_lines(root, rel)
+        for i, line in enumerate(lines):
+            if (touched is not None and i + 1 not in touched) or line.lstrip().startswith("#") or "`" in line:
+                continue
+            near = lines[max(i - 1, 0)] + line
+            if TIMED_REQUEST.search(line) and not whole_deadline and not re.search(r"# deadline-ok: \S", near):
+                slow.append(f"{rel}:{i + 1}")
+            if LINKED_TASK.search(line) and ends_late_task:
+                linked.append(f"{rel}:{i + 1}")
+            if PEM_READ.search(line) and not rescued(lines, i) and not re.search(r"# pem-ok: \S", near):
+                pem.append(f"{rel}:{i + 1}")
+    problems = []
+    if slow:
+        problems.append(
+            f"{', '.join(slow)} bounds each wait of a request, not the whole call: run it in "
+            "Task.Supervisor.async_nolink with Task.yield || Task.shutdown and read a timeout or a crash as an outage, "
+            "as lib/kanban/sso/oidc.ex does, or say who holds the deadline with `# deadline-ok: <reason>`"
+        )
+    if linked:
+        problems.append(
+            f"{', '.join(linked)} links the task to its caller, so a crash in it ends the caller too: "
+            "use Task.Supervisor.async_nolink(Kanban.TaskSupervisor, ...)"
+        )
+    if pem:
+        problems.append(
+            f"{', '.join(pem)} calls pem_decode with no rescue: it raises on a key cut off before its END line, with the "
+            "key's lines in the stack frame. Rescue it and test such a key, or write `# pem-ok: <reason>` for a public one"
+        )
+    return problems
+
+
+def rescued(lines, i):
+    """Whether a rescue follows line i in its function, or in the next lines outside one."""
+    end = i + 8
+    for head in range(i, -1, -1):
+        if ELIXIR_DEF.match(lines[head]):
+            closer = " " * indent(lines[head]) + "end"
+            end = next((j for j in range(head, len(lines)) if lines[j] == closer), i)
+            break
+    return any(line.strip() == "rescue" for line in lines[i:end])
 
 
 def android_hook_set(root):
