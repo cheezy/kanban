@@ -1458,7 +1458,7 @@ What is left for 1.1 is to show these itself: the signal light and its colours, 
 | `stuck` stays | True when any current task is Silent (an agent sending heartbeats) or past the 60-minute rule (an agent on an older plugin). |
 | New `between_tasks` | A list of the agent's sessions between tasks, each with `activity` and `last_signal_at`. The session key is never sent. |
 | New `signal_minutes`, once per answer | The Quiet and Silent thresholds, `quiet` and `silent` (2 and 30 minutes by default; configurable on the server). |
-| Channel pushes | On a claim, a completion or a step change, when a task goes silent, when a heartbeat is the first of its claim or ends a silence, and, from W3441, when a heartbeat ends Quiet. Never on every heartbeat, and not when a task turns Quiet. |
+| Channel pushes | On a claim, a completion or a step change, when a task goes silent, and when a heartbeat is the first of its claim or ends a Quiet or a silence (W3441). Never on every heartbeat, and not when a task turns Quiet. |
 | Hook outcomes | `failed_hook`, the name of the hook that failed, and the signal `failed`. The command that failed is never sent, and no hook output exists to send. |
 
 **Screen changes.** The Agents screen ([§6.10](#610-agents-goal-progress)), and the status list on a tablet ([§6.15](#615-tablet-review-workspace)), change in four ways:

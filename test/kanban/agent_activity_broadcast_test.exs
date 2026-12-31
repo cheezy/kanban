@@ -281,7 +281,7 @@ defmodule Kanban.AgentActivityBroadcastTest do
     end
 
     test "a heartbeat of an agent that was heard lately sends none", ctx do
-      last_heard(ctx.task, 29)
+      last_heard(ctx.task, 1)
       heartbeat(ctx)
       refute_received {:agent_event, _}
     end

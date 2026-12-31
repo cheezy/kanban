@@ -710,6 +710,78 @@ defmodule Kanban.AgentActivity.LivenessTest do
     end
   end
 
+  describe "gone_quiet?/3" do
+    defp gone_quiet?(task, thresholds \\ @thresholds, now \\ @now),
+      do: Liveness.gone_quiet?(task, thresholds, now)
+
+    # Edge case: a signal exactly at the active limit.
+    test "exactly at the limit is not quiet yet, and one second over is" do
+      refute gone_quiet?(doing(ago(119)))
+      refute gone_quiet?(doing(ago(120)))
+      assert gone_quiet?(doing(ago(121)))
+    end
+
+    test "sorts a signal inside the limit's second by the microsecond" do
+      limit = minutes_ago(2)
+
+      refute gone_quiet?(doing(NaiveDateTime.add(limit, 1, :microsecond)))
+      assert gone_quiet?(doing(NaiveDateTime.add(limit, -1, :microsecond)))
+    end
+
+    test "holds for a Silent task, either side of the silent limit" do
+      for seconds <- [1799, 1800, 1801, 86_400] do
+        task = seconds |> ago() |> doing()
+        assert gone_quiet?(task)
+      end
+    end
+
+    test "is true wherever the light is Quiet or Silent, but for the limit itself" do
+      for seconds <- [0, 1, 60, 119, 121, 600, 1800, 1801, 7_200],
+          column <- [&doing/1, &review/1] do
+        task = seconds |> ago() |> column.()
+        assert gone_quiet?(task) == state(task) in [:quiet, :silent]
+      end
+    end
+
+    test "is false for a claim with no heartbeat, however old" do
+      refute gone_quiet?(doing(nil))
+      refute gone_quiet?(doing(@claimed_at))
+      refute gone_quiet?(%{})
+    end
+
+    test "is false for a signal later than now" do
+      refute gone_quiet?(doing(ago(-30)))
+      refute gone_quiet?(doing(ago(-600)))
+    end
+
+    test "is false while the agent waits for its user, and true again when the claim ran out" do
+      refute gone_quiet?(waiting(minutes_ago(3)))
+      refute gone_quiet?(waiting(minutes_ago(60)))
+      assert gone_quiet?(waiting(minutes_ago(3), %{claim_expires_at: ~U[2026-12-19 11:59:59Z]}))
+    end
+
+    test "counts a return from Review as life" do
+      refute gone_quiet?(doing(minutes_ago(40), %{returned_to_doing_at: minutes_ago(1)}))
+      assert gone_quiet?(doing(minutes_ago(40), %{returned_to_doing_at: minutes_ago(3)}))
+    end
+
+    test "follows the thresholds passed in, and takes a DateTime" do
+      custom = %{active_minutes: 5, silent_minutes: 10, stuck_minutes: 60}
+      now = DateTime.from_naive!(@now, "Etc/UTC")
+
+      refute gone_quiet?(doing(ago(300)), custom, now)
+      assert gone_quiet?(doing(ago(301)), custom, now)
+    end
+
+    test "a silent limit under the active one still counts a Silent task" do
+      inverted = %{active_minutes: 30, silent_minutes: 10, stuck_minutes: 60}
+
+      refute gone_quiet?(doing(minutes_ago(5)), inverted)
+      assert gone_quiet?(doing(minutes_ago(20)), inverted)
+      refute gone_quiet?(review(minutes_ago(20)), inverted)
+    end
+  end
+
   describe "waiting?/2" do
     test "holds through the claim's last second, for either kind of time" do
       task = waiting(ago(0))

@@ -636,7 +636,7 @@ The iOS and Android apps show the roster through `GET /api/me/agents` and the `m
 | `stuck` stays | True when any current task is Silent (live-capable) or past the 60-minute rule (legacy). A new `signal` on the agent is its worst task's. |
 | `agents_working` | Counts claims and sessions between tasks ([§13.3](#133-roster-rules)). |
 | New `between_tasks` | On each agent: a list of its sessions between tasks, each with `activity` and `last_signal_at`. The session key is never sent to the apps. |
-| Channel | `me:agents` pushes when a claim, a completion or a step changes, when a heartbeat is the first of its claim or ends a silence, and, from W3441, when a heartbeat ends Quiet; never on every heartbeat. The apps move Active to Quiet and Silent with time, from `last_signal_at` and the thresholds the payload carries. |
+| Channel | `me:agents` pushes when a claim, a completion or a step changes, and when a heartbeat is the first of its claim or ends a Quiet or a silence (W3441); never on every heartbeat. The apps move Active to Quiet and Silent with time, from `last_signal_at` and the thresholds the payload carries. |
 | Hook output | None exists: the plugins send outcomes only ([§11.3](#113-hook-runs)). Of an outcome the apps get only the name of a hook that failed, as `failed_hook` on its task (W3440). |
 | Strings and screens | Signal states and step names go in the `mobile` gettext domain in all seven locales. Both apps change in the same task as the contract (`priv/openapi/stride-api.json`, `mix mobile.api`). |
 

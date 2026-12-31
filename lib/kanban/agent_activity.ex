@@ -42,9 +42,9 @@ defmodule Kanban.AgentActivity do
   of kind `:step` there (`Kanban.Tasks.Broadcaster.broadcast_agent_event/3`),
   which refreshes the apps' roster. A report that changed the wait sends one of
   kind `:user_wait`, on which open agent pages read again. A heartbeat-only
-  report sends none of them, except when it is the first signal of its claim or the
-  first of a task that was Silent or Stuck (W3415): it then sends one of kind
-  `:heard`, for the apps, which hear of no other heartbeat.
+  report sends none of them, except when it is the first signal of its claim or ends
+  a Quiet or a Silent (`Kanban.AgentActivity.Liveness.gone_quiet?/3`): it then sends
+  one of kind `:heard`, for the apps, which hear of no other heartbeat.
   Each stored hook outcome that failed or timed out then notifies the agent's
   followers (`Kanban.Notifications.Events.agent_hook_failed/2`), which logs a
   failure of its own and never changes the answer.
@@ -98,7 +98,7 @@ defmodule Kanban.AgentActivity do
   alias Kanban.AgentActivity.ResultOutcomes
   alias Kanban.AgentActivity.SilentTasks
   alias Kanban.AgentActivity.UserWait
-  alias Kanban.Agents.Roster
+  alias Kanban.Agents
   alias Kanban.Boards
   alias Kanban.Columns
   alias Kanban.Columns.Column
@@ -238,7 +238,9 @@ defmodule Kanban.AgentActivity do
   # `task` is as it was read before the report. A signal in the claim's own second is
   # not one yet (`Liveness.heartbeat?/1`), so the next one is still the first.
   defp heard?(task, now),
-    do: not Liveness.heartbeat?(task) or Roster.stuck_task?(task, DateTime.to_naive(now))
+    do:
+      not Liveness.heartbeat?(task) or
+        Liveness.gone_quiet?(task, Agents.signal_thresholds(), now)
 
   # A step or a changed wait has sent its own event already.
   defp broadcast_heard(task, %{events: [], wait_changed?: false, heard?: true}),

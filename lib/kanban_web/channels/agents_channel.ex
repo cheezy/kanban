@@ -35,7 +35,8 @@ defmodule KanbanWeb.AgentsChannel do
   of a wait for the user: they ask for the rebuild within a second, as above. An
   outcome that came with a claim or a completion sends the activity broadcast alone,
   so both broadcasts are read. A heartbeat sends neither, except the first of a claim
-  and the first after a silence, which send an event of kind `:heard`.
+  and one that ends a Quiet or a Silent, which send an event of kind `:heard`. That one
+  waits the five seconds too, as many agents can end a Quiet close together (W3441).
 
   The board topic is subscribed for those goals and tasks and for `members_changed`, the only
   signal for an access loss that sends no notification, such as an org-admin
@@ -97,7 +98,7 @@ defmodule KanbanWeb.AgentsChannel do
   end
 
   # A step that failed asks again, sooner, with its `:agent_activity`.
-  def handle_info({:agent_event, %{kind: :step}}, socket),
+  def handle_info({:agent_event, %{kind: kind}}, socket) when kind in [:step, :heard],
     do: {:noreply, MeChannel.request_rebuild_later(socket)}
 
   def handle_info({:agent_event, _event}, socket),

@@ -205,6 +205,118 @@ defmodule Kanban.AgentActivityTest do
     end
   end
 
+  describe "record_events/4 a quiet agent heard again (W3441)" do
+    setup ctx do
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{ctx.board.id}")
+      %{now: DateTime.utc_now()}
+    end
+
+    # Its last signal came `seconds` before `now`, or never, for nil.
+    defp last_heard(task, now, seconds, attrs \\ %{}) do
+      fields = %{
+        claimed_at: now |> DateTime.add(-3, :hour) |> DateTime.truncate(:second),
+        last_signal_at: seconds && DateTime.add(now, -seconds, :second)
+      }
+
+      task |> fresh() |> Ecto.Changeset.change(Map.merge(fields, attrs)) |> Repo.update!()
+      drain_mailbox()
+    end
+
+    defp heartbeat_at(ctx, now),
+      do: assert({:ok, _} = record_at(ctx.owner, ctx.task, heartbeat(ctx.claim_id), now))
+
+    defp limit, do: Kanban.Agents.signal_thresholds().active_minutes * 60
+
+    test "a heartbeat after three quiet minutes broadcasts", ctx do
+      last_heard(ctx.task, ctx.now, 180)
+      heartbeat_at(ctx, ctx.now)
+
+      assert_received {:agent_event, %{kind: :heard} = event}
+      assert event.task_id == ctx.task.id
+      refute_received {:agent_event, _}
+
+      # Ids only, and the agent's name: no step, title or report text goes on the topic.
+      assert event |> Map.keys() |> Enum.sort() == [:agent_name, :at, :board_id, :kind, :task_id]
+    end
+
+    test "a heartbeat after one minute does not broadcast", ctx do
+      last_heard(ctx.task, ctx.now, 60)
+      heartbeat_at(ctx, ctx.now)
+      refute_received {:agent_event, _}
+    end
+
+    test "heartbeats a minute apart never broadcast", ctx do
+      last_heard(ctx.task, ctx.now, 60)
+      for minute <- 0..5, do: heartbeat_at(ctx, DateTime.add(ctx.now, minute, :minute))
+      refute_received {:agent_event, _}
+    end
+
+    test "a heartbeat that ends Silent still broadcasts once", ctx do
+      for seconds <- [30 * 60 + 1, 50 * 60] do
+        last_heard(ctx.task, ctx.now, seconds)
+        heartbeat_at(ctx, ctx.now)
+        assert_received {:agent_event, %{kind: :heard}}
+
+        heartbeat_at(ctx, DateTime.add(ctx.now, 1, :second))
+        refute_received {:agent_event, _}
+      end
+    end
+
+    # Edge case: a claim that never sent a signal, Stuck or not.
+    test "the first signal of a claim still broadcasts once", ctx do
+      last_heard(ctx.task, ctx.now, nil)
+      heartbeat_at(ctx, ctx.now)
+      assert_received {:agent_event, %{kind: :heard}}
+
+      heartbeat_at(ctx, DateTime.add(ctx.now, 1, :second))
+      refute_received {:agent_event, _}
+    end
+
+    # Edge case: exactly at the active limit.
+    test "a signal at exactly two minutes counts as active", ctx do
+      last_heard(ctx.task, ctx.now, limit())
+      heartbeat_at(ctx, ctx.now)
+      refute_received {:agent_event, _}
+    end
+
+    test "a signal one second inside the limit does not broadcast", ctx do
+      last_heard(ctx.task, ctx.now, limit() - 1)
+      heartbeat_at(ctx, ctx.now)
+      refute_received {:agent_event, _}
+    end
+
+    test "a signal one second over the limit broadcasts", ctx do
+      last_heard(ctx.task, ctx.now, limit() + 1)
+      heartbeat_at(ctx, ctx.now)
+      assert_received {:agent_event, %{kind: :heard}}
+    end
+
+    test "the limit is the configured one", ctx do
+      previous = Application.fetch_env!(:kanban, Kanban.Agents)
+      on_exit(fn -> Application.put_env(:kanban, Kanban.Agents, previous) end)
+      Application.put_env(:kanban, Kanban.Agents, Keyword.put(previous, :active_minutes, 5))
+
+      last_heard(ctx.task, ctx.now, 300)
+      heartbeat_at(ctx, ctx.now)
+      refute_received {:agent_event, _}
+
+      last_heard(ctx.task, ctx.now, 301)
+      heartbeat_at(ctx, ctx.now)
+      assert_received {:agent_event, %{kind: :heard}}
+    end
+
+    test "a heartbeat while the agent waits for its user changes no light and sends none", ctx do
+      wait = %{
+        user_wait_kind: :question,
+        user_wait_started_at: DateTime.add(ctx.now, -5, :minute)
+      }
+
+      last_heard(ctx.task, ctx.now, 180, wait)
+      heartbeat_at(ctx, ctx.now)
+      refute_received {:agent_event, _}
+    end
+  end
+
   describe "record_events/3 claim-holder check" do
     test "refuses a missing, zero, negative or other task's claim_id as not_claim_holder", ctx do
       other = task_fixture(ctx.cols["Ready"])

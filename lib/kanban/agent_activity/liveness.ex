@@ -20,6 +20,7 @@ defmodule Kanban.AgentActivity.Liveness do
       counts neither as Silent nor as stuck.
     * `user_wait/2`: what it waits for and since when, for a page to show.
     * `stalls_at/3`: when it goes Silent or Stuck if nothing more is heard.
+    * `gone_quiet?/3`: whether a signal received now ends a Quiet or a Silent.
   """
 
   alias Kanban.AgentActivity.Steps
@@ -192,6 +193,25 @@ defmodule Kanban.AgentActivity.Liveness do
     |> Enum.reject(&is_nil/1)
     |> Enum.map(&naive/1)
     |> newest()
+  end
+
+  @doc """
+  Whether `task`, as it was before a signal received at `now`, had gone Quiet or
+  Silent, so that the signal changes its light. False for a claim with no heartbeat
+  yet, and while the agent waits for its user, when no signal changes the light. A
+  failed hook is not looked at, so it may be true for a task whose light is Failed.
+
+  A last signal exactly `active_minutes` old still counts as Active here: only one
+  older than that ends a Quiet. `signal_state/3` turns Quiet at that same instant,
+  so the two differ for that one microsecond and no longer.
+  """
+  @spec gone_quiet?(map(), thresholds(), NaiveDateTime.t() | DateTime.t()) :: boolean()
+  def gone_quiet?(task, thresholds, now) do
+    now = naive(now)
+
+    heartbeat?(task) and user_wait(task, now) == nil and
+      (older_than?(last_signal(task), now, thresholds.active_minutes) or
+         silent?(task, thresholds, now))
   end
 
   defp newest([]), do: nil

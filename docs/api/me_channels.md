@@ -65,9 +65,11 @@ removed or renamed.
 - **Steps wait up to five seconds.** On `me:agents`, a step or a hook outcome
   an agent reports schedules the rebuild five seconds later, and every step
   until then shares it, so agents that report often do not cause a push each
-  time. A failed step or hook and the start or end of a wait for the user do
-  not wait: they bring the rebuild forward to one second later. So does any
-  other change.
+  time. A heartbeat that asks for a rebuild
+  ([below](#what-triggers-a-rebuild)) waits the same five seconds, so ten agents
+  heard again in the same second make one push. A failed step or hook and the
+  start or end of a wait for the user do not wait: they bring the rebuild forward
+  to one second later. So does any other change.
 
 ## What triggers a rebuild
 
@@ -84,7 +86,7 @@ new assignee, review setting, status or goal, a goal given a new status, a
 goal's after-goal step that passed or failed, an agent's owner given a new name, a step an agent
 reports, a hook outcome sent with a claim or a completion, a start, change or
 end of an agent's wait for its user, a heartbeat that is the first signal of a
-claim or the first after a silence, and a session
+claim or that ends a Quiet or a Silent, and a session
 between tasks that starts, ends on a claim or is swept), to every change of a goal
 whose after-goal step was tried, such as a person marking it as finished, to every
 change of a task of a goal it lists, whoever made it, to each of
@@ -97,11 +99,19 @@ longer includes the app after that change, the rebuild closes the channel
 instead. Other messages on the board's task topic, and other
 notifications, are ignored.
 
+A heartbeat ends a Quiet or a Silent when the task's last signal before it is more
+than `signal_minutes.quiet` minutes old (2 by default); one exactly that old counts
+as Active. A heartbeat during an agent's wait for its user ends neither, as the light
+stays `waiting_for_you`.
+
 Any other heartbeat asks for no rebuild, so `last_active_at`, `last_signal_at` and
 `signal` can be older than the agent's last heartbeat until the next push. Nor is
 anything pushed when a signal turns Quiet: the app ages it itself, from
 `last_signal_at` and
-[`signal_minutes`](me_agents.md#get-apimeagents).
+[`signal_minutes`](me_agents.md#get-apimeagents). The app counts from the last signal
+it was sent, and the server from the last one it received, so an agent whose
+heartbeats come closer together than the limit sends no push, and an app can draw it
+Quiet until the next one. `GET /api/me/agents` has the newest time.
 
 The channel checks for three of the changes that come with time alone: a task in
 Doing that goes silent or `stuck`, or whose claim ends while its agent waits for

@@ -111,7 +111,7 @@ defmodule Kanban.Tasks.Broadcaster do
   It sends `:user_wait_changed` (kind `:user_wait`) when a report started, ended
   or changed the agent's wait for its user (`Kanban.AgentActivity.UserWait`), and
   `:agent_heard` (kind `:heard`) for a heartbeat that is the first signal of its claim or
-  ends a silence. The apps' channel refreshes on that one, and so does an agent's own
+  ends a Quiet or a Silent. The apps' channel refreshes on that one, and so does an agent's own
   page while it shows what the apps are sent; `/agents` does not.
 
   `:claimed_task_changed` (kind `:change`) says that a claimed task was
